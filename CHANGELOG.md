@@ -18,6 +18,10 @@ The section of a version becomes the text of its GitHub release, so its heading 
 - "Freigeben" of an incident and the release of an address are now one transaction each. Before, an own IP or an exception of the same click could stay when the release itself failed.
 - `schild.db` goes to schema version 3 at the first start, with a backup.
 
+### Caddyfile without a restart
+
+- `schild ingress reload` loads a changed Caddyfile without a restart (D106). It checks what a start checks, and a refused Caddyfile leaves the running one in place. Other listen addresses and another certificate storage still need a restart. A change that would take a website or a host out of an access lock or the maintenance mode is refused. On Linux the listening sockets stay open over a reload: in the builder's test no request of 143,900 failed over 200 reloads.
+
 ### Cluster of gateways
 
 - Fixed: a change made on a server in the moment that server stored a change from another server could be lost on every server. This applied to settings, the allowlist, exceptions and logins, from the dashboard and from a command on the host. The server now stores the change of the other server only when its own value is still the one it read, and tries again otherwise.
