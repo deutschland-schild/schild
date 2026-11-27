@@ -5,6 +5,7 @@ package app_test
 import (
 	"context"
 	"encoding/json"
+	"sync/atomic"
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
@@ -40,13 +41,14 @@ func TestAKeyNobodyRegisteredIsSharedInAGroup(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var reloaded string
-	b.h.App.OnSharedKey("future_feature_v1", func(_ context.Context, v []byte) { reloaded = string(v) })
+	// Written by the loop of the group, read by the test.
+	var reloaded atomic.Value
+	b.h.App.OnSharedKey("future_feature_v1", func(_ context.Context, v []byte) { reloaded.Store(string(v)) })
 
 	// One piece: it arrives, and the owner on the other node is told.
 	put(a, "future_feature_v1", "plain text, no JSON")
 	b.h.WaitFor("web-2 holds the value web-1 stored", func() bool { return kvOf(b, "future_feature_v1") == "plain text, no JSON" })
-	b.h.WaitFor("the owner of the key on web-2 was told", func() bool { return reloaded == "plain text, no JSON" })
+	b.h.WaitFor("the owner of the key on web-2 was told", func() bool { return reloaded.Load() == "plain text, no JSON" })
 
 	// An object: two nodes change different fields, both changes stay.
 	put(a, "future_object_v1", `{"daily_at":"07:00","tz":"Europe/Berlin"}`)
