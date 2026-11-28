@@ -234,7 +234,9 @@ func TestNoAddressTextOnDisk(t *testing.T) {
 			needles = append(needles, []byte(p.String()), []byte(strings.TrimSuffix(p.Addr().String(), "::")))
 		}
 	}
-	needles = append(needles, []byte("/24"), []byte("/64"))
+	// Three bytes are found by chance in compressed data: the short needles
+	// are looked for in the frames only.
+	short := [][]byte{[]byte("/24"), []byte("/64")}
 	files, _ := filepath.Glob(filepath.Join(r.dir, "*"))
 	if len(files) == 0 {
 		t.Fatal("no ring files")
@@ -247,6 +249,11 @@ func TestNoAddressTextOnDisk(t *testing.T) {
 		}
 		for _, n := range needles {
 			if bytes.Contains(raw, n) || bytes.Contains(frames, n) {
+				t.Fatalf("%s contains %q", filepath.Base(f), n)
+			}
+		}
+		for _, n := range short {
+			if bytes.Contains(frames, n) {
 				t.Fatalf("%s contains %q", filepath.Base(f), n)
 			}
 		}

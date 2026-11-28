@@ -108,7 +108,9 @@ func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
 					return fmt.Sprintf("%s.%s: records %q and %q", key, name, ra, rb)
 				}
 				if want := strings.Trim(ra, `"`); va[name] != want || vb[name] != want {
-					return fmt.Sprintf("%s.%s: the record says %s, web-1 holds %s, web-2 holds %s", key, name, want, va[name], vb[name])
+					entry := `o["` + name + `"]`
+					return fmt.Sprintf("%s.%s: the record says %s, web-1 holds %s, web-2 holds %s\nweb-1: %s\nweb-2: %s", key, name, want, va[name], vb[name],
+						a.h.App.SharedEntryState(key, entry), b.h.App.SharedEntryState(key, entry))
 				}
 			}
 		}
@@ -169,7 +171,9 @@ func TestChangeWhileAValueOfTheGroupIsWrittenLeaves(t *testing.T) {
 // rest and does not add its own: one node writes the first keys.
 func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	// Nobody hands its own over for the length of this test.
-	defer app.SetFirstKeysTimes(time.Minute, time.Minute)()
+	// Undone after the nodes stopped: cleanups run after a defer, and a
+	// node that still runs reads the times.
+	t.Cleanup(app.SetFirstKeysTimes(time.Minute, time.Minute))
 	a, b := pair(t)
 	for _, g := range []*groupNode{a, b} {
 		g := g
@@ -218,7 +222,9 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 	// The wait is long here: under the race detector in CI a whole package
 	// runs for minutes, and a keeper that comes in step after another node's
 	// wait ended makes that node hand its own keys on as well (two writers).
-	defer app.SetFirstKeysTimes(1500*time.Millisecond, 20*time.Second)()
+	// Undone after the nodes stopped: cleanups run after a defer, and a
+	// node that still runs reads the times.
+	t.Cleanup(app.SetFirstKeysTimes(1500*time.Millisecond, 20*time.Second))
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
 	secret, err := cluster.NewSecret()
 	if err != nil {

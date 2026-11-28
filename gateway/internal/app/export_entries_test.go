@@ -3,6 +3,7 @@
 package app
 
 import (
+	"fmt"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
@@ -43,4 +44,37 @@ func SetFirstKeysTimes(settle, wait time.Duration) (undo func()) {
 	a, b := firstKeysSettle, firstKeysWait
 	firstKeysSettle, firstKeysWait = settle, wait
 	return func() { firstKeysSettle, firstKeysWait = a, b }
+}
+
+// SharedEntryState says, for the message of a test that failed, what the
+// loop of the shared things holds of an entry of a key of the store: the
+// value the node last brought in step, whether a note of another node
+// waits, how many rounds ran and when the last one started. It does not
+// wait for a round that runs: a round that holds its lock for long is
+// itself the finding.
+func (a *App) SharedEntryState(key, entry string) string {
+	t := a.genericThing(key)
+	deadline := time.Now().Add(2 * time.Second)
+	for !a.sharedMu.TryLock() {
+		if time.Now().After(deadline) {
+			return fmt.Sprintf("a round holds the lock for more than 2 s (rounds %d)", a.sharedRounds.Load())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	defer a.sharedMu.Unlock()
+	mark := "none"
+	if m, ok := a.sharedMarks[t.key()][entry]; ok {
+		mark = "another value"
+		for _, name := range []string{"web-1", "web-2"} {
+			if m == sum([]byte(`"`+name+`"`)) {
+				mark = name
+			}
+		}
+	}
+	note := "none"
+	if p, ok := a.sharedPending[t.key()][entry]; ok {
+		note = fmt.Sprintf("%s from %s", p.v, p.node)
+	}
+	return fmt.Sprintf("mark %s, note %s, rounds %d, last round %s ago, work left %v",
+		mark, note, a.sharedRounds.Load(), time.Since(a.sharedRan).Round(time.Millisecond), a.sharedDue.Load())
 }
