@@ -238,7 +238,10 @@ func (a *App) lockedAndGone(cur, next *sites.View, nextJSON []byte) ([]string, e
 		if err != nil {
 			return nil, err
 		}
-		if !slices.Equal(was, now) {
+		// The routes, and the blocks the websites of these names come
+		// from: a schild handler without a website of its own looks the
+		// Host up in them.
+		if !slices.Equal(was, now) || !slices.Equal(caddymod.BlocksServing(cur.Blocks, old.Hosts, anyName), caddymod.BlocksServing(next.Blocks, old.Hosts, anyName)) {
 			out = append(out, id)
 		}
 	}

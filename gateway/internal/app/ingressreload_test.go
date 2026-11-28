@@ -377,6 +377,48 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		lock(b, "intern.example")
 		refused(b, "the website gains a wildcard host", block("intern.example", "*.zz.example")+plain("*.example", long), "intern.example")
 	})
+	t.Run("a schild without a website of its own", func(t *testing.T) {
+		// The block without a host with a second address: the adapter
+		// drops that host from the route, so only the websites change.
+		_, p2, _ := net.SplitHostPort(apptest.FreeAddr(t))
+		b := newReloadBench(t, block("a.example")+guarded("http://:"+p2+", http://a.example:"+p2))
+		lock(b, "a.example")
+		other := func(when string) {
+			t.Helper()
+			if code, _ := getHost(t, "http://127.0.0.1:"+p2+"/", "foo.example"); code != http.StatusServiceUnavailable {
+				t.Fatalf("%s: any name on the second port answers %d", when, code)
+			}
+		}
+		other("before")
+		if _, err := b.reload(block("a.example") + guarded("http://:"+p2+", http://c.example:"+p2)); err == nil || !strings.Contains(err.Error(), "access lock") {
+			t.Fatal(err)
+		}
+		other("after")
+		_ = b.Stop()
+		// A named route: the Host is looked up in the websites, and two
+		// wildcard hosts are told apart by the order of their blocks.
+		named := "&(guard) {\n\tschild\n\treverse_proxy {backend}\n}\n"
+		w1, w2 := "http://*.intern.example:{port} {\n\tinvoke guard\n}\n", "http://x.*.example:{port} {\n\tinvoke guard\n}\n"
+		b = newReloadBench(t, named+w1+w2)
+		lock(b, "_.intern.example")
+		refused(b, "the blocks change places", named+w2+w1+block("neu.example"), "x.intern.example")
+	})
+	t.Run("a variable named group", func(t *testing.T) {
+		site := func(g string) string {
+			return "http://intern.example:{port} {\n\tvars group " + g + "\n\t@open vars {vars.group} open\n\thandle @open {\n\t\trespond \"open\"\n\t}\n\thandle {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n}\n"
+		}
+		b := newReloadBench(t, site("closed")+block("shop.example"))
+		lock(b, "intern.example")
+		refused(b, "the variable opens a branch", site("open")+block("shop.example"), "intern.example")
+	})
+	t.Run("the address of the client", func(t *testing.T) {
+		b := newReloadBench(t, block("intern.example")+block("shop.example"))
+		lock(b, "intern.example")
+		b.write("{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies static 0.0.0.0/0\n\t}\n}\n" + block("intern.example") + block("shop.example"))
+		if _, err := b.App.ReloadIngress(false); err == nil || !strings.Contains(err.Error(), "access lock") {
+			t.Fatal(err)
+		}
+	})
 	t.Run("maintenance mode", func(t *testing.T) {
 		b := newReloadBench(t, block("*.intern.example")+block("shop.example"))
 		if _, err := b.App.SetMaintenance(context.Background(), "_.intern.example", true, "", "cli", ""); err != nil {
@@ -384,6 +426,9 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		}
 		if _, err := b.reload(block("*.intern.example") + block("shop.example") + block("a.intern.example")); err == nil || !strings.Contains(err.Error(), "maintenance mode") {
 			t.Fatal(err)
+		}
+		if code, _ := b.body("a.intern.example"); code != http.StatusServiceUnavailable {
+			t.Fatalf("a.intern.example answers %d", code)
 		}
 	})
 }

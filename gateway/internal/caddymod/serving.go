@@ -30,14 +30,7 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 	var c struct {
 		Apps struct {
 			HTTP struct {
-				Servers map[string]struct {
-					Listen []string          `json:"listen"`
-					Routes []json.RawMessage `json:"routes"`
-					Errors struct {
-						Routes []json.RawMessage `json:"routes"`
-					} `json:"errors"`
-					NamedRoutes map[string]json.RawMessage `json:"named_routes"`
-				} `json:"servers"`
+				Servers map[string]json.RawMessage `json:"servers"`
 			} `json:"http"`
 		} `json:"apps"`
 	}
@@ -45,58 +38,76 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
 	}
 	var out []string
-	for _, srv := range c.Apps.HTTP.Servers {
+	for _, raw := range c.Apps.HTTP.Servers {
+		var srv struct {
+			Listen []string          `json:"listen"`
+			Routes []json.RawMessage `json:"routes"`
+			Errors struct {
+				Routes []json.RawMessage `json:"routes"`
+			} `json:"errors"`
+			NamedRoutes map[string]json.RawMessage `json:"named_routes"`
+		}
+		if err := json.Unmarshal(raw, &srv); err != nil {
+			return nil, fmt.Errorf("caddyfile: adapted server: %w", err)
+		}
 		// A server is known by where it listens: its name is a number of
 		// the adapter.
 		listen := append([]string(nil), srv.Listen...)
 		sort.Strings(listen)
 		key := strings.Join(listen, ",")
+		// One numbering of the route groups for the server: routes at its
+		// top can share a group.
+		groups := map[string]string{}
 		var own []string
-		for kind, routes := range map[string][]json.RawMessage{"route": srv.Routes, "error": srv.Errors.Routes} {
-			for _, raw := range routes {
-				if !anyName && !routeOverlaps(raw, patterns) {
+		for _, part := range []struct {
+			kind   string
+			routes []json.RawMessage
+		}{{"route", srv.Routes}, {"error", srv.Errors.Routes}} {
+			for _, r := range part.routes {
+				if !anyName && !routeOverlaps(r, patterns) {
 					continue
 				}
-				canon, err := canonicalRoute(raw)
+				canon, err := canonicalRoute(r, groups)
 				if err != nil {
 					return nil, err
 				}
-				own = append(own, key+"\x00"+kind+"\x00"+canon)
+				own = append(own, key+"\x00"+part.kind+"\x00"+canon)
 			}
 		}
 		if len(own) == 0 {
 			continue
 		}
-		// A route may invoke a named route: they count with it.
-		for name, raw := range srv.NamedRoutes {
-			canon, err := canonicalRoute(raw)
+		// A route may invoke a named route: they count with it, by name.
+		names := make([]string, 0, len(srv.NamedRoutes))
+		for name := range srv.NamedRoutes {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			canon, err := canonicalRoute(srv.NamedRoutes[name], map[string]string{})
 			if err != nil {
 				return nil, err
 			}
 			own = append(own, key+"\x00named\x00"+name+"\x00"+canon)
 		}
-		// The order inside "route" and inside "error" is kept: the sort is
-		// stable and compares the kind only.
-		sort.SliceStable(own, func(i, j int) bool { return kindOf(own[i]) < kindOf(own[j]) })
+		// What the server does with a connection before a route sees the
+		// request: the address of the client decides the ways into a lock.
+		var all map[string]json.RawMessage
+		_ = json.Unmarshal(raw, &all)
+		for _, k := range []string{"client_ip_headers", "listener_wrappers", "trusted_proxies", "trusted_proxies_strict"} {
+			if v, ok := all[k]; ok {
+				own = append(own, key+"\x00server\x00"+k+"\x00"+string(v))
+			}
+		}
 		out = append(out, own...)
 	}
-	// The servers in a fixed order; the routes of one server keep theirs.
+	// The servers in a fixed order; what belongs to one server keeps its
+	// order.
 	sort.SliceStable(out, func(i, j int) bool { return serverOf(out[i]) < serverOf(out[j]) })
 	return out, nil
 }
 
 func serverOf(entry string) string { s, _, _ := strings.Cut(entry, "\x00"); return s }
-
-func kindOf(entry string) string {
-	_, rest, _ := strings.Cut(entry, "\x00")
-	k, rest, _ := strings.Cut(rest, "\x00")
-	if k == "named" {
-		// Named routes come from a map: by name.
-		name, _, _ := strings.Cut(rest, "\x00")
-		return k + "\x00" + name
-	}
-	return k
-}
 
 // routeOverlaps reports whether a top-level route may match a request for a
 // name one of patterns matches.
@@ -147,19 +158,20 @@ func hostsOverlap(a, b string) bool {
 }
 
 // canonicalRoute is a route as JSON with sorted keys and with its route
-// groups numbered from the start: the adapter numbers the groups through
-// the whole Caddyfile, so a new site block renames the groups of others.
-func canonicalRoute(raw json.RawMessage) (string, error) {
+// groups numbered in names: the adapter numbers the groups through the
+// whole Caddyfile, so a new site block renames the groups of others. Only
+// the group of a route is renamed, never a field "group" of a handler (the
+// variable of `vars group ...`).
+func canonicalRoute(raw json.RawMessage, names map[string]string) (string, error) {
 	var v any
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return "", fmt.Errorf("caddyfile: adapted route: %w", err)
 	}
-	names := map[string]string{}
-	var walk func(v any)
-	walk = func(v any) {
+	var walk func(v any, route bool)
+	walk = func(v any, route bool) {
 		switch t := v.(type) {
 		case map[string]any:
-			if g, ok := t["group"].(string); ok {
+			if g, ok := t["group"].(string); ok && route {
 				if _, seen := names[g]; !seen {
 					names[g] = fmt.Sprintf("g%d", len(names))
 				}
@@ -173,15 +185,52 @@ func canonicalRoute(raw json.RawMessage) (string, error) {
 			}
 			sort.Strings(keys)
 			for _, k := range keys {
-				walk(t[k])
+				// The elements of a list "routes" are routes.
+				if list, ok := t[k].([]any); ok && k == "routes" {
+					for _, c := range list {
+						walk(c, true)
+					}
+					continue
+				}
+				walk(t[k], false)
 			}
 		case []any:
 			for _, c := range t {
-				walk(c)
+				walk(c, false)
 			}
 		}
 	}
-	walk(v)
+	walk(v, true)
 	b, err := json.Marshal(v)
 	return string(b), err
+}
+
+// BlocksServing returns the site blocks that decide which website a name
+// one of patterns matches belongs to, in the order of the Caddyfile: the
+// blocks with an address that overlaps a pattern, with an address without a
+// host, or with an address the check cannot read. A schild handler without
+// a website of its own (in a route without a host matcher, in a named
+// route) looks the Host up in the websites, and those come from the blocks
+// and their order, which the routes do not show in full.
+func BlocksServing(blocks []websites.Block, patterns []string, anyName bool) []string {
+	var out []string
+	for _, b := range blocks {
+		serves := anyName
+		for _, addr := range b.Addresses {
+			h, err := websites.ParseAddress(addr)
+			if err != nil || h.ID() == websites.AnyID {
+				serves = true
+				break
+			}
+			for _, q := range patterns {
+				if hostsOverlap(h.Key, q) {
+					serves = true
+				}
+			}
+		}
+		if serves {
+			out = append(out, fmt.Sprintf("%s\x00%v\x00%v", strings.ToLower(strings.Join(b.Addresses, " ")), b.Schild, b.Proxies))
+		}
+	}
+	return out
 }

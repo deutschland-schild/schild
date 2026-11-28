@@ -74,7 +74,8 @@ Lehnt Schild das neue Caddyfile ab, läuft das alte weiter, und der Befehl nennt
 - **Eine Änderung an einer Website mit Zugriffsschutz oder Wartungsmodus.** Solange der Schutz an ist, bleibt jeder Block, der einen Namen der Website bedient, wie er ist. Das sind:
   - die Blöcke der Website selbst, mit ihren Adressen und ihrem Inhalt,
   - jeder Block, der einen Namen mit ihr teilt: ein Wildcard-Host wie `*.example.de` neben `intern.example.de`, oder ein Name unter ihrem Wildcard-Host,
-  - jeder Block, wenn die Website den Block ohne Host hat.
+  - jeder Block ohne Host, und jeder Block überhaupt, wenn die Website selbst den Block ohne Host hat,
+  - jede benannte Route (`&(name)`) und die Einstellungen `trusted_proxies`, `client_ip_headers` und `listener_wrappers` unter `servers`.
 
   Auch ein neuer Block dieser Art wird abgelehnt. So kann keine Änderung einen Namen aus dem Schutz nehmen. Schild lehnt dabei mehr ab als nötig. Andere Websites änderst du wie immer. Beende vorher den Schutz, wenn du einen dieser Blöcke ändern willst.
 
