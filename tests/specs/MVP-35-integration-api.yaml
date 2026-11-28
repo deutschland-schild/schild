@@ -66,6 +66,10 @@ capabilities:                       # each named by the portal, none implied by 
     Each with a level: <mechanism>:read, <mechanism>:stricter (a value may only become stricter than the gateway
     value: detect to block, a lower threshold, a rule on), <mechanism>:write (also weaker: block to detect or off, a
     rule off). The operator chooses mechanism and level per portal key; there is no default and no "all"
+  per_website: >-
+    decided by the maintainer 2026-11-28: rights differ per website. The portal asks for each session only what this
+    customer may do (its plan, its contract); the key is the ceiling for all its websites, and the gateway holds no
+    list of rights per website. A session that asks for more than the key allows gets 403
   ceiling: >-
     never by any key: the paranoia level, local rules, updates of a repository, own IPs that skip the WAF, blocks of
     the gateway, body and time limits, anything of another website. A path in websites_locked of schild.yaml (MVP-34)
