@@ -87,6 +87,21 @@ func (a *App) Control(ctx context.Context, req control.Request) control.Response
 			e.Before, e.After = before, after
 		}
 		return a.auditStands(ctx, resp, e)
+	case control.OpIngressReload:
+		res, err := a.ReloadIngress(req.Force)
+		if err != nil {
+			return control.Response{Error: err.Error(), Warnings: res.Warnings}
+		}
+		resp := control.Response{OK: true, Unchanged: res.Unchanged, Websites: res.Websites, Warnings: res.Warnings}
+		// The Caddyfile is in force: its entry is written before the answer
+		// (contracts/audit.md section 4). An unchanged text leaves none.
+		if res.Text != nil {
+			if err := a.auditCaddyfileReloaded(ctx, res.Text, auditlog.Origin{Operation: "cli:ingress reload", Actor: actor}); err != nil {
+				a.log.Error("audit entry not written, the Caddyfile is in force", "operation", "cli:ingress reload", "err", err)
+				resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+err.Error()
+			}
+		}
+		return resp
 	case control.OpDrain:
 		if a.Cluster == nil {
 			return control.Response{Error: "this gateway is no node of a group; stop it with systemctl stop schild"}
