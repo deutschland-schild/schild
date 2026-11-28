@@ -88,23 +88,16 @@ func (a *App) Control(ctx context.Context, req control.Request) control.Response
 		}
 		return a.auditStands(ctx, resp, e)
 	case control.OpIngressReload:
-		res, err := a.ReloadIngress(req.Force)
+		// The entry of a Caddyfile that is in force is written before the
+		// answer (contracts/audit.md section 4). The same config as before
+		// leaves none.
+		res, err := a.ReloadIngressBy(ctx, req.Force, auditlog.Origin{Operation: "cli:ingress reload", Actor: actor})
 		if err != nil {
 			return control.Response{Error: err.Error(), Warnings: res.Warnings}
 		}
 		resp := control.Response{OK: true, Unchanged: res.Unchanged, Websites: res.Websites, Warnings: res.Warnings}
-		// The Caddyfile is in force: its entry is written before the answer
-		// (contracts/audit.md section 4). The same config as before leaves
-		// none. The reload may have used up the time of the request, so the
-		// entry has its own.
-		if res.Config != nil {
-			actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditWait)
-			err := a.auditCaddyConfig(actx, res.Config, auditlog.Origin{Operation: "cli:ingress reload", Actor: actor})
-			cancel()
-			if err != nil {
-				a.log.Error("audit entry not written, the Caddyfile is in force", "operation", "cli:ingress reload", "err", err)
-				resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+err.Error()
-			}
+		if res.NotAudited != nil {
+			resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+res.NotAudited.Error()
 		}
 		return resp
 	case control.OpDrain:

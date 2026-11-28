@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
@@ -42,9 +44,12 @@ type IngressReload struct {
 	Unchanged bool
 	Websites  int
 	Warnings  []string
-	// Config is the config Caddy runs after the call, for the audit log;
-	// nil when the call failed.
-	Config []byte
+	// NotAudited: the Caddyfile is in force, and its entry in the audit
+	// log could not be written (ReloadIngressBy).
+	NotAudited error
+	// config is the config Caddy runs after the call; nil when the call
+	// failed.
+	config []byte
 }
 
 // ReloadIngress reads the Caddyfile again and puts it in force without a
@@ -57,6 +62,20 @@ type IngressReload struct {
 // another certificate storage. And a change that takes a website, or a host
 // of it, out of an access lock or a maintenance mode that is on.
 func (a *App) ReloadIngress(force bool) (IngressReload, error) {
+	return a.reloadIngressBy(context.Background(), force, nil)
+}
+
+// ReloadIngressBy is ReloadIngress for a command: a reload that puts
+// another config in force writes config.apply with the operation and the
+// actor of by (contracts/audit.md section 4). The entry is written before
+// the next reload starts, so the digests of two reloads are stored in the
+// order of their loads. It has time of its own: the reload may have used up
+// the time of ctx.
+func (a *App) ReloadIngressBy(ctx context.Context, force bool, by auditlog.Origin) (IngressReload, error) {
+	return a.reloadIngressBy(ctx, force, &by)
+}
+
+func (a *App) reloadIngressBy(ctx context.Context, force bool, by *auditlog.Origin) (IngressReload, error) {
 	cfg := a.Config()
 	if !cfg.CaddyIngress() {
 		return IngressReload{}, errors.New("schild.yaml has no ingress.caddyfile, there is nothing to reload")
@@ -73,6 +92,14 @@ func (a *App) ReloadIngress(force bool) (IngressReload, error) {
 	}
 	for _, w := range res.Warnings {
 		a.log.Warn("ingress: "+w, "caddyfile", cfg.Ingress.Caddyfile)
+	}
+	if by != nil && res.config != nil {
+		actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditWait)
+		res.NotAudited = a.auditCaddyConfig(actx, res.config, *by)
+		cancel()
+		if res.NotAudited != nil {
+			a.log.Error("audit entry not written, the Caddyfile is in force", "operation", by.Operation, "err", res.NotAudited)
+		}
 	}
 	if res.Unchanged {
 		a.log.Info("ingress: Caddyfile unchanged, nothing loaded", "caddyfile", cfg.Ingress.Caddyfile)
@@ -134,7 +161,7 @@ func (a *App) reloadIngress(force bool) (IngressReload, error) {
 	}
 	if !force && bytes.Equal(ing.JSON, a.ingress.json) {
 		res.Unchanged = true
-		res.Config = a.ingress.json
+		res.config = a.ingress.json
 		return res, nil
 	}
 	commit, rollback := a.Sites.Swap(next)
@@ -144,7 +171,7 @@ func (a *App) reloadIngress(force bool) (IngressReload, error) {
 	}
 	commit()
 	a.ingress.json = ing.JSON
-	res.Config = ing.JSON
+	res.config = ing.JSON
 	return res, nil
 }
 
@@ -197,7 +224,7 @@ func (a *App) lockedAndGone(cur, next *sites.View) []string {
 //   - an address of its blocks that its blocks no longer name, letter for
 //     letter: another port, another scheme or a path gives the rest of the
 //     old address to whatever block matches it next,
-//   - a block of it where schild is no longer at the top of every route,
+//   - a branch in a block of it that answers without schild, when it had none,
 //   - an address that is new in a block outside the website and that takes
 //     requests from it: a name under a wildcard host of it, any name when
 //     the website has the block without a host, a host of it in a block
@@ -261,7 +288,7 @@ func leavesWebsite(id string, cur, next *sites.View) []string {
 		}
 	}
 	if isOpen && !wasOpen {
-		out = append(out, "a block of "+id+" where schild is no longer at the top, so a part of it may answer without schild")
+		out = append(out, "a part of "+id+" that answers without schild")
 	}
 	for _, b := range next.Blocks {
 		if inside(b, now.Hosts, hasAny) {

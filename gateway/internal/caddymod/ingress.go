@@ -98,6 +98,9 @@ type SiteCheck struct {
 	// validator accepts such a site, so the website derivation counts it
 	// as running schild (D36 fix round 2, finding B 3.1 handle branches).
 	Guarded bool `json:"-"`
+	// Open: a handler that may answer (respond, redir, file_server, a
+	// handler the check does not know) is reached without schild.
+	Open bool `json:"-"`
 	// Reason explains a refusal that is not obvious from Backends.
 	Reason string `json:"reason,omitempty"`
 }
@@ -503,6 +506,16 @@ type walker struct {
 	// slashStar: schild only under the path matcher /*, which is not
 	// unconditional (the request target * of OPTIONS * does not match).
 	slashStar bool
+	// open: a handler that may answer is reached without schild.
+	open bool
+}
+
+// passing are the handlers that change a request or a response and never
+// answer themselves. Every other handler that is reached without schild
+// makes a site open.
+var passing = map[string]bool{
+	"vars": true, "headers": true, "rewrite": true, "encode": true, "request_body": true,
+	"map": true, "log_append": true, "tracing": true,
 }
 
 // routes walks rs in order and reports whether an unconditional schild
@@ -539,6 +552,9 @@ func (w *walker) routes(rs []route, protected bool) bool {
 					w.backends = append(w.backends, "a handler the check cannot read")
 				}
 				continue
+			}
+			if !p && h.Handler != "schild" && h.Handler != "subroute" && h.Handler != "invoke" && !passing[h.Handler] {
+				w.open = true
 			}
 			switch h.Handler {
 			case "schild":
@@ -746,6 +762,7 @@ func CheckConfig(cfgJSON []byte, unprotected []string) (Check, error) {
 			g := w.routes([]route{siteRoute(r)}, false)
 			sc := SiteCheck{Server: name, Hosts: routeHosts(r), Schild: w.schild && g && len(w.backends) == 0 && !w.files, Backends: w.backends, Files: w.files}
 			sc.Guarded = w.schild && len(w.backends) == 0
+			sc.Open = w.open
 			if w.slashStar && !g {
 				sc.Reason = "`schild /*` does not count as unconditional: Caddy's path matcher /* does not match the request target * (OPTIONS *), so such a request skips schild; write `schild` without a matcher"
 			}

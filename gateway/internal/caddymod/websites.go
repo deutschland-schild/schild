@@ -40,7 +40,7 @@ func SiteBlocks(path string, chk Check) ([]websites.Block, error) {
 		if sb.IsNamedRoute || len(keys) == 0 {
 			continue // global options, named routes
 		}
-		b, err := blockAlone(path, body, i)
+		b, err := blockAlone(path, sbs, i)
 		if err != nil {
 			b = blockFromCheck(keys, chk)
 		}
@@ -52,10 +52,8 @@ func SiteBlocks(path string, chk Check) ([]websites.Block, error) {
 
 // blockAlone adapts block idx of the Caddyfile together with the global
 // options block and every named route, and checks the result.
-func blockAlone(path string, body []byte, idx int) (websites.Block, error) {
-	// Parse again: Setup rewrites the segments of the blocks it gets.
-	sbs, err := caddyfile.Parse(path, body)
-	if err != nil || idx >= len(sbs) {
+func blockAlone(path string, sbs []caddyfile.ServerBlock, idx int) (websites.Block, error) {
+	if idx >= len(sbs) {
 		return websites.Block{}, fmt.Errorf("caddyfile: block %d", idx)
 	}
 	var keep []caddyfile.ServerBlock
@@ -67,7 +65,10 @@ func blockAlone(path string, body []byte, idx int) (websites.Block, error) {
 		default:
 			continue
 		}
-		keep = append(keep, sb)
+		// A copy: Setup rewrites the tokens of the blocks it gets. Parsing
+		// the file again for every block took time with the square of the
+		// number of blocks.
+		keep = append(keep, copyBlock(sb))
 	}
 	ad := caddyconfig.GetAdapter("caddyfile")
 	if ad == nil {
@@ -94,6 +95,17 @@ func blockAlone(path string, body []byte, idx int) (websites.Block, error) {
 	// one behind schild; CheckConfig lists only the unguarded ones.
 	b.Proxies = b.Proxies || reachesBackend(raw)
 	return b, nil
+}
+
+// copyBlock copies a parsed block with its tokens.
+func copyBlock(sb caddyfile.ServerBlock) caddyfile.ServerBlock {
+	out := sb
+	out.Keys = append([]caddyfile.Token(nil), sb.Keys...)
+	out.Segments = make([]caddyfile.Segment, len(sb.Segments))
+	for i, seg := range sb.Segments {
+		out.Segments[i] = append(caddyfile.Segment(nil), seg...)
+	}
+	return out
 }
 
 // BindWebsites gives every schild handler in the routes of a site block the
@@ -258,10 +270,11 @@ func blockFromSites(scs []SiteCheck) websites.Block {
 		}
 		routes++
 		schild = schild && (sc.Schild || sc.Guarded)
-		open = open || !sc.Schild
+		open = open || sc.Open
 	}
 	b.Schild = routes > 0 && schild
 	// Only for a block that runs schild: the others are open as a whole.
+	// A branch of it answers without schild.
 	b.Open = b.Schild && open
 	return b
 }

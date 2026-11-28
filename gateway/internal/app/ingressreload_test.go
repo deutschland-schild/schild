@@ -344,6 +344,14 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		if code, _ := getHost(t, "http://"+b.IngressAddr+"/open/x", "intern.example"); code != http.StatusServiceUnavailable {
 			t.Fatalf("/open/x answers %d", code)
 		}
+		// schild in every branch leaves nothing open.
+		every := "http://intern.example:{port} {\n\thandle /a/* {\n\t\tschild\n\t\trespond \"a\"\n\t}\n\thandle {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n}\n"
+		if _, err := b.reload(every + block("shop.example")); err != nil {
+			t.Fatal(err)
+		}
+		if code, _ := getHost(t, "http://"+b.IngressAddr+"/a/x", "intern.example"); code != http.StatusServiceUnavailable {
+			t.Fatalf("/a/x answers %d", code)
+		}
 		_ = b.Stop()
 		// A website that had such a branch when the lock was set keeps it.
 		b = newReloadBench(t, branch+block("shop.example"))
@@ -515,5 +523,22 @@ func TestIngressReloadAuditAfterTheDeadline(t *testing.T) {
 	resp := b.App.Control(ctx, control.Request{Op: control.OpIngressReload, HostUser: "deploy"})
 	if !resp.OK || resp.Stands || resp.Websites != 2 {
 		t.Fatalf("%+v", resp)
+	}
+}
+
+// When the audit entry cannot be written, the Caddyfile is in force all the
+// same and the answer says so (contracts/audit.md section 4).
+func TestIngressReloadNotAudited(t *testing.T) {
+	b := newReloadBench(t, block("shop.example"))
+	b.write(reloadGlobal + block("shop.example") + block("neu.example"))
+	if err := b.App.Store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	resp := b.App.Control(context.Background(), control.Request{Op: control.OpIngressReload, HostUser: "deploy"})
+	if resp.OK || !resp.Stands || resp.Websites != 2 || !strings.Contains(resp.Error, "audit entry") {
+		t.Fatalf("%+v", resp)
+	}
+	if _, s := b.body("neu.example"); s != "app ok" {
+		t.Fatalf("the new website: %q", s)
 	}
 }
