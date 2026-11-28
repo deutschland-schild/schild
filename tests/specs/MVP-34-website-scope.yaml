@@ -27,7 +27,7 @@ refs: [MVP-14, MVP-16, MVP-17, MVP-18, MVP-21, MVP-27, MVP-28, MVP-35, MVP-36, D
 depends_on: [MVP-16, MVP-17]
 contracts:
   in: [config-schild, website ids (contract/websites), cluster records, events, client dashboard API]
-  out: 'to be written by the contracts agent: x-scope in config-schild, website overlay, allowlist and block records with a website, cluster record versions, vectors'
+  out: 'contracts/website-scope.md (draft of 2026-11-28, not approved, D110). Still to be written after the approval: x-scope in config-schild, website overlay, allowlist and block records with a website, cluster record versions, vectors'
 why: >-
   One gateway serves websites of different people: the customers of a hoster, the clients of an agency. Today one
   address list, one set of scenarios and one block table hold for all of them. What one website needs changes the
