@@ -24,10 +24,13 @@ type runningIngress struct {
 	storage string
 }
 
-func (r *runningIngress) started(ing *caddymod.Ingress) {
+// started notes the config Caddy runs. then runs before the first reload
+// can: the audit entry of the start, so the digests stay in order.
+func (r *runningIngress) started(ing *caddymod.Ingress, then func()) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.json, r.storage = ing.JSON, ing.StorageRoot
+	then()
 }
 
 // stop waits for a reload that runs and refuses every later one.
