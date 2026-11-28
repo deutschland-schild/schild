@@ -62,7 +62,7 @@ An entry of the allowlist has an optional `website`. Without one it is an entry 
 | Automatic blocks, scenarios, rate limits | skipped | skipped on its website |
 | WAF | evaluated; with `bypass_waf` skipped | always evaluated. What would have stopped the request is recorded as for an allowlisted request today |
 | `own_networks` of access protection and maintenance | passes on every website | passes on its website only |
-| Manual blocks | not blocked (as today) | blocked: a manual block comes first (section 6) |
+| Manual blocks | not blocked (as today) | blocked by a manual block of the gateway, which comes first (section 6); not blocked by a manual block of its website |
 | Size | as today | IPv4 `/24` or smaller, IPv6 `/48` or smaller |
 | Number | as today | at most 50 per website; a host name counts as one |
 
@@ -77,8 +77,9 @@ Access protection and maintenance keep their place before everything else (D56).
 1. own IPs of the operator
 2. manual blocks (operator, agent API)
 3. own IPs of the website
-4. automatic blocks of the gateway
-5. automatic blocks of the website
+4. manual blocks of the website
+5. automatic blocks of the gateway
+6. automatic blocks of the website
 
 For `own_networks` of access protection and maintenance, an entry of the operator or an entry of this website passes.
 
@@ -90,14 +91,14 @@ With `website`:
 
 - **Key.** Counters and automatic blocks are keyed by website and client. The client part stays as it is (IPv4 address, IPv6 `/64`).
 - **Escalation.** A client with running automatic blocks on `behaviour.escalate_websites` websites at the same time (default 3, `0` never) gets a block of scope `gateway`. It is a block of its own with its own incident; it runs as long as the longest of the website blocks it came from. The incident names those websites to the operator only.
-- **Manual blocks** of the operator and of the agent API (D42, D88) have scope `gateway`.
+- **Manual blocks** of the operator and of the agent API (D42, D88) have scope `gateway`. A manual block may name a website instead (maintainer, 2026-11-28, for MVP-35): it holds on that website only, also with `block_scope: gateway`, never reaches the firewall, and takes a network of the size of a website entry (section 5). At most 50 per website. An own IP of the website comes before it, so a customer does not lock out their own office.
 - **Event and incident** name the scope and, for scope `website`, the website. The block page of a website block is the one of today.
 - **Unblock** ends the block of its incident. "Freigeben" of an address on a website ends the blocks of that client on that website. "Freigeben" by the operator without a website ends all, as today.
 - **Released senders** (`ip_exceptions`) have an optional `website`. A release with one holds on that website; a release of the operator without one holds everywhere.
 - **Firewall and edge** get blocks of scope `gateway` only. A client key that shares an address with an own IP of any website stays out of them, as for the allowlist today (D42), and is blocked in the gateway instead.
 - **Bounded memory.** The tables keep their capacity (`CapacityClients`, `CapacityBuckets`, `CapacityBlocks`). Eviction never lifts a kept block. One client holds counters on at most `behaviour.client_websites` websites (default 8, not measured); what it sends to further websites is counted under one key of the gateway, so one sender cannot fill the table through 500 host names.
 
-With `gateway` nothing of this section applies, and every existing vector stays unchanged.
+With `gateway` nothing of this section applies except the manual block of a website, and every existing vector stays unchanged.
 
 ## 8. Fair share
 
