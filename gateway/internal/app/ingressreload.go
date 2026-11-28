@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/caddymod"
+	"github.com/deutschland-schild/schild/gateway/internal/ingressfile"
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
@@ -45,7 +46,7 @@ func (r *runningIngress) started(ing *caddymod.Ingress, text []byte, then func()
 // force: a start and a reload read it in place of ingress.caddyfile, which
 // schild never writes.
 func SentCaddyfilePath(dataDir string) string {
-	return filepath.Join(dataDir, "ingress", "sent.caddyfile")
+	return ingressfile.SentPath(dataDir)
 }
 
 // SentCaddyfile is the text of SentCaddyfilePath, nil when there is none. A

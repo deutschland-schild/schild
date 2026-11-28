@@ -40,6 +40,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/deutschland-schild/schild/gateway/internal/ingressfile"
 	"io"
 	"log/slog"
 	"net"
@@ -101,6 +102,10 @@ type Options struct {
 	// Listeners runs app.Run with real listeners (embedded Caddy, dashboard,
 	// metrics) on free ports instead of in-process handlers.
 	Listeners bool
+	// SentCaddyfile is a Caddyfile in the data directory before the start,
+	// as `schild ingress load` leaves it (D106); {port} and {backend} as in
+	// Caddyfile.
+	SentCaddyfile string
 	// Dir reuses a directory (restart tests).
 	Dir string
 	// Caddyfile switches to ingress mode (MVP-19): the text is written to
@@ -250,6 +255,16 @@ func (h *Harness) yaml(o Options, dashAddr, metricsAddr string) string {
 		cf := filepath.Join(h.Dir, "Caddyfile")
 		if err := os.WriteFile(cf, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
+		}
+		if o.SentCaddyfile != "" {
+			sent := ingressfile.SentPath(filepath.Join(h.Dir, "data"))
+			text := strings.NewReplacer("{backend}", strings.TrimPrefix(h.Backend.URL, "http://"), "{port}", port).Replace(o.SentCaddyfile)
+			if err := os.MkdirAll(filepath.Dir(sent), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(sent, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
 		}
 		fmt.Fprintf(&b, "listen:\n  dashboard: %q\n  metrics: %q\ningress:\n  caddyfile: %q\n  storage: %q\n", dashAddr, metricsAddr, cf, filepath.Join(h.Dir, "caddy"))
 	} else {

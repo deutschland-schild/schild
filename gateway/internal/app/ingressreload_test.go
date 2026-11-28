@@ -999,3 +999,51 @@ func TestIngressReloadNotAudited(t *testing.T) {
 		t.Fatalf("the new website: %q", s)
 	}
 }
+
+// A start reads the sent Caddyfile, not the file of schild.yaml, and removes
+// what a load that did not end left behind (D106).
+func TestIngressStartWithSentCaddyfile(t *testing.T) {
+	sent := reloadGlobal + block("shop.example") + block("sent.example")
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: reloadGlobal + block("shop.example") + block("file.example"), SentCaddyfile: sent})
+	b := &reloadBench{Harness: h, t: t}
+	if _, s := b.body("sent.example"); s != "app ok" {
+		t.Fatalf("the website of the sent Caddyfile: %q", s)
+	}
+	if id := b.App.Sites.ID("file.example"); id != "" {
+		t.Fatalf("a website of the file is known: %q", id)
+	}
+	// The reload keeps the sent Caddyfile, reload -file goes back.
+	res, err := b.App.ReloadIngress(false)
+	if err != nil || !res.Unchanged || len(res.Warnings) == 0 {
+		t.Fatalf("reload: %+v %v", res, err)
+	}
+	if _, err := b.App.ReloadIngressFile(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, s := b.body("file.example"); s != "app ok" {
+		t.Fatalf("the website of the file after reload -file: %q", s)
+	}
+	if _, err := os.Stat(app.SentCaddyfilePath(b.data())); err == nil {
+		t.Fatal("reload -file kept the sent Caddyfile")
+	}
+}
+
+// A load whose audit entry cannot be written is in force and stored, and
+// the answer has the code not_audited.
+func TestIngressLoadNotAudited(t *testing.T) {
+	b := newReloadBench(t, block("shop.example"))
+	two := b.text(block("shop.example") + block("neu.example"))
+	if err := b.App.Store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	resp := b.App.Control(context.Background(), control.Request{Op: control.OpIngressLoad, Caddyfile: string(two), HostUser: "deploy"})
+	if resp.OK || !resp.Stands || resp.Code != app.IngressNotAudited || resp.Websites != 2 {
+		t.Fatalf("%+v", resp)
+	}
+	if b.sent() != string(two) {
+		t.Fatal("the data directory does not hold the loaded text")
+	}
+	if _, s := b.body("neu.example"); s != "app ok" {
+		t.Fatalf("the new website: %q", s)
+	}
+}

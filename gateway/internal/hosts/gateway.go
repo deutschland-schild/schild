@@ -37,14 +37,16 @@ const LocalID = "local"
 
 // Gateway holds the host state of one schild.
 type Gateway struct {
-	db     *sql.DB
-	cfg    func() *config.Site
-	log    *slog.Logger
-	nowFn  func() time.Time
-	cert   *tls.Certificate
-	pin    string
-	sem    chan struct{}
-	limits *limiter
+	// dataDir: where a Caddyfile sent with schild ingress load is kept.
+	dataDir string
+	db      *sql.DB
+	cfg     func() *config.Site
+	log     *slog.Logger
+	nowFn   func() time.Time
+	cert    *tls.Certificate
+	pin     string
+	sem     chan struct{}
+	limits  *limiter
 	// Agent listener limits (listener.go).
 	lim        Limits
 	bodies     *budget
@@ -95,7 +97,7 @@ func New(ctx context.Context, o Options) (*Gateway, error) {
 	if o.Limits != nil {
 		lim = *o.Limits
 	}
-	g := &Gateway{db: o.DB, cfg: o.Config, log: log.With("part", "hosts"), nowFn: o.Now, sem: make(chan struct{}, lim.VerifyConcurrency), limits: newLimiter(),
+	g := &Gateway{dataDir: o.DataDir, db: o.DB, cfg: o.Config, log: log.With("part", "hosts"), nowFn: o.Now, sem: make(chan struct{}, lim.VerifyConcurrency), limits: newLimiter(),
 		lim: lim, bodies: &budget{max: lim.BodyBudget}, laneBodies: &budget{max: lim.LaneBudget},
 		badFiles: map[string]bool{}, CheckEnv: hostcheck.OSEnv{}}
 	if err := g.SyncConfig(ctx); err != nil {
