@@ -221,7 +221,7 @@ func TestWarmStartAbortedPageDoesNotDoubleCount(t *testing.T) {
 // When the initial warm handover fails, the node serves with
 // cluster_counts_not_taken and clears it once a later pass succeeds.
 func TestWarmFailedClearsOnLaterPass(t *testing.T) {
-	defer app.SetWarmRetry(200 * time.Millisecond)()
+	t.Cleanup(app.SetWarmRetry(200 * time.Millisecond))
 	a, b := pair(t)
 	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.InService() })
 	if err := b.h.Stop(); err != nil {

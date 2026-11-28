@@ -42,7 +42,7 @@ func allSame(st map[string]string) bool {
 // Two nodes in step tell each other the same hashes of what is in force,
 // also after blocks, settings, an allowlist entry and a login changed.
 func TestNodesInStepHaveTheSameStateHashes(t *testing.T) {
-	defer app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second)()
+	t.Cleanup(app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second))
 	a, b := pair(t)
 	ctx := context.Background()
 	a.h.Login()
@@ -75,7 +75,7 @@ func TestNodesInStepHaveTheSameStateHashes(t *testing.T) {
 // A node that holds another value than the group and believes it is in
 // step is found by the hashes, named on the overview and brought back.
 func TestANodeThatDidNotApplyAChangeIsFoundAndRepaired(t *testing.T) {
-	defer app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second)()
+	t.Cleanup(app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second))
 	a, b := pair(t)
 	ctx := context.Background()
 	if err := a.h.App.Store.Put(ctx, "future_repair_v1", []byte(`{"mode":"group"}`)); err != nil {
@@ -110,7 +110,7 @@ func TestANodeThatDidNotApplyAChangeIsFoundAndRepaired(t *testing.T) {
 // nodes repaired several times a minute, taking nothing. A node compared a
 // member's hashes of up to 5 s ago with its own of now).
 func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
-	defer app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second)()
+	t.Cleanup(app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second))
 	nodes := trio(t)
 	for _, g := range nodes {
 		g.h.Login()
@@ -231,7 +231,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 // back through the copy the returning node held, neither on that node nor,
 // by the repair of a difference, on the others.
 func TestNodeAwayLongerThanATombstoneDoesNotBringARemovedEntryBack(t *testing.T) {
-	defer app.SetStateDiffTimes(time.Second, 2*time.Second, 2*time.Second)()
+	t.Cleanup(app.SetStateDiffTimes(time.Second, 2*time.Second, 2*time.Second))
 	a, b := pair(t)
 	ctx := context.Background()
 	const gone, kept = "198.51.100.41", "198.51.100.42"

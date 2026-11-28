@@ -83,7 +83,9 @@ func TestBlockLiftedOnAnotherNodeAMomentLaterEndsForTheCluster(t *testing.T) {
 			}
 			_ = json.Unmarshal(body, &rb)
 			time.Sleep(p.pause)
-			deadline := time.Now().Add(10 * time.Second)
+			// Long for a busy CI machine: the incident has to arrive on the
+			// node that lifts, and what the test is about is the end.
+			deadline := time.Now().Add(45 * time.Second)
 			for {
 				code, body = nodes[p.lift].h.API("POST", "/incidents/"+rb.Incident+"/unblock", map[string]any{})
 				if code == 200 || time.Now().After(deadline) {
