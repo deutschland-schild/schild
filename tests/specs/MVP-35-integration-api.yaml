@@ -42,7 +42,7 @@ listener:
 portal_key:
   - 'created on the host only: schild portal add --website ID [--website ID] | --all-websites --allow CAPABILITY... --expires 365d --label TEXT; stored as a hash, shown once; list, revoke'
   - 'opens sessions and lists its websites; reads nothing else'
-  - 'websites and capabilities of the key are the ceiling of every session; --allow is required, there is no default'
+  - 'websites of the key and the capabilities of the website (per_website) are the ceiling of every session; --allow is required when the key is made, no capability is given without being named'
 session:
   open: 'POST /integration/v0/sessions {website, capabilities[], actor, ttl_s?, addresses?}; answer token and end. A website or capability above the ceiling: 403, nothing is cut silently'
   ttl: '900 s default, 60 to 3600'
@@ -67,9 +67,10 @@ capabilities:                       # each named by the portal, none implied by 
     value: detect to block, a lower threshold, a rule on), <mechanism>:write (also weaker: block to detect or off, a
     rule off). The operator chooses mechanism and level per portal key; there is no default and no "all"
   per_website: >-
-    decided by the maintainer 2026-11-28: rights differ per website. The portal asks for each session only what this
-    customer may do (its plan, its contract); the key is the ceiling for all its websites, and the gateway holds no
-    list of rights per website. A session that asks for more than the key allows gets 403
+    decided by the maintainer 2026-11-28: the rights of a portal key are the default for all its websites, and one
+    website may have rights of its own in place of the default, fewer or more (schild portal website KEY --website ID
+    --allow CAPABILITY... | --default; listed with the key, in the audit log). The gateway enforces the rights of the
+    website on every session; a session that asks for more gets 403. The portal may still ask for less per session
   ceiling: >-
     never by any key: the paranoia level, local rules, updates of a repository, own IPs that skip the WAF, blocks of
     the gateway, body and time limits, anything of another website. A path in websites_locked of schild.yaml (MVP-34)
