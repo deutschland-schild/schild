@@ -71,6 +71,14 @@ capabilities:                       # each named by the portal, none implied by 
     website may have rights of its own in place of the default, fewer or more (schild portal website KEY --website ID
     --allow CAPABILITY... | --default; listed with the key, in the audit log). The gateway enforces the rights of the
     website on every session; a session that asks for more gets 403. The portal may still ask for less per session
+  per_website_agent_api: >-
+    decided by the maintainer 2026-11-28: the rights of one website can also be set through the agent API, so the
+    system of a hoster sets them without a shell on the host. Scope portal:write, opt-in per token as every write
+    scope (D42): GET /portal-keys (label, websites, default rights, websites with rights of their own, expiry; never
+    the key or its hash), PUT /portal-keys/{key}/websites/{website} {capabilities[]}, DELETE of the same path sets
+    the website back to the default. A key itself is made and revoked on the host only. The same checks as the
+    command: a website of the key, nothing of ceiling. Every change is in the audit log with the token name and
+    holds on every node of a group
   ceiling: >-
     never by any key: the paranoia level, local rules, updates of a repository, own IPs that skip the WAF, blocks of
     the gateway, body and time limits, anything of another website. A path in websites_locked of schild.yaml (MVP-34)
