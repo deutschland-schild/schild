@@ -937,16 +937,17 @@ Two findings before the release. First: the session cookie was `Secure` for ever
 - **One entry per field.** An exception holds at most 16 rules, so a field left out for more rules arrives as several exceptions that differ in their rules only (found in the live test: 91 rules in six parts). The dashboard shows exceptions with the same website, page, field and repository as one entry: the rules together, folded by what they look for above 16, the first reason with the others behind it, one remove button that removes every part. The tab and the overview count entries. The API is unchanged; naming whole rule families in one exception is open.
 - **Not included.** No exception for own rules (409 `not_supported`, as in the agent API): they are changed in their file. No editing: remove and set again (amended by D86: single rules can be taken out).
 
-## D110 Website scope: a website value over the gateway value, website records as version 2 (DRAFT / ENTWURF, 2026-11-28; MVP-34, not built, not approved)
+## D110 Website scope: a website value over the gateway value, website records as version 2 (DRAFT / ENTWURF, 2026-11-28; MVP-34, not built)
 
-Contract: [website-scope.md](website-scope.md). Follows D107 (no tenants; own IPs and blocks need a website scope before the integration API). Order set by the maintainer on 2026-11-28: MVP-34 before MVP-35, each with its contract first. Every point below is the contracts agent's, for the maintainer to confirm; section 15 of the contract lists the questions.
+Contract: [website-scope.md](website-scope.md). Follows D107 (no tenants; own IPs and blocks need a website scope before the integration API). Order set by the maintainer on 2026-11-28: MVP-34 before MVP-35, each with its contract first. The points below are the contracts agent's; the maintainer decided the nine open ones on 2026-11-28 (section 15 of the contract).
 
 - **One WAF instance.** The state of a repository and the blocking threshold are applied after the evaluation, so they can differ per website. The paranoia level selects the rules that are loaded and stays with the gateway.
 - **A website value lies over the gateway value** and inherits while it is not set. The key is the website id that `contract/websites` derives.
 - **An own IP of a website never skips the WAF** (`no_block` only) and passes `own_networks` of its website only. A manual block of the operator comes before it.
 - **`behaviour.block_scope` stays `gateway` by default** (D107). With `website`, counters and automatic blocks are keyed by website and client, and a client blocked on several websites at once is blocked on the gateway.
 - **Records with a website are version 2.** A node of an older build keeps them unread (D109, check 1) and never reads a website block as a gateway block. The group writes them only when every member reads them.
-- **What belongs to a website that is gone is out of force and kept**, not deleted: a typing error in the Caddyfile destroys no setting.
+- **What belongs to a website that is gone is out of force, kept 30 days and then deleted**: a typing error in the Caddyfile destroys no setting, and no address stays stored without an end.
+- **The fair share is measured before it is enforced.** The first build reports what the share of a half would have refused.
 - **Nothing enters a published schema, the OpenAPI documents or the vectors before the build** (as D108).
 
 ## D109 A block of the group is one record under its incident number, and a lift is a record of its own (2026-11-26, initiator)

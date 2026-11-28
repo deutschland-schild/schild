@@ -1,6 +1,6 @@
 # Website scope (D110, MVP-34)
 
-Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Draft, not built, not approved.** Written by the contracts agent for the maintainer to confirm; the lines that begin with "Proposal" and the questions of section 15 are open. No schema, vector, Go code or OpenAPI entry exists for this text yet (section 14). The whole plan is [MVP-34](../tests/specs/MVP-34-website-scope.yaml).
+Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Draft, not built.** Written by the contracts agent. The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. No schema, vector, Go code or OpenAPI entry exists for this text yet (section 14). The whole plan is [MVP-34](../tests/specs/MVP-34-website-scope.yaml).
 
 **A setting, entry or block of one website never changes a decision on another website.** A gateway on which no website has a setting of its own decides as it does today.
 
@@ -29,7 +29,7 @@ Every property of `config-schild` carries `x-scope`: `gateway` or `website`. A p
 | Own IPs | an item of `allowlist` with `website` (section 5) |
 | Block page | `block_page.contact_url` (new) |
 
-Everything else has scope `gateway`. That includes: listeners, TLS, `ingress.*`, `upstream.*`, `rules.crs.paranoia_level`, `rules.crs.livewire_exception`, the updates of `rules.crowdsec`, `rules.local.dir`, `behaviour.distributed`, `behaviour.block_scope` and `behaviour.escalate_websites` (section 7), `waf.*`, `retention.*`, `audit.*`, `geo.*`, `host_check.*`, `cluster.*`, `agent_api.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
+Everything else has scope `gateway`. That includes: listeners, TLS, `ingress.*`, `upstream.*`, `rules.crs.paranoia_level`, `rules.crs.livewire_exception`, the updates of `rules.crowdsec`, `rules.local.dir`, `behaviour.distributed`, `behaviour.block_scope`, `behaviour.escalate_websites` and `behaviour.client_websites` (section 7), `waf.*`, `retention.*`, `audit.*`, `geo.*`, `host_check.*`, `cluster.*`, `agent_api.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
 
 What is per website today stays as it is and gets no second form: access protection, maintenance, browser verification, crawler policy, rule exceptions.
 
@@ -41,7 +41,7 @@ What is per website today stays as it is and gets no second form: access protect
 - **At runtime.** What the dashboard or an API sets is an entry of the thing `website_settings_v1` in the key-value store (class `settings` of the group). The key of an entry is the website id and the path.
 - **Which value holds**, first match: the website value set at runtime, the website value of the file, the gateway value set at runtime, the gateway value of the file, the default. A website without a value inherits. Taking the website value away ("wie Gateway") is one call.
 - **Lock.** `websites_locked` in `schild.yaml` lists paths of scope `website`. A locked path takes no website value at runtime, from no caller; the call is refused with 409 and the code `locked`, and the reading call says `locked: true`. A website value in the file is not touched by a lock: the file is the operator's.
-- **Bounds.** At most 64 website values set at runtime per website. Proposal for the gateway: 20 000 in all; the number comes from the measurement with 500 websites.
+- **Bounds.** At most 64 website values set at runtime per website. For the gateway: 20 000 in all (not measured; the number comes from the measurement with 500 websites).
 
 ## 4. Detect only and the rules of a website
 
@@ -49,7 +49,7 @@ What is per website today stays as it is and gets no second form: access protect
 - **State of a repository.** The gateway applies the state after the evaluation (`applyRules`), so one evaluation serves every website. Per website: `off`, `detect`, `block`.
 - **Blocking threshold.** The gateway compares the anomaly score of the evaluation with the threshold of the website. Assumption of this draft, to be confirmed by the builder: the score is at hand after the evaluation for every request, as it is for the request list.
 - **A single rule off for a website** is rendered like a rule exception without a path on the hosts of the website (section 9). The rule is not evaluated there, so it adds nothing to the score. It counts in the cap of the website's exceptions.
-- **A website may weaken the gateway value** (block to detect, a rule off) when the operator sets it: in the file, in the dashboard, with the CLI. Proposal: a session of the integration API (MVP-35) may not in its first version; it may make a value stricter and may set exceptions from an event.
+- **A website may weaken the gateway value** (block to detect, a rule off) when the operator sets it: in the file, in the dashboard, with the CLI. A session of the integration API (MVP-35) may not in its first version; it may make a value stricter and may set exceptions from an event.
 
 ## 5. Own IPs
 
@@ -95,21 +95,21 @@ With `website`:
 - **Unblock** ends the block of its incident. "Freigeben" of an address on a website ends the blocks of that client on that website. "Freigeben" by the operator without a website ends all, as today.
 - **Released senders** (`ip_exceptions`) have an optional `website`. A release with one holds on that website; a release of the operator without one holds everywhere.
 - **Firewall and edge** get blocks of scope `gateway` only. A client key that shares an address with an own IP of any website stays out of them, as for the allowlist today (D42), and is blocked in the gateway instead.
-- **Bounded memory.** The tables keep their capacity (`CapacityClients`, `CapacityBuckets`, `CapacityBlocks`). Eviction never lifts a kept block. Proposal: one client holds counters on at most 8 websites; what it sends to further websites is counted under one key of the gateway, so one sender cannot fill the table through 500 host names.
+- **Bounded memory.** The tables keep their capacity (`CapacityClients`, `CapacityBuckets`, `CapacityBlocks`). Eviction never lifts a kept block. One client holds counters on at most `behaviour.client_websites` websites (default 8, not measured); what it sends to further websites is counted under one key of the gateway, so one sender cannot fill the table through 500 host names.
 
 With `gateway` nothing of this section applies, and every existing vector stays unchanged.
 
 ## 8. Fair share
 
-- **Waiting requests, body reads and WAF slots.** While requests of other websites wait, one website holds at most a share of each. Proposal: half. A website that is alone may use all. The totals stay settings of the gateway.
-- **Event store and request ring.** What one attacked website writes does not push out the newest rows of the others. Proposal: a floor per website that has rows, of the cap divided by twice the number of such websites; measured with 100 websites.
+- **Waiting requests, body reads and WAF slots.** While requests of other websites wait, one website holds at most a share of each: half (not measured). A website that is alone may use all. The first build counts and reports what each website holds and what the share would have refused; it refuses nothing. The share is enforced after the measurement. The totals stay settings of the gateway.
+- **Event store and request ring.** What one attacked website writes does not push out the newest rows of the others. A floor per website that has rows, of the cap divided by twice the number of such websites; measured with 100 websites.
 
 ## 9. A website that changes
 
 - **Rule exceptions.** An exception is rendered with the hosts its website has now, at every load of the configuration. It no longer keeps the hosts of the moment it was set.
-- **Gone.** When no website has an id, everything stored under that id is out of force at that load: settings, own IPs, released senders, rule exceptions, rules off, rate limits. Automatic blocks of that website end; they write no lift. Nothing is deleted: the dashboard lists what is out of force, to remove it or to move it to another website. So a typing error in the Caddyfile destroys no setting.
+- **Gone.** When no website has an id, everything stored under that id is out of force at that load: settings, own IPs, released senders, rule exceptions, rules off, rate limits. Automatic blocks of that website end; they write no lift. It is kept 30 days and then deleted. In that time the dashboard lists what is out of force and the day it is deleted, to remove it earlier or to move it to another website; a website that comes back under its id within the 30 days has everything again, except the blocks. So a typing error in the Caddyfile destroys no setting, and no address stays stored for a website that is gone.
 - **A host moves from A to B.** From that load on, the host has the settings of B. Nothing of A holds on it.
-- **Caps of exceptions.** 50 per website. Proposal for the gateway: 2 000 in place of 256 today; the number comes from the measurement of the cost per request.
+- **Caps of exceptions.** 50 per website. For the gateway: 2 000 in place of 256 today (not measured); the number comes from the measurement of the cost per request.
 
 ## 10. Rate limits
 
@@ -122,7 +122,7 @@ With `gateway` nothing of this section applies, and every existing vector stays 
 
 - Search and export of an address may name a website. The export of one website holds only rows of that website: events, incidents, blocks, own IPs and releases with that website. Rows without a website are not in it.
 - Erasure of an address without a website stays as it is and reaches every website.
-- Proposal: no erasure for one website in the first version. A partly erased address is hard to explain, and the operator answers a request for erasure for the whole gateway.
+- No erasure for one website in the first version. A partly erased address is hard to explain, and the operator answers a request for erasure for the whole gateway.
 
 ## 12. Group
 
@@ -140,21 +140,21 @@ Every change of this contract writes an entry ([audit.md](audit.md)) with `websi
 
 Nothing of this is in a published contract before the build serves it (as for the audit log, D108).
 
-- `config-schild`: `x-scope` on every property; `websites`, `websites_locked`, `detect_only`, `block_page.contact_url`, `behaviour.block_scope`, `behaviour.escalate_websites`; `allowlist[].website`; the meaning of `rate_limits[].site`.
+- `config-schild`: `x-scope` on every property; `websites`, `websites_locked`, `detect_only`, `block_page.contact_url`, `behaviour.block_scope`, `behaviour.escalate_websites`, `behaviour.client_websites`; `allowlist[].website`; the meaning of `rate_limits[].site`.
 - `events`: scope and website of a block; scope of `allowlisted`.
 - `cluster-record`: version 2 of `incident_blocks`, `allowlist`, `ip_exceptions`, `rule_decisions`; the thing `website_settings_v1`.
 - Client dashboard API and agent API: `website` on own IPs, releases, blocks and incidents; reading and setting a website value with `inherited` and `locked`; the list of what is out of force (section 9).
 - Vectors: a new set `website-scope` with the decision of section 6 and the value of section 3 as pure functions (Go and Python); `config-schild`, `events`, `cluster-record` gain cases. No existing vector changes.
 - Go: `contract/websites` gains the scope functions.
 
-## 15. For the maintainer to decide
+## 15. Decided by the maintainer (2026-11-28)
 
-1. **Section 3, file and runtime.** Are website values allowed in `schild.yaml` (`websites.<id>`) next to the dashboard, with the runtime value first? The alternative is the dashboard and the APIs only.
-2. **Section 3, lock.** Is a lock a list in `schild.yaml` only, or does the dashboard set locks too?
-3. **Section 4, weakening.** May a session of the integration API never weaken a gateway value in its first version?
-4. **Section 5, manual block before the website entry.** A website cannot let through a client that the operator blocked by hand. Correct?
-5. **Section 7, numbers.** `escalate_websites` 3, and 8 websites with counters per client. Both are guesses until scanner traffic over many websites was replayed.
-6. **Section 8, numbers.** The share of a half and the floor of the stores.
-7. **Section 9, gone.** Out of force and kept, in place of deleted. Kept without an end, or deleted after a time?
-8. **Section 11.** No erasure per website in the first version?
-9. **Section 12.** `block_scope: website` runs as `gateway` until every member is updated, in place of refusing to start.
+1. **File and runtime (section 3).** Website values may stand in `schild.yaml` (`websites.<id>`) and be set at runtime; the runtime value comes first, as for gateway values.
+2. **Lock (section 3).** A lock is set in `schild.yaml` only.
+3. **Weakening (section 4).** A session of the integration API never weakens a gateway value in its first version.
+4. **Manual block (sections 5, 6).** A manual block comes before an own IP of a website.
+5. **Escalation (section 7).** 3 websites, and counters on 8 websites per client, as start values. Both are settings and not measured.
+6. **Fair share (section 8).** Half as the start value. The first build measures and reports only; the share is enforced after a measurement.
+7. **Gone (section 9).** Out of force, kept 30 days, then deleted.
+8. **Erasure (section 11).** For the whole gateway only in the first version.
+9. **Mixed versions (section 12).** `block_scope: website` runs as `gateway` until every member is updated; no node refuses to start.
