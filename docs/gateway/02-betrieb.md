@@ -81,6 +81,7 @@ Das solltest du wissen:
 - `schild ingress reload -force` lädt auch ein unverändertes Caddyfile. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, die das Caddyfile nennt.
 - Die Browser-Prüfung und die Crawler-Regeln einer Website hängen an ihrem Namen. Der Name ist der erste Host ihres Blocks. Stellst du einen anderen Host nach vorne, gelten beide für keine Website mehr. Der Befehl warnt dann und lädt trotzdem. Ein Neustart verhält sich genauso.
 - Schild liest bei einem Reload nur das Caddyfile neu, nicht `schild.yaml`.
+- Lädt ein Reload ein anderes Caddyfile, steht das im [Protokoll](#protokoll-wer-was-geändert-hat): wer den Befehl aufgerufen hat und wann. Der Text des Caddyfiles steht nicht im Eintrag.
 - Bindest du das Caddyfile als einzelne Datei in einen Container ein, sieht der Container manche Änderung nicht. Viele Editoren schreiben eine neue Datei und benennen sie um. Binde deshalb den Ordner ein, wenn du ohne Neustart ändern willst.
 - Schild führt für 32 Websites eigene Zahlen. Eine entfernte Website behält ihren Platz bis zum nächsten Start. Sind alle Plätze vergeben, zählt eine neue Website bis dahin unter „Weitere Websites“.
 

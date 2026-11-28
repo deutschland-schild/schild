@@ -22,7 +22,7 @@ func TestIngressReloadRunningGateway(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var out bytes.Buffer
-	if err := reloadIngress(ctx, data, false, &out); err == nil || !strings.Contains(err.Error(), "does not answer") {
+	if err := reloadIngress(ctx, data, "deploy", false, &out); err == nil || !strings.Contains(err.Error(), "does not answer") {
 		t.Fatalf("without a control path: %v", err)
 	}
 	srv, err := h.App.ServeControl(ctx, data)
@@ -30,7 +30,7 @@ func TestIngressReloadRunningGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer srv.Close()
-	if err := reloadIngress(ctx, data, false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile unchanged: 1 websites") {
+	if err := reloadIngress(ctx, data, "deploy", false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile unchanged: 1 websites") {
 		t.Fatalf("%v %s", err, out.String())
 	}
 	out.Reset()
@@ -43,13 +43,13 @@ func TestIngressReloadRunningGateway(t *testing.T) {
 	if err := os.WriteFile(f, []byte(string(text)+neu[strings.Index(neu, "http://"):]), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := reloadIngress(ctx, data, false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile reloaded: 2 websites") {
+	if err := reloadIngress(ctx, data, "deploy", false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile reloaded: 2 websites") {
 		t.Fatalf("%v %s", err, out.String())
 	}
 	if err := os.WriteFile(f, []byte(strings.ReplaceAll(string(text), "\tschild\n", "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := reloadIngress(ctx, data, false, &out); err == nil || !strings.Contains(err.Error(), "the running Caddyfile stays") || !strings.Contains(err.Error(), "without schild") {
+	if err := reloadIngress(ctx, data, "deploy", false, &out); err == nil || !strings.Contains(err.Error(), "the running Caddyfile stays") || !strings.Contains(err.Error(), "without schild") {
 		t.Fatalf("refused: %v", err)
 	}
 }

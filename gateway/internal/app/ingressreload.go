@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -42,6 +43,8 @@ type IngressReload struct {
 	Unchanged bool
 	Websites  int
 	Warnings  []string
+	// Text is the Caddyfile that was read, for the audit log.
+	Text []byte
 }
 
 // ReloadIngress reads the Caddyfile again and puts it in force without a
@@ -113,6 +116,9 @@ func (a *App) reloadIngress(force bool) (IngressReload, error) {
 	if again, err := a.PrepareIngress(); err != nil || !bytes.Equal(again.JSON, ing.JSON) {
 		return res, errors.New("the Caddyfile changed while it was read, run the reload again")
 	}
+	// The text the audit log takes its digest from. A read that fails leaves
+	// the entry out, as at a start.
+	res.Text, _ = os.ReadFile(cfg.Ingress.Caddyfile)
 	// No lock is set between the check and the load.
 	a.accessMu.Lock()
 	defer a.accessMu.Unlock()

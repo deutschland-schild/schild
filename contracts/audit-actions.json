@@ -28,7 +28,7 @@
     { "action": "agent_api.set", "class": "change", "subject": "setting", "website": "none", "operations": ["dashboard:setAgentAPI"], "fields": ["/enabled", "/source"] },
     { "action": "host_finding.accept", "class": "change", "subject": "host_finding", "website": "none", "operations": ["dashboard:acceptHostFinding"], "fields": ["/host", "/finding", "/object"] },
     { "action": "host_finding.reopen", "class": "change", "subject": "host_finding", "website": "none", "operations": ["dashboard:reopenHostFinding"], "fields": ["/host", "/finding", "/object"] },
-    { "action": "config.apply", "class": "change", "subject": "config", "website": "none", "operations": ["config:schild_yaml", "config:caddyfile"], "fields": ["/digest"] },
+    { "action": "config.apply", "class": "change", "subject": "config", "website": "none", "operations": ["config:schild_yaml", "config:caddyfile", "cli:ingress reload"], "fields": ["/digest"] },
     { "action": "cluster.join", "class": "change", "subject": "node", "website": "none", "operations": ["system:cluster"], "fields": ["/name", "/version"] },
     { "action": "cluster.remove", "class": "change", "subject": "node", "website": "none", "operations": ["cli:cluster remove"], "fields": ["/name"] },
     { "action": "cluster.drain", "class": "change", "subject": "node", "website": "none", "operations": ["cli:cluster drain"], "fields": [] },

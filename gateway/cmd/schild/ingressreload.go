@@ -49,12 +49,13 @@ func cmdIngressReload(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	return reloadIngress(ctx, app.DataDir(cfg, *data), *force, os.Stdout)
+	return reloadIngress(ctx, app.DataDir(cfg, *data), hostAccount(os.Getenv, currentUser), *force, os.Stdout)
 }
 
-// reloadIngress asks the running gateway of the data directory dir.
-func reloadIngress(ctx context.Context, dir string, force bool, w io.Writer) error {
-	resp, err := control.Call(ctx, dir, control.Request{Op: control.OpIngressReload, Force: force})
+// reloadIngress asks the running gateway of the data directory dir. The
+// gateway writes the audit entry with account as the actor.
+func reloadIngress(ctx context.Context, dir, account string, force bool, w io.Writer) error {
+	resp, err := control.Call(ctx, dir, control.Request{Op: control.OpIngressReload, Force: force, HostUser: account})
 	switch {
 	case errors.Is(err, control.ErrUnavailable):
 		return errors.New("ingress reload: schild does not answer on its control path; nothing was changed, a stopped gateway reads its Caddyfile at its next start")
@@ -65,6 +66,8 @@ func reloadIngress(ctx context.Context, dir string, force bool, w io.Writer) err
 		fmt.Fprintf(w, "  warning   %s\n", m)
 	}
 	switch {
+	case resp.Stands:
+		return fmt.Errorf("ingress reload: the Caddyfile is reloaded and in force (%d websites), but the change is not in the audit log: %s", resp.Websites, resp.Error)
 	case !resp.OK:
 		return fmt.Errorf("ingress reload: refused, the running Caddyfile stays: %s", resp.Error)
 	case resp.Unchanged:
