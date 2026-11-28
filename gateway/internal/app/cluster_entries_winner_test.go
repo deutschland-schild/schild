@@ -108,7 +108,9 @@ func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
 					return fmt.Sprintf("%s.%s: records %q and %q", key, name, ra, rb)
 				}
 				if want := strings.Trim(ra, `"`); va[name] != want || vb[name] != want {
-					return fmt.Sprintf("%s.%s: the record says %s, web-1 holds %s, web-2 holds %s", key, name, want, va[name], vb[name])
+					entry := `o["` + name + `"]`
+					return fmt.Sprintf("%s.%s: the record says %s, web-1 holds %s, web-2 holds %s\nweb-1: %s\nweb-2: %s", key, name, want, va[name], vb[name],
+						a.h.App.SharedEntryState(key, entry), b.h.App.SharedEntryState(key, entry))
 				}
 			}
 		}
