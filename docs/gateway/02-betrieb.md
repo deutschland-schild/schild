@@ -141,7 +141,7 @@ Zwei Schalter sind für Programme gedacht. `schild ingress reload` kennt beide a
 | --- | --- |
 | `result` | `loaded`, `unchanged`, `accepted` (bei `-check`), `refused` oder `failed` |
 | `websites` | Zahl der Websites im geprüften Caddyfile |
-| `sha256` | SHA-256 des Caddyfiles, das nach dem Aufruf gilt. Im Cluster vergleichst du den Wert über alle Server. Dateien, die das Caddyfile mit `import` einbindet, zählen nicht mit. Der Wert ist leer, wenn der Befehl Schild nicht gefragt hat oder keine Antwort kam |
+| `sha256` | SHA-256 des Caddyfiles, das nach dem Aufruf gilt. Im Cluster vergleichst du den Wert über alle Server. Dateien, die das Caddyfile mit `import` einbindet, zählen nicht mit. Der Wert ist leer, wenn der Befehl Schild nicht gefragt hat, keine Antwort kam oder Schild gerade startet |
 | `warnings` | Warnungen als Liste von Texten |
 | `error` | `null` oder ein Objekt mit `code` und `message` |
 
@@ -165,7 +165,7 @@ Bei diesen Codes ist `result` gleich `refused`, und nichts wurde geändert. Bei 
 | `usage`, `no_config`, `no_file` | der Aufruf war falsch, oder `schild.yaml` oder die Datei ließ sich nicht lesen. Nichts wurde geändert |
 | `unavailable` | kein laufendes Schild antwortet. Nichts wurde geändert |
 | `no_access` | der Kontrollpfad gehört einem anderen Benutzer. Nichts wurde geändert. Führe den Befehl als Benutzer von Schild oder als root aus |
-| `not_stored` | das Caddyfile läuft, aber Schild konnte es nicht ablegen. Ein Start liest das Caddyfile von vorher. Sende es noch einmal |
+| `not_stored` | das Caddyfile läuft, aber Schild konnte das nicht sicher ablegen. Ein Start liest vielleicht das Caddyfile von vorher. Rufe den Befehl noch einmal auf |
 | `not_audited` | das Caddyfile läuft und ist abgelegt, aber der Eintrag im Protokoll fehlt |
 | `unknown_outcome` | die Antwort ging verloren. Das Log von Schild nennt das Ergebnis |
 

@@ -260,7 +260,8 @@ func (a *App) swapIngress(body []byte, from int, force, check bool, audit *ingre
 	a.ingress.mu.Lock()
 	defer a.ingress.mu.Unlock()
 	if a.ingress.json == nil || a.Draining() {
-		return IngressReload{}, refused(IngressBusy, errors.New("this gateway is starting or stopping"))
+		// A gateway that stops still runs its Caddyfile.
+		return IngressReload{SHA256: a.ingress.sha}, refused(IngressBusy, errors.New("this gateway is starting or stopping"))
 	}
 	if from == fromText {
 		if err := sendable(body); err != nil {
@@ -409,7 +410,7 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 		}
 	}
 	notStored := func(err error) error {
-		return refused(IngressNotStored, fmt.Errorf("the Caddyfile runs, and schild could not store that in its data directory: %w. A start reads the Caddyfile that was in force before. Run the command again", err))
+		return refused(IngressNotStored, fmt.Errorf("the Caddyfile runs, and schild could not store that in its data directory: %w. A start may read the Caddyfile that was in force before. Run the command again", err))
 	}
 	if !force && bytes.Equal(ing.JSON, a.ingress.json) {
 		res.Unchanged = true
@@ -438,8 +439,14 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 // its name.
 func stageSent(dataDir string, text []byte) (string, error) {
 	dir := filepath.Dir(SentCaddyfilePath(dataDir))
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return "", err
+		}
+		// The new directory lasts over a power loss.
+		if err := syncDir(dataDir); err != nil {
+			return "", err
+		}
 	}
 	tmp, err := os.CreateTemp(dir, ".sent-*")
 	if err != nil {
@@ -485,9 +492,12 @@ func syncDir(dir string) error {
 // removeStaged removes what a load that did not end left next to
 // SentCaddyfilePath, at a start.
 func removeStaged(dataDir string) {
-	left, _ := filepath.Glob(filepath.Join(filepath.Dir(SentCaddyfilePath(dataDir)), ".sent-*"))
+	dir := filepath.Dir(SentCaddyfilePath(dataDir))
+	left, _ := os.ReadDir(dir)
 	for _, f := range left {
-		_ = os.Remove(f)
+		if strings.HasPrefix(f.Name(), ".sent-") && f.Type().IsRegular() {
+			_ = os.Remove(filepath.Join(dir, f.Name()))
+		}
 	}
 }
 

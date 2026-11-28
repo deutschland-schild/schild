@@ -995,6 +995,24 @@ func IngressFor(cfg *config.Site, dataDir string) (*caddymod.Ingress, error) {
 	return ingressFor(cfg, dataDir, sent)
 }
 
+// IngressForCommand is IngressFor for a command that only checks (schild
+// ingress validate, schild preflight). The user of such a command may have
+// no access to the data directory. Then it checks the file of cfg, and note
+// says that it could not look for a sent Caddyfile. The gateway itself
+// never does that: it uses IngressFor.
+func IngressForCommand(cfg *config.Site, dataDir string) (ing *caddymod.Ingress, note string, err error) {
+	sent, err := SentCaddyfile(dataDir)
+	if errors.Is(err, os.ErrPermission) {
+		note = "no access to the data directory " + dataDir + ", so this checks " + cfg.Ingress.Caddyfile + ". If a Caddyfile was sent with schild ingress load, that one is in force and is not checked here: run the command as the user of schild or as root"
+		sent, err = nil, nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	ing, err = ingressFor(cfg, dataDir, sent)
+	return ing, note, err
+}
+
 // ingressFor is IngressFor with body in place of the file's text (nil: the
 // file).
 func ingressFor(cfg *config.Site, dataDir string, body []byte) (*caddymod.Ingress, error) {

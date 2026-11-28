@@ -9,6 +9,8 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -56,7 +58,7 @@ func cmdIngressReload(args []string) error {
 	asJSON := fs.Bool("json", false, "print one JSON object in place of the text")
 	parseIngressFlags(fs, args)
 	if fs.NArg() != 0 {
-		return ingressUsage(fs, *asJSON, "reload takes no argument: "+fs.Arg(0))
+		return ingressUsage(fs, args, "reload takes no argument: "+fs.Arg(0))
 	}
 	cfg, _, err := app.LoadConfig(*cfgPath)
 	if err != nil {
@@ -68,33 +70,54 @@ func cmdIngressReload(args []string) error {
 }
 
 // parseIngressFlags parses args as flag.ExitOnError does: -h prints the
-// usage and ends with 0, a flag error ends with 2. With -json among the
-// arguments a flag error prints the object first, so that a program always
-// reads one.
+// usage and ends with 0, a flag error ends with 2.
 func parseIngressFlags(fs *flag.FlagSet, args []string) {
-	err := fs.Parse(args)
-	switch {
-	case err == nil:
-		return
-	case errors.Is(err, flag.ErrHelp):
-		os.Exit(0)
+	if code, done := ingressFlagError(fs.Parse(args), args, os.Stdout); done {
+		os.Exit(code)
 	}
-	for _, a := range args {
-		if a == "--" {
-			break
-		}
-		if a == "-json" || a == "--json" || a == "-json=true" || a == "--json=true" {
-			printIngressJSON(os.Stdout, ingressAnswer{Result: "failed", Error: &ingressProblem{Code: "usage", Message: err.Error() + "; nothing was changed"}})
-			break
-		}
-	}
-	os.Exit(2)
 }
 
-// ingressUsage ends the command with exit code 2. With -json it prints the
-// object first, so that a program always reads one.
-func ingressUsage(fs *flag.FlagSet, asJSON bool, msg string) error {
-	if asJSON {
+// ingressFlagError is what a result of flag.Parse means: the exit code, and
+// whether the command ends. A flag error prints the object of -json first
+// when the arguments ask for it, so that a program always reads one.
+func ingressFlagError(err error, args []string, w io.Writer) (code int, done bool) {
+	switch {
+	case err == nil:
+		return 0, false
+	case errors.Is(err, flag.ErrHelp):
+		return 0, true
+	}
+	if wantsJSON(args) {
+		printIngressJSON(w, ingressAnswer{Result: "failed", Error: &ingressProblem{Code: "usage", Message: err.Error() + "; nothing was changed"}})
+	}
+	return 2, true
+}
+
+// wantsJSON reports whether args ask for -json, wherever it stands and
+// whatever else is wrong with them: -json after FILE, next to an unknown
+// flag, with a value that is no boolean. Only a value that reads as false
+// says no.
+func wantsJSON(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			return false
+		}
+		name, value, has := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(a, "-"), "-"), "=")
+		if !strings.HasPrefix(a, "-") || name != "json" {
+			continue
+		}
+		if on, err := strconv.ParseBool(value); has && err == nil && !on {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// ingressUsage ends the command with exit code 2. When the arguments ask
+// for -json it prints the object first, so that a program always reads one.
+func ingressUsage(fs *flag.FlagSet, args []string, msg string) error {
+	if wantsJSON(args) {
 		printIngressJSON(os.Stdout, ingressAnswer{Result: "failed", Error: &ingressProblem{Code: "usage", Message: msg + "; nothing was changed"}})
 	}
 	fmt.Fprintln(fs.Output(), msg)
@@ -179,7 +202,7 @@ func cmdIngressLoad(args []string) error {
 	parseIngressFlags(fs, args)
 	if fs.NArg() != 1 {
 		// Flags after FILE are arguments for the flag package.
-		return ingressUsage(fs, *asJSON, "load takes one argument, FILE or -, after the flags")
+		return ingressUsage(fs, args, "load takes one argument, FILE or -, after the flags")
 	}
 	var in io.Reader = os.Stdin
 	if name := fs.Arg(0); name != "-" {
@@ -247,6 +270,11 @@ func printIngressJSON(w io.Writer, a ingressAnswer) {
 }
 
 func callIngress(ctx context.Context, dir, cmd string, req control.Request, asJSON bool, w io.Writer) error {
+	if req.Check {
+		// An operation of its own: a gateway that does not know -check must
+		// not take it for a reload.
+		req.Op += "_check"
+	}
 	resp, err := control.Call(ctx, dir, req)
 	if err != nil {
 		code, msg := "unknown_outcome", fmt.Sprintf("%v (it may or may not have happened; the log of the gateway says so)", err)

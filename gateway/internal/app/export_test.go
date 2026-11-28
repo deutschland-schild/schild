@@ -273,3 +273,6 @@ func (a *App) BeforeSharedWrite(f func(thing string)) {
 	defer a.sharedMu.Unlock()
 	a.sharedBeforeWrite = f
 }
+
+// RemoveStaged is removeStaged (tests).
+func RemoveStaged(dataDir string) { removeStaged(dataDir) }

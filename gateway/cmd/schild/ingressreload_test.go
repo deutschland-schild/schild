@@ -9,6 +9,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flag"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -197,5 +199,68 @@ func TestIngressLoadJSON(t *testing.T) {
 	}
 	if err := ingressNotSent("load", true, &out, "no_file", os.ErrNotExist); err == nil || !strings.Contains(out.String(), `"code":"no_file"`) {
 		t.Fatalf("an error of the command: %s", out.String())
+	}
+}
+
+// With -json among the arguments a usage error prints one object, wherever
+// the flag stands and whatever else is wrong (D106).
+func TestIngressFlagErrors(t *testing.T) {
+	for args, want := range map[string]bool{
+		"-json -bogus x":      true,
+		"-bogus -json x":      true,
+		"x -json":             true,
+		"-json=1 -bogus x":    true,
+		"-json=TRUE -bogus x": true,
+		"--json -bogus x":     true,
+		"-json=maybe x":       true,
+		"-json=false -bogus":  false,
+		"-bogus x":            false,
+		"-- -json":            false,
+		"-data -json":         true,
+	} {
+		if got := wantsJSON(strings.Fields(args)); got != want {
+			t.Errorf("wantsJSON(%q) = %v, want %v", args, got, want)
+		}
+	}
+	var out bytes.Buffer
+	code, done := ingressFlagError(errors.New("flag provided but not defined: -bogus"), []string{"-json", "-bogus", "x"}, &out)
+	var a ingressAnswer
+	if code != 2 || !done || strings.Count(out.String(), "\n") != 1 || json.Unmarshal(out.Bytes(), &a) != nil || a.Result != "failed" || a.Error == nil || a.Error.Code != "usage" {
+		t.Fatalf("%d %v %q", code, done, out.String())
+	}
+	out.Reset()
+	if code, done := ingressFlagError(errors.New("bad"), []string{"-bogus"}, &out); code != 2 || !done || out.Len() != 0 {
+		t.Fatalf("without -json: %d %v %q", code, done, out.String())
+	}
+	if code, done := ingressFlagError(flag.ErrHelp, []string{"-json", "-h"}, &out); code != 0 || !done || out.Len() != 0 {
+		t.Fatalf("-h: %d %v %q", code, done, out.String())
+	}
+	if code, done := ingressFlagError(nil, []string{"-json"}, &out); code != 0 || done {
+		t.Fatalf("no error: %d %v", code, done)
+	}
+}
+
+// -check is an operation of its own: a gateway that does not know it
+// answers that, and does not take it for a reload.
+func TestIngressCheckIsNoReloadForAnOldGateway(t *testing.T) {
+	data := shortDir(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var ops []string
+	srv, err := control.Listen(ctx, data, func(_ context.Context, req control.Request) control.Response {
+		ops = append(ops, req.Op)
+		if req.Op == control.OpIngressReload {
+			return control.Response{OK: true, Websites: 1}
+		}
+		return control.Response{Error: "unknown operation"}
+	}, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	var out bytes.Buffer
+	err = callIngress(ctx, data, "reload", control.Request{Op: control.OpIngressReload, Check: true}, true, &out)
+	if err == nil || !strings.Contains(out.String(), `"code":"unsupported"`) || len(ops) != 1 || ops[0] != control.OpIngressReloadCheck {
+		t.Fatalf("%v %q %v", err, out.String(), ops)
 	}
 }

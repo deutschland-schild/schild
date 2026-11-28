@@ -524,7 +524,9 @@ func cmdStatus(args []string) error {
 		fmt.Printf("warning:         %s\n", w)
 	}
 	if cfg.CaddyIngress() {
-		if _, err := os.Stat(app.SentCaddyfilePath(dir)); err == nil {
+		if _, err := os.Stat(app.SentCaddyfilePath(dir)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			fmt.Printf("ingress:         Caddyfile %s, or one sent with schild ingress load: the data directory cannot be read (%v)\n", cfg.Ingress.Caddyfile, err)
+		} else if err == nil {
 			fmt.Printf("ingress:         Caddyfile sent with schild ingress load (%s); %s is not read\n", app.SentCaddyfilePath(dir), cfg.Ingress.Caddyfile)
 		} else {
 			fmt.Printf("ingress:         Caddyfile %s\n", cfg.Ingress.Caddyfile)
@@ -656,8 +658,11 @@ func checkIngress(cfg *config.Site, dataDir string, print bool) error {
 	if !cfg.CaddyIngress() {
 		return nil
 	}
-	ing, err := app.IngressFor(cfg, dataDir)
+	ing, note, err := app.IngressForCommand(cfg, dataDir)
 	if print {
+		if note != "" {
+			fmt.Printf("  NOTE      %s\n", note)
+		}
 		printSentInForce(cfg, dataDir)
 		printIngress(cfg, ing, err)
 	}
@@ -763,7 +768,10 @@ func cmdIngress(args []string) error {
 		return errors.New("ingress validate: schild.yaml has no ingress.caddyfile")
 	}
 	dataDir := app.DataDir(cfg, *data)
-	ing, err := app.IngressFor(cfg, dataDir)
+	ing, note, err := app.IngressForCommand(cfg, dataDir)
+	if note != "" {
+		fmt.Printf("  NOTE      %s\n", note)
+	}
 	printSentInForce(cfg, dataDir)
 	fprintIngressReport(os.Stdout, cfg, ing, err)
 	if err != nil {

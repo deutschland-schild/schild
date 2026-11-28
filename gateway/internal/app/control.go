@@ -87,19 +87,24 @@ func (a *App) Control(ctx context.Context, req control.Request) control.Response
 			e.Before, e.After = before, after
 		}
 		return a.auditStands(ctx, resp, e)
-	case control.OpIngressReload, control.OpIngressLoad:
+	case control.OpIngressReload, control.OpIngressLoad, control.OpIngressReloadCheck, control.OpIngressLoadCheck:
+		_, load, check := control.IngressOp(req.Op)
 		// The entry of a Caddyfile that is in force is written before the
 		// answer (contracts/audit.md section 4), also when schild could not
 		// store it (not_stored). The same config as before leaves none.
 		operation := "cli:ingress reload"
-		if req.Op == control.OpIngressLoad {
+		if load {
 			operation = "cli:ingress load"
 		}
 		res, err := a.IngressCommand(ctx, auditlog.Origin{Operation: operation, Actor: actor}, IngressCall{
-			Load: req.Op == control.OpIngressLoad, Text: []byte(req.Caddyfile), File: req.File, Force: req.Force, Check: req.Check})
+			Load: load, Text: []byte(req.Caddyfile), File: req.File, Force: req.Force, Check: check || req.Check})
 		resp := control.Response{OK: err == nil, Unchanged: res.Unchanged, Checked: res.Checked, Websites: res.Websites, Warnings: res.Warnings, SHA256: res.SHA256}
 		if err != nil {
 			resp.Error, resp.Code = err.Error(), IngressCode(err)
+			if res.NotAudited != nil {
+				// not_stored: the Caddyfile runs, and it has no entry either.
+				resp.Error += ". Its entry in the audit log could not be written either: " + res.NotAudited.Error()
+			}
 		} else if res.NotAudited != nil {
 			resp.OK, resp.Stands, resp.Code, resp.Error = false, true, IngressNotAudited, "the audit entry could not be written: "+res.NotAudited.Error()
 		}

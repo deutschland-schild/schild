@@ -60,6 +60,30 @@ const OpIngressReload = "ingress_reload"
 // its data directory and swaps the running one.
 const OpIngressLoad = "ingress_load"
 
+// OpIngressReloadCheck and OpIngressLoadCheck run the checks of the two and
+// change nothing (-check). Operations of their own: a gateway that does not
+// know -check answers "unknown operation" and does not reload.
+const (
+	OpIngressReloadCheck = "ingress_reload_check"
+	OpIngressLoadCheck   = "ingress_load_check"
+)
+
+// IngressOp reports whether op is one of the four operations on the
+// Caddyfile, and whether it is a check.
+func IngressOp(op string) (ingress, load, check bool) {
+	switch op {
+	case OpIngressReload:
+		return true, false, false
+	case OpIngressLoad:
+		return true, true, false
+	case OpIngressReloadCheck:
+		return true, false, true
+	case OpIngressLoadCheck:
+		return true, true, true
+	}
+	return false, false, false
+}
+
 // OpAccessSet, OpAccessRemove and OpAccessList are `schild lock on`, `off`
 // and `status` (D56): the access lock of a website, also when the
 // dashboard is not reachable.
@@ -301,7 +325,7 @@ func Call(ctx context.Context, dataDir string, req Request) (Response, error) {
 	}
 	defer c.Close()
 	wait := ioTimeout + 5*time.Second
-	if req.Op == OpIngressReload || req.Op == OpIngressLoad {
+	if ingress, _, _ := IngressOp(req.Op); ingress {
 		wait = reloadWait
 	}
 	_ = c.SetDeadline(time.Now().Add(wait))

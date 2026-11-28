@@ -1047,3 +1047,54 @@ func TestIngressLoadNotAudited(t *testing.T) {
 		t.Fatalf("the new website: %q", s)
 	}
 }
+
+// A start removes what a load that did not end left next to the sent
+// Caddyfile, and nothing else.
+func TestIngressRemovesStagedFiles(t *testing.T) {
+	data := t.TempDir()
+	sent := app.SentCaddyfilePath(data)
+	dir := filepath.Dir(sent)
+	if err := os.MkdirAll(filepath.Join(dir, ".sent-dir"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{sent, filepath.Join(dir, ".sent-123"), filepath.Join(dir, "other")} {
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app.RemoveStaged(data)
+	app.RemoveStaged(filepath.Join(data, "none[")) // no data directory: nothing to do
+	for f, want := range map[string]bool{sent: true, filepath.Join(dir, ".sent-123"): false, filepath.Join(dir, "other"): true, filepath.Join(dir, ".sent-dir"): true} {
+		if _, err := os.Stat(f); (err == nil) != want {
+			t.Fatalf("%s: there %v, want %v", f, err == nil, want)
+		}
+	}
+}
+
+// A command that only checks reads the file of schild.yaml when it has no
+// access to the data directory, and says so. A start does not.
+func TestIngressForCommandWithoutAccess(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads everywhere")
+	}
+	b := newReloadBench(t, block("shop.example"))
+	cfg, data := b.App.Config(), b.data()
+	locked := filepath.Join(t.TempDir(), "data")
+	if err := os.MkdirAll(filepath.Join(locked, "ingress"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(locked, "ingress"), 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(locked, "ingress"), 0o700) })
+	ing, note, err := app.IngressForCommand(cfg, locked)
+	if err != nil || ing == nil || !strings.Contains(note, "no access to the data directory") {
+		t.Fatalf("%v, note %q", err, note)
+	}
+	if _, err := app.IngressFor(cfg, locked); err == nil {
+		t.Fatal("the gateway reads the file without a word")
+	}
+	if _, note, err := app.IngressForCommand(cfg, data); err != nil || note != "" {
+		t.Fatalf("with access: %v, note %q", err, note)
+	}
+}
