@@ -34,6 +34,10 @@ type View struct {
 	// Protected is the number of websites schild sees (protected or
 	// partial): the total of SitesAffected.
 	Protected int
+	// Blocks are the site blocks of the Caddyfile this view comes from, in
+	// file order, also those that are no website (ingress mode; set by the
+	// one that derives the view, nil when the blocks are not known).
+	Blocks []websites.Block
 
 	index map[string]int // id -> index in Set.Websites
 	slot  []int          // website index -> slot (NoSlot for unprotected)

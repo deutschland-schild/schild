@@ -57,6 +57,7 @@ func deriveWebsites(cfg *config.Site, dataDir string, prev *sites.View) *sites.V
 		v.Source = websites.SourceCaddyfile
 		v.Err = err
 	}
+	v.Blocks = in.Blocks
 	return v
 }
 

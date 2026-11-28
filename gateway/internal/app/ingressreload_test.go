@@ -223,6 +223,90 @@ func TestIngressReloadKeepsAccessLock(t *testing.T) {
 	}
 }
 
+// plain is a site block that does not run schild and reaches no backend.
+func plain(hosts ...string) string {
+	for i, h := range hosts {
+		hosts[i] = "http://" + h + ":{port}"
+	}
+	return strings.Join(hosts, ", ") + " {\n\trespond \"open\"\n}\n"
+}
+
+// TestIngressReloadKeepsLockOfWildcard: no name leaves a lock on a wildcard
+// host or on the block without a host, and no host of a locked website
+// moves to a block that does not run schild.
+func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
+	lock := func(b *reloadBench, id string) {
+		t.Helper()
+		pw := "korrekt-pferd-batterie"
+		if _, err := b.App.SetAccess(context.Background(), id, app.AccessChange{
+			Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refused := func(b *reloadBench, name, text string, hosts ...string) {
+		t.Helper()
+		if _, err := b.reload(text); err == nil || !strings.Contains(err.Error(), "access lock") {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for _, h := range hosts {
+			if code, _ := b.body(h); code != http.StatusServiceUnavailable {
+				t.Fatalf("%s: %s answers %d", name, h, code)
+			}
+		}
+	}
+	t.Run("wildcard", func(t *testing.T) {
+		wild := block("*.intern.example")
+		b := newReloadBench(t, wild+block("frei.intern.example")+block("shop.example"))
+		lock(b, "_.intern.example")
+		if code, _ := b.body("frei.intern.example"); code != http.StatusOK {
+			t.Fatalf("a website of its own under the wildcard answers %d", code)
+		}
+		keep := wild + block("frei.intern.example")
+		refused(b, "a new website under the wildcard", keep+block("shop.example")+block("a.intern.example"), "a.intern.example")
+		refused(b, "a new host of another website", keep+block("shop.example", "a.intern.example"), "a.intern.example")
+		refused(b, "a new block without schild", keep+block("shop.example")+plain("a.intern.example"), "a.intern.example")
+		refused(b, "a wildcard that matches the same names", keep+block("shop.example")+plain("*.*.example"), "a.intern.example")
+		// What stood outside the lock before stays, and what the wildcard
+		// does not match is free.
+		if _, err := b.reload(block("neu.example", "a.b.intern.example") + keep + block("shop.example")); err != nil {
+			t.Fatal(err)
+		}
+		if code, _ := b.body("a.intern.example"); code != http.StatusServiceUnavailable {
+			t.Fatalf("after a reload: %d", code)
+		}
+	})
+	t.Run("no host", func(t *testing.T) {
+		any := "http://:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
+		b := newReloadBench(t, any+block("shop.example"))
+		lock(b, "_any")
+		refused(b, "a new website", any+block("shop.example")+block("a.example"), "a.example")
+		refused(b, "a new block without schild", any+block("shop.example")+plain("a.example"), "a.example")
+		refused(b, "a new host of another website", any+block("shop.example", "a.example"), "a.example")
+		if _, err := b.reload(any + block("shop.example")); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("a host moves to a block without schild", func(t *testing.T) {
+		b := newReloadBench(t, block("intern.example", "www.intern.example")+plain("alt.example"))
+		lock(b, "intern.example")
+		refused(b, "moved", block("intern.example")+plain("alt.example", "www.intern.example"), "www.intern.example")
+		refused(b, "removed", block("intern.example")+plain("alt.example"), "www.intern.example")
+		// A block without schild that stood there before is no change.
+		if _, err := b.reload(block("intern.example", "www.intern.example") + plain("alt.example") + block("neu.example")); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("maintenance mode", func(t *testing.T) {
+		b := newReloadBench(t, block("*.intern.example")+block("shop.example"))
+		if _, err := b.App.SetMaintenance(context.Background(), "_.intern.example", true, "", "cli", ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := b.reload(block("*.intern.example") + block("shop.example") + block("a.intern.example")); err == nil || !strings.Contains(err.Error(), "maintenance mode") {
+			t.Fatal(err)
+		}
+	})
+}
+
 // TestIngressReloadUnderLoad: no request fails while the Caddyfile is loaded
 // again and again, over HTTP/1.1 with kept and with new connections and over
 // HTTP/2, and a request that runs ends with the Caddyfile it started with.

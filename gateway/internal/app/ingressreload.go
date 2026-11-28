@@ -123,6 +123,9 @@ func (a *App) reloadIngress(force bool) (IngressReload, error) {
 		return res, err
 	}
 	res.Websites = len(next.Websites())
+	if left := a.settingsLeft(cur, next); len(left) > 0 {
+		res.Warnings = append(res.Warnings, "no website has the name "+strings.Join(left, ", ")+" any more, so its browser check and its crawler rules apply to no website. A website is named by the first host of its block: keep that host first, or set them again for the new name")
+	}
 	if !force && bytes.Equal(ing.JSON, a.ingress.json) {
 		res.Unchanged = true
 		return res, nil
@@ -154,9 +157,7 @@ func sameListeners(running, next []byte) error {
 }
 
 // lockedAndGone returns what an access lock or a maintenance mode covers in
-// cur and would not cover in next: a website that is gone or no longer runs
-// through schild in full, or a host of it that another website serves.
-// Called with accessMu held.
+// cur and would not cover in next. Called with accessMu held.
 func (a *App) lockedAndGone(cur, next *sites.View) []string {
 	if a.Access == nil {
 		return nil
@@ -171,26 +172,142 @@ func (a *App) lockedAndGone(cur, next *sites.View) []string {
 	}
 	var out []string
 	for id := range ids {
-		old, ok := cur.Website(id)
-		if !ok {
+		if _, ok := cur.Website(id); !ok {
 			continue // was not in force before either
 		}
-		if w, ok := next.Website(id); !ok || w.Protection != websites.Protected {
-			out = append(out, id)
+		out = append(out, leavesWebsite(id, cur, next)...)
+	}
+	sort.Strings(out)
+	return slices.Compact(out)
+}
+
+// leavesWebsite returns what the website id serves in cur and would not
+// serve in next:
+//
+//   - the website itself, when it is gone or no longer runs through schild
+//     in full,
+//   - a host of it that its blocks no longer name, also the block without a
+//     host (it serves every host no other block names),
+//   - an address that is new in a block outside the website and that takes
+//     requests from it: a name under a wildcard host of it, any name when
+//     the website has the block without a host, a host of it in a block
+//     that does not run schild.
+//
+// It refuses more than it must: an address counts by its host, whatever its
+// scheme and port. The other way would open a lock.
+func leavesWebsite(id string, cur, next *sites.View) []string {
+	old, _ := cur.Website(id)
+	now, ok := next.Website(id)
+	if !ok || now.Protection != websites.Protected {
+		return []string{id}
+	}
+	var out []string
+	for _, h := range old.Hosts {
+		if !slices.Contains(now.Hosts, h) {
+			out = append(out, h+" of "+id)
+		}
+	}
+	hadAny, hasAny := cur.ID("") == id, next.ID("") == id
+	if hadAny && !hasAny {
+		out = append(out, "the block without a host of "+id)
+	}
+	inside := func(b websites.Block, hosts []string, any bool) bool {
+		if !b.Schild {
+			return false
+		}
+		for _, addr := range b.Addresses {
+			h, err := websites.ParseAddress(addr)
+			if err != nil {
+				return false
+			}
+			if h.ID() == websites.AnyID {
+				if !any {
+					return false
+				}
+			} else if !slices.Contains(hosts, h.Key) {
+				return false
+			}
+		}
+		return true
+	}
+	// What stood outside the website before takes nothing new from it.
+	was := map[string]bool{}
+	for _, b := range cur.Blocks {
+		if inside(b, old.Hosts, hadAny) {
 			continue
 		}
-		for _, h := range old.Hosts {
-			now := ""
-			if strings.ContainsAny(h, "*:") {
-				now = next.Set.RouteWebsite([]string{h})
-			} else {
-				now = next.ID(h)
+		for _, addr := range b.Addresses {
+			was[strings.ToLower(addr)] = true
+		}
+	}
+	for _, b := range next.Blocks {
+		if inside(b, now.Hosts, hasAny) {
+			continue
+		}
+		for _, addr := range b.Addresses {
+			if was[strings.ToLower(addr)] {
+				continue
 			}
-			if now != "" && now != id {
-				out = append(out, h+" of "+id)
+			h, err := websites.ParseAddress(addr)
+			if err != nil {
+				continue // no website and no route of its own: the derivation dropped the block
+			}
+			if takesFrom(h, id, old.Hosts, cur) {
+				out = append(out, addr+" of "+id)
 			}
 		}
 	}
-	sort.Strings(out)
+	return out
+}
+
+// takesFrom reports whether a block with the address h takes requests that
+// cur gives to the website id with the hosts hosts.
+func takesFrom(h websites.Host, id string, hosts []string, cur *sites.View) bool {
+	switch {
+	case h.ID() == websites.AnyID:
+		return cur.ID("") == id
+	case !strings.Contains(h.Key, "*"):
+		return cur.ID(h.Key) == id
+	case cur.ID("") == id:
+		return true
+	}
+	// A wildcard address takes nothing from an exact host. It may take from
+	// a wildcard host that matches a name it matches.
+	labels := strings.Split(h.Key, ".")
+	for _, o := range hosts {
+		if !strings.Contains(o, "*") {
+			continue
+		}
+		ol := strings.Split(o, ".")
+		if len(ol) != len(labels) {
+			continue
+		}
+		both := true
+		for i := range ol {
+			if ol[i] != labels[i] && ol[i] != "*" && labels[i] != "*" {
+				both = false
+				break
+			}
+		}
+		if both {
+			return true
+		}
+	}
+	return false
+}
+
+// settingsLeft names the websites of cur that next no longer has and that
+// have a browser check or a crawler rule: these follow the name of the
+// website, and nothing refuses the change.
+func (a *App) settingsLeft(cur, next *sites.View) []string {
+	var out []string
+	for _, w := range cur.Websites() {
+		if _, ok := next.Website(w.ID); ok {
+			continue
+		}
+		if a.HumanCheck != nil && a.HumanCheck.Lookup(w.ID) != nil || a.Crawlers != nil && a.Crawlers.Lookup(w.ID) != nil {
+			out = append(out, w.ID)
+		}
+	}
 	return out
 }

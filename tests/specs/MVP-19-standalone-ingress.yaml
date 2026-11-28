@@ -207,6 +207,8 @@ measure:                            # by an independent agent, not the builder
   - 'D106: a reload with 1,000 and with 5,000 websites: its duration, the memory while two configs live, failed requests; from which size a reload per new website no longer works'
   - 'D106: a download, an upload and an SSE stream that run over a reload, alone and in a group: they end by grace_period (in a group cluster.drain.grace_s) and not before'
   - 'D106: a Caddyfile that fails at any point of a reload leaves the running one serving, and no access lock opens, also while requests run'
+  - 'D106: no reload takes a name out of an access lock or the maintenance mode: wildcard hosts, the block without a host, blocks without schild, imports and snippets, the same host on two ports'
+  - 'D106: POST requests on kept connections over reloads (the builder measured GET only, and a client repeats a GET by itself)'
   - 'rollback to the stock Caddy image with the empty snippet in under 60 s, sites reachable, certificates unchanged'
   - 'replay of Livewire and JSON API traffic: false positive rate in autoblock after exceptions below 0.1 % of sessions; CGNAT simulation from MVP-17 unchanged (0 blocks)'
 kill_if: "a request reaches a backend through a site without schild that is not listed as unprotected OR the gateway sends anything to a lab or relay OR existing certificates are lost or reissued at first start OR the ingress stops answering because of the schild handler (hang or crash) OR autoblock acts during the learning period"

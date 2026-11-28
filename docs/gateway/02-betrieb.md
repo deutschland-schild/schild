@@ -68,10 +68,10 @@ schild ingress reload
 
 Mit Docker Compose stellst du `docker compose exec schild` davor. Neue Websites, Backends, Header und TLS-Einstellungen gelten sofort. Laufende Anfragen enden mit dem Caddyfile, mit dem sie begonnen haben. Sperren, Zähler und der Lernstand bleiben.
 
-Lehnt Schild das neue Caddyfile ab, läuft das alte weiter, und der Befehl nennt den Grund. Er prüft dasselbe wie ein Start. Drei Änderungen lehnt er außerdem ab:
+Lehnt Schild das neue Caddyfile ab, läuft das alte weiter, und der Befehl nennt den Grund. Er prüft dasselbe wie ein Start. Diese Änderungen lehnt er außerdem ab:
 
 - **Andere Ports oder Adressen** und ein anderer Speicher für Zertifikate. Dafür startest du Schild neu.
-- **Eine Website mit Zugriffsschutz oder Wartungsmodus**, die danach ohne den Schutz erreichbar wäre. Das passiert, wenn der Block fehlt, ein anderer Host vorne steht oder ein Host in einen anderen Block wandert. Beende vorher den Schutz oder lass den Block, wie er ist.
+- **Eine Website mit Zugriffsschutz oder Wartungsmodus**, die danach ganz oder zum Teil ohne den Schutz erreichbar wäre. Das passiert, wenn der Block fehlt, ein anderer Host vorne steht, ein Host fehlt oder ein Host in einen anderen Block wandert. Es passiert auch, wenn ein neuer Block einen Namen bedient, der bisher zu der Website gehörte: ein Name unter ihrem Wildcard-Host, oder irgendein Name, wenn sie den Block ohne Host hat. Schild vergleicht dabei nur die Hosts, nicht Schema und Port. Es lehnt deshalb manchmal mehr ab als nötig. Beende vorher den Schutz oder lass die Blöcke, wie sie sind.
 
 Das solltest du wissen:
 
@@ -79,6 +79,7 @@ Das solltest du wissen:
 - Ein Reload beendet offene WebSockets. Mit `stream_close_delay` in `reverse_proxy` laufen sie noch so lange weiter, wie du dort angibst.
 - Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) haben laufende Anfragen nach einem Reload noch `cluster.drain.grace_s` Zeit, in der Vorgabe 30 Sekunden. Was dann noch läuft, etwa ein großer Download, bricht ab. Ein `grace_period` im Caddyfile gilt stattdessen, auch ohne Cluster.
 - `schild ingress reload -force` lädt auch ein unverändertes Caddyfile. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, die das Caddyfile nennt.
+- Die Browser-Prüfung und die Crawler-Regeln einer Website hängen an ihrem Namen. Der Name ist der erste Host ihres Blocks. Stellst du einen anderen Host nach vorne, gelten beide für keine Website mehr. Der Befehl warnt dann und lädt trotzdem. Ein Neustart verhält sich genauso.
 - Schild liest bei einem Reload nur das Caddyfile neu, nicht `schild.yaml`.
 - Bindest du das Caddyfile als einzelne Datei in einen Container ein, sieht der Container manche Änderung nicht. Viele Editoren schreiben eine neue Datei und benennen sie um. Binde deshalb den Ordner ein, wenn du ohne Neustart ändern willst.
 - Schild führt für 32 Websites eigene Zahlen. Eine entfernte Website behält ihren Platz bis zum nächsten Start. Sind alle Plätze vergeben, zählt eine neue Website bis dahin unter „Weitere Websites“.

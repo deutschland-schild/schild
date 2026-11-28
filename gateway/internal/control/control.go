@@ -168,6 +168,9 @@ const (
 	// in force, up to about 16 KiB per website.
 	maxAnswer = 8 << 20
 	ioTimeout = 30 * time.Second
+	// reloadWait is how long Call waits for the answer to a reload of the
+	// Caddyfile: with many websites the checks take longer than ioTimeout.
+	reloadWait = 10 * time.Minute
 )
 
 // Server serves the control socket.
@@ -262,6 +265,8 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	// Op only: never the answer, which may hold a setup code.
 	s.log.Info("control request", "op", req.Op, "ok", resp.OK)
 	b, _ := json.Marshal(resp)
+	// The time of the handler does not count against the answer.
+	_ = c.SetDeadline(time.Now().Add(ioTimeout))
 	_, _ = c.Write(append(b, '\n'))
 }
 
@@ -274,7 +279,11 @@ func Call(ctx context.Context, dataDir string, req Request) (Response, error) {
 		return Response{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 	defer c.Close()
-	_ = c.SetDeadline(time.Now().Add(ioTimeout + 5*time.Second))
+	wait := ioTimeout + 5*time.Second
+	if req.Op == OpIngressReload {
+		wait = reloadWait
+	}
+	_ = c.SetDeadline(time.Now().Add(wait))
 	b, _ := json.Marshal(req)
 	if _, err := c.Write(append(b, '\n')); err != nil {
 		return Response{}, err
