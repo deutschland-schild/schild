@@ -94,9 +94,14 @@ func (a *App) Control(ctx context.Context, req control.Request) control.Response
 		}
 		resp := control.Response{OK: true, Unchanged: res.Unchanged, Websites: res.Websites, Warnings: res.Warnings}
 		// The Caddyfile is in force: its entry is written before the answer
-		// (contracts/audit.md section 4). An unchanged text leaves none.
-		if res.Text != nil {
-			if err := a.auditCaddyfileReloaded(ctx, res.Text, auditlog.Origin{Operation: "cli:ingress reload", Actor: actor}); err != nil {
+		// (contracts/audit.md section 4). The same config as before leaves
+		// none. The reload may have used up the time of the request, so the
+		// entry has its own.
+		if res.Config != nil {
+			actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditWait)
+			err := a.auditCaddyConfig(actx, res.Config, auditlog.Origin{Operation: "cli:ingress reload", Actor: actor})
+			cancel()
+			if err != nil {
 				a.log.Error("audit entry not written, the Caddyfile is in force", "operation", "cli:ingress reload", "err", err)
 				resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+err.Error()
 			}
@@ -129,6 +134,9 @@ func (a *App) Control(ctx context.Context, req control.Request) control.Response
 		return control.Response{Error: "unknown operation"}
 	}
 }
+
+// auditWait is the time an audit entry has after a change that took long.
+const auditWait = 30 * time.Second
 
 // auditStands writes the entry of a change that is made already and is no
 // part of schild.db. When the entry cannot be written the answer is an

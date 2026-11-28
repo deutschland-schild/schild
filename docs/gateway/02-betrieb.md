@@ -71,7 +71,12 @@ Mit Docker Compose stellst du `docker compose exec schild` davor. Neue Websites,
 Lehnt Schild das neue Caddyfile ab, läuft das alte weiter, und der Befehl nennt den Grund. Er prüft dasselbe wie ein Start. Diese Änderungen lehnt er außerdem ab:
 
 - **Andere Ports oder Adressen** und ein anderer Speicher für Zertifikate. Dafür startest du Schild neu.
-- **Eine Website mit Zugriffsschutz oder Wartungsmodus**, die danach ganz oder zum Teil ohne den Schutz erreichbar wäre. Das passiert, wenn der Block fehlt, ein anderer Host vorne steht, ein Host fehlt oder ein Host in einen anderen Block wandert. Es passiert auch, wenn ein neuer Block einen Namen bedient, der bisher zu der Website gehörte: ein Name unter ihrem Wildcard-Host, oder irgendein Name, wenn sie den Block ohne Host hat. Schild vergleicht dabei nur die Hosts, nicht Schema und Port. Es lehnt deshalb manchmal mehr ab als nötig. Beende vorher den Schutz oder lass die Blöcke, wie sie sind.
+- **Eine Website mit Zugriffsschutz oder Wartungsmodus**, die danach ganz oder zum Teil ohne den Schutz erreichbar wäre. Das passiert, wenn der Block fehlt, ein anderer Host vorne steht, ein Host fehlt oder ein Host in einen anderen Block wandert. Es passiert auch, wenn ein neuer Block einen Namen bedient, der bisher zu der Website gehörte: ein Name unter ihrem Wildcard-Host, oder irgendein Name, wenn sie den Block ohne Host hat. Schild lehnt deshalb auch diese Änderungen ab, solange der Schutz an ist:
+  - Eine Adresse der Website steht anders da als vorher: mit anderem Port, anderem Schema oder einem Pfad. Den Rest der alten Adresse könnte sonst ein anderer Block bedienen.
+  - Ein Block der Website bekommt einen Zweig ohne `schild`, etwa ein `respond` neben einem `handle` mit `schild`.
+  - Ein neuer Block hat eine Adresse, die Schild nicht lesen kann, zum Beispiel einen Namen mit Unterstrich. Caddy bedient sie trotzdem.
+
+  Schild lehnt dabei manchmal mehr ab als nötig. Beende vorher den Schutz oder lass die Blöcke der Website, wie sie sind.
 
 Das solltest du wissen:
 
@@ -81,7 +86,7 @@ Das solltest du wissen:
 - `schild ingress reload -force` lädt auch ein unverändertes Caddyfile. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, die das Caddyfile nennt.
 - Die Browser-Prüfung und die Crawler-Regeln einer Website hängen an ihrem Namen. Der Name ist der erste Host ihres Blocks. Stellst du einen anderen Host nach vorne, gelten beide für keine Website mehr. Der Befehl warnt dann und lädt trotzdem. Ein Neustart verhält sich genauso.
 - Schild liest bei einem Reload nur das Caddyfile neu, nicht `schild.yaml`.
-- Lädt ein Reload ein anderes Caddyfile, steht das im [Protokoll](#protokoll-wer-was-geändert-hat): wer den Befehl aufgerufen hat und wann. Der Text des Caddyfiles steht nicht im Eintrag.
+- Lädt ein Reload eine andere Konfiguration, steht das im [Protokoll](#protokoll-wer-was-geändert-hat): wer den Befehl aufgerufen hat und wann. Das gilt auch, wenn sich nur eine Datei geändert hat, die das Caddyfile mit `import` einbindet. Ein geänderter Kommentar gibt keinen Eintrag. Der Text des Caddyfiles steht nicht im Eintrag.
 - Bindest du das Caddyfile als einzelne Datei in einen Container ein, sieht der Container manche Änderung nicht. Viele Editoren schreiben eine neue Datei und benennen sie um. Binde deshalb den Ordner ein, wenn du ohne Neustart ändern willst.
 - Schild führt für 32 Websites eigene Zahlen. Eine entfernte Website behält ihren Platz bis zum nächsten Start. Sind alle Plätze vergeben, zählt eine neue Website bis dahin unter „Weitere Websites“.
 

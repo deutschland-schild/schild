@@ -50,6 +50,10 @@ func TestSiteBlocksRealWorld(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// The cases do not describe Open (it is no input of Derive).
+			for i := range got {
+				got[i].Open = false
+			}
 			if !reflect.DeepEqual(got, c.Blocks) {
 				t.Fatalf("blocks\n got %+v\nwant %+v", got, c.Blocks)
 			}

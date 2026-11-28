@@ -72,6 +72,11 @@ type Block struct {
 	Schild bool
 	// Proxies: the block reaches a backend (reverse_proxy, php_fastcgi).
 	Proxies bool
+	// Open: the block runs schild, but not at the top of every route. A
+	// branch of it may answer without schild (a respond next to a handle
+	// that runs schild); it is also set when every branch runs schild.
+	// Derive does not read it.
+	Open bool `json:"-"`
 }
 
 // Input of Derive.

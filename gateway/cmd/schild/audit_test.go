@@ -613,6 +613,12 @@ func TestAuditIngressReload(t *testing.T) {
 	ctx := context.Background()
 	var out bytes.Buffer
 	reload := func() error { return reloadIngress(ctx, data, "deploy", false, &out) }
+	reloaded := func() {
+		t.Helper()
+		if err := reload(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	noEntry(t, data, "a reload of the Caddyfile the gateway started with", func() {
 		if err := reload(); err != nil {
 			t.Fatal(err)
@@ -643,6 +649,33 @@ func TestAuditIngressReload(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	// A comment gives the same config: no entry. A change in a file the
+	// Caddyfile imports gives another one.
+	now, err := os.ReadFile(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f, append([]byte("# a comment\n"), now...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	noEntry(t, data, "a reload after a comment", func() {
+		if err := reload(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	more := filepath.Join(h.Dir, "more.caddy")
+	block := neu[strings.Index(neu, "http://"):]
+	if err := os.WriteFile(more, []byte(strings.ReplaceAll(block, "neu.example", "a.example")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f, append(now, []byte("import more.caddy\n")...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	newEntry(t, data, "config.apply", "cli:ingress reload", reloaded)
+	if err := os.WriteFile(more, []byte(strings.ReplaceAll(block, "neu.example", "b.example")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	newEntry(t, data, "config.apply", "cli:ingress reload", reloaded)
 	if err := os.WriteFile(f, []byte(strings.ReplaceAll(string(text), "\tschild\n", "")), 0o600); err != nil {
 		t.Fatal(err)
 	}

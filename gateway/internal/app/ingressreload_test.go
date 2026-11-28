@@ -22,6 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/control"
 )
 
 // reloadBench is a gateway in ingress mode whose Caddyfile the test writes.
@@ -303,6 +304,54 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	// schild is in the block and reaches the backend.
+	guarded := func(addr string) string {
+		return addr + " {\n\tschild\n\treverse_proxy {backend}\n}\n"
+	}
+	t.Run("an address narrowed to a path", func(t *testing.T) {
+		for name, rest := range map[string]string{"a wildcard website": block("*.example"), "a wildcard block without schild": plain("*.example")} {
+			b := newReloadBench(t, block("intern.example")+rest)
+			lock(b, "intern.example")
+			refused(b, name, guarded("http://intern.example:{port}/app/*")+rest, "intern.example")
+			_ = b.Stop()
+		}
+	})
+	t.Run("a host moves to another port", func(t *testing.T) {
+		_, p2, _ := net.SplitHostPort(apptest.FreeAddr(t))
+		other := guarded("http://other.example:" + p2)
+		b := newReloadBench(t, block("intern.example")+block("*.example")+other)
+		lock(b, "intern.example")
+		refused(b, "moved", guarded("http://intern.example:"+p2)+block("*.example")+other, "intern.example")
+	})
+	t.Run("an address schild cannot read", func(t *testing.T) {
+		wild := block("*.intern.example")
+		b := newReloadBench(t, wild+block("shop.example"))
+		lock(b, "_.intern.example")
+		refused(b, "under a wildcard", wild+block("shop.example")+plain("a_b.intern.example"), "a_b.intern.example")
+		_ = b.Stop()
+		any := guarded("http://:{port}")
+		b = newReloadBench(t, any+block("shop.example"))
+		lock(b, "_any")
+		refused(b, "next to the block without a host", any+block("shop.example")+plain("a_b.example"), "a_b.example")
+	})
+	t.Run("a branch without schild", func(t *testing.T) {
+		branch := "http://intern.example:{port} {\n\thandle /open/* {\n\t\trespond \"open\"\n\t}\n\thandle {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n}\n"
+		b := newReloadBench(t, block("intern.example")+block("shop.example"))
+		lock(b, "intern.example")
+		if _, err := b.reload(branch + block("shop.example")); err == nil || !strings.Contains(err.Error(), "without schild") {
+			t.Fatal(err)
+		}
+		if code, _ := getHost(t, "http://"+b.IngressAddr+"/open/x", "intern.example"); code != http.StatusServiceUnavailable {
+			t.Fatalf("/open/x answers %d", code)
+		}
+		_ = b.Stop()
+		// A website that had such a branch when the lock was set keeps it.
+		b = newReloadBench(t, branch+block("shop.example"))
+		lock(b, "intern.example")
+		if _, err := b.reload(branch + block("shop.example") + block("neu.example")); err != nil {
+			t.Fatal(err)
+		}
+	})
 	t.Run("maintenance mode", func(t *testing.T) {
 		b := newReloadBench(t, block("*.intern.example")+block("shop.example"))
 		if _, err := b.App.SetMaintenance(context.Background(), "_.intern.example", true, "", "cli", ""); err != nil {
@@ -453,5 +502,18 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 	end()
 	if s := <-slowDone; s != "slow ok" {
 		t.Fatalf("the running request: %q", s)
+	}
+}
+
+// The audit entry of a reload has time of its own: a reload of many websites
+// uses up the time of the request (MVP-36, D106).
+func TestIngressReloadAuditAfterTheDeadline(t *testing.T) {
+	b := newReloadBench(t, block("shop.example"))
+	b.write(reloadGlobal + block("shop.example") + block("neu.example"))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	resp := b.App.Control(ctx, control.Request{Op: control.OpIngressReload, HostUser: "deploy"})
+	if !resp.OK || resp.Stands || resp.Websites != 2 {
+		t.Fatalf("%+v", resp)
 	}
 }

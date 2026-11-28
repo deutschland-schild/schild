@@ -250,7 +250,7 @@ func reachesBackend(cfgJSON []byte) bool {
 func blockFromSites(scs []SiteCheck) websites.Block {
 	b := websites.Block{}
 	routes := 0
-	schild := true
+	schild, open := true, false
 	for _, sc := range scs {
 		b.Proxies = b.Proxies || len(sc.Backends) > 0
 		if sc.Errors {
@@ -258,8 +258,11 @@ func blockFromSites(scs []SiteCheck) websites.Block {
 		}
 		routes++
 		schild = schild && (sc.Schild || sc.Guarded)
+		open = open || !sc.Schild
 	}
 	b.Schild = routes > 0 && schild
+	// Only for a block that runs schild: the others are open as a whole.
+	b.Open = b.Schild && open
 	return b
 }
 
