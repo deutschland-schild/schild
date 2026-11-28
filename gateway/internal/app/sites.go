@@ -72,12 +72,28 @@ func notDerived(v *sites.View) bool {
 // running gateway has (sites.NewViewAfter), nil at a start.
 func deriveWebsites(cfg *config.Site, dataDir string, prev *sites.View) *sites.View {
 	if !cfg.CaddyIngress() {
+		return deriveWebsitesOf(cfg, dataDir, prev, nil)
+	}
+	sent, err := SentCaddyfile(dataDir)
+	if err != nil {
+		v := sites.NewView(websites.Input{Mode: websites.ModeProxy})
+		v.Source = websites.SourceCaddyfile
+		v.Err = err
+		return v
+	}
+	return deriveWebsitesOf(cfg, dataDir, prev, sent)
+}
+
+// deriveWebsitesOf is deriveWebsites with body in place of the Caddyfile's
+// text (nil: the file).
+func deriveWebsitesOf(cfg *config.Site, dataDir string, prev *sites.View, body []byte) *sites.View {
+	if !cfg.CaddyIngress() {
 		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts})
 	}
 	in := websites.Input{Mode: websites.ModeIngress, UnprotectedSites: cfg.Ingress.UnprotectedSites}
-	ing, err := IngressFor(cfg, dataDir)
+	ing, err := ingressFor(cfg, dataDir, body)
 	if ing != nil {
-		in.Blocks, err = caddymod.SiteBlocks(cfg.Ingress.Caddyfile, ing.Check)
+		in.Blocks, err = caddymod.SiteBlocksOf(cfg.Ingress.Caddyfile, body, ing.Check)
 	}
 	v := sites.NewViewAfter(prev, in)
 	if err != nil && v.Err == nil {

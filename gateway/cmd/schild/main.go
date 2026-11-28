@@ -95,9 +95,16 @@ Usage:
                                                  that reaches a backend; then, as the current user: data directory,
                                                  certificate storage, Caddy provisioning, log files and sockets of
                                                  the Caddyfile (-adapt-only: the Caddyfile only); exit 1 on REFUSE
-  schild ingress reload [-config FILE] [-data DIR] [-force]
+  schild ingress reload [-config FILE] [-data DIR] [-force] [-file] [-check] [-json]
                                                  host only: load the Caddyfile again without a restart; what schild
                                                  refuses leaves the running Caddyfile in place, exit 1
+  schild ingress load [-config FILE] [-data DIR] [-force] [-check] [-json] FILE|-
+                                                 host only: send a whole Caddyfile (- for standard input); schild
+                                                 checks it, loads it without a restart and keeps it in its
+                                                 data directory, where a start reads it (reload -file goes
+                                                 back to ingress.caddyfile); a refused one changes nothing,
+                                                 exit 1; -check: the checks only; -json: one JSON object
+                                                 with a code for programs
   schild allow    IP|CIDR|HOST [-ttl 24h|7d|30d|never] [-label TEXT] [-level no_block|bypass_waf]
   schild allow    --mine [-ttl ...] [-label TEXT] allow the address of the current SSH session (SSH_CONNECTION)
   schild allow    list | rm ID                   show or remove local allowlist entries
@@ -647,6 +654,7 @@ func checkIngress(cfg *config.Site, dataDir string, print bool) error {
 	}
 	ing, err := app.IngressFor(cfg, dataDir)
 	if print {
+		printSentInForce(cfg, dataDir)
 		printIngress(cfg, ing, err)
 	}
 	if err != nil {
@@ -728,8 +736,11 @@ func cmdIngress(args []string) error {
 	if len(args) > 0 && args[0] == "reload" {
 		return cmdIngressReload(args[1:])
 	}
+	if len(args) > 0 && args[0] == "load" {
+		return cmdIngressLoad(args[1:])
+	}
 	if len(args) == 0 || args[0] != "validate" {
-		return errors.New("ingress: schild ingress validate [-config FILE] [-adapt-only] | reload [-config FILE] [-data DIR] [-force]")
+		return errors.New("ingress: schild ingress validate [-config FILE] [-adapt-only] | reload [-config FILE] [-data DIR] [-force] [-file] [-check] [-json] | load [-config FILE] [-data DIR] [-force] [-check] [-json] FILE|-")
 	}
 	fs := flag.NewFlagSet("ingress validate", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
@@ -749,6 +760,7 @@ func cmdIngress(args []string) error {
 	}
 	dataDir := app.DataDir(cfg, *data)
 	ing, err := app.IngressFor(cfg, dataDir)
+	printSentInForce(cfg, dataDir)
 	fprintIngressReport(os.Stdout, cfg, ing, err)
 	if err != nil {
 		return reportedError{err}
@@ -920,4 +932,12 @@ func localChecks(cfg *config.Site, dataDir string) []string {
 		}
 	}
 	return out
+}
+
+// printSentInForce says which Caddyfile a check looked at when it is not the
+// file of schild.yaml (schild ingress load, D106).
+func printSentInForce(cfg *config.Site, dataDir string) {
+	if sent, _ := app.SentCaddyfile(dataDir); sent != nil {
+		fmt.Printf("  NOTE      the Caddyfile sent with schild ingress load is in force and checked here (%s), not %s; schild ingress reload -file goes back to the file\n", app.SentCaddyfilePath(dataDir), cfg.Ingress.Caddyfile)
+	}
 }

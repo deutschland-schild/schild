@@ -157,6 +157,213 @@ func TestIngressReloadWarnsOfDNSToken(t *testing.T) {
 	}
 }
 
+func (b *reloadBench) text(sites string) []byte {
+	_, port, _ := net.SplitHostPort(b.IngressAddr)
+	return []byte(strings.NewReplacer("{backend}", strings.TrimPrefix(b.Backend.URL, "http://"), "{port}", port).Replace(reloadGlobal + sites))
+}
+
+func (b *reloadBench) file() string {
+	b.t.Helper()
+	text, err := os.ReadFile(filepath.Join(b.Dir, "Caddyfile"))
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return string(text)
+}
+
+// sent is the Caddyfile the gateway keeps in its data directory, "" for none.
+func (b *reloadBench) sent() string {
+	b.t.Helper()
+	text, err := os.ReadFile(app.SentCaddyfilePath(b.data()))
+	if err != nil && !os.IsNotExist(err) {
+		b.t.Fatal(err)
+	}
+	return string(text)
+}
+
+func (b *reloadBench) data() string { return filepath.Dir(b.App.Store.Path()) }
+
+// TestIngressLoad: a sent Caddyfile is checked, loaded and kept in the data
+// directory. The file of schild.yaml is never written, and the sent text is
+// the one in force until a reload of the file.
+func TestIngressLoad(t *testing.T) {
+	b := newReloadBench(t, block("shop.example"))
+	before := b.file()
+	two := b.text(block("shop.example") + block("neu.example"))
+	res, err := b.App.LoadIngress(two, false)
+	if err != nil || res.Unchanged || res.Websites != 2 {
+		t.Fatalf("load: %+v %v", res, err)
+	}
+	if _, s := b.body("neu.example"); s != "app ok" {
+		t.Fatalf("the new website: %q", s)
+	}
+	if b.sent() != string(two) {
+		t.Fatal("the data directory does not hold the loaded text")
+	}
+	if id := b.App.Sites.ID("neu.example"); id != "neu.example" {
+		t.Fatalf("website of the new host: %q", id)
+	}
+	// The same config with another text: nothing loaded, the text is kept.
+	commented := append([]byte("# a comment\n"), two...)
+	if res, err = b.App.LoadIngress(commented, false); err != nil || !res.Unchanged {
+		t.Fatalf("the same config: %+v %v", res, err)
+	}
+	if b.sent() != string(commented) {
+		t.Fatal("the data directory does not hold the new text")
+	}
+	if res, err = b.App.LoadIngress(commented, true); err != nil || res.Unchanged {
+		t.Fatalf("forced: %+v %v", res, err)
+	}
+	for name, bad := range map[string][]byte{
+		"empty":          []byte(" \n"),
+		"no Caddyfile":   []byte("{\n"),
+		"without schild": []byte(strings.ReplaceAll(string(two), "\tschild\n", "")),
+		"other port":     []byte(string(two) + "http://other.example:1 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"),
+		"too large":      []byte(strings.Repeat("#", app.MaxCaddyfile+1)),
+		"not UTF-8":      append([]byte("# \xfc\n"), two...),
+	} {
+		if _, err := b.App.LoadIngress(bad, false); err == nil {
+			t.Fatalf("%s: loaded", name)
+		}
+		if b.sent() != string(commented) {
+			t.Fatalf("%s: the kept text changed", name)
+		}
+		if _, s := b.body("neu.example"); s != "app ok" {
+			t.Fatalf("%s: the running Caddyfile is gone: %q", name, s)
+		}
+	}
+	if b.file() != before {
+		t.Fatal("schild wrote the file of schild.yaml")
+	}
+	// A start reads the sent text, and so does a reload, which says so.
+	if text, sent, err := app.CaddyfileInForce(b.App.Config(), b.data()); err != nil || !sent || string(text) != string(commented) {
+		t.Fatalf("in force: %v %v", sent, err)
+	}
+	if n := app.WebsiteCount(b.App.Config(), b.data()); n != 2 {
+		t.Fatalf("a start counts %d websites", n)
+	}
+	res, err = b.App.ReloadIngress(false)
+	if err != nil || !res.Unchanged || !strings.Contains(strings.Join(res.Warnings, "\n"), "sent with schild ingress load is in force") {
+		t.Fatalf("reload of the sent text: %+v %v", res, err)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(app.SentCaddyfilePath(b.data()))); len(entries) != 1 {
+		t.Fatalf("files left next to the sent Caddyfile: %v", entries)
+	}
+	// Back to the file: the sent text is dropped.
+	if res, err := b.App.CheckIngressReload(true); err != nil || !res.Checked || res.Websites != 1 || b.sent() == "" {
+		t.Fatalf("check of the file: %+v %v", res, err)
+	}
+	if res, err = b.App.ReloadIngressFile(false); err != nil || res.Unchanged || res.Websites != 1 {
+		t.Fatalf("reload of the file: %+v %v", res, err)
+	}
+	if _, s := b.body("neu.example"); s == "app ok" {
+		t.Fatal("the sent Caddyfile still runs")
+	}
+	if b.sent() != "" {
+		t.Fatal("the sent Caddyfile is still kept")
+	}
+	if res, err = b.App.ReloadIngress(false); err != nil || len(res.Warnings) != 0 {
+		t.Fatalf("reload after: %+v %v", res, err)
+	}
+}
+
+// TestIngressLoadKeepsAccessLock: a sent Caddyfile opens no locked website.
+func TestIngressLoadKeepsAccessLock(t *testing.T) {
+	b := newReloadBench(t, block("shop.example")+block("neu.example"))
+	pw := "korrekt-pferd-batterie"
+	if _, err := b.App.SetAccess(context.Background(), "shop.example", app.AccessChange{
+		Protection: access.Protection{Website: "shop.example", Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.App.LoadIngress(b.text(block("neu.example")), false); err == nil || !strings.Contains(err.Error(), "access lock") || app.IngressCode(err) != app.IngressLocked {
+		t.Fatalf("a locked website left: %v", err)
+	}
+	if res, err := b.App.CheckIngress(b.text(block("neu.example"))); app.IngressCode(err) != app.IngressLocked || res.Checked {
+		t.Fatalf("check of the same: %+v %v", res, err)
+	}
+	// A check of what the file holds changes nothing and says so.
+	if res, err := b.App.CheckIngressReload(false); err != nil || !res.Checked || !res.Unchanged || res.Websites != 2 || len(res.SHA256) != 64 {
+		t.Fatalf("check of the file: %+v %v", res, err)
+	}
+	if b.sent() != "" {
+		t.Fatal("a refused Caddyfile is kept")
+	}
+}
+
+// TestIngressLoadCaddyRefuses: a text that passes the checks of schild and
+// that Caddy refuses leaves nothing behind.
+func TestIngressLoadCaddyRefuses(t *testing.T) {
+	b := newReloadBench(t, block("shop.example"))
+	first := b.text(block("shop.example") + block("alt.example"))
+	if _, err := b.App.LoadIngress(first, false); err != nil {
+		t.Fatal(err)
+	}
+	bad := b.text(block("shop.example") + "http://neu.example:{port} {\n\tschild\n\t@x expression \"1 +\"\n\treverse_proxy @x {backend}\n}\n")
+	_, err := b.App.LoadIngress(bad, false)
+	if app.IngressCode(err) != app.IngressCaddyRefused {
+		t.Fatalf("got %v", err)
+	}
+	if b.sent() != string(first) {
+		t.Fatal("the kept text is not the one that runs")
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(app.SentCaddyfilePath(b.data()))); len(entries) != 1 {
+		t.Fatalf("files left next to the sent Caddyfile: %v", entries)
+	}
+	if _, s := b.body("alt.example"); s != "app ok" {
+		t.Fatalf("the running Caddyfile is gone: %q", s)
+	}
+	if n := len(b.App.Sites.View().Websites()); n != 2 {
+		t.Fatalf("%d websites", n)
+	}
+}
+
+// TestIngressLoadNotWritable: the text passes and cannot be kept, so nothing
+// is loaded.
+func TestIngressLoadNotWritable(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes everywhere")
+	}
+	b := newReloadBench(t, block("shop.example"))
+	dir := filepath.Dir(app.SentCaddyfilePath(b.data()))
+	if err := os.MkdirAll(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	_, err := b.App.LoadIngress(b.text(block("shop.example")+block("neu.example")), false)
+	if err == nil || !strings.Contains(err.Error(), "Nothing was changed") || app.IngressCode(err) != app.IngressNotWritable {
+		t.Fatalf("got %v", err)
+	}
+	if _, s := b.body("neu.example"); s == "app ok" {
+		t.Fatal("a Caddyfile that a start would not read runs")
+	}
+}
+
+// TestIngressLoadNotStored: the text runs and cannot take its place in the
+// data directory. The answer says that it runs.
+func TestIngressLoadNotStored(t *testing.T) {
+	b := newReloadBench(t, block("shop.example"))
+	// A directory with a file in it: no rename replaces that.
+	if err := os.MkdirAll(filepath.Join(app.SentCaddyfilePath(b.data()), "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	two := b.text(block("shop.example") + block("neu.example"))
+	res, err := b.App.LoadIngress(two, false)
+	if app.IngressCode(err) != app.IngressNotStored || !strings.Contains(err.Error(), "the Caddyfile runs") {
+		t.Fatalf("got %+v %v", res, err)
+	}
+	if _, s := b.body("neu.example"); s != "app ok" {
+		t.Fatalf("the answer says it runs, and it does not: %q", s)
+	}
+	// What a start would read cannot be read: no start with another
+	// Caddyfile, and a reload refuses.
+	if _, err := app.IngressFor(b.App.Config(), b.data()); err == nil {
+		t.Fatal("a start falls back to the file")
+	}
+	if _, err := b.App.ReloadIngress(false); err == nil {
+		t.Fatal("a reload falls back to the file")
+	}
+}
+
 // TestIngressReloadRefused: whatever schild refuses leaves the running
 // Caddyfile in place.
 func TestIngressReloadRefused(t *testing.T) {

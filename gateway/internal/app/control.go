@@ -87,17 +87,21 @@ func (a *App) Control(ctx context.Context, req control.Request) control.Response
 			e.Before, e.After = before, after
 		}
 		return a.auditStands(ctx, resp, e)
-	case control.OpIngressReload:
+	case control.OpIngressReload, control.OpIngressLoad:
 		// The entry of a Caddyfile that is in force is written before the
-		// answer (contracts/audit.md section 4). The same config as before
-		// leaves none.
-		res, err := a.ReloadIngressBy(ctx, req.Force, auditlog.Origin{Operation: "cli:ingress reload", Actor: actor})
-		if err != nil {
-			return control.Response{Error: err.Error(), Warnings: res.Warnings}
+		// answer (contracts/audit.md section 4), also when schild could not
+		// store it (not_stored). The same config as before leaves none.
+		operation := "cli:ingress reload"
+		if req.Op == control.OpIngressLoad {
+			operation = "cli:ingress load"
 		}
-		resp := control.Response{OK: true, Unchanged: res.Unchanged, Websites: res.Websites, Warnings: res.Warnings}
-		if res.NotAudited != nil {
-			resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+res.NotAudited.Error()
+		res, err := a.IngressCommand(ctx, auditlog.Origin{Operation: operation, Actor: actor}, IngressCall{
+			Load: req.Op == control.OpIngressLoad, Text: []byte(req.Caddyfile), File: req.File, Force: req.Force, Check: req.Check})
+		resp := control.Response{OK: err == nil, Unchanged: res.Unchanged, Checked: res.Checked, Websites: res.Websites, Warnings: res.Warnings, SHA256: res.SHA256}
+		if err != nil {
+			resp.Error, resp.Code = err.Error(), IngressCode(err)
+		} else if res.NotAudited != nil {
+			resp.OK, resp.Stands, resp.Code, resp.Error = false, true, IngressNotAudited, "the audit entry could not be written: "+res.NotAudited.Error()
 		}
 		return resp
 	case control.OpDrain:
