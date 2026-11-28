@@ -59,7 +59,17 @@ capabilities:                       # each named by the portal, none implied by 
   blocks_release: 'blocks:release, automatic blocks of the website only'
   blocks_write: 'blocks:write, blocks of addresses set by hand with scope of this website (MVP-34); includes ending them'
   access_write: 'access:write, access protection of the website or of a path of it (password, own networks), as in the dashboard; includes reading it without the password'
-  later: 'detect only, crawlers and maintenance'
+  settings: >-
+    decided by the maintainer 2026-11-28: everything the operator can set for one website today can be set by a
+    session, when the portal key allows it. One capability per mechanism: rules (state of a repository, single rules
+    off, CRS threshold), scenarios, rate_limits, presets, detect_only, crawlers, human_check, maintenance, block_page.
+    Each with a level: <mechanism>:read, <mechanism>:stricter (a value may only become stricter than the gateway
+    value: detect to block, a lower threshold, a rule on), <mechanism>:write (also weaker: block to detect or off, a
+    rule off). The operator chooses mechanism and level per portal key; there is no default and no "all"
+  ceiling: >-
+    never by any key: the paranoia level, local rules, updates of a repository, own IPs that skip the WAF, blocks of
+    the gateway, body and time limits, anything of another website. A path in websites_locked of schild.yaml (MVP-34)
+    is refused for every key
 
 api:                                # the website comes from the token and is no parameter
   - 'GET /website: label, hosts, protection, status; no node, server or hint of the server'
@@ -74,6 +84,8 @@ api:                                # the website comes from the token and is no
   - 'GET /blocks, POST /blocks/{incident}/release {reason}'
   - 'POST /blocks {ip | cidr, duration, reason}, with blocks:write: a block of this website only; network size and number as for own IPs of a website (MVP-34)'
   - 'GET /access, PUT /access {scope, paths, password?, own_networks?}, DELETE /access/{id}, with access:write: the access protection of the dashboard, for this website; the password is never answered'
+  - 'GET /settings, PUT /settings/{path} {value, reason}, DELETE /settings/{path}: the website values of MVP-34 with inherited, locked and what this session may set; a value above the level of the key answers 403 with the code level'
+  - 'GET, PUT, DELETE for crawlers, human-check and maintenance of the website, as the dashboard has them'
   - 'own answer types with a closed list of fields; none of the agent or dashboard types is served'
 writes:
   - 'an exception is made from an event of this website; path, field and rules come from the event, never from the request. CRS rules only'
@@ -129,7 +141,7 @@ open:
   - 'direct calls from the browser (CORS) and an own public address: only if portals ask for it'
 out_of_scope:
   - 'users, roles, passwords or single sign-on for customers in schild'
-  - 'changing rules, paranoia level, repositories, blocks of the gateway or anything with effect on another website'
+  - 'the paranoia level, local rules, updates of repositories, blocks of the gateway or anything with effect on another website'
   - 'a frontend: components, client packages, examples in frameworks, plugins for single portals or panels (initiator 2026-11-26)'
   - 'single requests and live streams'
   - 'billing'

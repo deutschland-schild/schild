@@ -49,7 +49,7 @@ What is per website today stays as it is and gets no second form: access protect
 - **State of a repository.** The gateway applies the state after the evaluation (`applyRules`), so one evaluation serves every website. Per website: `off`, `detect`, `block`.
 - **Blocking threshold.** The gateway compares the anomaly score of the evaluation with the threshold of the website. Assumption of this draft, to be confirmed by the builder: the score is at hand after the evaluation for every request, as it is for the request list.
 - **A single rule off for a website** is rendered like a rule exception without a path on the hosts of the website (section 9). The rule is not evaluated there, so it adds nothing to the score. It counts in the cap of the website's exceptions.
-- **A website may weaken the gateway value** (block to detect, a rule off) when the operator sets it: in the file, in the dashboard, with the CLI. A session of the integration API (MVP-35) may not in its first version; it may make a value stricter and may set exceptions from an event.
+- **A website may weaken the gateway value** (block to detect, a rule off) when the operator sets it: in the file, in the dashboard, with the CLI. A session of the integration API (MVP-35) may when its portal key allows that mechanism at the level `write`; at the level `stricter` it may only make a value stricter than the gateway value. The operator sets mechanism and level per portal key. A path in `websites_locked` is refused for every key.
 
 ## 5. Own IPs
 
@@ -152,7 +152,7 @@ Nothing of this is in a published contract before the build serves it (as for th
 
 1. **File and runtime (section 3).** Website values may stand in `schild.yaml` (`websites.<id>`) and be set at runtime; the runtime value comes first, as for gateway values.
 2. **Lock (section 3).** A lock is set in `schild.yaml` only.
-3. **Weakening (section 4).** A session of the integration API never weakens a gateway value in its first version.
+3. **Weakening (section 4).** First decided as never; changed on the same day: the operator sets per portal key which mechanisms a session may set and whether it may only make them stricter or also weaker. Everything the operator can set for one website can be allowed.
 4. **Manual block (sections 5, 6).** A manual block comes before an own IP of a website.
 5. **Escalation (section 7).** 3 websites, and counters on 8 websites per client, as start values. Both are settings and not measured.
 6. **Fair share (section 8).** Half as the start value. The first build measures and reports only; the share is enforced after a measurement.
