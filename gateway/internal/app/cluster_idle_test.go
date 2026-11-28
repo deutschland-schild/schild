@@ -18,20 +18,42 @@ func TestIdleNodeLeavesItsSharedStateAlone(t *testing.T) {
 	// Not parallel: the test counts the work of an idle node in a window of real time.
 	a, b := pair(t)
 	a.h.WaitFor("both nodes are in service", func() bool { return a.h.App.InService() && b.h.App.InService() })
-	time.Sleep(8 * time.Second) // the first sync, its writes and what follows them are through
-	for _, g := range []*groupNode{a, b} {
-		r0, h0 := g.h.App.SharedRounds(), g.h.App.StateHashesComputed()
-		const idle = 12 * time.Second
-		time.Sleep(idle)
-		rounds, hashes := g.h.App.SharedRounds()-r0, g.h.App.StateHashesComputed()-h0
+	// The first sync, its writes and what follows them have to be through.
+	// That took 8 s on most machines and longer under the race detector in
+	// CI, where a node was then counted while it still worked. So the test
+	// waits until neither node worked for 4 s.
+	work := func() int64 {
+		return a.h.App.SharedRounds() + a.h.App.StateHashesComputed() + b.h.App.SharedRounds() + b.h.App.StateHashesComputed()
+	}
+	time.Sleep(8 * time.Second)
+	last, since := work(), time.Now()
+	a.h.WaitFor("both nodes are idle", func() bool {
+		if w := work(); w != last {
+			last, since = w, time.Now()
+		}
+		return time.Since(since) >= 4*time.Second
+	})
+	// One window for both nodes. It is 30 s, not 12 s as it was: in 12 s
+	// the hash every 5 s that this test is to rule out made two or three
+	// hashes, and a node that hashed three times after a write of one of
+	// its other loops failed the bound of two by chance. In 30 s four looks
+	// a second would be 120 rounds and a hash every 5 s six hashes; the
+	// safety interval of 15 s gives two rounds, and each may be followed by
+	// a hash, as may a write of another loop of the node into its store.
+	const idle = 30 * time.Second
+	nodes := []*groupNode{a, b}
+	var r0, h0 [2]int64
+	for i, g := range nodes {
+		r0[i], h0[i] = g.h.App.SharedRounds(), g.h.App.StateHashesComputed()
+	}
+	time.Sleep(idle)
+	for i, g := range nodes {
+		rounds, hashes := g.h.App.SharedRounds()-r0[i], g.h.App.StateHashesComputed()-h0[i]
 		t.Logf("%s idle for %s: %d rounds of the shared things, %d hashes", g.name, idle, rounds, hashes)
-		// Four looks a second would be 48 rounds, a hash every 5 s two or
-		// three. The safety interval is 15 s; a write of another loop of
-		// the node into its store may add a round.
-		if rounds > 6 {
+		if rounds > 8 {
 			t.Errorf("%s: the loop of the shared things worked %d times in %s of idling", g.name, rounds, idle)
 		}
-		if hashes > 2 {
+		if hashes > 4 {
 			t.Errorf("%s: the state was hashed %d times in %s of idling", g.name, hashes, idle)
 		}
 	}
