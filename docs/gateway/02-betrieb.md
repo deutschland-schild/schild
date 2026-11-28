@@ -71,12 +71,12 @@ Mit Docker Compose stellst du `docker compose exec schild` davor. Neue Websites,
 Lehnt Schild das neue Caddyfile ab, läuft das alte weiter, und der Befehl nennt den Grund. Er prüft dasselbe wie ein Start. Diese Änderungen lehnt er außerdem ab:
 
 - **Andere Ports oder Adressen** und ein anderer Speicher für Zertifikate. Dafür startest du Schild neu.
-- **Eine Website mit Zugriffsschutz oder Wartungsmodus**, die danach ganz oder zum Teil ohne den Schutz erreichbar wäre. Das passiert, wenn der Block fehlt, ein anderer Host vorne steht, ein Host fehlt oder ein Host in einen anderen Block wandert. Es passiert auch, wenn ein neuer Block einen Namen bedient, der bisher zu der Website gehörte: ein Name unter ihrem Wildcard-Host, oder irgendein Name, wenn sie den Block ohne Host hat. Schild lehnt deshalb auch diese Änderungen ab, solange der Schutz an ist:
-  - Eine Adresse der Website steht anders da als vorher: mit anderem Port, anderem Schema oder einem Pfad. Den Rest der alten Adresse könnte sonst ein anderer Block bedienen.
-  - Ein Block der Website bekommt einen Zweig ohne `schild`, etwa ein `respond` neben einem `handle` mit `schild`.
-  - Ein neuer Block hat eine Adresse, die Schild nicht lesen kann, zum Beispiel einen Namen mit Unterstrich. Caddy bedient sie trotzdem.
+- **Eine Änderung an einer Website mit Zugriffsschutz oder Wartungsmodus.** Solange der Schutz an ist, bleibt jeder Block, der einen Namen der Website bedient, wie er ist. Das sind:
+  - die Blöcke der Website selbst, mit ihren Adressen und ihrem Inhalt,
+  - jeder Block, der einen Namen mit ihr teilt: ein Wildcard-Host wie `*.example.de` neben `intern.example.de`, oder ein Name unter ihrem Wildcard-Host,
+  - jeder Block, wenn die Website den Block ohne Host hat.
 
-  Schild lehnt dabei manchmal mehr ab als nötig. Beende vorher den Schutz oder lass die Blöcke der Website, wie sie sind.
+  Auch ein neuer Block dieser Art wird abgelehnt. So kann keine Änderung einen Namen aus dem Schutz nehmen. Schild lehnt dabei mehr ab als nötig. Andere Websites änderst du wie immer. Beende vorher den Schutz, wenn du einen dieser Blöcke ändern willst.
 
 Das solltest du wissen:
 

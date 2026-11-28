@@ -149,11 +149,15 @@ func (a *App) reloadIngress(force bool) (IngressReload, error) {
 	// No lock is set between the check and the load.
 	a.accessMu.Lock()
 	defer a.accessMu.Unlock()
-	if gone := a.lockedAndGone(cur, next); len(gone) > 0 {
-		return res, fmt.Errorf("the access lock or the maintenance mode is on for %s, and the new Caddyfile would serve it without. A website is named by the first host of its block. End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), or keep the blocks of the website as they are", strings.Join(gone, ", "))
-	}
 	if ing.JSON, err = caddymod.BindWebsites(ing.JSON, next.Set.RouteWebsite); err != nil {
 		return res, err
+	}
+	gone, err := a.lockedAndGone(cur, next, ing.JSON)
+	if err != nil {
+		return res, err
+	}
+	if len(gone) > 0 {
+		return res, fmt.Errorf("the access lock or the maintenance mode is on for %s, and the new Caddyfile changes how its names are served. While it is on, every block that serves a name of the website stays as it is: its own blocks, and a block that shares a name with it (a wildcard host, the block without a host). End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), or leave these blocks as they are", strings.Join(gone, ", "))
 	}
 	res.Websites = len(next.Websites())
 	if left := a.settingsLeft(cur, next); len(left) > 0 {
@@ -194,11 +198,18 @@ func sameListeners(running, next []byte) error {
 	return fmt.Errorf("the listen addresses change from %s to %s, that needs a restart", strings.Join(old, ", "), strings.Join(now, ", "))
 }
 
-// lockedAndGone returns what an access lock or a maintenance mode covers in
-// cur and would not cover in next. Called with accessMu held.
-func (a *App) lockedAndGone(cur, next *sites.View) []string {
+// lockedAndGone returns the websites with an access lock or a maintenance
+// mode that next would not serve as cur does. nextJSON is the config of
+// next, with the websites bound. Called with accessMu held.
+//
+// Such a website has to be served by the same routes as before: everything
+// in the config that can decide a request for one of its names stays as it
+// is (caddymod.RoutesServing). Comparing the Caddyfile block by block missed
+// a way out in every review: the order Caddy gives the blocks, a path, a
+// port, a branch without schild, the errors of a block.
+func (a *App) lockedAndGone(cur, next *sites.View, nextJSON []byte) ([]string, error) {
 	if a.Access == nil {
-		return nil
+		return nil, nil
 	}
 	st := a.Access.State()
 	ids := map[string]bool{}
@@ -210,148 +221,29 @@ func (a *App) lockedAndGone(cur, next *sites.View) []string {
 	}
 	var out []string
 	for id := range ids {
-		if _, ok := cur.Website(id); !ok {
+		old, ok := cur.Website(id)
+		if !ok {
 			continue // was not in force before either
 		}
-		out = append(out, leavesWebsite(id, cur, next)...)
+		if now, ok := next.Website(id); !ok || now.Protection != websites.Protected {
+			out = append(out, id)
+			continue
+		}
+		anyName := cur.ID("") == id
+		was, err := caddymod.RoutesServing(a.ingress.json, old.Hosts, anyName)
+		if err != nil {
+			return nil, err
+		}
+		now, err := caddymod.RoutesServing(nextJSON, old.Hosts, anyName)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Equal(was, now) {
+			out = append(out, id)
+		}
 	}
 	sort.Strings(out)
-	return slices.Compact(out)
-}
-
-// leavesWebsite returns what the website id serves in cur and would not
-// serve in next:
-//
-//   - the website itself, when it is gone or no longer runs through schild
-//     in full,
-//   - an address of its blocks that its blocks no longer name, letter for
-//     letter: another port, another scheme or a path gives the rest of the
-//     old address to whatever block matches it next,
-//   - a branch in a block of it that answers without schild, when it had none,
-//   - an address that is new in a block outside the website and that takes
-//     requests from it: a name under a wildcard host of it, any name when
-//     the website has the block without a host, a host of it in a block
-//     that does not run schild,
-//   - a new address schild cannot read: Caddy may serve it all the same.
-//
-// It refuses more than it must: an address the website keeps has to stay as
-// it is written, and a new address outside counts by its host, whatever its
-// scheme, port and path. The other way would open a lock.
-func leavesWebsite(id string, cur, next *sites.View) []string {
-	old, _ := cur.Website(id)
-	now, ok := next.Website(id)
-	if !ok || now.Protection != websites.Protected {
-		return []string{id}
-	}
-	var out []string
-	hadAny, hasAny := cur.ID("") == id, next.ID("") == id
-	if hadAny && !hasAny {
-		out = append(out, "the block without a host of "+id)
-	}
-	inside := func(b websites.Block, hosts []string, any bool) bool {
-		if !b.Schild {
-			return false
-		}
-		for _, addr := range b.Addresses {
-			h, err := websites.ParseAddress(addr)
-			if err != nil {
-				return false
-			}
-			if h.ID() == websites.AnyID {
-				if !any {
-					return false
-				}
-			} else if !slices.Contains(hosts, h.Key) {
-				return false
-			}
-		}
-		return true
-	}
-	// The addresses of the website and of everything else, before and now.
-	split := func(v *sites.View, hosts []string, any bool) (own, other map[string]bool, open bool) {
-		own, other = map[string]bool{}, map[string]bool{}
-		for _, b := range v.Blocks {
-			in := inside(b, hosts, any)
-			open = open || in && b.Open
-			for _, addr := range b.Addresses {
-				if in {
-					own[strings.ToLower(addr)] = true
-				} else {
-					other[strings.ToLower(addr)] = true
-				}
-			}
-		}
-		return own, other, open
-	}
-	had, was, wasOpen := split(cur, old.Hosts, hadAny)
-	has, _, isOpen := split(next, now.Hosts, hasAny)
-	for addr := range had {
-		if !has[addr] {
-			out = append(out, addr+" of "+id)
-		}
-	}
-	if isOpen && !wasOpen {
-		out = append(out, "a part of "+id+" that answers without schild")
-	}
-	for _, b := range next.Blocks {
-		if inside(b, now.Hosts, hasAny) {
-			continue
-		}
-		for _, addr := range b.Addresses {
-			// What stood outside the website before takes nothing new
-			// from it: the addresses of the website are as they were.
-			if was[strings.ToLower(addr)] {
-				continue
-			}
-			h, err := websites.ParseAddress(addr)
-			if err != nil {
-				// schild cannot say what it serves, and Caddy may serve
-				// it: a host name with an underscore, for one.
-				out = append(out, addr+" (schild cannot read this address, so it may take requests of "+id+")")
-				continue
-			}
-			if takesFrom(h, id, old.Hosts, cur) {
-				out = append(out, addr+" of "+id)
-			}
-		}
-	}
-	return out
-}
-
-// takesFrom reports whether a block with the address h takes requests that
-// cur gives to the website id with the hosts hosts.
-func takesFrom(h websites.Host, id string, hosts []string, cur *sites.View) bool {
-	switch {
-	case h.ID() == websites.AnyID:
-		return cur.ID("") == id
-	case !strings.Contains(h.Key, "*"):
-		return cur.ID(h.Key) == id
-	case cur.ID("") == id:
-		return true
-	}
-	// A wildcard address takes nothing from an exact host. It may take from
-	// a wildcard host that matches a name it matches.
-	labels := strings.Split(h.Key, ".")
-	for _, o := range hosts {
-		if !strings.Contains(o, "*") {
-			continue
-		}
-		ol := strings.Split(o, ".")
-		if len(ol) != len(labels) {
-			continue
-		}
-		both := true
-		for i := range ol {
-			if ol[i] != labels[i] && ol[i] != "*" && labels[i] != "*" {
-				both = false
-				break
-			}
-		}
-		if both {
-			return true
-		}
-	}
-	return false
+	return out, nil
 }
 
 // settingsLeft names the websites of cur that next no longer has and that

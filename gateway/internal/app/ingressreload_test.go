@@ -334,31 +334,48 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		lock(b, "_any")
 		refused(b, "next to the block without a host", any+block("shop.example")+plain("a_b.example"), "a_b.example")
 	})
-	t.Run("a branch without schild", func(t *testing.T) {
+	t.Run("a block of the website changes", func(t *testing.T) {
 		branch := "http://intern.example:{port} {\n\thandle /open/* {\n\t\trespond \"open\"\n\t}\n\thandle {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n}\n"
 		b := newReloadBench(t, block("intern.example")+block("shop.example"))
 		lock(b, "intern.example")
-		if _, err := b.reload(branch + block("shop.example")); err == nil || !strings.Contains(err.Error(), "without schild") {
-			t.Fatal(err)
-		}
+		refused(b, "a branch without schild", branch+block("shop.example"), "intern.example")
 		if code, _ := getHost(t, "http://"+b.IngressAddr+"/open/x", "intern.example"); code != http.StatusServiceUnavailable {
 			t.Fatalf("/open/x answers %d", code)
 		}
-		// schild in every branch leaves nothing open.
-		every := "http://intern.example:{port} {\n\thandle /a/* {\n\t\tschild\n\t\trespond \"a\"\n\t}\n\thandle {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n}\n"
-		if _, err := b.reload(every + block("shop.example")); err != nil {
-			t.Fatal(err)
-		}
-		if code, _ := getHost(t, "http://"+b.IngressAddr+"/a/x", "intern.example"); code != http.StatusServiceUnavailable {
-			t.Fatalf("/a/x answers %d", code)
-		}
+		refused(b, "a request that matches no branch", "http://intern.example:{port} {\n\thandle /a/* {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n}\n"+block("shop.example"), "intern.example")
+		refused(b, "errors answered without schild", "http://intern.example:{port} {\n\tschild\n\treverse_proxy {backend}\n\thandle_errors {\n\t\trespond \"err open\" 200\n\t}\n}\n"+block("shop.example"), "intern.example")
 		_ = b.Stop()
-		// A website that had such a branch when the lock was set keeps it.
-		b = newReloadBench(t, branch+block("shop.example"))
+		// A branch that was open when the lock was set does not grow.
+		health := "http://intern.example:{port} {\n\thandle /health {\n\t\trespond \"ok\"\n\t}\n\thandle {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n}\n"
+		b = newReloadBench(t, health+block("shop.example"))
 		lock(b, "intern.example")
-		if _, err := b.reload(branch + block("shop.example") + block("neu.example")); err != nil {
+		refused(b, "the open branch takes everything", "http://intern.example:{port} {\n\thandle /never {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n\thandle {\n\t\trespond \"open\"\n\t}\n}\n"+block("shop.example"), "intern.example")
+		// Other blocks change and come, before and after it in the file:
+		// the adapter numbers the route groups through the whole file.
+		if _, err := b.reload(block("a.example") + health + block("shop.example", "www.shop.example") + block("z.example")); err != nil {
 			t.Fatal(err)
 		}
+		if code, _ := b.body("intern.example"); code != http.StatusServiceUnavailable {
+			t.Fatalf("after a reload: %d", code)
+		}
+	})
+	t.Run("the order Caddy gives the blocks", func(t *testing.T) {
+		long := "a-very-long-name.other.example"
+		// A block with a wildcard host is sorted by its longest host: it
+		// can come before the block of an exact host.
+		own := block("intern.example", "*.intern.example")
+		b := newReloadBench(t, own+block("shop.example"))
+		lock(b, "intern.example")
+		refused(b, "a new block without schild", own+block("shop.example")+plain("*.example", long), "intern.example")
+		refused(b, "a new website", own+block("shop.example")+block("*.example", long), "intern.example")
+		_ = b.Stop()
+		b = newReloadBench(t, block("*.intern.example")+plain("*.*.example"))
+		lock(b, "_.intern.example")
+		refused(b, "a block outside gains a host", block("*.intern.example")+plain("*.*.example", long), "a.intern.example")
+		_ = b.Stop()
+		b = newReloadBench(t, block("intern.example")+plain("*.example", long))
+		lock(b, "intern.example")
+		refused(b, "the website gains a wildcard host", block("intern.example", "*.zz.example")+plain("*.example", long), "intern.example")
 	})
 	t.Run("maintenance mode", func(t *testing.T) {
 		b := newReloadBench(t, block("*.intern.example")+block("shop.example"))
