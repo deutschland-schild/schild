@@ -916,6 +916,7 @@ func (a *App) Run(ctx context.Context) error {
 // mode (MVP-19), else the single proxy route listen.proxy -> upstream.
 func (a *App) startCaddy(cfg *config.Site) error {
 	if cfg.CaddyIngress() {
+		removeStaged(a.dataDir)
 		text, sent, err := CaddyfileInForce(cfg, a.dataDir)
 		if err != nil {
 			return fmt.Errorf("ingress: %w", err)

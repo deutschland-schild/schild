@@ -524,7 +524,11 @@ func cmdStatus(args []string) error {
 		fmt.Printf("warning:         %s\n", w)
 	}
 	if cfg.CaddyIngress() {
-		fmt.Printf("ingress:         Caddyfile %s\n", cfg.Ingress.Caddyfile)
+		if _, err := os.Stat(app.SentCaddyfilePath(dir)); err == nil {
+			fmt.Printf("ingress:         Caddyfile sent with schild ingress load (%s); %s is not read\n", app.SentCaddyfilePath(dir), cfg.Ingress.Caddyfile)
+		} else {
+			fmt.Printf("ingress:         Caddyfile %s\n", cfg.Ingress.Caddyfile)
+		}
 	} else {
 		fmt.Printf("upstream:        %s\n", cfg.Upstream.URL)
 	}

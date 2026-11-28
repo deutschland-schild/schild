@@ -43,7 +43,7 @@ Exit codes: 0 done or unchanged, 1 error or refused, 2 usage.
 `
 
 func cmdIngressReload(args []string) error {
-	fs := flag.NewFlagSet("ingress reload", flag.ExitOnError)
+	fs := flag.NewFlagSet("ingress reload", flag.ContinueOnError)
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), ingressReloadUsage)
 		fs.PrintDefaults()
@@ -54,7 +54,7 @@ func cmdIngressReload(args []string) error {
 	check := fs.Bool("check", false, "run the checks and change nothing")
 	file := fs.Bool("file", false, "read ingress.caddyfile and drop a Caddyfile that schild ingress load sent")
 	asJSON := fs.Bool("json", false, "print one JSON object in place of the text")
-	_ = fs.Parse(args)
+	parseIngressFlags(fs, args)
 	if fs.NArg() != 0 {
 		return ingressUsage(fs, *asJSON, "reload takes no argument: "+fs.Arg(0))
 	}
@@ -65,6 +65,30 @@ func cmdIngressReload(args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	return callIngress(ctx, app.DataDir(cfg, *data), "reload", control.Request{Op: control.OpIngressReload, Force: *force, Check: *check, File: *file, HostUser: hostAccount(os.Getenv, currentUser)}, *asJSON, os.Stdout)
+}
+
+// parseIngressFlags parses args as flag.ExitOnError does: -h prints the
+// usage and ends with 0, a flag error ends with 2. With -json among the
+// arguments a flag error prints the object first, so that a program always
+// reads one.
+func parseIngressFlags(fs *flag.FlagSet, args []string) {
+	err := fs.Parse(args)
+	switch {
+	case err == nil:
+		return
+	case errors.Is(err, flag.ErrHelp):
+		os.Exit(0)
+	}
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		if a == "-json" || a == "--json" || a == "-json=true" || a == "--json=true" {
+			printIngressJSON(os.Stdout, ingressAnswer{Result: "failed", Error: &ingressProblem{Code: "usage", Message: err.Error() + "; nothing was changed"}})
+			break
+		}
+	}
+	os.Exit(2)
 }
 
 // ingressUsage ends the command with exit code 2. With -json it prints the
@@ -94,7 +118,7 @@ func reloadIngress(ctx context.Context, dir, account string, force bool, w io.Wr
 	return callIngress(ctx, dir, "reload", control.Request{Op: control.OpIngressReload, Force: force, HostUser: account}, false, w)
 }
 
-const ingressLoadUsage = `schild ingress load [-config FILE] [-data DIR] [-force] FILE|-
+const ingressLoadUsage = `schild ingress load [-config FILE] [-data DIR] [-force] [-check] [-json] FILE|-
 
 Host only. Sends a whole Caddyfile to the running gateway: FILE, or standard
 input with "-". The gateway checks it as schild ingress reload does, keeps it
@@ -121,7 +145,7 @@ provisioning of Caddy is not part of it: that happens at the load.
 result   loaded | unchanged | accepted (-check) | refused | failed
 sha256   of the Caddyfile text in force after the call: the new one after a
          load, the running one after a refusal or a check; "" when the
-         gateway gave no answer
+         command did not ask the gateway or the gateway gave no answer
 error    null, or {"code": "…", "message": "…"}.
          Codes of refused (nothing changed): invalid_caddyfile,
          check_refused, needs_restart, website_locked, changed_while_read,
@@ -133,8 +157,8 @@ error    null, or {"code": "…", "message": "…"}.
          user, nothing changed), not_stored (the Caddyfile runs, and a start
          reads the one before: send it again), not_audited (the Caddyfile
          runs and is stored, its entry in the audit log is missing),
-         unknown_outcome (the answer
-         was lost, the log of the gateway says).
+         unknown_outcome (the answer was lost, the log of the gateway
+         says).
 
 In a cluster the command acts on this node only: run it on every node.
 
@@ -142,7 +166,7 @@ Exit codes: 0 done or unchanged, 1 error or refused, 2 usage.
 `
 
 func cmdIngressLoad(args []string) error {
-	fs := flag.NewFlagSet("ingress load", flag.ExitOnError)
+	fs := flag.NewFlagSet("ingress load", flag.ContinueOnError)
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), ingressLoadUsage)
 		fs.PrintDefaults()
@@ -152,7 +176,7 @@ func cmdIngressLoad(args []string) error {
 	force := fs.Bool("force", false, "load the Caddyfile also when it gives the config that runs")
 	check := fs.Bool("check", false, "run the checks and change nothing")
 	asJSON := fs.Bool("json", false, "print one JSON object in place of the text")
-	_ = fs.Parse(args)
+	parseIngressFlags(fs, args)
 	if fs.NArg() != 1 {
 		// Flags after FILE are arguments for the flag package.
 		return ingressUsage(fs, *asJSON, "load takes one argument, FILE or -, after the flags")
@@ -179,8 +203,11 @@ func cmdIngressLoad(args []string) error {
 // directory dir. Of req, Force, Check and HostUser count.
 func loadIngress(ctx context.Context, dir string, in io.Reader, req control.Request, asJSON bool, w io.Writer) error {
 	text, err := io.ReadAll(io.LimitReader(in, app.MaxCaddyfile+1))
+	if err != nil {
+		// A directory, or a file that cannot be read: no Caddyfile to judge.
+		return ingressNotSent("load", asJSON, w, "no_file", err)
+	}
 	switch {
-	case err != nil:
 	case len(text) > app.MaxCaddyfile:
 		err = fmt.Errorf("the Caddyfile has more than %d bytes; nothing was changed", app.MaxCaddyfile)
 	case !utf8.Valid(text):

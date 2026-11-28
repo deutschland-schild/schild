@@ -8,10 +8,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -166,6 +168,17 @@ func TestIngressLoadJSON(t *testing.T) {
 	}
 	if a, err := call("# \xfc\n"+two, control.Request{}); err == nil || a.Result != "refused" || a.Error.Code != "invalid_caddyfile" {
 		t.Fatalf("not UTF-8: %+v %v", a, err)
+	}
+	// A text the gateway refuses before it reads it names the Caddyfile
+	// that stays in force.
+	if a, err := call(" \n", control.Request{}); err == nil || a.Result != "refused" || a.Error.Code != "invalid_caddyfile" || a.SHA256 != sum(two) {
+		t.Fatalf("empty: %+v %v", a, err)
+	}
+	// A file that cannot be read is no Caddyfile to refuse.
+	var unread bytes.Buffer
+	var ans ingressAnswer
+	if err := loadIngress(ctx, data, iotest.ErrReader(errors.New("is a directory")), control.Request{}, true, &unread); err == nil || json.Unmarshal(unread.Bytes(), &ans) != nil || ans.Result != "failed" || ans.Error == nil || ans.Error.Code != "no_file" || !strings.Contains(ans.Error.Message, "nothing was changed") {
+		t.Fatalf("unreadable: %q %v", unread.String(), err)
 	}
 	// The largest Caddyfile fits into a request, whatever its bytes.
 	big := two + "#" + strings.Repeat("<", 8<<20-len(two)-1)

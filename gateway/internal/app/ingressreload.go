@@ -180,9 +180,6 @@ const (
 // CheckIngress runs the checks of LoadIngress on text and changes nothing.
 // The provisioning of Caddy is not part of it: that happens at the load.
 func (a *App) CheckIngress(text []byte) (IngressReload, error) {
-	if err := sendable(text); err != nil {
-		return IngressReload{}, err
-	}
 	return a.swapIngress(text, fromText, false, true, nil)
 }
 
@@ -218,9 +215,6 @@ const MaxCaddyfile = 8 << 20
 // the sent text, until ReloadIngressFile. Files the text imports are read on
 // this host, relative to ingress.caddyfile.
 func (a *App) LoadIngress(text []byte, force bool) (IngressReload, error) {
-	if err := sendable(text); err != nil {
-		return IngressReload{}, err
-	}
 	return a.swapIngress(text, fromText, force, false, nil)
 }
 
@@ -245,9 +239,6 @@ func (a *App) IngressCommand(ctx context.Context, by auditlog.Origin, c IngressC
 	audit := &ingressAudit{ctx: ctx, by: by}
 	switch {
 	case c.Load:
-		if err := sendable(c.Text); err != nil {
-			return IngressReload{}, err
-		}
 		return a.swapIngress(c.Text, fromText, c.Force, c.Check, audit)
 	case c.File:
 		return a.swapIngress(nil, fromFile, c.Force, c.Check, audit)
@@ -269,6 +260,12 @@ func (a *App) swapIngress(body []byte, from int, force, check bool, audit *ingre
 	defer a.ingress.mu.Unlock()
 	if a.ingress.json == nil || a.Draining() {
 		return IngressReload{}, refused(IngressBusy, errors.New("this gateway is starting or stopping"))
+	}
+	if from == fromText {
+		if err := sendable(body); err != nil {
+			// A refusal names the Caddyfile that stays in force.
+			return IngressReload{SHA256: a.ingress.sha}, err
+		}
 	}
 	res, err := a.reloadIngress(body, from, force, check)
 	res.SHA256 = a.ingress.sha
@@ -400,10 +397,14 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 		store = func() error { return putInPlace(staged, SentCaddyfilePath(a.dataDir)) }
 	case fromFile:
 		store = func() error {
-			if err := os.Remove(SentCaddyfilePath(a.dataDir)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			err := os.Remove(SentCaddyfilePath(a.dataDir))
+			switch {
+			case errors.Is(err, os.ErrNotExist):
+				return nil
+			case err != nil:
 				return err
 			}
-			return nil
+			return syncDir(filepath.Dir(SentCaddyfilePath(a.dataDir)))
 		}
 	}
 	notStored := func(err error) error {
@@ -463,11 +464,30 @@ func putInPlace(staged, path string) error {
 	if err := os.Rename(staged, path); err != nil {
 		return err
 	}
-	if d, err := os.Open(filepath.Dir(path)); err == nil {
-		_ = d.Sync()
-		_ = d.Close()
+	return syncDir(filepath.Dir(path))
+}
+
+// syncDir makes a rename or a removal in dir last over a power loss. An
+// error means a start may read what was there before.
+func syncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
 	}
-	return nil
+	err = d.Sync()
+	if cerr := d.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// removeStaged removes what a load that did not end left next to
+// SentCaddyfilePath, at a start.
+func removeStaged(dataDir string) {
+	left, _ := filepath.Glob(filepath.Join(filepath.Dir(SentCaddyfilePath(dataDir)), ".sent-*"))
+	for _, f := range left {
+		_ = os.Remove(f)
+	}
 }
 
 // sameListeners refuses a config that listens elsewhere than the running one.

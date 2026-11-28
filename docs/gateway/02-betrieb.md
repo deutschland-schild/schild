@@ -141,7 +141,7 @@ Zwei Schalter sind für Programme gedacht. `schild ingress reload` kennt beide a
 | --- | --- |
 | `result` | `loaded`, `unchanged`, `accepted` (bei `-check`), `refused` oder `failed` |
 | `websites` | Zahl der Websites im geprüften Caddyfile |
-| `sha256` | SHA-256 des Caddyfiles, das nach dem Aufruf gilt. Im Cluster vergleichst du den Wert über alle Server. Dateien, die das Caddyfile mit `import` einbindet, zählen nicht mit |
+| `sha256` | SHA-256 des Caddyfiles, das nach dem Aufruf gilt. Im Cluster vergleichst du den Wert über alle Server. Dateien, die das Caddyfile mit `import` einbindet, zählen nicht mit. Der Wert ist leer, wenn der Befehl Schild nicht gefragt hat oder keine Antwort kam |
 | `warnings` | Warnungen als Liste von Texten |
 | `error` | `null` oder ein Objekt mit `code` und `message` |
 
