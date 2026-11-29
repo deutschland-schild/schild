@@ -1074,6 +1074,15 @@ func TestFreigebenFindsTheClientByItsBlockNotByTheStoredAddress(t *testing.T) {
 	const gone = "SHRT-AAA5"
 	a.agedIncident(t, gone, short, "dashboard")
 	a.unblock(t, gone, short)
+	// The lift of the clicked incident has to arrive on both nodes first:
+	// on a busy CI machine it took longer than the second below, which is
+	// there for a lift of the other client's block that must not follow.
+	for _, g := range []*groupNode{a, b} {
+		g := g
+		g.h.WaitFor(g.name+" holds the lift of the clicked incident", func() bool {
+			return slices.Contains(recordIDs(t, g, contract.ClassLifts), gone)
+		})
+	}
 	time.Sleep(time.Second)
 	for _, g := range []*groupNode{a, b} {
 		if got := g.blocked(short); got != z {
