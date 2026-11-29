@@ -135,6 +135,21 @@ describe('website pages', () => {
     expect(shop.textContent).not.toContain('Noch keine Messwerte.')
   })
 
+  it('Alle Websites names the websites that have the baseline protection off or restricted for themselves', async () => {
+    mock.state.ruleRepos.repositories.crs.websites = [{ website: 'shop.example', state: 'off' }]
+    await mountApp('/')
+    await waitFor(() => !!byTestId('protection-websites'))
+    expect(byTestId('protection-websites')!.textContent).toContain('Für eine Website ist der Grundschutz aus: shop.example')
+    const shop = document.querySelector('[data-website="shop.example"]')!
+    expect(shop.textContent).toContain('bitte ansehen')
+  })
+
+  it('Alle Websites shows no such line when every website has the state of the gateway', async () => {
+    await mountApp('/')
+    await waitFor(() => document.querySelectorAll('[data-testid="website-card"]').length === 4)
+    expect(byTestId('protection-websites')).toBeNull()
+  })
+
   it('Alle Websites shows one card per website with status and where it runs', async () => {
     await mountApp('/')
     await waitFor(() => document.querySelectorAll('[data-testid="website-card"]').length === 4)
