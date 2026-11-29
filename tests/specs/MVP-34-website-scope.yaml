@@ -27,7 +27,7 @@ refs: [MVP-14, MVP-16, MVP-17, MVP-18, MVP-21, MVP-27, MVP-28, MVP-35, MVP-36, D
 depends_on: [MVP-16, MVP-17]
 contracts:
   in: [config-schild, website ids (contract/websites), cluster records, events, client dashboard API]
-  out: 'to be written by the contracts agent: x-scope in config-schild, website overlay, allowlist and block records with a website, cluster record versions, vectors'
+  out: 'contracts/website-scope.md (draft of 2026-11-28, D110). Still to be written: x-scope in config-schild, website overlay, allowlist and block records with a website, cluster record versions, vectors'
 why: >-
   One gateway serves websites of different people: the customers of a hoster, the clients of an agency. Today one
   address list, one set of scenarios and one block table hold for all of them. What one website needs changes the
@@ -71,12 +71,13 @@ blocks:
   - 'behaviour.block_scope: gateway (default, as today) or website'
   - 'website: counters and automatic blocks are keyed by website and client; a client blocked on three websites at the same time is blocked on the gateway (behaviour.escalate_websites, default 3, 0 never)'
   - 'the event and the incident name the scope; unblock ends the block of its scope; a gateway block names the websites it came from to the operator only'
-  - 'manual blocks of the operator and of the agent API (D42, D88) hold for the gateway'
+  - 'manual blocks of the operator and of the agent API (D42, D88) hold for the gateway; a manual block may name a website instead and then holds there only (maintainer 2026-11-28, for MVP-35)'
   - 'the host''s firewall and an edge get gateway blocks only. A client key that shares an address with an entry of any website stays out of them, as for the allowlist today (D42), and is blocked in the gateway instead'
 order:                              # first match decides whether a client is let through or stopped before the WAF
   - 'own IPs of the operator'
   - 'manual blocks'
   - 'own IPs of the website'
+  - 'manual blocks of the website'
   - 'automatic blocks of the gateway, then of the website'
   - 'access protection and maintenance keep their place before all of it (D56)'
 exceptions:

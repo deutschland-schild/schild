@@ -42,7 +42,7 @@ listener:
 portal_key:
   - 'created on the host only: schild portal add --website ID [--website ID] | --all-websites --allow CAPABILITY... --expires 365d --label TEXT; stored as a hash, shown once; list, revoke'
   - 'opens sessions and lists its websites; reads nothing else'
-  - 'websites and capabilities of the key are the ceiling of every session; --allow is required, there is no default'
+  - 'websites of the key and the capabilities of the website (per_website) are the ceiling of every session; --allow is required when the key is made, no capability is given without being named'
 session:
   open: 'POST /integration/v0/sessions {website, capabilities[], actor, ttl_s?, addresses?}; answer token and end. A website or capability above the ceiling: 403, nothing is cut silently'
   ttl: '900 s default, 60 to 3600'
@@ -57,22 +57,52 @@ capabilities:                       # each named by the portal, none implied by 
   exceptions_write: 'exceptions:write, includes reading exceptions'
   allowlist_write: 'allowlist:write, includes reading the website''s own IPs'
   blocks_release: 'blocks:release, automatic blocks of the website only'
-  later: 'detect only, crawlers, access protection and maintenance'
+  blocks_write: 'blocks:write, blocks of addresses set by hand with scope of this website (MVP-34); includes ending them'
+  access_write: 'access:write, access protection of the website or of a path of it (password, own networks), as in the dashboard; includes reading it without the password'
+  settings: >-
+    decided by the maintainer 2026-11-28: everything the operator can set for one website today can be set by a
+    session, when the portal key allows it. One capability per mechanism: rules (state of a repository, single rules
+    off, CRS threshold), scenarios, rate_limits, presets, detect_only, crawlers, human_check, maintenance, block_page.
+    Each with a level: <mechanism>:read, <mechanism>:stricter (a value may only become stricter than the gateway
+    value: detect to block, a lower threshold, a rule on), <mechanism>:write (also weaker: block to detect or off, a
+    rule off). The operator chooses mechanism and level per portal key; there is no default and no "all"
+  per_website: >-
+    decided by the maintainer 2026-11-28: the rights of a portal key are the default for all its websites, and one
+    website may have rights of its own in place of the default, fewer or more (schild portal website KEY --website ID
+    --allow CAPABILITY... | --default; listed with the key, in the audit log). The gateway enforces the rights of the
+    website on every session; a session that asks for more gets 403. The portal may still ask for less per session
+  per_website_agent_api: >-
+    decided by the maintainer 2026-11-28: the rights of one website can also be set through the agent API, so the
+    system of a hoster sets them without a shell on the host. Scope portal:write, opt-in per token as every write
+    scope (D42): GET /portal-keys (label, websites, default rights, websites with rights of their own, expiry; never
+    the key or its hash), PUT /portal-keys/{key}/websites/{website} {capabilities[]}, DELETE of the same path sets
+    the website back to the default. A key itself is made and revoked on the host only. The same checks as the
+    command: a website of the key, nothing of ceiling. Every change is in the audit log with the token name and
+    holds on every node of a group
+  ceiling: >-
+    never by any key: the paranoia level, local rules, updates of a repository, own IPs that skip the WAF, blocks of
+    the gateway, body and time limits, anything of another website. A path in websites_locked of schild.yaml (MVP-34)
+    is refused for every key
 
 api:                                # the website comes from the token and is no parameter
   - 'GET /website: label, hosts, protection, status; no node, server or hint of the server'
   - 'GET /report?range&compare&filter: KPIs with the previous period, main series, markers of this website, every top list, in one answer; cached for 30 s per website and query'
-  - 'GET /breakdown?by&range&top: one longer list; by is a closed list without ip, user_agent and site'
+  - 'GET /breakdown?by&range&top: one longer list; by is a closed list with user_agent and without ip and site. A User-Agent is text of the sender: x-untrusted'
   - 'GET /realtime: the last 30 minutes'
   - 'GET /history?from&to: one row per UTC day'
   - 'GET /events, GET /events/{event}: request and block events of this website; search by incident number'
   - 'GET /events/{event}/exception: the exceptions that fit this event, or reason no_named_field, not_crs, local_rule'
-  - 'GET /exceptions, POST /exceptions {event, reason, expires?}, POST /exceptions/{id}/remove {reason}'
-  - 'GET /allowlist, POST /allowlist, DELETE /allowlist/{id}: entries with scope of this website (MVP-34)'
+  - 'GET /exceptions, POST /exceptions {event | rules, path?, field?; reason, expires?}, POST /exceptions/{id}/remove {reason}'
+  - 'GET /allowlist, POST /allowlist {ip | cidr | host, label}, DELETE /allowlist/{id}: entries with scope of this website (MVP-34), set at any time, for the addresses of the customer''s own customers and tools'
   - 'GET /blocks, POST /blocks/{incident}/release {reason}'
+  - 'POST /blocks {ip | cidr, duration, reason}, with blocks:write: a block of this website only; network size and number as for own IPs of a website (MVP-34)'
+  - 'GET /access, PUT /access {scope, paths, password?, own_networks?}, DELETE /access/{id}, with access:write: the access protection of the dashboard, for this website; the password is never answered'
+  - 'GET /settings, PUT /settings/{path} {value, reason}, DELETE /settings/{path}: the website values of MVP-34 with inherited, locked and what this session may set; a value above the level of the key answers 403 with the code level'
+  - 'GET, PUT, DELETE for crawlers, human-check and maintenance of the website, as the dashboard has them'
   - 'own answer types with a closed list of fields; none of the agent or dashboard types is served'
 writes:
-  - 'an exception is made from an event of this website; path, field and rules come from the event, never from the request. CRS rules only'
+  - 'decided by the maintainer 2026-11-29: an exception is made from an event of this website (path, field and rules come from the event) or ahead of any event, by naming rules, path and field, with the checks of the narrow exception writer of the agent API (D54). So a customer lets a tool through before it is refused the first time. CRS rules only, never a local rule of the operator. The path is optional (maintainer, 2026-11-29: as the WAF exceptions of large CDN providers, where one right on a website covers both): an exception without a path takes the rule off for the whole website and is the same as a single rule off of MVP-34, so exceptions:write includes it and rules:write is not needed for it'
+  - 'own IPs are set ahead as well: POST /allowlist needs no event. A request of an own IP of the website passes and is recorded as would_block (MVP-34, section 5)'
   - 'only what the integration API set can be removed by it; the operator can remove everything in the dashboard'
   - 'limits: writes per session, per website and for all portals together, because each exception rebuilds the WAF; 50 exceptions and 50 entries per website'
   - 'an approval by the hoster happens in the portal, which keeps the request and calls the API after it; no approval in schild'
@@ -118,13 +148,14 @@ steps:
   - 'more than 32 websites and history; measured early, in parallel'
   - 'full filter'
 open:
+  - 'decided by the maintainer 2026-11-28 for a first user with a customer centre: customers set exceptions, own IPs, blocks of addresses and access protection for their website, and read traffic and events with User-Agents. Blocks by hand and access protection moved in from out_of_scope and later; the limits of these writes are still to be set'
   - 'full visitor addresses for customers: proposal off, allowed per portal key'
   - 'issue 42 speaks of "verschiedene Nutzer": whoever has no portal with logins gets nothing from this spec; ask there'
   - 'websites on several gateways that are no group: the portal asks each; is that enough?'
   - 'direct calls from the browser (CORS) and an own public address: only if portals ask for it'
 out_of_scope:
   - 'users, roles, passwords or single sign-on for customers in schild'
-  - 'changing rules, paranoia level, repositories, manual blocks or anything with effect on another website'
+  - 'the paranoia level, local rules, updates of repositories, blocks of the gateway or anything with effect on another website'
   - 'a frontend: components, client packages, examples in frameworks, plugins for single portals or panels (initiator 2026-11-26)'
   - 'single requests and live streams'
   - 'billing'
