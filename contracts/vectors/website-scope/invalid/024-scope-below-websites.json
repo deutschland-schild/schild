@@ -1,0 +1,16 @@
+{
+  "contract": "website-scope",
+  "description": "A key below websites has no scope of its own: its scope is the one of its path in the settings of the gateway.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"websites.shop.rules.crs.state\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "websites.shop.rules.crs.state"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

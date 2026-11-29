@@ -132,6 +132,9 @@ func (a *App) reloadIngress(force bool) (IngressReload, error) {
 	if left := a.settingsLeft(cur, next); len(left) > 0 {
 		res.Warnings = append(res.Warnings, "no website has the name "+strings.Join(left, ", ")+" any more, so its browser check and its crawler rules apply to no website. A website is named by the first host of its block: keep that host first, or set them again for the new name")
 	}
+	if left := websiteSettingsLeft(cfg, next); len(left) > 0 {
+		res.Warnings = append(res.Warnings, "schild.yaml has settings under websites for "+strings.Join(left, ", ")+", and no website has that id, so they apply to no website. A website is named by the first host of its block: keep that host first, or change the id in schild.yaml")
+	}
 	if !force && bytes.Equal(ing.JSON, a.ingress.json) {
 		res.Unchanged = true
 		return res, nil

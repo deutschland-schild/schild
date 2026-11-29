@@ -1,0 +1,20 @@
+{
+  "contract": "website-scope",
+  "description": "A website value is named by its path in the settings of the gateway, never by a path below websites.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"locked\":[],\"op\":\"set\",\"path\":\"websites.shop.rules.crs.state\"}",
+  "input_decoded": {
+    "locked": [],
+    "op": "set",
+    "path": "websites.shop.rules.crs.state"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "status": 422,
+      "code": "unknown_setting"
+    }
+  }
+}

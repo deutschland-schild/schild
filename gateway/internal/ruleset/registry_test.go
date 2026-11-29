@@ -186,7 +186,7 @@ func (e *renv) serve(items ...item) {
 }
 
 func (e *renv) effect(name string) rules.Rule {
-	return e.reg.Effect(rules.RepoCrowdsec, crowdsec.BaseID("crowdsecurity/vpatch-"+name), e.set.Config().Mode, *e.now.Load())
+	return e.reg.Effect("", rules.RepoCrowdsec, crowdsec.BaseID("crowdsecurity/vpatch-"+name), e.set.Config().Mode, *e.now.Load())
 }
 
 var dashboardActor = Actor{Kind: rules.ByDashboard}
@@ -294,7 +294,7 @@ func TestDisableCRSAndLocal(t *testing.T) {
 	if _, err := e.reg.SetState(ctx, rules.RepoCRS, rules.StateDetect, false, dashboardActor); err != nil {
 		t.Fatal(err)
 	}
-	if r := e.reg.Effect(rules.RepoCRS, 941100, rules.ModeAutoblock, time.Now()); r.Effect != rules.EffectDetect || r.LimitedBy != rules.LimitRepositoryDetect {
+	if r := e.reg.Effect("", rules.RepoCRS, 941100, rules.ModeAutoblock, time.Now()); r.Effect != rules.EffectDetect || r.LimitedBy != rules.LimitRepositoryDetect {
 		t.Fatalf("crs detect: %+v", r)
 	}
 	if !engine().Config.CRS {

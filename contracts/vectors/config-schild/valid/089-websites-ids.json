@@ -1,0 +1,49 @@
+{
+  "contract": "config/schild",
+  "description": "D110: the ids websites have: a wildcard, an IPv6 address, the one website of the proxy mode, every host.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"config_version\":0,\"mode\":\"observe\",\"node_name\":\"web-1\",\"upstream\":{\"url\":\"http://app:80\"},\"websites\":{\"_.kunden.example\":{\"rules\":{\"crs\":{\"state\":\"detect\"}}},\"_any\":{\"rules\":{\"crs\":{\"state\":\"detect\"}}},\"default\":{\"rules\":{\"crs\":{\"state\":\"block\"}}},\"ipv6-2001-db8--1\":{\"rules\":{\"crs\":{\"state\":\"off\"}}}}}",
+  "input_decoded": {
+    "config_version": 0,
+    "mode": "observe",
+    "node_name": "web-1",
+    "upstream": {
+      "url": "http://app:80"
+    },
+    "websites": {
+      "_.kunden.example": {
+        "rules": {
+          "crs": {
+            "state": "detect"
+          }
+        }
+      },
+      "_any": {
+        "rules": {
+          "crs": {
+            "state": "detect"
+          }
+        }
+      },
+      "default": {
+        "rules": {
+          "crs": {
+            "state": "block"
+          }
+        }
+      },
+      "ipv6-2001-db8--1": {
+        "rules": {
+          "crs": {
+            "state": "off"
+          }
+        }
+      }
+    }
+  },
+  "expect": {
+    "valid": true
+  }
+}

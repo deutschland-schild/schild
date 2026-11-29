@@ -1,6 +1,6 @@
 # Website scope (D110, MVP-34)
 
-Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Draft, not built.** Written by the contracts agent. The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Since 2026-11-29 the first part exists: `x-scope` in `config-schild`, the vector set `website-scope` and the functions in `contract/websites` (section 14). Nothing serves them: the gateway reads every key for the gateway, and no key of this text is in a schema. The whole plan is [MVP-34](../tests/specs/MVP-34-website-scope.yaml).
+Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Draft, not built.** Written by the contracts agent. The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Since 2026-11-29 two parts exist (section 14). First: `x-scope` in `config-schild`, the vector set `website-scope` and the functions in `contract/websites`. Second, and served by the gateway: `websites.<website id>` in `schild.yaml` with the state of a rule repository. Everything else of this text is not built. The whole plan is [MVP-34](../tests/specs/MVP-34-website-scope.yaml).
 
 **A setting, entry or block of one website never changes a decision on another website.** A gateway on which no website has a setting of its own decides as it does today.
 
@@ -49,7 +49,7 @@ What is per website today stays as it is and gets no second form: access protect
 ## 4. Detect only and the rules of a website
 
 - **`detect_only: true`** on a website: rule repositories, scenarios and rate limits detect on it and stop nothing. It reads like `detect` for every repository and `observe` for every scenario and limit of that website, whatever their own values are. It never weakens: the body limits, the refusal of a body that cannot be parsed, the evaluation time, the slots, access protection, maintenance, manual blocks and blocks of scope `gateway`.
-- **State of a repository.** The gateway applies the state after the evaluation (`applyRules`), so one evaluation serves every website. Per website: `off`, `detect`, `block`.
+- **State of a repository.** The gateway applies the state after the evaluation (`applyRules`), so one evaluation serves every website. Per website: `off`, `detect`, `block`. With `off` the rules of the repository do nothing on the website: no block, no event, no count. A repository the gateway has `off` is off on every website, whatever the website sets: the one WAF instance does not load its rules.
 - **Blocking threshold.** The gateway compares the anomaly score of the evaluation with the threshold of the website. Assumption of this draft, to be confirmed by the builder: the score is at hand after the evaluation for every request, as it is for the request list.
 - **A single rule off for a website** is rendered like a rule exception without a path on the hosts of the website (section 9). The rule is not evaluated there, so it adds nothing to the score. It counts in the cap of the website's exceptions.
 - **A website may weaken the gateway value** (block to detect, a rule off) when the operator sets it: in the file, in the dashboard, with the CLI. A session of the integration API (MVP-35) may when its portal key allows that mechanism at the level `write`; at the level `stricter` it may only make a value stricter than the gateway value. The operator sets mechanism and level per portal key. These rights are the default of the key; one website may have rights of its own, set with the command on the host or through the agent API (scope `portal:write`). A path in `websites_locked` is refused for every key.
@@ -144,11 +144,16 @@ Every change of this contract writes an entry ([audit.md](audit.md)) with `websi
 
 Nothing of this is in a published contract before the build serves it (as for the audit log, D108).
 
-- `config-schild`: `websites`, `websites_locked`, `detect_only`, `block_page.contact_url`, `behaviour.block_scope`, `behaviour.escalate_websites`, `behaviour.client_websites`; `allowlist[].website`; the meaning of `rate_limits[].site`.
+- `config-schild`: the further keys of `websites`, `websites_locked`, `detect_only`, `block_page.contact_url`, `behaviour.block_scope`, `behaviour.escalate_websites`, `behaviour.client_websites`; `allowlist[].website`; the meaning of `rate_limits[].site`.
 - `events`: scope and website of a block; scope of `allowlisted`.
 - `cluster-record`: version 2 of `incident_blocks`, `allowlist`, `ip_exceptions`, `rule_decisions`; the thing `website_settings_v1`.
 - Client dashboard API and agent API: `website` on own IPs, releases, blocks and incidents; reading and setting a website value with `inherited` and `locked`; the list of what is out of force (section 9).
 - Vectors: `config-schild`, `events`, `cluster-record` gain cases. No existing vector changes.
+
+Served since 2026-11-29:
+
+- `config-schild`: `websites`, a map from website id to the keys of that website. The first keys: `rules.crs.state`, `rules.crowdsec.state`, `rules.local.state`. A key of scope website that the gateway does not serve yet is not in `websites` and is a schema error there. Go `config.Site.Websites`, `Site.RuleState`. Vectors `config-schild` valid 087 to 091, invalid 187 to 193.
+- A request with no website has the state of the gateway.
 
 In the contract since 2026-11-29, served by nothing:
 
