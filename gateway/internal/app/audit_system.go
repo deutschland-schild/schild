@@ -37,17 +37,29 @@ const (
 )
 
 // auditConfigApplied writes config.apply when schild.yaml or the Caddyfile
-// that runs is another one than at the last start of this node: the digest
-// before and after and the names of the keys that changed, no values. The
+// that runs is another one than at the last start or reload of this node: the
+// digest before and after and the names of the keys that changed, no values. The
 // names come from a keyed digest per key, kept in schild.db; the key of the
 // digests is drawn per log, so a digest says nothing outside of it.
 func (a *App) auditConfigApplied(ctx context.Context, cfg *config.Site) {
-	a.auditSource(ctx, configSourceYAML, flattenConfig(a.base))
-	if cfg.CaddyIngress() {
-		if raw, err := os.ReadFile(cfg.Ingress.Caddyfile); err == nil {
-			a.auditSource(ctx, configSourceCaddyfile, map[string][]byte{"/": raw})
+	record := func(source string, keys map[string][]byte) {
+		if err := a.auditSource(ctx, source, keys, auditlog.Origin{Actor: auditlog.Config()}); err != nil {
+			a.log.Error("audit log: the applied configuration is not recorded", "source", source, "err", err)
 		}
 	}
+	record(configSourceYAML, flattenConfig(a.base))
+	if cfg.CaddyIngress() {
+		if raw, err := os.ReadFile(cfg.Ingress.Caddyfile); err == nil {
+			record(configSourceCaddyfile, map[string][]byte{"/": raw})
+		}
+	}
+}
+
+// auditCaddyfileReloaded writes config.apply for a Caddyfile a command put
+// in force without a restart (D106), with the host account as its actor. The
+// same Caddyfile as at the last start or reload leaves no entry.
+func (a *App) auditCaddyfileReloaded(ctx context.Context, text []byte, by auditlog.Origin) error {
+	return a.auditSource(ctx, configSourceCaddyfile, map[string][]byte{"/": text}, by)
 }
 
 // flattenConfig turns a configuration into its keys, each a JSON pointer,
@@ -69,11 +81,14 @@ func flattenConfig(m map[string]any) map[string][]byte {
 	return out
 }
 
-func (a *App) auditSource(ctx context.Context, source string, keys map[string][]byte) {
+// auditSource writes config.apply of one source when it differs from what
+// this node recorded last. Without an operation in by it is the source
+// itself (config:schild_yaml, config:caddyfile).
+func (a *App) auditSource(ctx context.Context, source string, keys map[string][]byte, by auditlog.Origin) error {
 	if a.Audit == nil {
-		return
+		return nil
 	}
-	err := a.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	return a.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		keyHex, err := a.Store.AuditState(ctx, store.AuditConfigKey)
 		if err != nil {
 			return err
@@ -149,16 +164,13 @@ func (a *App) auditSource(ctx context.Context, source string, keys map[string][]
 				}
 			}
 		}
-		operation := "config:schild_yaml"
-		if source == configSourceCaddyfile {
-			operation = "config:caddyfile"
+		operation := by.Operation
+		if operation == "" {
+			operation = "config:" + source
 		}
-		rec.Add(auditlog.Entry{Action: "config.apply", Operation: operation, Actor: auditlog.Config(), Subject: source, Before: before, After: after})
+		rec.Add(auditlog.Entry{Action: "config.apply", Operation: operation, Actor: by.Actor, Subject: source, Before: before, After: after})
 		return a.Store.SetAuditConfig(ctx, source, now)
 	})
-	if err != nil {
-		a.log.Error("audit log: the applied configuration is not recorded", "source", source, "err", err)
-	}
 }
 
 // allowExpired writes allowlist.remove for the own IPs whose time is over,

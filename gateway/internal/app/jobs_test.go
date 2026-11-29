@@ -32,7 +32,7 @@ func (c *testClock) add(d time.Duration) {
 // node of a group.
 func TestSingleGatewayRunsATaskOncePerPeriodAcrossARestart(t *testing.T) {
 	clock := &testClock{t: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}
-	defer app.SetJobsClock(clock.now, 5*time.Millisecond)()
+	t.Cleanup(app.SetJobsClock(clock.now, 5*time.Millisecond))
 	var runs atomic.Int32
 	sched := func() jobs.Schedule { return jobs.Schedule{Every: time.Hour} }
 	run := func(context.Context, *jobs.Run) error { runs.Add(1); return nil }
@@ -73,7 +73,7 @@ func TestSingleGatewayTakesUpAFailedRunWhereItStopped(t *testing.T) {
 	// days after the period (a fixed date fails from then on), and the test
 	// must not run into the next period.
 	clock := &testClock{t: time.Now().UTC().Truncate(24 * time.Hour).Add(10 * time.Hour)}
-	defer app.SetJobsClock(clock.now, 5*time.Millisecond)()
+	t.Cleanup(app.SetJobsClock(clock.now, 5*time.Millisecond))
 	h := apptest.New(t, apptest.Options{})
 	var mu sync.Mutex
 	sent := map[string]int{}
@@ -121,7 +121,7 @@ func TestSingleGatewayTakesUpAFailedRunWhereItStopped(t *testing.T) {
 // not only at its start: the task is the one the group runs.
 func TestSingleGatewayRotatesBrowserCheckKeysWhileItRuns(t *testing.T) {
 	clock := &testClock{t: time.Now().UTC()}
-	defer app.SetJobsClock(clock.now, 5*time.Millisecond)()
+	t.Cleanup(app.SetJobsClock(clock.now, 5*time.Millisecond))
 	h := apptest.New(t, apptest.Options{})
 	key := string(h.App.HumanCheck.State().ClearanceKey)
 	// The first look finds young keys and changes nothing.

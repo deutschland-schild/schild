@@ -400,10 +400,12 @@ func (h *Harness) Login() {
 	h.CSRF = s.CSRF
 }
 
-// WaitFor polls f.
+// WaitFor polls f. The wait is long: a test that passes ends as soon as f
+// holds, and under the race detector on a busy CI machine a group of
+// three nodes took more than the 15 s this used to be.
 func (h *Harness) WaitFor(what string, f func() bool) {
 	h.T.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for time.Now().Before(deadline) {
 		if f() {
 			return

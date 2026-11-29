@@ -253,7 +253,12 @@ func TestTwoBlocksOfOneClientStandSideBySide(t *testing.T) {
 	nodes[1].block(ip, y, 15*time.Minute)
 	for _, g := range nodes {
 		g := g
-		g.h.WaitFor(g.name+" holds both blocks", func() bool { return holds(t, g, contract.ClassIncidentBlocks, x, y) && g.blocked(ip) != "" })
+		// A record lies in cluster.db before the node has applied it: the
+		// lift of an agent asks what the node applied (BlockHeld).
+		g.h.WaitFor(g.name+" holds both blocks", func() bool {
+			held := g.h.App.Dashboard.BlockHeld
+			return holds(t, g, contract.ClassIncidentBlocks, x, y) && g.blocked(ip) != "" && held(x) && held(y)
+		})
 	}
 	if nodes[0].blocked(ip) != x || nodes[1].blocked(ip) != y {
 		t.Fatalf("each node runs the block it decided: web-1 %q, web-2 %q", nodes[0].blocked(ip), nodes[1].blocked(ip))
@@ -737,7 +742,7 @@ func TestBoundOfBlocksDoesNotHoldALiftBack(t *testing.T) {
 // lifts settled, and it covers what the contract says: the blocks the node
 // holds a record of that are not lifted.
 func TestHashOfBlocksIsTheSameOnEveryNode(t *testing.T) {
-	defer app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second)()
+	t.Cleanup(app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second))
 	nodes := trio(t)
 	a, b, c := nodes[0], nodes[1], nodes[2]
 	b.h.Login()

@@ -50,6 +50,10 @@ const OpRulesSync = "rules_sync"
 // OpRulesReset goes back to the rules of the image (crowdsec only).
 const OpRulesReset = "rules_reset"
 
+// OpIngressReload loads the Caddyfile again and swaps the running one
+// without a restart (`schild ingress reload`, D106).
+const OpIngressReload = "ingress_reload"
+
 // OpAccessSet, OpAccessRemove and OpAccessList are `schild lock on`, `off`
 // and `status` (D56): the access lock of a website, also when the
 // dashboard is not reachable.
@@ -105,6 +109,9 @@ type Request struct {
 	Access  *AccessSet `json:"access,omitempty"`
 	// Repository: the rule operations (D73).
 	Repository string `json:"repository,omitempty"`
+	// Force: ingress_reload loads a Caddyfile that did not change, for what
+	// it names besides itself (certificate files).
+	Force bool `json:"force,omitempty"`
 }
 
 // Response is the answer. SetupCode is only ever sent back over the socket
@@ -120,6 +127,9 @@ type Response struct {
 	RulesLoaded   int    `json:"rules_loaded,omitempty"`
 	// Unchanged: the source holds what runs, nothing was built.
 	Unchanged bool `json:"unchanged,omitempty"`
+	// Websites and Warnings: the Caddyfile that runs after ingress_reload.
+	Websites int      `json:"websites,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 	// Access: the protections in force after an access operation (D56).
 	Access []AccessInfo `json:"access,omitempty"`
 	// Removed: access_remove ended a protection.
@@ -158,6 +168,9 @@ const (
 	// in force, up to about 16 KiB per website.
 	maxAnswer = 8 << 20
 	ioTimeout = 30 * time.Second
+	// reloadWait is how long Call waits for the answer to a reload of the
+	// Caddyfile: with many websites the checks take longer than ioTimeout.
+	reloadWait = 10 * time.Minute
 )
 
 // Server serves the control socket.
@@ -252,6 +265,8 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	// Op only: never the answer, which may hold a setup code.
 	s.log.Info("control request", "op", req.Op, "ok", resp.OK)
 	b, _ := json.Marshal(resp)
+	// The time of the handler does not count against the answer.
+	_ = c.SetDeadline(time.Now().Add(ioTimeout))
 	_, _ = c.Write(append(b, '\n'))
 }
 
@@ -264,7 +279,11 @@ func Call(ctx context.Context, dataDir string, req Request) (Response, error) {
 		return Response{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 	defer c.Close()
-	_ = c.SetDeadline(time.Now().Add(ioTimeout + 5*time.Second))
+	wait := ioTimeout + 5*time.Second
+	if req.Op == OpIngressReload {
+		wait = reloadWait
+	}
+	_ = c.SetDeadline(time.Now().Add(wait))
 	b, _ := json.Marshal(req)
 	if _, err := c.Write(append(b, '\n')); err != nil {
 		return Response{}, err

@@ -602,6 +602,57 @@ func TestAuditClusterDrain(t *testing.T) {
 	}
 }
 
+// MVP-36, D106: a reload that puts another Caddyfile in force has its
+// entry with the host account, a reload of the same text and a refused one
+// have none.
+func TestAuditIngressReload(t *testing.T) {
+	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
+	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Listeners: true, Caddyfile: site})
+	data, stopControl := serveControl(t, h)
+	defer stopControl()
+	ctx := context.Background()
+	var out bytes.Buffer
+	reload := func() error { return reloadIngress(ctx, data, "deploy", false, &out) }
+	noEntry(t, data, "a reload of the Caddyfile the gateway started with", func() {
+		if err := reload(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	f := filepath.Join(h.Dir, "Caddyfile")
+	text, err := os.ReadFile(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	neu := strings.ReplaceAll(string(text), "shop.example", "neu.example")
+	if err := os.WriteFile(f, []byte(string(text)+neu[strings.Index(neu, "http://"):]), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e := newEntry(t, data, "config.apply", "cli:ingress reload", func() {
+		if err := reload(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if e.Class != "change" || e.Subject.Kind != "config" || e.Subject.ID != "caddyfile" || e.Actor.Account != "deploy" || !strings.HasPrefix(e.field("/digest"), "changed ") {
+		t.Fatalf("ingress reload: %s", e.raw)
+	}
+	if strings.Contains(e.raw, "neu.example") {
+		t.Fatalf("the entry holds text of the Caddyfile: %s", e.raw)
+	}
+	noEntry(t, data, "a second reload of the same Caddyfile", func() {
+		if err := reload(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err := os.WriteFile(f, []byte(strings.ReplaceAll(string(text), "\tschild\n", "")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	noEntry(t, data, "a refused reload", func() {
+		if err := reload(); err == nil {
+			t.Fatal("a Caddyfile without schild was reloaded")
+		}
+	})
+}
+
 // The catalogue of the audit log names every command of schild that writes:
 // under the action it records, or under not_audited with the reason
 // (contracts/audit.md section 2). The list here is the commands as main
@@ -611,7 +662,7 @@ func TestAuditCatalogueNamesTheCommands(t *testing.T) {
 		"cli:allow", "cli:allow rm", "cli:token add", "cli:token revoke",
 		"cli:dashboard setup-code", "cli:dashboard reset-password",
 		"cli:rules sync", "cli:rules reset", "cli:lock on", "cli:lock off",
-		"cli:cluster remove", "cli:cluster drain", "cli:cluster secret",
+		"cli:cluster remove", "cli:cluster drain", "cli:cluster secret", "cli:ingress reload",
 		"cli:init", "cli:firewall run", "cli:firewall off", "cli:check", "cli:check install", "cli:check uninstall", "cli:geo-fixture",
 	}
 	inCode := map[string]bool{}
