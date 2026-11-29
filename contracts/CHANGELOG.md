@@ -4,6 +4,8 @@
 
 Not backwards compatible with v0.5 for the gateway; nothing is installed outside the test lab. The lab and relay contracts (signal, feedback, ack, submission, checkpoint, rule-bundle, withdrawal, stream, log-tree, peer-request, `config-lab`, the lab dashboard API) do not change. `make contracts-test`: 1937 vectors after D72, 2022 after D73, Go and Python agree.
 
+**D105 (2026-11-29): a release covers the blocks of before (issue 75).** No wire change, no vector change. [cluster.md](cluster.md), lifts: a node that released or erased a client writes the lift of a block of that client from before the release whose record reaches it later, for 24 hours, in memory. `audit-actions.json`: `block.lift` by `system:release`.
+
 **D110 (2026-11-29): the status of a website says its own state of the CRS.** Additive. `website-status.schema.json`: optional input `crs_state` (`off`, `detect`, `block`). Go `websites.StatusInput.CRSState`, `ReasonCRSOff`, `ReasonCRSDetect`. Client dashboard API and agent API: `WebsiteStatusReason.code` gains `crs_off` and `crs_detect` (attention). Vectors `website-status` valid 031 to 038, invalid 013; no earlier vector changed. `make contracts-test`: 2387 vectors, Go and Python agree.
 
 **D110 (2026-11-29): a rule repository names the websites with a state of their own.** Additive. Client dashboard API and agent API: `RuleRepository.websites`, absent when no website has one, with the new `RuleRepositoryWebsite` (`website`, `state`, `effect`; `effect` is `off` while the gateway has the repository off). Go `ruleset.WebsiteState`. Fixture `getRuleRepository.crs`. No vector changed.

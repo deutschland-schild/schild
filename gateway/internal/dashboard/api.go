@@ -680,7 +680,9 @@ func (s *Server) unblock(w http.ResponseWriter, r *http.Request) {
 		return nil
 	}
 	var err error
-	if s.IncidentBlocks != nil && s.Behaviour != nil {
+	// Without a lift (the incident of a single refused request) the blocks
+	// of the client are not asked: it is no release of the client's blocks.
+	if lift && s.IncidentBlocks != nil && s.Behaviour != nil {
 		stored := in.IP
 		if shortened {
 			stored = ""

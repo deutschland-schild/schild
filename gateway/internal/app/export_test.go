@@ -276,3 +276,13 @@ func (a *App) BeforeSharedWrite(f func(thing string)) {
 
 // RemoveStaged is removeStaged (tests).
 func RemoveStaged(dataDir string) { removeStaged(dataDir) }
+
+// ReleaseMemory is the memory of releases of a node (noteReleased,
+// releasedBefore), on its own.
+func ReleaseMemory() (note func(ip string, at time.Time), before func(ip string, since, now time.Time) bool, size func() int) {
+	g := &groupBlocks{released: map[behaviour.Key]time.Time{}}
+	key := func(ip string) behaviour.Key { k, _ := behaviour.KeyOf(netip.MustParseAddr(ip)); return k }
+	return func(ip string, at time.Time) { g.noteReleased(key(ip), at) },
+		func(ip string, since, now time.Time) bool { return g.releasedBefore(key(ip), since, now) },
+		func() int { return len(g.released) }
+}

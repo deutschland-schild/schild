@@ -36,6 +36,7 @@ A failed sign-in holds no user name: what was typed there may be a password.
 - Every operation with POST, PUT, PATCH or DELETE of the dashboard API and the agent API is in an action or in `not_audited` with its reason (`TestAuditActions` in `contract/apispec`).
 - The documents do not name every route. `undocumented` lists the known ones (`PUT` and `DELETE /websites/{website}/human-check`). So the gateway's own test compares the list with the routes the servers register and with the subcommands of the CLI, not with the documents alone.
 - Reading calls write no entry; the call log of the agent API stays for them. Decisions on requests are events.
+- A block from before a release whose record reaches the node after it (cluster.md, lifts) is lifted by the node itself: `block.lift` by `system:release`, with the incident.
 - What ends at a time its entry names (a block, a maintenance) writes no second entry. An own IP and a token that expire do (`system:expiry`): they are looked up long after.
 - A refused call carries the action it tried. A call whose token is unknown is `agent_api.call`.
 - `config.apply` is written when `schild.yaml` or the Caddyfile that runs is another one than at the last start or reload of this node: the digest before and after and the names of the keys that changed, no values. For the Caddyfile the digest is of the config it gives, with the files it imports. The names come from a table of the node with a keyed digest per key (`audit_config`, key drawn per log).

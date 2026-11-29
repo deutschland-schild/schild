@@ -6,6 +6,10 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ## Unreleased
 
+### Cluster
+
+- Fixed: "Freigeben" and the release of an address could miss a block of the same client that another server set at the same moment, when its record arrived a moment after the click. The server now lifts such a block as soon as its record arrives. A block set after the release stays. The audit log names the lift with `system:release`.
+
 ### Settings per website
 
 - New: the state of a rule repository can be set for a single website (MVP-34). `websites.<website id>.rules.<repository>.state` in `schild.yaml` takes `off`, `detect` or `block` and holds on every host of that website. A website without a value has the value of the gateway, and the other websites are not changed.
