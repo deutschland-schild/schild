@@ -131,12 +131,13 @@ func (g *groupBlocks) noteReleased(key behaviour.Key, now time.Time) {
 }
 
 // releasedBefore reports whether the client was released on this node and
-// the block is from before: its since, in whole seconds, is not later than
-// the release. A block set later is a new decision and stands. Called with
-// mu held.
+// the block is from before: its since lies in a second before the second of
+// the release. A record carries since in whole seconds, so a block of the
+// second of the release may have begun after it: it stands, as every block
+// set later does. Called with mu held.
 func (g *groupBlocks) releasedBefore(key behaviour.Key, since, now time.Time) bool {
 	at, ok := g.released[key]
-	return ok && now.Sub(at) < releaseKeep && !since.Truncate(time.Second).After(at)
+	return ok && now.Sub(at) < releaseKeep && since.Truncate(time.Second).Before(at.Truncate(time.Second))
 }
 
 func (g *groupBlocks) put(b *groupBlock) {
@@ -297,7 +298,9 @@ func (a *App) holdGroupBlock(rec *contract.Record, lifted func(*groupBlock) bool
 	// what the node held (two nodes block one client at the same moment,
 	// and a record is stored a moment before it is applied). The node
 	// writes the lift the release would have written.
-	if !b.self && g.releasedBefore(b.key, b.info.Since, time.Now()) && a.liftReleased(b) {
+	// A lift that is noted already (the release itself noted it, or this
+	// rule did when the record came before) is not noted again.
+	if !b.self && !a.Store.LiftNoted(incident) && g.releasedBefore(b.key, b.info.Since, time.Now()) && a.liftReleased(b) {
 		a.dropGroupBlock(b)
 		g.remove(incident)
 		a.Behaviour.LiftIncident(incident)
@@ -327,6 +330,8 @@ func (a *App) liftReleased(b *groupBlock) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	incident := b.info.Incident
+	// The incident with the record, so the lift marks it unblocked here.
+	a.noteGroupIncident(b)
 	err := a.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		if err := a.Store.NoteLifts(ctx, time.Now(), incident); err != nil {
 			return err

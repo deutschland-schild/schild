@@ -27,8 +27,9 @@ func TestMemoryOfReleases(t *testing.T) {
 		why   string
 	}{
 		{-time.Minute, time.Second, true, "a block of before"},
-		{0, time.Second, true, "a block of the same moment"},
-		{400 * time.Millisecond, time.Second, true, "since is in whole seconds: the same second"},
+		{-time.Second, time.Second, true, "a block of the second before"},
+		{0, time.Second, false, "a block of the same moment: it may have begun after the release"},
+		{400 * time.Millisecond, time.Second, false, "since is in whole seconds: the same second stands"},
 		{600 * time.Millisecond, time.Second, false, "the next second: a block set later stands"},
 		{time.Minute, 2 * time.Minute, false, "a block set later"},
 		{-time.Minute, 24*time.Hour - time.Second, true, "within 24 hours"},
