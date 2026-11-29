@@ -124,3 +124,15 @@ func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 		t.Errorf("the same request live: %d, want it passed", r.StatusCode)
 	}
 }
+
+// D110: a website that has a repository off reads a sample as if those rules
+// were not loaded: no anomaly points, no matches and no exception suggestions.
+func TestAgentTestDropsMatchesOfAnOffRepository(t *testing.T) {
+	a := blockAgent(t, "autoblock", "websites:\n  shop.example:\n    rules:\n      crs: { state: off }\n")
+	a.h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	read := a.token(contractapi.ScopeAgentRead, "")
+	res := testSample(t, a, read)
+	if res.WouldBlock || res.Anomaly != 0 || len(res.Matches) != 0 || len(res.Suggestions) != 0 {
+		t.Errorf("shop.example has CRS off: %+v; want would_block=false, anomaly=0, no matches and no suggestions", res)
+	}
+}
