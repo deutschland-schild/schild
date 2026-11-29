@@ -301,7 +301,11 @@ func TestAgentLiftsABlockTheNodeDoesNotRun(t *testing.T) {
 	// of the block and does not run it.
 	const ip, x = "192.0.2.10", "TTTT-AAA5"
 	a.block(ip, x, 15*time.Minute)
-	b.h.WaitFor("web-2 holds the record of the block", func() bool { return holds(t, b, contract.ClassIncidentBlocks, x) })
+	// The record and what the node made of it: the lift of an agent asks
+	// what the node applied (BlockHeld), a moment after the record came.
+	b.h.WaitFor("web-2 holds the record of the block and applied it", func() bool {
+		return holds(t, b, contract.ClassIncidentBlocks, x) && b.h.App.Dashboard.BlockHeld(x)
+	})
 	if got := b.blocked(ip); got != "" {
 		t.Fatalf("web-2 blocks an address of its own allowlist: %q", got)
 	}
@@ -751,7 +755,11 @@ func TestAgentLiftsOnlyAnIncidentThatHasABlock(t *testing.T) {
 	}
 	// The record arrives, and the agent tries again.
 	a.h.App.SetGroupBlocksMax(20000)
-	b.h.WaitFor("web-2 holds the record of the block", func() bool { return holds(t, b, contract.ClassIncidentBlocks, x) })
+	// The record and what the node made of it: the lift of an agent asks
+	// what the node applied (BlockHeld), a moment after the record came.
+	b.h.WaitFor("web-2 holds the record of the block and applied it", func() bool {
+		return holds(t, b, contract.ClassIncidentBlocks, x) && b.h.App.Dashboard.BlockHeld(x)
+	})
 	if w := lift(x); w.Code != 200 {
 		t.Fatalf("lift on web-2 when it holds the record: %d %s", w.Code, w.Body)
 	}

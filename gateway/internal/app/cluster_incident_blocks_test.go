@@ -742,7 +742,7 @@ func TestBoundOfBlocksDoesNotHoldALiftBack(t *testing.T) {
 // lifts settled, and it covers what the contract says: the blocks the node
 // holds a record of that are not lifted.
 func TestHashOfBlocksIsTheSameOnEveryNode(t *testing.T) {
-	defer app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second)()
+	t.Cleanup(app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second))
 	nodes := trio(t)
 	a, b, c := nodes[0], nodes[1], nodes[2]
 	b.h.Login()

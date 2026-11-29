@@ -1027,7 +1027,7 @@ func TestGroupNeverLiftsABlockThatJustArrived(t *testing.T) {
 // every second here, so the test does not depend on when the task first ran
 // (it is looked at every hour in production).
 func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
-	defer app.SetHumanCheckKeysLook(time.Second)()
+	t.Cleanup(app.SetHumanCheckKeysLook(time.Second))
 	a, b := pair(t)
 	b.h.WaitFor("web-2 runs the keys of the group", func() bool {
 		x, y := a.h.App.HumanCheck.State(), b.h.App.HumanCheck.State()
@@ -1072,7 +1072,7 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 // lost on the way, and what a server sets while the others still run the
 // old group reaches them when they follow.
 func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
-	defer app.SetFirstSyncWait(1500 * time.Millisecond)()
+	t.Cleanup(app.SetFirstSyncWait(1500 * time.Millisecond))
 	// Two groups run in this process for a while (see OneGroupHashKey).
 	t.Cleanup(app.OneGroupHashKey())
 	dir := t.TempDir()

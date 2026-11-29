@@ -33,6 +33,13 @@ type reloadBench struct {
 func newReloadBench(t *testing.T, sites string) *reloadBench {
 	t.Helper()
 	b := &reloadBench{Harness: apptest.New(t, apptest.Options{Listeners: true, Caddyfile: reloadGlobal + sites}), t: t}
+	// A reload is refused until the ingress of the start runs, which came a
+	// moment after the harness returned on a busy machine. The same file
+	// again changes nothing.
+	b.WaitFor("the ingress of the start runs", func() bool {
+		_, err := b.App.ReloadIngress(false)
+		return err == nil
+	})
 	return b
 }
 

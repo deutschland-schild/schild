@@ -59,7 +59,12 @@ func TestNoteOfARecordThatLostIsNotApplied(t *testing.T) {
 // above (a field of the other node is noted, the node's own record of it
 // follows and wins, and the note used to be applied all the same).
 func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
-	app.Parallel(t)
+	// Not parallel, so that the repair can be put off for this test alone:
+	// the nodes hand over 720 records one by one, which took longer than
+	// the 30 s to the repair under the race detector next to other groups.
+	// With the repair two minutes away the wait below can be long, and the
+	// test still says that no repair ran.
+	t.Cleanup(app.SetStateDiffTimes(10*time.Second, 2*time.Minute, 2*time.Minute))
 	a, b := pair(t)
 	ctx := context.Background()
 	for _, g := range []*groupNode{a, b} {
@@ -116,9 +121,9 @@ func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
 		}
 		return ""
 	}
-	// The wait is long for the race detector on a busy CI machine, which took
-	// up to 12 s, and shorter than the repair, which must not have run.
-	deadline := time.Now().Add(25 * time.Second)
+	// The wait is long for the race detector on a busy CI machine, and
+	// shorter than the repair, which must not have run.
+	deadline := time.Now().Add(90 * time.Second)
 	for agree() != "" && time.Now().Before(deadline) {
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -224,7 +229,7 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 	// wait ended makes that node hand its own keys on as well (two writers).
 	// Undone after the nodes stopped: cleanups run after a defer, and a
 	// node that still runs reads the times.
-	t.Cleanup(app.SetFirstKeysTimes(1500*time.Millisecond, 20*time.Second))
+	t.Cleanup(app.SetFirstKeysTimes(4*time.Second, 30*time.Second))
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
 	secret, err := cluster.NewSecret()
 	if err != nil {

@@ -51,7 +51,7 @@ func TestReturningNodeDropsTheBlockOfAnErasedAddressBeforeItIsInStep(t *testing.
 // hardening measurement: it answered ready after ten seconds and let an
 // address pass that the group blocks).
 func TestFreshNodeThatReachesNoMemberStaysOutOfTraffic(t *testing.T) {
-	defer app.SetFirstSyncWait(300 * time.Millisecond)()
+	t.Cleanup(app.SetFirstSyncWait(300 * time.Millisecond))
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
 	secret, err := cluster.NewSecret()
 	if err != nil {
@@ -113,7 +113,7 @@ func TestNodeNotInStepListensAndAnswers503(t *testing.T) {
 // 503 during the wait and 200 after it (N3: its ports were closed for the
 // ten seconds of the wait, and with them the certificate it holds).
 func TestNodeThatRestartsAloneListensDuringTheWait(t *testing.T) {
-	defer app.SetFirstSyncWait(3 * time.Second)()
+	t.Cleanup(app.SetFirstSyncWait(3 * time.Second))
 	a, b := pair(t)
 	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.InService() })
 	if err := a.h.Stop(); err != nil {
@@ -169,7 +169,7 @@ func TestNodeThatWasInStepServesAloneAfterTheWait(t *testing.T) {
 	// take longer to start the node than the wait itself, and a look "right
 	// after the start" would then come after the wait.
 	const wait = 3 * time.Second
-	defer app.SetFirstSyncWait(wait)()
+	t.Cleanup(app.SetFirstSyncWait(wait))
 	a, b := pair(t)
 	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.InService() })
 	if err := b.h.App.WaitInStep(context.Background()); err != nil {

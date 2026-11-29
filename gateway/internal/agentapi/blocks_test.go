@@ -261,6 +261,14 @@ func TestAgentLift(t *testing.T) {
 		t.Fatal("the lift left an exception or a release")
 	}
 	a.h.Flush()
+	// The store notes the incident as unblocked a moment after the lift
+	// answered. Until then a second lift finds a blocked incident without a
+	// running block and answers 409, which the maintainer accepted
+	// (2026-11-28); on a busy CI machine the test met that moment.
+	a.h.WaitFor("the incident is stored as unblocked", func() bool {
+		var got contractapi.Incident
+		return json.Unmarshal(a.do("GET", "/agent/v0/incidents/"+res.Incident, tok, "", "").Body.Bytes(), &got) == nil && got.Status == "unblocked"
+	})
 	// Already unblocked: 200, nothing changes.
 	if w := a.do("POST", path, tok, "application/json", `{"reason":"again"}`); w.Code != 200 {
 		t.Fatalf("second lift: %d %s", w.Code, w.Body)
