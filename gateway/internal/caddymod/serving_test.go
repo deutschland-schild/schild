@@ -238,6 +238,17 @@ func TestRoutesServingAround(t *testing.T) {
 	same("its host is skipped, so the server speaks no TLS", cfg("", "", `"automatic_https":{"skip":["intern.example"]},`, "", ""), false)
 	same("the host of another website is skipped", cfg("", "", `"automatic_https":{"skip":["shop.example"]},`, shop, ""), true)
 
+	// An address or a name with "_" is a host as any other.
+	odd := `,{"match":[{"host":["::1"]}]},{"match":[{"host":["a_b.example"]}]}`
+	base = cfg("", "", "", odd, "")
+	same("a new website next to an IPv6 address", cfg("", "", "", odd+shop, ""), true)
+	base = cfg("", "", "", "", `,"tls":{"certificates":{"load_folders":["/d1"],"automate":["intern.example"]}}`)
+	same("another folder of certificates", cfg("", "", "", "", `,"tls":{"certificates":{"load_folders":["/d2"],"automate":["intern.example"]}}`), false)
+	same("another name to automate, another file", cfg("", "", "", shop, `,"tls":{"certificates":{"load_folders":["/d1"],"automate":["intern.example","shop.example"],"load_files":[{"certificate":"s.pem","key":"s.key","tags":["cert0"]}]}}`), true)
+	base = cfg("", "", "", "", `,"tls":{"automation":{"policies":[{"issuers":[{"module":"internal"}]}]}}`)
+	same("a policy without a name at the end is one for every name", cfg("", "", "", "", `,"tls":{"automation":{"policies":[{"issuers":[{"module":"internal"}]},{"subjects":[]}]}}`), false)
+	base = cfg("", "", "", "", "")
+
 	// The tags of the certificates are numbered through the Caddyfile.
 	tagged := func(tag, files string) []byte {
 		return cfg("", "", `"tls_connection_policies":[{"match":{"sni":["intern.example"]},"certificate_selection":{"any_tag":["`+tag+`"]}},{}],`, "", `,"tls":{"certificates":{"load_files":[`+files+`]}}`)

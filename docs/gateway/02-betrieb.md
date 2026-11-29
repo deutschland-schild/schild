@@ -86,7 +86,7 @@ Lehnt Schild das neue Caddyfile ab, läuft das alte weiter, und der Befehl nennt
 
   Zwei Dinge prüft Schild dabei nicht:
 
-  - **Den Inhalt von Dateien, die das Caddyfile nur beim Namen nennt.** Das sind zum Beispiel die CA-Datei hinter `trust_pool file` und ein Zertifikat hinter `tls cert.pem key.pem`. Caddy liest sie bei jedem Reload neu. Änderst du eine solche Datei, gilt sie nach dem nächsten Reload auch für eine Website mit Schutz.
+  - **Den Inhalt von Dateien, die das Caddyfile nur beim Namen nennt.** Das sind zum Beispiel die CA-Datei hinter `trust_pool file` und ein Zertifikat hinter `tls cert.pem key.pem`. Caddy liest sie bei jedem Reload neu. Änderst du eine solche Datei, gilt sie nach dem nächsten Reload auch für eine Website mit Schutz. Dasselbe gilt für ein Zertifikat einer anderen Website, das auch einen Namen der geschützten Website enthält: Caddy kann es dann für diesen Namen zeigen.
   - **Die Regel, dass Host und SNI gleich sein müssen.** Caddy schaltet sie für einen Port ein, sobald dort eine Website Client-Zertifikate verlangt, und wieder aus, wenn die letzte geht. Verlangt die geschützte Website selbst Client-Zertifikate, bleibt die Regel an.
 
 Das solltest du wissen:

@@ -47,7 +47,15 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 	}
 	tags := certificateTags(c.Apps.TLS["certificates"])
 	var out []string
-	for _, raw := range c.Apps.HTTP.Servers {
+	// In the order of their names: two servers with the same addresses keep
+	// one order.
+	servers := make([]string, 0, len(c.Apps.HTTP.Servers))
+	for name := range c.Apps.HTTP.Servers {
+		servers = append(servers, name)
+	}
+	sort.Strings(servers)
+	for _, name := range servers {
+		raw := c.Apps.HTTP.Servers[name]
 		var srv struct {
 			Listen []string          `json:"listen"`
 			Routes []json.RawMessage `json:"routes"`
@@ -159,8 +167,6 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 	// order.
 	sort.SliceStable(out, func(i, j int) bool { return serverOf(out[i]) < serverOf(out[j]) })
 	// The tls app: who issues the certificate of a name, and on-demand TLS.
-	// The loaded certificates do not count: a website with a certificate of
-	// its own adds one.
 	keys := make([]string, 0, len(c.Apps.TLS))
 	for k := range c.Apps.TLS {
 		keys = append(keys, k)
@@ -170,7 +176,33 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 		v := c.Apps.TLS[k]
 		switch k {
 		case "certificates":
-			continue
+			// The files have a tag and count with the policy that selects
+			// them. A folder, a PEM text or the storage has none, so these
+			// count in full, and of the names to automate those of the
+			// website.
+			var certs map[string]json.RawMessage
+			if json.Unmarshal(v, &certs) != nil {
+				break
+			}
+			delete(certs, "load_files")
+			if a, ok := certs["automate"]; ok {
+				var names []string
+				if json.Unmarshal(a, &names) == nil && !anyName {
+					kept := []string{}
+					for _, n := range names {
+						if namesOverlap([]string{n}, patterns) {
+							kept = append(kept, n)
+						}
+					}
+					if certs["automate"], _ = json.Marshal(kept); len(kept) == 0 {
+						delete(certs, "automate")
+					}
+				}
+			}
+			if len(certs) == 0 {
+				continue
+			}
+			v, _ = json.Marshal(certs)
 		case "automation":
 			var auto map[string]json.RawMessage
 			if json.Unmarshal(v, &auto) == nil {
@@ -309,7 +341,7 @@ func certificateTags(raw json.RawMessage) map[string]string {
 				out[t] = "" // not to be told apart: the tag stays
 				continue
 			}
-			out[t] = "file " + f.Certificate + " " + f.Key
+			out[t] = "file\x00" + f.Certificate + "\x00" + f.Key
 		}
 	}
 	return out
@@ -350,7 +382,9 @@ func withoutEmptyTail(raw json.RawMessage) json.RawMessage {
 	}
 	for len(list) > 0 {
 		last := list[len(list)-1]
-		if _, ok := last["subjects"]; !ok || len(last) != 1 {
+		// Without a name in the list it is a policy for every name.
+		var names []string
+		if len(last) != 1 || json.Unmarshal(last["subjects"], &names) != nil || len(names) == 0 {
 			break
 		}
 		list = list[:len(list)-1]
@@ -362,13 +396,11 @@ func withoutEmptyTail(raw json.RawMessage) json.RawMessage {
 	return out
 }
 
-var plainHost = regexp.MustCompile(`^[a-z0-9*.-]+$`)
-
 // serverTLS says whether a server speaks TLS, which Caddy decides from all
 // its websites: it does with a TLS policy or, with automatic HTTPS, with a
-// host at the top of its routes that is not skipped. A host of which that
-// is not clear gives the list of the hosts, so that any change of them
-// counts.
+// host at the top of its routes that is not skipped. Caddy takes a host as
+// written, but for a placeholder: with one, the value is the list of the
+// hosts, so that any change of them counts.
 //
 // Caddy also asks that the Host is the SNI as soon as one policy of the
 // server wants a client certificate. That is not compared: the policy of a
@@ -414,7 +446,7 @@ func serverTLS(all map[string]json.RawMessage) string {
 					continue
 				}
 				hosts = append(hosts, h)
-				unclear = unclear || !plainHost.MatchString(strings.ToLower(h))
+				unclear = unclear || strings.ContainsAny(h, "{}")
 			}
 		}
 	}
