@@ -97,9 +97,79 @@ Das solltest du wissen:
 - `schild ingress reload -force` lädt auch ein unverändertes Caddyfile. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, die das Caddyfile nennt.
 - Die Browser-Prüfung und die Crawler-Regeln einer Website hängen an ihrem Namen. Der Name ist der erste Host ihres Blocks. Stellst du einen anderen Host nach vorne, gelten beide für keine Website mehr. Der Befehl warnt dann und lädt trotzdem. Ein Neustart verhält sich genauso.
 - Schild liest bei einem Reload nur das Caddyfile neu, nicht `schild.yaml`.
-- Lädt ein Reload eine andere Konfiguration, steht das im [Protokoll](#protokoll-wer-was-geändert-hat): wer den Befehl aufgerufen hat und wann. Das gilt auch, wenn sich nur eine Datei geändert hat, die das Caddyfile mit `import` einbindet. Ein geänderter Kommentar gibt keinen Eintrag. Der Text des Caddyfiles steht nicht im Eintrag.
+- Lädt ein Reload oder ein Load eine andere Konfiguration, steht das im [Protokoll](#protokoll-wer-was-geändert-hat): wer den Befehl aufgerufen hat und wann. Das gilt auch, wenn sich nur eine Datei geändert hat, die das Caddyfile mit `import` einbindet. Ein geänderter Kommentar gibt keinen Eintrag. Der Text des Caddyfiles steht nicht im Eintrag.
 - Bindest du das Caddyfile als einzelne Datei in einen Container ein, sieht der Container manche Änderung nicht. Viele Editoren schreiben eine neue Datei und benennen sie um. Binde deshalb den Ordner ein, wenn du ohne Neustart ändern willst.
 - Schild führt für 32 Websites eigene Zahlen. Eine entfernte Website behält ihren Platz bis zum nächsten Start. Sind alle Plätze vergeben, zählt eine neue Website bis dahin unter „Weitere Websites“.
+
+### Caddyfile aus einem Programm senden
+
+Erzeugt ein Programm dein Caddyfile, etwa das Panel eines Hosters, kann es die ganze Datei an das laufende Schild senden:
+
+```bash
+schild ingress load /tmp/Caddyfile.neu
+panel-export | schild ingress load -
+```
+
+Schild prüft den Text wie bei `schild ingress reload` und lehnt dasselbe ab. Besteht er die Prüfung, lädt Schild ihn ohne Neustart und legt ihn in seinem Datenordner ab, als `ingress/sent.caddyfile`. Lehnt Schild ihn ab, bleibt alles, wie es war, und der Befehl endet mit Exit-Code 1 und dem Grund.
+
+Die Datei aus `ingress.caddyfile` schreibt Schild dabei nicht. Ab dem ersten `schild ingress load` gilt das gesendete Caddyfile:
+
+- Ein Start liest das gesendete Caddyfile, nicht die Datei. Das Log nennt das beim Start.
+- `schild ingress reload` lädt das gesendete Caddyfile noch einmal und sagt das dazu. Änderungen an der Datei wirken so lange nicht.
+- `schild ingress reload -file` kehrt zur Datei zurück. Schild lädt die Datei und löscht das gesendete Caddyfile.
+- `schild ingress validate` und `schild preflight` prüfen das Caddyfile, das gilt, und nennen es.
+
+Das solltest du wissen:
+
+- Der Befehl läuft nur auf dem Server selbst, wie `schild ingress reload`. Über das Netzwerk, das Dashboard oder die Agent-API lässt sich kein Caddyfile senden.
+- Schild braucht dafür kein Schreibrecht außerhalb seines Datenordners. Die Einheit für systemd und ein Caddyfile, das mit `:ro` eingebunden ist, bleiben, wie sie sind.
+- Dateien, die dein Caddyfile mit `import` einbindet, sendest du nicht mit. Schild liest sie auf dem Server, relativ zum Ort des Caddyfiles.
+- Schild nimmt ein Caddyfile an, keine Caddy-Konfiguration als JSON. Die Datei darf höchstens 8 MiB groß sein und muss gültiges UTF-8 sein.
+- Schild legt den Text erst neben seinem Platz ab, lädt ihn und gibt ihm dann seinen Platz. Lehnt Caddy ihn ab, liest ein Start weiter das Caddyfile von vorher.
+- Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) gilt der Befehl für den Server, auf dem du ihn ausführst.
+
+Zwei Schalter sind für Programme gedacht. `schild ingress reload` kennt beide auch.
+
+- `-check` prüft das Caddyfile und ändert nichts. Geprüft wird, was Schild prüft. Ob Caddy die Konfiguration annimmt, zeigt erst das Laden.
+- `-json` gibt statt des Textes ein JSON-Objekt aus:
+
+```json
+{"result": "loaded", "websites": 412, "sha256": "9f2c…", "warnings": [], "error": null}
+```
+
+| Feld | Inhalt |
+| --- | --- |
+| `result` | `loaded`, `unchanged`, `accepted` (bei `-check`), `refused` oder `failed` |
+| `websites` | Zahl der Websites im geprüften Caddyfile |
+| `sha256` | SHA-256 des Caddyfiles, das nach dem Aufruf gilt. Im Cluster vergleichst du den Wert über alle Server. Dateien, die das Caddyfile mit `import` einbindet, zählen nicht mit. Der Wert ist leer, wenn der Befehl Schild nicht gefragt hat, keine Antwort kam oder Schild gerade startet |
+| `warnings` | Warnungen als Liste von Texten |
+| `error` | `null` oder ein Objekt mit `code` und `message` |
+
+| `code` | Bedeutung |
+| --- | --- |
+| `invalid_caddyfile` | leer, größer als 8 MiB, oder Caddy kann den Text nicht lesen |
+| `check_refused` | eine Prüfung von Schild lehnt ab, etwa eine Website ohne `schild` |
+| `needs_restart` | andere Ports, Adressen oder ein anderer Speicher für Zertifikate |
+| `website_locked` | eine Website fiele aus dem Zugriffsschutz oder dem Wartungsmodus |
+| `changed_while_read` | das Caddyfile oder eine eingebundene Datei hat sich während des Lesens geändert, wiederhole den Aufruf |
+| `not_writable` | Schild kann in seinem Datenordner nicht schreiben, etwa weil die Platte voll ist |
+| `caddy_refused` | Caddy lehnt die Konfiguration nach den Prüfungen ab |
+| `busy` | Schild startet oder stoppt gerade, wiederhole den Aufruf |
+| `not_ingress` | in `schild.yaml` steht kein `ingress.caddyfile` |
+| `unsupported` | das laufende Schild ist älter als der Befehl und kennt ihn nicht |
+
+Bei diesen Codes ist `result` gleich `refused`, und nichts wurde geändert. Bei den folgenden ist `result` gleich `failed`:
+
+| `code` | Bedeutung |
+| --- | --- |
+| `usage`, `no_config`, `no_file` | der Aufruf war falsch, oder `schild.yaml` oder die Datei ließ sich nicht lesen. Nichts wurde geändert |
+| `unavailable` | kein laufendes Schild antwortet. Nichts wurde geändert |
+| `no_access` | der Kontrollpfad gehört einem anderen Benutzer. Nichts wurde geändert. Führe den Befehl als Benutzer von Schild oder als root aus |
+| `not_stored` | das Caddyfile läuft, aber Schild konnte das nicht sicher ablegen. Ein Start liest vielleicht das Caddyfile von vorher. Rufe den Befehl noch einmal auf |
+| `not_audited` | das Caddyfile läuft und ist abgelegt, aber der Eintrag im Protokoll fehlt |
+| `unknown_outcome` | die Antwort ging verloren. Das Log von Schild nennt das Ergebnis |
+
+`not_stored` und `not_audited` sind die einzigen Fehler, nach denen das neue Caddyfile läuft. Der Exit-Code ist 0 für `loaded`, `unchanged` und `accepted`, 2 für `usage` und 1 für alles andere. Das Format kann sich noch ändern, solange D106 ein Vorschlag ist.
 
 ### Zertifikate über Hetzner DNS
 
@@ -634,6 +704,7 @@ Für Alarme im Alltag sind besonders diese Metriken nützlich:
 | `schild preflight` | Konfiguration und Speicherplatz prüfen, ohne zu starten |
 | `schild ingress validate` | Prüfen, bevor Schild der Webserver wird: das Caddyfile, ob Schild in sein Datenverzeichnis schreiben kann, ob es die Kopie der Zertifikate lesen und schreiben kann und ob es in die Logdateien des Caddyfiles schreiben darf, unter systemd auch nach den Regeln der Unit. Läuft als der Benutzer, als der Schild läuft, auch im Container mit schreibgeschütztem Dateisystem. Mit `-adapt-only` nur das Caddyfile |
 | `schild ingress reload` | das geänderte Caddyfile ohne Neustart laden (siehe [Caddyfile ändern](#caddyfile-ändern)) |
+| `schild ingress load DATEI` | ein ganzes Caddyfile senden, prüfen, speichern und ohne Neustart laden; mit `-` von der Standardeingabe (siehe [Caddyfile aus einem Programm senden](#caddyfile-aus-einem-programm-senden)) |
 | `schild status` | Profil, Backend, eigene IPs, ob Dashboard und Metriken antworten |
 | `schild allow …` | eigene IPs freischalten, auflisten, entfernen |
 | `schild lock on/off/status` | Zugriffsschutz für Website oder Pfade |

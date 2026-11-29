@@ -916,7 +916,15 @@ func (a *App) Run(ctx context.Context) error {
 // mode (MVP-19), else the single proxy route listen.proxy -> upstream.
 func (a *App) startCaddy(cfg *config.Site) error {
 	if cfg.CaddyIngress() {
-		ing, err := a.PrepareIngress()
+		removeStaged(a.dataDir)
+		text, sent, err := CaddyfileInForce(cfg, a.dataDir)
+		if err != nil {
+			return fmt.Errorf("ingress: %w", err)
+		}
+		if sent {
+			a.log.Warn("ingress: the Caddyfile sent with schild ingress load is in force, the file is not read. schild ingress reload -file goes back to the file", "caddyfile", cfg.Ingress.Caddyfile, "sent", SentCaddyfilePath(a.dataDir))
+		}
+		ing, err := ingressFor(cfg, a.dataDir, text)
 		if ing != nil {
 			for _, w := range ing.Check.Warnings {
 				a.log.Warn("ingress: "+w, "caddyfile", cfg.Ingress.Caddyfile)
@@ -938,7 +946,7 @@ func (a *App) startCaddy(cfg *config.Site) error {
 		if err := caddymod.Load(ing.JSON); err != nil {
 			return fmt.Errorf("ingress: load Caddyfile %s: %w", cfg.Ingress.Caddyfile, err)
 		}
-		a.ingress.started(ing, func() {
+		a.ingress.started(ing, text, func() {
 			actx, cancel := context.WithTimeout(context.Background(), auditWait)
 			defer cancel()
 			if err := a.auditCaddyConfig(actx, ing.JSON, auditlog.Origin{}); err != nil {
@@ -976,10 +984,39 @@ func (a *App) PrepareIngress() (*caddymod.Ingress, error) {
 	return IngressFor(a.Config(), a.dataDir)
 }
 
-// IngressFor adapts and checks the Caddyfile of cfg; the default storage
-// root is <dataDir>/caddy.
+// IngressFor adapts and checks the Caddyfile in force for cfg: the one
+// `schild ingress load` sent, when the data directory holds one, else the
+// file of cfg. The default storage root is <dataDir>/caddy.
 func IngressFor(cfg *config.Site, dataDir string) (*caddymod.Ingress, error) {
-	return caddymod.PrepareIngress(caddymod.IngressOptions{Caddyfile: cfg.Ingress.Caddyfile, Storage: cfg.Ingress.CaddyStorage, ExposeServerHeaders: cfg.Ingress.ExposeServerHeaders,
+	sent, err := SentCaddyfile(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	return ingressFor(cfg, dataDir, sent)
+}
+
+// IngressForCommand is IngressFor for a command that only checks (schild
+// ingress validate, schild preflight). The user of such a command may have
+// no access to the data directory. Then it checks the file of cfg, and note
+// says that it could not look for a sent Caddyfile. The gateway itself
+// never does that: it uses IngressFor.
+func IngressForCommand(cfg *config.Site, dataDir string) (ing *caddymod.Ingress, note string, err error) {
+	sent, err := SentCaddyfile(dataDir)
+	if errors.Is(err, os.ErrPermission) {
+		note = "no access to the data directory " + dataDir + ", so this checks " + cfg.Ingress.Caddyfile + ". If a Caddyfile was sent with schild ingress load, that one is in force and is not checked here: run the command as the user of schild or as root"
+		sent, err = nil, nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	ing, err = ingressFor(cfg, dataDir, sent)
+	return ing, note, err
+}
+
+// ingressFor is IngressFor with body in place of the file's text (nil: the
+// file).
+func ingressFor(cfg *config.Site, dataDir string, body []byte) (*caddymod.Ingress, error) {
+	return caddymod.PrepareIngress(caddymod.IngressOptions{Caddyfile: cfg.Ingress.Caddyfile, Body: body, Storage: cfg.Ingress.CaddyStorage, ExposeServerHeaders: cfg.Ingress.ExposeServerHeaders,
 		DefaultStorage: caddymod.DefaultStorage(dataDir), Unprotected: cfg.Ingress.UnprotectedSites, TrustedProxies: cfg.Ingress.TrustedProxies,
 		Cluster: cfg.Cluster.Enabled, Grace: cfg.Cluster.Drain.Grace()})
 }

@@ -684,6 +684,30 @@ func TestAuditIngressReload(t *testing.T) {
 			t.Fatal("a Caddyfile without schild was reloaded")
 		}
 	})
+	// A sent Caddyfile: one entry when it is put in force, none for a check
+	// and none when the same text comes again.
+	sent := strings.ReplaceAll(string(text), "shop.example", "sent.example")
+	load := func(check bool) error {
+		return loadIngress(ctx, data, strings.NewReader(sent), control.Request{Check: check, HostUser: "deploy"}, false, &out)
+	}
+	noEntry(t, data, "a check of a sent Caddyfile", func() {
+		if err := load(true); err != nil {
+			t.Fatal(err)
+		}
+	})
+	e = newEntry(t, data, "config.apply", "cli:ingress load", func() {
+		if err := load(false); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if e.Subject.ID != "caddyfile" || strings.Contains(e.raw, "sent.example") {
+		t.Fatalf("ingress load: %s", e.raw)
+	}
+	noEntry(t, data, "the same Caddyfile sent again", func() {
+		if err := load(false); err != nil {
+			t.Fatal(err)
+		}
+	})
 }
 
 // The catalogue of the audit log names every command of schild that writes:
@@ -695,7 +719,7 @@ func TestAuditCatalogueNamesTheCommands(t *testing.T) {
 		"cli:allow", "cli:allow rm", "cli:token add", "cli:token revoke",
 		"cli:dashboard setup-code", "cli:dashboard reset-password",
 		"cli:rules sync", "cli:rules reset", "cli:lock on", "cli:lock off",
-		"cli:cluster remove", "cli:cluster drain", "cli:cluster secret", "cli:ingress reload",
+		"cli:cluster remove", "cli:cluster drain", "cli:cluster secret", "cli:ingress reload", "cli:ingress load",
 		"cli:init", "cli:firewall run", "cli:firewall off", "cli:check", "cli:check install", "cli:check uninstall", "cli:geo-fixture",
 	}
 	inCode := map[string]bool{}
