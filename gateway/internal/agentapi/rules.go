@@ -153,10 +153,18 @@ func acts(effect func(string, int) rules.Rule, repository string, id int) bool {
 	return e == rules.EffectBlock || e == rules.EffectWouldBlock
 }
 
+// off reports whether a rule's repository is off on the tested website (D110).
+func off(effect func(string, int) rules.Rule, repository string, id int) bool {
+	return effect != nil && effect(repository, id).Effect == rules.EffectOff
+}
+
 // testResult names where each rule hit and groups the hits of crs and
 // crowdsec rules on named fields into exception suggestions, one per field
 // and repository.
 func testResult(req contractapi.TestRequest, mode string, a *waf.Analysis, hits []waf.ProbeHit, effect func(string, int) rules.Rule) contractapi.TestResult {
+	// A repository off on this website reads as if its rules were not loaded
+	// (D110, contracts/website-scope.md section 4), as in gate.applyRules.
+	a.Without(off(effect, rules.RepoCRS, 0), off(effect, rules.RepoLocal, 0))
 	res := contractapi.TestResult{Website: req.Website, Anomaly: a.CRSAnomaly, AnomalyThreshold: a.Threshold,
 		WouldBlock: a.CRSBlock && acts(effect, rules.RepoCRS, 0) || a.LocalBlock && acts(effect, rules.RepoLocal, 0),
 		Matches:    []contractapi.TestMatch{}, Suggestions: []contractapi.ExceptionSuggestion{}}
@@ -173,6 +181,9 @@ func testResult(req contractapi.TestRequest, mode string, a *waf.Analysis, hits 
 			continue // exceptions in force are no finding
 		}
 		repo, id := matchRepository(m)
+		if off(effect, repo, id) {
+			continue
+		}
 		if repo == rules.RepoCrowdsec && acts(effect, repo, id) {
 			res.WouldBlock = true
 		}
