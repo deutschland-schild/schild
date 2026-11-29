@@ -110,6 +110,11 @@ func TestEstimateClasses(t *testing.T) {
 // Hard request-shape limits before any rule, every mode, never passed.
 func TestRequestShapeLimits(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
+	// The ordinary request at the end is evaluated by every rule. Under the
+	// race detector on a busy machine that takes longer than the second of
+	// newEnv, and the gate answers 503 as it should. The budget is not what
+	// this test is about; a request over a shape limit never gets that far.
+	e.patient()
 	var evaluated atomic.Int64
 	e.g.TestHook = func(p string) {
 		if p == "headers" {

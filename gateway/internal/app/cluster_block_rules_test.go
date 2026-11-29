@@ -152,7 +152,9 @@ func TestNodeWritesOnlyTheBlocksItDecided(t *testing.T) {
 	b.block(own, y, 48*time.Hour)
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" runs both blocks", func() bool { return g.blocked(ip) == x && g.blocked(own) == y })
+		g.h.WaitFor(g.name+" runs both blocks and keeps their rows", func() bool {
+			return g.blocked(ip) == x && g.blocked(own) == y && keeps(t, g, ip, own)
+		})
 	}
 	signer := func(g *groupNode, incident string) string {
 		recs, err := g.h.App.Cluster.State(contract.ClassIncidentBlocks)
@@ -489,6 +491,24 @@ func keptRow(t *testing.T, g *groupNode, ip string) events.ActiveBlock {
 	return events.ActiveBlock{}
 }
 
+// keeps reports whether the node keeps a row for the block of every address.
+// A block runs a moment before its row is queued for the writer (the engine
+// never waits for the disk), so a test that reads the rows waits for them.
+func keeps(t *testing.T, g *groupNode, ips ...string) bool {
+	t.Helper()
+	g.h.App.FlushBlocks()
+	rows, err := g.h.App.Store.ListBlocks(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ip := range ips {
+		if !slices.ContainsFunc(rows, func(r events.ActiveBlock) bool { return r.ClientKey == ip }) {
+			return false
+		}
+	}
+	return true
+}
+
 // Who decided a kept block, as its row says.
 const (
 	keptOwn      = 1
@@ -551,7 +571,7 @@ func TestKeptBlockThatMustNotRunEndsAtTheStart(t *testing.T) {
 	b.block(ipOwn, own, 48*time.Hour)
 	b.h.WaitFor("web-2 runs the four blocks", func() bool {
 		return b.blocked(ipLifted) == lifted && b.blocked(ipLost) == lost && b.blocked(ipNoted) == noted && b.blocked(ipOwn) == own &&
-			holds(t, b, contract.ClassIncidentBlocks, lifted, lost, noted, own)
+			holds(t, b, contract.ClassIncidentBlocks, lifted, lost, noted, own) && keeps(t, b, ipLifted, ipLost, ipNoted, ipOwn)
 	})
 	rowLifted, rowLost, rowNoted, rowOwn := keptRow(t, b, ipLifted), keptRow(t, b, ipLost), keptRow(t, b, ipNoted), keptRow(t, b, ipOwn)
 	if err := a.h.App.Store.NoteLifts(ctx, time.Now(), lifted, own); err != nil {

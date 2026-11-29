@@ -104,7 +104,19 @@ func TestBlockLiftedOnAnotherNodeAMomentLaterEndsForTheCluster(t *testing.T) {
 	if len(failed) > 0 {
 		t.Fatalf("%d calls failed, first: %s", len(failed), failed[0])
 	}
-	time.Sleep(5 * time.Second)
+	// The last lifts are on their way: each is written with the next round of
+	// its node and applied by the two others, record after record. On a busy
+	// machine under the race detector that took up to 13 s where an idle one
+	// needs half a second, so the test waits for the end and not for a fixed
+	// time. Then it looks once more a moment later: a block that ended must
+	// not come back.
+	for _, g := range nodes {
+		g := g
+		g.h.WaitFor(g.name+" ended every block and holds no live block record", func() bool {
+			return len(g.h.App.Behaviour.RunningBlocks()) == 0 && len(liveBlocks(t, g)) == 0
+		})
+	}
+	time.Sleep(2 * time.Second)
 	for _, g := range nodes {
 		if run := g.h.App.Behaviour.RunningBlocks(); len(run) != 0 {
 			t.Errorf("%s still lists %d of %d lifted blocks, first %s (incident %s)", g.name, len(run), n, run[0].Key.Addr(), run[0].Incident)

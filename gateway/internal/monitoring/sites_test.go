@@ -89,7 +89,11 @@ func TestMonitorPerWebsite(t *testing.T) {
 	// Every bucket lists both websites with traffic; the 10 min buckets
 	// carry their top lists and day estimates. Day visitors of shop are 2:
 	// the client whose only request the WAF blocked is no visitor (D36
-	// amendment).
+	// amendment). The number is an estimate of a sketch with 1024
+	// registers, and the hash of a client has a key of the process: in one
+	// run of about a thousand both visitors fall into one register and
+	// count as 1. So the test wants 1 or 2, and never the 3 that the
+	// blocked client would make.
 	page, err := m.Buckets("10m", now, "", 10, end)
 	if err != nil || len(page.Items) != 2 {
 		t.Fatalf("%v %d buckets", err, len(page.Items))
@@ -100,7 +104,7 @@ func TestMonitorPerWebsite(t *testing.T) {
 		}
 		shop := b.Sites[0]
 		if shop.Traffic.Requests != 60*6 || shop.Traffic.BlockedWAF != 60 || shop.Traffic.WouldBlock != 60 || shop.Latency == nil || shop.Clients == nil ||
-			shop.Clients.UniqueDay == nil || *shop.Clients.UniqueDay != 2 || shop.Clients.Bots == nil || *shop.Clients.Bots != 0 || shop.Top == nil || len(shop.Top.Path) != 3 {
+			shop.Clients.UniqueDay == nil || *shop.Clients.UniqueDay < 1 || *shop.Clients.UniqueDay > 2 || shop.Clients.Bots == nil || *shop.Clients.Bots != 0 || shop.Top == nil || len(shop.Top.Path) != 3 {
 			t.Fatalf("shop %+v day %v paths %d", shop, *shop.Clients.UniqueDay, len(shop.Top.Path))
 		}
 		if b.Sites[1].Traffic.Requests+shop.Traffic.Requests != b.Traffic.Requests || b.Clients.UniqueDay == nil {
