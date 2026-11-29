@@ -397,11 +397,70 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		_ = b.Stop()
 		// A named route: the Host is looked up in the websites, and two
 		// wildcard hosts are told apart by the order of their blocks.
-		named := "&(guard) {\n\tschild\n\treverse_proxy {backend}\n}\n"
+		// Caddy keeps the first directive of a named route only, so the
+		// two stand in a route.
+		named := "&(guard) {\n\troute {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n}\n"
 		w1, w2 := "http://*.intern.example:{port} {\n\tinvoke guard\n}\n", "http://x.*.example:{port} {\n\tinvoke guard\n}\n"
 		b = newReloadBench(t, named+w1+w2)
 		lock(b, "_.intern.example")
 		refused(b, "the blocks change places", named+w2+w1+block("neu.example"), "x.intern.example")
+	})
+	t.Run("the order of the websites", func(t *testing.T) {
+		// A schild without a website of its own looks the Host up in the
+		// websites. Two wildcard hosts that match a name equally well are
+		// told apart by the order of the websites, and that is the order
+		// of their first blocks: a first block that shares no name with
+		// the locked website can move another website in front of it.
+		named := "&(guard) {\n\troute {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n}\n"
+		own := "http://x.*.example:{port} {\n\tinvoke guard\n}\n"
+		two := "http://c.example:{port}/two/*, http://*.intern.example:{port} {\n\tinvoke guard\n}\n"
+		one := "http://c.example:{port}/one/* {\n\tinvoke guard\n}\n"
+		b := newReloadBench(t, named+own+two)
+		lock(b, "x._.example")
+		if code, _ := b.body("x.intern.example"); code != http.StatusServiceUnavailable {
+			t.Fatalf("before: %d", code)
+		}
+		refused(b, "a new first block of the other website", named+one+own+two, "x.intern.example")
+		_ = b.Stop()
+		// The same Caddyfile with a block moved gives the same routes, and
+		// -force loads it.
+		b = newReloadBench(t, named+own+one+two)
+		lock(b, "x._.example")
+		b.write(reloadGlobal + named + one + own + two)
+		if _, err := b.App.ReloadIngress(true); err == nil || !strings.Contains(err.Error(), "access lock") {
+			t.Fatal(err)
+		}
+		if code, _ := b.body("x.intern.example"); code != http.StatusServiceUnavailable {
+			t.Fatalf("after -force: %d", code)
+		}
+		_ = b.Stop()
+		// The schild of a block without a host on a second port.
+		_, p2, _ := net.SplitHostPort(apptest.FreeAddr(t))
+		open := "http://:" + p2 + " {\n\tschild\n\treverse_proxy {backend}\n}\n"
+		site := func(addr string) string { return addr + " {\n\tschild\n\treverse_proxy {backend}\n}\n" }
+		own, two, one = site("http://x.*.example:{port}"), site("http://c.example:{port}/two/*, http://*.intern.example:{port}"), site("http://c.example:{port}/one/*")
+		b = newReloadBench(t, open+own+two)
+		lock(b, "x._.example")
+		second := func(when string) {
+			t.Helper()
+			if code, _ := getHost(t, "http://127.0.0.1:"+p2+"/", "x.intern.example"); code != http.StatusServiceUnavailable {
+				t.Fatalf("%s: the name on the second port answers %d", when, code)
+			}
+		}
+		second("before")
+		refused(b, "a new first block, with a block without a host", open+one+own+two)
+		second("after")
+	})
+	t.Run("a name with a dot at the end", func(t *testing.T) {
+		// Caddy keeps the dot: "shop.example." has three labels for it,
+		// the last one empty, and "shop.example.*" matches it.
+		own := block("shop.example.*")
+		b := newReloadBench(t, own+block("other.example"))
+		lock(b, "shop.example._")
+		if code, _ := b.body("shop.example."); code != http.StatusServiceUnavailable {
+			t.Fatalf("before: %d", code)
+		}
+		refused(b, "a block for the name with the dot", own+block("other.example")+plain("shop.example."), "shop.example.")
 	})
 	t.Run("a variable named group", func(t *testing.T) {
 		site := func(g string) string {
@@ -415,6 +474,14 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		b := newReloadBench(t, block("intern.example")+block("shop.example"))
 		lock(b, "intern.example")
 		b.write("{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies static 0.0.0.0/0\n\t}\n}\n" + block("intern.example") + block("shop.example"))
+		if _, err := b.App.ReloadIngress(false); err == nil || !strings.Contains(err.Error(), "access lock") {
+			t.Fatal(err)
+		}
+	})
+	t.Run("a setting of the server the check does not know", func(t *testing.T) {
+		b := newReloadBench(t, block("intern.example")+block("shop.example"))
+		lock(b, "intern.example")
+		b.write("{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies_unix\n\t}\n}\n" + block("intern.example") + block("shop.example"))
 		if _, err := b.App.ReloadIngress(false); err == nil || !strings.Contains(err.Error(), "access lock") {
 			t.Fatal(err)
 		}

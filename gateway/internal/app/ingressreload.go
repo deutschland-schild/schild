@@ -157,7 +157,7 @@ func (a *App) reloadIngress(force bool) (IngressReload, error) {
 		return res, err
 	}
 	if len(gone) > 0 {
-		return res, fmt.Errorf("the access lock or the maintenance mode is on for %s, and the new Caddyfile changes how its names are served. While it is on, every block that serves a name of the website stays as it is: its own blocks, and a block that shares a name with it (a wildcard host, the block without a host). End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), or leave these blocks as they are", strings.Join(gone, ", "))
+		return res, fmt.Errorf("the access lock or the maintenance mode is on for %s, and the new Caddyfile changes how its names are served. While it is on, every block that serves a name of the website stays as it is: its own blocks, and a block that shares a name with it (a wildcard host, the block without a host). So do the settings of its server and the TLS settings for its names. End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), or leave these blocks as they are", strings.Join(gone, ", "))
 	}
 	res.Websites = len(next.Websites())
 	if left := a.settingsLeft(cur, next); len(left) > 0 {
@@ -241,7 +241,11 @@ func (a *App) lockedAndGone(cur, next *sites.View, nextJSON []byte) ([]string, e
 		// The routes, and the blocks the websites of these names come
 		// from: a schild handler without a website of its own looks the
 		// Host up in them.
-		if !slices.Equal(was, now) || !slices.Equal(caddymod.BlocksServing(cur.Blocks, old.Hosts, anyName), caddymod.BlocksServing(next.Blocks, old.Hosts, anyName)) {
+		// The order of the websites decides a name that two wildcard hosts
+		// match equally well.
+		if !slices.Equal(was, now) ||
+			!slices.Equal(caddymod.BlocksServing(cur.Blocks, old.Hosts, anyName), caddymod.BlocksServing(next.Blocks, old.Hosts, anyName)) ||
+			!slices.Equal(caddymod.WebsitesServing(cur.Websites(), old.Hosts, anyName), caddymod.WebsitesServing(next.Websites(), old.Hosts, anyName)) {
 			out = append(out, id)
 		}
 	}

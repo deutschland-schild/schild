@@ -75,9 +75,12 @@ Lehnt Schild das neue Caddyfile ab, läuft das alte weiter, und der Befehl nennt
   - die Blöcke der Website selbst, mit ihren Adressen und ihrem Inhalt,
   - jeder Block, der einen Namen mit ihr teilt: ein Wildcard-Host wie `*.example.de` neben `intern.example.de`, oder ein Name unter ihrem Wildcard-Host,
   - jeder Block ohne Host, und jeder Block überhaupt, wenn die Website selbst den Block ohne Host hat,
-  - jede benannte Route (`&(name)`) und die Einstellungen `trusted_proxies`, `client_ip_headers` und `listener_wrappers` unter `servers`.
+  - jede benannte Route (`&(name)`),
+  - die Einstellungen unter `servers`, zum Beispiel `trusted_proxies`, `client_ip_headers`, `protocols` und `strict_sni_host`,
+  - die TLS-Einstellungen für ihre Namen: `tls` in ihren Blöcken, auch `client_auth`, dazu `auto_https` und die globalen TLS-Optionen,
+  - die Reihenfolge der Websites, die einen Namen mit ihr teilen. Ein neuer erster Block einer solchen Website verschiebt sie.
 
-  Auch ein neuer Block dieser Art wird abgelehnt. So kann keine Änderung einen Namen aus dem Schutz nehmen. Schild lehnt dabei mehr ab als nötig. Andere Websites änderst du wie immer. Beende vorher den Schutz, wenn du einen dieser Blöcke ändern willst.
+  Auch ein neuer Block dieser Art wird abgelehnt. So kann keine Änderung einen Namen aus dem Schutz nehmen. Schild lehnt dabei mehr ab als nötig. Andere Websites änderst du wie immer, auch mit eigenen TLS-Einstellungen und eigenem Zertifikat. Beende vorher den Schutz, wenn du einen dieser Blöcke ändern willst.
 
 Das solltest du wissen:
 

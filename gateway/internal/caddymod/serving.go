@@ -1,6 +1,7 @@
 package caddymod
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -12,8 +13,11 @@ import (
 // RoutesServing returns everything in an adapted config that can decide a
 // request for a name one of patterns matches: per server the routes whose
 // host matchers overlap a pattern, in their order, the routes of its
-// handle_errors likewise, and its named routes. anyName: every name counts
-// (the website has the block without a host).
+// handle_errors likewise, its named routes, and its settings: the TLS
+// connection policies and the automatic HTTPS of these names, and every
+// other key of the server but its logs. From the tls app come the automation
+// policies of these names and every other key but the loaded certificates.
+// anyName: every name counts (the website has the block without a host).
 //
 // Two configs that give the same list answer every such request the same
 // way: a route that is not in the list matches none of the names, wherever
@@ -32,6 +36,7 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 			HTTP struct {
 				Servers map[string]json.RawMessage `json:"servers"`
 			} `json:"http"`
+			TLS map[string]json.RawMessage `json:"tls"`
 		} `json:"apps"`
 	}
 	if err := json.Unmarshal(cfgJSON, &c); err != nil {
@@ -91,20 +96,168 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 			own = append(own, key+"\x00named\x00"+name+"\x00"+canon)
 		}
 		// What the server does with a connection before a route sees the
-		// request: the address of the client decides the ways into a lock.
+		// request. The address of the client decides the ways into a lock,
+		// and a TLS policy can ask for a client certificate before it. So
+		// every key of the server counts, also one a later Caddy adds. The
+		// logs decide nothing, and the keys above are compared already.
 		var all map[string]json.RawMessage
 		_ = json.Unmarshal(raw, &all)
-		for _, k := range []string{"client_ip_headers", "listener_wrappers", "trusted_proxies", "trusted_proxies_strict"} {
-			if v, ok := all[k]; ok {
-				own = append(own, key+"\x00server\x00"+k+"\x00"+string(v))
+		// Without TLS policies Caddy uses one empty policy, and the
+		// adapter writes that one out as soon as a website has a policy.
+		if _, ok := all["tls_connection_policies"]; !ok && all != nil {
+			all["tls_connection_policies"] = json.RawMessage(`[{}]`)
+		}
+		keys := make([]string, 0, len(all))
+		for k := range all {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			v := all[k]
+			switch k {
+			case "listen", "routes", "errors", "named_routes", "logs":
+				continue
+			case "tls_connection_policies":
+				v = policiesServing(v, []string{"match", "sni"}, patterns, anyName)
+			case "automatic_https":
+				v = automaticHTTPSServing(v, patterns, anyName)
 			}
+			canon, err := canonicalJSON(v)
+			if err != nil {
+				return nil, err
+			}
+			own = append(own, key+"\x00server\x00"+k+"\x00"+canon)
 		}
 		out = append(out, own...)
 	}
 	// The servers in a fixed order; what belongs to one server keeps its
 	// order.
 	sort.SliceStable(out, func(i, j int) bool { return serverOf(out[i]) < serverOf(out[j]) })
+	// The tls app: who issues the certificate of a name, and on-demand TLS.
+	// The loaded certificates do not count: a website with a certificate of
+	// its own adds one.
+	keys := make([]string, 0, len(c.Apps.TLS))
+	for k := range c.Apps.TLS {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := c.Apps.TLS[k]
+		switch k {
+		case "certificates":
+			continue
+		case "automation":
+			var auto map[string]json.RawMessage
+			if json.Unmarshal(v, &auto) == nil {
+				if p, ok := auto["policies"]; ok {
+					auto["policies"] = policiesServing(p, []string{"subjects"}, patterns, anyName)
+				}
+				v, _ = json.Marshal(auto)
+			}
+		}
+		canon, err := canonicalJSON(v)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, "\x00tls\x00"+k+"\x00"+canon)
+	}
 	return out, nil
+}
+
+// policiesServing returns the elements of a list of policies that may apply
+// to a name one of patterns matches, in their order: those whose list of
+// names at path has a name that overlaps a pattern, cut down to these names,
+// and those without such a list. The adapter puts websites with the same
+// settings into one policy, so a new website must not change the policy of
+// another. What is no list of objects stays as it is.
+func policiesServing(raw json.RawMessage, path []string, patterns []string, anyName bool) json.RawMessage {
+	var list []any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if anyName || dec.Decode(&list) != nil {
+		return raw
+	}
+	kept := []any{}
+	for _, p := range list {
+		// The object that holds the list of names, and the list.
+		holder, _ := p.(map[string]any)
+		for _, k := range path[:len(path)-1] {
+			if holder == nil {
+				break
+			}
+			holder, _ = holder[k].(map[string]any)
+		}
+		last := path[len(path)-1]
+		var names []any
+		if holder != nil {
+			names, _ = holder[last].([]any)
+		}
+		if len(names) == 0 {
+			kept = append(kept, p) // for every name, or not to be read
+			continue
+		}
+		own := []any{}
+		for _, n := range names {
+			if h, ok := n.(string); !ok || namesOverlap([]string{h}, patterns) {
+				own = append(own, n)
+			}
+		}
+		if len(own) == 0 {
+			continue
+		}
+		holder[last] = own
+		kept = append(kept, p)
+	}
+	out, _ := json.Marshal(kept)
+	return out
+}
+
+// automaticHTTPSServing is the automatic HTTPS of a server with its lists
+// of skipped names cut down to the names that overlap a pattern.
+func automaticHTTPSServing(raw json.RawMessage, patterns []string, anyName bool) json.RawMessage {
+	var obj map[string]json.RawMessage
+	if anyName || json.Unmarshal(raw, &obj) != nil {
+		return raw
+	}
+	for _, k := range []string{"skip", "skip_certificates"} {
+		var names []string
+		if v, ok := obj[k]; !ok || json.Unmarshal(v, &names) != nil {
+			continue
+		}
+		kept := []string{}
+		for _, n := range names {
+			if namesOverlap([]string{n}, patterns) {
+				kept = append(kept, n)
+			}
+		}
+		obj[k], _ = json.Marshal(kept)
+	}
+	out, _ := json.Marshal(obj)
+	return out
+}
+
+// namesOverlap reports whether a host of a matcher, a TLS policy or a list
+// of names may stand for a name one of patterns matches. It says yes when
+// it cannot say no: a name it cannot read, a placeholder, a name that ends
+// in a dot (Caddy keeps the dot, the websites drop it).
+func namesOverlap(names, patterns []string) bool {
+	for _, h := range names {
+		p, err := websites.ParseAddress(matcherHost(h))
+		if err != nil || p.ID() == websites.AnyID || strings.ContainsAny(h, "{}") || strings.HasSuffix(h, ".") {
+			return true
+		}
+		for _, q := range patterns {
+			if hostsOverlap(p.Key, q) {
+				return true
+			}
+			// For Caddy "a.b." has three labels, the last one empty, and
+			// "a.*.*" matches it. The websites read it as "a.b".
+			if short, ok := strings.CutSuffix(p.Key, ".*"); ok && hostsOverlap(short, q) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func serverOf(entry string) string { s, _, _ := strings.Cut(entry, "\x00"); return s }
@@ -127,16 +280,8 @@ func routeOverlaps(raw json.RawMessage, patterns []string) bool {
 		if json.Unmarshal(hraw, &hosts) != nil {
 			return true
 		}
-		for _, h := range hosts {
-			p, err := websites.ParseAddress(matcherHost(h))
-			if err != nil || p.ID() == websites.AnyID || strings.ContainsAny(h, "{}") {
-				return true
-			}
-			for _, q := range patterns {
-				if hostsOverlap(p.Key, q) {
-					return true
-				}
-			}
+		if namesOverlap(hosts, patterns) {
+			return true
 		}
 	}
 	return false
@@ -163,8 +308,11 @@ func hostsOverlap(a, b string) bool {
 // the group of a route is renamed, never a field "group" of a handler (the
 // variable of `vars group ...`).
 func canonicalRoute(raw json.RawMessage, names map[string]string) (string, error) {
+	// Numbers stay as written: a float64 gives two large integers one form.
 	var v any
-	if err := json.Unmarshal(raw, &v); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&v); err != nil {
 		return "", fmt.Errorf("caddyfile: adapted route: %w", err)
 	}
 	var walk func(v any, route bool)
@@ -230,6 +378,34 @@ func BlocksServing(blocks []websites.Block, patterns []string, anyName bool) []s
 		}
 		if serves {
 			out = append(out, fmt.Sprintf("%s\x00%v\x00%v", strings.ToLower(strings.Join(b.Addresses, " ")), b.Schild, b.Proxies))
+		}
+	}
+	return out
+}
+
+// canonicalJSON is a value as JSON with sorted keys and its numbers as
+// written.
+func canonicalJSON(raw json.RawMessage) (string, error) {
+	var v any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&v); err != nil {
+		return "", fmt.Errorf("caddyfile: adapted config: %w", err)
+	}
+	b, err := json.Marshal(v)
+	return string(b), err
+}
+
+// WebsitesServing returns the websites with a host that overlaps a pattern,
+// in their order, each with its hosts. A name that two wildcard hosts match
+// equally well belongs to the earlier website, and the order of the websites
+// is the order of their first blocks: a new first block that shares no name
+// with a locked website can still move another website in front of it.
+func WebsitesServing(ws []websites.Website, patterns []string, anyName bool) []string {
+	var out []string
+	for _, w := range ws {
+		if anyName || namesOverlap(w.Hosts, patterns) {
+			out = append(out, w.ID+"\x00"+strings.Join(w.Hosts, " "))
 		}
 	}
 	return out
