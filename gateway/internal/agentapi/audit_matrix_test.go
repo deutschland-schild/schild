@@ -217,8 +217,13 @@ func TestAuditMatrixAgent(t *testing.T) {
 			"/client": {Change: "removed", Before: attacker},
 		}})
 		// The stored row of the incident follows the lift in the background:
-		// a second lift before it is there is answered 409.
+		// a second lift before it is there is answered 409. A flush did not
+		// always bring it on a busy CI machine, so the test waits for it.
 		a.h.Flush()
+		a.h.WaitFor("the incident is stored as unblocked", func() bool {
+			in, err := a.h.App.Store.GetIncident(context.Background(), blocked)
+			return err == nil && in.Status == "unblocked"
+		})
 		m.call(t, "POST", path, guardTok, `{"reason":"again"}`, 200)
 		m.log.None(t, "liftAgentBlock of a block that is lifted")
 	})
