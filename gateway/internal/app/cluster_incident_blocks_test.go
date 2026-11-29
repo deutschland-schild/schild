@@ -691,9 +691,13 @@ func TestOneReleaseIsOneLiftOfOneNode(t *testing.T) {
 		g := g
 		g.h.WaitFor(g.name+" ended the block", func() bool { return g.blocked(ip) == "" && holds(t, g, contract.ClassLifts, x) })
 	}
-	// A block that ends at its time.
+	// A block that ends at its time. Ten seconds: the block has to reach
+	// web-3 while it runs, its record ends at the whole second before, and a
+	// busy machine under the race detector needs seconds for the way. With
+	// three seconds the block was over before web-3 held it, and no wait
+	// brings it back.
 	const short, y = "203.0.113.47", "NNNN-AAA3"
-	nodes[0].block(short, y, 3*time.Second)
+	nodes[0].block(short, y, 10*time.Second)
 	nodes[2].h.WaitFor("web-3 runs the short block", func() bool { return nodes[2].blocked(short) == y })
 	nodes[2].h.WaitFor("the short block is over", func() bool { return nodes[2].blocked(short) == "" && nodes[0].blocked(short) == "" })
 	time.Sleep(2 * time.Second)
