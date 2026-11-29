@@ -30,6 +30,12 @@ func TestIngressReloadRunningGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer srv.Close()
+	// A reload is refused until the ingress of the start runs, which came a
+	// moment after the harness returned on a busy machine.
+	h.WaitFor("the ingress of the start runs", func() bool {
+		_, err := h.App.ReloadIngress(false)
+		return err == nil
+	})
 	if err := reloadIngress(ctx, data, "deploy", false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile unchanged: 1 websites") {
 		t.Fatalf("%v %s", err, out.String())
 	}
