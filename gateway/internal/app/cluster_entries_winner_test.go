@@ -227,9 +227,14 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 	// The wait is long here: under the race detector in CI a whole package
 	// runs for minutes, and a keeper that comes in step after another node's
 	// wait ended makes that node hand its own keys on as well (two writers).
+	// A node counts itself as the keeper until it knows a member with a
+	// lower id, so the first node leads while the others start. With 4 s
+	// that happened in CI: the three starts took longer, and the first node
+	// and the keeper both handed keys on. 15 s is the time the test now
+	// takes at least.
 	// Undone after the nodes stopped: cleanups run after a defer, and a
 	// node that still runs reads the times.
-	t.Cleanup(app.SetFirstKeysTimes(4*time.Second, 30*time.Second))
+	t.Cleanup(app.SetFirstKeysTimes(15*time.Second, 60*time.Second))
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
 	secret, err := cluster.NewSecret()
 	if err != nil {
