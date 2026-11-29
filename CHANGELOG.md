@@ -31,6 +31,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 - `schild ingress reload` loads a changed Caddyfile without a restart (D106). It checks what a start checks, and a refused Caddyfile leaves the running one in place. Other listen addresses and another certificate storage still need a restart. A change that would take a website, a host or a name under a wildcard host out of an access lock or the maintenance mode is refused. While such a protection is on, every block that serves a name of the website has to stay as it is. So do the settings of its server, the TLS settings for its names and the order of the websites that share a name with it. A website that loses its name keeps neither its browser check nor its crawler rules: the command warns. On Linux the listening sockets stay open over a reload: in the builder's test no request of 143,900 failed over 200 reloads.
 - A reload that puts another Caddyfile in force has an entry in the audit log, with the host account that ran the command. The entry holds a digest, no text of the Caddyfile. A change in an imported file has an entry too.
+- The reload compares the sockets Caddy opens: a port without TLS has no HTTP/3. So the first `http://` block on the HTTP port, which Caddy already serves its redirects on, loads without a restart, and so does the removal of the last one. HTTP/3 turned on or off for an HTTPS port still needs a restart, and a block that changes from `http://` to `https://` on a port of its own now does as well.
 
 ### Cluster of gateways
 
