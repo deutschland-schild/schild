@@ -299,8 +299,9 @@ func (a *App) holdGroupBlock(rec *contract.Record, lifted func(*groupBlock) bool
 	// and a record is stored a moment before it is applied). The node
 	// writes the lift the release would have written.
 	// A lift that is noted already (the release itself noted it, or this
-	// rule did when the record came before) is not noted again.
-	if !b.self && !a.Store.LiftNoted(incident) && g.releasedBefore(b.key, b.info.Since, time.Now()) && a.liftReleased(b) {
+	// rule did when the record came before) is not noted again, and the
+	// block is dropped at once rather than held until publishGroupLifts.
+	if !b.self && a.Store != nil && (a.Store.LiftNoted(incident) || (g.releasedBefore(b.key, b.info.Since, time.Now()) && a.liftReleased(b))) {
 		a.dropGroupBlock(b)
 		g.remove(incident)
 		a.Behaviour.LiftIncident(incident)
