@@ -938,7 +938,13 @@ func (a *App) startCaddy(cfg *config.Site) error {
 		if err := caddymod.Load(ing.JSON); err != nil {
 			return fmt.Errorf("ingress: load Caddyfile %s: %w", cfg.Ingress.Caddyfile, err)
 		}
-		a.ingress.started(ing)
+		a.ingress.started(ing, func() {
+			actx, cancel := context.WithTimeout(context.Background(), auditWait)
+			defer cancel()
+			if err := a.auditCaddyConfig(actx, ing.JSON, auditlog.Origin{}); err != nil {
+				a.log.Error("audit log: the applied configuration is not recorded", "source", configSourceCaddyfile, "err", err)
+			}
+		})
 		var sites []string
 		for _, s := range ing.Check.Sites {
 			sites = append(sites, s.Name())

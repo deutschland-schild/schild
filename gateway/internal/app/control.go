@@ -88,18 +88,16 @@ func (a *App) Control(ctx context.Context, req control.Request) control.Response
 		}
 		return a.auditStands(ctx, resp, e)
 	case control.OpIngressReload:
-		res, err := a.ReloadIngress(req.Force)
+		// The entry of a Caddyfile that is in force is written before the
+		// answer (contracts/audit.md section 4). The same config as before
+		// leaves none.
+		res, err := a.ReloadIngressBy(ctx, req.Force, auditlog.Origin{Operation: "cli:ingress reload", Actor: actor})
 		if err != nil {
 			return control.Response{Error: err.Error(), Warnings: res.Warnings}
 		}
 		resp := control.Response{OK: true, Unchanged: res.Unchanged, Websites: res.Websites, Warnings: res.Warnings}
-		// The Caddyfile is in force: its entry is written before the answer
-		// (contracts/audit.md section 4). An unchanged text leaves none.
-		if res.Text != nil {
-			if err := a.auditCaddyfileReloaded(ctx, res.Text, auditlog.Origin{Operation: "cli:ingress reload", Actor: actor}); err != nil {
-				a.log.Error("audit entry not written, the Caddyfile is in force", "operation", "cli:ingress reload", "err", err)
-				resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+err.Error()
-			}
+		if res.NotAudited != nil {
+			resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+res.NotAudited.Error()
 		}
 		return resp
 	case control.OpDrain:
@@ -129,6 +127,9 @@ func (a *App) Control(ctx context.Context, req control.Request) control.Response
 		return control.Response{Error: "unknown operation"}
 	}
 }
+
+// auditWait is the time an audit entry has after a change that took long.
+const auditWait = 30 * time.Second
 
 // auditStands writes the entry of a change that is made already and is no
 // part of schild.db. When the entry cannot be written the answer is an

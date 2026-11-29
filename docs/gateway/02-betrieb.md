@@ -71,7 +71,23 @@ Mit Docker Compose stellst du `docker compose exec schild` davor. Neue Websites,
 Lehnt Schild das neue Caddyfile ab, läuft das alte weiter, und der Befehl nennt den Grund. Er prüft dasselbe wie ein Start. Diese Änderungen lehnt er außerdem ab:
 
 - **Andere Ports oder Adressen** und ein anderer Speicher für Zertifikate. Dafür startest du Schild neu.
-- **Eine Website mit Zugriffsschutz oder Wartungsmodus**, die danach ganz oder zum Teil ohne den Schutz erreichbar wäre. Das passiert, wenn der Block fehlt, ein anderer Host vorne steht, ein Host fehlt oder ein Host in einen anderen Block wandert. Es passiert auch, wenn ein neuer Block einen Namen bedient, der bisher zu der Website gehörte: ein Name unter ihrem Wildcard-Host, oder irgendein Name, wenn sie den Block ohne Host hat. Schild vergleicht dabei nur die Hosts, nicht Schema und Port. Es lehnt deshalb manchmal mehr ab als nötig. Beende vorher den Schutz oder lass die Blöcke, wie sie sind.
+- **Eine Änderung an einer Website mit Zugriffsschutz oder Wartungsmodus.** Solange der Schutz an ist, bleibt jeder Block, der einen Namen der Website bedient, wie er ist. Das sind:
+  - die Blöcke der Website selbst, mit ihren Adressen und ihrem Inhalt,
+  - jeder Block, der einen Namen mit ihr teilt: ein Wildcard-Host wie `*.example.de` neben `intern.example.de`, oder ein Name unter ihrem Wildcard-Host,
+  - jeder Block ohne Host, und jeder Block überhaupt, wenn die Website selbst den Block ohne Host hat,
+  - jede benannte Route (`&(name)`), die einer dieser Blöcke mit `invoke` aufruft,
+  - die Einstellungen unter `servers`, zum Beispiel `trusted_proxies`, `client_ip_headers`, `protocols` und `strict_sni_host`,
+  - die TLS-Einstellungen für ihre Namen: `tls` in ihren Blöcken, auch `client_auth`, dazu `auto_https` und die globalen TLS-Optionen,
+  - `http_port`, `https_port` und `pki` in den globalen Optionen,
+  - ob ihr Port TLS spricht. Die erste Website mit TLS auf einem Port mit `http://`-Websites schaltet es für den ganzen Port ein.
+  - die Reihenfolge der Websites, die einen Namen mit ihr teilen. Ein neuer erster Block einer solchen Website verschiebt sie.
+
+  Auch ein neuer Block dieser Art wird abgelehnt. So kann keine Änderung einen Namen aus dem Schutz nehmen. Schild lehnt dabei mehr ab als nötig. Andere Websites änderst du wie immer, auch mit eigenen TLS-Einstellungen und eigenem Zertifikat. Beende vorher den Schutz, wenn du einen dieser Blöcke ändern willst.
+
+  Zwei Dinge prüft Schild dabei nicht:
+
+  - **Den Inhalt von Dateien, die das Caddyfile nur beim Namen nennt.** Das sind zum Beispiel die CA-Datei hinter `trust_pool file` und ein Zertifikat hinter `tls cert.pem key.pem`. Caddy liest sie bei jedem Reload neu. Änderst du eine solche Datei, gilt sie nach dem nächsten Reload auch für eine Website mit Schutz. Dasselbe gilt für ein Zertifikat einer anderen Website, das auch einen Namen der geschützten Website enthält: Caddy kann es dann für diesen Namen zeigen.
+  - **Die Regel, dass Host und SNI gleich sein müssen.** Caddy schaltet sie für einen Port ein, sobald dort eine Website Client-Zertifikate verlangt, und wieder aus, wenn die letzte geht. Verlangt die geschützte Website selbst Client-Zertifikate, bleibt die Regel an.
 
 Das solltest du wissen:
 
@@ -81,7 +97,7 @@ Das solltest du wissen:
 - `schild ingress reload -force` lädt auch ein unverändertes Caddyfile. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, die das Caddyfile nennt.
 - Die Browser-Prüfung und die Crawler-Regeln einer Website hängen an ihrem Namen. Der Name ist der erste Host ihres Blocks. Stellst du einen anderen Host nach vorne, gelten beide für keine Website mehr. Der Befehl warnt dann und lädt trotzdem. Ein Neustart verhält sich genauso.
 - Schild liest bei einem Reload nur das Caddyfile neu, nicht `schild.yaml`.
-- Lädt ein Reload ein anderes Caddyfile, steht das im [Protokoll](#protokoll-wer-was-geändert-hat): wer den Befehl aufgerufen hat und wann. Der Text des Caddyfiles steht nicht im Eintrag.
+- Lädt ein Reload eine andere Konfiguration, steht das im [Protokoll](#protokoll-wer-was-geändert-hat): wer den Befehl aufgerufen hat und wann. Das gilt auch, wenn sich nur eine Datei geändert hat, die das Caddyfile mit `import` einbindet. Ein geänderter Kommentar gibt keinen Eintrag. Der Text des Caddyfiles steht nicht im Eintrag.
 - Bindest du das Caddyfile als einzelne Datei in einen Container ein, sieht der Container manche Änderung nicht. Viele Editoren schreiben eine neue Datei und benennen sie um. Binde deshalb den Ordner ein, wenn du ohne Neustart ändern willst.
 - Schild führt für 32 Websites eigene Zahlen. Eine entfernte Website behält ihren Platz bis zum nächsten Start. Sind alle Plätze vergeben, zählt eine neue Website bis dahin unter „Weitere Websites“.
 

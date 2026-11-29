@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"os"
 	"reflect"
 	"sort"
 	"strings"
@@ -36,30 +35,29 @@ const (
 	configDigestKey = ""
 )
 
-// auditConfigApplied writes config.apply when schild.yaml or the Caddyfile
-// that runs is another one than at the last start or reload of this node: the
-// digest before and after and the names of the keys that changed, no values. The
-// names come from a keyed digest per key, kept in schild.db; the key of the
-// digests is drawn per log, so a digest says nothing outside of it.
+// auditConfigApplied writes config.apply when schild.yaml is another one
+// than at the last start of this node: the digest before and after and the
+// names of the keys that changed, no values. The names come from a keyed
+// digest per key, kept in schild.db; the key of the digests is drawn per
+// log, so a digest says nothing outside of it. The Caddyfile has its entry
+// when Caddy runs it (auditCaddyConfig).
 func (a *App) auditConfigApplied(ctx context.Context, cfg *config.Site) {
-	record := func(source string, keys map[string][]byte) {
-		if err := a.auditSource(ctx, source, keys, auditlog.Origin{Actor: auditlog.Config()}); err != nil {
-			a.log.Error("audit log: the applied configuration is not recorded", "source", source, "err", err)
-		}
-	}
-	record(configSourceYAML, flattenConfig(a.base))
-	if cfg.CaddyIngress() {
-		if raw, err := os.ReadFile(cfg.Ingress.Caddyfile); err == nil {
-			record(configSourceCaddyfile, map[string][]byte{"/": raw})
-		}
+	if err := a.auditSource(ctx, configSourceYAML, flattenConfig(a.base), auditlog.Origin{Actor: auditlog.Config()}); err != nil {
+		a.log.Error("audit log: the applied configuration is not recorded", "source", configSourceYAML, "err", err)
 	}
 }
 
-// auditCaddyfileReloaded writes config.apply for a Caddyfile a command put
-// in force without a restart (D106), with the host account as its actor. The
-// same Caddyfile as at the last start or reload leaves no entry.
-func (a *App) auditCaddyfileReloaded(ctx context.Context, text []byte, by auditlog.Origin) error {
-	return a.auditSource(ctx, configSourceCaddyfile, map[string][]byte{"/": text}, by)
+// auditCaddyConfig writes config.apply when the config Caddy runs is another
+// one than at the last start or reload of this node. The digest is of the
+// config the Caddyfile gives, with the files it imports: a comment says
+// nothing, a changed import does. Without an operation in by it is the start
+// (config:caddyfile); a reload hands over its command and the host account
+// (D106).
+func (a *App) auditCaddyConfig(ctx context.Context, cfgJSON []byte, by auditlog.Origin) error {
+	if by.Operation == "" {
+		by.Actor = auditlog.Config()
+	}
+	return a.auditSource(ctx, configSourceCaddyfile, map[string][]byte{"/": cfgJSON}, by)
 }
 
 // flattenConfig turns a configuration into its keys, each a JSON pointer,

@@ -29,8 +29,8 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ### Caddyfile without a restart
 
-- `schild ingress reload` loads a changed Caddyfile without a restart (D106). It checks what a start checks, and a refused Caddyfile leaves the running one in place. Other listen addresses and another certificate storage still need a restart. A change that would take a website, a host or a name under a wildcard host out of an access lock or the maintenance mode is refused. A website that loses its name keeps neither its browser check nor its crawler rules: the command warns. On Linux the listening sockets stay open over a reload: in the builder's test no request of 143,900 failed over 200 reloads.
-- A reload that puts another Caddyfile in force has an entry in the audit log, with the host account that ran the command. The entry holds a digest, no text of the Caddyfile.
+- `schild ingress reload` loads a changed Caddyfile without a restart (D106). It checks what a start checks, and a refused Caddyfile leaves the running one in place. Other listen addresses and another certificate storage still need a restart. A change that would take a website, a host or a name under a wildcard host out of an access lock or the maintenance mode is refused. While such a protection is on, every block that serves a name of the website has to stay as it is. So do the settings of its server, the TLS settings for its names and the order of the websites that share a name with it. A website that loses its name keeps neither its browser check nor its crawler rules: the command warns. On Linux the listening sockets stay open over a reload: in the builder's test no request of 143,900 failed over 200 reloads.
+- A reload that puts another Caddyfile in force has an entry in the audit log, with the host account that ran the command. The entry holds a digest, no text of the Caddyfile. A change in an imported file has an entry too.
 
 ### Cluster of gateways
 
