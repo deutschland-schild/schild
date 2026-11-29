@@ -1,0 +1,33 @@
+{
+  "contract": "website-status",
+  "description": "D110: without numbers the reason still stands: attention, not unknown.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"crs_state\":\"off\",\"monitoring\":true,\"protection\":\"protected\",\"servers\":[{\"baseline_protection\":\"active\",\"hints\":[],\"node\":\"web-1\",\"state\":\"ok\"}],\"tracked\":true}",
+  "input_decoded": {
+    "crs_state": "off",
+    "monitoring": true,
+    "protection": "protected",
+    "servers": [
+      {
+        "baseline_protection": "active",
+        "hints": [],
+        "node": "web-1",
+        "state": "ok"
+      }
+    ],
+    "tracked": true
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "status": "attention",
+      "reasons": [
+        {
+          "code": "crs_off"
+        }
+      ]
+    }
+  }
+}

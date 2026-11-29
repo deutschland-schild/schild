@@ -8,7 +8,7 @@ import { useIncidents, useWebsites } from '@/api/websites'
 import WebsiteCard from '@/components/websites/WebsiteCard.vue'
 import { incidentReason } from '@/lib/behaviour'
 import { baselineView } from '@/lib/summary'
-import { WEBSITE_COPY, websiteName } from '@/lib/websites'
+import { ownCrsLines, WEBSITE_COPY, websiteName } from '@/lib/websites'
 
 /**
  * "Alle Websites", the start page (D36 amendment 2026-10-31): the protection line, every website as a
@@ -19,6 +19,7 @@ const list = computed(() => websitesQ.data.value)
 const overview = useOverview()
 const o = computed(() => overview.data.value)
 const gs = computed(() => o.value ? baselineView(o.value) : null)
+const ownCrs = computed(() => ownCrsLines(list.value?.websites ?? []))
 const observe = computed(() => o.value?.profile === 'test')
 const monitoringOff = computed(() => !!list.value?.websites.length && list.value.websites.every(w => w.reasons.some(r => r.code === 'monitoring_off')))
 const names = computed(() => new Map((list.value?.websites ?? []).map(w => [w.id, websiteName(w)])))
@@ -50,6 +51,12 @@ const affectedNames = (sites: string[]) => sites.map(s => names.value.get(s) ?? 
         </RouterLink>
       </Button>
     </div>
+
+    <ul v-if="ownCrs.length" class="-mt-2 mb-5 space-y-1 rounded-xl border border-status-warning/40 bg-status-warning-subtle px-4 py-3 text-sm" role="status" data-testid="protection-websites">
+      <li v-for="line in ownCrs" :key="line">
+        {{ line }}
+      </li>
+    </ul>
 
     <section aria-labelledby="websites-title" class="mb-6" data-testid="server-websites">
       <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
@@ -105,6 +106,22 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	}
 	if !seen {
 		t.Error("no event of c.example: the test cannot say what its event holds")
+	}
+	// The status of a website says its own state of the CRS; the website
+	// with the state of the gateway has no such reason.
+	crsReasons := map[string]string{}
+	for _, w := range h.App.Dashboard.WebsiteList(time.Now()).Websites {
+		for _, r := range w.Reasons {
+			if strings.HasPrefix(r.Code, "crs_") {
+				crsReasons[w.ID] += r.Code
+			}
+		}
+		if (w.ID == "a.example" || w.ID == "c.example") && w.Status != "attention" && w.Status != "disrupted" {
+			t.Errorf("status of %s: %q, want attention", w.ID, w.Status)
+		}
+	}
+	if got, want := fmt.Sprint(crsReasons), "map[a.example:crs_detect c.example:crs_off]"; got != want {
+		t.Errorf("reasons of the websites: %s, want %s", got, want)
 	}
 	// The repository names the websites with a state of their own; the
 	// other repositories name none.

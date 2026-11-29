@@ -3,7 +3,7 @@ import type { AlertFeed, AnnotationList, IncidentPage, WebsiteKpis, WebsiteList 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { containsIpLiteral } from '../src/lib/ip'
 import { subpageOf, websitePath } from '../src/lib/nav'
-import { annotationLink, blockWhy, changeText, filterChip, fillQuietBuckets, filtersFromQuery, reasonText, ruleCategoryOf, searchFilter } from '../src/lib/websites'
+import { annotationLink, blockWhy, changeText, fillQuietBuckets, filterChip, filtersFromQuery, ownCrsLines, reasonText, ruleCategoryOf, searchFilter } from '../src/lib/websites'
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, waitFor } from './helpers'
 
 const BASE = 'http://dashboard.schild.test/api/v0'
@@ -96,6 +96,15 @@ describe('website wording and paths', () => {
     expect(changeText(112, 100)).toEqual({ text: '+12 %', dir: 'up' })
     expect(changeText(0, 0)).toEqual({ text: 'gleich', dir: 'flat' })
     expect(reasonText({ code: 'server_hint', node: 'web-1', hint: 'disk_full_soon' })).toBe('web-1: Platte fast voll')
+    expect(reasonText({ code: 'crs_off' })).toContain('Grundschutz für diese Website aus')
+    expect(reasonText({ code: 'crs_detect' })).toContain('erkennt hier nur')
+    // D110: the protection line of the gateway names the websites that lower theirs.
+    const site = (id: string, ...codes: ('crs_off' | 'crs_detect' | 'no_data')[]) => ({ id, label: id, reasons: codes.map(code => ({ code })) })
+    expect(ownCrsLines([site('a.example'), site('b.example', 'no_data')])).toEqual([])
+    expect(ownCrsLines([site('a.example', 'crs_detect'), site('b.example'), site('c.example', 'crs_off'), site('d.example', 'crs_off')])).toEqual([
+      'Für 2 Websites ist der Grundschutz aus: c.example, d.example',
+      'Für eine Website ist der Grundschutz eingeschränkt, OWASP CRS erkennt dort nur: a.example',
+    ])
     expect(filtersFromQuery(['country:DE', 'bogus', 'country:DE', 'path:/kontakt'])).toEqual(['country:DE', 'path:/kontakt'])
     // D64: address and User-Agent are page filters.
     expect(filtersFromQuery(['ip:192.0.2.10', 'ip:nope', 'user_agent:bingbot'])).toEqual(['ip:192.0.2.10', 'user_agent:bingbot'])

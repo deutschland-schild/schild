@@ -30,6 +30,7 @@
       "maxItems": 32,
       "items": { "$ref": "#/$defs/siteHint" }
     },
+    "crs_state": { "description": "D110 (MVP-34): the state this website sets itself for the CRS (websites.<id>.rules.crs.state of schild.yaml), when it is in force: absent without one, and absent while the gateway has the CRS off. With it, baseline_protection of the servers is what holds for this website: the state of the CRS of the gateway does not count in it. off: reason crs_off, detect: reason crs_detect (both attention); block: no reason.", "type": "string", "enum": ["off", "detect", "block"] },
     "servers": {
       "description": "Every gateway the website runs on (one on the built-in dashboard).",
       "type": "array",

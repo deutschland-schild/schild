@@ -2431,6 +2431,8 @@ def website_status(v):
             hard.append(ws_reason("upstream_unreachable"))
         if ws_at_least(t["status_5xx"], t["requests"], 200):
             hard.append(ws_reason("errors_5xx"))
+    if v.get("crs_state") in ("off", "detect"):  # D110: the website's own state of the CRS
+        soft.append(ws_reason("crs_" + v["crs_state"]))
     for h in v.get("site_hints", []):
         soft.append(ws_reason("site_hint", hint=h["code"], obj=h.get("object")))
     for s in servers:

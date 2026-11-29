@@ -177,6 +177,7 @@ func main() {
 	// Draft (D110, MVP-34): the website scope, appended last.
 	genWebsiteScope(g)
 	genWebsiteScopeSettings(g)
+	genWebsiteStatusCRS(g)
 	g.summary()
 }
 
