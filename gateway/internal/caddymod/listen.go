@@ -3,14 +3,44 @@ package caddymod
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/caddyserver/caddy/v2"
+	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 )
 
-// ListenAddresses returns what the servers of a config listen on, one entry
-// per address and protocol (tcp or udp), sorted.
+// listenServer is what of a server decides which sockets Caddy opens for it.
+type listenServer struct {
+	Listen          []string   `json:"listen"`
+	Protocols       []string   `json:"protocols"`
+	ListenProtocols [][]string `json:"listen_protocols"`
+	// TLSPolicies is nil without the key: Caddy tells no policy from an
+	// empty list of them.
+	TLSPolicies *[]json.RawMessage `json:"tls_connection_policies"`
+	AutoHTTPS   struct {
+		Disable bool     `json:"disable"`
+		Skip    []string `json:"skip"`
+	} `json:"automatic_https"`
+	Routes []struct {
+		Match []struct {
+			Host []string `json:"host"`
+		} `json:"match"`
+	} `json:"routes"`
+}
+
+// ListenAddresses returns the sockets Caddy opens for the servers of a
+// config, one entry per address and transport, sorted: the address for TCP,
+// the address with " (HTTP/3)" for UDP.
+//
+// It follows Caddy 2.11 (caddyhttp: App.Start and automaticHTTPSPhase1). A
+// server speaks TLS on every port but the HTTP port, when it has a TLS
+// connection policy. Without TLS it has no HTTP/3 and so no UDP socket,
+// whatever its protocols say, and it has a TCP socket for h1 and h2c only.
+// So the server of the HTTP port counts the same with and without the
+// options of a "servers" block: the one schild writes out for Caddy's
+// redirects has none, the one of an http:// block has them.
 //
 // A reload compares them (ReloadIngress): a config that fails to open a port
 // half way leaves its servers running inside Caddy, on the addresses it
@@ -19,36 +49,53 @@ func ListenAddresses(cfgJSON []byte) ([]string, error) {
 	var c struct {
 		Apps struct {
 			HTTP struct {
-				Servers map[string]struct {
-					Listen          []string   `json:"listen"`
-					Protocols       []string   `json:"protocols"`
-					ListenProtocols [][]string `json:"listen_protocols"`
-				} `json:"servers"`
+				HTTPPort  uint                    `json:"http_port"`
+				HTTPSPort uint                    `json:"https_port"`
+				Servers   map[string]listenServer `json:"servers"`
 			} `json:"http"`
 		} `json:"apps"`
 	}
 	if err := json.Unmarshal(cfgJSON, &c); err != nil {
 		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
 	}
+	httpPort, httpsPort := c.Apps.HTTP.HTTPPort, c.Apps.HTTP.HTTPSPort
+	if httpPort == 0 {
+		httpPort = caddyhttp.DefaultHTTPPort
+	}
+	if httpsPort == 0 {
+		httpsPort = caddyhttp.DefaultHTTPSPort
+	}
 	seen := map[string]bool{}
 	for _, s := range c.Apps.HTTP.Servers {
+		addrs := make([]caddy.NetworkAddress, len(s.Listen))
 		for i, l := range s.Listen {
 			a, err := caddy.ParseNetworkAddress(l)
 			if err != nil {
 				return nil, fmt.Errorf("caddyfile: listen address %q: %w", l, err)
 			}
-			protocols := s.Protocols
-			if i < len(s.ListenProtocols) && s.ListenProtocols[i] != nil {
-				protocols = s.ListenProtocols[i]
+			addrs[i] = a
+		}
+		policy := s.hasTLSPolicy(addrs, httpPort, httpsPort)
+		for i, a := range addrs {
+			var of []string
+			if i < len(s.ListenProtocols) {
+				of = s.ListenProtocols[i]
 			}
-			if len(protocols) == 0 {
-				protocols = []string{"h1", "h2", "h3"} // Caddy's default
+			protocols := s.protocolsOf(of)
+			h1, h2, h2c, h3 := slices.Contains(protocols, "h1"), slices.Contains(protocols, "h2"), slices.Contains(protocols, "h2c"), slices.Contains(protocols, "h3")
+			// One entry for a range, unless the HTTP port lies in it: that
+			// port alone has no TLS.
+			ports := []caddy.NetworkAddress{a}
+			if a.PortRangeSize() > 1 && a.StartPort <= httpPort && httpPort <= a.EndPort {
+				ports = a.Expand()
 			}
-			for _, p := range protocols {
-				if p == "h3" {
-					seen[strings.Replace(a.String(), "tcp/", "", 1)+" (HTTP/3)"] = true
-				} else {
-					seen[a.String()] = true
+			for _, p := range ports {
+				useTLS := policy && p.StartPort != httpPort
+				if h1 || h2 && useTLS || h2c {
+					seen[p.String()] = true
+				}
+				if h3 && useTLS && !p.IsUnixNetwork() {
+					seen[strings.Replace(p.String(), "tcp/", "", 1)+" (HTTP/3)"] = true
 				}
 			}
 		}
@@ -59,4 +106,58 @@ func ListenAddresses(cfgJSON []byte) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// protocolsOf returns the protocols of a listen address, of being its entry
+// in listen_protocols: none takes those of the server, and so does an empty
+// name in it, next to the names it has.
+func (s listenServer) protocolsOf(of []string) []string {
+	server := s.Protocols
+	if len(server) == 0 {
+		server = []string{"h1", "h2", "h3"} // Caddy's default
+	}
+	if len(of) == 0 {
+		return server
+	}
+	if slices.Contains(of, "") {
+		return append(slices.Clone(of), server...)
+	}
+	return of
+}
+
+// hasTLSPolicy reports whether the server has a TLS connection policy once
+// Caddy provisioned it: one of the config, or the one automatic HTTPS adds.
+// It adds one to a server that listens on the HTTPS port only, and to a
+// server with a host it does not skip. It adds none when it is off for the
+// server, when the server listens on the HTTP port only, and when the config
+// has an empty list of policies.
+func (s listenServer) hasTLSPolicy(addrs []caddy.NetworkAddress, httpPort, httpsPort uint) bool {
+	if s.TLSPolicies != nil {
+		return len(*s.TLSPolicies) > 0
+	}
+	// only reports that no address has a port other than port.
+	only := func(port uint) bool {
+		for _, a := range addrs {
+			if port < a.StartPort || port > a.EndPort {
+				return false
+			}
+		}
+		return true
+	}
+	if s.AutoHTTPS.Disable || only(httpPort) {
+		return false
+	}
+	if only(httpsPort) {
+		return true
+	}
+	for _, r := range s.Routes {
+		for _, m := range r.Match {
+			for _, h := range m.Host {
+				if !slices.Contains(s.AutoHTTPS.Skip, h) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }

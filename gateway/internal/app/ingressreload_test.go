@@ -33,7 +33,14 @@ type reloadBench struct {
 
 func newReloadBench(t *testing.T, sites string) *reloadBench {
 	t.Helper()
-	b := &reloadBench{Harness: apptest.New(t, apptest.Options{Listeners: true, Caddyfile: reloadGlobal + sites}), t: t}
+	return startReloadBench(t, reloadGlobal+sites)
+}
+
+// startReloadBench is newReloadBench with a Caddyfile of the test's own,
+// global options included.
+func startReloadBench(t *testing.T, caddyfile string) *reloadBench {
+	t.Helper()
+	b := &reloadBench{Harness: apptest.New(t, apptest.Options{Listeners: true, Caddyfile: caddyfile}), t: t}
 	// A reload is refused until the ingress of the start runs, which came a
 	// moment after the harness returned on a busy machine. The same file
 	// again changes nothing.
@@ -66,6 +73,13 @@ func (b *reloadBench) write(text string) {
 func (b *reloadBench) reload(text string) (app.IngressReload, error) {
 	b.t.Helper()
 	b.write(reloadGlobal + text)
+	return b.App.ReloadIngress(false)
+}
+
+// reloadText is reload with a Caddyfile that has its own global options.
+func (b *reloadBench) reloadText(text string) (app.IngressReload, error) {
+	b.t.Helper()
+	b.write(text)
 	return b.App.ReloadIngress(false)
 }
 
@@ -188,6 +202,113 @@ func TestIngressReloadRefused(t *testing.T) {
 	if _, s := b.body("neu.example"); s != "app ok" {
 		t.Fatalf("after the refusals: %q", s)
 	}
+}
+
+// TestIngressReloadFirstHTTPBlock: with HTTPS websites and Caddy's redirects,
+// the HTTP port is open before a block names it, for TCP only. A reload that
+// adds the first http:// block on it, or removes the last one, opens and
+// closes no socket and is not refused. Another port, and HTTP/3 turned on or
+// off for the HTTPS port, still are.
+func TestIngressReloadFirstHTTPBlock(t *testing.T) {
+	const h12, h123 = "\tservers {\n\t\tprotocols h1 h2\n\t}\n", "\tservers {\n\t\tprotocols h1 h2 h3\n\t}\n"
+	for name, c := range map[string]struct{ servers, otherHTTP3 string }{
+		"protocols h1 h2":          {h12, h123},
+		"default protocols":        {"", h12},
+		"options of the HTTP port": {"\tservers :{http} {\n\t\tprotocols h1\n\t}\n", h12},
+	} {
+		t.Run(name, func(t *testing.T) { firstHTTPBlock(t, c.servers, c.otherHTTP3) })
+	}
+}
+
+func firstHTTPBlock(t *testing.T, servers, otherHTTP3 string) {
+	_, httpPort, _ := net.SplitHostPort(apptest.FreeAddr(t))
+	_, otherPort, _ := net.SplitHostPort(apptest.FreeAddr(t))
+	global := func(servers string) string {
+		return "{\n\thttp_port " + httpPort + "\n\tskip_install_trust\n" + strings.ReplaceAll(servers, "{http}", httpPort) + "}\n"
+	}
+	site := func(host string) string {
+		return "https://" + host + ":{port} {\n\ttls internal\n\tschild\n\treverse_proxy {backend}\n}\n"
+	}
+	plainOn := func(port string) string {
+		return "http://plain.example:" + port + " {\n\trespond \"plain\"\n}\n"
+	}
+	sites := site("intern.example") + site("shop.example")
+	b := startReloadBench(t, global(servers)+sites)
+	_, port, _ := net.SplitHostPort(b.IngressAddr)
+	noRedirect := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	// onHTTP is the answer of the HTTP port under host.
+	onHTTP := func(host string) (int, string) {
+		t.Helper()
+		req, _ := http.NewRequest("GET", "http://127.0.0.1:"+httpPort+"/", nil)
+		req.Host = host
+		resp, err := noRedirect.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		s, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(s)
+	}
+	shop := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true, ServerName: "shop.example"}}} //nolint:gosec // the test's own CA
+	t.Cleanup(shop.CloseIdleConnections)
+	onHTTPS := func() string {
+		req, _ := http.NewRequest("GET", "https://"+b.IngressAddr+"/", nil)
+		req.Host = "shop.example"
+		resp, err := shop.Do(req)
+		if err != nil {
+			return err.Error()
+		}
+		defer resp.Body.Close()
+		s, _ := io.ReadAll(resp.Body)
+		return string(s)
+	}
+	serves := func(when string, plain bool) {
+		t.Helper()
+		// The certificate of tls internal comes a moment after the start.
+		b.WaitFor("shop.example answers over HTTPS "+when, func() bool { return onHTTPS() == "app ok" })
+		if code, _ := onHTTP("shop.example"); code != http.StatusPermanentRedirect {
+			t.Fatalf("%s: shop.example on the HTTP port: %d, want the redirect", when, code)
+		}
+		if _, s := onHTTP("plain.example"); (s == "plain") != plain {
+			t.Fatalf("%s: plain.example on the HTTP port: %q", when, s)
+		}
+	}
+	serves("before", false)
+
+	res, err := b.reloadText(global(servers) + sites + plainOn(httpPort))
+	if err != nil || res.Unchanged {
+		t.Fatalf("the first http:// block on the HTTP port: %+v %v", res, err)
+	}
+	serves("with the block", true)
+
+	for name, c := range map[string]struct{ text, want string }{
+		"another port": {global(servers) + sites + plainOn(httpPort) + plainOn(otherPort), ":" + otherPort},
+		"HTTP/3":       {global(otherHTTP3) + sites + plainOn(httpPort), ":" + port + " (HTTP/3)"},
+	} {
+		_, err := b.reloadText(c.text)
+		if err == nil || !strings.Contains(err.Error(), "needs a restart") || !strings.Contains(err.Error(), c.want) {
+			t.Fatalf("%s: %v, want a refusal that names %q", name, err, c.want)
+		}
+		if strings.Contains(err.Error(), ":"+httpPort+" (HTTP/3)") {
+			t.Fatalf("%s: HTTP/3 on the HTTP port, which speaks no TLS: %v", name, err)
+		}
+		serves("after the refusal of "+name, true)
+	}
+
+	if res, err = b.reloadText(global(servers) + sites); err != nil || res.Unchanged {
+		t.Fatalf("the last http:// block removed: %+v %v", res, err)
+	}
+	serves("without the block", false)
+	for name, text := range map[string]string{
+		"another port": global(servers) + sites + plainOn(otherPort),
+		"HTTP/3":       global(otherHTTP3) + sites,
+	} {
+		if _, err := b.reloadText(text); err == nil || !strings.Contains(err.Error(), "needs a restart") {
+			t.Fatalf("%s without the block: %v", name, err)
+		}
+	}
+	serves("at the end", false)
 }
 
 // TestIngressReloadKeepsAccessLock: no reload opens what an access lock or
