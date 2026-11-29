@@ -157,6 +157,29 @@ func testCA(t *testing.T, dir string) (string, tls.Certificate) {
 	return path, tls.Certificate{Certificate: [][]byte{cder}, PrivateKey: ck}
 }
 
+// testLeaf writes a self-signed certificate for host to dir. TEST ONLY.
+func testLeaf(t *testing.T, dir, host string) (certPath, keyPath string) {
+	t.Helper()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(3), Subject: pkix.Name{CommonName: host + " TEST ONLY"}, DNSNames: []string{host}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kder, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPath, keyPath = filepath.Join(dir, host+".pem"), filepath.Join(dir, host+".key")
+	for path, block := range map[string]*pem.Block{certPath: {Type: "CERTIFICATE", Bytes: der}, keyPath: {Type: "EC PRIVATE KEY", Bytes: kder}} {
+		if err := os.WriteFile(path, pem.EncodeToMemory(block), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return certPath, keyPath
+}
+
 // TestIngressReloadKeepsLockOverHTTPS: while a website has an access lock,
 // a reload changes neither its routes nor what TLS asks of a client before
 // them, and other websites change as before.
@@ -268,5 +291,72 @@ func TestIngressReloadKeepsLockOverHTTPS(t *testing.T) {
 		b.refused("the redirects are off", tlsGlobal(b.httpPort, "\tauto_https disable_redirects\n")+own+shop+httpBlock("other.example"), true)
 		b.refused("the http block gains the name", g+own+shop+"http://other.example:"+b.httpPort+", http://intern.example:"+b.httpPort+" {\n\trespond \"open\"\n}\n", true)
 		redirects("after")
+	})
+	t.Run("the HTTP port", func(t *testing.T) {
+		// A server that listens on the HTTP port alone speaks no TLS: the
+		// lock page and the password would travel in clear text.
+		site := "intern.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
+		b := newTLSBench(t, "\tlocal_certs\n"+noRedirects, site)
+		b.waitCert("intern.example")
+		b.lock("intern.example")
+		b.refused("the HTTP port is the port of the website", tlsGlobal("{port}", "\tlocal_certs\n"+noRedirects)+site, true)
+		if code, _, err := b.get("intern.example", "intern.example"); err != nil || code != http.StatusServiceUnavailable {
+			t.Fatalf("after: %d %v", code, err)
+		}
+	})
+	t.Run("a website turns TLS on for the port", func(t *testing.T) {
+		own := "http://intern.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
+		b := newTLSBench(t, "\tlocal_certs\n"+noRedirects, own)
+		b.lock("intern.example")
+		plain := func(when string) {
+			t.Helper()
+			if code, body := getHost(t, "http://"+b.IngressAddr+"/", "intern.example"); code != http.StatusServiceUnavailable {
+				t.Fatalf("%s: http://intern.example answers %d %q", when, code, body)
+			}
+		}
+		plain("before")
+		b.refused("a website with TLS on the port", b.global+own+"neu.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n", true)
+		plain("after")
+		b.accepted("another website without TLS", b.global+own+"http://neu.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n")
+		plain("with the other website")
+	})
+	t.Run("the CA of the client certificates", func(t *testing.T) {
+		dir := t.TempDir()
+		rootCert, rootKey := testLeaf(t, dir, "root.example")
+		mtls := "\t\tclient_auth {\n\t\t\tmode require_and_verify\n\t\t\ttrust_pool pki_root local\n\t\t}\n"
+		site := tlsSite("intern.example", mtls, "")
+		b := newTLSBench(t, noRedirects, site)
+		b.lock("intern.example")
+		pki := "\tpki {\n\t\tca local {\n\t\t\troot {\n\t\t\t\tcert " + rootCert + "\n\t\t\t\tkey " + rootKey + "\n\t\t\t}\n\t\t}\n\t}\n"
+		b.refused("another root of the local CA", tlsGlobal(b.httpPort, noRedirects+pki)+site, true)
+	})
+	t.Run("other websites", func(t *testing.T) {
+		// What the adapter changes for a locked website when another one
+		// comes: a policy with its name, the number of its certificate,
+		// the server of the redirects.
+		dir := t.TempDir()
+		ownCert, ownKey := testLeaf(t, dir, "intern.example")
+		newCert, newKey := testLeaf(t, dir, "aaa.example")
+		site := func(addr, pre string) string { return addr + " {\n" + pre + "\tschild\n\treverse_proxy {backend}\n}\n" }
+		own := site("https://intern.example:{port}", "\ttls "+ownCert+" "+ownKey+"\n")
+		local := site("intern.localhost:{port}", "")
+		b := newTLSBench(t, "\tservers {\n\t\ttrusted_proxies static 10.0.0.0/8\n\t}\n", own+local)
+		b.waitCert("intern.example")
+		b.lock("intern.example")
+		b.lock("intern.localhost")
+		g := b.global
+		b.accepted("the first website with an issuer of its own", g+own+local+site("neu.localhost:{port}", "\ttls internal\n"))
+		b.accepted("a website with a certificate of its own, before it in the file", g+site("https://aaa.example:{port}", "\ttls "+newCert+" "+newKey+"\n")+own+local)
+		b.accepted("the first http block", g+own+local+"http://plain.example:"+b.httpPort+" {\n\trespond \"plain\"\n}\n")
+		b.accepted("a named route of another website", g+"&(app) {\n\treverse_proxy {backend}\n}\n"+own+local+site("https://neu.example:{port}", "\ttls internal\n\tinvoke app\n"))
+		b.accepted("back", g+own+local)
+		for _, host := range []string{"intern.example", "intern.localhost"} {
+			if code, _, err := b.get(host, host); err != nil || code != http.StatusServiceUnavailable {
+				t.Fatalf("%s answers %d %v", host, code, err)
+			}
+		}
+		if code, body := b.plainHTTP("intern.example"); code != http.StatusPermanentRedirect {
+			t.Fatalf("http://intern.example answers %d %q", code, body)
+		}
 	})
 }

@@ -277,11 +277,16 @@ func hideServerHeaders(m map[string]any) {
 			continue
 		}
 		routes, _ := server["routes"].([]any)
-		server["routes"] = append([]any{map[string]any{"handle": []any{
-			map[string]any{"handler": "headers", "response": map[string]any{"delete": []any{"Server"}}},
-			map[string]any{"handler": "headers", "response": map[string]any{"delete": []any{"Server", "Via"}, "deferred": true}},
-		}}}, routes...)
+		server["routes"] = append([]any{serverHeadersRoute()}, routes...)
 	}
+}
+
+// serverHeadersRoute is the route hideServerHeaders puts in front.
+func serverHeadersRoute() map[string]any {
+	return map[string]any{"handle": []any{
+		map[string]any{"handler": "headers", "response": map[string]any{"delete": []any{"Server"}}},
+		map[string]any{"handler": "headers", "response": map[string]any{"delete": []any{"Server", "Via"}, "deferred": true}},
+	}}
 }
 
 // trustedProxiesWarning: ingress.trusted_proxies drives schild's own client

@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/deutschland-schild/schild/contract/websites"
 )
@@ -42,6 +45,7 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 	if err := json.Unmarshal(cfgJSON, &c); err != nil {
 		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
 	}
+	tags := certificateTags(c.Apps.TLS["certificates"])
 	var out []string
 	for _, raw := range c.Apps.HTTP.Servers {
 		var srv struct {
@@ -64,6 +68,9 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 		// top can share a group.
 		groups := map[string]string{}
 		var own []string
+		// user: a route of the Caddyfile is among them, not only the
+		// routes schild puts in front of every server.
+		user := false
 		for _, part := range []struct {
 			kind   string
 			routes []json.RawMessage
@@ -77,17 +84,15 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 					return nil, err
 				}
 				own = append(own, key+"\x00"+part.kind+"\x00"+canon)
+				user = user || !ownRoute(canon)
 			}
 		}
 		if len(own) == 0 {
 			continue
 		}
-		// A route may invoke a named route: they count with it, by name.
-		names := make([]string, 0, len(srv.NamedRoutes))
-		for name := range srv.NamedRoutes {
-			names = append(names, name)
-		}
-		sort.Strings(names)
+		// A route may invoke a named route: those count with it, by name,
+		// and the ones they invoke.
+		names := invoked(own, srv.NamedRoutes)
 		for _, name := range names {
 			canon, err := canonicalRoute(srv.NamedRoutes[name], map[string]string{})
 			if err != nil {
@@ -100,11 +105,26 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 		// and a TLS policy can ask for a client certificate before it. So
 		// every key of the server counts, also one a later Caddy adds. The
 		// logs decide nothing, and the keys above are compared already.
+		//
+		// A server without a route of the Caddyfile for these names
+		// answers them with nothing, or with the redirect to HTTPS: its
+		// settings do not count. schild writes the server of the redirects
+		// out without the options of `servers`, and the first http://
+		// block makes it a server of the adapter, with them.
+		if !user {
+			out = append(out, own...)
+			continue
+		}
 		var all map[string]json.RawMessage
-		_ = json.Unmarshal(raw, &all)
-		// Without TLS policies Caddy uses one empty policy, and the
-		// adapter writes that one out as soon as a website has a policy.
-		if _, ok := all["tls_connection_policies"]; !ok && all != nil {
+		if err := json.Unmarshal(raw, &all); err != nil || all == nil {
+			return nil, fmt.Errorf("caddyfile: adapted server: no object")
+		}
+		// Whether the server speaks TLS at all is compared below.
+		tlsOn := serverTLS(all)
+		// A server that speaks TLS without a policy uses one empty policy,
+		// and the adapter writes that one out as soon as a website has a
+		// policy.
+		if _, ok := all["tls_connection_policies"]; !ok {
 			all["tls_connection_policies"] = json.RawMessage(`[{}]`)
 		}
 		keys := make([]string, 0, len(all))
@@ -118,9 +138,11 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 			case "listen", "routes", "errors", "named_routes", "logs":
 				continue
 			case "tls_connection_policies":
-				v = policiesServing(v, []string{"match", "sni"}, patterns, anyName)
+				v = policiesServing(untagged(v, tags), []string{"match", "sni"}, patterns, anyName)
 			case "automatic_https":
-				v = automaticHTTPSServing(v, patterns, anyName)
+				if v = automaticHTTPSServing(v, patterns, anyName); string(v) == "{}" {
+					continue
+				}
 			}
 			canon, err := canonicalJSON(v)
 			if err != nil {
@@ -128,6 +150,9 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 			}
 			own = append(own, key+"\x00server\x00"+k+"\x00"+canon)
 		}
+		// Caddy decides from all the websites of a server whether it speaks
+		// TLS.
+		own = append(own, key+"\x00server\x00\x00tls\x00"+tlsOn)
 		out = append(out, own...)
 	}
 	// The servers in a fixed order; what belongs to one server keeps its
@@ -150,7 +175,14 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 			var auto map[string]json.RawMessage
 			if json.Unmarshal(v, &auto) == nil {
 				if p, ok := auto["policies"]; ok {
-					auto["policies"] = policiesServing(p, []string{"subjects"}, patterns, anyName)
+					if p = withoutEmptyTail(policiesServing(p, []string{"subjects"}, patterns, anyName)); string(p) == "[]" {
+						delete(auto, "policies")
+					} else {
+						auto["policies"] = p
+					}
+				}
+				if len(auto) == 0 {
+					continue
 				}
 				v, _ = json.Marshal(auto)
 			}
@@ -161,7 +193,239 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 		}
 		out = append(out, "\x00tls\x00"+k+"\x00"+canon)
 	}
+	// Everything else in the config but the logging: the HTTP port (a
+	// server that listens on it alone speaks no TLS), the CA of the pki app
+	// (a client certificate can be checked against it), an app of a module.
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(cfgJSON, &top); err != nil {
+		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
+	}
+	var apps, httpApp map[string]json.RawMessage
+	_ = json.Unmarshal(top["apps"], &apps)
+	_ = json.Unmarshal(apps["http"], &httpApp)
+	for _, part := range []struct {
+		name string
+		m    map[string]json.RawMessage
+		skip []string
+	}{{"config", top, []string{"apps", "logging"}}, {"apps", apps, []string{"http", "tls"}}, {"http", httpApp, []string{"servers"}}} {
+		keys := make([]string, 0, len(part.m))
+		for k := range part.m {
+			if !slices.Contains(part.skip, k) {
+				keys = append(keys, k)
+			}
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			canon, err := canonicalJSON(part.m[k])
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, "\x00"+part.name+"\x00"+k+"\x00"+canon)
+		}
+	}
 	return out, nil
+}
+
+var invokeName = regexp.MustCompile(`"handler":"invoke","name":("(?:[^"\\]|\\.)*")`)
+
+// invoked returns the names of the named routes that the canonical routes
+// in entries invoke, and those that these invoke, sorted. One name with a
+// placeholder, or a route that cannot be read, and every named route counts.
+func invoked(entries []string, named map[string]json.RawMessage) []string {
+	all := make([]string, 0, len(named))
+	for name := range named {
+		all = append(all, name)
+	}
+	sort.Strings(all)
+	seen := map[string]bool{}
+	todo := entries
+	for len(todo) > 0 {
+		text := todo[0]
+		todo = todo[1:]
+		// Keys are sorted in a canonical route, so "handler" stands right
+		// before "name" in an invoke handler. Any other invoke counts all.
+		if strings.Count(text, `"handler":"invoke"`) != len(invokeName.FindAllString(text, -1)) {
+			return all
+		}
+		for _, m := range invokeName.FindAllStringSubmatch(text, -1) {
+			var name string
+			if json.Unmarshal([]byte(m[1]), &name) != nil || strings.ContainsAny(name, "{}") {
+				return all
+			}
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			if raw, ok := named[name]; ok {
+				canon, err := canonicalRoute(raw, map[string]string{})
+				if err != nil {
+					return all
+				}
+				todo = append(todo, canon)
+			}
+		}
+	}
+	var out []string
+	for _, name := range all {
+		if seen[name] {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// ownRoute reports whether a canonical route is one schild puts in front of
+// every server: it matches every request and lets it pass.
+func ownRoute(canon string) bool {
+	return slices.Contains(ownRoutes(), canon)
+}
+
+var ownRoutes = sync.OnceValue(func() []string {
+	var out []string
+	for _, r := range []map[string]any{serverHeadersRoute(), {"handle": []any{map[string]any{"handler": requestSeenName}}}} {
+		raw, _ := json.Marshal(r)
+		canon, _ := canonicalRoute(raw, map[string]string{})
+		out = append(out, canon)
+	}
+	return out
+})
+
+// certificateTags maps the tag of a loaded certificate to its files. The
+// adapter numbers the tags through the Caddyfile, so a website with a
+// certificate of its own renames the tags of the websites after it.
+func certificateTags(raw json.RawMessage) map[string]string {
+	var certs struct {
+		LoadFiles []struct {
+			Certificate string   `json:"certificate"`
+			Key         string   `json:"key"`
+			Tags        []string `json:"tags"`
+		} `json:"load_files"`
+	}
+	_ = json.Unmarshal(raw, &certs)
+	out := map[string]string{}
+	for _, f := range certs.LoadFiles {
+		for _, t := range f.Tags {
+			if _, twice := out[t]; twice {
+				out[t] = "" // not to be told apart: the tag stays
+				continue
+			}
+			out[t] = "file " + f.Certificate + " " + f.Key
+		}
+	}
+	return out
+}
+
+// untagged is a list of TLS connection policies with the tags of the
+// certificates they select replaced by the files.
+func untagged(raw json.RawMessage, tags map[string]string) json.RawMessage {
+	var list []any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if len(tags) == 0 || dec.Decode(&list) != nil {
+		return raw
+	}
+	for _, p := range list {
+		policy, _ := p.(map[string]any)
+		sel, _ := policy["certificate_selection"].(map[string]any)
+		anyTag, _ := sel["any_tag"].([]any)
+		for i, t := range anyTag {
+			if name, ok := t.(string); ok && tags[name] != "" {
+				anyTag[i] = tags[name]
+			}
+		}
+	}
+	out, _ := json.Marshal(list)
+	return out
+}
+
+// withoutEmptyTail drops the automation policies at the end of a list that
+// hold names and nothing else. The adapter writes one for the websites
+// without TLS settings as soon as another website has an issuer of its own.
+// Such a policy only keeps its names from a later policy, and at the end
+// none follows.
+func withoutEmptyTail(raw json.RawMessage) json.RawMessage {
+	var list []map[string]json.RawMessage
+	if json.Unmarshal(raw, &list) != nil {
+		return raw
+	}
+	for len(list) > 0 {
+		last := list[len(list)-1]
+		if _, ok := last["subjects"]; !ok || len(last) != 1 {
+			break
+		}
+		list = list[:len(list)-1]
+	}
+	if len(list) == 0 {
+		return json.RawMessage("[]")
+	}
+	out, _ := json.Marshal(list)
+	return out
+}
+
+var plainHost = regexp.MustCompile(`^[a-z0-9*.-]+$`)
+
+// serverTLS says whether a server speaks TLS, which Caddy decides from all
+// its websites: it does with a TLS policy or, with automatic HTTPS, with a
+// host at the top of its routes that is not skipped. A host of which that
+// is not clear gives the list of the hosts, so that any change of them
+// counts.
+//
+// Caddy also asks that the Host is the SNI as soon as one policy of the
+// server wants a client certificate. That is not compared: the policy of a
+// locked website stays, and with it the rule. The first such policy of
+// another website makes the server stricter for a website without one, and
+// the last one that goes puts it back.
+func serverTLS(all map[string]json.RawMessage) string {
+	var srv struct {
+		Routes []struct {
+			Match []struct {
+				Host []string `json:"host"`
+			} `json:"match"`
+		} `json:"routes"`
+		Policies []json.RawMessage `json:"tls_connection_policies"`
+		Auto     struct {
+			Disable bool     `json:"disable"`
+			Skip    []string `json:"skip"`
+		} `json:"automatic_https"`
+	}
+	for _, f := range []struct {
+		key  string
+		into any
+	}{{"routes", &srv.Routes}, {"tls_connection_policies", &srv.Policies}, {"automatic_https", &srv.Auto}} {
+		if v, ok := all[f.key]; ok {
+			if err := json.Unmarshal(v, f.into); err != nil {
+				// A form the check does not know: any change counts.
+				return "unknown " + f.key + " " + string(v)
+			}
+		}
+	}
+	if len(srv.Policies) > 0 {
+		return "on"
+	}
+	if srv.Auto.Disable {
+		return "off"
+	}
+	var hosts []string
+	unclear := false
+	for _, r := range srv.Routes {
+		for _, m := range r.Match {
+			for _, h := range m.Host {
+				if slices.Contains(srv.Auto.Skip, h) {
+					continue
+				}
+				hosts = append(hosts, h)
+				unclear = unclear || !plainHost.MatchString(strings.ToLower(h))
+			}
+		}
+	}
+	switch {
+	case unclear:
+		sort.Strings(hosts)
+		return "hosts " + strings.Join(hosts, " ")
+	case len(hosts) > 0:
+		return "on"
+	}
+	return "off"
 }
 
 // policiesServing returns the elements of a list of policies that may apply
@@ -229,6 +493,10 @@ func automaticHTTPSServing(raw json.RawMessage, patterns []string, anyName bool)
 			if namesOverlap([]string{n}, patterns) {
 				kept = append(kept, n)
 			}
+		}
+		if len(kept) == 0 {
+			delete(obj, k) // as without the list
+			continue
 		}
 		obj[k], _ = json.Marshal(kept)
 	}

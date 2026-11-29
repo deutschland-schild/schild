@@ -75,12 +75,19 @@ Lehnt Schild das neue Caddyfile ab, läuft das alte weiter, und der Befehl nennt
   - die Blöcke der Website selbst, mit ihren Adressen und ihrem Inhalt,
   - jeder Block, der einen Namen mit ihr teilt: ein Wildcard-Host wie `*.example.de` neben `intern.example.de`, oder ein Name unter ihrem Wildcard-Host,
   - jeder Block ohne Host, und jeder Block überhaupt, wenn die Website selbst den Block ohne Host hat,
-  - jede benannte Route (`&(name)`),
+  - jede benannte Route (`&(name)`), die einer dieser Blöcke mit `invoke` aufruft,
   - die Einstellungen unter `servers`, zum Beispiel `trusted_proxies`, `client_ip_headers`, `protocols` und `strict_sni_host`,
   - die TLS-Einstellungen für ihre Namen: `tls` in ihren Blöcken, auch `client_auth`, dazu `auto_https` und die globalen TLS-Optionen,
+  - `http_port`, `https_port` und `pki` in den globalen Optionen,
+  - ob ihr Port TLS spricht. Die erste Website mit TLS auf einem Port mit `http://`-Websites schaltet es für den ganzen Port ein.
   - die Reihenfolge der Websites, die einen Namen mit ihr teilen. Ein neuer erster Block einer solchen Website verschiebt sie.
 
   Auch ein neuer Block dieser Art wird abgelehnt. So kann keine Änderung einen Namen aus dem Schutz nehmen. Schild lehnt dabei mehr ab als nötig. Andere Websites änderst du wie immer, auch mit eigenen TLS-Einstellungen und eigenem Zertifikat. Beende vorher den Schutz, wenn du einen dieser Blöcke ändern willst.
+
+  Zwei Dinge prüft Schild dabei nicht:
+
+  - **Den Inhalt von Dateien, die das Caddyfile nur beim Namen nennt.** Das sind zum Beispiel die CA-Datei hinter `trust_pool file` und ein Zertifikat hinter `tls cert.pem key.pem`. Caddy liest sie bei jedem Reload neu. Änderst du eine solche Datei, gilt sie nach dem nächsten Reload auch für eine Website mit Schutz.
+  - **Die Regel, dass Host und SNI gleich sein müssen.** Caddy schaltet sie für einen Port ein, sobald dort eine Website Client-Zertifikate verlangt, und wieder aus, wenn die letzte geht. Verlangt die geschützte Website selbst Client-Zertifikate, bleibt die Regel an.
 
 Das solltest du wissen:
 

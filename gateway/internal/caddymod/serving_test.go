@@ -1,8 +1,10 @@
 package caddymod
 
 import (
+	"encoding/json"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/websites"
@@ -87,13 +89,15 @@ func TestRoutesServing(t *testing.T) {
 		return out
 	}
 	base := serving(cfg(own, ""))
-	// Its route and the TLS policy of a server that names none.
-	if len(base) != 2 {
+	// Its route, the TLS policy of a server that names none, and that
+	// the server speaks TLS.
+	if len(base) != 3 {
 		t.Fatalf("%q", base)
 	}
 	for name, c := range map[string][]byte{
-		"another website before": cfg(shop+","+own, ""),
-		"another website after":  cfg(own+","+shop, ""),
+		"another website before":                           cfg(shop+","+own, ""),
+		"another website after":                            cfg(own+","+shop, ""),
+		"a named route that no route of its names invokes": cfg(own+`,{"match":[{"host":["shop.example"]}],"handle":[{"handler":"invoke","name":"x"}]}`, `,"named_routes":{"x":{"handle":[]}}`),
 	} {
 		if got := serving(c); !slices.Equal(got, base) {
 			t.Errorf("%s changes the list: %q", name, got)
@@ -103,7 +107,6 @@ func TestRoutesServing(t *testing.T) {
 		"a wildcard block":       cfg(`{"match":[{"host":["*.example"]}]},`+own, ""),
 		"a route without a host": cfg(own+`,{"handle":[]}`, ""),
 		"a changed handler":      cfg(`{"match":[{"host":["intern.example"]}],"handle":[{"handler":"static_response"}]}`, ""),
-		"a named route":          cfg(own, `,"named_routes":{"x":{"handle":[]}}`),
 		"an error route":         cfg(own, `,"errors":{"routes":[{"match":[{"host":["intern.example"]}]}]}`),
 		"trusted proxies":        cfg(own, `,"trusted_proxies":{"source":"static"}`),
 		"gone":                   cfg(shop, ""),
@@ -111,6 +114,18 @@ func TestRoutesServing(t *testing.T) {
 		if got := serving(c); slices.Equal(got, base) {
 			t.Errorf("%s leaves the list as it was", name)
 		}
+	}
+	// A named route counts when a route of its names invokes it, also
+	// through another named route.
+	invokes := `{"match":[{"host":["intern.example"]}],"handle":[{"handler":"invoke","name":"x"}]}`
+	named := func(y string) []byte {
+		return cfg(invokes, `,"named_routes":{"x":{"handle":[{"handler":"invoke","name":"y"}]},"y":{"handle":[`+y+`]},"z":{"handle":[]}}`)
+	}
+	if a, b := serving(named(`{"handler":"schild"}`)), serving(named(`{"handler":"static_response"}`)); slices.Equal(a, b) || len(a) != 5 {
+		t.Errorf("a named route behind a named route: %q", a)
+	}
+	if a := serving(cfg(`{"match":[{"host":["intern.example"]}],"handle":[{"handler":"invoke","name":"{http.vars.route}"}]}`, `,"named_routes":{"x":{"handle":[]},"z":{"handle":[]}}`)); len(a) != 5 {
+		t.Errorf("an invoke with a placeholder counts every named route: %q", a)
 	}
 	// The same host on another server is another entry.
 	moved := []byte(`{"apps":{"http":{"servers":{"srv0":{"listen":[":80"],"routes":[` + own + `]}}}}}`)
@@ -184,4 +199,81 @@ func TestRoutesServingTLS(t *testing.T) {
 	same("strict_sni_host", cfg(mtls, `"strict_sni_host":false,`, `"intern.example"`), false)
 	same("a key of a later Caddy", cfg(mtls, `"something_new":true,`, `"intern.example"`), false)
 	same("its issuer is for every name", cfg(mtls, "", ``+`"*.example"`), false)
+}
+
+// What Caddy decides from the whole config and from all websites of a
+// server.
+func TestRoutesServingAround(t *testing.T) {
+	own := `{"match":[{"host":["intern.example"]}],"handle":[{"handler":"schild"}]}`
+	cfg := func(top, httpKeys, server, routes, tlsApp string) []byte {
+		return []byte(`{` + top + `"apps":{"http":{` + httpKeys + `"servers":{"srv0":{"listen":[":443"],` + server + `"routes":[` + own + routes + `]}}}` + tlsApp + `}}`)
+	}
+	base := cfg("", "", "", "", "")
+	same := func(name string, other []byte, want bool) {
+		t.Helper()
+		a, err := RoutesServing(base, []string{"intern.example"}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := RoutesServing(other, []string{"intern.example"}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.Equal(a, b) != want {
+			t.Errorf("%s: same = %v", name, !want)
+		}
+	}
+	shop := `,{"match":[{"host":["shop.example"]}]}`
+	same("the HTTP port", cfg("", `"http_port":443,`, "", "", ""), false)
+	same("the pki app", cfg("", "", "", "", `,"pki":{"certificate_authorities":{"local":{}}}`), false)
+	same("the logging", cfg(`"logging":{"logs":{"default":{"level":"DEBUG"}}},`, "", "", "", ""), true)
+	same("a key of the config a later Caddy adds", cfg(`"something":{},`, "", "", "", ""), false)
+	same("the logs of the server", cfg("", "", `"logs":{"logger_names":{"shop.example":["x"]}},`, shop, ""), true)
+	// The websites without TLS settings get a policy with their names
+	// when another website has an issuer of its own.
+	same("the first website with an issuer of its own", cfg("", "", "", shop, `,"tls":{"automation":{"policies":[{"subjects":["intern.example"]},{"subjects":["shop.example"],"issuers":[{"module":"internal"}]}]}}`), true)
+	same("a policy for every name behind its own", cfg("", "", "", shop, `,"tls":{"automation":{"policies":[{"subjects":["intern.example"]},{"issuers":[{"module":"internal"}]}]}}`), false)
+	// A skipped host does not turn TLS on, and the server of the base
+	// speaks TLS for intern.example.
+	same("its host is skipped, so the server speaks no TLS", cfg("", "", `"automatic_https":{"skip":["intern.example"]},`, "", ""), false)
+	same("the host of another website is skipped", cfg("", "", `"automatic_https":{"skip":["shop.example"]},`, shop, ""), true)
+
+	// The tags of the certificates are numbered through the Caddyfile.
+	tagged := func(tag, files string) []byte {
+		return cfg("", "", `"tls_connection_policies":[{"match":{"sni":["intern.example"]},"certificate_selection":{"any_tag":["`+tag+`"]}},{}],`, "", `,"tls":{"certificates":{"load_files":[`+files+`]}}`)
+	}
+	file := func(name, tag string) string {
+		return `{"certificate":"` + name + `.pem","key":"` + name + `.key","tags":["` + tag + `"]}`
+	}
+	base = tagged("cert0", file("intern", "cert0"))
+	same("another certificate before its own", tagged("cert1", file("aaa", "cert0")+","+file("intern", "cert1")), true)
+	same("another file under its tag", tagged("cert0", file("aaa", "cert0")), false)
+}
+
+// A server with nothing but the routes schild puts in front has no
+// settings that count.
+func TestRoutesServingOwnRoutes(t *testing.T) {
+	front, _ := json.Marshal([]any{serverHeadersRoute(), map[string]any{"handle": []any{map[string]any{"handler": requestSeenName}}}})
+	routes := strings.TrimSuffix(strings.TrimPrefix(string(front), "["), "]")
+	cfg := func(server, more string) []byte {
+		return []byte(`{"apps":{"http":{"servers":{"srv0":{"listen":[":80"],` + server + `"routes":[` + routes + more + `]}}}}}`)
+	}
+	serving := func(c []byte) []string {
+		t.Helper()
+		out, err := RoutesServing(c, []string{"intern.example"}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	base := serving(cfg("", ""))
+	if len(base) != 2 {
+		t.Fatalf("%q", base)
+	}
+	if got := serving(cfg(`"trusted_proxies":{"source":"static"},`, `,{"match":[{"host":["plain.example"]}]}`)); !slices.Equal(got, base) {
+		t.Errorf("the first block of another name on the server of the redirects: %q", got)
+	}
+	if got := serving(cfg(`"trusted_proxies":{"source":"static"},`, `,{"handle":[{"handler":"static_response"}]}`)); len(got) != 6 {
+		t.Errorf("with a route of the Caddyfile for every name the settings count: %q", got)
+	}
 }
