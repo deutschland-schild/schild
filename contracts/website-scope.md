@@ -153,7 +153,10 @@ Nothing of this is in a published contract before the build serves it (as for th
 Served since 2026-11-29:
 
 - `config-schild`: `websites`, a map from website id to the keys of that website. The first keys: `rules.crs.state`, `rules.crowdsec.state`, `rules.local.state`. A key of scope website that the gateway does not serve yet is not in `websites` and is a schema error there. Go `config.Site.Websites`, `Site.RuleState`. Vectors `config-schild` valid 087 to 091, invalid 187 to 193.
-- A request with no website has the state of the gateway.
+- A request with no website has the state of the gateway. A website only in `ingress.unprotected_sites` counts as none for the warning.
+- A website with a repository `off` reads a request as a gateway that has not loaded its rules: no match, no points, no score, and the top message of an incident comes from the matches that stay.
+- The rule test of the agent API answers with the state of the website it names.
+- Not yet: the views that read a state (the rule lists, the overview, the baseline status) show the state of the gateway.
 
 In the contract since 2026-11-29, served by nothing:
 

@@ -38,11 +38,13 @@ func (a *App) websitesView(cfg *config.Site) *sites.View {
 
 // websiteSettingsLeft lists the ids under websites of schild.yaml that no
 // website of the view has, sorted (D110, contracts/website-scope.md section
-// 3: a warning at the start and at every load, never an error).
+// 3: a warning at the start and at every load, never an error). A website
+// that is only in ingress.unprotected_sites counts as none: schild sees no
+// request of it.
 func websiteSettingsLeft(cfg *config.Site, v *sites.View) []string {
 	var left []string
 	for id := range cfg.Websites {
-		if _, ok := v.Website(id); !ok {
+		if w, ok := v.Website(id); !ok || w.Protection == websites.Unprotected {
 			left = append(left, id)
 		}
 	}

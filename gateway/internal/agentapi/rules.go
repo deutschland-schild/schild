@@ -23,9 +23,10 @@ type RuleDeps struct {
 	// WAF is the running instance, rule exceptions included.
 	WAF  func() *waf.Instance
 	Mode func() string
-	// Effect is what a rule of a repository does now (contract/rules); nil:
-	// crs and local block, crowdsec only detects.
-	Effect func(repository string, id int) rules.Rule
+	// Effect is what a rule of a repository does now on a website, "" for
+	// the gateway (contract/rules, D110); nil: crs and local block, crowdsec
+	// only detects.
+	Effect func(website, repository string, id int) rules.Rule
 }
 
 // probeBudget bounds the evaluation of one sample, probeSlots the samples at once.
@@ -107,7 +108,13 @@ func (s *Server) testRequest(w http.ResponseWriter, r *http.Request) {
 		Problem(w, http.StatusServiceUnavailable, "sample_timeout", "The sample took longer than 2 s to evaluate.")
 		return
 	}
-	writeJSON(w, testResult(req, s.Rules.Mode(), a, hits, s.Rules.Effect))
+	// The test answers for the website it names: a repository has the
+	// state that website sets (D110).
+	var effect func(string, int) rules.Rule
+	if s.Rules.Effect != nil {
+		effect = func(repository string, id int) rules.Rule { return s.Rules.Effect(req.Website, repository, id) }
+	}
+	writeJSON(w, testResult(req, s.Rules.Mode(), a, hits, effect))
 }
 
 // sampleHost is a Host header of a website host: www for a wildcard label.

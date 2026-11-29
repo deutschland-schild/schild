@@ -692,6 +692,9 @@ func (g *Gate) applyRules(r *http.Request, ri *reqInfo, set *Settings) {
 	website := g.reqSite(r, ri)
 	crs := g.effect(website, rules.RepoCRS, 0, set.Mode, ri.start)
 	local := g.effect(website, rules.RepoLocal, 0, set.Mode, ri.start)
+	// Off on this website: the request reads as on a gateway that has not
+	// loaded the rules of the repository: no match, no points, no score.
+	a.Without(crs.Effect == rules.EffectOff, local.Effect == rules.EffectOff)
 	if a.CRSBlock {
 		act("crs", crs)
 	}
@@ -709,16 +712,8 @@ func (g *Gate) applyRules(r *http.Request, ri *reqInfo, set *Settings) {
 			}
 			m.Counts = x.CountsAsHit
 		case waf.SourceCRS:
-			// Off on this website: the rule does nothing here, as a rule
-			// of a repository the gateway has off.
-			if crs.Effect == rules.EffectOff {
-				continue
-			}
 			m.Counts = feeds(crs)
 		case waf.SourceLocal:
-			if local.Effect == rules.EffectOff {
-				continue
-			}
 			m.Counts = feeds(local)
 		}
 		kept = append(kept, m)

@@ -603,17 +603,68 @@ func (inst *Instance) Analyze(mrs []types.MatchedRule) *Analysis {
 		// No category for a hub match alone.
 		a.TopMsg = a.Matches[0].Msg
 	}
-	// Score 0..100: 40 is exactly the CRS blocking threshold, so "score >=
-	// 40" means "CRS would block".
-	s := a.CRSAnomaly * 40 / a.Threshold
+	a.Score = a.score()
+	return a
+}
+
+// Without takes the matches of the repositories crs and local out of the
+// analysis, as if their rules were not loaded: a website has the repository
+// off (D110, contracts/website-scope.md section 4). Points, score, matched
+// ids, top message and category are what the matches that stay give.
+func (a *Analysis) Without(crs, local bool) {
+	if !crs && !local {
+		return
+	}
+	kept := a.Matches[:0]
+	for _, m := range a.Matches {
+		if (crs && m.Source == SourceCRS) || (local && m.Source == SourceLocal) {
+			continue
+		}
+		kept = append(kept, m)
+	}
+	a.Matches = kept
+	if crs {
+		a.CRSAnomaly, a.CRSBlock, a.CRSInbound = 0, false, false
+	}
+	if local {
+		a.LocalBlock = false
+	}
+	a.MatchedIDs, a.TopMsg, a.Category = a.MatchedIDs[:0], "", ""
+	best := -1
+	for i, m := range a.Matches {
+		if m.Source == SourceCrowdsec {
+			continue
+		}
+		if m.Source != SourceInternal {
+			a.MatchedIDs = append(a.MatchedIDs, m.ID)
+		}
+		if best < 0 || m.Points > a.Matches[best].Points {
+			best = i
+		}
+	}
+	sort.Ints(a.MatchedIDs)
+	if best >= 0 {
+		a.TopMsg, a.Category = a.Matches[best].Msg, category(a.Matches[best])
+	} else if a.HasHub && len(a.Matches) > 0 {
+		a.TopMsg = a.Matches[0].Msg
+	}
+	a.Score = a.score()
+}
+
+// score is 0..100: 40 is exactly the CRS blocking threshold, so "score >=
+// 40" means "CRS would block".
+func (a *Analysis) score() int {
+	s := 0
+	if a.Threshold > 0 {
+		s = a.CRSAnomaly * 40 / a.Threshold
+	}
 	if a.LocalBlock && s < 40 {
 		s = 40
 	}
 	if s > 100 {
 		s = 100
 	}
-	a.Score = s
-	return a
+	return s
 }
 
 var catClean = regexp.MustCompile(`[^a-z0-9-]+`)

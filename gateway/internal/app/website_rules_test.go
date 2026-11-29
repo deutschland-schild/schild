@@ -4,6 +4,8 @@ package app_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -83,11 +85,31 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	if got := sitesOf("blocked"); len(got) != 1 || got[0] != "b.example" {
 		t.Errorf("events blocked of the websites %v, want one of b.example", got)
 	}
+	// Off: the request reads as on a gateway without the rules. Its event
+	// names no rule and has no score.
+	rows, _, err := h.App.Store.ListEvents(ctx, store.EventFilter{}, 0, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := false
+	for _, r := range rows {
+		if r.Site != "c.example" {
+			continue
+		}
+		seen = true
+		if r.Score != 0 || len(r.Rules) != 0 || r.Outcome != "passed" {
+			t.Errorf("event of c.example: outcome %q, score %d, rules %v; want passed, 0 and none", r.Outcome, r.Score, r.Rules)
+		}
+	}
+	if !seen {
+		t.Error("no event of c.example: the test cannot say what its event holds")
+	}
 }
 
 // A repository the gateway has off is off on every website: the one WAF
 // instance does not load its rules, and no state of a website brings them
-// back.
+// back. The request passes with or without this rule; what the test adds is
+// that the gateway starts with such a file and names the state as off.
 func TestWebsiteCannotSwitchOnARepositoryTheGatewayHasOff(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: threeWebsites, Rules: "  crs: {state: \"off\"}\n", Extra: `websites:
   a.example:
@@ -100,5 +122,52 @@ func TestWebsiteCannotSwitchOnARepositoryTheGatewayHasOff(t *testing.T) {
 	}
 	if s := h.App.Config().RuleState("a.example", "crs"); s != "off" {
 		t.Errorf("state of crs on a.example: %q, want off", s)
+	}
+}
+
+// A Caddyfile that no longer has the website of a setting is loaded: the
+// reload warns and names the id, and the setting applies to no website. The
+// host that moved to another website has the state of that website.
+func TestReloadWarnsOfSettingsForAWebsiteThatIsGone(t *testing.T) {
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: threeWebsites, Extra: `websites:
+  a.example:
+    rules:
+      crs: { state: detect }
+`})
+	h.WaitFor("the ingress of the start runs", func() bool {
+		_, err := h.App.ReloadIngress(false)
+		return err == nil
+	})
+	if res, err := h.App.ReloadIngress(false); err != nil || len(res.Warnings) != 0 {
+		t.Fatalf("reload of the same Caddyfile: %v, warnings %v", err, res.Warnings)
+	}
+	_, port, _ := strings.Cut(h.IngressAddr, ":")
+	// a.example moves into the block of b.example: no website a.example.
+	moved := strings.NewReplacer("{backend}", strings.TrimPrefix(h.Backend.URL, "http://"), "{port}", port).Replace(`{
+	auto_https off
+}
+
+http://b.example:{port}, http://a.example:{port} {
+	schild
+	reverse_proxy {backend}
+}
+
+http://c.example:{port} {
+	schild
+	reverse_proxy {backend}
+}
+`)
+	if err := os.WriteFile(filepath.Join(h.Dir, "Caddyfile"), []byte(moved), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := h.App.ReloadIngress(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(res.Warnings, "; "); !strings.Contains(got, "settings under websites for a.example") {
+		t.Errorf("warnings of the reload: %q, want one that names a.example", got)
+	}
+	if code, _ := getHost(t, "http://"+h.IngressAddr+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "a.example:"+port); code != 403 {
+		t.Errorf("a.example as a host of the website b.example: %d, want the block of the gateway state", code)
 	}
 }

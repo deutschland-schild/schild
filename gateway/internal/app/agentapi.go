@@ -54,8 +54,8 @@ func (a *App) newAgentAPI() *agentapi.Server {
 				w, ok := a.Sites.View().Website(id)
 				return w.Hosts, ok
 			},
-			Effect: func(repository string, id int) rules.Rule {
-				return a.Repos.Effect("", repository, id, a.Gate.Settings().Mode, time.Now())
+			Effect: func(website, repository string, id int) rules.Rule {
+				return a.Repos.Effect(website, repository, id, a.Gate.Settings().Mode, time.Now())
 			}},
 		Hints: func(ctx context.Context, site string, from, to time.Time) (any, error) {
 			return a.Dashboard.FalsePositiveHints(ctx, site, from, to)

@@ -352,9 +352,10 @@ websites:
 - Der Name einer Website ist der erste Host ihres Blocks im Caddyfile. Die Einstellung gilt für alle Hosts der Website.
 - Eine Website ohne eigenen Wert übernimmt den Wert des Gateways. Die anderen Websites merken von der Einstellung nichts.
 - Ein Repository, das für das ganze Gateway auf `off` steht, bleibt auf jeder Website aus. Schild lädt dessen Regeln dann gar nicht.
-- Steht unter `websites` ein Name, den keine Website hat, startet Schild trotzdem und warnt im Log. Die Einstellung gilt dann für keine Website.
+- Der Wert einer Website gilt auch dann, wenn du das Repository für das Gateway im Dashboard umstellst. Steht eine Website in `schild.yaml` auf `block`, sperrt sie weiter, während das Gateway nur erkennt.
+- Steht unter `websites` ein Name, den keine Website hat, startet Schild trotzdem und warnt im Log. Die Einstellung gilt dann für keine Website. Dasselbe gilt für eine Website, die nur unter `ingress.unprotected_sites` steht.
 
-Für eine einzelne Website lässt sich in dieser Version nur der Schalter `state` einstellen, und nur in `schild.yaml`. Das Dashboard zeigt unter „Regeln“ den Wert des Gateways.
+Für eine einzelne Website lässt sich in dieser Version nur der Schalter `state` einstellen, und nur in `schild.yaml`. Das Dashboard zeigt unter „Regeln“ und in der Übersicht den Wert des Gateways, auch der Status des Grundschutzes richtet sich danach. Der Regeltest der Agent-API rechnet mit dem Wert der Website, die du ihm nennst.
 
 ## Sperren in der Firewall
 
