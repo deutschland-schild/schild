@@ -355,7 +355,7 @@ websites:
 - Der Wert einer Website gilt auch dann, wenn du das Repository für das Gateway im Dashboard umstellst. Steht eine Website in `schild.yaml` auf `block`, sperrt sie weiter, während das Gateway nur erkennt.
 - Steht unter `websites` ein Name, den keine Website hat, startet Schild trotzdem und warnt im Log. Die Einstellung gilt dann für keine Website. Dasselbe gilt für eine Website, die nur unter `ingress.unprotected_sites` steht.
 
-Für eine einzelne Website lässt sich in dieser Version nur der Schalter `state` einstellen, und nur in `schild.yaml`. Im Dashboard steht unter „Regeln“ bei jedem Repository, welche Websites einen eigenen Wert haben. Der Schalter dort gilt für alle anderen Websites. Die Übersicht und der Status des Grundschutzes richten sich nach dem Wert des Gateways. Der Regeltest der Agent-API rechnet mit dem Wert der Website, die du ihm nennst.
+Für eine einzelne Website lässt sich in dieser Version nur der Schalter `state` einstellen, und nur in `schild.yaml`. Im Dashboard steht unter „Regeln“ bei jedem Repository, welche Websites einen eigenen Wert haben. Der Schalter dort gilt für alle anderen Websites. Eine Website, für die das Core Rule Set auf `off` oder `detect` steht, zeigt das in ihrem Status: „bitte ansehen“, mit dem Grund. Auf der Startseite steht unter der Zeile zum Grundschutz, für welche Websites er aus oder eingeschränkt ist. Die Zeile selbst und der Messwert `BaselineProtection` gelten für das Gateway. Der Regeltest der Agent-API rechnet mit dem Wert der Website, die du ihm nennst.
 
 ## Sperren in der Firewall
 

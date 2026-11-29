@@ -247,6 +247,15 @@ export function websiteSummary(st: MockState, s: MockSite, now: number): Website
   const m = st.monitoring
   const server = serverHealth(m, now, baselineOf(st))
   const status = statusOf(m, now, s, server)
+  // D110: a website that sets the state of the CRS itself says so in its status, as contract/websites
+  // does: attention, before its hints; not while the gateway has the CRS off.
+  const crs = st.ruleRepos.repositories.crs
+  const own = crs.state === 'off' ? undefined : crs.websites?.find(w => w.website === s.id)?.state
+  if (own && own !== 'block' && m.enabled) {
+    const at = status.reasons.findIndex(r => r.code === 'site_hint' || r.code === 'server_hint')
+    status.reasons.splice(at < 0 ? status.reasons.length : at, 0, { code: own === 'off' ? 'crs_off' : 'crs_detect' })
+    if (status.status === 'ok') status.status = 'attention'
+  }
   return {
     id: s.id,
     label: s.label,

@@ -145,16 +145,7 @@ func (s *Server) serverState(now time.Time) (websites.Server, websites.ServerHea
 	if s.Gate == nil || !s.Gate.Ready() {
 		state = websites.ReasonNotReady
 	}
-	gs := "active"
-	codes := s.reasons(now)
-	for _, c := range codes {
-		if c == "waf_down" {
-			gs = "off"
-		}
-	}
-	if gs == "active" && len(codes) > 0 {
-		gs = "degraded"
-	}
+	gs := baselineOf(s.reasons(now), false)
 	hints := []cm.HealthHint{}
 	if s.Monitor != nil {
 		hints = append(hints, s.Monitor.ServerHints(now)...)
@@ -169,6 +160,36 @@ func (s *Server) serverState(now time.Time) (websites.Server, websites.ServerHea
 	return srv, websites.ServerHealth{Node: node, This: true, Status: websites.ServerStatus(srv), Baseline: gs, Hints: hints}
 }
 
+// baselineOf is the baseline protection of the reasons of the overview: off
+// without the WAF, degraded with any other reason, else active. withoutCRS
+// leaves the state of the CRS of the gateway out: for a website that sets
+// its own (D110).
+func baselineOf(codes []string, withoutCRS bool) string {
+	gs := "active"
+	for _, c := range codes {
+		switch {
+		case c == "waf_down":
+			return "off"
+		case withoutCRS && (c == "crs_off" || c == "crs_detect"):
+		default:
+			gs = "degraded"
+		}
+	}
+	return gs
+}
+
+// ownCRSState is the state a website sets itself for the CRS in schild.yaml,
+// when it is in force (D110, contracts/website-scope.md section 4): "" for
+// none, and "" while the gateway has the CRS off, which no website brings
+// back.
+func (s *Server) ownCRSState(website string) string {
+	c := s.Config()
+	if c.Rules.CRS.State == "off" {
+		return ""
+	}
+	return c.Websites[website].Rules.CRS.State
+}
+
 func (s *Server) summary(v *sites.View, w websites.Website, srv websites.Server, health websites.ServerHealth, now time.Time, group map[string]*monitoring.TrafficNow) websites.Summary {
 	out := websites.Summary{ID: w.ID, Label: w.Label, Hosts: w.Hosts, HostsTotal: len(w.Hosts), Source: v.Source, Protection: w.Protection, Tracked: w.Tracked,
 		RunsOn: []websites.ServerHealth{health}}
@@ -179,6 +200,13 @@ func (s *Server) summary(v *sites.View, w websites.Website, srv websites.Server,
 		out.Hosts = out.Hosts[:websites.MaxHostsListed]
 	}
 	in := websites.StatusInput{Protection: w.Protection, Tracked: w.Tracked, Monitoring: s.Monitor != nil, Servers: []websites.Server{srv}}
+	// A website with a state of the CRS of its own: its status says that
+	// state, and the state of the gateway does not count for it. runs_on
+	// stays what the server is.
+	if own := s.ownCRSState(w.ID); own != "" {
+		in.CRSState = own
+		in.Servers[0].Baseline = baselineOf(s.reasons(now), true)
+	}
 	if s.Monitor != nil && w.Tracked && w.Protection != websites.Unprotected {
 		n := s.Monitor.Site(v.SlotOf(w.ID), now)
 		switch {

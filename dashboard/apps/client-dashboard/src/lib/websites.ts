@@ -138,6 +138,20 @@ export const HINT_SHORT: Record<HealthHintCode, string> = {
   traffic_spike: 'gerade viel mehr Anfragen als üblich',
 }
 
+/**
+ * The websites whose own state of the OWASP CRS lowers their baseline protection (D110), one line per
+ * state, for the protection line of the gateway: that line says what the gateway does, and a website
+ * that has the CRS off for itself must not hide behind "Aktiv".
+ */
+export function ownCrsLines(websites: Pick<WebsiteSummary, 'id' | 'label' | 'reasons'>[]): string[] {
+  const names = (code: 'crs_off' | 'crs_detect') => websites.filter(w => w.reasons.some(r => r.code === code)).map(w => websiteName(w))
+  const line = (n: string[], one: string, many: string) => n.length ? [`${n.length === 1 ? one : many.replace('{n}', String(n.length))}: ${n.join(', ')}`] : []
+  return [
+    ...line(names('crs_off'), 'Für eine Website ist der Grundschutz aus', 'Für {n} Websites ist der Grundschutz aus'),
+    ...line(names('crs_detect'), 'Für eine Website ist der Grundschutz eingeschränkt, OWASP CRS erkennt dort nur', 'Für {n} Websites ist der Grundschutz eingeschränkt, OWASP CRS erkennt dort nur'),
+  ]
+}
+
 /** One short line per status reason, deciding reasons first (as the API orders them). */
 export function reasonText(r: WebsiteStatusReason): string {
   switch (r.code) {
@@ -149,6 +163,8 @@ export function reasonText(r: WebsiteStatusReason): string {
     case 'not_ready': return `${r.node ?? 'Schild'} ist noch nicht bereit`
     case 'baseline_off': return `Grundschutz auf ${r.node ?? 'dem Server'} aus`
     case 'baseline_degraded': return 'Grundschutz eingeschränkt'
+    case 'crs_off': return 'Grundschutz für diese Website aus: OWASP CRS steht in schild.yaml auf „Aus“'
+    case 'crs_detect': return 'Grundschutz für diese Website eingeschränkt: OWASP CRS erkennt hier nur'
     case 'unreachable': return `${r.node ?? 'Ein Server'} ist nicht erreichbar`
     case 'unprotected': return 'Schild prüft diese Website nicht'
     case 'no_server': return 'Läuft auf keinem Server'

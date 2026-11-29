@@ -24,6 +24,8 @@ const (
 	ReasonFailClosed          = "fail_closed"          // >= 5 % of requests answered 503 by schild (and >= 10)
 	ReasonUpstreamUnreachable = "upstream_unreachable" // >= 20 % of forwarded requests got no answer or a timeout from the app (and >= 10)
 	ReasonErrors5xx           = "errors_5xx"           // >= 20 % of requests answered 5xx (and >= 10)
+	ReasonCRSOff              = "crs_off"              // D110: the website has the CRS off for itself
+	ReasonCRSDetect           = "crs_detect"           // D110: the website only detects with the CRS
 	ReasonSiteHint            = "site_hint"            // a hint of this website
 	ReasonBaselineDegraded    = "baseline_degraded"    // a gateway's baseline protection is degraded
 	ReasonServerHint          = "server_hint"          // a hint of a gateway it runs on
@@ -83,7 +85,12 @@ type StatusInput struct {
 	Monitoring bool     `json:"monitoring"`
 	Traffic    *Traffic `json:"traffic,omitempty"`
 	SiteHints  []Hint   `json:"site_hints,omitempty"`
-	Servers    []Server `json:"servers"`
+	// CRSState (D110, MVP-34) is the state the website sets itself for the
+	// CRS, when it is in force: "" without one and while the gateway has
+	// the CRS off. With it, Baseline of the servers is what holds for this
+	// website: the CRS state of the gateway does not count in it.
+	CRSState string   `json:"crs_state,omitempty"`
+	Servers  []Server `json:"servers"`
 }
 
 // Reason is one reason of a status.
@@ -113,7 +120,8 @@ func atLeast(n, total, perMil int64) bool {
 //  3. With numbers (monitoring on, tracked, traffic present): fail_closed
 //     >= 5 %, upstream errors and timeouts >= 20 % of forwarded, 5xx >= 20 %,
 //     each with at least 10 requests: disrupted.
-//  4. Every website hint (site_hint), a degraded baseline protection on a gateway
+//  4. A CRS the website has off or on detect for itself (crs_off,
+//     crs_detect; D110), every website hint (site_hint), a degraded baseline protection on a gateway
 //     that is up (baseline_degraded) and every hint of a gateway
 //     (server_hint) except ServerOnlyHintCodes: attention.
 //  5. Otherwise ok; without numbers unknown (monitoring_off, untracked or
@@ -155,6 +163,12 @@ func Status(in StatusInput) StatusResult {
 		if atLeast(t.Status5xx, t.Requests, Errors5xxPerMil) {
 			hard = append(hard, Reason{Code: ReasonErrors5xx})
 		}
+	}
+	switch in.CRSState {
+	case "off":
+		soft = append(soft, Reason{Code: ReasonCRSOff})
+	case "detect":
+		soft = append(soft, Reason{Code: ReasonCRSDetect})
 	}
 	for _, h := range in.SiteHints {
 		soft = append(soft, Reason{Code: ReasonSiteHint, Hint: h.Code, Object: h.Object})
@@ -215,6 +229,7 @@ func RunStatusVector(raw []byte) (StatusResult, error) {
 			UpstreamErrors: n("upstream_errors"), UpstreamTimeouts: n("upstream_timeouts"), Status5xx: n("status_5xx")}
 	}
 	in.SiteHints = hints(v["site_hints"])
+	in.CRSState, _ = v["crs_state"].(string)
 	seen := map[string]bool{}
 	for _, x := range arr(v["servers"]) {
 		m := x.(map[string]any)

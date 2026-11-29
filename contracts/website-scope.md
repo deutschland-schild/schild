@@ -157,7 +157,8 @@ Served since 2026-11-29:
 - A website with a repository `off` reads a request as a gateway that has not loaded its rules: no match, no points, no score, and the top message of an incident comes from the matches that stay.
 - The rule test of the agent API answers with the state of the website it names.
 - Client dashboard API and agent API: `RuleRepository.websites` lists the websites with a state of their own (`RuleRepositoryWebsite`: `website`, `state`, `effect`).
-- Not yet: the rule lists, the overview and the baseline status show the state of the gateway.
+- Status of a website (`website-status`): the input `crs_state` is the state the website sets itself for the CRS, when it is in force. `off` gives the reason `crs_off`, `detect` gives `crs_detect`, both with the status attention. For such a website the baseline protection of its servers leaves the CRS state of the gateway out. `runs_on` stays what the server is.
+- Not yet: the rule lists show the effect of a rule for the gateway. `Overview.baseline` and the metric of the baseline protection are those of the gateway.
 
 In the contract since 2026-11-29, served by nothing:
 
