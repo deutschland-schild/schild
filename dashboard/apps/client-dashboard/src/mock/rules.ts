@@ -65,6 +65,8 @@ export interface MockRepository {
   state_set_at?: number
   state_set_by?: Token
   last_change_at: number | null
+  /** D110: states that websites set in schild.yaml; the view adds what they do. */
+  websites?: { website: string, state: RuleRepositoryState }[]
   crs?: NonNullable<RuleRepository['crs']>
   crowdsec?: NonNullable<RuleRepository['crowdsec']>
   local?: Omit<NonNullable<RuleRepository['local']>, 'files'>
@@ -164,6 +166,10 @@ export function repositoryView(st: MockState, id: RuleRepositoryId): RuleReposit
     counts: { rules: rules.length, disabled: count('disabled'), settling: count('settling'), skipped: repo.crowdsec?.skipped.length ?? 0 },
     last_change_at: repo.last_change_at === null ? null : isoS(repo.last_change_at),
     ...(id === 'crs' ? { licence: 'Apache-2.0' } : id === 'crowdsec' ? { licence: 'MIT' } : {}),
+  }
+  // D110: what a website sets, and what the repository does there: off while the gateway has it off.
+  if (repo.websites?.length) {
+    out.websites = repo.websites.map(w => ({ ...w, effect: repositoryEffect(repo.state === 'off' ? 'off' : w.state, gatewayMode(st.settings)).effect }))
   }
   if (repo.crs) out.crs = repo.crs
   if (repo.crowdsec) out.crowdsec = { ...repo.crowdsec, update_state: repo.state === 'off' ? 'off' : repo.crowdsec.update_state, set_source: repo.state === 'off' ? 'none' : repo.crowdsec.set_source }

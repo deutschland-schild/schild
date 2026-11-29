@@ -52,6 +52,17 @@ func websiteSettingsLeft(cfg *config.Site, v *sites.View) []string {
 	return left
 }
 
+// protectedWebsites are the ids of the websites whose requests schild sees.
+func (a *App) protectedWebsites() []string {
+	var ids []string
+	for _, w := range a.Sites.View().Websites() {
+		if w.Protection != websites.Unprotected {
+			ids = append(ids, w.ID)
+		}
+	}
+	return ids
+}
+
 // notDerived: the Caddyfile gave no websites, everything counts as one.
 func notDerived(v *sites.View) bool {
 	return v.Err != nil && len(v.Websites()) == 1 && v.Websites()[0].ID == websites.DefaultID

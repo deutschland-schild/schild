@@ -13,7 +13,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 - A name under `websites` that no website has does not stop the start. schild warns at the start, and `schild ingress reload` warns when a changed Caddyfile leaves such a name.
 - The value of a website holds also when the state of the gateway is changed in the dashboard: a website set to `block` in `schild.yaml` blocks while the gateway only detects.
 - The rule test of the agent API (`testRequest`) answers with the state of the website it names.
-- Only `state` can be set for a website in this version, and only in `schild.yaml`. The dashboard shows the value of the gateway under "Regeln" and on the overview, and the baseline status follows the gateway too.
+- Only `state` can be set for a website in this version, and only in `schild.yaml`. The dashboard names the websites with a value of their own under "Regeln", for each repository, and says when such a value does nothing because the gateway has the repository off. The agent API lists them in `websites` of a rule repository. The overview and the baseline status follow the value of the gateway.
 
 ### Audit log
 

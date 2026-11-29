@@ -4,6 +4,8 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,6 +106,32 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	if !seen {
 		t.Error("no event of c.example: the test cannot say what its event holds")
 	}
+	// The repository names the websites with a state of their own; the
+	// other repositories name none.
+	h.Login()
+	code, body := h.API("GET", "/rule-repositories", nil)
+	var list struct {
+		Items []struct {
+			ID       string `json:"id"`
+			State    string `json:"state"`
+			Websites []struct {
+				Website, State, Effect string
+			} `json:"websites"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(body, &list); code != 200 || err != nil {
+		t.Fatalf("rule repositories: %d %v %s", code, err, body)
+	}
+	for _, r := range list.Items {
+		got := fmt.Sprint(r.Websites)
+		want := "[]"
+		if r.ID == "crs" {
+			want = "[{a.example detect detect} {c.example off off}]"
+		}
+		if got != want {
+			t.Errorf("websites of %s: %s, want %s", r.ID, got, want)
+		}
+	}
 }
 
 // A repository the gateway has off is off on every website: the one WAF
@@ -122,6 +150,11 @@ func TestWebsiteCannotSwitchOnARepositoryTheGatewayHasOff(t *testing.T) {
 	}
 	if s := h.App.Config().RuleState("a.example", "crs"); s != "off" {
 		t.Errorf("state of crs on a.example: %q, want off", s)
+	}
+	// The view says both: what the website set, and that it does nothing.
+	crs, err := h.App.Repos.Repository("crs")
+	if err != nil || len(crs.Websites) != 1 || crs.Websites[0].State != "block" || crs.Websites[0].Effect != "off" {
+		t.Errorf("websites of crs: %+v %v, want a.example with state block and effect off", crs.Websites, err)
 	}
 }
 

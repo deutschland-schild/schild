@@ -501,7 +501,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	a.Composer = ruleset.NewComposer(a.Engine, baseWAF, log, a.Metrics)
 	start := time.Now()
 	a.Repos, err = ruleset.New(ctx, ruleset.Options{Store: a.Store, Composer: a.Composer, Settings: a, Events: a.Events, Log: log, Metrics: a.Metrics,
-		Now: now, Mode: func() string { return a.Gate.Settings().Mode }, Hits: a.ruleHits, CRSVersion: buildinfo.CRSVersion, OnLocal: a.setConfigHash})
+		Now: now, Mode: func() string { return a.Gate.Settings().Mode }, Hits: a.ruleHits, CRSVersion: buildinfo.CRSVersion, OnLocal: a.setConfigHash, Websites: a.protectedWebsites})
 	if err != nil {
 		return nil, err
 	}

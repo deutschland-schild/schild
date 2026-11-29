@@ -57,6 +57,9 @@ type Options struct {
 	// of that window.
 	Hits       func(now time.Time) (map[string]int64, int64)
 	CRSVersion string
+	// Websites are the ids of the websites schild serves, for the states a
+	// website sets of its own (D110); nil: none is listed.
+	Websites func() []string
 	// OnLocal is called with the text of rules.d after a sync changed it.
 	OnLocal func(text string)
 	// Hub are the options of the crowdsec source; Store, Config, Events,
@@ -330,6 +333,7 @@ func (r *Registry) view(repo Repository, mode string, now time.Time) RepositoryV
 	}
 	e := rules.EffectOfRepository(st, mode)
 	v.Effect, v.LimitedBy = e.Effect, e.LimitedBy
+	v.Websites = r.websiteStates(id, mode)
 	repo.Describe(&v, st)
 	for _, x := range repo.Rules() {
 		in := r.facts(id, x)
@@ -343,6 +347,34 @@ func (r *Registry) view(repo Repository, mode string, now time.Time) RepositoryV
 		}
 	}
 	return v
+}
+
+// websiteStates lists the websites that set a state of their own for a
+// repository in schild.yaml, in the order of their ids, with what the
+// repository does there: off while the gateway has it off.
+func (r *Registry) websiteStates(repository, mode string) []WebsiteState {
+	if r.o.Websites == nil {
+		return nil
+	}
+	cfg := r.cfg()
+	if len(cfg.Websites) == 0 {
+		return nil
+	}
+	ids := r.o.Websites()
+	sort.Strings(ids)
+	var out []WebsiteState
+	for _, id := range ids {
+		w, ok := cfg.Websites[id]
+		if !ok {
+			continue
+		}
+		own := w.Rules.State(repository)
+		if own == "" {
+			continue
+		}
+		out = append(out, WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(cfg.RuleState(id, repository), mode).Effect})
+	}
+	return out
 }
 
 // Repositories lists every repository: crs, crowdsec, local.
