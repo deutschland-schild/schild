@@ -6,7 +6,7 @@ import { Info, RefreshCw, RotateCcw, SlidersHorizontal } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { ruleError, useResetRuleRepository, useSyncRuleRepository, useUpdateRuleRepository } from '@/api/rules'
 import { changeText, setText, skipText, updateText } from '@/lib/crowdsec'
-import { countFacts, CRS_SINGLE_HIT, crsSettingsChanged, effectText, LOCAL_RULES, ownerText, REPOSITORIES, REPOSITORY_STATES, stateExplain, switchedText } from '@/lib/rules'
+import { countFacts, CRS_SINGLE_HIT, crsSettingsChanged, effectText, LOCAL_RULES, ownerText, REPOSITORIES, REPOSITORY_STATES, stateExplain, switchedText, websiteStateLines } from '@/lib/rules'
 import CrsSettingsDialog from './CrsSettingsDialog.vue'
 
 /**
@@ -26,6 +26,7 @@ const options: SegmentOption<RuleRepositoryState>[] = (['off', 'detect', 'block'
 const effect = computed(() => effectText(props.repo))
 const owner = computed(() => ownerText(props.repo))
 const counts = computed(() => countFacts(props.repo))
+const websites = computed(() => websiteStateLines(props.repo))
 const cs = computed(() => props.repo.crowdsec)
 const crs = computed(() => props.repo.crs)
 const crsChanged = computed(() => crs.value ? crsSettingsChanged(crs.value) : { level: false, threshold: false })
@@ -121,6 +122,19 @@ async function doReset() {
         <Info class="mt-0.5 size-4 shrink-0 text-status-warning" aria-hidden="true" />
         <span>{{ crsHint }}</span>
       </p>
+
+      <div v-if="websites.length" class="space-y-1.5 rounded-xl border bg-muted p-3" role="status" data-testid="repository-websites">
+        <p>
+          {{ websites.length === 1 ? 'Für eine Website gilt ein eigener Wert aus schild.yaml.' : `Für ${websites.length} Websites gilt ein eigener Wert aus schild.yaml.` }}
+          Der Schalter oben gilt für alle anderen.
+        </p>
+        <ul class="space-y-0.5">
+          <li v-for="w in websites" :key="w.website">
+            <span class="font-mono text-xs break-all">{{ w.website }}</span>
+            <span class="text-muted-foreground">: {{ w.text }}</span>
+          </li>
+        </ul>
+      </div>
 
       <div v-if="owner || repo.differs" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="repository-owner">
         <span>{{ owner }}<template v-if="repo.differs"> In schild.yaml steht „{{ REPOSITORY_STATES[repo.config_state].label }}“.</template></span>

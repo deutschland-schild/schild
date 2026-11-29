@@ -156,7 +156,8 @@ Served since 2026-11-29:
 - A request with no website has the state of the gateway. A website only in `ingress.unprotected_sites` counts as none for the warning.
 - A website with a repository `off` reads a request as a gateway that has not loaded its rules: no match, no points, no score, and the top message of an incident comes from the matches that stay.
 - The rule test of the agent API answers with the state of the website it names.
-- Not yet: the views that read a state (the rule lists, the overview, the baseline status) show the state of the gateway.
+- Client dashboard API and agent API: `RuleRepository.websites` lists the websites with a state of their own (`RuleRepositoryWebsite`: `website`, `state`, `effect`).
+- Not yet: the rule lists, the overview and the baseline status show the state of the gateway.
 
 In the contract since 2026-11-29, served by nothing:
 

@@ -1604,10 +1604,20 @@ export interface components {
             last_change_at?: components["schemas"]["NullableTimestamp"];
             /** @description crs: Apache-2.0. crowdsec: MIT, the NOTICE ships with the rules. Absent for local. */
             licence?: string;
+            /** @description D110 (MVP-34, website-scope.md section 3): the websites that have a state of their own for this repository in schild.yaml (websites.<id>.rules.<repository>.state), by website id. state, config_state and effect above are those of the gateway and hold on every other website. Absent when no website has one. A website only in ingress.unprotected_sites and an id that no website has are not listed. */
+            websites?: components["schemas"]["RuleRepositoryWebsite"][];
             crs?: components["schemas"]["RuleRepositoryCRS"];
             crowdsec?: components["schemas"]["RuleRepositoryCrowdsec"];
             local?: components["schemas"]["RuleRepositoryLocal"];
         } & (unknown | unknown | unknown);
+        /** @description The state one website sets for a rule repository (D110). */
+        RuleRepositoryWebsite: {
+            website: components["schemas"]["WebsiteId"];
+            /** @description The value of schild.yaml for this website. */
+            state: components["schemas"]["RuleRepositoryState"];
+            /** @description What the repository does on this website: the state after the test profile, and off while the gateway has the repository off, whatever the website sets. */
+            effect: components["schemas"]["RuleEffect"];
+        };
         RuleRepositoryCRS: {
             /** @description The level that runs: the value set in the dashboard, else config_paranoia_level. */
             paranoia_level: number;

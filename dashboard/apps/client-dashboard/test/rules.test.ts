@@ -3,7 +3,7 @@ import type { CrowdsecRepository } from '../src/lib/crowdsec'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { HUB_LABEL, hubBaseId, hubRuleText, isHubId, skipText, updateText } from '../src/lib/crowdsec'
 import { buildNav } from '../src/lib/nav'
-import { decisionText, effectText, exceptionField, exceptionTarget, exceptionTargetOf, ownerText, parseExceptionRules, parseExceptionTarget, REPOSITORIES, REPOSITORY_STATES, RULE_STATUS, ruleFileName, stateExplain } from '../src/lib/rules'
+import { decisionText, effectText, exceptionField, exceptionTarget, exceptionTargetOf, ownerText, parseExceptionRules, parseExceptionTarget, REPOSITORIES, REPOSITORY_STATES, RULE_STATUS, ruleFileName, stateExplain, websiteStateLines } from '../src/lib/rules'
 import { annotationLabel, annotationLink } from '../src/lib/websites'
 import { repositoryEffect, ruleEffect } from '../src/mock/rules'
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, settle, type, waitFor } from './helpers'
@@ -396,6 +396,31 @@ describe('the switch of a repository', () => {
     await waitFor(() => repos().crs.crs!.inbound_anomaly_threshold === 5 && repos().crs.crs!.paranoia_level === 1)
     await waitFor(() => !byTestId('crs-threshold')?.textContent?.includes('angepasst'))
     expect(byTestId('repository-threshold-hint')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('names the websites that have a state of their own, and says when it does nothing', async () => {
+    repos().crs.websites = [{ website: 'intern.example', state: 'off' }, { website: 'shop.example', state: 'detect' }]
+    const { wrapper } = await mountApp('/settings/rules/crs')
+    await waitFor(() => !!byTestId('repository-websites'))
+    const text = () => byTestId('repository-websites')!.textContent ?? ''
+    expect(text()).toContain('Für 2 Websites gilt ein eigener Wert aus schild.yaml.')
+    expect(text()).toContain('intern.example: „Aus“')
+    expect(text()).toContain('shop.example: „Erkennen“')
+    await click(segment('Aus'))
+    await waitFor(() => text().includes('wirkt aber nicht'))
+    expect(text()).toContain('shop.example: „Erkennen“ in schild.yaml, wirkt aber nicht, solange der Schalter hier auf „Aus“ steht')
+    expect(text()).toContain('intern.example: „Aus“')
+    wrapper.unmount()
+  })
+
+  it('shows no line about websites when none has a state of its own', async () => {
+    const { wrapper } = await mountApp('/settings/rules/crs')
+    await waitFor(() => !!byTestId('repository-crs'))
+    expect(byTestId('repository-websites')).toBeNull()
+    expect(websiteStateLines({ state: 'block' })).toEqual([])
+    expect(websiteStateLines({ state: 'block', websites: [{ website: 'a.example', state: 'block', effect: 'would_block' }] }))
+      .toEqual([{ website: 'a.example', text: '„Sperren“, im Testprofil wird nichts gesperrt' }])
     wrapper.unmount()
   })
 

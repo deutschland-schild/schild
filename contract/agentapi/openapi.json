@@ -4990,6 +4990,14 @@
        "agent"
       ],
       "type": "string"
+     },
+     "websites": {
+      "description": "D110 (MVP-34, website-scope.md section 3): the websites that have a state of their own for this repository in schild.yaml (websites.<id>.rules.<repository>.state), by website id. state, config_state and effect above are those of the gateway and hold on every other website. Absent when no website has one. A website only in ingress.unprotected_sites and an id that no website has are not listed.",
+      "items": {
+       "$ref": "#/components/schemas/RuleRepositoryWebsite"
+      },
+      "maxItems": 1024,
+      "type": "array"
      }
     },
     "required": [
@@ -5292,6 +5300,29 @@
      "block"
     ],
     "type": "string"
+   },
+   "RuleRepositoryWebsite": {
+    "additionalProperties": false,
+    "description": "The state one website sets for a rule repository (D110).",
+    "properties": {
+     "effect": {
+      "$ref": "#/components/schemas/RuleEffect",
+      "description": "What the repository does on this website: the state after the test profile, and off while the gateway has the repository off, whatever the website sets."
+     },
+     "state": {
+      "$ref": "#/components/schemas/RuleRepositoryState",
+      "description": "The value of schild.yaml for this website."
+     },
+     "website": {
+      "$ref": "#/components/schemas/WebsiteId"
+     }
+    },
+    "required": [
+     "website",
+     "state",
+     "effect"
+    ],
+    "type": "object"
    },
    "RuleStatus": {
     "description": "active. settling: an update waits for settling_s, then acts on its own (D89: no approvals). disabled: disabled_by says where.",

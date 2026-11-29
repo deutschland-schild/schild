@@ -124,23 +124,33 @@ type Counts struct {
 
 // RepositoryView is the RuleRepository of both APIs.
 type RepositoryView struct {
-	ID           string     `json:"id"`
-	Name         string     `json:"name"`
-	State        string     `json:"state"`
-	ConfigState  string     `json:"config_state"`
-	StateSource  string     `json:"state_source"`
-	StateSetAt   *string    `json:"state_set_at,omitempty"`
-	StateSetBy   *TokenRef  `json:"state_set_by,omitempty"`
-	Differs      bool       `json:"differs"`
-	Effect       string     `json:"effect"`
-	LimitedBy    string     `json:"limited_by,omitempty"`
-	Origin       string     `json:"origin"`
-	Counts       Counts     `json:"counts"`
-	LastChangeAt *string    `json:"last_change_at,omitempty"`
-	Licence      string     `json:"licence,omitempty"`
-	CRS          *CRSInfo   `json:"crs,omitempty"`
-	Crowdsec     *hub.Info  `json:"crowdsec,omitempty"`
-	Local        *LocalInfo `json:"local,omitempty"`
+	ID           string    `json:"id"`
+	Name         string    `json:"name"`
+	State        string    `json:"state"`
+	ConfigState  string    `json:"config_state"`
+	StateSource  string    `json:"state_source"`
+	StateSetAt   *string   `json:"state_set_at,omitempty"`
+	StateSetBy   *TokenRef `json:"state_set_by,omitempty"`
+	Differs      bool      `json:"differs"`
+	Effect       string    `json:"effect"`
+	LimitedBy    string    `json:"limited_by,omitempty"`
+	Origin       string    `json:"origin"`
+	Counts       Counts    `json:"counts"`
+	LastChangeAt *string   `json:"last_change_at,omitempty"`
+	Licence      string    `json:"licence,omitempty"`
+	// Websites that set a state of their own in schild.yaml (D110).
+	Websites []WebsiteState `json:"websites,omitempty"`
+	CRS      *CRSInfo       `json:"crs,omitempty"`
+	Crowdsec *hub.Info      `json:"crowdsec,omitempty"`
+	Local    *LocalInfo     `json:"local,omitempty"`
+}
+
+// WebsiteState is the state one website sets for a repository
+// (RuleRepositoryWebsite), and what the repository does there.
+type WebsiteState struct {
+	Website string `json:"website"`
+	State   string `json:"state"`
+	Effect  string `json:"effect"`
 }
 
 // RepositoryList is the answer of listRuleRepositories.
