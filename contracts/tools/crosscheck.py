@@ -2238,6 +2238,8 @@ def ws_setting(path):
             return WS_CONFIG.get("$defs", {}).get(ref[len("#/$defs/"):], n)
         return n
 
+    if path.startswith("websites."):  # a key below websites is named by its path in the settings of the gateway
+        return None
     node, scope = WS_CONFIG, WS_CONFIG.get("x-scope", "")
     for key in path.split("."):
         props = node.get("properties")

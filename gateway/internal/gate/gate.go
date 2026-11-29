@@ -100,7 +100,7 @@ func NewCounters() *Counters {
 // the one per-request lookup of every repository. For crs and local id is
 // any rule of the repository, for crowdsec the base id.
 type RuleEffects interface {
-	Effect(repository string, id int, mode string, now time.Time) rules.Rule
+	Effect(website, repository string, id int, mode string, now time.Time) rules.Rule
 }
 
 // Gate is the request handler.
@@ -577,7 +577,7 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		return
 	}
 	ri.analysis = inst.Analyze(mrs)
-	g.applyRules(ri, set)
+	g.applyRules(r, ri, set)
 	if ri.analysis.BodyError {
 		ri.limit = waf.ErrBodyUnparseable
 		g.block(w, r, ri)
@@ -658,9 +658,9 @@ func CrowdsecSource(baseID int) string { return rules.RepoCrowdsec + ":" + strco
 
 // effect is what a rule of repository does now; without repositories (tests)
 // crs and local block in their mode and a crowdsec rule only detects.
-func (g *Gate) effect(repository string, id int, mode string, now time.Time) rules.Rule {
+func (g *Gate) effect(website, repository string, id int, mode string, now time.Time) rules.Rule {
 	if g.Rules != nil {
-		return g.Rules.Effect(repository, id, mode, now)
+		return g.Rules.Effect(website, repository, id, mode, now)
 	}
 	in := rules.Input{Mode: mode, State: rules.StateBlock, Origin: rules.OriginRelease, Now: now.Unix()}
 	if repository == rules.RepoCrowdsec {
@@ -675,7 +675,7 @@ func (g *Gate) effect(repository string, id int, mode string, now time.Time) rul
 // leaves the analysis: it does not count for anything. Only a match that may
 // block feeds behaviour counters (Match.Counts); a repository in detect never
 // blocks, also not indirectly. The CRS score was computed before and stays.
-func (g *Gate) applyRules(ri *reqInfo, set *Settings) {
+func (g *Gate) applyRules(r *http.Request, ri *reqInfo, set *Settings) {
 	a := ri.analysis
 	ip := ri.client.IP
 	q := rules.Request{Allow: ri.allow}
@@ -687,8 +687,14 @@ func (g *Gate) applyRules(ri *reqInfo, set *Settings) {
 		}
 		return x
 	}
-	crs := g.effect(rules.RepoCRS, 0, set.Mode, ri.start)
-	local := g.effect(rules.RepoLocal, 0, set.Mode, ri.start)
+	// The website of the request: a repository has the state the website
+	// sets, else the one of the gateway (D110).
+	website := g.reqSite(r, ri)
+	crs := g.effect(website, rules.RepoCRS, 0, set.Mode, ri.start)
+	local := g.effect(website, rules.RepoLocal, 0, set.Mode, ri.start)
+	// Off on this website: the request reads as on a gateway that has not
+	// loaded the rules of the repository: no match, no points, no score.
+	a.Without(crs.Effect == rules.EffectOff, local.Effect == rules.EffectOff)
 	if a.CRSBlock {
 		act("crs", crs)
 	}
@@ -700,7 +706,7 @@ func (g *Gate) applyRules(ri *reqInfo, set *Settings) {
 	for _, m := range a.Matches {
 		switch m.Source {
 		case waf.SourceCrowdsec:
-			x := act(CrowdsecSource(m.Hub.BaseID), g.effect(rules.RepoCrowdsec, m.Hub.BaseID, set.Mode, ri.start))
+			x := act(CrowdsecSource(m.Hub.BaseID), g.effect(website, rules.RepoCrowdsec, m.Hub.BaseID, set.Mode, ri.start))
 			if x.Action == rules.ActionNone {
 				continue
 			}

@@ -474,6 +474,14 @@
           }
         }
       }
+    },
+    "websites": {
+      "x-scope": "website",
+      "description": "D110 (MVP-34, website-scope.md section 3): settings of single websites, by website id (the id the dashboard shows for the website: the first host of its block, e.g. shop.example). A website holds keys of scope website under the same paths as the gateway; a key it does not name is the one of the gateway. This version serves the state of the rule repositories. An id that no website of the gateway has is a warning at the start and at every load, never an error.",
+      "type": "object",
+      "maxProperties": 1024,
+      "propertyNames": { "$ref": "#/$defs/websiteID" },
+      "additionalProperties": { "$ref": "#/$defs/websiteSettings" }
     }
   },
   "allOf": [
@@ -488,6 +496,30 @@
     }
   ],
   "$defs": {
+    "websiteID": { "description": "Id of a website as contract/websites derives it: a host name in lower case with _ for a wildcard label, an IPv4 address, ipv6- and the address with - for :, default or _any.", "type": "string", "pattern": "^[a-z0-9_][a-z0-9._-]{0,252}$" },
+    "websiteSettings": {
+      "description": "The keys one website may hold in schild.yaml. Every key here has scope website in the settings of the gateway.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "crs": { "$ref": "#/$defs/websiteRuleRepository" },
+            "crowdsec": { "$ref": "#/$defs/websiteRuleRepository" },
+            "local": { "$ref": "#/$defs/websiteRuleRepository" }
+          }
+        }
+      }
+    },
+    "websiteRuleRepository": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": { "description": "State of the repository on this website: off (its rules do nothing here), detect, block. The one WAF instance loads the rules by the state of the gateway: on a gateway that has the repository off, no state of a website brings its rules back.", "$ref": "#/$defs/ruleState" }
+      }
+    },
     "hostport": { "type": "string", "pattern": "^([A-Za-z0-9.-]{1,253}|\\[[0-9A-Fa-f:.]{2,45}\\])?:[0-9]{1,5}$" },
     "cidr": { "type": "string", "pattern": "^[0-9A-Fa-f.:]{2,45}/[0-9]{1,3}$" },
     "path": { "type": "string", "pattern": "^/[A-Za-z0-9._/-]{0,511}$" },

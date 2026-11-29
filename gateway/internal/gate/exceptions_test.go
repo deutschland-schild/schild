@@ -39,7 +39,7 @@ func analyseWith(t *testing.T, inst *waf.Instance, target, body string) *waf.Ana
 	a := inst.Analyze(tx.MatchedRules())
 	// The gate's decision marks which matches may count (every repository
 	// blocks here).
-	(&Gate{Exceptions: NewExceptions()}).applyRules(&reqInfo{analysis: a, start: time.Now()}, &Settings{Mode: "autoblock"})
+	(&Gate{Exceptions: NewExceptions()}).applyRules(httptest.NewRequest("GET", "/", nil), &reqInfo{analysis: a, start: time.Now()}, &Settings{Mode: "autoblock"})
 	return a
 }
 

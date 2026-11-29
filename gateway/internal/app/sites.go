@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"sort"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -33,6 +34,22 @@ func (a *App) websitesView(cfg *config.Site) *sites.View {
 		a.log.Info("websites", "count", len(v.Websites()), "tracked", v.Tracked(), "other", v.Untracked())
 	}
 	return v
+}
+
+// websiteSettingsLeft lists the ids under websites of schild.yaml that no
+// website of the view has, sorted (D110, contracts/website-scope.md section
+// 3: a warning at the start and at every load, never an error). A website
+// that is only in ingress.unprotected_sites counts as none: schild sees no
+// request of it.
+func websiteSettingsLeft(cfg *config.Site, v *sites.View) []string {
+	var left []string
+	for id := range cfg.Websites {
+		if w, ok := v.Website(id); !ok || w.Protection == websites.Unprotected {
+			left = append(left, id)
+		}
+	}
+	sort.Strings(left)
+	return left
 }
 
 // notDerived: the Caddyfile gave no websites, everything counts as one.

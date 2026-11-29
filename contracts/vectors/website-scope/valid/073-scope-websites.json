@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "The block websites of schild.yaml holds the values of single websites.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"websites\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "websites"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "website",
+      "kind": "object"
+    }
+  }
+}

@@ -109,3 +109,18 @@ func TestAgentRequestTestRefusals(t *testing.T) {
 		}
 	}
 }
+
+// D110: the test answers for the website it names. A website that only
+// detects with the CRS passes the sample; a website with the state of the
+// gateway is blocked.
+func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
+	a := blockAgent(t, "autoblock", "websites:\n  shop.example:\n    rules:\n      crs: { state: detect }\n")
+	a.h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	read := a.token(contractapi.ScopeAgentRead, "")
+	if res := testSample(t, a, read); res.WouldBlock || res.Anomaly == 0 {
+		t.Errorf("shop.example detects with the CRS: would_block %v, anomaly %d; want false and the points of the sample", res.WouldBlock, res.Anomaly)
+	}
+	if r := a.h.Visit("POST", "/livewire/update", "198.51.100.20", "application/json", mathUpdate); r.StatusCode != 200 {
+		t.Errorf("the same request live: %d, want it passed", r.StatusCode)
+	}
+}

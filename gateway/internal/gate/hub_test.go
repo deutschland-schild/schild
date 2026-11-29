@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"net/http/httptest"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -48,7 +49,7 @@ const hubAttack = "/vulnerable/one?cmd=pwn"
 // repository; a repository not named blocks with origin release.
 type fakeRules struct{ in map[string]rules.Input }
 
-func (f *fakeRules) Effect(repository string, _ int, mode string, now time.Time) rules.Rule {
+func (f *fakeRules) Effect(_, repository string, _ int, mode string, now time.Time) rules.Rule {
 	in, ok := f.in[repository]
 	if !ok {
 		in = rules.Input{State: rules.StateBlock, Origin: rules.OriginRelease}
@@ -300,7 +301,7 @@ func TestCRSDetectNeverBlocks(t *testing.T) {
 	}
 	ri := &reqInfo{analysis: &waf.Analysis{CRSBlock: true, Matches: []waf.Match{{ID: 941100, Source: waf.SourceCRS, Points: 5}}}, start: time.Now()}
 	g := &Gate{Rules: &fakeRules{in: map[string]rules.Input{rules.RepoCRS: {State: rules.StateDetect, Origin: rules.OriginRelease}}}, Exceptions: NewExceptions()}
-	g.applyRules(ri, &Settings{Mode: decide.ModeAutoblock})
+	g.applyRules(httptest.NewRequest("GET", "/", nil), ri, &Settings{Mode: decide.ModeAutoblock})
 	if got := wafRuleIDs(ri); len(got) != 0 || len(ri.hits) != 1 || ri.hits[0].Action != rules.ActionWouldBlock || ri.hits[0].WouldBlockReason != rules.WouldBlockSourceDetect {
 		t.Fatalf("crs in detect: ids %v, hits %+v", got, ri.hits)
 	}

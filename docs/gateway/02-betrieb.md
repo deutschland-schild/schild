@@ -335,6 +335,28 @@ rules:
 
 Den Schalter eines Repositorys und einzelne Regeln kannst du auch im Dashboard unter „Regeln“ oder über die Agent-API ändern. Ein Wert von dort gilt vor `schild.yaml`, bis du ihn zurücksetzt. Strenge und Schwelle des Core Rule Sets stellst du ebenfalls im Dashboard ein, unter „Regeln › OWASP CRS“ mit „Strenge und Schwelle anpassen“; die Agent-API liest beide Werte nur. Eine Regel in `disabled_rules` bleibt aus, egal was dort eingestellt wird. Mit `rules.crowdsec.pin` (ein Commit des Hubs, 40 Zeichen) nagelst du die CrowdSec-Regeln auf einen Stand fest; dann holt Schild genau diesen einen Stand und keine Updates mehr.
 
+### Ein Repository für eine einzelne Website einstellen
+
+Laufen mehrere Websites über ein Gateway, kannst du den Schalter eines Repositorys für eine einzelne Website anders stellen. Das hilft zum Beispiel, wenn du eine neue Website erst beobachten willst, während die anderen schon sperren. Die Einstellung steht in `schild.yaml` im Block `websites`, unter dem Namen der Website:
+
+```yaml
+websites:
+  shop.example:                   # Name der Website, wie ihn das Dashboard zeigt
+    rules:
+      crs:
+        state: detect             # off, detect oder block
+      crowdsec:
+        state: "off"
+```
+
+- Der Name einer Website ist der erste Host ihres Blocks im Caddyfile. Die Einstellung gilt für alle Hosts der Website.
+- Eine Website ohne eigenen Wert übernimmt den Wert des Gateways. Die anderen Websites merken von der Einstellung nichts.
+- Ein Repository, das für das ganze Gateway auf `off` steht, bleibt auf jeder Website aus. Schild lädt dessen Regeln dann gar nicht.
+- Der Wert einer Website gilt auch dann, wenn du das Repository für das Gateway im Dashboard umstellst. Steht eine Website in `schild.yaml` auf `block`, sperrt sie weiter, während das Gateway nur erkennt.
+- Steht unter `websites` ein Name, den keine Website hat, startet Schild trotzdem und warnt im Log. Die Einstellung gilt dann für keine Website. Dasselbe gilt für eine Website, die nur unter `ingress.unprotected_sites` steht.
+
+Für eine einzelne Website lässt sich in dieser Version nur der Schalter `state` einstellen, und nur in `schild.yaml`. Das Dashboard zeigt unter „Regeln“ und in der Übersicht den Wert des Gateways, auch der Status des Grundschutzes richtet sich danach. Der Regeltest der Agent-API rechnet mit dem Wert der Website, die du ihm nennst.
+
 ## Sperren in der Firewall
 
 Eine Sperre von Schild gilt in Schild: Die gesperrte Adresse bekommt auf jeder Website die Sperrseite mit ihrer Vorfallnummer, bei deiner Anwendung kommt nichts an. Auf Wunsch trägt Schild seine Sperren zusätzlich in die Firewall des Servers ein. Dann kommen gesperrte Adressen gar nicht mehr an die Ports 80 und 443, und unter „Sperren“ steht bei jeder Adresse, ob die Firewall sie hält.

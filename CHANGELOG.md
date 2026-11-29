@@ -6,6 +6,15 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ## Unreleased
 
+### Settings per website
+
+- New: the state of a rule repository can be set for a single website (MVP-34). `websites.<website id>.rules.<repository>.state` in `schild.yaml` takes `off`, `detect` or `block` and holds on every host of that website. A website without a value has the value of the gateway, and the other websites are not changed.
+- A repository that is `off` for the gateway stays off on every website: its rules are not loaded.
+- A name under `websites` that no website has does not stop the start. schild warns at the start, and `schild ingress reload` warns when a changed Caddyfile leaves such a name.
+- The value of a website holds also when the state of the gateway is changed in the dashboard: a website set to `block` in `schild.yaml` blocks while the gateway only detects.
+- The rule test of the agent API (`testRequest`) answers with the state of the website it names.
+- Only `state` can be set for a website in this version, and only in `schild.yaml`. The dashboard shows the value of the gateway under "Regeln" and on the overview, and the baseline status follows the gateway too.
+
 ### Audit log
 
 - New: the gateway keeps an audit log (MVP-36). Every change has an entry that says who made it, when, through which way (dashboard, agent API, command on the server, configuration, schild itself) and what the value was before. Sign-ins, sign-outs and refused calls are in it too. The dashboard shows it under "Einstellungen" → "Protokoll", the agent API as `listAgentAudit`, the server as `schild audit`.

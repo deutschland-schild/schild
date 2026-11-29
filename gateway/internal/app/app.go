@@ -394,6 +394,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	}
 	a.Events = eventlog.New(a.Store, a.eventNode(cfg), a.Metrics, log)
 	a.Sites = sites.NewRegistry(a.websitesView(cfg))
+	if left := websiteSettingsLeft(cfg, a.Sites.View()); len(left) > 0 {
+		log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
+	}
 	a.Events.Sites = a.Sites
 	// Test lab evaluation: mirror local events as an NDJSON file for the
 	// evaluator. Never in release builds (the file is outside retention).

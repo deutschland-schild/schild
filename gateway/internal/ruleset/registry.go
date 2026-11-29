@@ -264,7 +264,11 @@ func (r *Registry) facts(repository string, e Entry) rules.Input {
 // of the gate (contract/rules). For crs and local the rule is the
 // repository's: their disabled rules are not in the WAF. For crowdsec id is
 // the base id. An atomic read and a pure function, nothing else.
-func (r *Registry) Effect(repository string, id int, mode string, now time.Time) rules.Rule {
+//
+// website is the website of the request, "" without one: the state of the
+// repository is the one the website sets in schild.yaml, else the one of the
+// gateway (D110, contracts/website-scope.md sections 3 and 4).
+func (r *Registry) Effect(website, repository string, id int, mode string, now time.Time) rules.Rule {
 	var in rules.Input
 	switch repository {
 	case rules.RepoCRS:
@@ -276,7 +280,7 @@ func (r *Registry) Effect(repository string, id int, mode string, now time.Time)
 	default:
 		return rules.Rule{Status: rules.StatusActive, Effect: rules.EffectDetect}
 	}
-	in.Mode, in.State, in.Now = mode, r.State(repository), now.Unix()
+	in.Mode, in.State, in.Now = mode, r.cfg().RuleState(website, repository), now.Unix()
 	return rules.Compute(in)
 }
 

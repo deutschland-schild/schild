@@ -54,9 +54,11 @@ type Site struct {
 	AgentAPI    AgentAPI    `json:"agent_api"`            // v0.4 (MVP-21)
 	Bots        Bots        `json:"bots"`                 // v0.5 (MVP-22)
 	WaitingPage WaitingPage `json:"waiting_page"`         // v0.5 (D37, MVP-23 step 1)
-	Rules       Rules       `json:"rules"`                // v0.6 (D73)
-	Cluster     Cluster     `json:"cluster"`              // MVP-27, D105
-	Audit       Audit       `json:"audit"`                // MVP-36, D108
+	// Websites (D110, MVP-34): settings of single websites by website id.
+	Websites map[string]Website `json:"websites,omitempty"`
+	Rules    Rules              `json:"rules"`   // v0.6 (D73)
+	Cluster  Cluster            `json:"cluster"` // MVP-27, D105
+	Audit    Audit              `json:"audit"`   // MVP-36, D108
 }
 
 // Audit is the audit log (contracts/audit.md).
@@ -152,6 +154,55 @@ func (r *Rules) State(repository string) string {
 		return r.Local.State
 	}
 	return ""
+}
+
+// Website is what schild.yaml sets for one website (D110, MVP-34,
+// contracts/website-scope.md section 3). A key it leaves open is the one of
+// the gateway.
+type Website struct {
+	Rules WebsiteRules `json:"rules"`
+}
+
+// WebsiteRules are the rule repositories of one website.
+type WebsiteRules struct {
+	CRS      WebsiteRuleRepository `json:"crs"`
+	Crowdsec WebsiteRuleRepository `json:"crowdsec"`
+	Local    WebsiteRuleRepository `json:"local"`
+}
+
+// WebsiteRuleRepository is one rule repository on one website.
+type WebsiteRuleRepository struct {
+	State string `json:"state,omitempty"`
+}
+
+// State returns the state the website sets for a repository, "" for none.
+func (r *WebsiteRules) State(repository string) string {
+	switch repository {
+	case "crs":
+		return r.CRS.State
+	case "crowdsec":
+		return r.Crowdsec.State
+	case "local":
+		return r.Local.State
+	}
+	return ""
+}
+
+// RuleState is the state of a rule repository on a website: the state the
+// website sets, else the one of the gateway. website "" is a request without
+// a website. A repository the gateway has off is off on every website: the
+// one WAF instance does not load its rules.
+func (s *Site) RuleState(website, repository string) string {
+	state := s.Rules.State(repository)
+	if state == "off" || website == "" {
+		return state
+	}
+	if w, ok := s.Websites[website]; ok {
+		if own := w.Rules.State(repository); own != "" {
+			return own
+		}
+	}
+	return state
 }
 
 // Disabled returns the disabled_rules of a repository.

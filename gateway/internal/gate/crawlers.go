@@ -87,8 +87,8 @@ func (g *Gate) crawlerBotID(ua string) uint16 {
 }
 
 // reqSite is the website of the request, looked up once for the access
-// lock and crawler control (in ingress mode the website of the Caddy route,
-// D69).
+// lock, crawler control and the settings of the website (in ingress mode
+// the website of the Caddy route, D69).
 func (g *Gate) reqSite(r *http.Request, ri *reqInfo) string {
 	if !ri.siteKnown {
 		ri.site, ri.siteKnown = g.websiteOf(r.Host), true
