@@ -1,6 +1,6 @@
 # Website scope (D110, MVP-34)
 
-Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Draft, not built.** Written by the contracts agent. The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. No schema, vector, Go code or OpenAPI entry exists for this text yet (section 14). The whole plan is [MVP-34](../tests/specs/MVP-34-website-scope.yaml).
+Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Draft, not built.** Written by the contracts agent. The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Since 2026-11-29 the first part exists: `x-scope` in `config-schild`, the vector set `website-scope` and the functions in `contract/websites` (section 14). Nothing serves them: the gateway reads every key for the gateway, and no key of this text is in a schema. The whole plan is [MVP-34](../tests/specs/MVP-34-website-scope.yaml).
 
 **A setting, entry or block of one website never changes a decision on another website.** A gateway on which no website has a setting of its own decides as it does today.
 
@@ -15,7 +15,9 @@ A website is what [`contract/websites`](../contract/websites) derives at every l
 
 ## 2. Scope of a setting
 
-Every property of `config-schild` carries `x-scope`: `gateway` or `website`. A property without one takes the scope of the nearest object above it that has one. A test of the contract fails when a leaf has no scope.
+Every property of `config-schild` carries `x-scope`: `gateway` or `website`. A property without one takes the scope of the nearest property above it that has one. A test of the contract fails when a property has no scope (`contract/websites`, `Settings`).
+
+A key of scope `website` has one of three kinds. **Value:** one value, and section 3 says which holds; a list such as `behaviour.presets` is one value, so a website has its own list or the list of the gateway. **Union:** the three `disabled_rules`; the list of a website adds to the list of the gateway, because a rule the gateway leaves out is in no WAF instance. **Items:** `allowlist` and `behaviour.rate_limits`; every item names its website itself, and they are not below `websites.<website id>`.
 
 | Scope `website` | Key |
 | --- | --- |
@@ -39,8 +41,9 @@ What is per website today stays as it is and gets no second form: access protect
 
 - **In the file.** `websites.<website id>` in `schild.yaml` holds the keys of scope `website` under the same paths as for the gateway, e.g. `websites.shop-example.rules.crs.state: detect`. An id that no website has is a warning at the start and at every load, never an error: the Caddyfile and `schild.yaml` are changed one after the other.
 - **At runtime.** What the dashboard or an API sets is an entry of the thing `website_settings_v1` in the key-value store (class `settings` of the group). The key of an entry is the website id and the path.
-- **Which value holds**, first match: the website value set at runtime, the website value of the file, the gateway value set at runtime, the gateway value of the file, the default. A website without a value inherits. Taking the website value away ("wie Gateway") is one call.
-- **Lock.** `websites_locked` in `schild.yaml` lists paths of scope `website`. A locked path takes no website value at runtime, from no caller; the call is refused with 409 and the code `locked`, and the reading call says `locked: true`. A website value in the file is not touched by a lock: the file is the operator's.
+- **Which value holds**, first match: the website value set at runtime, the website value of the file, the gateway value set at runtime, the gateway value of the file, the default. A website without a value inherits. Taking the website value away ("wie Gateway") is one call. For a union the lists of all five add up.
+- **What is set.** A call sets one key of kind value or union. A key of the gateway or a whole section is refused with 422 and the code `not_website_setting`, a key `schild.yaml` does not have with 422 and `unknown_setting`.
+- **Lock.** `websites_locked` in `schild.yaml` lists paths of scope `website`. A locked path takes no website value at runtime, from no caller; the call is refused with 409 and the code `locked`, and the reading call says `locked: true`. A lock on a path holds for every key below it. A value that was set at runtime before the lock does not hold while the path is locked; a call that takes it away is not refused. A website value in the file is not touched by a lock: the file is the operator's.
 - **Bounds.** At most 64 website values set at runtime per website. For the gateway: 20 000 in all (not measured; the number comes from the measurement with 500 websites).
 
 ## 4. Detect only and the rules of a website
@@ -141,12 +144,17 @@ Every change of this contract writes an entry ([audit.md](audit.md)) with `websi
 
 Nothing of this is in a published contract before the build serves it (as for the audit log, D108).
 
-- `config-schild`: `x-scope` on every property; `websites`, `websites_locked`, `detect_only`, `block_page.contact_url`, `behaviour.block_scope`, `behaviour.escalate_websites`, `behaviour.client_websites`; `allowlist[].website`; the meaning of `rate_limits[].site`.
+- `config-schild`: `websites`, `websites_locked`, `detect_only`, `block_page.contact_url`, `behaviour.block_scope`, `behaviour.escalate_websites`, `behaviour.client_websites`; `allowlist[].website`; the meaning of `rate_limits[].site`.
 - `events`: scope and website of a block; scope of `allowlisted`.
 - `cluster-record`: version 2 of `incident_blocks`, `allowlist`, `ip_exceptions`, `rule_decisions`; the thing `website_settings_v1`.
 - Client dashboard API and agent API: `website` on own IPs, releases, blocks and incidents; reading and setting a website value with `inherited` and `locked`; the list of what is out of force (section 9).
-- Vectors: a new set `website-scope` with the decision of section 6 and the value of section 3 as pure functions (Go and Python); `config-schild`, `events`, `cluster-record` gain cases. No existing vector changes.
-- Go: `contract/websites` gains the scope functions.
+- Vectors: `config-schild`, `events`, `cluster-record` gain cases. No existing vector changes.
+
+In the contract since 2026-11-29, served by nothing:
+
+- `config-schild`: `x-scope` on the keys of today. An annotation: it changes nothing a file may hold.
+- Vectors: the set `website-scope` ([website-scope.schema.json](website-scope.schema.json)), one decision per input, named by `op`: `scope` (section 2), `value` and `set` (section 3), `decide` (sections 5 and 6), in Go and Python.
+- Go: `contract/websites` with `SettingOf`, `Settings`, `Value`, `CheckSet`, `Locked`, `Decide`.
 
 ## 15. Decided by the maintainer (2026-11-28)
 

@@ -1,0 +1,29 @@
+{
+  "contract": "website-scope",
+  "description": "An automatic block of the gateway holds without a website.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"gateway_block\":true,\"manual_block\":false,\"op\":\"decide\",\"operator_ip\":\"none\",\"website\":false,\"website_block\":false,\"website_ip\":false,\"website_manual_block\":false}",
+  "input_decoded": {
+    "gateway_block": true,
+    "manual_block": false,
+    "op": "decide",
+    "operator_ip": "none",
+    "website": false,
+    "website_block": false,
+    "website_ip": false,
+    "website_manual_block": false
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "action": "block",
+      "by": "gateway_block",
+      "waf": "evaluate",
+      "counted": true,
+      "own_networks": false,
+      "allowlisted": ""
+    }
+  }
+}

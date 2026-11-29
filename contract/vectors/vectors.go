@@ -79,7 +79,7 @@ type State struct {
 // Expect is the expected verdict. v0.5: classifier vectors (bot-match,
 // geo-map, website-derive, website-status, website-exception,
 // website-visitor, waiting-page, storage-bounds, ingress-order,
-// request-recheck, crowdsec-hub, rule-effect, body-limits, agent-block, access-gate, crawler-policy, cluster-record, audit) also expect a result for
+// request-recheck, crowdsec-hub, rule-effect, body-limits, agent-block, access-gate, crawler-policy, cluster-record, audit, website-scope) also expect a result for
 // valid inputs.
 type Expect struct {
 	Valid  bool            `json:"valid"`
@@ -209,6 +209,8 @@ func (r *Runner) Run(v *Vector) (Verdict, error) {
 		result, verr = websites.RunExceptionVector(raw)
 	case "website-visitor": // D36 amendment 2026-10-29
 		result, verr = websites.RunVisitorVector(raw)
+	case "website-scope": // draft, D110 (MVP-34)
+		result, verr = websites.RunScopeVector(raw)
 	case "waiting-page": // D37 (MVP-23 step 1)
 		result, verr = waitingpage.RunVector(raw)
 	case "body-limits": // D41

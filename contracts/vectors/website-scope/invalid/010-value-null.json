@@ -1,0 +1,18 @@
+{
+  "contract": "website-scope",
+  "description": "null is not a value.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":\"block\",\"op\":\"value\",\"path\":\"rules.crs.state\",\"website_runtime\":null}",
+  "input_decoded": {
+    "default": "block",
+    "op": "value",
+    "path": "rules.crs.state",
+    "website_runtime": null
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

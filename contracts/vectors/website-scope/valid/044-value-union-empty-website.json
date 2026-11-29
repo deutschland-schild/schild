@@ -1,0 +1,27 @@
+{
+  "contract": "website-scope",
+  "description": "An empty list of the website is still its own value.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"gateway_file\":[\"100200\"],\"op\":\"value\",\"path\":\"rules.local.disabled_rules\",\"website_file\":[]}",
+  "input_decoded": {
+    "gateway_file": [
+      "100200"
+    ],
+    "op": "value",
+    "path": "rules.local.disabled_rules",
+    "website_file": []
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": [
+        "100200"
+      ],
+      "from": "union",
+      "inherited": false,
+      "locked": false
+    }
+  }
+}

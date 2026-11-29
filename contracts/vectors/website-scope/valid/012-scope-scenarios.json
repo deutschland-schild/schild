@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "The scenarios, as a section.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"behaviour.scenarios\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "behaviour.scenarios"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "website",
+      "kind": "object"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "The distributed detectors stay with the gateway.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"behaviour.distributed\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "behaviour.distributed"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "gateway",
+      "kind": "object"
+    }
+  }
+}

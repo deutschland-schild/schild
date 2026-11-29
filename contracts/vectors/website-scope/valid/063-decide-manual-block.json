@@ -1,0 +1,29 @@
+{
+  "contract": "website-scope",
+  "description": "A manual block of the gateway comes before an own IP of the website.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"gateway_block\":false,\"manual_block\":true,\"op\":\"decide\",\"operator_ip\":\"none\",\"website\":true,\"website_block\":false,\"website_ip\":true,\"website_manual_block\":false}",
+  "input_decoded": {
+    "gateway_block": false,
+    "manual_block": true,
+    "op": "decide",
+    "operator_ip": "none",
+    "website": true,
+    "website_block": false,
+    "website_ip": true,
+    "website_manual_block": false
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "action": "block",
+      "by": "manual_block",
+      "waf": "evaluate",
+      "counted": true,
+      "own_networks": true,
+      "allowlisted": ""
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "To the last key.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"behaviour.scenarios.aggressive_crawl.thresholds.baseline_factor\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "behaviour.scenarios.aggressive_crawl.thresholds.baseline_factor"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "website",
+      "kind": "value"
+    }
+  }
+}

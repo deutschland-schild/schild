@@ -1,0 +1,23 @@
+{
+  "contract": "website-scope",
+  "description": "Then the gateway value of the file.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":\"block\",\"gateway_file\":\"off\",\"op\":\"value\",\"path\":\"rules.crs.state\"}",
+  "input_decoded": {
+    "default": "block",
+    "gateway_file": "off",
+    "op": "value",
+    "path": "rules.crs.state"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": "off",
+      "from": "gateway_file",
+      "inherited": true,
+      "locked": false
+    }
+  }
+}

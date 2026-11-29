@@ -1,0 +1,29 @@
+{
+  "contract": "website-scope",
+  "description": "An own IP of the website: not counted, passes own_networks of its website.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"gateway_block\":false,\"manual_block\":false,\"op\":\"decide\",\"operator_ip\":\"none\",\"website\":true,\"website_block\":false,\"website_ip\":true,\"website_manual_block\":false}",
+  "input_decoded": {
+    "gateway_block": false,
+    "manual_block": false,
+    "op": "decide",
+    "operator_ip": "none",
+    "website": true,
+    "website_block": false,
+    "website_ip": true,
+    "website_manual_block": false
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "action": "pass",
+      "by": "website_ip",
+      "waf": "evaluate",
+      "counted": false,
+      "own_networks": true,
+      "allowlisted": "website"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "contract": "website-scope",
+  "description": "A list of rules is a list.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"value\",\"path\":\"rules.crs.disabled_rules\",\"website_runtime\":\"942100\"}",
+  "input_decoded": {
+    "op": "value",
+    "path": "rules.crs.disabled_rules",
+    "website_runtime": "942100"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "A key at the top.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"node_name\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "node_name"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "gateway",
+      "kind": "value"
+    }
+  }
+}

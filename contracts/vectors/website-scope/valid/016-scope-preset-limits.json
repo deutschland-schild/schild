@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "The mode of the preset limits.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"behaviour.preset_limits\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "behaviour.preset_limits"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "website",
+      "kind": "value"
+    }
+  }
+}

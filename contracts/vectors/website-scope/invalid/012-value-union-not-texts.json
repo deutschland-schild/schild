@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "Of texts.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"gateway_file\":[942100],\"op\":\"value\",\"path\":\"rules.crs.disabled_rules\"}",
+  "input_decoded": {
+    "gateway_file": [
+      942100
+    ],
+    "op": "value",
+    "path": "rules.crs.disabled_rules"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

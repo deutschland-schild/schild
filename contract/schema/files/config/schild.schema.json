@@ -2,24 +2,27 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/config/schild.schema.json",
   "title": "schild.yaml (client configuration) v0",
-  "description": "Loaded as YAML 1.2 (gopkg.in/yaml.v3), converted to JSON, validated against this schema, then decoded strictly (unknown keys are errors). Default path /etc/schild/schild.yaml, env SCHILD_CONFIG.",
+  "description": "Loaded as YAML 1.2 (gopkg.in/yaml.v3), converted to JSON, validated against this schema, then decoded strictly (unknown keys are errors). Default path /etc/schild/schild.yaml, env SCHILD_CONFIG. D110 (draft, website-scope.md section 2): x-scope names the scope of a property, gateway or website; a property without one has the scope of the nearest property above it that has one. An annotation only: it changes nothing a file may hold, and the gateway of this version reads every key for the gateway.",
   "type": "object",
   "additionalProperties": false,
   "required": ["config_version", "node_name"],
   "properties": {
-    "config_version": { "const": 0 },
+    "config_version": { "x-scope": "gateway", "const": 0 },
     "profile": {
+      "x-scope": "gateway",
       "description": "test = local test labs and the live test on own projects: nothing is blocked, every source only records what it would block (D89). Release builds refuse it.",
       "type": "string",
       "enum": ["production", "test"],
       "default": "production"
     },
     "mode": {
+      "x-scope": "gateway",
       "description": "Deprecated (D89): there is no protection mode; every rule repository, scenario and limit has its own switch. Still accepted so older files load: the gateway ignores autoblock and review with a warning, and observe sets the repositories that rules does not set to detect.",
       "$ref": "../common.schema.json#/$defs/mode"
     },
-    "node_name": { "$ref": "../common.schema.json#/$defs/id" },
+    "node_name": { "x-scope": "gateway", "$ref": "../common.schema.json#/$defs/id" },
     "listen": {
+      "x-scope": "gateway",
       "description": "listen.proxy is the plain HTTP proxy port of `schild run` in front of `upstream`. With ingress.caddyfile the Caddyfile decides the listeners and listen.proxy must be absent.",
       "type": "object",
       "additionalProperties": false,
@@ -30,6 +33,7 @@
       }
     },
     "upstream": {
+      "x-scope": "gateway",
       "description": "Required unless ingress.caddyfile is set; with ingress.caddyfile it must be absent (the Caddyfile names the backends).",
       "type": "object",
       "additionalProperties": false,
@@ -48,6 +52,7 @@
       }
     },
     "ingress": {
+      "x-scope": "gateway",
       "description": "Client address handling, and since v0.4 (MVP-19, D31) optionally the operator's Caddyfile: with ingress.caddyfile `schild run` loads that Caddyfile into the embedded Caddy (TLS and ACME by Caddy, the `schild` directive per site) instead of proxying listen.proxy to upstream. ingress.storage and ingress.unprotected_sites need ingress.caddyfile.",
       "type": "object",
       "additionalProperties": false,
@@ -68,6 +73,7 @@
       }
     },
     "waf": {
+      "x-scope": "gateway",
       "description": "Fixed behaviour, not a setting: a body over the limit is rejected, never processed partially; an evaluation over its budget answers 503 and never passes the request. Removed in v0.6 because their only legal value was the default: request_body_limit_action, on_timeout, fail_open (and ingress.quic_0rtt, ingress.xff_selftest).",
       "type": "object",
       "additionalProperties": false,
@@ -115,6 +121,7 @@
       }
     },
     "geo": {
+      "x-scope": "gateway",
       "description": "Country and ASN of client addresses, always looked up locally. v0.5 (MVP-22, D35): with provider ipinfo or maxmind the gateway downloads that provider's database with the operator's own token (bring your own key) from the provider's fixed download host, checks size, format and sample lookups, swaps it in atomically and keeps the last good database on any failure. No visitor address is ever sent to a provider; the database is not redistributed by the project. The token comes from token_file or the environment variable SCHILD_GEO_TOKEN (for maxmind \"<account id>:<licence key>\"), never from this file; it is never logged and never returned by any API. The download is the only outbound connection of this section, off unless a provider other than dbip is set, and works with network.enabled false.",
       "type": "object",
       "additionalProperties": false,
@@ -129,6 +136,7 @@
       "else": { "not": { "anyOf": [{ "required": ["token_file"] }, { "required": ["database"] }, { "required": ["refresh_hours"] }] } }
     },
     "storage": {
+      "x-scope": "gateway",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -136,6 +144,7 @@
       }
     },
     "retention": {
+      "x-scope": "gateway",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -146,6 +155,7 @@
       }
     },
     "audit": {
+      "x-scope": "gateway",
       "description": "MVP-36 (D108, contracts/audit.md): the audit log, who changed what and when. A file of its own (audit.db in the data directory), outside retention.max_size_mb and the disk budget.",
       "type": "object",
       "additionalProperties": false,
@@ -165,6 +175,7 @@
       }
     },
     "dashboard": {
+      "x-scope": "gateway",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -180,6 +191,7 @@
       }
     },
     "allowlist": {
+      "x-scope": "website",
       "description": "Local only, never sent or distributed.",
       "type": "array",
       "maxItems": 1024,
@@ -201,6 +213,7 @@
       }
     },
     "host_check": {
+      "x-scope": "gateway",
       "description": "v0.3 (MVP-11, host-check.md): server check on the gateway and agents on app VMs. Optional; without it the dashboard shows no Server section. Host reports never leave the operator network.",
       "type": "object",
       "additionalProperties": false,
@@ -238,14 +251,16 @@
       }
     },
     "behaviour": {
+      "x-scope": "gateway",
       "description": "v0.4 (MVP-17): behaviour across requests and rate limits, decided locally at HTTP level. Counters, user-name sketches, blocks and hits never leave the server. Without this section every scenario observes and the preset limits observe.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "presets": { "description": "Stacks behind this gateway whose login routes and rate limits apply (login failure detected from status codes and redirects only). Default: all.", "type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": { "$ref": "#/$defs/behaviourPreset" } },
-        "preset_limits": { "description": "One mode for every rate limit that ships with the presets (login, password reset, xmlrpc, search, contact forms, API writes) that has no entry in preset_limit_modes. Left open, every preset limit takes its recommended mode (D95): block for login, password reset and xmlrpc, observe for search, contact forms and API writes.", "type": "string", "enum": ["off", "observe", "block"] },
-        "preset_limit_modes": { "description": "D95: mode per preset limit, by its id (e.g. preset-wordpress-login). Wins over preset_limits. An id this version does not ship is ignored.", "type": "object", "maxProperties": 128, "propertyNames": { "pattern": "^preset-[a-z0-9-]{1,56}$" }, "additionalProperties": { "type": "string", "enum": ["off", "observe", "block"] } },
+        "presets": { "x-scope": "website", "description": "Stacks behind this gateway whose login routes and rate limits apply (login failure detected from status codes and redirects only). Default: all.", "type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": { "$ref": "#/$defs/behaviourPreset" } },
+        "preset_limits": { "x-scope": "website", "description": "One mode for every rate limit that ships with the presets (login, password reset, xmlrpc, search, contact forms, API writes) that has no entry in preset_limit_modes. Left open, every preset limit takes its recommended mode (D95): block for login, password reset and xmlrpc, observe for search, contact forms and API writes.", "type": "string", "enum": ["off", "observe", "block"] },
+        "preset_limit_modes": { "x-scope": "website", "description": "D95: mode per preset limit, by its id (e.g. preset-wordpress-login). Wins over preset_limits. An id this version does not ship is ignored.", "type": "object", "maxProperties": 128, "propertyNames": { "pattern": "^preset-[a-z0-9-]{1,56}$" }, "additionalProperties": { "type": "string", "enum": ["off", "observe", "block"] } },
         "scenarios": {
+          "x-scope": "website",
           "description": "Fixed scenarios in Go (no DSL). A scenario schild.yaml leaves open takes its recommended mode (D92): block for login_bruteforce, credential_stuffing, path_probing and waf_repeat, observe for aggressive_crawl. During the learning period of a fresh installation every scenario only counts.",
           "type": "object",
           "additionalProperties": false,
@@ -257,11 +272,12 @@
             "waf_repeat": { "$ref": "#/$defs/scenario" }
           }
         },
-        "rate_limits": { "description": "Own token-bucket limits per route and client key (IPv4 address, IPv6 /64).", "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/rateLimit" } },
+        "rate_limits": { "x-scope": "website", "description": "Own token-bucket limits per route and client key (IPv4 address, IPv6 /64).", "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/rateLimit" } },
         "distributed": { "$ref": "#/$defs/distributed" }
       }
     },
     "cluster": {
+      "x-scope": "gateway",
       "description": "MVP-27, D105, cluster.md: this gateway is one node of a group that shares its state from node to node. Off by default; without it nothing of the group runs, no file is written and no listener opened. The node's key and its copy of the group's records lie in <storage.path>/cluster. A node enters its group by secret_file and peers, the same on every node; enabled needs secret_file (semantic check, code config). With enabled, schild does not start when the node cannot be set up or cannot run (a secret file that is missing, too short or readable by others, a node key that does not load, a mesh port that is taken); the error names the cause and the fix.",
       "type": "object",
       "additionalProperties": false,
@@ -286,6 +302,7 @@
       }
     },
     "agent_api": {
+      "x-scope": "gateway",
       "description": "v0.4 (MVP-21, D33): API for agents (e.g. Claude Code), described by the OpenAPI document it serves (D61), on its own loopback listener, read only except the CrowdSec Hub switch for tokens with scope crowdsec:write (D39 amendment) and single blocks for tokens with scope blocks:write (D42), reached through an SSH tunnel; the same read surface the MVP-20 export joins. Bearer tokens are created, listed and revoked only on the host (`schild token add --scope agent:read --expires 90d`), stored hashed, never in this file. On by default (D103): without a token every call answers 401.",
       "type": "object",
       "additionalProperties": false,
@@ -300,6 +317,7 @@
       }
     },
     "monitoring": {
+      "x-scope": "gateway",
       "description": "v0.4 (MVP-21, D33): traffic and server monitoring for the built-in dashboard (and the MVP-20 export). Counters of every request that reaches the schild handler plus host samples from /proc and /sys every 10 s, kept in fixed-size ring tables of <storage.path>/metrics.db with three fixed resolutions (10 s, 1 min, 10 min). Aggregates only: no IP address or value derived from one is ever written. Without this section monitoring is on with the defaults.",
       "type": "object",
       "additionalProperties": false,
@@ -345,6 +363,7 @@
       }
     },
     "bots": {
+      "x-scope": "gateway",
       "description": "v0.5 (MVP-22, D35): bot catalogue and verification. The catalogue and the published address ranges of Google, Bing, OpenAI, Perplexity, Apple and other operators ship with every release and the signed rule bundle (contracts/bot-catalogue.schema.json) and work fully offline. Observation only: nothing is blocked because of a bot class, and robots.txt is not enforced.",
       "type": "object",
       "additionalProperties": false,
@@ -361,6 +380,7 @@
       }
     },
     "waiting_page": {
+      "x-scope": "gateway",
       "description": "v0.5 (D37, MVP-23 step 1): the calm waiting page for schild's own overload answers. A document navigation (Sec-Fetch-Dest document, or without Fetch Metadata an Accept preferring text/html; GET, HEAD and POST) answered 503 with fail-closed reason waf_busy or waf_timeout gets the waiting page (503, jittered Retry-After 5-8 s, meta refresh, German or English, the website name, no incident number); every other request with those reasons gets 503 + problem details. Never a pass: fail closed stays fail closed. Rules in contracts/waiting-page.md. Per-website text and image overrides are not part of this version.",
       "type": "object",
       "additionalProperties": false,
@@ -369,6 +389,7 @@
       }
     },
     "rules": {
+      "x-scope": "gateway",
       "description": "v0.6 (D73): the rule repositories: crs (OWASP CRS, built into the binary), crowdsec (CrowdSec Hub virtual patches: an image snapshot plus updates from the public hub) and local (the operator's files). Each has one state: off (no rules, nothing fetched), detect (rules match and show as would_block, \"Erkannt\", never block; D90), block. A state set in the dashboard or through the agent API is kept in the settings overlay and wins over this file until reset_state; it takes effect without a restart. Rules a repository receives while the gateway runs (CrowdSec updates) only detect for settling_s and then act on their own (D89); what ships with the image and what the operator writes acts at once.",
       "type": "object",
       "additionalProperties": false,
@@ -378,11 +399,12 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "state": { "$ref": "#/$defs/ruleState", "default": "block" },
+            "state": { "x-scope": "website", "$ref": "#/$defs/ruleState", "default": "block" },
             "paranoia_level": { "type": "integer", "minimum": 1, "maximum": 4, "default": 1 },
-            "inbound_anomaly_threshold": { "type": "integer", "minimum": 1, "maximum": 100, "default": 5 },
+            "inbound_anomaly_threshold": { "x-scope": "website", "type": "integer", "minimum": 1, "maximum": 100, "default": 5 },
             "livewire_exception": { "type": "boolean", "default": true, "description": "The signed Livewire snapshot is not inspected. Updates and calls keep every rule, text fields get an exception per domain." },
             "disabled_rules": {
+              "x-scope": "website",
               "description": "CRS rule ids to leave out (SecRuleRemoveById at build). A rule disabled here cannot be enabled in the dashboard or through the agent API. An id that does not run is not an error.",
               "type": "array",
               "maxItems": 1000,
@@ -397,7 +419,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "state": { "$ref": "#/$defs/ruleState", "default": "detect" },
+            "state": { "x-scope": "website", "$ref": "#/$defs/ruleState", "default": "detect" },
             "auto_update": {
               "description": "Check the hub for new rules. false: the stored last good set or the image snapshot stays; no outgoing request.",
               "type": "boolean",
@@ -423,6 +445,7 @@
               "default": 86400
             },
             "disabled_rules": {
+              "x-scope": "website",
               "description": "Hub rule names to leave out, e.g. crowdsecurity/vpatch-CVE-2026-1207. A rule disabled here cannot be enabled in the dashboard or through the agent API. An unknown name is not an error: the rule may have left the hub.",
               "type": "array",
               "maxItems": 1000,
@@ -437,9 +460,10 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "state": { "$ref": "#/$defs/ruleState", "default": "block" },
+            "state": { "x-scope": "website", "$ref": "#/$defs/ruleState", "default": "block" },
             "dir": { "$ref": "#/$defs/path", "default": "/etc/schild/rules.d" },
             "disabled_rules": {
+              "x-scope": "website",
               "description": "Local rule ids to leave out (SecRuleRemoveById at build). A rule disabled here cannot be enabled in the dashboard or through the agent API.",
               "type": "array",
               "maxItems": 1000,

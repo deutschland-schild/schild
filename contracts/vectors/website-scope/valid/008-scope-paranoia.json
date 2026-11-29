@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "The paranoia level stays with the gateway: it selects the rules the one WAF instance loads.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"rules.crs.paranoia_level\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "rules.crs.paranoia_level"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "gateway",
+      "kind": "value"
+    }
+  }
+}

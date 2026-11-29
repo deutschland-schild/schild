@@ -89,6 +89,7 @@ RESULT_LIMITS = {"bot-match": 4 << 20, "geo-map": 64 << 10,
                  "crawler-policy": 4 << 20,  # D57 (MVP-29)
                  "human-check": 64 << 10,  # MVP-12 v1_cut
                  "audit": 1 << 20,  # draft, MVP-36
+                 "website-scope": 1 << 20,  # draft, D110 (MVP-34)
                  "cluster-record": 4 << 20}  # D105 (MVP-27)
 FORBIDDEN_FIELDS = [
     "ip", "ips", "ip_address", "ip_prefix", "ip_hash", "ip_pseudonym", "oprf", "client_ip", "remote_addr", "remote_ip",
@@ -2221,6 +2222,110 @@ def website_visitor(v):
     """D36 amendment 2026-10-29: "Besucher" are browser requests schild forwarded."""
     browser = v["ua_class"] == "browser" and v["bot_category"] == "likely_browser"
     return {"visitor": browser and v["outcome"] in ("passed", "would_block"), "bot_client": not browser}
+
+
+# ---------------------------------------------------------------- website scope (draft, D110, MVP-34)
+
+WS_CONFIG = {}  # config/schild.schema.json, set at the start
+WS_LAYERS = ["website_runtime", "website_file", "gateway_runtime", "gateway_file", "default"]
+
+
+def ws_setting(path):
+    """Scope and kind of a key of schild.yaml, or None (website-scope.md section 2)."""
+    def deref(n):
+        ref = n.get("$ref", "")
+        if ref.startswith("#/$defs/"):
+            return WS_CONFIG.get("$defs", {}).get(ref[len("#/$defs/"):], n)
+        return n
+
+    node, scope = WS_CONFIG, WS_CONFIG.get("x-scope", "")
+    for key in path.split("."):
+        props = node.get("properties")
+        if isinstance(props, dict) and isinstance(props.get(key), dict):
+            nxt = props[key]
+        elif isinstance(node.get("additionalProperties"), dict):
+            nxt = node["additionalProperties"]
+        else:
+            return None
+        scope = nxt.get("x-scope", scope)
+        node = deref(nxt)
+        scope = node.get("x-scope", scope)
+    if isinstance(node.get("properties"), dict) or isinstance(node.get("additionalProperties"), dict):
+        kind = "object"
+    elif isinstance(node.get("items"), dict) and isinstance(deref(node["items"]).get("properties"), dict):
+        kind = "items"
+    elif isinstance(node.get("items"), dict) and path.split(".")[-1] == "disabled_rules":
+        kind = "union"
+    else:
+        kind = "value"
+    return {"scope": scope, "kind": kind}
+
+
+def ws_value(v):
+    s = ws_setting(v["path"])
+    if s is None or s["scope"] != "website" or s["kind"] not in ("value", "union"):
+        raise Reject("schema", "no website value at %s" % v["path"])
+    locked = v.get("locked", False)
+    out = {"from": "none", "inherited": True, "locked": locked}
+    held = [n for n in WS_LAYERS if n in v and not (locked and n == "website_runtime")]
+    if s["kind"] == "value":
+        if held:
+            out.update(value=v[held[0]], inherited=not held[0].startswith("website_"))
+            out["from"] = held[0]
+        return out
+    for n in WS_LAYERS:
+        if n in v and not (isinstance(v[n], list) and all(isinstance(x, str) for x in v[n])):
+            raise Reject("schema", "%s: a list of texts is expected" % n)
+    if held:
+        out["from"] = "union"
+        out["value"] = sorted({x for n in held for x in v[n]}, key=lambda x: x.encode("utf-8"))
+        out["inherited"] = not any(n.startswith("website_") for n in held)
+    return out
+
+
+def ws_set(v):
+    s = ws_setting(v["path"])
+    if s is None:
+        return {"status": 422, "code": "unknown_setting"}
+    if s["scope"] != "website" or s["kind"] not in ("value", "union"):
+        return {"status": 422, "code": "not_website_setting"}
+    if not v.get("clear", False) and any(v["path"] == l or v["path"].startswith(l + ".") for l in v["locked"]):
+        return {"status": 409, "code": "locked"}
+    return {"status": 200}
+
+
+def ws_decide(v):
+    operator = v["operator_ip"] != "none"
+    website = v["website"] and v["website_ip"]
+    out = {"action": "none", "by": "", "waf": "evaluate", "counted": True, "own_networks": operator or website, "allowlisted": ""}
+    if operator:
+        out.update(action="pass", by="operator_ip", counted=False, allowlisted="gateway")
+        if v["operator_ip"] == "bypass_waf":
+            out["waf"] = "skip"
+    elif v["manual_block"]:
+        out.update(action="block", by="manual_block")
+    elif website:
+        out.update(action="pass", by="website_ip", counted=False, allowlisted="website")
+    elif v["website"] and v["website_manual_block"]:
+        out.update(action="block", by="website_manual_block")
+    elif v["gateway_block"]:
+        out.update(action="block", by="gateway_block")
+    elif v["website"] and v["website_block"]:
+        out.update(action="block", by="website_block")
+    return out
+
+
+def website_scope(v):
+    if v["op"] == "scope":
+        s = ws_setting(v["path"])
+        if s is None:
+            raise Reject("schema", "schild.yaml has no key %s" % v["path"])
+        return s
+    if v["op"] == "value":
+        return ws_value(v)
+    if v["op"] == "set":
+        return ws_set(v)
+    return ws_decide(v)
 
 
 def ws_split_host_port(hp):
@@ -4784,6 +4889,8 @@ def run_vector(checker, keys, v):
                 result = website_exception(doc)
             elif c == "website-visitor":
                 result = website_visitor(doc)
+            elif c == "website-scope":
+                result = website_scope(doc)
             elif c == "waiting-page":
                 result = waiting_page(doc)
             elif c == "body-limits":
@@ -4919,6 +5026,7 @@ def main():
     selftest()
     root = os.path.abspath(a.contracts)
     schemas = Schemas(root)
+    WS_CONFIG.update(schemas.docs["config/schild"])
     au_load(root if os.path.exists(os.path.join(root, "audit-actions.json")) else os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     keys = load_keys(os.path.join(root, "testkeys", "keys.json"))
     checker = Checker(schemas)

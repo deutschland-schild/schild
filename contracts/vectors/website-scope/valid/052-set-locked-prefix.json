@@ -1,0 +1,21 @@
+{
+  "contract": "website-scope",
+  "description": "A lock on a key whose name only begins the same.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"locked\":[\"behaviour.preset_limit\"],\"op\":\"set\",\"path\":\"behaviour.preset_limit_modes.preset-wordpress-login\"}",
+  "input_decoded": {
+    "locked": [
+      "behaviour.preset_limit"
+    ],
+    "op": "set",
+    "path": "behaviour.preset_limit_modes.preset-wordpress-login"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "status": 200
+    }
+  }
+}

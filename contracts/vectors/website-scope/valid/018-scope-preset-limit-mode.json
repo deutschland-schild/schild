@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "One key of that map.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"behaviour.preset_limit_modes.preset-wordpress-login\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "behaviour.preset_limit_modes.preset-wordpress-login"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "website",
+      "kind": "value"
+    }
+  }
+}
