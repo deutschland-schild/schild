@@ -1060,7 +1060,11 @@ func TestFreigebenFindsTheClientByItsBlockNotByTheStoredAddress(t *testing.T) {
 	a.block(short, z, 15*time.Minute) // another client, at the address the first one is shortened to
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" holds the three blocks", func() bool { return holds(t, g, contract.ClassIncidentBlocks, x, y, z) && g.blocked(short) == z })
+		// Held and applied: the release finds the blocks the node applied.
+		g.h.WaitFor(g.name+" holds the three blocks", func() bool {
+			held := g.h.App.Dashboard.BlockHeld
+			return holds(t, g, contract.ClassIncidentBlocks, x, y, z) && held(x) && held(y) && held(z) && g.blocked(short) == z
+		})
 	}
 	// The incident as retention left it.
 	a.agedIncident(t, x, short, "dashboard")
@@ -1246,7 +1250,7 @@ func TestFreigebenOfABlockTheNodeHoldsAndDoesNotRun(t *testing.T) {
 	a.block(ip, x, 15*time.Minute)
 	c.h.WaitFor("web-3 holds the record of the block and its incident", func() bool {
 		_, err := c.h.App.Store.GetIncident(ctx, x)
-		return err == nil && holds(t, c, contract.ClassIncidentBlocks, x)
+		return err == nil && holds(t, c, contract.ClassIncidentBlocks, x) && c.h.App.Dashboard.BlockHeld(x)
 	})
 	// The word that the block ended somewhere for a while, which travels
 	// with the incident.
