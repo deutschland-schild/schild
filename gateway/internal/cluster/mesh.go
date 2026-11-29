@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
@@ -629,15 +630,61 @@ func (n *Node) runPeer(ctx context.Context, p *peer, key ed25519.PublicKey) {
 			p.err = err.Error()
 		}
 		p.mu.Unlock()
-		// Records that were sent and not applied come again with the next
-		// call at once; do not spin on them. Nor on a member whose complete
-		// answer did not make this node in step (neither is in step yet):
-		// it is asked again a second later.
+		// A member whose complete answer did not make this node in step
+		// (neither is in step yet) is asked again a second later.
 		waiting := err == nil && !resp.More && !n.synced.Load()
-		if (err != nil || (applied == 0 && len(resp.Records) > 0) || waiting) && !pause(time.Second) {
+		if (err != nil || waiting) && !pause(time.Second) {
+			return
+		}
+		// Records that were sent and not applied come again with the next
+		// call at once; do not spin on them. Unless the answer only crossed
+		// what this node took or wrote while the call waited (gotMeanwhile):
+		// the next call asks beyond those records, and a pause would keep
+		// the member's next record from this node for a second. Not in
+		// full mode: there the next call asks with what the member covered,
+		// and a member that sent records it does not cover would be asked
+		// for them again at once.
+		if err == nil && !waiting && applied == 0 && len(resp.Records) > 0 && (held || full || !n.gotMeanwhile(resp.Records, ask)) && !pause(notAppliedPause()) {
 			return
 		}
 	}
+}
+
+// notAppliedPauseNS is how long a node waits before it asks a member again
+// whose answer brought records and none it could apply.
+var notAppliedPauseNS atomic.Int64 // set in init; a test lengthens it
+
+func init() { notAppliedPauseNS.Store(int64(time.Second)) }
+
+func notAppliedPause() time.Duration { return time.Duration(notAppliedPauseNS.Load()) }
+
+// gotMeanwhile reports whether every record of an answer lies beyond the
+// vector the call asked with and within the vector the node has now. Such
+// an answer is in order and needs no pause: the member was right to send
+// the records, and the node came by them while the call waited, or the
+// take skipped them and raised the vector over them (a record it refused or
+// cannot read). A node's
+// own write comes back like this from every member that took it (the call
+// to that member was on its way with the vector of before), and in a group
+// of three or more a record comes from the member that wrote it and again
+// from each member that hands it on. The next call asks with the vector of
+// now, so a member that sent the same records once more would no longer
+// pass here.
+func (n *Node) gotMeanwhile(raws []json.RawMessage, asked map[string]uint64) bool {
+	now, err := n.vectorNow()
+	if err != nil {
+		return false
+	}
+	for _, raw := range raws {
+		var r struct {
+			Origin string `json:"origin"`
+			Seq    uint64 `json:"seq"`
+		}
+		if json.Unmarshal(raw, &r) != nil || r.Origin == "" || r.Seq <= asked[r.Origin] || r.Seq > now[r.Origin] {
+			return false
+		}
+	}
+	return true
 }
 
 // statusFile is where a running node writes what it sees of its peers, for
