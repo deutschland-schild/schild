@@ -6,10 +6,6 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ## Unreleased
 
-### Cluster
-
-- Fixed: "Freigeben" and the release of an address could miss a block of the same client that another server set at the same moment, when its record arrived a moment after the click. The server now lifts such a block as soon as its record arrives. A block set after the release stays. The audit log names the lift with `system:release`.
-
 ### Settings per website
 
 - New: the state of a rule repository can be set for a single website (MVP-34). `websites.<website id>.rules.<repository>.state` in `schild.yaml` takes `off`, `detect` or `block` and holds on every host of that website. A website without a value has the value of the gateway, and the other websites are not changed.
@@ -42,6 +38,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 - Fixed: a change made on a server in the moment that server stored a change from another server could be lost on every server. This applied to settings, the allowlist, exceptions and logins, from the dashboard and from a command on the host. The server now stores the change of the other server only when its own value is still the one it read, and tries again otherwise.
 - Fixed: a server that had just written a change took the next change of another server up to a second late. Every server that took the change sent it back once, and the server then waited a second before it asked that server again. In a cluster of three or more servers the same happened to a change that arrived from two servers. A block set on one server and released on another a moment later ended a second late on the first one. A server now waits only when an answer holds records it cannot take yet.
+- Fixed: "Freigeben" and the release of an address could miss a block of the same client that another server set at the same moment, when its record arrived a moment after the click. The server now lifts such a block as soon as its record arrives. A block set after the release stays. The audit log names the lift with `system:release`.
 
 ## 0.1.0-alpha.7
 
