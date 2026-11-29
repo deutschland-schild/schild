@@ -1,0 +1,29 @@
+{
+  "contract": "website-scope",
+  "description": "An own IP of the website comes before a manual block of its website and before automatic blocks; the WAF still evaluates.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"gateway_block\":true,\"manual_block\":false,\"op\":\"decide\",\"operator_ip\":\"none\",\"website\":true,\"website_block\":true,\"website_ip\":true,\"website_manual_block\":true}",
+  "input_decoded": {
+    "gateway_block": true,
+    "manual_block": false,
+    "op": "decide",
+    "operator_ip": "none",
+    "website": true,
+    "website_block": true,
+    "website_ip": true,
+    "website_manual_block": true
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "action": "pass",
+      "by": "website_ip",
+      "waf": "evaluate",
+      "counted": false,
+      "own_networks": true,
+      "allowlisted": "website"
+    }
+  }
+}

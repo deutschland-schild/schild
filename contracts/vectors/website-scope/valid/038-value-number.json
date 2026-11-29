@@ -1,0 +1,23 @@
+{
+  "contract": "website-scope",
+  "description": "A number.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":5,\"op\":\"value\",\"path\":\"rules.crs.inbound_anomaly_threshold\",\"website_runtime\":10}",
+  "input_decoded": {
+    "default": 5,
+    "op": "value",
+    "path": "rules.crs.inbound_anomaly_threshold",
+    "website_runtime": 10
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": 10,
+      "from": "website_runtime",
+      "inherited": false,
+      "locked": false
+    }
+  }
+}

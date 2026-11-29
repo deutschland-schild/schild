@@ -1,0 +1,17 @@
+{
+  "contract": "website-scope",
+  "description": "A key schild.yaml does not have.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":\"block\",\"op\":\"value\",\"path\":\"rules.crs.mode\"}",
+  "input_decoded": {
+    "default": "block",
+    "op": "value",
+    "path": "rules.crs.mode"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

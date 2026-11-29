@@ -1,0 +1,31 @@
+{
+  "contract": "website-scope",
+  "description": "Without a list of the website: the list of the gateway.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":[],\"gateway_file\":[\"941100\"],\"gateway_runtime\":[\"942100\"],\"op\":\"value\",\"path\":\"rules.crs.disabled_rules\"}",
+  "input_decoded": {
+    "default": [],
+    "gateway_file": [
+      "941100"
+    ],
+    "gateway_runtime": [
+      "942100"
+    ],
+    "op": "value",
+    "path": "rules.crs.disabled_rules"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": [
+        "941100",
+        "942100"
+      ],
+      "from": "union",
+      "inherited": true,
+      "locked": false
+    }
+  }
+}

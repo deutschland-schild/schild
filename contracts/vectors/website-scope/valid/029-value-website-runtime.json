@@ -1,0 +1,26 @@
+{
+  "contract": "website-scope",
+  "description": "The value set for the website at runtime comes first.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":\"block\",\"gateway_file\":\"block\",\"gateway_runtime\":\"block\",\"op\":\"value\",\"path\":\"rules.crs.state\",\"website_file\":\"detect\",\"website_runtime\":\"off\"}",
+  "input_decoded": {
+    "default": "block",
+    "gateway_file": "block",
+    "gateway_runtime": "block",
+    "op": "value",
+    "path": "rules.crs.state",
+    "website_file": "detect",
+    "website_runtime": "off"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": "off",
+      "from": "website_runtime",
+      "inherited": false,
+      "locked": false
+    }
+  }
+}

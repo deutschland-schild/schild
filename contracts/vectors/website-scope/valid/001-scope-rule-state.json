@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "The state of a rule repository is a setting of a website.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"rules.crs.state\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "rules.crs.state"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "website",
+      "kind": "value"
+    }
+  }
+}

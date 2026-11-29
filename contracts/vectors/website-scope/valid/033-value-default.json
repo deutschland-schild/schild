@@ -1,0 +1,22 @@
+{
+  "contract": "website-scope",
+  "description": "Then the default.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":\"block\",\"op\":\"value\",\"path\":\"rules.crs.state\"}",
+  "input_decoded": {
+    "default": "block",
+    "op": "value",
+    "path": "rules.crs.state"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": "block",
+      "from": "default",
+      "inherited": true,
+      "locked": false
+    }
+  }
+}

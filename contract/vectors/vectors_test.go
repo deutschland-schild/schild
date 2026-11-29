@@ -57,6 +57,7 @@ func TestGoldenVectors(t *testing.T) {
 		"crawler-policy",  // D57
 		"human-check",     // MVP-12 v1_cut
 		"audit",           // draft, MVP-36
+		"website-scope",   // draft, D110 (MVP-34)
 		"rule-effect"}     // D73
 	for _, c := range want {
 		if counts[c][0] < 5 || counts[c][1] < 10 {

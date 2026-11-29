@@ -1,0 +1,22 @@
+{
+  "contract": "website-scope",
+  "description": "The key is checked before the lock.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"locked\":[\"rules\"],\"op\":\"set\",\"path\":\"rules.crs.mode\"}",
+  "input_decoded": {
+    "locked": [
+      "rules"
+    ],
+    "op": "set",
+    "path": "rules.crs.mode"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "status": 422,
+      "code": "unknown_setting"
+    }
+  }
+}

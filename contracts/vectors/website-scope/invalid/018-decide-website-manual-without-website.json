@@ -1,0 +1,22 @@
+{
+  "contract": "website-scope",
+  "description": "Nor a manual block of a website.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"gateway_block\":false,\"manual_block\":false,\"op\":\"decide\",\"operator_ip\":\"none\",\"website\":false,\"website_block\":false,\"website_ip\":false,\"website_manual_block\":true}",
+  "input_decoded": {
+    "gateway_block": false,
+    "manual_block": false,
+    "op": "decide",
+    "operator_ip": "none",
+    "website": false,
+    "website_block": false,
+    "website_ip": false,
+    "website_manual_block": true
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

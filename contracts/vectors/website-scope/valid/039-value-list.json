@@ -1,0 +1,30 @@
+{
+  "contract": "website-scope",
+  "description": "A list that is one value: the list of the website in place of the list of the gateway.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"gateway_file\":[\"laravel\",\"generic\"],\"op\":\"value\",\"path\":\"behaviour.presets\",\"website_file\":[\"wordpress\"]}",
+  "input_decoded": {
+    "gateway_file": [
+      "laravel",
+      "generic"
+    ],
+    "op": "value",
+    "path": "behaviour.presets",
+    "website_file": [
+      "wordpress"
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": [
+        "wordpress"
+      ],
+      "from": "website_file",
+      "inherited": false,
+      "locked": false
+    }
+  }
+}

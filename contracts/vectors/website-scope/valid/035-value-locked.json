@@ -1,0 +1,25 @@
+{
+  "contract": "website-scope",
+  "description": "A locked path: the value set at runtime does not hold, the gateway value does.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":\"block\",\"gateway_file\":\"block\",\"locked\":true,\"op\":\"value\",\"path\":\"rules.crs.state\",\"website_runtime\":\"off\"}",
+  "input_decoded": {
+    "default": "block",
+    "gateway_file": "block",
+    "locked": true,
+    "op": "value",
+    "path": "rules.crs.state",
+    "website_runtime": "off"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": "block",
+      "from": "gateway_file",
+      "inherited": true,
+      "locked": true
+    }
+  }
+}

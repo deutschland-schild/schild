@@ -1,0 +1,16 @@
+{
+  "contract": "website-scope",
+  "description": "The locked paths are required, also when empty.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"set\",\"path\":\"rules.crs.state\"}",
+  "input_decoded": {
+    "op": "set",
+    "path": "rules.crs.state"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

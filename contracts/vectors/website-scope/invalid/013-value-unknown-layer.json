@@ -1,0 +1,17 @@
+{
+  "contract": "website-scope",
+  "description": "No further layer.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"value\",\"path\":\"rules.crs.state\",\"portal\":\"off\"}",
+  "input_decoded": {
+    "op": "value",
+    "path": "rules.crs.state",
+    "portal": "off"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

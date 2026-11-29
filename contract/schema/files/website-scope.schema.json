@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.schild.invalid/v0/website-scope.schema.json",
+  "title": "Website scope decisions (draft, D110, MVP-34)",
+  "description": "Input of the website-scope vectors (website-scope.md), one decision per input, named by op. scope: the scope of a key of schild.yaml, read from x-scope in config/schild.schema.json (section 2). value: which value holds for one website (section 3). set: whether a call at runtime may set or clear a website value (section 3). decide: which list lets a client through or stops it before the WAF (sections 5 and 6). Pure functions; nothing here is sent anywhere.",
+  "type": "object",
+  "required": ["op"],
+  "oneOf": [
+    {
+      "title": "scope",
+      "description": "Result {scope, kind}. kind: object (holds further keys), value (one value, the first set layer holds), union (a list that adds to the list of the gateway: the three disabled_rules), items (a list whose items name their website themselves: allowlist, behaviour.rate_limits). A path that schild.yaml does not have is a schema error.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "path"],
+      "properties": {
+        "op": { "const": "scope" },
+        "path": { "$ref": "#/$defs/path" }
+      }
+    },
+    {
+      "title": "value",
+      "description": "Result {from, inherited, locked} and value when a layer is set. A layer is set when its key is present. First match for kind value: website_runtime, website_file, gateway_runtime, gateway_file, default; from names the layer, or none. For kind union the value is the sorted list of every item of every set layer and from is union. locked true: the value set for the website at runtime does not hold. inherited: no layer of the website holds. A path that is not of scope website and of kind value or union is a schema error; so is a layer of a union that is not a list of texts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "path"],
+      "properties": {
+        "op": { "const": "value" },
+        "path": { "$ref": "#/$defs/path" },
+        "locked": { "type": "boolean" },
+        "website_runtime": { "$ref": "#/$defs/set" },
+        "website_file": { "$ref": "#/$defs/set" },
+        "gateway_runtime": { "$ref": "#/$defs/set" },
+        "gateway_file": { "$ref": "#/$defs/set" },
+        "default": { "$ref": "#/$defs/set" }
+      }
+    },
+    {
+      "title": "set",
+      "description": "A call at runtime that sets a website value, or with clear takes it away. Result {status} and, when refused, code: 422 unknown_setting (schild.yaml has no such key), 422 not_website_setting (scope gateway, or not of kind value or union), 409 locked (the path or a path above it is in locked, and the call sets). A call that takes a value away is never refused by a lock.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "path", "locked"],
+      "properties": {
+        "op": { "const": "set" },
+        "path": { "$ref": "#/$defs/path" },
+        "clear": { "type": "boolean" },
+        "locked": { "description": "websites_locked of schild.yaml.", "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/path" } }
+      }
+    },
+    {
+      "title": "decide",
+      "description": "One request. website: its host resolves to a website; without one only the lists of the operator match, and the four inputs of a website have to be false. Result {action, by, waf, counted, own_networks, allowlisted}. action pass or block with by, the first list that matched in the order of section 6; action none with by empty when no list matched. waf skip only for an own IP of the operator with level bypass_waf. counted false: scenarios and rate limits do not count the request (it passed by an own IP). own_networks: the client passes own_networks of access protection and maintenance. allowlisted: gateway, website or empty.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "website", "operator_ip", "manual_block", "website_ip", "website_manual_block", "gateway_block", "website_block"],
+      "properties": {
+        "op": { "const": "decide" },
+        "website": { "type": "boolean" },
+        "operator_ip": { "description": "Level of the matching own IP of the operator, or none.", "enum": ["none", "no_block", "bypass_waf"] },
+        "manual_block": { "type": "boolean" },
+        "website_ip": { "type": "boolean" },
+        "website_manual_block": { "type": "boolean" },
+        "gateway_block": { "description": "A running automatic block of scope gateway.", "type": "boolean" },
+        "website_block": { "description": "A running automatic block of this website.", "type": "boolean" }
+      },
+      "if": { "properties": { "website": { "const": false } } },
+      "then": {
+        "properties": {
+          "website_ip": { "const": false },
+          "website_manual_block": { "const": false },
+          "website_block": { "const": false }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "path": { "description": "Keys of schild.yaml joined by a dot, e.g. rules.crs.state.", "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[a-z0-9_-]{1,64}(\\.[a-z0-9_-]{1,64}){0,7}$" },
+    "set": { "description": "Any value but null.", "not": { "type": "null" } }
+  }
+}

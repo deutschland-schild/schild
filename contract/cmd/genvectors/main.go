@@ -174,6 +174,8 @@ func main() {
 	genSiteConfigAudit(g)
 	// D108: the hints of the audit log mark only the server.
 	genWebsiteStatusAudit(g)
+	// Draft (D110, MVP-34): the website scope, appended last.
+	genWebsiteScope(g)
 	g.summary()
 }
 

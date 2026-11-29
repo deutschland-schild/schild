@@ -1,0 +1,25 @@
+{
+  "contract": "website-scope",
+  "description": "A lock does not touch the value of the website in the file.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":\"block\",\"locked\":true,\"op\":\"value\",\"path\":\"rules.crs.state\",\"website_file\":\"detect\",\"website_runtime\":\"off\"}",
+  "input_decoded": {
+    "default": "block",
+    "locked": true,
+    "op": "value",
+    "path": "rules.crs.state",
+    "website_file": "detect",
+    "website_runtime": "off"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": "detect",
+      "from": "website_file",
+      "inherited": false,
+      "locked": true
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "The section itself has the scope of the gateway; single keys in it differ.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"rules\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "rules"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "gateway",
+      "kind": "object"
+    }
+  }
+}

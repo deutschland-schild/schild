@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "A website value is set.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"locked\":[],\"op\":\"set\",\"path\":\"rules.crs.state\"}",
+  "input_decoded": {
+    "locked": [],
+    "op": "set",
+    "path": "rules.crs.state"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "status": 200
+    }
+  }
+}

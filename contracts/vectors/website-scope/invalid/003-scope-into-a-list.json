@@ -1,0 +1,16 @@
+{
+  "contract": "website-scope",
+  "description": "The keys of an item of a list have no path.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"allowlist.label\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "allowlist.label"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

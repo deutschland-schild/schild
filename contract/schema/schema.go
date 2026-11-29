@@ -79,6 +79,8 @@ const (
 	// Draft (MVP-36): the audit log.
 	Audit      = "audit"
 	AuditEntry = "audit-entry"
+	// Draft (D110, MVP-34): the website scope.
+	WebsiteScope = "website-scope"
 )
 
 var (

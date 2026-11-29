@@ -1,0 +1,25 @@
+{
+  "contract": "website-scope",
+  "description": "Then the value of the website in the file.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":\"block\",\"gateway_file\":\"off\",\"gateway_runtime\":\"block\",\"op\":\"value\",\"path\":\"rules.crs.state\",\"website_file\":\"detect\"}",
+  "input_decoded": {
+    "default": "block",
+    "gateway_file": "off",
+    "gateway_runtime": "block",
+    "op": "value",
+    "path": "rules.crs.state",
+    "website_file": "detect"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": "detect",
+      "from": "website_file",
+      "inherited": false,
+      "locked": false
+    }
+  }
+}

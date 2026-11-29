@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "And everything below them.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"behaviour.distributed.detectors.route_wave.mode\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "behaviour.distributed.detectors.route_wave.mode"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "gateway",
+      "kind": "value"
+    }
+  }
+}

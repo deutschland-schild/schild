@@ -1,0 +1,36 @@
+{
+  "contract": "website-scope",
+  "description": "Rules off add up: what the gateway leaves out is out on the website too.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"default\":[],\"gateway_file\":[\"941100\"],\"op\":\"value\",\"path\":\"rules.crs.disabled_rules\",\"website_file\":[\"920350\",\"942100\"],\"website_runtime\":[\"942100\"]}",
+  "input_decoded": {
+    "default": [],
+    "gateway_file": [
+      "941100"
+    ],
+    "op": "value",
+    "path": "rules.crs.disabled_rules",
+    "website_file": [
+      "920350",
+      "942100"
+    ],
+    "website_runtime": [
+      "942100"
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "value": [
+        "920350",
+        "941100",
+        "942100"
+      ],
+      "from": "union",
+      "inherited": false,
+      "locked": false
+    }
+  }
+}

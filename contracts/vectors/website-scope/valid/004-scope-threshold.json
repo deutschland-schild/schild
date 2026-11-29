@@ -1,0 +1,19 @@
+{
+  "contract": "website-scope",
+  "description": "The blocking threshold of the CRS.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"scope\",\"path\":\"rules.crs.inbound_anomaly_threshold\"}",
+  "input_decoded": {
+    "op": "scope",
+    "path": "rules.crs.inbound_anomaly_threshold"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "scope": "website",
+      "kind": "value"
+    }
+  }
+}
