@@ -1296,7 +1296,9 @@ func TestFreigebenOfAShortenedIncidentFindsTheHeldAndTheRunningBlock(t *testing.
 	const ip1, x1, y1 = "203.0.113.81", "SHRT-AAB3", "SHRT-AAB4"
 	a.block(ip1, x1, 15*time.Minute)
 	b.block(ip1, y1, 15*time.Minute)
-	c.h.WaitFor("web-3 holds the three blocks and runs none", func() bool { return holds(t, c, contract.ClassIncidentBlocks, x1, y1, z) && c.blocked(ip1) == "" })
+	c.h.WaitFor("web-3 holds the three blocks and runs none", func() bool {
+		return holds(t, c, contract.ClassIncidentBlocks, x1, y1, z) && c.h.App.Dashboard.BlockHeld(x1) && c.h.App.Dashboard.BlockHeld(y1) && c.blocked(ip1) == ""
+	})
 	c.agedIncident(t, x1, short, "dashboard")
 	c.unblock(t, x1, short)
 	for _, g := range []*groupNode{a, b} {
@@ -1309,7 +1311,7 @@ func TestFreigebenOfAShortenedIncidentFindsTheHeldAndTheRunningBlock(t *testing.
 	a.block(ip2, x2, 15*time.Minute)
 	b.block(ip2, y2, 15*time.Minute)
 	a.h.WaitFor("web-1 holds the twin of web-2 and runs its own block", func() bool {
-		return slices.Contains(recordIDs(t, a, contract.ClassIncidentBlocks), y2) && a.blocked(ip2) == x2
+		return slices.Contains(recordIDs(t, a, contract.ClassIncidentBlocks), y2) && a.h.App.Dashboard.BlockHeld(y2) && a.blocked(ip2) == x2
 	})
 	a.agedIncident(t, x2, short, "dashboard")
 	a.unblock(t, x2, short)
