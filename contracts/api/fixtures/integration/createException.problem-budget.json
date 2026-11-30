@@ -1,0 +1,7 @@
+{
+  "type": "https://schild.invalid/problems/write_budget",
+  "title": "Too Many Requests",
+  "status": 429,
+  "code": "write_budget",
+  "detail": "Too many changes within an hour, of this website or of all portals of this gateway."
+}

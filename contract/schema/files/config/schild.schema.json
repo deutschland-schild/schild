@@ -316,6 +316,32 @@
         "max_agent_blocks": { "description": "v0.5 (D42): blocks set by agents that may run at once on this gateway, over all tokens; above it 429 block_cap.", "type": "integer", "minimum": 1, "maximum": 4096, "default": 2000 }
       }
     },
+    "integration_api": {
+      "x-scope": "gateway",
+      "description": "MVP-35, D107 (api/integration.openapi.yaml): the API for the portal of a hoster or an agency, on its own listener. The backend of the portal opens a short session for one website with its portal key and reads that website's traffic and events with it, and sets its rule exceptions; customers never sign in to schild. Off by default. Portal keys are created, listed and revoked only on the host (`schild portal add --website ID --allow traffic:read --expires 365d --label NAME`), stored hashed, never in this file. No route of the dashboard or the agent API is served on this listener, and no token of one is accepted on another.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "listen": { "description": "IP:port. Loopback, or a private (RFC 1918, IPv6 ULA), shared (100.64.0.0/10, RFC 6598: overlay networks such as Tailscale) or link-local address; never every interface and never a public address. Anything but loopback needs tls. Different from listen.dashboard, listen.metrics, agent_api.listen and cluster.listen (semantic checks, code config).", "type": "string", "pattern": "^([0-9]{1,3}(\\.[0-9]{1,3}){3}|\\[[0-9A-Fa-f:]+\\]):[0-9]{1,5}$", "default": "127.0.0.1:8790" },
+        "allowed_hosts": { "description": "Host names the portal may call the listener by (Host header), besides its address and, on loopback, localhost. A call for another host is refused (DNS rebinding guard).", "type": "array", "maxItems": 8, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 253, "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$" } },
+        "tls": {
+          "description": "Certificate of the listener, required when listen is not on loopback (semantic check, code config). TLS 1.3 only. The files are read at the start; a new certificate needs a restart. schild orders no certificate for this listener.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cert_file": { "$ref": "#/$defs/path" },
+            "key_file": { "$ref": "#/$defs/path" }
+          }
+        },
+        "requests_per_minute": { "description": "Per portal key and per session; above it 429 with Retry-After.", "type": "integer", "minimum": 1, "maximum": 6000, "default": 600 },
+        "max_concurrent": { "description": "Calls in flight per portal key and per session; above it 429.", "type": "integer", "minimum": 1, "maximum": 64, "default": 8 },
+        "sessions_per_minute": { "description": "Sessions one portal key may open in a minute; above it 429.", "type": "integer", "minimum": 1, "maximum": 6000, "default": 600 },
+        "writes_per_hour": { "description": "Changes of one website through this API in a rolling hour; above it 429 write_budget. Every rule exception builds the rules again.", "type": "integer", "minimum": 1, "maximum": 3600, "default": 60 },
+        "gateway_writes_per_hour": { "description": "Changes of all websites through this API in a rolling hour; above it 429 write_budget.", "type": "integer", "minimum": 1, "maximum": 36000, "default": 600 },
+        "max_concurrent_total": { "description": "Calls of all portals in flight at once; above it 429. Keeps the dashboard of the operator usable under a flood of portal calls.", "type": "integer", "minimum": 1, "maximum": 256, "default": 32 }
+      }
+    },
     "monitoring": {
       "x-scope": "gateway",
       "description": "v0.4 (MVP-21, D33): traffic and server monitoring for the built-in dashboard (and the MVP-20 export). Counters of every request that reaches the schild handler plus host samples from /proc and /sys every 10 s, kept in fixed-size ring tables of <storage.path>/metrics.db with three fixed resolutions (10 s, 1 min, 10 min). Aggregates only: no IP address or value derived from one is ever written. Without this section monitoring is on with the defaults.",

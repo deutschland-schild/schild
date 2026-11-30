@@ -6,6 +6,19 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ## Unreleased
 
+### Integration API for portals
+
+- New: the integration API (MVP-35, first part). The backend of a hoster's or an agency's portal shows a customer what the gateway sees of that customer's website, and lets the customer set rule exceptions for it. schild ships the API and no frontend. Customers do not sign in to schild. The guide is [docs/gateway/04-integration-api.md](docs/gateway/04-integration-api.md).
+- The API has a listener of its own, `integration_api.listen` (default `127.0.0.1:8790`), and is off until `integration_api.enabled: true`. It listens on loopback or on a private address. On a private address it needs `integration_api.tls`.
+- `schild portal add` creates a portal key on the host for named websites, or for all, with named capabilities: `traffic:read`, `events:read`, `exceptions:write`, `addresses:full`. `schild portal list`, `revoke`, `website`, `prune` and `data-from` manage keys. A key is shown once and stored as its SHA-256.
+- The portal backend opens a session for one website with the key (`POST /integration/v0/sessions`). A session lives 15 minutes by default, 60 at most, and holds the capabilities it names. It is valid on every gateway of a cluster. It ends with its time, when the portal ends it, and at once when its key is revoked or loses a capability the session holds.
+- A session reads the website, a report with numbers, a series, markers and top lists, one list, the last 30 minutes, events and one event. With `exceptions:write` it lists, sets and removes rule exceptions and reads the changes of its website from the audit log.
+- A session reads and changes its own website only. An id of another website answers like an unknown id. A client address is a network and a pseudonym that differs per website; the full address needs `addresses:full` on the key and in the session.
+- A portal sets at most 50 exceptions per website and 60 changes per hour and website. It removes only exceptions set through the API. Every change is in the audit log with the key, the session and the actor the portal named.
+- The dashboard shows an exception of a portal as "gesetzt über Portal".
+- Not in this part: own IPs, blocks, the access mode and settings per website, history beyond the monitoring rings, and exceptions suggested from an event. They need more of the website scope (MVP-34).
+- Not measured yet by an agent that did not build it.
+
 ### Settings per website
 
 - New: the state of a rule repository can be set for a single website (MVP-34). `websites.<website id>.rules.<repository>.state` in `schild.yaml` takes `off`, `detect` or `block` and holds on every host of that website. A website without a value has the value of the gateway, and the other websites are not changed.

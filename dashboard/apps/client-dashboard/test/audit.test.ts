@@ -85,8 +85,8 @@ describe('wording of the audit log', () => {
   })
 
   it('shows an action of a later build by its raw name, and a refused call as refused', () => {
-    expect(actionLabel('portal_key.add')).toBe('portal_key.add')
-    expect(entryTitle({ action: 'portal_key.add', result: 'done' })).toBe('portal_key.add')
+    expect(actionLabel('portal_key.rotate')).toBe('portal_key.rotate')
+    expect(entryTitle({ action: 'portal_key.rotate', result: 'done' })).toBe('portal_key.rotate')
     expect(entryTitle({ action: 'session.start', result: 'done' })).toBe('Angemeldet')
     expect(entryTitle({ action: 'session.start', result: 'refused' })).toBe('Anmeldung abgelehnt')
     expect(entryTitle({ action: 'allowlist.add', result: 'refused' })).toBe('Abgelehnt: Eigene IP eingetragen')
@@ -547,14 +547,14 @@ describe('Einstellungen > Protokoll', () => {
 
   it('shows an entry of a later build by its raw names instead of failing', async () => {
     const e = entry({
-      action: 'portal_key.add', operation: 'integration:createPortalKey', class: 'credential',
+      action: 'portal_key.rotate', operation: 'integration:rotatePortalKey', class: 'credential',
       actor: { kind: 'integration', id: 'pk_0123456789ab', label: 'Kundenportal', session: 'bbbb1111', on_behalf_of: 'kunde@example.org' },
-      subject: { kind: 'portal_key', id: 'pk_0123456789ab' },
+      subject: { kind: 'key_rotation', id: 'pk_0123456789ab' },
     })
     entries().unshift(e)
     await openEntry(e)
-    expect(byTestId('audit-title')!.textContent).toContain('portal_key.add')
-    expect(byTestId('audit-subject')!.textContent).toContain('portal_key')
+    expect(byTestId('audit-title')!.textContent).toContain('portal_key.rotate')
+    expect(byTestId('audit-subject')!.textContent).toContain('key_rotation')
     expect(byTestId('audit-way')!.textContent).toContain('Portal')
     expect(byTestId('audit-actor')!.textContent).toContain('kunde@example.org')
     expect(byTestId('audit-object-link')).toBeNull()

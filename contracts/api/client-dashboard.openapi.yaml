@@ -2438,7 +2438,7 @@ components:
         repository: { type: string, enum: [crs, crowdsec] }
         rules: { type: array, items: { $ref: "#/components/schemas/RuleId" } }
         reason: { type: string, maxLength: 300, x-untrusted: true }
-        set_by: { type: string, enum: [agent, dashboard], description: "D84. dashboard: the operator set it, token_id and token_label are empty." }
+        set_by: { type: string, enum: [agent, dashboard, integration], description: "D84. dashboard: the operator set it, token_id and token_label are empty. integration (MVP-35): a portal set it through the integration API, token_id and token_label name the portal key." }
         token_id: { type: string, maxLength: 64 }
         token_label: { type: string, maxLength: 64 }
         created: { $ref: "#/components/schemas/Timestamp" }

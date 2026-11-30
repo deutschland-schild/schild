@@ -723,6 +723,7 @@ Für Alarme im Alltag sind besonders diese Metriken nützlich:
 | `schild check install`, `uninstall` | den täglichen Server-Check als systemd-Units einrichten oder wieder entfernen (siehe [Server-Check einrichten](#server-check-einrichten)) |
 | `schild firewall run`, `status`, `off` | Sperren von Schild in der Firewall halten, ansehen oder alle wieder herausnehmen (siehe [Sperren in der Firewall](#sperren-in-der-firewall)) |
 | `schild token add`, `list`, `revoke`, `log` | Tokens der [Agent-API](#agent-api-einrichten) anlegen, auflisten, widerrufen, Protokoll ansehen |
+| `schild portal add`, `list`, `revoke`, `website`, `prune`, `data-from` | Portal-Schlüssel der [Integration-API](04-integration-api.md) anlegen, auflisten, widerrufen, Rechte einer Website setzen, alte Schlüssel entfernen, Daten einer Website ab einem Zeitpunkt liefern |
 | `schild audit`, `schild audit check` | das [Protokoll](#protokoll-wer-was-geändert-hat) der Änderungen ansehen und auf Lücken prüfen |
 | `schild dashboard setup-code` | den Einmal-Code für die erste Anmeldung noch einmal anzeigen, solange kein Passwort gesetzt ist |
 | `schild dashboard reset-password` | Dashboard-Zugang zurücksetzen, neuer Einmal-Code |

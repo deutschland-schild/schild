@@ -706,10 +706,11 @@
       "type": "array"
      },
      "set_by": {
-      "description": "dashboard: set in the dashboard, token_id and token_label are empty.",
+      "description": "dashboard: set in the dashboard, token_id and token_label are empty. integration: set through the integration API (MVP-35), token_id and token_label name the portal key.",
       "enum": [
        "agent",
-       "dashboard"
+       "dashboard",
+       "integration"
       ],
       "type": "string"
      },

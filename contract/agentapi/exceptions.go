@@ -86,6 +86,9 @@ func ValidRuleList(ids []string) bool {
 const (
 	SetByAgent     = "agent"
 	SetByDashboard = "dashboard"
+	// SetByIntegration: set through the integration API (MVP-35). TokenID
+	// is the id of the portal key, TokenLabel its label.
+	SetByIntegration = "integration"
 )
 
 // RuleException is one running exception.
@@ -98,7 +101,7 @@ type RuleException struct {
 	Repository string   `json:"repository"`
 	Rules      []string `json:"rules"`
 	Reason     string   `json:"reason"`
-	SetBy      string   `json:"set_by"` // agent | dashboard
+	SetBy      string   `json:"set_by"` // agent | dashboard | integration
 	TokenID    string   `json:"token_id"`
 	TokenLabel string   `json:"token_label"`
 	Created    string   `json:"created"`

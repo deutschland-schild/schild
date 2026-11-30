@@ -1,0 +1,21 @@
+{
+  "websites": [
+    {
+      "id": "shop.example",
+      "label": "shop.example",
+      "capabilities": [
+        "events:read",
+        "exceptions:write",
+        "traffic:read"
+      ]
+    },
+    {
+      "id": "musterverein.example",
+      "label": "Musterverein",
+      "capabilities": [
+        "traffic:read"
+      ]
+    }
+  ],
+  "truncated": false
+}

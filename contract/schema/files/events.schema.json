@@ -665,9 +665,9 @@
         "incident": { "$ref": "#/$defs/incident" },
         "target_kind": { "description": "D88: address when the operator typed the address in the dashboard.", "type": "string", "enum": ["event", "incident", "pseudonym", "address"] },
         "evidence_event_id": { "$ref": "common.schema.json#/$defs/uuid" },
-        "token_id": { "type": "string", "pattern": "^tok_[0-9a-f]{12}$" },
+        "token_id": { "description": "The agent token, or with actor integration the portal key (pk_).", "type": "string", "pattern": "^(tok|pk)_[0-9a-f]{12}$" },
         "token_label": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "reason": { "description": "Text of the agent or the operator, sanitised.", "type": "string", "minLength": 1, "maxLength": 300 }
+        "reason": { "description": "Text of the agent, the operator or a portal, sanitised.", "type": "string", "minLength": 1, "maxLength": 300 }
       }
     },
     "blockLifted": {
@@ -684,7 +684,7 @@
       }
     },
     "ruleExceptionChange": {
-      "description": "v0.5 (D54), v0.6 (D73): a rule exception for rules of repository crs or crowdsec was set or removed. D84: also from the dashboard (actor dashboard, no token, the reason may be empty); without actor it was an agent. Local only.",
+      "description": "v0.5 (D54), v0.6 (D73): a rule exception for rules of repository crs or crowdsec was set or removed. D84: also from the dashboard (actor dashboard, no token, the reason may be empty); without actor it was an agent. MVP-35: actor integration, token_id and token_label name the portal key. Local only.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "website", "path", "target", "repository", "rules", "reason"],
@@ -692,16 +692,16 @@
       "then": { "properties": { "token_id": false, "token_label": false } },
       "else": { "required": ["token_id", "token_label"], "properties": { "reason": { "minLength": 1 } } },
       "properties": {
-        "actor": { "type": "string", "enum": ["dashboard", "agent"] },
+        "actor": { "type": "string", "enum": ["dashboard", "agent", "integration"] },
         "id": { "type": "integer", "minimum": 1900000, "maximum": 1999999 },
         "website": { "type": "string", "minLength": 1, "maxLength": 253 },
         "path": { "type": "string", "pattern": "^/", "maxLength": 256 },
         "target": { "type": "string", "maxLength": 180 },
         "repository": { "type": "string", "enum": ["crs", "crowdsec"] },
         "rules": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/ruleRef" } },
-        "token_id": { "type": "string", "pattern": "^tok_[0-9a-f]{12}$" },
+        "token_id": { "description": "The agent token, or with actor integration the portal key (pk_).", "type": "string", "pattern": "^(tok|pk)_[0-9a-f]{12}$" },
         "token_label": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "reason": { "description": "Text of the agent or the operator, sanitised.", "type": "string", "maxLength": 300 }
+        "reason": { "description": "Text of the agent, the operator or a portal, sanitised.", "type": "string", "maxLength": 300 }
       }
     },
     "accessProtectionSet": {

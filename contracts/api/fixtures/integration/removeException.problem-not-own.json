@@ -1,0 +1,7 @@
+{
+  "type": "https://schild.invalid/problems/not_own",
+  "title": "Conflict",
+  "status": 409,
+  "code": "not_own",
+  "detail": "The operator set this exception. This API removes only what was set through it."
+}

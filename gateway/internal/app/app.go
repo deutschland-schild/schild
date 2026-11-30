@@ -52,6 +52,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/hosts"
 	"github.com/deutschland-schild/schild/gateway/internal/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
@@ -148,7 +149,11 @@ type App struct {
 	// AgentAPI is the agent API (MVP-21). It is always built; whether its
 	// listener is open is the switch (D103, agentSwitch).
 	AgentAPI *agentapi.Server
-	agent    agentSwitch
+	// IntegrationAPI is the API for portal backends (MVP-35); its listener
+	// starts only with integration_api.enabled.
+	IntegrationAPI *integrationapi.Server
+	integration    integrationListener
+	agent          agentSwitch
 	// blockOps feeds the writer of kept behaviour blocks (D29 amendment).
 	blockOps chan blockOp
 	// Sites are the websites of this gateway (v0.5, D36).
@@ -595,6 +600,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	a.auditConfigApplied(ctx, cfg)
 	a.setConfigHash(a.Repos.LocalText())
 	a.AgentAPI = a.newAgentAPI()
+	a.IntegrationAPI = a.newIntegrationAPI()
 	// D87: what `schild firewall run` said in its last call.
 	a.Dashboard.FirewallState = a.AgentAPI.Firewall.State
 	a.loadAgentSwitch(ctx)
@@ -846,6 +852,7 @@ func (a *App) Run(ctx context.Context) error {
 		}
 		a.startAgentListener(&servers)
 		a.startAgentAPI(inner)
+		a.startIntegrationAPI()
 		// A start that is refused here (another gate bound, a Caddyfile
 		// schild does not accept, a port in use) ends like a run: loops
 		// stopped, events flushed, stores closed. Returning at once left
@@ -886,6 +893,7 @@ func (a *App) Run(ctx context.Context) error {
 		_ = s.Shutdown(sctx)
 	}
 	a.stopAgentAPI()
+	a.stopIntegrationAPI()
 	a.Events.Flush(sctx)
 	a.flushSummaries(sctx)
 	cancel()

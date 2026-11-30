@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
@@ -357,7 +359,7 @@ func TestConventions(t *testing.T) {
 				if def, _ := resp["default"].(map[string]any); def["$ref"] != "#/components/responses/Problem" {
 					t.Errorf("%s: no default RFC 9457 problem response", where)
 				}
-				if method != "get" && id != "setupPassword" && id != "login" && agentapi.WriteOperations[id] == "" && id != agentapi.OpTestRequest && !params["CSRF"] {
+				if method != "get" && id != "setupPassword" && id != "login" && agentapi.WriteOperations[id] == "" && id != agentapi.OpTestRequest && name != IntegrationDoc && !params["CSRF"] {
 					t.Errorf("%s: state change without X-CSRF-Token", where)
 				}
 				for _, code := range []string{"200", "201", "202"} {
@@ -656,6 +658,45 @@ func TestAgentBundle(t *testing.T) {
 	}
 }
 
+// TestIntegrationBundle: the integration API document the gateway serves is
+// the bundle of integration.openapi.yaml as it is now. The document stands
+// on its own: it takes no schema of the dashboard or the agent API.
+func TestIntegrationBundle(t *testing.T) {
+	b, err := Bundle(filepath.Join("..", "..", "contracts", "api"), IntegrationDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(b, integration.OpenAPI) {
+		t.Fatal("contract/integration/openapi.json is stale: make contracts-sync")
+	}
+	raw, _ := os.ReadFile(filepath.Join("..", "..", "contracts", "api", IntegrationDoc))
+	if bytes.Contains(raw, []byte(".openapi.yaml#")) {
+		t.Error("integration.openapi.yaml refers to another API document")
+	}
+	if len(b) > integration.MaxBytes/2 {
+		t.Errorf("bundle %d bytes", len(b))
+	}
+	d := load(t, IntegrationDoc)
+	enum, _ := pointer(d, "/components/schemas/Capability/enum")
+	var caps []string
+	for _, c := range asSlice(enum) {
+		caps = append(caps, c.(string))
+	}
+	if !slices.Equal(caps, integration.Capabilities) {
+		t.Errorf("Capability enum %v, integration.Capabilities %v", caps, integration.Capabilities)
+	}
+	// Outside text is marked and capped.
+	walk(d["components"], func(k string, v any) {
+		m, ok := v.(map[string]any)
+		if !ok || m["x-untrusted"] != true {
+			return
+		}
+		if _, capped := m["maxLength"]; !capped {
+			t.Errorf("%s: x-untrusted without maxLength", k)
+		}
+	})
+}
+
 // TestAuditActions: every writing operation of the dashboard and the agent
 // API writes an audit entry or stands in not_audited with its reason
 // (contracts/audit.md), and the catalogue names no operation that is gone.
@@ -673,7 +714,8 @@ func TestAuditActions(t *testing.T) {
 	for _, o := range audit.Actions.Undocumented {
 		known[o.Operation] = true
 	}
-	for way, name := range map[string]string{"dashboard": "client-dashboard.openapi.yaml", "agent": "gateway-agent.openapi.yaml"} {
+	known["integration:any"] = true
+	for way, name := range map[string]string{"dashboard": "client-dashboard.openapi.yaml", "agent": "gateway-agent.openapi.yaml", "integration": IntegrationDoc} {
 		paths, _ := load(t, name)["paths"].(map[string]any)
 		routes := map[string]bool{}
 		for p, item := range paths {
@@ -700,7 +742,7 @@ func TestAuditActions(t *testing.T) {
 		}
 	}
 	for o := range listed {
-		if (strings.HasPrefix(o, "dashboard:") || strings.HasPrefix(o, "agent:")) && !known[o] {
+		if (strings.HasPrefix(o, "dashboard:") || strings.HasPrefix(o, "agent:") || strings.HasPrefix(o, "integration:")) && !known[o] {
 			t.Errorf("%s: no such operation", o)
 		}
 	}

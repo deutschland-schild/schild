@@ -1,0 +1,785 @@
+openapi: 3.1.0
+info:
+  title: Schild gateway integration API
+  version: 0.1.0
+  description: |
+    The API of one Schild gateway, or of a group of gateways, for the backend of a portal: a hoster or an
+    agency shows its customers what the gateway sees of their website and lets them set rule exceptions.
+    The portal signs its customers in. The gateway has no customer login: it trusts the portal backend to
+    name the right website for the right person, and it holds every call to that one website.
+    The gateway serves this document at GET /integration/v0/openapi.json.
+
+    ## Access
+
+    The API has its own listener (schild.yaml `integration_api.listen`, default 127.0.0.1:8790), off until
+    `integration_api.enabled: true`. It listens on loopback or on a private address; on a private address
+    it needs `integration_api.tls`. It is never reachable through the public web ports.
+
+    The operator creates a portal key on the gateway host. It is shown once:
+    `schild portal add --website shop.example --allow traffic:read --allow events:read --label portal`.
+    Keep the key in the secret store of the portal backend. It never goes into a browser.
+
+    ## Two steps
+
+    1. With the portal key: openSession for one website, the capabilities this page needs, and `actor`,
+       the portal's own id of the person it acts for (an opaque id; no name, no mail address).
+    2. With the session token: every other operation. The session is bound to that one website. No
+       operation takes a website id, so a session cannot ask for another website.
+
+    Send both as `Authorization: Bearer ...`. A token in the URL or in a cookie is never read. A session
+    lives 900 seconds by default (60 to 3600) and is valid on every gateway of a group. It ends with its
+    time, with endSession, and at once when its portal key is revoked or loses a capability the session
+    holds. Open a new session when a call answers 401.
+
+    ## Capabilities
+
+    | Capability | Allows |
+    | --- | --- |
+    | `traffic:read` | getReport, getBreakdown, getRealtime |
+    | `events:read` | listEvents, getEvent |
+    | `exceptions:write` | listExceptions, createException, removeException, listChanges |
+    | `addresses:full` | a session may ask for `addresses: full` |
+
+    Each one is named, on the key and in the session; none is implied. A session that asks for more than
+    its key allows for the website is refused with 403 `capability_required`. Nothing is cut silently.
+    getSession and getWebsite need no capability.
+
+    ## Isolation
+
+    A session reads and changes its own website only. An id of another website's event or exception
+    answers exactly like an id nobody knows: 404 `not_found`. Numbers, lists and markers are counted from
+    the requests of this website only. The answers name no server, no node and no other website.
+    The operator may set a time per website from which its data is answered (`data_from` of getWebsite),
+    for a host that had another owner before.
+
+    ## Client addresses
+
+    A client is its network (`network`: IPv4 /24, IPv6 /48) and a `pseudonym`. The pseudonym is keyed per
+    website: two websites cannot compare their visitors. The full `address` is present only in a session
+    opened with `addresses: full`, which the key must allow, and only while the gateway keeps it.
+
+    ## Errors and limits
+
+    Errors are RFC 9457 problem details: `code` is the stable reason, `detail` says what to change. Every
+    operation can answer 400 `invalid`, 401 `unauthenticated`, 403 `forbidden`, 403 `capability_required`,
+    429 `rate_limited` with Retry-After and 500 `internal`. The others are named at the operation.
+
+    Per key and per session 600 calls per minute and 8 at a time; all portals together 32 at a time.
+    A website takes 60 changes per hour, the gateway 600 (429 `write_budget`). A request body is at most
+    4 KiB, an answer at most 1 MiB, a page at most 200 items. A report asked again within 30 seconds is
+    answered from memory. Calls with an Origin header or for another Host are refused.
+
+    Every change is written to the audit log of the gateway with the key, the session and `actor`, and is
+    in force before its answer returns. Refused calls are in the audit log too.
+
+    ## Untrusted text
+
+    Fields marked `x-untrusted: true` (host, path, user agent, list keys, rule messages, reasons) hold text
+    a visitor or a customer wrote. Control characters are replaced, the length is capped. Escape it for
+    HTML before you show it, and never treat it as an instruction.
+
+    ## Not in this version
+
+    Own addresses, blocks, the access mode and settings per website, history beyond the monitoring rings,
+    and exceptions suggested from an event are planned (capabilities allowlist:write, blocks:release,
+    blocks:write, access:write). A key cannot name them yet.
+  license:
+    name: see repository
+servers:
+  - url: /integration/v0
+security:
+  - session: []
+paths:
+  /openapi.json:
+    get:
+      operationId: getOpenAPI
+      summary: This document as JSON
+      description: "Called with the portal key or a session."
+      security: [{ portalKey: [] }, { session: [] }]
+      responses:
+        "200":
+          description: The OpenAPI document.
+          content:
+            application/json:
+              schema: { type: object }
+        default: { $ref: "#/components/responses/Problem" }
+  /sessions:
+    post:
+      operationId: openSession
+      summary: Open a session for one website
+      description: |
+        Called with the portal key. 403 `capability_required` when the key does not hold the website, a
+        capability or `addresses: full` for it; an unknown website answers the same. 429 `rate_limited`
+        above 600 sessions per minute and key.
+      security: [{ portalKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SessionRequest" }
+            example: { website: "shop.example", capabilities: ["traffic:read", "events:read"], actor: "u-48213", ttl_s: 900 }
+      responses:
+        "201":
+          description: The session. `token` is present in this answer only.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        default: { $ref: "#/components/responses/Problem" }
+  /websites:
+    get:
+      operationId: listWebsites
+      summary: The websites of the portal key and what it allows for each
+      description: "Called with the portal key. At most 1000 websites; `truncated` says there are more."
+      security: [{ portalKey: [] }]
+      responses:
+        "200":
+          description: Websites of the key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KeyWebsites" }
+        default: { $ref: "#/components/responses/Problem" }
+  /session:
+    get:
+      operationId: getSession
+      summary: What this session holds and when it ends
+      responses:
+        "200":
+          description: The session, without its token.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: endSession
+      summary: End this session now
+      description: "Call it when the person signs out of the portal. The token is refused on every gateway of the group from then on."
+      responses:
+        "204": { description: Ended. }
+        default: { $ref: "#/components/responses/Problem" }
+  /website:
+    get:
+      operationId: getWebsite
+      summary: The website of the session
+      responses:
+        "200":
+          description: Label, hosts, protection and status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Website" }
+        default: { $ref: "#/components/responses/Problem" }
+  /report:
+    get:
+      operationId: getReport
+      summary: Numbers of the website for a range
+      description: |
+        Needs `traffic:read`. Numbers of the range and of the period before it, the main series, markers
+        (incidents, waves of distributed requests) and top lists. The filters act on the numbers and the
+        series; the lists are of the whole website (`filtered: false`) and are read in steps of 10 minutes. 409 `monitoring_off` when the
+        gateway keeps no numbers, 409 `filter_unavailable` when a filter needs the single requests of the
+        last 48 hours and the range is longer.
+      parameters:
+        - $ref: "#/components/parameters/Range"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Filter"
+        - name: compare
+          in: query
+          description: "previous: also the numbers of the period of equal length before the range."
+          schema: { type: string, enum: [previous, none], default: previous }
+      responses:
+        "200":
+          description: The report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        default: { $ref: "#/components/responses/Problem" }
+  /breakdown:
+    get:
+      operationId: getBreakdown
+      summary: One top list of the website
+      description: |
+        Needs `traffic:read`. Up to 100 entries of one dimension. The client address is no dimension.
+        Without a filter the list is read in steps of 10 minutes, so the newest requests appear when their
+        step is over. With a filter, and for user_agent, it is read from the single requests of the last
+        48 hours and is current (409 `filter_unavailable` for a longer range).
+      parameters:
+        - name: by
+          in: query
+          required: true
+          schema: { $ref: "#/components/schemas/Dimension" }
+        - name: top
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - $ref: "#/components/parameters/Range"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Filter"
+      responses:
+        "200":
+          description: The list.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Breakdown" }
+        default: { $ref: "#/components/responses/Problem" }
+  /realtime:
+    get:
+      operationId: getRealtime
+      summary: The last 30 minutes, one point per minute
+      description: "Needs `traffic:read`. Visitors count people without recognised bots; requests count everything."
+      responses:
+        "200":
+          description: The last 30 minutes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Realtime" }
+        default: { $ref: "#/components/responses/Problem" }
+  /events:
+    get:
+      operationId: listEvents
+      summary: Events of the website, newest first
+      description: |
+        Needs `events:read`. Requests the rules looked at, blocks and their ends, behaviour and rate limit
+        events. `to` - `from` is at most 24 hours; default the last 24 hours. Search an incident number of
+        the block page with `incident`.
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: kind
+          in: query
+          schema: { $ref: "#/components/schemas/EventKind" }
+        - name: outcome
+          in: query
+          schema: { $ref: "#/components/schemas/Outcome" }
+        - name: incident
+          in: query
+          schema: { $ref: "#/components/schemas/Incident" }
+      responses:
+        "200":
+          description: A page of events.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /events/{event}:
+    get:
+      operationId: getEvent
+      summary: One event with the rules that matched
+      description: "Needs `events:read`. 404 `not_found` for an id of another website and for an unknown id alike."
+      parameters:
+        - name: event
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" }
+      responses:
+        "200":
+          description: The event; `matches` is present here only.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        default: { $ref: "#/components/responses/Problem" }
+  /exceptions:
+    get:
+      operationId: listExceptions
+      summary: The rule exceptions of the website
+      description: "Needs `exceptions:write`. Also the ones the operator set; those are not removable here and carry no reason."
+      responses:
+        "200":
+          description: Exceptions of the website.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExceptionList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createException
+      summary: Set a rule exception
+      description: |
+        Needs `exceptions:write`. Rules of the Core Rule Set no longer look at one named value on one path
+        of this website. The exception holds for the hosts of the website only. Take path and rule ids
+        from an event (getEvent, `matches` with `exception: yes`). The same exception asked twice answers
+        the one that stands. 400 `not_supported` for another repository than crs, 400 `unknown_rule`,
+        409 `exception_cap` (50 per website through this API, 256 per gateway), 409
+        `website_without_hosts`, 409 `exception_refused` (the rules did not build; nothing changed),
+        429 `write_budget`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExceptionRequest" }
+            example: { path: "/checkout", target: "ARGS:note", rules: ["942100"], reason: "Order notes hold free text" }
+      responses:
+        "201":
+          description: The exception, in force.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Exception" }
+        default: { $ref: "#/components/responses/Problem" }
+  /exceptions/{id}/remove:
+    post:
+      operationId: removeException
+      summary: Remove a rule exception set through this API
+      description: |
+        Needs `exceptions:write`. 404 `not_found` for an id of another website and for an unknown id
+        alike, 409 `not_own` for an exception the operator set, 429 `write_budget`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1900000, maximum: 1999999 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RemoveRequest" }
+      responses:
+        "204": { description: Removed; the rules look at the value again. }
+        default: { $ref: "#/components/responses/Problem" }
+  /changes:
+    get:
+      operationId: listChanges
+      summary: Changes of the website's protection, newest first
+      description: |
+        Needs `exceptions:write`. What was changed for this website through this API or by the operator,
+        from the audit log of the gateway. A change of the operator says `actor.kind: operator` and no
+        more; a change through this API names `actor.on_behalf_of`, the actor of its session.
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChangePage" }
+        default: { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    portalKey:
+      type: http
+      scheme: bearer
+      description: "Portal key spk1_ + 43 base64url characters (^spk1_[A-Za-z0-9_-]{43}$), created on the gateway host with `schild portal add`."
+    session:
+      type: http
+      scheme: bearer
+      description: "Session token sst1_..., the `token` of openSession. Opaque, at most 1024 characters."
+  parameters:
+    Range:
+      name: range
+      in: query
+      description: "The last hours or days up to now, e.g. 24h, 7d, 30d; at most 90 days. Default 24h. Not together with from and to."
+      schema: { type: string, pattern: "^[1-9][0-9]{0,2}(h|d)$" }
+    From:
+      name: from
+      in: query
+      description: "Start, RFC 3339, with to."
+      schema: { $ref: "#/components/schemas/Timestamp" }
+    To:
+      name: to
+      in: query
+      description: "End, RFC 3339; cut to now."
+      schema: { $ref: "#/components/schemas/Timestamp" }
+    Cursor:
+      name: cursor
+      in: query
+      description: "The next_cursor of the page before."
+      schema: { type: string, maxLength: 128 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Filter:
+      name: filter
+      in: query
+      style: form
+      explode: true
+      description: "Up to 2 filters `<dimension>:<value>`, e.g. country:DE or path:/checkout. Two filters and user_agent are answered from the single requests of the last 48 hours only."
+      schema:
+        type: array
+        maxItems: 2
+        items: { type: string, maxLength: 530, pattern: "^[a-z_]{2,16}:.+$" }
+  responses:
+    Problem:
+      description: "RFC 9457 problem details: `code` is the stable reason, `detail` says what to change."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{0,63}$"
+          description: "invalid, unauthenticated, forbidden, capability_required, not_found, rate_limited, write_budget, internal, monitoring_off, filter_unavailable, not_supported, unknown_rule, exception_cap, exception_refused, website_without_hosts, not_own."
+    Timestamp:
+      description: "UTC, RFC 3339, e.g. 2026-11-30T12:00:00Z."
+      type: string
+      pattern: "^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    WebsiteId:
+      description: "Id of a website of the gateway: its first host name, or the name the operator gave it."
+      type: string
+      minLength: 1
+      maxLength: 253
+    Capability:
+      type: string
+      enum: ["traffic:read", "events:read", "exceptions:write", "addresses:full"]
+    Actor:
+      description: "The portal's own id of the person it acts for. Opaque: no name, no mail address. It is kept in the audit log."
+      type: string
+      pattern: "^[A-Za-z0-9._-]{1,64}$"
+    Incident:
+      description: "Incident number as the block page shows it."
+      type: string
+      pattern: "^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$"
+    Outcome:
+      type: string
+      enum: [passed, blocked, would_block]
+    EventKind:
+      type: string
+      enum: [request, block, unblock, behaviour, rate_limit]
+    Dimension:
+      type: string
+      enum: [path, country, asn, net_class, ua_class, method, status_class, referrer, browser, os, device, bot_category, rule, user_agent]
+    Count:
+      description: "Number of requests."
+      type: integer
+      minimum: 0
+    UntrustedText: { type: string, maxLength: 512, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+    UntrustedHost: { type: string, maxLength: 253, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+    UntrustedPath: { type: string, maxLength: 512, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+    UntrustedUserAgent: { type: string, maxLength: 256, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+    Reason:
+      description: "Why, in the words of the portal or its customer. 1 to 300 bytes, no control characters. Kept in the audit log."
+      type: string
+      minLength: 1
+      maxLength: 300
+      pattern: "^[^\\x00-\\x1F\\x7F]*$"
+      x-untrusted: true
+    SessionRequest:
+      type: object
+      additionalProperties: false
+      required: [website, capabilities, actor]
+      properties:
+        website: { $ref: "#/components/schemas/WebsiteId" }
+        capabilities:
+          description: "What this session may do, each named once. `addresses:full` is not named here; ask for it with `addresses`."
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { $ref: "#/components/schemas/Capability" }
+        actor: { $ref: "#/components/schemas/Actor" }
+        ttl_s: { type: integer, minimum: 60, maximum: 3600, default: 900, description: "Lifetime in seconds. A session never outlives its key." }
+        addresses: { type: string, enum: [network, full], default: network, description: "full: events carry the client address. The key must allow addresses:full for the website." }
+    Session:
+      type: object
+      additionalProperties: false
+      required: [website, capabilities, actor, addresses, expires_at]
+      properties:
+        token: { type: string, maxLength: 1024, pattern: "^sst1_[A-Za-z0-9_.-]+$", description: "The session token. In the answer of openSession only." }
+        website: { $ref: "#/components/schemas/WebsiteId" }
+        capabilities:
+          type: array
+          maxItems: 4
+          items: { $ref: "#/components/schemas/Capability" }
+        actor: { $ref: "#/components/schemas/Actor" }
+        addresses: { type: string, enum: [network, full] }
+        expires_at: { $ref: "#/components/schemas/Timestamp" }
+    KeyWebsites:
+      type: object
+      additionalProperties: false
+      required: [websites, truncated]
+      properties:
+        websites:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, label, capabilities]
+            properties:
+              id: { $ref: "#/components/schemas/WebsiteId" }
+              label: { $ref: "#/components/schemas/UntrustedHost" }
+              capabilities:
+                description: "What a session of this website may ask for."
+                type: array
+                maxItems: 4
+                items: { $ref: "#/components/schemas/Capability" }
+        truncated: { type: boolean, description: "The key holds more than 1000 websites." }
+    Website:
+      type: object
+      additionalProperties: false
+      required: [id, label, hosts, hosts_total, protection, status, generated_at]
+      properties:
+        id: { $ref: "#/components/schemas/WebsiteId" }
+        label: { $ref: "#/components/schemas/UntrustedHost" }
+        hosts:
+          description: "Host names of the website, at most 100."
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/UntrustedHost" }
+        hosts_total: { type: integer, minimum: 0, description: "Number of all host names." }
+        protection: { type: string, maxLength: 32, description: "How the rules act on this website: block, detect (nothing is stopped, effects read would_block) or off." }
+        status: { type: string, enum: [ok, attention, disrupted, unknown], description: "As the operator's dashboard shows it for this website. The reasons stay with the operator." }
+        data_from: { $ref: "#/components/schemas/Timestamp", description: "Nothing before this time is answered for this website. Absent: no bound." }
+        generated_at: { $ref: "#/components/schemas/Timestamp" }
+    Kpi:
+      description: "One number of a period."
+      type: object
+      additionalProperties: false
+      required: [value, exact, partial]
+      properties:
+        value: { type: [number, "null"], description: "null: not measured, see unavailable." }
+        exact: { type: boolean, description: "true: counted from every request. false: an estimate (visitors)." }
+        partial: { type: boolean, description: "The period was not fully covered: a gap, a start of the gateway inside it." }
+        unavailable: { type: string, maxLength: 64, description: "Why value is null." }
+    KpiSet:
+      type: object
+      additionalProperties: false
+      required: [visitors, page_views, requests, stopped, would_block, latency_p95_ms, error_rate]
+      properties:
+        visitors: { $ref: "#/components/schemas/Kpi", description: "People, estimated, without recognised bots. Unit: visitors." }
+        page_views: { $ref: "#/components/schemas/Kpi", description: "Pages people loaded. Unit: page views." }
+        requests: { $ref: "#/components/schemas/Kpi", description: "Every request. Unit: requests." }
+        stopped: { $ref: "#/components/schemas/Kpi", description: "Requests the gateway stopped. Unit: requests." }
+        would_block: { $ref: "#/components/schemas/Kpi", description: "Requests a rule would have stopped while nothing is stopped (detect, learning). Unit: requests." }
+        latency_p95_ms: { $ref: "#/components/schemas/Kpi", description: "95 % of the requests were answered within this time. Unit: milliseconds." }
+        error_rate: { $ref: "#/components/schemas/Kpi", description: "Share of answers with status 5xx. 0 to 1." }
+    Series:
+      description: "One value per step from `from`; null where nothing was measured. Unit: requests per step."
+      type: object
+      additionalProperties: false
+      required: [from, step_s, requests, stopped, would_block]
+      properties:
+        from: { $ref: "#/components/schemas/Timestamp" }
+        step_s: { type: integer, minimum: 1, description: "Seconds per point." }
+        requests: { type: array, maxItems: 1000, items: { type: [number, "null"] } }
+        stopped: { type: array, maxItems: 1000, items: { type: [number, "null"] } }
+        would_block: { type: array, maxItems: 1000, items: { type: [number, "null"] } }
+        partial: { type: array, maxItems: 1000, items: { type: boolean }, description: "Points whose step was not fully covered." }
+    Marker:
+      description: "Something that happened on this website in the range."
+      type: object
+      additionalProperties: false
+      required: [t, kind]
+      properties:
+        t: { $ref: "#/components/schemas/Timestamp" }
+        until: { $ref: "#/components/schemas/Timestamp", description: "End, for several incidents gathered in one marker." }
+        kind: { type: string, enum: [incident, wave_detected, wave_ended], description: "incident: a client was blocked. wave: many clients sent similar requests at once." }
+        count: { type: integer, minimum: 2, description: "Incidents in this marker. Absent: one." }
+        incident: { $ref: "#/components/schemas/Incident", description: "The incident, the newest of several. Search it with listEvents." }
+    Counts:
+      type: object
+      additionalProperties: false
+      required: [requests, stopped, would_block]
+      properties:
+        requests: { $ref: "#/components/schemas/Count" }
+        stopped: { $ref: "#/components/schemas/Count" }
+        would_block: { $ref: "#/components/schemas/Count" }
+    List:
+      description: "A top list of one dimension."
+      type: object
+      additionalProperties: false
+      required: [by, exact, partial, items, other, total, filtered]
+      properties:
+        by: { $ref: "#/components/schemas/Dimension" }
+        exact: { type: boolean, description: "false: the counts are estimates bounded by `error`." }
+        partial: { type: boolean }
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, requests, stopped, would_block, error]
+            properties:
+              key: { $ref: "#/components/schemas/UntrustedText", description: "The value: a path, a country code, a rule id, a user agent." }
+              requests: { $ref: "#/components/schemas/Count" }
+              stopped: { $ref: "#/components/schemas/Count" }
+              would_block: { $ref: "#/components/schemas/Count" }
+              error: { $ref: "#/components/schemas/Count", description: "The true number lies between requests - error and requests." }
+        other: { $ref: "#/components/schemas/Counts", description: "What the list does not name." }
+        total: { $ref: "#/components/schemas/Counts" }
+        filtered: { type: boolean, description: "The filters of the call act on this list. false in a report." }
+        unavailable: { type: string, enum: [needs_requests_of_48h, busy, range], description: "Why the list is empty: the dimension is kept for 48 hours only, another query is running, or the range cannot be answered." }
+    Report:
+      type: object
+      additionalProperties: false
+      required: [website, generated_at, from, to, data_from_cut, filters, current, previous, series, markers, lists]
+      properties:
+        website: { $ref: "#/components/schemas/WebsiteId" }
+        generated_at: { $ref: "#/components/schemas/Timestamp" }
+        from: { $ref: "#/components/schemas/Timestamp" }
+        to: { $ref: "#/components/schemas/Timestamp" }
+        data_from_cut: { type: boolean, description: "The range began before data_from of the website and was cut to it." }
+        previous_from: { $ref: "#/components/schemas/Timestamp" }
+        previous_to: { $ref: "#/components/schemas/Timestamp" }
+        filters: { type: array, maxItems: 2, items: { $ref: "#/components/schemas/UntrustedText" } }
+        current: { $ref: "#/components/schemas/KpiSet" }
+        previous:
+          description: "null with compare=none, and when the period before lies before data_from."
+          oneOf:
+            - { $ref: "#/components/schemas/KpiSet" }
+            - { type: "null" }
+        series: { $ref: "#/components/schemas/Series" }
+        markers: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/Marker" } }
+        lists: { type: array, maxItems: 16, items: { $ref: "#/components/schemas/List" } }
+    Breakdown:
+      type: object
+      additionalProperties: false
+      required: [website, generated_at, from, to, data_from_cut, list]
+      properties:
+        website: { $ref: "#/components/schemas/WebsiteId" }
+        generated_at: { $ref: "#/components/schemas/Timestamp" }
+        from: { $ref: "#/components/schemas/Timestamp" }
+        to: { $ref: "#/components/schemas/Timestamp" }
+        data_from_cut: { type: boolean }
+        list: { $ref: "#/components/schemas/List" }
+    Realtime:
+      type: object
+      additionalProperties: false
+      required: [website, generated_at, visitors_5m, requests_5m, stopped_5m, would_block_5m, points]
+      properties:
+        website: { $ref: "#/components/schemas/WebsiteId" }
+        generated_at: { $ref: "#/components/schemas/Timestamp" }
+        visitors_5m: { type: [integer, "null"], minimum: 0, description: "People in the last 5 minutes, estimated. null: not measured." }
+        requests_5m: { $ref: "#/components/schemas/Count" }
+        stopped_5m: { $ref: "#/components/schemas/Count" }
+        would_block_5m: { $ref: "#/components/schemas/Count" }
+        points:
+          description: "One point per minute, oldest first."
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            additionalProperties: false
+            required: [t, requests, stopped, would_block, visitors, partial]
+            properties:
+              t: { $ref: "#/components/schemas/Timestamp" }
+              requests: { $ref: "#/components/schemas/Count" }
+              stopped: { $ref: "#/components/schemas/Count" }
+              would_block: { $ref: "#/components/schemas/Count" }
+              visitors: { type: [integer, "null"], minimum: 0 }
+              partial: { type: boolean, description: "The minute is not over or was not fully measured." }
+    Client:
+      description: "The client of an event. Empty once the gateway no longer keeps the address."
+      type: object
+      additionalProperties: false
+      properties:
+        network: { type: string, maxLength: 64, description: "IPv4 /24 or IPv6 /48, e.g. 203.0.113.0/24." }
+        pseudonym: { type: string, pattern: "^p1-[0-9a-f]{16}$", description: "Stable for one client on this website. Differs between websites." }
+        address: { type: string, maxLength: 45, description: "The client address. Only in a session with addresses full." }
+        country: { type: string, pattern: "^[A-Z]{2}$", description: "ISO 3166-1 alpha-2, from the address." }
+        asn: { type: integer, minimum: 0, maximum: 4294967295, description: "Number of the network operator." }
+        as_org: { $ref: "#/components/schemas/UntrustedText" }
+        net_class: { type: string, enum: [residential, mobile, cgnat, hosting, business, education, government, tor, vpn, proxy, unknown] }
+    Match:
+      description: "A rule that matched the request."
+      type: object
+      additionalProperties: false
+      required: [id, repository, exception]
+      properties:
+        id: { type: string, pattern: "^[1-9][0-9]{0,8}$" }
+        repository: { type: string, enum: [crs, crowdsec, local] }
+        message: { $ref: "#/components/schemas/UntrustedText", description: "What the rule looks for. Absent for a rule of the operator." }
+        severity: { type: string, maxLength: 16 }
+        exception: { type: string, enum: ["yes", local_rule, not_crs], description: "yes: createException takes this rule. local_rule: a rule of the operator. not_crs: no detection rule of the Core Rule Set." }
+    Event:
+      type: object
+      additionalProperties: false
+      required: [id, time, kind, client, rules]
+      properties:
+        id: { type: string, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" }
+        time: { $ref: "#/components/schemas/Timestamp" }
+        kind: { $ref: "#/components/schemas/EventKind" }
+        outcome: { $ref: "#/components/schemas/Outcome" }
+        would_block_reason: { type: string, enum: [gateway_observe, site_observe, learning, scenario_observe, source_detect, settling, allowlist, shared_address], description: "Why a request that matched was passed." }
+        client: { $ref: "#/components/schemas/Client" }
+        method: { type: string, maxLength: 16 }
+        host: { $ref: "#/components/schemas/UntrustedHost" }
+        path: { $ref: "#/components/schemas/UntrustedPath" }
+        user_agent: { $ref: "#/components/schemas/UntrustedUserAgent" }
+        status: { type: integer, minimum: 100, maximum: 599, description: "HTTP status of the answer." }
+        score: { type: integer, minimum: 0, description: "Anomaly score of the Core Rule Set; a request is stopped from the threshold of the gateway on." }
+        rules: { type: array, maxItems: 128, items: { type: string, maxLength: 32 }, description: "Ids of the rules that matched." }
+        incident: { $ref: "#/components/schemas/Incident" }
+        summary: { $ref: "#/components/schemas/UntrustedText", description: "One line on a block, behaviour or rate limit event." }
+        matches: { type: array, maxItems: 128, items: { $ref: "#/components/schemas/Match" }, description: "getEvent only." }
+    EventPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, scan_capped]
+      properties:
+        items: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/Event" } }
+        next_cursor: { type: [string, "null"], maxLength: 128 }
+        scan_capped: { type: boolean, description: "The gateway read as many rows as one call may and found fewer items than asked for. Continue with next_cursor." }
+    ExceptionRequest:
+      type: object
+      additionalProperties: false
+      required: [path, target, rules, reason]
+      properties:
+        path: { type: string, pattern: "^/[A-Za-z0-9._~/{}-]{0,255}$", description: "The path the exception holds for, e.g. /checkout. {} stands for one changing part: /orders/{}/note." }
+        target: { type: string, pattern: "^(ARGS|REQUEST_COOKIES|REQUEST_HEADERS):[A-Za-z0-9_.*\\[\\]-]{1,160}$", description: "One named value: a parameter (ARGS:note), a cookie or a header. * stands for one part of a name between dots. A whole collection is no target." }
+        repository: { type: string, enum: [crs], default: crs }
+        rules: { type: array, minItems: 1, maxItems: 16, items: { type: string, pattern: "^9[0-9]{5}$" }, description: "Ids of detection rules of the Core Rule Set, each once." }
+        reason: { $ref: "#/components/schemas/Reason" }
+    RemoveRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { $ref: "#/components/schemas/Reason" }
+    Exception:
+      type: object
+      additionalProperties: false
+      required: [id, path, target, repository, rules, reason, set_by, removable, created]
+      properties:
+        id: { type: integer, minimum: 1900000, maximum: 1999999 }
+        path: { type: string, maxLength: 256 }
+        target: { type: string, maxLength: 200 }
+        repository: { type: string, enum: [crs, crowdsec] }
+        rules: { type: array, maxItems: 16, items: { type: string, maxLength: 9 } }
+        reason: { type: string, maxLength: 300, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true, description: "As given with createException. Empty for an exception of the operator." }
+        set_by: { type: string, enum: [portal, operator] }
+        removable: { type: boolean, description: "removeException takes it." }
+        created: { $ref: "#/components/schemas/Timestamp" }
+    ExceptionList:
+      type: object
+      additionalProperties: false
+      required: [items, max]
+      properties:
+        items: { type: array, maxItems: 256, items: { $ref: "#/components/schemas/Exception" } }
+        max: { type: integer, minimum: 1, description: "Exceptions this website may hold through this API." }
+    Change:
+      description: "A change as the audit log of the gateway keeps it, in the view of the website (contracts/audit.md)."
+      type: object
+      required: [id, time, action, website, actor]
+      properties:
+        id: { type: string, maxLength: 64 }
+        time: { $ref: "#/components/schemas/Timestamp" }
+        action: { type: string, maxLength: 64, description: "E.g. rule_exception.set, rule_exception.remove." }
+        subject: { type: object, description: "What was changed: kind and id." }
+        website: { $ref: "#/components/schemas/WebsiteId" }
+        actor:
+          type: object
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [portal, operator] }
+            on_behalf_of: { $ref: "#/components/schemas/Actor" }
+        reason: { type: string, maxLength: 300, x-untrusted: true }
+        cause: { type: object, description: "The event or incident of this website that led to the change." }
+        change: { type: object, description: "The fields before and after." }
+    ChangePage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/Change" } }
+        next_cursor: { type: [string, "null"], maxLength: 128 }

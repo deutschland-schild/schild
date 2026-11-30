@@ -36,24 +36,26 @@ type Site struct {
 	// Mode is not a setting any more (D89): ParseSite sets it to observe for
 	// the test profile, in which nothing blocks, and to autoblock otherwise.
 	// LegacyMode keeps what schild.yaml said, for the warning at the start.
-	Mode        string      `json:"mode"`
-	LegacyMode  string      `json:"-"`
-	NodeName    string      `json:"node_name"`
-	Listen      SiteListen  `json:"listen"`
-	Upstream    Upstream    `json:"upstream"`
-	Ingress     Ingress     `json:"ingress"`
-	WAF         WAF         `json:"waf"`
-	Geo         Geo         `json:"geo"`
-	Storage     Storage     `json:"storage"`
-	Retention   Retention   `json:"retention"`
-	Dashboard   Dashboard   `json:"dashboard"`
-	Allowlist   []Allow     `json:"allowlist"`
-	HostCheck   *HostCheck  `json:"host_check,omitempty"` // v0.3 (MVP-11)
-	Behaviour   Behaviour   `json:"behaviour"`            // v0.4 (MVP-17)
-	Monitoring  Monitoring  `json:"monitoring"`           // v0.4 (MVP-21)
-	AgentAPI    AgentAPI    `json:"agent_api"`            // v0.4 (MVP-21)
-	Bots        Bots        `json:"bots"`                 // v0.5 (MVP-22)
-	WaitingPage WaitingPage `json:"waiting_page"`         // v0.5 (D37, MVP-23 step 1)
+	Mode       string     `json:"mode"`
+	LegacyMode string     `json:"-"`
+	NodeName   string     `json:"node_name"`
+	Listen     SiteListen `json:"listen"`
+	Upstream   Upstream   `json:"upstream"`
+	Ingress    Ingress    `json:"ingress"`
+	WAF        WAF        `json:"waf"`
+	Geo        Geo        `json:"geo"`
+	Storage    Storage    `json:"storage"`
+	Retention  Retention  `json:"retention"`
+	Dashboard  Dashboard  `json:"dashboard"`
+	Allowlist  []Allow    `json:"allowlist"`
+	HostCheck  *HostCheck `json:"host_check,omitempty"` // v0.3 (MVP-11)
+	Behaviour  Behaviour  `json:"behaviour"`            // v0.4 (MVP-17)
+	Monitoring Monitoring `json:"monitoring"`           // v0.4 (MVP-21)
+	AgentAPI   AgentAPI   `json:"agent_api"`            // v0.4 (MVP-21)
+	// IntegrationAPI (MVP-35, D107): the API for portals, off by default.
+	IntegrationAPI IntegrationAPI `json:"integration_api"`
+	Bots           Bots           `json:"bots"`         // v0.5 (MVP-22)
+	WaitingPage    WaitingPage    `json:"waiting_page"` // v0.5 (D37, MVP-23 step 1)
 	// Websites (D110, MVP-34): settings of single websites by website id.
 	Websites map[string]Website `json:"websites,omitempty"`
 	Rules    Rules              `json:"rules"`   // v0.6 (D73)
@@ -465,6 +467,7 @@ func (s *Site) defaults() {
 	s.Behaviour.defaults()
 	s.Monitoring.defaults()
 	s.AgentAPI.defaults()
+	s.IntegrationAPI.defaults()
 	if s.WaitingPage.Enabled == nil {
 		s.WaitingPage.Enabled = boolp(true) // D37: default on (decided by the initiator 2026-10-29)
 	}
@@ -629,6 +632,9 @@ func (s *Site) check() error {
 		return err
 	}
 	if err := s.checkAgentAPI(); err != nil {
+		return err
+	}
+	if err := s.checkIntegrationAPI(); err != nil {
 		return err
 	}
 	if err := s.Cluster.check(); err != nil {

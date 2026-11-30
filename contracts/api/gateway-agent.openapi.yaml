@@ -1234,7 +1234,7 @@ components:
         repository: { type: string, enum: [crs, crowdsec] }
         rules: { type: array, items: { $ref: "client-dashboard.openapi.yaml#/components/schemas/RuleId" } }
         reason: { type: string, maxLength: 300, x-untrusted: true }
-        set_by: { type: string, enum: [agent, dashboard], description: "dashboard: set in the dashboard, token_id and token_label are empty." }
+        set_by: { type: string, enum: [agent, dashboard, integration], description: "dashboard: set in the dashboard, token_id and token_label are empty. integration: set through the integration API (MVP-35), token_id and token_label name the portal key." }
         token_id: { type: string, maxLength: 64 }
         token_label: { type: string, maxLength: 64 }
         created: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Timestamp" }

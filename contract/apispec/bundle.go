@@ -17,6 +17,9 @@ import (
 // AgentDoc is the agent API document the gateway serves (D61).
 const AgentDoc = "gateway-agent.openapi.yaml"
 
+// IntegrationDoc is the integration API document the gateway serves (MVP-35).
+const IntegrationDoc = "integration.openapi.yaml"
+
 // Bundle turns the API document name in dir (contracts/api) into one
 // self-contained JSON document: every $ref into another file
 // (client-dashboard.openapi.yaml, ../common.schema.json) is copied into

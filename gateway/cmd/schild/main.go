@@ -12,6 +12,7 @@
 //	schild allow    --mine [-ttl 7d]   (address of the current SSH session)
 //	schild allow    list | rm <id>
 //	schild token    add|list|revoke|log   (agent API tokens, MVP-21)
+//	schild portal   add|list|revoke|website|prune   (portal keys of the integration API, MVP-35)
 //	schild status   [-config ...]
 //	schild dashboard setup-code | reset-password [-config ...] [-data DIR]   (host only, MVP-09 addendum)
 //	schild rules    sync local|crowdsec | reset crowdsec [-config ...] [-data DIR]   (host only)
@@ -111,6 +112,11 @@ Usage:
   schild token    add [--scope SCOPE] [--expires 90d] [--label TEXT] | list | revoke ID | log [ID]
                                                  agent API tokens (agent_api in schild.yaml); shown once, stored hashed;
                                                  SCOPE: `+contractapi.ScopeList()+`; write scopes need --label
+  schild portal   add (--website ID ... | --all-websites) --allow CAPABILITY ... --label TEXT [--expires 365d]
+                  | list | revoke ID | website ID --website ID (--allow CAPABILITY ... | --default) | prune
+                                                 portal keys of the integration API (integration_api in schild.yaml):
+                                                 the backend of a hoster's portal opens sessions for single websites;
+                                                 shown once, stored hashed
   schild status   [-config FILE]                 show profile, backend, allowlist and health; says when settings
                                                  saved in the dashboard no longer fit schild.yaml
   schild dashboard setup-code [-config FILE] [-data DIR]
@@ -197,6 +203,8 @@ func main() {
 		err = cmdAllow(os.Args[2:])
 	case "token":
 		err = cmdToken(os.Args[2:])
+	case "portal":
+		err = cmdPortal(os.Args[2:])
 	case "status":
 		err = cmdStatus(os.Args[2:])
 	case "dashboard":

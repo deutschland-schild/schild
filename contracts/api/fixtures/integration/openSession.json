@@ -1,0 +1,11 @@
+{
+  "token": "sst1_eyJrIjoicGtfMDEyMzQ1Njc4OWFiIn0.TEST-ONLY-not-a-valid-signature",
+  "website": "shop.example",
+  "capabilities": [
+    "events:read",
+    "traffic:read"
+  ],
+  "actor": "u-48213",
+  "addresses": "network",
+  "expires_at": "2026-11-30T12:15:00Z"
+}

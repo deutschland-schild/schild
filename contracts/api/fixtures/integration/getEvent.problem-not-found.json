@@ -1,0 +1,7 @@
+{
+  "type": "https://schild.invalid/problems/not_found",
+  "title": "Not Found",
+  "status": 404,
+  "code": "not_found",
+  "detail": "No such event of this website."
+}

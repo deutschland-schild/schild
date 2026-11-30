@@ -1,0 +1,7 @@
+{
+  "type": "https://schild.invalid/problems/capability_required",
+  "title": "Forbidden",
+  "status": 403,
+  "code": "capability_required",
+  "detail": "The portal key does not allow this website or one of these capabilities for it. Nothing is cut silently: ask for what the key allows (listWebsites)."
+}
