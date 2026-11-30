@@ -101,7 +101,7 @@ describe('wave explanations', () => {
 
 const BASE = 'http://dashboard.schild.test/api/v0'
 const mock = mockServer()
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   document.body.innerHTML = ''

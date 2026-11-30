@@ -25,7 +25,7 @@ import { agentApiView } from '../src/mock/agentapi'
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, waitFor } from './helpers'
 
 const mock = mockServer()
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   mock.reset()

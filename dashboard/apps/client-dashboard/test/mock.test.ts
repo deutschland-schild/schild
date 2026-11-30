@@ -5,7 +5,7 @@ import { mockServer } from './helpers'
 
 const BASE = 'http://dashboard.schild.test/api/v0'
 const mock = mockServer()
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => mock.server.close())
 const csrf = () => mock.state.session.csrf_token!
 

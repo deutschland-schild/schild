@@ -11,7 +11,7 @@ import { bodyText, byTestId, cleanup, click, mockServer, mountApp, waitFor } fro
 
 /** D36 fix round 1: findings of the independent measurement (results/MVP-21-D36-messung-2026-10-29.md). */
 const mock = mockServer()
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   document.body.innerHTML = ''

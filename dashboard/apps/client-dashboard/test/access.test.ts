@@ -4,7 +4,7 @@ import { accessTitle, ACCESS_COPY, isAccessAddress, isAccessPath, lines, MAINTEN
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, type, waitFor } from './helpers'
 
 const mock = mockServer()
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   mock.reset()

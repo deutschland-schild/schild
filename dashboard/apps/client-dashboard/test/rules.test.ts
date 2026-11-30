@@ -9,7 +9,7 @@ import { repositoryEffect, ruleEffect } from '../src/mock/rules'
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, settle, type, waitFor } from './helpers'
 
 const mock = mockServer()
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   document.body.innerHTML = ''

@@ -28,7 +28,7 @@ import { bodyText, byTestId, cleanup, click, mockServer, mountApp, waitFor } fro
 const mock = mockServer()
 const requests: string[] = []
 beforeAll(() => {
-  mock.server.listen({ onUnhandledRequest: 'error' })
+  mock.server.listen({ onUnhandledFrame: 'error' })
   mock.server.events.on('request:start', ({ request }) => {
     if (new URL(request.url).pathname.endsWith('/audit')) requests.push(request.url)
   })

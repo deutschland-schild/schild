@@ -34,7 +34,7 @@ export async function startMock(prefix: string): Promise<void> {
     latency: Number(params.get('latency') ?? 150),
     liveIntervalMs: Number(params.get('live') ?? 2500),
   }))
-  await worker.start({ serviceWorker: { url: './mockServiceWorker.js' }, onUnhandledRequest: 'bypass', quiet: true })
+  await worker.start({ serviceWorker: { url: './mockServiceWorker.js' }, onUnhandledFrame: 'bypass', quiet: true })
   ;(window as unknown as { __schildMock: unknown }).__schildMock = state
   console.info(`[schild] Mock-Modus aktiv, Szenario „${scenario}“`)
 }

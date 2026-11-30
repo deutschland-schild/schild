@@ -17,7 +17,7 @@ import { bodyText, byTestId, cleanup, mockServer, mountApp, settle, waitFor, cli
 const mock = mockServer()
 const answers: { path: string, resolution: string | null, status: number }[] = []
 beforeAll(() => {
-  mock.server.listen({ onUnhandledRequest: 'error' })
+  mock.server.listen({ onUnhandledFrame: 'error' })
   mock.server.events.on('response:mocked', ({ request, response }) => {
     const u = new URL(request.url)
     answers.push({ path: u.pathname, resolution: u.searchParams.get('resolution'), status: response.status })

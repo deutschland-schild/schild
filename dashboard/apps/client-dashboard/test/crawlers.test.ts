@@ -21,7 +21,7 @@ import { OUTCOME_FILTER_LABELS, REQUEST_OUTCOMES } from '../src/lib/requests'
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, waitFor } from './helpers'
 
 const mock = mockServer()
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   mock.reset()
