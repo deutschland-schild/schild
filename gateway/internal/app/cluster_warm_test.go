@@ -45,6 +45,7 @@ func TestRestartedNodeHoldsTheCountsOfTheGroupWhenItIsReady(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.start(t)
+	b.h.App.SetFirstSyncWait(60 * time.Second)
 	b.h.WaitFor("web-2 is in service again", func() bool { return b.h.App.InService() })
 	if !b.h.App.WarmDone() || b.h.App.WarmFailed() {
 		t.Fatalf("web-2 is ready, handover done %v, failed %v", b.h.App.WarmDone(), b.h.App.WarmFailed())
@@ -209,6 +210,7 @@ func TestWarmStartAbortedPageDoesNotDoubleCount(t *testing.T) {
 	})
 
 	b.start(t)
+	b.h.App.SetFirstSyncWait(60 * time.Second)
 	b.h.WaitFor("web-2 is in service again", func() bool { return b.h.App.InService() })
 	if !abortedOnce.Load() {
 		t.Fatal("test handler did not abort page 2")

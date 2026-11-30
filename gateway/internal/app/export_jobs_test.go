@@ -23,7 +23,6 @@ func SetJobsClock(now func() time.Time, look time.Duration) (undo func()) {
 // SetHumanCheckKeysLook changes how often the age of the browser check's
 // keys is looked at, and returns how to undo it.
 func SetHumanCheckKeysLook(d time.Duration) (undo func()) {
-	old := humanCheckKeysLook
-	humanCheckKeysLook = d
-	return func() { humanCheckKeysLook = old }
+	old := humanCheckKeysLookNS.Swap(int64(d))
+	return func() { humanCheckKeysLookNS.Store(old) }
 }

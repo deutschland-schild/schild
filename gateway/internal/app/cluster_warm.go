@@ -47,16 +47,20 @@ const (
 	warmMaxBytes = 64 << 20
 )
 
-// warmWait is how long the node waits for a member to ask before it calls
-// the handover done with nobody to ask (a var for tests).
-var warmWait = 5 * time.Second
+// warmWaitNS is how long the node waits for a member to ask before it calls
+// the handover done with nobody to ask.
+var warmWaitNS atomic.Int64
 
 // warmRetryNS is how long a node waits between later passes when the initial
 // handover failed (cluster_counts_not_taken). Tests may shorten it.
 var warmRetryNS atomic.Int64
 
-func init() { warmRetryNS.Store(int64(30 * time.Second)) }
+func init() {
+	warmWaitNS.Store(int64(5 * time.Second))
+	warmRetryNS.Store(int64(30 * time.Second))
+}
 
+func warmWait() time.Duration  { return time.Duration(warmWaitNS.Load()) }
 func warmRetry() time.Duration { return time.Duration(warmRetryNS.Load()) }
 
 type warmQuestion struct {
@@ -111,7 +115,7 @@ func (a *App) warmStart(ctx context.Context) {
 	// nobody has nobody to ask: readiness has its own rule for it.
 	waited := time.Duration(0)
 	for !node.Synced() || len(node.Reachable()) == 0 {
-		if node.Removed() || node.Alone() || (node.Synced() && waited >= warmWait) {
+		if node.Removed() || node.Alone() || (node.Synced() && waited >= warmWait()) {
 			a.warmDone.Store(true)
 			return
 		}
