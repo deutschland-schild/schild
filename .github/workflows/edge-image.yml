@@ -1,0 +1,185 @@
+name: Edge image
+
+# Builds and pushes a pre-release multi-arch test image of `main` to GHCR:
+#   - ghcr.io/deutschland-schild/schild:main
+#   - ghcr.io/deutschland-schild/schild:sha-<7-char-sha>
+# Never creates a GitHub release, never touches `latest` or version tags, and
+# cleans up old `sha-*` tags (keeping the newest 5) plus unreferenced untagged
+# manifests older than 14 days without ever touching any release manifest or
+# its platform child digests.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "gateway/**"
+      - "contract/**"
+      - "contracts/**"
+      - "dashboard/**"
+      - "go.work"
+      - "go.work.sum"
+      - ".github/workflows/edge-image.yml"
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: edge-image
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/deutschland-schild/schild
+  # Pinned by digest, matching release.yml.
+  BUILDKIT_IMAGE: moby/buildkit:v0.34.2@sha256:c5f8862f52499773af85bc07695b2379ef08e8002352b0df2c4864c91d78dabe
+
+jobs:
+  build:
+    name: build (${{ matrix.arch }})
+    if: github.repository == 'deutschland-schild/schild'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      ARCH: ${{ matrix.arch }}
+      BUILDX_BUILDER: edge
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Version string
+        id: meta
+        run: |
+          short="${GITHUB_SHA::7}"
+          {
+            echo "short=${short}"
+            echo "version=0.0.0-main.${short}"
+            echo "epoch=$(git log -1 --format=%ct)"
+          } >> "$GITHUB_OUTPUT"
+      - name: Builder
+        run: docker buildx create --name "$BUILDX_BUILDER" --driver docker-container --driver-opt "image=${BUILDKIT_IMAGE}" --bootstrap
+      - name: Build image (release build, dashboard, DB-IP data)
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
+        run: |
+          docker buildx build -f gateway/Dockerfile --platform "linux/${ARCH}" \
+            --build-arg TAGS=release --build-arg GEO=dbip --build-arg "VERSION=${VERSION}" \
+            --provenance=false --sbom=false \
+            --load -t schild:candidate .
+      - name: Smoke test before pushing
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: EXPECT_VERSION="$VERSION" gateway/deploy/release/smoke.sh schild:candidate
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+        run: docker login ghcr.io -u "$GH_ACTOR" --password-stdin <<<"$GH_TOKEN"
+      - name: Push image by digest
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
+        run: |
+          docker buildx build -f gateway/Dockerfile --platform "linux/${ARCH}" \
+            --build-arg TAGS=release --build-arg GEO=dbip --build-arg "VERSION=${VERSION}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.created=$(date -u -d "@${SOURCE_DATE_EPOCH}" +%Y-%m-%dT%H:%M:%SZ)" \
+            --provenance=false --sbom=false \
+            --output "type=image,name=${IMAGE},push-by-digest=true,name-canonical=true,push=true" \
+            --metadata-file "$RUNNER_TEMP/metadata.json" .
+          digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/metadata.json")
+          mkdir -p "$RUNNER_TEMP/digests"
+          echo "$digest" > "$RUNNER_TEMP/digests/${ARCH}"
+          echo "linux/${ARCH}: ${IMAGE}@${digest}"
+      - name: Log out
+        if: always()
+        run: docker logout ghcr.io
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: publish and clean up
+    if: github.repository == 'deutschland-schild/schild'
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+        run: docker login ghcr.io -u "$GH_ACTOR" --password-stdin <<<"$GH_TOKEN"
+      - name: Create multi-arch manifest (:main and :sha-<short>)
+        run: |
+          short="${GITHUB_SHA::7}"
+          amd64=$(cat "$RUNNER_TEMP/digests/amd64")
+          arm64=$(cat "$RUNNER_TEMP/digests/arm64")
+          docker buildx imagetools create \
+            -t "${IMAGE}:main" \
+            -t "${IMAGE}:sha-${short}" \
+            "${IMAGE}@${amd64}" "${IMAGE}@${arm64}"
+          docker buildx imagetools inspect "${IMAGE}:main"
+      - name: Clean up old sha-* previews and unreferenced untagged manifests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Fetch all package versions (newest first).
+          versions=$(gh api --paginate "orgs/deutschland-schild/packages/container/schild/versions?per_page=100" \
+            | jq -s 'add | sort_by(.created_at) | reverse')
+
+          # 1. Delete sha-* only versions beyond the newest 5. Never touch release tags or :main.
+          sha_ids=$(echo "$versions" | jq -r '
+            [ .[] | select((.metadata.container.tags | length) > 0 and (.metadata.container.tags | all(test("^sha-[0-9a-f]{7}$")))) ]
+            | .[5:] | .[].id
+          ')
+          for id in $sha_ids; do
+            echo "Deleting old sha-* version id=${id}"
+            gh api --method DELETE "orgs/deutschland-schild/packages/container/schild/versions/${id}" || true
+          done
+
+          # 2. Re-fetch remaining versions and collect every child digest referenced by any kept tagged manifest.
+          versions=$(gh api --paginate "orgs/deutschland-schild/packages/container/schild/versions?per_page=100" \
+            | jq -s 'add | sort_by(.created_at) | reverse')
+          referenced=$(mktemp)
+          for tag in $(echo "$versions" | jq -r '.[] | .metadata.container.tags[]?' | sort -u); do
+            docker buildx imagetools inspect --raw "${IMAGE}:${tag}" 2>/dev/null \
+              | jq -r '.manifests[]?.digest // empty' >> "$referenced" || true
+          done
+
+          # 3. Delete untagged manifests older than 14 days that are NOT referenced by any kept tag.
+          cutoff=$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          echo "$versions" | jq -r --arg cutoff "$cutoff" '
+            .[] | select((.metadata.container.tags | length) == 0 and .created_at < $cutoff) | "\(.id) \(.name)"
+          ' | while read -r id digest; do
+            if grep -qxF "$digest" "$referenced"; then
+              continue
+            fi
+            echo "Deleting unreferenced untagged manifest id=${id} (${digest})"
+            gh api --method DELETE "orgs/deutschland-schild/packages/container/schild/versions/${id}" || true
+          done
+          rm -f "$referenced"
+      - name: Log out
+        if: always()
+        run: docker logout ghcr.io
