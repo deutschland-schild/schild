@@ -45,7 +45,7 @@ Ohne Cluster arbeitet jedes Gateway für sich. Eine Sperre gilt dann nur auf ein
 Ein paar Dinge beschreiben einen einzelnen Server. Deshalb teilt der Cluster sie nicht:
 
 - `schild.yaml`, `rules.d` und dein Caddyfile bleiben Dateien deines Deployments. Du verteilst sie wie bisher auf jeden Server.
-- Jeder Server prüft sich im Server-Check selbst und hat eigene Befunde. Nimmst du einen Befund hin, gilt das für diesen Server.
+- Jeder Server prüft sich im Server-Check selbst, verteilt seinen neuesten Bericht aber an die anderen Gateways. Im Dashboard siehst du deshalb alle Cluster-Gateways im Umschalter als eigene Server sowie alle offenen Befunde gebündelt unter **Cluster › Server-Checks**. Nimmst du einen Befund auf einem beliebigen Dashboard hin oder öffnest ihn wieder, gilt die Entscheidung im ganzen Cluster – auch dann, wenn der betroffene Server gerade nicht erreichbar ist. Host-Agenten bleiben an dem Gateway, an dem sie angemeldet sind.
 - Das Protokoll der Agent-Aufrufe zeigt nur die Aufrufe, die dieser Server bedient hat. Dasselbe gilt für die Angabe, wann ein Token zuletzt benutzt wurde. Was ein Agent geändert hat, steht als Ereignis auf jedem Server.
 - Die Grenze für fehlgeschlagene Anmeldungen am Dashboard zählt pro Server.
 - Was `schild firewall run` über die Firewall seines Hosts meldet, kennt nur das Gateway, das es gefragt hat. Deshalb steht der Zustand der Firewall in der Liste der Sperren nur auf diesem Server.

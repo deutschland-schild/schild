@@ -21,7 +21,7 @@ import ShortcutHelp from './components/ShortcutHelp.vue'
 import WebsiteSwitcher from './components/WebsiteSwitcher.vue'
 import { useCurrentWebsite } from './composables/useCurrentWebsite'
 import { handleKeydown, useShortcuts } from './composables/useShortcuts'
-import { FEATURES } from './lib/hosts'
+import { FEATURES, openCount } from './lib/hosts'
 import { versionText } from './lib/labels'
 import { buildNav, NAV_COPY, serverEntries, websitePath } from './lib/nav'
 import { RULES_PATH } from './lib/rules'
@@ -63,14 +63,28 @@ const websitesQ = useWebsites(authed)
 const websites = computed(() => websitesQ.data.value?.websites ?? [])
 const node = computed(() => websitesQ.data.value?.node ?? '')
 const hostsQ = useHosts(authed)
-const servers = computed(() => serverEntries(node.value, websitesQ.data.value?.server, hostsQ.data.value?.items))
+const servers = computed(() => serverEntries(node.value, websitesQ.data.value?.server, hostsQ.data.value?.items, group.value))
 const { site, subpage, last } = useCurrentWebsite()
 const current = computed(() => websites.value.find(w => w.id === site.value))
-// On a server page the switcher holds that server: the gateway, or the agent of ?server= on the Server-Check.
+const isServerOrCluster = computed(() => route.path.startsWith('/cluster') || route.path.startsWith('/server'))
+// On a cluster or server page the switcher holds that cluster/server: 'cluster', peer node name, 'local', or an agent id.
 const heldServer = computed(() => {
+  if (route.path.startsWith('/cluster') || route.name === 'server-group') return group.value?.mode === 'group' ? 'cluster' : 'local'
   if (!route.path.startsWith('/server')) return ''
+  const paramNode = typeof route.params.node === 'string' ? route.params.node : ''
+  if (paramNode) {
+    const match = servers.value.find(s => s.kind === 'peer' && s.id === paramNode)
+    return match ? match.id : paramNode
+  }
   const q = route.name === 'server-check' && typeof route.query.server === 'string' ? route.query.server : ''
   return q && servers.value.some(s => s.id === q) ? q : 'local'
+})
+const heldServerEntry = computed(() => servers.value.find(s => s.id === heldServer.value))
+const clusterFindings = computed(() => {
+  if (group.value?.mode !== 'group') return 0
+  return (hostsQ.data.value?.items ?? [])
+    .filter(h => h.role === 'gateway')
+    .reduce((sum, h) => sum + openCount(h.counts), 0)
 })
 // Otherwise it holds the website in the URL. Every other page holds none: the start page, the events of all
 // websites (D68), the incidents and the settings, which hold for all websites (initiator 2026-11-15).
@@ -79,25 +93,32 @@ const nav = computed<NavGroup[]>(() => {
   const d = draft.value
   if (d?.draftNav.value)
     return d.buildDraftNav({ websites: d.withDemoSites(websites.value), servers: servers.value, site: site.value, subpage: subpage.value, serverPage: route.path.startsWith('/server') ? String(route.name) : '', path: route.path })
-  const groups = buildNav({ site: held.value, server: heldServer.value, path: route.path, group: group.value?.mode === 'group' })
+  const groups = buildNav({ site: held.value, server: heldServer.value, serverKind: heldServerEntry.value?.kind, clusterFindings: clusterFindings.value, path: route.path, group: group.value?.mode === 'group' })
   return d ? [d.draftGroup(), ...groups] : groups
 })
 /** A page of the open (or last) website, else of the top website; without any website the start page. */
 const sitePage = (sub: string) => websitePath(site.value || last.value || websites.value[0]?.id || '', sub)
 
-const SERVER_TABS: Record<string, string> = { 'server-load': 'Auslastung', 'server-check': 'Server-Check', 'server-group': 'Cluster' }
+const SERVER_TABS: Record<string, string> = { 'server-load': 'Auslastung', 'server-check': 'Server-Check', 'server-node-load': 'Auslastung', 'server-node-check': 'Server-Check' }
 const breadcrumbs = computed<BreadcrumbEntry[] | undefined>(() => {
-  // An agent's Server-Check carries its own name; the gateway its node name.
-  const agent = heldServer.value && heldServer.value !== 'local' ? servers.value.find(s => s.id === heldServer.value) : undefined
-  if (agent) return [{ label: agent.label }, { label: 'Server-Check' }]
+  if (route.path === '/cluster') return [{ label: 'Cluster' }]
+  if (route.path === '/cluster/checks') return [{ label: 'Cluster', to: '/cluster' }, { label: 'Server-Checks' }]
+  const entry = heldServerEntry.value
+  if (entry?.kind === 'agent') return [{ label: entry.label }, { label: 'Server-Check' }]
+  if (entry?.kind === 'peer') {
+    const tab = SERVER_TABS[String(route.name)]
+    return tab
+      ? [{ label: 'Cluster', to: '/cluster' }, { label: entry.label, to: entry.to }, { label: tab }]
+      : [{ label: 'Cluster', to: '/cluster' }, { label: entry.label }]
+  }
   const serverName = node.value || 'Server'
   const draftHome = draftNav.value ? draft.value!.DRAFT_HOME : null
   if (route.path === draftHome) return [{ label: node.value || 'Instanz' }, { label: 'Übersicht' }]
-  if (route.name === 'server') return [{ label: serverName }]
+  if (route.name === 'server') return group.value?.mode === 'group' ? [{ label: 'Cluster', to: '/cluster' }, { label: serverName }] : [{ label: serverName }]
   // A rule repository is a page below Regeln (D62).
   if (route.meta.repository) return [{ label: 'Regeln', to: RULES_PATH }, { label: route.meta.title ?? '' }]
   const tab = SERVER_TABS[String(route.name)]
-  if (tab) return [{ label: serverName, to: '/server' }, { label: tab }]
+  if (tab) return group.value?.mode === 'group' ? [{ label: 'Cluster', to: '/cluster' }, { label: serverName, to: '/server' }, { label: tab }] : [{ label: serverName, to: '/server' }, { label: tab }]
   if (!route.meta.website || !site.value) return undefined
   const name = websiteName(current.value, site.value)
   const crumbs: BreadcrumbEntry[] = [draftHome ? { label: node.value || 'Instanz', to: draftHome } : { label: NAV_COPY.all, to: '/' }]
@@ -221,7 +242,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <WebsiteSwitcher v-else :websites="websites" :servers="servers" :site="held" :server="heldServer" :subpage="subpage" />
       </template>
       <template v-if="group" #status>
-        <NodeFilter :status="group" />
+        <NodeFilter v-if="!isServerOrCluster" :status="group" />
         <GroupModePill :status="group" />
       </template>
       <template #sidebar-footer>

@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import type { GroupMember } from '@/api/group'
-import { Card, CardContent, cn, formatDecimal, formatMs, formatNumber, formatPercent, RelativeTime, StatusDot, StatusPill, Tag } from '@schild/ui'
+import { Button, Card, CardContent, cn, formatDecimal, formatMs, formatNumber, formatPercent, RelativeTime, StatusDot, StatusPill, Tag } from '@schild/ui'
 import { computed, useId } from 'vue'
+import { RouterLink } from 'vue-router'
 import { CLOCK_SKEW_HINT_MS, clockText, CONFIG_SELF, CONFIG_STATE, configTitle, loadTone, nodeView, shortVersion, stateText } from '@/lib/group'
+import { serverPath } from '@/lib/nav'
 
 /**
- * One gateway of the group (MVP-27) on the page "Cluster": whether it takes traffic, what it serves and how
- * loaded it is, as it told this server within the last seconds. Read only.
+ * One gateway of the group (MVP-27 / MVP-38) on the page "Cluster": whether it takes traffic, what it serves,
+ * how loaded it is and how many open Server-Check findings it has, with direct links to its server pages.
  */
-const props = defineProps<{ member: GroupMember, configVersion?: string }>()
+const props = defineProps<{ member: GroupMember, configVersion?: string, findingsCount?: number, hideLinks?: boolean }>()
 const m = computed(() => props.member)
 const view = computed(() => nodeView(m.value))
 const v = computed(() => m.value.state === 'unreachable' || m.value.state === 'no_contact' ? undefined : m.value.vitals)
 const self = computed(() => m.value.state === 'self')
+const baseNode = computed(() => self.value ? 'local' : m.value.name)
 const lastContact = computed(() => [m.value.last_out, m.value.last_in].filter(Boolean).sort().at(-1))
 const meters = computed(() => [
   { key: 'cpu', label: 'CPU', ratio: v.value?.cpu_usage },
@@ -144,7 +147,33 @@ const barClass = { success: 'bg-status-success', warning: 'bg-status-warning', d
             {{ self ? CONFIG_SELF : CONFIG_STATE[m.config ?? 'unknown'] }}
           </dd>
         </div>
+        <div v-if="findingsCount !== undefined" data-testid="group-node-findings">
+          <dt class="text-muted-foreground">
+            Server-Check
+          </dt>
+          <dd :class="findingsCount > 0 ? 'font-medium' : ''">
+            {{ findingsCount === 0 ? 'keine offenen Befunde' : findingsCount === 1 ? '1 offener Befund' : `${formatNumber(findingsCount)} offene Befunde` }}
+          </dd>
+        </div>
       </dl>
+
+      <div v-if="!hideLinks" class="flex flex-wrap gap-2 border-t pt-3">
+        <Button as-child size="sm" variant="outline">
+          <RouterLink :to="serverPath(baseNode)">
+            Überblick
+          </RouterLink>
+        </Button>
+        <Button as-child size="sm" variant="outline">
+          <RouterLink :to="serverPath(baseNode, 'load')">
+            Auslastung
+          </RouterLink>
+        </Button>
+        <Button as-child size="sm" :variant="(findingsCount ?? 0) > 0 ? 'default' : 'outline'">
+          <RouterLink :to="serverPath(baseNode, 'check')">
+            Server-Check<template v-if="findingsCount"> ({{ findingsCount }})</template>
+          </RouterLink>
+        </Button>
+      </div>
     </CardContent>
   </Card>
 </template>

@@ -122,8 +122,8 @@ func (g *Gateway) localHostname() string {
 	return LocalID
 }
 
-// Hosts returns every host: the gateway first, then agents by hostname.
-// Pending agents are no hosts yet.
+// Hosts returns every host: this gateway first, then cluster peer gateways by
+// hostname, then agents by hostname. Pending agents are no hosts yet.
 func (g *Gateway) Hosts(ctx context.Context) ([]HostSummary, error) {
 	g.scanIfStale(ctx)
 	local, err := g.summary(ctx, LocalID, g.localHostname(), "gateway", nil, nil)
@@ -131,6 +131,20 @@ func (g *Gateway) Hosts(ctx context.Context) ([]HostSummary, error) {
 		return nil, err
 	}
 	out := []HostSummary{local}
+	ps, err := g.peers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var peerSummaries []HostSummary
+	for _, p := range ps {
+		s, err := g.summary(ctx, p.NodeID, p.Hostname, "gateway", nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		peerSummaries = append(peerSummaries, s)
+	}
+	sort.SliceStable(peerSummaries, func(i, j int) bool { return peerSummaries[i].Hostname < peerSummaries[j].Hostname })
+	out = append(out, peerSummaries...)
 	as, err := g.agents(ctx)
 	if err != nil {
 		return nil, err

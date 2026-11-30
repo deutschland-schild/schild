@@ -153,6 +153,7 @@ export interface SeriesQuery {
   range: RangeKey
   site?: string
   object?: string
+  node?: string
 }
 
 /** One merged result over the whole range (several requests when it has more than 1000 steps). */
@@ -187,6 +188,7 @@ export async function fetchSeries(q: SeriesQuery, nowMs = Date.now()): Promise<M
         resolution: r.resolution,
         ...(q.site ? { site: q.site } : {}),
         ...(q.object ? { object: q.object } : {}),
+        ...(q.node ? { node: q.node } : {}),
       },
     },
   }))))

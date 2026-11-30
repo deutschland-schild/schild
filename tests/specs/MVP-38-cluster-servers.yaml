@@ -1,0 +1,66 @@
+id: MVP-38
+title: "Cluster gateways as servers in the dashboard: mesh-replicated server checks, centralized finding management, and per-node monitoring"
+ships: false
+status: ENTWURF
+image: schild
+hypotheses: [D1]
+refs: [MVP-09, MVP-11, MVP-21, MVP-27, MVP-36, DECISIONS-D100, DECISIONS-D102, DECISIONS-D105, DECISIONS-D108, DECISIONS-D111]
+depends_on: [MVP-11, MVP-21, MVP-27]
+contracts:
+  in: [client dashboard API, group of gateways, host check]
+  out: 'contracts/cluster.md (section 14a: peer host_check tell/ask and host_accepted sync), contracts/api/client-dashboard.openapi.yaml (cluster peer gateways in /hosts), contracts/DECISIONS.md (D111)'
+why: >-
+  In a cluster (MVP-27), the dashboard switcher listed only this gateway and its host agents. Other gateways appeared
+  only as rows on the Cluster page, and their server checks and findings could only be read or accepted on their own
+  dashboard. Operators need one place to monitor every node and manage server-check findings across the cluster,
+  including when a node is temporarily unreachable.
+
+decisions:
+  host_check_sync: >-
+    Pull on digest change over the mesh (like CrowdSec Hub in section 12 of contracts/cluster.md): every gateway tells
+    reachable peers the digest of its newest local host report (POST /mesh/v0/tell, kind host_check) and serves the
+    gzipped report on POST /mesh/v0/ask (kind host_check, max 512 KiB uncompressed). Idle mesh traffic is near zero,
+    every dashboard answers from its own store, and the last known report of an unreachable node stays visible.
+  load_monitoring: >-
+    Uses the already-replicated metric rings (metrics-nodes/<node>.db, 10s/1m/10m) and 5 s vitals; live host detail
+    tables (mounts, open files) stay local to each gateway.
+  finding_acceptance: >-
+    Accepted findings and reopens (tombstones) for cluster gateways replicate via the signed settings record sync
+    (thing host_accepted, key <node_id>|<finding_id>|<subject>), so accepting or reopening works from any dashboard in
+    the cluster even when the target node is unreachable, and writes an audit log entry on the acting node.
+  host_agents: >-
+    Host agents stay attached to the gateway where they are enrolled; replicating agent reports across the cluster is
+    out of scope for MVP-38.
+  navigation: >-
+    In cluster mode, the switcher lists "Cluster" (with sub-pages Übersicht and Server-Checks) above the indented
+    gateways of the cluster (self marked "dieser Server"), followed by websites. The topbar NodeFilter is shown on
+    website pages only, never on /cluster or /server/*. Single mode is unchanged.
+
+must:
+  - 'every gateway in a cluster replicates its latest local server-check report to peers on digest change; rejected or oversized (>512 KiB) or forbidden-content reports are refused'
+  - 'GET /hosts returns local, every known cluster peer gateway (id = node id, role = gateway), and local agents'
+  - 'GET /hosts/{node_id}, POST /hosts/{node_id}/findings/accept and POST /hosts/{node_id}/findings/reopen work on any gateway in the cluster and sync acceptances/reopens across all gateways, including across offline periods'
+  - 'no HTTP visitor request waits on a mesh call'
+  - 'an unreachable gateway shows its last known vitals and last known server-check report with timestamps and an offline notice'
+  - 'Cluster > Server-Checks (/cluster/checks) lists open and accepted findings across all cluster gateways with server and severity filters and direct accept/reopen'
+  - 'single mode (cluster.enabled: false) is unchanged in API, navigation, and UI'
+
+measure:                            # by an independent agent, not the builder
+  - 'three-node lab cluster: run schild check on web-2, verify web-1 and web-3 show web-2 report within 15 s'
+  - 'stop web-3, accept a finding of web-3 on web-1, verify web-3 stays visible with offline timestamp, restart web-3 and verify it applies the acceptance'
+  - 'reopen the finding on web-2, verify web-1 and web-3 clear the acceptance and recount open findings'
+  - '16-node idle cluster (or simulated mesh): average host_check sync traffic stays well below 2 KiB/s per node'
+  - 'inject a peer host_check payload with forbidden_field or >512 KiB: receiver refuses it and keeps the previous report'
+
+kill_if: >-
+  average idle host_check mesh traffic exceeds 2 KiB/s per node at 16 nodes
+  OR any visitor HTTP request waits on a mesh call
+  OR a forbidden/oversized peer report is accepted
+  OR single-mode navigation or API behaviour regresses
+
+done: "make contracts-test && make test && (cd dashboard && pnpm check)"
+
+out_of_scope:
+  - 'replicating host-agent reports across cluster gateways'
+  - 'triggering a remote schild check run on another gateway over the mesh'
+  - 'streaming live /proc mount or open-file tables from peer gateways'

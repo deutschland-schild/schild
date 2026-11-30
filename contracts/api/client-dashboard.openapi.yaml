@@ -2859,7 +2859,7 @@ components:
 
     # ---- server check and agents (contracts/host-check.md)
     HostId:
-      description: "`local` is the gateway itself; agents have their agent id."
+      description: "`local` is this gateway; other gateways of a cluster use their node id (`n-<32 hex>`); agents use their agent id."
       type: string
       pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
     AgentId:

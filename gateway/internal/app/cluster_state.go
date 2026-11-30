@@ -111,6 +111,23 @@ func (a *App) sharedThings() []sharedThing {
 		a.kvThing(accesslock.StoreKey, site, a.takeAccess),
 		a.firstOnce(a.kvThing(humancheck.StoreKey, site, a.takeHumanCheck)),
 		a.kvThing(ruleExceptionsKey, listCodec{id: "id"}, a.takeRuleExceptions),
+		sharedThing{
+			class: contract.ClassSettings,
+			id:    "host_accepted",
+			codec: objectCodec{depth: 1},
+			read: func(ctx context.Context) ([]byte, error) {
+				if a.Hosts == nil || a.Cluster == nil {
+					return nil, nil
+				}
+				return a.Hosts.DumpClusterAccepted(ctx, a.Cluster.ID())
+			},
+			write: func(ctx context.Context, old, v []byte) error {
+				if a.Hosts == nil || a.Cluster == nil {
+					return nil
+				}
+				return a.Hosts.SwapClusterAccepted(ctx, a.Cluster.ID(), old, v)
+			},
+		},
 		// The agent API reads this key at its first call: a node that
 		// served agents before it joined names clients its own way until
 		// its next start.

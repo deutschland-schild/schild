@@ -57,6 +57,12 @@ CREATE TABLE IF NOT EXISTS agent_nonces (
   digest TEXT NOT NULL,
   expires_ms INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS host_peers (
+  node_id TEXT PRIMARY KEY,
+  hostname TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  updated_ms INTEGER NOT NULL
+);
 `
 
 func ms(t time.Time) int64 {
