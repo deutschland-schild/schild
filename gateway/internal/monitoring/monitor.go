@@ -180,6 +180,8 @@ func New(cfg Config, now time.Time) (*Monitor, error) {
 	maxTracked := cfg.Websites.MaxTracked
 	if maxTracked <= 0 {
 		maxTracked = config.DefaultWebsitesMaxTracked
+	} else if maxTracked > config.MaxWebsitesMaxTracked {
+		maxTracked = config.MaxWebsitesMaxTracked
 	}
 	slots := maxTracked + 1
 	siteTopK := cm.SiteTopK

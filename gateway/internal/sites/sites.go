@@ -59,6 +59,8 @@ func NewView(in websites.Input) *View {
 	maxTracked := in.MaxTracked
 	if maxTracked <= 0 {
 		maxTracked = websites.MaxTracked
+	} else if maxTracked > 4096 {
+		maxTracked = 4096
 	}
 	src := websites.SourceCaddyfile
 	if in.Mode == websites.ModeProxy {
