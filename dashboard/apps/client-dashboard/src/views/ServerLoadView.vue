@@ -12,6 +12,7 @@ import { ALL_NODES, selectedNode } from '@/lib/node-filter'
 import ChartCard from '@/components/monitoring/ChartCard.vue'
 import RangeSiteBar from '@/components/monitoring/RangeSiteBar.vue'
 import ServerHeader from '@/components/ServerHeader.vue'
+import { gateways, nodeView } from '@/lib/group'
 import { versionText } from '@/lib/labels'
 import { bytesPerSecond, COPY, OUTCOME_COLORS, ratioText, TONES } from '@/lib/monitoring'
 
@@ -32,12 +33,21 @@ const range = computed({
 })
 
 const groupQ = useGroupStatus()
+const paramNode = computed(() => typeof route.params.node === 'string' ? route.params.node : '')
+const peer = computed(() => {
+  if (!paramNode.value || groupQ.data.value?.mode !== 'group') return undefined
+  return gateways(groupQ.data.value).find(m => m.name === paramNode.value || m.id === paramNode.value)
+})
+const peerView = computed(() => peer.value ? nodeView(peer.value) : undefined)
+const peerAway = computed(() => peer.value?.state === 'unreachable' || peer.value?.state === 'no_contact')
 const snapQ = useServerSnapshot()
-// In a cluster the charts follow the filter "Server"; the values of this moment are always this server's.
-const otherNode = computed(() => selectedNode.value !== ALL_NODES && groupQ.data.value?.node?.id !== selectedNode.value
-  ? groupQ.data.value?.members?.find(m => m.id === selectedNode.value)?.name
-  : undefined)
-const s = computed<ServerSnapshot | undefined>(() => snapQ.data.value)
+// For a peer route (/server/:node/load), query its replicated metric rings directly; otherwise follow NodeFilter.
+const otherNode = computed(() => peer.value
+  ? peer.value.name
+  : selectedNode.value !== ALL_NODES && groupQ.data.value?.node?.id !== selectedNode.value
+    ? groupQ.data.value?.members?.find(m => m.id === selectedNode.value)?.name
+    : undefined)
+const s = computed<ServerSnapshot | undefined>(() => peer.value ? undefined : snapQ.data.value)
 const off = computed(() => monitoringOff.value || isMonitoringOff(snapQ.error.value))
 const series = useMetricSeries(() => ({
   metrics: [
@@ -46,6 +56,7 @@ const series = useMetricSeries(() => ({
     'server.tcp_established', 'server.tcp_time_wait', 'process.cpu_usage', 'process.rss',
   ],
   range: range.value,
+  ...(peer.value ? { node: peer.value.id } : {}),
 }), () => !off.value)
 const d = computed(() => series.data.value)
 const v = (metric: string, stat?: string, object?: string) => valuesOf(d.value, metric, stat, object)
@@ -123,11 +134,24 @@ const fileRatio = (a?: number, b?: number) => a !== undefined && b ? a / b : nul
 
 <template>
   <div>
-    <ServerHeader description="Wie ausgelastet der Server ist: CPU, Arbeitsspeicher, Festplatten, Netzwerk und Schild selbst. Schild liest die Werte alle 10 Sekunden.">
+    <ServerHeader
+      :title="peer?.name"
+      :status="peerView ? { tone: peerView.tone, label: peerView.label } : undefined"
+      :description="peer
+        ? 'Auslastung dieses Cluster-Servers aus den über das Mesh replizierten Zeitreihen (10 s / 1 min / 10 min).'
+        : 'Wie ausgelastet der Server ist: CPU, Arbeitsspeicher, Festplatten, Netzwerk und Schild selbst. Schild liest die Werte alle 10 Sekunden.'"
+    >
       <template #actions>
         <RangeSiteBar v-model:range="range" no-sites />
       </template>
     </ServerHeader>
+
+    <p v-if="peerAway" class="mb-4 rounded-lg border border-status-warning/40 bg-status-warning-subtle px-4 py-3 text-sm" role="note" data-testid="peer-load-offline">
+      <strong>{{ peer?.name }} ist von hier gerade nicht erreichbar.</strong> Die Diagramme zeigen die zuletzt über das Mesh übertragenen Werte.
+    </p>
+    <p v-else-if="peer" class="mb-4 rounded-lg border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground" role="note">
+      Die Zeitreihen stammen direkt von {{ peer.name }}. Live-Detailtabellen (einzelne Mounts, offene Dateien) liegen nur lokal auf {{ peer.name }}.
+    </p>
 
     <p v-if="otherNode" class="mb-4 rounded-xl border bg-card px-4 py-2.5 text-sm text-muted-foreground" role="note" data-testid="load-other-node">
       Die Diagramme zeigen {{ otherNode }}. Die Werte von diesem Moment (Prozesse, Festplatten, Verbindungen) kennt nur der Server selbst: Sie stammen von dem Server, dessen Dashboard du gerade geöffnet hast.

@@ -37,8 +37,38 @@ describe('client dashboard shell', () => {
     ])
     expect(serverWarning(list)).toEqual({ tone: 'danger', label: '1 Server braucht einen Blick' })
     expect(serverWarning(list.slice(0, 2))).toBeNull()
-    expect(serverEntries('', undefined)).toEqual([{ id: 'local', label: 'Server', to: '/server' }])
+    expect(serverEntries('', undefined)).toEqual([{ id: 'local', kind: 'self', label: 'Server', to: '/server', hostId: 'local' }])
     FEATURES.hostAgents = false
+  })
+
+  it('lists Cluster and indented cluster gateways in group mode without changing single mode (MVP-38)', () => {
+    const groupStatus = {
+      mode: 'group' as const,
+      state: 'degraded' as const,
+      members: [
+        { id: 'n-11111111111111111111111111111111', name: 'web-1', role: 'gateway' as const, state: 'self' as const, vitals: { at: '2026-11-30T12:00:00Z', service: 'ready' as const, requests_per_s: 10, stopped_share: 0, latency_p95_ms: 20, cpu_usage: 0.2, memory_used_ratio: 0.4, disk_used_ratio: 0.3 } },
+        { id: 'n-22222222222222222222222222222222', name: 'web-2', role: 'gateway' as const, state: 'ok' as const, vitals: { at: '2026-11-30T12:00:00Z', service: 'ready' as const, requests_per_s: 10, stopped_share: 0, latency_p95_ms: 20, cpu_usage: 0.2, memory_used_ratio: 0.4, disk_used_ratio: 0.3 } },
+        { id: 'n-33333333333333333333333333333333', name: 'web-3', role: 'gateway' as const, state: 'unreachable' as const },
+      ],
+    }
+    const entries = serverEntries('web-1', SERVER, [], groupStatus)
+    expect(entries.map(e => [e.id, e.kind, e.to])).toEqual([
+      ['cluster', 'cluster', '/cluster'],
+      ['local', 'self', '/server'],
+      ['web-2', 'peer', '/server/web-2'],
+      ['web-3', 'peer', '/server/web-3'],
+    ])
+    expect(entries[1]!.badge).toBe('dieser Server')
+    expect(entries[3]!.badge).toBe('nicht erreichbar')
+    expect(serverPages('cluster', true, 'cluster', 5).map(i => [i.label, i.to, i.badge])).toEqual([
+      ['Übersicht', '/cluster', undefined],
+      ['Server-Checks', '/cluster/checks', 5],
+    ])
+    expect(serverPages('web-2', true, 'peer').map(i => [i.label, i.to])).toEqual([
+      ['Überblick', '/server/web-2'],
+      ['Auslastung', '/server/web-2/load'],
+      ['Server-Check', '/server/web-2/check'],
+    ])
   })
 
   it('lists the pages of a server instead of a website (2026-11-02)', () => {

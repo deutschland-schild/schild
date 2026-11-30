@@ -1,8 +1,10 @@
 import type { NavGroup, NavItem, StatusTone } from '@schild/ui'
+import type { GroupStatus } from '@/api/group'
 import type { HostSummary } from '@/api/hosts'
 import type { ServerHealth } from '@/api/websites'
 import { Activity, Ban, Bot, Boxes, ChartArea, ClipboardCheck, History, KeyRound, LayoutDashboard, Lock, Network, ScrollText, Settings, ShieldAlert } from '@lucide/vue'
-import { FEATURES, hostStatusText, hostTone } from './hosts'
+import { gateways, nodeView, stateView } from './group'
+import { FEATURES, hostStatusText, hostTone, openCount } from './hosts'
 import { REPOSITORIES, REPOSITORY_IDS, RULES_PATH, rulesPath } from './rules'
 import { STATUS, WEBSITE_COPY } from './websites'
 
@@ -26,11 +28,15 @@ import { STATUS, WEBSITE_COPY } from './websites'
 export interface NavInput {
   /** Website the switcher holds, whose pages the sidebar lists; '' on "Alle Websites" or a server. */
   site: string
-  /** Server the switcher holds ('local' or an agent id), whose pages the sidebar lists; '' otherwise. */
+  /** Server the switcher holds ('cluster', 'local', peer node name, or an agent id), whose pages the sidebar lists; '' otherwise. */
   server?: string
+  /** Kind of the held server entry. */
+  serverKind?: ServerEntryKind
+  /** Total open Server-Check findings across cluster gateways (for Cluster › Server-Checks badge). */
+  clusterFindings?: number
   /** Current path: the rule pages are listed below Regeln while one of them is open. */
   path?: string
-  /** This gateway is a node of a group (MVP-27): the server lists the page "Cluster". */
+  /** This gateway is a node of a group (MVP-27 / MVP-38). */
   group?: boolean
 }
 
@@ -108,43 +114,109 @@ export function allWebsitesPages(): NavItem[] {
   return [{ to: '/events', label: WEBSITE_COPY.events, icon: ShieldAlert, keywords: ['alle websites', 'alarme', 'angriffe', 'gesperrt', 'events', 'log'] }]
 }
 
-/** The page of the group (MVP-27): every gateway with its state and load. */
+/** The page of the group (MVP-27 / MVP-38): every gateway with its state, load and findings. */
+export const CLUSTER_PATH = '/cluster'
+export const CLUSTER_CHECKS_PATH = '/cluster/checks'
 export const GROUP_PATH = '/server/group'
 
-/** The pages of one server: the gateway has Überblick, Auslastung and Server-Check; an agent only its check. */
-export function serverPages(server: string, group = false): NavItem[] {
-  if (server && server !== 'local') {
+export type ServerEntryKind = 'cluster' | 'self' | 'peer' | 'agent'
+
+/** Path of a server page: /server/... for this gateway, /server/<node>/... for a cluster peer. */
+export function serverPath(node: string, sub = ''): string {
+  if (!node || node === 'local') return sub ? `/server/${sub}` : '/server'
+  return sub ? `/server/${encodeURIComponent(node)}/${sub}` : `/server/${encodeURIComponent(node)}`
+}
+
+/** The pages of one server: cluster overview + checks, gateway (self or peer) with Überblick/Auslastung/Server-Check, or agent (Server-Check). */
+export function serverPages(server: string, group = false, kind?: ServerEntryKind, clusterFindings = 0): NavItem[] {
+  if (server === 'cluster' || kind === 'cluster') {
+    return [
+      { to: CLUSTER_PATH, activeOn: [CLUSTER_PATH, GROUP_PATH], label: 'Übersicht', icon: Boxes, exact: true, keywords: ['gruppe', 'cluster', 'knoten', 'nodes', 'loadbalancer', 'abgleich', 'hochverfügbar'] },
+      { to: CLUSTER_CHECKS_PATH, label: 'Server-Checks', icon: ClipboardCheck, ...(clusterFindings > 0 ? { badge: clusterFindings } : {}), keywords: ['cluster', 'server-check', 'befunde', 'updates', 'ports', 'ssh', 'firewall', 'alle server'] },
+    ]
+  }
+  if (kind === 'agent' || (server && server !== 'local' && kind !== 'peer' && kind !== 'self')) {
     return [{ to: `/server/check?server=${encodeURIComponent(server)}`, activeOn: ['/server/check'], label: 'Server-Check', icon: ClipboardCheck, keywords: ['updates', 'ports', 'ssh', 'firewall', 'befunde', 'agent'] }]
   }
+  const base = kind === 'peer' ? server : 'local'
   return [
-    { to: '/server', label: WEBSITE_COPY.overview, icon: LayoutDashboard, exact: true, keywords: ['server', 'websites', 'zustand'] },
-    { to: '/server/load', label: 'Auslastung', icon: Activity, keywords: ['cpu', 'arbeitsspeicher', 'festplatte', 'netzwerk', 'last'] },
-    { to: '/server/check', label: 'Server-Check', icon: ClipboardCheck, keywords: ['updates', 'ports', 'ssh', 'firewall', 'befunde', 'agenten'] },
-    ...(group ? [{ to: GROUP_PATH, label: 'Cluster', icon: Boxes, keywords: ['gruppe', 'knoten', 'nodes', 'loadbalancer', 'abgleich', 'hochverfügbar'] }] : []),
+    { to: serverPath(base), label: WEBSITE_COPY.overview, icon: LayoutDashboard, exact: true, keywords: ['server', 'websites', 'zustand'] },
+    { to: serverPath(base, 'load'), label: 'Auslastung', icon: Activity, keywords: ['cpu', 'arbeitsspeicher', 'festplatte', 'netzwerk', 'last'] },
+    { to: serverPath(base, 'check'), label: 'Server-Check', icon: ClipboardCheck, keywords: ['updates', 'ports', 'ssh', 'firewall', 'befunde', 'agenten'] },
+    ...(group && kind === undefined ? [{ to: GROUP_PATH, label: 'Cluster', icon: Boxes, keywords: ['gruppe', 'knoten', 'nodes', 'loadbalancer', 'abgleich', 'hochverfügbar'] }] : []),
   ]
 }
 
-/** One line of the server list: the gateway first, then its agents. No tone while the state is unknown. */
+/** One line of the server list: cluster (when in group), gateways, then agents. No tone while the state is unknown. */
 export interface ServerEntry {
   id: string
+  kind: ServerEntryKind
   label: string
   to: string
   tone?: StatusTone
   hint?: string
+  /** Short secondary tag in the switcher list (e.g. "dieser Server", "3 Server", "nicht erreichbar"). */
+  badge?: string
+  /** Underlying host_id for /hosts/{id} when this entry is a gateway/peer/agent. */
+  hostId?: string
 }
 
-/** The gateway under its node name, then the agents by name. Withdrawn agents stay on the Server-Check only. */
-export function serverEntries(node: string, server: ServerHealth | undefined, hosts: HostSummary[] = []): ServerEntry[] {
+/** In a cluster: "Cluster", then every gateway (self marked), then agents. In single mode: local gateway + agents. */
+export function serverEntries(node: string, server: ServerHealth | undefined, hosts: HostSummary[] = [], group?: GroupStatus): ServerEntry[] {
   const agents = hosts.filter(h => FEATURES.hostAgents && h.role === 'agent' && h.status !== 'revoked').sort((a, b) => a.hostname.localeCompare(b.hostname))
+  const hostById = new Map(hosts.map(h => [h.id, h]))
+  if (group?.mode === 'group') {
+    const nodes = gateways(group)
+    const gs = group.state ? stateView(group) : undefined
+    const away = nodes.filter(m => m.state === 'unreachable' || m.state === 'no_contact').length
+    const clusterEntry: ServerEntry = {
+      id: 'cluster',
+      kind: 'cluster',
+      label: 'Cluster',
+      to: CLUSTER_PATH,
+      ...(gs ? { tone: gs.tone, hint: away ? `${nodes.length} Server · ${away} nicht erreichbar` : `${nodes.length} Server · ${gs.label}` } : {}),
+      badge: `${nodes.length} Server`,
+    }
+    const gwEntries: ServerEntry[] = nodes.map((m) => {
+      const nv = nodeView(m)
+      const isSelf = m.state === 'self'
+      const h = hostById.get(isSelf ? 'local' : m.id)
+      const findings = h ? openCount(h.counts) : 0
+      const tone: StatusTone = nv.tone === 'danger' ? 'danger' : nv.tone === 'warning' || findings > 0 ? 'warning' : 'success'
+      const badge = isSelf
+        ? 'dieser Server'
+        : m.state === 'unreachable' || m.state === 'no_contact'
+          ? 'nicht erreichbar'
+          : findings > 0
+            ? (findings === 1 ? '1 Befund' : `${findings} Befunde`)
+            : undefined
+      return {
+        id: isSelf ? 'local' : m.name,
+        kind: isSelf ? 'self' : 'peer',
+        label: m.name,
+        to: isSelf ? '/server' : serverPath(m.name),
+        tone,
+        hint: isSelf ? 'dieser Server' : nv.label,
+        ...(badge ? { badge } : {}),
+        hostId: isSelf ? 'local' : m.id,
+      }
+    })
+    return [
+      clusterEntry,
+      ...gwEntries,
+      ...agents.map(h => ({ id: h.id, kind: 'agent' as const, label: h.hostname, to: `/server/check?server=${encodeURIComponent(h.id)}`, tone: hostTone(h), hint: hostStatusText(h), badge: `Agent · ${node || 'lokal'}`, hostId: h.id })),
+    ]
+  }
   return [
-    { id: 'local', label: node || NAV_COPY.server, to: '/server', ...(server ? { tone: STATUS[server.status].tone, hint: STATUS[server.status].label } : {}) },
-    ...agents.map(h => ({ id: h.id, label: h.hostname, to: `/server/check?server=${encodeURIComponent(h.id)}`, tone: hostTone(h), hint: hostStatusText(h) })),
+    { id: 'local', kind: 'self', label: node || NAV_COPY.server, to: '/server', hostId: 'local', ...(server ? { tone: STATUS[server.status].tone, hint: STATUS[server.status].label } : {}) },
+    ...agents.map(h => ({ id: h.id, kind: 'agent' as const, label: h.hostname, to: `/server/check?server=${encodeURIComponent(h.id)}`, tone: hostTone(h), hint: hostStatusText(h), hostId: h.id })),
   ]
 }
 
 /** The most urgent state among the servers, for the dot on the icon; null when none needs a look. */
 export function serverWarning(servers: ServerEntry[]): { tone: StatusTone, label: string } | null {
-  const hit = (tone: StatusTone) => servers.filter(s => s.tone === tone).length
+  const real = servers.filter(s => s.kind !== 'cluster')
+  const hit = (tone: StatusTone) => real.filter(s => s.tone === tone).length
   const tone = hit('danger') ? 'danger' : hit('warning') ? 'warning' : null
   if (!tone) return null
   const n = hit('danger') + hit('warning')
@@ -163,7 +235,7 @@ export function buildNav(i: NavInput): NavGroup[] {
     { to: '/settings/audit', label: 'Protokoll', icon: History, keywords: ['audit', 'audit-log', 'änderungen', 'wer hat', 'verlauf', 'anmeldungen', 'nachvollziehen'] },
   ]
   if (i.server)
-    return [{ items: serverPages(i.server, i.group) }]
+    return [{ items: serverPages(i.server, i.group, i.serverKind, i.clusterFindings) }]
   if (i.site)
     return [{ items: websitePages(i.site) }]
   return [

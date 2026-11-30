@@ -25,6 +25,7 @@ const view = {
   load: () => import('./views/ServerLoadView.vue'),
   check: () => import('./views/ServersView.vue'),
   group: () => import('./views/GroupView.vue'),
+  clusterChecks: () => import('./views/ClusterChecksView.vue'),
   requests: () => import('./views/WebsiteRequestsView.vue'),
   events: () => import('./views/WebsiteEventsView.vue'),
   access: () => import('./views/WebsiteAccessView.vue'),
@@ -38,11 +39,16 @@ const view = {
  * the server under /server (reached at the top right), the sidebar is built in lib/nav.ts. The central dashboard (MVP-20) turns this around for many servers.
  */
 export const routes: RouteRecordRaw[] = [
-  // ---------------------------------------------------------------- start page and server
+  // ---------------------------------------------------------------- start page, cluster and server
   { path: '/', name: 'websites', component: view.websites, meta: { title: 'Alle Websites' } },
+  { path: '/cluster', name: 'cluster', component: view.group, meta: { title: 'Cluster' } },
+  { path: '/cluster/checks', name: 'cluster-checks', component: view.clusterChecks, meta: { title: 'Server-Checks' } },
   { path: '/server/load', name: 'server-load', component: view.load, meta: { title: 'Auslastung' } },
   { path: '/server/check', name: 'server-check', component: view.check, meta: { title: 'Server-Check' } },
-  { path: '/server/group', name: 'server-group', component: view.group, meta: { title: 'Cluster' } },
+  { path: '/server/group', name: 'server-group', redirect: '/cluster' },
+  { path: '/server/:node/load', name: 'server-node-load', component: view.load, meta: { title: 'Auslastung' } },
+  { path: '/server/:node/check', name: 'server-node-check', component: view.check, meta: { title: 'Server-Check' } },
+  { path: '/server/:node', name: 'server-node', component: view.server, meta: { title: 'Server' } },
   { path: '/server', name: 'server', component: view.server, meta: { title: 'Server' } },
 
   // ---------------------------------------------------------------- websites (below the server)

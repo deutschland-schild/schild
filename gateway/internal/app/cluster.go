@@ -73,6 +73,7 @@ func (a *App) startCluster(ctx context.Context) {
 	a.startGroupData(ctx)
 	a.startGroupMetrics(ctx)
 	a.startGroupHub(ctx)
+	a.startGroupHostCheck(ctx)
 	a.startGroupVersions(ctx)
 	a.startClockWatch(ctx)
 	if cfg.CaddyIngress() {

@@ -21,6 +21,7 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage, problemOf } from '@/api/client'
+import { useGroupStatus } from '@/api/group'
 import { hostKeys, useAgents, useHost, useHosts, useRevokeAgent, useRunLocalCheck } from '@/api/hosts'
 import { keys } from '@/api/queries'
 import EnrolAgentDialog from '@/components/EnrolAgentDialog.vue'
@@ -28,6 +29,7 @@ import HostDetailPanel from '@/components/HostDetailPanel.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ServerHeader from '@/components/ServerHeader.vue'
 import Term from '@/components/Term.vue'
+import { gateways, nodeView } from '@/lib/group'
 import { AGENT_STATUS, countsText, FEATURES, groupFingerprint, hostStatusText, hostTone, lastReportText, openCount } from '@/lib/hosts'
 import { plural } from '@/lib/summary'
 
@@ -47,6 +49,15 @@ const tab = computed(() => FEATURES.hostAgents && route.query.view === 'agents' 
 const tabModel = computed({ get: () => tab.value, set: v => setQuery({ view: v === 'server' ? undefined : String(v) }) })
 
 // ---------------------------------------------------------------- hosts
+const groupQ = useGroupStatus()
+const paramNode = computed(() => typeof route.params.node === 'string' ? route.params.node : '')
+const peer = computed(() => {
+  if (!paramNode.value || groupQ.data.value?.mode !== 'group') return undefined
+  return gateways(groupQ.data.value).find(m => m.name === paramNode.value || m.id === paramNode.value)
+})
+const peerView = computed(() => peer.value ? nodeView(peer.value) : undefined)
+const peerAway = computed(() => peer.value?.state === 'unreachable' || peer.value?.state === 'no_contact')
+
 const hostsQ = useHosts()
 const hosts = computed<HostSummary[]>(() => {
   const all = hostsQ.data.value?.items ?? []
@@ -57,11 +68,12 @@ const hosts = computed<HostSummary[]>(() => {
     ...all.filter(h => h.role === 'agent' && h.status === 'revoked').sort(byName),
   ]
 })
-// One server at a time (2026-11-02): the one the sidebar switcher holds, ?server=<agent id> or the gateway.
+// One server at a time: peer gateway (/server/:node/check), ?server=<agent id>, or local gateway.
 const selectedId = computed(() => {
+  if (peer.value) return peer.value.state === 'self' ? 'local' : peer.value.id
   const q = FEATURES.hostAgents && typeof route.query.server === 'string' ? route.query.server : null
   if (q && hosts.value.some(h => h.id === q)) return q
-  return hosts.value.find(h => h.role === 'gateway')?.id ?? hosts.value[0]?.id ?? null
+  return hosts.value.find(h => h.id === 'local')?.id ?? hosts.value.find(h => h.role === 'gateway')?.id ?? hosts.value[0]?.id ?? null
 })
 
 // ---------------------------------------------------------------- "Jetzt prüfen" (local host only)
@@ -178,11 +190,11 @@ const headerMeta = computed(() => {
   if (!h) return []
   const open = openCount(h.counts)
   return [
-    h.role === 'gateway' ? 'Gateway' : 'App-Server mit Agent',
+    h.role === 'gateway' ? (peer.value ? 'Cluster-Gateway' : 'Gateway') : 'App-Server mit Agent',
     open ? plural(open, 'offener Befund', 'offene Befunde') : 'keine offenen Befunde',
     lastReportText(h),
     h.silent ? { text: 'meldet sich nicht', tone: 'warning' as const } : '',
-    isGateway.value && pendingAgents.value.length ? { text: `${plural(pendingAgents.value.length, 'Agent wartet', 'Agenten warten')} auf Bestätigung`, tone: 'warning' as const } : '',
+    !peer.value && isGateway.value && pendingAgents.value.length ? { text: `${plural(pendingAgents.value.length, 'Agent wartet', 'Agenten warten')} auf Bestätigung`, tone: 'warning' as const } : '',
   ]
 })
 /** The title of an agent's page is its host name with its state; the gateway keeps the node name. */
@@ -202,18 +214,25 @@ const checkRunning = computed(() => !!checking.value || runCheck.isPending.value
 <template>
   <div>
     <ServerHeader
-      :title="agentTitle?.title"
-      :status="agentTitle ? { tone: agentTitle.tone, label: agentTitle.label } : undefined"
-      :description="isGateway
-        ? 'Was der Server-Check auf diesem Server findet. Er liest nur, ändert nichts und der Bericht bleibt auf dem Gateway.'
-        : 'Was der Agent auf diesem App-Server findet. Er liest nur, ändert nichts und schickt seinen Bericht an das Gateway. Der Bericht bleibt auf deinen Servern.'"
+      :title="peer ? peer.name : agentTitle?.title"
+      :status="peer && peerView ? { tone: peerView.tone, label: peerView.label } : agentTitle ? { tone: agentTitle.tone, label: agentTitle.label } : undefined"
+      :description="peer
+        ? 'Was der Server-Check auf diesem Cluster-Server findet. Hingenommene Befunde werden im ganzen Cluster verteilt.'
+        : isGateway
+          ? 'Was der Server-Check auf diesem Server findet. Er liest nur, ändert nichts und der Bericht bleibt auf dem Gateway.'
+          : 'Was der Agent auf diesem App-Server findet. Er liest nur, ändert nichts und schickt seinen Bericht an das Gateway. Der Bericht bleibt auf deinen Servern.'"
     >
-      <template v-if="isGateway && FEATURES.hostAgents" #actions>
+      <template v-if="!peer && isGateway && FEATURES.hostAgents" #actions>
         <Button variant="outline" data-testid="add-server" @click="addServer">
           <Plus aria-hidden="true" /> Server hinzufügen
         </Button>
       </template>
     </ServerHeader>
+
+    <p v-if="peerAway" class="mb-4 rounded-lg border border-status-warning/40 bg-status-warning-subtle px-4 py-3 text-sm" role="note" data-testid="peer-check-offline">
+      <strong>{{ peer?.name }} ist von hier gerade nicht erreichbar.</strong>
+      Du siehst den letzten bekannten Server-Check-Bericht ({{ host?.last_report_at ? formatRelative(host.last_report_at) : 'unbekannter Stand' }}). Wenn du einen Befund hinnimmst, speichert der Cluster die Entscheidung und übernimmt sie auf {{ peer?.name }}, sobald der Server wieder da ist.
+    </p>
 
     <ErrorState
       v-if="hostsQ.isError.value && !hostsQ.data.value"

@@ -216,7 +216,50 @@ export function createHostState(scenario: Scenario, t0: number): HostMock {
     local.report.findings.push(...(logs as typeof local.report.findings))
     local.host = { ...local.host, counts: countsOf(local.report as HostReport) }
   }
+  if (scenario === 'group' || scenario === 'group-ok' || scenario === 'group-large') {
+    local.host = { ...local.host, hostname: 'web-1' }
+    if (local.report) local.report.host = { ...local.report.host, hostname: 'web-1' }
+  }
   hosts.set('local', local)
+  if (scenario === 'group' || scenario === 'group-ok' || scenario === 'group-large') {
+    const web2 = structuredClone(local)
+    const web2Time = t0 - 18 * 60_000
+    web2.host = {
+      ...web2.host,
+      id: 'n-1b2c3d4e5f60718293a4b5c6d7e8f90a',
+      hostname: 'web-2',
+      role: 'gateway',
+      last_report_at: iso(web2Time),
+      received_at: iso(web2Time + 4000),
+    }
+    if (web2.report) {
+      web2.report.report_id = '2b3c4d5e-6f70-4182-93a4-b5c6d7e8f90a'
+      web2.report.host = { ...web2.report.host, hostname: 'web-2' }
+      web2.report.run = { ...web2.report.run, started_at: iso(web2Time) }
+      web2.report.findings = web2.report.findings.filter(f => f.area !== 'logs')
+    }
+    web2.accepted = []
+    hosts.set(web2.host.id, web2)
+
+    const web3 = structuredClone(local)
+    const web3Time = t0 - 14 * 60_000
+    web3.host = {
+      ...web3.host,
+      id: 'n-2c3d4e5f60718293a4b5c6d7e8f90a1b',
+      hostname: 'web-3',
+      role: 'gateway',
+      last_report_at: iso(web3Time),
+      received_at: iso(web3Time + 4000),
+    }
+    if (web3.report) {
+      web3.report.report_id = '3c4d5e6f-7081-4293-a4b5-c6d7e8f90a1b'
+      web3.report.host = { ...web3.report.host, hostname: 'web-3' }
+      web3.report.run = { ...web3.report.run, started_at: iso(web3Time) }
+      web3.report.findings = web3.report.findings.slice(0, 3)
+    }
+    web3.accepted = []
+    hosts.set(web3.host.id, web3)
+  }
   for (const f of [agentFixture, silentFixture, waitingFixture]) {
     const d = shiftTimes(f as unknown as HostDetail, delta)
     hosts.set(d.host.id, d)

@@ -22,9 +22,10 @@ var perNodeTables = map[string]string{
 	"schema_migrations": "the version of this node's schild.db",
 	"agent_calls":       "the calls of agents this node served, and with them when a token was last used here; what an agent changed is an event on every node",
 	"agent_nonces":      "replay protection for the reports this node took",
-	"host_accepted":     "findings of the server check accepted for this machine: each server checks itself and has its own findings",
+	"host_accepted":     "gateway rows (local and peer node ids) are shared as settings/host_accepted (MVP-38, D111); agent rows stay at their gateway",
 	"host_agents":       "the agents enrolled at this gateway for its server check",
 	"host_enrolments":   "pending enrolments of agents at this gateway",
+	"host_peers":        "peer gateway server-check digests replicated via tell/ask host_check (cluster_hostcheck.go, MVP-38), not row by row",
 	"host_rejects":      "reports of agents this gateway refused",
-	"host_reports":      "the reports of the server check of this machine and of the agents of this gateway",
+	"host_reports":      "local, peer gateway (replicated via tell/ask host_check, MVP-38) and local agent server-check reports",
 }
