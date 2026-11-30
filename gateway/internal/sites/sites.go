@@ -116,7 +116,7 @@ func NewViewAfter(prev *View, in websites.Input) *View {
 	if prev == nil {
 		return v
 	}
-	v.names = make([]string, prev.otherSlot+1)
+	v.names = make([]string, len(prev.names))
 	copy(v.names, prev.names)
 	v.otherSlot = prev.otherSlot
 	had := map[string]int{}
