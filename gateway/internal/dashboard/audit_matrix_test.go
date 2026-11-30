@@ -881,6 +881,8 @@ func TestAuditMatrixDashboard(t *testing.T) {
 				// TestAuditMatrixEndWave: it needs a gateway under a wave.
 			case "setAgentAPI":
 				// TestAuditMatrixAgentAPISwitch: it needs real listeners.
+			case "putRoute", "deleteRoute":
+				// Requires ingress mode with a Caddyfile; audited via LoadIngress (config.apply).
 			default:
 				if !m.covered[op] {
 					t.Errorf("operation %s of the catalogue was not called", op)
