@@ -68,11 +68,11 @@ Was sich nicht prüfen lässt, erreicht deine Anwendung nie, egal wie die Schalt
 
 Die Web Application Firewall (Coraza) prüft mit Regeln aus drei Regel-Repositories. Alle drei sind immer da und funktionieren gleich: ein Schalter je Repository mit denselben drei Stellungen, jede Regel einzeln abschaltbar. In `schild.yaml`, in der Agent-API und in den Ereignissen heißen sie `crs`, `crowdsec` und `local`.
 
-| Repository | Was drin ist | Woher die Regeln kommen | Ab Werk |
+| Repository | Inhalt | Herkunft | Ab Werk |
 | --- | --- | --- | --- |
 | **OWASP Core Rule Set** (`crs`) | allgemeine Regeln gegen typische Angriffsversuche | im Programm eingebaut (CRS 4.30) | Sperren |
-| **CrowdSec Hub** (`crowdsec`) | virtuelle Patches gegen bekannte Lücken | Stand im Programm, dazu Updates aus dem öffentlichen Hub | Erkennen |
-| **Eigene Regeln** (`local`) | was du selbst schreibst | deine Dateien auf dem Server | Sperren |
+| **CrowdSec Hub** (`crowdsec`) | virtuelle Patches gegen bekannte Lücken | Grundstand im Programm, dazu Updates aus dem öffentlichen Hub | Erkennen |
+| **Eigene Regeln** (`local`) | selbst geschriebene Regeln | deine Dateien auf dem Server | Sperren |
 
 ![Schild Dashboard, Regeln: Karten für OWASP CRS, CrowdSec Hub und Eigene Regeln und Ausnahmen, jede mit ihrem Schalter und der Zahl der Regeln, darunter Szenarien und Limits. Testdaten.](../../site/public/img/dashboards/doku-regeln.webp)
 
@@ -96,9 +96,9 @@ Die öffentlichen virtuellen Patches aus dem CrowdSec Hub sind rund 200 Regeln g
 
 ### Eigene Regeln
 
-Eigene Regeln legst du als `*.conf` in das Verzeichnis `rules.local.dir` (Standard `/etc/schild/rules.d`), in SecLang, der Regelsprache von ModSecurity und Coraza. `schild rules sync local` lädt sie ohne Neustart, ein `SIGHUP` an den Prozess auch. Baut eine Datei nicht, laufen die bisherigen Regeln weiter und der Befehl nennt den Grund. Die Nummernbereiche der anderen Repositories sind für eigene Regeln gesperrt.
+Eigene Regeln legst du als `*.conf` in SecLang (der Regelsprache von ModSecurity und Coraza) im Verzeichnis `rules.local.dir` ab (Standard: `/etc/schild/rules.d`). `schild rules sync local` oder ein `SIGHUP` an den Prozess lädt sie ohne Neustart neu. Lässt sich eine Datei nicht laden, bleiben die bisherigen Regeln aktiv und der Befehl nennt den Fehler. Die Nummernbereiche der anderen Repositories sind für eigene Regeln gesperrt.
 
-Zwei Dinge stellt Schild selbst ein, eigene Regeln können sie nicht ändern: ob die Regeln nur erkennen oder sperren (der Schalter je Repository), und wie viel vom Inhalt einer Anfrage gelesen wird (`limits` in `schild.yaml`). `SecRuleEngine`, `SecRequestBodyAccess`, die `SecRequestBodyLimit`-Direktiven und die Aktionen `ctl:ruleEngine`, `ctl:requestBodyAccess` und `ctl:requestBodyLimit` lehnt Schild deshalb ab. `Include` ebenfalls: Schild prüft jede Regel, die es lädt, und alle eigenen Regeln liegen im Regelverzeichnis. Soll ein Pfad vom Core Rule Set ausgenommen sein, etwa ein Webhook, geht das mit `ctl:ruleRemoveByTag=OWASP_CRS`:
+Zwei Einstellungen steuert Schild selbst; eigene Regeln können sie nicht überschreiben: ob ein Repository nur erkennt oder sperrt (über den jeweiligen Schalter) und wie viel vom Request-Body gelesen wird (`limits` in `schild.yaml`). `SecRuleEngine`, `SecRequestBodyAccess`, die `SecRequestBodyLimit`-Direktiven sowie `ctl:ruleEngine`, `ctl:requestBodyAccess` und `ctl:requestBodyLimit` lehnt Schild deshalb ab. Dasselbe gilt für `Include`, weil Schild jede Regel einzeln prüft und alle eigenen Regeln im Regelverzeichnis liegen müssen. Soll ein Pfad vom Core Rule Set ausgenommen sein (etwa ein Webhook), geht das über `ctl:ruleRemoveByTag=OWASP_CRS`:
 
 ```
 SecRule REQUEST_URI "@beginsWith /webhook" "id:1001,phase:1,pass,nolog,ctl:ruleRemoveByTag=OWASP_CRS"
@@ -286,6 +286,7 @@ Links im Menü wählst du oben den Server, eine Website oder „Alle Websites“
 | Eigene IPs | Adressen, die Schild nie sperrt, anlegen und entfernen |
 | Einstellungen › Allgemein | was Schild sperrt, die Zahlen der letzten 24 Stunden, häufigste Muster, Aufbewahrung, Passwort und die laufende Version |
 | Einstellungen › Datenschutz | Daten zu einer IP-Adresse suchen, exportieren und löschen |
+| Einstellungen › Protokoll | jede Änderung und Anmeldung mit Zeit, Weg und Vorher/Nachher-Werten (siehe [Protokoll](02-betrieb.md#protokoll-wer-was-geändert-hat)) |
 
 In jedem Ereignis, jedem Vorfall und in jeder Zeile der Listen „Ereignisse“ und „Zugriffe“ sperrst du die Adresse mit einem Klick: Adressen aus Rechenzentren für 7 Tage, alle anderen für 24 Stunden. Der Hinweis danach bietet „Rückgängig“ an. Eine andere Dauer und „Zu Eigene IPs hinzufügen“ stehen im Menü „…“ daneben.
 
@@ -312,7 +313,7 @@ Der Server-Check liest nur und ändert nichts. Du richtest ihn mit einem Befehl 
 
 ![Schild Dashboard, Server-Check für web-1: Befunde zu Updates und offenen Ports, jeweils mit Schwere, Erklärung und dem Befehl zum Beheben, dazu erfüllte Prüfungen wie automatische Sicherheitsupdates. Testdaten.](../../site/public/img/dashboards/doku-server-check.webp)
 
-Zu jedem Befund gibt es eine Erklärung und den Befehl zum Beheben. Ausführen tust du ihn selbst.
+Zu jedem Befund gibt es eine Erklärung und den passenden Befehl zum Beheben. Ausführen musst du ihn selbst.
 
 Manche Befunde stimmen für den Server und sind für dich trotzdem in Ordnung. Ein Beispiel: Die Datenbank lauscht auf einer öffentlichen Adresse, aber die Firewall deines Hosters lässt den Port nicht durch. Die sieht der Check auf dem Server nicht. Solche Befunde markierst du im Dashboard als akzeptiert, auf Wunsch mit einer Notiz. Sie zählen dann nicht mehr als offen und bleiben unter „Akzeptiert“ sichtbar. Meldet der Check einen akzeptierten Befund später mit einer höheren Stufe, ist er wieder offen.
 
@@ -326,7 +327,7 @@ So kann ein Auftrag klingen:
 - „Beim Speichern im Editor sehen manche eine Sperrseite. Finde die Regel und schlag mir eine Ausnahme vor.“
 - „Was hat die Adresse 203.0.113.7 heute gemacht?“
 
-### Was dein Agent damit tut
+### Was dein Agent damit erledigen kann
 
 - **Anfragen testen, bevor sie echt sind.** Er schickt eine Beispielanfrage, so wie dein Code sie sendet, durch die laufenden Regeln einer Website. Schild antwortet, welche Regel an welchem Feld anschlägt und ob sie sperren würde, und schlägt die passende Ausnahme gleich vor. Dabei wird nichts weitergeleitet, gezählt oder gespeichert.
 - **Fehlalarme beheben.** Schild nennt die Regeln, an denen vor allem normale Besucher:innen hängen bleiben. Dein Agent sieht sich die Anfragen dazu an und legt eine [Ausnahme](#ausnahmen) an: einzelne Regeln, für ein Feld auf einer Seite einer Website. Alles andere bleibt geprüft.
@@ -346,7 +347,7 @@ Lesen und testen darf jedes Token. Jede der vier schreibenden Aufgaben braucht e
 - **Alles ist nachvollziehbar.** Jeder Aufruf steht im Protokoll (`schild token log`). Jede Änderung braucht eine Begründung und erscheint als Ereignis mit dem Namen des Tokens im Dashboard. Ausnahmen und Sperren eines Agenten nimmst du dort wieder zurück.
 - **Text von Besucher:innen ist markiert.** Pfade, User-Agents und Referrer stammen von Fremden und können Anweisungen an deinen Agenten enthalten. Die API kennzeichnet diese Felder als nicht vertrauenswürdig. Das senkt das Risiko, nimmt es aber nicht weg: Gib einem Agenten nur die Berechtigung, die er für seine Aufgabe braucht.
 
-Was dein Agent liest, bleibt nur auf deinem Server, wenn auch sein Modell dort läuft. Nutzt er ein Modell in der Cloud, verlässt alles, was er liest, deinen Server, auch IP-Adressen.
+Alles, was dein Agent abruft, bleibt nur dann auf deinem Server, wenn auch das Sprachmodell dort läuft. Nutzt er ein Modell in der Cloud, verlassen alle gelesenen Daten deinen Server, einschließlich der IP-Adressen.
 
 ### Einrichten
 

@@ -109,7 +109,7 @@ Jeder Server nimmt sich beim Start selbst in den Cluster auf und findet die ande
 
 Änderst du `cluster.name`, `name_from_host` oder `node_name`, gilt der neue Name ab dem nächsten Start des Servers. Du musst den Server dafür nicht aus dem Cluster nehmen.
 
-**Das Secret.** Das Secret lässt einen Server in den Cluster und kann sonst nichts. Wer es hat, kann einen Server aufnehmen. Behandle es deshalb wie ein Passwort.
+**Das Secret.** Das Secret erlaubt einem Server den Beitritt zum Cluster und hat darüber hinaus keine Funktion. Wer das Secret kennt, kann allerdings einen eigenen Server in den Cluster aufnehmen. Behandle es deshalb wie ein Passwort.
 
 **Kommt der Cluster nicht zustande, startet Schild nicht.** Mit `cluster.enabled: true` startet ein Server nur, wenn er sich in seinen Cluster aufnehmen kann. In diesen Fällen bricht der Start ab:
 
@@ -151,7 +151,7 @@ Erreicht ein Server zehn Sekunden lang keinen anderen Server, bedient er mit dem
 
 Ohne diese Liste startet Schild in einem Cluster nicht. Sonst könnte jeder, der einen Server direkt erreicht, eine beliebige Adresse als seine ausgeben. Eine Sperre dieser Adresse gälte dann auf jedem Server.
 
-**Die Prüfung muss sprechen wie der Traffic.** Schickt der Balancer den Traffic mit PROXY-Protokoll, muss auch seine Prüfung es senden. Sonst lehnt der Server die Prüfung ab und gilt als ausgefallen.
+**Health-Check und Traffic müssen dasselbe Protokoll nutzen.** Schickt der Balancer den Traffic mit PROXY-Protokoll, muss auch der Health-Check das PROXY-Protokoll verwenden. Sonst lehnt der Server die Prüfung ab und gilt als ausgefallen.
 
 **Beispiel für HAProxy, Website ohne TLS auf den Gateways.** So lief der Balancer in der Messung mit zwei und mit sechzehn Servern:
 
@@ -248,7 +248,7 @@ Unter der Karte steht jedes Gateway als eigene Karte. Ab sieben Gateways steht j
 
 ![Schild Dashboard, Details des Servers web-2 als Seitenleiste: nimmt Anfragen an, 38,9 Anfragen pro Sekunde, CPU 34 %, Arbeitsspeicher 52 %, Festplatte 41 %, gestartet vor 5 Stunden, letzter Kontakt gerade eben, Uhr, Stand und Konfiguration gleich. IP-Adresse unkenntlich gemacht. Testdaten.](../../site/public/img/dashboards/doku-cluster-server.webp)
 
-Jeder Server meldet diese Zahlen alle fünf Sekunden an die anderen. Die Seite zeigt, was dieser Server zuletzt gehört hat, und fragt dafür keinen anderen. Erreicht er einen Server nicht, steht dort „Nicht erreichbar“ ohne Zahlen. Ob jener Server trotzdem Besucher:innen bedient, ist von hier aus nicht zu sehen. Die Zahlen dienen nur der Anzeige. Kein Server entscheidet danach.
+Jeder Server meldet diese Kennzahlen alle fünf Sekunden an die anderen. Die Seite zeigt jeweils den zuletzt empfangenen Stand und fragt dafür keinen anderen Server live ab. Ist ein Server nicht erreichbar, steht dort „Nicht erreichbar“ ohne Zahlen. Ob er trotzdem Besucher:innen bedient, ist von hier aus nicht sichtbar. Diese Kennzahlen dienen nur der Anzeige im Dashboard; kein Server trifft darauf basierend Entscheidungen.
 
 | Anzeige | Bedeutung |
 | --- | --- |
@@ -337,7 +337,7 @@ Der Server bleibt dabei im Traffic und meldet sich weiter als bereit. Du musst i
 
 Anfragen, die beim Reload laufen, enden mit dem alten Caddyfile. Sie haben dafür `grace_s` Zeit, in der Vorgabe 30 Sekunden (siehe [Einen Server geplant anhalten](#einen-server-geplant-anhalten)). Ein Download, ein Upload oder ein Stream, der danach noch läuft, bricht ab. Offene WebSockets enden sofort, wenn `reverse_proxy` kein `stream_close_delay` hat. Plane Reloads deshalb gebündelt, wenn deine Websites lange Verbindungen halten.
 
-In der Messung unter Linux lud ein Gateway sein Caddyfile unter Last 200-mal neu. Von rund 144.000 Anfragen über HTTP/1.1 und HTTP/2 scheiterte keine. Gemessen hat das, wer es gebaut hat, auf einem Rechner und ohne Loadbalancer.
+In der Messung unter Linux lud ein Gateway sein Caddyfile unter Last 200-mal neu. Von rund 144.000 Anfragen über HTTP/1.1 und HTTP/2 schlug keine fehl (gemessen lokal auf einem einzelnen Rechner ohne Loadbalancer).
 
 ## Einen Server geplant anhalten
 
@@ -450,7 +450,7 @@ Ein einzelnes Gateway führt dieselben Aufgaben nach denselben Regeln aus. Desha
 
 ## Daten und Datenschutz
 
-Ein Cluster ist ein Betreiber. In einem Cluster hält jeder Server auch die Ereignisse und Anfragen der anderen, mit den Adressen der Besucher:innen. Diese Daten reisen nur zwischen deinen eigenen Servern, über die verschlüsselte Verbindung des Clusters. Nenne in deiner Datenschutzerklärung jeden Server als Ort der Verarbeitung.
+Ein Cluster gehört immer zu einem Betreiber. Jeder Server speichert auch die Ereignisse und Anfragen der anderen Server, einschließlich der IP-Adressen der Besucher:innen. Diese Daten werden ausschließlich zwischen deinen eigenen Servern über die verschlüsselte Cluster-Verbindung übertragen. Nenne in deiner Datenschutzerklärung jeden Server als Ort der Verarbeitung.
 
 Jeder Server wendet seine eigenen Aufbewahrungsfristen und Größengrenzen auf alles an, was er hält. Eine Löschung nach Art. 17 gilt auf jedem Server.
 
@@ -459,7 +459,7 @@ Jeder Server speichert damit, was der ganze Cluster aufzeichnet. Das lässt sich
 ## Grenzen
 
 - **Dieselbe Einstellung auf zwei Servern.** Änderst du denselben Schalter gleichzeitig auf zwei Servern, gilt überall die spätere Änderung. Verschiedene Einträge derselben Liste bleiben beide erhalten.
-- **Freigabe in der Sekunde nach der Sperre.** Sperren zwei Server dieselbe Adresse im selben Moment, braucht die zweite Sperre bis zu eine Sekunde zu den anderen Servern. Gibst du in dieser Sekunde frei, kennt dein Server die zweite Sperre noch nicht und hebt sie nicht auf. Nach „Freigeben“ hält die Ausnahme für diesen Client sie zurück, solange die Ausnahme gilt. Danach läuft sie weiter, falls sie länger dauert. Nach „Adresse freigeben“ ohne Ausnahme sperrt sie den Client sofort wieder. Gib dann noch einmal frei.
+- **Freigabe direkt nach einer gleichzeitigen Sperre.** Sperren zwei Server dieselbe Adresse im selben Moment und gibst du sie auf einem Server frei, bevor die Sperre des anderen Servers dort angekommen ist, hebt dein Server die nachkommende Sperre automatisch auf, sobald ihr Eintrag eintrifft (im Protokoll als `system:release`). Das gilt für Sperren, die in einer früheren Sekunde als die Freigabe begonnen haben (24 Stunden lang im Arbeitsspeicher, nicht nach einem Neustart). Eine Sperre aus derselben Sekunde oder danach zählt als neue Entscheidung und bleibt bestehen. Bei abweichenden Serveruhren kann eine Sperre älter wirken als sie ist.
 - **Mehr Sperren als Platz.** Ein Server führt höchstens 16.384 Sperren zugleich. Hält der Cluster mehr, laufen die übrigen auf diesem Server erst, wenn Platz frei wird.
 - **Limits über alle Server.** Bis die Server voneinander wissen, vergeht bis zu eine Sekunde. Ein Client, der seine Anfragen über alle Server verteilt, kommt in dieser Sekunde etwas über ein Limit hinaus.
 - **Zahlen der anderen Server.** Diagramme zeigen die anderen Server mit etwa 10 bis 20 Sekunden Verzug. Besucherzahlen über mehrere Server sind eine Untergrenze, weil dieselbe Person mehrere Server erreicht haben kann.
