@@ -1884,6 +1884,76 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /routes:
+    get:
+      tags: [routes]
+      operationId: listRoutes
+      summary: List all declarative cluster-replicated ingress routes.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Active declarative routes sorted by id.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RouteList" }
+
+  /routes/{id}:
+    get:
+      tags: [routes]
+      operationId: getRoute
+      summary: Read one declarative ingress route by id.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[a-z0-9][a-z0-9._-]{0,63}$" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Route.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Route" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [routes]
+      operationId: putRoute
+      summary: Create or update a declarative ingress route and replicate it across the cluster.
+      parameters:
+        - { $ref: "#/components/parameters/CSRF" }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[a-z0-9][a-z0-9._-]{0,63}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Route" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Route validated, loaded zero-downtime, and published to the cluster.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Route" }
+        "400": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [routes]
+      operationId: deleteRoute
+      summary: Delete a declarative ingress route and replicate the deletion across the cluster.
+      parameters:
+        - { $ref: "#/components/parameters/CSRF" }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[a-z0-9][a-z0-9._-]{0,63}$" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: Route deleted. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     session:
@@ -5218,3 +5288,57 @@ components:
         site: { $ref: "#/components/schemas/WebsiteId" }
         filters: { type: array, maxItems: 4, items: { $ref: "#/components/schemas/FilterExpr" } }
         items: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/AlertItem" } }
+    Route:
+      type: object
+      additionalProperties: false
+      required: [id, hosts, upstreams]
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9._-]{0,63}$"
+          description: Stable route / website identifier.
+        hosts:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items: { type: string, maxLength: 253 }
+          description: Hostnames or wildcards served by this route.
+        upstreams:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: { type: string, format: uri }
+          description: One or more http(s):// upstream targets.
+        schild:
+          type: boolean
+          default: true
+          description: Enable Schild protection (true) or proxy without WAF (false).
+        tls:
+          type: string
+          enum: [auto, on_demand, off]
+          default: auto
+          description: TLS mode for this route.
+        upstream_tls_insecure:
+          type: boolean
+          default: false
+          description: Skip TLS certificate verification for internal HTTPS upstreams.
+        preserve_host:
+          type: boolean
+          default: true
+          description: Forward the incoming Host header to the upstream.
+        forward_real_ip:
+          type: boolean
+          default: true
+          description: Set X-Real-IP from {remote_host} on upstream requests.
+        health_uri:
+          type: string
+          maxLength: 256
+          description: Optional upstream health check path starting with '/'.
+    RouteList:
+      type: object
+      additionalProperties: false
+      required: [routes]
+      properties:
+        routes:
+          type: array
+          items: { $ref: "#/components/schemas/Route" }
