@@ -59,79 +59,79 @@ Schild liest `schild.yaml` beim Start. Nach einer Änderung an der Datei startes
 
 ### Caddyfile ändern
 
-Als Caddy-Distribution lädt Schild ein geändertes Caddyfile ohne Neustart:
+Als Caddy-Distribution lädt Schild ein geändertes Caddyfile im laufenden Betrieb neu:
 
 ```bash
 schild ingress validate
 schild ingress reload
 ```
 
-Mit Docker Compose stellst du `docker compose exec schild` davor. Neue Websites, Backends, Header und TLS-Einstellungen gelten sofort. Laufende Anfragen enden mit dem Caddyfile, mit dem sie begonnen haben. Sperren, Zähler und der Lernstand bleiben.
+Mit Docker Compose stellst du `docker compose exec schild` davor. Neue Websites, Backends, Header und TLS-Einstellungen gelten sofort. Laufende Anfragen werden noch mit dem bisherigen Caddyfile zu Ende bedient; Sperren, Zähler und der Lernstand bleiben erhalten.
 
-Lehnt Schild das neue Caddyfile ab, läuft das alte weiter, und der Befehl nennt den Grund. Er prüft dasselbe wie ein Start. Diese Änderungen lehnt er außerdem ab:
+Lehnt Schild das neue Caddyfile ab, läuft das alte weiter und der Befehl nennt den Grund. Neben den normalen Startprüfungen weist ein Reload folgende Änderungen ab:
 
-- **Andere Ports oder Adressen** und ein anderer Speicher für Zertifikate. Dafür startest du Schild neu.
-- **Eine Änderung an einer Website mit Zugriffsschutz oder Wartungsmodus.** Solange der Schutz an ist, bleibt jeder Block, der einen Namen der Website bedient, wie er ist. Das sind:
-  - die Blöcke der Website selbst, mit ihren Adressen und ihrem Inhalt,
-  - jeder Block, der einen Namen mit ihr teilt: ein Wildcard-Host wie `*.example.de` neben `intern.example.de`, oder ein Name unter ihrem Wildcard-Host,
-  - jeder Block ohne Host, und jeder Block überhaupt, wenn die Website selbst den Block ohne Host hat,
-  - jede benannte Route (`&(name)`), die einer dieser Blöcke mit `invoke` aufruft,
-  - die Einstellungen unter `servers`, zum Beispiel `trusted_proxies`, `client_ip_headers`, `protocols` und `strict_sni_host`,
-  - die TLS-Einstellungen für ihre Namen: `tls` in ihren Blöcken, auch `client_auth`, dazu `auto_https` und die globalen TLS-Optionen,
+- **Andere Ports, Listen-Adressen oder ein anderer Zertifikatsspeicher:** Dafür ist ein Neustart von Schild nötig.
+- **Änderungen an einer Website mit aktivem Zugriffsschutz oder Wartungsmodus:** Solange dieser Schutz aktiv ist, müssen alle Blöcke unverändert bleiben, die einen Namen der Website bedienen. Dazu gehören:
+  - die Blöcke der Website selbst (Adressen und Inhalt),
+  - jeder Block, der einen Hostnamen mit ihr teilt (etwa `*.example.de` neben `intern.example.de` oder ein einzelner Host unter ihrem Wildcard-Host),
+  - jeder Block ohne Hostnamen (und bei einer Website ohne Hostnamen sämtliche Blöcke),
+  - jede benannte Route (`&(name)`), die einer dieser Blöcke per `invoke` aufruft,
+  - die `servers`-Einstellungen (zum Beispiel `trusted_proxies`, `client_ip_headers`, `protocols` und `strict_sni_host`),
+  - die TLS-Einstellungen für ihre Namen (`tls` inkl. `client_auth`, `auto_https` und globale TLS-Optionen),
   - `http_port`, `https_port` und `pki` in den globalen Optionen,
-  - ob ihr Port TLS spricht. Die erste Website mit TLS auf einem Port mit `http://`-Websites schaltet es für den ganzen Port ein.
-  - die Reihenfolge der Websites, die einen Namen mit ihr teilen. Ein neuer erster Block einer solchen Website verschiebt sie.
+  - ob der Port TLS verwendet (die erste TLS-Website auf einem `http://`-Port aktiviert TLS für den gesamten Port),
+  - die Reihenfolge von Websites, die sich einen Namen teilen (ein neuer Block davor verschiebt die Zuordnung).
 
-  Auch ein neuer Block dieser Art wird abgelehnt. So kann keine Änderung einen Namen aus dem Schutz nehmen. Schild lehnt dabei mehr ab als nötig. Andere Websites änderst du wie immer, auch mit eigenen TLS-Einstellungen und eigenem Zertifikat. Beende vorher den Schutz, wenn du einen dieser Blöcke ändern willst.
+  Auch neue Blöcke dieser Art werden abgelehnt, damit keine Änderung versehentlich einen Namen aus dem Zugriffsschutz oder Wartungsmodus herausnimmt. Schild lehnt dabei bewusst streng ab. Andere Websites kannst du wie gewohnt ändern, auch mit eigenem Zertifikat oder eigenen TLS-Einstellungen. Wenn du einen der gesperrten Blöcke anpassen willst, beende vorher den Schutz.
 
-  Zwei Dinge prüft Schild dabei nicht:
+  Zwei Dinge prüft Schild beim Reload nicht:
 
-  - **Den Inhalt von Dateien, die das Caddyfile nur beim Namen nennt.** Das sind zum Beispiel die CA-Datei hinter `trust_pool file` und ein Zertifikat hinter `tls cert.pem key.pem`. Caddy liest sie bei jedem Reload neu. Änderst du eine solche Datei, gilt sie nach dem nächsten Reload auch für eine Website mit Schutz. Dasselbe gilt für ein Zertifikat einer anderen Website, das auch einen Namen der geschützten Website enthält: Caddy kann es dann für diesen Namen zeigen.
-  - **Die Regel, dass Host und SNI gleich sein müssen.** Caddy schaltet sie für einen Port ein, sobald dort eine Website Client-Zertifikate verlangt, und wieder aus, wenn die letzte geht. Verlangt die geschützte Website selbst Client-Zertifikate, bleibt die Regel an.
+  - **Den Inhalt externer Dateien, die im Caddyfile nur per Pfad stehen** (etwa eine CA-Datei hinter `trust_pool file` oder Zertifikatsdateien hinter `tls cert.pem key.pem`). Caddy liest sie bei jedem Reload neu; Änderungen daran wirken nach dem Reload auch für Websites mit aktivem Schutz. Dasselbe gilt, wenn das Zertifikat einer anderen Website auch einen Hostnamen der gesperrten Website abdeckt.
+  - **Die Caddy-Regel, dass Host und SNI übereinstimmen müssen.** Caddy aktiviert sie für einen Port, sobald dort eine Website Client-Zertifikate verlangt, und schaltet sie wieder ab, wenn die letzte wegfällt. Verlangt die gesperrte Website selbst Client-Zertifikate, bleibt die Regel aktiv.
 
-Das solltest du wissen:
+Wichtige Details zum Reload:
 
-- Ein Reload dauert mindestens eine halbe Sekunde. So lange wartet Schild, bis das alte Caddyfile die Verbindungen gelesen hat, die es schon angenommen hatte.
-- Ein Reload beendet offene WebSockets. Mit `stream_close_delay` in `reverse_proxy` laufen sie noch so lange weiter, wie du dort angibst.
-- Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) haben laufende Anfragen nach einem Reload noch `cluster.drain.grace_s` Zeit, in der Vorgabe 30 Sekunden. Was dann noch läuft, etwa ein großer Download, bricht ab. Ein `grace_period` im Caddyfile gilt stattdessen, auch ohne Cluster.
-- `schild ingress reload -force` lädt auch ein unverändertes Caddyfile. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, die das Caddyfile nennt.
-- Die Browser-Prüfung und die Crawler-Regeln einer Website hängen an ihrem Namen. Der Name ist der erste Host ihres Blocks. Stellst du einen anderen Host nach vorne, gelten beide für keine Website mehr. Der Befehl warnt dann und lädt trotzdem. Ein Neustart verhält sich genauso.
-- Schild liest bei einem Reload nur das Caddyfile neu, nicht `schild.yaml`.
-- Lädt ein Reload oder ein Load eine andere Konfiguration, steht das im [Protokoll](#protokoll-wer-was-geändert-hat): wer den Befehl aufgerufen hat und wann. Das gilt auch, wenn sich nur eine Datei geändert hat, die das Caddyfile mit `import` einbindet. Ein geänderter Kommentar gibt keinen Eintrag. Der Text des Caddyfiles steht nicht im Eintrag.
-- Bindest du das Caddyfile als einzelne Datei in einen Container ein, sieht der Container manche Änderung nicht. Viele Editoren schreiben eine neue Datei und benennen sie um. Binde deshalb den Ordner ein, wenn du ohne Neustart ändern willst.
-- Schild führt für 32 Websites eigene Zahlen. Eine entfernte Website behält ihren Platz bis zum nächsten Start. Sind alle Plätze vergeben, zählt eine neue Website bis dahin unter „Weitere Websites“.
+- Ein Reload dauert mindestens eine halbe Sekunde, damit das alte Caddyfile bereits angenommene Verbindungen noch verarbeiten kann.
+- Offene WebSockets werden beim Reload beendet. Über `stream_close_delay` in `reverse_proxy` laufen sie entsprechend länger weiter.
+- Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) haben laufende Anfragen nach einem Reload noch `cluster.drain.grace_s` Zeit (Standard: 30 Sekunden); danach brechen offene Übertragungen wie große Downloads ab. Ein `grace_period` im Caddyfile hat Vorrang, auch ohne Cluster.
+- `schild ingress reload -force` lädt auch ein unverändertes Caddyfile neu. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, auf die das Caddyfile verweist.
+- Browser-Prüfung und Crawler-Regeln hängen am Namen einer Website (dem ersten Host ihres Blocks). Wenn du einen anderen Host nach vorne stellst, gelten beide Einstellungen nicht mehr für diese Website. Der Befehl warnt dann, lädt aber trotzdem (genau wie bei einem Neustart).
+- Beim Reload liest Schild nur das Caddyfile neu, nicht `schild.yaml`.
+- Führt ein Reload oder Load zu einer geänderten Konfiguration, erscheint ein Eintrag im [Protokoll](#protokoll-wer-was-geändert-hat) mit Benutzer und Zeitpunkt. Das gilt auch, wenn sich nur eine per `import` eingebundene Datei geändert hat. Reine Kommentar-Änderungen erzeugen keinen Eintrag, und der Inhalt des Caddyfiles wird nicht protokolliert.
+- Wenn du das Caddyfile als einzelne Datei in einen Container einbindest, bekommt der Container manche Editor-Änderungen (neu schreiben und umbenennen) nicht mit. Binde deshalb den gesamten Ordner ein, wenn du ohne Neustart neu laden willst.
+- Schild führt für 32 Websites eigene Kennzahlen. Eine entfernte Website behält ihren Platz bis zum nächsten Start; sind alle Plätze belegt, zählt eine neue Website bis dahin unter „Weitere Websites“.
 
 ### Caddyfile aus einem Programm senden
 
-Erzeugt ein Programm dein Caddyfile, etwa das Panel eines Hosters, kann es die ganze Datei an das laufende Schild senden:
+Wenn ein externes Programm dein Caddyfile erzeugt (etwa das Panel eines Hosters), kann es die komplette Datei direkt an das laufende Schild übergeben:
 
 ```bash
 schild ingress load /tmp/Caddyfile.neu
 panel-export | schild ingress load -
 ```
 
-Schild prüft den Text wie bei `schild ingress reload` und lehnt dasselbe ab. Besteht er die Prüfung, lädt Schild ihn ohne Neustart und legt ihn in seinem Datenordner ab, als `ingress/sent.caddyfile`. Lehnt Schild ihn ab, bleibt alles, wie es war, und der Befehl endet mit Exit-Code 1 und dem Grund.
+Schild wendet dieselben Prüfungen wie bei `schild ingress reload` an. Besteht das Caddyfile, lädt Schild es ohne Neustart und speichert es im Datenordner unter `ingress/sent.caddyfile`. Bei einer Ablehnung bleibt die laufende Konfiguration unverändert, und der Befehl endet mit Exit-Code 1 und der Begründung.
 
-Die Datei aus `ingress.caddyfile` schreibt Schild dabei nicht. Ab dem ersten `schild ingress load` gilt das gesendete Caddyfile:
+Die Datei aus `ingress.caddyfile` wird dabei nicht überschrieben. Ab dem ersten `schild ingress load` hat das gesendete Caddyfile Vorrang:
 
-- Ein Start liest das gesendete Caddyfile, nicht die Datei. Das Log nennt das beim Start.
-- `schild ingress reload` lädt das gesendete Caddyfile noch einmal und sagt das dazu. Änderungen an der Datei wirken so lange nicht.
-- `schild ingress reload -file` kehrt zur Datei zurück. Schild lädt die Datei und löscht das gesendete Caddyfile.
-- `schild ingress validate` und `schild preflight` prüfen das Caddyfile, das gilt, und nennen es.
+- Beim Start liest Schild das gesendete Caddyfile statt der Datei und vermerkt das im Log.
+- `schild ingress reload` lädt das gesendete Caddyfile erneut und weist darauf hin. Änderungen an `ingress.caddyfile` greifen so lange nicht.
+- `schild ingress reload -file` kehrt zur Datei zurück: Schild lädt `ingress.caddyfile` und löscht das gesendete Caddyfile.
+- `schild ingress validate` und `schild preflight` prüfen jeweils das aktive Caddyfile und nennen es in der Ausgabe.
 
-Das solltest du wissen:
+Hinweise für den Betrieb:
 
-- Der Befehl läuft nur auf dem Server selbst, wie `schild ingress reload`. Über das Netzwerk, das Dashboard oder die Agent-API lässt sich kein Caddyfile senden.
-- Schild braucht dafür kein Schreibrecht außerhalb seines Datenordners. Die Einheit für systemd und ein Caddyfile, das mit `:ro` eingebunden ist, bleiben, wie sie sind.
-- Dateien, die dein Caddyfile mit `import` einbindet, sendest du nicht mit. Schild liest sie auf dem Server, relativ zum Ort des Caddyfiles.
-- Schild nimmt ein Caddyfile an, keine Caddy-Konfiguration als JSON. Die Datei darf höchstens 8 MiB groß sein und muss gültiges UTF-8 sein.
-- Schild legt den Text erst neben seinem Platz ab, lädt ihn und gibt ihm dann seinen Platz. Lehnt Caddy ihn ab, liest ein Start weiter das Caddyfile von vorher.
-- Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) gilt der Befehl für den Server, auf dem du ihn ausführst.
+- Der Befehl funktioniert wie `schild ingress reload` nur lokal auf dem Server, nicht über das Netzwerk, das Dashboard oder die Agent-API.
+- Schild braucht keine Schreibrechte außerhalb seines Datenordners. Die systemd-Unit und ein mit `:ro` eingebundenes Caddyfile bleiben unverändert.
+- Dateien, die per `import` eingebunden sind, werden nicht mitgesendet; Schild liest sie direkt auf dem Server, relativ zum Pfad des Caddyfiles.
+- Akzeptiert wird nur ein Caddyfile (UTF-8, höchstens 8 MiB), keine Caddy-JSON-Konfiguration.
+- Schild schreibt den Text zuerst temporär, lädt ihn und ersetzt erst danach `ingress/sent.caddyfile`. Lehnt Caddy die Konfiguration ab, bleibt beim nächsten Start das bisherige Caddyfile aktiv.
+- Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) wirkt der Befehl immer auf den Server, auf dem du ihn ausführst.
 
-Zwei Schalter sind für Programme gedacht. `schild ingress reload` kennt beide auch.
+Für Skripte und Panels gibt es zwei zusätzliche Schalter, die auch bei `schild ingress reload` funktionieren:
 
-- `-check` prüft das Caddyfile und ändert nichts. Geprüft wird, was Schild prüft. Ob Caddy die Konfiguration annimmt, zeigt erst das Laden.
-- `-json` gibt statt des Textes ein JSON-Objekt aus:
+- `-check` führt die Prüfungen von Schild aus, ohne etwas zu ändern. Ob Caddy die Konfiguration akzeptiert, zeigt erst der eigentliche Ladevorgang.
+- `-json` gibt statt Text ein JSON-Objekt aus:
 
 ```json
 {"result": "loaded", "websites": 412, "sha256": "9f2c…", "warnings": [], "error": null}
@@ -140,36 +140,36 @@ Zwei Schalter sind für Programme gedacht. `schild ingress reload` kennt beide a
 | Feld | Inhalt |
 | --- | --- |
 | `result` | `loaded`, `unchanged`, `accepted` (bei `-check`), `refused` oder `failed` |
-| `websites` | Zahl der Websites im geprüften Caddyfile |
-| `sha256` | SHA-256 des Caddyfiles, das nach dem Aufruf gilt. Im Cluster vergleichst du den Wert über alle Server. Dateien, die das Caddyfile mit `import` einbindet, zählen nicht mit. Der Wert ist leer, wenn der Befehl Schild nicht gefragt hat, keine Antwort kam oder Schild gerade startet |
-| `warnings` | Warnungen als Liste von Texten |
+| `websites` | Anzahl der Websites im geprüften Caddyfile |
+| `sha256` | SHA-256 des nach dem Aufruf aktiven Caddyfiles (im Cluster auf allen Servern vergleichbar; per `import` eingebundene Dateien zählen nicht mit). Bleibt leer, wenn Schild nicht erreicht wurde oder gerade startet |
+| `warnings` | Liste von Warnungen als Text |
 | `error` | `null` oder ein Objekt mit `code` und `message` |
 
 | `code` | Bedeutung |
 | --- | --- |
-| `invalid_caddyfile` | leer, größer als 8 MiB, oder Caddy kann den Text nicht lesen |
+| `invalid_caddyfile` | leer, größer als 8 MiB oder für Caddy nicht lesbar |
 | `check_refused` | eine Prüfung von Schild lehnt ab, etwa eine Website ohne `schild` |
-| `needs_restart` | andere Ports, Adressen oder ein anderer Speicher für Zertifikate |
-| `website_locked` | eine Website fiele aus dem Zugriffsschutz oder dem Wartungsmodus |
-| `changed_while_read` | das Caddyfile oder eine eingebundene Datei hat sich während des Lesens geändert, wiederhole den Aufruf |
-| `not_writable` | Schild kann in seinem Datenordner nicht schreiben, etwa weil die Platte voll ist |
+| `needs_restart` | geänderte Ports, Adressen oder ein anderer Zertifikatsspeicher |
+| `website_locked` | eine Website würde ihren Zugriffsschutz oder Wartungsmodus verlieren |
+| `changed_while_read` | das Caddyfile oder eine eingebundene Datei wurde während des Lesens geändert; Aufruf wiederholen |
+| `not_writable` | Schild kann nicht in seinen Datenordner schreiben, etwa bei voller Festplatte |
 | `caddy_refused` | Caddy lehnt die Konfiguration nach den Prüfungen ab |
-| `busy` | Schild startet oder stoppt gerade, wiederhole den Aufruf |
-| `not_ingress` | in `schild.yaml` steht kein `ingress.caddyfile` |
-| `unsupported` | das laufende Schild ist älter als der Befehl und kennt ihn nicht |
+| `busy` | Schild startet oder stoppt gerade; Aufruf wiederholen |
+| `not_ingress` | in `schild.yaml` ist kein `ingress.caddyfile` konfiguriert |
+| `unsupported` | das laufende Schild ist älter als der Befehl und kennt ihn noch nicht |
 
-Bei diesen Codes ist `result` gleich `refused`, und nichts wurde geändert. Bei den folgenden ist `result` gleich `failed`:
+Bei den Codes oben ist `result` gleich `refused`, und nichts wurde geändert. Bei den folgenden Codes ist `result` gleich `failed`:
 
 | `code` | Bedeutung |
 | --- | --- |
-| `usage`, `no_config`, `no_file` | der Aufruf war falsch, oder `schild.yaml` oder die Datei ließ sich nicht lesen. Nichts wurde geändert |
+| `usage`, `no_config`, `no_file` | falscher Aufruf, oder `schild.yaml` bzw. die Datei war nicht lesbar. Nichts wurde geändert |
 | `unavailable` | kein laufendes Schild antwortet. Nichts wurde geändert |
-| `no_access` | der Kontrollpfad gehört einem anderen Benutzer. Nichts wurde geändert. Führe den Befehl als Benutzer von Schild oder als root aus |
-| `not_stored` | das Caddyfile läuft, aber Schild konnte das nicht sicher ablegen. Ein Start liest vielleicht das Caddyfile von vorher. Rufe den Befehl noch einmal auf |
-| `not_audited` | das Caddyfile läuft und ist abgelegt, aber der Eintrag im Protokoll fehlt |
+| `no_access` | der Kontrollpfad gehört einem anderen Benutzer. Nichts wurde geändert; Befehl als Benutzer von Schild oder als `root` ausführen |
+| `not_stored` | das neue Caddyfile läuft, konnte aber nicht dauerhaft gespeichert werden. Beim nächsten Start greift eventuell wieder das alte; Befehl erneut ausführen |
+| `not_audited` | das neue Caddyfile läuft und ist gespeichert, aber der Eintrag im Protokoll fehlt |
 | `unknown_outcome` | die Antwort ging verloren. Das Log von Schild nennt das Ergebnis |
 
-`not_stored` und `not_audited` sind die einzigen Fehler, nach denen das neue Caddyfile läuft. Der Exit-Code ist 0 für `loaded`, `unchanged` und `accepted`, 2 für `usage` und 1 für alles andere. Das Format kann sich noch ändern, solange D106 ein Vorschlag ist.
+`not_stored` und `not_audited` sind die einzigen Fehler, bei denen das neue Caddyfile trotzdem bereits läuft. Exit-Code ist 0 für `loaded`, `unchanged` und `accepted`, 2 für `usage` und 1 für alle anderen Fälle. Das JSON-Format kann sich noch ändern, solange D106 ein Vorschlag ist.
 
 ### Zertifikate über Hetzner DNS
 
@@ -423,7 +423,7 @@ Den Schalter eines Repositorys und einzelne Regeln kannst du auch im Dashboard u
 
 ### Ein Repository für eine einzelne Website einstellen
 
-Laufen mehrere Websites über ein Gateway, kannst du den Schalter eines Repositorys für eine einzelne Website anders stellen. Das hilft zum Beispiel, wenn du eine neue Website erst beobachten willst, während die anderen schon sperren. Die Einstellung steht in `schild.yaml` im Block `websites`, unter dem Namen der Website:
+Wenn mehrere Websites über ein Gateway laufen, kannst du den Modus eines Regel-Repositorys für einzelne Websites getrennt festlegen, etwa um eine neue Website erst im Erkennungsmodus zu beobachten, während alle anderen schon sperren. Die Einstellung gehört in `schild.yaml` unter `websites`:
 
 ```yaml
 websites:
@@ -435,13 +435,13 @@ websites:
         state: "off"
 ```
 
-- Der Name einer Website ist der erste Host ihres Blocks im Caddyfile. Die Einstellung gilt für alle Hosts der Website.
-- Eine Website ohne eigenen Wert übernimmt den Wert des Gateways. Die anderen Websites merken von der Einstellung nichts.
-- Ein Repository, das für das ganze Gateway auf `off` steht, bleibt auf jeder Website aus. Schild lädt dessen Regeln dann gar nicht.
-- Der Wert einer Website gilt auch dann, wenn du das Repository für das Gateway im Dashboard umstellst. Steht eine Website in `schild.yaml` auf `block`, sperrt sie weiter, während das Gateway nur erkennt.
-- Steht unter `websites` ein Name, den keine Website hat, startet Schild trotzdem und warnt im Log. Die Einstellung gilt dann für keine Website. Dasselbe gilt für eine Website, die nur unter `ingress.unprotected_sites` steht.
+- Der Name einer Website entspricht dem ersten Host ihres Blocks im Caddyfile; die Einstellung gilt für alle Hosts dieser Website.
+- Websites ohne eigenen Eintrag übernehmen den Zustand des Gateways. Alle übrigen Websites bleiben unverändert.
+- Steht ein Repository für das gesamte Gateway auf `off`, bleibt es auf jeder Website aus, weil Schild dessen Regeln dann gar nicht lädt.
+- Ein eigener Wert in `schild.yaml` hat Vorrang, auch wenn du das Repository für das Gateway im Dashboard umstellst. Eine Website mit `block` sperrt also weiter, selbst wenn das Gateway nur erkennt.
+- Enthält `websites` einen Namen, der im Caddyfile nicht vorkommt (oder nur unter `ingress.unprotected_sites` steht), startet Schild trotzdem und gibt eine Warnung im Log aus.
 
-Für eine einzelne Website lässt sich in dieser Version nur der Schalter `state` einstellen, und nur in `schild.yaml`. Im Dashboard steht unter „Regeln“ bei jedem Repository, welche Websites einen eigenen Wert haben. Der Schalter dort gilt für alle anderen Websites. Eine Website, für die das Core Rule Set auf `off` oder `detect` steht, zeigt das in ihrem Status: „bitte ansehen“, mit dem Grund. Auf der Startseite steht unter der Zeile zum Grundschutz, für welche Websites er aus oder eingeschränkt ist. Die Zeile selbst und der Messwert `BaselineProtection` gelten für das Gateway. Der Regeltest der Agent-API rechnet mit dem Wert der Website, die du ihm nennst.
+In dieser Version lässt sich pro Website nur `state` festlegen, und ausschließlich in `schild.yaml`. Im Dashboard zeigt „Regeln“ bei jedem Repository, welche Websites einen eigenen Zustand haben; der Schalter dort gilt für alle übrigen Websites. Steht das Core Rule Set für eine Website auf `off` oder `detect`, erscheint sie mit dem Status „bitte ansehen“ samt Begründung, und die Startseite listet sie unter der Zeile zum Grundschutz auf. Die Zeile selbst und die Metrik `BaselineProtection` beziehen sich weiter auf das gesamte Gateway. Auch der Regeltest der Agent-API wertet Anfragen mit dem Zustand der jeweils angegebenen Website aus.
 
 ## Sperren in der Firewall
 
@@ -578,62 +578,70 @@ Deine Anwendung hängt von nichts ab, was Schild speichert. Wer auch die Daten l
 
 ## Protokoll: wer was geändert hat
 
-Schild schreibt jede Änderung in ein Protokoll (Audit-Log). Ein Eintrag sagt, wer etwas geändert hat, wann, auf welchem Weg und was vorher galt. Du findest es im Dashboard unter „Einstellungen“ → „Protokoll“.
+Schild hält jede Änderung im Protokoll (Audit-Log) fest: wer etwas geändert hat, wann, über welchen Weg und welcher Wert vorher galt. Du findest es im Dashboard unter „Einstellungen“ → „Protokoll“.
 
 ![Schild Dashboard, Seite Protokoll: Filter für Website, Art, Weg und Aktion, darunter die Liste der Einträge mit den Spalten Wann, Was, Wer und Website. Zu sehen sind ein abgelehnter Aufruf der Agent-API mit 48 Versuchen, eine geänderte Aufbewahrung, Anmeldungen, eine Änderung durch einen Agenten und eine geänderte Konfigurationsdatei. Testdaten.](../../site/public/img/dashboards/doku-protokoll.webp)
 
-Die Liste zeigt die neuesten Einträge zuerst. Mit den Filtern grenzt du sie ein: auf eine Website, auf eine Art von Eintrag, auf den Weg (Dashboard, Agent-API, Befehl auf dem Server) oder auf eine Aktion. Ein Klick auf eine Zeile öffnet den Eintrag:
+Die Liste zeigt die neuesten Einträge oben und lässt sich nach Website, Art, Weg (Dashboard, Agent-API, Befehl auf dem Server) oder Aktion filtern. Ein Klick auf eine Zeile öffnet die Details:
 
 ![Schild Dashboard, ein Eintrag im Protokoll als Seitenleiste: Aufbewahrung geändert, von admin im Dashboard mit Sitzung, Weg updateSettings, darunter „Vorher und nachher“ mit /retention/events_days, vorher 30, nachher 14, am Ende Server web-1 und die Nummer des Eintrags. IP-Adresse unkenntlich gemacht. Testdaten.](../../site/public/img/dashboards/doku-protokoll-eintrag.webp)
 
-Im Eintrag steht unter „Vorher und nachher“ jeder geänderte Wert. „Alles aus dieser Sitzung“ zeigt, was derselbe Benutzer in dieser Anmeldung noch geändert hat.
+Unter „Vorher und nachher“ siehst du jeden geänderten Wert. Über „Alles aus dieser Sitzung“ springst du zu den übrigen Änderungen derselben Anmeldung.
 
-**Was drinsteht:**
+### Was protokolliert wird
 
-- Änderungen aus dem Dashboard, mit Benutzer und Sitzung
-- Änderungen von Agenten über die Agent-API, mit Token-ID und Bezeichnung
-- Befehle auf dem Server (`schild allow`, `schild token add`, `schild lock` und die anderen schreibenden Befehle), mit dem Konto, das den Befehl ausgeführt hat
-- eine geänderte `schild.yaml` oder ein geändertes Caddyfile beim Start: die Namen der geänderten Schlüssel, keine Werte
-- was Schild selbst tut, zum Beispiel wenn eine eigene IP oder ein Token abläuft
-- Anmeldungen und Abmeldungen im Dashboard
-- abgelehnte Aufrufe wie eine falsche Anmeldung oder ein unbekanntes Token: ein Eintrag pro Absender und Minute, mit Anzahl
+- Änderungen im Dashboard (mit Benutzer und Sitzung)
+- Änderungen über die Agent-API (mit Token-ID und Bezeichnung)
+- Schreibende Befehle auf dem Server wie `schild allow`, `schild token add` oder `schild lock` (mit dem ausführenden Systemkonto)
+- Geänderte `schild.yaml` oder geändertes Caddyfile beim Start (nur die Namen der geänderten Schlüssel, keine Werte)
+- Automatische Vorgänge von Schild selbst, etwa wenn eine eigene IP oder ein Token abläuft
+- An- und Abmeldungen im Dashboard
+- Abgelehnte Aufrufe wie fehlgeschlagene Anmeldungen oder unbekannte Tokens (zusammengefasst als ein Eintrag pro Absender und Minute mit Zähler)
 
-Lesende Aufrufe stehen nicht im Protokoll. Für die Agent-API gibt es dafür weiter `schild token log`.
+Lesende Aufrufe erscheinen nicht im Protokoll; für die Agent-API bleibt dafür `schild token log`.
 
-**Was nie drinsteht:** Passwörter, Tokens, Schlüssel und Codes. Bei so einem Feld steht nur, dass es gesetzt, geändert oder entfernt wurde. Einen Wert zeigt das Protokoll nur für Felder, die für die jeweilige Aktion freigegeben sind. Bei allen anderen steht nur der Name des Feldes.
+Passwörter, Tokens, Schlüssel und Codes speichert das Protokoll nie im Klartext. Bei solchen Feldern vermerkt Schild nur, ob sie gesetzt, geändert oder entfernt wurden. Konkrete Werte stehen generell nur bei Feldern, die für die jeweilige Aktion ausdrücklich freigegeben sind; bei allen anderen erscheint nur der Feldname.
 
-**Wie lange es bleibt:** Änderungen bleiben 365 Tage. Anmeldungen und abgelehnte Aufrufe bleiben 90 Tage, höchstens 20.000 Einträge je Art. Du stellst das in `schild.yaml` ein:
+### Wie lange Einträge gespeichert werden
+
+Änderungen speichert Schild 365 Tage lang, Anmeldungen und abgelehnte Aufrufe 90 Tage lang (höchstens 20.000 Einträge je Art). Die Aufbewahrungsdauer stellst du in `schild.yaml` ein:
 
 ```yaml
 audit:
   keep_days: 365        # 1 bis 36500, oder unlimited
 ```
 
-Das Protokoll liegt in einer eigenen Datei, `audit.db` im Datenverzeichnis. Sie zählt nicht zu `retention.max_size_mb`, und Schild löscht wegen ihrer Größe nichts. 100 Änderungen am Tag ergeben etwa 36 MB im Jahr. Ab 1 GB zeigt das Dashboard einen Hinweis.
+Das Protokoll liegt in einer eigenen Datei (`audit.db` im Datenverzeichnis). Sie zählt nicht gegen `retention.max_size_mb`, und Schild löscht wegen ihrer Größe keine Einträge. Bei 100 Änderungen am Tag wächst die Datei um rund 36 MB pro Jahr; ab 1 GB zeigt das Dashboard einen Hinweis.
 
-**IP-Adressen im Protokoll:** Ein Eintrag bleibt so, wie er geschrieben wurde. Er enthält die Adresse, von der ein Aufruf kam, und Adressen, die jemand eingetragen hat, zum Beispiel eine eigene IP. `retention.raw_ip_days` kürzt diese Adressen nicht. Auch das Löschen zu einer IP-Adresse unter „Datenschutz“ entfernt sie nicht aus dem Protokoll. Der Export zu einer IP-Adresse enthält die Einträge, die diese Adresse nennen. Wenn die Adressen früher weg sein müssen, setz `audit.keep_days` kürzer, zum Beispiel auf 14. Dann endet nach dieser Zeit auch die Auskunft, wer was geändert hat. Ob das für eine Löschanfrage reicht, hängt vom Fall ab und ist deine Entscheidung.
+### IP-Adressen im Protokoll
 
-**Kopie in ein Log-System:** Mit `audit.stream` schreibt Schild jeden Eintrag zusätzlich als eine JSON-Zeile, nach `stdout` oder in eine Datei:
+Ein Protokolleintrag bleibt nach dem Schreiben unverändert. Er enthält die IP-Adresse des Aufrufers sowie Adressen, die per Aktion eingetragen wurden (etwa eine eigene IP). `retention.raw_ip_days` kürzt diese Adressen nicht, und auch das Löschen einer IP-Adresse unter „Datenschutz“ lässt das Protokoll unberührt. Beim Export zu einer IP-Adresse werden die passenden Einträge mit ausgegeben.
+
+Wenn IP-Adressen schneller entfernt werden sollen, kannst du `audit.keep_days` verkürzen (zum Beispiel auf 14 Tage); danach endet allerdings auch der Änderungsverlauf. Ob das für eine konkrete Löschanfrage ausreicht, entscheidest du je nach Fall.
+
+### Kopie in ein Log-System
+
+Über `audit.stream` schreibt Schild jeden Eintrag zusätzlich als JSON-Zeile auf `stdout` oder in eine Datei:
 
 ```yaml
 audit:
   stream: stdout        # oder ein absoluter Pfad, z. B. /var/log/schild/audit.jsonl
 ```
 
-Die Kopie löscht Schild nie, auch nicht nach `audit.keep_days`. Wer `root` auf dem Server hat, kann `audit.db` ändern. Davor schützt nur die Kopie auf einem anderen System.
+Diese Kopie löscht Schild nicht, auch nicht nach Ablauf von `audit.keep_days`. Wer `root`-Rechte auf dem Server hat, kann `audit.db` lokal verändern. Nur eine Kopie auf einem separaten System bleibt davon unberührt.
 
-**Auf dem Server:**
+### Auf dem Server und im Cluster
 
 ```bash
 schild audit                          # alle Einträge, neueste zuerst
 schild audit --since 7d --json        # die letzten 7 Tage als JSON-Zeilen
 schild audit --token tok_0123456789ab # was ein Token geändert hat
-schild audit check                    # fehlende Nummern im Protokoll nennen
+schild audit check                    # fehlende Nummern im Protokoll melden
 ```
 
-`schild audit check` findet Einträge, die jemand von Hand aus der Datei entfernt hat. Was `audit.keep_days` löscht, ist immer der älteste Teil und hinterlässt keine Lücke.
+`schild audit check` erkennt, wenn Einträge von Hand aus der Datei entfernt wurden. Die reguläre Bereinigung über `audit.keep_days` löscht immer nur die ältesten Einträge und hinterlässt keine Lücken.
 
-**Im Cluster:** Jeder Server schreibt seine eigenen Einträge und holt die der anderen. Jedes Dashboard zeigt alle, mit dem Server, der die Änderung gemacht hat. `audit.keep_days` gilt je Server.
+Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der anderen. Jedes Dashboard zeigt die gesamte Liste samt Servername; `audit.keep_days` gilt jeweils pro Server.
 
 ## Welche Daten wo bleiben
 
