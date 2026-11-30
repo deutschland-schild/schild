@@ -20,6 +20,7 @@ useHead({ title: 'Funktionen – Deutschland-Schild' })
 useSeoMeta({ description: 'Was das Schild Gateway abwehrt, an Beispielen mit Screenshots: Grundschutz ab Werk, SQL-Injection, Login-Schutz, KI-Crawler, sensible Bereiche und Cluster.' })
 
 const DOCS = '/doku/gateway/01-funktionen'
+const OPS_DOCS = '/doku/gateway/02-betrieb'
 const CLUSTER_DOCS = '/doku/gateway/03-cluster'
 // The cluster screenshots were taken on their own (`npm run shots -- funktionen-cluster`), so they carry their own
 // date until the next full run of the script, which dates every screenshot alike (SHOTS_DATE).
@@ -210,6 +211,9 @@ const more = [
   { title: 'Wartungsmodus', text: 'Alle sehen eine Wartungsseite, nur deine eigenen IPs kommen durch.', to: `${DOCS}#wartungsmodus` },
   { title: 'Server-Check', text: 'Prüft Updates, offene Ports, Firewall, SSH und Zertifikate, ohne etwas zu ändern.', to: `${DOCS}#server-check` },
   { title: 'Traffic und Server', text: 'Besucher, Seiten, Länder und Bots, dazu CPU, Speicher und Festplatten. Ohne Tracking-Skript und ohne Cookie.', to: `${DOCS}#traffic-und-server-im-blick` },
+  { title: 'Protokoll', text: 'Jede Änderung und jede Anmeldung mit Zeit, Weg und dem Wert vorher. Im Dashboard, über die Agent-API und auf dem Server.', to: `${OPS_DOCS}#protokoll-wer-was-geändert-hat` },
+  { title: 'Regeln pro Website', text: 'Für einzelne Websites stellst du Regelquellen in der Konfiguration getrennt auf Sperren, Erkennen oder Aus.', to: `${OPS_DOCS}#ein-repository-für-eine-einzelne-website-einstellen` },
+  { title: 'Caddyfile ohne Neustart', text: 'Änderungen lädst du im laufenden Betrieb neu oder sendest ein ganzes Caddyfile aus deinem Panel. Laufende Verbindungen bleiben offen.', to: `${OPS_DOCS}#caddyfile-ändern` },
 ]
 </script>
 
