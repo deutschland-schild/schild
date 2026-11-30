@@ -1,0 +1,89 @@
+package routes
+
+import (
+	"strings"
+	"testing"
+)
+
+func boolp(v bool) *bool { return &v }
+
+func TestValidateAndRender(t *testing.T) {
+	r := Route{
+		ID:                  "shop-example",
+		Hosts:               []string{"shop.example", "www.shop.example"},
+		Upstreams:           []string{"https://10.0.1.12:8443"},
+		TLS:                 TLSOnDemand,
+		UpstreamTLSInsecure: true,
+		HealthURI:           "/healthz",
+	}
+	if err := r.Validate(); err != nil {
+		t.Fatalf("valid route rejected: %v", err)
+	}
+	got := RenderCaddyfile([]Route{r})
+	for _, want := range []string{
+		"# schild-route: shop-example",
+		"shop.example, www.shop.example {",
+		"on_demand",
+		"\tschild\n",
+		"reverse_proxy https://10.0.1.12:8443 {",
+		"header_up X-Real-IP {remote_host}",
+		"health_uri /healthz",
+		"tls_insecure_skip_verify",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("rendered Caddyfile missing %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestValidateRejectsInjectionAndConflicts(t *testing.T) {
+	bad := []Route{
+		{ID: "Bad_ID", Hosts: []string{"a.example"}, Upstreams: []string{"http://127.0.0.1:8080"}},
+		{ID: "ok", Hosts: []string{"a.example {\n}"}, Upstreams: []string{"http://127.0.0.1:8080"}},
+		{ID: "ok", Hosts: []string{"a.example"}, Upstreams: []string{"http://127.0.0.1:8080 {\n}"}},
+		{ID: "ok", Hosts: []string{"a.example"}, Upstreams: []string{"ftp://127.0.0.1"}},
+		{ID: "ok", Hosts: []string{"a.example"}, Upstreams: []string{"http://127.0.0.1:8080"}, TLS: "custom"},
+		{ID: "ok", Hosts: []string{"a.example"}, Upstreams: []string{"http://127.0.0.1:8080"}, HealthURI: "/ok {evil}"},
+	}
+	for i, r := range bad {
+		if err := r.Validate(); err == nil {
+			t.Errorf("case %d: expected validation error for %+v", i, r)
+		}
+	}
+
+	err := CheckHostConflicts([]Route{
+		{ID: "a", Hosts: []string{"shared.example"}, Upstreams: []string{"http://10.0.0.1:80"}},
+		{ID: "b", Hosts: []string{"shared.example"}, Upstreams: []string{"http://10.0.0.2:80"}},
+	})
+	if err == nil {
+		t.Fatal("expected host conflict error")
+	}
+}
+
+func TestRenderOptionsOff(t *testing.T) {
+	r := Route{
+		ID:            "plain",
+		Hosts:         []string{"plain.example:8080"},
+		Upstreams:     []string{"http://127.0.0.1:9000"},
+		Schild:        boolp(false),
+		TLS:           TLSOff,
+		PreserveHost:  boolp(false),
+		ForwardRealIP: boolp(false),
+	}
+	if err := r.Validate(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	got := RenderCaddyfile([]Route{r})
+	if strings.Contains(got, "\tschild\n") {
+		t.Errorf("expected no schild directive:\n%s", got)
+	}
+	if strings.Contains(got, "X-Real-IP") {
+		t.Errorf("expected no X-Real-IP header:\n%s", got)
+	}
+	if !strings.Contains(got, "http://plain.example:8080 {") {
+		t.Errorf("expected http:// prefix for tls=off:\n%s", got)
+	}
+	if !strings.Contains(got, "header_up Host {upstream_hostport}") {
+		t.Errorf("expected Host override when preserve_host=false:\n%s", got)
+	}
+}

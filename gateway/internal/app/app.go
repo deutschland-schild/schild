@@ -32,6 +32,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/keys"
+	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/agentapi"
@@ -86,6 +87,7 @@ type Options struct {
 type App struct {
 	// ingress is the Caddyfile that runs (ReloadIngress).
 	ingress runningIngress
+	routes  routeManager
 	mem     memlimit.Result
 	opts    Options
 	log     *slog.Logger
@@ -531,6 +533,18 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		}
 	}
 	a.Dashboard = &dashboard.Server{St: a.Store, Gate: a.Gate, Allow: a.Allow,
+		Routes: dashboard.RouteFuncs{
+			List: a.ListRoutes,
+			Get:  a.GetRoute,
+			Put: func(ctx context.Context, r routes.Route) error {
+				_, err := a.PutRoute(ctx, r)
+				return err
+			},
+			Delete: func(ctx context.Context, id string) error {
+				_, err := a.DeleteRoute(ctx, id)
+				return err
+			},
+		},
 		Geo: a.Geo, Events: a.Events, Config: a.Config, Apply: a.Apply, ReloadAllow: a.ReloadAllow, SetupCode: a.setupCode,
 		Version: buildinfo.String(), CRSVersion: buildinfo.CRSVersion, Started: a.started, Log: log, UI: webui.Handler(),
 		ScriptHashes: webui.InlineScriptHashes(), ProxiesTooBroad: a.proxiesTooBroad, ProxyMissing: a.Gate.Proxies.Missing,

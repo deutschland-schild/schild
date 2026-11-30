@@ -176,6 +176,10 @@ func (ro *Roster) Check(r *Record, now time.Time) error {
 		if _, _, err := DecodeJob(r); err != nil {
 			return err
 		}
+	case ClassRoutes:
+		if _, err := DecodeRoute(r); err != nil {
+			return err
+		}
 	}
 	return nil
 }

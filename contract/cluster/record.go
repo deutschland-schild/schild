@@ -18,6 +18,8 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+
+	"github.com/deutschland-schild/schild/contract/routes"
 	"strings"
 	"time"
 )
@@ -47,6 +49,8 @@ const (
 	ClassCertificates = "certificates"
 	// ClassJobs is when a task that runs once for the group last ran.
 	ClassJobs = "jobs"
+	// ClassRoutes is one declarative ingress route per record; its id is the route id.
+	ClassRoutes = "routes"
 )
 
 // RetiredClassBlocks is the class of blocks of 0.1.0-alpha.6: one record
@@ -275,7 +279,7 @@ func (r *Record) shape() error {
 		return ErrSchema
 	}
 	switch r.Class {
-	case ClassMembers, ClassErasure, ClassCertificates, ClassJobs:
+	case ClassMembers, ClassErasure, ClassCertificates, ClassJobs, ClassRoutes:
 	case RetiredClassBlocks:
 		return ErrSchema
 	case ClassIncidentBlocks, ClassLifts:
@@ -308,6 +312,25 @@ func (r *Record) ExpiresAt() (time.Time, bool) {
 
 // TimeText formats t as records carry times.
 func TimeText(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
+
+// DecodeRoute checks and decodes a ClassRoutes record. A deleted record
+// (tombstone) carries an expiry and returns nil, nil.
+func DecodeRoute(r *Record) (*routes.Route, error) {
+	if r.Deleted {
+		if r.Expires == "" {
+			return nil, ErrSchema
+		}
+		return nil, nil
+	}
+	var rt routes.Route
+	if err := decodeData(r, &rt); err != nil {
+		return nil, ErrSchema
+	}
+	if rt.ID != r.ID || rt.Validate() != nil {
+		return nil, ErrSchema
+	}
+	return &rt, nil
+}
 
 // Wins reports whether a replaces b as the state of their (class, id): the
 // later clock wins; at the same clock a tombstone beats a write, then the
