@@ -17,7 +17,7 @@ import { bodyText, byTestId, cleanup, click, mockServer, mountApp, waitFor } fro
 /** MVP-22 "Zugriffe": request ring wording, the mock against the contract, the page and the Kontext drawer. */
 const BASE = 'http://dashboard.schild.test/api/v0'
 const mock = mockServer({ requestRing: true })
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => resetMonitoringProbe())
 afterEach(() => {
   cleanup()

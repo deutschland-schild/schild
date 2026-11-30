@@ -26,7 +26,7 @@ export async function startLabMock(prefix: string): Promise<LabMock> {
   const { setupWorker } = await import('msw/browser')
   const mock = new LabMock(storageSession())
   const worker = setupWorker(...labHandlers(mock, prefix))
-  await worker.start({ serviceWorker: { url: './mockServiceWorker.js' }, onUnhandledRequest: 'bypass', quiet: true })
+  await worker.start({ serviceWorker: { url: './mockServiceWorker.js' }, onUnhandledFrame: 'bypass', quiet: true })
   console.info('[schild] Lab-Mock aktiv (Testdaten, Zustand nur im Speicher). Passwort "falsch" simuliert einen Fehler.')
   return mock
 }

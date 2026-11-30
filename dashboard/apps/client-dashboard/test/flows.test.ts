@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, settle, toastAction, type, waitFor } from './helpers'
 
 const mock = mockServer()
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   document.body.innerHTML = ''

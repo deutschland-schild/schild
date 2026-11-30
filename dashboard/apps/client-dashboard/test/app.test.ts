@@ -8,7 +8,7 @@ const SERVER = { node: 'web-1', this: true, status: 'ok' as const, baseline_prot
 const base = {}
 const host = (id: string, status: HostSummary['status'], high = 0) => ({ id, hostname: id, role: 'agent', status, silent: false, counts: { critical: 0, high, medium: 0, low: 0, info: 0 } }) as HostSummary
 const mock = mockServer()
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   mock.reset({})

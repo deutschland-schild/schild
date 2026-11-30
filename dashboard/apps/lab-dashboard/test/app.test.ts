@@ -15,7 +15,7 @@ const SECTIONS = ['Überblick', 'Signale & Muster', 'Vorschläge', 'Veröffentli
 
 let mock: LabMock
 const server = setupServer()
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 beforeEach(() => {
   mock = new LabMock(memorySessionStore(), { peerDelayMs: 0 })

@@ -11,7 +11,7 @@ import { byTestId, cleanup, mockServer, mountApp, waitFor } from './helpers'
 /** Contracts v0.5 UI items: D38 storage bounds and the D36 open items (would_block_reason, partial counters, …). */
 const BASE = 'http://dashboard.schild.test/api/v0'
 const mock = mockServer()
-beforeAll(() => mock.server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => mock.server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   document.body.innerHTML = ''

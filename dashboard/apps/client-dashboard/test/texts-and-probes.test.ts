@@ -8,7 +8,7 @@ import { byTestId, cleanup, mockServer, mountApp, settle, waitFor } from './help
 const mock = mockServer()
 const answers: { path: string, status: number }[] = []
 beforeAll(() => {
-  mock.server.listen({ onUnhandledRequest: 'error' })
+  mock.server.listen({ onUnhandledFrame: 'error' })
   mock.server.events.on('response:mocked', ({ request, response }) => {
     answers.push({ path: new URL(request.url).pathname, status: response.status })
   })
