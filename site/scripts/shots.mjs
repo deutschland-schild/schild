@@ -32,8 +32,8 @@ const only = process.argv[2]
 // number is part of the alt texts (site/app/pages/funktionen.vue, docs/gateway/01-funktionen.md).
 const EXAMPLE = { country: 'SG', rule: '942100', incident: 'RN9T-F36Q' }
 
-const DESKTOP = { width: 1440, height: 900, scale: 1.5, widths: [720, 1100, 1600] } // 2160 wide
-const DOCS = { width: 1440, height: 900, scale: 1.5, widths: [], full: 1600 } // one file, 1600 wide
+const DESKTOP = { width: 1440, height: 900, scale: 2, widths: [720, 1100, 1600] } // 2880 wide
+const DOCS = { width: 1280, height: 800, scale: 2, widths: [] } // native 2x Retina (2560x1600), no fractional resize
 const site = 'verein.example'
 
 // name: file name without extension. route: dashboard route, or page: one of the gateway's pages.
@@ -247,8 +247,8 @@ function startDashboard() {
 
 function webp(png, name, shot) {
   const file = suffix => join(outDir, `${name}${suffix}.webp`)
-  execFileSync('cwebp', ['-quiet', '-q', '82', ...(shot.full ? ['-resize', String(shot.full), '0'] : []), png, '-o', file('')])
-  for (const w of shot.widths) execFileSync('cwebp', ['-quiet', '-q', '82', '-resize', String(w), '0', png, '-o', file(`-${w}`)])
+  execFileSync('cwebp', ['-quiet', '-sharp_yuv', '-q', '90', '-m', '6', ...(shot.full ? ['-resize', String(shot.full), '0'] : []), png, '-o', file('')])
+  for (const w of shot.widths) execFileSync('cwebp', ['-quiet', '-sharp_yuv', '-q', '90', '-m', '6', '-resize', String(w), '0', png, '-o', file(`-${w}`)])
 }
 
 need('cwebp', ['-version'], 'install the package "webp"')
