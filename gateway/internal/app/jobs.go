@@ -105,7 +105,13 @@ func (a *App) startJobs(ctx context.Context) {
 	// they are older than a day. A single gateway used to rotate them at
 	// its start only; now it does while it runs too.
 	a.oncePerPeriod(ctx, jobHumanCheckKeys,
-		func() jobs.Schedule { return jobs.Schedule{Every: humanCheckKeysLook(), Grace: 10 * time.Minute} },
+		func() jobs.Schedule {
+			d := humanCheckKeysLook()
+			if d <= 0 {
+				return jobs.Schedule{}
+			}
+			return jobs.Schedule{Every: d, Grace: 10 * time.Minute}
+		},
 		func(ctx context.Context, _ *jobs.Run) error { return a.rotateHumanCheckKeys(ctx) })
 }
 
