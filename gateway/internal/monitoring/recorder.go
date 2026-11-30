@@ -123,12 +123,17 @@ type recorder struct {
 }
 
 func newRecorder(now time.Time) *recorder {
+	return newRecorderWithSites(now, sites.Slots, cm.SiteTopK)
+}
+
+func newRecorderWithSites(now time.Time, slots, siteTopK int) *recorder {
 	r := &recorder{seed: maphash.MakeSeed(), seen: newSeenFilter(now.Unix() / 86400), bots: bots.Default()}
 	r.ua = newUACache(r.bots)
 	for i := range r.shards {
-		r.shards[i].cur = newAccum(true, 2*cm.TopK)
-		r.shards[i].old = newAccum(true, 2*cm.TopK)
-		r.shards[i].cur.siteTop, r.shards[i].old.siteTop = true, true
+		r.shards[i].cur = newAccum(true, 2*cm.TopK, slots)
+		r.shards[i].old = newAccum(true, 2*cm.TopK, slots)
+		r.shards[i].cur.siteTop, r.shards[i].old.siteTop = siteTopK > 0, siteTopK > 0
+		r.shards[i].cur.siteTopK, r.shards[i].old.siteTopK = siteTopK, siteTopK
 	}
 	r.tpl.init()
 	r.dom.init()

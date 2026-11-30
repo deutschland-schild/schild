@@ -44,6 +44,7 @@ type Internals struct {
 type Config struct {
 	StoragePath string
 	Keep        config.MonitoringKeep
+	Websites    config.MonitoringWebsites
 	Sampler     SamplerConfig
 	// Internals: full false is the cheap per-second part (queue, slots);
 	// full true adds the store sizes (every 10 s).
@@ -176,11 +177,26 @@ func New(cfg Config, now time.Time) (*Monitor, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Monitor{cfg: cfg, rec: newRecorder(now), store: st, rings: rings, started: now.UTC(), log: cfg.Log,
-		sec: newAccum(false, 0), total: newAccum(false, 0), a10: newAccum(false, 0), a1m: newAccum(true, 2*cm.TopK), a10m: newAccum(true, 2*cm.TopK),
+	maxTracked := cfg.Websites.MaxTracked
+	if maxTracked <= 0 {
+		maxTracked = config.DefaultWebsitesMaxTracked
+	}
+	slots := maxTracked + 1
+	siteTopK := cm.SiteTopK
+	switch cfg.Websites.TopLists {
+	case config.SiteTopListsOff:
+		siteTopK = 0
+	case config.SiteTopListsSmall:
+		siteTopK = 4
+	}
+	m := &Monitor{cfg: cfg, rec: newRecorderWithSites(now, slots, siteTopK), store: st, rings: rings, started: now.UTC(), log: cfg.Log,
+		sec: newAccum(false, 0, slots), total: newAccum(false, 0, slots), a10: newAccum(false, 0, slots), a1m: newAccum(true, 2*cm.TopK, slots), a10m: newAccum(true, 2*cm.TopK, slots),
 		v10: newValAgg(), v1m: newValAgg(), v10m: newValAgg(), subs: map[chan []byte]struct{}{}, partial: [3]bool{true, true, true},
 		hints: newHintState(), writes: make(chan writeJob, 64), done: make(chan struct{})}
-	m.a10m.siteTop = true
+	m.a10m.siteTop = siteTopK > 0
+	m.a10m.siteTopK = siteTopK
+	m.a10m.siteTopActiveCap = cfg.Websites.TopListsActiveCap
+	m.site.ensure(slots)
 	m.rec.sites = cfg.Sites
 	m.rec.ring = cfg.Requests
 	m.site.dayNum = now.Unix() / 86400
@@ -495,7 +511,7 @@ func (m *Monitor) build(i int, start time.Time, partial bool, a *accum, v *valAg
 	r := m.rings[i]
 	values, objects := v.values()
 	b := a.bucket(start, r.Resolution, int(r.Step.Seconds()), partial, values, objects)
-	b.Sites = a.siteBuckets(m.view(), &m.site.day)
+	b.Sites = a.siteBuckets(m.view(), m.site.day)
 	if b.Clients.Unique != nil {
 		d := m.site.dayAll.estimate()
 		b.Clients.UniqueDay = &d

@@ -265,7 +265,7 @@ func (s *Server) WebsiteList(now time.Time) websites.List {
 	if n := v.Untracked(); n > 0 {
 		o := &websites.Other{Websites: n}
 		if s.Monitor != nil {
-			if sn := s.Monitor.Site(sites.OtherSlot, now); sn.HasData {
+			if sn := s.Monitor.Site(v.OtherSlot(), now); sn.HasData {
 				o.Now = sn.Now
 			}
 		}

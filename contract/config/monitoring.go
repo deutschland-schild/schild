@@ -10,10 +10,30 @@ type Monitoring struct {
 	Host       *bool          `json:"host"`
 	Mounts     []string       `json:"mounts,omitempty"`
 	Interfaces []string       `json:"interfaces,omitempty"`
-	Keep       MonitoringKeep `json:"keep"`
+	Keep MonitoringKeep `json:"keep"`
 	// Requests is the v0.5 (MVP-22, D35) request ring.
 	Requests Requests `json:"requests"`
+	// Websites configures per-website tracking and storage budgets in metrics.db.
+	Websites MonitoringWebsites `json:"websites"`
 }
+
+// MonitoringWebsites configures per-website monitoring tracking and storage
+// budgets in metrics.db.
+type MonitoringWebsites struct {
+	MaxTracked        int    `json:"max_tracked"`
+	TopLists          string `json:"top_lists"`
+	TopListsActiveCap int    `json:"top_lists_active_cap"`
+	MaxSizeMB         int    `json:"max_size_mb"`
+}
+
+// Defaults and values of monitoring.websites.
+const (
+	DefaultWebsitesMaxTracked = 32
+	MaxWebsitesMaxTracked     = 4096
+	SiteTopListsFull          = "full"
+	SiteTopListsSmall         = "small"
+	SiteTopListsOff           = "off"
+)
 
 // Requests is the v0.5 (MVP-22, D35) request ring: single requests in 10
 // min segment files, kept min(keep_hours, retention.raw_ip_days x 24) hours
@@ -69,6 +89,10 @@ func (m *Monitoring) defaults() {
 	orInt(&m.Keep.TenMinuteDays, DefaultKeepTenMinuteDays)
 	orInt(&m.Requests.KeepHours, DefaultRequestsKeepHours)
 	orInt(&m.Requests.MaxSizeMB, DefaultRequestsMaxSizeMB)
+	orInt(&m.Websites.MaxTracked, DefaultWebsitesMaxTracked)
+	if m.Websites.TopLists == "" {
+		m.Websites.TopLists = SiteTopListsFull
+	}
 }
 
 // check: a coarser resolution never covers less time than a finer one; the
@@ -80,6 +104,9 @@ func (m *Monitoring) check() error {
 	}
 	if e := m.Requests.Enabled; e != nil && *e && m.Enabled != nil && !*m.Enabled {
 		return contract.Errf(contract.CodeConfig, "monitoring.requests.enabled needs monitoring.enabled")
+	}
+	if m.Websites.TopListsActiveCap > m.Websites.MaxTracked {
+		return contract.Errf(contract.CodeConfig, "monitoring.websites.top_lists_active_cap must not exceed max_tracked")
 	}
 	return nil
 }

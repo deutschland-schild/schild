@@ -82,12 +82,18 @@ type accum struct {
 	path, asn, ref, rule *topTable
 	withTop              bool
 	// sites are the per-website parts (D36); siteTop keeps their top lists.
-	sites   [sites.Slots]*siteAcc
-	siteTop bool
+	sites            []*siteAcc
+	siteTop          bool
+	siteTopK         int
+	siteTopActiveCap int
 }
 
-func newAccum(withTop bool, topCap int) *accum {
-	a := &accum{withTop: withTop}
+func newAccum(withTop bool, topCap int, slots ...int) *accum {
+	n := sites.Slots
+	if len(slots) > 0 && slots[0] > 0 {
+		n = slots[0]
+	}
+	a := &accum{withTop: withTop, sites: make([]*siteAcc, n), siteTopK: cm.SiteTopK}
 	if withTop {
 		a.path, a.asn, a.ref, a.rule = newTopTable(topCap), newTopTable(topCap), newTopTable(topCap), newTopTable(topCap)
 	}

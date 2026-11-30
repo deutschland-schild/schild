@@ -33,6 +33,7 @@ func (a *App) newMonitor(cfg *config.Site) *monitoring.Monitor {
 		Sites:       a.Sites,
 		Requests:    a.Requests,
 		Keep:        cfg.Monitoring.Keep,
+		Websites:    cfg.Monitoring.Websites,
 		Log:         a.log,
 		Sampler: monitoring.SamplerConfig{Linux: runtime.GOOS == "linux", Host: cfg.Monitoring.HostOn(), Mounts: cfg.Monitoring.Mounts,
 			Interfaces: cfg.Monitoring.Interfaces, Started: a.started, Version: "schild " + buildinfo.Version, OS: a.hostOS()},

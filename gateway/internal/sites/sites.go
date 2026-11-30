@@ -39,16 +39,27 @@ type View struct {
 	// one that derives the view, nil when the blocks are not known).
 	Blocks []websites.Block
 
-	index map[string]int // id -> index in Set.Websites
-	slot  []int          // website index -> slot (NoSlot for unprotected)
-	names [Slots]string  // slot -> id
-	cache hostCache
-	own   hostCache // OwnHost answers (1 own, 0 not)
+	index     map[string]int // id -> index in Set.Websites
+	slot      []int          // website index -> slot (NoSlot for unprotected)
+	names     []string       // slot -> id (len = otherSlot + 1)
+	otherSlot int            // index of _other slot (= maxTracked)
+	cache     hostCache
+	own       hostCache // OwnHost answers (1 own, 0 not)
 }
+
+// OtherSlot returns the slot index used for _other in this view.
+func (v *View) OtherSlot() int { return v.otherSlot }
+
+// Slots returns the total number of slots in this view (tracked + _other).
+func (v *View) Slots() int { return len(v.names) }
 
 // NewView derives the websites of in. On a derivation error the view has
 // the one website DefaultID (and Err set).
 func NewView(in websites.Input) *View {
+	maxTracked := in.MaxTracked
+	if maxTracked <= 0 {
+		maxTracked = websites.MaxTracked
+	}
 	src := websites.SourceCaddyfile
 	if in.Mode == websites.ModeProxy {
 		src = websites.SourceProxy
@@ -58,22 +69,29 @@ func NewView(in websites.Input) *View {
 		set = deriveWithoutBroken(in)
 	}
 	if set == nil {
-		set, _ = websites.Derive(websites.Input{Mode: websites.ModeProxy})
+		set, _ = websites.Derive(websites.Input{Mode: websites.ModeProxy, MaxTracked: maxTracked})
 	}
-	v := &View{Set: set, Source: src, Err: err, index: map[string]int{}}
-	v.names[OtherSlot] = websites.OtherSite
+	v := &View{
+		Set:       set,
+		Source:    src,
+		Err:       err,
+		index:     map[string]int{},
+		names:     make([]string, maxTracked+1),
+		otherSlot: maxTracked,
+	}
+	v.names[v.otherSlot] = websites.OtherSite
 	n := 0
 	for i, w := range set.Websites {
 		v.index[w.ID] = i
 		s := NoSlot
 		switch {
 		case w.Protection == websites.Unprotected:
-		case w.Tracked:
+		case w.Tracked && n < v.otherSlot:
 			s = n
 			v.names[n] = w.ID
 			n++
 		default:
-			s = OtherSlot
+			s = v.otherSlot
 		}
 		if w.Protection != websites.Unprotected {
 			v.Protected++
@@ -96,10 +114,12 @@ func NewViewAfter(prev *View, in websites.Input) *View {
 	if prev == nil {
 		return v
 	}
-	v.names = prev.names
+	v.names = make([]string, prev.otherSlot+1)
+	copy(v.names, prev.names)
+	v.otherSlot = prev.otherSlot
 	had := map[string]int{}
 	next := 0
-	for i := 0; i < OtherSlot; i++ {
+	for i := 0; i < v.otherSlot; i++ {
 		if n := prev.names[i]; n != "" {
 			had[n] = i
 			next = i + 1
@@ -111,13 +131,13 @@ func NewViewAfter(prev *View, in websites.Input) *View {
 			continue
 		}
 		s, ok := had[w.ID]
-		if !ok && next < OtherSlot {
+		if !ok && next < v.otherSlot {
 			s, ok = next, true
 			v.names[s] = w.ID
 			next++
 		}
 		if !ok {
-			s = OtherSlot
+			s = v.otherSlot
 		}
 		v.slot[i], w.Tracked = s, ok
 	}
@@ -186,7 +206,7 @@ func (v *View) ID(host string) string {
 // SlotName returns the series name of a slot (website id or _other); ""
 // for an unused slot.
 func (v *View) SlotName(slot int) string {
-	if slot < 0 || slot >= Slots {
+	if slot < 0 || slot >= len(v.names) {
 		return ""
 	}
 	return v.names[slot]
@@ -196,7 +216,7 @@ func (v *View) SlotName(slot int) string {
 // unprotected ids).
 func (v *View) SlotOf(id string) int {
 	if id == websites.OtherSite {
-		return OtherSlot
+		return v.otherSlot
 	}
 	i, ok := v.index[id]
 	if !ok {
@@ -221,7 +241,7 @@ func (v *View) Websites() []websites.Website { return v.Set.Websites }
 func (v *View) Tracked() int {
 	n := 0
 	for _, s := range v.slot {
-		if s >= 0 && s < OtherSlot {
+		if s >= 0 && s < v.otherSlot {
 			n++
 		}
 	}
@@ -232,7 +252,7 @@ func (v *View) Tracked() int {
 func (v *View) Untracked() int {
 	n := 0
 	for _, s := range v.slot {
-		if s == OtherSlot {
+		if s == v.otherSlot {
 			n++
 		}
 	}

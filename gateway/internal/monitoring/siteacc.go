@@ -1,6 +1,8 @@
 package monitoring
 
 import (
+	"sort"
+
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
@@ -35,9 +37,12 @@ type siteTop struct {
 	path, asn, country, ref, rule *topTable
 }
 
-func newSiteTop() *siteTop {
-	k := 2 * cm.SiteTopK
-	return &siteTop{path: newTopTable(k), asn: newTopTable(k), country: newTopTable(k), ref: newTopTable(k), rule: newTopTable(k)}
+func newSiteTop(k int) *siteTop {
+	if k <= 0 {
+		k = cm.SiteTopK
+	}
+	capK := 2 * k
+	return &siteTop{path: newTopTable(capK), asn: newTopTable(capK), country: newTopTable(capK), ref: newTopTable(capK), rule: newTopTable(capK)}
 }
 
 func (t *siteTop) reset() {
@@ -65,8 +70,10 @@ func (t *siteTop) merge(o *siteTop) {
 	t.rule.merge(o.rule)
 }
 
-func (t *siteTop) wire() *cm.BucketTop {
-	k := cm.SiteTopK
+func (t *siteTop) wire(k int) *cm.BucketTop {
+	if k <= 0 {
+		k = cm.SiteTopK
+	}
 	return &cm.BucketTop{
 		Path: t.path.top(k, true), ASN: t.asn.top(k, false), Country: t.country.top(k, false), Referrer: t.ref.top(k, false), Rule: t.rule.top(k, false),
 		NetClass: dimTop(t.netClass[:], listKey(netClasses)), UAClass: dimTop(t.uaClass[:], listKey(cm.UAClasses)), Method: dimTop(t.method[:], listKey(methods)),
@@ -107,11 +114,19 @@ func (s *siteAcc) merge(o *siteAcc) {
 
 // siteSlot returns slot i of a, allocating it on first use.
 func (a *accum) siteSlot(i int) *siteAcc {
+	if i < 0 {
+		return nil
+	}
+	if i >= len(a.sites) {
+		grown := make([]*siteAcc, i+1)
+		copy(grown, a.sites)
+		a.sites = grown
+	}
 	s := a.sites[i]
 	if s == nil {
 		s = &siteAcc{}
 		if a.siteTop {
-			s.top = newSiteTop()
+			s.top = newSiteTop(a.siteTopK)
 		}
 		a.sites[i] = s
 	}
@@ -120,10 +135,37 @@ func (a *accum) siteSlot(i int) *siteAcc {
 
 // siteBuckets returns the wire traffic of every slot with requests
 // (MetricBucket.sites, D36); day are the day-long estimates per slot.
-func (a *accum) siteBuckets(v *sites.View, day *[sites.Slots]hll) []cm.SiteTraffic {
+func (a *accum) siteBuckets(v *sites.View, day []hll) []cm.SiteTraffic {
 	out := []cm.SiteTraffic{}
 	if v == nil {
 		return out
+	}
+	// When siteTopActiveCap > 0, only the top N most-active slots in this
+	// bucket persist their per-website top lists.
+	var allowTop map[int]struct{}
+	if a.siteTop && a.siteTopActiveCap > 0 {
+		type slotReq struct {
+			slot int
+			reqs int64
+		}
+		var active []slotReq
+		for i, s := range a.sites {
+			if s.used() && s.top != nil && v.SlotName(i) != "" {
+				active = append(active, slotReq{slot: i, reqs: s.c[cRequests]})
+			}
+		}
+		if len(active) > a.siteTopActiveCap {
+			sort.Slice(active, func(i, j int) bool {
+				if active[i].reqs != active[j].reqs {
+					return active[i].reqs > active[j].reqs
+				}
+				return active[i].slot < active[j].slot
+			})
+			allowTop = make(map[int]struct{}, a.siteTopActiveCap)
+			for _, x := range active[:a.siteTopActiveCap] {
+				allowTop[x.slot] = struct{}{}
+			}
+		}
 	}
 	for i, s := range a.sites {
 		if !s.used() {
@@ -137,12 +179,16 @@ func (a *accum) siteBuckets(v *sites.View, day *[sites.Slots]hll) []cm.SiteTraff
 		st.Latency = &cm.BucketLatency{Total: histOf(&s.hist[hTotal]), Overhead: histOf(&s.hist[hOverhead]), Upstream: histOf(&s.hist[hUpstream])}
 		u, n, bt := s.unique.estimate(), s.fresh.estimate(), s.bots.estimate()
 		st.Clients = &cm.BucketClients{Unique: &u, New: &n, Bots: &bt}
-		if day != nil {
+		if i < len(day) {
 			d := day[i].estimate()
 			st.Clients.UniqueDay = &d
 		}
 		if a.siteTop && s.top != nil {
-			st.Top = s.top.wire()
+			if allowTop == nil {
+				st.Top = s.top.wire(a.siteTopK)
+			} else if _, ok := allowTop[i]; ok {
+				st.Top = s.top.wire(a.siteTopK)
+			}
 		}
 		out = append(out, st)
 	}

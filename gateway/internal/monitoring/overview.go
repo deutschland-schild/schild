@@ -5,7 +5,6 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
 // v0.5 (D36 addendum "Plausible"): the reads behind the website overview -
@@ -259,7 +258,7 @@ func (m NodeView) Realtime(site string, now time.Time) (websites.Realtime, error
 	var s *siteAcc
 	if sel.whole && (m.view() == nil || slot < 0) {
 		s = &siteAcc{c: m.a1m.c, unique: m.a1m.unique}
-	} else if slot >= 0 && slot < sites.Slots {
+	} else if slot >= 0 && slot < len(m.a1m.sites) {
 		s = m.a1m.sites[slot]
 	}
 	if s.used() {

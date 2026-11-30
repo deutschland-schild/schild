@@ -47,7 +47,7 @@ type Figures struct {
 func Input(cfg *config.Site, websites int) storage.BudgetInput {
 	in := storage.BudgetInput{MaxSizeMB: int64(cfg.Retention.MaxSizeMB), BodySpoolBytes: cfg.WAF.Body.MaxInFlightBytes}
 	if cfg.Monitoring.On() {
-		in.MetricsBoundBytes = monitoring.MetricsBoundBytes(monitoring.RingsFor(cfg.Monitoring.Keep), int64(websites))
+		in.MetricsBoundBytes = monitoring.MetricsBoundBytesFor(monitoring.RingsFor(cfg.Monitoring.Keep), int64(websites), cfg.Monitoring.Websites)
 	}
 	if cfg.Monitoring.RequestsOn() {
 		in.RequestsMaxSizeMB = int64(cfg.Monitoring.Requests.MaxSizeMB)
