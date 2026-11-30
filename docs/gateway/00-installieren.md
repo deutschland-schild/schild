@@ -42,11 +42,11 @@ Es gibt zwei Fälle. Such dir den aus, der zu deinem Server passt:
 
 | | Du nutzt Caddy | Du nutzt nginx, Apache oder einen Load Balancer |
 | --- | --- | --- |
-| Was Schild wird | dein Webserver: Caddy mit WAF-Modul | ein Proxy hinter deinem Webserver |
-| Ports | 80 und 443, wie dein Caddyfile sagt | 8080 |
-| Zertifikate | Schild nutzt eine Kopie von Caddys Zertifikaten und erneuert sie selbst | macht weiter dein Webserver |
-| Ab wann Schild Traffic sieht | ab dem Wechsel, den ganzen | sobald dein Webserver an Port 8080 weitergibt |
-| Wenn Schild nicht läuft | Websites nicht erreichbar, bis Schild oder dein bisheriger Caddy wieder läuft | dein Webserver antwortet mit 502, mit unserer nginx-Vorlage schickt er direkt an die Anwendung |
+| Rolle von Schild | dein Webserver (Caddy mit eingebautem WAF-Modul) | ein Proxy hinter deinem Webserver |
+| Ports | 80 und 443, wie in deinem Caddyfile | 8080 |
+| Zertifikate | Schild nutzt eine Kopie von Caddys Zertifikaten und erneuert sie selbst | verwaltet weiter dein Webserver |
+| Ab wann Schild Traffic sieht | ab dem Wechsel, den gesamten Traffic | sobald dein Webserver an Port 8080 weitergibt |
+| Wenn Schild nicht läuft | Websites nicht erreichbar, bis Schild oder dein bisheriger Caddy wieder läuft | dein Webserver antwortet mit 502; mit unserer nginx-Vorlage leitet er direkt an die Anwendung weiter |
 
 In beiden Fällen sperrt Schild ab dem Start bekannte Angriffe über das Core Rule Set, und das Dashboard hört auf `127.0.0.1:8788`.
 
@@ -77,7 +77,7 @@ example.org {
 
 Schild schreibt dein Caddyfile nie selbst um. `schild init` und `schild ingress validate` nennen dir jede Website, in der die Zeile noch fehlt, und Schild startet nicht, solange eine Website mit Backend ohne sie bleibt. Websites, die nur Dateien ausliefern oder umleiten, brauchen die Zeile nicht.
 
-Dein laufender Caddy merkt von der Änderung nichts, solange du ihn nicht neu lädst oder neu startest. Lass das bis zum Wechsel, denn Caddy kennt die Zeile `schild` nicht und würde die Datei ablehnen. Trag die Zeilen deshalb erst ein, wenn du gleich danach wechselst.
+Dein laufender Caddy übernimmt die Änderung erst bei einem Reload oder Neustart. Lade ihn bis zum Wechsel nicht neu, denn Caddy kennt die Direktive `schild` nicht und würde die Datei ablehnen. Trag die Zeilen deshalb erst ein, wenn du direkt danach wechselst.
 
 ### Mit Docker
 
@@ -143,7 +143,7 @@ Das Installationsskript richtet das Repository ein und installiert das Paket:
 curl -fsSL https://pkg.deutschland-schild.de/install.sh | sudo sh -s -- alpha
 ```
 
-Es macht drei Dinge und sonst nichts. Dieselben Schritte von Hand, wenn du kein Skript als root ausführen willst:
+Es führt genau drei Schritte aus. Wenn du kein Skript als `root` ausführen willst, kannst du sie direkt von Hand laufen lassen:
 
 ```bash
 sudo install -d -m 0755 /etc/apt/keyrings
@@ -222,22 +222,22 @@ sudo chown -R schild:schild /var/lib/schild/caddy
 sudo -u schild /usr/local/bin/schild ingress validate
 ```
 
-Die Prüfung zählt deine Websites auf, sagt, wie viele Zertifikate Schild beim Start weiter nutzt, und endet mit `result: PASS`. Bei `result: REFUSE` wechselst du noch nicht. Die Zeile darüber nennt den Grund, die Folge und den Befehl, der ihn behebt, zum Beispiel das `chown` für die Kopie der Zertifikate: Kann Schild sie nicht lesen, startet es nicht oder deine Websites antworten nicht. Kann es sie nicht schreiben, startet es, kann die Zertifikate aber später nicht erneuern. Bei `PASS with warnings` lies die Zeilen mit `warning`, bevor du wechselst. Dann wechselst du und lässt dir den Einmal-Code anzeigen:
+Die Prüfung listet deine Websites auf, zeigt, wie viele Zertifikate Schild übernimmt, und endet mit `result: PASS`. Bei `result: REFUSE` solltest du noch nicht wechseln: Die Zeile darüber nennt Ursache, Auswirkung und den passenden Korrekturbefehl, zum Beispiel das `chown` für die Zertifikatskopie. Kann Schild sie nicht lesen, startet es nicht oder deine Websites antworten nicht; fehlen Schreibrechte, startet es zwar, kann Zertifikate später aber nicht erneuern. Bei `PASS with warnings` lies zuerst die Warnungen. Danach wechselst du den Dienst und lässt dir den Einmal-Code anzeigen:
 
 ```bash
 sudo systemctl disable --now caddy && sudo systemctl enable --now schild
 sudo /usr/local/bin/schild dashboard setup-code
 ```
 
-Zwischen den beiden Diensten liegt ein kurzer Moment, in dem niemand auf Port 443 antwortet.
+Beim Wechsel gibt es einen kurzen Augenblick, in dem Port 443 nicht antwortet.
 
 Worauf du achten solltest:
 
-- Der Dienst läuft als Benutzer `schild`, nicht als root. Die Ports 80 und 443 darf er über genau ein Sonderrecht öffnen (`CAP_NET_BIND_SERVICE`), schreiben darf er nur nach `/var/lib/schild`.
-- Schreibt dein Caddyfile Logdateien, etwa nach `/var/log/caddy`, gehören die dem Benutzer `caddy`. Die Prüfung meldet das und nennt den Befehl: `sudo chown -R schild /var/log/caddy`. Für den Weg zurück gibst du den Ordner wieder `caddy`.
-- Liegen die Logs woanders, etwa in `/var/log/my-sites`, reicht das `chown` nicht: Die Unit lässt Schild nur nach `/var/lib/schild` und `/var/log/caddy` schreiben. Die Prüfung fragt systemd nach der Unit und lehnt ab, bis der Ordner dort eingetragen ist. Dafür legst du mit `sudo systemctl edit schild` eine Ergänzung mit zwei Zeilen an, `[Service]` und `ReadWritePaths=/var/log/my-sites`. Die Prüfung nennt dir beide Zeilen mit deinem Ordner. Kann sie systemd als Benutzer `schild` nicht fragen, warnt sie statt abzulehnen und endet mit `PASS with warnings`. Dann zeigt `sudo /usr/local/bin/schild ingress validate`, ob der Eintrag da ist.
-- **HTTP/3 (UDP 443):** Wie bei Caddy öffnet Schild Port 443 auch für UDP. HTTP/3 ignoriert derzeit aber das `read_body`-Timeout gegen langsame Request-Bodies (im Docker-Setup bleibt UDP 443 deshalb zu). Willst du HTTP/3 wie im Container abschalten, ergänze in den globalen Optionen deines Caddyfiles `servers { protocols h1 h2 }`.
-- Spricht dein Caddyfile PHP-FPM über einen Unix-Socket an, muss der Benutzer `schild` ihn öffnen dürfen. Unter Debian und Ubuntu reicht meist `sudo usermod -aG www-data schild`.
+- Der Dienst läuft als Benutzer `schild`, nicht als `root`. Ports 80 und 443 darf er über genau ein Sonderrecht öffnen (`CAP_NET_BIND_SERVICE`), schreiben darf er nur nach `/var/lib/schild`.
+- Schreibt dein Caddyfile Logdateien, etwa nach `/var/log/caddy`, gehören diese noch dem Benutzer `caddy`. Die Prüfung weist darauf hin und nennt den Befehl: `sudo chown -R schild /var/log/caddy`. Für den Weg zurück gibst du den Ordner wieder an `caddy`.
+- Liegen die Logs woanders, etwa in `/var/log/my-sites`, reicht `chown` allein nicht: Die systemd-Unit erlaubt Schild nur Schreibzugriff auf `/var/lib/schild` und `/var/log/caddy`. Die Prüfung fragt systemd nach der Unit und lehnt ab, bis der Ordner dort steht. Mit `sudo systemctl edit schild` ergänzt du dafür `[Service]` und `ReadWritePaths=/var/log/my-sites` (beide Zeilen gibt die Prüfung passend zu deinem Pfad aus). Kann die Prüfung systemd als Benutzer `schild` nicht abfragen, warnt sie stattdessen und meldet `PASS with warnings`. Mit `sudo /usr/local/bin/schild ingress validate` siehst du dann, ob der Eintrag greift.
+- **HTTP/3 (UDP 443):** Wie Caddy öffnet Schild Port 443 auch für UDP. HTTP/3 ignoriert derzeit aber das `read_body`-Timeout gegen langsame Request-Bodies (im Docker-Setup bleibt UDP 443 deshalb zu). Wenn du HTTP/3 wie im Container abschalten willst, ergänze in den globalen Optionen deines Caddyfiles `servers { protocols h1 h2 }`.
+- Bindet dein Caddyfile PHP-FPM über einen Unix-Socket ein, muss der Benutzer `schild` ihn öffnen dürfen. Unter Debian und Ubuntu reicht meist `sudo usermod -aG www-data schild`.
 - `schild init -caddyfile` kennt `-caddy-storage` für einen anderen Ordner mit Caddys Zertifikaten, `-node-name` für den Namen des Gateways im Dashboard und `-force`, um eine vorhandene Datei zu überschreiben.
 - Findet `sudo` den Befehl `schild` nicht, fehlt `/usr/local/bin` in seinem Suchpfad. Dann schreibst du wie oben `/usr/local/bin/schild` aus.
 
@@ -401,7 +401,7 @@ Schild prüft nur, was über Schild kommt. Deine Anwendung darf deshalb von auß
 2. **Passwort setzen.** Beim ersten Aufruf fragt das Dashboard nach dem Einmal-Code. Ein Standardpasswort gibt es nicht. Solange noch kein Passwort gesetzt ist, zeigt `schild dashboard setup-code` den Code noch einmal an (mit systemd mit `sudo`, mit Docker über `docker exec schild …` oder `docker compose exec schild …`). Er steht auch im Log im Feld `setup_code`. Hast du später das Passwort vergessen, setzt `schild dashboard reset-password` den Zugang zurück und gibt einen neuen Code aus.
 3. **Eigene Adresse freischalten:** in einer SSH-Sitzung auf dem Server mit `sudo schild allow "${SSH_CONNECTION%% *}"`. Die Variable enthält die Adresse, von der deine SSH-Verbindung kommt. Bist du direkt als root angemeldet, reicht `schild allow --mine`. Hinter `sudo` findet `--mine` die Adresse nicht, weil `sudo` die Variable nicht weitergibt. Mit Docker: `docker exec schild schild allow <deine-adresse>`, denn im Container kennt Schild deine SSH-Verbindung nicht.
 4. **Nachsehen, ob Traffic ankommt.** Als Caddy-Distribution zeigt das Dashboard sofort Anfragen. Hinter nginx, Apache oder einem Load Balancer erst, wenn dein Webserver [an Port 8080 weitergibt](#traffic-über-schild-leiten).
-5. **Hinschauen.** Unter „Ereignisse“ siehst du, was gestoppt und was nur erkannt wurde, unter „Sperren“, welche Adressen gerade gesperrt sind. Fehlalarme löst du mit einer [Ausnahme](01-funktionen.md#ausnahmen). Bei einer empfindlichen Anwendung stellst du das Core Rule Set vorher für ein paar Tage auf „erkennen“, unter „Regeln“ oder mit `rules.crs.state: detect`.
+5. **Ereignisse prüfen.** Unter „Ereignisse“ siehst du, was gestoppt und was nur erkannt wurde, unter „Sperren“, welche Adressen gerade gesperrt sind. Fehlalarme löst du mit einer [Ausnahme](01-funktionen.md#ausnahmen). Bei einer empfindlichen Anwendung stellst du das Core Rule Set vorher für ein paar Tage auf „erkennen“, unter „Regeln“ oder mit `rules.crs.state: detect`.
 6. **Server-Check einrichten.** Ein Befehl auf dem Server, dann zeigt das Dashboard unter „Server“ ausstehende Updates, offene Ports, Firewall, SSH, Zertifikate und Logs: [Server-Check einrichten](02-betrieb.md#server-check-einrichten).
 7. **Mehr sperren.** Den CrowdSec Hub und die Limits, die ab Werk nur mitzählen, stellst du einzeln um, siehe [Was sperrt](02-betrieb.md#was-sperrt). Die Szenarien stehen ab Werk auf der Empfehlung: Vier sperren, „Aggressives Abrufen“ beobachtet. Sie sperren erst nach 14 Tagen Lernzeit ab dem ersten Start.
 8. **Deinen KI-Agenten anbinden.** Über die Agent-API liest der Coding-Agent deiner Website mit, testet Anfragen gegen die Regeln und legt Ausnahmen an. Sie ist ab Werk an und antwortet erst, wenn du auf dem Server ein Token angelegt hast: [Agent-API einrichten](02-betrieb.md#agent-api-einrichten).
@@ -410,7 +410,7 @@ Schild prüft nur, was über Schild kommt. Deine Anwendung darf deshalb von auß
 
 Schild reicht jede Anfrage an deine Anwendung durch, die keine Regel auf „sperren“ trifft. Was nur erkennt, zählt mit, was es gesperrt hätte. Ab Werk sind das die Limits für Suche, Kontaktformulare und schreibende API-Aufrufe, die Regeln aus dem CrowdSec Hub und das Szenario „Aggressives Abrufen“. Abgelehnt werden außerdem Anfragen, die sich gar nicht prüfen lassen, etwa ein viel zu großer Body. Das sind die [harten Grenzen](01-funktionen.md#harte-grenzen).
 
-Auch „erkennen“ heißt nicht, dass Schild neben deinem Traffic steht. Jede Anfrage läuft durch Schild. Nutzt du es als Caddy-Distribution, hängt die Erreichbarkeit deiner Websites an Schild.
+Auch im Modus „Erkennen“ steht Schild nicht neben dem Traffic, sondern jede Anfrage läuft durch Schild hindurch. Wenn du es als Caddy-Distribution betreibst, hängt die Erreichbarkeit deiner Websites von Schild ab.
 
 ## Wieder raus
 
