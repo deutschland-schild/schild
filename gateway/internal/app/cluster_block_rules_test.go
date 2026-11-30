@@ -232,6 +232,10 @@ func TestReleaseIsOneStepWithTheBlocksItLifts(t *testing.T) {
 	}
 	b.start(t)
 	b.h.Login()
+	// A record carries the begin of its block in whole seconds; wait for the
+	// next second so the release is strictly after the block, also on a fast
+	// machine where Stop + start + Login finish within one second.
+	time.Sleep(1100 * time.Millisecond)
 	// The record arrives in the middle of the release: after web-2 looked
 	// at what it holds of the client, before it ends the blocks.
 	target := b.h.App
