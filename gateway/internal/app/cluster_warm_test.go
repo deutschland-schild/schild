@@ -36,7 +36,7 @@ func loginsOf(g *groupNode, client string) float64 {
 func TestRestartedNodeHoldsTheCountsOfTheGroupWhenItIsReady(t *testing.T) {
 	app.Parallel(t)
 	a, b := pair(t)
-	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.InService() })
+	inService(t, a, b)
 	const client = "198.51.100.90/32"
 	// As if four failed logins had reached web-1 (the engine's own tests
 	// cover how they are counted).

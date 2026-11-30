@@ -1023,19 +1023,20 @@ func TestGroupNeverLiftsABlockThatJustArrived(t *testing.T) {
 
 // A node of a group makes no keys of the browser check of its own at its
 // start: the group rotates them, once, on the node that keeps its tasks,
-// and the keys before stay valid next to the new ones. The age is looked at
-// every hour while web-2 restarts so the background task does not race the
-// startup check, and shortened to a second right after to trigger the
-// group's rotation deterministically.
+// and the keys before stay valid next to the new ones. The background task
+// is paused (look <= 0) while web-2 restarts so the initial periodic run
+// cannot fire before or during the restart check, then switched to a second
+// right after to trigger the group's rotation deterministically.
 func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
+	t.Cleanup(app.SetHumanCheckKeysLook(0))
 	a, b := pair(t)
 	b.h.WaitFor("web-2 runs the keys of the group", func() bool {
 		x, y := a.h.App.HumanCheck.State(), b.h.App.HumanCheck.State()
 		return x != nil && y != nil && string(x.ClearanceKey) == string(y.ClearanceKey) && string(x.ChallengeKey) == string(y.ChallengeKey)
 	})
 	key := string(a.h.App.HumanCheck.State().ClearanceKey)
-	// The keys age two days on both nodes; the hourly task does not fire
-	// during the restart, so only a startup rotation could change them.
+	// The keys age two days on both nodes; the background task is paused,
+	// so only a startup rotation could change them.
 	old := time.Now().UTC().Add(-48 * time.Hour)
 	if err := a.h.App.AgeHumanCheckKeys(context.Background(), old); err != nil {
 		t.Fatal(err)
@@ -1052,9 +1053,9 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 	if got := string(b.h.App.HumanCheck.State().ClearanceKey); got != key {
 		t.Fatal("web-2 rotated the keys at its start, on its own")
 	}
-	// Now shorten the task period so the group rotates them once: both nodes
-	// end with the same new keys, and the keys before stay valid next to them.
-	t.Cleanup(app.SetHumanCheckKeysLook(time.Second))
+	// Now enable the task so the group rotates them once: both nodes end
+	// with the same new keys, and the keys before stay valid next to them.
+	app.SetHumanCheckKeysLook(time.Second)
 	for _, g := range []*groupNode{a, b} {
 		g.h.WaitFor(g.name+" runs the keys the group rotated", func() bool {
 			st := g.h.App.HumanCheck.State()
