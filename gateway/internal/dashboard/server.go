@@ -93,6 +93,8 @@ type Server struct {
 	Repos *ruleset.Registry
 	// Access is the access lock of the websites (D56).
 	Access AccessFuncs
+	// Routes is the declarative cluster route API (ClassRoutes).
+	Routes RouteFuncs
 	// HumanCheck is browser verification and Under Attack (MVP-12 v1_cut).
 	HumanCheck HumanCheckFuncs
 	// Exceptions lists the rule exceptions in force (D83); nil: none.
@@ -265,6 +267,7 @@ func (s *Server) Handler() http.Handler {
 		a(pattern, h)
 	}, apiPrefix)
 	s.websiteRoutes(a)
+	s.routeEndpoints(a)
 	mux.HandleFunc(apiPrefix+"/", func(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "not_found", "Diese Schnittstelle gibt es nicht.", nil)
 	})

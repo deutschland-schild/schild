@@ -1,0 +1,194 @@
+// Package routes is the contract for declarative, cluster-replicated ingress
+// routes (ClassRoutes). Each route is strictly validated so it can be rendered
+// into Caddyfile site blocks without injection risk.
+package routes
+
+import (
+	"fmt"
+	"net/url"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/deutschland-schild/schild/contract"
+)
+
+// TLS modes for a declarative route.
+const (
+	TLSAuto     = "auto"
+	TLSOnDemand = "on_demand"
+	TLSOff      = "off"
+)
+
+// Limits of a declarative route.
+const (
+	MaxIDLen        = 64
+	MaxHosts        = 64
+	MaxHostLen      = 253
+	MaxUpstreams    = 16
+	MaxHealthURILen = 256
+)
+
+var (
+	idRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
+	hostRE = regexp.MustCompile(`^(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?$`)
+)
+
+// Route is one declarative ingress route replicated across a cluster.
+type Route struct {
+	ID                  string   `json:"id"`
+	Hosts               []string `json:"hosts"`
+	Upstreams           []string `json:"upstreams"`
+	Schild              *bool    `json:"schild,omitempty"`
+	TLS                 string   `json:"tls,omitempty"`
+	UpstreamTLSInsecure bool     `json:"upstream_tls_insecure,omitempty"`
+	PreserveHost        *bool    `json:"preserve_host,omitempty"`
+	ForwardRealIP       *bool    `json:"forward_real_ip,omitempty"`
+	HealthURI           string   `json:"health_uri,omitempty"`
+}
+
+// SchildOn reports whether Schild protection is enabled for this route (default true).
+func (r Route) SchildOn() bool { return r.Schild == nil || *r.Schild }
+
+// PreserveHostOn reports whether the original Host header is forwarded (default true).
+func (r Route) PreserveHostOn() bool { return r.PreserveHost == nil || *r.PreserveHost }
+
+// ForwardRealIPOn reports whether X-Real-IP is set from {remote_host} (default true).
+func (r Route) ForwardRealIPOn() bool { return r.ForwardRealIP == nil || *r.ForwardRealIP }
+
+// EffectiveTLS returns the normalized TLS mode (default "auto").
+func (r Route) EffectiveTLS() string {
+	if r.TLS == "" {
+		return TLSAuto
+	}
+	return r.TLS
+}
+
+// Validate checks every field of r against strict syntax and safety bounds.
+func (r Route) Validate() error {
+	if !idRE.MatchString(r.ID) {
+		return contract.Errf(contract.CodeSchema, "route.id %q: must match %s", r.ID, idRE.String())
+	}
+	if len(r.Hosts) == 0 || len(r.Hosts) > MaxHosts {
+		return contract.Errf(contract.CodeSchema, "route %q: hosts must have 1..%d entries", r.ID, MaxHosts)
+	}
+	seenHost := make(map[string]struct{}, len(r.Hosts))
+	for _, h := range r.Hosts {
+		if len(h) == 0 || len(h) > MaxHostLen || !hostRE.MatchString(h) {
+			return contract.Errf(contract.CodeSchema, "route %q: invalid host %q", r.ID, h)
+		}
+		if _, dup := seenHost[h]; dup {
+			return contract.Errf(contract.CodeSchema, "route %q: duplicate host %q", r.ID, h)
+		}
+		seenHost[h] = struct{}{}
+	}
+	if len(r.Upstreams) == 0 || len(r.Upstreams) > MaxUpstreams {
+		return contract.Errf(contract.CodeSchema, "route %q: upstreams must have 1..%d entries", r.ID, MaxUpstreams)
+	}
+	for _, raw := range r.Upstreams {
+		if err := validateUpstream(r.ID, raw); err != nil {
+			return err
+		}
+	}
+	switch r.EffectiveTLS() {
+	case TLSAuto, TLSOnDemand, TLSOff:
+	default:
+		return contract.Errf(contract.CodeSchema, "route %q: invalid tls mode %q", r.ID, r.TLS)
+	}
+	if r.HealthURI != "" {
+		if len(r.HealthURI) > MaxHealthURILen || !strings.HasPrefix(r.HealthURI, "/") || hasUnsafeTokenChars(r.HealthURI) {
+			return contract.Errf(contract.CodeSchema, "route %q: invalid health_uri %q", r.ID, r.HealthURI)
+		}
+	}
+	return nil
+}
+
+func validateUpstream(id, raw string) error {
+	if raw == "" || hasUnsafeTokenChars(raw) {
+		return contract.Errf(contract.CodeSchema, "route %q: invalid upstream %q", id, raw)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return contract.Errf(contract.CodeSchema, "route %q: upstream %q must be http(s)://host[:port]", id, raw)
+	}
+	return nil
+}
+
+func hasUnsafeTokenChars(s string) bool {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c <= 0x20 || c == 0x7f || c == '{' || c == '}' || c == '"' || c == '\'' || c == '`' || c == '\\' || c == '#' || c == ';' {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckHostConflicts returns an error if two different routes claim the same host.
+func CheckHostConflicts(all []Route) error {
+	owner := make(map[string]string, len(all)*2)
+	for _, r := range all {
+		for _, h := range r.Hosts {
+			if prev, ok := owner[h]; ok && prev != r.ID {
+				return contract.Errf(contract.CodeConfig, "host %q is claimed by both route %q and %q", h, prev, r.ID)
+			}
+			owner[h] = r.ID
+		}
+	}
+	return nil
+}
+
+// RenderCaddyfile renders routes into deterministic Caddyfile site blocks.
+// Callers must validate each route before calling RenderCaddyfile.
+func RenderCaddyfile(all []Route) string {
+	if len(all) == 0 {
+		return ""
+	}
+	sorted := make([]Route, len(all))
+	copy(sorted, all)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
+
+	var b strings.Builder
+	for i, r := range sorted {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString("# schild-route: ")
+		b.WriteString(r.ID)
+		b.WriteByte('\n')
+
+		tlsMode := r.EffectiveTLS()
+		addrs := make([]string, len(r.Hosts))
+		for j, h := range r.Hosts {
+			if tlsMode == TLSOff {
+				addrs[j] = "http://" + h
+			} else {
+				addrs[j] = h
+			}
+		}
+		b.WriteString(strings.Join(addrs, ", "))
+		b.WriteString(" {\n")
+		if tlsMode == TLSOnDemand {
+			b.WriteString("\ttls {\n\t\ton_demand\n\t}\n")
+		}
+		if r.SchildOn() {
+			b.WriteString("\tschild\n")
+		}
+		fmt.Fprintf(&b, "\treverse_proxy %s {\n", strings.Join(r.Upstreams, " "))
+		if r.ForwardRealIPOn() {
+			b.WriteString("\t\theader_up X-Real-IP {remote_host}\n")
+		}
+		if !r.PreserveHostOn() {
+			b.WriteString("\t\theader_up Host {upstream_hostport}\n")
+		}
+		if r.HealthURI != "" {
+			fmt.Fprintf(&b, "\t\thealth_uri %s\n", r.HealthURI)
+		}
+		if r.UpstreamTLSInsecure {
+			b.WriteString("\t\ttransport http {\n\t\t\ttls_insecure_skip_verify\n\t\t}\n")
+		}
+		b.WriteString("\t}\n")
+		b.WriteString("}\n")
+	}
+	return b.String()
+}
