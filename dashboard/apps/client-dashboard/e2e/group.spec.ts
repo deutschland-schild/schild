@@ -50,7 +50,7 @@ test('a node of a group shows the group, its members and the hint on differing c
 test('the page of the group shows every gateway with its state and load', async ({ page, isMobile }) => {
   await page.goto('./?scenario=group#/')
   await page.getByTestId('group-mode').click()
-  await expect(page).toHaveURL(/#\/server\/group$/)
+  await expect(page).toHaveURL(/#\/cluster$/)
   await expect(page.getByTestId('group-page-state')).toContainText('Abgleich eingeschränkt')
   await expect(page.getByTestId('group-total-ready')).toContainText('2 von 3')
   await expect(page.getByTestId('group-total-rps')).toContainText('80,5')
@@ -138,12 +138,13 @@ test('sixteen gateways stay readable: side by side below the internet, a table i
   await noOverflow(page)
 })
 
-// MVP-27: in a cluster the counters and charts show every gateway added up, or one gateway alone.
+// MVP-27 / MVP-38: on website pages the filter "Server" picks whose numbers the counters and charts show;
+// on /cluster and /server/* the switcher already holds the server so the filter is hidden.
 test('the filter "Server" picks whose numbers the counters and charts show', async ({ page }) => {
   await page.goto('./#/')
   await expect(page.getByTestId('node-filter')).toHaveCount(0)
 
-  await page.goto('./?scenario=group#/server')
+  await page.goto('./?scenario=group#/')
   const select = page.getByTestId('node-filter-select')
   await expect(select).toHaveValue('all')
   await expect(select.locator('option')).toHaveCount(4)
@@ -151,7 +152,7 @@ test('the filter "Server" picks whose numbers the counters and charts show', asy
   await expect(page.getByTestId('cluster-partial-note')).toContainText('Daten von web-3 fehlen seit')
   await expect(page.getByTestId('cluster-node-note')).toHaveCount(0)
 
-  const asked = page.waitForRequest(r => r.url().includes('/monitoring/now') && r.url().includes('node=n-1b2c3d4e5f60718293a4b5c6d7e8f90a'))
+  const asked = page.waitForRequest(r => r.url().includes('/websites') && r.url().includes('node=n-1b2c3d4e5f60718293a4b5c6d7e8f90a'))
   await select.selectOption({ label: 'web-2' })
   await asked
   await expect(page.getByTestId('cluster-node-note')).toContainText('Zahlen und Diagramme zeigen nur web-2')
@@ -160,12 +161,29 @@ test('the filter "Server" picks whose numbers the counters and charts show', asy
   expect(await axe(page)).toEqual([])
   await noOverflow(page)
 
-  // The choice holds on the next page and ends with one click.
-  await page.goto('./?scenario=group#/server/group')
+  // The choice holds on the next website page and ends with one click.
+  await page.goto('./?scenario=group#/w/shop.example')
   await expect(page.getByTestId('node-filter-select')).toHaveValue('n-1b2c3d4e5f60718293a4b5c6d7e8f90a')
   await page.getByTestId('cluster-node-all').click()
   await expect(page.getByTestId('node-filter-select')).toHaveValue('all')
   await expect(page.getByTestId('cluster-node-note')).toHaveCount(0)
+
+  // On /cluster and /server/* there is no duplicate NodeFilter.
+  await page.goto('./?scenario=group#/cluster')
+  await expect(page.getByTestId('node-filter')).toHaveCount(0)
+  await page.goto('./?scenario=group#/server/web-2/check')
+  await expect(page.getByTestId('node-filter')).toHaveCount(0)
+})
+
+test('Cluster > Server-Checks lists findings across all gateways and lets you accept them (MVP-38)', async ({ page }) => {
+  await page.goto('./?scenario=group#/cluster/checks')
+  await expect(page.getByTestId('cluster-checks-page')).toBeVisible()
+  await expect(page.getByTestId('cluster-check-row').first()).toBeVisible()
+  const before = await page.getByTestId('cluster-check-row').count()
+  await page.getByTestId('cluster-check-accept').first().click()
+  await expect(page.getByTestId('cluster-check-row')).toHaveCount(before - 1)
+  expect(await axe(page)).toEqual([])
+  await noOverflow(page)
 })
 
 test('a cluster in step shows every gateway ready', async ({ page }) => {
