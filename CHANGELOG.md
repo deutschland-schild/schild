@@ -4,7 +4,14 @@ Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](co
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
-## Unreleased
+## 0.1.0-alpha.8
+
+### Cluster gateways as servers and central server checks
+
+- New: in a cluster, every gateway appears as its own server in the dashboard switcher, indented under "Cluster" with its status dot (MVP-38, D111). Each server has its own overview, load (from the replicated metric rings and vitals) and server-check page (`/server/<node>/...`), from any dashboard in the cluster.
+- New: "Cluster" moves to `/cluster` (redirecting from `/server/group`) with a central **Server-Checks** view (`/cluster/checks`) listing open and accepted findings across all cluster gateways, with filters by server, status and severity.
+- Every gateway announces the SHA-256 digest of its newest local server-check report over the mesh (`POST /mesh/v0/tell`, kind `host_check`) and serves the gzipped report on `POST /mesh/v0/ask` only when the digest changed. Received peer reports pass the same 512 KiB, schema and forbidden-content checks as local reports.
+- Accepting or reopening a server-check finding of any cluster gateway replicates through the signed `settings` sync (`host_accepted`), so it works from any dashboard in the cluster even while the target gateway is unreachable. An unreachable gateway keeps its last known vitals and server-check report with timestamps. Host agents stay on the gateway where they are enrolled; single mode is unchanged.
 
 ### Settings per website
 
