@@ -12,6 +12,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
@@ -45,6 +46,11 @@ const (
 	// liftKeep is how long a lift stays: as long as any block of before
 	// could run.
 	liftKeep = contract.MaxBlockS*time.Second + time.Hour
+	// releaseKeep is how long a node knows that a client was released on
+	// it, and releasesMax of how many clients: as long as the exception of
+	// a release runs. In memory alone.
+	releaseKeep = 24 * time.Hour
+	releasesMax = 4096
 )
 
 // groupBlocks is what this node holds of the blocks of its group: per
@@ -57,6 +63,10 @@ type groupBlocks struct {
 	// lifted: the incidents whose lift the node holds, and until when. A
 	// block of one of them runs on no node.
 	lifted map[string]time.Time
+	// released is when a client was released or erased on this node, for
+	// releaseKeep (contracts/cluster.md, lifts: a release covers the blocks
+	// of before). Under mu.
+	released map[behaviour.Key]time.Time
 	// read: held and lifted are what the store of the node holds. Before
 	// that the node ends no block for want of its record.
 	read bool
@@ -96,6 +106,38 @@ type groupBlock struct {
 func (g *groupBlocks) lift(incident string, until time.Time) {
 	g.lifted[incident] = until
 	g.numbers.Store(incident, struct{}{})
+}
+
+// noteReleased notes that a client was released on this node now. What is
+// older than releaseKeep goes, and with more than releasesMax clients the
+// oldest. Called with mu held.
+func (g *groupBlocks) noteReleased(key behaviour.Key, now time.Time) {
+	for k, at := range g.released {
+		if now.Sub(at) >= releaseKeep {
+			delete(g.released, k)
+		}
+	}
+	g.released[key] = now
+	for len(g.released) > releasesMax {
+		var oldest behaviour.Key
+		first := true
+		for k, at := range g.released {
+			if first || at.Before(g.released[oldest]) {
+				oldest, first = k, false
+			}
+		}
+		delete(g.released, oldest)
+	}
+}
+
+// releasedBefore reports whether the client was released on this node and
+// the block is from before: its since lies in a second before the second of
+// the release. A record carries since in whole seconds, so a block of the
+// second of the release may have begun after it: it stands, as every block
+// set later does. Called with mu held.
+func (g *groupBlocks) releasedBefore(key behaviour.Key, since, now time.Time) bool {
+	at, ok := g.released[key]
+	return ok && now.Sub(at) < releaseKeep && since.Truncate(time.Second).Before(at.Truncate(time.Second))
 }
 
 func (g *groupBlocks) put(b *groupBlock) {
@@ -142,6 +184,7 @@ func (a *App) startGroupBlocks(ctx context.Context) {
 	g := &a.groupBlocks
 	g.mu.Lock()
 	g.held, g.clients, g.lifted = map[string]*groupBlock{}, map[behaviour.Key]map[string]bool{}, map[string]time.Time{}
+	g.released = map[behaviour.Key]time.Time{}
 	g.numbers.Clear()
 	g.mu.Unlock()
 	g.emu.Lock()
@@ -250,6 +293,20 @@ func (a *App) holdGroupBlock(rec *contract.Record, lifted func(*groupBlock) bool
 		}
 		return b.key, true
 	}
+	// A person released this client here, and the block is from before:
+	// the release meant it too. Its record came after the release looked at
+	// what the node held (two nodes block one client at the same moment,
+	// and a record is stored a moment before it is applied). The node
+	// writes the lift the release would have written.
+	// A lift that is noted already (the release itself noted it, or this
+	// rule did when the record came before) is not noted again, and the
+	// block is dropped at once rather than held until publishGroupLifts.
+	if !b.self && a.Store != nil && (a.Store.LiftNoted(incident) || (g.releasedBefore(b.key, b.info.Since, time.Now()) && a.liftReleased(b))) {
+		a.dropGroupBlock(b)
+		g.remove(incident)
+		a.Behaviour.LiftIncident(incident)
+		return b.key, true
+	}
 	cur := g.held[incident]
 	if cur != nil {
 		g.remove(incident)
@@ -261,6 +318,34 @@ func (a *App) holdGroupBlock(rec *contract.Record, lifted func(*groupBlock) bool
 	}
 	g.put(b)
 	return b.key, true
+}
+
+// liftReleased notes the lift of a block that a release on this node covers
+// (holdGroupBlock), with its audit entry, in one transaction; the round
+// writes it to the group. It reports whether the lift is noted: when not,
+// the block is held as any other, and "Freigeben" on it lifts it.
+func (a *App) liftReleased(b *groupBlock) bool {
+	if a.Store == nil || a.Audit == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	incident := b.info.Incident
+	// The incident with the record, so the lift marks it unblocked here.
+	a.noteGroupIncident(b)
+	err := a.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		if err := a.Store.NoteLifts(ctx, time.Now(), incident); err != nil {
+			return err
+		}
+		rec.Add(auditlog.Entry{Action: "block.lift", Operation: "system:release", Actor: auditlog.System(), Subject: incident, Incident: incident,
+			Before: map[string]any{"client": b.key.Addr().String()}})
+		return nil
+	})
+	if err != nil {
+		ratelog.Warn(a.log, "cluster: the lift of a block from before a release is not noted; the block is held and can be released", "err", err)
+		return false
+	}
+	return a.Store.LiftNoted(incident)
 }
 
 // excepted reports whether an exception of the operator for the client
@@ -628,6 +713,11 @@ func (a *App) clientBlocks(key behaviour.Key, f func(incidents []string) error) 
 		(*hook)(a, false)
 	}
 	err := f(out)
+	if err == nil {
+		// The release or the erasure is made: it covers the blocks of
+		// this client from before, also one whose record comes later.
+		g.noteReleased(key, time.Now())
+	}
 	if hook != nil {
 		(*hook)(a, true)
 	}

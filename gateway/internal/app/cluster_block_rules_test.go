@@ -207,8 +207,10 @@ func TestNodeWritesOnlyTheBlocksItDecided(t *testing.T) {
 
 // I2: the release of an address is one step with the blocks it lifts. A
 // block record that arrives while the release is under way either came
-// before it, and is lifted with it, or after it, and runs: never ended on
-// this node alone, without a lift for the group.
+// before it, and is lifted with it, or after it: then the block is one of
+// before the release, and the node lifts it when it takes the record
+// (contracts/cluster.md, lifts: a release covers the blocks of before).
+// Never ended on this node alone, without a lift for the group.
 func TestReleaseIsOneStepWithTheBlocksItLifts(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
@@ -262,8 +264,8 @@ func TestReleaseIsOneStepWithTheBlocksItLifts(t *testing.T) {
 	switch {
 	case res.BlocksEnded > 0 && (!lifted || b.blocked(ip) != ""):
 		t.Errorf("the release ended %d blocks on web-2; lift for the group: %v, block running now: %q. A block ended here without its lift", res.BlocksEnded, lifted, b.blocked(ip))
-	case res.BlocksEnded == 0 && (lifted || b.blocked(ip) != x):
-		t.Errorf("the release ended no block on web-2; lift: %v, block running now: %q, want the block that came after the release", lifted, b.blocked(ip))
+	case res.BlocksEnded == 0 && (!lifted || b.blocked(ip) != ""):
+		t.Errorf("the release ended no block on web-2; lift: %v, block running now: %q, want the block of before the release lifted when its record came", lifted, b.blocked(ip))
 	}
 }
 
@@ -960,17 +962,12 @@ func TestFreigebenLiftsEveryBlockOfTheClient(t *testing.T) {
 // A block that arrives after a person released its client: a twin another
 // node decided before it knew of the release.
 //
-// After "Freigeben" the client has an exception for the sources that
-// blocked it, for 24 h, on every node. A block of such a source is held
-// and does not run while the exception runs, on no node, the node that
-// decided it included: as the detector of a single gateway decides nothing
-// for such a client. So the list of blocks and the firewall say what the
-// gate does. No lift is written for it.
-//
-// Known limit: after "Adresse freigeben" without an exception nothing says
-// that the client was released. The block that arrives blocks it again,
-// although it was decided before the person released; a single gateway
-// would need the client to trip a detector anew.
+// The node the release was made on knows the client as released. When the
+// record of the twin reaches it, the block is one of before the release,
+// and the node writes its lift (contracts/cluster.md, lifts: a release
+// covers the blocks of before). So the twin runs on no node, after
+// "Freigeben" and after "Adresse freigeben" alike, and it does not come
+// back when the exception of "Freigeben" is over.
 func TestBlockThatArrivesAfterARelease(t *testing.T) {
 	app.Parallel(t)
 	a, b := pair(t)
@@ -984,8 +981,13 @@ func TestBlockThatArrivesAfterARelease(t *testing.T) {
 	for ip, twins := range map[string][2]string{ipA: {xA, yA}, ipB: {xB, yB}} {
 		a.blockAgent(ip, twins[0])
 		b.blockAgent(ip, twins[1])
-		b.h.WaitFor("web-2 holds the block of web-1 for "+ip, func() bool { return slices.Contains(recordIDs(t, b, contract.ClassIncidentBlocks), twins[0]) })
+		b.h.WaitFor("web-2 holds the block of web-1 for "+ip, func() bool {
+			return slices.Contains(recordIDs(t, b, contract.ClassIncidentBlocks), twins[0]) && b.h.App.Dashboard.BlockHeld(twins[0])
+		})
 	}
+	// A person releases seconds after the blocks began; a record carries
+	// the begin of its block in whole seconds.
+	time.Sleep(1100 * time.Millisecond)
 	a.unblockOf(t, xA, ipA, agentSource)
 	a.release(t, ipB)
 	if a.blocked(ipA) != "" || a.blocked(ipB) != "" {
@@ -994,51 +996,35 @@ func TestBlockThatArrivesAfterARelease(t *testing.T) {
 	b.h.WaitFor("web-2 took the lifts and the exception", func() bool {
 		return holds(t, b, contract.ClassLifts, xA, xB) && b.h.App.Gate.Exceptions.Has(netip.MustParseAddr(ipA), agentSource, time.Now())
 	})
-	// The exception reached web-2 while its twin ran: the twin ends there,
-	// by the round, and web-2 writes it all the same when it may.
+	// Now web-2 writes its twins, and web-1 takes their records.
 	b.h.App.SetGroupBlocksMax(20000)
-	listed := func(g *groupNode, ip string) bool {
-		for _, rb := range g.h.App.Behaviour.RunningBlocks() {
-			if rb.Key.Addr().String() == ip {
-				return true
-			}
-		}
-		return false
-	}
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" holds both twins and runs the one of the client released by address", func() bool {
-			return holds(t, g, contract.ClassIncidentBlocks, yA, yB) && g.blocked(ipB) == yB
+		g.h.WaitFor(g.name+" holds the lifts of both twins and runs neither", func() bool {
+			return holds(t, g, contract.ClassLifts, xA, xB, yA, yB) && g.blocked(ipA) == "" && g.blocked(ipB) == ""
 		})
-		g.h.WaitFor(g.name+" does not run the twin of the client with the exception", func() bool { return g.blocked(ipA) == "" })
 	}
 	time.Sleep(1500 * time.Millisecond)
 	for _, g := range []*groupNode{a, b} {
-		if got := g.blocked(ipA); got != "" || listed(g, ipA) {
-			t.Errorf("%s runs %q for the client released by Freigeben (in its list of blocks: %v), want no block while the exception runs", g.name, got, listed(g, ipA))
+		if ids := recordIDs(t, g, contract.ClassIncidentBlocks); len(ids) != 0 {
+			t.Errorf("%s still holds the block records %v", g.name, ids)
 		}
-		if !holds(t, g, contract.ClassIncidentBlocks, yA, yB) || slices.Contains(recordIDs(t, g, contract.ClassLifts), yA) {
-			t.Errorf("%s holds the blocks %v and the lifts %v: an exception lifts nothing and drops no record", g.name, recordIDs(t, g, contract.ClassIncidentBlocks), recordIDs(t, g, contract.ClassLifts))
-		}
-		if r := g.h.Visit("GET", "/", ipA, "", ""); r.StatusCode != 200 {
-			t.Errorf("%s answers %d to the client released by Freigeben", g.name, r.StatusCode)
-		}
-		// The known limit.
-		if r := g.h.Visit("GET", "/", ipB, "", ""); r.StatusCode != 403 || g.blocked(ipB) != yB {
-			t.Errorf("%s answers %d to the client released by address and runs %q: the block that arrived does not block it", g.name, r.StatusCode, g.blocked(ipB))
+		for _, ip := range []string{ipA, ipB} {
+			if r := g.h.Visit("GET", "/", ip, "", ""); r.StatusCode != 200 || g.blocked(ip) != "" {
+				t.Errorf("%s answers %d to the released client %s and runs %q", g.name, r.StatusCode, ip, g.blocked(ip))
+			}
 		}
 	}
-	// The block that ended on web-2 by the exception ended without a lift:
-	// its incident reads as it did.
-	// When the exception is over, the block the group still holds runs.
-	// Over in the store, and loaded from there as the gateway loads its
-	// exceptions every minute.
+	// When the exception is over, no block of before the release is left
+	// to run.
 	for _, g := range []*groupNode{a, b} {
 		g.endExceptions(t, ipA)
 	}
+	time.Sleep(1500 * time.Millisecond)
 	for _, g := range []*groupNode{a, b} {
-		g := g
-		g.h.WaitFor(g.name+" runs the twin when the exception is over", func() bool { return g.blocked(ipA) == yA })
+		if got := g.blocked(ipA); got != "" {
+			t.Errorf("%s runs %q for the client released by Freigeben after its exception ended", g.name, got)
+		}
 	}
 }
 
