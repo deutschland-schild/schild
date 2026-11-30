@@ -101,6 +101,15 @@ func init() { firstSyncWaitNS.Store(int64(10 * time.Second)) }
 // firstSyncWait reads it: loops of a node read while a test sets.
 func firstSyncWait() time.Duration { return time.Duration(firstSyncWaitNS.Load()) }
 
+// firstSyncWait is this node's own wait when overridden by a test, else the
+// process-wide firstSyncWait.
+func (a *App) firstSyncWait() time.Duration {
+	if ns := a.firstSyncWaitNS.Load(); ns > 0 {
+		return time.Duration(ns)
+	}
+	return firstSyncWait()
+}
+
 // inService is the readiness of a node of a group, next to the gate's own
 // (/.schild/readyz, the health check of the balancer): not while it drains,
 // and not before it took the state of the group and applied it, so a node
@@ -137,7 +146,7 @@ func (a *App) inService() bool {
 		// one (cluster_clock.go).
 		return !a.clockOut.Load()
 	}
-	if time.Since(a.started) <= firstSyncWait() || len(node.Reachable()) > 0 {
+	if time.Since(a.started) <= a.firstSyncWait() || len(node.Reachable()) > 0 {
 		return false
 	}
 	return node.Mark(markInStep) != ""

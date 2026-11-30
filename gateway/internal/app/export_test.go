@@ -107,6 +107,9 @@ func SetFirstSyncWait(d time.Duration) (undo func()) {
 	return func() { firstSyncWaitNS.Store(old) }
 }
 
+// SetFirstSyncWait overrides firstSyncWait for this node alone (parallel tests).
+func (a *App) SetFirstSyncWait(d time.Duration) { a.firstSyncWaitNS.Store(int64(d)) }
+
 // WaitInStep blocks until the node may act for its group on its own
 // (cluster.go).
 func (a *App) WaitInStep(ctx context.Context) error { return a.waitInStep(ctx) }

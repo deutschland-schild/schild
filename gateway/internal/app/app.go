@@ -230,6 +230,9 @@ type App struct {
 	// and they were not taken (cluster_warm.go). clockOut: the node left
 	// traffic because its clock is off the group's (cluster_clock.go).
 	warmDone, warmFailed, clockOut atomic.Bool
+	// firstSyncWaitNS overrides the process-wide firstSyncWait for this node
+	// alone (tests: parallel warm-start tests on slow CI runners).
+	firstSyncWaitNS atomic.Int64
 	// testClocks stands in for the clocks of the members in reach (tests).
 	testClocks  atomic.Pointer[func() []time.Duration]
 	groupConfig atomic.Pointer[string]

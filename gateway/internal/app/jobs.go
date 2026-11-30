@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/jobs"
@@ -104,10 +105,14 @@ func (a *App) startJobs(ctx context.Context) {
 	// they are older than a day. A single gateway used to rotate them at
 	// its start only; now it does while it runs too.
 	a.oncePerPeriod(ctx, jobHumanCheckKeys,
-		func() jobs.Schedule { return jobs.Schedule{Every: humanCheckKeysLook, Grace: 10 * time.Minute} },
+		func() jobs.Schedule { return jobs.Schedule{Every: humanCheckKeysLook(), Grace: 10 * time.Minute} },
 		func(ctx context.Context, _ *jobs.Run) error { return a.rotateHumanCheckKeys(ctx) })
 }
 
-// humanCheckKeysLook is how often the age of the browser check's keys is
-// looked at (a variable for tests).
-var humanCheckKeysLook = time.Hour
+// humanCheckKeysLookNS is how often the age of the browser check's keys is
+// looked at (an atomic var for tests).
+var humanCheckKeysLookNS atomic.Int64
+
+func init() { humanCheckKeysLookNS.Store(int64(time.Hour)) }
+
+func humanCheckKeysLook() time.Duration { return time.Duration(humanCheckKeysLookNS.Load()) }

@@ -247,9 +247,17 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 	for i := 1; i <= 3; i++ {
 		nodes = append(nodes, &groupNode{dir: t.TempDir(), addr: apptest.FreeAddr(t), name: fmt.Sprintf("web-%d", i)})
 	}
+	var wg sync.WaitGroup
 	for _, g := range nodes {
-		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, name: %q, listen: %q, secret_file: %q, peers: [%q, %q, %q]}\n",
-			g.name, g.addr, secretFile, nodes[0].addr, nodes[1].addr, nodes[2].addr)})
+		wg.Add(1)
+		go func(g *groupNode) {
+			defer wg.Done()
+			g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, name: %q, listen: %q, secret_file: %q, peers: [%q, %q, %q]}\n",
+				g.name, g.addr, secretFile, nodes[0].addr, nodes[1].addr, nodes[2].addr)})
+		}(g)
+	}
+	wg.Wait()
+	for _, g := range nodes {
 		if g.h.App.Cluster == nil {
 			t.Fatalf("%s: no cluster node", g.name)
 		}
