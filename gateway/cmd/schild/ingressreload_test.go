@@ -22,6 +22,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/control"
 )
 
+// waitIngressReady waits until the ingress of the start runs; a reload or
+// load is refused until then, which can happen right after apptest.New returns
+// on a busy CI machine.
+func waitIngressReady(h *apptest.Harness) {
+	h.WaitFor("the ingress of the start runs", func() bool {
+		_, err := h.App.ReloadIngress(false)
+		return err == nil
+	})
+}
+
 // The host command reloads the Caddyfile of the running gateway (D106), and
 // says why when the gateway refuses.
 func TestIngressReloadRunningGateway(t *testing.T) {
@@ -39,12 +49,7 @@ func TestIngressReloadRunningGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer srv.Close()
-	// A reload is refused until the ingress of the start runs, which came a
-	// moment after the harness returned on a busy machine.
-	h.WaitFor("the ingress of the start runs", func() bool {
-		_, err := h.App.ReloadIngress(false)
-		return err == nil
-	})
+	waitIngressReady(h)
 	if err := reloadIngress(ctx, data, "deploy", false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile unchanged: 1 websites") {
 		t.Fatalf("%v %s", err, out.String())
 	}
@@ -93,6 +98,7 @@ func TestIngressLoadRunningGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer srv.Close()
+	waitIngressReady(h)
 	if err := loadIngress(ctx, data, strings.NewReader(two), control.Request{}, false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile loaded and kept in the data directory: 2 websites") {
 		t.Fatalf("%v %s", err, out.String())
 	}
@@ -147,6 +153,7 @@ func TestIngressLoadJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer srv.Close()
+	waitIngressReady(h)
 	if a, err := call(two, control.Request{Check: true}); err != nil || a.Result != "accepted" || a.Websites != 2 || a.SHA256 != sum(string(text)) {
 		t.Fatalf("check: %+v %v", a, err)
 	}

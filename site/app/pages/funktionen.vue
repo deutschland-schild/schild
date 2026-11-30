@@ -22,12 +22,6 @@ useSeoMeta({ description: 'Was das Schild Gateway abwehrt, an Beispielen mit Scr
 const DOCS = '/doku/gateway/01-funktionen'
 const OPS_DOCS = '/doku/gateway/02-betrieb'
 const CLUSTER_DOCS = '/doku/gateway/03-cluster'
-// The cluster screenshots were taken on their own (`npm run shots -- funktionen-cluster`), so they carry their own
-// date until the next full run of the script, which dates every screenshot alike (SHOTS_DATE).
-const CLUSTER_SHOTS_DATE = '23.11.2026'
-// Same for the basic protection, the login protection and the crawlers (`npm run shots -- funktionen-grundschutz`,
-// `funktionen-login`, `funktionen-crawler`).
-const BASICS_SHOTS_DATE = '23.11.2026'
 
 const basicsShots: DashboardShot[] = [
   {
@@ -246,7 +240,7 @@ const more = [
         <p class="mt-4 max-w-2xl leading-relaxed text-slate">
           Nach der Installation prüft Schild jede Anfrage mit Regeln aus drei Quellen. Das OWASP Core Rule Set ist eingebaut und sperrt von Anfang an. Dazu kommen rund 200 virtuelle Patches aus dem CrowdSec Hub gegen bekannte Lücken in verbreiteter Software, ab Werk auf „Erkennen“, und deine eigenen Regeln, wenn du welche schreibst. Alles läuft auf deinem Server, und in der Übersicht des Dashboards steht „Grundschutz aktiv“. Stellst du das Core Rule Set auf „Erkennen“ oder „Aus“, ist der Grundschutz eingeschränkt, und das Dashboard sagt es dir.
         </p>
-        <DashboardShots class="mt-10" label="Grundschutz ab Werk in drei Schritten" :shots="basicsShots" eager :caption="`Echte Screenshots vom ${BASICS_SHOTS_DATE} mit Testdaten. Im Dashboard stehen nur wenige Beispielregeln, auf einem echten Gateway sind es deutlich mehr.`" />
+        <DashboardShots class="mt-10" label="Grundschutz ab Werk in drei Schritten" :shots="basicsShots" eager :caption="`Echte Screenshots vom ${SHOTS_DATE} mit Testdaten. Im Dashboard stehen nur wenige Beispielregeln, auf einem echten Gateway sind es deutlich mehr.`" />
         <p class="mt-6 text-sm text-slate">
           Einrichtung und Details:
           <NuxtLink :to="`${DOCS}#regeln`" class="font-semibold text-link hover:underline">Regeln <span aria-hidden="true">→</span></NuxtLink>
@@ -291,7 +285,7 @@ const more = [
         <p class="mt-4 max-w-2xl leading-relaxed text-slate">
           Wer Passwörter durchprobiert, schickt viele Anfragen, die einzeln harmlos aussehen. Schild beobachtet deshalb, wie sich ein Absender über mehrere Anfragen verhält; Passwörter und Formularinhalte liest es dabei nie. Limits für die üblichen Login-Pfade von WordPress, Joomla, Drupal, Nextcloud, TYPO3 und Laravel gelten ab dem Start. Die Szenarien sperren nach einer Lernzeit von 14 Tagen, bis dahin zeigt das Dashboard, wen sie gesperrt hätten. Adressen aus Mobilfunk, Carrier-NAT und Tor sperrt Schild nie, weil sich dort viele Menschen eine Adresse teilen.
         </p>
-        <DashboardShots class="mt-10" label="Login-Schutz mit Szenarien und Limits in drei Schritten" :shots="loginShots" :caption="`Echte Screenshots vom ${BASICS_SHOTS_DATE} mit Testdaten, IP-Adresse unkenntlich gemacht. Die Schalter stehen wie ab Werk.`" />
+        <DashboardShots class="mt-10" label="Login-Schutz mit Szenarien und Limits in drei Schritten" :shots="loginShots" :caption="`Echte Screenshots vom ${SHOTS_DATE} mit Testdaten, IP-Adresse unkenntlich gemacht. Die Schalter stehen wie ab Werk.`" />
         <p class="mt-6 text-sm text-slate">
           Einrichtung und Details:
           <NuxtLink :to="`${DOCS}#szenarien-und-limits`" class="font-semibold text-link hover:underline">Szenarien und Limits <span aria-hidden="true">→</span></NuxtLink>
@@ -306,7 +300,7 @@ const more = [
         <p class="mt-4 max-w-2xl leading-relaxed text-slate">
           Neben Menschen rufen Suchmaschinen, Vorschau-Dienste und die Crawler von KI-Firmen deine Seiten ab. Für jede Website legst du fest, wer davon durchkommt: nach Zweck, etwa KI-Training, KI-Suche oder Suchmaschine, oder für jeden Crawler einzeln. Gibt sich jemand als Googlebot oder GPTBot aus, kommt aber nicht aus den Adressbereichen, die der Betreiber veröffentlicht, kann Schild ihn als Fälschung blocken. Crawler, die sich nicht mit Namen melden, erfasst diese Einstellung nicht. Halten sie sich nicht an deine Vorgaben, schaltest du eine kurze Prüfung im Browser vor.
         </p>
-        <DashboardShots class="mt-10" label="Bots und KI-Crawler steuern in drei Schritten" :shots="crawlerShots" :caption="`Echte Screenshots vom ${BASICS_SHOTS_DATE} mit Testdaten. Im Beispiel ist KI-Training für verein.example geblockt.`" />
+        <DashboardShots class="mt-10" label="Bots und KI-Crawler steuern in drei Schritten" :shots="crawlerShots" :caption="`Echte Screenshots vom ${SHOTS_DATE} mit Testdaten. Im Beispiel ist KI-Training für verein.example geblockt.`" />
         <p class="mt-6 text-sm text-slate">
           Einrichtung und Details:
           <NuxtLink :to="`${DOCS}#bots-und-ki-crawler`" class="font-semibold text-link hover:underline">Bots und KI-Crawler <span aria-hidden="true">→</span></NuxtLink>
@@ -338,7 +332,7 @@ const more = [
         <p class="mt-4 max-w-2xl leading-relaxed text-slate">
           Läuft ein einzelnes Gateway vor deinen Websites, hängen sie alle an diesem einen Server. Mit einem Cluster stellst du zwei bis sechzehn Gateways nebeneinander, zum Beispiel hinter einen Loadbalancer. Sie teilen Sperren, Einstellungen, Logins, Zertifikate, Zähler, Ereignisse und Anfragen direkt untereinander. Eine Datenbank oder einen Cache daneben betreibst du dafür nicht. Fällt ein Server aus, bedienen die anderen weiter. Eine Sperre, die du auf einem Server setzt, gilt nach etwa einer Sekunde auf jedem.
         </p>
-        <DashboardShots class="mt-10" label="Ein Cluster aus drei Gateways im Dashboard in drei Schritten" :shots="clusterShots" :caption="`Echte Screenshots vom ${CLUSTER_SHOTS_DATE} mit Testdaten, IP-Adressen unkenntlich gemacht. Im dritten Bild ist einer von drei Servern nicht erreichbar.`" />
+        <DashboardShots class="mt-10" label="Ein Cluster aus drei Gateways im Dashboard in drei Schritten" :shots="clusterShots" :caption="`Echte Screenshots vom ${SHOTS_DATE} mit Testdaten, IP-Adressen unkenntlich gemacht. Im dritten Bild ist einer von drei Servern nicht erreichbar.`" />
         <p class="mt-6 text-sm text-slate">
           Einrichtung und Details:
           <NuxtLink :to="CLUSTER_DOCS" class="font-semibold text-link hover:underline">Mehrere Gateways als Cluster betreiben <span aria-hidden="true">→</span></NuxtLink>
