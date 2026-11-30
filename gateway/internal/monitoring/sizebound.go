@@ -1,6 +1,7 @@
 package monitoring
 
 import (
+	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
 )
@@ -26,9 +27,11 @@ const (
 	rowGateway10s = 6 << 10
 	rowGateway1m  = 20 << 10
 	rowGateway10m = 22 << 10
-	rowSite10s    = 192
-	rowSite1m     = 384
-	rowSite10m    = 5 << 10
+	rowSite10s      = 192
+	rowSite1m       = 384
+	rowSite10m      = 5 << 10
+	rowSite10mSmall = 1536
+	rowSite10mNoTop = 512
 	// gatewayOverhead and siteOverhead: SQLite pages, page fill and
 	// indexes, in percent of the bucket bytes (see MetricsBoundBytes).
 	gatewayOverhead = 140
@@ -54,18 +57,53 @@ func RowBound10m(w int64) int64 { return rowGateway10m + w*rowSite10m }
 // overflow pages) 1.15. The file stops growing once every slot was
 // written; traffic and key cardinality do not change it beyond this.
 func MetricsBoundBytes(rings []cm.Ring, w int64) int64 {
-	w = min(max(w, 0), websites.MaxTracked+1) // tracked websites plus _other
+	return MetricsBoundBytesFor(rings, w, config.MonitoringWebsites{})
+}
+
+// MetricsBoundBytesFor is the documented bound of metrics.db for the given
+// rings, w tracked websites, and monitoring.websites settings.
+func MetricsBoundBytesFor(rings []cm.Ring, w int64, ws config.MonitoringWebsites) int64 {
+	maxTracked := int64(ws.MaxTracked)
+	if maxTracked <= 0 {
+		maxTracked = websites.MaxTracked
+	}
+	w = min(max(w, 0), maxTracked+1) // tracked websites plus _other
+
+	topRow10m := int64(rowSite10m)
+	switch ws.TopLists {
+	case config.SiteTopListsOff:
+		topRow10m = rowSite10mNoTop
+	case config.SiteTopListsSmall:
+		topRow10m = rowSite10mSmall
+	}
+	topW := w
+	if ws.TopLists == config.SiteTopListsOff {
+		topW = 0
+	} else if ws.TopListsActiveCap > 0 && int64(ws.TopListsActiveCap) < topW {
+		topW = int64(ws.TopListsActiveCap)
+	}
+	baseW := w - topW
+
 	var gw, site int64
 	for _, r := range rings {
 		n := int64(r.Slots())
 		switch r.Resolution {
 		case cm.Res10s:
-			gw, site = gw+n*rowGateway10s, site+n*rowSite10s
+			gw += n * rowGateway10s
+			site += w * n * rowSite10s
 		case cm.Res1m:
-			gw, site = gw+n*rowGateway1m, site+n*rowSite1m
+			gw += n * rowGateway1m
+			site += w * n * rowSite1m
 		default:
-			gw, site = gw+n*rowGateway10m, site+n*rowSite10m
+			gw += n * rowGateway10m
+			site += topW*n*topRow10m + baseW*n*rowSite10mNoTop
 		}
 	}
-	return gw*gatewayOverhead/100 + w*site*siteOverhead/100
+	bound := gw*gatewayOverhead/100 + site*siteOverhead/100
+	if ws.MaxSizeMB > 0 {
+		if capBytes := int64(ws.MaxSizeMB) << 20; capBytes < bound {
+			return capBytes
+		}
+	}
+	return bound
 }

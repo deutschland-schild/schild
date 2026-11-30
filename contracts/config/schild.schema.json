@@ -359,6 +359,17 @@
             "keep_hours": { "description": "Whole 10 min segments older than this are deleted. D66: the ring keeps min(keep_hours, retention.raw_ip_days x 24) hours, so by default as long as retention.raw_ip_days (14 days); at most 720 (30 days, the maximum of raw_ip_days). D51: pinned context segments stay min(retention.events_days, retention.raw_ip_days) days instead; they still count against max_size_mb.", "type": "integer", "minimum": 1, "maximum": 720, "default": 720 },
             "max_size_mb": { "description": "Size cap of all segment files. D66: above the cap the oldest segments go first. A single 10 min segment may use max_size_mb / 288 (48 h of segments); above that share, during a wave, the next segment keeps a consistent sample by visitor key (every request of a sampled visitor, none of the others), so a wave cannot push the history out at once. The sample rate is stored per segment and the dashboard shows \"Näherungswert\".", "type": "integer", "minimum": 16, "maximum": 4096, "default": 512 }
           }
+        },
+        "websites": {
+          "description": "Per-website monitoring tracking and storage budget in metrics.db. Controls how many websites get their own series (max_tracked), whether and how many websites store per-website 10 min top lists (top_lists, top_lists_active_cap), and an optional hard size cap (max_size_mb).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_tracked": { "description": "Maximum number of websites with their own monitoring series; additional websites are summed under _other.", "type": "integer", "minimum": 1, "maximum": 4096, "default": 32 },
+            "top_lists": { "description": "Per-website 10 min top lists detail level: full (16 entries), small (4 entries), or off (counters, latency and client estimates only).", "type": "string", "enum": ["full", "small", "off"], "default": "full" },
+            "top_lists_active_cap": { "description": "Maximum number of most-active websites per 10 min bucket that persist per-website top lists (0 = all tracked websites up to max_tracked; must not exceed max_tracked, semantic check, code config).", "type": "integer", "minimum": 0, "maximum": 4096, "default": 0 },
+            "max_size_mb": { "description": "Optional hard size budget for metrics.db in MiB (0 = derived from keep and website settings). When set, oldest 10 min buckets are evicted if metrics.db exceeds the cap.", "type": "integer", "minimum": 0, "maximum": 65536, "default": 0 }
+          }
         }
       }
     },

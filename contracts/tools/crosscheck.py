@@ -695,6 +695,11 @@ def site_config(v):
     mon = v.get("monitoring", {})  # v0.5 MVP-22: the request ring needs the monitoring counters
     if mon.get("requests", {}).get("enabled") is True and mon.get("enabled") is False:
         raise Reject("config", "monitoring.requests without monitoring")
+    ws = mon.get("websites", {})
+    max_tracked = ws.get("max_tracked", 32)
+    active_cap = ws.get("top_lists_active_cap", 0)
+    if active_cap > max_tracked:
+        raise Reject("config", "monitoring.websites.top_lists_active_cap exceeds max_tracked")
     waf = v.get("waf", {})  # D41: the body limits nest; one body of the largest size fits the byte limit
     body = waf.get("body", {})
     per_client, per_net = body.get("max_per_client", 8), body.get("max_per_network", 32)

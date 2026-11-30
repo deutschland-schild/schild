@@ -87,17 +87,18 @@ func deriveWebsites(cfg *config.Site, dataDir string, prev *sites.View) *sites.V
 // deriveWebsitesOf is deriveWebsites with body in place of the Caddyfile's
 // text (nil: the file).
 func deriveWebsitesOf(cfg *config.Site, dataDir string, prev *sites.View, body []byte) *sites.View {
+	maxTracked := cfg.Monitoring.Websites.MaxTracked
 	if !cfg.CaddyIngress() {
-		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts})
+		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts, MaxTracked: maxTracked})
 	}
-	in := websites.Input{Mode: websites.ModeIngress, UnprotectedSites: cfg.Ingress.UnprotectedSites}
+	in := websites.Input{Mode: websites.ModeIngress, UnprotectedSites: cfg.Ingress.UnprotectedSites, MaxTracked: maxTracked}
 	ing, err := ingressFor(cfg, dataDir, body)
 	if ing != nil {
 		in.Blocks, err = caddymod.SiteBlocksOf(cfg.Ingress.Caddyfile, body, ing.Check)
 	}
 	v := sites.NewViewAfter(prev, in)
 	if err != nil && v.Err == nil {
-		v = sites.NewView(websites.Input{Mode: websites.ModeProxy})
+		v = sites.NewView(websites.Input{Mode: websites.ModeProxy, MaxTracked: maxTracked})
 		v.Source = websites.SourceCaddyfile
 		v.Err = err
 	}

@@ -47,7 +47,7 @@ func (m *Monitor) selectSite(site string) (siteSel, error) {
 		sel.none = true
 	case v.Protected == 1:
 		sel.whole = true
-	case sel.slot < 0 || sel.slot == sites.OtherSlot:
+	case sel.slot < 0 || sel.slot == v.OtherSlot():
 		sel.none = true
 	}
 	return sel, nil

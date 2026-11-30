@@ -84,15 +84,28 @@ func (r *siteRing) recentSum(since int64) (h [nHist][cm.HistogramBuckets]int64, 
 // siteState is the per-website state of the monitor (mu held for every
 // access).
 type siteState struct {
-	rings  [sites.Slots]*siteRing
-	day    [sites.Slots]hll
+	rings  []*siteRing
+	day    []hll
 	dayAll hll
 	dayNum int64
+}
+
+func (s *siteState) ensure(n int) {
+	if n <= len(s.rings) {
+		return
+	}
+	rings := make([]*siteRing, n)
+	copy(rings, s.rings)
+	s.rings = rings
+	day := make([]hll, n)
+	copy(day, s.day)
+	s.day = day
 }
 
 // pushTen stores the finished 10 s accumulator a (ends at now) per slot.
 func (m *Monitor) pushTen(now time.Time, a *accum) {
 	sec := now.Unix() - 10
+	m.site.ensure(len(a.sites))
 	for i, s := range a.sites {
 		r := m.site.rings[i]
 		if r == nil {
@@ -114,6 +127,7 @@ func (m *Monitor) pushTen(now time.Time, a *accum) {
 // addDay merges one second into the day-long sketches.
 func (m *Monitor) addDay(a *accum) {
 	m.site.dayAll.merge(&a.unique)
+	m.site.ensure(len(a.sites))
 	for i, s := range a.sites {
 		if s.used() {
 			m.site.day[i].merge(&s.unique)
@@ -193,11 +207,14 @@ type SiteNumbers struct {
 
 // Site returns the numbers of a website slot at now.
 func (m *Monitor) Site(slot int, now time.Time) SiteNumbers {
-	if m == nil || slot < 0 || slot >= sites.Slots {
+	if m == nil || slot < 0 {
 		return SiteNumbers{}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if slot >= len(m.site.rings) {
+		return SiteNumbers{}
+	}
 	r := m.site.rings[slot]
 	if r == nil {
 		return SiteNumbers{}
@@ -228,11 +245,14 @@ func (m *Monitor) Site(slot int, now time.Time) SiteNumbers {
 // Recent returns the requests, stopped, would_block and distinct clients of
 // a website slot over the last d (at most 5 minutes, 10 s steps).
 func (m *Monitor) Recent(slot int, d time.Duration, now time.Time) (req, stopped, would int64, visitors *int64) {
-	if m == nil || slot < 0 || slot >= sites.Slots {
+	if m == nil || slot < 0 {
 		return
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if slot >= len(m.site.rings) {
+		return
+	}
 	r := m.site.rings[slot]
 	if r == nil {
 		return

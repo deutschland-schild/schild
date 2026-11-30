@@ -81,6 +81,8 @@ type Input struct {
 	UnprotectedSites []string
 	// SiteHosts is upstream.site_hosts (proxy mode).
 	SiteHosts []string
+	// MaxTracked overrides the default MaxTracked (32) when > 0.
+	MaxTracked int
 }
 
 // Website is one derived website.
@@ -478,6 +480,10 @@ func Derive(in Input) (*Set, error) {
 			g.listed++
 		}
 	}
+	maxTracked := in.MaxTracked
+	if maxTracked <= 0 {
+		maxTracked = MaxTracked
+	}
 	tracked := 0
 	for _, g := range order {
 		// Named by its first host; host-less addresses name it only when it
@@ -496,7 +502,7 @@ func Derive(in Input) (*Set, error) {
 		case g.listed > 0:
 			w.Protection = Partial
 		}
-		if w.Protection != Unprotected && tracked < MaxTracked {
+		if w.Protection != Unprotected && tracked < maxTracked {
 			w.Tracked = true
 			tracked++
 		}
