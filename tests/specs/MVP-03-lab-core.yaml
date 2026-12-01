@@ -23,5 +23,5 @@ measure:
   - EventAck p99 at burst x20 from 10,000 simulated clients with scoring queue full (B13)
   - proposals created from Sybil-only or single-operator signals (T06, T08)
 kill_if: "ack_p99_ms > 50 OR timeouts > 0 OR proposals_from_single_operator > 0"
-done: "make testlab-up PROFILE=t1 && make eval SPEC=MVP-03"
+done: "make testlab-up PROFILE=t1 && make eval SPEC=MVP-03"   # eval-MVP-03 is not registered; the last measurement is tests/results/MVP-03.json
 out_of_scope: [AI workers, research range, OHTTP gateway (v1), scoring subscription, federation across operators]

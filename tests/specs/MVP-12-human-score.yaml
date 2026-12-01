@@ -1,6 +1,6 @@
 id: MVP-12
 title: "human_score and browser check: a per-request estimate without JS (stage 0) and an opt-in interstitial with proof-of-work on suspicion (stage 1)"
-ships: false                        # draft; stage 0 may be built after MVP-11 is re-measured; stage 1 only after lawyer questions 1, 2, 5, 6 are answered
+ships: true                         # v1_cut ships since 0.1.0-alpha.1 (CHANGELOG "Browser check and Under Attack per website"): stage 1 without stage 0, off by default; stage 0 not built
 status: ENTWURF
 image: schild                       # same binary; no new image, no new outbound connection
 hypotheses: [D1, D3, M1, M2]
@@ -12,7 +12,7 @@ decided:                            # binding decisions by the initiator, 2026-1
   - 'stage 0 (no JS) always runs; stage 1 (interstitial) is per site, default off; stage 2 (automation bits inside the interstitial) is later and only if stage 1 is measured insufficient and a lawyer agreed first'
   - 'no injection of scripts into pages of the site; forms use a script tag the operator embeds (concept 13)'
   - 'missing JS, missing clearance or a failed check never blocks on its own; no evidence = unknown'
-v1_cut:                             # ENTWURF 2026-11-19 after D92 (the mode challenge left the scenarios); for the initiator to decide, nothing built
+v1_cut:                             # ENTWURF 2026-11-19 after D92 (the mode challenge left the scenarios); built and shipped since 0.1.0-alpha.1, not measured
   why: 'D92 removed "Prüfen" from the scenarios: the interstitial checks only top-level page views, so it never reaches the POSTs of a login attack, a scanner without browser headers or a WAF payload. It belongs where a block is wrong or too coarse: shared addresses, fast crawling, floods of page views'
   scope: 'stage 1 without stage 0: every trigger below works without human_score, so stage 0 (header checks, legal question 3) stays a later step; mode suspicious waits for it'
   switch: 'one switch per website, as the crawler policy (D89: one switch per source, no global mode): Browser-Prüfung aus (default) / bei Auffälligkeiten / immer, plus Under Attack with an end time; agent API write path and dashboard form together (D84)'
@@ -62,7 +62,7 @@ stage0:                             # always on; no JS; nothing requested from t
     - 'good bots: verified by published ranges from the signed bundle (D72: no bundle reaches the gateway yet, lab later; the source of the ranges is open), Web Bot Auth (RFC 9421 signatures, key directories only from a signed allowlist, never fetched from a URL in the request) and FCrDNS via the operator''s local resolver with cache; verified good bots skip the interstitial and get no score-based action'
     - 'JA4 only as a header set by a trusted TLS terminator (trusted_proxies, header overwritten not appended, stripped otherwise); BSD-3-Clause JA4 only, no JA4+ (FoxIO licence); off by default'
   outputs: [score, stage, aggregate check-code counters]
-stage1:                             # interstitial; built only after lawyer questions 1, 2, 5, 6 are answered
+stage1:                             # interstitial; built as the v1_cut and shipped since 0.1.0-alpha.1 (lawyer questions 1 and 2 stay open)
   trigger:
     - 'mode suspicious: stage unclear, or a route marked by the operator, or a local rule with effective action challenge (D11; network rules: D72, lab later), or under_attack'
     - 'mode always: every navigation on the configured routes (under-attack use)'

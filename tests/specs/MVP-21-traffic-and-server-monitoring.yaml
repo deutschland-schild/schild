@@ -1,7 +1,7 @@
 id: MVP-21
 # Maintainer feedback (2026-10-28): "Aktuell kommt man ins Dashboard und sieht nicht, was der Server macht."
 # Contracts written 2026-10-28 (contracts v0.4 extended, DECISIONS D33, DRAFT): `monitoring` in schild.yaml, tag
-# `monitoring` of the client dashboard API, Go package contract/monitoring. Not built yet.
+# `monitoring` of the client dashboard API, Go package contract/monitoring. Built; ships since 0.1.0-alpha.1.
 # Amended 2026-10-30 (D39 amendment, D42), 2026-11-06 (D73): the agent API reads, with named writes: rule repositories and rules for tokens with scope rules:write, approving rule updates for rules:approve, single blocks for tokens with scope blocks:write.
 # Added 2026-10-28 (initiator): a narrow read-only agent API on the gateway (agent_api, gateway-agent.openapi.yaml,
 # contract/agentapi), so a single-server operator connects an agent directly; MVP-20 pulls the same surface.
@@ -20,7 +20,7 @@ id: MVP-21
 # - a request schild evaluates more than once counts once in every counter and writes one event with
 #   checked_paths (TrafficCounters.rechecked, contract/monitoring.Recheck).
 title: "Traffic and server monitoring in the built-in gateway dashboard: what the server does right now, complete counters, host metrics from /proc, bounded local time series"
-ships: false                        # draft
+ships: true                         # built (D33, D36); ships since 0.1.0-alpha.1; builder-measured (D36 fix round 2), no independent measurement
 status: ENTWURF
 image: schild                       # same binary; no new component, no new heavy dependency
 hypotheses: [M2, D1, D3]
@@ -252,7 +252,7 @@ measure:                            # by an independent agent, not the builder
   - 'agent API cost: events and incidents queries over the full 24 h or 7 d window with 1,000,000 stored events p95 < 200 ms and never above 10000 rows read; rate and concurrency limits hold; gateway p99 latency unchanged within noise while an agent polls at the limit'
   - 'usability (5 people who run small sites, no help): U-M1 "Was macht dein Server gerade? Wie viele Anfragen pro Sekunde, wie viel davon gestoppt?" within 10 s; U-M2 "Läuft eine Festplatte bald voll?" within 20 s; U-M3 "Heute Nacht um 3 Uhr war die Website langsam. Lag es an der App oder an Schild?" within 2 min; U-M4 "Welche Seiten werden am häufigsten aufgerufen, und aus welchem Netz kommen die meisten gestoppten Anfragen?" within 1 min; pass: each task by >= 4 of 5; nobody believes the site is fully safe afterwards'
 kill_if: "monitoring costs more than 1 % of one core at 1000 req/s or measurably raises p99 latency OR an agent token changes anything on the gateway or reads a full IP address OR an exact counter differs from the ground truth OR an estimate is off beyond its stated bound OR memory or metrics.db grows with traffic or cardinality OR an IP address or anything derived from one is written to metrics.db or appears in a monitoring response OR a usability task is solved by fewer than 3 of 5 people"
-done: "make contracts-test && make test && make ui && make testlab-up PROFILE=t1 && make smoke PROFILE=t1 (incl. monitoring steps) && make eval SPEC=MVP-21"
+done: "make contracts-test && make test && make ui && make testlab-up PROFILE=t1 && make smoke PROFILE=t1 (incl. monitoring steps) && make eval SPEC=MVP-21"   # eval-MVP-21 is not registered; measurements under tests/results/MVP-21-D36-messung/
 out_of_scope:
   - 'alerting by e-mail or ntfy (MVP-20 central dashboard); hints are shown only'
   - 'process list of the host, per-process CPU of other programs, log reading (MVP-20 system log)'

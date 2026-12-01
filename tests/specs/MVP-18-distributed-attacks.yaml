@@ -12,7 +12,7 @@ id: MVP-18
 # - A header-set fingerprint never overrides a session cookie; only a JA4 from the cluster does.
 # - shape_wave tracks WAF-matched shapes only; learning period counts per installation, baselines per route.
 title: "Distributed attacks: count by target, fingerprint and request shape; respond per route and per account"
-ships: false                        # draft
+ships: true                         # implemented 2026-10-28 (D30), ships since 0.1.0-alpha.1 (detectors, dashboard tab "Wellen" D97); not measured
 status: ENTWURF
 image: schild
 hypotheses: [D1, D3]

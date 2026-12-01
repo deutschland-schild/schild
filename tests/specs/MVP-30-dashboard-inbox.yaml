@@ -8,11 +8,10 @@ id: MVP-30
 # - built and usable as sources: listFalsePositiveHints (per website, D36), getOverview (baseline reasons, mode,
 #   observe_until, rules.network_suspended, servers), listWebsites (status and reasons), listHosts (findings),
 #   updateRule (disable and enable a rule, D73), the D54 exception writer (agent API only, rule_exceptions_v1 in schild.db).
-# - not built: an exception write or list in the dashboard API (D54 "Open"), unknown hosts in the dashboard API
-#   (MVP-16 names them, only the local event schild.host.unknown.v1 exists), any stored state of the dashboard
-#   about what a person has already looked at.
+# - not built: unknown hosts in the dashboard API (MVP-16 proposes the local event schild.host.unknown.v1; no such type in contracts/events.schema.json), any stored state of the dashboard
+#   about what a person has already looked at. Exception writes in the dashboard API are built since D84 (2026-11-12): createRuleException, removeRuleException.
 title: "Übersicht mit Posteingang: one start page per instance with the open decisions, a sidebar tree instance > websites / servers, dashboard writes for rule exceptions, no labs features in v1"
-ships: false                        # draft; nothing built beyond the mock
+ships: false                        # draft; the mock exists; pieces ship separately (dashboard exception writes and false-positive hints since D83/D84, 0.1.0-alpha.1), the Übersicht/inbox/sidebar redesign is not built
 status: ENTWURF
 image: schild                       # same binary, built-in dashboard
 hypotheses: [D1, D3]
@@ -42,7 +41,7 @@ information_architecture:           # the mock is the reference
 inbox:
   kinds:                            # v1; more kinds append
     false_positive: 'from listFalsePositiveHints, per website, rule and page (and field); default action "Ausnahme anlegen" (narrow exception, D54 shape); second action "Kein Fehlalarm" (dismiss)'
-    unknown_host: 'a host seen in traffic that belongs to no website (schild.host.unknown.v1), per host; default action "Weiter abweisen" (dismiss); the YAML lines for sites[].domains.aliases to copy; assigning it in the dashboard is open (see open)'
+    unknown_host: 'a host seen in traffic that belongs to no website (event proposed in MVP-16, not in contracts/events.schema.json), per host; default action "Weiter abweisen" (dismiss); the YAML lines for sites[].domains.aliases to copy; assigning it in the dashboard is open (see open)'
     observe_ending: 'mode observe ends within 3 days (gateway or a website in site_observe); action "So lassen" (dismiss), link to Allgemein'
     rule_suspended: 'a rule a person suspended at least 7 days ago; actions "Wieder einschalten" (updateRule with disabled false) or "Ausgesetzt lassen" (dismiss)'
     server_findings: 'server check findings of severity urgent or high on a server of the instance; one item per server; link to its Server-Check, no dismiss (it ends when the findings do)'
@@ -91,7 +90,7 @@ measure:                            # by an independent agent, not the builder
   - 'usability (5 tasks, 3 people who did not build it): find what needs you, add the exception for a false positive, find one website among 50, find where a rule source is set, get back to the start page; each under 30 s'
   - 'e2e (Playwright, mock mode) for sidebar, inbox paging and filter, exception create and undo, dismiss'
 kill_if: "proposal for the initiator: an inbox action changes something outside its one subject OR an open condition is missing from the inbox OR the Übersicht needs more than one call to show counts and the first page"
-done: "make contracts-test && make test && (cd ui && pnpm check)"
+done: "make contracts-test && make test && (cd dashboard && pnpm check)"
 open:
   - 'unknown_host: assigning a host to a website from the dashboard would take back D32 for websites as D54 did for exceptions (alias stored in schild.db, rendered at start); it also needs a certificate for the new name wherever TLS ends. v1 proposal: dismiss and copy the YAML only'
   - 'HA group (MVP-27): dismissals and dashboard exceptions need record classes of the group (D105: class settings), else they hold on one node only (D54 names the same gap for exceptions)'

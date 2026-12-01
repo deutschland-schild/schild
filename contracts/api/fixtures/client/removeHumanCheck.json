@@ -1,0 +1,18 @@
+{
+  "website": "shop",
+  "policy": {
+    "mode": "off",
+    "under_attack": {
+      "scope": "off"
+    },
+    "under_attack_active": false,
+    "clearance_ttl_s": 1800,
+    "difficulty": 50000
+  },
+  "counts": {
+    "served": 42,
+    "passed": 39,
+    "nojs": 2,
+    "invalid": 1
+  }
+}

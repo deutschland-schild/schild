@@ -7,7 +7,7 @@ id: MVP-26
 # Amended 2026-11-06 (D73): the source is the rule repository crowdsec beside crs and local; switch, effect, API,
 # scopes, events and config follow D73 (see contracts.amended); the lines below that name the D39 forms are history.
 title: "CrowdSec Hub rules in the gateway: the public virtual patches as a built-in rule source next to the OWASP CRS, with automatic updates, without an account and without sharing data"
-ships: false                        # contracts written and gateway and UI built 2026-10-30 (D39, contracts/crowdsec-hub.md); ENTWURF until the measurement is decided
+ships: true                         # built 2026-10-30 (D39, D73, contracts/crowdsec-hub.md), ships since 0.1.0-alpha.1; ENTWURF until the measurement is decided
 status: ENTWURF
 image: schild                       # same binary; a pinned snapshot of the rules ships in the image
 hypotheses: [M2, D1]
@@ -81,6 +81,7 @@ measure:                            # by an independent agent
   - 'detection: exploit requests for a sample of CVEs, including chunked bodies'
   - 'update safety: broken index, truncated download, huge file, slow server, expensive regex, unreachable host, rule removed; no effect on requests'
 kill_if: "an update can stop or slow request handling OR the source blocks while set to Erkannt OR any data beyond the HTTP request reaches CrowdSec OR the cost per request rises beyond the noise plus an agreed margin"
+done: "make contracts-test && make test"
 out_of_scope:
   - 'the CrowdSec engine, bouncers, scenarios, Central API, Console, IP blocklists'
   - 'contributing rules back to the hub (concept 22, open)'

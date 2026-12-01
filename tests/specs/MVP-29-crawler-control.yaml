@@ -8,7 +8,7 @@ id: MVP-29
 #   observation, bot overview in the dashboard and the agent API (MVP-22, D35); agent writes with their own scope (D54).
 # - a request of a crawler is classified once more at record time (monitoring UA cache), so the gate can reuse it.
 title: "KI-Crawler steuern: per website allow or block crawlers by category and by name, and block impersonators; in the gateway, the dashboard and the agent API"
-ships: false                        # draft; built per D57, not measured
+ships: true                         # built per D57; ships since 0.1.0-alpha.1; not measured
 status: ENTWURF
 image: schild                       # same binary
 hypotheses: [D1, D3]
@@ -64,7 +64,7 @@ measure:                            # by an independent agent, not the builder
   - 'CPU and p99 latency at 500 and 5000 rps with and without a policy: no measurable difference beyond about 50 ns per request'
   - 'usability: "KI-Training für diese Website blocken" in the dashboard in 30 s; an agent sets the same with one tool call and a reason'
 kill_if: "proposal for the initiator: a request whose User-Agent names no catalogue crawler is blocked by this feature OR a website without a policy behaves differently OR the request path allocates"
-done: "make contracts-test && make test && (cd ui && pnpm check)"
+done: "make contracts-test && make test && (cd dashboard && pnpm check)"
 open:                               # measurement 1 (2026-11-02), for the initiator
   - 'impersonator check and the shipped ranges: without bots.ranges_fetch the shipped range snapshot turns unknown_stale 30 days after it was fetched, and from then on no request is an impersonator, so "Falsche Crawler blocken" stops working silently until the next release. The KI-Crawler page now says "Adressbereiche veraltet" (from the stale flag of the bot overview) and that the check is off with bots.verify.ranges false. Open: switch ranges_fetch on by default, or ship snapshots more often Decided in D67: bots.ranges_fetch is on by default, so the ranges stay fresh without a release'
   - 'longest token wins (D35): a user agent "GPTBot/1.2; YandexBot/3.0" is YandexBot, a search engine without published ranges, so a block of ai_training and impersonators block both let it pass. Same for any appended longer token of an allowed crawler without ranges. Accepted with "names itself" for now; open whether a block should apply when any token of a blocked crawler appears'

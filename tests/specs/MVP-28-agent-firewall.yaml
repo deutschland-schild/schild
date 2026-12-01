@@ -11,7 +11,7 @@ id: MVP-28
 # - agent_api.listen accepts loopback only (contract/config/agentapi.go); the API is off by default.
 # - a rule exception names website, path, field and CRS rules; the gateway renders the SecLang (websites.RuleExceptionRule).
 title: "Agent firewall: an agent that knows the code of a website sees every rule, tests sample requests and sets the narrowest rule exception, before the website goes live and after"
-ships: false                        # draft; the flow below is built (D54, D55), not measured
+ships: true                         # built (D54, D55); ships since 0.1.0-alpha.1 (agent API on by default since D103, 0.1.0-alpha.5); not measured
 status: ENTWURF
 image: schild                       # same binary
 hypotheses: [D3]

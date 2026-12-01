@@ -66,6 +66,7 @@ The first run after this publishes every package the newest releases carry. Chec
    - `gateway/deploy/quickstart/compose.yaml` and `gateway/deploy/quickstart/caddy/compose.yaml`: the image tag (the workflow refuses a mismatch)
    - `site/app/utils/release.ts`: `RELEASE_VERSION`
    - `README.md` and `docs/gateway/00-installieren.md`: the tag in the download addresses
+   - `gateway/README.md`: the status line, the image tags and the download address in the quick starts
    - `SECURITY.md`: supported versions, if the line changes
 3. Screenshots: when the dashboard changed, retake them with `cd site && npm run shots` and look through the changed pictures. One run renews every dashboard picture of the website and of `docs/gateway/01-funktionen.md` and puts the date into `site/app/utils/shots.ts`. It needs the dashboard dependencies, Go and `cwebp`; the list of pictures is `SHOTS` in `site/scripts/shots.mjs`.
 4. Geo data: if `GEO_MONTH` in `gateway/Dockerfile` is older than two months, run `make gateway-geo-pin GEO_MONTH=YYYY-MM` and put the three lines into the Dockerfile. DB-IP removes old months; the build then stops at the download.

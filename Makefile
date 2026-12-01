@@ -12,12 +12,12 @@
 #   make build                 binaries into bin/, incl. schild and schild-agent (TAGS=release for release builds;
 #                              schild-agent is not part of the first gateway version, D60b)
 #   make ui                    pnpm build of both dashboards (dashboard/), copied into the Go embed dirs
-#   make images                docker images (schild, schild-lab, schild-relay, schild-testlab-*; AGENT=1 adds schild-agent to schild).
+#   make images                docker images (schild, schild-lab, schild-relay, schild-testlab-*); make gateway-image AGENT=1 adds schild-agent to schild.
 #                              schild:dev is a dev build (test keys and test profile allowed) and is never published;
 #                              published images and tarballs come from .github/workflows/release.yml only
 #   make testlab-up PROFILE=t0|t1 / make testlab-down PROFILE=t0|t1
 #   make smoke PROFILE=t0|t1   end-to-end proof against the running test lab
-#   make eval SPEC=MVP-0x      run one measurement, writes tests/results/<spec>.json
+#   make eval SPEC=MVP-0x      run one measurement for a registered spec (MVP-01, 05, 06, 07), writes tests/results/<spec>.json
 #   make selftest              evaluator self-test (planted faults)
 
 SHELL        := /bin/bash

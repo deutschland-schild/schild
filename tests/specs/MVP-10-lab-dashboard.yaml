@@ -55,5 +55,5 @@ measure:
   - ack p99 at burst x20 unchanged while the dashboard is used heavily (B13)
   - time from emergency stop click to signed withdrawal on the lab feed
 kill_if: "the dashboard allows publishing without human approval OR above the evidence level OR an emergency stop without typed confirmation OR dashboard use raises ack p99 above 50 ms"
-done: "make ui && make testlab-up PROFILE=t1 && make eval SPEC=MVP-10"
+done: "make ui && make testlab-up PROFILE=t1 && make eval SPEC=MVP-10"   # eval-MVP-10 is not registered; the lab dashboard is proven in the t1 smoke
 out_of_scope: [federation management beyond viewing peers, AI workers, research range UI, multi-tenant labs, English UI]

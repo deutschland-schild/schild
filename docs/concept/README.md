@@ -10,7 +10,7 @@
 
 Deutschland-Schild ist eine **gemeinnützige, überparteiliche, unabhängige und quelloffene Initiative für den Grundschutz von Websites**. Betreiber:innen ohne 24/7-Security-Team bekommen einen einfachen, kostenlosen Grundschutz: einen offenen Filter auf dem Webserver (WAF) und ein Netz unabhängiger Labs.
 
-**Stand:** Das Gateway ist als Alpha 0.1.0-alpha.1 veröffentlicht und läuft vor eigenen Projekten. Der Prototyp des Verbunds hat Stufe 2 im Testlabor bestanden (26.10.2026); Labs, Relays und Verbund sind geplant und nicht Teil der Alpha. Für die Alpha suchen wir Partner mit echten Systemen: Hoster, Agenturen, Open-Source-Projekte. Der Schnell-Check ist ein lokaler Entwurf. Gemeinnütziger Träger, Förderzusagen und Partner sind **noch nicht bestätigt**.
+**Stand:** Das Gateway ist als Alpha 0.1.0-alpha.9 veröffentlicht und läuft vor eigenen Projekten. Der Prototyp des Verbunds hat Stufe 2 im Testlabor bestanden (26.10.2026); Labs, Relays und Verbund sind geplant und nicht Teil der Alpha. Für die Alpha suchen wir Partner mit echten Systemen: Hoster, Agenturen, Open-Source-Projekte. Der Schnell-Check ist ein lokaler Entwurf. Gemeinnütziger Träger, Förderzusagen und Partner sind **noch nicht bestätigt**.
 
 ## Einstieg nach Arbeitsbereich
 
@@ -28,6 +28,11 @@ Deutschland-Schild ist eine **gemeinnützige, überparteiliche, unabhängige und
 | Pilot & Betrieb | [09-pilot-und-betrieb.md](09-pilot-und-betrieb.md) | Wie starten wir verantwortbar? |
 | Kommunikation & Pitch | [10-kommunikation-und-pitch.md](10-kommunikation-und-pitch.md) | Wie erklären und pitchen wir das? |
 | Offene Fragen & Risiken | [11-offene-fragen-und-risiken.md](11-offene-fragen-und-risiken.md) | Was wissen wir noch nicht? |
+| Schnell-Check | [12-schnell-check.md](12-schnell-check.md) | Was ist von außen sichtbar an meiner Domain — ohne Anmeldung und ohne Port-Scan? |
+| Testkonzept | [14-testkonzept.md](14-testkonzept.md) | Wie testen wir das ganze System reproduzierbar im Testlabor? |
+| Red-Team-Review | [15-red-team-review.md](15-red-team-review.md) | Wie würde ein kritischer Blick das Konzept zerlegen? |
+| Stand der Technik | [16-stand-der-technik.md](16-stand-der-technik.md) | Was gibt es schon, was sagt die Forschung, welche Standards nutzen wir? |
+| Forschung: WAF & KI-Angriffe | [17-forschung-waf-und-ki-angriffe.md](17-forschung-waf-und-ki-angriffe.md) | Was weiß man 2024–2026 über WAF-Wirksamkeit und KI-Angreifer? |
 | Manipulation & Poisoning | [18-manipulation-und-poisoning.md](18-manipulation-und-poisoning.md) | Wie verhindern wir, dass jemand das Netz mit falschen Signalen gegen Dritte richtet? |
 | Spezifikation (IDs) | [19-spezifikation.md](19-spezifikation.md) | Welche stabilen Nummern (SEC-01, ARC-03 …) haben die Festlegungen der Website? |
 | Events & Geschwindigkeit | [20-events-und-geschwindigkeit.md](20-events-und-geschwindigkeit.md) | Wie werden Abfragen, Abstimmung der Labs und Verteilung schnell, ohne den Request-Pfad zu bremsen? |

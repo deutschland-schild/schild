@@ -166,6 +166,10 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"getCrawlerPolicy": {"CrawlerPolicyState", crawlers.State{}}, "setCrawlerPolicy": {"CrawlerPolicyState", crawlers.State{}},
 		// MVP-36: the audit log.
 		"listAudit": {"AuditPage", dashboard.AuditPage{}},
+		// MVP-12 v1_cut: browser check ("Kurze Prüfung") and Under Attack.
+		"getHumanCheck":    {"HumanCheckState", dashboard.HumanCheckState{}},
+		"setHumanCheck":    {"HumanCheckState", dashboard.HumanCheckState{}},
+		"removeHumanCheck": {"HumanCheckState", dashboard.HumanCheckState{}},
 	}
 	files, _ := filepath.Glob("../../../contracts/api/fixtures/client/*.json")
 	if len(files) == 0 {

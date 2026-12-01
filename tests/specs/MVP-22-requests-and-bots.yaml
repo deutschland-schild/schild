@@ -9,9 +9,9 @@ id: MVP-22
 # Decided (initiator, 2026-10-29): open_questions 1-9 accepted as recommended (after the arrow). Contracts v0.5 (D35) next.
 # Contracts written 2026-10-29: MVP-21 addendum in v0.4 (D33); contracts v0.5 (DECISIONS D35): monitoring.requests, bots,
 # geo.provider in schild.yaml, bot-catalogue.schema.json, tag `requests` of both API documents, contract/bots,
-# contract/geo, contract/requests. Not built yet.
+# contract/geo, contract/requests. Built; ships since 0.1.0-alpha.1.
 title: "Zugriffe und Bots: all requests of the last 48 h in the built-in dashboard (pages, sources, countries, technology, errors), context around incidents, bot and AI-crawler overview with verification, optional geo enrichment with the operator's own IPinfo or MaxMind key"
-ships: false                        # draft
+ships: true                         # built (D35); ships since 0.1.0-alpha.1 (request ring, "Zugriffe", bot catalogue, geo providers ipinfo/maxmind); not measured
 status: ENTWURF
 image: schild                       # same binary; no new component
 hypotheses: [M2, D1, D3]
@@ -103,7 +103,7 @@ measure:                            # by an independent agent
   - 'usability: "Welche KI-Crawler waren heute da?" answered in 30 s, "Was tat dieser Client vor dem Vorfall?" in 1 min'
   - 'false positives: replay with seeded false positives (a rule firing on a form field of normal sessions) and seeded scanners; "möglicher Fehlalarm" flags >= 80 % of the seeded false positives and < 5 % of the scanner rules; the offered exception is narrow (one rule, one page, one field) and blocks the scanner replay again'
 kill_if: "an IP or anything derived from one outlives raw_ip_days or stays in the ring after privacy/delete (D49), or outside a pinned context segment outlives 48 h (D51 draft) OR a spoofed bot is shown as verified OR p99 increases measurably OR the ring exceeds its cap OR a visitor address leaves the server for geo enrichment OR the geo token appears in a log or API response"
-done: "make contracts-test && make test && (cd ui && pnpm check) && make testlab-up PROFILE=t1 && make smoke PROFILE=t1 (incl. Zugriffe steps)"
+done: "make contracts-test && make test && (cd dashboard && pnpm check) && make testlab-up PROFILE=t1 && make smoke PROFILE=t1 (incl. Zugriffe steps)"
 out_of_scope:
   - 'marketing analytics (UTM, campaigns, goals, funnels)'
   - 'charging AI crawlers and robots.txt enforcement; blocking crawlers per website was decided separately: DECISIONS D57, MVP-29'

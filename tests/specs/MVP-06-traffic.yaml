@@ -14,5 +14,5 @@ must:
 measure:
   - provided to the evaluator; this spec has no own kill criterion besides reproducibility
 kill_if: "two runs with the same seed differ in labelled request counts"
-done: "make traffic SCENARIO=T01..T05 SEED=42"
+done: "make traffic SCENARIO=T01 SEED=42; repeat with T02..T05"
 out_of_scope: [targets outside the test lab, datasets without a checked license]

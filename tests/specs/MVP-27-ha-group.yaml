@@ -234,7 +234,7 @@ measure:                            # by an independent agent, not the builder
   - 'erasure: with one member away, across copies and an edge, and after the member returns'
   - 'certificates: 2 000 domains carried over by seed, renewal under load at 10 nodes, a new domain while two members are away'
 kill_if: "any request waits for a peer or fails because of one (ACME challenge lookups aside) OR a lost, empty or returning member deletes or weakens access state on another OR a record that fails signature, schema or caps is applied OR an edge or a removed member reads events, requests, settings, logins or keys OR an erased address returns OR an address outside the proxy allow list can get another address blocked OR a partial answer is shown as complete OR a copy outlives its origin's retention OR certificates are lost or issued again by the move into the group"
-done: "make contracts-test && make test && make testlab-up PROFILE=pair && make smoke PROFILE=pair && make testlab-up PROFILE=fleet && make smoke PROFILE=fleet"
+done: "make contracts-test && make test && tests/testlab/measure/group/run.sh"
 out_of_scope:
   - 'a store beside the gateways: Valkey, Redis, etcd, PostgreSQL, NATS, an object store'
   - 'moving addresses, VRRP, BGP and balancing in schild itself; DNS failover'

@@ -6,7 +6,7 @@ id: MVP-19
 #   gets the Caddyfile directive `schild`. Deployed like a stock Caddy (e.g. as a Kamal accessory), same image swap.
 # - Approach A: schild keeps its own main and embeds Caddy. Approach B (schild as an xcaddy plugin with a Caddy app
 #   module) is out of scope and stays possible later because the gate does not depend on Caddy.
-# Implemented 2026-10-28 (contracts v0.4, D31; still ENTWURF, ships false) with these deviations and details:
+# Implemented 2026-10-28 (contracts v0.4, D31; ships since 0.1.0-alpha.1, D79) with these deviations and details:
 # - Directive `schild` is ordered before `redir` (Caddy's first directive that answers or changes a request), so it runs
 #   after tracing/map/vars/fs/root/log_*/header/request_body, which serve nothing. `schild` with a matcher is accepted
 #   but does not count as protecting the site. Backends in handle_errors count as reached through their site; named
@@ -123,7 +123,7 @@ id: MVP-19
 # D106 (proposed 2026-11-24, for the initiator to decide): `schild ingress reload` takes hot reload out of out_of_scope;
 # the admin API stays off. Built, not measured by an independent agent. The DNS modules of the first proposal are MVP-37.
 title: "Standalone ingress: schild without the network, with autoblock for local rules, loading the operator's Caddyfile (TLS/ACME by Caddy, directive `schild`)"
-ships: false                        # draft
+ships: true                         # implemented 2026-10-28 (D31), measured 2026-10-28/29 (tests/results/MVP-19-messung/); the default way in since 0.1.0-alpha.1 (D79: the Caddy swap)
 status: ENTWURF
 image: schild                       # same binary and image; no new component
 hypotheses: [D1, D3]

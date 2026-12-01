@@ -19,7 +19,7 @@ id: MVP-34
 # - limits that stand in the way of many websites: 32 tracked websites (contract/websites.MaxTracked), 256 websites
 #   with own behaviour state (behaviour.CapacitySites), 256 rule exceptions per gateway.
 title: "Settings per website: own IPs, released senders, automatic blocks, detect only, scenarios, presets and limits get a website scope; everything else is named as gateway scope"
-ships: false                        # draft, nothing built
+ships: false                        # draft; websites.<id>.rules.<repository>.state ships since 0.1.0-alpha.8 (D107, D110), the rest of the website scope is not built
 status: ENTWURF
 image: schild                       # same binary
 hypotheses: [D1, D3]

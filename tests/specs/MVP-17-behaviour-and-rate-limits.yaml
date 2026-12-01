@@ -17,7 +17,7 @@ id: MVP-17
 # path_probing and waf_repeat, observe for aggressive_crawl. The learning period still holds them on observe for
 # 14 days. The lines below that name challenge or "all scenarios in observe" describe the state before D92.
 title: "Behaviour across requests and rate limits: fixed local scenarios (brute force, probing, crawling, WAF repeats) and per-route rate limits, all local"
-ships: false                        # draft
+ships: true                         # built 2026-10-28 (D29), ships since 0.1.0-alpha.1 (scenario defaults D92, thresholds D93, preset limits D95); not measured
 status: ENTWURF
 image: schild                       # same binary; HTTP level only (network-level bans are MVP-15)
 hypotheses: [D1, D3]

@@ -1,4 +1,4 @@
-# Conventions (contracts v0.4)
+# Conventions (contracts v0.6)
 
 Rules every agent follows. Changes only through the initiator (see [DEVELOPMENT.md](../DEVELOPMENT.md), rule 1).
 
@@ -91,12 +91,13 @@ Every service also answers `GET /healthz` (liveness) and `GET /readyz` (readines
 | `SCHILD_RELAY_LISTEN` | `:7480` | `schild-relay` |
 | `SCHILD_RELAY_UPSTREAMS` | none (comma-separated lab feed URLs) | `schild-relay` |
 | `SCHILD_RELAY_BUFFER` | `256` (events per client) | `schild-relay` |
+| `SCHILD_RELAY_METRICS` | `:9103` (empty disables) | `schild-relay` |
 | `SCHILD_TEST_CA` | none (PEM bundle of the test CA) | all, test lab only |
 | `SCHILD_ALLOW_TEST_KEYS` | unset; only `1` counts | `schild`, `schild-lab`, `schild-relay`: test lab override of the D24 preflight (start despite test keys, `test` key ids or the test CA); test lab compose files and dev scripts only |
 | `SCHILD_LOG_LEVEL` | `info` | all |
 | `SCHILD_LOG_FORMAT` | `json` | all |
-| `SCHILD_SEED` | `42` | test lab, traffic, adversaries |
-| `SCHILD_RESULTS_DIR` | `/results` (mounted from `tests/results`) | evaluators |
+
+The seed and the results directory are not environment variables: a measurement takes the make variable `SEED` (default 42), passed to the evaluator as `-seed` (section 8), and the evaluator writes its report through the `-out` flag (default `/results` in the container, mounted from `tests/results/runs`). The relay also reads `SCHILD_RELAY_MAX_PER_IP`, `SCHILD_RELAY_MAX_CLIENTS`, `SCHILD_RELAY_TRUSTED_PROXIES`, `SCHILD_RELAY_CLIENT_IP_HEADER` and `SCHILD_RELAY_TLS_CERT`/`SCHILD_RELAY_TLS_KEY`; what they do: [relay/README.md](../relay/README.md).
 
 Files: `/etc/schild/keys/site.key`, `/etc/schild-lab/keys/<name>.key` (mode 0600, one line `ed25519-seed:<64 hex>`), `/etc/schild-lab/tls/{cert,key}.pem`. Config formats: [config/schild.schema.json](config/schild.schema.json), [config/lab.schema.json](config/lab.schema.json), examples in [config/examples/](config/examples/). Loaders: `contract/config` (YAML 1.2, strict, schema-validated).
 
@@ -136,7 +137,7 @@ Every measurement writes `tests/results/<spec>.json` in the format of [results.s
   It is for local builds (`go run`, `make gateway-run`, `make build`) and the `schild-lab` image. The `schild` image does not use it: `gateway/Dockerfile` builds the gateway dashboard in a Node stage and stops without `index.html`, and its `.dockerignore` keeps the local `dist` out. `make build TAGS=release` refuses to build without a dashboard build.
 - The Go side embeds with `//go:embed all:dist` and keeps a committed `dist/.gitkeep`, so it always compiles. When `dist/index.html` is missing it serves an embedded `placeholder.html` ("Dashboard noch nicht gebaut: make ui"). Unknown non-API paths fall back to `index.html` (SPA routing). API under `/api/v0/`, SSE under `/api/v0/.../stream` (client `GET /api/v0/events/stream` with local events, lab `GET /api/v0/events/stream` with topic-named live events, v0.1).
 - No inline scripts and no inline styles: `index.html` loads `theme-init.js` as a file, components set styles only through CSSOM (Vue `:style`), never through `style` attributes in markup or injected `<style>` elements. Both servers send `script-src 'self'; style-src 'self'`.
-- Fixtures: `contracts/api/fixtures/<client|lab>/<operationId>[.variant].json` (v0.1), validated against the operation's success response; the app-kit mock serves `<app>/<operationId>.json` for that operation.
+- Fixtures: `contracts/api/fixtures/<client|lab|agent>/<operationId>[.variant].json` (v0.1), validated against the operation's success response; the app-kit mock serves `<app>/<operationId>.json` for that operation.
 - Security headers on every dashboard response: strict CSP (`default-src 'self'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`. Session cookie `HttpOnly`, `SameSite=Strict` and `Secure` whenever the browser came over HTTPS (gateway: D76); the gateway dashboard also checks the `Host` header (`dashboard.allowed_hosts`, D76); state-changing requests need the `X-CSRF-Token` header from the session.
 - UI copy is German, du-form, calm (docs/brand/01-marke.md#sprache): "Grundschutz aktiv", never "geschützt"/"sicher"; "pseudonym", never "anonym"; "Anfrage", "Ereignis", "Signal", "Regel"/"Empfehlung", "Lab".
 

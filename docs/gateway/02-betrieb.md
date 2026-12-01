@@ -12,7 +12,7 @@ description: "Einbauen als Caddy-Distribution oder hinter nginx, beobachten und 
 - Wie du Schild installierst, steht unter [Installieren](00-installieren.md). Diese Seite beginnt danach.
 - Schild ist eine Caddy-Distribution: Caddy mit eingebautem WAF-Modul. Entweder wechselst du von deinem Caddy darauf, dann ist Schild selbst der Webserver, mit deinem Caddyfile und deinen Zertifikaten. Oder es läuft hinter deinem Webserver (nginx, Apache) oder Load Balancer.
 - Jede Regelquelle, jedes Szenario und jedes Limit hat seinen eigenen Schalter. Ab Werk sperren das Core Rule Set, deine eigenen Regeln und vier der fünf Szenarien (nach 14 Tagen Lernzeit). Alles andere zählt nur mit.
-- Hinter einem Webserver läuft deine Website bei einem Ausfall von Schild über den Webserver weiter. Nutzt du Schild als Caddy-Distribution, ist sie nicht erreichbar, bis Schild oder dein bisheriger Caddy wieder läuft. Der Weg zurück dauert in beiden Fällen eine Minute.
+- Hinter einem Webserver läuft deine Website bei einem Ausfall von Schild weiter, wenn dein Webserver bei einer abgelehnten Verbindung direkt an die Anwendung weiterreicht – unsere Vorlagen (nginx, Caddy) machen das; ohne sie antwortet er mit 502. Nutzt du Schild als Caddy-Distribution, ist sie nicht erreichbar, bis Schild oder dein bisheriger Caddy wieder läuft. Der Weg zurück dauert in beiden Fällen eine Minute.
 - Aus deinem Traffic verlässt nichts den Server. Das Gateway schickt nichts an Labs oder Relays.
 
 ## Zwei Arten, Schild einzubauen
@@ -553,7 +553,7 @@ Danach startest du Schild neu (`sudo systemctl restart schild`). Schild braucht 
 
 ## Wenn Schild ausfällt
 
-- **Schild läuft nicht, hinter deinem Webserver** (Prozess beendet, Verbindung abgelehnt): Dein Webserver davor schickt die Anfragen direkt an die Anwendung. Die Website bleibt erreichbar, nur ohne Prüfung.
+- **Schild läuft nicht, hinter deinem Webserver** (Prozess beendet, Verbindung abgelehnt): Mit unserer nginx- oder Caddy-Vorlage schickt dein Webserver die Anfragen direkt an die Anwendung; ohne sie antwortet er mit 502. Die Website bleibt dann erreichbar, nur ohne Prüfung.
 - **Schild läuft nicht, als Caddy-Distribution:** Es gibt keinen Webserver davor, deine Websites sind nicht erreichbar. systemd und Docker starten Schild nach einem Absturz von selbst neu. Startet es nicht wieder, nimmst du den [Weg zurück zu Caddy](#in-einer-minute-wieder-raus).
 - **Schild antwortet zu langsam** oder die Prüfung bricht ab: 503, nie ungeprüft durch. Sonst könnte ein Angreifer Schild absichtlich überlasten, um vorbeizukommen.
 - **Zugriffsschutz aktiv:** Dann gibt es keinen Weg an Schild vorbei, auch nicht bei einem Ausfall. Sonst wäre die geschützte Seite plötzlich offen. Dafür muss dein Webserver davor Schilds Datenverzeichnis lesen können (nur lesend einbinden). Sieht er den Zustand nicht, reicht er gar nicht durch und zeigt die Wartungsseite.
@@ -696,7 +696,7 @@ Für Alarme im Alltag sind besonders diese Metriken nützlich:
 | Metrik | Bedeutung / Alarm-Auslöser |
 | --- | --- |
 | `schild_baseline_protection_active` | `1`, wenn Grundschutz aktiv (WAF + CRS laufen); alarmieren bei `== 0` |
-| `schild_memory_pressure` | `0` normal, `1` Bodies werden abgewiesen, `2` alle Anfragen werden abgewiesen; alarmieren bei `> 0` |
+| `schild_memory_pressure` | `-1` kein Bremswerk aktiv (keine cgroup-v2-Speichergrenze lesbar; im Log steht „no memory pressure brake“), `0` normal, `1` Bodies werden abgewiesen, `2` alle Anfragen werden abgewiesen; alarmiere bei `> 0` und prüfe bei dauerhafter `-1`, ob für dein Setup ein Bremswerk möglich ist |
 | `schild_events_dropped_total` | Verlorene Ereignisse bei voller Writer-Queue; alarmieren bei Anstieg |
 | `schild_hard_limit_rejects_total` | Abweisungen durch harte Grenzen (nach `code`) |
 | `schild_requests_total` | Anfragen nach Ergebnis (`outcome`) |

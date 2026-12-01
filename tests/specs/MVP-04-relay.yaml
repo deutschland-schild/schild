@@ -22,5 +22,5 @@ measure:
   - frozen relay detection time (B12)
   - acceptance of under-signed, rolled-back or expired bundles (T10, T11)
 kill_if: "accepted_invalid_bundles > 0 OR emergency_stop_p95_s > 60 OR freeze_detect_s > 180"
-done: "make testlab-up PROFILE=t1 && make eval SPEC=MVP-04"
+done: "make testlab-up PROFILE=t1 && make eval SPEC=MVP-04"   # eval-MVP-04 is not registered; the last measurement is tests/results/MVP-04.json
 out_of_scope: [transparency-log witnesses, GossipSub, OHTTP]

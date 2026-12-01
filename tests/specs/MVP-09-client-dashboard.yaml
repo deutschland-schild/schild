@@ -58,7 +58,7 @@ measure:
   - frontend bundle < 500 KB gzip
   - 'egress capture while the dashboard is used: requests to anything but the dashboard origin'
 kill_if: "any dashboard request leaves the server (third-party asset, telemetry) OR a usability task is solved by fewer than 3 of 5 people"
-done: "make ui && make testlab-up && make eval SPEC=MVP-09"
+done: "make ui && make testlab-up && make eval SPEC=MVP-09"   # eval-MVP-09 is not registered; the dashboard is proven by make smoke (tests/results/runs/smoke-*/browser/)
 out_of_scope:
   - passkeys (later)
   - roles beyond admin and read-only
