@@ -13,7 +13,7 @@ Diese Datei gilt für alle Dateien in `docs/`:
 
 Die Website rendert diese Markdown-Dateien direkt – keine Kopien. `/doku` ist die Wissensbasis und Diskussionsplattform nach dem Prinzip **Company as Code**. Sie ist nach den Teilen von Deutschland-Schild gegliedert: zuerst das Schild Gateway, das es heute gibt, dann die geplanten Teile, dann das Projekt. Oben auf `/doku` stehen die vier Teile (Gateway, Lab-Server, Relays, Managed Schild) mit ihrem Status.
 
-1. **Gateway** (verfügbar, Alpha) – gateway 00, 01, 02, 03, concept 25
+1. **Gateway** (verfügbar, Alpha) – gateway 00, 01, 02, 03, 04, concept 25
 2. **Lab-Server** (geplant) – concept 21, 18, 22, dazu „Schild erklärt in 5 Minuten“ auf `/netz`
 3. **Relays** (geplant) – concept 20
 

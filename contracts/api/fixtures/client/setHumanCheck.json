@@ -1,0 +1,24 @@
+{
+  "website": "shop",
+  "policy": {
+    "mode": "findings",
+    "under_attack": {
+      "scope": "admin",
+      "until": "2026-11-28T12:00:00Z"
+    },
+    "under_attack_active": true,
+    "except": [
+      "/api/*"
+    ],
+    "clearance_ttl_s": 1800,
+    "difficulty": 50000,
+    "updated_at": "2026-11-28T10:05:00Z",
+    "actor": "dashboard"
+  },
+  "counts": {
+    "served": 42,
+    "passed": 39,
+    "nojs": 2,
+    "invalid": 1
+  }
+}

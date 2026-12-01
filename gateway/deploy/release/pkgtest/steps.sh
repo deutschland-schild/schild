@@ -23,8 +23,18 @@ run_installer() {
 
 case "$step" in
 prepare)
-	apt-get update -qq
-	apt-get install -y -qq curl ca-certificates >/dev/null
+	if command -v curl >/dev/null 2>&1 && [ -d /etc/ssl/certs ]; then
+		exit 0
+	fi
+	if ! apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o APT::Update::Error-Mode=any update -qq; then
+		# archive.ubuntu.com intermittently times out from CI runners; fall back to the Azure Ubuntu mirror.
+		for f in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+			[ -f "$f" ] || continue
+			sed -i 's|http://archive\.ubuntu\.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g; s|http://security\.ubuntu\.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' "$f"
+		done
+		apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update -qq
+	fi
+	apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y -qq curl ca-certificates >/dev/null
 	;;
 
 install)
@@ -63,8 +73,8 @@ install)
 
 upgrade)
 	# The repository now holds 0.9.0~alpha.1, 0.9.0~alpha.2 and 0.9.0.
-	apt-get update -qq
-	apt-get install -y -qq schild >/dev/null
+	apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update -qq
+	apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y -qq schild >/dev/null
 	[ "$(installed_version)" = "0.9.0" ] || fail "upgraded to $(installed_version), want 0.9.0 (a pre-release must sort before it)"
 	cmp -s /etc/schild/schild.yaml /tmp/schild.yaml.before || fail "the upgrade changed schild.yaml"
 	[ -e /var/lib/schild/marker ] || fail "the upgrade touched /var/lib/schild"

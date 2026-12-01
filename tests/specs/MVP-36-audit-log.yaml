@@ -20,7 +20,7 @@ ships: true                         # built 2026-11-27 (contracts/audit.md, sect
 status: ENTWURF
 image: schild                       # same binary
 hypotheses: [D1]
-refs: [MVP-09, MVP-21, MVP-27, MVP-28, MVP-32, MVP-34, MVP-35, DECISIONS-D33, DECISIONS-D38, DECISIONS-D54, DECISIONS-D84, DECISIONS-D107, DECISIONS-D108, DECISIONS-D109]
+refs: [MVP-09, MVP-21, MVP-27, MVP-28, MVP-34, MVP-35, DECISIONS-D33, DECISIONS-D38, DECISIONS-D54, DECISIONS-D84, DECISIONS-D107, DECISIONS-D108, DECISIONS-D109]
 depends_on: [MVP-09, MVP-21]
 contracts:
   in: [client dashboard API, agent API, group of gateways, storage bounds]

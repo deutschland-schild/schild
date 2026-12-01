@@ -218,7 +218,7 @@ sites:
 
 Kleine Websites laufen oft auf alten Distributionen; zum Upgrade drängt der Server-Check, nicht die Installation. **Ein statisches Binary:** Go mit `CGO_ENABLED=0`, ohne glibc- oder OpenSSL-Abhängigkeit. Veröffentlicht ist es für Linux auf amd64 und arm64. Welche alten Kernel und Distributionen es trägt, ist nicht gemessen (ZU PRÜFEN); armv7 ist geplant.
 
-**Entschieden (Initiator, 05.11.2026): erst Docker-Image und Pakete aus einer Release-Pipeline, ein eigenes Repository später.** Mit 0.1.0-alpha.1 gibt es das Docker-Image und das Binary; die Pakete sind geplant und noch nicht gebaut.
+**Entschieden (Initiator, 05.11.2026): erst Docker-Image und Pakete aus einer Release-Pipeline, ein eigenes Repository später.** Seit 0.1.0-alpha.1 gibt es das Docker-Image und das Binary; seit 0.1.0-alpha.3 kommen Debian-/Ubuntu-Pakete und ein signiertes apt-Repository dazu (dnf-Pakete sind noch nicht gebaut).
 
 | Stufe | Weg | Für | Details |
 | --- | --- | --- | --- |
@@ -455,4 +455,4 @@ Was nicht verhandelbar ist, steht an zwei Stellen: die Grundsätze in [Grundsät
 
 ## Ehrlicher Stand
 
-Veröffentlicht ist das Gateway als Alpha 0.1.0-alpha.1; Schild Lab und Relay laufen nur im Testlabor. Der Code liegt im Repository unter `gateway/`, `lab/`, `relay/` und `dashboard/` ([DEVELOPMENT.md](../../DEVELOPMENT.md)). Den Kernablauf aus „Ablauf an einem Beispiel“ haben wir im Testlabor gebaut und gemessen ([Prototyp-Verifikation](23-verifikation.md)); das Gateway läuft inzwischen vor eigenen Projekten, Partner für die Alpha suchen wir noch. Ein [Schnell-Check](12-schnell-check.md) existiert lokal als Entwurf. Schild Lab und Protokoll sind **Entwurf**, Gateway und Dashboard eine frühe Alpha; jetzt ist ein guter Zeitpunkt, mitzureden.
+Veröffentlicht ist das Gateway als Alpha 0.1.0-alpha.9; Schild Lab und Relay laufen nur im Testlabor. Der Code liegt im Repository unter `gateway/`, `lab/`, `relay/` und `dashboard/` ([DEVELOPMENT.md](../../DEVELOPMENT.md)). Den Kernablauf aus „Ablauf an einem Beispiel“ haben wir im Testlabor gebaut und gemessen ([Prototyp-Verifikation](23-verifikation.md)); das Gateway läuft inzwischen vor eigenen Projekten, Partner für die Alpha suchen wir noch. Ein [Schnell-Check](12-schnell-check.md) existiert lokal als Entwurf. Schild Lab und Protokoll sind **Entwurf**, Gateway und Dashboard eine frühe Alpha; jetzt ist ein guter Zeitpunkt, mitzureden.
