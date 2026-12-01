@@ -19,6 +19,7 @@ type interstitialData struct {
 	Challenge string
 	Max       int
 	Return    string
+	Script    template.JS
 }
 
 // inlineScript solves the SHA-256 PoW in a Web Worker (or main thread fallback)
@@ -116,7 +117,7 @@ var (
 </form>
 <footer>{{if .SiteName}}{{.SiteName}} · {{end}}Deutschland-Schild</footer>
 </main>
-<script>` + inlineScript + `</script>
+<script>{{.Script}}</script>
 </body>
 </html>
 `))
@@ -126,6 +127,7 @@ var (
 func ScriptCSPHash() string { return scriptCSPHash }
 
 func writeInterstitial(w http.ResponseWriter, r *http.Request, d interstitialData) {
+	d.Script = template.JS(inlineScript)
 	var buf bytes.Buffer
 	if err := interstitialTmpl.Execute(&buf, d); err != nil {
 		pagekit.WriteSimple(w, r, hc.StatusChallenge, "Kurze Prüfung", "Bitte lade die Seite noch einmal neu.")

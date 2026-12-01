@@ -1,6 +1,8 @@
 package humancheck
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -46,11 +48,21 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 	if got := rec.Header().Get("X-Robots-Tag"); got != "noindex" {
 		t.Fatalf("X-Robots-Tag = %q", got)
 	}
-	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, ScriptCSPHash()) {
+	csp := rec.Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, ScriptCSPHash()) {
 		t.Fatalf("CSP missing pinned script hash: %q", csp)
 	}
 
 	body := rec.Body.String()
+	scriptBody := extractScript(t, body)
+	sum := sha256.Sum256([]byte(scriptBody))
+	gotHash := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+	if gotHash != ScriptCSPHash() {
+		t.Fatalf("rendered <script> hash = %s, want ScriptCSPHash() = %s", gotHash, ScriptCSPHash())
+	}
+	if !strings.Contains(csp, gotHash) {
+		t.Fatalf("CSP %q does not authorize rendered <script> hash %s", csp, gotHash)
+	}
 	salt := extractAttr(t, body, `data-salt="([^"]+)"`)
 	chal := extractAttr(t, body, `data-challenge="([^"]+)"`)
 	tok := extractAttr(t, body, `name="token" value="([^"]+)"`)
@@ -155,6 +167,15 @@ func extractAttr(t *testing.T, s, pattern string) string {
 	m := regexp.MustCompile(pattern).FindStringSubmatch(s)
 	if len(m) < 2 {
 		t.Fatalf("pattern %q not found in body", pattern)
+	}
+	return m[1]
+}
+
+func extractScript(t *testing.T, html string) string {
+	t.Helper()
+	m := regexp.MustCompile(`(?s)<script>(.*?)</script>`).FindStringSubmatch(html)
+	if len(m) < 2 {
+		t.Fatal("<script> block not found in interstitial body")
 	}
 	return m[1]
 }
