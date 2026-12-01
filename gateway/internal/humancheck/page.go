@@ -12,13 +12,15 @@ import (
 )
 
 type interstitialData struct {
-	SiteName  string
-	Prefix    string
-	Token     string
-	Salt      string
-	Challenge string
-	Max       int
-	Return    string
+	SiteName    string
+	Prefix      string
+	Token       string
+	Salt        string
+	Challenge   string
+	Max         int
+	Return      string
+	UnderAttack bool
+	Script      template.JS
 }
 
 // inlineScript solves the SHA-256 PoW in a Web Worker (or main thread fallback)
@@ -37,7 +39,7 @@ var status=document.getElementById('schild-status');
 var nojs=document.getElementById('schild-nojs');
 if(!salt||!chal||!form||!numIn)return;
 if(!window.crypto||!window.crypto.subtle){
-  if(status)status.textContent='Automatische Prüfung in diesem Browser nicht verfügbar. Nutz den Button unten.';
+  if(status)status.textContent=nojs?'Automatische Prüfung in diesem Browser nicht verfügbar. Nutz den Button unten.':'Automatische Prüfung in diesem Browser nicht verfügbar. Bitte lade die Seite mit einem aktuellen Browser neu.';
   return;
 }
 if(nojs)nojs.hidden=true;
@@ -53,7 +55,7 @@ function done(n){
   },Math.max(0,1000-(Date.now()-t0)));
 }
 function fail(){
-  if(status)status.textContent='Automatische Prüfung fehlgeschlagen. Nutz den Button unten.';
+  if(status)status.textContent=nojs?'Automatische Prüfung fehlgeschlagen. Nutz den Button unten.':'Automatische Prüfung fehlgeschlagen. Bitte lade die Seite neu.';
   if(nojs)nojs.hidden=false;
 }
 try{
@@ -110,13 +112,13 @@ var (
 <input type="hidden" name="token" value="{{.Token}}">
 <input type="hidden" name="number" id="schild-num" value="">
 </form>
-<form id="schild-nojs" class="below" method="post" action="{{.Prefix}}continue">
+{{if .UnderAttack}}<noscript><p class="below">Während Under Attack ist JavaScript für diese Prüfung erforderlich.</p></noscript>{{else}}<form id="schild-nojs" class="below" method="post" action="{{.Prefix}}continue">
 <input type="hidden" name="token" value="{{.Token}}">
 <button type="submit" class="muted-btn">Ohne JavaScript weiter zur Seite</button>
-</form>
+</form>{{end}}
 <footer>{{if .SiteName}}{{.SiteName}} · {{end}}Deutschland-Schild</footer>
 </main>
-<script>` + inlineScript + `</script>
+<script>{{.Script}}</script>
 </body>
 </html>
 `))
@@ -126,6 +128,7 @@ var (
 func ScriptCSPHash() string { return scriptCSPHash }
 
 func writeInterstitial(w http.ResponseWriter, r *http.Request, d interstitialData) {
+	d.Script = template.JS(inlineScript)
 	var buf bytes.Buffer
 	if err := interstitialTmpl.Execute(&buf, d); err != nil {
 		pagekit.WriteSimple(w, r, hc.StatusChallenge, "Kurze Prüfung", "Bitte lade die Seite noch einmal neu.")

@@ -225,7 +225,7 @@ func Decide(in Input) Result {
 	if MatchesExcept(in.Path, in.Policy.Except) {
 		return Result{Answer: AnswerPass, Reason: ReasonExcludedPath, Status: 0}
 	}
-	if in.Clearance == ClearancePoW || in.Clearance == ClearanceNoJS {
+	if in.Clearance == ClearancePoW {
 		return Result{Answer: AnswerPass, Reason: ReasonClearanceValid, Status: 0}
 	}
 
@@ -237,6 +237,9 @@ func Decide(in Input) Result {
 		if in.Policy.UnderAttack.Scope == UnderAttackAdmin && IsAdminPath(in.Path) {
 			return Result{Answer: AnswerChallenge, Reason: ReasonUnderAttack, Status: StatusChallenge}
 		}
+	}
+	if in.Clearance == ClearanceNoJS {
+		return Result{Answer: AnswerPass, Reason: ReasonClearanceValid, Status: 0}
 	}
 	if in.DistributedWave {
 		return Result{Answer: AnswerChallenge, Reason: ReasonDistributedWave, Status: StatusChallenge}
