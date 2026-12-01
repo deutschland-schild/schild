@@ -137,6 +137,10 @@ type App struct {
 	dashLimits []config.RateLimit
 	// Behaviour is MVP-17 (shared with the gate).
 	Behaviour *behaviour.Engine
+	// SiteBlocks holds website-scoped manual blocks (MVP-34 §7, MVP-35).
+	SiteBlocks  *behaviour.WebsiteBlockList
+	siteAllowMu sync.Mutex
+	siteBlockMu sync.Mutex
 	// Monitor is MVP-21 traffic and server monitoring; nil when off.
 	Monitor *monitoring.Monitor
 	// Requests is the MVP-22 request ring; nil when off.
@@ -499,6 +503,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Incident: a.Gate.QueueIncident,
 	}
 	a.Gate.Behaviour = a.Behaviour
+	a.SiteBlocks = behaviour.NewWebsiteBlockList()
+	a.Gate.SiteBlocks = a.SiteBlocks
+	a.reloadWebsiteBlocks(ctx)
 	a.startBlockWriter()
 	a.Allow = allowlist.New()
 	a.Gate.Allow = a.Allow
@@ -643,6 +650,7 @@ func (a *App) ReloadAllow(ctx context.Context) error {
 		return err
 	}
 	entries = append(entries, stored...)
+	entries = append(entries, a.loadWebsiteAllow(ctx)...)
 	for _, e := range a.Allow.Set(entries) {
 		a.log.Warn("allowlist entry skipped", "err", e)
 	}

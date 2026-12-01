@@ -75,10 +75,386 @@
    }
   },
   "schemas": {
+   "AccessProtection": {
+    "additionalProperties": false,
+    "properties": {
+     "addresses": {
+      "items": {
+       "maxLength": 64,
+       "type": "string"
+      },
+      "maxItems": 64,
+      "type": "array"
+     },
+     "except": {
+      "items": {
+       "$ref": "#/components/schemas/UntrustedPath"
+      },
+      "maxItems": 32,
+      "type": "array"
+     },
+     "message": {
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "own_networks": {
+      "type": "boolean"
+     },
+     "password": {
+      "description": "Whether a shared password is set. The password itself is never returned.",
+      "type": "boolean"
+     },
+     "paths": {
+      "items": {
+       "$ref": "#/components/schemas/UntrustedPath"
+      },
+      "maxItems": 32,
+      "type": "array"
+     },
+     "scope": {
+      "enum": [
+       "site",
+       "paths"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "scope",
+     "paths",
+     "except",
+     "password",
+     "addresses",
+     "own_networks",
+     "message"
+    ],
+    "type": "object"
+   },
+   "AccessRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "addresses": {
+      "items": {
+       "maxLength": 64,
+       "type": "string"
+      },
+      "maxItems": 64,
+      "type": "array"
+     },
+     "except": {
+      "items": {
+       "maxLength": 256,
+       "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+     },
+     "message": {
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "own_networks": {
+      "type": "boolean"
+     },
+     "password": {
+      "description": "Optional new shared password (8 to 128 characters).",
+      "maxLength": 128,
+      "minLength": 8,
+      "type": "string"
+     },
+     "paths": {
+      "items": {
+       "maxLength": 256,
+       "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/Reason"
+     },
+     "remove_password": {
+      "description": "Remove an existing shared password.",
+      "type": "boolean"
+     },
+     "scope": {
+      "enum": [
+       "site",
+       "paths"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "scope"
+    ],
+    "type": "object"
+   },
+   "AccessState": {
+    "additionalProperties": false,
+    "properties": {
+     "maintenance": {
+      "$ref": "#/components/schemas/MaintenanceState"
+     },
+     "protection": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AccessProtection"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "protection",
+     "maintenance"
+    ],
+    "type": "object"
+   },
    "Actor": {
     "description": "The portal's own id of the person it acts for. Opaque: no name, no mail address. It is kept in the audit log.",
     "pattern": "^[A-Za-z0-9._-]{1,64}$",
     "type": "string"
+   },
+   "AllowlistEntry": {
+    "additionalProperties": false,
+    "properties": {
+     "cidr": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "created": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "expires": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "host": {
+      "$ref": "#/components/schemas/UntrustedHost"
+     },
+     "id": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "ip": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 100,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "level": {
+      "enum": [
+       "no_block"
+      ],
+      "type": "string"
+     },
+     "removable": {
+      "type": "boolean"
+     },
+     "set_by": {
+      "enum": [
+       "portal",
+       "operator"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "level",
+     "expires",
+     "set_by",
+     "removable",
+     "created"
+    ],
+    "type": "object"
+   },
+   "AllowlistList": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AllowlistEntry"
+      },
+      "maxItems": 256,
+      "type": "array"
+     },
+     "max": {
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "max"
+    ],
+    "type": "object"
+   },
+   "AllowlistRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "cidr": {
+      "description": "IPv4 /24 or smaller, or IPv6 /48 or smaller.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "expires": {
+      "description": "RFC 3339 timestamp or 'never' (default).",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "host": {
+      "description": "DynDNS hostname resolved periodically.",
+      "maxLength": 253,
+      "type": "string"
+     },
+     "ip": {
+      "description": "Single IPv4 or IPv6 address. Exactly one of ip, cidr or host.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 100,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "type": "object"
+   },
+   "BlockEntry": {
+    "additionalProperties": false,
+    "properties": {
+     "cidr": {
+      "description": "Set for CIDR blocks when the session has addresses:full or for network prefixes.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "client": {
+      "$ref": "#/components/schemas/Client"
+     },
+     "id": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "incident": {
+      "maxLength": 32,
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "manual",
+       "automatic"
+      ],
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "releasable": {
+      "description": "releaseBlock takes its incident.",
+      "type": "boolean"
+     },
+     "removable": {
+      "description": "removeBlock takes it.",
+      "type": "boolean"
+     },
+     "set_by": {
+      "enum": [
+       "portal",
+       "operator",
+       "automatic"
+      ],
+      "type": "string"
+     },
+     "since": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "until": {
+      "$ref": "#/components/schemas/Timestamp"
+     }
+    },
+    "required": [
+     "id",
+     "client",
+     "kind",
+     "since",
+     "until",
+     "reason",
+     "set_by",
+     "removable",
+     "releasable"
+    ],
+    "type": "object"
+   },
+   "BlockList": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/BlockEntry"
+      },
+      "maxItems": 256,
+      "type": "array"
+     },
+     "max": {
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "max"
+    ],
+    "type": "object"
+   },
+   "BlockRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "cidr": {
+      "description": "IPv4 /24 or smaller, or IPv6 /48 or smaller.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "duration_s": {
+      "description": "Block duration in seconds (60 s to 30 d).",
+      "maximum": 2592000,
+      "minimum": 60,
+      "type": "integer"
+     },
+     "ip": {
+      "description": "Single IPv4 or IPv6 address. Exactly one of ip or cidr.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/Reason"
+     }
+    },
+    "required": [
+     "duration_s",
+     "reason"
+    ],
+    "type": "object"
    },
    "Breakdown": {
     "additionalProperties": false,
@@ -117,7 +493,11 @@
      "traffic:read",
      "events:read",
      "exceptions:write",
-     "addresses:full"
+     "addresses:full",
+     "allowlist:write",
+     "blocks:release",
+     "blocks:write",
+     "access:write"
     ],
     "type": "string"
    },
@@ -564,6 +944,55 @@
     ],
     "type": "object"
    },
+   "ExceptionSuggestion": {
+    "additionalProperties": false,
+    "properties": {
+     "eligible": {
+      "description": "True when CRS rules matched and a rule exception can be created.",
+      "type": "boolean"
+     },
+     "event_id": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "path": {
+      "$ref": "#/components/schemas/UntrustedPath"
+     },
+     "reason": {
+      "description": "Why no narrow suggestion could be derived automatically.",
+      "enum": [
+       "",
+       "not_crs",
+       "local_rule",
+       "no_named_field"
+      ],
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "maxLength": 9,
+       "type": "string"
+      },
+      "maxItems": 16,
+      "type": "array"
+     },
+     "targets": {
+      "items": {
+       "maxLength": 200,
+       "type": "string"
+      },
+      "maxItems": 16,
+      "type": "array"
+     }
+    },
+    "required": [
+     "event_id",
+     "path",
+     "rules",
+     "eligible"
+    ],
+    "type": "object"
+   },
    "Incident": {
     "description": "Incident number as the block page shows it.",
     "pattern": "^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$",
@@ -767,6 +1196,46 @@
     ],
     "type": "object"
    },
+   "MaintenanceRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "message": {
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "reason": {
+      "$ref": "#/components/schemas/Reason"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "type": "object"
+   },
+   "MaintenanceState": {
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "message": {
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     }
+    },
+    "required": [
+     "enabled",
+     "message"
+    ],
+    "type": "object"
+   },
    "Marker": {
     "additionalProperties": false,
     "description": "Something that happened on this website in the range.",
@@ -855,7 +1324,7 @@
    "Problem": {
     "properties": {
      "code": {
-      "description": "invalid, unauthenticated, forbidden, capability_required, not_found, rate_limited, write_budget, internal, monitoring_off, filter_unavailable, not_supported, unknown_rule, exception_cap, exception_refused, website_without_hosts, not_own.",
+      "description": "invalid, unauthenticated, forbidden, capability_required, not_found, rate_limited, write_budget, internal, monitoring_off, filter_unavailable, not_supported, unknown_rule, exception_cap, exception_refused, allowlist_cap, block_cap, website_without_hosts, not_own.",
       "pattern": "^[a-z][a-z0-9_]{0,63}$",
       "type": "string"
      },
@@ -968,6 +1437,22 @@
     "pattern": "^[^\\x00-\\x1F\\x7F]*$",
     "type": "string",
     "x-untrusted": true
+   },
+   "ReleaseResult": {
+    "additionalProperties": false,
+    "properties": {
+     "incident": {
+      "$ref": "#/components/schemas/Incident"
+     },
+     "released": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "incident",
+     "released"
+    ],
+    "type": "object"
    },
    "RemoveRequest": {
     "additionalProperties": false,
@@ -1319,6 +1804,271 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/access": {
+   "delete": {
+    "description": "Needs `access:write`. Removes the access protection of this website. Maintenance mode is unchanged.\n",
+    "operationId": "removeAccess",
+    "responses": {
+     "204": {
+      "description": "Access protection removed."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Remove access protection of the website"
+   },
+   "get": {
+    "description": "Needs `access:write`. Returns the current access protection and maintenance mode of the website.\nThe password or its hash is never returned; `password` only says whether one is set.\n",
+    "operationId": "getAccess",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccessState"
+        }
+       }
+      },
+      "description": "Access protection and maintenance state."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Access protection and maintenance mode of the website"
+   },
+   "put": {
+    "description": "Needs `access:write`. Sets or updates access protection (password, allowed networks, paths) for\nthis website. In force at once. Counts against the write budget.\n",
+    "operationId": "setAccess",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AccessRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccessState"
+        }
+       }
+      },
+      "description": "Access protection updated."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Set or update access protection of the website"
+   }
+  },
+  "/allowlist": {
+   "get": {
+    "description": "Needs `allowlist:write`. Lists own IPs scoped to this website. Entries of the website always\nhave level `no_block` (the WAF still evaluates) and never affect another website.\n",
+    "operationId": "listAllowlist",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AllowlistList"
+        }
+       }
+      },
+      "description": "Own IPs of the website."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Own IPs of the website"
+   },
+   "post": {
+    "description": "Needs `allowlist:write`. Sets an own IP entry scoped to this website only, with level `no_block`\n(never `bypass_waf`). Networks must be IPv4 `/24` or smaller, or IPv6 `/48` or smaller.\nAt most 50 entries per website. Counts against the write budget.\n",
+    "operationId": "createAllowlistEntry",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AllowlistRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AllowlistEntry"
+        }
+       }
+      },
+      "description": "Added and in force at once."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Add an own IP, CIDR or hostname for the website"
+   }
+  },
+  "/allowlist/{id}": {
+   "delete": {
+    "description": "Needs `allowlist:write`. Removes an own IP entry of this website set through this API.\nAn entry of another website answers 404; an entry of the operator answers 409 `not_own`.\n",
+    "operationId": "removeAllowlistEntry",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "maxLength": 64,
+       "minLength": 1,
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Removed and out of force at once."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Remove an own IP entry set through this API"
+   }
+  },
+  "/blocks": {
+   "get": {
+    "description": "Needs `blocks:write` or `blocks:release`. Lists active manual blocks scoped to this website\nand active automatic blocks triggered on this website. Client addresses follow the session's\naddress mode (`network` or `full`).\n",
+    "operationId": "listBlocks",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlockList"
+        }
+       }
+      },
+      "description": "Active blocks of the website."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Active blocks affecting the website"
+   },
+   "post": {
+    "description": "Needs `blocks:write`. Sets a manual block scoped to this website only (never reaches the host\nfirewall and never affects another website). Networks must be IPv4 `/24` or smaller, or\nIPv6 `/48` or smaller. An own IP of the website still takes precedence. At most 50 manual blocks\nper website. Counts against the write budget.\n",
+    "operationId": "createBlock",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BlockRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlockEntry"
+        }
+       }
+      },
+      "description": "Blocked on this website at once."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Block an IP or CIDR on this website"
+   }
+  },
+  "/blocks/{id}": {
+   "delete": {
+    "description": "Needs `blocks:write`. Ends a manual block of this website set through this API.\nA block of another website answers 404; an operator or automatic block answers 409 `not_own`.\n",
+    "operationId": "removeBlock",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "maxLength": 64,
+       "minLength": 1,
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Block ended at once."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "End a manual block set through this API"
+   }
+  },
+  "/blocks/{incident}/release": {
+   "post": {
+    "description": "Needs `blocks:release`. Ends an active automatic block whose incident belongs to this website.\nAn incident of another website answers 404.\n",
+    "operationId": "releaseBlock",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "incident",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Incident"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RemoveRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReleaseResult"
+        }
+       }
+      },
+      "description": "Released."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Release an automatic block of this website"
+   }
+  },
   "/breakdown": {
    "get": {
     "description": "Needs `traffic:read`. Up to 100 entries of one dimension. The client address is no dimension.\nWithout a filter the list is read in steps of 10 minutes, so the newest requests appear when their\nstep is over. With a filter, and for user_agent, it is read from the single requests of the last\n48 hours and is current (409 `filter_unavailable` for a longer range).\n",
@@ -1375,7 +2125,7 @@
   },
   "/changes": {
    "get": {
-    "description": "Needs `exceptions:write`. What was changed for this website through this API or by the operator,\nfrom the audit log of the gateway. A change of the operator says `actor.kind: operator` and no\nmore; a change through this API names `actor.on_behalf_of`, the actor of its session.\n",
+    "description": "Needs `exceptions:write`, `allowlist:write`, `blocks:write`, `blocks:release`, or `access:write`.\nWhat was changed for this website through this API or by the operator, from the audit log of the\ngateway. A change of the operator says `actor.kind: operator` and no more; a change through this\nAPI names `actor.on_behalf_of`, the actor of its session.\n",
     "operationId": "listChanges",
     "parameters": [
      {
@@ -1499,6 +2249,40 @@
     "summary": "One event with the rules that matched"
    }
   },
+  "/events/{event}/exception": {
+   "get": {
+    "description": "Needs `events:read`. Inspects the matched rules of this event and returns CRS exception\nsuggestions when the event has CRS matches, or a reason (`not_crs`, `local_rule`, `no_named_field`)\nwhy no narrow exception can be suggested. An id of another website answers 404.\n",
+    "operationId": "suggestException",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "event",
+      "required": true,
+      "schema": {
+       "maxLength": 64,
+       "minLength": 1,
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExceptionSuggestion"
+        }
+       }
+      },
+      "description": "Exception suggestion or reason."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Suggest rule exceptions for one event"
+   }
+  },
   "/exceptions": {
    "get": {
     "description": "Needs `exceptions:write`. Also the ones the operator set; those are not removable here and carry no reason.",
@@ -1594,6 +2378,38 @@
      }
     },
     "summary": "Remove a rule exception set through this API"
+   }
+  },
+  "/maintenance": {
+   "put": {
+    "description": "Needs `access:write`. Switches maintenance mode on or off for this website, keeping access\nprotection unchanged. Own networks of the operator or this website still pass.\n",
+    "operationId": "setMaintenance",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MaintenanceRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MaintenanceState"
+        }
+       }
+      },
+      "description": "Maintenance state updated."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Switch maintenance mode of the website on or off"
    }
   },
   "/openapi.json": {

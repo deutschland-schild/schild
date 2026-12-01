@@ -93,6 +93,8 @@ tags:
     description: Take rules off one field of one page (writing needs scope exceptions:write).
   - name: crawlers
     description: Allow or block crawlers per website (writing needs scope crawlers:write).
+  - name: portal
+    description: Manage per-website capabilities and data_from of portal keys (scope portal:write).
   - name: firewall
     description: For `schild firewall run` only (scope firewall:sync).
   - name: rules
@@ -830,6 +832,90 @@ paths:
           content:
             application/json:
               schema: { $ref: "client-dashboard.openapi.yaml#/components/schemas/BotOverview" }
+  /portal-keys:
+    get:
+      tags: [portal]
+      operationId: listAgentPortalKeys
+      summary: "List portal keys without secrets or hashes"
+      description: "Lists portal keys with their id, label, websites, default capabilities, per-website overrides, expiry and revocation state. Never returns key material or hashes. Scope portal:write."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Portal keys.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalKeyList" }
+  /portal-keys/{key}/websites/{website}:
+    put:
+      tags: [portal]
+      operationId: setAgentPortalKeyWebsite
+      summary: "Set per-website capabilities on a portal key"
+      description: "Sets capabilities for one website of a portal key in place of the key's default capabilities. In force at once on every node. Scope portal:write."
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, pattern: "^pk_[0-9a-f]{12}$" }
+        - name: website
+          in: path
+          required: true
+          schema: { $ref: "client-dashboard.openapi.yaml#/components/schemas/WebsiteId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortalKeyWebsiteRequest" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Updated portal key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalKeyInfo" }
+    delete:
+      tags: [portal]
+      operationId: resetAgentPortalKeyWebsite
+      summary: "Reset a website of a portal key back to its default capabilities"
+      description: "Removes the per-website capability override so the website uses the key's default capabilities again. Scope portal:write."
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, pattern: "^pk_[0-9a-f]{12}$" }
+        - name: website
+          in: path
+          required: true
+          schema: { $ref: "client-dashboard.openapi.yaml#/components/schemas/WebsiteId" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Updated portal key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalKeyInfo" }
+  /portal-keys/data-from/{website}:
+    put:
+      tags: [portal]
+      operationId: setAgentWebsiteDataFrom
+      summary: "Set or clear the data_from boundary of a website"
+      description: "Sets a timestamp before which the integration API returns no data for this website (e.g. on domain handover). Pass 'now', an RFC 3339 timestamp, or '' to clear. Scope portal:write."
+      parameters:
+        - name: website
+          in: path
+          required: true
+          schema: { $ref: "client-dashboard.openapi.yaml#/components/schemas/WebsiteId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebsiteDataFromRequest" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Updated data_from boundary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebsiteDataFromResult" }
 
 components:
   securitySchemes:
@@ -905,7 +991,7 @@ components:
       required: [id, scope, expires_at]
       properties:
         id: { type: string, pattern: "^tok_[0-9a-f]{12}$" }
-        scope: { type: string, enum: ["agent:read", "export:read", "rules:write", "blocks:write", "exceptions:write", "crawlers:write", "firewall:sync"] }
+        scope: { type: string, enum: ["agent:read", "export:read", "rules:write", "blocks:write", "exceptions:write", "crawlers:write", "portal:write", "firewall:sync"] }
         label: { type: string, maxLength: 64 }
         expires_at: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Timestamp" }
     AgentSettings:
@@ -1396,3 +1482,46 @@ components:
         items: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/AgentIncident" } }
         next_cursor: { type: [string, "null"] }
         scan_capped: { type: boolean }
+    PortalKeyInfo:
+      type: object
+      additionalProperties: false
+      required: [id, label, all_websites, websites, capabilities, per_website, created_at, expires_at, revoked]
+      properties:
+        id: { type: string, pattern: "^pk_[0-9a-f]{12}$" }
+        label: { type: string, maxLength: 64 }
+        all_websites: { type: boolean }
+        websites: { type: array, maxItems: 500, items: { $ref: "client-dashboard.openapi.yaml#/components/schemas/WebsiteId" } }
+        capabilities: { type: array, maxItems: 16, items: { type: string, maxLength: 64 } }
+        per_website:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string, maxLength: 64 }
+        created_at: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Timestamp" }
+        expires_at: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Timestamp" }
+        revoked: { type: boolean }
+    PortalKeyList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, maxItems: 64, items: { $ref: "#/components/schemas/PortalKeyInfo" } }
+    PortalKeyWebsiteRequest:
+      type: object
+      additionalProperties: false
+      required: [capabilities]
+      properties:
+        capabilities: { type: array, minItems: 1, maxItems: 16, items: { type: string, maxLength: 64 } }
+    WebsiteDataFromRequest:
+      type: object
+      additionalProperties: false
+      required: [from]
+      properties:
+        from: { type: string, maxLength: 64, description: "'now', RFC 3339 timestamp, or '' to clear." }
+    WebsiteDataFromResult:
+      type: object
+      additionalProperties: false
+      required: [website, data_from]
+      properties:
+        website: { $ref: "client-dashboard.openapi.yaml#/components/schemas/WebsiteId" }
+        data_from: { type: [string, "null"], maxLength: 64 }

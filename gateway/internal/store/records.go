@@ -210,8 +210,11 @@ func (s *Store) ActiveExceptions(ctx context.Context, now time.Time) ([]Exceptio
 // ---------------------------------------------------------------- allowlist
 
 // AllowEntry is one allowlist entry (local only, never sent).
+// Website is empty for operator entries (gateway-wide) and names one website
+// for website-scoped own IPs (MVP-34/MVP-35, always level no_block).
 type AllowEntry struct {
 	ID        string
+	Website   string
 	IP        string
 	CIDR      string
 	Host      string
@@ -219,7 +222,7 @@ type AllowEntry struct {
 	Level     string // no_block | bypass_waf
 	Expires   string // "never" or timestamp
 	CreatedAt time.Time
-	Source    string // config | dashboard | cli
+	Source    string // config | dashboard | cli | integration
 }
 
 type execer interface {

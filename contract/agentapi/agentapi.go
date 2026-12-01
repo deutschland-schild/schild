@@ -42,6 +42,10 @@ const (
 	// ScopeCrawlersWrite: everything agent:read may, plus changing the
 	// crawler policy of a website.
 	ScopeCrawlersWrite = "crawlers:write"
+	// ScopePortalWrite: everything agent:read may, plus listing portal keys
+	// (never their secrets or hashes) and setting per-website rights and
+	// data_from (MVP-35).
+	ScopePortalWrite = "portal:write"
 	// ScopeFirewallSync is the token of `schild firewall run` (D87): only
 	// syncAgentFirewall, no read of anything else.
 	ScopeFirewallSync = "firewall:sync"
@@ -49,7 +53,7 @@ const (
 
 // Scopes lists every scope a token may carry, in the order of help texts and
 // the API enum. Every write scope needs a label.
-var Scopes = []string{ScopeAgentRead, ScopeExportRead, ScopeRulesWrite, ScopeBlocksWrite, ScopeExceptionsWrite, ScopeCrawlersWrite, ScopeFirewallSync}
+var Scopes = []string{ScopeAgentRead, ScopeExportRead, ScopeRulesWrite, ScopeBlocksWrite, ScopeExceptionsWrite, ScopeCrawlersWrite, ScopePortalWrite, ScopeFirewallSync}
 
 // ScopeHelp says in a few words what each scope of Scopes may do, for the
 // help of `schild token`.
@@ -60,6 +64,7 @@ var ScopeHelp = map[string]string{
 	ScopeBlocksWrite:     "also setting and lifting single blocks",
 	ScopeExceptionsWrite: "also setting and removing rule exceptions",
 	ScopeCrawlersWrite:   "also changing the crawler policy of a website",
+	ScopePortalWrite:     "also listing portal keys and setting per-website rights and data_from",
 	ScopeFirewallSync:    "schild firewall run only: the blocks for the host's firewall",
 }
 
@@ -81,7 +86,10 @@ const (
 	OpLiftBlock            = "liftAgentBlock"
 	OpCreateException      = "createAgentException"
 	OpRemoveException      = "removeAgentException"
-	OpSetCrawlers          = "setAgentCrawlers"
+	OpSetCrawlers           = "setAgentCrawlers"
+	OpSetPortalKeyWebsite   = "setAgentPortalKeyWebsite"
+	OpResetPortalKeyWebsite = "resetAgentPortalKeyWebsite"
+	OpSetWebsiteDataFrom    = "setAgentWebsiteDataFrom"
 	// OpSyncFirewall: the handoff of the blocks to the host's firewall (D87).
 	OpSyncFirewall = "syncAgentFirewall"
 )
@@ -89,16 +97,19 @@ const (
 // WriteOperations lists the only operations of this API that change state,
 // with the scope each needs. Anything else stays read only.
 var WriteOperations = map[string]string{
-	OpUpdateRuleRepository: ScopeRulesWrite,
-	OpSyncRuleRepository:   ScopeRulesWrite,
-	OpResetRuleRepository:  ScopeRulesWrite,
-	OpUpdateRule:           ScopeRulesWrite,
-	OpCreateBlock:          ScopeBlocksWrite,
-	OpLiftBlock:            ScopeBlocksWrite,
-	OpCreateException:      ScopeExceptionsWrite,
-	OpRemoveException:      ScopeExceptionsWrite,
-	OpSetCrawlers:          ScopeCrawlersWrite,
-	OpSyncFirewall:         ScopeFirewallSync,
+	OpUpdateRuleRepository:  ScopeRulesWrite,
+	OpSyncRuleRepository:    ScopeRulesWrite,
+	OpResetRuleRepository:   ScopeRulesWrite,
+	OpUpdateRule:            ScopeRulesWrite,
+	OpCreateBlock:           ScopeBlocksWrite,
+	OpLiftBlock:             ScopeBlocksWrite,
+	OpCreateException:       ScopeExceptionsWrite,
+	OpRemoveException:       ScopeExceptionsWrite,
+	OpSetCrawlers:           ScopeCrawlersWrite,
+	OpSetPortalKeyWebsite:   ScopePortalWrite,
+	OpResetPortalKeyWebsite: ScopePortalWrite,
+	OpSetWebsiteDataFrom:    ScopePortalWrite,
+	OpSyncFirewall:          ScopeFirewallSync,
 }
 
 // AllowsWrite reports whether a token with scope may run a write operation.
@@ -117,7 +128,7 @@ func CanRead(scope string) bool {
 // scope does, the label names the token in the history.
 func NeedsLabel(scope string) bool {
 	switch scope {
-	case ScopeRulesWrite, ScopeBlocksWrite, ScopeExceptionsWrite, ScopeCrawlersWrite:
+	case ScopeRulesWrite, ScopeBlocksWrite, ScopeExceptionsWrite, ScopeCrawlersWrite, ScopePortalWrite:
 		return true
 	}
 	return false

@@ -4,6 +4,7 @@ package agentapi_test
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -13,10 +14,12 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/audittest"
+	"github.com/deutschland-schild/schild/gateway/internal/portalkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
@@ -177,6 +180,39 @@ func TestAuditMatrixAgent(t *testing.T) {
 		}, Absent: []string{"/categories/ai_training", "/impersonators"}})
 		m.call(t, "POST", crawlersPath, tok, body, 200)
 		m.log.None(t, "setAgentCrawlers of a category that is set")
+	})
+
+	t.Run("portal_keys", func(t *testing.T) {
+		const label = "Portal-Ops"
+		tok := m.token(contractapi.ScopePortalWrite, label)
+		pk := integration.NewKey()
+		pkID := integration.KeyID(pk)
+		signKey := base64.StdEncoding.EncodeToString(integration.NewSignKey())
+		pks := portalkeys.New(a.h.App.Store)
+		if err := pks.Update(context.Background(), func(list []portalkeys.Key) ([]portalkeys.Key, error) {
+			return append(list, portalkeys.Key{
+				ID: pkID, Hash: integration.HashKey(pk), SignKey: signKey,
+				Label: "PrioHost", AllWebsites: true, Allow: []string{integration.CapTrafficRead},
+				Created: portalkeys.Time(time.Now()), Expires: portalkeys.Time(time.Now().Add(24 * time.Hour)),
+			}), nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		listBody := string(m.call(t, "GET", "/agent/v0/portal-keys", tok, "", 200))
+		if !strings.Contains(listBody, pkID) || strings.Contains(listBody, integration.HashKey(pk)) || strings.Contains(listBody, signKey) {
+			t.Fatalf("listAgentPortalKeys leaked secret or missing key: %s", listBody)
+		}
+		m.call(t, "PUT", "/agent/v0/portal-keys/"+pkID+"/websites/"+auditSite, tok,
+			jsonOf(map[string]any{"capabilities": []string{integration.CapTrafficRead, integration.CapEventsRead}}), 200)
+		m.entries(t, "setAgentPortalKeyWebsite", tok, label, want{Action: "portal_key.rights", Subject: pkID, Website: auditSite, Fields: map[string]field{
+			"/own": {Change: "changed", Before: false, After: true},
+		}})
+		m.call(t, "DELETE", "/agent/v0/portal-keys/"+pkID+"/websites/"+auditSite, tok, "", 200)
+		m.entries(t, "resetAgentPortalKeyWebsite", tok, label, want{Action: "portal_key.rights", Subject: pkID, Website: auditSite, Fields: map[string]field{
+			"/own": {Change: "changed", Before: true, After: false},
+		}})
+		m.call(t, "PUT", "/agent/v0/portal-keys/data-from/"+auditSite, tok, jsonOf(map[string]any{"from": "now"}), 200)
+		m.entries(t, "setAgentWebsiteDataFrom", tok, label, want{Action: "website.data_from", Subject: auditSite, Website: auditSite})
 	})
 
 	var blocked string

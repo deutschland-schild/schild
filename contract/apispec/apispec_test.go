@@ -574,6 +574,7 @@ func TestAgentAPI(t *testing.T) {
 	agentWrites := map[string]string{"patch /rule-repositories/{repository}": agentapi.OpUpdateRuleRepository,
 		"post /rule-repositories/{repository}/sync": agentapi.OpSyncRuleRepository, "post /rule-repositories/{repository}/reset": agentapi.OpResetRuleRepository,
 		"patch /rules/{repository}/{rule}": agentapi.OpUpdateRule, "post /blocks": agentapi.OpCreateBlock, "post /incidents/{incident}/lift": agentapi.OpLiftBlock, "post /exceptions": agentapi.OpCreateException, "post /exceptions/{id}/remove": agentapi.OpRemoveException, "post /crawlers": agentapi.OpSetCrawlers,
+		"put /portal-keys/{key}/websites/{website}": agentapi.OpSetPortalKeyWebsite, "delete /portal-keys/{key}/websites/{website}": agentapi.OpResetPortalKeyWebsite, "put /portal-keys/data-from/{website}": agentapi.OpSetWebsiteDataFrom,
 		// D87: the firewall says what it applied and gets the blocks.
 		"post /firewall/sync": agentapi.OpSyncFirewall}
 	ops, writes := map[string]bool{}, map[string]bool{}

@@ -41,11 +41,32 @@ const (
 	// CapAddressesFull: a session may ask for full client addresses. Without
 	// it a client is a network (/24, /48) and a pseudonym.
 	CapAddressesFull = "addresses:full"
+	// CapAllowlistWrite: list, add and remove own IPs of the website (no_block
+	// only, never bypass_waf).
+	CapAllowlistWrite = "allowlist:write"
+	// CapBlocksRelease: list blocks of the website and release automatic blocks
+	// triggered by an incident of this website.
+	CapBlocksRelease = "blocks:release"
+	// CapBlocksWrite: list, set and remove manual IP/CIDR blocks scoped to this
+	// website only.
+	CapBlocksWrite = "blocks:write"
+	// CapAccessWrite: read and change the access protection and maintenance
+	// mode of the website (never returns passwords).
+	CapAccessWrite = "access:write"
 )
 
 // Capabilities lists what this build serves, in the order of help texts and
 // the API enum.
-var Capabilities = []string{CapTrafficRead, CapEventsRead, CapExceptionsWrite, CapAddressesFull}
+var Capabilities = []string{
+	CapTrafficRead,
+	CapEventsRead,
+	CapExceptionsWrite,
+	CapAddressesFull,
+	CapAllowlistWrite,
+	CapBlocksRelease,
+	CapBlocksWrite,
+	CapAccessWrite,
+}
 
 // CapabilityHelp says in a few words what each capability allows.
 var CapabilityHelp = map[string]string{
@@ -53,12 +74,14 @@ var CapabilityHelp = map[string]string{
 	CapEventsRead:      "request and block events of the website",
 	CapExceptionsWrite: "set and remove rule exceptions of the website, and read them",
 	CapAddressesFull:   "a session may ask for full client addresses instead of network and pseudonym",
+	CapAllowlistWrite:  "list, add and remove own IPs of the website (no_block only)",
+	CapBlocksRelease:   "list blocks of the website and release automatic blocks of its incidents",
+	CapBlocksWrite:     "list, set and remove manual IP/CIDR blocks scoped to the website",
+	CapAccessWrite:     "read and change the access protection and maintenance mode of the website",
 }
 
-// Planned are capabilities of MVP-35 this build does not serve yet: they
-// need the website scope of MVP-34 for own IPs, blocks and settings. A key
-// cannot name them, so no key holds a right nobody has seen in force.
-var Planned = []string{"allowlist:write", "blocks:release", "blocks:write", "access:write"}
+// Planned are capabilities of MVP-35 this build does not serve yet.
+var Planned = []string{}
 
 // ValidCapability reports whether this build serves c.
 func ValidCapability(c string) bool { return slices.Contains(Capabilities, c) }
@@ -103,6 +126,15 @@ const (
 	MaxKeyWebsites = 500
 	// MaxExceptionsPerWebsite set through this API.
 	MaxExceptionsPerWebsite = 50
+	// MaxAllowlistPerWebsite own IPs set through this API for one website.
+	MaxAllowlistPerWebsite = 50
+	// MaxBlocksPerWebsite manual blocks set through this API for one website.
+	MaxBlocksPerWebsite = 50
+	// MinBlockDuration and MaxBlockDuration in seconds (1 min to 30 days).
+	MinBlockDuration = 60
+	MaxBlockDuration = 30 * 24 * 3600
+	// MaxAllowlistLabel is the longest label of an allowlist entry.
+	MaxAllowlistLabel = 100
 	// MaxBody of a request.
 	MaxBody = 4096
 	// MaxBytes of an answer.
@@ -136,6 +168,10 @@ const (
 	CodeWriteBudget = "write_budget"
 	// CodeExceptionCap: the website holds MaxExceptionsPerWebsite.
 	CodeExceptionCap = "exception_cap"
+	// CodeAllowlistCap: the website holds MaxAllowlistPerWebsite.
+	CodeAllowlistCap = "allowlist_cap"
+	// CodeBlockCap: the website holds MaxBlocksPerWebsite.
+	CodeBlockCap = "block_cap"
 )
 
 var actorRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)

@@ -1003,8 +1003,8 @@ Contract: [audit.md](audit.md). Asked for by the initiator on 2026-11-25 ("welch
   - A portal key, its rights per website and `data_from` are set on the host only (`schild portal`). No API creates or changes a key.
   - The answers are types of this API. They name no node, no server and no other website. The pseudonym of a client is keyed per website.
   - A portal removes only the exceptions set through this API and sets at most 50 per website. It sets exceptions of repository `crs` only.
-  - Capabilities that need more of MVP-34 (`allowlist:write`, `blocks:release`, `blocks:write`, `access:write`) cannot be named on a key, so no key holds a right nobody has seen in force.
-  - Open: history beyond the rings, exceptions suggested from an event (an event keeps the place of a match, not the name of the field), rights of a key through the agent API, a vector for the actor `integration`.
+  - Capabilities served: `traffic:read`, `events:read`, `exceptions:write`, `allowlist:write` (website-scoped own IPs, `no_block` only, IPv4 <= `/24`, IPv6 <= `/48`, max 50), `blocks:write` (website-scoped manual blocks, never in the host firewall, max 50, own IPs win), `blocks:release` (automatic blocks of incidents of this website), `access:write` (access protection and maintenance mode, never returning passwords), `addresses:full`. Per-website portal key rights and `data_from` are also manageable via the Agent API (`portal:write`).
+  - Open: history beyond the rings, more than 32 tracked websites in reports, per-website rule/scenario/rate-limit settings (MVP-34), a vector for the actor `integration`.
 
 ## D106 The Caddyfile reloads without a restart (PROPOSED / VORGESCHLAGEN, 2026-11-24, for the initiator to decide)
 

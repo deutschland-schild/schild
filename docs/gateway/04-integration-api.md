@@ -81,8 +81,12 @@ Die ID einer Website zeigt dir das Dashboard, oder später `listWebsites`. Verwa
 | Recht | Erlaubt |
 | --- | --- |
 | `traffic:read` | Bericht, Listen, die letzten 30 Minuten |
-| `events:read` | Ereignisse der Website |
+| `events:read` | Ereignisse der Website und Ausnahme-Vorschläge (`GET /events/{event}/exception`) |
 | `exceptions:write` | Regel-Ausnahmen lesen, setzen, entfernen; Änderungen der Website lesen |
+| `allowlist:write` | Eigene IPs der Website lesen, hinzufügen und entfernen (`no_block`, max. 50) |
+| `blocks:write` | Manuelle IP-/CIDR-Sperren nur für diese Website lesen, setzen und entfernen (max. 50) |
+| `blocks:release` | Automatische Sperren zu einem Vorfall dieser Website freigeben |
+| `access:write` | Zugriffsschutz und Wartungsmodus dieser Website lesen und ändern (ohne Passwörter auszulesen) |
 | `addresses:full` | eine Sitzung darf volle IP-Adressen anfordern |
 
 Jedes Recht nennst du einzeln. Keins schließt ein anderes ein.
@@ -188,6 +192,37 @@ curl -s $API/changes -H "Authorization: Bearer $S"               # was an der We
 Die Liste zeigt auch die Ausnahmen, die du als Betreiber gesetzt hast. Entfernen kann eine Sitzung nur, was über die API gesetzt wurde.
 
 Eine Website hält über die API höchstens 50 Ausnahmen und nimmt 60 Änderungen pro Stunde an. Darüber antwortet das Gateway mit `429` und dem Code `write_budget`.
+
+## 5a. Eigene IPs, Sperren und Zugriffsschutz
+
+Mit den passenden Rechten verwaltet dein Portal auch die übrigen Schutzfunktionen pro Website, ohne andere Websites auf demselben Gateway zu beeinflussen:
+
+```bash
+# Eigene IP der Website (allowlist:write, immer no_block, IPv4 <= /24, IPv6 <= /48)
+curl -s $API/allowlist -H "Authorization: Bearer $S" -H "Content-Type: application/json" \
+  -d '{"ip":"203.0.113.10","label":"Büro Kundin"}'
+curl -s $API/allowlist -H "Authorization: Bearer $S"
+curl -s -X DELETE $API/allowlist/wa_0123456789ab -H "Authorization: Bearer $S"
+
+# Manuelle Sperre nur für diese Website (blocks:write, nie in der Host-Firewall)
+curl -s $API/blocks -H "Authorization: Bearer $S" -H "Content-Type: application/json" \
+  -d '{"ip":"198.51.100.7","duration_s":3600,"reason":"Scraper auf Checkout"}'
+curl -s $API/blocks -H "Authorization: Bearer $S"
+curl -s -X DELETE $API/blocks/wb_0123456789ab -H "Authorization: Bearer $S"
+
+# Automatische Sperre eines Vorfalls dieser Website freigeben (blocks:release)
+curl -s $API/blocks/K7QM-2D4X/release -H "Authorization: Bearer $S" -H "Content-Type: application/json" \
+  -d '{"reason":"Zahlungs-Webhook"}'
+
+# Zugriffsschutz und Wartungsmodus der Website (access:write)
+curl -s $API/access -H "Authorization: Bearer $S"
+curl -s -X PUT $API/access -H "Authorization: Bearer $S" -H "Content-Type: application/json" \
+  -d '{"scope":"site","password":"geheim-mindestens-8","own_networks":true,"message":"Staging"}'
+curl -s -X PUT $API/maintenance -H "Authorization: Bearer $S" -H "Content-Type: application/json" \
+  -d '{"enabled":true,"message":"Kurze Wartung"}'
+```
+
+Eigene IPs der Website haben immer Vorrang vor manuellen Sperren derselben Website. Über die Agent-API (`portal:write`) kann dein Betriebs-Backend außerdem Rechte pro Website (`PUT/DELETE /agent/v0/portal-keys/{key}/websites/{website}`) und `data_from` (`PUT /agent/v0/portal-keys/data-from/{website}`) ohne Shell-Zugang pflegen.
 
 ## 6. Sitzung beenden
 

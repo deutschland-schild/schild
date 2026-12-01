@@ -64,7 +64,7 @@ func TestSessionToken(t *testing.T) {
 	// Claims a gateway would never sign are refused even with a valid MAC.
 	for name, f := range map[string]func(c *Claims){
 		"a lifetime above the ceiling": func(c *Claims) { c.Expires = c.Issued + MaxTTL + 1 },
-		"an unknown capability":        func(c *Claims) { c.Capabilities = []string{"blocks:write"} },
+		"an unknown capability":        func(c *Claims) { c.Capabilities = []string{"unknown:cap"} },
 		"unsorted capabilities":        func(c *Claims) { c.Capabilities = []string{CapTrafficRead, CapEventsRead} },
 		"no website":                   func(c *Claims) { c.Website = "" },
 		"a key id of another shape":    func(c *Claims) { c.Key = tokenID },

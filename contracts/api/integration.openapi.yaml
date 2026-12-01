@@ -279,6 +279,26 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Event" }
         default: { $ref: "#/components/responses/Problem" }
+  /events/{event}/exception:
+    get:
+      operationId: suggestException
+      summary: Suggest rule exceptions for one event
+      description: |
+        Needs `events:read`. Inspects the matched rules of this event and returns CRS exception
+        suggestions when the event has CRS matches, or a reason (`not_crs`, `local_rule`, `no_named_field`)
+        why no narrow exception can be suggested. An id of another website answers 404.
+      parameters:
+        - name: event
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: Exception suggestion or reason.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExceptionSuggestion" }
+        default: { $ref: "#/components/responses/Problem" }
   /exceptions:
     get:
       operationId: listExceptions
@@ -335,14 +355,196 @@ paths:
       responses:
         "204": { description: Removed; the rules look at the value again. }
         default: { $ref: "#/components/responses/Problem" }
+  /allowlist:
+    get:
+      operationId: listAllowlist
+      summary: Own IPs of the website
+      description: |
+        Needs `allowlist:write`. Lists own IPs scoped to this website. Entries of the website always
+        have level `no_block` (the WAF still evaluates) and never affect another website.
+      responses:
+        "200":
+          description: Own IPs of the website.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AllowlistList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createAllowlistEntry
+      summary: Add an own IP, CIDR or hostname for the website
+      description: |
+        Needs `allowlist:write`. Sets an own IP entry scoped to this website only, with level `no_block`
+        (never `bypass_waf`). Networks must be IPv4 `/24` or smaller, or IPv6 `/48` or smaller.
+        At most 50 entries per website. Counts against the write budget.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AllowlistRequest" }
+      responses:
+        "201":
+          description: Added and in force at once.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AllowlistEntry" }
+        default: { $ref: "#/components/responses/Problem" }
+  /allowlist/{id}:
+    delete:
+      operationId: removeAllowlistEntry
+      summary: Remove an own IP entry set through this API
+      description: |
+        Needs `allowlist:write`. Removes an own IP entry of this website set through this API.
+        An entry of another website answers 404; an entry of the operator answers 409 `not_own`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "204": { description: Removed and out of force at once. }
+        default: { $ref: "#/components/responses/Problem" }
+  /blocks:
+    get:
+      operationId: listBlocks
+      summary: Active blocks affecting the website
+      description: |
+        Needs `blocks:write` or `blocks:release`. Lists active manual blocks scoped to this website
+        and active automatic blocks triggered on this website. Client addresses follow the session's
+        address mode (`network` or `full`).
+      responses:
+        "200":
+          description: Active blocks of the website.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BlockList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createBlock
+      summary: Block an IP or CIDR on this website
+      description: |
+        Needs `blocks:write`. Sets a manual block scoped to this website only (never reaches the host
+        firewall and never affects another website). Networks must be IPv4 `/24` or smaller, or
+        IPv6 `/48` or smaller. An own IP of the website still takes precedence. At most 50 manual blocks
+        per website. Counts against the write budget.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BlockRequest" }
+      responses:
+        "201":
+          description: Blocked on this website at once.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BlockEntry" }
+        default: { $ref: "#/components/responses/Problem" }
+  /blocks/{id}:
+    delete:
+      operationId: removeBlock
+      summary: End a manual block set through this API
+      description: |
+        Needs `blocks:write`. Ends a manual block of this website set through this API.
+        A block of another website answers 404; an operator or automatic block answers 409 `not_own`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "204": { description: Block ended at once. }
+        default: { $ref: "#/components/responses/Problem" }
+  /blocks/{incident}/release:
+    post:
+      operationId: releaseBlock
+      summary: Release an automatic block of this website
+      description: |
+        Needs `blocks:release`. Ends an active automatic block whose incident belongs to this website.
+        An incident of another website answers 404.
+      parameters:
+        - name: incident
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/Incident" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RemoveRequest" }
+      responses:
+        "200":
+          description: Released.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReleaseResult" }
+        default: { $ref: "#/components/responses/Problem" }
+  /access:
+    get:
+      operationId: getAccess
+      summary: Access protection and maintenance mode of the website
+      description: |
+        Needs `access:write`. Returns the current access protection and maintenance mode of the website.
+        The password or its hash is never returned; `password` only says whether one is set.
+      responses:
+        "200":
+          description: Access protection and maintenance state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessState" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setAccess
+      summary: Set or update access protection of the website
+      description: |
+        Needs `access:write`. Sets or updates access protection (password, allowed networks, paths) for
+        this website. In force at once. Counts against the write budget.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccessRequest" }
+      responses:
+        "200":
+          description: Access protection updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessState" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: removeAccess
+      summary: Remove access protection of the website
+      description: |
+        Needs `access:write`. Removes the access protection of this website. Maintenance mode is unchanged.
+      responses:
+        "204": { description: Access protection removed. }
+        default: { $ref: "#/components/responses/Problem" }
+  /maintenance:
+    put:
+      operationId: setMaintenance
+      summary: Switch maintenance mode of the website on or off
+      description: |
+        Needs `access:write`. Switches maintenance mode on or off for this website, keeping access
+        protection unchanged. Own networks of the operator or this website still pass.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MaintenanceRequest" }
+      responses:
+        "200":
+          description: Maintenance state updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MaintenanceState" }
+        default: { $ref: "#/components/responses/Problem" }
   /changes:
     get:
       operationId: listChanges
       summary: Changes of the website's protection, newest first
       description: |
-        Needs `exceptions:write`. What was changed for this website through this API or by the operator,
-        from the audit log of the gateway. A change of the operator says `actor.kind: operator` and no
-        more; a change through this API names `actor.on_behalf_of`, the actor of its session.
+        Needs `exceptions:write`, `allowlist:write`, `blocks:write`, `blocks:release`, or `access:write`.
+        What was changed for this website through this API or by the operator, from the audit log of the
+        gateway. A change of the operator says `actor.kind: operator` and no more; a change through this
+        API names `actor.on_behalf_of`, the actor of its session.
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
@@ -418,7 +620,7 @@ components:
         code:
           type: string
           pattern: "^[a-z][a-z0-9_]{0,63}$"
-          description: "invalid, unauthenticated, forbidden, capability_required, not_found, rate_limited, write_budget, internal, monitoring_off, filter_unavailable, not_supported, unknown_rule, exception_cap, exception_refused, website_without_hosts, not_own."
+          description: "invalid, unauthenticated, forbidden, capability_required, not_found, rate_limited, write_budget, internal, monitoring_off, filter_unavailable, not_supported, unknown_rule, exception_cap, exception_refused, allowlist_cap, block_cap, website_without_hosts, not_own."
     Timestamp:
       description: "UTC, RFC 3339, e.g. 2026-11-30T12:00:00Z."
       type: string
@@ -430,7 +632,7 @@ components:
       maxLength: 253
     Capability:
       type: string
-      enum: ["traffic:read", "events:read", "exceptions:write", "addresses:full"]
+      enum: ["traffic:read", "events:read", "exceptions:write", "addresses:full", "allowlist:write", "blocks:release", "blocks:write", "access:write"]
     Actor:
       description: "The portal's own id of the person it acts for. Opaque: no name, no mail address. It is kept in the audit log."
       type: string
@@ -783,3 +985,136 @@ components:
       properties:
         items: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/Change" } }
         next_cursor: { type: [string, "null"], maxLength: 128 }
+    ExceptionSuggestion:
+      type: object
+      additionalProperties: false
+      required: [event_id, path, rules, eligible]
+      properties:
+        event_id: { type: string, maxLength: 64 }
+        path: { $ref: "#/components/schemas/UntrustedPath" }
+        rules: { type: array, maxItems: 16, items: { type: string, maxLength: 9 } }
+        targets: { type: array, maxItems: 16, items: { type: string, maxLength: 200 } }
+        eligible: { type: boolean, description: "True when CRS rules matched and a rule exception can be created." }
+        reason: { type: string, enum: ["", "not_crs", "local_rule", "no_named_field"], description: "Why no narrow suggestion could be derived automatically." }
+    AllowlistRequest:
+      type: object
+      additionalProperties: false
+      required: [label]
+      properties:
+        ip: { type: string, maxLength: 64, description: "Single IPv4 or IPv6 address. Exactly one of ip, cidr or host." }
+        cidr: { type: string, maxLength: 64, description: "IPv4 /24 or smaller, or IPv6 /48 or smaller." }
+        host: { type: string, maxLength: 253, description: "DynDNS hostname resolved periodically." }
+        label: { type: string, minLength: 1, maxLength: 100, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+        expires: { type: string, maxLength: 64, description: "RFC 3339 timestamp or 'never' (default)." }
+    AllowlistEntry:
+      type: object
+      additionalProperties: false
+      required: [id, label, level, expires, set_by, removable, created]
+      properties:
+        id: { type: string, maxLength: 64 }
+        ip: { type: string, maxLength: 64 }
+        cidr: { type: string, maxLength: 64 }
+        host: { $ref: "#/components/schemas/UntrustedHost" }
+        label: { type: string, maxLength: 100, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+        level: { type: string, enum: [no_block] }
+        expires: { type: string, maxLength: 64 }
+        set_by: { type: string, enum: [portal, operator] }
+        removable: { type: boolean }
+        created: { $ref: "#/components/schemas/Timestamp" }
+    AllowlistList:
+      type: object
+      additionalProperties: false
+      required: [items, max]
+      properties:
+        items: { type: array, maxItems: 256, items: { $ref: "#/components/schemas/AllowlistEntry" } }
+        max: { type: integer, minimum: 1 }
+    BlockRequest:
+      type: object
+      additionalProperties: false
+      required: [duration_s, reason]
+      properties:
+        ip: { type: string, maxLength: 64, description: "Single IPv4 or IPv6 address. Exactly one of ip or cidr." }
+        cidr: { type: string, maxLength: 64, description: "IPv4 /24 or smaller, or IPv6 /48 or smaller." }
+        duration_s: { type: integer, minimum: 60, maximum: 2592000, description: "Block duration in seconds (60 s to 30 d)." }
+        reason: { $ref: "#/components/schemas/Reason" }
+    BlockEntry:
+      type: object
+      additionalProperties: false
+      required: [id, client, kind, since, until, reason, set_by, removable, releasable]
+      properties:
+        id: { type: string, maxLength: 64 }
+        incident: { type: string, maxLength: 32 }
+        client: { $ref: "#/components/schemas/Client" }
+        cidr: { type: string, maxLength: 64, description: "Set for CIDR blocks when the session has addresses:full or for network prefixes." }
+        kind: { type: string, enum: [manual, automatic] }
+        since: { $ref: "#/components/schemas/Timestamp" }
+        until: { $ref: "#/components/schemas/Timestamp" }
+        reason: { type: string, maxLength: 300, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+        set_by: { type: string, enum: [portal, operator, automatic] }
+        removable: { type: boolean, description: "removeBlock takes it." }
+        releasable: { type: boolean, description: "releaseBlock takes its incident." }
+    BlockList:
+      type: object
+      additionalProperties: false
+      required: [items, max]
+      properties:
+        items: { type: array, maxItems: 256, items: { $ref: "#/components/schemas/BlockEntry" } }
+        max: { type: integer, minimum: 1 }
+    ReleaseResult:
+      type: object
+      additionalProperties: false
+      required: [incident, released]
+      properties:
+        incident: { $ref: "#/components/schemas/Incident" }
+        released: { type: boolean }
+    AccessProtection:
+      type: object
+      additionalProperties: false
+      required: [scope, paths, except, password, addresses, own_networks, message]
+      properties:
+        scope: { type: string, enum: [site, paths] }
+        paths: { type: array, maxItems: 32, items: { $ref: "#/components/schemas/UntrustedPath" } }
+        except: { type: array, maxItems: 32, items: { $ref: "#/components/schemas/UntrustedPath" } }
+        password: { type: boolean, description: "Whether a shared password is set. The password itself is never returned." }
+        addresses: { type: array, maxItems: 64, items: { type: string, maxLength: 64 } }
+        own_networks: { type: boolean }
+        message: { type: string, maxLength: 300, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+    MaintenanceState:
+      type: object
+      additionalProperties: false
+      required: [enabled, message]
+      properties:
+        enabled: { type: boolean }
+        message: { type: string, maxLength: 300, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+    AccessState:
+      type: object
+      additionalProperties: false
+      required: [protection, maintenance]
+      properties:
+        protection:
+          oneOf:
+            - { $ref: "#/components/schemas/AccessProtection" }
+            - { type: "null" }
+        maintenance: { $ref: "#/components/schemas/MaintenanceState" }
+    AccessRequest:
+      type: object
+      additionalProperties: false
+      required: [scope]
+      properties:
+        scope: { type: string, enum: [site, paths] }
+        paths: { type: array, maxItems: 32, items: { type: string, maxLength: 256 } }
+        except: { type: array, maxItems: 32, items: { type: string, maxLength: 256 } }
+        password: { type: string, minLength: 8, maxLength: 128, description: "Optional new shared password (8 to 128 characters)." }
+        remove_password: { type: boolean, description: "Remove an existing shared password." }
+        addresses: { type: array, maxItems: 64, items: { type: string, maxLength: 64 } }
+        own_networks: { type: boolean }
+        message: { type: string, maxLength: 300, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+        reason: { $ref: "#/components/schemas/Reason" }
+    MaintenanceRequest:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        message: { type: string, maxLength: 300, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
+        reason: { $ref: "#/components/schemas/Reason" }

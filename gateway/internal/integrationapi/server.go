@@ -57,6 +57,12 @@ type Server struct {
 	Website func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
 	// Exceptions: the rule exceptions (nil: their operations answer 404).
 	Exceptions *ExceptionDeps
+	// Allowlist: website-scoped own IPs (nil: their operations answer 404).
+	Allowlist *AllowlistDeps
+	// Blocks: website-scoped manual blocks and incident releases (nil: 404).
+	Blocks *BlockDeps
+	// Access: per-website access protection and maintenance mode (nil: 404).
+	Access *AccessDeps
 	// Audit is the audit log; nil in tests of a part.
 	Audit *auditlog.Log
 	Log   *slog.Logger
@@ -85,7 +91,9 @@ type operation struct {
 	by string
 	// capability the session needs; "" for none.
 	capability string
-	write      bool
+	// anyOf: the session needs at least one of these capabilities.
+	anyOf []string
+	write bool
 }
 
 type ctxKey struct{}
@@ -132,12 +140,24 @@ const (
 	OpGetReport       = "getReport"
 	OpGetBreakdown    = "getBreakdown"
 	OpGetRealtime     = "getRealtime"
-	OpListEvents      = "listEvents"
-	OpGetEvent        = "getEvent"
-	OpListExceptions  = "listExceptions"
-	OpCreateException = "createException"
-	OpRemoveException = "removeException"
-	OpListChanges     = "listChanges"
+	OpListEvents           = "listEvents"
+	OpGetEvent             = "getEvent"
+	OpSuggestException     = "suggestException"
+	OpListExceptions       = "listExceptions"
+	OpCreateException      = "createException"
+	OpRemoveException      = "removeException"
+	OpListAllowlist        = "listAllowlist"
+	OpCreateAllowlistEntry = "createAllowlistEntry"
+	OpRemoveAllowlistEntry = "removeAllowlistEntry"
+	OpListBlocks           = "listBlocks"
+	OpCreateBlock          = "createBlock"
+	OpRemoveBlock          = "removeBlock"
+	OpReleaseBlock         = "releaseBlock"
+	OpGetAccess            = "getAccess"
+	OpSetAccess            = "setAccess"
+	OpRemoveAccess         = "removeAccess"
+	OpSetMaintenance       = "setMaintenance"
+	OpListChanges          = "listChanges"
 )
 
 func (s *Server) init() {
@@ -168,10 +188,22 @@ func (s *Server) init() {
 		h("GET "+prefix+"/realtime", operation{id: OpGetRealtime, by: bySession, capability: contract.CapTrafficRead}, s.getRealtime)
 		h("GET "+prefix+"/events", operation{id: OpListEvents, by: bySession, capability: contract.CapEventsRead}, s.listEvents)
 		h("GET "+prefix+"/events/{event}", operation{id: OpGetEvent, by: bySession, capability: contract.CapEventsRead}, s.getEvent)
+		h("GET "+prefix+"/events/{event}/exception", operation{id: OpSuggestException, by: bySession, capability: contract.CapEventsRead}, s.suggestException)
 		h("GET "+prefix+"/exceptions", operation{id: OpListExceptions, by: bySession, capability: contract.CapExceptionsWrite}, s.listExceptions)
 		h("POST "+prefix+"/exceptions", operation{id: OpCreateException, by: bySession, capability: contract.CapExceptionsWrite, write: true}, s.createException)
 		h("POST "+prefix+"/exceptions/{id}/remove", operation{id: OpRemoveException, by: bySession, capability: contract.CapExceptionsWrite, write: true}, s.removeException)
-		h("GET "+prefix+"/changes", operation{id: OpListChanges, by: bySession, capability: contract.CapExceptionsWrite}, s.listChanges)
+		h("GET "+prefix+"/allowlist", operation{id: OpListAllowlist, by: bySession, capability: contract.CapAllowlistWrite}, s.listAllowlist)
+		h("POST "+prefix+"/allowlist", operation{id: OpCreateAllowlistEntry, by: bySession, capability: contract.CapAllowlistWrite, write: true}, s.createAllowlistEntry)
+		h("DELETE "+prefix+"/allowlist/{id}", operation{id: OpRemoveAllowlistEntry, by: bySession, capability: contract.CapAllowlistWrite, write: true}, s.removeAllowlistEntry)
+		h("GET "+prefix+"/blocks", operation{id: OpListBlocks, by: bySession, anyOf: []string{contract.CapBlocksWrite, contract.CapBlocksRelease}}, s.listBlocks)
+		h("POST "+prefix+"/blocks", operation{id: OpCreateBlock, by: bySession, capability: contract.CapBlocksWrite, write: true}, s.createBlock)
+		h("DELETE "+prefix+"/blocks/{id}", operation{id: OpRemoveBlock, by: bySession, capability: contract.CapBlocksWrite, write: true}, s.removeBlock)
+		h("POST "+prefix+"/blocks/{incident}/release", operation{id: OpReleaseBlock, by: bySession, capability: contract.CapBlocksRelease, write: true}, s.releaseBlock)
+		h("GET "+prefix+"/access", operation{id: OpGetAccess, by: bySession, capability: contract.CapAccessWrite}, s.getAccess)
+		h("PUT "+prefix+"/access", operation{id: OpSetAccess, by: bySession, capability: contract.CapAccessWrite, write: true}, s.setAccess)
+		h("DELETE "+prefix+"/access", operation{id: OpRemoveAccess, by: bySession, capability: contract.CapAccessWrite, write: true}, s.removeAccess)
+		h("PUT "+prefix+"/maintenance", operation{id: OpSetMaintenance, by: bySession, capability: contract.CapAccessWrite, write: true}, s.setMaintenance)
+		h("GET "+prefix+"/changes", operation{id: OpListChanges, by: bySession, anyOf: []string{contract.CapExceptionsWrite, contract.CapAllowlistWrite, contract.CapBlocksWrite, contract.CapBlocksRelease, contract.CapAccessWrite}}, s.listChanges)
 		s.mux = mux
 	})
 }
@@ -248,7 +280,18 @@ func (s *Server) refused(r *http.Request, c *caller) {
 }
 
 // writeAction is the audit action of a write operation.
-var writeAction = map[string]string{OpCreateException: "rule_exception.set", OpRemoveException: "rule_exception.remove"}
+var writeAction = map[string]string{
+	OpCreateException:      "rule_exception.set",
+	OpRemoveException:      "rule_exception.remove",
+	OpCreateAllowlistEntry: "allowlist.add",
+	OpRemoveAllowlistEntry: "allowlist.remove",
+	OpCreateBlock:          "block.set",
+	OpRemoveBlock:          "block.lift",
+	OpReleaseBlock:         "block.lift",
+	OpSetAccess:            "access_lock.set",
+	OpRemoveAccess:         "access_lock.remove",
+	OpSetMaintenance:       "maintenance.set",
+}
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request, addr string) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -312,6 +355,20 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, addr string) {
 		s.refused(r, c)
 		Problem(w, http.StatusForbidden, contract.CodeCapability, "This session does not hold "+op.capability+". Open a session that names it; the portal key has to allow it for this website.")
 		return
+	}
+	if len(op.anyOf) > 0 {
+		has := false
+		for _, want := range op.anyOf {
+			if slices.Contains(c.session.Capabilities, want) {
+				has = true
+				break
+			}
+		}
+		if !has {
+			s.refused(r, c)
+			Problem(w, http.StatusForbidden, contract.CodeCapability, "This session needs one of "+strings.Join(op.anyOf, ", ")+".")
+			return
+		}
 	}
 	ctx := context.WithValue(r.Context(), ctxKey{}, c)
 	if c.session != nil {

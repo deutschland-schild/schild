@@ -111,12 +111,26 @@ func compile(e store.AllowEntry) (*Entry, error) {
 	return c, nil
 }
 
-// Match returns the strongest level that applies to addr ("" = none).
+// Match returns the strongest operator-level match that applies to addr ("" = none).
+// Website-scoped entries are not matched here; use MatchFor on request paths.
 func (l *List) Match(addr netip.Addr, now time.Time) (string, *Entry) {
+	level, entry, _ := l.MatchFor(addr, "", now)
+	return level, entry
+}
+
+// MatchFor returns the strongest level that applies to addr on website ("" = none)
+// and reports whether the match came from a website-scoped entry. Operator entries
+// (Website == "") always take precedence and may carry bypass_waf; website entries
+// match only when website matches and are capped at no_block.
+func (l *List) MatchFor(addr netip.Addr, website string, now time.Time) (string, *Entry, bool) {
 	addr = addr.Unmap()
-	level, match := "", (*Entry)(nil)
+	opLevel, opMatch := "", (*Entry)(nil)
+	var siteMatch *Entry
 	for _, e := range l.cur.Load().entries {
 		if e.Expired(now) {
+			continue
+		}
+		if e.Website != "" && (website == "" || e.Website != website) {
 			continue
 		}
 		hit := e.Prefix.IsValid() && e.Prefix.Contains(addr)
@@ -131,12 +145,22 @@ func (l *List) Match(addr netip.Addr, now time.Time) (string, *Entry) {
 		if !hit {
 			continue
 		}
-		if e.Level == BypassWAF {
-			return BypassWAF, e
+		if e.Website == "" {
+			if e.Level == BypassWAF {
+				return BypassWAF, e, false
+			}
+			opLevel, opMatch = NoBlock, e
+		} else if siteMatch == nil {
+			siteMatch = e
 		}
-		level, match = NoBlock, e
 	}
-	return level, match
+	if opLevel != "" {
+		return opLevel, opMatch, false
+	}
+	if siteMatch != nil {
+		return NoBlock, siteMatch, true
+	}
+	return "", nil, false
 }
 
 // Overlaps reports whether an entry that runs at now shares an address with

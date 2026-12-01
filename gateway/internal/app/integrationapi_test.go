@@ -300,7 +300,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 		"lifetime above the ceiling":   {"website": "a.example", "capabilities": []string{contract.CapTrafficRead}, "actor": "u-1", "ttl_s": 3601},
 		"lifetime below the floor":     {"website": "a.example", "capabilities": []string{contract.CapTrafficRead}, "actor": "u-1", "ttl_s": 10},
 		"no capability":                {"website": "a.example", "capabilities": []string{}, "actor": "u-1"},
-		"a capability nobody serves":   {"website": "a.example", "capabilities": []string{"blocks:write"}, "actor": "u-1"},
+		"a capability nobody serves":   {"website": "a.example", "capabilities": []string{"unknown:cap"}, "actor": "u-1"},
 		"an actor with a mail address": {"website": "a.example", "capabilities": []string{contract.CapTrafficRead}, "actor": "anna@a.example"},
 		"an unknown field":             {"website": "a.example", "capabilities": []string{contract.CapTrafficRead}, "actor": "u-1", "admin": true},
 	} {
@@ -414,6 +414,108 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if code, b := p.do("GET", "/exceptions", sb, nil); code != 200 || strings.Contains(b, "a.example") || strings.Contains(b, "/admin") {
 		t.Errorf("exceptions of B at the end: %d %s", code, b)
 	}
+
+	// Hoster controls: exception suggestion, website own IPs, website manual
+	// blocks, block release, access protection and maintenance mode.
+	keyHosterA, _ := addPortalKey(t, h, "hoster-a", []string{"a.example"},
+		contract.CapEventsRead, contract.CapAllowlistWrite, contract.CapBlocksWrite, contract.CapBlocksRelease, contract.CapAccessWrite)
+	keyHosterB, _ := addPortalKey(t, h, "hoster-b", []string{"b.example"},
+		contract.CapEventsRead, contract.CapAllowlistWrite, contract.CapBlocksWrite, contract.CapBlocksRelease, contract.CapAccessWrite)
+	shA := p.session(keyHosterA, "a.example", "u-hoster-a",
+		contract.CapEventsRead, contract.CapAllowlistWrite, contract.CapBlocksWrite, contract.CapBlocksRelease, contract.CapAccessWrite)
+	shB := p.session(keyHosterB, "b.example", "u-hoster-b",
+		contract.CapEventsRead, contract.CapAllowlistWrite, contract.CapBlocksWrite, contract.CapBlocksRelease, contract.CapAccessWrite)
+
+	// 1. suggestException: own event works, foreign event returns 404.
+	if b := p.ok(integrationapi.OpSuggestException, 200, "GET", "/events/"+ea[0].ID+"/exception", shA, nil); !strings.Contains(b, `"eligible":true`) {
+		t.Errorf("suggestException of A: %s", b)
+	}
+	c1, b1 = p.do("GET", "/events/"+eb[0].ID+"/exception", shA, nil)
+	c2, b2 = p.do("GET", "/events/11111111-2222-4333-8444-555555555555/exception", shA, nil)
+	same("suggestException", c1, b1, c2, b2, 404)
+
+	// 2. Website-scoped manual block: blocks 127.0.0.1 on A only, B stays 200.
+	var blkA integrationapi.BlockEntry
+	_ = json.Unmarshal([]byte(p.ok(integrationapi.OpCreateBlock, 201, "POST", "/blocks", shA, map[string]any{
+		"ip": "127.0.0.1", "duration_s": 300, "reason": "scanner on a",
+	})), &blkA)
+	if blkA.ID == "" || !blkA.Removable {
+		t.Fatalf("createBlock: %+v", blkA)
+	}
+	if b := p.ok(integrationapi.OpListBlocks, 200, "GET", "/blocks", shA, nil); !strings.Contains(b, blkA.ID) {
+		t.Errorf("listBlocks A missing %s: %s", blkA.ID, b)
+	}
+	if b := p.ok(integrationapi.OpListBlocks, 200, "GET", "/blocks", shB, nil); strings.Contains(b, blkA.ID) {
+		t.Errorf("listBlocks B leaks A's block: %s", b)
+	}
+	if code := visit("a.example", "/only-a"); code != 403 {
+		t.Errorf("website A after website manual block: got %d, want 403", code)
+	}
+	if code := visit("b.example", "/only-b"); code != 200 {
+		t.Errorf("website B affected by A's manual block: got %d, want 200", code)
+	}
+	// B cannot remove A's manual block.
+	if code, _ := p.do("DELETE", "/blocks/"+blkA.ID, shB, nil); code != 404 {
+		t.Errorf("B removeBlock A: %d, want 404", code)
+	}
+
+	// 3. Website-scoped own IP: beats A's manual block (own IP > website block),
+	// and never leaks to B.
+	var allowA integrationapi.AllowlistEntry
+	_ = json.Unmarshal([]byte(p.ok(integrationapi.OpCreateAllowlistEntry, 201, "POST", "/allowlist", shA, map[string]any{
+		"ip": "127.0.0.1", "label": "office a",
+	})), &allowA)
+	if allowA.ID == "" || allowA.Level != "no_block" || !allowA.Removable {
+		t.Fatalf("createAllowlistEntry: %+v", allowA)
+	}
+	if b := p.ok(integrationapi.OpListAllowlist, 200, "GET", "/allowlist", shA, nil); !strings.Contains(b, allowA.ID) {
+		t.Errorf("listAllowlist A missing %s: %s", allowA.ID, b)
+	}
+	if b := p.ok(integrationapi.OpListAllowlist, 200, "GET", "/allowlist", shB, nil); strings.Contains(b, allowA.ID) {
+		t.Errorf("listAllowlist B leaks A's allowlist: %s", b)
+	}
+	if code := visit("a.example", "/only-a"); code != 200 {
+		t.Errorf("website A with own IP over manual block: got %d, want 200", code)
+	}
+	// B cannot remove A's allowlist entry.
+	if code, _ := p.do("DELETE", "/allowlist/"+allowA.ID, shB, nil); code != 404 {
+		t.Errorf("B removeAllowlistEntry A: %d, want 404", code)
+	}
+	p.ok(integrationapi.OpRemoveAllowlistEntry, 204, "DELETE", "/allowlist/"+allowA.ID, shA, nil)
+	p.ok(integrationapi.OpRemoveBlock, 204, "DELETE", "/blocks/"+blkA.ID, shA, nil)
+	if code := visit("a.example", "/only-a"); code != 200 {
+		t.Errorf("website A after removing manual block: got %d, want 200", code)
+	}
+
+	// 4. releaseBlock: unknown/foreign incident returns 404.
+	if code, b := p.do("POST", "/blocks/K7QM-2D4X/release", shA, map[string]any{"reason": "false positive"}); code != 404 {
+		t.Errorf("releaseBlock unknown incident: %d %s, want 404", code, b)
+	}
+	p.called[integrationapi.OpReleaseBlock] = true
+
+	// 5. Access protection & maintenance mode: affects A only, never B, never
+	// returns password.
+	p.ok(integrationapi.OpGetAccess, 200, "GET", "/access", shA, nil)
+	accBody := p.ok(integrationapi.OpSetAccess, 200, "PUT", "/access", shA, map[string]any{
+		"scope": "site", "password": "super-secret-password-123", "own_networks": true, "message": "Staging A", "reason": "lock staging",
+	})
+	if !strings.Contains(accBody, `"password":true`) || strings.Contains(accBody, "super-secret-password-123") {
+		t.Errorf("setAccess leaked password or wrong state: %s", accBody)
+	}
+	if b := p.ok(integrationapi.OpGetAccess, 200, "GET", "/access", shB, nil); !strings.Contains(b, `"protection":null`) {
+		t.Errorf("getAccess B affected by A: %s", b)
+	}
+	p.ok(integrationapi.OpSetMaintenance, 200, "PUT", "/maintenance", shA, map[string]any{
+		"enabled": true, "message": "Wartung A", "reason": "deploy",
+	})
+	if code := visit("a.example", "/only-a"); code != 503 {
+		t.Errorf("website A in maintenance: got %d, want 503", code)
+	}
+	if code := visit("b.example", "/only-b"); code != 200 {
+		t.Errorf("website B affected by A's maintenance: got %d, want 200", code)
+	}
+	p.ok(integrationapi.OpSetMaintenance, 200, "PUT", "/maintenance", shA, map[string]any{"enabled": false, "reason": "done"})
+	p.ok(integrationapi.OpRemoveAccess, 204, "DELETE", "/access", shA, nil)
 
 	// The test called every operation the server serves, and the server
 	// serves the operations of the OpenAPI document, no more and no less.

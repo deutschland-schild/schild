@@ -28,6 +28,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/portalkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
@@ -72,6 +73,8 @@ type Server struct {
 	Rules *RuleDeps
 	// Crawlers: crawler control (D57); nil: it answers 404.
 	Crawlers *CrawlerDeps
+	// PortalKeys: portal key rights and data_from (MVP-35, scope portal:write).
+	PortalKeys *portalkeys.Store
 	// Audit is the audit log (MVP-36); nil in tests of a part: a change
 	// happens without an entry.
 	Audit *auditlog.Log
@@ -191,6 +194,10 @@ func (s *Server) init() {
 		h("POST "+prefix+"/rules/test", contractapi.OpTestRequest, s.testRequest)
 		h("GET "+prefix+"/crawlers", "getAgentCrawlers", s.getCrawlers)
 		h("POST "+prefix+"/crawlers", contractapi.OpSetCrawlers, s.setCrawlers)
+		h("GET "+prefix+"/portal-keys", "listAgentPortalKeys", s.listPortalKeys)
+		h("PUT "+prefix+"/portal-keys/{key}/websites/{website}", contractapi.OpSetPortalKeyWebsite, s.setPortalKeyWebsite)
+		h("DELETE "+prefix+"/portal-keys/{key}/websites/{website}", contractapi.OpResetPortalKeyWebsite, s.resetPortalKeyWebsite)
+		h("PUT "+prefix+"/portal-keys/data-from/{website}", contractapi.OpSetWebsiteDataFrom, s.setWebsiteDataFrom)
 		h("POST "+prefix+"/firewall/sync", contractapi.OpSyncFirewall, s.syncFirewall)
 		h("GET "+prefix+"/audit", OpListAudit, s.listAudit)
 		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -354,6 +361,13 @@ func isWriteCall(r *http.Request) bool {
 		}
 	}
 	switch r.Method {
+	case http.MethodPut:
+		// /portal-keys/{key}/websites/{website}, /portal-keys/data-from/{website}
+		return (len(parts) == 4 && parts[0] == "portal-keys" && parts[2] == "websites") ||
+			(len(parts) == 3 && parts[0] == "portal-keys" && parts[1] == "data-from")
+	case http.MethodDelete:
+		// /portal-keys/{key}/websites/{website}
+		return len(parts) == 4 && parts[0] == "portal-keys" && parts[2] == "websites"
 	case http.MethodPatch:
 		// /rule-repositories/{repository}, /rules/{repository}/{rule}
 		return len(parts) == 2 && parts[0] == "rule-repositories" || len(parts) == 3 && parts[0] == "rules"
