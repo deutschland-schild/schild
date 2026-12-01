@@ -1,0 +1,7 @@
+{
+  "type": "https://schild.invalid/problems/filter_unavailable",
+  "title": "Conflict",
+  "status": 409,
+  "code": "filter_unavailable",
+  "detail": "This filter is answered from the single requests of the last 48 hours only. Choose a shorter range or drop a filter."
+}

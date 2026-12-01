@@ -11,5 +11,6 @@ package apispec
 var Docs = map[string]string{
 	"client-dashboard.openapi.yaml": "client",
 	"lab-dashboard.openapi.yaml":    "lab",
-	"gateway-agent.openapi.yaml":    "agent", // v0.4 (MVP-21, D33)
+	"gateway-agent.openapi.yaml":    "agent",       // v0.4 (MVP-21, D33)
+	"integration.openapi.yaml":      "integration", // MVP-35 (D107)
 }

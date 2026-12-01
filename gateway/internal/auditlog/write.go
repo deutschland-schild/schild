@@ -39,6 +39,9 @@ type Actor struct {
 	ID, Label string
 	// Account of the host, as a command saw it.
 	Account string
+	// OnBehalfOf is who a portal says it acts for (integration), with ID
+	// and Label of its portal key and Session of its session.
+	OnBehalfOf string
 }
 
 // Dashboard is the actor of a dashboard session.
@@ -48,6 +51,12 @@ func Dashboard(user, session string) Actor {
 
 // Agent is the actor of an agent token.
 func Agent(id, label string) Actor { return Actor{Kind: WayAgent, ID: id, Label: label} }
+
+// Integration is the actor of a session of the integration API: the portal
+// key, the short id of the session and who the portal says it acts for.
+func Integration(id, label, session, onBehalfOf string) Actor {
+	return Actor{Kind: WayIntegration, ID: id, Label: label, Session: session, OnBehalfOf: onBehalfOf}
+}
 
 // CLI is the actor of a command on the host.
 func CLI(account string) Actor { return Actor{Kind: WayCLI, Account: account} }
@@ -72,6 +81,11 @@ func (a Actor) object() map[string]any {
 	case WayAgent:
 		put("id", a.ID, 64)
 		put("label", a.Label, 64)
+	case WayIntegration:
+		put("id", a.ID, 64)
+		put("label", a.Label, 64)
+		put("session", a.Session, 8)
+		put("on_behalf_of", a.OnBehalfOf, 128)
 	case WayCLI:
 		put("account", a.Account, 128)
 	}

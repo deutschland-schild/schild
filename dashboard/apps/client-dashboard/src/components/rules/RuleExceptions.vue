@@ -33,7 +33,9 @@ const countText = (n: number) => n === 1 ? '1 Regel ausgenommen' : `${formatNumb
 const OPEN_RULES = 16
 /** Who set the parts: one text when all agree. */
 const setByAll = (g: ExceptionGroup) => [...new Set(g.parts.map(setBy))]
-const setBy = (x: RuleException) => x.set_by === 'dashboard' ? 'im Dashboard gesetzt' : x.token_label ? `gesetzt von Agent „${x.token_label}“` : 'von einem Agenten gesetzt'
+const setBy = (x: RuleException) => x.set_by === 'dashboard' ? 'im Dashboard gesetzt'
+  : x.set_by === 'integration' ? (x.token_label ? `gesetzt über Portal „${x.token_label}“` : 'über ein Portal gesetzt')
+    : x.token_label ? `gesetzt von Agent „${x.token_label}“` : 'von einem Agenten gesetzt'
 
 /**
  * Who changed an exception last (MVP-36): one call for the newest audit entries of all exceptions, newest

@@ -118,6 +118,7 @@ type Gate struct {
 	Leaving    func() bool
 	Engine     *waf.Engine
 	Rules      RuleEffects // the rule repositories (D73); nil: every repository blocks, a crowdsec match only logs
+	SiteBlocks *behaviour.WebsiteBlockList
 	Allow      *allowlist.List
 	Geo        *geo.DB
 	Events     *eventlog.Log
@@ -432,7 +433,7 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		ri.geo = geo.Unknown
 	}
 	if g.Allow != nil {
-		ri.allow, _ = g.Allow.Match(ri.client.IP, ri.start)
+		ri.allow, _, _ = g.Allow.MatchFor(ri.client.IP, g.reqSite(r, ri), ri.start)
 	}
 	// The access lock comes before everything that could pass a request on
 	// (D56): nothing of a locked website reaches the app without a way in.
@@ -446,6 +447,14 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 	// Crawlers that name themselves, before any work for them (D57).
 	if g.Crawlers != nil && g.crawlerStop(w, r, ri) {
 		return
+	}
+	// Manual block scoped to this website (MVP-34 §6-7, MVP-35). Own IPs of
+	// the operator or of this website (ri.allow != "") take precedence.
+	if g.SiteBlocks != nil && ri.allow == "" && ri.client.IP.IsValid() {
+		if blk, ok := g.SiteBlocks.Match(g.reqSite(r, ri), ri.client.IP, ri.start); ok {
+			g.siteBlockStop(w, r, ri, blk)
+			return
+		}
 	}
 	var bv behaviour.Verdict
 	if g.Behaviour != nil && ri.client.IP.IsValid() {

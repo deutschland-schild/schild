@@ -706,10 +706,11 @@
       "type": "array"
      },
      "set_by": {
-      "description": "dashboard: set in the dashboard, token_id and token_label are empty.",
+      "description": "dashboard: set in the dashboard, token_id and token_label are empty. integration: set through the integration API (MVP-35), token_id and token_label name the portal key.",
       "enum": [
        "agent",
-       "dashboard"
+       "dashboard",
+       "integration"
       ],
       "type": "string"
      },
@@ -4472,6 +4473,102 @@
     "pattern": "^/",
     "type": "string"
    },
+   "PortalKeyInfo": {
+    "additionalProperties": false,
+    "properties": {
+     "all_websites": {
+      "type": "boolean"
+     },
+     "capabilities": {
+      "items": {
+       "maxLength": 64,
+       "type": "string"
+      },
+      "maxItems": 16,
+      "type": "array"
+     },
+     "created_at": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "expires_at": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "id": {
+      "pattern": "^pk_[0-9a-f]{12}$",
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "per_website": {
+      "additionalProperties": {
+       "items": {
+        "maxLength": 64,
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "type": "object"
+     },
+     "revoked": {
+      "type": "boolean"
+     },
+     "websites": {
+      "items": {
+       "$ref": "#/components/schemas/WebsiteId"
+      },
+      "maxItems": 500,
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "all_websites",
+     "websites",
+     "capabilities",
+     "per_website",
+     "created_at",
+     "expires_at",
+     "revoked"
+    ],
+    "type": "object"
+   },
+   "PortalKeyList": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PortalKeyInfo"
+      },
+      "maxItems": 64,
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "type": "object"
+   },
+   "PortalKeyWebsiteRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "capabilities": {
+      "items": {
+       "maxLength": 64,
+       "type": "string"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "type": "array"
+     }
+    },
+    "required": [
+     "capabilities"
+    ],
+    "type": "object"
+   },
    "Problem": {
     "properties": {
      "code": {
@@ -6186,6 +6283,7 @@
        "blocks:write",
        "exceptions:write",
        "crawlers:write",
+       "portal:write",
        "firewall:sync"
       ],
       "type": "string"
@@ -6633,6 +6731,40 @@
     "minLength": 1,
     "pattern": "^[a-z0-9_][a-z0-9_.-]*$",
     "type": "string"
+   },
+   "WebsiteDataFromRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "from": {
+      "description": "'now', RFC 3339 timestamp, or '' to clear.",
+      "maxLength": 64,
+      "type": "string"
+     }
+    },
+    "required": [
+     "from"
+    ],
+    "type": "object"
+   },
+   "WebsiteDataFromResult": {
+    "additionalProperties": false,
+    "properties": {
+     "data_from": {
+      "maxLength": 64,
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "website": {
+      "$ref": "#/components/schemas/WebsiteId"
+     }
+    },
+    "required": [
+     "website",
+     "data_from"
+    ],
+    "type": "object"
    },
    "WebsiteDetail": {
     "additionalProperties": false,
@@ -7926,6 +8058,172 @@
     ]
    }
   },
+  "/portal-keys": {
+   "get": {
+    "description": "Lists portal keys with their id, label, websites, default capabilities, per-website overrides, expiry and revocation state. Never returns key material or hashes. Scope portal:write.",
+    "operationId": "listAgentPortalKeys",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PortalKeyList"
+        }
+       }
+      },
+      "description": "Portal keys."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "List portal keys without secrets or hashes",
+    "tags": [
+     "portal"
+    ]
+   }
+  },
+  "/portal-keys/data-from/{website}": {
+   "put": {
+    "description": "Sets a timestamp before which the integration API returns no data for this website (e.g. on domain handover). Pass 'now', an RFC 3339 timestamp, or '' to clear. Scope portal:write.",
+    "operationId": "setAgentWebsiteDataFrom",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "website",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/WebsiteId"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WebsiteDataFromRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WebsiteDataFromResult"
+        }
+       }
+      },
+      "description": "Updated data_from boundary."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Set or clear the data_from boundary of a website",
+    "tags": [
+     "portal"
+    ]
+   }
+  },
+  "/portal-keys/{key}/websites/{website}": {
+   "delete": {
+    "description": "Removes the per-website capability override so the website uses the key's default capabilities again. Scope portal:write.",
+    "operationId": "resetAgentPortalKeyWebsite",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "pattern": "^pk_[0-9a-f]{12}$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "website",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/WebsiteId"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PortalKeyInfo"
+        }
+       }
+      },
+      "description": "Updated portal key."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Reset a website of a portal key back to its default capabilities",
+    "tags": [
+     "portal"
+    ]
+   },
+   "put": {
+    "description": "Sets capabilities for one website of a portal key in place of the key's default capabilities. In force at once on every node. Scope portal:write.",
+    "operationId": "setAgentPortalKeyWebsite",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "pattern": "^pk_[0-9a-f]{12}$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "website",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/WebsiteId"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PortalKeyWebsiteRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PortalKeyInfo"
+        }
+       }
+      },
+      "description": "Updated portal key."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Set per-website capabilities on a portal key",
+    "tags": [
+     "portal"
+    ]
+   }
+  },
   "/requests": {
    "get": {
     "description": "Single requests in a window of at most 1 h, newest first, filtered by rule, outcome, status class, country, bot or `ip`. Exact values only, no path or text search. `scan_capped: true` means 10000 records were read: continue with next_cursor.\n\nErrors: 409 `requests_off` (monitoring.requests is off), 429 `rate_limited` (another query runs).",
@@ -8647,6 +8945,10 @@
   {
    "description": "Allow or block crawlers per website (writing needs scope crawlers:write).",
    "name": "crawlers"
+  },
+  {
+   "description": "Manage per-website capabilities and data_from of portal keys (scope portal:write).",
+   "name": "portal"
   },
   {
    "description": "For `schild firewall run` only (scope firewall:sync).",

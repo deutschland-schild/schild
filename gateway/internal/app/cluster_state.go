@@ -111,6 +111,8 @@ func (a *App) sharedThings() []sharedThing {
 		a.kvThing(accesslock.StoreKey, site, a.takeAccess),
 		a.firstOnce(a.kvThing(humancheck.StoreKey, site, a.takeHumanCheck)),
 		a.kvThing(ruleExceptionsKey, listCodec{id: "id"}, a.takeRuleExceptions),
+		a.kvThing(websiteAllowlistKey, listCodec{id: "id"}, a.takeWebsiteAllow),
+		a.kvThing(websiteBlocksKey, listCodec{id: "id"}, a.takeWebsiteBlocks),
 		sharedThing{
 			class: contract.ClassSettings,
 			id:    "host_accepted",

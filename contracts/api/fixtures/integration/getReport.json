@@ -1,0 +1,220 @@
+{
+  "website": "shop.example",
+  "generated_at": "2026-11-30T12:00:20Z",
+  "from": "2026-11-29T12:00:00Z",
+  "to": "2026-11-30T12:00:00Z",
+  "data_from_cut": false,
+  "previous_from": "2026-11-28T12:00:00Z",
+  "previous_to": "2026-11-29T12:00:00Z",
+  "filters": [],
+  "current": {
+    "visitors": {
+      "value": 1840,
+      "exact": false,
+      "partial": false
+    },
+    "page_views": {
+      "value": 6120,
+      "exact": true,
+      "partial": false
+    },
+    "requests": {
+      "value": 48210,
+      "exact": true,
+      "partial": false
+    },
+    "stopped": {
+      "value": 412,
+      "exact": true,
+      "partial": false
+    },
+    "would_block": {
+      "value": 0,
+      "exact": true,
+      "partial": false
+    },
+    "latency_p95_ms": {
+      "value": 180,
+      "exact": true,
+      "partial": false
+    },
+    "error_rate": {
+      "value": 0.002,
+      "exact": true,
+      "partial": false
+    }
+  },
+  "previous": {
+    "visitors": {
+      "value": 1710,
+      "exact": false,
+      "partial": false
+    },
+    "page_views": {
+      "value": 5890,
+      "exact": true,
+      "partial": false
+    },
+    "requests": {
+      "value": 45100,
+      "exact": true,
+      "partial": false
+    },
+    "stopped": {
+      "value": 95,
+      "exact": true,
+      "partial": false
+    },
+    "would_block": {
+      "value": 0,
+      "exact": true,
+      "partial": false
+    },
+    "latency_p95_ms": {
+      "value": 175,
+      "exact": true,
+      "partial": false
+    },
+    "error_rate": {
+      "value": 0.001,
+      "exact": true,
+      "partial": false
+    }
+  },
+  "series": {
+    "from": "2026-11-29T12:00:00Z",
+    "step_s": 3600,
+    "requests": [
+      1800,
+      1950,
+      null,
+      2100
+    ],
+    "stopped": [
+      4,
+      2,
+      null,
+      380
+    ],
+    "would_block": [
+      0,
+      0,
+      null,
+      0
+    ],
+    "partial": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "markers": [
+    {
+      "t": "2026-11-30T09:12:40Z",
+      "kind": "wave_detected"
+    },
+    {
+      "t": "2026-11-30T09:14:00Z",
+      "until": "2026-11-30T09:31:00Z",
+      "kind": "incident",
+      "count": 14,
+      "incident": "K7QM-2D4X"
+    },
+    {
+      "t": "2026-11-30T09:40:10Z",
+      "kind": "wave_ended"
+    }
+  ],
+  "lists": [
+    {
+      "by": "path",
+      "exact": true,
+      "partial": false,
+      "items": [
+        {
+          "key": "/",
+          "requests": 9100,
+          "stopped": 0,
+          "would_block": 0,
+          "error": 0
+        },
+        {
+          "key": "/checkout",
+          "requests": 2210,
+          "stopped": 3,
+          "would_block": 0,
+          "error": 0
+        },
+        {
+          "key": "/wp-login.php",
+          "requests": 388,
+          "stopped": 388,
+          "would_block": 0,
+          "error": 0
+        }
+      ],
+      "other": {
+        "requests": 120,
+        "stopped": 0,
+        "would_block": 0
+      },
+      "total": {
+        "requests": 11818,
+        "stopped": 391,
+        "would_block": 0
+      },
+      "filtered": false
+    },
+    {
+      "by": "country",
+      "exact": true,
+      "partial": false,
+      "items": [
+        {
+          "key": "DE",
+          "requests": 39200,
+          "stopped": 10,
+          "would_block": 0,
+          "error": 0
+        },
+        {
+          "key": "NL",
+          "requests": 4100,
+          "stopped": 290,
+          "would_block": 0,
+          "error": 0
+        }
+      ],
+      "other": {
+        "requests": 120,
+        "stopped": 0,
+        "would_block": 0
+      },
+      "total": {
+        "requests": 43420,
+        "stopped": 300,
+        "would_block": 0
+      },
+      "filtered": false
+    },
+    {
+      "by": "referrer",
+      "exact": false,
+      "partial": false,
+      "items": [],
+      "other": {
+        "requests": 0,
+        "stopped": 0,
+        "would_block": 0
+      },
+      "total": {
+        "requests": 0,
+        "stopped": 0,
+        "would_block": 0
+      },
+      "filtered": false,
+      "unavailable": "needs_requests_of_48h"
+    }
+  ]
+}

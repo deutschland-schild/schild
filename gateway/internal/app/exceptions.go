@@ -15,6 +15,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
@@ -143,6 +144,13 @@ func exceptionActor(tokenID string) string {
 }
 
 func (a *App) createRuleException(ctx context.Context, req contractapi.ExceptionRequest, tokenID, label string) (contractapi.RuleException, error) {
+	return a.createRuleExceptionBy(ctx, req, exceptionActor(tokenID), tokenID, label)
+}
+
+// createRuleExceptionBy sets an exception for an actor: agent with its
+// token, dashboard without, or integration (MVP-35) with the portal key. A
+// portal sets at most integration.MaxExceptionsPerWebsite per website.
+func (a *App) createRuleExceptionBy(ctx context.Context, req contractapi.ExceptionRequest, actor, tokenID, label string) (contractapi.RuleException, error) {
 	w, ok := a.Sites.View().Website(req.Website)
 	if !ok {
 		return contractapi.RuleException{}, &agentapi.ErrExceptionRefused{Code: "not_found", Status: http.StatusNotFound, Detail: "No website with this id, see schild_websites."}
@@ -164,17 +172,29 @@ func (a *App) createRuleException(ctx context.Context, req contractapi.Exception
 			return x, nil
 		}
 	}
+	if actor == contractapi.SetByIntegration {
+		n := 0
+		for _, x := range a.exceptions {
+			if x.Website == req.Website && x.SetBy == actor {
+				n++
+			}
+		}
+		if n >= integration.MaxExceptionsPerWebsite {
+			return contractapi.RuleException{}, &agentapi.ErrExceptionRefused{Code: integration.CodeExceptionCap, Status: http.StatusConflict,
+				Detail: fmt.Sprintf("This website holds %d exceptions set through this API. Remove one first.", integration.MaxExceptionsPerWebsite)}
+		}
+	}
 	if len(a.exceptions) >= contractapi.MaxExceptions {
 		return contractapi.RuleException{}, &agentapi.ErrExceptionRefused{Code: contractapi.CodeExceptionCap, Status: http.StatusConflict, Detail: fmt.Sprintf("This gateway keeps at most %d exceptions.", contractapi.MaxExceptions)}
 	}
 	now := time.Now().UTC()
 	x := contractapi.RuleException{ID: freeExceptionID(a.exceptions), Website: w.ID, Hosts: w.Hosts, Path: req.Path, Target: req.Target, Repository: req.Repository,
-		Rules: req.Rules, Reason: req.Reason, SetBy: exceptionActor(tokenID),
+		Rules: req.Rules, Reason: req.Reason, SetBy: actor,
 		TokenID: tokenID, TokenLabel: label, Created: now.Format(time.RFC3339)}
 	if err := a.applyRuleExceptions(ctx, append(slices.Clone(a.exceptions), x), exceptionEntry("rule_exception.set", x, req.Reason, nil, exceptionState(x))); err != nil {
 		return contractapi.RuleException{}, err
 	}
-	a.emitRuleException(events.RuleExceptionSet, now, x, req.Reason, tokenID, label, "rule exception set")
+	a.emitRuleException(events.RuleExceptionSet, now, x, req.Reason, actor, tokenID, label, "rule exception set")
 	return x, nil
 }
 
@@ -185,6 +205,41 @@ func (a *App) createRuleException(ctx context.Context, req contractapi.Exception
 func (a *App) removeRuleException(ctx context.Context, id int, rules []string, reason, tokenID, label string) (bool, error) {
 	a.exceptionsMu.Lock()
 	defer a.exceptionsMu.Unlock()
+	return a.removeRuleExceptionLocked(ctx, id, rules, reason, exceptionActor(tokenID), tokenID, label)
+}
+
+// removePortalException removes an exception of one website that was set
+// through the integration API (MVP-35). found is false for an unknown id
+// and for an exception of another website: a portal cannot tell the two
+// apart. own is false for an exception the operator or an agent set.
+func (a *App) removePortalException(ctx context.Context, website string, id int, reason, keyID, label string) (found, own bool, err error) {
+	a.exceptionsMu.Lock()
+	defer a.exceptionsMu.Unlock()
+	i := slices.IndexFunc(a.exceptions, func(x contractapi.RuleException) bool { return x.ID == id })
+	if i < 0 || a.exceptions[i].Website != website {
+		return false, false, nil
+	}
+	if a.exceptions[i].SetBy != contractapi.SetByIntegration {
+		return true, false, nil
+	}
+	ok, err := a.removeRuleExceptionLocked(ctx, id, nil, reason, contractapi.SetByIntegration, keyID, label)
+	return ok, ok, err
+}
+
+// portalExceptions are the exceptions of one website.
+func (a *App) portalExceptions(_ context.Context, website string) []contractapi.RuleException {
+	a.exceptionsMu.Lock()
+	defer a.exceptionsMu.Unlock()
+	var out []contractapi.RuleException
+	for _, x := range a.exceptions {
+		if x.Website == website {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+func (a *App) removeRuleExceptionLocked(ctx context.Context, id int, rules []string, reason, actor, tokenID, label string) (bool, error) {
 	i := slices.IndexFunc(a.exceptions, func(x contractapi.RuleException) bool { return x.ID == id })
 	if i < 0 {
 		return false, nil
@@ -208,7 +263,7 @@ func (a *App) removeRuleException(ctx context.Context, id int, rules []string, r
 	if err := a.applyRuleExceptions(ctx, next, exceptionEntry("rule_exception.remove", x, reason, exceptionState(x), after)); err != nil {
 		return false, err
 	}
-	a.emitRuleException(events.RuleExceptionRemoved, time.Now().UTC(), gone, reason, tokenID, label, "rule exception removed")
+	a.emitRuleException(events.RuleExceptionRemoved, time.Now().UTC(), gone, reason, actor, tokenID, label, "rule exception removed")
 	return true, nil
 }
 
@@ -221,7 +276,7 @@ func dashboardRefusal(err error) error {
 	return err
 }
 
-func (a *App) emitRuleException(typ string, t time.Time, x contractapi.RuleException, reason, tokenID, label, summary string) {
+func (a *App) emitRuleException(typ string, t time.Time, x contractapi.RuleException, reason, actor, tokenID, label, summary string) {
 	a.Events.EmitWithID(msg.NewID(), typ, t, events.RuleExceptionChange{ID: x.ID, Website: x.Website, Path: x.Path, Target: x.Target, Repository: x.Repository, Rules: x.Rules,
-		Actor: exceptionActor(tokenID), TokenID: tokenID, TokenLabel: label, Reason: reason}, eventlog.Index{Summary: summary})
+		Actor: actor, TokenID: tokenID, TokenLabel: label, Reason: reason}, eventlog.Index{Summary: summary})
 }

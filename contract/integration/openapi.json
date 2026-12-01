@@ -1,0 +1,2655 @@
+{
+ "components": {
+  "parameters": {
+   "Cursor": {
+    "description": "The next_cursor of the page before.",
+    "in": "query",
+    "name": "cursor",
+    "schema": {
+     "maxLength": 128,
+     "type": "string"
+    }
+   },
+   "Filter": {
+    "description": "Up to 2 filters `<dimension>:<value>`, e.g. country:DE or path:/checkout. Two filters and user_agent are answered from the single requests of the last 48 hours only.",
+    "explode": true,
+    "in": "query",
+    "name": "filter",
+    "schema": {
+     "items": {
+      "maxLength": 530,
+      "pattern": "^[a-z_]{2,16}:.+$",
+      "type": "string"
+     },
+     "maxItems": 2,
+     "type": "array"
+    },
+    "style": "form"
+   },
+   "From": {
+    "description": "Start, RFC 3339, with to.",
+    "in": "query",
+    "name": "from",
+    "schema": {
+     "$ref": "#/components/schemas/Timestamp"
+    }
+   },
+   "Limit": {
+    "in": "query",
+    "name": "limit",
+    "schema": {
+     "default": 50,
+     "maximum": 200,
+     "minimum": 1,
+     "type": "integer"
+    }
+   },
+   "Range": {
+    "description": "The last hours or days up to now, e.g. 24h, 7d, 30d; at most 90 days. Default 24h. Not together with from and to.",
+    "in": "query",
+    "name": "range",
+    "schema": {
+     "pattern": "^[1-9][0-9]{0,2}(h|d)$",
+     "type": "string"
+    }
+   },
+   "To": {
+    "description": "End, RFC 3339; cut to now.",
+    "in": "query",
+    "name": "to",
+    "schema": {
+     "$ref": "#/components/schemas/Timestamp"
+    }
+   }
+  },
+  "responses": {
+   "Problem": {
+    "content": {
+     "application/problem+json": {
+      "schema": {
+       "$ref": "#/components/schemas/Problem"
+      }
+     }
+    },
+    "description": "RFC 9457 problem details: `code` is the stable reason, `detail` says what to change."
+   }
+  },
+  "schemas": {
+   "AccessProtection": {
+    "additionalProperties": false,
+    "properties": {
+     "addresses": {
+      "items": {
+       "maxLength": 64,
+       "type": "string"
+      },
+      "maxItems": 64,
+      "type": "array"
+     },
+     "except": {
+      "items": {
+       "$ref": "#/components/schemas/UntrustedPath"
+      },
+      "maxItems": 32,
+      "type": "array"
+     },
+     "message": {
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "own_networks": {
+      "type": "boolean"
+     },
+     "password": {
+      "description": "Whether a shared password is set. The password itself is never returned.",
+      "type": "boolean"
+     },
+     "paths": {
+      "items": {
+       "$ref": "#/components/schemas/UntrustedPath"
+      },
+      "maxItems": 32,
+      "type": "array"
+     },
+     "scope": {
+      "enum": [
+       "site",
+       "paths"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "scope",
+     "paths",
+     "except",
+     "password",
+     "addresses",
+     "own_networks",
+     "message"
+    ],
+    "type": "object"
+   },
+   "AccessRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "addresses": {
+      "items": {
+       "maxLength": 64,
+       "type": "string"
+      },
+      "maxItems": 64,
+      "type": "array"
+     },
+     "except": {
+      "items": {
+       "maxLength": 256,
+       "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+     },
+     "message": {
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "own_networks": {
+      "type": "boolean"
+     },
+     "password": {
+      "description": "Optional new shared password (8 to 128 characters).",
+      "maxLength": 128,
+      "minLength": 8,
+      "type": "string"
+     },
+     "paths": {
+      "items": {
+       "maxLength": 256,
+       "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/Reason"
+     },
+     "remove_password": {
+      "description": "Remove an existing shared password.",
+      "type": "boolean"
+     },
+     "scope": {
+      "enum": [
+       "site",
+       "paths"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "scope"
+    ],
+    "type": "object"
+   },
+   "AccessState": {
+    "additionalProperties": false,
+    "properties": {
+     "maintenance": {
+      "$ref": "#/components/schemas/MaintenanceState"
+     },
+     "protection": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AccessProtection"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "protection",
+     "maintenance"
+    ],
+    "type": "object"
+   },
+   "Actor": {
+    "description": "The portal's own id of the person it acts for. Opaque: no name, no mail address. It is kept in the audit log.",
+    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+    "type": "string"
+   },
+   "AllowlistEntry": {
+    "additionalProperties": false,
+    "properties": {
+     "cidr": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "created": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "expires": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "host": {
+      "$ref": "#/components/schemas/UntrustedHost"
+     },
+     "id": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "ip": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 100,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "level": {
+      "enum": [
+       "no_block"
+      ],
+      "type": "string"
+     },
+     "removable": {
+      "type": "boolean"
+     },
+     "set_by": {
+      "enum": [
+       "portal",
+       "operator"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "level",
+     "expires",
+     "set_by",
+     "removable",
+     "created"
+    ],
+    "type": "object"
+   },
+   "AllowlistList": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AllowlistEntry"
+      },
+      "maxItems": 256,
+      "type": "array"
+     },
+     "max": {
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "max"
+    ],
+    "type": "object"
+   },
+   "AllowlistRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "cidr": {
+      "description": "IPv4 /24 or smaller, or IPv6 /48 or smaller.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "expires": {
+      "description": "RFC 3339 timestamp or 'never' (default).",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "host": {
+      "description": "DynDNS hostname resolved periodically.",
+      "maxLength": 253,
+      "type": "string"
+     },
+     "ip": {
+      "description": "Single IPv4 or IPv6 address. Exactly one of ip, cidr or host.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 100,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "type": "object"
+   },
+   "BlockEntry": {
+    "additionalProperties": false,
+    "properties": {
+     "cidr": {
+      "description": "Set for CIDR blocks when the session has addresses:full or for network prefixes.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "client": {
+      "$ref": "#/components/schemas/Client"
+     },
+     "id": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "incident": {
+      "maxLength": 32,
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "manual",
+       "automatic"
+      ],
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "releasable": {
+      "description": "releaseBlock takes its incident.",
+      "type": "boolean"
+     },
+     "removable": {
+      "description": "removeBlock takes it.",
+      "type": "boolean"
+     },
+     "set_by": {
+      "enum": [
+       "portal",
+       "operator",
+       "automatic"
+      ],
+      "type": "string"
+     },
+     "since": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "until": {
+      "$ref": "#/components/schemas/Timestamp"
+     }
+    },
+    "required": [
+     "id",
+     "client",
+     "kind",
+     "since",
+     "until",
+     "reason",
+     "set_by",
+     "removable",
+     "releasable"
+    ],
+    "type": "object"
+   },
+   "BlockList": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/BlockEntry"
+      },
+      "maxItems": 256,
+      "type": "array"
+     },
+     "max": {
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "max"
+    ],
+    "type": "object"
+   },
+   "BlockRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "cidr": {
+      "description": "IPv4 /24 or smaller, or IPv6 /48 or smaller.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "duration_s": {
+      "description": "Block duration in seconds (60 s to 30 d).",
+      "maximum": 2592000,
+      "minimum": 60,
+      "type": "integer"
+     },
+     "ip": {
+      "description": "Single IPv4 or IPv6 address. Exactly one of ip or cidr.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/Reason"
+     }
+    },
+    "required": [
+     "duration_s",
+     "reason"
+    ],
+    "type": "object"
+   },
+   "Breakdown": {
+    "additionalProperties": false,
+    "properties": {
+     "data_from_cut": {
+      "type": "boolean"
+     },
+     "from": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "generated_at": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "list": {
+      "$ref": "#/components/schemas/List"
+     },
+     "to": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "website": {
+      "$ref": "#/components/schemas/WebsiteId"
+     }
+    },
+    "required": [
+     "website",
+     "generated_at",
+     "from",
+     "to",
+     "data_from_cut",
+     "list"
+    ],
+    "type": "object"
+   },
+   "Capability": {
+    "enum": [
+     "traffic:read",
+     "events:read",
+     "exceptions:write",
+     "addresses:full",
+     "allowlist:write",
+     "blocks:release",
+     "blocks:write",
+     "access:write"
+    ],
+    "type": "string"
+   },
+   "Change": {
+    "description": "A change as the audit log of the gateway keeps it, in the view of the website (contracts/audit.md).",
+    "properties": {
+     "action": {
+      "description": "E.g. rule_exception.set, rule_exception.remove.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "actor": {
+      "properties": {
+       "kind": {
+        "enum": [
+         "portal",
+         "operator"
+        ],
+        "type": "string"
+       },
+       "on_behalf_of": {
+        "$ref": "#/components/schemas/Actor"
+       }
+      },
+      "required": [
+       "kind"
+      ],
+      "type": "object"
+     },
+     "cause": {
+      "description": "The event or incident of this website that led to the change.",
+      "type": "object"
+     },
+     "change": {
+      "description": "The fields before and after.",
+      "type": "object"
+     },
+     "id": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 300,
+      "type": "string",
+      "x-untrusted": true
+     },
+     "subject": {
+      "description": "What was changed: kind and id.",
+      "type": "object"
+     },
+     "time": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "website": {
+      "$ref": "#/components/schemas/WebsiteId"
+     }
+    },
+    "required": [
+     "id",
+     "time",
+     "action",
+     "website",
+     "actor"
+    ],
+    "type": "object"
+   },
+   "ChangePage": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Change"
+      },
+      "maxItems": 200,
+      "type": "array"
+     },
+     "next_cursor": {
+      "maxLength": 128,
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "items",
+     "next_cursor"
+    ],
+    "type": "object"
+   },
+   "Client": {
+    "additionalProperties": false,
+    "description": "The client of an event. Empty once the gateway no longer keeps the address.",
+    "properties": {
+     "address": {
+      "description": "The client address. Only in a session with addresses full.",
+      "maxLength": 45,
+      "type": "string"
+     },
+     "as_org": {
+      "$ref": "#/components/schemas/UntrustedText"
+     },
+     "asn": {
+      "description": "Number of the network operator.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "country": {
+      "description": "ISO 3166-1 alpha-2, from the address.",
+      "pattern": "^[A-Z]{2}$",
+      "type": "string"
+     },
+     "net_class": {
+      "enum": [
+       "residential",
+       "mobile",
+       "cgnat",
+       "hosting",
+       "business",
+       "education",
+       "government",
+       "tor",
+       "vpn",
+       "proxy",
+       "unknown"
+      ],
+      "type": "string"
+     },
+     "network": {
+      "description": "IPv4 /24 or IPv6 /48, e.g. 203.0.113.0/24.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "pseudonym": {
+      "description": "Stable for one client on this website. Differs between websites.",
+      "pattern": "^p1-[0-9a-f]{16}$",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "Count": {
+    "description": "Number of requests.",
+    "minimum": 0,
+    "type": "integer"
+   },
+   "Counts": {
+    "additionalProperties": false,
+    "properties": {
+     "requests": {
+      "$ref": "#/components/schemas/Count"
+     },
+     "stopped": {
+      "$ref": "#/components/schemas/Count"
+     },
+     "would_block": {
+      "$ref": "#/components/schemas/Count"
+     }
+    },
+    "required": [
+     "requests",
+     "stopped",
+     "would_block"
+    ],
+    "type": "object"
+   },
+   "Dimension": {
+    "enum": [
+     "path",
+     "country",
+     "asn",
+     "net_class",
+     "ua_class",
+     "method",
+     "status_class",
+     "referrer",
+     "browser",
+     "os",
+     "device",
+     "bot_category",
+     "rule",
+     "user_agent"
+    ],
+    "type": "string"
+   },
+   "Event": {
+    "additionalProperties": false,
+    "properties": {
+     "client": {
+      "$ref": "#/components/schemas/Client"
+     },
+     "host": {
+      "$ref": "#/components/schemas/UntrustedHost"
+     },
+     "id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "type": "string"
+     },
+     "incident": {
+      "$ref": "#/components/schemas/Incident"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/EventKind"
+     },
+     "matches": {
+      "description": "getEvent only.",
+      "items": {
+       "$ref": "#/components/schemas/Match"
+      },
+      "maxItems": 128,
+      "type": "array"
+     },
+     "method": {
+      "maxLength": 16,
+      "type": "string"
+     },
+     "outcome": {
+      "$ref": "#/components/schemas/Outcome"
+     },
+     "path": {
+      "$ref": "#/components/schemas/UntrustedPath"
+     },
+     "rules": {
+      "description": "Ids of the rules that matched.",
+      "items": {
+       "maxLength": 32,
+       "type": "string"
+      },
+      "maxItems": 128,
+      "type": "array"
+     },
+     "score": {
+      "description": "Anomaly score of the Core Rule Set; a request is stopped from the threshold of the gateway on.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "status": {
+      "description": "HTTP status of the answer.",
+      "maximum": 599,
+      "minimum": 100,
+      "type": "integer"
+     },
+     "summary": {
+      "$ref": "#/components/schemas/UntrustedText",
+      "description": "One line on a block, behaviour or rate limit event."
+     },
+     "time": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "user_agent": {
+      "$ref": "#/components/schemas/UntrustedUserAgent"
+     },
+     "would_block_reason": {
+      "description": "Why a request that matched was passed.",
+      "enum": [
+       "gateway_observe",
+       "site_observe",
+       "learning",
+       "scenario_observe",
+       "source_detect",
+       "settling",
+       "allowlist",
+       "shared_address"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "time",
+     "kind",
+     "client",
+     "rules"
+    ],
+    "type": "object"
+   },
+   "EventKind": {
+    "enum": [
+     "request",
+     "block",
+     "unblock",
+     "behaviour",
+     "rate_limit"
+    ],
+    "type": "string"
+   },
+   "EventPage": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Event"
+      },
+      "maxItems": 200,
+      "type": "array"
+     },
+     "next_cursor": {
+      "maxLength": 128,
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "scan_capped": {
+      "description": "The gateway read as many rows as one call may and found fewer items than asked for. Continue with next_cursor.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "items",
+     "next_cursor",
+     "scan_capped"
+    ],
+    "type": "object"
+   },
+   "Exception": {
+    "additionalProperties": false,
+    "properties": {
+     "created": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "id": {
+      "maximum": 1999999,
+      "minimum": 1900000,
+      "type": "integer"
+     },
+     "path": {
+      "maxLength": 256,
+      "type": "string"
+     },
+     "reason": {
+      "description": "As given with createException. Empty for an exception of the operator.",
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "removable": {
+      "description": "removeException takes it.",
+      "type": "boolean"
+     },
+     "repository": {
+      "enum": [
+       "crs",
+       "crowdsec"
+      ],
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "maxLength": 9,
+       "type": "string"
+      },
+      "maxItems": 16,
+      "type": "array"
+     },
+     "set_by": {
+      "enum": [
+       "portal",
+       "operator"
+      ],
+      "type": "string"
+     },
+     "target": {
+      "maxLength": 200,
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "path",
+     "target",
+     "repository",
+     "rules",
+     "reason",
+     "set_by",
+     "removable",
+     "created"
+    ],
+    "type": "object"
+   },
+   "ExceptionList": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Exception"
+      },
+      "maxItems": 256,
+      "type": "array"
+     },
+     "max": {
+      "description": "Exceptions this website may hold through this API.",
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "max"
+    ],
+    "type": "object"
+   },
+   "ExceptionRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "description": "The path the exception holds for, e.g. /checkout. {} stands for one changing part: /orders/{}/note.",
+      "pattern": "^/[A-Za-z0-9._~/{}-]{0,255}$",
+      "type": "string"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/Reason"
+     },
+     "repository": {
+      "default": "crs",
+      "enum": [
+       "crs"
+      ],
+      "type": "string"
+     },
+     "rules": {
+      "description": "Ids of detection rules of the Core Rule Set, each once.",
+      "items": {
+       "pattern": "^9[0-9]{5}$",
+       "type": "string"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "type": "array"
+     },
+     "target": {
+      "description": "One named value: a parameter (ARGS:note), a cookie or a header. * stands for one part of a name between dots. A whole collection is no target.",
+      "pattern": "^(ARGS|REQUEST_COOKIES|REQUEST_HEADERS):[A-Za-z0-9_.*\\[\\]-]{1,160}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "target",
+     "rules",
+     "reason"
+    ],
+    "type": "object"
+   },
+   "ExceptionSuggestion": {
+    "additionalProperties": false,
+    "properties": {
+     "eligible": {
+      "description": "True when CRS rules matched and a rule exception can be created.",
+      "type": "boolean"
+     },
+     "event_id": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "path": {
+      "$ref": "#/components/schemas/UntrustedPath"
+     },
+     "reason": {
+      "description": "Why no narrow suggestion could be derived automatically.",
+      "enum": [
+       "",
+       "not_crs",
+       "local_rule",
+       "no_named_field"
+      ],
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "maxLength": 9,
+       "type": "string"
+      },
+      "maxItems": 16,
+      "type": "array"
+     },
+     "targets": {
+      "items": {
+       "maxLength": 200,
+       "type": "string"
+      },
+      "maxItems": 16,
+      "type": "array"
+     }
+    },
+    "required": [
+     "event_id",
+     "path",
+     "rules",
+     "eligible"
+    ],
+    "type": "object"
+   },
+   "Incident": {
+    "description": "Incident number as the block page shows it.",
+    "pattern": "^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$",
+    "type": "string"
+   },
+   "KeyWebsites": {
+    "additionalProperties": false,
+    "properties": {
+     "truncated": {
+      "description": "The key holds more than 1000 websites.",
+      "type": "boolean"
+     },
+     "websites": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "capabilities": {
+         "description": "What a session of this website may ask for.",
+         "items": {
+          "$ref": "#/components/schemas/Capability"
+         },
+         "maxItems": 4,
+         "type": "array"
+        },
+        "id": {
+         "$ref": "#/components/schemas/WebsiteId"
+        },
+        "label": {
+         "$ref": "#/components/schemas/UntrustedHost"
+        }
+       },
+       "required": [
+        "id",
+        "label",
+        "capabilities"
+       ],
+       "type": "object"
+      },
+      "maxItems": 1000,
+      "type": "array"
+     }
+    },
+    "required": [
+     "websites",
+     "truncated"
+    ],
+    "type": "object"
+   },
+   "Kpi": {
+    "additionalProperties": false,
+    "description": "One number of a period.",
+    "properties": {
+     "exact": {
+      "description": "true: counted from every request. false: an estimate (visitors).",
+      "type": "boolean"
+     },
+     "partial": {
+      "description": "The period was not fully covered: a gap, a start of the gateway inside it.",
+      "type": "boolean"
+     },
+     "unavailable": {
+      "description": "Why value is null.",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "value": {
+      "description": "null: not measured, see unavailable.",
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "value",
+     "exact",
+     "partial"
+    ],
+    "type": "object"
+   },
+   "KpiSet": {
+    "additionalProperties": false,
+    "properties": {
+     "error_rate": {
+      "$ref": "#/components/schemas/Kpi",
+      "description": "Share of answers with status 5xx. 0 to 1."
+     },
+     "latency_p95_ms": {
+      "$ref": "#/components/schemas/Kpi",
+      "description": "95 % of the requests were answered within this time. Unit: milliseconds."
+     },
+     "page_views": {
+      "$ref": "#/components/schemas/Kpi",
+      "description": "Pages people loaded. Unit: page views."
+     },
+     "requests": {
+      "$ref": "#/components/schemas/Kpi",
+      "description": "Every request. Unit: requests."
+     },
+     "stopped": {
+      "$ref": "#/components/schemas/Kpi",
+      "description": "Requests the gateway stopped. Unit: requests."
+     },
+     "visitors": {
+      "$ref": "#/components/schemas/Kpi",
+      "description": "People, estimated, without recognised bots. Unit: visitors."
+     },
+     "would_block": {
+      "$ref": "#/components/schemas/Kpi",
+      "description": "Requests a rule would have stopped while nothing is stopped (detect, learning). Unit: requests."
+     }
+    },
+    "required": [
+     "visitors",
+     "page_views",
+     "requests",
+     "stopped",
+     "would_block",
+     "latency_p95_ms",
+     "error_rate"
+    ],
+    "type": "object"
+   },
+   "List": {
+    "additionalProperties": false,
+    "description": "A top list of one dimension.",
+    "properties": {
+     "by": {
+      "$ref": "#/components/schemas/Dimension"
+     },
+     "exact": {
+      "description": "false: the counts are estimates bounded by `error`.",
+      "type": "boolean"
+     },
+     "filtered": {
+      "description": "The filters of the call act on this list. false in a report.",
+      "type": "boolean"
+     },
+     "items": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "error": {
+         "$ref": "#/components/schemas/Count",
+         "description": "The true number lies between requests - error and requests."
+        },
+        "key": {
+         "$ref": "#/components/schemas/UntrustedText",
+         "description": "The value: a path, a country code, a rule id, a user agent."
+        },
+        "requests": {
+         "$ref": "#/components/schemas/Count"
+        },
+        "stopped": {
+         "$ref": "#/components/schemas/Count"
+        },
+        "would_block": {
+         "$ref": "#/components/schemas/Count"
+        }
+       },
+       "required": [
+        "key",
+        "requests",
+        "stopped",
+        "would_block",
+        "error"
+       ],
+       "type": "object"
+      },
+      "maxItems": 100,
+      "type": "array"
+     },
+     "other": {
+      "$ref": "#/components/schemas/Counts",
+      "description": "What the list does not name."
+     },
+     "partial": {
+      "type": "boolean"
+     },
+     "total": {
+      "$ref": "#/components/schemas/Counts"
+     },
+     "unavailable": {
+      "description": "Why the list is empty: the dimension is kept for 48 hours only, another query is running, or the range cannot be answered.",
+      "enum": [
+       "needs_requests_of_48h",
+       "busy",
+       "range"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "by",
+     "exact",
+     "partial",
+     "items",
+     "other",
+     "total",
+     "filtered"
+    ],
+    "type": "object"
+   },
+   "MaintenanceRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "message": {
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     },
+     "reason": {
+      "$ref": "#/components/schemas/Reason"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "type": "object"
+   },
+   "MaintenanceState": {
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "message": {
+      "maxLength": 300,
+      "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+      "type": "string",
+      "x-untrusted": true
+     }
+    },
+    "required": [
+     "enabled",
+     "message"
+    ],
+    "type": "object"
+   },
+   "Marker": {
+    "additionalProperties": false,
+    "description": "Something that happened on this website in the range.",
+    "properties": {
+     "count": {
+      "description": "Incidents in this marker. Absent: one.",
+      "minimum": 2,
+      "type": "integer"
+     },
+     "incident": {
+      "$ref": "#/components/schemas/Incident",
+      "description": "The incident, the newest of several. Search it with listEvents."
+     },
+     "kind": {
+      "description": "incident: a client was blocked. wave: many clients sent similar requests at once.",
+      "enum": [
+       "incident",
+       "wave_detected",
+       "wave_ended"
+      ],
+      "type": "string"
+     },
+     "t": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "until": {
+      "$ref": "#/components/schemas/Timestamp",
+      "description": "End, for several incidents gathered in one marker."
+     }
+    },
+    "required": [
+     "t",
+     "kind"
+    ],
+    "type": "object"
+   },
+   "Match": {
+    "additionalProperties": false,
+    "description": "A rule that matched the request.",
+    "properties": {
+     "exception": {
+      "description": "yes: createException takes this rule. local_rule: a rule of the operator. not_crs: no detection rule of the Core Rule Set.",
+      "enum": [
+       "yes",
+       "local_rule",
+       "not_crs"
+      ],
+      "type": "string"
+     },
+     "id": {
+      "pattern": "^[1-9][0-9]{0,8}$",
+      "type": "string"
+     },
+     "message": {
+      "$ref": "#/components/schemas/UntrustedText",
+      "description": "What the rule looks for. Absent for a rule of the operator."
+     },
+     "repository": {
+      "enum": [
+       "crs",
+       "crowdsec",
+       "local"
+      ],
+      "type": "string"
+     },
+     "severity": {
+      "maxLength": 16,
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "repository",
+     "exception"
+    ],
+    "type": "object"
+   },
+   "Outcome": {
+    "enum": [
+     "passed",
+     "blocked",
+     "would_block"
+    ],
+    "type": "string"
+   },
+   "Problem": {
+    "properties": {
+     "code": {
+      "description": "invalid, unauthenticated, forbidden, capability_required, not_found, rate_limited, write_budget, internal, monitoring_off, filter_unavailable, not_supported, unknown_rule, exception_cap, exception_refused, allowlist_cap, block_cap, website_without_hosts, not_own.",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string"
+     },
+     "detail": {
+      "type": "string"
+     },
+     "status": {
+      "maximum": 599,
+      "minimum": 400,
+      "type": "integer"
+     },
+     "title": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "type",
+     "title",
+     "status"
+    ],
+    "type": "object"
+   },
+   "Realtime": {
+    "additionalProperties": false,
+    "properties": {
+     "generated_at": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "points": {
+      "description": "One point per minute, oldest first.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "partial": {
+         "description": "The minute is not over or was not fully measured.",
+         "type": "boolean"
+        },
+        "requests": {
+         "$ref": "#/components/schemas/Count"
+        },
+        "stopped": {
+         "$ref": "#/components/schemas/Count"
+        },
+        "t": {
+         "$ref": "#/components/schemas/Timestamp"
+        },
+        "visitors": {
+         "minimum": 0,
+         "type": [
+          "integer",
+          "null"
+         ]
+        },
+        "would_block": {
+         "$ref": "#/components/schemas/Count"
+        }
+       },
+       "required": [
+        "t",
+        "requests",
+        "stopped",
+        "would_block",
+        "visitors",
+        "partial"
+       ],
+       "type": "object"
+      },
+      "maxItems": 30,
+      "type": "array"
+     },
+     "requests_5m": {
+      "$ref": "#/components/schemas/Count"
+     },
+     "stopped_5m": {
+      "$ref": "#/components/schemas/Count"
+     },
+     "visitors_5m": {
+      "description": "People in the last 5 minutes, estimated. null: not measured.",
+      "minimum": 0,
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "website": {
+      "$ref": "#/components/schemas/WebsiteId"
+     },
+     "would_block_5m": {
+      "$ref": "#/components/schemas/Count"
+     }
+    },
+    "required": [
+     "website",
+     "generated_at",
+     "visitors_5m",
+     "requests_5m",
+     "stopped_5m",
+     "would_block_5m",
+     "points"
+    ],
+    "type": "object"
+   },
+   "Reason": {
+    "description": "Why, in the words of the portal or its customer. 1 to 300 bytes, no control characters. Kept in the audit log.",
+    "maxLength": 300,
+    "minLength": 1,
+    "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+    "type": "string",
+    "x-untrusted": true
+   },
+   "ReleaseResult": {
+    "additionalProperties": false,
+    "properties": {
+     "incident": {
+      "$ref": "#/components/schemas/Incident"
+     },
+     "released": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "incident",
+     "released"
+    ],
+    "type": "object"
+   },
+   "RemoveRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "$ref": "#/components/schemas/Reason"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "type": "object"
+   },
+   "Report": {
+    "additionalProperties": false,
+    "properties": {
+     "current": {
+      "$ref": "#/components/schemas/KpiSet"
+     },
+     "data_from_cut": {
+      "description": "The range began before data_from of the website and was cut to it.",
+      "type": "boolean"
+     },
+     "filters": {
+      "items": {
+       "$ref": "#/components/schemas/UntrustedText"
+      },
+      "maxItems": 2,
+      "type": "array"
+     },
+     "from": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "generated_at": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "lists": {
+      "items": {
+       "$ref": "#/components/schemas/List"
+      },
+      "maxItems": 16,
+      "type": "array"
+     },
+     "markers": {
+      "items": {
+       "$ref": "#/components/schemas/Marker"
+      },
+      "maxItems": 200,
+      "type": "array"
+     },
+     "previous": {
+      "description": "null with compare=none, and when the period before lies before data_from.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/KpiSet"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "previous_from": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "previous_to": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "series": {
+      "$ref": "#/components/schemas/Series"
+     },
+     "to": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "website": {
+      "$ref": "#/components/schemas/WebsiteId"
+     }
+    },
+    "required": [
+     "website",
+     "generated_at",
+     "from",
+     "to",
+     "data_from_cut",
+     "filters",
+     "current",
+     "previous",
+     "series",
+     "markers",
+     "lists"
+    ],
+    "type": "object"
+   },
+   "Series": {
+    "additionalProperties": false,
+    "description": "One value per step from `from`; null where nothing was measured. Unit: requests per step.",
+    "properties": {
+     "from": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "partial": {
+      "description": "Points whose step was not fully covered.",
+      "items": {
+       "type": "boolean"
+      },
+      "maxItems": 1000,
+      "type": "array"
+     },
+     "requests": {
+      "items": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "maxItems": 1000,
+      "type": "array"
+     },
+     "step_s": {
+      "description": "Seconds per point.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "stopped": {
+      "items": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "maxItems": 1000,
+      "type": "array"
+     },
+     "would_block": {
+      "items": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "maxItems": 1000,
+      "type": "array"
+     }
+    },
+    "required": [
+     "from",
+     "step_s",
+     "requests",
+     "stopped",
+     "would_block"
+    ],
+    "type": "object"
+   },
+   "Session": {
+    "additionalProperties": false,
+    "properties": {
+     "actor": {
+      "$ref": "#/components/schemas/Actor"
+     },
+     "addresses": {
+      "enum": [
+       "network",
+       "full"
+      ],
+      "type": "string"
+     },
+     "capabilities": {
+      "items": {
+       "$ref": "#/components/schemas/Capability"
+      },
+      "maxItems": 4,
+      "type": "array"
+     },
+     "expires_at": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "token": {
+      "description": "The session token. In the answer of openSession only.",
+      "maxLength": 1024,
+      "pattern": "^sst1_[A-Za-z0-9_.-]+$",
+      "type": "string"
+     },
+     "website": {
+      "$ref": "#/components/schemas/WebsiteId"
+     }
+    },
+    "required": [
+     "website",
+     "capabilities",
+     "actor",
+     "addresses",
+     "expires_at"
+    ],
+    "type": "object"
+   },
+   "SessionRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "actor": {
+      "$ref": "#/components/schemas/Actor"
+     },
+     "addresses": {
+      "default": "network",
+      "description": "full: events carry the client address. The key must allow addresses:full for the website.",
+      "enum": [
+       "network",
+       "full"
+      ],
+      "type": "string"
+     },
+     "capabilities": {
+      "description": "What this session may do, each named once. `addresses:full` is not named here; ask for it with `addresses`.",
+      "items": {
+       "$ref": "#/components/schemas/Capability"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "type": "array"
+     },
+     "ttl_s": {
+      "default": 900,
+      "description": "Lifetime in seconds. A session never outlives its key.",
+      "maximum": 3600,
+      "minimum": 60,
+      "type": "integer"
+     },
+     "website": {
+      "$ref": "#/components/schemas/WebsiteId"
+     }
+    },
+    "required": [
+     "website",
+     "capabilities",
+     "actor"
+    ],
+    "type": "object"
+   },
+   "Timestamp": {
+    "description": "UTC, RFC 3339, e.g. 2026-11-30T12:00:00Z.",
+    "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$",
+    "type": "string"
+   },
+   "UntrustedHost": {
+    "maxLength": 253,
+    "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+    "type": "string",
+    "x-untrusted": true
+   },
+   "UntrustedPath": {
+    "maxLength": 512,
+    "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+    "type": "string",
+    "x-untrusted": true
+   },
+   "UntrustedText": {
+    "maxLength": 512,
+    "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+    "type": "string",
+    "x-untrusted": true
+   },
+   "UntrustedUserAgent": {
+    "maxLength": 256,
+    "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+    "type": "string",
+    "x-untrusted": true
+   },
+   "Website": {
+    "additionalProperties": false,
+    "properties": {
+     "data_from": {
+      "$ref": "#/components/schemas/Timestamp",
+      "description": "Nothing before this time is answered for this website. Absent: no bound."
+     },
+     "generated_at": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "hosts": {
+      "description": "Host names of the website, at most 100.",
+      "items": {
+       "$ref": "#/components/schemas/UntrustedHost"
+      },
+      "maxItems": 100,
+      "type": "array"
+     },
+     "hosts_total": {
+      "description": "Number of all host names.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "id": {
+      "$ref": "#/components/schemas/WebsiteId"
+     },
+     "label": {
+      "$ref": "#/components/schemas/UntrustedHost"
+     },
+     "protection": {
+      "description": "How the rules act on this website: block, detect (nothing is stopped, effects read would_block) or off.",
+      "maxLength": 32,
+      "type": "string"
+     },
+     "status": {
+      "description": "As the operator's dashboard shows it for this website. The reasons stay with the operator.",
+      "enum": [
+       "ok",
+       "attention",
+       "disrupted",
+       "unknown"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "hosts",
+     "hosts_total",
+     "protection",
+     "status",
+     "generated_at"
+    ],
+    "type": "object"
+   },
+   "WebsiteId": {
+    "description": "Id of a website of the gateway: its first host name, or the name the operator gave it.",
+    "maxLength": 253,
+    "minLength": 1,
+    "type": "string"
+   }
+  },
+  "securitySchemes": {
+   "portalKey": {
+    "description": "Portal key spk1_ + 43 base64url characters (^spk1_[A-Za-z0-9_-]{43}$), created on the gateway host with `schild portal add`.",
+    "scheme": "bearer",
+    "type": "http"
+   },
+   "session": {
+    "description": "Session token sst1_..., the `token` of openSession. Opaque, at most 1024 characters.",
+    "scheme": "bearer",
+    "type": "http"
+   }
+  }
+ },
+ "info": {
+  "description": "The API of one Schild gateway, or of a group of gateways, for the backend of a portal: a hoster or an\nagency shows its customers what the gateway sees of their website and lets them set rule exceptions.\nThe portal signs its customers in. The gateway has no customer login: it trusts the portal backend to\nname the right website for the right person, and it holds every call to that one website.\nThe gateway serves this document at GET /integration/v0/openapi.json.\n\n## Access\n\nThe API has its own listener (schild.yaml `integration_api.listen`, default 127.0.0.1:8790), off until\n`integration_api.enabled: true`. It listens on loopback or on a private address; on a private address\nit needs `integration_api.tls`. It is never reachable through the public web ports.\n\nThe operator creates a portal key on the gateway host. It is shown once:\n`schild portal add --website shop.example --allow traffic:read --allow events:read --label portal`.\nKeep the key in the secret store of the portal backend. It never goes into a browser.\n\n## Two steps\n\n1. With the portal key: openSession for one website, the capabilities this page needs, and `actor`,\n   the portal's own id of the person it acts for (an opaque id; no name, no mail address).\n2. With the session token: every other operation. The session is bound to that one website. No\n   operation takes a website id, so a session cannot ask for another website.\n\nSend both as `Authorization: Bearer ...`. A token in the URL or in a cookie is never read. A session\nlives 900 seconds by default (60 to 3600) and is valid on every gateway of a group. It ends with its\ntime, with endSession, and at once when its portal key is revoked or loses a capability the session\nholds. Open a new session when a call answers 401.\n\n## Capabilities\n\n| Capability | Allows |\n| --- | --- |\n| `traffic:read` | getReport, getBreakdown, getRealtime |\n| `events:read` | listEvents, getEvent |\n| `exceptions:write` | listExceptions, createException, removeException, listChanges |\n| `addresses:full` | a session may ask for `addresses: full` |\n\nEach one is named, on the key and in the session; none is implied. A session that asks for more than\nits key allows for the website is refused with 403 `capability_required`. Nothing is cut silently.\ngetSession and getWebsite need no capability.\n\n## Isolation\n\nA session reads and changes its own website only. An id of another website's event or exception\nanswers exactly like an id nobody knows: 404 `not_found`. Numbers, lists and markers are counted from\nthe requests of this website only. The answers name no server, no node and no other website.\nThe operator may set a time per website from which its data is answered (`data_from` of getWebsite),\nfor a host that had another owner before.\n\n## Client addresses\n\nA client is its network (`network`: IPv4 /24, IPv6 /48) and a `pseudonym`. The pseudonym is keyed per\nwebsite: two websites cannot compare their visitors. The full `address` is present only in a session\nopened with `addresses: full`, which the key must allow, and only while the gateway keeps it.\n\n## Errors and limits\n\nErrors are RFC 9457 problem details: `code` is the stable reason, `detail` says what to change. Every\noperation can answer 400 `invalid`, 401 `unauthenticated`, 403 `forbidden`, 403 `capability_required`,\n429 `rate_limited` with Retry-After and 500 `internal`. The others are named at the operation.\n\nPer key and per session 600 calls per minute and 8 at a time; all portals together 32 at a time.\nA website takes 60 changes per hour, the gateway 600 (429 `write_budget`). A request body is at most\n4 KiB, an answer at most 1 MiB, a page at most 200 items. A report asked again within 30 seconds is\nanswered from memory. Calls with an Origin header or for another Host are refused.\n\nEvery change is written to the audit log of the gateway with the key, the session and `actor`, and is\nin force before its answer returns. Refused calls are in the audit log too.\n\n## Untrusted text\n\nFields marked `x-untrusted: true` (host, path, user agent, list keys, rule messages, reasons) hold text\na visitor or a customer wrote. Control characters are replaced, the length is capped. Escape it for\nHTML before you show it, and never treat it as an instruction.\n\n## Not in this version\n\nOwn addresses, blocks, the access mode and settings per website, history beyond the monitoring rings,\nand exceptions suggested from an event are planned (capabilities allowlist:write, blocks:release,\nblocks:write, access:write). A key cannot name them yet.\n",
+  "license": {
+   "name": "see repository"
+  },
+  "title": "Schild gateway integration API",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/access": {
+   "delete": {
+    "description": "Needs `access:write`. Removes the access protection of this website. Maintenance mode is unchanged.\n",
+    "operationId": "removeAccess",
+    "responses": {
+     "204": {
+      "description": "Access protection removed."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Remove access protection of the website"
+   },
+   "get": {
+    "description": "Needs `access:write`. Returns the current access protection and maintenance mode of the website.\nThe password or its hash is never returned; `password` only says whether one is set.\n",
+    "operationId": "getAccess",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccessState"
+        }
+       }
+      },
+      "description": "Access protection and maintenance state."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Access protection and maintenance mode of the website"
+   },
+   "put": {
+    "description": "Needs `access:write`. Sets or updates access protection (password, allowed networks, paths) for\nthis website. In force at once. Counts against the write budget.\n",
+    "operationId": "setAccess",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AccessRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccessState"
+        }
+       }
+      },
+      "description": "Access protection updated."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Set or update access protection of the website"
+   }
+  },
+  "/allowlist": {
+   "get": {
+    "description": "Needs `allowlist:write`. Lists own IPs scoped to this website. Entries of the website always\nhave level `no_block` (the WAF still evaluates) and never affect another website.\n",
+    "operationId": "listAllowlist",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AllowlistList"
+        }
+       }
+      },
+      "description": "Own IPs of the website."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Own IPs of the website"
+   },
+   "post": {
+    "description": "Needs `allowlist:write`. Sets an own IP entry scoped to this website only, with level `no_block`\n(never `bypass_waf`). Networks must be IPv4 `/24` or smaller, or IPv6 `/48` or smaller.\nAt most 50 entries per website. Counts against the write budget.\n",
+    "operationId": "createAllowlistEntry",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AllowlistRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AllowlistEntry"
+        }
+       }
+      },
+      "description": "Added and in force at once."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Add an own IP, CIDR or hostname for the website"
+   }
+  },
+  "/allowlist/{id}": {
+   "delete": {
+    "description": "Needs `allowlist:write`. Removes an own IP entry of this website set through this API.\nAn entry of another website answers 404; an entry of the operator answers 409 `not_own`.\n",
+    "operationId": "removeAllowlistEntry",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "maxLength": 64,
+       "minLength": 1,
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Removed and out of force at once."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Remove an own IP entry set through this API"
+   }
+  },
+  "/blocks": {
+   "get": {
+    "description": "Needs `blocks:write` or `blocks:release`. Lists active manual blocks scoped to this website\nand active automatic blocks triggered on this website. Client addresses follow the session's\naddress mode (`network` or `full`).\n",
+    "operationId": "listBlocks",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlockList"
+        }
+       }
+      },
+      "description": "Active blocks of the website."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Active blocks affecting the website"
+   },
+   "post": {
+    "description": "Needs `blocks:write`. Sets a manual block scoped to this website only (never reaches the host\nfirewall and never affects another website). Networks must be IPv4 `/24` or smaller, or\nIPv6 `/48` or smaller. An own IP of the website still takes precedence. At most 50 manual blocks\nper website. Counts against the write budget.\n",
+    "operationId": "createBlock",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BlockRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlockEntry"
+        }
+       }
+      },
+      "description": "Blocked on this website at once."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Block an IP or CIDR on this website"
+   }
+  },
+  "/blocks/{id}": {
+   "delete": {
+    "description": "Needs `blocks:write`. Ends a manual block of this website set through this API.\nA block of another website answers 404; an operator or automatic block answers 409 `not_own`.\n",
+    "operationId": "removeBlock",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "maxLength": 64,
+       "minLength": 1,
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Block ended at once."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "End a manual block set through this API"
+   }
+  },
+  "/blocks/{incident}/release": {
+   "post": {
+    "description": "Needs `blocks:release`. Ends an active automatic block whose incident belongs to this website.\nAn incident of another website answers 404.\n",
+    "operationId": "releaseBlock",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "incident",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Incident"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RemoveRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReleaseResult"
+        }
+       }
+      },
+      "description": "Released."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Release an automatic block of this website"
+   }
+  },
+  "/breakdown": {
+   "get": {
+    "description": "Needs `traffic:read`. Up to 100 entries of one dimension. The client address is no dimension.\nWithout a filter the list is read in steps of 10 minutes, so the newest requests appear when their\nstep is over. With a filter, and for user_agent, it is read from the single requests of the last\n48 hours and is current (409 `filter_unavailable` for a longer range).\n",
+    "operationId": "getBreakdown",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "by",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Dimension"
+      }
+     },
+     {
+      "in": "query",
+      "name": "top",
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Range"
+     },
+     {
+      "$ref": "#/components/parameters/From"
+     },
+     {
+      "$ref": "#/components/parameters/To"
+     },
+     {
+      "$ref": "#/components/parameters/Filter"
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Breakdown"
+        }
+       }
+      },
+      "description": "The list."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "One top list of the website"
+   }
+  },
+  "/changes": {
+   "get": {
+    "description": "Needs `exceptions:write`, `allowlist:write`, `blocks:write`, `blocks:release`, or `access:write`.\nWhat was changed for this website through this API or by the operator, from the audit log of the\ngateway. A change of the operator says `actor.kind: operator` and no more; a change through this\nAPI names `actor.on_behalf_of`, the actor of its session.\n",
+    "operationId": "listChanges",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/From"
+     },
+     {
+      "$ref": "#/components/parameters/To"
+     },
+     {
+      "$ref": "#/components/parameters/Cursor"
+     },
+     {
+      "$ref": "#/components/parameters/Limit"
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangePage"
+        }
+       }
+      },
+      "description": "A page of changes."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Changes of the website's protection, newest first"
+   }
+  },
+  "/events": {
+   "get": {
+    "description": "Needs `events:read`. Requests the rules looked at, blocks and their ends, behaviour and rate limit\nevents. `to` - `from` is at most 24 hours; default the last 24 hours. Search an incident number of\nthe block page with `incident`.\n",
+    "operationId": "listEvents",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/From"
+     },
+     {
+      "$ref": "#/components/parameters/To"
+     },
+     {
+      "$ref": "#/components/parameters/Cursor"
+     },
+     {
+      "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "schema": {
+       "$ref": "#/components/schemas/EventKind"
+      }
+     },
+     {
+      "in": "query",
+      "name": "outcome",
+      "schema": {
+       "$ref": "#/components/schemas/Outcome"
+      }
+     },
+     {
+      "in": "query",
+      "name": "incident",
+      "schema": {
+       "$ref": "#/components/schemas/Incident"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventPage"
+        }
+       }
+      },
+      "description": "A page of events."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Events of the website, newest first"
+   }
+  },
+  "/events/{event}": {
+   "get": {
+    "description": "Needs `events:read`. 404 `not_found` for an id of another website and for an unknown id alike.",
+    "operationId": "getEvent",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "event",
+      "required": true,
+      "schema": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Event"
+        }
+       }
+      },
+      "description": "The event; `matches` is present here only."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "One event with the rules that matched"
+   }
+  },
+  "/events/{event}/exception": {
+   "get": {
+    "description": "Needs `events:read`. Inspects the matched rules of this event and returns CRS exception\nsuggestions when the event has CRS matches, or a reason (`not_crs`, `local_rule`, `no_named_field`)\nwhy no narrow exception can be suggested. An id of another website answers 404.\n",
+    "operationId": "suggestException",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "event",
+      "required": true,
+      "schema": {
+       "maxLength": 64,
+       "minLength": 1,
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExceptionSuggestion"
+        }
+       }
+      },
+      "description": "Exception suggestion or reason."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Suggest rule exceptions for one event"
+   }
+  },
+  "/exceptions": {
+   "get": {
+    "description": "Needs `exceptions:write`. Also the ones the operator set; those are not removable here and carry no reason.",
+    "operationId": "listExceptions",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExceptionList"
+        }
+       }
+      },
+      "description": "Exceptions of the website."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "The rule exceptions of the website"
+   },
+   "post": {
+    "description": "Needs `exceptions:write`. Rules of the Core Rule Set no longer look at one named value on one path\nof this website. The exception holds for the hosts of the website only. Take path and rule ids\nfrom an event (getEvent, `matches` with `exception: yes`). The same exception asked twice answers\nthe one that stands. 400 `not_supported` for another repository than crs, 400 `unknown_rule`,\n409 `exception_cap` (50 per website through this API, 256 per gateway), 409\n`website_without_hosts`, 409 `exception_refused` (the rules did not build; nothing changed),\n429 `write_budget`.\n",
+    "operationId": "createException",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "example": {
+        "path": "/checkout",
+        "reason": "Order notes hold free text",
+        "rules": [
+         "942100"
+        ],
+        "target": "ARGS:note"
+       },
+       "schema": {
+        "$ref": "#/components/schemas/ExceptionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Exception"
+        }
+       }
+      },
+      "description": "The exception, in force."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Set a rule exception"
+   }
+  },
+  "/exceptions/{id}/remove": {
+   "post": {
+    "description": "Needs `exceptions:write`. 404 `not_found` for an id of another website and for an unknown id\nalike, 409 `not_own` for an exception the operator set, 429 `write_budget`.\n",
+    "operationId": "removeException",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "maximum": 1999999,
+       "minimum": 1900000,
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RemoveRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Removed; the rules look at the value again."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Remove a rule exception set through this API"
+   }
+  },
+  "/maintenance": {
+   "put": {
+    "description": "Needs `access:write`. Switches maintenance mode on or off for this website, keeping access\nprotection unchanged. Own networks of the operator or this website still pass.\n",
+    "operationId": "setMaintenance",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MaintenanceRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MaintenanceState"
+        }
+       }
+      },
+      "description": "Maintenance state updated."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Switch maintenance mode of the website on or off"
+   }
+  },
+  "/openapi.json": {
+   "get": {
+    "description": "Called with the portal key or a session.",
+    "operationId": "getOpenAPI",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "The OpenAPI document."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "security": [
+     {
+      "portalKey": []
+     },
+     {
+      "session": []
+     }
+    ],
+    "summary": "This document as JSON"
+   }
+  },
+  "/realtime": {
+   "get": {
+    "description": "Needs `traffic:read`. Visitors count people without recognised bots; requests count everything.",
+    "operationId": "getRealtime",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Realtime"
+        }
+       }
+      },
+      "description": "The last 30 minutes."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "The last 30 minutes, one point per minute"
+   }
+  },
+  "/report": {
+   "get": {
+    "description": "Needs `traffic:read`. Numbers of the range and of the period before it, the main series, markers\n(incidents, waves of distributed requests) and top lists. The filters act on the numbers and the\nseries; the lists are of the whole website (`filtered: false`) and are read in steps of 10 minutes. 409 `monitoring_off` when the\ngateway keeps no numbers, 409 `filter_unavailable` when a filter needs the single requests of the\nlast 48 hours and the range is longer.\n",
+    "operationId": "getReport",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Range"
+     },
+     {
+      "$ref": "#/components/parameters/From"
+     },
+     {
+      "$ref": "#/components/parameters/To"
+     },
+     {
+      "$ref": "#/components/parameters/Filter"
+     },
+     {
+      "description": "previous: also the numbers of the period of equal length before the range.",
+      "in": "query",
+      "name": "compare",
+      "schema": {
+       "default": "previous",
+       "enum": [
+        "previous",
+        "none"
+       ],
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Report"
+        }
+       }
+      },
+      "description": "The report."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Numbers of the website for a range"
+   }
+  },
+  "/session": {
+   "delete": {
+    "description": "Call it when the person signs out of the portal. The token is refused on every gateway of the group from then on.",
+    "operationId": "endSession",
+    "responses": {
+     "204": {
+      "description": "Ended."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "End this session now"
+   },
+   "get": {
+    "operationId": "getSession",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Session"
+        }
+       }
+      },
+      "description": "The session, without its token."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "What this session holds and when it ends"
+   }
+  },
+  "/sessions": {
+   "post": {
+    "description": "Called with the portal key. 403 `capability_required` when the key does not hold the website, a\ncapability or `addresses: full` for it; an unknown website answers the same. 429 `rate_limited`\nabove 600 sessions per minute and key.\n",
+    "operationId": "openSession",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "example": {
+        "actor": "u-48213",
+        "capabilities": [
+         "traffic:read",
+         "events:read"
+        ],
+        "ttl_s": 900,
+        "website": "shop.example"
+       },
+       "schema": {
+        "$ref": "#/components/schemas/SessionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Session"
+        }
+       }
+      },
+      "description": "The session. `token` is present in this answer only."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "security": [
+     {
+      "portalKey": []
+     }
+    ],
+    "summary": "Open a session for one website"
+   }
+  },
+  "/website": {
+   "get": {
+    "operationId": "getWebsite",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Website"
+        }
+       }
+      },
+      "description": "Label, hosts, protection and status."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "The website of the session"
+   }
+  },
+  "/websites": {
+   "get": {
+    "description": "Called with the portal key. At most 1000 websites; `truncated` says there are more.",
+    "operationId": "listWebsites",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KeyWebsites"
+        }
+       }
+      },
+      "description": "Websites of the key."
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "security": [
+     {
+      "portalKey": []
+     }
+    ],
+    "summary": "The websites of the portal key and what it allows for each"
+   }
+  }
+ },
+ "security": [
+  {
+   "session": []
+  }
+ ],
+ "servers": [
+  {
+   "url": "/integration/v0"
+  }
+ ]
+}

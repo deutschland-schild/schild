@@ -80,6 +80,11 @@ export const ACTIONS: Record<string, string> = {
   'token.add': 'Token angelegt',
   'token.revoke': 'Token widerrufen',
   'token.expire': 'Token abgelaufen',
+  'portal_key.add': 'Portal-Schlüssel angelegt',
+  'portal_key.revoke': 'Portal-Schlüssel widerrufen',
+  'portal_key.rights': 'Rechte eines Portal-Schlüssels für eine Website geändert',
+  'portal_key.remove': 'Portal-Schlüssel entfernt',
+  'website.data_from': 'Beginn der Daten einer Website für Portale gesetzt',
   'host_agent.enrol': 'Anmeldung eines Agenten begonnen',
   'host_agent.confirm': 'Agent bestätigt',
   'host_agent.revoke': 'Agent entzogen',
@@ -89,12 +94,14 @@ export const ACTIONS: Record<string, string> = {
   'session.start': 'Angemeldet',
   'session.end': 'Abgemeldet',
   'agent_api.call': 'Aufruf der Agent-API',
+  'integration_api.call': 'Aufruf der Integration-API',
 }
 
 /** What a refused call tried, where the plain name would read as if it had happened. */
 const REFUSED_ACTIONS: Record<string, string> = {
   'session.start': 'Anmeldung abgelehnt',
   'agent_api.call': 'Aufruf der Agent-API abgelehnt',
+  'integration_api.call': 'Aufruf der Integration-API abgelehnt',
 }
 
 /** An action a later build of another node knows reads as its raw name. */
@@ -160,6 +167,8 @@ export const SUBJECTS: Record<string, string> = {
   address: 'Adresse',
   incident: 'Vorfall',
   agent_api: 'Agent-API',
+  portal_key: 'Portal-Schlüssel',
+  integration_api: 'Integration-API',
 }
 export const SUBJECT_OPTIONS = Object.entries(SUBJECTS).map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'de'))
 

@@ -717,6 +717,7 @@ func TestAuditIngressReload(t *testing.T) {
 func TestAuditCatalogueNamesTheCommands(t *testing.T) {
 	writes := []string{
 		"cli:allow", "cli:allow rm", "cli:token add", "cli:token revoke",
+		"cli:portal add", "cli:portal revoke", "cli:portal website", "cli:portal prune", "cli:portal data-from",
 		"cli:dashboard setup-code", "cli:dashboard reset-password",
 		"cli:rules sync", "cli:rules reset", "cli:lock on", "cli:lock off",
 		"cli:cluster remove", "cli:cluster drain", "cli:cluster secret", "cli:ingress reload", "cli:ingress load",

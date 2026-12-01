@@ -1697,10 +1697,10 @@ export interface components {
             rules: components["schemas"]["RuleId"][];
             reason: string;
             /**
-             * @description D84. dashboard: the operator set it, token_id and token_label are empty.
+             * @description D84. dashboard: the operator set it, token_id and token_label are empty. integration (MVP-35): a portal set it through the integration API, token_id and token_label name the portal key.
              * @enum {string}
              */
-            set_by: "agent" | "dashboard";
+            set_by: "agent" | "dashboard" | "integration";
             token_id: string;
             token_label: string;
             created: components["schemas"]["Timestamp"];
@@ -2053,7 +2053,7 @@ export interface components {
             /** @description The fullest shown mount. */
             disk_used_ratio: components["schemas"]["NullableRatio"];
         };
-        /** @description `local` is the gateway itself; agents have their agent id. */
+        /** @description `local` is this gateway; other gateways of a cluster use their node id (`n-<32 hex>`); agents use their agent id. */
         HostId: string;
         AgentId: string;
         /**
@@ -4514,9 +4514,10 @@ export interface components {
              */
             target_kind: "event" | "incident" | "pseudonym" | "address";
             evidence_event_id?: components["schemas"]["uuid"];
+            /** @description The agent token, or with actor integration the portal key (pk_). */
             token_id?: string;
             token_label?: string;
-            /** @description Text of the agent or the operator, sanitised. */
+            /** @description Text of the agent, the operator or a portal, sanitised. */
             reason: string;
         } & (unknown & unknown);
         /** @description v0.5 (D42): an agent ended a running block. It creates no exception and no allowlist entry. Local only. */
@@ -4529,10 +4530,10 @@ export interface components {
             /** @description Text of the agent, sanitised. */
             reason: string;
         };
-        /** @description v0.5 (D54), v0.6 (D73): a rule exception for rules of repository crs or crowdsec was set or removed. D84: also from the dashboard (actor dashboard, no token, the reason may be empty); without actor it was an agent. Local only. */
+        /** @description v0.5 (D54), v0.6 (D73): a rule exception for rules of repository crs or crowdsec was set or removed. D84: also from the dashboard (actor dashboard, no token, the reason may be empty); without actor it was an agent. MVP-35: actor integration, token_id and token_label name the portal key. Local only. */
         ruleExceptionChange: {
             /** @enum {string} */
-            actor?: "dashboard" | "agent";
+            actor?: "dashboard" | "agent" | "integration";
             id: number;
             website: string;
             path: string;
@@ -4540,9 +4541,10 @@ export interface components {
             /** @enum {string} */
             repository: "crs" | "crowdsec";
             rules: components["schemas"]["ruleRef"][];
+            /** @description The agent token, or with actor integration the portal key (pk_). */
             token_id?: string;
             token_label?: string;
-            /** @description Text of the agent or the operator, sanitised. */
+            /** @description Text of the agent, the operator or a portal, sanitised. */
             reason: string;
         };
         /** @description v0.5 (D56): the access lock of a website was set or changed, from the dashboard or with schild lock on the server. Addresses are counted, the password is only named as set. Local only. */
@@ -4773,9 +4775,10 @@ export interface components {
                      */
                     target_kind: "event" | "incident" | "pseudonym" | "address";
                     evidence_event_id?: components["schemas"]["uuid"];
+                    /** @description The agent token, or with actor integration the portal key (pk_). */
                     token_id?: string;
                     token_label?: string;
-                    /** @description Text of the agent or the operator, sanitised. */
+                    /** @description Text of the agent, the operator or a portal, sanitised. */
                     reason: string;
                 } & (unknown & unknown);
                 /** @description v0.5 (D42): an agent ended a running block. It creates no exception and no allowlist entry. Local only. */
@@ -4788,10 +4791,10 @@ export interface components {
                     /** @description Text of the agent, sanitised. */
                     reason: string;
                 };
-                /** @description v0.5 (D54), v0.6 (D73): a rule exception for rules of repository crs or crowdsec was set or removed. D84: also from the dashboard (actor dashboard, no token, the reason may be empty); without actor it was an agent. Local only. */
+                /** @description v0.5 (D54), v0.6 (D73): a rule exception for rules of repository crs or crowdsec was set or removed. D84: also from the dashboard (actor dashboard, no token, the reason may be empty); without actor it was an agent. MVP-35: actor integration, token_id and token_label name the portal key. Local only. */
                 ruleExceptionChange: {
                     /** @enum {string} */
-                    actor?: "dashboard" | "agent";
+                    actor?: "dashboard" | "agent" | "integration";
                     id: number;
                     website: string;
                     path: string;
@@ -4799,9 +4802,10 @@ export interface components {
                     /** @enum {string} */
                     repository: "crs" | "crowdsec";
                     rules: components["schemas"]["ruleRef"][];
+                    /** @description The agent token, or with actor integration the portal key (pk_). */
                     token_id?: string;
                     token_label?: string;
-                    /** @description Text of the agent or the operator, sanitised. */
+                    /** @description Text of the agent, the operator or a portal, sanitised. */
                     reason: string;
                 };
                 /** @description v0.5 (D56): the access lock of a website was set or changed, from the dashboard or with schild lock on the server. Addresses are counted, the password is only named as set. Local only. */

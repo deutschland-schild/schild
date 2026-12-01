@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "id": 1900003,
+      "path": "/checkout",
+      "target": "ARGS:note",
+      "repository": "crs",
+      "rules": [
+        "942100"
+      ],
+      "reason": "Order notes hold free text",
+      "set_by": "portal",
+      "removable": true,
+      "created": "2026-11-30T10:02:11Z"
+    },
+    {
+      "id": 1900001,
+      "path": "/api/import",
+      "target": "ARGS:payload",
+      "repository": "crs",
+      "rules": [
+        "941100",
+        "941160"
+      ],
+      "reason": "",
+      "set_by": "operator",
+      "removable": false,
+      "created": "2026-10-12T08:30:00Z"
+    }
+  ],
+  "max": 50
+}

@@ -997,6 +997,14 @@ Contract: [audit.md](audit.md). Asked for by the initiator on 2026-11-25 ("welch
 - **Every change is in one audit log** ([MVP-36](../tests/specs/MVP-36-audit-log.yaml)) with who changed it, also which token. It comes first. Entries of changes are kept a year by default, without an end when the operator sets it (D108); addresses in them stay as long as the entry, and a short `audit.keep_days` is the way to end them (D108, 2026-11-27).
 - **Order:** MVP-36, then MVP-34, the reading part of MVP-35 next to them, then its writes.
 - **Not included.** Users who have no portal with logins get no separate access.
+- **Built 2026-11-30, first part, not measured.** Served: sessions, the website, report, one list, the last 30 minutes, events, rule exceptions and the changes of the website. Choices made while building, for the initiator to confirm:
+  - A session token is signed with a key of its portal key (HMAC-SHA256) and holds its claims. Every node of a group verifies it without a shared session store. Sessions ended early are a shared list that lives an hour.
+  - On every call the gateway checks the session against what its key allows now. A key that is revoked or loses a capability ends its sessions at once.
+  - A portal key, its rights per website and `data_from` are set on the host only (`schild portal`). No API creates or changes a key.
+  - The answers are types of this API. They name no node, no server and no other website. The pseudonym of a client is keyed per website.
+  - A portal removes only the exceptions set through this API and sets at most 50 per website. It sets exceptions of repository `crs` only.
+  - Capabilities served: `traffic:read`, `events:read`, `exceptions:write`, `allowlist:write` (website-scoped own IPs, `no_block` only, IPv4 <= `/24`, IPv6 <= `/48`, max 50), `blocks:write` (website-scoped manual blocks, never in the host firewall, max 50, own IPs win), `blocks:release` (automatic blocks of incidents of this website), `access:write` (access protection and maintenance mode, never returning passwords), `addresses:full`. Per-website portal key rights and `data_from` are also manageable via the Agent API (`portal:write`).
+  - Open: history beyond the rings, more than 32 tracked websites in reports, per-website rule/scenario/rate-limit settings (MVP-34), a vector for the actor `integration`.
 
 ## D106 The Caddyfile reloads without a restart (PROPOSED / VORGESCHLAGEN, 2026-11-24, for the initiator to decide)
 

@@ -87,6 +87,17 @@ func (g *Gate) shapeStop(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 	g.finish(r, ri)
 }
 
+// siteBlockStop answers a request blocked by a website-scoped manual block
+// (MVP-34 §7, MVP-35): 403 block page, scoped to this website only.
+func (g *Gate) siteBlockStop(w http.ResponseWriter, r *http.Request, ri *reqInfo, blk *behaviour.WebsiteBlock) {
+	ri.stopped = true
+	ri.status = http.StatusForbidden
+	ri.decision = decide.Output{Outcome: decide.Blocked, Status: ri.status, Sources: []string{"website_block:" + blk.ID}}
+	g.drain(w, r, ri)
+	blockpage.Write(w, r, ri.status, "", ri.start)
+	g.finish(r, ri)
+}
+
 func sortedUnique(x []int) []int {
 	x = append([]int(nil), x...)
 	sort.Ints(x)

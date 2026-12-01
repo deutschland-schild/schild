@@ -1,0 +1,7 @@
+{
+  "type": "https://schild.invalid/problems/unauthenticated",
+  "title": "Unauthorized",
+  "status": 401,
+  "code": "unauthenticated",
+  "detail": "Missing, unknown, expired, ended or revoked portal key or session. The token goes into the Authorization header only."
+}
