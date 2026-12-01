@@ -11,7 +11,7 @@ id: MVP-31
 # - a restart is a gap on ports 80 and 443 when schild runs as the Caddy of the host, and it runs the store
 #   migration (D75). Blocks up to 24 hours live in memory and end with it.
 title: "Debian and Ubuntu packages: schild from an own signed apt repository, installed in one step and updated with apt, without a restart the admin did not ask for"
-ships: false                        # built and tested in containers; no key, no domain, nothing published yet
+ships: true                         # packages in every release since 0.1.0-alpha.3 (CHANGELOG "Packages"); the signed apt repository publishes under pkg.deutschland-schild.de when the repository variable PACKAGES_ENABLED is true (.github/workflows/release.yml)
 status: ENTWURF
 image: schild                       # same binary as the image and the tarball
 hypotheses: [D3]

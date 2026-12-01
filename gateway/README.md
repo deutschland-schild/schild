@@ -2,7 +2,7 @@
 
 A reverse proxy with a web application firewall in front of your website: one static binary with an embedded **Caddy v2**, **Coraza**, the **OWASP CRS**, the public CrowdSec Hub rules, and a local dashboard. Everything it records stays on your server.
 
-Status: **alpha** (`0.1.0-alpha.1`). There is no protection mode (D89): each rule repository, scenario and limit has its own switch; by default the OWASP CRS and your own rules block from the start, four of the five behaviour scenarios block after the 14-day learning period (D92), `aggressive_crawl` and rate limits start in observe mode, and CrowdSec Hub rules start in detect mode. For a careful start set `rules.crs.state: detect`, and know the [one-minute way out](#one-minute-way-out). Commands, flags, config defaults and the dashboard may still change; the contracts in [`../contracts`](../contracts/) change only with a new version. Report vulnerabilities as described in [SECURITY.md](../SECURITY.md), never in a public issue.
+Status: **alpha** (`0.1.0-alpha.9`). There is no protection mode (D89): each rule repository, scenario and limit has its own switch; by default the OWASP CRS and your own rules block from the start, four of the five behaviour scenarios block after the 14-day learning period (D92), `aggressive_crawl` and rate limits start in observe mode, and CrowdSec Hub rules start in detect mode. For a careful start set `rules.crs.state: detect`, and know the [one-minute way out](#one-minute-way-out). Commands, flags, config defaults and the dashboard may still change; the contracts in [`../contracts`](../contracts/) change only with a new version. Report vulnerabilities as described in [SECURITY.md](../SECURITY.md), never in a public issue.
 
 Two setups:
 
@@ -44,14 +44,14 @@ The lines in the Caddyfile: once the snippet `(schild) { schild }` (on three lin
 **Docker** (official `caddy` image; the container name `caddy` and the volume `caddy_data` for its `/data` are examples, `docker ps` and `docker volume ls` show yours), in the folder of your Caddyfile:
 
 ```sh
-curl -fsSLo schild.yaml https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.1/gateway/deploy/quickstart/caddy/schild.yaml
+curl -fsSLo schild.yaml https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.9/gateway/deploy/quickstart/caddy/schild.yaml
 docker run --rm -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
-  ghcr.io/deutschland-schild/schild:0.1.0-alpha.1 ingress validate -adapt-only    # lists the lines to add
+  ghcr.io/deutschland-schild/schild:0.1.0-alpha.9 ingress validate -adapt-only    # lists the lines to add
 docker run --rm -v caddy_data:/from:ro -v schild-data:/to caddy:2 sh -c \
   'mkdir -p /to/caddy && cp -a /from/caddy/. /to/caddy/ && chmod 700 /to/caddy && chown -R 65532:65532 /to'
 docker run --rm --read-only --cap-drop ALL -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
-  ghcr.io/deutschland-schild/schild:0.1.0-alpha.1 ingress validate                # full check in the container schild will run in
+  ghcr.io/deutschland-schild/schild:0.1.0-alpha.9 ingress validate                # full check in the container schild will run in
 docker stop caddy
 docker run -d --name schild --restart unless-stopped \
   --read-only --cap-drop ALL --security-opt no-new-privileges:true \
@@ -59,7 +59,7 @@ docker run -d --name schild --restart unless-stopped \
   -p 80:80 -p 443:443 -p 127.0.0.1:8788:8788 -p 127.0.0.1:8789:8789 \
   -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
-  ghcr.io/deutschland-schild/schild:0.1.0-alpha.1
+  ghcr.io/deutschland-schild/schild:0.1.0-alpha.9
 docker exec schild schild dashboard setup-code
 ```
 
@@ -83,7 +83,7 @@ schild listens on port 8080 and passes requests on to your application. Nothing 
 **Docker.** Copy [deploy/quickstart/compose.yaml](deploy/quickstart/compose.yaml) and [deploy/quickstart/schild.yaml](deploy/quickstart/schild.yaml) into one folder, set `upstream.url` in `schild.yaml` to your application, then:
 
 ```sh
-docker compose up -d                                   # image ghcr.io/deutschland-schild/schild:0.1.0-alpha.1
+docker compose up -d                                   # image ghcr.io/deutschland-schild/schild:0.1.0-alpha.9
 docker compose exec schild schild dashboard setup-code # one-time code for the first login
 ```
 
@@ -217,7 +217,7 @@ The first gateway version has no labs features (D72): no labs, relays, signals o
 
 Environment: `SCHILD_CONFIG` (default `/etc/schild/schild.yaml`), `SCHILD_DATA_DIR` (default `storage.path`), `SCHILD_LOG_LEVEL`, `SCHILD_LOG_FORMAT` (`json`/`text`), `SCHILD_CADDY_LOG_LEVEL`, `SCHILD_GEO_TOKEN`. Test lab only, ignored by release builds (D77): `SCHILD_ALLOW_TEST_KEYS` (`1` = start despite test keys or the test CA, with a warning), `SCHILD_HOST_AGENTS`, `SCHILD_EVENTS_NDJSON_DIR` (mirrors every local event to `events.ndjson` in that directory for the evaluator; full IPs, outside retention, capped at 256 MiB), `SCHILD_CROWDSEC_HUB_URL`, `SCHILD_WAF_MAX_EVALS` and `SCHILD_WAF_QUEUE_WAIT_MS` (override `waf.max_concurrent_evals`, default `GOMAXPROCS` and at least 2, and `waf.queue_wait_ms`, default 100).
 
-Make targets (from the repository root): `make gateway-test`, `make gateway-race`, `make gateway-bench`, `make gateway-coraza`, `make gateway-run`, `make gateway-image [GATEWAY_GEO=fixture|dbip] [TAGS=release]` (default `fixture`: no download), `make images`, `make build`. `make eval SPEC=MVP-02` dispatches to the test lab's evaluator (builders do not write their own measurement).
+Make targets (from the repository root): `make gateway-test`, `make gateway-race`, `make gateway-bench`, `make gateway-coraza`, `make gateway-run`, `make gateway-image [GATEWAY_GEO=fixture|dbip] [TAGS=release]` (default `fixture`: no download), `make images`, `make build`. `make eval SPEC=MVP-05` dispatches to the test lab's evaluator (builders do not write their own measurement; registered eval targets: MVP-01, MVP-05, MVP-06, MVP-07).
 
 ## As the ingress
 
@@ -428,11 +428,11 @@ These are builder numbers. B01/B02/B07/K3/T19 are measured by the test lab (MVP-
 | github.com/corazawaf/coraza/v3 | v3.8.1 | Apache-2.0 |
 | github.com/corazawaf/coraza-caddy/v2 | v2.6.2 (stock `http.handlers.waf` compiled in for custom routes) | Apache-2.0 |
 | github.com/corazawaf/coraza-coreruleset/crs/v4 | v4.30.0 (OWASP CRS 4.30) | Apache-2.0 (CRS itself Apache-2.0) |
-| modernc.org/sqlite | v1.61.0 | BSD-3-Clause |
-| github.com/oschwald/maxminddb-golang/v2 | v2.8.0 | ISC |
+| modernc.org/sqlite | v1.62.0 | BSD-3-Clause |
+| github.com/oschwald/maxminddb-golang/v2 | v2.9.1 | ISC |
 | github.com/maxmind/mmdbwriter | v1.2.0 (test fixture writer) | Apache-2.0 / MIT |
 | github.com/prometheus/client_golang | v1.25.0 (via Caddy) | Apache-2.0 |
-| golang.org/x/crypto (argon2) | v0.58.0 | BSD-3-Clause |
+| golang.org/x/crypto (argon2) | v0.59.0 | BSD-3-Clause |
 | github.com/santhosh-tekuri/jsonschema/v6 | v6.0.3 (API contract tests) | Apache-2.0 |
 | DB-IP Lite data | monthly | CC BY 4.0 (attribution in the image) |
 
@@ -463,7 +463,7 @@ Behaviour changes that matter for the gateway (checked when upgrading from Coraz
 
 - **No upgrades from pre-release builds (D74, D75).** Releases from `0.1.0-alpha.1` on upgrade `schild.db` at start (see [Upgrades](#upgrades)). A database of a build before that is refused at start with an error that names the file: stop schild, move `schild.db` (with `schild.db-wal` and `schild.db-shm`) away and start again with a fresh database. `metrics.db` and the request ring start over when their layout changes.
 - The browser check ("Kurze Prüfung", MVP-12 v1_cut, [contracts/human-check.md](../contracts/human-check.md)) covers page views only: API calls, POSTs and assets are never challenged, so it does not protect forms. It is a setting per website, not a scenario mode: the mode `challenge` is gone (D92): an old value in `schild.yaml` loads as `observe` with a warning, the APIs refuse it.
-- Behaviour blocks, counters and 24 h counts live in memory (reset on restart); the `waf_repeat` counter is not yet shared with a network-level ban helper (MVP-15 is not built).
+- Behaviour blocks, counters and 24 h counts live in memory (reset on restart); the `waf_repeat` counter is not yet shared with a network-level ban helper. Scenario and agent blocks already reach the host firewall through `schild firewall run` (D87, the first step of MVP-15); the rest of MVP-15 — bans for all ports from its own binary — is not built.
 - The daily XFF self-test of G5 is not implemented beyond the static check of `trusted_proxies`; `ja4` is never sent (schild does not terminate TLS).
 - `origin.protected` (G6 protection list) is always `false`: there is no signed protection list yet.
 - Hit counts and latency quantiles are in memory (reset on restart); `p95_overhead_ms` covers the last hour.

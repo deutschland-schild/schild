@@ -74,7 +74,7 @@ make testlab-image                 # build schild-testlab:dev (all test-lab bina
 make traffic-image                 # build schild-traffic:dev
 make testlab-compose-config        # docker compose config for t0, t1, t1+agents, t0+traffic
 make testlab-app-vm-image          # MVP-11: TEST ONLY app VM image (schild comes from schild:dev at runtime)
-make testlab-agent-smoke           # MVP-11: agent steps against a running t1 (pending until the backend supports them)
+make testlab-agent-smoke           # MVP-11: agent steps against a running t1 (also part of make smoke PROFILE=t1)
 make testlab-readonly-proof        # MVP-11: schild check changes nothing but the report dir
 make testlab-readonly-proof-selftest  # MVP-11: the proof passes a clean fake and catches a writing one
 make selftest                      # evaluator planted-fault self-test (MVP-05 kill criterion)

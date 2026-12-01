@@ -13,7 +13,7 @@ Diese Datei gilt für alle Dateien in `docs/`:
 
 Die Website rendert diese Markdown-Dateien direkt – keine Kopien. `/doku` ist die Wissensbasis und Diskussionsplattform nach dem Prinzip **Company as Code**. Sie ist nach den Teilen von Deutschland-Schild gegliedert: zuerst das Schild Gateway, das es heute gibt, dann die geplanten Teile, dann das Projekt. Oben auf `/doku` stehen die vier Teile (Gateway, Lab-Server, Relays, Managed Schild) mit ihrem Status.
 
-1. **Gateway** (verfügbar, Alpha) – gateway 00, 01, 02, concept 25
+1. **Gateway** (verfügbar, Alpha) – gateway 00, 01, 02, 03, concept 25
 2. **Lab-Server** (geplant) – concept 21, 18, 22, dazu „Schild erklärt in 5 Minuten“ auf `/netz`
 3. **Relays** (geplant) – concept 20
 
@@ -30,7 +30,7 @@ Unter **Allgemeines** (in der Seitenleiste zugeklappt, `general: true`):
 
 Jede Konzeptdatei beginnt nach H1 und Statuszeile mit einem Block **Kurz:** (höchstens 5 Zeilen: was das Dokument festlegt oder beschreibt, was fest und was offen ist). Im Kurz-Block keine Status-Marker in Großbuchstaben – die stehen in der Statuszeile und würden sonst doppelt gezählt.
 
-Die Zuordnung und der Status stehen in `site/app/utils/hub.ts` (`HUB_SECTIONS`, `COMPONENTS`), nicht im Frontmatter. Neue Konzept- und Gateway-Dateien erscheinen automatisch (ohne Zuordnung unter „Gesamtsystem & Forschung“). Status-Marker (`FIXIERT`, `ENTSCHIEDEN`, `ZIEL`, `ENTWURF`, `ZU PRÜFEN`, `OFFEN`, `IDEE`, `ERSETZT`) sind für die Agenten und treten in der gerenderten Doku zurück: Status-Zeilen (`**Status:** …`) und die Abschnitte „Als Nächstes“ und „Gestrichene Stories“ stehen zugeklappt unter „Arbeitsstand und nächste Schritte“ am Seitenende, Marker-Legenden und Tabellenspalten „Status“ fallen weg, Klammern mit nur einem Marker (plus Datum/Initiator) verschwinden, Marker im Satz werden zu normalen Wörtern („zu prüfen“). Sätze deshalb so schreiben, dass sie auch mit kleingeschriebenem Marker lesbar bleiben. Relative Links zwischen den Dateien werden auf `/doku`-Routen umgeschrieben; Links auf nicht veröffentlichte Dateien erscheinen als reiner Text.
+Die Zuordnung und der Status stehen in `site/app/utils/hub.ts` (`HUB_SECTIONS`, `COMPONENTS`), nicht im Frontmatter. Neue Konzept- und Gateway-Dateien erscheinen automatisch (ohne Zuordnung unter „Gesamtsystem & Forschung“). Status-Marker (`FIXIERT`, `ENTSCHIEDEN`, `ZIEL`, `ENTWURF`, `ZU PRÜFEN`, `OFFEN`, `IDEE`, `ERSETZT`) sind für die Agenten und treten in der gerenderten Doku zurück: Status-Zeilen (`**Status:** …`) fallen weg; die Abschnitte „Als Nächstes“ und „Gestrichene Stories“ stehen zugeklappt unter „Nächste Schritte“ am Seitenende, Marker-Legenden und Tabellenspalten „Status“ fallen weg, Klammern mit nur einem Marker (plus Datum/Initiator) verschwinden, Marker im Satz werden zu normalen Wörtern („zu prüfen“). Sätze deshalb so schreiben, dass sie auch mit kleingeschriebenem Marker lesbar bleiben. Relative Links zwischen den Dateien werden auf `/doku`-Routen umgeschrieben; Links auf nicht veröffentlichte Dateien erscheinen als reiner Text.
 
 **Vor dem Veröffentlichen prüfen:** keine Namen privater Personen, keine Kontaktlisten oder internen Verweise, keine unbestätigten Partner, Logos oder Zusagen, keine internen Finanzen. Im Zweifel nach `internal/` auslagern. Inhalte aus `internal/` nie in öffentliche Dateien, Commits, PRs oder Issues übernehmen.
 

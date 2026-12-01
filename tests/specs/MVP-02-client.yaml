@@ -25,7 +25,7 @@ measure:
   - p50/p95/p99 overhead with and without schild at 50..2000 rps (B01)
   - bypass count under timeout/ReDoS/nested JSON/oversized multipart corpus (K3)
 kill_if: "p95_overhead_ms > 5 at 500 rps OR bypass_count > 0"
-done: "make testlab-up && make eval SPEC=MVP-02"
+done: "make testlab-up && make eval SPEC=MVP-02"   # eval-MVP-02 is not registered; the last measurement is tests/results/MVP-02.json
 out_of_scope:
   - dashboard UI
   - OHTTP/Privacy Pass implementation

@@ -346,6 +346,74 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /websites/{website}/human-check:
+    get:
+      tags: [websites]
+      operationId: getHumanCheck
+      summary: >-
+        "Kurze Prüfung" and Under Attack mode of a website (MVP-12 v1_cut, contracts/human-check.md): the
+        policy in force and the aggregate challenge counters since process start (served, passed, nojs, invalid;
+        aggregate only, never per visitor). A website without a stored policy has the default one: mode off,
+        Under Attack scope off, clearance 1800 s, difficulty 50000. The check only ever challenges top-level
+        navigations (GET or HEAD with Sec-Fetch-Mode navigate or Accept text/html); /.well-known/*, /robots.txt
+        and /favicon.ico are never challenged, nor verified good bots and allowlisted addresses.
+      parameters: [{ $ref: "#/components/parameters/Website" }]
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: The browser verification state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HumanCheckState" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [websites]
+      operationId: setHumanCheck
+      summary: >-
+        Set the browser verification policy of a website: mode off / findings / always (findings challenges
+        top-level navigations after a shared scenario or an aggressive crawl hit; always every top-level
+        navigation), Under Attack scope admin (login and admin paths) or all with until at most 24 hours ahead,
+        except paths that are never challenged (at most 16), clearance TTL 60..3600 s (default 1800) and PoW
+        difficulty 1000..250000 (default 50000). Absent fields count as off. In force before the answer returns,
+        survives a restart. Invalid input: 400 invalid with errors[] (pointer /mode, /under_attack.scope,
+        /under_attack.until, /except, /clearance_ttl_s, /difficulty, or an unknown field such as /website).
+      parameters:
+        - { $ref: "#/components/parameters/Website" }
+        - { $ref: "#/components/parameters/CSRF" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HumanCheckInput" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: The policy now in force.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HumanCheckState" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [websites]
+      operationId: removeHumanCheck
+      summary: >-
+        Reset the browser verification policy of a website to off and end Under Attack mode; the answer is the
+        state now in force (default policy, counters unchanged). A website without a stored policy is 200 as well.
+      parameters:
+        - { $ref: "#/components/parameters/Website" }
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: The state now in force (policy off).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HumanCheckState" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /incidents:
     get:
       tags: [incidents]
@@ -5288,6 +5356,89 @@ components:
         site: { $ref: "#/components/schemas/WebsiteId" }
         filters: { type: array, maxItems: 4, items: { $ref: "#/components/schemas/FilterExpr" } }
         items: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/AlertItem" } }
+    HumanCheckState:
+      description: >-
+        The browser verification of a website ("Kurze Prüfung", MVP-12 v1_cut, contracts/human-check.md):
+        the policy in force and the aggregate challenge counters since process start. Purely local proof-of-work
+        with an accessible no-JS button; no third-party service, no fingerprinting, no visitor identifier.
+      type: object
+      additionalProperties: false
+      required: [website, policy, counts]
+      properties:
+        website: { $ref: "#/components/schemas/WebsiteId" }
+        policy: { $ref: "#/components/schemas/HumanCheckPolicy" }
+        counts: { $ref: "#/components/schemas/HumanCheckCounters" }
+    HumanCheckPolicy:
+      description: >-
+        The browser verification policy of a website. mode findings challenges top-level navigations after a
+        shared scenario or an aggressive crawl hit; always every top-level navigation. under_attack is the
+        time-bounded emergency switch on top. except paths are never challenged. updated_at and actor are absent
+        while the policy was never set.
+      type: object
+      additionalProperties: false
+      required: [mode, under_attack, under_attack_active, clearance_ttl_s, difficulty]
+      properties:
+        mode: { type: string, enum: [off, findings, always] }
+        under_attack: { $ref: "#/components/schemas/HumanCheckUnderAttack" }
+        under_attack_active:
+          type: boolean
+          description: "Under Attack mode is active right now (scope admin or all with until in the future); the UI shows the switch as active with its end time."
+        except: { type: array, maxItems: 16, items: { $ref: "#/components/schemas/HumanCheckPath" } }
+        clearance_ttl_s:
+          type: integer
+          minimum: 60
+          maximum: 3600
+          description: Lifetime of the clearance cookie in seconds; 1800 unless set.
+        difficulty:
+          type: integer
+          minimum: 1000
+          maximum: 250000
+          description: Upper bound of the local SHA-256 proof-of-work; 50000 unless set.
+        updated_at: { $ref: "#/components/schemas/Timestamp" }
+        actor: { type: string, enum: [dashboard, agent, cli] }
+    HumanCheckUnderAttack:
+      description: >-
+        The time-bounded Under Attack switch. scope off: inactive (until empty). scope admin: login and admin
+        paths are challenged (/admin, /wp-admin, /wp-login.php, /login, /signin, /sign-in, /auth, /user/login,
+        /typo3, /backend, /manager, /cms and subpaths); scope all: every top-level navigation. until is RFC 3339
+        UTC, required with admin and all, at most 24 hours ahead.
+      type: object
+      additionalProperties: false
+      required: [scope]
+      properties:
+        scope: { type: string, enum: [off, admin, all] }
+        until: { $ref: "#/components/schemas/Timestamp" }
+    HumanCheckPath:
+      description: >-
+        A path the browser verification never challenges: starts with /, ends optionally with /* (covers the
+        path itself and everything below it); never /* alone, no further *, no // and no . or .. segment
+        (contract/humancheck CheckShape).
+      type: string
+      minLength: 1
+      maxLength: 255
+      pattern: "^/[A-Za-z0-9._~!$&'()+,;=:@/-]*(/\\*)?$"
+    HumanCheckCounters:
+      description: Aggregate challenge counts since process start, never per visitor.
+      type: object
+      additionalProperties: false
+      required: [served, passed, nojs, invalid]
+      properties:
+        served: { type: integer, minimum: 0, description: Interstitial pages served. }
+        passed: { type: integer, minimum: 0, description: Proof-of-work solutions accepted. }
+        nojs: { type: integer, minimum: 0, description: No-JS button confirmations. }
+        invalid: { type: integer, minimum: 0, description: Rejected verify attempts (wrong solution, spent or stale token, too fast). }
+    HumanCheckInput:
+      description: >-
+        The new policy. Absent fields count as off (mode too). under_attack with scope admin or all needs until
+        (RFC 3339 UTC, at most 24 hours ahead), scope off an empty until; except holds at most 16 paths.
+      type: object
+      additionalProperties: false
+      properties:
+        mode: { type: string, enum: [off, findings, always], description: "Absent or empty: off." }
+        under_attack: { $ref: "#/components/schemas/HumanCheckUnderAttack" }
+        except: { type: array, maxItems: 16, items: { $ref: "#/components/schemas/HumanCheckPath" } }
+        clearance_ttl_s: { type: integer, minimum: 60, maximum: 3600 }
+        difficulty: { type: integer, minimum: 1000, maximum: 250000 }
     Route:
       type: object
       additionalProperties: false

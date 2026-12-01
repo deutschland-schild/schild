@@ -12,7 +12,7 @@ id: MVP-23
 # default is true, decided by the initiator on 2026-10-29 (D37 amendment).
 # Availability under load is part of protection, so this stays within Schild's scope (security and monitoring).
 title: "Warteraum: a calm waiting page under load (step 1) and a fair queue per website with signed tickets, admission cookies, adaptive or fixed admission rate and a planned mode for known rushes (step 2)"
-ships: false                        # draft
+ships: true                         # step 1 ships since 0.1.0-alpha.1 (D37: waiting page for waf_busy/waf_timeout, default on); step 2 (the queue) not built
 status: ENTWURF
 image: schild                       # same binary; no external resources
 hypotheses: [M2, D1]
@@ -63,7 +63,7 @@ measure:                            # by an independent agent
   - 'privacy: no IP or identifier in cookies; nothing stored per visitor'
   - 'usability: 5 people understand the page and wait instead of leaving or reloading by hand'
 kill_if: "a request passes unchecked because of the waiting room OR serving it measurably worsens the overload OR an admitted active visitor is thrown out OR a forged ticket is admitted OR the cookies carry an identifier"
-done: "make contracts-test && make test && (cd ui && pnpm check) && make testlab-up PROFILE=t1 && make smoke PROFILE=t1 (incl. waiting room steps)"
+done: "make contracts-test && make test && (cd dashboard && pnpm check) && make testlab-up PROFILE=t1 && make smoke PROFILE=t1 (incl. waiting room steps)"
 out_of_scope:
   - 'payment or priority passes'
   - 'queues across several gateways (central dashboard, later)'

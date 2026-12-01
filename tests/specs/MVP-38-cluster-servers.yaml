@@ -1,6 +1,6 @@
 id: MVP-38
 title: "Cluster gateways as servers in the dashboard: mesh-replicated server checks, centralized finding management, and per-node monitoring"
-ships: false
+ships: true                         # ships since 0.1.0-alpha.8 (D111: cluster gateways as servers, CHANGELOG "Cluster gateways as servers and central server checks"); not measured
 status: ENTWURF
 image: schild
 hypotheses: [D1]

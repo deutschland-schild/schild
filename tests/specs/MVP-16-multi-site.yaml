@@ -3,7 +3,7 @@ id: MVP-16
 # - One gateway protects and monitors several websites; each website has a primary domain and any number of alias
 #   domains. The dashboard shows every website on its own and all of them together.
 title: "Several websites per gateway: sites with primary and alias domains, routing by Host, per-site settings, dashboard per site"
-ships: false                        # draft
+ships: false                        # draft; websites per gateway ship in ingress mode, derived from the Caddyfile (D36, D79: one site block is one website with all its addresses), but the sites config model of this spec is not contracted (DECISIONS D36: "MVP-16 `sites`, once contracted")
 status: ENTWURF
 image: schild                       # same binary; no new component
 hypotheses: [D3]

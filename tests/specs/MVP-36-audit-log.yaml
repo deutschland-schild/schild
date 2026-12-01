@@ -16,7 +16,7 @@ id: MVP-36
 # Maintainer 2026-11-27: cutting and anonymising of stored entries is too complex and goes. An entry is written once
 # and deleted by its age; who cares about the addresses in the log sets a short audit.keep_days (for example 14).
 title: "Audit log: every change and every sign-in with who, when, where and before/after, in one list that outlives the events"
-ships: false                        # built 2026-11-27 (contracts/audit.md, section 11 says where the build differs); ENTWURF until the measurement is decided
+ships: true                         # built 2026-11-27 (contracts/audit.md, section 11 says where the build differs), ships since 0.1.0-alpha.8 (D108); ENTWURF until the measurement is decided
 status: ENTWURF
 image: schild                       # same binary
 hypotheses: [D1]

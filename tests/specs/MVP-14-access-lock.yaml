@@ -10,7 +10,7 @@ id: MVP-14
 # dashboard module and `schild lock`, state in schild.db. Step 2: personal access entries with invite links, login log
 # in the dashboard, protection from schild.yaml, MVP-12 proof-of-work before the form, agent API.
 title: "Access lock: password-protect paths or switch a whole site to internal-only in one step (e.g. unpatched CVE), public sees a maintenance page"
-ships: false                        # draft
+ships: true                         # step 1 ships since 0.1.0-alpha.1 (D56, D58: `schild lock`, shared password, addresses/own networks, maintenance page, dashboard); step 2 not built
 status: ENTWURF
 image: schild                       # same binary; enforcement in the gate and in `schild front`
 hypotheses: [D3]

@@ -18,7 +18,7 @@ id: MVP-37
 # - a build with a foreign module is a fork; there mholt/caddy-l4 passed `schild ingress validate` unseen. A released
 #   binary cannot hold it, because the list is compiled in.
 title: "Caddy modules by allowlist: a short list of checked modules is compiled into schild, the first one is DNS at Hetzner"
-ships: false
+ships: true                         # hetzner compiled in and shipped since 0.1.0-alpha.7 (CHANGELOG "Certificates"); tested against a stand-in of the Hetzner API and a test CA, no order at real Hetzner yet
 status: ENTWURF                     # hetzner built and tested against a mock by the builder; no certificate of a public CA yet
 image: schild
 hypotheses: []

@@ -75,8 +75,5 @@
     { "operation": "cli:check install", "reason": "Sets up systemd units of the host, not the gateway." },
     { "operation": "cli:check uninstall", "reason": "Removes systemd units of the host, not the gateway." }
   ],
-  "undocumented": [
-    { "operation": "dashboard:setHumanCheck", "route": "PUT /websites/{website}/human-check" },
-    { "operation": "dashboard:removeHumanCheck", "route": "DELETE /websites/{website}/human-check" }
-  ]
+  "undocumented": []
 }
