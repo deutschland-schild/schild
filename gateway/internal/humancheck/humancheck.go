@@ -30,10 +30,11 @@ const StoreKey = "human_check_v1"
 const KeyRotationInterval = 24 * time.Hour
 
 const (
-	maxSpentSalts   = 65536
-	maxRateBuckets  = 16384
-	rateWindow      = time.Minute
-	maxVerifyPerMin = 30
+	maxSpentSalts      = 65536
+	maxRateBuckets     = 16384
+	rateWindow         = time.Minute
+	maxVerifyPerMin    = 30
+	minNoJSContinueAge = 2 * time.Second
 )
 
 // Entry is the stored policy of one website.
@@ -368,6 +369,18 @@ func (g *Gate) HandleEndpoint(w http.ResponseWriter, r *http.Request, website st
 		g.invalid.Add(1)
 		w.WriteHeader(http.StatusBadRequest)
 		return http.StatusBadRequest
+	}
+	if !checkPoW {
+		// Require a short minimum age on the PoW-free continue endpoint so
+		// instant form-submitting bots are rejected; redirect back without a
+		// cookie so a fast human simply reloads a fresh check instead of
+		// hitting an error page.
+		issuedAt := time.Unix(payload.Exp, 0).Add(-hc.MaxChallengeTTL)
+		if now.Before(issuedAt.Add(minNoJSContinueAge)) {
+			g.invalid.Add(1)
+			http.Redirect(w, r, payload.Ret, http.StatusSeeOther)
+			return http.StatusSeeOther
+		}
 	}
 
 	kind := hc.ClearanceNoJS

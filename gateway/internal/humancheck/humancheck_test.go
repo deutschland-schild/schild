@@ -149,13 +149,40 @@ func TestNoJSContinueFlow(t *testing.T) {
 	g.ServeInterstitial(rec, req, v, "example.org", now)
 	tok := extractAttr(t, rec.Body.String(), `name="token" value="([^"]+)"`)
 
-	form := url.Values{"token": {tok}}.Encode()
+	// Premature submit (before minNoJSContinueAge) redirects back without a clearance cookie.
+	earlyForm := url.Values{"token": {tok}}.Encode()
+	earlyReq := httptest.NewRequest(http.MethodPost, "https://example.org"+st.Prefix+"continue", strings.NewReader(earlyForm))
+	earlyReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	earlyReq.Header.Set("User-Agent", "Lynx/2.9")
+	earlyRec := httptest.NewRecorder()
+	if code := g.HandleEndpoint(earlyRec, earlyReq, "example.org", ip, "continue", now.Add(time.Second)); code != http.StatusSeeOther {
+		t.Fatalf("early continue status = %d, want 303", code)
+	}
+	if loc := earlyRec.Header().Get("Location"); loc != "/kontakt" {
+		t.Fatalf("early continue redirect = %q, want /kontakt", loc)
+	}
+	if cookies := earlyRec.Result().Cookies(); len(cookies) != 0 {
+		t.Fatalf("early continue unexpectedly set cookies: %+v", cookies)
+	}
+	if g.Counts().NoJS != 0 || g.Counts().Invalid != 1 {
+		t.Fatalf("unexpected counts after early continue: %+v", g.Counts())
+	}
+
+	// Fresh challenge submitted after minNoJSContinueAge succeeds and sets the cookie.
+	rec2 := httptest.NewRecorder()
+	g.ServeInterstitial(rec2, req, v, "example.org", now)
+	tok2 := extractAttr(t, rec2.Body.String(), `name="token" value="([^"]+)"`)
+
+	form := url.Values{"token": {tok2}}.Encode()
 	cReq := httptest.NewRequest(http.MethodPost, "https://example.org"+st.Prefix+"continue", strings.NewReader(form))
 	cReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	cReq.Header.Set("User-Agent", "Lynx/2.9")
 	cRec := httptest.NewRecorder()
-	if code := g.HandleEndpoint(cRec, cReq, "example.org", ip, "continue", now.Add(time.Second)); code != http.StatusSeeOther {
+	if code := g.HandleEndpoint(cRec, cReq, "example.org", ip, "continue", now.Add(minNoJSContinueAge)); code != http.StatusSeeOther {
 		t.Fatalf("continue status = %d, want 303", code)
+	}
+	if cookies := cRec.Result().Cookies(); len(cookies) != 1 || cookies[0].Name != hc.CookieName {
+		t.Fatalf("continue cookies = %+v, want %s", cookies, hc.CookieName)
 	}
 	if g.Counts().NoJS != 1 {
 		t.Fatalf("expected NoJS count 1, got %+v", g.Counts())
