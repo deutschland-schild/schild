@@ -8,7 +8,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ### Browser check and Under Attack
 
-- Fixed: the Content-Security-Policy hash on the "Kurze Prüfung" interstitial page did not match the rendered inline script because `html/template` stripped `//` comments from template text inside `<script>`, causing browsers to block the automatic PoW check (#93, #99). The script is now rendered via `template.JS`, and tests verify the SHA-256 hash of the rendered `<script>` block directly against the CSP header.
+- Fixed: the Content-Security-Policy hash on the "Kurze Prüfung" interstitial page did not match the rendered inline script because `html/template` stripped `//` comments from template text inside `<script>`, causing browsers to block the automatic PoW check (#93, #99, reported by @Pjirlip). The script is now rendered via `template.JS`, and tests verify the SHA-256 hash of the rendered `<script>` block directly against the CSP header.
 - Hardened the no-JS continue endpoint (`POST {prefix}continue`): requires a 2-second minimum token age in regular modes, and is disabled while Under Attack is active for the target path (the interstitial omits the no-JS button and shows a `<noscript>` note, direct `continue` requests return 403, and a `nojs` clearance cookie no longer bypasses active Under Attack; only a PoW clearance passes) (#99).
 
 ### Monitoring
