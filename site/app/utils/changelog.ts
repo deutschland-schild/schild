@@ -14,6 +14,7 @@ const release = (date: string, version: string, text: string): ChangelogEntry =>
 })
 
 export const CHANGELOG: ChangelogEntry[] = [
+  release('2026-12-01', '0.1.0-alpha.9', 'Die Kurze Prüfung im Browser läuft wieder mit passendem CSP-Hash (danke an @Pjirlip fürs Melden), und während Under Attack ist der No-JS-Knopf abgeschaltet. Dazu kommen konfigurierbare Monitoring-Grenzen pro Website und eine deklarative Routen-API für Cluster.'),
   release('2026-11-30', '0.1.0-alpha.8', 'Das Gateway führt ein Protokoll über alle Änderungen und Anmeldungen, lädt geänderte Caddyfiles ohne Neustart und erlaubt eigene Regel-Schalter pro Website. Im Cluster erscheinen alle Gateways als eigene Server im Umschalter, mit einer zentralen Server-Check-Ansicht über alle Knoten.'),
   release('2026-11-27', '0.1.0-alpha.7', 'Im Cluster ist jede Sperre ein eigener Eintrag unter ihrer Vorfallnummer, und eine Freigabe gilt auf allen Servern. Zertifikate lassen sich per DNS-Challenge bei Hetzner holen, auch Wildcards. Sperren im Cluster sind nicht mit 0.1.0-alpha.6 verträglich.'),
   release('2026-11-23', '0.1.0-alpha.6', 'Zwei bis sechzehn Gateways laufen als Cluster und teilen Sperren, Einstellungen, Logins, Zertifikate und Zähler direkt untereinander. Ein einzelnes Gateway läuft wie bisher.'),
