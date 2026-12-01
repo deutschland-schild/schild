@@ -35,7 +35,6 @@ func TestPortalCLI(t *testing.T) {
 		"websites and all websites":     {"add", "--website", "shop.example", "--all-websites", "--allow", "traffic:read", "--label", "p"},
 		"no capability":                 {"add", "--website", "shop.example", "--label", "p"},
 		"an unknown capability":         {"add", "--website", "shop.example", "--allow", "admin", "--label", "p"},
-		"a capability not served yet":   {"add", "--website", "shop.example", "--allow", "blocks:write", "--label", "p"},
 		"no label":                      {"add", "--website", "shop.example", "--allow", "traffic:read"},
 		"an expiry above a year":        {"add", "--website", "shop.example", "--allow", "traffic:read", "--label", "p", "--expires", "400d"},
 		"a website id of another shape": {"add", "--website", "Shop Example", "--allow", "traffic:read", "--label", "p"},
