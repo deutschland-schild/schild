@@ -173,7 +173,7 @@ Login-Erkennung ist eingebaut für WordPress, TYPO3, Joomla, Drupal, Nextcloud, 
 
 ## Kurze Prüfung im Browser und Under Attack
 
-Für jede Website kannst du eine kurze Prüfung vorschalten. Wer die Seite aufruft, sieht dann zuerst „Kurze Prüfung“: Der Browser löst eine kleine Rechenaufgabe und lädt nach ein bis zwei Sekunden die eigentliche Seite. Ohne JavaScript geht es über einen Knopf weiter. Die Prüfung läuft nur auf deinem Server, ohne Drittanbieter, ohne Tracking und ohne Wiedererkennung von Besucher:innen. Wer sie bestanden hat, wird 30 Minuten lang nicht erneut gefragt.
+Für jede Website kannst du eine kurze Prüfung vorschalten. Wer die Seite aufruft, sieht dann zuerst „Kurze Prüfung“: Der Browser löst eine kleine Rechenaufgabe und lädt nach ein bis zwei Sekunden die eigentliche Seite. Im regulären Modus geht es ohne JavaScript über einen Knopf weiter. Die Prüfung läuft nur auf deinem Server, ohne Drittanbieter, ohne Tracking und ohne Wiedererkennung von Besucher:innen. Wer sie bestanden hat, wird 30 Minuten lang nicht erneut gefragt.
 
 Geprüft werden nur Seitenaufrufe im Browser. APIs, Webhooks, abgeschickte Formulare, Bilder und andere Dateien kommen immer ohne Prüfung durch, ebenso bestätigte Suchmaschinen und deine [eigenen IPs](#eigene-ips). Fällt die Prüfung selbst aus, lässt Schild die Anfrage durch.
 
@@ -183,7 +183,7 @@ Du stellst sie im Dashboard bei der Website unter „Zugriffsschutz“ ein, in d
 | --- | --- |
 | Bei Auffälligkeiten | Prüft Adressen aus Mobilfunk, Carrier-NAT und Tor, wenn dort ein Szenario anschlägt, und aggressives Abrufen. Diese Adressen sperrt Schild nie, hier ist die Prüfung der Ersatz. |
 | Immer | Prüft jeden neuen Seitenaufruf, etwa gegen Crawler, die sich nicht an deine Vorgaben halten. |
-| Under Attack | Für den akuten Fall: Die Prüfung gilt sofort, wahlweise nur für Admin- und Login-Seiten oder für die ganze Website. Du wählst 1, 4, 12 oder 24 Stunden, danach endet sie von selbst. „Jetzt beenden“ schaltet sie vorher ab. |
+| Under Attack | Für den akuten Fall: Die Prüfung gilt sofort, wahlweise nur für Admin- und Login-Seiten oder für die ganze Website. Während Under Attack ist JavaScript für die Prüfung nötig, der Knopf ohne JavaScript ist dann aus. Du wählst 1, 4, 12 oder 24 Stunden, danach endet sie von selbst. „Jetzt beenden“ schaltet sie vorher ab. |
 
 Under Attack läuft unabhängig von der Einstellung darüber und ist nie unbefristet.
 

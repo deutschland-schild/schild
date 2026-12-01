@@ -23,11 +23,13 @@ Each website has a `Policy`:
 2. **Never challenge built-in bypass paths:** `/.well-known/*`, `/robots.txt`, `/favicon.ico` (`bypass_path`).
 3. **Never challenge verified good bots** (`good_bot`) or **allowlisted IPs** (`allowlisted`).
 4. **Never challenge excluded paths** matching `policy.except` (`excluded_path`).
-5. **Valid clearance passes:** If the request carries a valid `__Host-schild_clr` cookie (`pow` or `nojs`), it passes (`clearance_valid`).
-6. **Triggers** (checked in order):
-   - Active `under_attack` (`now < until`):
-     - `scope == "all"` → `challenge` (`under_attack`)
-     - `scope == "admin"` and path matches an admin/login route (`/admin`, `/wp-admin`, `/wp-login.php`, `/login`, `/signin`, `/sign-in`, `/auth`, `/user/login`, `/typo3`, `/backend`, `/manager`, `/cms`, or subpaths) → `challenge` (`under_attack`)
+5. **Valid PoW clearance passes:** If the request carries a valid `__Host-schild_clr` cookie with `kind=pow`, it passes (`clearance_valid`).
+6. **Active `under_attack` (`now < until`):**
+   - `scope == "all"` → `challenge` (`under_attack`)
+   - `scope == "admin"` and path matches an admin/login route (`/admin`, `/wp-admin`, `/wp-login.php`, `/login`, `/signin`, `/sign-in`, `/auth`, `/user/login`, `/typo3`, `/backend`, `/manager`, `/cms`, or subpaths) → `challenge` (`under_attack`)
+   - A `nojs` clearance cookie does not bypass active `under_attack`.
+7. **Valid No-JS clearance passes:** Outside active `under_attack`, a valid `__Host-schild_clr` cookie with `kind=nojs` passes (`clearance_valid`).
+8. **Other triggers** (checked in order):
    - `distributed_wave == true` (active MVP-18 wave on this website) → `challenge` (`distributed_wave`)
    - `mode == "always"` → `challenge` (`always`)
    - `mode == "findings"`:
@@ -73,7 +75,7 @@ Format: `c1.<kind>.<exp_unix>.<b64url(mac_128bit)>`
 
 - Prefix: `/_s-<8 lowercase base32 chars>/`, generated once per instance, stored in `schild.db`.
 - `POST {prefix}verify`: form or JSON `{token, number, return}`; verifies token + PoW solution `sha256(salt || decimal(number)) == challenge`, sets `__Host-schild_clr` (`kind=pow`), redirects `303 See Other` to `ret`.
-- `POST {prefix}continue`: form `{token, return}`; verifies token (no PoW), sets `__Host-schild_clr` (`kind=nojs`), redirects `303 See Other` to `ret`.
+- `POST {prefix}continue`: form `{token, return}`; verifies token (no PoW) with a 2-second minimum token age, sets `__Host-schild_clr` (`kind=nojs`), redirects `303 See Other` to `ret`. Rejected with `403` while `under_attack` is active for `ret`.
 - Request body limit: 2 KiB. Rate-limited per `ip_prefix`. Fail-open on internal key/storage errors.
 
 ## 6. Interstitial Response
@@ -81,4 +83,4 @@ Format: `c1.<kind>.<exp_unix>.<b64url(mac_128bit)>`
 - HTTP status `403`, `Content-Type: text/html; charset=utf-8`
 - `Cache-Control: no-store`, `X-Robots-Tag: noindex`
 - Strict CSP with SHA-256 hash of the embedded inline script (`default-src 'none'; script-src 'sha256-...'; style-src 'unsafe-inline'; worker-src blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`)
-- Calm German copy („Kurze Prüfung“), accessible No-JS button (`POST {prefix}continue`), no timed meta-refresh, honours `prefers-reduced-motion`.
+- Calm German copy („Kurze Prüfung“), accessible No-JS button (`POST {prefix}continue`) in regular modes (omitted during `under_attack`, with a `<noscript>` note that JavaScript is required), no timed meta-refresh, honours `prefers-reduced-motion`.

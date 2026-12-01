@@ -83,6 +83,16 @@ func TestDecideTriggersAndBypasses(t *testing.T) {
 			answer: AnswerChallenge, reason: ReasonUnderAttack,
 		},
 		{
+			name:   "under attack all rejects nojs clearance",
+			in:     Input{Policy: Policy{Website: "example.org", Mode: ModeOff, UnderAttack: UnderAttack{Scope: UnderAttackAll, Until: until}}, Method: "GET", Path: "/", Accept: "text/html", Clearance: ClearanceNoJS, Now: now},
+			answer: AnswerChallenge, reason: ReasonUnderAttack,
+		},
+		{
+			name:   "under attack all accepts pow clearance",
+			in:     Input{Policy: Policy{Website: "example.org", Mode: ModeOff, UnderAttack: UnderAttack{Scope: UnderAttackAll, Until: until}}, Method: "GET", Path: "/", Accept: "text/html", Clearance: ClearancePoW, Now: now},
+			answer: AnswerPass, reason: ReasonClearanceValid,
+		},
+		{
 			name:   "expired under attack passes",
 			in:     Input{Policy: Policy{Website: "example.org", Mode: ModeOff, UnderAttack: UnderAttack{Scope: UnderAttackAll, Until: now.Add(-time.Minute).Format(time.RFC3339)}}, Method: "GET", Path: "/", Accept: "text/html", Clearance: ClearanceNone, Now: now},
 			answer: AnswerPass, reason: ReasonOff,

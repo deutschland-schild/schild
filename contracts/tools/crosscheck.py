@@ -5000,7 +5000,7 @@ def human_check(doc, now):
                 return {"answer": "pass", "reason": "excluded_path", "status": 0}
         elif path == pat:
             return {"answer": "pass", "reason": "excluded_path", "status": 0}
-    if doc["clearance"] in ("pow", "nojs"):
+    if doc["clearance"] == "pow":
         return {"answer": "pass", "reason": "clearance_valid", "status": 0}
 
     if ua_active:
@@ -5009,6 +5009,8 @@ def human_check(doc, now):
         low = path.lower()
         if scope == "admin" and any(low == p or low.startswith(p + "/") for p in _HUMAN_ADMIN_PREFIXES):
             return {"answer": "challenge", "reason": "under_attack", "status": 403}
+    if doc["clearance"] == "nojs":
+        return {"answer": "pass", "reason": "clearance_valid", "status": 0}
     if doc.get("distributed_wave"):
         return {"answer": "challenge", "reason": "distributed_wave", "status": 403}
     mode = pol["mode"]

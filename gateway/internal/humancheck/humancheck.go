@@ -301,13 +301,14 @@ func (g *Gate) ServeInterstitial(w http.ResponseWriter, r *http.Request, v Verdi
 	}
 	g.served.Add(1)
 	writeInterstitial(w, r, interstitialData{
-		SiteName:  siteLabel,
-		Prefix:    st.Prefix,
-		Token:     tok,
-		Salt:      payload.Salt,
-		Challenge: payload.Challenge,
-		Max:       payload.Max,
-		Return:    payload.Ret,
+		SiteName:    siteLabel,
+		Prefix:      st.Prefix,
+		Token:       tok,
+		Salt:        payload.Salt,
+		Challenge:   payload.Challenge,
+		Max:         payload.Max,
+		Return:      payload.Ret,
+		UnderAttack: v.Result.Reason == hc.ReasonUnderAttack,
 	})
 	return true
 }
@@ -371,6 +372,15 @@ func (g *Gate) HandleEndpoint(w http.ResponseWriter, r *http.Request, website st
 		return http.StatusBadRequest
 	}
 	if !checkPoW {
+		// Under Attack requires the PoW check; reject direct continue submits.
+		if e := st.Entries[website]; e != nil && e.Policy.UnderAttack.Active(now) {
+			if e.Policy.UnderAttack.Scope == hc.UnderAttackAll ||
+				(e.Policy.UnderAttack.Scope == hc.UnderAttackAdmin && hc.IsAdminPath(payload.Ret)) {
+				g.invalid.Add(1)
+				w.WriteHeader(http.StatusForbidden)
+				return http.StatusForbidden
+			}
+		}
 		// Require a short minimum age on the PoW-free continue endpoint so
 		// instant form-submitting bots are rejected; redirect back without a
 		// cookie so a fast human simply reloads a fresh check instead of
