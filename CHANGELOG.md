@@ -4,6 +4,25 @@ Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](co
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## 0.1.0-alpha.9
+
+### Browser check and Under Attack
+
+- Fixed: the Content-Security-Policy hash on the "Kurze Prüfung" interstitial page did not match the rendered inline script because `html/template` stripped `//` comments from template text inside `<script>`, causing browsers to block the automatic PoW check (#93, #99). The script is now rendered via `template.JS`, and tests verify the SHA-256 hash of the rendered `<script>` block directly against the CSP header.
+- Hardened the no-JS continue endpoint (`POST {prefix}continue`): requires a 2-second minimum token age in regular modes, and is disabled while Under Attack is active for the target path (the interstitial omits the no-JS button and shows a `<noscript>` note, direct `continue` requests return 403, and a `nojs` clearance cookie no longer bypasses active Under Attack; only a PoW clearance passes) (#99).
+
+### Monitoring
+
+- Website tracking limits, top lists and the monitoring size budget are now configurable in `schild.yaml` (#98).
+
+### Cluster routes
+
+- New: declarative cluster routes contract, signed sync and dashboard API endpoints, documented in the client-dashboard OpenAPI spec (#97).
+
+### Upgrade
+
+- From `0.1.0-alpha.8`: change the image tag, run `sudo apt update && sudo apt install schild` and `sudo systemctl restart schild`, or replace the binary and restart. `schild.yaml` needs no change.
+
 ## 0.1.0-alpha.8
 
 ### Cluster gateways as servers and central server checks
