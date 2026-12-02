@@ -11,7 +11,7 @@ id: MVP-23
 # CSS-only (the block page's CSP allows no script), replacing "a small countdown with JavaScript"; the step 1 switch
 # default is true, decided by the initiator on 2026-10-29 (D37 amendment).
 # Availability under load is part of protection, so this stays within Schild's scope (security and monitoring).
-title: "Warteraum: a calm waiting page under load (step 1) and a fair queue per website with signed tickets, admission cookies, adaptive or fixed admission rate and a planned mode for known rushes (step 2)"
+title: "Waiting room: a calm waiting page under load (step 1) and a fair queue per website with signed tickets, admission cookies, adaptive or fixed admission rate and a planned mode for known rushes (step 2)"
 ships: true                         # step 1 ships since 0.1.0-alpha.1 (D37: waiting page for waf_busy/waf_timeout, default on); step 2 (the queue) not built
 status: ENTWURF
 image: schild                       # same binary; no external resources

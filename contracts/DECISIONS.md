@@ -943,7 +943,7 @@ In a cluster (MVP-27), every gateway appears as its own server in the dashboard 
 
 Each gateway announces the SHA-256 digest of its newest local server-check report over `POST /mesh/v0/tell` (`kind: host_check`) and serves the gzipped report on `POST /mesh/v0/ask` (`kind: host_check`, at most 512 KiB uncompressed, passing the same `hostcheck` validation and forbidden-content checks as a local report). Idle mesh traffic is near zero, every dashboard answers from its own store, and an unreachable node keeps its last known report with timestamp. Finding acceptances and reopens (tombstones) for cluster gateways replicate through the signed `settings` record sync (`thing: host_accepted`), so an operator can accept or reopen findings on any gateway from any dashboard in the cluster, even while the target node is offline. Host agents stay on the gateway where they are enrolled; single mode does not change.
 
-## D110 Website scope: a website value over the gateway value, website records as version 2 (DRAFT / ENTWURF, 2026-11-28; MVP-34, not built)
+## D110 Website scope: a website value over the gateway value, website records as version 2 (2026-11-28, initiator; MVP-34, partly shipped since 0.1.0-alpha.8)
 
 Contract: [website-scope.md](website-scope.md). Follows D107 (no tenants; own IPs and blocks need a website scope before the integration API). Order set by the maintainer on 2026-11-28: MVP-34 before MVP-35, each with its contract first. The points below are the contracts agent's; the maintainer decided the nine open ones on 2026-11-28 (section 15 of the contract).
 
@@ -970,7 +970,7 @@ Contract: [website-scope.md](website-scope.md). Follows D107 (no tenants; own IP
 - **Rejected: a class of lifts next to blocks by client.** It ends the guessing for the lift and keeps one record per client, which MVP-34 cannot use.
 - Contract: [cluster.md](cluster.md) sections 2, 4, 5, 13, 14 and 16; Go `cluster.IncidentBlock`, `cluster.IncidentLift`; vectors `cluster-record` rebuilt on the new classes; `unknown-class` now answers `class`.
 
-## D108 Audit log: changes are kept a year by default, values only from a list (DRAFT / ENTWURF, 2026-11-25; MVP-36, built 2026-11-27, not measured)
+## D108 Audit log: changes are kept a year by default, values only from a list (2026-11-25, initiator; MVP-36, shipped since 0.1.0-alpha.8, not measured)
 
 Contract: [audit.md](audit.md). Asked for by the initiator on 2026-11-25 ("welcher Token was geändert hat"), and on the same day: a year by default, unlimited possible ("auch unbegrenzt möglich. Default = 1 Jahr"). That replaces the earlier direction that changes are never deleted ("warum überhaupt löschen?"). The points below are the contracts agent's, for the initiator to confirm.
 
@@ -987,7 +987,7 @@ Contract: [audit.md](audit.md). Asked for by the initiator on 2026-11-25 ("welch
 - **Found on the way.** The dashboard serves `GET`, `PUT` and `DELETE /websites/{website}/human-check` without an entry in `client-dashboard.openapi.yaml`. The list names the two writing ones under `undocumented`; the document is still to be completed.
 - **No cut of stored entries (maintainer, 2026-11-27).** The first draft shortened addresses after `retention.raw_ip_days`, took an erased address out of entries and replaced a named person by a pseudonym (`schild audit forget`). The maintainer dropped cutting and anonymising of stored entries as too complex; retention is the answer for privacy. An entry is written once and then only deleted by its age. The log holds addresses as long as the entry is kept; who needs them gone after N days sets `audit.keep_days: N`, so the lower bound is 1 instead of 90.
 
-## D107 No tenants: customers of hosters see their website in the hoster's portal (DRAFT / ENTWURF, initiator 2026-11-25; MVP-34, MVP-35, MVP-36, not built)
+## D107 No tenants: customers of hosters see their website in the hoster's portal (2026-11-25, initiator; MVP-34, MVP-35, MVP-36, first part ships in 0.1.0-alpha.10, not measured)
 
 - **Finding (initiator, issue 42).** Users should see only what they are responsible for. A multi-tenant gateway would be "extrem kompliziert", and customers signing in to the dashboard of the firewall "fänd ich voll merkwürdig". The portal of a hoster already knows customers, contracts and logins.
 - **No tenants, roles and customer logins** in the gateway and in any Schild Dashboard. Amends D32 and MVP-20 (no `tenant_id`, no scoping by tenant) and MVP-13 (what stays: one operator, many gateways). The dashboard is for the operator and the operator's staff.
@@ -1006,7 +1006,7 @@ Contract: [audit.md](audit.md). Asked for by the initiator on 2026-11-25 ("welch
   - Capabilities served: `traffic:read`, `events:read`, `exceptions:write`, `allowlist:write` (website-scoped own IPs, `no_block` only, IPv4 <= `/24`, IPv6 <= `/48`, max 50), `blocks:write` (website-scoped manual blocks, never in the host firewall, max 50, own IPs win), `blocks:release` (automatic blocks of incidents of this website), `access:write` (access protection and maintenance mode, never returning passwords), `addresses:full`. Per-website portal key rights and `data_from` are also manageable via the Agent API (`portal:write`).
   - Open: history beyond the rings, more than 32 tracked websites in reports, per-website rule/scenario/rate-limit settings (MVP-34), a vector for the actor `integration`.
 
-## D106 The Caddyfile reloads without a restart (PROPOSED / VORGESCHLAGEN, 2026-11-24, for the initiator to decide)
+## D106 The Caddyfile reloads without a restart (2026-11-24, initiator; shipped since 0.1.0-alpha.8)
 
 - **Finding.** A pair of gateways in ingress mode behind a TCP balancer, with many websites: every new website or backend needs a restart of each node, about a minute per node with drain and start. MVP-19 left hot reload out.
 - **`schild ingress reload`.** Host only, through the control path, as `schild rules sync local`. The Caddy admin API stays off, and no network, dashboard or agent call can reload. SIGHUP keeps its meaning (D46). It checks what a start checks and swaps the config in the process. The gate, the counters, the learning state and the group do not notice.
@@ -1018,7 +1018,7 @@ Contract: [audit.md](audit.md). Asked for by the initiator on 2026-11-25 ("welch
 - **DNS modules left this decision (2026-11-27).** The first proposal also compiled in `rfc2136`, `hetzner` and `ionos`. The list of modules is MVP-37 now: `hetzner` is in, `rfc2136` and `ionos` are an open point there.
 - **Not part of it.** Uploads over `waf.raw_body_limit_bytes` per website: that needs declared upload routes ([body-limits.md](body-limits.md)), shared with path policies (MVP-25). The Caddyfile is still not in the configuration checksum of a group, because nodes may bind different addresses.
 
-## D105 Group without a store: gateways share their state from node to node (DRAFT / ENTWURF, direction given by the initiator 2026-11-21; MVP-27, not built)
+## D105 Group without a store: gateways share their state from node to node (2026-11-21, initiator; MVP-27, shipped since 0.1.0-alpha.6)
 
 - **Finding (initiator).** A group should run as a pair of two and as a fleet of about ten nodes, for example at a hoster. Every event and request has to be reachable across the nodes, a failed node must cost neither requests nor protection, blocks may have to act in front of the gateways, and there should be no database cluster beside them: "mehr in peer to peer richtung denken". Replaces the Valkey store of D53. Spec: [MVP-27](../tests/specs/MVP-27-ha-group.yaml), with the projects looked at (checked 2026-11-21).
 - **No store, no majority.** Every gateway keeps the full control state in its SQLite file and pushes changes to every other member over a mesh of TLS streams (as HAProxy peers do). Records merge by a hybrid logical clock with tombstones, so two nodes are enough: Raft with two members stops when one is gone. Stands from D53: no request waits for the group, a lost peer costs the sync and never traffic, a receiving node decides again with its own allowlist, only the deciding node writes the incident, nodes of one operator are never independent operators.
