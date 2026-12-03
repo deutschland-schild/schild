@@ -265,19 +265,28 @@ func checkSiteConfig(v map[string]any) error {
 			return contract.Errf(contract.CodeConfig, "monitoring.requests.enabled needs monitoring.enabled")
 		}
 	}
-	// v0.4 (MVP-21): the agent listener is never the dashboard or metrics
-	// listener (defaults count).
-	if a, ok := v["agent_api"].(map[string]any); ok {
-		str := func(m map[string]any, k, d string) string {
-			if x, ok := m[k].(string); ok {
-				return x
-			}
-			return d
+	// v0.4 (MVP-21): the agent listener is never the dashboard, metrics or
+	// dedicated health listener (defaults count).
+	str := func(m map[string]any, k, d string) string {
+		if x, ok := m[k].(string); ok {
+			return x
 		}
-		l, _ := v["listen"].(map[string]any)
+		return d
+	}
+	l, _ := v["listen"].(map[string]any)
+	dash := str(l, "dashboard", "127.0.0.1:8788")
+	met := str(l, "metrics", "127.0.0.1:9101")
+	hl := str(l, "health", "")
+	if hl != "" {
+		proxy := str(l, "proxy", "")
+		if hl == dash || hl == met || (proxy != "" && hl == proxy) {
+			return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.dashboard, listen.metrics or listen.proxy", hl)
+		}
+	}
+	if a, ok := v["agent_api"].(map[string]any); ok {
 		al := str(a, "listen", "127.0.0.1:8789")
-		if al == str(l, "dashboard", "127.0.0.1:8788") || al == str(l, "metrics", "127.0.0.1:9101") {
-			return contract.Errf(contract.CodeConfig, "agent_api.listen %s equals listen.dashboard or listen.metrics", al)
+		if al == dash || al == met || (hl != "" && al == hl) {
+			return contract.Errf(contract.CodeConfig, "agent_api.listen %s equals listen.dashboard, listen.metrics or listen.health", al)
 		}
 	}
 	return nil

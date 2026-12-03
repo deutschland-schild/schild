@@ -29,7 +29,8 @@
       "properties": {
         "proxy": { "$ref": "#/$defs/hostport", "default": "0.0.0.0:8080" },
         "dashboard": { "$ref": "#/$defs/hostport", "default": "127.0.0.1:8788" },
-        "metrics": { "$ref": "#/$defs/hostport", "default": "127.0.0.1:9101" }
+        "metrics": { "$ref": "#/$defs/hostport", "default": "127.0.0.1:9101" },
+        "health": { "description": "Optional dedicated HTTP readiness listener for load balancers (e.g. \"0.0.0.0:8081\" or \"10.0.0.2:8081\"). Serves only GET /health and GET /readyz (200 when ready, 503 while draining, clock-skewed, or starting) and GET /healthz (200); never exposes /metrics or admin APIs. Omitted disables the listener. Different from listen.dashboard, listen.metrics, listen.proxy, agent_api.listen and integration_api.listen.", "$ref": "#/$defs/hostport" }
       }
     },
     "upstream": {

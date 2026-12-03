@@ -545,7 +545,11 @@ func cmdStatus(args []string) error {
 	fmt.Printf("data dir:        %s (%.1f MB)\n", dir, float64(st.SizeBytes())/(1<<20))
 	es, _ := st.ListAllow(ctx)
 	fmt.Printf("allowlist:       %d stored + %d in schild.yaml\n", len(es), len(cfg.Allowlist))
-	for _, p := range []struct{ name, addr string }{{"dashboard", cfg.Listen.Dashboard}, {"metrics", cfg.Listen.Metrics}} {
+	statusListeners := []struct{ name, addr string }{{"dashboard", cfg.Listen.Dashboard}, {"metrics", cfg.Listen.Metrics}}
+	if cfg.Listen.Health != "" {
+		statusListeners = append(statusListeners, struct{ name, addr string }{"health", cfg.Listen.Health})
+	}
+	for _, p := range statusListeners {
 		c := &http.Client{Timeout: 2 * time.Second}
 		resp, err := c.Get(readyURL(p.addr))
 		state := "not reachable (is schild running?)"
@@ -938,7 +942,11 @@ func localChecks(cfg *config.Site, dataDir string) []string {
 		out = append(out, "note      "+geo.MissingNote(cfg.Geo))
 	}
 	out = append(out, geo.PreflightNotes(cfg.Geo, os.Getenv)...)
-	for _, l := range []struct{ name, addr string }{{"dashboard", cfg.Listen.Dashboard}, {"metrics", cfg.Listen.Metrics}} {
+	checkListeners := []struct{ name, addr string }{{"dashboard", cfg.Listen.Dashboard}, {"metrics", cfg.Listen.Metrics}}
+	if cfg.Listen.Health != "" {
+		checkListeners = append(checkListeners, struct{ name, addr string }{"health", cfg.Listen.Health})
+	}
+	for _, l := range checkListeners {
 		_, _, err := net.SplitHostPort(l.addr)
 		switch {
 		case err != nil:
@@ -947,6 +955,8 @@ func localChecks(cfg *config.Site, dataDir string) []string {
 			out = append(out, fmt.Sprintf("ok        %s on %s (loopback; reach it with ssh -L)", l.name, l.addr))
 		case l.name == "dashboard" && *cfg.Dashboard.Enabled:
 			out = append(out, fmt.Sprintf("WARN      dashboard on %s: %s", l.addr, app.DashboardExposedMsg))
+		case l.name == "health":
+			out = append(out, fmt.Sprintf("ok        health on %s (dedicated readiness listener for load balancers)", l.addr))
 		default:
 			out = append(out, fmt.Sprintf("WARN      %s on %s is not loopback: make sure only you can reach it", l.name, l.addr))
 		}

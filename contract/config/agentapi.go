@@ -42,8 +42,8 @@ func (a *AgentAPI) defaults() {
 // checkAgentAPI: the agent listener is its own (never the dashboard or the
 // metrics listener, so session and token routes never share a port).
 func (s *Site) checkAgentAPI() error {
-	if l := s.AgentAPI.Listen; l == s.Listen.Dashboard || l == s.Listen.Metrics {
-		return contract.Errf(contract.CodeConfig, "agent_api.listen %s equals listen.dashboard or listen.metrics", l)
+	if l := s.AgentAPI.Listen; l == s.Listen.Dashboard || l == s.Listen.Metrics || (s.Listen.Health != "" && l == s.Listen.Health) {
+		return contract.Errf(contract.CodeConfig, "agent_api.listen %s equals listen.dashboard, listen.metrics or listen.health", l)
 	}
 	return nil
 }

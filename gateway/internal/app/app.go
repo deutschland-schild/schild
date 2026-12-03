@@ -853,7 +853,7 @@ func (a *App) Run(ctx context.Context) error {
 	WarnDashboardExposed(a.log, cfg)
 	var servers []*http.Server
 	var startErr error
-	errc := make(chan error, 3)
+	errc := make(chan error, 4)
 	if !a.opts.NoListeners {
 		metricsMux := http.NewServeMux()
 		metricsMux.Handle("GET /metrics", a.Metrics.Handler())
@@ -867,6 +867,11 @@ func (a *App) Run(ctx context.Context) error {
 		ms := &http.Server{Addr: cfg.Listen.Metrics, Handler: metricsMux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 		servers = append(servers, ms)
 		go func() { errc <- listen(ms, "metrics") }()
+		if cfg.Listen.Health != "" {
+			hs := &http.Server{Addr: cfg.Listen.Health, Handler: a.HealthHandler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+			servers = append(servers, hs)
+			go func() { errc <- listen(hs, "health") }()
+		}
 		if *cfg.Dashboard.Enabled {
 			ds := &http.Server{Addr: cfg.Listen.Dashboard, Handler: a.Dashboard.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 			servers = append(servers, ds)
@@ -1204,4 +1209,29 @@ func evalLimitsFromEnv(getenv func(string) string) (gate.EvalLimits, error) {
 		l.QueueWait = time.Duration(n) * time.Millisecond
 	}
 	return l, nil
+}
+
+// HealthHandler returns the HTTP handler for the optional dedicated
+// load-balancer readiness listener (listen.health). It serves only /health,
+// /readyz (reflecting a.Gate.Ready(): 200 when in service, 503 while draining
+// or clock-skewed) and /healthz (process liveness). It never exposes /metrics,
+// the dashboard or any control API.
+func (a *App) HealthHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	readiness := func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		if !a.Gate.Ready() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("not ready\n"))
+			return
+		}
+		_, _ = w.Write([]byte("ok\n"))
+	}
+	mux.HandleFunc("GET /readyz", readiness)
+	mux.HandleFunc("GET /health", readiness)
+	return mux
 }
