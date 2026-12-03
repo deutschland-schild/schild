@@ -10,7 +10,7 @@
 
 Deutschland-Schild ist eine **gemeinnützige, überparteiliche, unabhängige und quelloffene Initiative für den Grundschutz von Websites**. Betreiber:innen ohne 24/7-Security-Team bekommen einen einfachen, kostenlosen Grundschutz: einen offenen Filter auf dem Webserver (WAF) und ein Netz unabhängiger Labs.
 
-**Stand:** Das Gateway ist als Alpha 0.1.0-alpha.10 veröffentlicht und läuft vor eigenen Projekten. Der Prototyp des Verbunds hat Stufe 2 im Testlabor bestanden (26.10.2026); Labs, Relays und Verbund sind geplant und nicht Teil der Alpha. Für die Alpha suchen wir Partner mit echten Systemen: Hoster, Agenturen, Open-Source-Projekte. Der Schnell-Check ist ein lokaler Entwurf. Gemeinnütziger Träger, Förderzusagen und Partner sind **noch nicht bestätigt**.
+**Stand:** Das Gateway ist als Alpha 0.1.0-alpha.11 veröffentlicht und läuft vor eigenen Projekten. Der Prototyp des Verbunds hat Stufe 2 im Testlabor bestanden (26.10.2026); Labs, Relays und Verbund sind geplant und nicht Teil der Alpha. Für die Alpha suchen wir Partner mit echten Systemen: Hoster, Agenturen, Open-Source-Projekte. Der Schnell-Check ist ein lokaler Entwurf. Gemeinnütziger Träger, Förderzusagen und Partner sind **noch nicht bestätigt**.
 
 ## Einstieg nach Arbeitsbereich
 

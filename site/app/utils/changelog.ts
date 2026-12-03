@@ -14,6 +14,7 @@ const release = (date: string, version: string, text: string): ChangelogEntry =>
 })
 
 export const CHANGELOG: ChangelogEntry[] = [
+  release('2026-12-03', '0.1.0-alpha.11', 'Mit listen.health in schild.yaml bietet das Gateway optional einen eigenen HTTP-Readiness-Listener für Loadbalancer (GET /health, /readyz und /healthz), ohne /metrics oder das Dashboard freizugeben.'),
   release('2026-12-02', '0.1.0-alpha.10', 'Die neue Integration-API erlaubt es Portalen von Hostern und Agenturen, Traffic, Ereignisse, Regel-Ausnahmen, eigene IPs, Sperren und Zugangsschutz pro Website anzuzeigen und zu steuern, ohne dass sich Kundinnen und Kunden im Schild-Dashboard anmelden. Außerdem wurden Doku, Spezifikationen, OpenAPI-Typen und Paket-Tests auf den aktuellen Stand gebracht.'),
   release('2026-12-01', '0.1.0-alpha.9', 'Die Kurze Prüfung im Browser läuft wieder mit passendem CSP-Hash (danke an @Pjirlip fürs Melden), und während Under Attack ist der No-JS-Knopf abgeschaltet. Dazu kommen konfigurierbare Monitoring-Grenzen pro Website und eine deklarative Routen-API für Cluster.'),
   release('2026-11-30', '0.1.0-alpha.8', 'Das Gateway führt ein Protokoll über alle Änderungen und Anmeldungen, lädt geänderte Caddyfiles ohne Neustart und erlaubt eigene Regel-Schalter pro Website. Im Cluster erscheinen alle Gateways als eigene Server im Umschalter, mit einer zentralen Server-Check-Ansicht über alle Knoten.'),

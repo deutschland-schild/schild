@@ -718,10 +718,15 @@ def site_config(v):
     conn_client, conn_net = conns.get("max_per_client", 2048), conns.get("max_per_network", 8192)
     if conn_client > conn_net or ("max_open" in conns and conn_net > conns["max_open"]):
         raise Reject("config", "waf.connections limits do not nest")
-    if "agent_api" in v:  # v0.4 MVP-21: own loopback listener, never the dashboard or metrics one
-        lis = v.get("listen", {})
+    lis = v.get("listen", {})
+    dash = lis.get("dashboard", "127.0.0.1:8788")
+    met = lis.get("metrics", "127.0.0.1:9101")
+    hl = lis.get("health", "")
+    if hl and hl in (dash, met, lis.get("proxy", "")):
+        raise Reject("config", "listen.health shared")
+    if "agent_api" in v:  # v0.4 MVP-21: own loopback listener, never the dashboard, metrics or health one
         al = v["agent_api"].get("listen", "127.0.0.1:8789")
-        if al in (lis.get("dashboard", "127.0.0.1:8788"), lis.get("metrics", "127.0.0.1:9101")):
+        if al in (dash, met) or (hl and al == hl):
             raise Reject("config", "agent_api.listen shared")
 
 

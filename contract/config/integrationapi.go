@@ -88,8 +88,8 @@ func (s *Site) checkIntegrationAPI() error {
 	if err != nil || ap.Port() == 0 {
 		return contract.Errf(contract.CodeConfig, "integration_api.listen %q: an IP address and a port (IP:port)", a.Listen)
 	}
-	if l := ap.String(); l == s.Listen.Dashboard || l == s.Listen.Metrics || l == s.AgentAPI.Listen || a.Listen == s.Listen.Dashboard || a.Listen == s.Listen.Metrics || a.Listen == s.AgentAPI.Listen {
-		return contract.Errf(contract.CodeConfig, "integration_api.listen %s equals listen.dashboard, listen.metrics or agent_api.listen: the integration API has a listener of its own", a.Listen)
+	if l := ap.String(); l == s.Listen.Dashboard || l == s.Listen.Metrics || (s.Listen.Health != "" && (l == s.Listen.Health || a.Listen == s.Listen.Health)) || l == s.AgentAPI.Listen || a.Listen == s.Listen.Dashboard || a.Listen == s.Listen.Metrics || a.Listen == s.AgentAPI.Listen {
+		return contract.Errf(contract.CodeConfig, "integration_api.listen %s equals listen.dashboard, listen.metrics, listen.health or agent_api.listen: the integration API has a listener of its own", a.Listen)
 	}
 	if s.Cluster.Enabled && a.Listen == s.Cluster.Listen {
 		return contract.Errf(contract.CodeConfig, "integration_api.listen %s equals cluster.listen", a.Listen)

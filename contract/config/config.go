@@ -233,6 +233,7 @@ type SiteListen struct {
 	Proxy     string `json:"proxy"`
 	Dashboard string `json:"dashboard"`
 	Metrics   string `json:"metrics"`
+	Health    string `json:"health,omitempty"`
 }
 
 type Upstream struct {
@@ -631,6 +632,9 @@ func (s *Site) check() error {
 	if err := s.Monitoring.check(); err != nil {
 		return err
 	}
+	if err := s.checkHealthListen(); err != nil {
+		return err
+	}
 	if err := s.checkAgentAPI(); err != nil {
 		return err
 	}
@@ -641,6 +645,19 @@ func (s *Site) check() error {
 		return err
 	}
 	return s.Behaviour.check()
+}
+
+// checkHealthListen ensures the optional dedicated load-balancer readiness
+// listener does not collide with the other listeners.
+func (s *Site) checkHealthListen() error {
+	h := s.Listen.Health
+	if h == "" {
+		return nil
+	}
+	if h == s.Listen.Dashboard || h == s.Listen.Metrics || (s.Listen.Proxy != "" && h == s.Listen.Proxy) {
+		return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.dashboard, listen.metrics or listen.proxy", h)
+	}
+	return nil
 }
 
 // CaddyIngress reports whether `schild run` loads the operator's Caddyfile

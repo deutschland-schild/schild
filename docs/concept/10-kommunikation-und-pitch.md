@@ -26,7 +26,7 @@ Wir bauen einen offenen Filter für Webserver (WAF) und ein Netz unabhängiger L
 
 Für Claims und Wortwahl gelten die Regeln der [Marke](../brand/01-marke.md#claims). Für Pitch und Kommunikation kommt dazu: keine unbewiesenen Logos, Partnerschaften, Zertifizierungen oder Aussagen wie „100 % sicher“.
 
-So beschreiben wir den Stand: „Das Gateway ist als Alpha 0.1.0-alpha.10 veröffentlicht und läuft vor eigenen Projekten. Der Prototyp des Verbunds hat Stufe 2 im Testlabor bestanden (26.10.2026). Für die Alpha suchen wir Partner mit echten Systemen: Hoster, Agenturen, Open-Source-Projekte.“
+So beschreiben wir den Stand: „Das Gateway ist als Alpha 0.1.0-alpha.11 veröffentlicht und läuft vor eigenen Projekten. Der Prototyp des Verbunds hat Stufe 2 im Testlabor bestanden (26.10.2026). Für die Alpha suchen wir Partner mit echten Systemen: Hoster, Agenturen, Open-Source-Projekte.“
 
 ## Zwei Zielgruppen, eine Website
 
