@@ -4,6 +4,18 @@ Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](co
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## 0.1.0-alpha.11
+
+### Load balancer health listener
+
+- New: optional dedicated readiness listener `listen.health` in `schild.yaml` for gateways behind L4 load balancers (Hetzner LB, AWS NLB, HAProxy, Keepalived) (#104). Omitted by default (disabled).
+- Serves only `GET /health` and `GET /readyz` (`200 ok` when ready, `503 not ready` while starting, draining or clock-skewed) and `GET /healthz` (`200 ok`). Every other path, including `/metrics`, answers `404`.
+- Validates `listen.health` against collisions with `listen.dashboard`, `listen.metrics`, `listen.proxy`, `agent_api.listen` and `integration_api.listen`, and reports the listener in `schild status` and `schild preflight`.
+
+### Upgrade
+
+- From `0.1.0-alpha.10`: change the image tag, run `sudo apt update && sudo apt install schild` and `sudo systemctl restart schild`, or replace the binary and restart. `schild.yaml` needs no change unless you opt in to `listen.health`.
+
 ## 0.1.0-alpha.10
 
 ### Integration API for portals

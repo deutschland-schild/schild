@@ -10,7 +10,7 @@ description: "Der Weg vom gebauten Prototyp zur Alpha auf echten Systemen – mi
 
 **Kurz:**
 
-- Der Prototyp hat Stufe 2 im Testlabor bestanden (26.10.2026). Das Gateway ist als Alpha 0.1.0-alpha.10 veröffentlicht und läuft vor eigenen Projekten.
+- Der Prototyp hat Stufe 2 im Testlabor bestanden (26.10.2026). Das Gateway ist als Alpha 0.1.0-alpha.11 veröffentlicht und läuft vor eigenen Projekten.
 - Der Pilot ist die **Alpha**: Stufe 3 der [Prototyp-Verifikation](23-verifikation.md), zuerst einige Wochen auf eigenen Projekten im Modus Beobachten, dann mit Alpha-Partnern, die wir noch suchen.
 - Sieben Startbedingungen (u. a. Betreiber, Datenschutz, begrenzte Zahl von Websites, Threat Model, getesteter Rückzug); fehlt eine, bleibt es bei eigenen Projekten.
 - Die Mechanik ist im Testlabor gemessen; ob Schild auf echtem Traffic taugt (Fehlalarme, Netzeffekt, Aufwand), zeigt erst die Alpha.
