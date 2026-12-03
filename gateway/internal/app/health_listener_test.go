@@ -1,3 +1,5 @@
+//go:build !release
+
 package app_test
 
 import (
