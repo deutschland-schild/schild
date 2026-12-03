@@ -4,6 +4,31 @@ Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](co
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## 0.1.0-alpha.10
+
+### Integration API for portals
+
+- New: the integration API (MVP-35, first part, #96). The backend of a hoster's or an agency's portal shows a customer what the gateway sees of that customer's website, and lets the customer set rule exceptions for it. schild ships the API and no frontend. Customers do not sign in to schild. The guide is [docs/gateway/04-integration-api.md](docs/gateway/04-integration-api.md).
+- The API has a listener of its own, `integration_api.listen` (default `127.0.0.1:8790`), and is off until `integration_api.enabled: true`. It listens on loopback or on a private address. On a private address it needs `integration_api.tls`.
+- `schild portal add` creates a portal key on the host for named websites, or for all, with named capabilities: `traffic:read`, `events:read`, `exceptions:write`, `allowlist:write`, `blocks:write`, `blocks:release`, `access:write`, `addresses:full`. `schild portal list`, `revoke`, `website`, `prune` and `data-from` manage keys; the Agent API (`portal:write`) also lists keys without secrets and manages per-website rights and `data_from`. A key is shown once and stored as its SHA-256.
+- The portal backend opens a session for one website with the key (`POST /integration/v0/sessions`). A session lives 15 minutes by default, 60 at most, and holds the capabilities it names. It is valid on every gateway of a cluster. It ends with its time, when the portal ends it, and at once when its key is revoked or loses a capability the session holds.
+- A session reads the website, a report with numbers, a series, markers and top lists, one list, the last 30 minutes, events, one event and exception suggestions (`GET /events/{event}/exception`). With the matching capabilities it manages rule exceptions (`exceptions:write`), website-scoped own IPs (`allowlist:write`, always `no_block`, IPv4 <= `/24`, IPv6 <= `/48`, max 50), website-scoped manual blocks (`blocks:write`, never in the host firewall, max 50), releases of automatic blocks for incidents of its website (`blocks:release`), access protection and maintenance mode (`access:write`), and reads the changes of its website from the audit log.
+- A session reads and changes its own website only. An id of another website answers like an unknown id. A client address is a network and a pseudonym that differs per website; the full address needs `addresses:full` on the key and in the session.
+- A portal sets at most 50 exceptions, 50 own IPs and 50 manual blocks per website and 60 changes per hour and website. It removes only entries set through the API. Every change is in the audit log with the key, the session and the actor the portal named.
+- The dashboard shows an exception of a portal as "gesetzt über Portal".
+- Not in this part: history beyond the monitoring rings, more than 32 tracked websites in reports, and per-website rule/scenario/rate-limit settings (MVP-34).
+- Not measured yet by an agent that did not build it.
+
+### Cleanup and stability
+
+- Reconciled the spec registry (`DEVELOPMENT.md`, `tests/specs/`), contracts documentation (`contracts/README.md`, `contracts/DECISIONS.md`, `contracts/conventions.md`, `contracts/vectors/README.md`) and operator guides (`gateway/README.md`, `docs/gateway/02-betrieb.md`, `docs/concept/README.md`) with the current implementation (#101).
+- Documented the three `/websites/{website}/human-check` endpoints in `contracts/api/client-dashboard.openapi.yaml`, added round-trip fixtures and regenerated the client dashboard OpenAPI TypeScript schema (#101).
+- Hardened the Debian/Ubuntu package test mirror fallback in `gateway/deploy/release/pkgtest/steps.sh` (#101).
+
+### Upgrade
+
+- From `0.1.0-alpha.9`: change the image tag, run `sudo apt update && sudo apt install schild` and `sudo systemctl restart schild`, or replace the binary and restart. `schild.yaml` needs no change.
+
 ## 0.1.0-alpha.9
 
 ### Browser check and Under Attack
@@ -31,19 +56,6 @@ The section of a version becomes the text of its GitHub release, so its heading 
 - New: "Cluster" moves to `/cluster` (redirecting from `/server/group`) with a central **Server-Checks** view (`/cluster/checks`) listing open and accepted findings across all cluster gateways, with filters by server, status and severity.
 - Every gateway announces the SHA-256 digest of its newest local server-check report over the mesh (`POST /mesh/v0/tell`, kind `host_check`) and serves the gzipped report on `POST /mesh/v0/ask` only when the digest changed. Received peer reports pass the same 512 KiB, schema and forbidden-content checks as local reports.
 - Accepting or reopening a server-check finding of any cluster gateway replicates through the signed `settings` sync (`host_accepted`), so it works from any dashboard in the cluster even while the target gateway is unreachable. An unreachable gateway keeps its last known vitals and server-check report with timestamps. Host agents stay on the gateway where they are enrolled; single mode is unchanged.
-
-### Integration API for portals
-
-- New: the integration API (MVP-35, first part). The backend of a hoster's or an agency's portal shows a customer what the gateway sees of that customer's website, and lets the customer set rule exceptions for it. schild ships the API and no frontend. Customers do not sign in to schild. The guide is [docs/gateway/04-integration-api.md](docs/gateway/04-integration-api.md).
-- The API has a listener of its own, `integration_api.listen` (default `127.0.0.1:8790`), and is off until `integration_api.enabled: true`. It listens on loopback or on a private address. On a private address it needs `integration_api.tls`.
-- `schild portal add` creates a portal key on the host for named websites, or for all, with named capabilities: `traffic:read`, `events:read`, `exceptions:write`, `allowlist:write`, `blocks:write`, `blocks:release`, `access:write`, `addresses:full`. `schild portal list`, `revoke`, `website`, `prune` and `data-from` manage keys; the Agent API (`portal:write`) also lists keys without secrets and manages per-website rights and `data_from`. A key is shown once and stored as its SHA-256.
-- The portal backend opens a session for one website with the key (`POST /integration/v0/sessions`). A session lives 15 minutes by default, 60 at most, and holds the capabilities it names. It is valid on every gateway of a cluster. It ends with its time, when the portal ends it, and at once when its key is revoked or loses a capability the session holds.
-- A session reads the website, a report with numbers, a series, markers and top lists, one list, the last 30 minutes, events, one event and exception suggestions (`GET /events/{event}/exception`). With the matching capabilities it manages rule exceptions (`exceptions:write`), website-scoped own IPs (`allowlist:write`, always `no_block`, IPv4 <= `/24`, IPv6 <= `/48`, max 50), website-scoped manual blocks (`blocks:write`, never in the host firewall, max 50), releases of automatic blocks for incidents of its website (`blocks:release`), access protection and maintenance mode (`access:write`), and reads the changes of its website from the audit log.
-- A session reads and changes its own website only. An id of another website answers like an unknown id. A client address is a network and a pseudonym that differs per website; the full address needs `addresses:full` on the key and in the session.
-- A portal sets at most 50 exceptions, 50 own IPs and 50 manual blocks per website and 60 changes per hour and website. It removes only entries set through the API. Every change is in the audit log with the key, the session and the actor the portal named.
-- The dashboard shows an exception of a portal as "gesetzt über Portal".
-- Not in this part: history beyond the monitoring rings, more than 32 tracked websites in reports, and per-website rule/scenario/rate-limit settings (MVP-34).
-- Not measured yet by an agent that did not build it.
 
 ### Settings per website
 

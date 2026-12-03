@@ -10,7 +10,7 @@ id: MVP-22
 # Contracts written 2026-10-29: MVP-21 addendum in v0.4 (D33); contracts v0.5 (DECISIONS D35): monitoring.requests, bots,
 # geo.provider in schild.yaml, bot-catalogue.schema.json, tag `requests` of both API documents, contract/bots,
 # contract/geo, contract/requests. Built; ships since 0.1.0-alpha.1.
-title: "Zugriffe und Bots: all requests of the last 48 h in the built-in dashboard (pages, sources, countries, technology, errors), context around incidents, bot and AI-crawler overview with verification, optional geo enrichment with the operator's own IPinfo or MaxMind key"
+title: "Requests and bots: all requests of the last 48 h in the built-in dashboard (pages, sources, countries, technology, errors), context around incidents, bot and AI-crawler overview with verification, optional geo enrichment with the operator's own IPinfo or MaxMind key"
 ships: true                         # built (D35); ships since 0.1.0-alpha.1 (request ring, "Zugriffe", bot catalogue, geo providers ipinfo/maxmind); not measured
 status: ENTWURF
 image: schild                       # same binary; no new component

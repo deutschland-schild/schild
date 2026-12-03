@@ -7,7 +7,7 @@ id: MVP-29
 # - built: bot catalogue (307 entries, 11 categories), UA match and verification without allocation, robots.txt
 #   observation, bot overview in the dashboard and the agent API (MVP-22, D35); agent writes with their own scope (D54).
 # - a request of a crawler is classified once more at record time (monitoring UA cache), so the gate can reuse it.
-title: "KI-Crawler steuern: per website allow or block crawlers by category and by name, and block impersonators; in the gateway, the dashboard and the agent API"
+title: "Crawler control: per website allow or block crawlers by category and by name, and block impersonators; in the gateway, the dashboard and the agent API"
 ships: true                         # built per D57; ships since 0.1.0-alpha.1; not measured
 status: ENTWURF
 image: schild                       # same binary

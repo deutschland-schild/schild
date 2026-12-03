@@ -10,7 +10,7 @@ id: MVP-30
 #   updateRule (disable and enable a rule, D73), the D54 exception writer (agent API only, rule_exceptions_v1 in schild.db).
 # - not built: unknown hosts in the dashboard API (MVP-16 proposes the local event schild.host.unknown.v1; no such type in contracts/events.schema.json), any stored state of the dashboard
 #   about what a person has already looked at. Exception writes in the dashboard API are built since D84 (2026-11-12): createRuleException, removeRuleException.
-title: "Übersicht mit Posteingang: one start page per instance with the open decisions, a sidebar tree instance > websites / servers, dashboard writes for rule exceptions, no labs features in v1"
+title: "Overview with inbox: one start page per instance with the open decisions, a sidebar tree instance > websites / servers, dashboard writes for rule exceptions, no labs features in v1"
 ships: false                        # draft; the mock exists; pieces ship separately (dashboard exception writes and false-positive hints since D83/D84, 0.1.0-alpha.1), the Übersicht/inbox/sidebar redesign is not built
 status: ENTWURF
 image: schild                       # same binary, built-in dashboard

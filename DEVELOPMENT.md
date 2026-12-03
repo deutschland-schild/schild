@@ -108,7 +108,7 @@ Editing copy in the browser (only under `npm run dev`): Alt+click (Mac: Option+c
 | [MVP-30](tests/specs/MVP-30-dashboard-inbox.yaml) | Start page with inbox and sidebar tree (D62) | draft, mock only | D1, D3 |
 | [MVP-31](tests/specs/MVP-31-debian-packages.yaml) | Debian/Ubuntu packages and signed apt repository | yes (0.1.0-alpha.3) | D3 |
 | [MVP-34](tests/specs/MVP-34-website-scope.yaml) | Settings per website (D107, D110) | partly (rule repository state per website, 0.1.0-alpha.8) | D1, D3 |
-| [MVP-35](tests/specs/MVP-35-integration-api.yaml) | Integration API for hoster and agency portals (D107) | partly (integration API, portal keys and hoster controls on main; measurement open) | D3 |
+| [MVP-35](tests/specs/MVP-35-integration-api.yaml) | Integration API for hoster and agency portals (D107) | partly (0.1.0-alpha.10: integration API, portal keys and hoster controls; measurement open) | D3 |
 | [MVP-36](tests/specs/MVP-36-audit-log.yaml) | Audit log (D108) | yes (0.1.0-alpha.8; not measured) | D1 |
 | [MVP-37](tests/specs/MVP-37-caddy-modules.yaml) | Caddy modules by allowlist, first `dns.providers.hetzner` | partly (module ships since 0.1.0-alpha.7; no order at real Hetzner yet) | none |
 | [MVP-38](tests/specs/MVP-38-cluster-servers.yaml) | Cluster gateways as servers in the dashboard (D111) | yes (0.1.0-alpha.8; not measured) | D1 |

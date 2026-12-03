@@ -158,6 +158,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/websites/{website}/human-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** "Kurze Prüfung" and Under Attack mode of a website (MVP-12 v1_cut, contracts/human-check.md): the policy in force and the aggregate challenge counters since process start (served, passed, nojs, invalid; aggregate only, never per visitor). A website without a stored policy has the default one: mode off, Under Attack scope off, clearance 1800 s, difficulty 50000. The check only ever challenges top-level navigations (GET or HEAD with Sec-Fetch-Mode navigate or Accept text/html); /.well-known/*, /robots.txt and /favicon.ico are never challenged, nor verified good bots and allowlisted addresses. */
+        get: operations["getHumanCheck"];
+        /** Set the browser verification policy of a website: mode off / findings / always (findings challenges top-level navigations after a shared scenario or an aggressive crawl hit; always every top-level navigation), Under Attack scope admin (login and admin paths) or all with until at most 24 hours ahead, except paths that are never challenged (at most 16), clearance TTL 60..3600 s (default 1800) and PoW difficulty 1000..250000 (default 50000). Absent fields count as off. In force before the answer returns, survives a restart. Invalid input: 400 invalid with errors[] (pointer /mode, /under_attack.scope, /under_attack.until, /except, /clearance_ttl_s, /difficulty, or an unknown field such as /website). */
+        put: operations["setHumanCheck"];
+        post?: never;
+        /** Reset the browser verification policy of a website to off and end Under Attack mode; the answer is the state now in force (default policy, counters unchanged). A website without a stored policy is 200 as well. */
+        delete: operations["removeHumanCheck"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/incidents": {
         parameters: {
             query?: never;
@@ -1313,6 +1332,42 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all declarative cluster-replicated ingress routes. */
+        get: operations["listRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one declarative ingress route by id. */
+        get: operations["getRoute"];
+        /** Create or update a declarative ingress route and replicate it across the cluster. */
+        put: operations["putRoute"];
+        post?: never;
+        /** Delete a declarative ingress route and replicate the deletion across the cluster. */
+        delete: operations["deleteRoute"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3956,6 +4011,98 @@ export interface components {
             filters?: components["schemas"]["FilterExpr"][];
             items: components["schemas"]["AlertItem"][];
         };
+        /** @description The browser verification of a website ("Kurze Prüfung", MVP-12 v1_cut, contracts/human-check.md): the policy in force and the aggregate challenge counters since process start. Purely local proof-of-work with an accessible no-JS button; no third-party service, no fingerprinting, no visitor identifier. */
+        HumanCheckState: {
+            website: components["schemas"]["WebsiteId"];
+            policy: components["schemas"]["HumanCheckPolicy"];
+            counts: components["schemas"]["HumanCheckCounters"];
+        };
+        /** @description The browser verification policy of a website. mode findings challenges top-level navigations after a shared scenario or an aggressive crawl hit; always every top-level navigation. under_attack is the time-bounded emergency switch on top. except paths are never challenged. updated_at and actor are absent while the policy was never set. */
+        HumanCheckPolicy: {
+            /** @enum {string} */
+            mode: "off" | "findings" | "always";
+            under_attack: components["schemas"]["HumanCheckUnderAttack"];
+            /** @description Under Attack mode is active right now (scope admin or all with until in the future); the UI shows the switch as active with its end time. */
+            under_attack_active: boolean;
+            except?: components["schemas"]["HumanCheckPath"][];
+            /** @description Lifetime of the clearance cookie in seconds; 1800 unless set. */
+            clearance_ttl_s: number;
+            /** @description Upper bound of the local SHA-256 proof-of-work; 50000 unless set. */
+            difficulty: number;
+            updated_at?: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            actor?: "dashboard" | "agent" | "cli";
+        };
+        /** @description The time-bounded Under Attack switch. scope off: inactive (until empty). scope admin: login and admin paths are challenged (/admin, /wp-admin, /wp-login.php, /login, /signin, /sign-in, /auth, /user/login, /typo3, /backend, /manager, /cms and subpaths); scope all: every top-level navigation. until is RFC 3339 UTC, required with admin and all, at most 24 hours ahead. */
+        HumanCheckUnderAttack: {
+            /** @enum {string} */
+            scope: "off" | "admin" | "all";
+            until?: components["schemas"]["Timestamp"];
+        };
+        /** @description A path the browser verification never challenges: starts with /, ends optionally with /* (covers the path itself and everything below it); never /* alone, no further *, no // and no . or .. segment (contract/humancheck CheckShape). */
+        HumanCheckPath: string;
+        /** @description Aggregate challenge counts since process start, never per visitor. */
+        HumanCheckCounters: {
+            /** @description Interstitial pages served. */
+            served: number;
+            /** @description Proof-of-work solutions accepted. */
+            passed: number;
+            /** @description No-JS button confirmations. */
+            nojs: number;
+            /** @description Rejected verify attempts (wrong solution */
+            invalid: number;
+        };
+        /** @description The new policy. Absent fields count as off (mode too). under_attack with scope admin or all needs until (RFC 3339 UTC, at most 24 hours ahead), scope off an empty until; except holds at most 16 paths. */
+        HumanCheckInput: {
+            /**
+             * @description Absent or empty: off.
+             * @enum {string}
+             */
+            mode?: "off" | "findings" | "always";
+            under_attack?: components["schemas"]["HumanCheckUnderAttack"];
+            except?: components["schemas"]["HumanCheckPath"][];
+            clearance_ttl_s?: number;
+            difficulty?: number;
+        };
+        Route: {
+            /** @description Stable route / website identifier. */
+            id: string;
+            /** @description Hostnames or wildcards served by this route. */
+            hosts: string[];
+            /** @description One or more http(s):// upstream targets. */
+            upstreams: string[];
+            /**
+             * @description Enable Schild protection (true) or proxy without WAF (false).
+             * @default true
+             */
+            schild: boolean;
+            /**
+             * @description TLS mode for this route.
+             * @default auto
+             * @enum {string}
+             */
+            tls: "auto" | "on_demand" | "off";
+            /**
+             * @description Skip TLS certificate verification for internal HTTPS upstreams.
+             * @default false
+             */
+            upstream_tls_insecure: boolean;
+            /**
+             * @description Forward the incoming Host header to the upstream.
+             * @default true
+             */
+            preserve_host: boolean;
+            /**
+             * @description Set X-Real-IP from {remote_host} on upstream requests.
+             * @default true
+             */
+            forward_real_ip: boolean;
+            /** @description Optional upstream health check path starting with '/'. */
+            health_uri?: string;
+        };
+        RouteList: {
+            routes: components["schemas"]["Route"][];
+        };
         /** @description Lowercase identifier for labs, operators, issuers, relays, channels. */
         id: string;
         /** @enum {string} */
@@ -5738,6 +5885,90 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getHumanCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                website: components["parameters"]["Website"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The browser verification state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HumanCheckState"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    setHumanCheck: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": components["parameters"]["CSRF"];
+            };
+            path: {
+                website: components["parameters"]["Website"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HumanCheckInput"];
+            };
+        };
+        responses: {
+            /** @description The policy now in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HumanCheckState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeHumanCheck: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": components["parameters"]["CSRF"];
+            };
+            path: {
+                website: components["parameters"]["Website"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state now in force (policy off). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HumanCheckState"];
+                };
+            };
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
@@ -7971,6 +8202,106 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active declarative routes sorted by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Route. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Route"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putRoute: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": components["parameters"]["CSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Route"];
+            };
+        };
+        responses: {
+            /** @description Route validated, loaded zero-downtime, and published to the cluster. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Route"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteRoute: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": components["parameters"]["CSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Route deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
