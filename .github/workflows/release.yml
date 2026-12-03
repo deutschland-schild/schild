@@ -222,6 +222,7 @@ jobs:
       # cosign keyless and the attestation sign with the workflow's OIDC identity.
       id-token: write
       attestations: write
+      artifact-metadata: write
     env:
       VERSION: ${{ needs.check.outputs.version }}
       PRERELEASE: ${{ needs.check.outputs.prerelease }}
