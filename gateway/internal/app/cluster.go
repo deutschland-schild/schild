@@ -58,10 +58,10 @@ func (a *App) startCluster(ctx context.Context) {
 	a.Gate.InService = a.inService
 	a.Gate.Leaving = a.Draining
 	node := a.clusterNode
-	node.SetBlockCount(a.groupBlockCount)
 	if node == nil {
 		return // New refused a start without it; tests that build the app by hand
 	}
+	node.SetBlockCount(a.groupBlockCount)
 	a.Cluster = node
 	if node.Removed() {
 		a.log.Warn("cluster: this node was removed from its group. It serves with the state it has and shares nothing. To take it out for good: cluster.enabled false; to bring it back: delete its cluster directory and start schild again")
