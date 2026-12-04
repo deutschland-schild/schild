@@ -108,6 +108,40 @@ How a scenario reaches the lab:
 
 Every scenario uses the seed 39 and writes its checks to `/opt/mvp39/results/<scenario>.json` on `load-1`. A check is `pass`, `fail`, `number` (a measurement) or `info` (seen, not judged). The scenarios send no attack traffic: blocks are set through the dashboard API, and the load asks `/self/...`, a path the lab website answers itself.
 
+## Blocks that a scenario sets itself (second measurement)
+
+The scenarios above set blocks through the dashboard API. These measure blocks that schild sets by itself, across the cluster.
+
+```sh
+scenarios/run.sh deploy
+scenarios/run.sh c11                       # control: thresholds crossed in the learning period, nobody is blocked
+scenarios/run.sh learning end              # ends the learning period of every gateway, see below
+scenarios/run.sh detach c12 c14 c13        # the three scenarios with real blocks, in turn on load-1
+scenarios/run.sh c15                       # start it while blocks of c12 still run: their end, then the repeat
+scenarios/run.sh c16                       # kill -9 of one gateway while blocks of scenarios run
+scenarios/run.sh c17                       # one client through the balancer
+scenarios/run.sh fetch
+```
+
+| Scenario | What |
+| --- | --- |
+| `c11` | control in the learning period: clients cross a threshold spread over the gateways; no block, every gateway reports "would have blocked" |
+| `learning` | `status` shows `learning_until` of every gateway, `end` ends the learning period |
+| `c12` | "Passwort-Raten": 5 failed sign-ins in 1 minute. Spread over the gateways at three paces, to one gateway, and one under the threshold |
+| `c13` | "Ausprobieren von Zugangsdaten": 10 different user names in 10 minutes, one sign-in every 20 s |
+| `c14` | "Suche nach Schwachstellen": 20 different pages with 404 in 1 minute |
+| `c15` | blocks of `c12` end by themselves after 15 minutes; the same clients cross the threshold again and get 1 hour |
+| `c16` | `kill -9` of one gateway while blocks of scenarios run |
+| `c17` | `load-2` sends failed sign-ins through the balancer and is blocked under its own address; the block is lifted at the end |
+
+`c12`, `c13` and `c14` take `quick` as an argument: two clients per group, as a check of the scenario itself. Their shared code is `scenarios/scn.py`.
+
+**The traffic.** A test client is an address of 198.18.0.0/15 in a PROXY header. It sends sign-ins to `/login`, which the lab application answers with 401, or asks for pages under `/missing/`, which it answers with 404. Each request goes on a new connection straight to a gateway: to the next gateway in turn ("spread", as the round robin of a balancer deals out connections) or always to the same one ("one"). No attack payload, no scanner path, no tool of `tests/adversaries`. So "Wiederholte Angriffsversuche" (two WAF rules) is not measured. Only `c17` goes through the balancer, from `load-2`: nothing else may use `load-2` while its address is blocked.
+
+**How a block is timed.** While a client sends, `load-1` asks every gateway for the client's address on kept connections, every 2 ms for 2.5 s after each request. This polling crosses the threshold of "Aggressives Abrufen", which only observes from the factory. Its hits in the dashboard come from the measurement.
+
+**The learning period.** A scenario blocks only 14 days after the first start of a gateway. `behaviour.distributed.learning_days` takes no value under 14, and the released binary has no command, profile or setting that ends the period earlier. `scenarios/run.sh learning end` therefore does what no operator would do: it stops schild on every gateway, sets the stored first start back by 15 days and starts schild again. The first start is the value of the key `installed_at_v1` in the table `kv` of `/var/lib/schild/schild.db`, a time as RFC 3339 text, kept per gateway and never shared. The clocks of the servers stay as they are: the cluster takes a gateway with a wrong clock out of traffic. The same value names the event store of a gateway towards the cluster (`contracts/cluster.md`), so do this on a fresh lab only.
+
 Not written yet: `c2` of the spec (drain against the interval of the health check, IPv6), `c5`, `c6`, `c8`, `c9`, `c10`.
 
 ## Seen at the first measurement (2026-12-04, eight gateways)
