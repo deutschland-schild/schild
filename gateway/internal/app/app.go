@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/netip"
 	"os"
@@ -65,6 +66,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 	"github.com/deutschland-schild/schild/gateway/internal/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/webui"
+	"github.com/pires/go-proxyproto"
 )
 
 // Options of a run.
@@ -870,7 +872,7 @@ func (a *App) Run(ctx context.Context) error {
 		if cfg.Listen.Health != "" {
 			hs := &http.Server{Addr: cfg.Listen.Health, Handler: a.HealthHandler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 			servers = append(servers, hs)
-			go func() { errc <- listen(hs, "health") }()
+			go func() { errc <- listenHealth(hs) }()
 		}
 		if *cfg.Dashboard.Enabled {
 			ds := &http.Server{Addr: cfg.Listen.Dashboard, Handler: a.Dashboard.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
@@ -1064,6 +1066,37 @@ func listen(s *http.Server, name string) error {
 		return fmt.Errorf("%s listener %s: %w", name, s.Addr, err)
 	}
 	return nil
+}
+
+// listenHealth serves the readiness listener (listen.health).
+func listenHealth(s *http.Server) error {
+	ln, err := net.Listen("tcp", s.Addr)
+	if err != nil {
+		return fmt.Errorf("health listener %s: %w", s.Addr, err)
+	}
+	if err := s.Serve(HealthListener(ln)); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("health listener %s: %w", s.Addr, err)
+	}
+	return nil
+}
+
+// HealthListener wraps the listener of listen.health so that a connection
+// may start with a PROXY protocol header (version 1 or 2). A layer 4
+// balancer that sends the PROXY protocol to its targets sends the header on
+// its health check as well, and a plain HTTP server answers it with 400, so
+// the balancer takes every gateway for down (seen at a Hetzner load
+// balancer, 2026-12-04). The header is read and dropped: the listener
+// answers ready or not ready and nothing else, so the address a header names
+// is used for nothing and needs no list of allowed senders. A connection
+// without a header is served as before.
+func HealthListener(ln net.Listener) net.Listener {
+	return &proxyproto.Listener{
+		Listener:          ln,
+		ReadHeaderTimeout: 10 * time.Second,
+		ConnPolicy: func(proxyproto.ConnPolicyOptions) (proxyproto.Policy, error) {
+			return proxyproto.IGNORE, nil
+		},
+	}
 }
 
 // ---------------------------------------------------------------- settings
