@@ -11,6 +11,9 @@ import os
 import sys
 
 ORDER = ["c1", "c2a", "c2b", "c2c", "c2d", "c3", "c3b", "c3c", "c4", "c7", "c11", "learning", "c12", "c13", "c14", "c15", "c16", "c17"]
+# run 3: the same measurement at every size; a name may carry flags of c20.py and "-second" for a repeat
+ORDER += ["c20-n2", "c20-n4", "c20-n8", "c20-n8-second", "c20-n13", "c20-n13-idle", "c20-n13-loads2-straight", "c20-n15",
+          "c20-n15-loads1-straight", "c20-n16", "cluster-off", "c20-n16-off"]
 SCENARIO = {"12": "login_bruteforce", "13": "credential_stuffing", "14": "path_probing"}   # c12 to c14: blocks a scenario of schild sets itself
 KILL = [  # the kill clauses of MVP-27 (`kill_if`) a scenario of this run looked at; `hit` is what the checks saw, a human decides
     ("any request waits for a peer or fails because of one (ACME challenge lookups aside)", ["2c.31", "4.10b", "4.20b"]),
@@ -114,6 +117,65 @@ def main():
             m("ready_after_kill_with_scenario_blocks", d.get("ready_after_s"), "s")
         if cid == "16.02":
             m("scenario_blocks_not_refused_at_ready", d.get("not_refused"), "count", asked=d.get("asked"))
+    lab = (by_id.get("1.09") or {}).get("data") or {}
+    info = (by_id.get("1.02") or {}).get("data") or {}
+    for sname, sc in scen.items():     # run 3: c20 uses the same check ids at every size, so it is read per scenario
+        if not sname.startswith("c20-"):
+            continue
+        parts = sname.split("-")
+        lab20 = {"gateways": parts[1][1:], "cluster": "off" if "off" in parts else "on", "run": "-".join(parts[2:]) or "main"}
+        for c in sc["checks"]:
+            cid, d = c["id"], c.get("data") or {}
+            if cid == "20.00":
+                seen = (lab.get("load_clients") or []) if isinstance(lab.get("load_clients"), list) else []
+                lab = {"gateways": "2 to 16", "load_clients": sorted(set(seen + [d.get("load_clients")]), reverse=True),
+                       "balancer": d.get("balancer"), "schild": d.get("schild")}
+                info = {k: [0, v[1]] for k, v in (d.get("per_gateway") or {}).items() if len(v) > 1}
+            if cid in ("20.20", "20.39"):
+                lab20["load_clients"] = str(d.get("load_clients", 4))      # the first results did not name them: four
+            if cid == "20.06":
+                m("waited_until_quiet", d.get("waited_s"), "s", **lab20)
+            if cid == "20.10":
+                for q in ("min", "median", "max", "mean"):
+                    m("idle_schild_cores_per_gateway", d.get(q), "ratio", quantile=q, **lab20)
+            if cid in ("20.20", "20.40", "20.41"):
+                l2 = dict(lab20, check=cid, path=d.get("path", "").replace(" ", "_"), asked=str(d.get("asked_requests_per_s")).replace(" ", "_"))
+                m("throughput", d.get("requests_per_s"), "rps", **l2)
+                m("failed_requests", d.get("failed"), "count", **l2)
+                for q in ("p50", "p95", "p99"):
+                    m("latency", (d.get("latency_ms") or {}).get(q), "ms", quantile=q, **l2)
+                for key in ("schild_cores", "server_busy_share"):
+                    v = [x for x in d.get(key + "_per_gateway") or [] if x is not None]
+                    if v:
+                        m(key, min(v), "ratio", quantile="min", **l2)
+                        m(key, max(v), "ratio", quantile="max", **l2)
+                m("load_client_cpu_share", max(d.get("client_cpu_share") or [None]), "ratio", quantile="max", **l2)
+                m("requests_share_max_by_min", (d.get("requests_counted_by_each_gateway") or {}).get("max_by_min"), "ratio", **l2)
+            if cid == "20.39":
+                m("max_throughput_straight", d.get("requests_per_s_median"), "rps", quantile="median", **lab20)
+                m("max_throughput_straight_per_gateway", d.get("requests_per_s_per_gateway"), "rps", quantile="median", **lab20)
+                for k, x in enumerate(d.get("requests_per_s_repeats") or []):
+                    m("max_throughput_straight", x, "rps", repeat=k + 1, **lab20)
+                m("failed_requests", sum(x or 0 for x in d.get("failed_repeats") or []), "count", check=cid, **lab20)
+                for q in ("p50", "p95", "p99"):
+                    m("latency", (d.get("latency_ms") or {}).get(q), "ms", quantile=q, check=cid, **lab20)
+                v = [x for x in d.get("server_busy_share_per_gateway") or [] if x is not None]
+                if v:
+                    m("server_busy_share", min(v), "ratio", quantile="min", check=cid, **lab20)
+                    m("server_busy_share", max(v), "ratio", quantile="max", check=cid, **lab20)
+                m("load_client_cpu_share", max([x for r in d.get("client_cpu_share_repeats") or [] for x in r or []] or [None]), "ratio", quantile="max", check=cid, **lab20)
+            if cid in ("20.05", "20.61"):
+                m("machine_speed_sha256_mb_per_s", d.get("min"), "count", quantile="min", check=cid, **lab20)
+                m("machine_speed_sha256_mb_per_s", d.get("max"), "count", quantile="max", check=cid, **lab20)
+                m("machine_speed_sum_relative_to_fastest", d.get("sum_relative"), "ratio", check=cid, **lab20)
+            if cid == "20.51" and (d.get("max") or 0) < 1e9:      # 1e9: a block that no gateway refused (see the report of run 3)
+                for q in ("p50", "p95", "max"):
+                    m("block_refused_on_last_gateway", d.get(q), "ms", quantile=q, samples=d.get("n"), **lab20)
+            if cid == "20.60":
+                for q in ("min", "median", "max"):
+                    m("schild_rss_after_load", (d.get(q) or 0) * 1024 * 1024 if d.get(q) else None, "bytes", quantile=q, **lab20)
+    if isinstance(lab.get("load_clients"), list):
+        lab["load_clients"] = ", ".join(str(x) for x in lab["load_clients"])
     kill = []
     for expr, ids in KILL:
         seen = [by_id[i] for i in ids if i in by_id]
@@ -121,8 +183,6 @@ def main():
             kill.append({"expr": expr, "hit": any(c["verdict"] == "fail" for c in seen),
                          "observed": ("checks " + ", ".join("%s %s" % (c["id"], c["verdict"]) for c in seen) + "; a human decides")[:512]})
     fails = sum(1 for _, c in checks if c["verdict"] == "fail")
-    lab = (by_id.get("1.09") or {}).get("data") or {}
-    info = (by_id.get("1.02") or {}).get("data") or {}
     digest = next((v[1] for v in info.values() if isinstance(v, list) and len(v) > 1 and len(v[1]) == 64), "0" * 64)
     res = {"results_version": 0, "spec": "MVP-39", "run_id": name,
            "started_at": min(s["started_at"] for s in scen.values()), "finished_at": max(s["finished_at"] for s in scen.values()),
@@ -131,7 +191,8 @@ def main():
            "hypotheses": ["D3"], "metrics": metrics, "kill_criteria": kill, "verdict": "fail" if fails else "pass",
            "notes": ("%s of a cluster on cloud servers: %s gateways, %s load clients, balancer %s, package %s. The image digest is the "
                      "SHA-256 of /usr/bin/schild of the package. Scenarios %s. Report: tests/results/MVP-39-%s.md. Humans decide on kill criteria.%s"
-                     % ("Measurement of the blocks that scenarios of schild set themselves," if "c12" in scen else "First measurement",
+                     % ("Measurement of the blocks that scenarios of schild set themselves," if "c12" in scen else
+                        "Scaling measurement" if any(x.startswith("c20-") for x in scen) else "First measurement",
                         lab.get("gateways"), lab.get("load_clients"), lab.get("balancer"), lab.get("schild"), " ".join(scen), name,
                         " The learning period of the gateways was ended in the lab by setting the stored first start back (scenario `learning`): "
                         "nothing an operator would do, and no supported way exists." if "learning" in scen else ""))[:8192],
