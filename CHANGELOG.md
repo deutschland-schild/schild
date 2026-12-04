@@ -4,11 +4,11 @@ Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](co
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
-## Unreleased
+## 0.1.0-alpha.12
 
 ### Cluster of gateways
 
-- Fixed: every gateway of a cluster that sets `listen.health` showed the notice `cluster_config_drift` and "Grundschutz aktiv, eingeschränkt", although the cluster worked. `listen.health` is bound to the private address of each server, and it was part of the config checksum the gateways compare. It is left out now, like `listen.dashboard` and `listen.metrics`. Found by the cluster measurement MVP-39.
+- Fixed: every gateway of a cluster that sets `listen.health` showed the notice `cluster_config_drift` and "Grundschutz aktiv, eingeschränkt", although the cluster worked. `listen.health` is bound to the private address of each server, and it was part of the config checksum the gateways compare. `listen.health`, `agent_api.listen` and `integration_api.listen` are left out now, like `listen.dashboard` and `listen.metrics`. Found by the cluster measurement MVP-39.
 - Fixed: `schild cluster status` printed "Blocks of the group that run: 0" whatever ran. The line still read the record class `blocks`, which D109 retired. The running gateway now writes how many blocks of the group run, and the command prints that number. While schild does not run, the command prints how many block records the node holds and says so.
 
 ### Scenarios
@@ -19,8 +19,11 @@ The section of a version becomes the text of its GitHub release, so its heading 
 ### Load balancer health listener
 
 - Fixed: `listen.health` answered a health check that starts with a PROXY protocol header with `400`, so the balancer took every gateway for down. A layer 4 balancer that sends the PROXY protocol to its targets can send the header on its health check as well; the Hetzner Cloud load balancer does, with a header of version 1 (captured 2026-12-04 at a service that has the PROXY protocol on). The listener now reads a PROXY header of version 1 or 2 and drops it. It answers with and without the header in the same way and uses the address of the header for nothing. Checked at a Hetzner Cloud load balancer with a development build: both services report the gateways as healthy.
-- Until a release holds this fix: behind such a balancer, check `/.schild/readyz` on port 443 over TLS with the name of a website, as the cluster guide says, or use `listen.health` only for a service without the PROXY protocol.
 - The cluster guide ([docs/gateway/03-cluster.md](docs/gateway/03-cluster.md)) now describes `listen.health`.
+
+### Upgrade
+
+- From `0.1.0-alpha.11`: change the image tag, run `sudo apt update && sudo apt install schild` and `sudo systemctl restart schild`, or replace the binary and restart. `schild.yaml` needs no change.
 
 ## 0.1.0-alpha.11
 
