@@ -1,0 +1,123 @@
+id: MVP-39
+# Direction given by the initiator 2026-12-04: an Ansible setup that brings up a cluster of eight gateways behind a
+# Hetzner load balancer in a Hetzner Cloud project of its own, measures it under load and removes everything again.
+# It asks for one API token and nothing else, and it prints every fact of the cluster once it is up. Agreed the same
+# day: the setup lies in this repository, the gateways get dedicated vCPUs, certificates come from the ACME test
+# server Pebble first. A setup command line for operators is not built now; decided after the first measurements
+# (`open` 5). Large measurements never run in `make test`, `pnpm check` or a CI workflow (initiator, 2026-11-28).
+# No DECISIONS entry yet; `open` is the initiator's.
+# Checked against the tree of cb57c8b (0.1.0-alpha.11):
+# - the lab harness tests/testlab/measure/group-lab runs on one host with Linux VMs, an HAProxy and Pebble. Its
+#   scenarios drive every VM through `ctl.py`, a root shell over HTTP on a host-only network. That agent does not
+#   go onto cloud servers.
+# - `loadgen` of that harness (Go, standard library) speaks the PROXY protocol v1 itself and names visitor
+#   addresses of the documentation ranges. It is reused.
+# - edges, joining by code and `schild cluster pause` were removed on 2026-11-23. A cluster is gateways with one
+#   secret file. The balancer needs no VM of its own.
+# - `listen.health` (0.1.0-alpha.11) answers `GET /readyz` on a port of its own, without TLS and without the PROXY
+#   protocol. The operator guide docs/gateway/03-cluster.md does not name it yet.
+# - the package `schild` comes from the apt repository, channel `alpha` (MVP-31).
+# Checked at Hetzner (docs.hetzner.com/cloud/load-balancers/overview and /faq, www.hetzner.com/cloud/load-balancer,
+# docs.hetzner.com/cloud/placement-groups/overview, docs.hetzner.com/cloud/general/faq; read 2026-12-04):
+# - a load balancer has a public IPv4 and a public IPv6 address. Targets are public or private IPv4 addresses, and
+#   a cloud server target has to be in the same private network.
+# - two algorithms: round robin and least connections. No hashing by the client address is documented.
+# - lb11: 10 000 connections, 5 services, 25 targets. lb21: 20 000, 15, 75. lb31: 40 000, 30, 150.
+# - a spread placement group holds at most 10 servers.
+# - the limits of a project (servers, load balancers) stand in the Console only. Hetzner raises them by hand on
+#   request, and its server FAQ names one month as a customer and one paid invoice as a condition.
+# Not found in Hetzner's documentation, so each is a check of the first step:
+# - whether the API creates a project (the Console is the only way described), and whether a token is bound to
+#   one project (MVP-37 found it so)
+# - the version of the PROXY protocol the balancer sends, and whether its health check sends the header
+# - whether a health check may use another port than the service, and its interval, timeout and retries
+# - whether a service answers on the private address of the balancer
+# - any rule for load tests between own servers
+title: "Cluster on cloud servers: one command brings up eight gateways behind a hoster's load balancer, measures them under load and removes everything again"
+ships: false                        # test only; nothing here is part of a release
+status: ENTWURF                     # nothing built
+image: schild                       # the released package, never a local build, unless a run says so (`must`)
+hypotheses: [D3]
+refs: [MVP-27, MVP-31, MVP-36, MVP-38, DECISIONS-D105, DECISIONS-D111]
+depends_on: [MVP-27, MVP-31]
+contracts:
+  in: [group of gateways (contracts/cluster.md), schild config, results]
+  out: 'tests/results/MVP-39*.json (contracts/results.schema.json) and a report next to it; no contract changes'
+why: >-
+  Every measurement of the cluster ran on one machine: processes on loopback, or Linux VMs on one host with an
+  HAProxy. MVP-27 names real servers, a real network, a hoster's load balancer, 2 000 domains and days of load as
+  not measured, and MVP-36 and MVP-38 wait for their measurements on a cluster. A hoster who puts websites behind
+  a row of gateways asks what such a cluster carries and what a failure costs. A setup that is built and removed
+  by one command makes that measurement repeatable and keeps its cost to the hours of a run.
+
+setup:
+  where: 'tests/testlab/measure/cluster-cloud/: Ansible with the collection hetzner.hcloud, a wrapper `run.sh`, the scenarios and `loadgen`. One tool for servers, network and configuration; no Terraform'
+  project: 'a Hetzner Cloud project used for nothing else. The initiator creates it and a read and write token in the Console once. Deleting the project in the Console is the last way to remove everything'
+  servers:
+    - 'gw-1 to gw-8: the gateways, dedicated vCPUs, one spread placement group, Debian 13, the package `schild` at a pinned version from the channel `alpha`, chrony'
+    - 'app-1: the application behind the gateways and the ACME test server Pebble'
+    - 'load-1 to load-3: `loadgen`. load-1 also drives the scenarios, so a run of hours does not hang on the machine that started it'
+  network: 'one private network. The mesh port, the web ports, the health port and the application listen on private addresses only. A cloud firewall lets SSH in from the address of the starting machine and nothing else'
+  balancer: 'one load balancer in TCP mode on 80 and 443 with the PROXY protocol, targets by private address, health check on `listen.health`. TLS ends on the gateways'
+  cluster: 'as the guide says: one `schild.yaml` for every gateway but `cluster.listen`, `name_from_host`, one secret file, the Caddyfile with the PROXY allow list. The role that writes these files names no hoster and takes any inventory'
+  labels: 'every resource carries the label `schild-lab=<run id>`. The inventory, the facts and the removal read that label and nothing else'
+
+commands:                           # of tests/testlab/measure/cluster-cloud/run.sh
+  up: 'creates what is missing. A second call changes nothing'
+  info: 'prints the facts of the cluster and writes them to a file'
+  test: 'runs the named scenarios, or all, and brings the results back'
+  delete: 'removes every resource of the run and then asks the API whether one is left'
+  run: '`up`, `test`, `delete`. With `--keep` the cluster stays up'
+
+must:
+  - 'the only input is the token: from `HCLOUD_TOKEN`, or asked for without echo. Everything else has a default in one file of variables'
+  - 'the token is in no file, no log, no result and no process list. The SSH key of a run is made for the run and removed with it'
+  - 'before it creates anything, `up` checks that the project is empty or holds only resources of this run, prints the servers it will create and their cost per hour from the prices of the API, and stops when the limits of the project are too low'
+  - '`up` is the same command for the first call and for a call after a failure: it ends with the same cluster or names the step that failed'
+  - '`delete` ends with exit 0 only when the API lists no server, load balancer, network, firewall, placement group, key or address with the label of the run. A stopped server still costs at this hoster, so there is no step that only stops'
+  - 'a `run` that fails still deletes, unless `--keep` was given, and says which it did'
+  - '`info` names: the addresses of the balancer (IPv4, IPv6), the URLs of the test websites, the SSH command for every server, the dashboard with its login, an agent token, the private addresses, the version of schild, the cost per hour and the time the run started. The file has mode 0600 and lies in a directory git ignores'
+  - 'the cluster under test is set up by the operator guide and by nothing the guide does not name. Where the guide is not enough, that is a finding of the report'
+  - 'the build under test is the released package at a named version. A run may name a development build for a recheck; its report then says "development build, never a release"'
+  - 'load is sent to own servers of the project only. The attack tools of tests/adversaries stay in the test lab (DEVELOPMENT.md, rule 7)'
+  - 'faults are set over SSH (nftables, signals, systemd), not through an agent that listens on a port'
+  - 'every scenario runs with one command and a fixed seed and writes its checks in the results format. A result names the measuring machines by cores and memory only'
+  - 'the report names what the run cost in server hours'
+
+scenarios:                          # written by the measuring agent; this list is the frame, not the script
+  - 'c1 setup as the guide says: eight gateways ready behind the balancer, names, `schild cluster status`, the dashboard of every node shows the cluster'
+  - 'c2 the balancer: what its health check sends, how long a killed gateway still gets connections, a planned stop against the interval of the check (`cluster.drain`), the PROXY header, IPv4 and IPv6'
+  - 'c3 throughput: steps of load until a gateway saturates, through the balancer and straight, with `cluster.enabled` on and off: latency at p50, p95 and p99, failed requests, CPU and memory per node, and whether the load client was the limit'
+  - 'c4 failure under load: `kill -9` of one gateway, of three at once, a reboot of a server: failed requests against requests in flight, lost blocks, missing events against what the load client sent'
+  - 'c5 update under load: every gateway drained, updated with apt to the next version and started in turn'
+  - 'c6 network faults under load: one gateway cut from its peers and still reached by the balancer, a cut 4 and 4, 10 % loss on the mesh port'
+  - 'c7 blocks, limits and logins across eight nodes with the distribution the balancer has (round robin, least connections): a block from set to refused everywhere, a limit against its bound'
+  - 'c8 certificates: 2 000 names with Pebble, a gateway that joins, a renewal under load'
+  - 'c9 a long run of 24 to 72 hours at a fixed load: memory, disk and latency over time, the size of the stores of the other nodes'
+  - 'c10 the measure lines of MVP-36 and MVP-38 that need a cluster'
+
+measure:                            # by an independent agent, not the builder
+  - 'the setup itself: `up` twice (the second call reports no change), `up` after a server was deleted by hand, `up` stopped in the middle and called again, `delete`, then a list of the project by the API: empty'
+  - 'no secret: the token as a marker value, searched in every file the run wrote, in the logs of Ansible at -vvv and in the process lists of the servers'
+  - '`info` against the cluster: every address, URL and login it names works as printed'
+  - 'the scenarios c1 to c10 against MVP-27 `must` and `kill_if`, the guide and the limits it names'
+
+kill_if: "`delete` reports success while a resource of the run is left OR the token or a private key is in a file, a log or a result OR load of a run reaches a server outside the project"
+# The kill clauses of the cluster itself are those of MVP-27. A run reports against them; the initiator decides
+# whether one is hit (DEVELOPMENT.md, rule 5).
+
+open:                               # the initiator's
+  - '1 the type of the gateways and of the load clients (2 or 4 dedicated vCPUs), and a ceiling for the cost of one run'
+  - '2 many visitor addresses. Through the balancer a gateway sees as many addresses as there are load clients. Two ways: addresses from the IPv6 /64 of each load client through the public address of the balancer, and `loadgen` straight to the gateways with its own PROXY header. Not checked: whether schild counts IPv6 by /64'
+  - '3 a real domain with a public CA (staging) next to Pebble, in a later run?'
+  - '4 the location and the network zone of the run'
+  - '5 a setup command line for operators, or the cluster role as a documented example? Decided after the first measurements'
+
+done: "HCLOUD_TOKEN=<token> tests/testlab/measure/cluster-cloud/run.sh run"
+
+out_of_scope:
+  - 'a setup tool for operators (`open` 5)'
+  - 'other hosters; the cluster role names none, the servers and the balancer are Hetzner only'
+  - 'balancer VMs with HAProxy or keepalived; the lab harness measured HAProxy'
+  - 'attack traffic, the adversaries and the red team'
+  - 'a run from CI or on a schedule'
