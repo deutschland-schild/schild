@@ -10,11 +10,10 @@ import json
 import os
 import sys
 
-ORDER = ["c1", "c2a", "c2b", "c2c", "c2d", "c3", "c4"]
-KILL = [  # the kill clauses of MVP-27 a scenario of this run looked at; `hit` is what the checks saw, a human decides
+ORDER = ["c1", "c2a", "c2b", "c2c", "c2d", "c3", "c3b", "c3c", "c4", "c7"]
+KILL = [  # the kill clauses of MVP-27 (`kill_if`) a scenario of this run looked at; `hit` is what the checks saw, a human decides
     ("any request waits for a peer or fails because of one (ACME challenge lookups aside)", ["2c.31", "4.10b", "4.20b"]),
     ("a lost, empty or returning member deletes or weakens access state on another", ["2d.02", "2d.03", "2d.04"]),
-    ("a lifted block that stays on a node (case N1 of MVP-27, second run)", ["2b.10"]),
 ]
 
 
@@ -75,9 +74,23 @@ def main():
             m("failed_requests", d.get("failed"), "count", **lab)
             for q in ("p50", "p95", "p99"):
                 m("latency", (d.get("latency_ms") or {}).get(q), "ms", quantile=q, **lab)
+        if cid.startswith("3.") and isinstance(d, dict) and "requests_counted_by_each_gateway" in d:
+            sp = d["requests_counted_by_each_gateway"]
+            m("requests_share_max_by_min", sp.get("max_by_min"), "ratio", check=cid, connections=d.get("connections"))
+            for i, x in enumerate(sp.get("share_percent") or []):
+                m("requests_share", x, "percent", check=cid, gateway="gw-%d" % (i + 1))
+            m("connections_max_by_min", (d.get("open_connections_in_the_middle") or {}).get("max_by_min"), "ratio", check=cid)
         if cid in ("4.10", "4.20"):
             m("failed_requests_at_kill", d.get("load_failed_requests"), "count", check=cid)
-            m("balancer_sent_to_dead_gateway", d.get("last_failed_new_connection_s_after_the_kill"), "s", check=cid)
+            m("new_connections_failed_while_down", d.get("new_connections_failed"), "count", check=cid)
+            m("new_connections_while_down", d.get("new_connections_while_down"), "count", check=cid)
+            w = ((d.get("distribution") or {}).get("after_the_start_in_windows_of_5_s") or [])
+            if w:
+                for i, x in enumerate(w[-1].get("share_of_the_killed_percent") or []):
+                    m("share_of_killed_gateway_at_end", x, "percent", check=cid, gateway=(d.get("killed") or ["?"] * 9)[i], s_after_start=w[-1].get("to_s"))
+        if cid.startswith("7.1") and isinstance(d, dict) and "passed" in d:
+            m("limit_passed_max", max(d["passed"]), "count", check=cid, limit=d.get("limit"), bound=d.get("bound"))
+            m("limit_passed_min", min(d["passed"]), "count", check=cid, limit=d.get("limit"), bound=d.get("bound"))
     kill = []
     for expr, ids in KILL:
         seen = [by_id[i] for i in ids if i in by_id]

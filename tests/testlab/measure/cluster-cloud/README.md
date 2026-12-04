@@ -75,6 +75,44 @@ The facts lie in `out/<run>/cluster.md` and `cluster.json` (mode 0600, ignored b
 - The balancer and the servers take their private addresses from the same subnet. The servers get the low ones, so the balancer has a fixed one at the high end.
 - `up` ran from an empty project to a ready cluster in one call, and a second call changed nothing. `delete` left nothing, counted by the API.
 
-## Not built yet
+## Measurement scenarios
 
-The measurement scenarios of MVP-39 (`c1` to `c10`). A measuring agent writes them, not the builder of this setup. `run.sh test` runs the smoke checks only.
+Written by a measuring agent, not by the builder of this setup or of the gateway. They lie in [scenarios](scenarios) and run on `load-1`, inside the private network, so no timing crosses the line of the starting machine. Python 3 standard library and the load client of the lab harness.
+
+```sh
+./run.sh up                                # the lab; set SCHILD_LAB_GATEWAYS and SCHILD_LAB_LOAD_CLIENTS first
+scenarios/run.sh deploy                    # scenarios, load client and the facts they need, to the load clients
+scenarios/run.sh c1                        # one scenario; its checks come back to out/<run>/results/
+scenarios/run.sh all                       # deploy, then every scenario in turn
+scenarios/run.sh detach c2a c2b c3         # the named scenarios in turn on load-1; the starting machine may go offline
+scenarios/run.sh fetch                     # bring the checks and logs of load-1 back
+scenarios/run.sh collect ../../../results run1   # one result file (contracts/results.schema.json) and a table of every check
+```
+
+| Scenario | What |
+| --- | --- |
+| `c1` | setup: every gateway ready, names, `schild cluster status`, one login for all, notices on the start page |
+| `c2a` | a block set on one gateway, a lift made on another: milliseconds until every gateway follows |
+| `c2b` | a block lifted on another gateway 0.2 to 1.0 s after it was set (case N1 of MVP-27): is one left? |
+| `c2c` | blocks at 10, 50 and 200 a second on one gateway under load through the balancer |
+| `c2d` | `kill -9` of one gateway while blocks are set; what it holds when it is ready again |
+| `c3` | throughput in steps through the balancer and straight to the gateways; how the balancer spreads requests and connections |
+| `c4` | `kill -9` of one gateway and of three at once under load; the share of a gateway after it is back |
+| `c7` | one rate limit over eight gateways, requests dealt out in turn |
+
+How a scenario reaches the lab:
+
+- As a visitor: a TLS connection to the website port of a gateway with a PROXY header that names the visitor address. The addresses come from 198.18.0.0/15, the range for benchmarks. Through the balancer a gateway sees the address of the load client.
+- As the operator: the dashboard API on loopback of every gateway, through an SSH port forward from `load-1`. For this `load-1` gets the SSH key of the run. The key is made for the run and removed with it.
+- As root: commands over SSH (signals, systemd, readings of `/proc`). Nothing listens on a port that the setup did not open.
+
+Every scenario uses the seed 39 and writes its checks to `/opt/mvp39/results/<scenario>.json` on `load-1`. A check is `pass`, `fail`, `number` (a measurement) or `info` (seen, not judged). The scenarios send no attack traffic: blocks are set through the dashboard API, and the load asks `/self/...`, a path the lab website answers itself.
+
+Not written yet: `c2` of the spec (drain against the interval of the health check, IPv6), `c5`, `c6`, `c8`, `c9`, `c10`.
+
+## Seen at the first measurement (2026-12-04, eight gateways)
+
+- `up` with eight gateways and two load clients ran in one call. It took 12 minutes, most of it the copy of two binaries from the starting machine.
+- The lab website now answers `/self/*` itself. Without that every request ends at the Python application of the lab, and a throughput step measures that application.
+- `listen.health` holds the private address of each gateway, so `schild.yaml` differs from gateway to gateway in one more key than the cluster's comparison of configurations leaves out. Every gateway then shows the notice `cluster_config_drift`. The report of the run names this.
+- A copy of a binary straight from the starting machine to every load client is slow on a slow line. `scenarios/run.sh deploy` uploads once, packed, and `load-1` hands the load client on.

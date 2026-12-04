@@ -20,12 +20,15 @@ import time
 from lib import (APP, GATEWAYS, LOADS, Results, LoadRun, dashboards, diff, each, load_sum, loadgen_cmd, open_connections, served, spread, ssh,
                  usage, usage_diff)
 
-R = Results("c3")
 SECONDS = int(sys.argv[1]) if len(sys.argv) > 1 else 20
 RATES = [int(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [1000, 2000, 4000, 8000, 12000, 16000, 24000, 32000, 0]
 STRAIGHT = [int(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else [8000, 16000, 0]
 CONNS = int(sys.argv[4]) if len(sys.argv) > 4 else 128      # per load client through the balancer
 FEW = 16                                                    # the step with few connections
+# A fifth argument names a further run (c3b, c3c: the top steps again with more connections); it leaves the steps
+# with few connections out and writes results of its own.
+EXTRA = sys.argv[5] if len(sys.argv) > 5 else ""
+R = Results(EXTRA or "c3")
 D = []
 
 
@@ -76,7 +79,7 @@ def main():
     for k, rate in enumerate(RATES):
         rows.append(step("3.%02d" % (10 + k), rate, False, CONNS))
         time.sleep(2)
-    for k, rate in enumerate([4000, 4000, 4000]):          # few connections, three times: each time the balancer deals anew
+    for k, rate in enumerate([] if EXTRA else [4000, 4000, 4000]):          # few connections, three times: each time the balancer deals anew
         rows.append(step("3.%02d" % (30 + k), rate, False, FEW))
         time.sleep(2)
     for k, rate in enumerate(STRAIGHT):
