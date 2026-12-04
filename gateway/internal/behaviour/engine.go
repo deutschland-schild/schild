@@ -11,8 +11,10 @@
 //     flood of distinct addresses cannot grow it (see Capacity*).
 //   - No request body is stored. Login failures are read from the status
 //     code, redirect target and cookie names of the app's answer; a user
-//     name is only hashed into a HyperLogLog sketch (keyed per process) and
-//     never kept.
+//     name is only hashed (keyed per process, or per group in a cluster).
+//     The hash goes into a HyperLogLog sketch, and 16 of its bits are kept
+//     in memory for one window to count the first names exactly
+//     (userSketch). The name is never kept.
 //   - net_class cgnat, mobile and tor are never blocked,
 //     allowlisted and released senders never; every block expires, the
 //     longest after 24 h, or 7 days for data-centre addresses (net_class
@@ -834,9 +836,27 @@ func (d *distinct[T]) add(now, size int64, id T, w, capacity int) int {
 	return d.weight
 }
 
+// userExact is how many distinct user names a userSketch counts one by one
+// before it falls back to the estimate of its HyperLogLog sketch.
+const userExact = 32
+
+// userSketch counts the distinct user names of one window.
+//
+// Up to userExact names it counts exactly: it keeps 16 bits of the keyed
+// hash of each distinct name. A HyperLogLog sketch alone is too coarse at a
+// threshold of 10: its estimate for 9 names in 64 registers is 9.7 when no
+// two names share a register (in 55 % of the cases), which rounds to 10, so
+// a client was blocked one name under the threshold (seen in the cluster
+// measurement MVP-39, run 2: 27 of 50 clients). 16 bits of a keyed hash name
+// no user: 65 536 values stand for every possible name, the key is random
+// per process or per group, and the values live in memory for one window.
+// Two of 32 names share their 16 bits in 0.8 % of the cases; the count is
+// then one too low, never too high. Over userExact names the sketch answers.
 type userSketch struct {
 	start int64
 	h     *hll
+	small []uint16
+	over  bool
 }
 
 type clientState struct {
@@ -1012,9 +1032,27 @@ func (u *userSketch) add(now, size int64, x uint64) int {
 	if u.start == 0 || now-u.start >= size {
 		u.start = now
 		u.h.reset()
+		u.small, u.over = u.small[:0], false
 	}
 	u.h.add(x)
-	return int(u.h.estimate() + 0.5)
+	if !u.over {
+		// The sketch takes the top bits of the hash for its register and
+		// the bits after them for its rank; the lowest 16 are free.
+		t := uint16(x)
+		if !slices.Contains(u.small, t) {
+			if len(u.small) < userExact {
+				u.small = append(u.small, t)
+			} else {
+				u.over = true
+			}
+		}
+		if !u.over {
+			return len(u.small)
+		}
+	}
+	// More than userExact names: the estimate, and never less than what was
+	// counted one by one.
+	return max(int(u.h.estimate()+0.5), userExact+1)
 }
 
 func (e *Engine) site(h string) *siteState {

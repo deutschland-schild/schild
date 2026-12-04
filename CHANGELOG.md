@@ -6,6 +6,11 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ## Unreleased
 
+### Scenarios
+
+- Fixed: the scenario "Ausprobieren von Zugangsdaten" (`credential_stuffing`) blocked a client after 9 different user names in about half of the cases, and after 11 or 12 in others. The threshold is 10. A client that stopped at 9 names could be blocked for 15 minutes. The scenario counted the names with a small estimating sketch alone, and its estimate for 9 names rounds to 10 whenever no two names share a register. It now counts the first 32 distinct names exactly and uses the estimate only above that. This applies to a single gateway and to a cluster. Found by the cluster measurement MVP-39, run 2.
+- For the exact count a gateway keeps 16 bits of the keyed hash of each of these names in memory for one window (10 minutes by default). No name is kept. This amends the decision "Credential stuffing without storing names" (D113).
+
 ### Load balancer health listener
 
 - Fixed: `listen.health` answered a health check that starts with a PROXY protocol header with `400`, so the balancer took every gateway for down. A layer 4 balancer that sends the PROXY protocol to its targets can send the header on its health check as well; the Hetzner Cloud load balancer does, with a header of version 1 (captured 2026-12-04 at a service that has the PROXY protocol on). The listener now reads a PROXY header of version 1 or 2 and drops it. It answers with and without the header in the same way and uses the address of the header for nothing. Checked at a Hetzner Cloud load balancer with a development build: both services report the gateways as healthy.
