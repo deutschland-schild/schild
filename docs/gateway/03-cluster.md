@@ -143,7 +143,7 @@ listen:
 
 `GET /readyz` und `GET /health` antworten mit 200, wenn der Server bereit ist, sonst mit 503. `GET /healthz` antwortet mit 200, solange der Prozess läuft. Jeder andere Pfad antwortet mit 404. Der Port prüft nicht, ob der Server schon ein Zertifikat hat. Lege ihn in das private Netz. Mit ihm kannst du auch für Port 80 einer TLS-Website die Bereitschaft prüfen.
 
-Manche Balancer senden das PROXY-Protokoll auch in ihrer Prüfung, sobald es für den Traffic eingeschaltet ist. Beim Loadbalancer der Hetzner Cloud haben wir das am 04.12.2026 beobachtet. Der Port nimmt deshalb einen PROXY-Header an (Version 1 und 2) und antwortet mit und ohne ihn gleich. Die Adresse aus dem Header verwendet er nicht. Bis einschließlich 0.1.0-alpha.11 antwortete der Port auf eine solche Prüfung mit 400, und der Balancer hielt jeden Server für ausgefallen.
+Manche Balancer senden das PROXY-Protokoll auch in ihrer Prüfung, sobald es für den Traffic eingeschaltet ist. Der Loadbalancer der Hetzner Cloud tut das, mit einem Header der Version 1 (mitgeschnitten am 04.12.2026). Der Port nimmt deshalb einen PROXY-Header an (Version 1 und 2) und antwortet mit und ohne ihn gleich. Die Adresse aus dem Header verwendet er nicht. Bis einschließlich 0.1.0-alpha.11 antwortete der Port auf eine solche Prüfung mit 400, und der Balancer hielt jeden Server für ausgefallen.
 
 **Echte Adresse der Besucher:innen.** Hinter einem Balancer im TCP-Modus kommt die Adresse über das PROXY-Protokoll. In einem Cluster verlangt Schild dafür eine Liste erlaubter Absender im Caddyfile:
 

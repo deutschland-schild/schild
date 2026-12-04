@@ -8,7 +8,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ### Load balancer health listener
 
-- Fixed: `listen.health` answered a health check that starts with a PROXY protocol header with `400`, so the balancer took every gateway for down. A layer 4 balancer that sends the PROXY protocol to its targets can send the header on its health check as well; the Hetzner Cloud load balancer does (seen 2026-12-04 with a service that has the PROXY protocol on). The listener now reads a PROXY header of version 1 or 2 and drops it. It answers with and without the header in the same way and uses the address of the header for nothing.
+- Fixed: `listen.health` answered a health check that starts with a PROXY protocol header with `400`, so the balancer took every gateway for down. A layer 4 balancer that sends the PROXY protocol to its targets can send the header on its health check as well; the Hetzner Cloud load balancer does, with a header of version 1 (captured 2026-12-04 at a service that has the PROXY protocol on). The listener now reads a PROXY header of version 1 or 2 and drops it. It answers with and without the header in the same way and uses the address of the header for nothing. Checked at a Hetzner Cloud load balancer with a development build: both services report the gateways as healthy.
 - Until a release holds this fix: behind such a balancer, check `/.schild/readyz` on port 443 over TLS with the name of a website, as the cluster guide says, or use `listen.health` only for a service without the PROXY protocol.
 - The cluster guide ([docs/gateway/03-cluster.md](docs/gateway/03-cluster.md)) now describes `listen.health`.
 
