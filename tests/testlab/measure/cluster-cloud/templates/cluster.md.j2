@@ -12,6 +12,7 @@ Cost: about {{ lab_info.cost.net_per_hour }} {{ lab_info.cost.currency }} an hou
 - IPv6: {{ lab_info.balancer.ipv6 }}
 - private: {{ lab_info.balancer.private_ip }}
 - targets: {{ lab_info.balancer.targets }} gateways
+- health check of port 443: {{ 'listen.health' if lab_info.health_check_443 == 'health' else '/.schild/readyz on the website port over TLS' }}
 
 ## Test website
 

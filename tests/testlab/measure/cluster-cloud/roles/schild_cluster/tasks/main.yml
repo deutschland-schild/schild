@@ -55,6 +55,14 @@
   delay: 10
   notify: Restart schild
 
+- name: A development build replaces the binary of the package (TEST ONLY, never a release)
+  ansible.builtin.copy:
+    src: "{{ schild_dev_binary }}"
+    dest: /usr/bin/schild
+    mode: "0755"
+  when: schild_dev_binary | length > 0
+  notify: Restart schild
+
 # ---------------------------------------------------------------- the files of the deployment
 - name: Directory of the configuration
   ansible.builtin.file:

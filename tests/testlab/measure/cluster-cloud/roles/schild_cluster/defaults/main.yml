@@ -3,6 +3,7 @@
 
 schild_channel: alpha
 schild_version: ""                       # e.g. 0.1.0-alpha.11; empty: the newest of the channel
+schild_dev_binary: ""                    # TEST ONLY: a linux binary on the controlling machine that replaces the one of the package
 schild_node_name: schild                 # the same on every server; cluster.name_from_host names each after its host
 
 schild_cluster_listen: ""                # required: the private address of this server with the mesh port

@@ -20,7 +20,10 @@
           label: "{{ lab_label }}"
           location: "{{ lab_location }}"
           created: "{{ lab_servers | map(attribute='created') | min }}"
-          schild_version: "{{ schild_version }} (package, channel {{ schild_channel }})"
+          schild_version: >-
+            {{ ('development build over the package ' ~ schild_version ~ ', TEST ONLY, never a release')
+               if schild_dev_binary | length > 0 else (schild_version ~ ' (package, channel ' ~ schild_channel ~ ')') }}
+          health_check_443: "{{ lab_health_443 }}"
           cost: "{{ (lookup('file', lab_out ~ '/cost.json', errors='ignore') or '{}') | from_json }}"
           balancer:
             type: "{{ lab_balancer.load_balancer_type }}"

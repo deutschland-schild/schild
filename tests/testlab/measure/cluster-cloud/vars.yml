@@ -30,6 +30,14 @@ lab_ssh_from: "{{ lookup('env', 'SCHILD_LAB_SSH_FROM') | default('', true) }}"
 schild_channel: alpha
 schild_version: "{{ lookup('env', 'SCHILD_LAB_VERSION') | default('0.1.0-alpha.11', true) }}"
 
+# A development build for a recheck: the path of a linux binary on this machine. It replaces the binary of the
+# package on every gateway. TEST ONLY, never a release; `info` and every report of such a run say so.
+schild_dev_binary: "{{ lookup('env', 'SCHILD_LAB_DEV_BINARY') | default('', true) }}"
+
+# Where the health check of port 443 (PROXY protocol on) asks: `site` is /.schild/readyz on the website port
+# over TLS, `health` is listen.health. schild up to 0.1.0-alpha.11 answers the second with 400.
+lab_health_443: "{{ lookup('env', 'SCHILD_LAB_HEALTH_443') | default('site', true) }}"
+
 # --- the test website; the name resolves inside the lab only
 lab_site_domain: schild-lab.test
 lab_site: "www.{{ lab_site_domain }}"
@@ -48,10 +56,11 @@ lab_health_check_80:
   timeout: 2
   retries: 2
   http: { path: /readyz, status_codes: ["200"], tls: false }
-lab_health_check_443:
+lab_health_check_443_site:
   protocol: http
   port: 443
   interval: 3
   timeout: 2
   retries: 2
   http: { domain: "{{ lab_site }}", path: /.schild/readyz, status_codes: ["200"], tls: true }
+lab_health_check_443: "{{ lab_health_check_80 if lab_health_443 == 'health' else lab_health_check_443_site }}"

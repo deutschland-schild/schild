@@ -27,14 +27,15 @@ id: MVP-39
 # - the limits of a project (servers, load balancers) stand in the Console only. Hetzner raises them by hand on
 #   request, and its server FAQ names one month as a customer and one paid invoice as a condition.
 # Seen at the first build of the setup (2026-12-04, two gateways, tests/testlab/measure/cluster-cloud/README.md):
-# - with the PROXY protocol on, the health check of the balancer sends the PROXY header too. `listen.health`
-#   answers it with 400. The check of port 443 asks /.schild/readyz over TLS instead
+# - with the PROXY protocol on, the health check of the balancer sends a PROXY header of version 1 too.
+#   `listen.health` of 0.1.0-alpha.11 answers it with 400. The check of port 443 asks /.schild/readyz over TLS
+#   instead. A development build of the fix (D112) answers 200; rechecked the same day
 # - a health check may use another port and another protocol than its service
 # - the API names no limit of the project; a create that passes one fails and names it
 # Not found in Hetzner's documentation and not seen yet:
 # - whether the API creates a project (the Console is the only way described), and whether a token is bound to
 #   one project (MVP-37 found it so)
-# - the version of the PROXY protocol the balancer sends, and whether its health check sends the header
+# - the version of the PROXY protocol the balancer sends with the traffic (its health check sends version 1)
 # - the bounds of interval, timeout and retries of a health check
 # - whether a service answers on the private address of the balancer
 # - any rule for load tests between own servers
