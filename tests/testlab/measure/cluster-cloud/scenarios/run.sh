@@ -2,10 +2,11 @@
 # Runs the measurement scenarios of MVP-39 against a lab that `../run.sh up` built. TEST ONLY.
 #
 #   scenarios/run.sh deploy          copy the scenarios, the load client and the facts they need to the load clients
-#   scenarios/run.sh c1              run one scenario on load-1 and bring its checks back (c1, c2a, c2b, c2c, c2d, c3, c4)
+#   scenarios/run.sh c1              run one scenario on load-1 and bring its checks back (c1 to c7, c11 to c17)
 #   scenarios/run.sh all             deploy, then every scenario in that order
 #   scenarios/run.sh detach c2a c3   run the named scenarios in turn on load-1, detached: this machine may go offline
 #   scenarios/run.sh fetch           bring the checks and logs of load-1 back
+#   scenarios/run.sh learning end    end the learning period of every gateway (TEST ONLY, see learning.py); `learning status` shows it
 #   scenarios/run.sh collect <dir>   merge the checks into <dir>/MVP-39-<name>.json (contracts/results.schema.json) and a table
 #
 # The scenarios run on load-1, inside the private network, so no timing crosses the line of the starting machine.
@@ -69,7 +70,7 @@ one() {
   return "$rc"
 }
 
-cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 shift || true
 case "$cmd" in
   deploy)  deploy ;;
@@ -81,5 +82,6 @@ case "$cmd" in
            ssh "${SSH_OPTS[@]}" "root@$ip" 'cd /opt/mvp39/results && tar czf - .' | tar xzf - -C "$OUT/results"; cat "$OUT/results/chain.log" ;;
   collect) python3 "$HERE/collect.py" "$OUT/results" "$@" ;;
   c[0-9]*) one "$cmd" "$@" ;;
+  learning) one learning "$@" ;;   # status | end: the learning period of the gateways (README, "Blocks that a scenario sets itself")
   *)       echo "run.sh: unknown command $cmd" >&2; exit 2 ;;
 esac

@@ -10,10 +10,11 @@ import json
 import os
 import sys
 
-ORDER = ["c1", "c2a", "c2b", "c2c", "c2d", "c3", "c3b", "c3c", "c4", "c7"]
+ORDER = ["c1", "c2a", "c2b", "c2c", "c2d", "c3", "c3b", "c3c", "c4", "c7", "c11", "learning", "c12", "c13", "c14", "c15", "c16", "c17"]
+SCENARIO = {"12": "login_bruteforce", "13": "credential_stuffing", "14": "path_probing"}   # c12 to c14: blocks a scenario of schild sets itself
 KILL = [  # the kill clauses of MVP-27 (`kill_if`) a scenario of this run looked at; `hit` is what the checks saw, a human decides
     ("any request waits for a peer or fails because of one (ACME challenge lookups aside)", ["2c.31", "4.10b", "4.20b"]),
-    ("a lost, empty or returning member deletes or weakens access state on another", ["2d.02", "2d.03", "2d.04"]),
+    ("a lost, empty or returning member deletes or weakens access state on another", ["2d.02", "2d.03", "2d.04", "16.02", "16.03", "16.04"]),
 ]
 
 
@@ -91,6 +92,28 @@ def main():
         if cid.startswith("7.1") and isinstance(d, dict) and "passed" in d:
             m("limit_passed_max", max(d["passed"]), "count", check=cid, limit=d.get("limit"), bound=d.get("bound"))
             m("limit_passed_min", min(d["passed"]), "count", check=cid, limit=d.get("limit"), bound=d.get("bound"))
+    for cid, c in by_id.items():       # run 2: blocks of the scenarios
+        d = c.get("data") or {}
+        pre, _, num = cid.partition(".")
+        if pre in SCENARIO and num.isdigit() and 10 <= int(num) < 80 and isinstance(d, dict):
+            lab = {"scenario": SCENARIO[pre], "group": d.get("group")}
+            if num.endswith("1") and "summary" in d:
+                for q in ("min", "p50", "max"):
+                    m("requests_answered_before_block", d["summary"].get(q), "count", quantile=q, threshold=d.get("threshold"), bound=d.get("bound"), **lab)
+            for end, mname in (("2", "refused_after_crossing_request"), ("3", "refused_on_last_gateway_after_crossing_request"), ("4", "refused_on_other_gateway_after_first_refusal")):
+                if num.endswith(end) and "n" in d:
+                    for q in ("min", "p50", "p95", "max"):
+                        m(mname, d.get(q), "ms", quantile=q, samples=d.get("n"), **lab)
+        if pre in SCENARIO and num == "95":
+            for q in ("min", "p50", "p95", "max"):
+                m("scenario_block_lift_let_in_on_other_gateway", d.get(q), "ms", quantile=q, samples=d.get("n"), scenario=SCENARIO[pre])
+        if cid == "15.01":
+            for q in ("min", "p50", "p95", "max"):
+                m("let_in_after_block_end", d.get(q), "ms", quantile=q, samples=d.get("n"))
+        if cid == "16.01":
+            m("ready_after_kill_with_scenario_blocks", d.get("ready_after_s"), "s")
+        if cid == "16.02":
+            m("scenario_blocks_not_refused_at_ready", d.get("not_refused"), "count", asked=d.get("asked"))
     kill = []
     for expr, ids in KILL:
         seen = [by_id[i] for i in ids if i in by_id]
@@ -106,9 +129,12 @@ def main():
            "seed": 39, "profile": "unit", "host": {"os": "Debian 13, cloud servers", "arch": "amd64", "cpus": 4, "mem_mb": 7680},
            "images": [{"name": "schild:0.1.0-alpha.11", "digest": "sha256:" + digest}],
            "hypotheses": ["D3"], "metrics": metrics, "kill_criteria": kill, "verdict": "fail" if fails else "pass",
-           "notes": ("First measurement of a cluster on cloud servers: %s gateways, %s load clients, balancer %s, package %s. The image digest is the "
-                     "SHA-256 of /usr/bin/schild of the package. Scenarios %s. Report: tests/results/MVP-39-%s.md. Humans decide on kill criteria."
-                     % (lab.get("gateways"), lab.get("load_clients"), lab.get("balancer"), lab.get("schild"), " ".join(scen), name))[:8192],
+           "notes": ("%s of a cluster on cloud servers: %s gateways, %s load clients, balancer %s, package %s. The image digest is the "
+                     "SHA-256 of /usr/bin/schild of the package. Scenarios %s. Report: tests/results/MVP-39-%s.md. Humans decide on kill criteria.%s"
+                     % ("Measurement of the blocks that scenarios of schild set themselves," if "c12" in scen else "First measurement",
+                        lab.get("gateways"), lab.get("load_clients"), lab.get("balancer"), lab.get("schild"), " ".join(scen), name,
+                        " The learning period of the gateways was ended in the lab by setting the stored first start back (scenario `learning`): "
+                        "nothing an operator would do, and no supported way exists." if "learning" in scen else ""))[:8192],
            "artifacts": ["tests/results/MVP-39-%s.md" % name, "tests/results/MVP-39-%s-checks.md" % name]}
     if rev:
         res["git_rev"] = rev

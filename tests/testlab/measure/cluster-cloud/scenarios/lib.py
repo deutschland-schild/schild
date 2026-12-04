@@ -137,6 +137,7 @@ class Conn:
         self.s = None
         self.buf = b""
         self.error = ""
+        self.head = b""
         self.body = b""
 
     def _open(self):
@@ -148,19 +149,42 @@ class Conn:
         self.buf = b""
 
     def get(self, path="/self/w", close=False):
+        return self.request("GET", path, close=close)
+
+    def request(self, method, path, body=None, ctype="application/x-www-form-urlencoded", close=False):
+        """One request; answers the status, 0 for a request that failed. The answer's header block is kept in
+        self.head and its body in self.body."""
         try:
             if self.s is None:
                 self._open()
-            self.s.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0 (measure MVP-39)\r\n%s\r\n"
-                            % (path, SITE, "Connection: close\r\n" if close else "")).encode())
+            data = body.encode() if isinstance(body, str) else body
+            extra = "Connection: close\r\n" if close else ""
+            if data is not None:
+                extra += "Content-Type: %s\r\nContent-Length: %d\r\n" % (ctype, len(data))
+            self.s.sendall(("%s %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0 (measure MVP-39)\r\n%s\r\n"
+                            % (method, path, SITE, extra)).encode() + (data or b""))
             while b"\r\n\r\n" not in self.buf:
                 d = self.s.recv(65536)
                 if not d:
                     raise ConnectionError("closed")
                 self.buf += d
             head, _, rest = self.buf.partition(b"\r\n\r\n")
+            self.head = head
             m = re.match(rb"HTTP/1.1 (\d+)", head)
             n = re.search(rb"(?i)\r\ncontent-length: *(\d+)", head)
+            if n is None and close and method != "HEAD":
+                # no length and the connection ends with the answer (the block page): the body is what comes until the end
+                try:
+                    while True:
+                        d = self.s.recv(65536)
+                        if not d:
+                            break
+                        rest += d
+                except OSError:
+                    pass
+                self.body, self.buf = rest, b""
+                self.close()
+                return int(m.group(1)) if m else 0
             n = int(n.group(1)) if n else 0
             while len(rest) < n:
                 d = self.s.recv(65536)
@@ -196,19 +220,27 @@ def get(ip, path="/self/w", claim=None, timeout=4.0):
 class Watch:
     """Polls one visitor address on several gateways on kept connections and notes when each first answers the
     wanted status. open() makes the connections and waits until every gateway answered once (so the time of a
-    TLS handshake is not part of a measurement)."""
+    TLS handshake is not part of a measurement). With bursts=True the polling rests until burst(seconds) is
+    called: a block that only a request of the client can cause needs no polling between its requests."""
 
-    def __init__(self, gateways, addr, want, pause=0.002):
+    def __init__(self, gateways, addr, want, pause=0.002, bursts=False):
         self.gateways, self.addr, self.want, self.pause = gateways, addr, want, pause
         self.first, self.before, self.stop = {}, {}, False
+        self.active_until = 0.0 if bursts else float("inf")
         self.opened = threading.Semaphore(0)
         self.threads = [threading.Thread(target=self._run, args=(g,), daemon=True) for g in gateways]
+
+    def burst(self, seconds):
+        self.active_until = max(self.active_until, now() + seconds)
 
     def _run(self, g):
         c = Conn(g["ip"], claim=self.addr, timeout=3.0)
         self.before[g["name"]] = c.get()
         self.opened.release()
         while not self.stop:
+            if now() > self.active_until:
+                time.sleep(0.01)
+                continue
             if c.get() == self.want:
                 self.first[g["name"]] = now()
                 break
@@ -221,6 +253,9 @@ class Watch:
         for _ in self.threads:
             self.opened.acquire(timeout=5)
         return self
+
+    def seen(self):
+        return len(self.first)
 
     def wait(self, timeout=10.0):
         end = now() + timeout
