@@ -158,6 +158,9 @@ type Status struct {
 	// Replaced counts the values this node gave up for the group's at its
 	// first sync; they are kept in cluster.db.
 	Replaced int
+	// Blocks: how many blocks of the group run on the running node; -1: the
+	// node does not run or did not say (an earlier build).
+	Blocks int
 	// ClockOut: when the running node last noted that it left traffic
 	// because its clock is off the group's (NoteClockOut); zero: it did not.
 	ClockOut time.Time
@@ -263,8 +266,12 @@ func ReadStatus(dir string, now func() time.Time) (*Status, error) {
 			st.ClockOut = time.UnixMilli(noted).UTC()
 		}
 	}
+	st.Blocks = -1
 	if fromFile {
 		st.Seen = at(view.At)
+		if view.Blocks != nil {
+			st.Blocks = *view.Blocks
+		}
 		return st, nil
 	}
 	var seen int64
@@ -443,6 +450,10 @@ func (n *Node) Live() (*Status, error) {
 		}
 	}
 	rows.Close()
+	st.Blocks = -1
+	if f := n.blockCount.Load(); f != nil {
+		st.Blocks = (*f)()
+	}
 	_ = n.db.QueryRow(`SELECT count(*) FROM replaced`).Scan(&st.Replaced)
 	return st, nil
 }

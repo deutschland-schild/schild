@@ -74,6 +74,8 @@ type Node struct {
 
 	pmu   sync.Mutex
 	peers map[string]*peer
+	// blockCount: how many blocks of the group run (SetBlockCount).
+	blockCount atomic.Pointer[func() int]
 	// statusMu: one writer of statusFile at a time.
 	statusMu sync.Mutex
 	// clocks: what the app noted of the members' clocks (NoteClock), under pmu.
