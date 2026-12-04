@@ -1,0 +1,1916 @@
+{
+ "results_version": 0,
+ "spec": "MVP-39",
+ "run_id": "run2",
+ "started_at": "2026-12-04T15:17:26Z",
+ "finished_at": "2026-12-04T15:46:45Z",
+ "seed": 39,
+ "profile": "unit",
+ "host": {
+  "os": "Debian 13, cloud servers",
+  "arch": "amd64",
+  "cpus": 4,
+  "mem_mb": 7680
+ },
+ "images": [
+  {
+   "name": "schild:0.1.0-alpha.11",
+   "digest": "sha256:56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77"
+  }
+ ],
+ "hypotheses": [
+  "D3"
+ ],
+ "metrics": [
+  {
+   "name": "checks",
+   "value": 82.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 4.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 16.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "info"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 31.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "number"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 6.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c1",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 1.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c1",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 3.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c11",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c11",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "learning",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "learning",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 22.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c12",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c12",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 11.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c13",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 3.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c13",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 18.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c14",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c14",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 6.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c15",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c15",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 6.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c16",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c16",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c17",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c17",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "threshold": "5",
+    "bound": "6",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "p50",
+    "threshold": "5",
+    "bound": "6",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "threshold": "5",
+    "bound": "6",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 5.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "160",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 73.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "160",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 254.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "160",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 319.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "160",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 15.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "20",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 80.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 256.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 319.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 0.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "140",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 66.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "140",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 246.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "140",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 302.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "140",
+    "scenario": "login_bruteforce",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "threshold": "5",
+    "bound": "6",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "p50",
+    "threshold": "5",
+    "bound": "6",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "threshold": "5",
+    "bound": "6",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 6.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "80",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 227.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "80",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 264.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "80",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 302.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "80",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 13.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 230.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 302.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 302.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 0.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "70",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 221.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "70",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 256.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "70",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 293.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "70",
+    "scenario": "login_bruteforce",
+    "group": "pace-1-s"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 7.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "threshold": "5",
+    "bound": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 8.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "p50",
+    "threshold": "5",
+    "bound": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 9.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "threshold": "5",
+    "bound": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 5.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "80",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 156.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "80",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 250.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "80",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 252.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "80",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 29.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 160.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 252.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 252.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "10",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 16.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "70",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 150.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "70",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 244.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "70",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 245.2,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "70",
+    "scenario": "login_bruteforce",
+    "group": "pace-0.2-s"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "threshold": "5",
+    "bound": "6",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "p50",
+    "threshold": "5",
+    "bound": "6",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "threshold": "5",
+    "bound": "6",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 5.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "160",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 159.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "160",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 224.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "160",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 411.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "160",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 22.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "20",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 169.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 278.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 411.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 1.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "140",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 156.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "140",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 246.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "140",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 401.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "140",
+    "scenario": "login_bruteforce",
+    "group": "one"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 61.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "70",
+    "scenario": "login_bruteforce"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 200.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "70",
+    "scenario": "login_bruteforce"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 488.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "70",
+    "scenario": "login_bruteforce"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 492.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "70",
+    "scenario": "login_bruteforce"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 9.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "threshold": "10",
+    "bound": "11",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 9.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "p50",
+    "threshold": "10",
+    "bound": "11",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 11.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "threshold": "10",
+    "bound": "11",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 6.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "160",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 51.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "160",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 254.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "160",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 269.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "160",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 29.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "20",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 100.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 257.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 269.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 4.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "140",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 78.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "140",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 238.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "140",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 248.2,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "140",
+    "scenario": "credential_stuffing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 9.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "threshold": "10",
+    "bound": "11",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 10.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "p50",
+    "threshold": "10",
+    "bound": "11",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 12.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "threshold": "10",
+    "bound": "11",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 7.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "160",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 52.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "160",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 245.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "160",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 252.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "160",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 27.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "20",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 91.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 248.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 252.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 15.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "140",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 71.2,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "140",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 236.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "140",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 238.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "140",
+    "scenario": "credential_stuffing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 59.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "70",
+    "scenario": "credential_stuffing"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 239.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "70",
+    "scenario": "credential_stuffing"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 373.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "70",
+    "scenario": "credential_stuffing"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 379.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "70",
+    "scenario": "credential_stuffing"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 21.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "threshold": "20",
+    "bound": "22",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 21.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "p50",
+    "threshold": "20",
+    "bound": "22",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 21.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "threshold": "20",
+    "bound": "22",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 4.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "160",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 78.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "160",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 141.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "160",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 145.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "160",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 42.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "20",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 93.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 142.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 145.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 24.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "140",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 81.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "140",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 135.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "140",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 139.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "140",
+    "scenario": "path_probing",
+    "group": "spread"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 25.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "threshold": "20",
+    "bound": "40",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 27.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "p50",
+    "threshold": "20",
+    "bound": "40",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 34.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "threshold": "20",
+    "bound": "40",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 5.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "80",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 195.2,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "80",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 260.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "80",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 267.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "80",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 54.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "10",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 198.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "10",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 267.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "10",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 267.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "10",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 38.2,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "70",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 190.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "70",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 250.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "70",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 257.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "70",
+    "scenario": "path_probing",
+    "group": "pace-0.05-s"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 20.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "threshold": "20",
+    "bound": "22",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 20.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "p50",
+    "threshold": "20",
+    "bound": "22",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "requests_answered_before_block",
+   "value": 20.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "threshold": "20",
+    "bound": "22",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 4.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "160",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 138.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "160",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 236.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "160",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_after_crossing_request",
+   "value": 266.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "160",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 19.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "20",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 188.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 254.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_last_gateway_after_crossing_request",
+   "value": 266.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 10.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "140",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 167.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "140",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 245.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "140",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "refused_on_other_gateway_after_first_refusal",
+   "value": 260.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "140",
+    "scenario": "path_probing",
+    "group": "one"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 19.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "70",
+    "scenario": "path_probing"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 236.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "70",
+    "scenario": "path_probing"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 337.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "70",
+    "scenario": "path_probing"
+   }
+  },
+  {
+   "name": "scenario_block_lift_let_in_on_other_gateway",
+   "value": 339.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "70",
+    "scenario": "path_probing"
+   }
+  },
+  {
+   "name": "let_in_after_block_end",
+   "value": 308.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "64"
+   }
+  },
+  {
+   "name": "let_in_after_block_end",
+   "value": 661.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "64"
+   }
+  },
+  {
+   "name": "let_in_after_block_end",
+   "value": 906.2,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "64"
+   }
+  },
+  {
+   "name": "let_in_after_block_end",
+   "value": 949.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "64"
+   }
+  },
+  {
+   "name": "ready_after_kill_with_scenario_blocks",
+   "value": 7.11,
+   "unit": "s",
+   "labels": {}
+  },
+  {
+   "name": "scenario_blocks_not_refused_at_ready",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "asked": "85"
+   }
+  }
+ ],
+ "kill_criteria": [
+  {
+   "expr": "a lost, empty or returning member deletes or weakens access state on another",
+   "hit": false,
+   "observed": "checks 16.02 pass, 16.03 pass, 16.04 pass; a human decides"
+  }
+ ],
+ "verdict": "fail",
+ "notes": "Measurement of the blocks that scenarios of schild set themselves, of a cluster on cloud servers: 8 gateways, 2 load clients, balancer lb11, package 0.1.0-alpha.11 (package, channel alpha). The image digest is the SHA-256 of /usr/bin/schild of the package. Scenarios c1 c11 learning c12 c13 c14 c15 c16 c17. Report: tests/results/MVP-39-run2.md. Humans decide on kill criteria. The learning period of the gateways was ended in the lab by setting the stored first start back (scenario `learning`): nothing an operator would do, and no supported way exists.",
+ "artifacts": [
+  "tests/results/MVP-39-run2.md",
+  "tests/results/MVP-39-run2-checks.md"
+ ],
+ "git_rev": "3b12b0b"
+}

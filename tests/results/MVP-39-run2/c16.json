@@ -1,0 +1,240 @@
+{
+ "scenario": "c16",
+ "seed": 39,
+ "started_at": "2026-12-04T15:46:11Z",
+ "finished_at": "2026-12-04T15:46:21Z",
+ "checks": [
+  {
+   "id": "16.00",
+   "what": "blocks that scenarios set run on every gateway; gw-5 is ready",
+   "verdict": "pass",
+   "data": {
+    "blocks_every_gateway_counts": [
+     87,
+     87,
+     87,
+     87,
+     87,
+     87,
+     87,
+     87
+    ],
+    "blocks_used": 85,
+    "decided_by_gw-5_itself": 11,
+    "by_scenario": {
+     "credential_stuffing": 73,
+     "login_bruteforce": 12
+    },
+    "by_level": {
+     "1": 73,
+     "2": 12
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "16.01",
+   "what": "gw-5 killed with SIGKILL: systemd starts it again and it is ready",
+   "verdict": "pass",
+   "data": {
+    "pid_before": "2081",
+    "unit_after": "MainPID=2138 NRestarts=1",
+    "ready_after_s": 7.11,
+    "answers_of_listen_health_s_after_the_kill": [
+     [
+      0.03,
+      0
+     ],
+     [
+      5.83,
+      503
+     ],
+     [
+      7.11,
+      200
+     ]
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "16.02",
+   "what": "at its first 200 it refuses every client a scenario had blocked before the kill (85 clients, asked within 0.0 s)",
+   "verdict": "pass",
+   "data": {
+    "asked": 85,
+    "not_refused": 0,
+    "answers": {
+     "403": 85
+    },
+    "decided_by_the_killed_gateway_itself": 11,
+    "of_those_not_refused": 0
+   },
+   "evidence": null
+  },
+  {
+   "id": "16.03",
+   "what": "3 s later the restarted gateway lists every one of these blocks as before the kill: incident, scenario, deciding gateway, level, duration, start and end",
+   "verdict": "pass",
+   "data": {
+    "blocks": 85,
+    "differ_or_missing": 0,
+    "blocks_every_gateway_counts": [
+     85,
+     85,
+     85,
+     85,
+     85,
+     85,
+     85,
+     85
+    ],
+    "own_blocks_now_listed_as_decided_by": [
+     "gw-5"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "16.04",
+   "what": "no other gateway lost a block: the next gateway refuses every one of the clients, and every gateway counts the same number of blocks",
+   "verdict": "pass",
+   "data": {
+    "answers_of_the_next_gateway": {
+     "403": 85
+    },
+    "blocks_every_gateway_counts": [
+     85,
+     85,
+     85,
+     85,
+     85,
+     85,
+     85,
+     85
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "16.05",
+   "what": "every gateway sees 8 members, all ok",
+   "verdict": "pass",
+   "data": {
+    "gw-1": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-2": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-3": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-4": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-5": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-6": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-7": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-8": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    }
+   },
+   "evidence": null
+  }
+ ]
+}

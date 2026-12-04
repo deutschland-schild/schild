@@ -1,0 +1,579 @@
+{
+ "at": "2026-12-04T15:46:47Z",
+ "blocks_every_gateway_counts": [
+  85,
+  85,
+  85,
+  85,
+  85,
+  85,
+  85,
+  85
+ ],
+ "schild_cluster_status": {
+  "gw-1": [
+   "Group g-3faa11d97b6504b1e64ae58a90cfe87e",
+   "NODE  ROLE     ADDRESS         STATE      ASKED   WAS ASKED  BEHIND  ID",
+   "gw-1  gateway  10.39.0.2:8790  this node  -       -          -       n-588a272489bd3215dd3d118a37a2986c",
+   "gw-2  gateway  10.39.0.3:8790  ok         3s ago  3s ago     1       n-bcd2214c995e0a509fbb1d0ab90505e4",
+   "gw-3  gateway  10.39.0.4:8790  ok         3s ago  3s ago     1       n-855a35398c852abcf56a8cb0e839f8c7",
+   "gw-4  gateway  10.39.0.5:8790  ok         3s ago  3s ago     1       n-df1b6f92f0b420c9f116bc8a51cce340",
+   "gw-5  gateway  10.39.0.6:8790  ok         3s ago  3s ago     1       n-1b7241df90e2f3ddc7485b72dff2d98a",
+   "gw-6  gateway  10.39.0.7:8790  ok         3s ago  3s ago     1       n-219a858cea90e8a361297b09ae6903b5",
+   "gw-7  gateway  10.39.0.8:8790  ok         3s ago  3s ago     1       n-26823d03c69327a0858628b2471c850e",
+   "gw-8  gateway  10.39.0.9:8790  ok         3s ago  3s ago     1       n-a8dcb8780067cae3be255f648b48c87d",
+   "Blocks of the group that run: 0",
+   "Shared: 6 settings, 33 lists of who passes, 147 lists of who signs in",
+   "At its first sync this node took 5 values of the group in place of its own; the own ones are kept in cluster.db, table replaced.",
+   "Since the start: 335 records taken, 0 refused, 0 put off (clock or unknown origin), 0 of a newer version unread"
+  ],
+  "gw-2": [
+   "Group g-3faa11d97b6504b1e64ae58a90cfe87e",
+   "NODE  ROLE     ADDRESS         STATE      ASKED   WAS ASKED  BEHIND  ID",
+   "gw-1  gateway  10.39.0.2:8790  ok         3s ago  3s ago     1       n-588a272489bd3215dd3d118a37a2986c",
+   "gw-2  gateway  10.39.0.3:8790  this node  -       -          -       n-bcd2214c995e0a509fbb1d0ab90505e4",
+   "gw-3  gateway  10.39.0.4:8790  ok         3s ago  3s ago     1       n-855a35398c852abcf56a8cb0e839f8c7",
+   "gw-4  gateway  10.39.0.5:8790  ok         3s ago  3s ago     1       n-df1b6f92f0b420c9f116bc8a51cce340",
+   "gw-5  gateway  10.39.0.6:8790  ok         3s ago  3s ago     1       n-1b7241df90e2f3ddc7485b72dff2d98a",
+   "gw-6  gateway  10.39.0.7:8790  ok         3s ago  3s ago     1       n-219a858cea90e8a361297b09ae6903b5",
+   "gw-7  gateway  10.39.0.8:8790  ok         3s ago  3s ago     1       n-26823d03c69327a0858628b2471c850e",
+   "gw-8  gateway  10.39.0.9:8790  ok         3s ago  3s ago     1       n-a8dcb8780067cae3be255f648b48c87d",
+   "Blocks of the group that run: 0",
+   "Shared: 6 settings, 33 lists of who passes, 148 lists of who signs in",
+   "At its first sync this node took 5 values of the group in place of its own; the own ones are kept in cluster.db, table replaced.",
+   "Since the start: 333 records taken, 0 refused, 0 put off (clock or unknown origin), 0 of a newer version unread"
+  ]
+ },
+ "behaviour_settings": {
+  "gw-1": {
+   "installed_at": "2026-11-19T15:18:59Z",
+   "learning_until": "2026-12-03T15:18:59Z",
+   "block_steps_s": [
+    900,
+    3600,
+    14400,
+    86400
+   ],
+   "scenarios": {
+    "login_bruteforce": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 5,
+     "window_s": 60,
+     "hits_24h": 13,
+     "would_block_24h": 0,
+     "blocks_active": 12
+    },
+    "credential_stuffing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 10,
+     "window_s": 600,
+     "hits_24h": 11,
+     "would_block_24h": 0,
+     "blocks_active": 73
+    },
+    "path_probing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 20,
+     "window_s": 60,
+     "hits_24h": 4,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    },
+    "aggressive_crawl": {
+     "mode": "observe",
+     "effective_mode": "observe",
+     "count": 120,
+     "window_s": 60,
+     "hits_24h": 10,
+     "would_block_24h": 10,
+     "blocks_active": 0
+    },
+    "waf_repeat": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 2,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    }
+   }
+  },
+  "gw-2": {
+   "installed_at": "2026-11-19T15:18:59Z",
+   "learning_until": "2026-12-03T15:18:59Z",
+   "block_steps_s": [
+    900,
+    3600,
+    14400,
+    86400
+   ],
+   "scenarios": {
+    "login_bruteforce": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 5,
+     "window_s": 60,
+     "hits_24h": 10,
+     "would_block_24h": 0,
+     "blocks_active": 12
+    },
+    "credential_stuffing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 10,
+     "window_s": 600,
+     "hits_24h": 14,
+     "would_block_24h": 0,
+     "blocks_active": 73
+    },
+    "path_probing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 20,
+     "window_s": 60,
+     "hits_24h": 8,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    },
+    "aggressive_crawl": {
+     "mode": "observe",
+     "effective_mode": "observe",
+     "count": 120,
+     "window_s": 60,
+     "hits_24h": 10,
+     "would_block_24h": 10,
+     "blocks_active": 0
+    },
+    "waf_repeat": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 2,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    }
+   }
+  },
+  "gw-3": {
+   "installed_at": "2026-11-19T15:18:59Z",
+   "learning_until": "2026-12-03T15:18:59Z",
+   "block_steps_s": [
+    900,
+    3600,
+    14400,
+    86400
+   ],
+   "scenarios": {
+    "login_bruteforce": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 5,
+     "window_s": 60,
+     "hits_24h": 12,
+     "would_block_24h": 0,
+     "blocks_active": 12
+    },
+    "credential_stuffing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 10,
+     "window_s": 600,
+     "hits_24h": 13,
+     "would_block_24h": 0,
+     "blocks_active": 73
+    },
+    "path_probing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 20,
+     "window_s": 60,
+     "hits_24h": 8,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    },
+    "aggressive_crawl": {
+     "mode": "observe",
+     "effective_mode": "observe",
+     "count": 120,
+     "window_s": 60,
+     "hits_24h": 10,
+     "would_block_24h": 10,
+     "blocks_active": 0
+    },
+    "waf_repeat": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 2,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    }
+   }
+  },
+  "gw-4": {
+   "installed_at": "2026-11-19T15:18:59Z",
+   "learning_until": "2026-12-03T15:18:59Z",
+   "block_steps_s": [
+    900,
+    3600,
+    14400,
+    86400
+   ],
+   "scenarios": {
+    "login_bruteforce": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 5,
+     "window_s": 60,
+     "hits_24h": 7,
+     "would_block_24h": 0,
+     "blocks_active": 12
+    },
+    "credential_stuffing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 10,
+     "window_s": 600,
+     "hits_24h": 11,
+     "would_block_24h": 0,
+     "blocks_active": 73
+    },
+    "path_probing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 20,
+     "window_s": 60,
+     "hits_24h": 5,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    },
+    "aggressive_crawl": {
+     "mode": "observe",
+     "effective_mode": "observe",
+     "count": 120,
+     "window_s": 60,
+     "hits_24h": 10,
+     "would_block_24h": 10,
+     "blocks_active": 0
+    },
+    "waf_repeat": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 2,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    }
+   }
+  },
+  "gw-5": {
+   "installed_at": "2026-11-19T15:18:59Z",
+   "learning_until": "2026-12-03T15:18:59Z",
+   "block_steps_s": [
+    900,
+    3600,
+    14400,
+    86400
+   ],
+   "scenarios": {
+    "login_bruteforce": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 5,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 12
+    },
+    "credential_stuffing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 10,
+     "window_s": 600,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 73
+    },
+    "path_probing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 20,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    },
+    "aggressive_crawl": {
+     "mode": "observe",
+     "effective_mode": "observe",
+     "count": 120,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    },
+    "waf_repeat": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 2,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    }
+   }
+  },
+  "gw-6": {
+   "installed_at": "2026-11-19T15:18:59Z",
+   "learning_until": "2026-12-03T15:18:59Z",
+   "block_steps_s": [
+    900,
+    3600,
+    14400,
+    86400
+   ],
+   "scenarios": {
+    "login_bruteforce": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 5,
+     "window_s": 60,
+     "hits_24h": 7,
+     "would_block_24h": 0,
+     "blocks_active": 12
+    },
+    "credential_stuffing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 10,
+     "window_s": 600,
+     "hits_24h": 16,
+     "would_block_24h": 0,
+     "blocks_active": 73
+    },
+    "path_probing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 20,
+     "window_s": 60,
+     "hits_24h": 4,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    },
+    "aggressive_crawl": {
+     "mode": "observe",
+     "effective_mode": "observe",
+     "count": 120,
+     "window_s": 60,
+     "hits_24h": 10,
+     "would_block_24h": 10,
+     "blocks_active": 0
+    },
+    "waf_repeat": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 2,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    }
+   }
+  },
+  "gw-7": {
+   "installed_at": "2026-11-19T15:18:59Z",
+   "learning_until": "2026-12-03T15:18:59Z",
+   "block_steps_s": [
+    900,
+    3600,
+    14400,
+    86400
+   ],
+   "scenarios": {
+    "login_bruteforce": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 5,
+     "window_s": 60,
+     "hits_24h": 10,
+     "would_block_24h": 0,
+     "blocks_active": 12
+    },
+    "credential_stuffing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 10,
+     "window_s": 600,
+     "hits_24h": 21,
+     "would_block_24h": 0,
+     "blocks_active": 73
+    },
+    "path_probing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 20,
+     "window_s": 60,
+     "hits_24h": 6,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    },
+    "aggressive_crawl": {
+     "mode": "observe",
+     "effective_mode": "observe",
+     "count": 120,
+     "window_s": 60,
+     "hits_24h": 10,
+     "would_block_24h": 10,
+     "blocks_active": 0
+    },
+    "waf_repeat": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 2,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    }
+   }
+  },
+  "gw-8": {
+   "installed_at": "2026-11-19T15:18:59Z",
+   "learning_until": "2026-12-03T15:18:59Z",
+   "block_steps_s": [
+    900,
+    3600,
+    14400,
+    86400
+   ],
+   "scenarios": {
+    "login_bruteforce": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 5,
+     "window_s": 60,
+     "hits_24h": 8,
+     "would_block_24h": 0,
+     "blocks_active": 12
+    },
+    "credential_stuffing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 10,
+     "window_s": 600,
+     "hits_24h": 13,
+     "would_block_24h": 0,
+     "blocks_active": 73
+    },
+    "path_probing": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 20,
+     "window_s": 60,
+     "hits_24h": 7,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    },
+    "aggressive_crawl": {
+     "mode": "observe",
+     "effective_mode": "observe",
+     "count": 120,
+     "window_s": 60,
+     "hits_24h": 10,
+     "would_block_24h": 10,
+     "blocks_active": 0
+    },
+    "waf_repeat": {
+     "mode": "block",
+     "effective_mode": "block",
+     "count": 2,
+     "window_s": 60,
+     "hits_24h": 0,
+     "would_block_24h": 0,
+     "blocks_active": 0
+    }
+   }
+  }
+ },
+ "overview_baseline": {
+  "gw-1": {
+   "state": "degraded",
+   "reasons": [
+    {
+     "code": "cluster_config_drift",
+     "since": "2026-12-04T15:46:44Z"
+    }
+   ]
+  },
+  "gw-2": {
+   "state": "degraded",
+   "reasons": [
+    {
+     "code": "cluster_config_drift",
+     "since": "2026-12-04T15:46:44Z"
+    }
+   ]
+  },
+  "gw-3": {
+   "state": "degraded",
+   "reasons": [
+    {
+     "code": "cluster_config_drift",
+     "since": "2026-12-04T15:46:44Z"
+    }
+   ]
+  },
+  "gw-4": {
+   "state": "degraded",
+   "reasons": [
+    {
+     "code": "cluster_config_drift",
+     "since": "2026-12-04T15:46:44Z"
+    }
+   ]
+  },
+  "gw-5": {
+   "state": "degraded",
+   "reasons": [
+    {
+     "code": "cluster_config_drift",
+     "since": "2026-12-04T15:46:44Z"
+    }
+   ]
+  },
+  "gw-6": {
+   "state": "degraded",
+   "reasons": [
+    {
+     "code": "cluster_config_drift",
+     "since": "2026-12-04T15:46:44Z"
+    }
+   ]
+  },
+  "gw-7": {
+   "state": "degraded",
+   "reasons": [
+    {
+     "code": "cluster_config_drift",
+     "since": "2026-12-04T15:46:44Z"
+    }
+   ]
+  },
+  "gw-8": {
+   "state": "degraded",
+   "reasons": [
+    {
+     "code": "cluster_config_drift",
+     "since": "2026-12-04T15:46:44Z"
+    }
+   ]
+  }
+ }
+}

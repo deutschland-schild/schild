@@ -1,0 +1,1452 @@
+{
+ "scenario": "c15-c12-quick",
+ "seed": 39,
+ "started_at": "2026-12-04T15:27:43Z",
+ "finished_at": "2026-12-04T15:35:31Z",
+ "checks": [
+  {
+   "id": "15.00",
+   "what": "4 clients of c12-quick are blocked on every gateway with one end (`until`) each, level 1, 900 s",
+   "verdict": "pass",
+   "data": {
+    "clients": [
+     "198.18.12.84",
+     "198.18.12.85",
+     "198.18.12.184",
+     "198.18.12.185"
+    ],
+    "until": [
+     "2026-12-04T15:34:55Z",
+     "2026-12-04T15:34:55Z",
+     "2026-12-04T15:34:58Z",
+     "2026-12-04T15:34:58Z"
+    ],
+    "blocks_every_gateway_counts": [
+     58,
+     58,
+     58,
+     58,
+     58,
+     58,
+     58,
+     58
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "15.01",
+   "what": "ms from the end the gateways list (`until`, a whole second) until each of the 8 gateways lets the client in again (32 times); negative: before the end",
+   "verdict": "number",
+   "data": {
+    "n": 32,
+    "min": 214.5,
+    "p50": 529.8,
+    "p95": 709.8,
+    "p99": 744.3,
+    "max": 744.3
+   },
+   "evidence": null
+  },
+  {
+   "id": "15.02",
+   "what": "every gateway refused the client 4 s before the end, none let it in more than 100 ms before the end, and every gateway let it in within 1 s after it",
+   "verdict": "pass",
+   "data": {
+    "not_let_in_within_8_s": 0,
+    "before_the_end_by_more_than_100_ms": 0,
+    "later_than_1_s": 0,
+    "of": 32,
+    "last_gateway_ms_after_the_end_per_client": [
+     568.3,
+     610.8,
+     744.3,
+     710.2
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "15.03",
+   "what": "2 s later no gateway lists the block of these clients",
+   "verdict": "pass",
+   "data": {
+    "still_listed": 0,
+    "blocks_every_gateway_counts": [
+     100,
+     100,
+     100,
+     100,
+     100,
+     100,
+     100,
+     100
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "15.10",
+   "what": "the repeat: each of these clients crosses the threshold again, spread over 8 gateways, and is blocked again; requests the application answered before the block, against the threshold of 5",
+   "verdict": "pass",
+   "data": {
+    "clients": 4,
+    "blocked": 4,
+    "answered_before_the_block": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "ms_until_the_last_gateway_refuses": {
+     "n": 4,
+     "min": 47.3,
+     "p50": 238.1,
+     "p95": 261.5,
+     "p99": 261.5,
+     "max": 261.5
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "15.11",
+   "what": "every gateway lists the second block of every client with level 2 and 3600 s (the guide: 1 hour at a repeat), the same on all",
+   "verdict": "pass",
+   "data": {
+    "blocked": 4,
+    "level_2_and_3600_s_on_every_gateway": 4,
+    "levels_listed": [
+     "2"
+    ],
+    "durations_listed": [
+     "3600"
+    ],
+    "decided_by": [
+     "gw-5",
+     "gw-6",
+     "gw-7",
+     "gw-8"
+    ],
+    "example": {
+     "source": "scenario",
+     "scenario": "login_bruteforce",
+     "since": "2026-12-04T15:35:13Z",
+     "until": "2026-12-04T16:35:13Z",
+     "duration_s": 3600,
+     "level": 2,
+     "net_class": "unknown",
+     "incident": "TZEN-TN7Y",
+     "kept": false,
+     "node": "gw-5",
+     "node_self": false,
+     "firewall": "off"
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "15.12",
+   "what": "every gateway refuses these clients",
+   "verdict": "pass",
+   "data": {
+    "answers": [
+     403
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "15.rows",
+   "what": "every client of the scenario",
+   "verdict": "info",
+   "data": {
+    "ended": [
+     {
+      "address": "198.18.12.84",
+      "scenario": "login_bruteforce",
+      "group": "pace-1-s",
+      "listed": {
+       "gw-1": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "7WME-5X26",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-2": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "7WME-5X26",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-3": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "7WME-5X26",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": true,
+        "firewall": "off"
+       },
+       "gw-4": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "7WME-5X26",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-5": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "7WME-5X26",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-6": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "7WME-5X26",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-7": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "7WME-5X26",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-8": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "7WME-5X26",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       }
+      },
+      "until": "2026-12-04T15:34:55Z",
+      "refused_4_s_before_the_end": {
+       "gw-1": 403,
+       "gw-3": 403,
+       "gw-2": 403,
+       "gw-6": 403,
+       "gw-5": 403,
+       "gw-7": 403,
+       "gw-8": 403,
+       "gw-4": 403
+      },
+      "let_in_ms_after_the_end": {
+       "gw-1": 484.8,
+       "gw-2": 428.6,
+       "gw-3": 485.3,
+       "gw-4": 214.5,
+       "gw-5": 530.7,
+       "gw-6": 487.3,
+       "gw-7": 526.3,
+       "gw-8": 568.3
+      }
+     },
+     {
+      "address": "198.18.12.85",
+      "scenario": "login_bruteforce",
+      "group": "pace-1-s",
+      "listed": {
+       "gw-1": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "S9R8-6Z6Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-2": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "S9R8-6Z6Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-3": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "S9R8-6Z6Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-4": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "S9R8-6Z6Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-5": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "S9R8-6Z6Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": true,
+        "firewall": "off"
+       },
+       "gw-6": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "S9R8-6Z6Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-7": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "S9R8-6Z6Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-8": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:55Z",
+        "until": "2026-12-04T15:34:55Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "S9R8-6Z6Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       }
+      },
+      "until": "2026-12-04T15:34:55Z",
+      "refused_4_s_before_the_end": {
+       "gw-5": 403,
+       "gw-3": 403,
+       "gw-2": 403,
+       "gw-1": 403,
+       "gw-4": 403,
+       "gw-7": 403,
+       "gw-8": 403,
+       "gw-6": 403
+      },
+      "let_in_ms_after_the_end": {
+       "gw-1": 380.2,
+       "gw-2": 385.6,
+       "gw-3": 542.4,
+       "gw-4": 451.0,
+       "gw-5": 529.8,
+       "gw-6": 550.6,
+       "gw-7": 607.7,
+       "gw-8": 610.8
+      }
+     },
+     {
+      "address": "198.18.12.184",
+      "scenario": "login_bruteforce",
+      "group": "pace-0.2-s",
+      "listed": {
+       "gw-1": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "TPCF-6LHL",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-2": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "TPCF-6LHL",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-3": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "TPCF-6LHL",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": true,
+        "firewall": "off"
+       },
+       "gw-4": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "TPCF-6LHL",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-5": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "TPCF-6LHL",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-6": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "TPCF-6LHL",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-7": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "TPCF-6LHL",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-8": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "TPCF-6LHL",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       }
+      },
+      "until": "2026-12-04T15:34:58Z",
+      "refused_4_s_before_the_end": {
+       "gw-1": 403,
+       "gw-3": 403,
+       "gw-2": 403,
+       "gw-7": 403,
+       "gw-6": 403,
+       "gw-4": 403,
+       "gw-5": 403,
+       "gw-8": 403
+      },
+      "let_in_ms_after_the_end": {
+       "gw-1": 565.9,
+       "gw-2": 627.3,
+       "gw-3": 419.8,
+       "gw-4": 676.5,
+       "gw-5": 524.0,
+       "gw-6": 546.5,
+       "gw-7": 744.3,
+       "gw-8": 395.6
+      }
+     },
+     {
+      "address": "198.18.12.185",
+      "scenario": "login_bruteforce",
+      "group": "pace-0.2-s",
+      "listed": {
+       "gw-1": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "U4WT-43SQ",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-2": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "U4WT-43SQ",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-3": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "U4WT-43SQ",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": true,
+        "firewall": "off"
+       },
+       "gw-4": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "U4WT-43SQ",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-5": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "U4WT-43SQ",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-6": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "U4WT-43SQ",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-7": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "U4WT-43SQ",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-8": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:19:58Z",
+        "until": "2026-12-04T15:34:58Z",
+        "duration_s": 900,
+        "level": 1,
+        "net_class": "unknown",
+        "incident": "U4WT-43SQ",
+        "kept": false,
+        "node": "gw-3",
+        "node_self": false,
+        "firewall": "off"
+       }
+      },
+      "until": "2026-12-04T15:34:58Z",
+      "refused_4_s_before_the_end": {
+       "gw-2": 403,
+       "gw-3": 403,
+       "gw-1": 403,
+       "gw-5": 403,
+       "gw-8": 403,
+       "gw-4": 403,
+       "gw-6": 403,
+       "gw-7": 403
+      },
+      "let_in_ms_after_the_end": {
+       "gw-1": 500.1,
+       "gw-2": 414.7,
+       "gw-3": 588.5,
+       "gw-4": 710.2,
+       "gw-5": 568.9,
+       "gw-6": 459.1,
+       "gw-7": 709.8,
+       "gw-8": 478.6
+      }
+     }
+    ],
+    "repeat": [
+     {
+      "address": "198.18.12.84",
+      "scenario": "login_bruteforce",
+      "mode": "spread",
+      "group": "repeat",
+      "interval_s": 3.0,
+      "first_gateway": "gw-1",
+      "requests_sent": 5,
+      "statuses": [
+       401,
+       401,
+       401,
+       401,
+       401
+      ],
+      "gateways": [
+       "gw-1",
+       "gw-2",
+       "gw-3",
+       "gw-4",
+       "gw-5"
+      ],
+      "sent_at_s": [
+       0.0,
+       3.0,
+       6.0,
+       9.0,
+       12.0
+      ],
+      "let_in_before": {
+       "gw-3": 200,
+       "gw-2": 200,
+       "gw-5": 200,
+       "gw-4": 200,
+       "gw-6": 200,
+       "gw-7": 200,
+       "gw-8": 200,
+       "gw-1": 200
+      },
+      "blocked": true,
+      "answered_by_the_application": 5,
+      "refused_first_by": "gw-5",
+      "crossing_request": 5,
+      "crossing_request_on": "gw-5",
+      "crossing_request_took_ms": 6.7,
+      "refused_ms_after_crossing_request": {
+       "gw-1": 260.2,
+       "gw-2": 259.4,
+       "gw-3": 259.0,
+       "gw-4": 259.2,
+       "gw-5": 7.2,
+       "gw-6": 261.5,
+       "gw-7": 258.6,
+       "gw-8": 259.6
+      },
+      "refused_ms_after_first_refusal": {
+       "gw-1": 253.0,
+       "gw-2": 252.2,
+       "gw-3": 251.8,
+       "gw-4": 251.9,
+       "gw-5": 0.0,
+       "gw-6": 254.3,
+       "gw-7": 251.4,
+       "gw-8": 252.3
+      },
+      "listed": {
+       "gw-1": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "TZEN-TN7Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-2": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "TZEN-TN7Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-3": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "TZEN-TN7Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-4": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "TZEN-TN7Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-5": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "TZEN-TN7Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": true,
+        "firewall": "off"
+       },
+       "gw-6": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "TZEN-TN7Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-7": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "TZEN-TN7Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-8": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "TZEN-TN7Y",
+        "kept": false,
+        "node": "gw-5",
+        "node_self": false,
+        "firewall": "off"
+       }
+      }
+     },
+     {
+      "address": "198.18.12.85",
+      "scenario": "login_bruteforce",
+      "mode": "spread",
+      "group": "repeat",
+      "interval_s": 3.0,
+      "first_gateway": "gw-2",
+      "requests_sent": 5,
+      "statuses": [
+       401,
+       401,
+       401,
+       401,
+       401
+      ],
+      "gateways": [
+       "gw-2",
+       "gw-3",
+       "gw-4",
+       "gw-5",
+       "gw-6"
+      ],
+      "sent_at_s": [
+       0.0,
+       3.0,
+       6.0,
+       9.0,
+       12.0
+      ],
+      "let_in_before": {
+       "gw-2": 200,
+       "gw-1": 200,
+       "gw-4": 200,
+       "gw-6": 200,
+       "gw-7": 200,
+       "gw-3": 200,
+       "gw-5": 200,
+       "gw-8": 200
+      },
+      "blocked": true,
+      "answered_by_the_application": 5,
+      "refused_first_by": "gw-6",
+      "crossing_request": 5,
+      "crossing_request_on": "gw-6",
+      "crossing_request_took_ms": 7.3,
+      "refused_ms_after_crossing_request": {
+       "gw-1": 238.1,
+       "gw-2": 235.6,
+       "gw-3": 236.5,
+       "gw-4": 235.2,
+       "gw-5": 234.2,
+       "gw-6": 8.7,
+       "gw-7": 234.5,
+       "gw-8": 235.4
+      },
+      "refused_ms_after_first_refusal": {
+       "gw-1": 229.4,
+       "gw-2": 226.8,
+       "gw-3": 227.8,
+       "gw-4": 226.4,
+       "gw-5": 225.5,
+       "gw-6": 0.0,
+       "gw-7": 225.8,
+       "gw-8": 226.7
+      },
+      "listed": {
+       "gw-1": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "4KGM-YABB",
+        "kept": false,
+        "node": "gw-6",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-2": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "4KGM-YABB",
+        "kept": false,
+        "node": "gw-6",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-3": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "4KGM-YABB",
+        "kept": false,
+        "node": "gw-6",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-4": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "4KGM-YABB",
+        "kept": false,
+        "node": "gw-6",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-5": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "4KGM-YABB",
+        "kept": false,
+        "node": "gw-6",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-6": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "4KGM-YABB",
+        "kept": false,
+        "node": "gw-6",
+        "node_self": true,
+        "firewall": "off"
+       },
+       "gw-7": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "4KGM-YABB",
+        "kept": false,
+        "node": "gw-6",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-8": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:13Z",
+        "until": "2026-12-04T16:35:13Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "4KGM-YABB",
+        "kept": false,
+        "node": "gw-6",
+        "node_self": false,
+        "firewall": "off"
+       }
+      }
+     },
+     {
+      "address": "198.18.12.184",
+      "scenario": "login_bruteforce",
+      "mode": "spread",
+      "group": "repeat",
+      "interval_s": 3.0,
+      "first_gateway": "gw-3",
+      "requests_sent": 5,
+      "statuses": [
+       401,
+       401,
+       401,
+       401,
+       401
+      ],
+      "gateways": [
+       "gw-3",
+       "gw-4",
+       "gw-5",
+       "gw-6",
+       "gw-7"
+      ],
+      "sent_at_s": [
+       0.0,
+       3.0,
+       6.0,
+       9.0,
+       12.0
+      ],
+      "let_in_before": {
+       "gw-1": 200,
+       "gw-2": 200,
+       "gw-3": 200,
+       "gw-6": 200,
+       "gw-4": 200,
+       "gw-7": 200,
+       "gw-8": 200,
+       "gw-5": 200
+      },
+      "blocked": true,
+      "answered_by_the_application": 5,
+      "refused_first_by": "gw-7",
+      "crossing_request": 5,
+      "crossing_request_on": "gw-7",
+      "crossing_request_took_ms": 7.3,
+      "refused_ms_after_crossing_request": {
+       "gw-1": 200.8,
+       "gw-2": 201.8,
+       "gw-3": 198.4,
+       "gw-4": 200.2,
+       "gw-5": 200.0,
+       "gw-6": 199.8,
+       "gw-7": 7.5,
+       "gw-8": 201.0
+      },
+      "refused_ms_after_first_refusal": {
+       "gw-1": 193.3,
+       "gw-2": 194.3,
+       "gw-3": 191.0,
+       "gw-4": 192.8,
+       "gw-5": 192.6,
+       "gw-6": 192.3,
+       "gw-7": 0.0,
+       "gw-8": 193.5
+      },
+      "listed": {
+       "gw-1": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "3ZQT-F597",
+        "kept": false,
+        "node": "gw-7",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-2": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "3ZQT-F597",
+        "kept": false,
+        "node": "gw-7",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-3": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "3ZQT-F597",
+        "kept": false,
+        "node": "gw-7",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-4": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "3ZQT-F597",
+        "kept": false,
+        "node": "gw-7",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-5": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "3ZQT-F597",
+        "kept": false,
+        "node": "gw-7",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-6": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "3ZQT-F597",
+        "kept": false,
+        "node": "gw-7",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-7": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "3ZQT-F597",
+        "kept": false,
+        "node": "gw-7",
+        "node_self": true,
+        "firewall": "off"
+       },
+       "gw-8": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "3ZQT-F597",
+        "kept": false,
+        "node": "gw-7",
+        "node_self": false,
+        "firewall": "off"
+       }
+      }
+     },
+     {
+      "address": "198.18.12.185",
+      "scenario": "login_bruteforce",
+      "mode": "spread",
+      "group": "repeat",
+      "interval_s": 3.0,
+      "first_gateway": "gw-4",
+      "requests_sent": 5,
+      "statuses": [
+       401,
+       401,
+       401,
+       401,
+       401
+      ],
+      "gateways": [
+       "gw-4",
+       "gw-5",
+       "gw-6",
+       "gw-7",
+       "gw-8"
+      ],
+      "sent_at_s": [
+       0.0,
+       3.0,
+       6.0,
+       9.0,
+       12.0
+      ],
+      "let_in_before": {
+       "gw-1": 200,
+       "gw-3": 200,
+       "gw-5": 200,
+       "gw-2": 200,
+       "gw-4": 200,
+       "gw-6": 200,
+       "gw-8": 200,
+       "gw-7": 200
+      },
+      "blocked": true,
+      "answered_by_the_application": 5,
+      "refused_first_by": "gw-8",
+      "crossing_request": 5,
+      "crossing_request_on": "gw-8",
+      "crossing_request_took_ms": 5.4,
+      "refused_ms_after_crossing_request": {
+       "gw-1": 45.4,
+       "gw-2": 43.8,
+       "gw-3": 44.9,
+       "gw-4": 44.7,
+       "gw-5": 47.3,
+       "gw-6": 45.7,
+       "gw-7": 44.2,
+       "gw-8": 7.8
+      },
+      "refused_ms_after_first_refusal": {
+       "gw-1": 37.5,
+       "gw-2": 35.9,
+       "gw-3": 37.1,
+       "gw-4": 36.9,
+       "gw-5": 39.5,
+       "gw-6": 37.8,
+       "gw-7": 36.4,
+       "gw-8": 0.0
+      },
+      "listed": {
+       "gw-1": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "2F63-WLYA",
+        "kept": false,
+        "node": "gw-8",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-2": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "2F63-WLYA",
+        "kept": false,
+        "node": "gw-8",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-3": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "2F63-WLYA",
+        "kept": false,
+        "node": "gw-8",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-4": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "2F63-WLYA",
+        "kept": false,
+        "node": "gw-8",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-5": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "2F63-WLYA",
+        "kept": false,
+        "node": "gw-8",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-6": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "2F63-WLYA",
+        "kept": false,
+        "node": "gw-8",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-7": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "2F63-WLYA",
+        "kept": false,
+        "node": "gw-8",
+        "node_self": false,
+        "firewall": "off"
+       },
+       "gw-8": {
+        "source": "scenario",
+        "scenario": "login_bruteforce",
+        "since": "2026-12-04T15:35:28Z",
+        "until": "2026-12-04T16:35:28Z",
+        "duration_s": 3600,
+        "level": 2,
+        "net_class": "unknown",
+        "incident": "2F63-WLYA",
+        "kept": false,
+        "node": "gw-8",
+        "node_self": true,
+        "firewall": "off"
+       }
+      }
+     }
+    ]
+   },
+   "evidence": null
+  }
+ ]
+}

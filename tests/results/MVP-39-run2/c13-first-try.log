@@ -1,0 +1,63 @@
+13.00  PASS   a session on every gateway; the learning period of every gateway is over; the scenario is in mode block
+       {"login_status": [200, 200, 200, 200, 200, 200, 200, 200], "learning_until": {"gw-1": "2026-12-03T15:18:59Z", "gw-2": "2026-12-03T15:18:59Z", "gw-3": "2026-12-03T15:18:59Z", "gw-4": "2026-12-03T15:18:59Z", "gw-5": "2026-12-03T15:18:59Z", "gw-6": "2026-12-03T15:18:59Z", "gw-7": "2026-12-03T15:18:59Z", "gw-8": "2026-12-03T15:18:59Z"}, "scenario": {"gw-1": {"mode": "block", "effective_mode": "block", "count": 10, "window_s": 600, "hits_24h": 1, "would_block_24h": 0, "blocks_active": 0}, "gw-2": {"mode": "block", "effective_mode": "block", "count": 10, "window_s": 600, "hits_24h": 1, "would_block_24h": 0, "blocks_active": 0}, "gw-3": {"mode": "block", "effective_mode": "block", "count": 10, "window_s": 600, "hits_24h": 1, "would_block_24h": 0, "blocks_active": 0}, "gw-4": {"mode": "block", "effective_mode": "block", "count": 10, "window_s": 600, "hits_24h": 1, "would_block_24h": 0, "blocks_active": 0}, "gw-5": {"mode": "block", "effective_mode": "block", "count": 10, "window_s": 600, "hits_24h": 1, "would_block_24h": 0, "blocks_active": 0}, "gw-6": {"mode": "block", "effective_mode": "block", "count": 10, "window_s": 600, "hits_24h": 1, "would_block_24h": 0, "blocks_active": 0}, "gw-7": {"mode": "block", "effective_mode": "block", "count": 10, "window_s": 600, "hits_24h": 1, "would_block_24h": 0, "blocks_active": 0}, "gw-8": {"mode": "block", "effective_mode": "block", "count": 10, "window_s": 600, "hits_24h": 1, "would_block_24h": 0, "blocks_active": 0}}}
+  one        one     198.18.13.29    sent 1 blocked True crossing None last-refusal-ms None
+  one        one     198.18.13.28    sent 1 blocked True crossing None last-refusal-ms None
+  spread     spread  198.18.12.184   sent 1 blocked True crossing None last-refusal-ms None
+  spread     spread  198.18.12.185   sent 1 blocked True crossing None last-refusal-ms None
+  under      spread  198.18.13.128   sent 9 blocked True crossing 9 last-refusal-ms 245.4
+  one        one     198.18.13.46    sent 9 blocked True crossing 9 last-refusal-ms 253.5
+  spread     spread  198.18.12.193   sent 9 blocked True crossing 9 last-refusal-ms 194.3
+  spread     spread  198.18.12.194   sent 9 blocked True crossing 9 last-refusal-ms 205.4
+  one        one     198.18.13.31    sent 9 blocked True crossing 9 last-refusal-ms 354.5
+  spread     spread  198.18.12.200   sent 9 blocked True crossing 9 last-refusal-ms 122.9
+  one        one     198.18.13.45    sent 10 blocked True crossing 10 last-refusal-ms 201.8
+  one        one     198.18.13.39    sent 9 blocked True crossing 9 last-refusal-ms 208.7
+  spread     spread  198.18.12.198   sent 9 blocked True crossing 9 last-refusal-ms 198.5
+  one        one     198.18.13.44    sent 10 blocked True crossing 10 last-refusal-ms 164.6
+  under      spread  198.18.13.129   sent 9 blocked False crossing None last-refusal-ms None
+  spread     spread  198.18.12.191   sent 9 blocked True crossing 9 last-refusal-ms 202.2
+  one        one     198.18.13.41    sent 10 blocked True crossing 10 last-refusal-ms 164.3
+  under      spread  198.18.13.130   sent 9 blocked False crossing None last-refusal-ms None
+  spread     spread  198.18.12.197   sent 10 blocked True crossing 10 last-refusal-ms 201.1
+  spread     spread  198.18.12.201   sent 9 blocked True crossing 9 last-refusal-ms 176.1
+  spread     spread  198.18.12.188   sent 9 blocked True crossing 9 last-refusal-ms 236.0
+  one        one     198.18.13.32    sent 10 blocked True crossing 10 last-refusal-ms 29.7  one        one     198.18.13.30    sent 9 blocked True crossing 9 last-refusal-ms 223.0
+
+  one        one     198.18.13.47    sent 10 blocked True crossing 10 last-refusal-ms 173.2
+  one        one     198.18.13.35    sent 9 blocked True crossing 9 last-refusal-ms 221.9
+  spread     spread  198.18.12.187   sent 10 blocked True crossing 10 last-refusal-ms 22.2
+  spread     spread  198.18.12.195   sent 11 blocked True crossing 11 last-refusal-ms 171.7
+  one        one     198.18.13.42    sent 9 blocked True crossing 9 last-refusal-ms 194.6
+  one        one     198.18.13.43    sent 12 blocked True crossing 12 last-refusal-ms 373.5
+  spread     spread  198.18.12.196   sent 10 blocked True crossing 10 last-refusal-ms 313.9
+  spread     spread  198.18.12.192   sent 11 blocked True crossing 11 last-refusal-ms 361.7
+  spread     spread  198.18.12.189   sent 9 blocked True crossing 9 last-refusal-ms 205.0
+  one        one     198.18.13.36    sent 10 blocked True crossing 10 last-refusal-ms 226.6
+  spread     spread  198.18.12.190   sent 9 blocked True crossing 9 last-refusal-ms 160.1
+  one        one     198.18.13.37    sent 11 blocked True crossing 11 last-refusal-ms 215.2
+  spread     spread  198.18.12.186   sent 10 blocked True crossing 10 last-refusal-ms 259.6
+  one        one     198.18.13.34    sent 10 blocked True crossing 10 last-refusal-ms 162.0
+  one        one     198.18.13.40    sent 10 blocked True crossing 10 last-refusal-ms 258.6
+  one        one     198.18.13.33    sent 10 blocked True crossing 10 last-refusal-ms 267.4
+  spread     spread  198.18.12.199   sent 10 blocked True crossing 10 last-refusal-ms 23.9
+  spread     spread  198.18.12.202   sent 10 blocked True crossing 10 last-refusal-ms 162.4
+  spread     spread  198.18.12.203   sent 10 blocked True crossing 10 last-refusal-ms 259.6
+  one        one     198.18.13.38    sent 13 blocked True crossing 13 last-refusal-ms 207.1
+13.10  PASS   20 clients, one request every 20.0 s, each request to the next of 8 gateways in turn: every client is blocked (threshold 10)
+       {"clients": 20, "blocked": 20, "group": "spread"}
+13.11  FAIL   20 clients, one request every 20.0 s, each request to the next of 8 gateways in turn: requests the application answered before the block, against the threshold of 10 and the bound of 11 (the threshold plus what the client sends in one second, MVP-27 must)
+       {"group": "spread", "threshold": 10, "bound": 11, "per_client": [0, 0, 10, 10, 9, 9, 9, 9, 11, 9, 9, 11, 10, 10, 9, 10, 9, 9, 10, 10], "summary": {"n": 20, "min": 0, "p50": 9, "p95": 11, "p99": 11, "max": 11}, "request_after_which_the_first_gateway_refused": [null, null, 10, 10, 9, 9, 9, 9, 11, 9, 9, 11, 10, 10, 9, 10, 9, 9, 10, 10]}
+13.12  NUMBER 20 clients, one request every 20.0 s, each request to the next of 8 gateways in turn: ms from the moment the crossing request is sent until each of the 8 gateways refuses the client (144 times)
+       {"n": 144, "min": 5.7, "p50": 170.8, "p95": 258.2, "p99": 313.9, "max": 361.7, "group": "spread"}
+13.13  NUMBER 20 clients, one request every 20.0 s, each request to the next of 8 gateways in turn: ms until the last of the 8 gateways refuses, per client
+       {"n": 18, "min": 22.2, "p50": 198.5, "p95": 313.9, "p99": 361.7, "max": 361.7, "group": "spread"}
+13.14  NUMBER 20 clients, one request every 20.0 s, each request to the next of 8 gateways in turn: ms from the first refusal by any gateway until each of the other 7 refuses (126 times)
+       {"n": 126, "min": 7.4, "p50": 158.1, "p95": 249.9, "p99": 303.8, "max": 348.8, "group": "spread"}
+Traceback (most recent call last):
+  File "/opt/mvp39/c13.py", line 24, in <module>
+    measure(Results("c13"), "13", "credential_stuffing", BASE, PLAN, par=64, stagger=2.0)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/mvp39/scn.py", line 341, in measure
+    "p95_ms": round(pct(okv, 0.95), 1) if okv else None}, [r for r in blocked if any(v is None or v > 1000 for v in r["refused_ms_after_crossing_request"].values())][:5])
+                                                                                                                    ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'refused_ms_after_crossing_request'
