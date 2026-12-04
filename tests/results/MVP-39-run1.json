@@ -1,0 +1,2998 @@
+{
+ "results_version": 0,
+ "spec": "MVP-39",
+ "run_id": "run1",
+ "started_at": "2026-12-04T14:24:56Z",
+ "finished_at": "2026-12-04T14:47:33Z",
+ "seed": 39,
+ "profile": "unit",
+ "host": {
+  "os": "Debian 13, cloud servers",
+  "arch": "amd64",
+  "cpus": 4,
+  "mem_mb": 7680
+ },
+ "images": [
+  {
+   "name": "schild:0.1.0-alpha.11",
+   "digest": "sha256:56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77"
+  }
+ ],
+ "hypotheses": [
+  "D3"
+ ],
+ "metrics": [
+  {
+   "name": "checks",
+   "value": 39.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 2.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 13.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "info"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 36.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "number"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 6.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c1",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 1.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c1",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 6.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c2a",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c2a",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 4.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c2b",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c2b",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 9.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c2c",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c2c",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c2d",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 1.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c2d",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 1.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c3",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c3",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 1.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c3b",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c3b",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 1.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c3c",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c3c",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 2.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c4",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c4",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 4.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c7",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c7",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "block_refused_on_other_gateway",
+   "value": 6.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "392"
+   }
+  },
+  {
+   "name": "block_refused_on_other_gateway",
+   "value": 122.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "392"
+   }
+  },
+  {
+   "name": "block_refused_on_other_gateway",
+   "value": 250.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "392"
+   }
+  },
+  {
+   "name": "block_refused_on_other_gateway",
+   "value": 254.2,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "samples": "392"
+   }
+  },
+  {
+   "name": "block_refused_on_other_gateway",
+   "value": 256.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "392"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 14.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 130.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 252.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 255.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 256.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "block_refused_on_own_gateway",
+   "value": 1.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "block_refused_on_own_gateway",
+   "value": 3.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "block_refused_on_own_gateway",
+   "value": 5.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "block_refused_on_own_gateway",
+   "value": 5.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "block_refused_on_own_gateway",
+   "value": 5.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "lift_let_in_on_other_gateway",
+   "value": 10.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "392"
+   }
+  },
+  {
+   "name": "lift_let_in_on_other_gateway",
+   "value": 320.2,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "392"
+   }
+  },
+  {
+   "name": "lift_let_in_on_other_gateway",
+   "value": 502.9,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "392"
+   }
+  },
+  {
+   "name": "lift_let_in_on_other_gateway",
+   "value": 516.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "samples": "392"
+   }
+  },
+  {
+   "name": "lift_let_in_on_other_gateway",
+   "value": 523.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "392"
+   }
+  },
+  {
+   "name": "lift_let_in_on_last_gateway",
+   "value": 17.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "min",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "lift_let_in_on_last_gateway",
+   "value": 331.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "lift_let_in_on_last_gateway",
+   "value": 503.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "lift_let_in_on_last_gateway",
+   "value": 517.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "lift_let_in_on_last_gateway",
+   "value": 523.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "56"
+   }
+  },
+  {
+   "name": "blocks_left_after_lift",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "2b.01"
+   }
+  },
+  {
+   "name": "blocks_left_after_lift",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "2b.02"
+   }
+  },
+  {
+   "name": "blocks_left_after_lift",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "2b.10"
+   }
+  },
+  {
+   "name": "blocks_a_second_made",
+   "value": 0.0,
+   "unit": "rps",
+   "labels": {
+    "phase": "no_blocks"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 2.41,
+   "unit": "ms",
+   "labels": {
+    "phase": "no_blocks",
+    "quantile": "p50"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 3.31,
+   "unit": "ms",
+   "labels": {
+    "phase": "no_blocks",
+    "quantile": "p95"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 19.85,
+   "unit": "ms",
+   "labels": {
+    "phase": "no_blocks",
+    "quantile": "max"
+   }
+  },
+  {
+   "name": "load_failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "phase": "no_blocks"
+   }
+  },
+  {
+   "name": "blocks_a_second_made",
+   "value": 10.0,
+   "unit": "rps",
+   "labels": {
+    "phase": "10_blocks_a_second"
+   }
+  },
+  {
+   "name": "every_list_complete_after_last_call",
+   "value": 0.3,
+   "unit": "s",
+   "labels": {
+    "phase": "10_blocks_a_second"
+   }
+  },
+  {
+   "name": "block_refused_under_load",
+   "value": 139.1,
+   "unit": "ms",
+   "labels": {
+    "phase": "10_blocks_a_second",
+    "quantile": "p50"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 2.43,
+   "unit": "ms",
+   "labels": {
+    "phase": "10_blocks_a_second",
+    "quantile": "p50"
+   }
+  },
+  {
+   "name": "block_refused_under_load",
+   "value": 146.7,
+   "unit": "ms",
+   "labels": {
+    "phase": "10_blocks_a_second",
+    "quantile": "p95"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 3.38,
+   "unit": "ms",
+   "labels": {
+    "phase": "10_blocks_a_second",
+    "quantile": "p95"
+   }
+  },
+  {
+   "name": "block_refused_under_load",
+   "value": 242.5,
+   "unit": "ms",
+   "labels": {
+    "phase": "10_blocks_a_second",
+    "quantile": "max"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 16.95,
+   "unit": "ms",
+   "labels": {
+    "phase": "10_blocks_a_second",
+    "quantile": "max"
+   }
+  },
+  {
+   "name": "load_failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "phase": "10_blocks_a_second"
+   }
+  },
+  {
+   "name": "blocks_a_second_made",
+   "value": 50.0,
+   "unit": "rps",
+   "labels": {
+    "phase": "50_blocks_a_second"
+   }
+  },
+  {
+   "name": "every_list_complete_after_last_call",
+   "value": 0.63,
+   "unit": "s",
+   "labels": {
+    "phase": "50_blocks_a_second"
+   }
+  },
+  {
+   "name": "block_refused_under_load",
+   "value": 139.3,
+   "unit": "ms",
+   "labels": {
+    "phase": "50_blocks_a_second",
+    "quantile": "p50"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 2.34,
+   "unit": "ms",
+   "labels": {
+    "phase": "50_blocks_a_second",
+    "quantile": "p50"
+   }
+  },
+  {
+   "name": "block_refused_under_load",
+   "value": 186.2,
+   "unit": "ms",
+   "labels": {
+    "phase": "50_blocks_a_second",
+    "quantile": "p95"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 3.27,
+   "unit": "ms",
+   "labels": {
+    "phase": "50_blocks_a_second",
+    "quantile": "p95"
+   }
+  },
+  {
+   "name": "block_refused_under_load",
+   "value": 312.4,
+   "unit": "ms",
+   "labels": {
+    "phase": "50_blocks_a_second",
+    "quantile": "max"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 11.62,
+   "unit": "ms",
+   "labels": {
+    "phase": "50_blocks_a_second",
+    "quantile": "max"
+   }
+  },
+  {
+   "name": "load_failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "phase": "50_blocks_a_second"
+   }
+  },
+  {
+   "name": "blocks_a_second_made",
+   "value": 200.0,
+   "unit": "rps",
+   "labels": {
+    "phase": "200_blocks_a_second"
+   }
+  },
+  {
+   "name": "every_list_complete_after_last_call",
+   "value": 0.56,
+   "unit": "s",
+   "labels": {
+    "phase": "200_blocks_a_second"
+   }
+  },
+  {
+   "name": "block_refused_under_load",
+   "value": 158.5,
+   "unit": "ms",
+   "labels": {
+    "phase": "200_blocks_a_second",
+    "quantile": "p50"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 2.08,
+   "unit": "ms",
+   "labels": {
+    "phase": "200_blocks_a_second",
+    "quantile": "p50"
+   }
+  },
+  {
+   "name": "block_refused_under_load",
+   "value": 219.2,
+   "unit": "ms",
+   "labels": {
+    "phase": "200_blocks_a_second",
+    "quantile": "p95"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 3.31,
+   "unit": "ms",
+   "labels": {
+    "phase": "200_blocks_a_second",
+    "quantile": "p95"
+   }
+  },
+  {
+   "name": "block_refused_under_load",
+   "value": 769.1,
+   "unit": "ms",
+   "labels": {
+    "phase": "200_blocks_a_second",
+    "quantile": "max"
+   }
+  },
+  {
+   "name": "load_latency",
+   "value": 30.64,
+   "unit": "ms",
+   "labels": {
+    "phase": "200_blocks_a_second",
+    "quantile": "max"
+   }
+  },
+  {
+   "name": "load_failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "phase": "200_blocks_a_second"
+   }
+  },
+  {
+   "name": "ready_after_kill",
+   "value": 7.21,
+   "unit": "s",
+   "labels": {}
+  },
+  {
+   "name": "blocks_not_refused_at_ready",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {}
+  },
+  {
+   "name": "throughput",
+   "value": 20738.9,
+   "unit": "rps",
+   "labels": {
+    "check": "3.10",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.10",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 94.98,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.10",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 111.24,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.10",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 146.57,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.10",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.002,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.10",
+    "connections": "2048"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.49,
+   "unit": "percent",
+   "labels": {
+    "check": "3.10",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.10",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.51,
+   "unit": "percent",
+   "labels": {
+    "check": "3.10",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.48,
+   "unit": "percent",
+   "labels": {
+    "check": "3.10",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.51,
+   "unit": "percent",
+   "labels": {
+    "check": "3.10",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.51,
+   "unit": "percent",
+   "labels": {
+    "check": "3.10",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.10",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.10",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.10"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 1999.9,
+   "unit": "rps",
+   "labels": {
+    "check": "3.11",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.11",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 2.47,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.11",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 3.41,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.11",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.65,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.11",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.11",
+    "connections": "256"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.11",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.11",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.11",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.11",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.11",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.11",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.11",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.11",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.11"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 3999.5,
+   "unit": "rps",
+   "labels": {
+    "check": "3.12",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.12",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 2.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.12",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 3.27,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.12",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.42,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.12",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.12",
+    "connections": "256"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.12",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.12",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.12",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.12",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.12",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.12",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.12",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.12",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.12"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 7996.5,
+   "unit": "rps",
+   "labels": {
+    "check": "3.13",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.13",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.68,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.13",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 2.94,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.13",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.68,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.13",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.001,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.13",
+    "connections": "256"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.49,
+   "unit": "percent",
+   "labels": {
+    "check": "3.13",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.13",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.13",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.13",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.13",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.13",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.13",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.13",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.13"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 11995.4,
+   "unit": "rps",
+   "labels": {
+    "check": "3.14",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.14",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.31,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.14",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 2.46,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.14",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.98,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.14",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.001,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.14",
+    "connections": "256"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.14",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.14",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.14",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.14",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.14",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.14",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.14",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.14",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.14"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 15980.0,
+   "unit": "rps",
+   "labels": {
+    "check": "3.15",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.15",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.37,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.15",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 10.71,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.15",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 19.26,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.15",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.15",
+    "connections": "256"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.15",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.15",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.15",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.15",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.15",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.15",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.15",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.15",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.15"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 22039.2,
+   "unit": "rps",
+   "labels": {
+    "check": "3.16",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.16",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 8.99,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.16",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 18.19,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.16",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 21.33,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.16",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.006,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.16",
+    "connections": "256"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.49,
+   "unit": "percent",
+   "labels": {
+    "check": "3.16",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.48,
+   "unit": "percent",
+   "labels": {
+    "check": "3.16",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.54,
+   "unit": "percent",
+   "labels": {
+    "check": "3.16",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.54,
+   "unit": "percent",
+   "labels": {
+    "check": "3.16",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.48,
+   "unit": "percent",
+   "labels": {
+    "check": "3.16",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.51,
+   "unit": "percent",
+   "labels": {
+    "check": "3.16",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.47,
+   "unit": "percent",
+   "labels": {
+    "check": "3.16",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.16",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.16"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 30034.4,
+   "unit": "rps",
+   "labels": {
+    "check": "3.17",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.17",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 7.83,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.17",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 13.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.17",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 19.99,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.17",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.052,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.17",
+    "connections": "256"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.49,
+   "unit": "percent",
+   "labels": {
+    "check": "3.17",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.6,
+   "unit": "percent",
+   "labels": {
+    "check": "3.17",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.88,
+   "unit": "percent",
+   "labels": {
+    "check": "3.17",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.56,
+   "unit": "percent",
+   "labels": {
+    "check": "3.17",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.51,
+   "unit": "percent",
+   "labels": {
+    "check": "3.17",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.25,
+   "unit": "percent",
+   "labels": {
+    "check": "3.17",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.32,
+   "unit": "percent",
+   "labels": {
+    "check": "3.17",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.39,
+   "unit": "percent",
+   "labels": {
+    "check": "3.17",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.17"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 30411.1,
+   "unit": "rps",
+   "labels": {
+    "check": "3.18",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.18",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 7.76,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.18",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 13.16,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.18",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 20.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.18",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.085,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.18",
+    "connections": "256"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.13,
+   "unit": "percent",
+   "labels": {
+    "check": "3.18",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.51,
+   "unit": "percent",
+   "labels": {
+    "check": "3.18",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 13.17,
+   "unit": "percent",
+   "labels": {
+    "check": "3.18",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.7,
+   "unit": "percent",
+   "labels": {
+    "check": "3.18",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.45,
+   "unit": "percent",
+   "labels": {
+    "check": "3.18",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.33,
+   "unit": "percent",
+   "labels": {
+    "check": "3.18",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.18",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.21,
+   "unit": "percent",
+   "labels": {
+    "check": "3.18",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.18"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 3999.5,
+   "unit": "rps",
+   "labels": {
+    "check": "3.30",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.30",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.79,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.30",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 2.98,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.30",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 3.85,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.30",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.30",
+    "connections": "32"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.30",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.30",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.30",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.30",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.30",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.30",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.30",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.30",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.30"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 3999.6,
+   "unit": "rps",
+   "labels": {
+    "check": "3.31",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.31",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 2.18,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.31",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 3.11,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.31",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.12,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.31",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.31",
+    "connections": "32"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.31",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.31",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.31",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.31",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.31",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.31",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.31",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.31",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.31"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 3998.4,
+   "unit": "rps",
+   "labels": {
+    "check": "3.32",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.32",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 2.23,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.32",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 3.09,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.32",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 3.88,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.32",
+    "path": "through_the_balancer"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.003,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.32",
+    "connections": "32"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.32",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.51,
+   "unit": "percent",
+   "labels": {
+    "check": "3.32",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.51,
+   "unit": "percent",
+   "labels": {
+    "check": "3.32",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.32",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.47,
+   "unit": "percent",
+   "labels": {
+    "check": "3.32",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.32",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.32",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.32",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.32"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 32810.1,
+   "unit": "rps",
+   "labels": {
+    "check": "3.40",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.40",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 58.75,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.40",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 103.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.40",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 122.93,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.40",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.299,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.40",
+    "connections": "2048"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 11.67,
+   "unit": "percent",
+   "labels": {
+    "check": "3.40",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.44,
+   "unit": "percent",
+   "labels": {
+    "check": "3.40",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 14.89,
+   "unit": "percent",
+   "labels": {
+    "check": "3.40",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.98,
+   "unit": "percent",
+   "labels": {
+    "check": "3.40",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.01,
+   "unit": "percent",
+   "labels": {
+    "check": "3.40",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 11.47,
+   "unit": "percent",
+   "labels": {
+    "check": "3.40",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.52,
+   "unit": "percent",
+   "labels": {
+    "check": "3.40",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.02,
+   "unit": "percent",
+   "labels": {
+    "check": "3.40",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.40"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 15997.7,
+   "unit": "rps",
+   "labels": {
+    "check": "3.41",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.41",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 0.99,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.41",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 2.36,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.41",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 7.22,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.41",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.41",
+    "connections": "256"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.41",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.41",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.41",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.41",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.41",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.41",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.41",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.5,
+   "unit": "percent",
+   "labels": {
+    "check": "3.41",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.41"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 36363.4,
+   "unit": "rps",
+   "labels": {
+    "check": "3.42",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "3.42",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.05,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "3.42",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 19.24,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "3.42",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 32.79,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "3.42",
+    "path": "straight_to_the_gateways"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.293,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.42",
+    "connections": "256"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 11.85,
+   "unit": "percent",
+   "labels": {
+    "check": "3.42",
+    "gateway": "gw-1"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.38,
+   "unit": "percent",
+   "labels": {
+    "check": "3.42",
+    "gateway": "gw-2"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 15.04,
+   "unit": "percent",
+   "labels": {
+    "check": "3.42",
+    "gateway": "gw-3"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.66,
+   "unit": "percent",
+   "labels": {
+    "check": "3.42",
+    "gateway": "gw-4"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.61,
+   "unit": "percent",
+   "labels": {
+    "check": "3.42",
+    "gateway": "gw-5"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 12.02,
+   "unit": "percent",
+   "labels": {
+    "check": "3.42",
+    "gateway": "gw-6"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 11.8,
+   "unit": "percent",
+   "labels": {
+    "check": "3.42",
+    "gateway": "gw-7"
+   }
+  },
+  {
+   "name": "requests_share",
+   "value": 11.63,
+   "unit": "percent",
+   "labels": {
+    "check": "3.42",
+    "gateway": "gw-8"
+   }
+  },
+  {
+   "name": "connections_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "check": "3.42"
+   }
+  },
+  {
+   "name": "failed_requests_at_kill",
+   "value": 31.0,
+   "unit": "count",
+   "labels": {
+    "check": "4.10"
+   }
+  },
+  {
+   "name": "new_connections_failed_while_down",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "4.10"
+   }
+  },
+  {
+   "name": "new_connections_while_down",
+   "value": 996.0,
+   "unit": "count",
+   "labels": {
+    "check": "4.10"
+   }
+  },
+  {
+   "name": "share_of_killed_gateway_at_end",
+   "value": 0.13,
+   "unit": "percent",
+   "labels": {
+    "check": "4.10",
+    "gateway": "gw-3",
+    "s_after_start": "67.7"
+   }
+  },
+  {
+   "name": "failed_requests_at_kill",
+   "value": 109.0,
+   "unit": "count",
+   "labels": {
+    "check": "4.20"
+   }
+  },
+  {
+   "name": "new_connections_failed_while_down",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "4.20"
+   }
+  },
+  {
+   "name": "new_connections_while_down",
+   "value": 995.0,
+   "unit": "count",
+   "labels": {
+    "check": "4.20"
+   }
+  },
+  {
+   "name": "share_of_killed_gateway_at_end",
+   "value": 0.12,
+   "unit": "percent",
+   "labels": {
+    "check": "4.20",
+    "gateway": "gw-2",
+    "s_after_start": "63.0"
+   }
+  },
+  {
+   "name": "share_of_killed_gateway_at_end",
+   "value": 0.12,
+   "unit": "percent",
+   "labels": {
+    "check": "4.20",
+    "gateway": "gw-4",
+    "s_after_start": "63.0"
+   }
+  },
+  {
+   "name": "share_of_killed_gateway_at_end",
+   "value": 0.12,
+   "unit": "percent",
+   "labels": {
+    "check": "4.20",
+    "gateway": "gw-6",
+    "s_after_start": "63.0"
+   }
+  },
+  {
+   "name": "limit_passed_max",
+   "value": 65.0,
+   "unit": "count",
+   "labels": {
+    "check": "7.10",
+    "limit": "60",
+    "bound": "70"
+   }
+  },
+  {
+   "name": "limit_passed_min",
+   "value": 63.0,
+   "unit": "count",
+   "labels": {
+    "check": "7.10",
+    "limit": "60",
+    "bound": "70"
+   }
+  },
+  {
+   "name": "limit_passed_max",
+   "value": 85.0,
+   "unit": "count",
+   "labels": {
+    "check": "7.11",
+    "limit": "60",
+    "bound": "110"
+   }
+  },
+  {
+   "name": "limit_passed_min",
+   "value": 83.0,
+   "unit": "count",
+   "labels": {
+    "check": "7.11",
+    "limit": "60",
+    "bound": "110"
+   }
+  },
+  {
+   "name": "limit_passed_max",
+   "value": 146.0,
+   "unit": "count",
+   "labels": {
+    "check": "7.12",
+    "limit": "60",
+    "bound": "260"
+   }
+  },
+  {
+   "name": "limit_passed_min",
+   "value": 141.0,
+   "unit": "count",
+   "labels": {
+    "check": "7.12",
+    "limit": "60",
+    "bound": "260"
+   }
+  }
+ ],
+ "kill_criteria": [
+  {
+   "expr": "any request waits for a peer or fails because of one (ACME challenge lookups aside)",
+   "hit": false,
+   "observed": "checks 2c.31 pass, 4.10b pass, 4.20b pass; a human decides"
+  },
+  {
+   "expr": "a lost, empty or returning member deletes or weakens access state on another",
+   "hit": false,
+   "observed": "checks 2d.02 pass, 2d.03 pass, 2d.04 pass; a human decides"
+  }
+ ],
+ "verdict": "fail",
+ "notes": "First measurement of a cluster on cloud servers: 8 gateways, 2 load clients, balancer lb11, package 0.1.0-alpha.11 (package, channel alpha). The image digest is the SHA-256 of /usr/bin/schild of the package. Scenarios c1 c2a c2b c2c c2d c3 c3b c3c c4 c7. Report: tests/results/MVP-39-run1.md. Humans decide on kill criteria.",
+ "artifacts": [
+  "tests/results/MVP-39-run1.md",
+  "tests/results/MVP-39-run1-checks.md"
+ ],
+ "git_rev": "6e035a0"
+}

@@ -1,0 +1,207 @@
+{
+ "scenario": "c7",
+ "seed": 39,
+ "started_at": "2026-12-04T14:42:03Z",
+ "finished_at": "2026-12-04T14:45:11Z",
+ "checks": [
+  {
+   "id": "7.01",
+   "what": "a rate limit made on gw-1 (GET /self/limit, 60 per 24 h, burst 60, mode block: it refills one request in 24 minutes, so the count is the total) is listed on every gateway",
+   "verdict": "pass",
+   "data": {
+    "status": 201,
+    "listed": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "after_s": 0.9,
+    "answer": null
+   },
+   "evidence": null
+  },
+  {
+   "id": "7.10",
+   "what": "5 clients, each 300 requests at 10 a second, dealt out in turn over 8 gateways on new connections: passed requests per client, against the limit of 60 and the bound of 70 (the limit plus one second at that rate)",
+   "verdict": "pass",
+   "data": {
+    "passed": [
+     63,
+     63,
+     64,
+     65,
+     64
+    ],
+    "limit": 60,
+    "bound": 70,
+    "requests_per_s_made": [
+     10.0,
+     10.0,
+     10.0,
+     10.0,
+     10.0
+    ],
+    "codes": [
+     {
+      "200": 63,
+      "429": 237
+     },
+     {
+      "200": 63,
+      "429": 237
+     },
+     {
+      "200": 64,
+      "429": 236
+     },
+     {
+      "200": 65,
+      "429": 235
+     },
+     {
+      "200": 64,
+      "429": 236
+     }
+    ],
+    "first_not_200_at_request": [
+     64,
+     64,
+     65,
+     66,
+     65
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "7.11",
+   "what": "5 clients, each 300 requests at 50 a second, dealt out in turn over 8 gateways on new connections: passed requests per client, against the limit of 60 and the bound of 110 (the limit plus one second at that rate)",
+   "verdict": "pass",
+   "data": {
+    "passed": [
+     83,
+     83,
+     84,
+     85,
+     85
+    ],
+    "limit": 60,
+    "bound": 110,
+    "requests_per_s_made": [
+     50.1,
+     50.1,
+     50.1,
+     50.1,
+     50.1
+    ],
+    "codes": [
+     {
+      "200": 83,
+      "429": 217
+     },
+     {
+      "200": 83,
+      "429": 217
+     },
+     {
+      "200": 84,
+      "429": 216
+     },
+     {
+      "200": 85,
+      "429": 215
+     },
+     {
+      "200": 85,
+      "429": 215
+     }
+    ],
+    "first_not_200_at_request": [
+     84,
+     84,
+     85,
+     86,
+     86
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "7.12",
+   "what": "5 clients, each 300 requests at 200 a second, dealt out in turn over 8 gateways on new connections: passed requests per client, against the limit of 60 and the bound of 260 (the limit plus one second at that rate)",
+   "verdict": "pass",
+   "data": {
+    "passed": [
+     144,
+     146,
+     142,
+     146,
+     141
+    ],
+    "limit": 60,
+    "bound": 260,
+    "requests_per_s_made": [
+     200.2,
+     198.5,
+     200.1,
+     200.2,
+     200.1
+    ],
+    "codes": [
+     {
+      "200": 144,
+      "429": 156
+     },
+     {
+      "200": 146,
+      "429": 154
+     },
+     {
+      "200": 142,
+      "429": 158
+     },
+     {
+      "200": 146,
+      "429": 154
+     },
+     {
+      "200": 141,
+      "429": 159
+     }
+    ],
+    "first_not_200_at_request": [
+     145,
+     142,
+     143,
+     147,
+     142
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "7.90",
+   "what": "the limit is removed again; blocks the limit set on the test clients, as every gateway lists them",
+   "verdict": "info",
+   "data": {
+    "delete_status": 204,
+    "blocks_of_the_test_clients_per_gateway": [
+     500,
+     500,
+     500,
+     500,
+     500,
+     500,
+     500,
+     500
+    ]
+   },
+   "evidence": null
+  }
+ ]
+}

@@ -26,5 +26,8 @@
 			disable_tlsalpn_challenge
 		}
 	}
+	# Answered by the gateway itself, behind `import schild`: a throughput step that asks /self/... does not
+	# measure the Python application.
+	respond /self/* "ok" 200
 	reverse_proxy {{ lab_app_addr }}
 }

@@ -1,0 +1,378 @@
+{
+ "scenario": "learning",
+ "seed": 39,
+ "started_at": "2026-12-04T15:18:43Z",
+ "finished_at": "2026-12-04T15:19:10Z",
+ "checks": [
+  {
+   "id": "L.00",
+   "what": "the learning period of every gateway is not over (`learning_until` of GET /behaviour/settings)",
+   "verdict": "pass",
+   "data": {
+    "now": "2026-12-04T15:18:44Z",
+    "installed_at": {
+     "gw-1": "2026-12-04T15:14:43Z",
+     "gw-2": "2026-12-04T15:14:43Z",
+     "gw-3": "2026-12-04T15:14:43Z",
+     "gw-4": "2026-12-04T15:14:43Z",
+     "gw-5": "2026-12-04T15:14:43Z",
+     "gw-6": "2026-12-04T15:14:43Z",
+     "gw-7": "2026-12-04T15:14:43Z",
+     "gw-8": "2026-12-04T15:14:43Z"
+    },
+    "learning_until": {
+     "gw-1": "2026-12-18T15:14:43Z",
+     "gw-2": "2026-12-18T15:14:43Z",
+     "gw-3": "2026-12-18T15:14:43Z",
+     "gw-4": "2026-12-18T15:14:43Z",
+     "gw-5": "2026-12-18T15:14:43Z",
+     "gw-6": "2026-12-18T15:14:43Z",
+     "gw-7": "2026-12-18T15:14:43Z",
+     "gw-8": "2026-12-18T15:14:43Z"
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "L.00b",
+   "what": "every gateway sees 8 members, all ok, and the group is active",
+   "verdict": "pass",
+   "data": {
+    "gw-1": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-2": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-3": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-4": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-5": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-6": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-7": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-8": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "L.01",
+   "what": "schild stopped on every gateway, the first start (`installed_at_v1` in the table kv of schild.db) set back by 15 days, schild started, every gateway ready again",
+   "verdict": "pass",
+   "data": {
+    "after_stop": {
+     "gw-1": "inactive",
+     "gw-2": "inactive",
+     "gw-3": "inactive",
+     "gw-4": "inactive",
+     "gw-5": "inactive",
+     "gw-6": "inactive",
+     "gw-7": "inactive",
+     "gw-8": "inactive"
+    },
+    "value_before_and_after": {
+     "gw-1": "blob 2026-12-04T15:14:43Z -> blob 2026-11-19T15:18:59Z",
+     "gw-2": "blob 2026-12-04T15:14:43Z -> blob 2026-11-19T15:18:59Z",
+     "gw-3": "blob 2026-12-04T15:14:43Z -> blob 2026-11-19T15:18:59Z",
+     "gw-4": "blob 2026-12-04T15:14:43Z -> blob 2026-11-19T15:18:59Z",
+     "gw-5": "blob 2026-12-04T15:14:43Z -> blob 2026-11-19T15:18:59Z",
+     "gw-6": "blob 2026-12-04T15:14:43Z -> blob 2026-11-19T15:18:59Z",
+     "gw-7": "blob 2026-12-04T15:14:43Z -> blob 2026-11-19T15:18:59Z",
+     "gw-8": "blob 2026-12-04T15:14:43Z -> blob 2026-11-19T15:18:59Z"
+    },
+    "after_start": {
+     "gw-1": "active",
+     "gw-2": "active",
+     "gw-3": "active",
+     "gw-4": "active",
+     "gw-5": "active",
+     "gw-6": "active",
+     "gw-7": "active",
+     "gw-8": "active"
+    },
+    "listen_health": {
+     "gw-1": 200,
+     "gw-2": 200,
+     "gw-3": 200,
+     "gw-4": 200,
+     "gw-5": 200,
+     "gw-6": 200,
+     "gw-7": 200,
+     "gw-8": 200
+    },
+    "schild_down_for_s": 15.3,
+    "ready_s_after_the_start": 2.0
+   },
+   "evidence": null
+  },
+  {
+   "id": "L.02",
+   "what": "the learning period of every gateway is over (`learning_until` of GET /behaviour/settings)",
+   "verdict": "pass",
+   "data": {
+    "now": "2026-12-04T15:19:10Z",
+    "installed_at": {
+     "gw-1": "2026-11-19T15:18:59Z",
+     "gw-2": "2026-11-19T15:18:59Z",
+     "gw-3": "2026-11-19T15:18:59Z",
+     "gw-4": "2026-11-19T15:18:59Z",
+     "gw-5": "2026-11-19T15:18:59Z",
+     "gw-6": "2026-11-19T15:18:59Z",
+     "gw-7": "2026-11-19T15:18:59Z",
+     "gw-8": "2026-11-19T15:18:59Z"
+    },
+    "learning_until": {
+     "gw-1": "2026-12-03T15:18:59Z",
+     "gw-2": "2026-12-03T15:18:59Z",
+     "gw-3": "2026-12-03T15:18:59Z",
+     "gw-4": "2026-12-03T15:18:59Z",
+     "gw-5": "2026-12-03T15:18:59Z",
+     "gw-6": "2026-12-03T15:18:59Z",
+     "gw-7": "2026-12-03T15:18:59Z",
+     "gw-8": "2026-12-03T15:18:59Z"
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "L.02b",
+   "what": "every gateway sees 8 members, all ok, and the group is active",
+   "verdict": "pass",
+   "data": {
+    "gw-1": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-2": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-3": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-4": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-5": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-6": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-7": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    },
+    "gw-8": {
+     "state": "active",
+     "members": 8,
+     "ok": 8,
+     "states": [
+      "ok",
+      "self"
+     ],
+     "config": [
+      "differs",
+      "same"
+     ],
+     "clock_ms": 0
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "L.03",
+   "what": "`schild cluster status` on gw-1 after the change",
+   "verdict": "info",
+   "data": [
+    "Group g-3faa11d97b6504b1e64ae58a90cfe87e",
+    "NODE  ROLE     ADDRESS         STATE      ASKED   WAS ASKED  BEHIND  ID",
+    "gw-1  gateway  10.39.0.2:8790  this node  -       -          -       n-588a272489bd3215dd3d118a37a2986c",
+    "gw-2  gateway  10.39.0.3:8790  ok         0s ago  0s ago     1       n-bcd2214c995e0a509fbb1d0ab90505e4",
+    "gw-3  gateway  10.39.0.4:8790  ok         0s ago  0s ago     1       n-855a35398c852abcf56a8cb0e839f8c7",
+    "gw-4  gateway  10.39.0.5:8790  ok         0s ago  0s ago     1       n-df1b6f92f0b420c9f116bc8a51cce340",
+    "gw-5  gateway  10.39.0.6:8790  ok         0s ago  0s ago     1       n-1b7241df90e2f3ddc7485b72dff2d98a",
+    "gw-6  gateway  10.39.0.7:8790  ok         0s ago  0s ago     1       n-219a858cea90e8a361297b09ae6903b5",
+    "gw-7  gateway  10.39.0.8:8790  ok         0s ago  0s ago     1       n-26823d03c69327a0858628b2471c850e",
+    "gw-8  gateway  10.39.0.9:8790  ok         0s ago  0s ago     1       n-a8dcb8780067cae3be255f648b48c87d",
+    "Blocks of the group that run: 0",
+    "Shared: 6 settings, 0 lists of who passes, 43 lists of who signs in",
+    "At its first sync this node took 5 values of the group in place of its own; the own ones are kept in cluster.db, table replaced.",
+    "Since the start: 4 records taken, 0 refused, 0 put off (clock or unknown origin), 0 of a newer version unread"
+   ],
+   "evidence": null
+  }
+ ]
+}

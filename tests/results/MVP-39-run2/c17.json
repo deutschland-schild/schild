@@ -1,0 +1,240 @@
+{
+ "scenario": "c17",
+ "seed": 39,
+ "started_at": "2026-12-04T15:31:55Z",
+ "finished_at": "2026-12-04T15:32:14Z",
+ "checks": [
+  {
+   "id": "17.00",
+   "what": "before: 8 requests of load-2 through the balancer, each on a new connection, answer 200",
+   "verdict": "pass",
+   "data": {
+    "statuses": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "17.01",
+   "what": "load-2 sends failed sign-ins through the balancer, one every 3 s: it is blocked; sign-ins the application answered before the block, against the threshold of 5",
+   "verdict": "pass",
+   "data": {
+    "statuses": [
+     401,
+     401,
+     401,
+     401,
+     401,
+     403
+    ],
+    "answered_by_the_application": 5,
+    "the_refusal_shows_kurze_pause": true,
+    "the_refusal_names_an_incident": true
+   },
+   "evidence": null
+  },
+  {
+   "id": "17.02",
+   "what": "every gateway lists one block for the address of load-2, the same on all: scenario login_bruteforce, level 1, 900 s",
+   "verdict": "pass",
+   "data": {
+    "per_gateway": {
+     "gw-1": [
+      {
+       "source": "scenario",
+       "scenario": "login_bruteforce",
+       "since": "2026-12-04T15:32:08Z",
+       "until": "2026-12-04T15:47:08Z",
+       "duration_s": 900,
+       "level": 1,
+       "net_class": "hosting",
+       "incident": "K8S6-EBYT",
+       "kept": false,
+       "node": "gw-5",
+       "node_self": false,
+       "firewall": "off"
+      }
+     ],
+     "gw-2": [
+      {
+       "source": "scenario",
+       "scenario": "login_bruteforce",
+       "since": "2026-12-04T15:32:08Z",
+       "until": "2026-12-04T15:47:08Z",
+       "duration_s": 900,
+       "level": 1,
+       "net_class": "hosting",
+       "incident": "K8S6-EBYT",
+       "kept": false,
+       "node": "gw-5",
+       "node_self": false,
+       "firewall": "off"
+      }
+     ],
+     "gw-3": [
+      {
+       "source": "scenario",
+       "scenario": "login_bruteforce",
+       "since": "2026-12-04T15:32:08Z",
+       "until": "2026-12-04T15:47:08Z",
+       "duration_s": 900,
+       "level": 1,
+       "net_class": "hosting",
+       "incident": "K8S6-EBYT",
+       "kept": false,
+       "node": "gw-5",
+       "node_self": false,
+       "firewall": "off"
+      }
+     ],
+     "gw-4": [
+      {
+       "source": "scenario",
+       "scenario": "login_bruteforce",
+       "since": "2026-12-04T15:32:08Z",
+       "until": "2026-12-04T15:47:08Z",
+       "duration_s": 900,
+       "level": 1,
+       "net_class": "hosting",
+       "incident": "K8S6-EBYT",
+       "kept": false,
+       "node": "gw-5",
+       "node_self": false,
+       "firewall": "off"
+      }
+     ],
+     "gw-5": [
+      {
+       "source": "scenario",
+       "scenario": "login_bruteforce",
+       "since": "2026-12-04T15:32:08Z",
+       "until": "2026-12-04T15:47:08Z",
+       "duration_s": 900,
+       "level": 1,
+       "net_class": "hosting",
+       "incident": "K8S6-EBYT",
+       "kept": false,
+       "node": "gw-5",
+       "node_self": true,
+       "firewall": "off"
+      }
+     ],
+     "gw-6": [
+      {
+       "source": "scenario",
+       "scenario": "login_bruteforce",
+       "since": "2026-12-04T15:32:08Z",
+       "until": "2026-12-04T15:47:08Z",
+       "duration_s": 900,
+       "level": 1,
+       "net_class": "hosting",
+       "incident": "K8S6-EBYT",
+       "kept": false,
+       "node": "gw-5",
+       "node_self": false,
+       "firewall": "off"
+      }
+     ],
+     "gw-7": [
+      {
+       "source": "scenario",
+       "scenario": "login_bruteforce",
+       "since": "2026-12-04T15:32:08Z",
+       "until": "2026-12-04T15:47:08Z",
+       "duration_s": 900,
+       "level": 1,
+       "net_class": "hosting",
+       "incident": "K8S6-EBYT",
+       "kept": false,
+       "node": "gw-5",
+       "node_self": false,
+       "firewall": "off"
+      }
+     ],
+     "gw-8": [
+      {
+       "source": "scenario",
+       "scenario": "login_bruteforce",
+       "since": "2026-12-04T15:32:08Z",
+       "until": "2026-12-04T15:47:08Z",
+       "duration_s": 900,
+       "level": 1,
+       "net_class": "hosting",
+       "incident": "K8S6-EBYT",
+       "kept": false,
+       "node": "gw-5",
+       "node_self": false,
+       "firewall": "off"
+      }
+     ]
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "17.03",
+   "what": "16 requests of load-2 through the balancer, each on a new connection (two for every gateway in turn): all refused with 403 and the page \"Kurze Pause\"",
+   "verdict": "pass",
+   "data": {
+    "statuses": [
+     403,
+     403,
+     403,
+     403,
+     403,
+     403,
+     403,
+     403,
+     403,
+     403,
+     403,
+     403,
+     403,
+     403,
+     403,
+     403
+    ],
+    "kurze_pause": 16
+   },
+   "evidence": null
+  },
+  {
+   "id": "17.04",
+   "what": "the block is lifted on another gateway than the one that decided it; 1.5 s later 16 requests of load-2 through the balancer answer 200 and no gateway lists the block",
+   "verdict": "pass",
+   "data": {
+    "decided_by": "gw-5",
+    "lifted_on": "gw-8",
+    "lift_status": 200,
+    "statuses": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ],
+    "still_listed": 0
+   },
+   "evidence": null
+  }
+ ]
+}

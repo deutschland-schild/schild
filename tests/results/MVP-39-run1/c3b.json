@@ -1,0 +1,493 @@
+{
+ "scenario": "c3b",
+ "seed": 39,
+ "started_at": "2026-12-04T14:45:53Z",
+ "finished_at": "2026-12-04T14:46:42Z",
+ "checks": [
+  {
+   "id": "3.00",
+   "what": "the machines: cores and memory of every gateway and of the load clients",
+   "verdict": "info",
+   "data": {
+    "gateway_cores": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "gateway_mem_mib": [
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752
+    ],
+    "gateway_rss_mib_before": [
+     408.6,
+     407.1,
+     428.4,
+     433.1,
+     418.2,
+     355.7,
+     434.3,
+     420.0
+    ],
+    "load_clients": [
+     [
+      "4",
+      "7752"
+     ],
+     [
+      "4",
+      "7752"
+     ]
+    ],
+    "application_server": [
+     "2",
+     "3820"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "3.10",
+   "what": "20 s at as many as the answers allow requests a second through the balancer (1024 kept TLS connections, 2 visitor addresses)",
+   "verdict": "number",
+   "data": {
+    "clients": 2,
+    "sent": 456659,
+    "failed": 0,
+    "codes": {
+     "200": 456659
+    },
+    "requests_per_s": 22781.2,
+    "latency_ms": {
+     "p50": 45.99,
+     "p95": 52.41,
+     "p99": 58.18,
+     "max": 80.41
+    },
+    "client_cpu_share": [
+     0.197,
+     0.221
+    ],
+    "client_cpus": [
+     4,
+     4
+    ],
+    "asked_requests_per_s": "as fast as the answers come",
+    "path": "through the balancer",
+    "connections": 1024,
+    "check": "3.10",
+    "schild_cores_per_gateway": [
+     2.87,
+     2.88,
+     2.4,
+     2.77,
+     2.91,
+     3.13,
+     2.95,
+     2.92
+    ],
+    "server_busy_share_per_gateway": [
+     0.719,
+     0.724,
+     0.603,
+     0.697,
+     0.731,
+     0.784,
+     0.74,
+     0.733
+    ],
+    "server_steal_share_per_gateway": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rss_mib_per_gateway": [
+     440.2,
+     424.4,
+     443.5,
+     416.9,
+     437.6,
+     448.4,
+     455.4,
+     448.3
+    ],
+    "requests_counted_by_each_gateway": {
+     "per_gateway": [
+      56824,
+      56997,
+      57704,
+      57062,
+      57009,
+      56680,
+      57200,
+      57183
+     ],
+     "total": 456659,
+     "share_percent": [
+      12.44,
+      12.48,
+      12.64,
+      12.5,
+      12.48,
+      12.41,
+      12.53,
+      12.52
+     ],
+     "min": 56680,
+     "max": 57704,
+     "max_by_min": 1.018
+    },
+    "open_connections_in_the_middle": {
+     "per_gateway": [
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128
+     ],
+     "total": 1024,
+     "share_percent": [
+      12.5,
+      12.5,
+      12.5,
+      12.5,
+      12.5,
+      12.5,
+      12.5,
+      12.5
+     ],
+     "min": 128,
+     "max": 128,
+     "max_by_min": 1.0
+    },
+    "open_connections_before_the_step": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "3.40",
+   "what": "20 s at as many as the answers allow requests a second straight to the gateways (1024 kept TLS connections, 200 visitor addresses)",
+   "verdict": "number",
+   "data": {
+    "clients": 2,
+    "sent": 660443,
+    "failed": 0,
+    "codes": {
+     "200": 660443
+    },
+    "requests_per_s": 32897.9,
+    "latency_ms": {
+     "p50": 27.95,
+     "p95": 65.35,
+     "p99": 93.62,
+     "max": 196.26
+    },
+    "client_cpu_share": [
+     0.206,
+     0.251
+    ],
+    "client_cpus": [
+     4,
+     4
+    ],
+    "asked_requests_per_s": "as fast as the answers come",
+    "path": "straight to the gateways",
+    "connections": 1024,
+    "check": "3.40",
+    "schild_cores_per_gateway": [
+     3.64,
+     3.67,
+     3.66,
+     3.66,
+     3.66,
+     3.69,
+     3.64,
+     3.68
+    ],
+    "server_busy_share_per_gateway": [
+     0.913,
+     0.919,
+     0.917,
+     0.918,
+     0.917,
+     0.925,
+     0.914,
+     0.923
+    ],
+    "server_steal_share_per_gateway": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rss_mib_per_gateway": [
+     458.9,
+     455.3,
+     436.9,
+     463.6,
+     474.3,
+     488.0,
+     472.7,
+     436.8
+    ],
+    "requests_counted_by_each_gateway": {
+     "per_gateway": [
+      77710,
+      81895,
+      99365,
+      86656,
+      80868,
+      76302,
+      79314,
+      78333
+     ],
+     "total": 660443,
+     "share_percent": [
+      11.77,
+      12.4,
+      15.05,
+      13.12,
+      12.24,
+      11.55,
+      12.01,
+      11.86
+     ],
+     "min": 76302,
+     "max": 99365,
+     "max_by_min": 1.302
+    },
+    "open_connections_in_the_middle": {
+     "per_gateway": [
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128
+     ],
+     "total": 1024,
+     "share_percent": [
+      12.5,
+      12.5,
+      12.5,
+      12.5,
+      12.5,
+      12.5,
+      12.5,
+      12.5
+     ],
+     "min": 128,
+     "max": 128,
+     "max_by_min": 1.0
+    },
+    "open_connections_before_the_step": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "answered_per_gateway": [
+     77710,
+     81895,
+     99365,
+     86656,
+     80868,
+     76302,
+     79314,
+     78333
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "3.60",
+   "what": "all steps",
+   "verdict": "number",
+   "data": [
+    {
+     "path": "through the balancer",
+     "asked": "as fast as the answers come",
+     "made": 22781.2,
+     "failed": 0,
+     "codes": {
+      "200": 456659
+     },
+     "p50": 45.99,
+     "p95": 52.41,
+     "p99": 58.18,
+     "max": 80.41,
+     "schild_cores_max": 3.13,
+     "server_busy_max": 0.784,
+     "client_cpu_share_max": 0.221
+    },
+    {
+     "path": "straight to the gateways",
+     "asked": "as fast as the answers come",
+     "made": 32897.9,
+     "failed": 0,
+     "codes": {
+      "200": 660443
+     },
+     "p50": 27.95,
+     "p95": 65.35,
+     "p99": 93.62,
+     "max": 196.26,
+     "schild_cores_max": 3.69,
+     "server_busy_max": 0.925,
+     "client_cpu_share_max": 0.251
+    }
+   ],
+   "evidence": null
+  },
+  {
+   "id": "3.65",
+   "what": "distribution over the gateways, all steps: share of the requests each gateway counted, and its open connections",
+   "verdict": "number",
+   "data": [
+    {
+     "check": "3.10",
+     "path": "through the balancer",
+     "connections": 1024,
+     "made": 22781.2,
+     "requests_share_percent": [
+      12.44,
+      12.48,
+      12.64,
+      12.5,
+      12.48,
+      12.41,
+      12.53,
+      12.52
+     ],
+     "requests_max_by_min": 1.018,
+     "requests_counted_by_the_gateways": 456659,
+     "requests_sent_by_the_clients": 456659,
+     "connections_per_gateway": [
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128
+     ],
+     "connections_max_by_min": 1.0
+    },
+    {
+     "check": "3.40",
+     "path": "straight to the gateways",
+     "connections": 1024,
+     "made": 32897.9,
+     "requests_share_percent": [
+      11.77,
+      12.4,
+      15.05,
+      13.12,
+      12.24,
+      11.55,
+      12.01,
+      11.86
+     ],
+     "requests_max_by_min": 1.302,
+     "requests_counted_by_the_gateways": 660443,
+     "requests_sent_by_the_clients": 660443,
+     "connections_per_gateway": [
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128
+     ],
+     "connections_max_by_min": 1.0
+    }
+   ],
+   "evidence": null
+  },
+  {
+   "id": "3.61",
+   "what": "steps in which a request failed or was answered otherwise than 200",
+   "verdict": "info",
+   "data": [],
+   "evidence": null
+  },
+  {
+   "id": "3.62",
+   "what": "after the load every gateway is active in the group, and the load set no block (the load clients are two visitor addresses with thousands of requests a second each)",
+   "verdict": "pass",
+   "data": {
+    "states": [
+     "active",
+     "active",
+     "active",
+     "active",
+     "active",
+     "active",
+     "active",
+     "active"
+    ],
+    "blocks_counted_before": [
+     9252,
+     9252,
+     9252,
+     9252,
+     9252,
+     9252,
+     9252,
+     9252
+    ],
+    "blocks_counted_after": [
+     9252,
+     9252,
+     9252,
+     9252,
+     9252,
+     9252,
+     9252,
+     9252
+    ]
+   },
+   "evidence": null
+  }
+ ]
+}

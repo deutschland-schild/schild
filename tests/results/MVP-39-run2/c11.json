@@ -1,0 +1,1272 @@
+{
+ "scenario": "c11",
+ "seed": 39,
+ "started_at": "2026-12-04T15:17:26Z",
+ "finished_at": "2026-12-04T15:18:20Z",
+ "checks": [
+  {
+   "id": "11.00",
+   "what": "a session on every gateway; every gateway is in its learning period; the scenarios are in mode block",
+   "verdict": "pass",
+   "data": {
+    "now": "2026-12-04T15:17:26Z",
+    "learning_until": {
+     "gw-1": "2026-12-18T15:14:43Z",
+     "gw-2": "2026-12-18T15:14:43Z",
+     "gw-3": "2026-12-18T15:14:43Z",
+     "gw-4": "2026-12-18T15:14:43Z",
+     "gw-5": "2026-12-18T15:14:43Z",
+     "gw-6": "2026-12-18T15:14:43Z",
+     "gw-7": "2026-12-18T15:14:43Z",
+     "gw-8": "2026-12-18T15:14:43Z"
+    },
+    "mode": {
+     "login_bruteforce": "block",
+     "credential_stuffing": "block",
+     "path_probing": "block",
+     "aggressive_crawl": "observe",
+     "waf_repeat": "block"
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "11.01",
+   "what": "in the learning period no gateway refuses a client that crossed a threshold, during its requests or 5 s later, and none lists a block",
+   "verdict": "pass",
+   "data": {
+    "requests_sent": [
+     8,
+     8,
+     8,
+     30
+    ],
+    "statuses_of_the_requests": [
+     [
+      401
+     ],
+     [
+      401
+     ],
+     [
+      401
+     ],
+     [
+      404
+     ]
+    ],
+    "answer_of_every_gateway_5_s_later": [
+     [
+      200
+     ],
+     [
+      200
+     ],
+     [
+      200
+     ],
+     [
+      200
+     ]
+    ],
+    "blocks_every_gateway_counts": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "11.02",
+   "what": "every gateway lists a hit of the scenario for every client: action observe, would have blocked, reason learning (GET /behaviour/hits)",
+   "verdict": "pass",
+   "data": {
+    "hits_listed_per_gateway": {
+     "198.18.4.232": {
+      "gw-1": 12,
+      "gw-2": 12,
+      "gw-3": 12,
+      "gw-4": 12,
+      "gw-5": 12,
+      "gw-6": 12,
+      "gw-7": 12,
+      "gw-8": 12
+     },
+     "198.18.4.233": {
+      "gw-1": 12,
+      "gw-2": 12,
+      "gw-3": 12,
+      "gw-4": 12,
+      "gw-5": 12,
+      "gw-6": 12,
+      "gw-7": 12,
+      "gw-8": 12
+     },
+     "198.18.4.234": {
+      "gw-1": 12,
+      "gw-2": 12,
+      "gw-3": 12,
+      "gw-4": 12,
+      "gw-5": 12,
+      "gw-6": 12,
+      "gw-7": 12,
+      "gw-8": 12
+     },
+     "198.18.5.76": {
+      "gw-1": 16,
+      "gw-2": 16,
+      "gw-3": 16,
+      "gw-4": 16,
+      "gw-5": 16,
+      "gw-6": 16,
+      "gw-7": 16,
+      "gw-8": 16
+     }
+    },
+    "the_hits_gw_1_lists": {
+     "198.18.4.232": [
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 8,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:48Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 7,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:45Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 6,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:42Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 5,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:39Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 123,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:27Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:27Z",
+       "route": "/self/w"
+      }
+     ],
+     "198.18.4.233": [
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 8,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:48Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 7,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:45Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 6,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:42Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 5,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:39Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 126,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:27Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 122,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 123,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:26Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:27Z",
+       "route": "/self/w"
+      }
+     ],
+     "198.18.4.234": [
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 8,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:18:12Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 7,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:18:09Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 6,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:18:06Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "login_bruteforce",
+       "scope": "client",
+       "count": 5,
+       "threshold": 5,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:18:03Z",
+       "route": "/login",
+       "preset": "generic"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 236,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 169,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 218,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 225,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 213,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 225,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      }
+     ],
+     "198.18.5.76": [
+      {
+       "scenario": "path_probing",
+       "scope": "client",
+       "count": 22,
+       "threshold": 20,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:54Z",
+       "route": "/missing/u198-18-5-76/page-003"
+      },
+      {
+       "scenario": "path_probing",
+       "scope": "client",
+       "count": 21,
+       "threshold": 20,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:53Z",
+       "route": "/missing/u198-18-5-76/page-006"
+      },
+      {
+       "scenario": "path_probing",
+       "scope": "client",
+       "count": 22,
+       "threshold": 20,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:54Z",
+       "route": "/missing/u198-18-5-76/page-001"
+      },
+      {
+       "scenario": "path_probing",
+       "scope": "client",
+       "count": 22,
+       "threshold": 20,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:53Z",
+       "route": "/missing/u198-18-5-76/page-007"
+      },
+      {
+       "scenario": "path_probing",
+       "scope": "client",
+       "count": 23,
+       "threshold": 20,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:54Z",
+       "route": "/missing/u198-18-5-76/page-005"
+      },
+      {
+       "scenario": "path_probing",
+       "scope": "client",
+       "count": 22,
+       "threshold": 20,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:54Z",
+       "route": "/missing/u198-18-5-76/page-004"
+      },
+      {
+       "scenario": "path_probing",
+       "scope": "client",
+       "count": 22,
+       "threshold": 20,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:54Z",
+       "route": "/missing/u198-18-5-76/page-002"
+      },
+      {
+       "scenario": "path_probing",
+       "scope": "client",
+       "count": 22,
+       "threshold": 20,
+       "window_s": 60,
+       "mode": "block",
+       "action": "observe",
+       "would_action": "block",
+       "reason": "learning",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:54Z",
+       "route": "/missing/u198-18-5-76/page-000"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 235,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 231,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 216,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 221,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 212,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 120,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      },
+      {
+       "scenario": "aggressive_crawl",
+       "scope": "client",
+       "count": 225,
+       "threshold": 120,
+       "window_s": 60,
+       "mode": "observe",
+       "action": "observe",
+       "would_action": "block",
+       "active": false,
+       "released": false,
+       "time": "2026-12-04T15:17:51Z",
+       "route": "/self/w"
+      }
+     ]
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "11.03",
+   "what": "what every gateway counts for the scenarios in 24 h: hits and would-have-blocked (GET /behaviour/settings)",
+   "verdict": "info",
+   "data": {
+    "gw-1": {
+     "login_bruteforce": [
+      2,
+      2
+     ],
+     "path_probing": [
+      1,
+      1
+     ]
+    },
+    "gw-2": {
+     "login_bruteforce": [
+      2,
+      2
+     ],
+     "path_probing": [
+      1,
+      1
+     ]
+    },
+    "gw-3": {
+     "login_bruteforce": [
+      3,
+      3
+     ],
+     "path_probing": [
+      1,
+      1
+     ]
+    },
+    "gw-4": {
+     "login_bruteforce": [
+      2,
+      2
+     ],
+     "path_probing": [
+      1,
+      1
+     ]
+    },
+    "gw-5": {
+     "login_bruteforce": [
+      1,
+      1
+     ],
+     "path_probing": [
+      1,
+      1
+     ]
+    },
+    "gw-6": {
+     "login_bruteforce": [
+      1,
+      1
+     ],
+     "path_probing": [
+      1,
+      1
+     ]
+    },
+    "gw-7": {
+     "login_bruteforce": [
+      0,
+      0
+     ],
+     "path_probing": [
+      1,
+      1
+     ]
+    },
+    "gw-8": {
+     "login_bruteforce": [
+      1,
+      1
+     ],
+     "path_probing": [
+      1,
+      1
+     ]
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "11.rows",
+   "what": "every client of the scenario",
+   "verdict": "info",
+   "data": [
+    {
+     "address": "198.18.4.232",
+     "scenario": "login_bruteforce",
+     "mode": "spread",
+     "group": "sign-ins",
+     "interval_s": 3.0,
+     "first_gateway": "gw-4",
+     "requests_sent": 8,
+     "statuses": [
+      401,
+      401,
+      401,
+      401,
+      401,
+      401,
+      401,
+      401
+     ],
+     "gateways": [
+      "gw-4",
+      "gw-5",
+      "gw-6",
+      "gw-7",
+      "gw-8",
+      "gw-1",
+      "gw-2",
+      "gw-3"
+     ],
+     "sent_at_s": [
+      0.0,
+      3.0,
+      6.0,
+      9.0,
+      12.0,
+      15.0,
+      18.0,
+      21.0
+     ],
+     "let_in_before": {
+      "gw-6": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-7": 200,
+      "gw-8": 200
+     },
+     "blocked": false,
+     "answered_by_the_application": 8
+    },
+    {
+     "address": "198.18.4.233",
+     "scenario": "login_bruteforce",
+     "mode": "spread",
+     "group": "sign-ins",
+     "interval_s": 3.0,
+     "first_gateway": "gw-5",
+     "requests_sent": 8,
+     "statuses": [
+      401,
+      401,
+      401,
+      401,
+      401,
+      401,
+      401,
+      401
+     ],
+     "gateways": [
+      "gw-5",
+      "gw-6",
+      "gw-7",
+      "gw-8",
+      "gw-1",
+      "gw-2",
+      "gw-3",
+      "gw-4"
+     ],
+     "sent_at_s": [
+      0.0,
+      3.0,
+      6.0,
+      9.0,
+      12.0,
+      15.0,
+      18.0,
+      21.0
+     ],
+     "let_in_before": {
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-1": 200,
+      "gw-6": 200,
+      "gw-5": 200,
+      "gw-2": 200,
+      "gw-8": 200,
+      "gw-7": 200
+     },
+     "blocked": false,
+     "answered_by_the_application": 8
+    },
+    {
+     "address": "198.18.4.234",
+     "scenario": "login_bruteforce",
+     "mode": "spread",
+     "group": "sign-ins",
+     "interval_s": 3.0,
+     "first_gateway": "gw-7",
+     "requests_sent": 8,
+     "statuses": [
+      401,
+      401,
+      401,
+      401,
+      401,
+      401,
+      401,
+      401
+     ],
+     "gateways": [
+      "gw-7",
+      "gw-8",
+      "gw-1",
+      "gw-2",
+      "gw-3",
+      "gw-4",
+      "gw-5",
+      "gw-6"
+     ],
+     "sent_at_s": [
+      0.0,
+      3.0,
+      6.0,
+      9.0,
+      12.0,
+      15.0,
+      18.0,
+      21.0
+     ],
+     "let_in_before": {
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-4": 200,
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-8": 200
+     },
+     "blocked": false,
+     "answered_by_the_application": 8
+    },
+    {
+     "address": "198.18.5.76",
+     "scenario": "path_probing",
+     "mode": "spread",
+     "group": "pages",
+     "interval_s": 0.1,
+     "first_gateway": "gw-1",
+     "requests_sent": 30,
+     "statuses": [
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404,
+      404
+     ],
+     "gateways": [
+      "gw-1",
+      "gw-2",
+      "gw-3",
+      "gw-4",
+      "gw-5",
+      "gw-6",
+      "gw-7",
+      "gw-8",
+      "gw-1",
+      "gw-2",
+      "gw-3",
+      "gw-4",
+      "gw-5",
+      "gw-6",
+      "gw-7",
+      "gw-8",
+      "gw-1",
+      "gw-2",
+      "gw-3",
+      "gw-4",
+      "gw-5",
+      "gw-6",
+      "gw-7",
+      "gw-8",
+      "gw-1",
+      "gw-2",
+      "gw-3",
+      "gw-4",
+      "gw-5",
+      "gw-6"
+     ],
+     "sent_at_s": [
+      0.0,
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      0.9,
+      1.0,
+      1.1,
+      1.2,
+      1.3,
+      1.4,
+      1.5,
+      1.6,
+      1.7,
+      1.8,
+      1.9,
+      2.0,
+      2.1,
+      2.2,
+      2.3,
+      2.4,
+      2.5,
+      2.6,
+      2.7,
+      2.8,
+      2.9
+     ],
+     "let_in_before": {
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-5": 200,
+      "gw-8": 200
+     },
+     "blocked": false,
+     "answered_by_the_application": 30
+    }
+   ],
+   "evidence": null
+  }
+ ]
+}

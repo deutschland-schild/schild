@@ -1,0 +1,382 @@
+{
+ "scenario": "c1",
+ "seed": 39,
+ "started_at": "2026-12-04T14:47:31Z",
+ "finished_at": "2026-12-04T14:47:33Z",
+ "checks": [
+  {
+   "id": "1.01",
+   "what": "every gateway answers 200 on listen.health and on /.schild/readyz of the website port (TLS, PROXY header)",
+   "verdict": "pass",
+   "data": {
+    "listen_health": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ],
+    "website_port": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.02",
+   "what": "the package under test on every gateway, the host names, cores and memory, and what systemd does when the process dies",
+   "verdict": "info",
+   "data": {
+    "gw-1": [
+     "0.1.0~alpha.11",
+     "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+     "gw-1",
+     "4",
+     "7752",
+     "x86_64",
+     "Restart=on-failure RestartUSec=5s ActiveState=active"
+    ],
+    "gw-2": [
+     "0.1.0~alpha.11",
+     "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+     "gw-2",
+     "4",
+     "7752",
+     "x86_64",
+     "Restart=on-failure RestartUSec=5s ActiveState=active"
+    ],
+    "gw-3": [
+     "0.1.0~alpha.11",
+     "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+     "gw-3",
+     "4",
+     "7752",
+     "x86_64",
+     "Restart=on-failure RestartUSec=5s ActiveState=active"
+    ],
+    "gw-4": [
+     "0.1.0~alpha.11",
+     "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+     "gw-4",
+     "4",
+     "7752",
+     "x86_64",
+     "Restart=on-failure RestartUSec=5s ActiveState=active"
+    ],
+    "gw-5": [
+     "0.1.0~alpha.11",
+     "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+     "gw-5",
+     "4",
+     "7752",
+     "x86_64",
+     "Restart=on-failure RestartUSec=5s ActiveState=active"
+    ],
+    "gw-6": [
+     "0.1.0~alpha.11",
+     "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+     "gw-6",
+     "4",
+     "7752",
+     "x86_64",
+     "Restart=on-failure RestartUSec=5s ActiveState=active"
+    ],
+    "gw-7": [
+     "0.1.0~alpha.11",
+     "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+     "gw-7",
+     "4",
+     "7752",
+     "x86_64",
+     "Restart=on-failure RestartUSec=5s ActiveState=active"
+    ],
+    "gw-8": [
+     "0.1.0~alpha.11",
+     "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+     "gw-8",
+     "4",
+     "7752",
+     "x86_64",
+     "Restart=on-failure RestartUSec=5s ActiveState=active"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.03",
+   "what": "every gateway runs the same released package",
+   "verdict": "pass",
+   "data": {
+    "versions": [
+     "0.1.0~alpha.11"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.04",
+   "what": "`schild cluster status` on every gateway lists all 8 members by their host names",
+   "verdict": "pass",
+   "data": {
+    "members_named_per_gateway": [
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8
+    ],
+    "host_names": [
+     "gw-1",
+     "gw-2",
+     "gw-3",
+     "gw-4",
+     "gw-5",
+     "gw-6",
+     "gw-7",
+     "gw-8"
+    ],
+    "status_of_gw_1": [
+     "Group g-43872f9a6652670b7d9fd1095de98f16",
+     "NODE  ROLE     ADDRESS         STATE      ASKED   WAS ASKED  BEHIND  ID",
+     "gw-1  gateway  10.39.0.2:8790  this node  -       -          -       n-e6a422598142766d21328bf9385f9670",
+     "gw-2  gateway  10.39.0.3:8790  ok         4s ago  4s ago     0       n-33934549b2f7de8e2119caa13dbfd613",
+     "gw-3  gateway  10.39.0.4:8790  ok         4s ago  4s ago     0       n-8285b53bbad2923468a7664529514c19",
+     "gw-4  gateway  10.39.0.5:8790  ok         4s ago  4s ago     0       n-88aee8f9d16387a00eebff2cb0c8d5f7",
+     "gw-5  gateway  10.39.0.6:8790  ok         4s ago  4s ago     0       n-d48e64d0fbd5394fc6e1f2f26d8acb80",
+     "gw-6  gateway  10.39.0.7:8790  ok         4s ago  4s ago     0       n-629344f5398429b9cd4e5ca6d727e066",
+     "gw-7  gateway  10.39.0.8:8790  ok         4s ago  4s ago     0       n-b092bdb1aa4b98c0f81f69779f8432d6",
+     "gw-8  gateway  10.39.0.9:8790  ok         4s ago  4s ago     0       n-7523659feb7edf709b49f293a14655fd",
+     "Blocks of the group that run: 0",
+     "Shared: 6 settings, 456 lists of who passes, 127 lists of who signs in",
+     "At its first sync this node took 5 values of the group in place of its own; the own ones are kept in cluster.db, table replaced.",
+     "Since the start: 2345 records taken, 0 refused, 0 put off (clock or unknown origin), 0 of a newer version unread"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.05",
+   "what": "the dashboard login set on gw-1 works on every gateway",
+   "verdict": "pass",
+   "data": {
+    "login_status": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.06",
+   "what": "GET /group on every gateway: a group, active, 8 members",
+   "verdict": "pass",
+   "data": {
+    "mode": [
+     "group",
+     "group",
+     "group",
+     "group",
+     "group",
+     "group",
+     "group",
+     "group"
+    ],
+    "state": [
+     "active",
+     "active",
+     "active",
+     "active",
+     "active",
+     "active",
+     "active",
+     "active"
+    ],
+    "members": [
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8
+    ],
+    "member_names_on_gw_1": [
+     "gw-1",
+     "gw-2",
+     "gw-3",
+     "gw-4",
+     "gw-5",
+     "gw-6",
+     "gw-7",
+     "gw-8"
+    ],
+    "clock_skew_ms_on_gw_1": [
+     null,
+     -2,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.06b",
+   "what": "the start page of every gateway carries no notice (GET /overview, baseline.reasons) in a cluster set up as the guide says",
+   "verdict": "fail",
+   "data": {
+    "baseline_state": [
+     "degraded",
+     "degraded",
+     "degraded",
+     "degraded",
+     "degraded",
+     "degraded",
+     "degraded",
+     "degraded"
+    ],
+    "reasons": [
+     [
+      "cluster_config_drift"
+     ],
+     [
+      "cluster_config_drift"
+     ],
+     [
+      "cluster_config_drift"
+     ],
+     [
+      "cluster_config_drift"
+     ],
+     [
+      "cluster_config_drift"
+     ],
+     [
+      "cluster_config_drift"
+     ],
+     [
+      "cluster_config_drift"
+     ],
+     [
+      "cluster_config_drift"
+     ]
+    ],
+    "config_of_the_members_as_gw_1_sees_them": {
+     "gw-1": "same",
+     "gw-2": "differs",
+     "gw-3": "differs",
+     "gw-4": "differs",
+     "gw-5": "differs",
+     "gw-6": "differs",
+     "gw-7": "differs",
+     "gw-8": "differs"
+    },
+    "shared_state_as_gw_1_sees_it": {
+     "gw-1": null,
+     "gw-2": {
+      "access": "same",
+      "blocks": "same",
+      "logins": "same",
+      "settings": "same"
+     },
+     "gw-3": {
+      "access": "same",
+      "blocks": "same",
+      "logins": "same",
+      "settings": "same"
+     },
+     "gw-4": {
+      "access": "same",
+      "blocks": "same",
+      "logins": "same",
+      "settings": "same"
+     },
+     "gw-5": {
+      "access": "same",
+      "blocks": "same",
+      "logins": "same",
+      "settings": "same"
+     },
+     "gw-6": {
+      "access": "same",
+      "blocks": "same",
+      "logins": "same",
+      "settings": "same"
+     },
+     "gw-7": {
+      "access": "same",
+      "blocks": "same",
+      "logins": "same",
+      "settings": "same"
+     },
+     "gw-8": {
+      "access": "same",
+      "blocks": "same",
+      "logins": "same",
+      "settings": "same"
+     }
+    }
+   },
+   "evidence": "listen.health differs from gateway to gateway in this setup (the private address of each); see the report"
+  },
+  {
+   "id": "1.07",
+   "what": "48 HTTPS requests through the balancer on new connections: all 200, the application is told one visitor address",
+   "verdict": "pass",
+   "data": {
+    "codes": {
+     "200": 48
+    },
+    "bodies": [
+     "ok xff=<address>"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.08",
+   "what": "port 80 of the balancer (no PROXY protocol): the answer to a request, and to a request whose client sends a PROXY header itself",
+   "verdict": "info",
+   "data": {
+    "without a header": "HTTP/1.1 308 Permanent Redirect",
+    "with a PROXY header of the client": "HTTP/1.1 400 Bad Request"
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.09",
+   "what": "the lab",
+   "verdict": "info",
+   "data": {
+    "gateways": 8,
+    "load_clients": 2,
+    "balancer": "lb11",
+    "schild": "0.1.0-alpha.11 (package, channel alpha)"
+   },
+   "evidence": null
+  }
+ ]
+}

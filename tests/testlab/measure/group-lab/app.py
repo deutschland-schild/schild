@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""The application behind the gateways (MVP-27 lab measurement): answers 200 to everything.
+"""The application behind the gateways (MVP-27 lab measurement): answers 200 to everything but the paths below.
 
 /slow?ms=N answers after N milliseconds (a request in flight). The body names the address and the
 X-Forwarded-For the application saw, so a check can read which client address the gateway passed on.
+A POST to /login, /signin or /api/login answers 401: a sign-in that failed, whatever was sent (MVP-39 run 2).
+/missing/... answers 404: a page that does not exist.
 """
 import http.server
 import socketserver
@@ -23,9 +25,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.rfile.read(n)
         if u.path == "/slow":
             time.sleep(int(urllib.parse.parse_qs(u.query).get("ms", ["1000"])[0]) / 1000.0)
+        status = "200 OK"
+        if self.command == "POST" and u.path in ("/login", "/signin", "/api/login"):
+            status = "401 Unauthorized"
+        elif u.path.startswith("/missing/"):
+            status = "404 Not Found"
         body = ("ok xff=%s\n" % self.headers.get("X-Forwarded-For", "-")).encode()
         # one write for the whole answer: headers and body in two segments would wait for Nagle and the delayed ACK
-        head = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n" % len(body)
+        head = "HTTP/1.1 %s\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n" % (status, len(body))
         self.wfile.write(head.encode() + body)
 
     do_POST = do_GET

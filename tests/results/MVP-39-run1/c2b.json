@@ -1,0 +1,130 @@
+{
+ "scenario": "c2b",
+ "seed": 39,
+ "started_at": "2026-12-04T14:26:22Z",
+ "finished_at": "2026-12-04T14:27:37Z",
+ "checks": [
+  {
+   "id": "2b.00",
+   "what": "a session on every gateway",
+   "verdict": "pass",
+   "data": {
+    "login_status": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "2b.01",
+   "what": "round 1: 200 addresses, each blocked on one of 8 gateways and lifted on another 0.2 to 1.0 s later: 5 s after the last lift no block of them is left on any gateway (not listed, not refused)",
+   "verdict": "pass",
+   "data": {
+    "round": 1,
+    "addresses": 200,
+    "seconds": 32.3,
+    "blocks_left": 0,
+    "listed_per_gateway": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "refused_per_gateway": {
+     "gw-1": 0,
+     "gw-2": 0,
+     "gw-3": 0,
+     "gw-4": 0,
+     "gw-5": 0,
+     "gw-6": 0,
+     "gw-7": 0,
+     "gw-8": 0
+    },
+    "answers_neither_200_nor_403": [],
+    "block_calls_not_200": 0,
+    "lifts_first_answered_otherwise": 1,
+    "first_answers_otherwise": [
+     404
+    ],
+    "ms_until_200_for_those": {
+     "n": 1,
+     "min": 55.9,
+     "p50": 55.9,
+     "p95": 55.9,
+     "p99": 55.9,
+     "max": 55.9
+    },
+    "lifts_never_answered_200": 0
+   },
+   "evidence": null
+  },
+  {
+   "id": "2b.02",
+   "what": "round 2: 200 addresses, each blocked on one of 8 gateways and lifted on another 0.2 to 1.0 s later: 5 s after the last lift no block of them is left on any gateway (not listed, not refused)",
+   "verdict": "pass",
+   "data": {
+    "round": 2,
+    "addresses": 200,
+    "seconds": 30.2,
+    "blocks_left": 0,
+    "listed_per_gateway": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "refused_per_gateway": {
+     "gw-1": 0,
+     "gw-2": 0,
+     "gw-3": 0,
+     "gw-4": 0,
+     "gw-5": 0,
+     "gw-6": 0,
+     "gw-7": 0,
+     "gw-8": 0
+    },
+    "answers_neither_200_nor_403": [],
+    "block_calls_not_200": 0,
+    "lifts_first_answered_otherwise": 1,
+    "first_answers_otherwise": [
+     404
+    ],
+    "ms_until_200_for_those": {
+     "n": 1,
+     "min": 54.5,
+     "p50": 54.5,
+     "p95": 54.5,
+     "p99": 54.5,
+     "max": 54.5
+    },
+    "lifts_never_answered_200": 0
+   },
+   "evidence": null
+  },
+  {
+   "id": "2b.10",
+   "what": "all rounds: blocks left (MVP-27 kill_if: a lifted block that stays on a node)",
+   "verdict": "pass",
+   "data": {
+    "blocks_left": 0,
+    "of": 400
+   },
+   "evidence": null
+  }
+ ]
+}
