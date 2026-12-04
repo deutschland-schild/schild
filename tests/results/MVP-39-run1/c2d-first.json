@@ -1,0 +1,129 @@
+{
+ "scenario": "c2d",
+ "seed": 39,
+ "started_at": "2026-12-04T14:28:39Z",
+ "finished_at": "2026-12-04T14:29:15Z",
+ "checks": [
+  {
+   "id": "2d.00",
+   "what": "a session on every gateway, gw-5 is ready",
+   "verdict": "pass",
+   "data": {
+    "login_status": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "2d.01",
+   "what": "gw-5 killed with SIGKILL while blocks are set on the others: systemd starts it again and it is ready",
+   "verdict": "pass",
+   "data": {
+    "pid_before": "2027",
+    "unit_after": "MainPID=2188 NRestarts=1 ActiveEnterTimestamp=Fri 2026-12-04 14:28:53 UTC",
+    "not_ready_seen_after_s": 0.03,
+    "ready_after_s": 7.02,
+    "answers_of_listen_health_s_after_the_kill": [
+     [
+      0.03,
+      0
+     ],
+     [
+      5.73,
+      503
+     ],
+     [
+      7.02,
+      200
+     ]
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "2d.02",
+   "what": "at its first 200 it refuses every address whose block was answered at least 1 s before (281 addresses, asked within 0.1 s)",
+   "verdict": "pass",
+   "data": {
+    "asked": 281,
+    "not_refused": 0,
+    "answers": [
+     "403"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "2d.03",
+   "what": "5 s after the last block every gateway lists all 600 blocks of the scenario, the restarted one too",
+   "verdict": "fail",
+   "data": {
+    "blocks_set": 600,
+    "block_calls_not_200": 0,
+    "listed_per_gateway": [
+     500,
+     500,
+     500,
+     500,
+     500,
+     500,
+     500,
+     500
+    ],
+    "restarted": "gw-5"
+   },
+   "evidence": [
+    "198.18.157.100",
+    "198.18.157.101",
+    "198.18.157.102",
+    "198.18.157.103",
+    "198.18.157.104",
+    "198.18.157.105",
+    "198.18.157.106",
+    "198.18.157.107",
+    "198.18.157.108",
+    "198.18.157.109"
+   ]
+  },
+  {
+   "id": "2d.04",
+   "what": "the restarted gateway refuses every one of them",
+   "verdict": "pass",
+   "data": {
+    "asked": 600,
+    "answers": {
+     "403": 600
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "2d.05",
+   "what": "`schild cluster status` on the restarted gateway",
+   "verdict": "info",
+   "data": [
+    "Group g-43872f9a6652670b7d9fd1095de98f16",
+    "NODE  ROLE     ADDRESS         STATE      ASKED   WAS ASKED  BEHIND  ID",
+    "gw-1  gateway  10.39.0.2:8790  ok         5s ago  5s ago     1       n-e6a422598142766d21328bf9385f9670",
+    "gw-2  gateway  10.39.0.3:8790  ok         5s ago  5s ago     1       n-33934549b2f7de8e2119caa13dbfd613",
+    "gw-3  gateway  10.39.0.4:8790  ok         5s ago  5s ago     1       n-8285b53bbad2923468a7664529514c19",
+    "gw-4  gateway  10.39.0.5:8790  ok         5s ago  5s ago     1       n-88aee8f9d16387a00eebff2cb0c8d5f7",
+    "gw-5  gateway  10.39.0.6:8790  this node  -       -          -       n-d48e64d0fbd5394fc6e1f2f26d8acb80",
+    "gw-6  gateway  10.39.0.7:8790  ok         5s ago  5s ago     1       n-629344f5398429b9cd4e5ca6d727e066",
+    "gw-7  gateway  10.39.0.8:8790  ok         5s ago  5s ago     1       n-b092bdb1aa4b98c0f81f69779f8432d6",
+    "gw-8  gateway  10.39.0.9:8790  ok         5s ago  5s ago     1       n-7523659feb7edf709b49f293a14655fd",
+    "Blocks of the group that run: 0",
+    "Shared: 6 settings, 456 lists of who passes, 53 lists of who signs in"
+   ],
+   "evidence": null
+  }
+ ]
+}

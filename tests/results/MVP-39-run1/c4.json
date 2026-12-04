@@ -1,0 +1,1603 @@
+{
+ "scenario": "c4",
+ "seed": 39,
+ "started_at": "2026-12-04T14:35:13Z",
+ "finished_at": "2026-12-04T14:39:29Z",
+ "checks": [
+  {
+   "id": "4.10",
+   "what": "one gateway killed with SIGKILL under 4000 requests a second through the balancer, down for 25 s, then started: failed requests, how long the balancer hands connections to a dead gateway, and when the gateway is back",
+   "verdict": "number",
+   "data": {
+    "killed": [
+     "gw-3"
+    ],
+    "load": {
+     "clients": 2,
+     "sent": 440247,
+     "failed": 31,
+     "codes": {
+      "200": 440216
+     },
+     "requests_per_s": 3999.9,
+     "latency_ms": {
+      "p50": 2.26,
+      "p95": 3.27,
+      "p99": 4.48,
+      "max": 26.52
+     },
+     "client_cpu_share": [
+      0.099,
+      0.108
+     ],
+     "client_cpus": [
+      4,
+      4
+     ]
+    },
+    "kill_at_s": 15.2,
+    "kill_took_s": 0.03,
+    "started_again_s_after_the_kill": 25.0,
+    "load_failed_requests": 31,
+    "load_sent": 440247,
+    "seconds_of_the_load_with_a_failed_or_other_answer": [
+     15
+    ],
+    "load_per_second_around_the_kill": {
+     "columns": [
+      "answers_200",
+      "answers_other",
+      "failed",
+      "connections_opened"
+     ],
+     "from_second": 12,
+     "rows": [
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       3971,
+       0,
+       31,
+       31
+      ],
+      [
+       3997,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ]
+     ],
+     "from_second_at_start": 38,
+     "rows_at_start": [
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       4002,
+       0,
+       0,
+       0
+      ],
+      [
+       3998,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       3998,
+       0,
+       0,
+       0
+      ],
+      [
+       4002,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       3996,
+       0,
+       0,
+       0
+      ],
+      [
+       4005,
+       0,
+       0,
+       0
+      ],
+      [
+       3998,
+       0,
+       0,
+       0
+      ],
+      [
+       4003,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    "new_connections_asked": 4384,
+    "new_connections_failed": 0,
+    "failed_before_the_kill": 0,
+    "new_connections_while_down": 996,
+    "first_failed_new_connection_s_after_the_kill": null,
+    "last_failed_new_connection_s_after_the_kill": null,
+    "failed_new_connections_after_the_start": [],
+    "failed_new_connections": [],
+    "gateways": {
+     "gw-3": {
+      "accepted_connections_per_s_before": 7.8,
+      "while_down": 0.0,
+      "at_that_rate_again_s_after_the_start": 0.1,
+      "ready_s_after_the_start": 1.83
+     }
+    },
+    "distribution": {
+     "before_the_kill": {
+      "share_percent": [
+       12.88,
+       12.5,
+       12.11,
+       12.12,
+       12.12,
+       12.89,
+       12.5,
+       12.89
+      ],
+      "max_by_min": 1.064,
+      "open_connections": [
+       33,
+       32,
+       31,
+       31,
+       32,
+       33,
+       32,
+       33
+      ]
+     },
+     "fair_share_percent": 12.5,
+     "after_the_start_in_windows_of_5_s": [
+      {
+       "from_s_after_the_start": 1.9,
+       "to_s": 6.9,
+       "share_percent": [
+        14.83,
+        14.45,
+        0.0,
+        13.7,
+        14.07,
+        14.44,
+        13.67,
+        14.83
+       ],
+       "requests": [
+        3004,
+        2927,
+        0,
+        2775,
+        2850,
+        2926,
+        2770,
+        3005
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.0
+       ]
+      },
+      {
+       "from_s_after_the_start": 6.9,
+       "to_s": 12.0,
+       "share_percent": [
+        14.83,
+        14.44,
+        0.1,
+        13.66,
+        14.05,
+        14.43,
+        13.66,
+        14.83
+       ],
+       "requests": [
+        3030,
+        2952,
+        20,
+        2791,
+        2872,
+        2950,
+        2792,
+        3030
+       ],
+       "open_connections": [
+        38,
+        37,
+        1,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.1
+       ]
+      },
+      {
+       "from_s_after_the_start": 12.0,
+       "to_s": 17.0,
+       "share_percent": [
+        14.81,
+        14.44,
+        0.13,
+        13.66,
+        14.05,
+        14.44,
+        13.66,
+        14.81
+       ],
+       "requests": [
+        3031,
+        2954,
+        26,
+        2796,
+        2874,
+        2954,
+        2796,
+        3031
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.13
+       ]
+      },
+      {
+       "from_s_after_the_start": 17.0,
+       "to_s": 22.1,
+       "share_percent": [
+        14.85,
+        14.44,
+        0.12,
+        13.65,
+        14.03,
+        14.43,
+        13.66,
+        14.82
+       ],
+       "requests": [
+        3036,
+        2952,
+        25,
+        2790,
+        2869,
+        2950,
+        2793,
+        3029
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 22.1,
+       "to_s": 27.2,
+       "share_percent": [
+        14.83,
+        14.42,
+        0.12,
+        13.68,
+        14.06,
+        14.42,
+        13.64,
+        14.83
+       ],
+       "requests": [
+        3027,
+        2945,
+        25,
+        2793,
+        2870,
+        2945,
+        2785,
+        3027
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 27.2,
+       "to_s": 32.2,
+       "share_percent": [
+        14.79,
+        14.42,
+        0.12,
+        13.65,
+        14.05,
+        14.46,
+        13.7,
+        14.81
+       ],
+       "requests": [
+        3032,
+        2955,
+        25,
+        2798,
+        2879,
+        2963,
+        2807,
+        3035
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 32.2,
+       "to_s": 37.3,
+       "share_percent": [
+        14.83,
+        14.46,
+        0.12,
+        13.65,
+        14.04,
+        14.42,
+        13.65,
+        14.84
+       ],
+       "requests": [
+        3034,
+        2958,
+        25,
+        2793,
+        2872,
+        2950,
+        2793,
+        3036
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 37.3,
+       "to_s": 42.4,
+       "share_percent": [
+        14.81,
+        14.43,
+        0.13,
+        13.68,
+        14.03,
+        14.43,
+        13.65,
+        14.82
+       ],
+       "requests": [
+        3035,
+        2957,
+        26,
+        2803,
+        2875,
+        2956,
+        2797,
+        3037
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        36,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.13
+       ]
+      },
+      {
+       "from_s_after_the_start": 42.4,
+       "to_s": 47.4,
+       "share_percent": [
+        14.81,
+        14.43,
+        0.12,
+        13.64,
+        14.07,
+        14.44,
+        13.66,
+        14.83
+       ],
+       "requests": [
+        3021,
+        2942,
+        25,
+        2781,
+        2869,
+        2945,
+        2786,
+        3024
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 47.4,
+       "to_s": 52.5,
+       "share_percent": [
+        14.83,
+        14.42,
+        0.12,
+        13.67,
+        14.04,
+        14.44,
+        13.66,
+        14.81
+       ],
+       "requests": [
+        3032,
+        2949,
+        25,
+        2795,
+        2870,
+        2953,
+        2794,
+        3029
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 52.5,
+       "to_s": 57.5,
+       "share_percent": [
+        14.81,
+        14.45,
+        0.12,
+        13.66,
+        14.06,
+        14.42,
+        13.65,
+        14.83
+       ],
+       "requests": [
+        3036,
+        2963,
+        25,
+        2800,
+        2882,
+        2956,
+        2799,
+        3040
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 57.5,
+       "to_s": 62.6,
+       "share_percent": [
+        14.82,
+        14.43,
+        0.12,
+        13.66,
+        14.05,
+        14.44,
+        13.68,
+        14.8
+       ],
+       "requests": [
+        3027,
+        2948,
+        25,
+        2790,
+        2869,
+        2949,
+        2795,
+        3024
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        37,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 62.6,
+       "to_s": 67.7,
+       "share_percent": [
+        14.84,
+        14.44,
+        0.13,
+        13.66,
+        14.06,
+        14.42,
+        13.63,
+        14.82
+       ],
+       "requests": [
+        3039,
+        2958,
+        26,
+        2799,
+        2880,
+        2954,
+        2793,
+        3036
+       ],
+       "open_connections": [
+        38,
+        37,
+        0,
+        35,
+        36,
+        37,
+        35,
+        38
+       ],
+       "share_of_the_killed_percent": [
+        0.13
+       ]
+      }
+     ]
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "4.10b",
+   "what": "one gateway: no request on a kept connection to a gateway that stayed up failed (failures only in the seconds after the kill)",
+   "verdict": "pass",
+   "data": {
+    "seconds_with_failures": [
+     15
+    ],
+    "kill_in_second": 15,
+    "start_in_second": 40
+   },
+   "evidence": null
+  },
+  {
+   "id": "4.20",
+   "what": "three gateways at once killed with SIGKILL under 4000 requests a second through the balancer, down for 25 s, then started: failed requests, how long the balancer hands connections to a dead gateway, and when the gateway is back",
+   "verdict": "number",
+   "data": {
+    "killed": [
+     "gw-2",
+     "gw-4",
+     "gw-6"
+    ],
+    "load": {
+     "clients": 2,
+     "sent": 440248,
+     "failed": 109,
+     "codes": {
+      "200": 440139
+     },
+     "requests_per_s": 3999.9,
+     "latency_ms": {
+      "p50": 1.81,
+      "p95": 3.07,
+      "p99": 4.23,
+      "max": 33.25
+     },
+     "client_cpu_share": [
+      0.103,
+      0.11
+     ],
+     "client_cpus": [
+      4,
+      4
+     ]
+    },
+    "kill_at_s": 15.2,
+    "kill_took_s": 0.03,
+    "started_again_s_after_the_kill": 25.0,
+    "load_failed_requests": 109,
+    "load_sent": 440248,
+    "seconds_of_the_load_with_a_failed_or_other_answer": [
+     15
+    ],
+    "load_per_second_around_the_kill": {
+     "columns": [
+      "answers_200",
+      "answers_other",
+      "failed",
+      "connections_opened"
+     ],
+     "from_second": 12,
+     "rows": [
+      [
+       4005,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       3995,
+       0,
+       0,
+       0
+      ],
+      [
+       3896,
+       0,
+       109,
+       97
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       4002,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       3997,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       4002,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ]
+     ],
+     "from_second_at_start": 38,
+     "rows_at_start": [
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       3997,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       3998,
+       0,
+       0,
+       0
+      ],
+      [
+       4002,
+       0,
+       0,
+       0
+      ],
+      [
+       3998,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       4002,
+       0,
+       0,
+       0
+      ],
+      [
+       3999,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ],
+      [
+       4001,
+       0,
+       0,
+       0
+      ],
+      [
+       4000,
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    "new_connections_asked": 4384,
+    "new_connections_failed": 0,
+    "failed_before_the_kill": 0,
+    "new_connections_while_down": 995,
+    "first_failed_new_connection_s_after_the_kill": null,
+    "last_failed_new_connection_s_after_the_kill": null,
+    "failed_new_connections_after_the_start": [],
+    "failed_new_connections": [],
+    "gateways": {
+     "gw-2": {
+      "accepted_connections_per_s_before": 7.8,
+      "while_down": 0.0,
+      "at_that_rate_again_s_after_the_start": 0.1,
+      "ready_s_after_the_start": 2.15
+     },
+     "gw-4": {
+      "accepted_connections_per_s_before": 7.7,
+      "while_down": 0.0,
+      "at_that_rate_again_s_after_the_start": 0.2,
+      "ready_s_after_the_start": 2.2
+     },
+     "gw-6": {
+      "accepted_connections_per_s_before": 7.8,
+      "while_down": 0.0,
+      "at_that_rate_again_s_after_the_start": 0.0,
+      "ready_s_after_the_start": 2.05
+     }
+    },
+    "distribution": {
+     "before_the_kill": {
+      "share_percent": [
+       12.11,
+       12.5,
+       12.11,
+       12.88,
+       12.5,
+       12.5,
+       12.89,
+       12.5
+      ],
+      "max_by_min": 1.064,
+      "open_connections": [
+       31,
+       32,
+       31,
+       33,
+       32,
+       32,
+       33,
+       32
+      ]
+     },
+     "fair_share_percent": 12.5,
+     "after_the_start_in_windows_of_5_s": [
+      {
+       "from_s_after_the_start": 2.3,
+       "to_s": 7.3,
+       "share_percent": [
+        19.92,
+        0.0,
+        19.52,
+        0.0,
+        20.31,
+        0.07,
+        20.28,
+        19.9
+       ],
+       "requests": [
+        4034,
+        0,
+        3954,
+        0,
+        4113,
+        14,
+        4107,
+        4030
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.0,
+        0.0,
+        0.07
+       ]
+      },
+      {
+       "from_s_after_the_start": 7.3,
+       "to_s": 12.3,
+       "share_percent": [
+        19.83,
+        0.11,
+        19.47,
+        0.11,
+        20.25,
+        0.13,
+        20.24,
+        19.87
+       ],
+       "requests": [
+        4047,
+        22,
+        3972,
+        22,
+        4132,
+        26,
+        4129,
+        4055
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.11,
+        0.11,
+        0.13
+       ]
+      },
+      {
+       "from_s_after_the_start": 12.3,
+       "to_s": 17.4,
+       "share_percent": [
+        19.86,
+        0.12,
+        19.46,
+        0.12,
+        20.2,
+        0.12,
+        20.26,
+        19.85
+       ],
+       "requests": [
+        4058,
+        25,
+        3977,
+        25,
+        4128,
+        25,
+        4139,
+        4055
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.12,
+        0.12,
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 17.4,
+       "to_s": 22.5,
+       "share_percent": [
+        19.85,
+        0.12,
+        19.46,
+        0.13,
+        20.25,
+        0.12,
+        20.22,
+        19.84
+       ],
+       "requests": [
+        4067,
+        25,
+        3987,
+        26,
+        4148,
+        25,
+        4142,
+        4064
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.12,
+        0.13,
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 22.5,
+       "to_s": 27.5,
+       "share_percent": [
+        19.85,
+        0.13,
+        19.45,
+        0.12,
+        20.25,
+        0.12,
+        20.22,
+        19.85
+       ],
+       "requests": [
+        4060,
+        26,
+        3979,
+        25,
+        4143,
+        25,
+        4137,
+        4060
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        52
+       ],
+       "share_of_the_killed_percent": [
+        0.13,
+        0.12,
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 27.5,
+       "to_s": 32.6,
+       "share_percent": [
+        19.84,
+        0.12,
+        19.49,
+        0.12,
+        20.21,
+        0.13,
+        20.23,
+        19.85
+       ],
+       "requests": [
+        4062,
+        25,
+        3990,
+        25,
+        4137,
+        26,
+        4142,
+        4064
+       ],
+       "open_connections": [
+        52,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.12,
+        0.12,
+        0.13
+       ]
+      },
+      {
+       "from_s_after_the_start": 32.6,
+       "to_s": 37.7,
+       "share_percent": [
+        19.85,
+        0.12,
+        19.45,
+        0.12,
+        20.25,
+        0.12,
+        20.23,
+        19.84
+       ],
+       "requests": [
+        4057,
+        25,
+        3975,
+        25,
+        4138,
+        25,
+        4135,
+        4055
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.12,
+        0.12,
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 37.7,
+       "to_s": 42.7,
+       "share_percent": [
+        19.85,
+        0.12,
+        19.45,
+        0.12,
+        20.23,
+        0.12,
+        20.22,
+        19.87
+       ],
+       "requests": [
+        4058,
+        25,
+        3976,
+        25,
+        4135,
+        25,
+        4133,
+        4062
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.12,
+        0.12,
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 42.7,
+       "to_s": 47.8,
+       "share_percent": [
+        19.83,
+        0.13,
+        19.47,
+        0.13,
+        20.23,
+        0.12,
+        20.27,
+        19.82
+       ],
+       "requests": [
+        4062,
+        26,
+        3987,
+        26,
+        4143,
+        25,
+        4152,
+        4058
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.13,
+        0.13,
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 47.8,
+       "to_s": 52.8,
+       "share_percent": [
+        19.87,
+        0.12,
+        19.45,
+        0.12,
+        20.26,
+        0.12,
+        20.21,
+        19.85
+       ],
+       "requests": [
+        4063,
+        25,
+        3978,
+        25,
+        4143,
+        25,
+        4134,
+        4060
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.12,
+        0.12,
+        0.12
+       ]
+      },
+      {
+       "from_s_after_the_start": 52.8,
+       "to_s": 57.9,
+       "share_percent": [
+        19.85,
+        0.12,
+        19.46,
+        0.12,
+        20.23,
+        0.13,
+        20.24,
+        19.86
+       ],
+       "requests": [
+        4055,
+        25,
+        3975,
+        25,
+        4132,
+        26,
+        4134,
+        4057
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        0,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.12,
+        0.12,
+        0.13
+       ]
+      },
+      {
+       "from_s_after_the_start": 57.9,
+       "to_s": 63.0,
+       "share_percent": [
+        19.83,
+        0.12,
+        19.46,
+        0.12,
+        20.22,
+        0.12,
+        20.26,
+        19.85
+       ],
+       "requests": [
+        4063,
+        25,
+        3988,
+        25,
+        4144,
+        25,
+        4152,
+        4068
+       ],
+       "open_connections": [
+        51,
+        0,
+        50,
+        1,
+        52,
+        0,
+        52,
+        51
+       ],
+       "share_of_the_killed_percent": [
+        0.12,
+        0.12,
+        0.12
+       ]
+      }
+     ]
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "4.20b",
+   "what": "three gateways at once: no request on a kept connection to a gateway that stayed up failed (failures only in the seconds after the kill)",
+   "verdict": "pass",
+   "data": {
+    "seconds_with_failures": [
+     15
+    ],
+    "kill_in_second": 15,
+    "start_in_second": 40
+   },
+   "evidence": null
+  },
+  {
+   "id": "4.90",
+   "what": "`schild cluster status` on gw-1 after both cases",
+   "verdict": "info",
+   "data": [
+    "Group g-43872f9a6652670b7d9fd1095de98f16",
+    "NODE  ROLE     ADDRESS         STATE      ASKED   WAS ASKED  BEHIND  ID",
+    "gw-1  gateway  10.39.0.2:8790  this node  -       -          -       n-e6a422598142766d21328bf9385f9670",
+    "gw-2  gateway  10.39.0.3:8790  ok         2s ago  3s ago     0       n-33934549b2f7de8e2119caa13dbfd613",
+    "gw-3  gateway  10.39.0.4:8790  ok         4s ago  1s ago     0       n-8285b53bbad2923468a7664529514c19",
+    "gw-4  gateway  10.39.0.5:8790  ok         2s ago  3s ago     0       n-88aee8f9d16387a00eebff2cb0c8d5f7",
+    "gw-5  gateway  10.39.0.6:8790  ok         3s ago  3s ago     0       n-d48e64d0fbd5394fc6e1f2f26d8acb80",
+    "gw-6  gateway  10.39.0.7:8790  ok         2s ago  3s ago     0       n-629344f5398429b9cd4e5ca6d727e066",
+    "gw-7  gateway  10.39.0.8:8790  ok         3s ago  3s ago     0       n-b092bdb1aa4b98c0f81f69779f8432d6",
+    "gw-8  gateway  10.39.0.9:8790  ok         3s ago  3s ago     0       n-7523659feb7edf709b49f293a14655fd",
+    "Blocks of the group that run: 0",
+    "Shared: 6 settings, 456 lists of who passes, 71 lists of who signs in",
+    "At its first sync this node took 5 values of the group in place of its own; the own ones are kept in cluster.db, table replaced.",
+    "Since the start: 1782 records taken, 0 refused, 0 put off (clock or unknown origin), 0 of a newer version unread"
+   ],
+   "evidence": null
+  }
+ ]
+}

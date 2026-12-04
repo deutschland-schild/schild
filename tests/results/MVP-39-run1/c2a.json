@@ -1,0 +1,3080 @@
+{
+ "scenario": "c2a",
+ "seed": 39,
+ "started_at": "2026-12-04T14:24:56Z",
+ "finished_at": "2026-12-04T14:26:22Z",
+ "checks": [
+  {
+   "id": "2a.00",
+   "what": "a session on every gateway",
+   "verdict": "pass",
+   "data": {
+    "login_status": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.01",
+   "what": "control: an address that nobody blocked is asked every 2 ms for 2 s on every gateway and never refused",
+   "verdict": "pass",
+   "data": {
+    "first_answers": {
+     "gw-6": 200,
+     "gw-1": 200,
+     "gw-3": 200,
+     "gw-5": 200,
+     "gw-2": 200,
+     "gw-8": 200,
+     "gw-7": 200,
+     "gw-4": 200
+    },
+    "refused_on": []
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.02",
+   "what": "56 blocks, each set on one of 8 gateways in turn: every call answers 200, every address was let in before",
+   "verdict": "pass",
+   "data": {
+    "block_status": [
+     200
+    ],
+    "lift_status": [
+     200
+    ],
+    "block_call_ms": {
+     "n": 56,
+     "min": 1.4,
+     "p50": 2.5,
+     "p95": 4.6,
+     "p99": 11.2,
+     "max": 13.9
+    },
+    "lift_call_ms": {
+     "n": 56,
+     "min": 2.1,
+     "p50": 4.3,
+     "p95": 13.5,
+     "p99": 18.7,
+     "max": 29.4
+    },
+    "lifts_that_needed_more_than_one_call": 0
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.10",
+   "what": "ms from the block call until each of the other 7 gateways refuses the address (392 times)",
+   "verdict": "number",
+   "data": {
+    "n": 392,
+    "min": 6.3,
+    "p50": 122.5,
+    "p95": 250.8,
+    "p99": 254.2,
+    "max": 256.5
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.11",
+   "what": "ms from the block call until the last of the other gateways refuses the address, per block",
+   "verdict": "number",
+   "data": {
+    "n": 56,
+    "min": 14.1,
+    "p50": 130.0,
+    "p95": 252.5,
+    "p99": 255.6,
+    "max": 256.5
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.12",
+   "what": "ms from the block call until the gateway it was set on refuses the address",
+   "verdict": "number",
+   "data": {
+    "n": 56,
+    "min": 1.5,
+    "p50": 3.8,
+    "p95": 5.4,
+    "p99": 5.5,
+    "max": 5.9
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.13",
+   "what": "every block was refused by every gateway within 1 s (MVP-27 must: a block holds on every node within 1 s at p95)",
+   "verdict": "pass",
+   "data": {
+    "not_refused_within_10_s": 0,
+    "over_1_s": 0,
+    "of": 392
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.20",
+   "what": "ms from the lift call (made on another gateway than the block) until each of the other 7 gateways lets the address in (392 times)",
+   "verdict": "number",
+   "data": {
+    "n": 392,
+    "min": 10.3,
+    "p50": 320.2,
+    "p95": 502.9,
+    "p99": 516.4,
+    "max": 523.1
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.21",
+   "what": "ms from the lift call until the last of the other gateways lets the address in, per lift",
+   "verdict": "number",
+   "data": {
+    "n": 56,
+    "min": 17.3,
+    "p50": 331.6,
+    "p95": 503.5,
+    "p99": 517.5,
+    "max": 523.1
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.22",
+   "what": "ms from the lift call until the gateway it was made on lets the address in",
+   "verdict": "number",
+   "data": {
+    "n": 56,
+    "min": 6.3,
+    "p50": 11.8,
+    "p95": 30.3,
+    "p99": 40.4,
+    "max": 60.1
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.23",
+   "what": "every lift was followed by every gateway within 1 s",
+   "verdict": "pass",
+   "data": {
+    "not_let_in_within_10_s": 0,
+    "over_1_s": 0,
+    "of": 392
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.30",
+   "what": "ms until refused, per receiving gateway",
+   "verdict": "number",
+   "data": {
+    "gw-1": {
+     "n": 49,
+     "min": 10.0,
+     "p50": 119.9,
+     "p95": 239.3,
+     "p99": 253.2,
+     "max": 253.2
+    },
+    "gw-2": {
+     "n": 49,
+     "min": 16.4,
+     "p50": 120.2,
+     "p95": 250.0,
+     "p99": 252.5,
+     "max": 252.5
+    },
+    "gw-3": {
+     "n": 49,
+     "min": 6.3,
+     "p50": 102.6,
+     "p95": 249.1,
+     "p99": 252.2,
+     "max": 252.2
+    },
+    "gw-4": {
+     "n": 49,
+     "min": 8.1,
+     "p50": 112.1,
+     "p95": 250.8,
+     "p99": 255.6,
+     "max": 255.6
+    },
+    "gw-5": {
+     "n": 49,
+     "min": 6.9,
+     "p50": 130.0,
+     "p95": 251.1,
+     "p99": 256.5,
+     "max": 256.5
+    },
+    "gw-6": {
+     "n": 49,
+     "min": 14.1,
+     "p50": 135.0,
+     "p95": 251.7,
+     "p99": 254.2,
+     "max": 254.2
+    },
+    "gw-7": {
+     "n": 49,
+     "min": 8.3,
+     "p50": 125.1,
+     "p95": 252.0,
+     "p99": 254.1,
+     "max": 254.1
+    },
+    "gw-8": {
+     "n": 49,
+     "min": 10.6,
+     "p50": 123.9,
+     "p95": 251.2,
+     "p99": 255.3,
+     "max": 255.3
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.40",
+   "what": "3 s after the last lift no gateway lists a block",
+   "verdict": "pass",
+   "data": {
+    "blocks_listed_per_gateway": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "2a.rows",
+   "what": "every block and lift of the scenario",
+   "verdict": "info",
+   "data": [
+    {
+     "address": "198.18.1.0",
+     "set_on": "gw-1",
+     "lifted_on": "gw-3",
+     "block_status": 200,
+     "block_call_ms": 2.9,
+     "before": {
+      "gw-5": 200,
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-8": 200,
+      "gw-7": 200,
+      "gw-2": 200,
+      "gw-6": 200
+     },
+     "block_ms": {
+      "gw-1": 2.1,
+      "gw-2": 132.6,
+      "gw-3": 128.1,
+      "gw-4": 137.3,
+      "gw-5": 130.0,
+      "gw-6": 131.5,
+      "gw-7": 132.4,
+      "gw-8": 131.6
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 9.1,
+     "refused_before_lift": {
+      "gw-4": 403,
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-6": 403,
+      "gw-3": 403,
+      "gw-7": 403,
+      "gw-8": 403,
+      "gw-5": 403
+     },
+     "lift_ms": {
+      "gw-1": 418.6,
+      "gw-2": 425.8,
+      "gw-3": 9.6,
+      "gw-4": 414.6,
+      "gw-5": 415.8,
+      "gw-6": 420.3,
+      "gw-7": 413.3,
+      "gw-8": 419.6
+     }
+    },
+    {
+     "address": "198.18.1.1",
+     "set_on": "gw-2",
+     "lifted_on": "gw-5",
+     "block_status": 200,
+     "block_call_ms": 2.1,
+     "before": {
+      "gw-1": 200,
+      "gw-6": 200,
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-2": 200,
+      "gw-8": 200,
+      "gw-4": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 10.0,
+      "gw-2": 2.9,
+      "gw-3": 6.3,
+      "gw-4": 8.1,
+      "gw-5": 6.9,
+      "gw-6": 14.1,
+      "gw-7": 8.3,
+      "gw-8": 10.6
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 11.0,
+     "refused_before_lift": {
+      "gw-6": 403,
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-3": 403,
+      "gw-7": 403,
+      "gw-5": 403,
+      "gw-8": 403,
+      "gw-4": 403
+     },
+     "lift_ms": {
+      "gw-1": 234.9,
+      "gw-2": 229.9,
+      "gw-3": 229.7,
+      "gw-4": 227.9,
+      "gw-5": 23.5,
+      "gw-6": 230.7,
+      "gw-7": 227.2,
+      "gw-8": 233.9
+     }
+    },
+    {
+     "address": "198.18.1.2",
+     "set_on": "gw-3",
+     "lifted_on": "gw-7",
+     "block_status": 200,
+     "block_call_ms": 1.9,
+     "before": {
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 250.9,
+      "gw-2": 248.4,
+      "gw-3": 4.6,
+      "gw-4": 249.6,
+      "gw-5": 248.9,
+      "gw-6": 250.5,
+      "gw-7": 247.5,
+      "gw-8": 250.4
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 5.3,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-4": 403,
+      "gw-7": 403,
+      "gw-5": 403,
+      "gw-2": 403,
+      "gw-6": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 38.0,
+      "gw-2": 31.5,
+      "gw-3": 34.3,
+      "gw-4": 34.2,
+      "gw-5": 35.2,
+      "gw-6": 31.6,
+      "gw-7": 10.0,
+      "gw-8": 34.0
+     }
+    },
+    {
+     "address": "198.18.1.3",
+     "set_on": "gw-4",
+     "lifted_on": "gw-5",
+     "block_status": 200,
+     "block_call_ms": 2.1,
+     "before": {
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-6": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-5": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 173.0,
+      "gw-2": 174.8,
+      "gw-3": 172.2,
+      "gw-4": 2.8,
+      "gw-5": 174.0,
+      "gw-6": 170.5,
+      "gw-7": 169.7,
+      "gw-8": 170.0
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 3.1,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-5": 403,
+      "gw-8": 403,
+      "gw-4": 403,
+      "gw-2": 403,
+      "gw-7": 403,
+      "gw-6": 403,
+      "gw-3": 403
+     },
+     "lift_ms": {
+      "gw-1": 250.2,
+      "gw-2": 244.7,
+      "gw-3": 241.8,
+      "gw-4": 238.4,
+      "gw-5": 10.9,
+      "gw-6": 245.1,
+      "gw-7": 241.2,
+      "gw-8": 246.6
+     }
+    },
+    {
+     "address": "198.18.1.4",
+     "set_on": "gw-5",
+     "lifted_on": "gw-7",
+     "block_status": 200,
+     "block_call_ms": 2.5,
+     "before": {
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-7": 200,
+      "gw-4": 200,
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-5": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 110.6,
+      "gw-2": 111.7,
+      "gw-3": 111.1,
+      "gw-4": 112.1,
+      "gw-5": 4.9,
+      "gw-6": 112.0,
+      "gw-7": 111.1,
+      "gw-8": 111.5
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.3,
+     "refused_before_lift": {
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-1": 403,
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-6": 403,
+      "gw-8": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 294.2,
+      "gw-2": 298.8,
+      "gw-3": 297.8,
+      "gw-4": 295.9,
+      "gw-5": 295.4,
+      "gw-6": 290.5,
+      "gw-7": 7.4,
+      "gw-8": 296.2
+     }
+    },
+    {
+     "address": "198.18.1.5",
+     "set_on": "gw-6",
+     "lifted_on": "gw-8",
+     "block_status": 200,
+     "block_call_ms": 2.6,
+     "before": {
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 100.2,
+      "gw-2": 98.5,
+      "gw-3": 99.0,
+      "gw-4": 103.4,
+      "gw-5": 106.4,
+      "gw-6": 3.4,
+      "gw-7": 102.4,
+      "gw-8": 104.6
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.9,
+     "refused_before_lift": {
+      "gw-3": 403,
+      "gw-1": 403,
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-2": 403,
+      "gw-6": 403,
+      "gw-7": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 485.4,
+      "gw-2": 484.6,
+      "gw-3": 485.2,
+      "gw-4": 473.8,
+      "gw-5": 479.0,
+      "gw-6": 482.8,
+      "gw-7": 481.8,
+      "gw-8": 12.1
+     }
+    },
+    {
+     "address": "198.18.1.6",
+     "set_on": "gw-7",
+     "lifted_on": "gw-3",
+     "block_status": 200,
+     "block_call_ms": 2.5,
+     "before": {
+      "gw-4": 200,
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-7": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 223.9,
+      "gw-2": 225.0,
+      "gw-3": 223.6,
+      "gw-4": 222.6,
+      "gw-5": 223.3,
+      "gw-6": 221.3,
+      "gw-7": 4.1,
+      "gw-8": 224.6
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.7,
+     "refused_before_lift": {
+      "gw-2": 403,
+      "gw-1": 403,
+      "gw-8": 403,
+      "gw-4": 403,
+      "gw-3": 403,
+      "gw-7": 403,
+      "gw-6": 403,
+      "gw-5": 403
+     },
+     "lift_ms": {
+      "gw-1": 422.2,
+      "gw-2": 423.2,
+      "gw-3": 6.4,
+      "gw-4": 422.4,
+      "gw-5": 421.9,
+      "gw-6": 418.4,
+      "gw-7": 421.1,
+      "gw-8": 424.9
+     }
+    },
+    {
+     "address": "198.18.1.7",
+     "set_on": "gw-8",
+     "lifted_on": "gw-6",
+     "block_status": 200,
+     "block_call_ms": 2.7,
+     "before": {
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 70.2,
+      "gw-2": 70.9,
+      "gw-3": 71.5,
+      "gw-4": 72.0,
+      "gw-5": 71.7,
+      "gw-6": 104.9,
+      "gw-7": 71.2,
+      "gw-8": 4.7
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 5.2,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-5": 403,
+      "gw-6": 403,
+      "gw-4": 403,
+      "gw-7": 403,
+      "gw-8": 403,
+      "gw-2": 403
+     },
+     "lift_ms": {
+      "gw-1": 405.9,
+      "gw-2": 408.9,
+      "gw-3": 408.6,
+      "gw-4": 409.3,
+      "gw-5": 405.6,
+      "gw-6": 10.2,
+      "gw-7": 409.4,
+      "gw-8": 406.6
+     }
+    },
+    {
+     "address": "198.18.1.8",
+     "set_on": "gw-1",
+     "lifted_on": "gw-6",
+     "block_status": 200,
+     "block_call_ms": 2.3,
+     "before": {
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 3.4,
+      "gw-2": 250.0,
+      "gw-3": 249.1,
+      "gw-4": 250.8,
+      "gw-5": 251.1,
+      "gw-6": 254.2,
+      "gw-7": 252.0,
+      "gw-8": 251.2
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 3.5,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-5": 403,
+      "gw-6": 403,
+      "gw-4": 403,
+      "gw-7": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 19.2,
+      "gw-2": 18.7,
+      "gw-3": 21.8,
+      "gw-4": 21.2,
+      "gw-5": 19.7,
+      "gw-6": 12.2,
+      "gw-7": 18.0,
+      "gw-8": 16.3
+     }
+    },
+    {
+     "address": "198.18.1.9",
+     "set_on": "gw-2",
+     "lifted_on": "gw-3",
+     "block_status": 200,
+     "block_call_ms": 2.4,
+     "before": {
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-8": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-5": 200
+     },
+     "block_ms": {
+      "gw-1": 169.7,
+      "gw-2": 5.4,
+      "gw-3": 168.6,
+      "gw-4": 168.9,
+      "gw-5": 167.0,
+      "gw-6": 171.4,
+      "gw-7": 169.0,
+      "gw-8": 169.9
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.1,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-5": 403,
+      "gw-3": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-7": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 493.3,
+      "gw-2": 496.9,
+      "gw-3": 8.9,
+      "gw-4": 491.8,
+      "gw-5": 488.8,
+      "gw-6": 493.1,
+      "gw-7": 487.9,
+      "gw-8": 490.0
+     }
+    },
+    {
+     "address": "198.18.1.10",
+     "set_on": "gw-3",
+     "lifted_on": "gw-1",
+     "block_status": 200,
+     "block_call_ms": 1.7,
+     "before": {
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-2": 200,
+      "gw-5": 200
+     },
+     "block_ms": {
+      "gw-1": 239.3,
+      "gw-2": 238.8,
+      "gw-3": 2.2,
+      "gw-4": 240.0,
+      "gw-5": 242.7,
+      "gw-6": 238.6,
+      "gw-7": 243.1,
+      "gw-8": 239.5
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.7,
+     "refused_before_lift": {
+      "gw-3": 403,
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-7": 403,
+      "gw-6": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 12.3,
+      "gw-2": 504.9,
+      "gw-3": 509.0,
+      "gw-4": 505.1,
+      "gw-5": 500.9,
+      "gw-6": 503.4,
+      "gw-7": 506.1,
+      "gw-8": 500.2
+     }
+    },
+    {
+     "address": "198.18.1.11",
+     "set_on": "gw-4",
+     "lifted_on": "gw-3",
+     "block_status": 200,
+     "block_call_ms": 2.6,
+     "before": {
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 191.6,
+      "gw-2": 190.7,
+      "gw-3": 189.1,
+      "gw-4": 5.9,
+      "gw-5": 193.9,
+      "gw-6": 192.8,
+      "gw-7": 192.6,
+      "gw-8": 192.3
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.4,
+     "refused_before_lift": {
+      "gw-5": 403,
+      "gw-3": 403,
+      "gw-1": 403,
+      "gw-8": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-2": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 17.3,
+      "gw-2": 11.3,
+      "gw-3": 12.1,
+      "gw-4": 15.2,
+      "gw-5": 16.7,
+      "gw-6": 10.3,
+      "gw-7": 11.6,
+      "gw-8": 13.9
+     }
+    },
+    {
+     "address": "198.18.1.12",
+     "set_on": "gw-5",
+     "lifted_on": "gw-8",
+     "block_status": 200,
+     "block_call_ms": 2.7,
+     "before": {
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-5": 200,
+      "gw-2": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 100.3,
+      "gw-2": 102.5,
+      "gw-3": 102.6,
+      "gw-4": 98.7,
+      "gw-5": 2.2,
+      "gw-6": 101.9,
+      "gw-7": 96.8,
+      "gw-8": 102.1
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 8.8,
+     "refused_before_lift": {
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-6": 403,
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-1": 403,
+      "gw-7": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 324.3,
+      "gw-2": 328.6,
+      "gw-3": 328.4,
+      "gw-4": 325.8,
+      "gw-5": 320.2,
+      "gw-6": 332.1,
+      "gw-7": 323.9,
+      "gw-8": 15.8
+     }
+    },
+    {
+     "address": "198.18.1.13",
+     "set_on": "gw-6",
+     "lifted_on": "gw-4",
+     "block_status": 200,
+     "block_call_ms": 2.3,
+     "before": {
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-1": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 66.7,
+      "gw-2": 64.0,
+      "gw-3": 63.4,
+      "gw-4": 67.0,
+      "gw-5": 73.2,
+      "gw-6": 1.7,
+      "gw-7": 64.3,
+      "gw-8": 70.3
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 6.8,
+     "refused_before_lift": {
+      "gw-2": 403,
+      "gw-4": 403,
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-6": 403,
+      "gw-5": 403,
+      "gw-8": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 331.1,
+      "gw-2": 331.6,
+      "gw-3": 327.7,
+      "gw-4": 13.9,
+      "gw-5": 326.5,
+      "gw-6": 329.4,
+      "gw-7": 329.5,
+      "gw-8": 327.5
+     }
+    },
+    {
+     "address": "198.18.1.14",
+     "set_on": "gw-7",
+     "lifted_on": "gw-2",
+     "block_status": 200,
+     "block_call_ms": 1.7,
+     "before": {
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-5": 200,
+      "gw-4": 200
+     },
+     "block_ms": {
+      "gw-1": 124.0,
+      "gw-2": 129.7,
+      "gw-3": 124.3,
+      "gw-4": 123.4,
+      "gw-5": 125.2,
+      "gw-6": 124.7,
+      "gw-7": 1.9,
+      "gw-8": 127.5
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.8,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-4": 403,
+      "gw-7": 403,
+      "gw-2": 403,
+      "gw-8": 403,
+      "gw-6": 403,
+      "gw-5": 403,
+      "gw-3": 403
+     },
+     "lift_ms": {
+      "gw-1": 390.0,
+      "gw-2": 10.8,
+      "gw-3": 379.3,
+      "gw-4": 388.9,
+      "gw-5": 388.5,
+      "gw-6": 387.4,
+      "gw-7": 389.8,
+      "gw-8": 391.0
+     }
+    },
+    {
+     "address": "198.18.1.15",
+     "set_on": "gw-8",
+     "lifted_on": "gw-6",
+     "block_status": 200,
+     "block_call_ms": 2.5,
+     "before": {
+      "gw-5": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-1": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 103.8,
+      "gw-2": 104.4,
+      "gw-3": 101.7,
+      "gw-4": 103.3,
+      "gw-5": 102.9,
+      "gw-6": 139.0,
+      "gw-7": 101.6,
+      "gw-8": 5.3
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 6.7,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-4": 403,
+      "gw-8": 403,
+      "gw-7": 403,
+      "gw-2": 403,
+      "gw-5": 403,
+      "gw-6": 403
+     },
+     "lift_ms": {
+      "gw-1": 407.7,
+      "gw-2": 403.4,
+      "gw-3": 400.4,
+      "gw-4": 404.8,
+      "gw-5": 397.5,
+      "gw-6": 12.2,
+      "gw-7": 403.1,
+      "gw-8": 402.3
+     }
+    },
+    {
+     "address": "198.18.1.16",
+     "set_on": "gw-1",
+     "lifted_on": "gw-3",
+     "block_status": 200,
+     "block_call_ms": 2.4,
+     "before": {
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-8": 200,
+      "gw-2": 200,
+      "gw-6": 200,
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 4.8,
+      "gw-2": 251.8,
+      "gw-3": 251.9,
+      "gw-4": 255.6,
+      "gw-5": 255.4,
+      "gw-6": 251.7,
+      "gw-7": 254.0,
+      "gw-8": 253.8
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 3.6,
+     "refused_before_lift": {
+      "gw-6": 403,
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-8": 403,
+      "gw-4": 403,
+      "gw-3": 403,
+      "gw-5": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 436.8,
+      "gw-2": 438.3,
+      "gw-3": 12.6,
+      "gw-4": 435.5,
+      "gw-5": 434.2,
+      "gw-6": 438.6,
+      "gw-7": 434.7,
+      "gw-8": 438.0
+     }
+    },
+    {
+     "address": "198.18.1.17",
+     "set_on": "gw-2",
+     "lifted_on": "gw-1",
+     "block_status": 200,
+     "block_call_ms": 11.2,
+     "before": {
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-8": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 253.2,
+      "gw-2": 4.2,
+      "gw-3": 252.2,
+      "gw-4": 253.7,
+      "gw-5": 256.5,
+      "gw-6": 253.6,
+      "gw-7": 254.1,
+      "gw-8": 255.3
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.4,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-5": 403,
+      "gw-6": 403,
+      "gw-7": 403,
+      "gw-3": 403,
+      "gw-8": 403,
+      "gw-4": 403
+     },
+     "lift_ms": {
+      "gw-1": 10.5,
+      "gw-2": 37.6,
+      "gw-3": 32.6,
+      "gw-4": 32.9,
+      "gw-5": 34.7,
+      "gw-6": 31.7,
+      "gw-7": 32.4,
+      "gw-8": 28.1
+     }
+    },
+    {
+     "address": "198.18.1.18",
+     "set_on": "gw-3",
+     "lifted_on": "gw-4",
+     "block_status": 200,
+     "block_call_ms": 2.5,
+     "before": {
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-4": 200
+     },
+     "block_ms": {
+      "gw-1": 203.2,
+      "gw-2": 203.8,
+      "gw-3": 1.5,
+      "gw-4": 202.0,
+      "gw-5": 202.9,
+      "gw-6": 202.1,
+      "gw-7": 200.7,
+      "gw-8": 204.2
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 16.1,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-8": 403,
+      "gw-5": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 437.4,
+      "gw-2": 431.7,
+      "gw-3": 434.6,
+      "gw-4": 31.9,
+      "gw-5": 436.8,
+      "gw-6": 432.8,
+      "gw-7": 435.7,
+      "gw-8": 433.4
+     }
+    },
+    {
+     "address": "198.18.1.19",
+     "set_on": "gw-4",
+     "lifted_on": "gw-7",
+     "block_status": 200,
+     "block_call_ms": 4.8,
+     "before": {
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-6": 200,
+      "gw-1": 200,
+      "gw-7": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 20.5,
+      "gw-2": 21.3,
+      "gw-3": 20.8,
+      "gw-4": 3.8,
+      "gw-5": 22.4,
+      "gw-6": 28.1,
+      "gw-7": 20.2,
+      "gw-8": 19.5
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.1,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-8": 403,
+      "gw-3": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-5": 403,
+      "gw-7": 403,
+      "gw-2": 403
+     },
+     "lift_ms": {
+      "gw-1": 69.9,
+      "gw-2": 68.7,
+      "gw-3": 66.9,
+      "gw-4": 70.6,
+      "gw-5": 67.4,
+      "gw-6": 66.7,
+      "gw-7": 11.0,
+      "gw-8": 70.1
+     }
+    },
+    {
+     "address": "198.18.1.20",
+     "set_on": "gw-5",
+     "lifted_on": "gw-3",
+     "block_status": 200,
+     "block_call_ms": 4.6,
+     "before": {
+      "gw-3": 200,
+      "gw-8": 200,
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-5": 200
+     },
+     "block_ms": {
+      "gw-1": 41.8,
+      "gw-2": 44.4,
+      "gw-3": 42.6,
+      "gw-4": 41.5,
+      "gw-5": 4.9,
+      "gw-6": 42.1,
+      "gw-7": 43.5,
+      "gw-8": 42.7
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 3.4,
+     "refused_before_lift": {
+      "gw-5": 403,
+      "gw-3": 403,
+      "gw-7": 403,
+      "gw-8": 403,
+      "gw-2": 403,
+      "gw-1": 403,
+      "gw-6": 403,
+      "gw-4": 403
+     },
+     "lift_ms": {
+      "gw-1": 225.0,
+      "gw-2": 226.5,
+      "gw-3": 13.5,
+      "gw-4": 225.6,
+      "gw-5": 224.5,
+      "gw-6": 225.3,
+      "gw-7": 228.3,
+      "gw-8": 225.9
+     }
+    },
+    {
+     "address": "198.18.1.21",
+     "set_on": "gw-6",
+     "lifted_on": "gw-5",
+     "block_status": 200,
+     "block_call_ms": 2.8,
+     "before": {
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-7": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-3": 200,
+      "gw-8": 200,
+      "gw-5": 200
+     },
+     "block_ms": {
+      "gw-1": 172.2,
+      "gw-2": 172.7,
+      "gw-3": 173.1,
+      "gw-4": 169.0,
+      "gw-5": 174.7,
+      "gw-6": 3.8,
+      "gw-7": 206.1,
+      "gw-8": 171.2
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 6.6,
+     "refused_before_lift": {
+      "gw-2": 403,
+      "gw-1": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-3": 403,
+      "gw-7": 403,
+      "gw-8": 403,
+      "gw-5": 403
+     },
+     "lift_ms": {
+      "gw-1": 62.0,
+      "gw-2": 63.3,
+      "gw-3": 58.5,
+      "gw-4": 63.6,
+      "gw-5": 12.0,
+      "gw-6": 62.4,
+      "gw-7": 56.0,
+      "gw-8": 60.0
+     }
+    },
+    {
+     "address": "198.18.1.22",
+     "set_on": "gw-7",
+     "lifted_on": "gw-8",
+     "block_status": 200,
+     "block_call_ms": 2.0,
+     "before": {
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 111.0,
+      "gw-2": 111.1,
+      "gw-3": 112.3,
+      "gw-4": 110.6,
+      "gw-5": 109.9,
+      "gw-6": 111.5,
+      "gw-7": 4.9,
+      "gw-8": 110.9
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 5.9,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-4": 403,
+      "gw-2": 403,
+      "gw-3": 403,
+      "gw-5": 403,
+      "gw-6": 403,
+      "gw-8": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 521.2,
+      "gw-2": 515.4,
+      "gw-3": 523.1,
+      "gw-4": 513.4,
+      "gw-5": 511.5,
+      "gw-6": 516.4,
+      "gw-7": 508.6,
+      "gw-8": 14.6
+     }
+    },
+    {
+     "address": "198.18.1.23",
+     "set_on": "gw-8",
+     "lifted_on": "gw-3",
+     "block_status": 200,
+     "block_call_ms": 2.2,
+     "before": {
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 223.5,
+      "gw-2": 242.6,
+      "gw-3": 223.6,
+      "gw-4": 224.6,
+      "gw-5": 226.3,
+      "gw-6": 223.1,
+      "gw-7": 225.9,
+      "gw-8": 5.4
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.8,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-4": 403,
+      "gw-8": 403,
+      "gw-5": 403,
+      "gw-2": 403,
+      "gw-7": 403,
+      "gw-6": 403
+     },
+     "lift_ms": {
+      "gw-1": 343.6,
+      "gw-2": 343.4,
+      "gw-3": 11.8,
+      "gw-4": 348.0,
+      "gw-5": 347.2,
+      "gw-6": 338.9,
+      "gw-7": 343.8,
+      "gw-8": 346.1
+     }
+    },
+    {
+     "address": "198.18.1.24",
+     "set_on": "gw-1",
+     "lifted_on": "gw-2",
+     "block_status": 200,
+     "block_call_ms": 1.7,
+     "before": {
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 1.8,
+      "gw-2": 79.9,
+      "gw-3": 78.6,
+      "gw-4": 83.7,
+      "gw-5": 79.4,
+      "gw-6": 82.8,
+      "gw-7": 81.3,
+      "gw-8": 82.6
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 3.2,
+     "refused_before_lift": {
+      "gw-3": 403,
+      "gw-1": 403,
+      "gw-7": 403,
+      "gw-5": 403,
+      "gw-2": 403,
+      "gw-6": 403,
+      "gw-8": 403,
+      "gw-4": 403
+     },
+     "lift_ms": {
+      "gw-1": 410.5,
+      "gw-2": 10.8,
+      "gw-3": 409.6,
+      "gw-4": 409.2,
+      "gw-5": 408.8,
+      "gw-6": 410.3,
+      "gw-7": 410.0,
+      "gw-8": 409.5
+     }
+    },
+    {
+     "address": "198.18.1.25",
+     "set_on": "gw-2",
+     "lifted_on": "gw-3",
+     "block_status": 200,
+     "block_call_ms": 2.3,
+     "before": {
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-7": 200,
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 32.5,
+      "gw-2": 3.6,
+      "gw-3": 30.0,
+      "gw-4": 31.2,
+      "gw-5": 31.4,
+      "gw-6": 35.1,
+      "gw-7": 32.4,
+      "gw-8": 34.9
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.7,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-4": 403,
+      "gw-2": 403,
+      "gw-7": 403,
+      "gw-6": 403,
+      "gw-5": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 495.1,
+      "gw-2": 488.3,
+      "gw-3": 12.0,
+      "gw-4": 489.7,
+      "gw-5": 493.8,
+      "gw-6": 497.6,
+      "gw-7": 489.4,
+      "gw-8": 494.6
+     }
+    },
+    {
+     "address": "198.18.1.26",
+     "set_on": "gw-3",
+     "lifted_on": "gw-7",
+     "block_status": 200,
+     "block_call_ms": 1.5,
+     "before": {
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-1": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-2": 200,
+      "gw-8": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 237.1,
+      "gw-2": 240.7,
+      "gw-3": 2.1,
+      "gw-4": 239.3,
+      "gw-5": 238.8,
+      "gw-6": 240.1,
+      "gw-7": 241.4,
+      "gw-8": 239.5
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.8,
+     "refused_before_lift": {
+      "gw-3": 403,
+      "gw-1": 403,
+      "gw-5": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-8": 403,
+      "gw-7": 403,
+      "gw-2": 403
+     },
+     "lift_ms": {
+      "gw-1": 46.1,
+      "gw-2": 41.9,
+      "gw-3": 46.4,
+      "gw-4": 39.3,
+      "gw-5": 42.1,
+      "gw-6": 44.6,
+      "gw-7": 9.7,
+      "gw-8": 44.8
+     }
+    },
+    {
+     "address": "198.18.1.27",
+     "set_on": "gw-4",
+     "lifted_on": "gw-7",
+     "block_status": 200,
+     "block_call_ms": 2.5,
+     "before": {
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-7": 200,
+      "gw-6": 200,
+      "gw-8": 200,
+      "gw-4": 200,
+      "gw-5": 200
+     },
+     "block_ms": {
+      "gw-1": 162.4,
+      "gw-2": 163.9,
+      "gw-3": 160.0,
+      "gw-4": 4.3,
+      "gw-5": 163.0,
+      "gw-6": 165.0,
+      "gw-7": 163.1,
+      "gw-8": 163.4
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 5.0,
+     "refused_before_lift": {
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-1": 403,
+      "gw-7": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-8": 403,
+      "gw-5": 403
+     },
+     "lift_ms": {
+      "gw-1": 72.4,
+      "gw-2": 75.3,
+      "gw-3": 77.2,
+      "gw-4": 76.7,
+      "gw-5": 70.3,
+      "gw-6": 69.3,
+      "gw-7": 14.3,
+      "gw-8": 69.6
+     }
+    },
+    {
+     "address": "198.18.1.28",
+     "set_on": "gw-5",
+     "lifted_on": "gw-1",
+     "block_status": 200,
+     "block_call_ms": 3.4,
+     "before": {
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-8": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-7": 200,
+      "gw-6": 200,
+      "gw-5": 200
+     },
+     "block_ms": {
+      "gw-1": 40.9,
+      "gw-2": 41.6,
+      "gw-3": 38.7,
+      "gw-4": 40.1,
+      "gw-5": 4.3,
+      "gw-6": 38.4,
+      "gw-7": 42.1,
+      "gw-8": 39.1
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.3,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-3": 403,
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-6": 403,
+      "gw-7": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 11.5,
+      "gw-2": 269.0,
+      "gw-3": 271.9,
+      "gw-4": 275.7,
+      "gw-5": 267.8,
+      "gw-6": 268.6,
+      "gw-7": 267.0,
+      "gw-8": 267.5
+     }
+    },
+    {
+     "address": "198.18.1.29",
+     "set_on": "gw-6",
+     "lifted_on": "gw-5",
+     "block_status": 200,
+     "block_call_ms": 2.5,
+     "before": {
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-5": 200,
+      "gw-8": 200,
+      "gw-6": 200
+     },
+     "block_ms": {
+      "gw-1": 122.5,
+      "gw-2": 122.1,
+      "gw-3": 124.0,
+      "gw-4": 126.6,
+      "gw-5": 124.1,
+      "gw-6": 5.2,
+      "gw-7": 125.1,
+      "gw-8": 123.9
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.5,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-4": 403,
+      "gw-7": 403,
+      "gw-2": 403,
+      "gw-6": 403,
+      "gw-3": 403,
+      "gw-8": 403,
+      "gw-5": 403
+     },
+     "lift_ms": {
+      "gw-1": 132.8,
+      "gw-2": 132.4,
+      "gw-3": 125.6,
+      "gw-4": 131.3,
+      "gw-5": 11.3,
+      "gw-6": 131.6,
+      "gw-7": 134.8,
+      "gw-8": 132.0
+     }
+    },
+    {
+     "address": "198.18.1.30",
+     "set_on": "gw-7",
+     "lifted_on": "gw-6",
+     "block_status": 200,
+     "block_call_ms": 2.5,
+     "before": {
+      "gw-1": 200,
+      "gw-8": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-5": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 74.6,
+      "gw-2": 77.5,
+      "gw-3": 75.6,
+      "gw-4": 74.1,
+      "gw-5": 74.4,
+      "gw-6": 74.0,
+      "gw-7": 5.0,
+      "gw-8": 74.5
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 13.5,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-6": 403,
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-7": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 502.9,
+      "gw-2": 498.6,
+      "gw-3": 503.5,
+      "gw-4": 497.4,
+      "gw-5": 502.2,
+      "gw-6": 30.3,
+      "gw-7": 498.0,
+      "gw-8": 498.2
+     }
+    },
+    {
+     "address": "198.18.1.31",
+     "set_on": "gw-8",
+     "lifted_on": "gw-1",
+     "block_status": 200,
+     "block_call_ms": 2.0,
+     "before": {
+      "gw-3": 200,
+      "gw-7": 200,
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-8": 200,
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-6": 200
+     },
+     "block_ms": {
+      "gw-1": 239.1,
+      "gw-2": 252.5,
+      "gw-3": 238.7,
+      "gw-4": 242.1,
+      "gw-5": 241.0,
+      "gw-6": 247.3,
+      "gw-7": 240.6,
+      "gw-8": 5.1
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.7,
+     "refused_before_lift": {
+      "gw-2": 403,
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-7": 403,
+      "gw-5": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 12.5,
+      "gw-2": 392.1,
+      "gw-3": 395.8,
+      "gw-4": 386.8,
+      "gw-5": 390.9,
+      "gw-6": 392.9,
+      "gw-7": 386.0,
+      "gw-8": 390.6
+     }
+    },
+    {
+     "address": "198.18.1.32",
+     "set_on": "gw-1",
+     "lifted_on": "gw-8",
+     "block_status": 200,
+     "block_call_ms": 1.9,
+     "before": {
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-6": 200
+     },
+     "block_ms": {
+      "gw-1": 3.7,
+      "gw-2": 37.2,
+      "gw-3": 35.4,
+      "gw-4": 40.2,
+      "gw-5": 37.5,
+      "gw-6": 36.9,
+      "gw-7": 36.7,
+      "gw-8": 40.1
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.9,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-2": 403,
+      "gw-7": 403,
+      "gw-8": 403,
+      "gw-6": 403
+     },
+     "lift_ms": {
+      "gw-1": 41.1,
+      "gw-2": 37.5,
+      "gw-3": 42.3,
+      "gw-4": 34.9,
+      "gw-5": 43.9,
+      "gw-6": 30.9,
+      "gw-7": 63.0,
+      "gw-8": 10.6
+     }
+    },
+    {
+     "address": "198.18.1.33",
+     "set_on": "gw-2",
+     "lifted_on": "gw-6",
+     "block_status": 200,
+     "block_call_ms": 2.7,
+     "before": {
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 134.8,
+      "gw-2": 2.4,
+      "gw-3": 135.6,
+      "gw-4": 139.1,
+      "gw-5": 137.3,
+      "gw-6": 135.0,
+      "gw-7": 134.5,
+      "gw-8": 134.2
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.4,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-4": 403,
+      "gw-3": 403,
+      "gw-7": 403,
+      "gw-6": 403,
+      "gw-2": 403,
+      "gw-5": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 87.2,
+      "gw-2": 81.9,
+      "gw-3": 85.2,
+      "gw-4": 77.5,
+      "gw-5": 82.6,
+      "gw-6": 10.7,
+      "gw-7": 88.9,
+      "gw-8": 86.9
+     }
+    },
+    {
+     "address": "198.18.1.34",
+     "set_on": "gw-3",
+     "lifted_on": "gw-8",
+     "block_status": 200,
+     "block_call_ms": 2.1,
+     "before": {
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-7": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 158.7,
+      "gw-2": 151.1,
+      "gw-3": 1.6,
+      "gw-4": 141.0,
+      "gw-5": 140.4,
+      "gw-6": 143.2,
+      "gw-7": 142.9,
+      "gw-8": 144.9
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 3.8,
+     "refused_before_lift": {
+      "gw-2": 403,
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-8": 403,
+      "gw-7": 403,
+      "gw-5": 403,
+      "gw-6": 403,
+      "gw-4": 403
+     },
+     "lift_ms": {
+      "gw-1": 45.8,
+      "gw-2": 45.2,
+      "gw-3": 41.8,
+      "gw-4": 41.7,
+      "gw-5": 45.1,
+      "gw-6": 40.4,
+      "gw-7": 42.0,
+      "gw-8": 12.1
+     }
+    },
+    {
+     "address": "198.18.1.35",
+     "set_on": "gw-4",
+     "lifted_on": "gw-1",
+     "block_status": 200,
+     "block_call_ms": 3.9,
+     "before": {
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-5": 200,
+      "gw-2": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 145.9,
+      "gw-2": 146.8,
+      "gw-3": 144.7,
+      "gw-4": 2.3,
+      "gw-5": 144.4,
+      "gw-6": 145.2,
+      "gw-7": 144.1,
+      "gw-8": 147.0
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.7,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-4": 403,
+      "gw-3": 403,
+      "gw-5": 403,
+      "gw-7": 403,
+      "gw-6": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 12.1,
+      "gw-2": 58.2,
+      "gw-3": 57.2,
+      "gw-4": 60.2,
+      "gw-5": 57.6,
+      "gw-6": 58.4,
+      "gw-7": 57.0,
+      "gw-8": 58.5
+     }
+    },
+    {
+     "address": "198.18.1.36",
+     "set_on": "gw-5",
+     "lifted_on": "gw-8",
+     "block_status": 200,
+     "block_call_ms": 2.3,
+     "before": {
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-7": 200,
+      "gw-4": 200,
+      "gw-1": 200,
+      "gw-5": 200,
+      "gw-8": 200,
+      "gw-6": 200
+     },
+     "block_ms": {
+      "gw-1": 61.7,
+      "gw-2": 61.0,
+      "gw-3": 60.7,
+      "gw-4": 83.2,
+      "gw-5": 3.6,
+      "gw-6": 63.9,
+      "gw-7": 60.4,
+      "gw-8": 61.3
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.3,
+     "refused_before_lift": {
+      "gw-5": 403,
+      "gw-7": 403,
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-1": 403,
+      "gw-6": 403,
+      "gw-8": 403,
+      "gw-4": 403
+     },
+     "lift_ms": {
+      "gw-1": 299.8,
+      "gw-2": 300.5,
+      "gw-3": 301.8,
+      "gw-4": 296.3,
+      "gw-5": 300.1,
+      "gw-6": 302.0,
+      "gw-7": 302.3,
+      "gw-8": 10.4
+     }
+    },
+    {
+     "address": "198.18.1.37",
+     "set_on": "gw-6",
+     "lifted_on": "gw-1",
+     "block_status": 200,
+     "block_call_ms": 2.7,
+     "before": {
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 79.4,
+      "gw-2": 74.1,
+      "gw-3": 83.8,
+      "gw-4": 81.4,
+      "gw-5": 87.4,
+      "gw-6": 2.2,
+      "gw-7": 75.7,
+      "gw-8": 80.6
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.3,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-5": 403,
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-8": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 9.5,
+      "gw-2": 408.1,
+      "gw-3": 403.9,
+      "gw-4": 409.5,
+      "gw-5": 406.1,
+      "gw-6": 408.4,
+      "gw-7": 404.9,
+      "gw-8": 407.9
+     }
+    },
+    {
+     "address": "198.18.1.38",
+     "set_on": "gw-7",
+     "lifted_on": "gw-5",
+     "block_status": 200,
+     "block_call_ms": 3.1,
+     "before": {
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-1": 200
+     },
+     "block_ms": {
+      "gw-1": 44.6,
+      "gw-2": 40.1,
+      "gw-3": 39.5,
+      "gw-4": 44.4,
+      "gw-5": 42.1,
+      "gw-6": 45.1,
+      "gw-7": 4.1,
+      "gw-8": 41.7
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 5.7,
+     "refused_before_lift": {
+      "gw-6": 403,
+      "gw-4": 403,
+      "gw-2": 403,
+      "gw-8": 403,
+      "gw-7": 403,
+      "gw-1": 403,
+      "gw-5": 403,
+      "gw-3": 403
+     },
+     "lift_ms": {
+      "gw-1": 164.8,
+      "gw-2": 168.3,
+      "gw-3": 160.6,
+      "gw-4": 168.8,
+      "gw-5": 10.4,
+      "gw-6": 161.4,
+      "gw-7": 167.4,
+      "gw-8": 169.4
+     }
+    },
+    {
+     "address": "198.18.1.39",
+     "set_on": "gw-8",
+     "lifted_on": "gw-1",
+     "block_status": 200,
+     "block_call_ms": 3.0,
+     "before": {
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-2": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-5": 200
+     },
+     "block_ms": {
+      "gw-1": 75.1,
+      "gw-2": 74.7,
+      "gw-3": 77.5,
+      "gw-4": 77.0,
+      "gw-5": 76.1,
+      "gw-6": 96.6,
+      "gw-7": 93.1,
+      "gw-8": 3.8
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.8,
+     "refused_before_lift": {
+      "gw-4": 403,
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-8": 403,
+      "gw-1": 403,
+      "gw-6": 403,
+      "gw-5": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 6.3,
+      "gw-2": 379.0,
+      "gw-3": 376.2,
+      "gw-4": 378.0,
+      "gw-5": 379.2,
+      "gw-6": 375.2,
+      "gw-7": 376.3,
+      "gw-8": 374.3
+     }
+    },
+    {
+     "address": "198.18.1.40",
+     "set_on": "gw-1",
+     "lifted_on": "gw-5",
+     "block_status": 200,
+     "block_call_ms": 2.5,
+     "before": {
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-8": 200,
+      "gw-2": 200,
+      "gw-6": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 2.7,
+      "gw-2": 47.5,
+      "gw-3": 44.6,
+      "gw-4": 46.4,
+      "gw-5": 47.7,
+      "gw-6": 49.1,
+      "gw-7": 45.6,
+      "gw-8": 47.4
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.6,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-5": 403,
+      "gw-2": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-8": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 182.3,
+      "gw-2": 179.3,
+      "gw-3": 180.4,
+      "gw-4": 181.7,
+      "gw-5": 13.1,
+      "gw-6": 182.0,
+      "gw-7": 178.7,
+      "gw-8": 178.5
+     }
+    },
+    {
+     "address": "198.18.1.41",
+     "set_on": "gw-2",
+     "lifted_on": "gw-6",
+     "block_status": 200,
+     "block_call_ms": 3.0,
+     "before": {
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-8": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 11.4,
+      "gw-2": 4.1,
+      "gw-3": 10.2,
+      "gw-4": 12.3,
+      "gw-5": 11.9,
+      "gw-6": 14.1,
+      "gw-7": 14.0,
+      "gw-8": 13.3
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.3,
+     "refused_before_lift": {
+      "gw-2": 403,
+      "gw-4": 403,
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-8": 403,
+      "gw-5": 403,
+      "gw-7": 403,
+      "gw-6": 403
+     },
+     "lift_ms": {
+      "gw-1": 91.4,
+      "gw-2": 90.6,
+      "gw-3": 91.2,
+      "gw-4": 94.7,
+      "gw-5": 88.6,
+      "gw-6": 6.6,
+      "gw-7": 91.7,
+      "gw-8": 94.1
+     }
+    },
+    {
+     "address": "198.18.1.42",
+     "set_on": "gw-3",
+     "lifted_on": "gw-6",
+     "block_status": 200,
+     "block_call_ms": 1.4,
+     "before": {
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-8": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 142.6,
+      "gw-2": 144.8,
+      "gw-3": 2.8,
+      "gw-4": 144.7,
+      "gw-5": 146.0,
+      "gw-6": 145.5,
+      "gw-7": 146.3,
+      "gw-8": 143.3
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 5.4,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-6": 403,
+      "gw-3": 403,
+      "gw-5": 403,
+      "gw-4": 403,
+      "gw-7": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 51.8,
+      "gw-2": 51.5,
+      "gw-3": 49.0,
+      "gw-4": 50.3,
+      "gw-5": 53.6,
+      "gw-6": 13.5,
+      "gw-7": 50.9,
+      "gw-8": 51.3
+     }
+    },
+    {
+     "address": "198.18.1.43",
+     "set_on": "gw-4",
+     "lifted_on": "gw-1",
+     "block_status": 200,
+     "block_call_ms": 2.8,
+     "before": {
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-6": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-5": 200
+     },
+     "block_ms": {
+      "gw-1": 145.4,
+      "gw-2": 141.9,
+      "gw-3": 142.1,
+      "gw-4": 3.8,
+      "gw-5": 147.2,
+      "gw-6": 147.7,
+      "gw-7": 147.0,
+      "gw-8": 144.0
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 6.6,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-3": 403,
+      "gw-5": 403,
+      "gw-4": 403,
+      "gw-8": 403,
+      "gw-7": 403,
+      "gw-6": 403
+     },
+     "lift_ms": {
+      "gw-1": 16.3,
+      "gw-2": 52.3,
+      "gw-3": 54.4,
+      "gw-4": 53.6,
+      "gw-5": 54.1,
+      "gw-6": 50.4,
+      "gw-7": 51.6,
+      "gw-8": 51.1
+     }
+    },
+    {
+     "address": "198.18.1.44",
+     "set_on": "gw-5",
+     "lifted_on": "gw-8",
+     "block_status": 200,
+     "block_call_ms": 4.1,
+     "before": {
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-2": 200,
+      "gw-7": 200,
+      "gw-6": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 65.1,
+      "gw-2": 63.2,
+      "gw-3": 61.7,
+      "gw-4": 64.8,
+      "gw-5": 1.6,
+      "gw-6": 77.9,
+      "gw-7": 65.5,
+      "gw-8": 66.0
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 18.7,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-6": 403,
+      "gw-2": 403,
+      "gw-4": 403,
+      "gw-7": 403,
+      "gw-8": 403,
+      "gw-5": 403
+     },
+     "lift_ms": {
+      "gw-1": 307.5,
+      "gw-2": 305.4,
+      "gw-3": 310.5,
+      "gw-4": 313.0,
+      "gw-5": 306.4,
+      "gw-6": 310.3,
+      "gw-7": 306.2,
+      "gw-8": 40.4
+     }
+    },
+    {
+     "address": "198.18.1.45",
+     "set_on": "gw-6",
+     "lifted_on": "gw-3",
+     "block_status": 200,
+     "block_call_ms": 2.7,
+     "before": {
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-1": 200,
+      "gw-7": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 74.9,
+      "gw-2": 75.5,
+      "gw-3": 74.7,
+      "gw-4": 74.5,
+      "gw-5": 74.0,
+      "gw-6": 2.8,
+      "gw-7": 73.6,
+      "gw-8": 77.1
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 3.8,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-7": 403,
+      "gw-2": 403,
+      "gw-8": 403,
+      "gw-5": 403
+     },
+     "lift_ms": {
+      "gw-1": 384.1,
+      "gw-2": 385.6,
+      "gw-3": 11.5,
+      "gw-4": 381.6,
+      "gw-5": 381.0,
+      "gw-6": 386.7,
+      "gw-7": 378.9,
+      "gw-8": 381.7
+     }
+    },
+    {
+     "address": "198.18.1.46",
+     "set_on": "gw-7",
+     "lifted_on": "gw-8",
+     "block_status": 200,
+     "block_call_ms": 13.9,
+     "before": {
+      "gw-4": 200,
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-1": 200,
+      "gw-5": 200,
+      "gw-8": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 72.2,
+      "gw-2": 74.8,
+      "gw-3": 73.0,
+      "gw-4": 73.2,
+      "gw-5": 74.6,
+      "gw-6": 71.4,
+      "gw-7": 5.4,
+      "gw-8": 73.9
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.1,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-8": 403,
+      "gw-4": 403,
+      "gw-2": 403,
+      "gw-6": 403,
+      "gw-7": 403,
+      "gw-5": 403
+     },
+     "lift_ms": {
+      "gw-1": 29.8,
+      "gw-2": 28.3,
+      "gw-3": 26.5,
+      "gw-4": 27.2,
+      "gw-5": 28.1,
+      "gw-6": 28.7,
+      "gw-7": 29.1,
+      "gw-8": 9.3
+     }
+    },
+    {
+     "address": "198.18.1.47",
+     "set_on": "gw-8",
+     "lifted_on": "gw-6",
+     "block_status": 200,
+     "block_call_ms": 2.6,
+     "before": {
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-5": 200,
+      "gw-8": 200,
+      "gw-7": 200,
+      "gw-2": 200
+     },
+     "block_ms": {
+      "gw-1": 212.9,
+      "gw-2": 218.1,
+      "gw-3": 214.1,
+      "gw-4": 215.2,
+      "gw-5": 216.1,
+      "gw-6": 217.9,
+      "gw-7": 219.3,
+      "gw-8": 4.2
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 3.0,
+     "refused_before_lift": {
+      "gw-3": 403,
+      "gw-5": 403,
+      "gw-1": 403,
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-2": 403,
+      "gw-7": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 462.7,
+      "gw-2": 463.7,
+      "gw-3": 459.5,
+      "gw-4": 460.1,
+      "gw-5": 459.9,
+      "gw-6": 8.7,
+      "gw-7": 462.3,
+      "gw-8": 454.9
+     }
+    },
+    {
+     "address": "198.18.1.48",
+     "set_on": "gw-1",
+     "lifted_on": "gw-7",
+     "block_status": 200,
+     "block_call_ms": 2.3,
+     "before": {
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-1": 200,
+      "gw-6": 200,
+      "gw-8": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 2.9,
+      "gw-2": 231.1,
+      "gw-3": 229.9,
+      "gw-4": 232.3,
+      "gw-5": 231.7,
+      "gw-6": 231.2,
+      "gw-7": 233.9,
+      "gw-8": 230.8
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 5.9,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-6": 403,
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-4": 403,
+      "gw-8": 403,
+      "gw-5": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 492.0,
+      "gw-2": 500.6,
+      "gw-3": 499.7,
+      "gw-4": 499.9,
+      "gw-5": 487.1,
+      "gw-6": 495.6,
+      "gw-7": 11.8,
+      "gw-8": 493.1
+     }
+    },
+    {
+     "address": "198.18.1.49",
+     "set_on": "gw-2",
+     "lifted_on": "gw-1",
+     "block_status": 200,
+     "block_call_ms": 2.9,
+     "before": {
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-1": 200,
+      "gw-8": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-2": 200
+     },
+     "block_ms": {
+      "gw-1": 198.9,
+      "gw-2": 5.2,
+      "gw-3": 208.7,
+      "gw-4": 200.3,
+      "gw-5": 201.7,
+      "gw-6": 198.6,
+      "gw-7": 200.8,
+      "gw-8": 198.1
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 29.4,
+     "refused_before_lift": {
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-3": 403,
+      "gw-8": 403,
+      "gw-7": 403,
+      "gw-2": 403,
+      "gw-1": 403,
+      "gw-6": 403
+     },
+     "lift_ms": {
+      "gw-1": 60.1,
+      "gw-2": 517.0,
+      "gw-3": 514.5,
+      "gw-4": 515.1,
+      "gw-5": 515.4,
+      "gw-6": 514.1,
+      "gw-7": 513.7,
+      "gw-8": 517.5
+     }
+    },
+    {
+     "address": "198.18.1.50",
+     "set_on": "gw-3",
+     "lifted_on": "gw-4",
+     "block_status": 200,
+     "block_call_ms": 2.3,
+     "before": {
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-2": 200,
+      "gw-6": 200,
+      "gw-8": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 207.1,
+      "gw-2": 211.0,
+      "gw-3": 3.1,
+      "gw-4": 207.8,
+      "gw-5": 206.8,
+      "gw-6": 209.7,
+      "gw-7": 210.5,
+      "gw-8": 208.3
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.9,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-4": 403,
+      "gw-7": 403,
+      "gw-3": 403,
+      "gw-8": 403,
+      "gw-6": 403,
+      "gw-5": 403
+     },
+     "lift_ms": {
+      "gw-1": 431.2,
+      "gw-2": 439.1,
+      "gw-3": 424.3,
+      "gw-4": 12.2,
+      "gw-5": 439.3,
+      "gw-6": 431.6,
+      "gw-7": 434.9,
+      "gw-8": 430.0
+     }
+    },
+    {
+     "address": "198.18.1.51",
+     "set_on": "gw-4",
+     "lifted_on": "gw-2",
+     "block_status": 200,
+     "block_call_ms": 3.6,
+     "before": {
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-5": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 17.3,
+      "gw-2": 16.4,
+      "gw-3": 13.1,
+      "gw-4": 2.4,
+      "gw-5": 13.7,
+      "gw-6": 20.1,
+      "gw-7": 14.8,
+      "gw-8": 17.7
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 3.9,
+     "refused_before_lift": {
+      "gw-1": 403,
+      "gw-3": 403,
+      "gw-2": 403,
+      "gw-7": 403,
+      "gw-8": 403,
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-6": 403
+     },
+     "lift_ms": {
+      "gw-1": 488.3,
+      "gw-2": 10.3,
+      "gw-3": 491.1,
+      "gw-4": 483.7,
+      "gw-5": 488.4,
+      "gw-6": 481.9,
+      "gw-7": 485.6,
+      "gw-8": 485.3
+     }
+    },
+    {
+     "address": "198.18.1.52",
+     "set_on": "gw-5",
+     "lifted_on": "gw-7",
+     "block_status": 200,
+     "block_call_ms": 2.1,
+     "before": {
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-8": 200
+     },
+     "block_ms": {
+      "gw-1": 122.5,
+      "gw-2": 122.0,
+      "gw-3": 123.1,
+      "gw-4": 121.8,
+      "gw-5": 5.0,
+      "gw-6": 124.4,
+      "gw-7": 121.4,
+      "gw-8": 130.0
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 5.5,
+     "refused_before_lift": {
+      "gw-4": 403,
+      "gw-6": 403,
+      "gw-1": 403,
+      "gw-5": 403,
+      "gw-8": 403,
+      "gw-2": 403,
+      "gw-7": 403,
+      "gw-3": 403
+     },
+     "lift_ms": {
+      "gw-1": 287.5,
+      "gw-2": 286.3,
+      "gw-3": 285.0,
+      "gw-4": 291.1,
+      "gw-5": 282.4,
+      "gw-6": 283.2,
+      "gw-7": 11.4,
+      "gw-8": 281.0
+     }
+    },
+    {
+     "address": "198.18.1.53",
+     "set_on": "gw-6",
+     "lifted_on": "gw-3",
+     "block_status": 200,
+     "block_call_ms": 2.1,
+     "before": {
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-1": 200,
+      "gw-8": 200,
+      "gw-6": 200,
+      "gw-3": 200,
+      "gw-7": 200
+     },
+     "block_ms": {
+      "gw-1": 103.2,
+      "gw-2": 101.3,
+      "gw-3": 100.3,
+      "gw-4": 100.6,
+      "gw-5": 114.1,
+      "gw-6": 3.8,
+      "gw-7": 106.2,
+      "gw-8": 102.0
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 2.4,
+     "refused_before_lift": {
+      "gw-4": 403,
+      "gw-3": 403,
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-5": 403,
+      "gw-6": 403,
+      "gw-7": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 383.4,
+      "gw-2": 371.1,
+      "gw-3": 9.0,
+      "gw-4": 373.1,
+      "gw-5": 372.3,
+      "gw-6": 374.2,
+      "gw-7": 368.4,
+      "gw-8": 367.1
+     }
+    },
+    {
+     "address": "198.18.1.54",
+     "set_on": "gw-7",
+     "lifted_on": "gw-4",
+     "block_status": 200,
+     "block_call_ms": 3.0,
+     "before": {
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-8": 200,
+      "gw-3": 200,
+      "gw-7": 200,
+      "gw-4": 200
+     },
+     "block_ms": {
+      "gw-1": 72.8,
+      "gw-2": 78.7,
+      "gw-3": 65.7,
+      "gw-4": 69.0,
+      "gw-5": 67.1,
+      "gw-6": 69.7,
+      "gw-7": 3.2,
+      "gw-8": 70.2
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 8.3,
+     "refused_before_lift": {
+      "gw-3": 403,
+      "gw-8": 403,
+      "gw-2": 403,
+      "gw-1": 403,
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-6": 403,
+      "gw-7": 403
+     },
+     "lift_ms": {
+      "gw-1": 365.4,
+      "gw-2": 366.8,
+      "gw-3": 369.3,
+      "gw-4": 18.2,
+      "gw-5": 368.3,
+      "gw-6": 364.7,
+      "gw-7": 364.1,
+      "gw-8": 361.4
+     }
+    },
+    {
+     "address": "198.18.1.55",
+     "set_on": "gw-8",
+     "lifted_on": "gw-4",
+     "block_status": 200,
+     "block_call_ms": 4.0,
+     "before": {
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-7": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-1": 200,
+      "gw-8": 200,
+      "gw-6": 200
+     },
+     "block_ms": {
+      "gw-1": 119.9,
+      "gw-2": 120.2,
+      "gw-3": 127.6,
+      "gw-4": 122.8,
+      "gw-5": 120.3,
+      "gw-6": 153.8,
+      "gw-7": 122.6,
+      "gw-8": 5.5
+     },
+     "lift_status": 200,
+     "lift_tries": 1,
+     "lift_call_ms": 4.1,
+     "refused_before_lift": {
+      "gw-3": 403,
+      "gw-1": 403,
+      "gw-2": 403,
+      "gw-6": 403,
+      "gw-4": 403,
+      "gw-5": 403,
+      "gw-7": 403,
+      "gw-8": 403
+     },
+     "lift_ms": {
+      "gw-1": 279.3,
+      "gw-2": 284.4,
+      "gw-3": 278.5,
+      "gw-4": 13.0,
+      "gw-5": 276.8,
+      "gw-6": 278.8,
+      "gw-7": 277.9,
+      "gw-8": 276.4
+     }
+    }
+   ],
+   "evidence": null
+  }
+ ]
+}
