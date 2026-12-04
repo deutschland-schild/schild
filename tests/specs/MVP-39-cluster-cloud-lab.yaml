@@ -26,16 +26,21 @@ id: MVP-39
 # - a spread placement group holds at most 10 servers.
 # - the limits of a project (servers, load balancers) stand in the Console only. Hetzner raises them by hand on
 #   request, and its server FAQ names one month as a customer and one paid invoice as a condition.
-# Not found in Hetzner's documentation, so each is a check of the first step:
+# Seen at the first build of the setup (2026-12-04, two gateways, tests/testlab/measure/cluster-cloud/README.md):
+# - with the PROXY protocol on, the health check of the balancer sends the PROXY header too. `listen.health`
+#   answers it with 400. The check of port 443 asks /.schild/readyz over TLS instead
+# - a health check may use another port and another protocol than its service
+# - the API names no limit of the project; a create that passes one fails and names it
+# Not found in Hetzner's documentation and not seen yet:
 # - whether the API creates a project (the Console is the only way described), and whether a token is bound to
 #   one project (MVP-37 found it so)
 # - the version of the PROXY protocol the balancer sends, and whether its health check sends the header
-# - whether a health check may use another port than the service, and its interval, timeout and retries
+# - the bounds of interval, timeout and retries of a health check
 # - whether a service answers on the private address of the balancer
 # - any rule for load tests between own servers
 title: "Cluster on cloud servers: one command brings up to sixteen gateways behind a hoster's load balancer, measures them under load and removes everything again"
 ships: false                        # test only; nothing here is part of a release
-status: ENTWURF                     # nothing built
+status: ENTWURF                     # the setup is built and ran with two gateways (up, up again without a change, smoke, delete, project empty); no scenario written, nothing measured
 image: schild                       # the released package, never a local build, unless a run says so (`must`)
 hypotheses: [D3]
 refs: [MVP-27, MVP-31, MVP-36, MVP-38, DECISIONS-D105, DECISIONS-D111]
@@ -58,7 +63,7 @@ setup:
     - 'app-1: the application behind the gateways and the ACME test server Pebble'
     - 'load-1 to load-4: `loadgen`. load-1 also drives the scenarios, so a run of hours does not hang on the machine that started it'
   network: 'one private network. The mesh port, the web ports, the health port and the application listen on private addresses only. A cloud firewall lets SSH in from the address of the starting machine and nothing else'
-  balancer: 'one load balancer (its type is a variable: lb11 carries 10 000 connections, which sixteen gateways under load can pass) in TCP mode on 80 and 443 with the PROXY protocol, targets by private address, health check on `listen.health`. TLS ends on the gateways'
+  balancer: 'one load balancer (its type is a variable: lb11 carries 10 000 connections, which sixteen gateways under load can pass) in TCP mode, targets by private address. Port 80 without the PROXY protocol, health check on `listen.health`. Port 443 with the PROXY protocol, health check on /.schild/readyz over TLS. TLS ends on the gateways'
   cluster: 'as the guide says: one `schild.yaml` for every gateway but `cluster.listen`, `name_from_host`, one secret file, the Caddyfile with the PROXY allow list. The role that writes these files names no hoster and takes any inventory'
   labels: 'every resource carries the label `schild-lab=<run id>`. The inventory, the facts and the removal read that label and nothing else'
 
@@ -72,7 +77,7 @@ commands:                           # of tests/testlab/measure/cluster-cloud/run
 must:
   - 'the only input is the token: from `HCLOUD_TOKEN`, or asked for without echo. Everything else has a default in one file of variables'
   - 'the token is in no file, no log, no result and no process list. The SSH key of a run is made for the run and removed with it'
-  - 'before it creates anything, `up` checks that the project is empty or holds only resources of this run, prints the servers it will create and their cost per hour from the prices of the API, and stops when the limits of the project are too low'
+  - 'before it creates anything, `up` checks that the project is empty or holds only resources of this run, and prints the servers it will create and their cost per hour from the prices of the API. The API names no limit of the project: a create that passes a limit fails, names the limit, and a later `up` goes on from there'
   - '`up` is the same command for the first call and for a call after a failure: it ends with the same cluster or names the step that failed'
   - '`delete` ends with exit 0 only when the API lists no server, load balancer, network, firewall, placement group, key or address with the label of the run. A stopped server still costs at this hoster, so there is no step that only stops'
   - 'a `run` that fails still deletes, unless `--keep` was given, and says which it did'

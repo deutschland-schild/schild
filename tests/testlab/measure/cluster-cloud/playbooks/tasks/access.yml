@@ -1,0 +1,60 @@
+# Sets the dashboard password with the one-time setup code and creates one agent token. A login is shared
+# by the cluster, so this runs on one gateway. Both secrets lie in the directory of the run on this machine.
+- name: Dashboard password of the run
+  ansible.builtin.set_fact:
+    lab_dashboard_password: "{{ lookup('ansible.builtin.password', lab_out ~ '/dashboard.password', length=24, chars=['ascii_letters', 'digits']) }}"
+  no_log: true
+
+- name: Ask for the setup code (schild dashboard setup-code)
+  ansible.builtin.command: schild dashboard setup-code
+  register: access_code
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Set the password with the setup code
+  ansible.builtin.uri:
+    url: "http://{{ schild_dashboard_listen | default('127.0.0.1:8788') }}/api/v0/auth/setup"
+    method: POST
+    body_format: json
+    body:
+      setup_code: "{{ access_code.stdout | regex_search('one-time setup code: (\\S+)', '\\1') | first }}"
+      password: "{{ lab_dashboard_password }}"
+    status_code: [200, 201, 204]
+  no_log: true
+  when: access_code.rc == 0 and 'one-time setup code:' in access_code.stdout
+
+- name: The login works
+  ansible.builtin.uri:
+    url: "http://{{ schild_dashboard_listen | default('127.0.0.1:8788') }}/api/v0/auth/login"
+    method: POST
+    body_format: json
+    body: { user: admin, password: "{{ lab_dashboard_password }}" }
+    status_code: [200, 204]
+  no_log: true
+  register: access_login
+  until: access_login is succeeded
+  retries: 5
+  delay: 2
+
+- name: Is there an agent token already
+  ansible.builtin.stat:
+    path: "{{ lab_out }}/agent.token"
+  delegate_to: localhost
+  register: access_token_stat
+
+- name: Create an agent token (schild token add)
+  ansible.builtin.command: schild token add --scope agent:read --label schild-lab
+  register: access_token
+  changed_when: true
+  no_log: true
+  when: not access_token_stat.stat.exists
+
+- name: Keep the agent token
+  ansible.builtin.copy:
+    dest: "{{ lab_out }}/agent.token"
+    content: "{{ access_token.stdout_lines | first }}\n"
+    mode: "0600"
+  delegate_to: localhost
+  no_log: true
+  when: not access_token_stat.stat.exists

@@ -1,0 +1,43 @@
+# Schild cluster lab, run "{{ lab_info.run }}"
+
+Location {{ lab_info.location }}, first server created {{ lab_info.created }}.
+schild {{ lab_info.schild_version }}.
+{% if lab_info.cost.net_per_hour is defined %}
+Cost: about {{ lab_info.cost.net_per_hour }} {{ lab_info.cost.currency }} an hour before tax ({{ lab_info.cost.rows | join(', ') }}), until `run.sh delete`.
+{% endif %}
+
+## Load balancer ({{ lab_info.balancer.type }})
+
+- IPv4: {{ lab_info.balancer.ipv4 }}
+- IPv6: {{ lab_info.balancer.ipv6 }}
+- private: {{ lab_info.balancer.private_ip }}
+- targets: {{ lab_info.balancer.targets }} gateways
+
+## Test website
+
+- {{ lab_info.website.url }}
+- from outside the lab: `{{ lab_info.website.curl }}`
+- {{ lab_info.website.note }}
+
+## Dashboard (the same login on every gateway)
+
+- tunnel: `{{ lab_info.dashboard.tunnel }}`
+- then open {{ lab_info.dashboard.url }}
+- user: {{ lab_info.dashboard.user }}
+- password: {{ lab_info.dashboard.password }}
+- agent token (agent:read): {{ lab_info.agent_token }}
+
+## ACME test server (pebble)
+
+- directory: {{ lab_info.acme.directory }}
+- root of the issued certificates: {{ lab_info.acme.roots }}
+
+## Servers
+
+| Name | Role | Type | Public IPv4 | Private | SSH |
+| --- | --- | --- | --- | --- | --- |
+{% for s in lab_info.servers %}
+| {{ s.name }} | {{ s.role }} | {{ s.type }} | {{ s.public_ipv4 }} | {{ s.private_ip }} | `{{ s.ssh }}` |
+{% endfor %}
+
+These facts as JSON: {{ lab_out }}/cluster.json

@@ -1,0 +1,57 @@
+# Defaults of the cluster lab (MVP-39). Override single values in the environment (SCHILD_LAB_*) where named.
+# lab_run, lab_out and lab_repo come from run.sh.
+
+# --- size
+lab_gateways: "{{ lookup('env', 'SCHILD_LAB_GATEWAYS') | default('2', true) | int }}"        # 2 to 16
+lab_load_clients: "{{ lookup('env', 'SCHILD_LAB_LOAD_CLIENTS') | default('1', true) | int }}"
+lab_gateway_type: "{{ lookup('env', 'SCHILD_LAB_GATEWAY_TYPE') | default('cpx32', true) }}"   # dedicated: ccx23
+lab_load_type: "{{ lookup('env', 'SCHILD_LAB_LOAD_TYPE') | default('cpx32', true) }}"
+lab_app_type: "{{ lookup('env', 'SCHILD_LAB_APP_TYPE') | default('cpx22', true) }}"
+lab_balancer_type: "{{ lookup('env', 'SCHILD_LAB_BALANCER_TYPE') | default('lb11', true) }}"
+lab_balancer_algorithm: round_robin          # or least_connections
+
+# --- place
+lab_location: "{{ lookup('env', 'SCHILD_LAB_LOCATION') | default('nbg1', true) }}"
+lab_network_zone: eu-central
+lab_image: debian-13
+
+# --- network
+lab_network_range: 10.39.0.0/16
+lab_subnet_range: 10.39.0.0/24
+lab_balancer_ip: 10.39.0.250          # servers get their addresses from the low end of the subnet
+lab_mesh_port: 8790
+lab_health_port: 8789
+lab_app_port: 8080
+# SSH is let in from these networks only. Empty: the public IPv4 address of this machine, asked from
+# ip.hetzner.com.
+lab_ssh_from: "{{ lookup('env', 'SCHILD_LAB_SSH_FROM') | default('', true) }}"
+
+# --- what is under test: the released package, never a local build
+schild_channel: alpha
+schild_version: "{{ lookup('env', 'SCHILD_LAB_VERSION') | default('0.1.0-alpha.11', true) }}"
+
+# --- the test website; the name resolves inside the lab only
+lab_site_domain: schild-lab.test
+lab_site: "www.{{ lab_site_domain }}"
+
+# --- derived
+lab_label: "schild-lab={{ lab_run }}"
+lab_labels: { schild-lab: "{{ lab_run }}" }
+lab_prefix: "schild-lab-{{ lab_run }}"
+# Port 80 has no PROXY protocol: its check asks listen.health. On port 443 the PROXY protocol is on, and then the
+# check of this balancer sends the PROXY header as well. listen.health takes no PROXY header (it answers 400,
+# seen 2026-12-04), so that check asks the website port over TLS, as docs/gateway/03-cluster.md says.
+lab_health_check_80:
+  protocol: http
+  port: "{{ lab_health_port }}"
+  interval: 3
+  timeout: 2
+  retries: 2
+  http: { path: /readyz, status_codes: ["200"], tls: false }
+lab_health_check_443:
+  protocol: http
+  port: 443
+  interval: 3
+  timeout: 2
+  retries: 2
+  http: { domain: "{{ lab_site }}", path: /.schild/readyz, status_codes: ["200"], tls: true }

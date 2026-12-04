@@ -1,0 +1,4 @@
+- name: Restart schild
+  ansible.builtin.systemd_service:
+    name: schild
+    state: restarted

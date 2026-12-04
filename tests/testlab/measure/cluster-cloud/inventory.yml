@@ -1,0 +1,8 @@
+# The starting machine only. The servers of a run are read from the API by the label of the run
+# (playbooks/tasks/hosts.yml); no file names them.
+all:
+  hosts:
+    localhost:
+      ansible_connection: local
+      # the Python that runs Ansible has the libraries of the API modules
+      ansible_python_interpreter: "{{ ansible_playbook_python }}"

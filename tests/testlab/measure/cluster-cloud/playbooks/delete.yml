@@ -1,0 +1,137 @@
+# Removes every resource that carries the label of the run and then asks the API whether one is left.
+# It ends without an error only when the API lists none.
+- name: Remove the run
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Balancers of the run
+      hetzner.hcloud.load_balancer_info:
+        label_selector: "{{ lab_label }}"
+      register: del_lbs
+
+    - name: Remove the balancers
+      hetzner.hcloud.load_balancer:
+        id: "{{ item.id }}"
+        state: absent
+      loop: "{{ del_lbs.hcloud_load_balancer_info }}"
+      loop_control: { label: "{{ item.name }}" }
+
+    - name: Servers of the run
+      hetzner.hcloud.server_info:
+        label_selector: "{{ lab_label }}"
+      register: del_servers
+
+    - name: Remove the servers
+      hetzner.hcloud.server:
+        id: "{{ item.id }}"
+        state: absent
+      loop: "{{ del_servers.hcloud_server_info }}"
+      loop_control: { label: "{{ item.name }}" }
+      async: 600
+      poll: 0
+      register: del_jobs
+
+    - name: Wait until the servers are gone
+      ansible.builtin.async_status:
+        jid: "{{ item.ansible_job_id }}"
+      loop: "{{ del_jobs.results }}"
+      loop_control: { label: "{{ item.item.name }}" }
+      register: del_done
+      until: del_done.finished
+      retries: 120
+      delay: 5
+
+    - name: Firewalls of the run
+      hetzner.hcloud.firewall_info:
+        label_selector: "{{ lab_label }}"
+      register: del_firewalls
+
+    - name: Remove the firewalls
+      hetzner.hcloud.firewall:
+        id: "{{ item.id }}"
+        state: absent
+        force: true
+      loop: "{{ del_firewalls.hcloud_firewall_info }}"
+      loop_control: { label: "{{ item.name }}" }
+      register: del_fw
+      until: del_fw is succeeded
+      retries: 12
+      delay: 5
+
+    - name: Networks of the run
+      hetzner.hcloud.network_info:
+        label_selector: "{{ lab_label }}"
+      register: del_networks
+
+    - name: Remove the networks
+      hetzner.hcloud.network:
+        id: "{{ item.id }}"
+        state: absent
+      loop: "{{ del_networks.hcloud_network_info }}"
+      loop_control: { label: "{{ item.name }}" }
+      register: del_net
+      until: del_net is succeeded
+      retries: 12
+      delay: 5
+
+    - name: Placement groups of the run
+      ansible.builtin.uri:
+        url: "https://api.hetzner.cloud/v1/placement_groups?label_selector={{ lab_label | urlencode }}"
+        headers: { Authorization: "Bearer {{ lookup('env', 'HCLOUD_TOKEN') }}" }
+      register: del_groups
+      no_log: true
+
+    - name: Remove the placement groups
+      hetzner.hcloud.placement_group:
+        id: "{{ item }}"
+        state: absent
+      loop: "{{ del_groups.json.placement_groups | map(attribute='id') | list }}"
+      register: del_pg
+      until: del_pg is succeeded
+      retries: 12
+      delay: 5
+
+    - name: SSH keys of the run
+      hetzner.hcloud.ssh_key_info:
+        label_selector: "{{ lab_label }}"
+      register: del_keys
+
+    - name: Remove the SSH keys
+      hetzner.hcloud.ssh_key:
+        id: "{{ item.id }}"
+        state: absent
+      loop: "{{ del_keys.hcloud_ssh_key_info }}"
+      loop_control: { label: "{{ item.name }}" }
+
+    # ---------------------------------------------------------------- is anything left
+    - name: Ask the API what carries the label now
+      ansible.builtin.uri:
+        url: "https://api.hetzner.cloud/v1/{{ item }}?label_selector={{ lab_label | urlencode }}"
+        headers: { Authorization: "Bearer {{ lookup('env', 'HCLOUD_TOKEN') }}" }
+      loop: [servers, load_balancers, networks, firewalls, placement_groups, ssh_keys, primary_ips, floating_ips, volumes]
+      register: del_left
+      no_log: true
+
+    - name: Ask the API for addresses no server holds
+      ansible.builtin.uri:
+        url: https://api.hetzner.cloud/v1/primary_ips
+        headers: { Authorization: "Bearer {{ lookup('env', 'HCLOUD_TOKEN') }}" }
+      register: del_ips
+      no_log: true
+
+    - name: Count what is left
+      ansible.builtin.set_fact:
+        del_count: >-
+          {%- set out = {} -%}
+          {%- for r in del_left.results -%}
+          {%- set _ = out.update({r.item: r.json[r.item] | length}) -%}
+          {%- endfor -%}
+          {%- set _ = out.update({'primary_ips_unassigned': del_ips.json.primary_ips | selectattr('assignee_id', 'none') | list | length}) -%}
+          {{ out }}
+
+    - name: Nothing of the run is left
+      ansible.builtin.assert:
+        that: del_count.values() | map('int') | sum == 0
+        fail_msg: "LEFT after delete: {{ del_count }}. Call `run.sh delete` again, or remove them in the Console."
+        success_msg: "Nothing carries the label {{ lab_label }} any more: {{ del_count }}"
