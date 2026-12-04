@@ -14,6 +14,7 @@ const release = (date: string, version: string, text: string): ChangelogEntry =>
 })
 
 export const CHANGELOG: ChangelogEntry[] = [
+  release('2026-12-04', '0.1.0-alpha.12', 'Korrekturen aus den ersten Cluster-Messungen: listen.health nimmt PROXY-Protokoll-Header von Loadbalancern an und löst keine falsche Abweichungs-Meldung mehr aus, schild cluster status zählt laufende Sperren richtig und credential_stuffing zählt die ersten 32 Benutzernamen exakt.'),
   release('2026-12-03', '0.1.0-alpha.11', 'Mit listen.health in schild.yaml bietet das Gateway optional einen eigenen HTTP-Readiness-Listener für Loadbalancer (GET /health, /readyz und /healthz), ohne /metrics oder das Dashboard freizugeben.'),
   release('2026-12-02', '0.1.0-alpha.10', 'Die neue Integration-API erlaubt es Portalen von Hostern und Agenturen, Traffic, Ereignisse, Regel-Ausnahmen, eigene IPs, Sperren und Zugangsschutz pro Website anzuzeigen und zu steuern, ohne dass sich Kundinnen und Kunden im Schild-Dashboard anmelden. Außerdem wurden Doku, Spezifikationen, OpenAPI-Typen und Paket-Tests auf den aktuellen Stand gebracht.'),
   release('2026-12-01', '0.1.0-alpha.9', 'Die Kurze Prüfung im Browser läuft wieder mit passendem CSP-Hash (danke an @Pjirlip fürs Melden), und während Under Attack ist der No-JS-Knopf abgeschaltet. Dazu kommen konfigurierbare Monitoring-Grenzen pro Website und eine deklarative Routen-API für Cluster.'),

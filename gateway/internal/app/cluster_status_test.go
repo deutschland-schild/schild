@@ -37,10 +37,23 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	if app.GroupConfigVersion([]byte(h1), "rules") != v {
 		t.Error("a node with listen.health and one without have different config versions")
 	}
+	// agent_api.listen and integration_api.listen can also be bound to each
+	// server's private address, while other settings in those sections still
+	// contribute to the checksum.
+	a1 := "mode: autoblock\nagent_api: {enabled: true, listen: \"10.0.0.1:8788\"}\nintegration_api: {enabled: true, listen: \"10.0.0.1:8791\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
+	a2 := "mode: autoblock\nagent_api: {enabled: true, listen: \"10.0.0.2:8788\"}\nintegration_api: {enabled: true, listen: \"10.0.0.2:8791\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
+	if app.GroupConfigVersion([]byte(a1), "rules") != app.GroupConfigVersion([]byte(a2), "rules") {
+		t.Error("two nodes that differ in agent_api.listen and integration_api.listen only have different config versions")
+	}
+	aOnlyListen := "mode: autoblock\nagent_api: {listen: \"10.0.0.1:8788\"}\nintegration_api: {listen: \"10.0.0.1:8791\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
+	if app.GroupConfigVersion([]byte(aOnlyListen), "rules") != v {
+		t.Error("a node with only agent_api.listen/integration_api.listen and one without have different config versions")
+	}
 	for name, other := range map[string]string{
 		"another mode":           "node_name: web-1\nmode: observe\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 		"another peers":          "node_name: web-1\nmode: autoblock\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\"]\n",
 		"another proxy listener": "node_name: web-1\nmode: autoblock\nlisten: {proxy: \":8081\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"integration_api enabled differs": "mode: autoblock\nintegration_api: {enabled: true, listen: \"10.0.0.1:8791\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 	} {
 		if app.GroupConfigVersion([]byte(other), "rules") == v {
 			t.Errorf("%s: same config version", name)
