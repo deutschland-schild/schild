@@ -314,6 +314,16 @@ func TestStatus(t *testing.T) {
 		}
 		return true
 	})
+	// How many blocks of the group run is what the node is told to count
+	// (SetBlockCount); a node that was not told says nothing (-1).
+	if st, err := ReadStatus(b.dir, nil); err != nil || st.Blocks != -1 {
+		t.Fatalf("blocks in the status of a node that counts none: %d, %v", st.Blocks, err)
+	}
+	b.node.SetBlockCount(func() int { return 9252 })
+	b.node.saveStatus()
+	if st, err := ReadStatus(b.dir, nil); err != nil || st.Blocks != 9252 {
+		t.Fatalf("blocks in the status: %d, %v, want 9252", st.Blocks, err)
+	}
 	// What the running node noted of a member's clock is in the status
 	// (`schild cluster status` reads the store, not the process).
 	if err := b.node.NoteClock(a.node.ID(), -90*time.Second); err != nil {

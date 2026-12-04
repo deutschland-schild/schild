@@ -178,7 +178,14 @@ func printClusterStatus(out io.Writer, st *cluster.Status, cfg *config.Site, now
 			fmt.Fprintf(out, "Clock: %s is %s %s this node. The later change wins in a group and a record more than 60 s ahead is put off: set the clocks right (NTP).\n", m.Member.Name, d.Round(time.Second), word)
 		}
 	}
-	fmt.Fprintf(out, "Blocks of the group that run: %d\n", st.Records["blocks"])
+	// The class "blocks" of the first version is retired (D109): a block is
+	// a record of the class incident_blocks and ends by a lift or by its
+	// time. Which run is known to the running node, which writes the count.
+	if running && st.Blocks >= 0 {
+		fmt.Fprintf(out, "Blocks of the group that run: %d\n", st.Blocks)
+	} else {
+		fmt.Fprintf(out, "Blocks of the group: %d records held. How many run is shown while schild runs.\n", st.Records["incident_blocks"])
+	}
 	fmt.Fprintf(out, "Shared: %d settings, %d lists of who passes, %d lists of who signs in\n", st.Records["settings"], st.Records["access"], st.Records["logins"])
 	if st.Replaced > 0 {
 		fmt.Fprintf(out, "At its first sync this node took %d values of the group in place of its own; the own ones are kept in cluster.db, table replaced.\n", st.Replaced)

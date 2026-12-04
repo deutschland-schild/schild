@@ -6,6 +6,11 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ## Unreleased
 
+### Cluster of gateways
+
+- Fixed: every gateway of a cluster that sets `listen.health` showed the notice `cluster_config_drift` and "Grundschutz aktiv, eingeschränkt", although the cluster worked. `listen.health` is bound to the private address of each server, and it was part of the config checksum the gateways compare. It is left out now, like `listen.dashboard` and `listen.metrics`. Found by the cluster measurement MVP-39.
+- Fixed: `schild cluster status` printed "Blocks of the group that run: 0" whatever ran. The line still read the record class `blocks`, which D109 retired. The running gateway now writes how many blocks of the group run, and the command prints that number. While schild does not run, the command prints how many block records the node holds and says so.
+
 ### Scenarios
 
 - Fixed: the scenario "Ausprobieren von Zugangsdaten" (`credential_stuffing`) blocked a client after 9 different user names in about half of the cases, and after 11 or 12 in others. The threshold is 10. A client that stopped at 9 names could be blocked for 15 minutes. The scenario counted the names with a small estimating sketch alone, and its estimate for 9 names rounds to 10 whenever no two names share a register. It now counts the first 32 distinct names exactly and uses the estimate only above that. This applies to a single gateway and to a cluster. Found by the cluster measurement MVP-39, run 2.

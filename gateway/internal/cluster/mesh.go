@@ -703,6 +703,9 @@ type statusView struct {
 	Counters map[string]uint64     `json:"counters"`
 	// Clocks: how far the clock of a member is off this node's (NoteClock).
 	Clocks map[string]statusClock `json:"clocks,omitempty"`
+	// Blocks: how many blocks of the group run on this node (SetBlockCount);
+	// nil: the node did not say.
+	Blocks *int `json:"blocks,omitempty"`
 }
 
 type statusPeer struct {
@@ -715,6 +718,17 @@ type statusPeer struct {
 type statusClock struct {
 	SkewMS int64 `json:"skew_ms"`
 	At     int64 `json:"at_ms"`
+}
+
+// SetBlockCount names the function that counts the blocks of the group that
+// run on this node, for `schild cluster status`. The node holds the records
+// of blocks and lifts; which of them run is known to what applies them.
+func (n *Node) SetBlockCount(f func() int) {
+	if f == nil {
+		n.blockCount.Store(nil)
+		return
+	}
+	n.blockCount.Store(&f)
 }
 
 // saveStatus writes what the node sees of its peers, for the status command.
@@ -734,6 +748,10 @@ func (n *Node) saveStatus() {
 		p.mu.Lock()
 		v.Peers[p.id] = statusPeer{OutOK: ms(p.outOK), InOK: ms(p.inOK), Error: p.err, Behind: p.behind}
 		p.mu.Unlock()
+	}
+	if f := n.blockCount.Load(); f != nil {
+		k := (*f)()
+		v.Blocks = &k
 	}
 	raw, err := json.Marshal(v)
 	if err != nil {

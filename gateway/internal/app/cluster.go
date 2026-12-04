@@ -58,6 +58,7 @@ func (a *App) startCluster(ctx context.Context) {
 	a.Gate.InService = a.inService
 	a.Gate.Leaving = a.Draining
 	node := a.clusterNode
+	node.SetBlockCount(a.groupBlockCount)
 	if node == nil {
 		return // New refused a start without it; tests that build the app by hand
 	}
