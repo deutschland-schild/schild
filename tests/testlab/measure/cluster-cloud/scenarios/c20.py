@@ -157,9 +157,9 @@ def lab():
         R.check("20.04", "every gateway answers 200 on its website port (TLS, PROXY header)", False, {"status": web})
         raise SystemExit("c20: not every gateway serves the website")
     ver = each(GATEWAYS, lambda g: ssh(g["ip"], "dpkg-query -W -f '${Version}' schild; echo; sha256sum /usr/bin/schild | cut -d' ' -f1; hostname; nproc; "
-                                              "awk '/MemTotal/{print int($2/1024)}' /proc/meminfo; grep -m1 'model name' /proc/cpuinfo | cut -d: -f2")[1].strip().splitlines())
+                                              "awk '/MemTotal/{print int($2/1024)}' /proc/meminfo; grep -m1 'model name' /proc/cpuinfo | md5sum | cut -c1-8")[1].strip().splitlines())
     R.check("20.00", "the lab: gateways, load clients, balancer type, package; per gateway the version, the SHA-256 of /usr/bin/schild, "
-            "host name, cores, memory in MiB, CPU model", "info",
+            "host name, cores, memory in MiB, and the first 8 hex digits of a hash of the CPU model (results name no model; equal hashes: the same model)", "info",
             {"gateways": N, "load_clients": len(LOADS), "balancer": LAB["balancer_type"], "schild": LAB["schild_version"],
              "cluster": "off" if OFF else "on", "per_gateway": {g["name"]: v for g, v in zip(GATEWAYS, ver)},
              "load_client_cores_and_mib": [ssh(c["ip"], "nproc; awk '/MemTotal/{print int($2/1024)}' /proc/meminfo")[1].split() for c in LOADS]})
