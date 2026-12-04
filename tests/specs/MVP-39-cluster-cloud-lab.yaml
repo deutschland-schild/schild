@@ -1,6 +1,6 @@
 id: MVP-39
 # Direction given by the initiator 2026-12-04: an Ansible setup that brings up a cluster of eight gateways behind a
-# Hetzner load balancer in a Hetzner Cloud project of its own, measures it under load and removes everything again.
+# Hetzner load balancer in a Hetzner Cloud project of its own (sixteen since the same day, the most a cluster takes), measures it under load and removes everything again.
 # It asks for one API token and nothing else, and it prints every fact of the cluster once it is up. Agreed the same
 # day: the setup lies in this repository, the gateways get dedicated vCPUs, certificates come from the ACME test
 # server Pebble first. A setup command line for operators is not built now; decided after the first measurements
@@ -33,7 +33,7 @@ id: MVP-39
 # - whether a health check may use another port than the service, and its interval, timeout and retries
 # - whether a service answers on the private address of the balancer
 # - any rule for load tests between own servers
-title: "Cluster on cloud servers: one command brings up eight gateways behind a hoster's load balancer, measures them under load and removes everything again"
+title: "Cluster on cloud servers: one command brings up to sixteen gateways behind a hoster's load balancer, measures them under load and removes everything again"
 ships: false                        # test only; nothing here is part of a release
 status: ENTWURF                     # nothing built
 image: schild                       # the released package, never a local build, unless a run says so (`must`)
@@ -54,11 +54,11 @@ setup:
   where: 'tests/testlab/measure/cluster-cloud/: Ansible with the collection hetzner.hcloud, a wrapper `run.sh`, the scenarios and `loadgen`. One tool for servers, network and configuration; no Terraform'
   project: 'a Hetzner Cloud project used for nothing else. The initiator creates it and a read and write token in the Console once. Deleting the project in the Console is the last way to remove everything'
   servers:
-    - 'gw-1 to gw-8: the gateways, dedicated vCPUs, one spread placement group, Debian 13, the package `schild` at a pinned version from the channel `alpha`, chrony'
+    - 'gw-1 to gw-16: the gateways, 4 dedicated vCPUs each, two spread placement groups of eight (a group holds at most 10 servers), Debian 13, the package `schild` at a pinned version from the channel `alpha`, chrony. The number is a variable from 2 to 16; the setup is built with 2 first, then 8, then 16'
     - 'app-1: the application behind the gateways and the ACME test server Pebble'
-    - 'load-1 to load-3: `loadgen`. load-1 also drives the scenarios, so a run of hours does not hang on the machine that started it'
+    - 'load-1 to load-4: `loadgen`. load-1 also drives the scenarios, so a run of hours does not hang on the machine that started it'
   network: 'one private network. The mesh port, the web ports, the health port and the application listen on private addresses only. A cloud firewall lets SSH in from the address of the starting machine and nothing else'
-  balancer: 'one load balancer in TCP mode on 80 and 443 with the PROXY protocol, targets by private address, health check on `listen.health`. TLS ends on the gateways'
+  balancer: 'one load balancer (its type is a variable: lb11 carries 10 000 connections, which sixteen gateways under load can pass) in TCP mode on 80 and 443 with the PROXY protocol, targets by private address, health check on `listen.health`. TLS ends on the gateways'
   cluster: 'as the guide says: one `schild.yaml` for every gateway but `cluster.listen`, `name_from_host`, one secret file, the Caddyfile with the PROXY allow list. The role that writes these files names no hoster and takes any inventory'
   labels: 'every resource carries the label `schild-lab=<run id>`. The inventory, the facts and the removal read that label and nothing else'
 
@@ -85,13 +85,13 @@ must:
   - 'the report names what the run cost in server hours'
 
 scenarios:                          # written by the measuring agent; this list is the frame, not the script
-  - 'c1 setup as the guide says: eight gateways ready behind the balancer, names, `schild cluster status`, the dashboard of every node shows the cluster'
+  - 'c1 setup as the guide says: every gateway ready behind the balancer, names, `schild cluster status`, the dashboard of every node shows the cluster'
   - 'c2 the balancer: what its health check sends, how long a killed gateway still gets connections, a planned stop against the interval of the check (`cluster.drain`), the PROXY header, IPv4 and IPv6'
   - 'c3 throughput: steps of load until a gateway saturates, through the balancer and straight, with `cluster.enabled` on and off: latency at p50, p95 and p99, failed requests, CPU and memory per node, and whether the load client was the limit'
   - 'c4 failure under load: `kill -9` of one gateway, of three at once, a reboot of a server: failed requests against requests in flight, lost blocks, missing events against what the load client sent'
   - 'c5 update under load: every gateway drained, updated with apt to the next version and started in turn'
-  - 'c6 network faults under load: one gateway cut from its peers and still reached by the balancer, a cut 4 and 4, 10 % loss on the mesh port'
-  - 'c7 blocks, limits and logins across eight nodes with the distribution the balancer has (round robin, least connections): a block from set to refused everywhere, a limit against its bound'
+  - 'c6 network faults under load: one gateway cut from its peers and still reached by the balancer, a cut into two halves, 10 % loss on the mesh port'
+  - 'c7 blocks, limits and logins across all nodes with the distribution the balancer has (round robin, least connections): a block from set to refused everywhere, a limit against its bound'
   - 'c8 certificates: 2 000 names with Pebble, a gateway that joins, a renewal under load'
   - 'c9 a long run of 24 to 72 hours at a fixed load: memory, disk and latency over time, the size of the stores of the other nodes'
   - 'c10 the measure lines of MVP-36 and MVP-38 that need a cluster'
@@ -107,7 +107,7 @@ kill_if: "`delete` reports success while a resource of the run is left OR the to
 # whether one is hit (DEVELOPMENT.md, rule 5).
 
 open:                               # the initiator's
-  - '1 the type of the gateways and of the load clients (2 or 4 dedicated vCPUs), and a ceiling for the cost of one run'
+  - '1 a ceiling for the cost of one run. Sixteen gateways and four load clients with 4 dedicated vCPUs each cost about 3 EUR an hour before tax (prices read 2026-12-04; `up` prints the exact sum). Not known: whether the limits of the project allow 21 servers'
   - '2 many visitor addresses. Through the balancer a gateway sees as many addresses as there are load clients. Two ways: addresses from the IPv6 /64 of each load client through the public address of the balancer, and `loadgen` straight to the gateways with its own PROXY header. Not checked: whether schild counts IPv6 by /64'
   - '3 a real domain with a public CA (staging) next to Pebble, in a later run?'
   - '4 the location and the network zone of the run'
