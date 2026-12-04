@@ -9,7 +9,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 ### Scenarios
 
 - Fixed: the scenario "Ausprobieren von Zugangsdaten" (`credential_stuffing`) blocked a client after 9 different user names in about half of the cases, and after 11 or 12 in others. The threshold is 10. A client that stopped at 9 names could be blocked for 15 minutes. The scenario counted the names with a small estimating sketch alone, and its estimate for 9 names rounds to 10 whenever no two names share a register. It now counts the first 32 distinct names exactly and uses the estimate only above that. This applies to a single gateway and to a cluster. Found by the cluster measurement MVP-39, run 2.
-- For the exact count a gateway keeps 16 bits of the keyed hash of each of these names in memory for one window (10 minutes by default). No name is kept. This amends the decision "Credential stuffing without storing names" (D113, draft, to be confirmed by the initiator).
+- For the exact count a gateway keeps 16 bits of the keyed hash of each of these names in memory for one window (10 minutes by default). No name is kept. This amends the decision "Credential stuffing without storing names" (D113).
 
 ### Load balancer health listener
 
