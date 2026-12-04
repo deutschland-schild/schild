@@ -1,0 +1,26 @@
+# schild.yaml of a gateway of the cluster, written by the role schild_cluster.
+# The same on every server but cluster.listen and listen.health.
+config_version: 0
+node_name: {{ schild_node_name }}
+
+ingress:
+  caddyfile: /etc/schild/Caddyfile
+  storage: /var/lib/schild/caddy
+
+listen:
+  dashboard: "{{ schild_dashboard_listen }}"
+{% if schild_health_listen %}
+  health: "{{ schild_health_listen }}"
+{% endif %}
+
+storage:
+  path: /var/lib/schild
+
+host_check: {}
+
+cluster:
+  enabled: true
+  listen: "{{ schild_cluster_listen }}"
+  secret_file: /etc/schild/cluster.secret
+  peers: {{ schild_cluster_peers | to_json }}
+  name_from_host: true

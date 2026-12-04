@@ -1,0 +1,12 @@
+# A load client: the load generator of the lab harness and the name of the test website. TEST ONLY.
+- name: loadgen
+  ansible.builtin.copy:
+    src: "{{ lab_out }}/build/loadgen"
+    dest: /usr/local/bin/loadgen
+    mode: "0755"
+
+- name: The test website resolves to the balancer
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '\s{{ lab_site | regex_escape }}$'
+    line: "{{ hostvars['localhost'].lab_balancer.ipv4_address }} {{ lab_site }}"

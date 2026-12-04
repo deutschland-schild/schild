@@ -1,0 +1,161 @@
+- name: The role has what it needs
+  ansible.builtin.assert:
+    that:
+      - schild_cluster_listen | length > 0
+      - schild_cluster_peers | length >= 2
+      - schild_cluster_secret_store | length > 0
+      - schild_caddyfile_template | length > 0
+    quiet: true
+
+- name: Names the Caddyfile uses
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "{{ item }}"
+  loop: "{{ schild_hosts_entries }}"
+
+# ---------------------------------------------------------------- the package, as docs/gateway/00-installieren.md says
+- name: Directory of the apt keys
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Key of the schild repository
+  ansible.builtin.get_url:
+    url: https://pkg.deutschland-schild.de/key.asc
+    dest: /etc/apt/keyrings/schild.asc
+    mode: "0644"
+  register: schild_key
+  until: schild_key is succeeded
+  retries: 5
+  delay: 5
+
+- name: The schild repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/schild.sources
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://pkg.deutschland-schild.de/apt
+      Suites: {{ schild_channel }}
+      Components: main
+      Signed-By: /etc/apt/keyrings/schild.asc
+  register: schild_repo
+
+- name: The package schild, and time synchronisation
+  ansible.builtin.apt:
+    name:
+      - "schild{{ ('=' ~ (schild_version | replace('-', '~')) ~ '*') if schild_version else '' }}"
+      - chrony
+    update_cache: "{{ schild_repo is changed }}"
+    allow_downgrade: true
+  register: schild_apt
+  until: schild_apt is succeeded
+  retries: 5
+  delay: 10
+  notify: Restart schild
+
+- name: A development build replaces the binary of the package (TEST ONLY, never a release)
+  ansible.builtin.copy:
+    src: "{{ schild_dev_binary }}"
+    dest: /usr/bin/schild
+    mode: "0755"
+  when: schild_dev_binary | length > 0
+  notify: Restart schild
+
+# ---------------------------------------------------------------- the files of the deployment
+- name: Directory of the configuration
+  ansible.builtin.file:
+    path: /etc/schild
+    state: directory
+    mode: "0755"
+
+- name: Files next to the Caddyfile
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "0644"
+  loop: "{{ schild_extra_files }}"
+  notify: Restart schild
+
+- name: Caddyfile
+  ansible.builtin.template:
+    src: "{{ schild_caddyfile_template }}"
+    dest: /etc/schild/Caddyfile
+    mode: "0644"
+  notify: Restart schild
+
+- name: Is there a cluster secret already
+  ansible.builtin.stat:
+    path: "{{ schild_cluster_secret_store }}"
+  delegate_to: localhost
+  run_once: true
+  register: schild_secret_stat
+
+- name: Create the cluster secret once (schild cluster secret)
+  ansible.builtin.command: schild cluster secret
+  run_once: true
+  register: schild_secret_new
+  changed_when: true
+  no_log: true
+  when: not schild_secret_stat.stat.exists
+
+- name: Keep the cluster secret where the deployment holds secrets
+  ansible.builtin.copy:
+    dest: "{{ schild_cluster_secret_store }}"
+    content: "{{ schild_secret_new.stdout | trim }}\n"
+    mode: "0600"
+  delegate_to: localhost
+  run_once: true
+  no_log: true
+  when: not schild_secret_stat.stat.exists
+
+- name: Cluster secret, readable by the service only
+  ansible.builtin.copy:
+    src: "{{ schild_cluster_secret_store }}"
+    dest: /etc/schild/cluster.secret
+    owner: schild
+    group: schild
+    mode: "0600"
+  no_log: true
+  notify: Restart schild
+
+- name: schild.yaml
+  ansible.builtin.template:
+    src: schild.yaml.j2
+    dest: /etc/schild/schild.yaml
+    mode: "0644"
+  notify: Restart schild
+
+- name: Certificate storage
+  ansible.builtin.file:
+    path: /var/lib/schild/caddy
+    state: directory
+    owner: schild
+    group: schild
+    mode: "0750"
+
+- name: Check the Caddyfile (schild ingress validate)
+  ansible.builtin.command: runuser -u schild -- schild ingress validate
+  register: schild_validate
+  changed_when: false
+  failed_when: "'result: PASS' not in schild_validate.stdout"
+
+- name: The service runs
+  ansible.builtin.systemd_service:
+    name: schild
+    enabled: true
+    state: started
+
+- name: Restart now when a file changed
+  ansible.builtin.meta: flush_handlers
+
+- name: The gateway is ready (listen.health)
+  ansible.builtin.uri:
+    url: "http://{{ schild_health_listen }}/readyz"
+    status_code: 200
+  register: schild_ready
+  until: schild_ready.status == 200
+  retries: 40
+  delay: 3
+  when: schild_health_listen | length > 0

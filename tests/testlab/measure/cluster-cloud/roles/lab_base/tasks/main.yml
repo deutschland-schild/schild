@@ -1,0 +1,35 @@
+# What every server of the lab gets: its short name, the package lists, time synchronisation.
+- name: The private address is on an interface
+  ansible.builtin.command: ip -4 -o addr show
+  register: base_addr
+  changed_when: false
+  until: lab_private_ip in base_addr.stdout
+  retries: 12
+  delay: 5
+
+- name: Short host name (a gateway is named after it in the cluster)
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+    use: systemd
+
+- name: Host name resolves
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    line: "127.0.1.1 {{ inventory_hostname }}"
+
+- name: Packages
+  ansible.builtin.apt:
+    name: [chrony, curl, ca-certificates, nftables, jq]
+    update_cache: true
+    cache_valid_time: 3600
+  register: base_apt
+  until: base_apt is succeeded
+  retries: 5
+  delay: 10
+
+- name: Time synchronisation runs
+  ansible.builtin.systemd_service:
+    name: chrony
+    enabled: true
+    state: started

@@ -1,0 +1,113 @@
+# The application behind the gateways and the ACME test server pebble. TEST ONLY.
+- name: Packages
+  ansible.builtin.apt:
+    name: [python3, dnsmasq]
+  register: app_apt
+  until: app_apt is succeeded
+  retries: 5
+  delay: 10
+
+- name: Directory of the lab
+  ansible.builtin.file:
+    path: /opt/schild-lab
+    state: directory
+    mode: "0755"
+
+- name: The application (answers 200 and names the address the gateway passed on)
+  ansible.builtin.copy:
+    src: "{{ lab_repo }}/tests/testlab/measure/group-lab/app.py"
+    dest: /opt/schild-lab/app.py
+    mode: "0755"
+  notify: Restart app
+
+- name: Pebble and its TEST ONLY certificate
+  ansible.builtin.copy:
+    src: "{{ lab_out }}/build/{{ item.name }}"
+    dest: "/opt/schild-lab/{{ item.name }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { name: pebble, mode: "0755" }
+    - { name: pebble.minica.pem, mode: "0644" }
+    - { name: pebble-cert.pem, mode: "0644" }
+    - { name: pebble-key.pem, mode: "0600" }
+  loop_control: { label: "{{ item.name }}" }
+  notify: Restart pebble
+
+- name: Pebble configuration
+  ansible.builtin.copy:
+    dest: /opt/schild-lab/pebble.json
+    mode: "0644"
+    content: |
+      {"pebble": {
+        "listenAddress": "{{ lab_private_ip }}:14000",
+        "managementListenAddress": "{{ lab_private_ip }}:15000",
+        "certificate": "/opt/schild-lab/pebble-cert.pem",
+        "privateKey": "/opt/schild-lab/pebble-key.pem",
+        "httpPort": 80,
+        "tlsPort": 443,
+        "ocspResponderURL": "",
+        "externalAccountBindingRequired": false
+      }}
+  notify: Restart pebble
+
+# Pebble checks a name over the balancer, as a public certificate authority would. Every name under the
+# test domain resolves to the public address of the balancer, so 2 000 names need no further entry.
+- name: Names of the test domain for pebble
+  ansible.builtin.copy:
+    dest: /etc/dnsmasq.d/schild-lab.conf
+    mode: "0644"
+    content: |
+      port=5353
+      listen-address=127.0.0.1
+      bind-interfaces
+      no-resolv
+      address=/{{ lab_site_domain }}/{{ hostvars['localhost'].lab_balancer.ipv4_address }}
+  notify: Restart dnsmasq
+
+- name: Units
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    mode: "0644"
+    content: |
+      [Unit]
+      Description={{ item.description }} (schild cluster lab, TEST ONLY)
+      After=network-online.target
+      Wants=network-online.target
+      [Service]
+      {{ item.env | default('') }}
+      ExecStart={{ item.exec }}
+      Restart=always
+      RestartSec=1
+      LimitNOFILE=65536
+      [Install]
+      WantedBy=multi-user.target
+  loop:
+    - name: schild-lab-app
+      description: Application behind the gateways
+      exec: "/usr/bin/python3 /opt/schild-lab/app.py {{ lab_app_port }}"
+    - name: schild-lab-pebble
+      description: ACME test server pebble
+      env: "Environment=PEBBLE_VA_NOSLEEP=1 PEBBLE_WFE_NONCEREJECT=0"
+      exec: "/opt/schild-lab/pebble -config /opt/schild-lab/pebble.json -dnsserver 127.0.0.1:5353"
+  loop_control: { label: "{{ item.name }}" }
+  notify: [Restart app, Restart pebble]
+
+- name: Services run
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop: [dnsmasq, schild-lab-app, schild-lab-pebble]
+
+- name: Restart now when a file changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Pebble answers
+  ansible.builtin.uri:
+    url: "https://{{ lab_private_ip }}:14000/dir"
+    validate_certs: false
+  register: app_pebble
+  until: app_pebble.status == 200
+  retries: 20
+  delay: 2

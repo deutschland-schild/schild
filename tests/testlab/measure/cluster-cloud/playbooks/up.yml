@@ -1,0 +1,313 @@
+# Creates what is missing of the lab and sets up the cluster. The same play for the first call and for a call
+# after a failure. Every resource carries the label of the run.
+
+- name: Check the project and create servers, network and balancer
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    lab_wanted:
+      - { group: gateway, prefix: gw, count: "{{ lab_gateways | int }}", type: "{{ lab_gateway_type }}" }
+      - { group: app, prefix: app, count: 1, type: "{{ lab_app_type }}" }
+      - { group: load, prefix: load, count: "{{ lab_load_clients | int }}", type: "{{ lab_load_type }}" }
+  tasks:
+    - name: The number of gateways is 2 to 16
+      ansible.builtin.assert:
+        that: [lab_gateways | int >= 2, lab_gateways | int <= 16, lab_load_clients | int >= 1]
+        quiet: true
+
+    # ---------------------------------------------------------------- preflight
+    - name: Read every server of the project
+      hetzner.hcloud.server_info:
+      register: pre_servers
+
+    - name: Read every balancer of the project
+      hetzner.hcloud.load_balancer_info:
+      register: pre_balancers
+
+    - name: The project holds nothing but this run
+      ansible.builtin.assert:
+        that: foreign | length == 0
+        fail_msg: >-
+          The project holds resources that are not of the run "{{ lab_run }}": {{ foreign | join(', ') }}.
+          The lab wants a project of its own. Set SCHILD_LAB_FOREIGN_OK=1 to go on anyway.
+        quiet: true
+      vars:
+        foreign: >-
+          {{ (pre_servers.hcloud_server_info + pre_balancers.hcloud_load_balancer_info)
+             | rejectattr('labels.schild-lab', 'defined') | map(attribute='name') | list
+             + (pre_servers.hcloud_server_info + pre_balancers.hcloud_load_balancer_info)
+             | selectattr('labels.schild-lab', 'defined') | rejectattr('labels.schild-lab', 'equalto', lab_run)
+             | map(attribute='name') | list }}
+      when: lookup('env', 'SCHILD_LAB_FOREIGN_OK') != '1'
+
+    - name: Read the prices
+      ansible.builtin.uri:
+        url: https://api.hetzner.cloud/v1/pricing
+        headers: { Authorization: "Bearer {{ lookup('env', 'HCLOUD_TOKEN') }}" }
+        return_content: true
+      register: pre_pricing
+      no_log: true
+
+    - name: Read the server types
+      hetzner.hcloud.server_type_info:
+      register: pre_types
+
+    - name: List the servers of the run
+      ansible.builtin.set_fact:
+        lab_plan: >-
+          {%- set out = [] -%}
+          {%- for w in lab_wanted -%}
+          {%- for i in range(1, (w.count | int) + 1) -%}
+          {%- set _ = out.append({'name': lab_prefix ~ '-' ~ w.prefix ~ '-' ~ i, 'role': w.group, 'type': w.type,
+                                  'index': i}) -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: Every server type exists at the location
+      ansible.builtin.assert:
+        that: >-
+          pre_types.hcloud_server_type_info | selectattr('name', 'equalto', item) | map(attribute='locations')
+          | flatten | selectattr('name', 'equalto', lab_location) | selectattr('available') | list | length == 1
+        fail_msg: >-
+          Server type {{ item }} is not offered at {{ lab_location }}. Types there:
+          {{ pre_types.hcloud_server_type_info | map(attribute='name') | join(' ') }}
+        quiet: true
+      loop: "{{ lab_plan | map(attribute='type') | unique }}"
+
+    - name: Sum the cost per hour
+      ansible.builtin.set_fact:
+        lab_cost: >-
+          {%- set p = pre_pricing.json.pricing -%}
+          {%- set ns = namespace(sum=0.0, rows=[]) -%}
+          {%- for t in lab_plan | map(attribute='type') | unique -%}
+          {%- set n = lab_plan | selectattr('type', 'equalto', t) | list | length -%}
+          {%- set price = (p.server_types | selectattr('name', 'equalto', t) | first).prices
+                          | selectattr('location', 'equalto', lab_location) | first -%}
+          {%- set ns.sum = ns.sum + n * (price.price_hourly.net | float) -%}
+          {%- set _ = ns.rows.append(n ~ ' x ' ~ t ~ ' at ' ~ ('%.4f' | format(price.price_hourly.net | float))) -%}
+          {%- endfor -%}
+          {%- set lb = (p.load_balancer_types | selectattr('name', 'equalto', lab_balancer_type) | first).prices
+                       | selectattr('location', 'equalto', lab_location) | first -%}
+          {%- set ns.sum = ns.sum + (lb.price_hourly.net | float) -%}
+          {%- set _ = ns.rows.append('1 x ' ~ lab_balancer_type ~ ' at ' ~ ('%.4f' | format(lb.price_hourly.net | float))) -%}
+          {{ {'net_per_hour': ('%.2f' | format(ns.sum)), 'currency': p.currency, 'rows': ns.rows} }}
+
+    - name: Say what will stand and what it costs
+      ansible.builtin.debug:
+        msg: >-
+          Run "{{ lab_run }}" at {{ lab_location }}: {{ lab_cost.rows | join(', ') }}.
+          About {{ lab_cost.net_per_hour }} {{ lab_cost.currency }} an hour before tax, without the public IPv4
+          addresses. Billed by the started hour until `run.sh delete`.
+
+    - name: Keep the cost for `info`
+      ansible.builtin.copy:
+        dest: "{{ lab_out }}/cost.json"
+        content: "{{ lab_cost | to_json }}\n"
+        mode: "0600"
+
+    # ---------------------------------------------------------------- key, network, firewall
+    - name: Find the address SSH comes from
+      ansible.builtin.shell: |
+        set -o pipefail
+        curl -4 -fsS -m 10 https://ip.hetzner.com | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1
+      args: { executable: /bin/bash }
+      register: pre_myip
+      changed_when: false
+      failed_when: false
+      when: lab_ssh_from | length == 0
+
+    - name: Remember the SSH sources
+      ansible.builtin.set_fact:
+        lab_ssh_sources: >-
+          {{ (lab_ssh_from.split(',') | map('trim') | list) if lab_ssh_from | length > 0
+             else [(pre_myip.stdout | default('') | trim) ~ '/32'] }}
+
+    - name: The SSH sources are networks
+      ansible.builtin.assert:
+        that: lab_ssh_sources | length > 0 and lab_ssh_sources | map('regex_search', '^[0-9a-fA-F.:]+/[0-9]+$') | select | list | length == lab_ssh_sources | length
+        fail_msg: >-
+          Could not read the public IPv4 address of this machine from ip.hetzner.com. Name the networks SSH
+          comes from in SCHILD_LAB_SSH_FROM, e.g. 203.0.113.7/32.
+        quiet: true
+
+    - name: SSH key of the run
+      hetzner.hcloud.ssh_key:
+        name: "{{ lab_prefix }}"
+        public_key: "{{ lookup('file', lab_out ~ '/id_ed25519.pub') }}"
+        labels: "{{ lab_labels }}"
+
+    - name: Private network
+      hetzner.hcloud.network:
+        name: "{{ lab_prefix }}"
+        ip_range: "{{ lab_network_range }}"
+        labels: "{{ lab_labels }}"
+
+    - name: Subnet
+      hetzner.hcloud.subnetwork:
+        network: "{{ lab_prefix }}"
+        ip_range: "{{ lab_subnet_range }}"
+        network_zone: "{{ lab_network_zone }}"
+        type: cloud
+
+    - name: Firewall, SSH from the starting machine and nothing else from outside
+      hetzner.hcloud.firewall:
+        name: "{{ lab_prefix }}"
+        labels: "{{ lab_labels }}"
+        rules:
+          - { description: ssh, direction: in, protocol: tcp, port: "22", source_ips: "{{ lab_ssh_sources }}" }
+          - { description: ping, direction: in, protocol: icmp, source_ips: "{{ lab_ssh_sources }}" }
+
+    - name: Placement groups, eight gateways each on hosts of their own
+      hetzner.hcloud.placement_group:
+        name: "{{ lab_prefix }}-{{ item }}"
+        type: spread
+        labels: "{{ lab_labels }}"
+      loop: "{{ range(1, ((lab_gateways | int + 7) // 8) + 1) | list }}"
+
+    # ---------------------------------------------------------------- servers
+    - name: Servers
+      hetzner.hcloud.server:
+        name: "{{ item.name }}"
+        server_type: "{{ item.type }}"
+        image: "{{ lab_image }}"
+        location: "{{ lab_location }}"
+        ssh_keys: ["{{ lab_prefix }}"]
+        firewalls: ["{{ lab_prefix }}"]
+        private_networks: ["{{ lab_prefix }}"]
+        placement_group: "{{ (lab_prefix ~ '-' ~ ((item.index - 1) // 8 + 1)) if item.role == 'gateway' else omit }}"
+        labels: "{{ lab_labels | combine({'role': item.role}) }}"
+        state: started
+      loop: "{{ lab_plan }}"
+      loop_control: { label: "{{ item.name }}" }
+      async: 600
+      poll: 0
+      register: up_jobs
+      changed_when: false          # the change is reported by the wait below
+
+    - name: Wait for the servers
+      ansible.builtin.async_status:
+        jid: "{{ item.ansible_job_id }}"
+      loop: "{{ up_jobs.results }}"
+      loop_control: { label: "{{ item.item.name }}" }
+      register: up_done
+      until: up_done.finished
+      retries: 120
+      delay: 5
+
+    - name: Read the servers of the run
+      hetzner.hcloud.server_info:
+        label_selector: "{{ lab_label }}"
+      register: up_servers
+
+    - name: Servers of the run that the plan does not name
+      ansible.builtin.assert:
+        that: extra | length == 0
+        fail_msg: >-
+          These servers of the run are more than the plan names (a smaller SCHILD_LAB_GATEWAYS than before?):
+          {{ extra | join(', ') }}. `up` removes nothing; delete them by hand or call `run.sh delete`.
+        quiet: true
+      vars:
+        extra: "{{ up_servers.hcloud_server_info | map(attribute='name') | difference(lab_plan | map(attribute='name')) }}"
+
+    - name: Forget the host key of an address that got a new server
+      ansible.builtin.command: ssh-keygen -R {{ item.hcloud_server.ipv4_address }} -f {{ lab_out }}/known_hosts
+      loop: "{{ up_done.results }}"
+      loop_control: { label: "{{ item.item.item.name }}" }
+      when: item.changed and item.hcloud_server is defined and (lab_out ~ '/known_hosts') is exists
+      changed_when: false
+      failed_when: false
+
+    # ---------------------------------------------------------------- balancer
+    - name: Load balancer
+      hetzner.hcloud.load_balancer:
+        name: "{{ lab_prefix }}"
+        load_balancer_type: "{{ lab_balancer_type }}"
+        location: "{{ lab_location }}"
+        algorithm: "{{ lab_balancer_algorithm }}"
+        labels: "{{ lab_labels }}"
+
+    - name: Balancer in the private network
+      hetzner.hcloud.load_balancer_network:
+        load_balancer: "{{ lab_prefix }}"
+        network: "{{ lab_prefix }}"
+        ip: "{{ lab_balancer_ip }}"
+
+    - name: Port 80, TCP without the PROXY protocol (redirect and the check of the certificate authority)
+      hetzner.hcloud.load_balancer_service:
+        load_balancer: "{{ lab_prefix }}"
+        protocol: tcp
+        listen_port: 80
+        destination_port: 80
+        proxyprotocol: false
+        health_check: "{{ lab_health_check_80 }}"
+
+    - name: Port 443, TCP with the PROXY protocol, TLS ends on the gateways
+      hetzner.hcloud.load_balancer_service:
+        load_balancer: "{{ lab_prefix }}"
+        protocol: tcp
+        listen_port: 443
+        destination_port: 443
+        proxyprotocol: true
+        health_check: "{{ lab_health_check_443 }}"
+
+    - name: Gateways as targets, by private address
+      hetzner.hcloud.load_balancer_target:
+        load_balancer: "{{ lab_prefix }}"
+        type: server
+        server: "{{ item.name }}"
+        use_private_ip: true
+      loop: "{{ lab_plan | selectattr('role', 'equalto', 'gateway') }}"
+      loop_control: { label: "{{ item.name }}" }
+
+    - name: Inventory
+      ansible.builtin.import_tasks: tasks/hosts.yml
+
+- name: Base of every server
+  hosts: lab
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+    - name: Base
+      ansible.builtin.import_role:
+        name: lab_base
+
+- name: Application and ACME test server
+  hosts: app
+  gather_facts: false
+  roles: [lab_app]
+
+- name: Gateways as a cluster, by the operator guide
+  hosts: gateway
+  gather_facts: false
+  vars:
+    schild_cluster_listen: "{{ lab_private_ip }}:{{ lab_mesh_port }}"
+    schild_cluster_peers: >-
+      {{ groups['gateway'] | map('extract', hostvars, 'lab_private_ip') | map('regex_replace', '$', ':' ~ lab_mesh_port) | list }}
+    schild_cluster_secret_store: "{{ lab_out }}/cluster.secret"
+    schild_health_listen: "{{ lab_private_ip }}:{{ lab_health_port }}"
+    schild_caddyfile_template: "{{ playbook_dir }}/../templates/Caddyfile.j2"
+    schild_extra_files:
+      - { src: "{{ lab_out }}/build/pebble.minica.pem", dest: /etc/schild/pebble.minica.pem }
+    schild_hosts_entries:
+      - "{{ hostvars[groups['app'][0]].lab_private_ip }} pebble"
+    # what the Caddyfile template reads
+    lab_proxy_allow: >-
+      {{ [lab_balancer_ip ~ '/32'] + (groups['load'] | map('extract', hostvars, 'lab_private_ip') | map('regex_replace', '$', '/32') | list) }}
+    lab_app_addr: "{{ hostvars[groups['app'][0]].lab_private_ip }}:{{ lab_app_port }}"
+  roles: [schild_cluster]
+
+- name: Dashboard login and agent token, set once for the cluster
+  hosts: gateway[0]
+  gather_facts: false
+  tasks:
+    - name: Access
+      ansible.builtin.import_tasks: tasks/access.yml
+
+- name: Load clients
+  hosts: load
+  gather_facts: false
+  roles: [lab_load]

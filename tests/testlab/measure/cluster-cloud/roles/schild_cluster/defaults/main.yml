@@ -1,0 +1,17 @@
+# A cluster of Schild Gateways from one set of files, as docs/gateway/03-cluster.md ("Einrichten mit einer
+# Konfigurationsdatei") says. The role names no hoster: it takes any inventory.
+
+schild_channel: alpha
+schild_version: ""                       # e.g. 0.1.0-alpha.11; empty: the newest of the channel
+schild_dev_binary: ""                    # TEST ONLY: a linux binary on the controlling machine that replaces the one of the package
+schild_node_name: schild                 # the same on every server; cluster.name_from_host names each after its host
+
+schild_cluster_listen: ""                # required: the private address of this server with the mesh port
+schild_cluster_peers: []                 # required: every server, the own one included
+schild_cluster_secret_store: ""          # required: file on the controlling machine that holds the cluster secret (0600)
+schild_health_listen: ""                 # optional: listen.health for the check of a layer 4 balancer
+schild_dashboard_listen: "127.0.0.1:8788"
+
+schild_caddyfile_template: ""            # required: the Caddyfile of your websites, a template
+schild_extra_files: []                   # [{src, dest}] further files next to the Caddyfile
+schild_hosts_entries: []                 # lines for /etc/hosts

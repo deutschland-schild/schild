@@ -1,0 +1,30 @@
+# Caddyfile of every gateway of the lab, as docs/gateway/03-cluster.md says for TLS on the gateways behind a
+# balancer in TCP mode. TEST ONLY: certificates come from the ACME test server pebble.
+{
+	acme_ca https://pebble:14000/dir
+	acme_ca_root /etc/schild/pebble.minica.pem
+	servers {
+		listener_wrappers {
+			proxy_protocol {
+{% for a in lab_proxy_allow %}
+				allow {{ a }}
+{% endfor %}
+			}
+			tls
+		}
+	}
+}
+
+(schild) {
+	schild
+}
+
+{{ lab_site }} {
+	import schild
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+	reverse_proxy {{ lab_app_addr }}
+}

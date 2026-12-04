@@ -112,6 +112,7 @@ Editing copy in the browser (only under `npm run dev`): Alt+click (Mac: Option+c
 | [MVP-36](tests/specs/MVP-36-audit-log.yaml) | Audit log (D108) | yes (0.1.0-alpha.8; not measured) | D1 |
 | [MVP-37](tests/specs/MVP-37-caddy-modules.yaml) | Caddy modules by allowlist, first `dns.providers.hetzner` | partly (module ships since 0.1.0-alpha.7; no order at real Hetzner yet) | none |
 | [MVP-38](tests/specs/MVP-38-cluster-servers.yaml) | Cluster gateways as servers in the dashboard (D111) | yes (0.1.0-alpha.8; not measured) | D1 |
+| [MVP-39](tests/specs/MVP-39-cluster-cloud-lab.yaml) | Cluster on cloud servers: up to sixteen gateways behind a hoster's load balancer, built, measured and removed by one command | test only (setup built; scenarios and measurement open) | D3 |
 
 ## Layout
 

@@ -1,0 +1,65 @@
+# Smoke checks of the setup: is the cluster up as `info` says. These are the builder's checks of the setup,
+# not the measurement of the cluster (MVP-39 `measure` is a measuring agent's).
+- name: Inventory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Inventory
+      ansible.builtin.import_tasks: tasks/hosts.yml
+
+    - name: Every gateway is a healthy target of the balancer on both ports
+      hetzner.hcloud.load_balancer_info:
+        label_selector: "{{ lab_label }}"
+      register: smoke_lb
+      until: >-
+        smoke_lb.hcloud_load_balancer_info[0].targets | length == groups['gateway'] | length
+        and smoke_lb.hcloud_load_balancer_info[0].targets | map(attribute='health_status') | flatten
+            | rejectattr('status', 'equalto', 'healthy') | list | length == 0
+      retries: 30
+      delay: 5
+
+- name: The cluster as its members see it
+  hosts: gateway
+  gather_facts: false
+  tasks:
+    - name: schild cluster status
+      ansible.builtin.command: schild cluster status
+      register: smoke_status
+      changed_when: false
+
+    - name: Show it for the first gateway
+      ansible.builtin.debug:
+        var: smoke_status.stdout_lines
+      run_once: true
+
+- name: The website through the balancer
+  hosts: load[0]
+  gather_facts: false
+  tasks:
+    - name: HTTPS answers 200 and the application saw the address of this client (PROXY protocol)
+      ansible.builtin.command: curl -sk -m 10 -w '\n%{http_code}' https://{{ lab_site }}/
+      register: smoke_https
+      changed_when: false
+      until: smoke_https.stdout_lines[-1] | default('') == '200' and lab_public_ipv4 in smoke_https.stdout
+      retries: 30
+      delay: 4
+
+    - name: HTTP redirects to HTTPS
+      ansible.builtin.command: curl -s -m 10 -o /dev/null -w '%{http_code}' http://{{ lab_site }}/
+      register: smoke_http
+      changed_when: false
+      failed_when: smoke_http.stdout not in ['301', '308']
+
+    - name: Every gateway answers through the balancer
+      ansible.builtin.shell: |
+        for i in $(seq 1 {{ groups['gateway'] | length * 6 }}); do
+          curl -sk -m 10 -o /dev/null -w '%{http_code}\n' https://{{ lab_site }}/smoke
+        done | sort | uniq -c
+      register: smoke_many
+      changed_when: false
+      failed_when: smoke_many.stdout_lines | length != 1 or '200' not in smoke_many.stdout
+
+    - name: Result
+      ansible.builtin.debug:
+        msg: "smoke: {{ groups['gateway'] | length }} gateways healthy behind the balancer, HTTPS 200 with the client address passed on, HTTP redirects"

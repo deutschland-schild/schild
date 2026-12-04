@@ -1,0 +1,71 @@
+# Prints the facts of the cluster and writes them to cluster.json and cluster.md in the directory of the run.
+- name: Facts of the cluster
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Inventory
+      ansible.builtin.import_tasks: tasks/hosts.yml
+
+    - name: The run has servers
+      ansible.builtin.assert:
+        that: lab_servers | length > 0 and lab_balancer | length > 0
+        fail_msg: 'No server or no balancer carries the label {{ lab_label }}. Call `run.sh up` first.'
+        quiet: true
+
+    - name: Collect
+      ansible.builtin.set_fact:
+        lab_info:
+          run: "{{ lab_run }}"
+          label: "{{ lab_label }}"
+          location: "{{ lab_location }}"
+          created: "{{ lab_servers | map(attribute='created') | min }}"
+          schild_version: >-
+            {{ ('development build over the package ' ~ schild_version ~ ', TEST ONLY, never a release')
+               if schild_dev_binary | length > 0 else (schild_version ~ ' (package, channel ' ~ schild_channel ~ ')') }}
+          health_check_443: "{{ lab_health_443 }}"
+          cost: "{{ (lookup('file', lab_out ~ '/cost.json', errors='ignore') or '{}') | from_json }}"
+          balancer:
+            type: "{{ lab_balancer.load_balancer_type }}"
+            ipv4: "{{ lab_balancer.ipv4_address }}"
+            ipv6: "{{ lab_balancer.ipv6_address }}"
+            private_ip: "{{ lab_balancer_ip }}"
+            targets: "{{ lab_balancer.targets | default([]) | length }}"
+          website:
+            name: "{{ lab_site }}"
+            url: "https://{{ lab_site }}/"
+            curl: "curl -k --resolve {{ lab_site }}:443:{{ lab_balancer.ipv4_address }} https://{{ lab_site }}/"
+            note: "The name resolves inside the lab only. The certificate is from the ACME test server pebble; no browser trusts it."
+          dashboard:
+            tunnel: "ssh -i {{ lab_out }}/id_ed25519 -o UserKnownHostsFile={{ lab_out }}/known_hosts -L 8788:127.0.0.1:8788 root@{{ hostvars[groups['gateway'][0]].lab_public_ipv4 }}"
+            url: "http://127.0.0.1:8788/"
+            user: admin
+            password: "{{ lookup('file', lab_out ~ '/dashboard.password', errors='ignore') | default('', true) | split(' ') | first }}"
+          agent_token: "{{ lookup('file', lab_out ~ '/agent.token', errors='ignore') | default('', true) }}"
+          acme:
+            directory: "https://{{ hostvars[groups['app'][0]].lab_private_ip }}:14000/dir"
+            roots: "https://{{ hostvars[groups['app'][0]].lab_private_ip }}:15000/roots/0"
+          servers: >-
+            {%- set out = [] -%}
+            {%- for h in groups['lab'] | sort -%}
+            {%- set v = hostvars[h] -%}
+            {%- set _ = out.append({'name': h, 'role': v.group_names | difference(['lab']) | first, 'type': v.lab_server_type,
+                                    'public_ipv4': v.lab_public_ipv4, 'public_ipv6': v.lab_public_ipv6,
+                                    'private_ip': v.lab_private_ip,
+                                    'ssh': 'ssh -i ' ~ lab_out ~ '/id_ed25519 -o UserKnownHostsFile=' ~ lab_out ~ '/known_hosts root@' ~ v.lab_public_ipv4}) -%}
+            {%- endfor -%}
+            {{ out }}
+
+    - name: Write cluster.json
+      ansible.builtin.copy:
+        dest: "{{ lab_out }}/cluster.json"
+        content: "{{ lab_info | to_nice_json }}\n"
+        mode: "0600"
+      no_log: true
+
+    - name: Write cluster.md
+      ansible.builtin.template:
+        src: ../templates/cluster.md.j2
+        dest: "{{ lab_out }}/cluster.md"
+        mode: "0600"
+      no_log: true
