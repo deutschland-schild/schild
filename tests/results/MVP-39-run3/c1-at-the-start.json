@@ -1,0 +1,194 @@
+{
+ "scenario": "c1",
+ "seed": 39,
+ "started_at": "2026-12-04T17:35:50Z",
+ "finished_at": "2026-12-04T17:35:51Z",
+ "checks": [
+  {
+   "id": "1.01",
+   "what": "every gateway answers 200 on listen.health and on /.schild/readyz of the website port (TLS, PROXY header)",
+   "verdict": "fail",
+   "data": {
+    "listen_health": [
+     200,
+     200
+    ],
+    "website_port": [
+     0,
+     0
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.02",
+   "what": "the package under test on every gateway, the host names, cores and memory, and what systemd does when the process dies",
+   "verdict": "info",
+   "data": {
+    "gw-1": [
+     "0.1.0~alpha.11",
+     "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+     "gw-1",
+     "4",
+     "7752",
+     "x86_64",
+     "Restart=on-failure RestartUSec=5s ActiveState=active"
+    ],
+    "gw-2": [
+     "0.1.0~alpha.11",
+     "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+     "gw-2",
+     "4",
+     "7752",
+     "x86_64",
+     "Restart=on-failure RestartUSec=5s ActiveState=active"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.03",
+   "what": "every gateway runs the same released package",
+   "verdict": "pass",
+   "data": {
+    "versions": [
+     "0.1.0~alpha.11"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.04",
+   "what": "`schild cluster status` on every gateway lists all 2 members by their host names",
+   "verdict": "pass",
+   "data": {
+    "members_named_per_gateway": [
+     2,
+     2
+    ],
+    "host_names": [
+     "gw-1",
+     "gw-2"
+    ],
+    "status_of_gw_1": [
+     "Group g-c952dc0fcc945b03a420a75bfdbe6f35",
+     "NODE  ROLE     ADDRESS         STATE      ASKED   WAS ASKED  BEHIND  ID",
+     "gw-1  gateway  10.39.0.2:8790  this node  -       -          -       n-702e076c5d2a53541cd8eeda161f26c8",
+     "gw-2  gateway  10.39.0.3:8790  ok         5s ago  5s ago     0       n-3ce91240ce6de6cbe44e9161f67cb1fa",
+     "Blocks of the group that run: 0",
+     "Shared: 6 settings, 0 lists of who passes, 6 lists of who signs in",
+     "At its first sync this node took 4 values of the group in place of its own; the own ones are kept in cluster.db, table replaced.",
+     "Since the start: 3 records taken, 0 refused, 0 put off (clock or unknown origin), 0 of a newer version unread"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.05",
+   "what": "the dashboard login set on gw-1 works on every gateway",
+   "verdict": "pass",
+   "data": {
+    "login_status": [
+     200,
+     200
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.06",
+   "what": "GET /group on every gateway: a group, active, 2 members",
+   "verdict": "pass",
+   "data": {
+    "mode": [
+     "group",
+     "group"
+    ],
+    "state": [
+     "active",
+     "active"
+    ],
+    "members": [
+     2,
+     2
+    ],
+    "member_names_on_gw_1": [
+     "gw-1",
+     "gw-2"
+    ],
+    "clock_skew_ms_on_gw_1": [
+     null,
+     -1
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.06b",
+   "what": "the start page of every gateway carries no notice (GET /overview, baseline.reasons) in a cluster set up as the guide says",
+   "verdict": "fail",
+   "data": {
+    "baseline_state": [
+     "degraded",
+     "degraded"
+    ],
+    "reasons": [
+     [
+      "cluster_config_drift"
+     ],
+     [
+      "cluster_config_drift"
+     ]
+    ],
+    "config_of_the_members_as_gw_1_sees_them": {
+     "gw-1": "same",
+     "gw-2": "differs"
+    },
+    "shared_state_as_gw_1_sees_it": {
+     "gw-1": null,
+     "gw-2": {
+      "access": "same",
+      "blocks": "same",
+      "logins": "same",
+      "settings": "same"
+     }
+    }
+   },
+   "evidence": "listen.health differs from gateway to gateway in this setup (the private address of each); see the report"
+  },
+  {
+   "id": "1.07",
+   "what": "12 HTTPS requests through the balancer on new connections: all 200, the application is told one visitor address",
+   "verdict": "fail",
+   "data": {
+    "codes": {
+     "SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHI": 12
+    },
+    "bodies": []
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.08",
+   "what": "port 80 of the balancer (no PROXY protocol): the answer to a request, and to a request whose client sends a PROXY header itself",
+   "verdict": "info",
+   "data": {
+    "without a header": "HTTP/1.1 308 Permanent Redirect",
+    "with a PROXY header of the client": "HTTP/1.1 400 Bad Request"
+   },
+   "evidence": null
+  },
+  {
+   "id": "1.09",
+   "what": "the lab",
+   "verdict": "info",
+   "data": {
+    "gateways": 2,
+    "load_clients": 4,
+    "balancer": "lb31",
+    "schild": "0.1.0-alpha.11 (package, channel alpha)"
+   },
+   "evidence": null
+  }
+ ]
+}

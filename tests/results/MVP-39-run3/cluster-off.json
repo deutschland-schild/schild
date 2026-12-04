@@ -1,0 +1,154 @@
+{
+ "scenario": "cluster-off",
+ "seed": 39,
+ "started_at": "2026-12-04T19:06:29Z",
+ "finished_at": "2026-12-04T19:06:47Z",
+ "checks": [
+  {
+   "id": "cl.01",
+   "what": "cluster.enabled: false written on every gateway (one line changed) and schild restarted",
+   "verdict": "pass",
+   "data": {
+    "per_gateway": [
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ],
+     [
+      "1",
+      "active"
+     ]
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "cl.02",
+   "what": "every gateway is ready again (listen.health) and serves the website",
+   "verdict": "pass",
+   "data": {
+    "listen_health": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ],
+    "website_port": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "cl.03",
+   "what": "`schild cluster status` on gw-1 and on the last gateway after the change",
+   "verdict": "info",
+   "data": {
+    "gw_1": [
+     "Group g-c952dc0fcc945b03a420a75bfdbe6f35",
+     "cluster.enabled is false: this gateway runs alone.",
+     "NODE   ROLE     ADDRESS          STATE      ASKED    WAS ASKED  BEHIND  ID",
+     "gw-1   gateway  10.39.0.2:8790   this node  -        -          -       n-702e076c5d2a53541cd8eeda161f26c8",
+     "gw-10  gateway  10.39.0.16:8790  ok         10s ago  10s ago    0       n-3c882f18e54bb9dabf7d32fbbf8ad237",
+     "gw-11  gateway  10.39.0.17:8790  ok         10s ago  10s ago    0       n-253cd4d5cd6f4be5b1693c21273cbd45",
+     "gw-12  gateway  10.39.0.18:8790  ok         10s ago  10s ago    0       n-0e3d38c89d1e8999bbea912ea6fcba2f",
+     "gw-13  gateway  10.39.0.19:8790  ok         10s ago  10s ago    0       n-8aa5acf8b9f49274c4ad0057082f5ee5"
+    ],
+    "last": [
+     "Group g-c952dc0fcc945b03a420a75bfdbe6f35",
+     "cluster.enabled is false: this gateway runs alone.",
+     "NODE   ROLE     ADDRESS          STATE      ASKED    WAS ASKED  BEHIND  ID",
+     "gw-1   gateway  10.39.0.2:8790   ok         10s ago  10s ago    0       n-702e076c5d2a53541cd8eeda161f26c8",
+     "gw-10  gateway  10.39.0.16:8790  ok         10s ago  10s ago    0       n-3c882f18e54bb9dabf7d32fbbf8ad237",
+     "gw-11  gateway  10.39.0.17:8790  ok         10s ago  10s ago    0       n-253cd4d5cd6f4be5b1693c21273cbd45",
+     "gw-12  gateway  10.39.0.18:8790  ok         10s ago  10s ago    0       n-0e3d38c89d1e8999bbea912ea6fcba2f",
+     "gw-13  gateway  10.39.0.19:8790  ok         10s ago  10s ago    0       n-8aa5acf8b9f49274c4ad0057082f5ee5"
+    ]
+   },
+   "evidence": null
+  }
+ ]
+}

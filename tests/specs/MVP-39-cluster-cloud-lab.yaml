@@ -41,7 +41,7 @@ id: MVP-39
 # - any rule for load tests between own servers
 title: "Cluster on cloud servers: one command brings up to sixteen gateways behind a hoster's load balancer, measures them under load and removes everything again"
 ships: false                        # test only; nothing here is part of a release
-status: ENTWURF                     # the setup is built. Measured twice on 2026-12-04 with eight gateways: run 1 (tests/results/MVP-39-run1.md: c1, blocks set by the API, c3, c4, c7; 39 of 41 checks pass) and run 2 (MVP-39-run2.md: blocks that scenarios set themselves; 82 of 86 pass). Not measured: c2 as framed here, c5, c6, c8, c9, c10, sixteen gateways
+status: ENTWURF                     # the setup is built. Measured twice on 2026-12-04 with eight gateways: run 1 (tests/results/MVP-39-run1.md: c1, blocks set by the API, c3, c4, c7; 39 of 41 checks pass) and run 2 (MVP-39-run2.md: blocks that scenarios set themselves; 82 of 86 pass). Run 3 the same day (MVP-39-run3.md: throughput against the size, 2 to 16 gateways; 79 of 80 pass). Not measured: c2 as framed here, c5, c6, c8, c9, c10
 image: schild                       # the released package, never a local build, unless a run says so (`must`)
 hypotheses: [D3]
 refs: [MVP-27, MVP-31, MVP-36, MVP-38, DECISIONS-D105, DECISIONS-D111]

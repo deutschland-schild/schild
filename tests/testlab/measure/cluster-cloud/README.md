@@ -85,6 +85,7 @@ scenarios/run.sh deploy                    # scenarios, load client and the fact
 scenarios/run.sh c1                        # one scenario; its checks come back to out/<run>/results/
 scenarios/run.sh all                       # deploy, then every scenario in turn
 scenarios/run.sh detach c2a c2b c3         # the named scenarios in turn on load-1; the starting machine may go offline
+                                           # (arguments after colons: c20:16:off runs `c20.py 16 off`)
 scenarios/run.sh fetch                     # bring the checks and logs of load-1 back
 scenarios/run.sh collect ../../../results run1   # one result file (contracts/results.schema.json) and a table of every check
 ```
@@ -141,6 +142,36 @@ scenarios/run.sh fetch
 **How a block is timed.** While a client sends, `load-1` asks every gateway for the client's address on kept connections, every 2 ms for 2.5 s after each request. This polling crosses the threshold of "Aggressives Abrufen", which only observes from the factory. Its hits in the dashboard come from the measurement.
 
 **The learning period.** A scenario blocks only 14 days after the first start of a gateway. `behaviour.distributed.learning_days` takes no value under 14, and the released binary has no command, profile or setting that ends the period earlier. `scenarios/run.sh learning end` therefore does what no operator would do: it stops schild on every gateway, sets the stored first start back by 15 days and starts schild again. The first start is the value of the key `installed_at_v1` in the table `kv` of `/var/lib/schild/schild.db`, a time as RFC 3339 text, kept per gateway and never shared. The clocks of the servers stay as they are: the cluster takes a gateway with a wrong clock out of traffic. The same value names the event store of a gateway towards the cluster (`contracts/cluster.md`), so do this on a fresh lab only.
+
+## Throughput against the size of the cluster (third measurement)
+
+`c20` runs the same measurement on a cluster of N gateways: machine speed, idle cost, 2 000 requests a second per gateway, the maximum straight to the gateways (three repeats), both through the balancer, and 20 blocks. The lab grows upward, because `up` adds servers and removes none.
+
+```sh
+SCHILD_LAB_GATEWAYS=2 SCHILD_LAB_LOAD_CLIENTS=4 SCHILD_LAB_BALANCER_TYPE=lb31 ./run.sh up
+scenarios/run.sh deploy
+scenarios/run.sh c20 2                     # results/c20-n2.json
+SCHILD_LAB_GATEWAYS=4 SCHILD_LAB_LOAD_CLIENTS=4 SCHILD_LAB_BALANCER_TYPE=lb31 ./run.sh up
+scenarios/run.sh deploy                    # after every `up`: the scenarios read the list of servers from it
+scenarios/run.sh c20 4                     # and so on: 8, 16
+scenarios/run.sh detach c20:16 cluster:off c20:16:off   # at the end: the same servers with cluster.enabled: false
+scenarios/run.sh fetch
+```
+
+| Scenario | What |
+| --- | --- |
+| `c20 <N>` | the measurement at N gateways. Flags: `loads=<K>` only the first K load clients send, `straight` only the steps straight to the gateways, `idle` only the idle reading, `off` for a lab with the cluster off |
+| `cluster off`, `cluster on` | writes `cluster.enabled` on every gateway and restarts schild. TEST ONLY |
+
+Seen at the measurement of 2026-12-04 ([MVP-39-run3.md](../../../results/MVP-39-run3.md)):
+
+- **The account takes 18 servers next to the balancer.** The limit is the number of primary addresses, not the vCPUs. `up` fails at the server it cannot create and names the limit. Sixteen gateways then leave room for one load client. One load client carried 60 000 requests a second at half of its CPU.
+- **Servers with shared vCPUs differ.** Two of sixteen gateways were half as fast as the others, with the same CPU model and no stolen time counted. `c20` reads the speed of every gateway (`openssl speed`) before and after the load.
+- **A gateway that joins fetches what the others hold.** After `up` added gateways to a cluster that had served 29 and 44 million requests, the cluster needed 2 and 3 minutes to get quiet. `c20` waits for that.
+- **`up` on a lab older than an hour fails at `app-1`.** Its resolver points at loopback, where dnsmasq listens on port 5353 only, so apt resolves no name once its cache is old. The gateways are set up in the same call, but `up` ends with an error and does not write the facts. `./run.sh info` writes them. Not fixed here.
+- **A server deleted by hand leaves its host key behind.** The hoster gives its address to the next server, and `up` cannot reach that one until the entry is gone from `out/<run>/known_hosts` (and from `/opt/mvp39/known_hosts` on `load-1`).
+- **`deploy` after every `up`.** The scenarios read the gateways and load clients from a file that `deploy` writes.
+- **A block of an address that was blocked and lifted before does not act**, though the API answers 200. `c20` takes fresh addresses in every run on the same lab.
 
 Not written yet: `c2` of the spec (drain against the interval of the health check, IPv6), `c5`, `c6`, `c8`, `c9`, `c10`.
 

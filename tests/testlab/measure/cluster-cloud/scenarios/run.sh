@@ -2,7 +2,7 @@
 # Runs the measurement scenarios of MVP-39 against a lab that `../run.sh up` built. TEST ONLY.
 #
 #   scenarios/run.sh deploy          copy the scenarios, the load client and the facts they need to the load clients
-#   scenarios/run.sh c1              run one scenario on load-1 and bring its checks back (c1 to c7, c11 to c17)
+#   scenarios/run.sh c1              run one scenario on load-1 and bring its checks back (c1 to c7, c11 to c17, c20 <N>)
 #   scenarios/run.sh all             deploy, then every scenario in that order
 #   scenarios/run.sh detach c2a c3   run the named scenarios in turn on load-1, detached: this machine may go offline
 #   scenarios/run.sh fetch           bring the checks and logs of load-1 back
@@ -77,7 +77,9 @@ case "$cmd" in
   all)     deploy; for s in $ORDER; do one "$s" || echo "run.sh: $s ended with an error" >&2; done ;;
   detach)  # the named scenarios in turn on load-1, detached from this machine; `fetch` brings the checks back later
            ip="$(addr load | cut -d' ' -f1)"
-           ssh "${SSH_OPTS[@]}" "root@$ip" "cd /opt/mvp39 && nohup setsid ./chain.sh $* >/dev/null 2>&1 </dev/null &" ;;
+           # -n and the subshell: the local ssh holds no input open and has no job of the remote shell to wait for
+           scp -q "${SSH_OPTS[@]}" "$HERE"/*.py "$HERE"/chain.sh "root@$ip:/opt/mvp39/"
+           ssh -n "${SSH_OPTS[@]}" "root@$ip" "cd /opt/mvp39 && (nohup setsid ./chain.sh $* >/dev/null 2>&1 </dev/null &); echo 'run.sh: started on load-1:' $*" ;;
   fetch)   ip="$(addr load | cut -d' ' -f1)"; mkdir -p "$OUT/results"
            ssh "${SSH_OPTS[@]}" "root@$ip" 'cd /opt/mvp39/results && tar czf - .' | tar xzf - -C "$OUT/results"; cat "$OUT/results/chain.log" ;;
   collect) python3 "$HERE/collect.py" "$OUT/results" "$@" ;;

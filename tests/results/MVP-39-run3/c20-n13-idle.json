@@ -1,0 +1,388 @@
+{
+ "scenario": "c20-n13-idle",
+ "seed": 39,
+ "started_at": "2026-12-04T18:23:40Z",
+ "finished_at": "2026-12-04T18:24:52Z",
+ "checks": [
+  {
+   "id": "20.00",
+   "what": "the lab: gateways, load clients, balancer type, package; per gateway the version, the SHA-256 of /usr/bin/schild, host name, cores, memory in MiB, CPU model",
+   "verdict": "info",
+   "data": {
+    "gateways": 13,
+    "load_clients": 4,
+    "balancer": "lb31",
+    "schild": "0.1.0-alpha.11 (package, channel alpha)",
+    "cluster": "on",
+    "per_gateway": {
+     "gw-1": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-1",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-2": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-2",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-3": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-3",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-4": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-4",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-5": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-5",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-6": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-6",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-7": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-7",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-8": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-8",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-9": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-9",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-10": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-10",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-11": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-11",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-12": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-12",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-13": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-13",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ]
+    },
+    "load_client_cores_and_mib": [
+     [
+      "4",
+      "7752"
+     ],
+     [
+      "4",
+      "7752"
+     ],
+     [
+      "4",
+      "7752"
+     ],
+     [
+      "4",
+      "7752"
+     ]
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.01",
+   "what": "every gateway runs the same binary",
+   "verdict": "pass",
+   "data": {
+    "versions": [
+     "0.1.0~alpha.11"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.02",
+   "what": "`schild cluster status` on every gateway lists exactly 13 members by host name, all ok",
+   "verdict": "pass",
+   "data": {
+    "members_listed_per_gateway": [
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13
+    ],
+    "lines_not_ok": [],
+    "status_of_gw_1": [
+     "Group g-c952dc0fcc945b03a420a75bfdbe6f35",
+     "NODE   ROLE     ADDRESS          STATE      ASKED   WAS ASKED  BEHIND  ID",
+     "gw-1   gateway  10.39.0.2:8790   this node  -       -          -       n-702e076c5d2a53541cd8eeda161f26c8",
+     "gw-10  gateway  10.39.0.16:8790  ok         3s ago  3s ago     0       n-3c882f18e54bb9dabf7d32fbbf8ad237",
+     "gw-11  gateway  10.39.0.17:8790  ok         3s ago  3s ago     0       n-253cd4d5cd6f4be5b1693c21273cbd45",
+     "gw-12  gateway  10.39.0.18:8790  ok         3s ago  3s ago     0       n-0e3d38c89d1e8999bbea912ea6fcba2f",
+     "gw-13  gateway  10.39.0.19:8790  ok         3s ago  3s ago     0       n-8aa5acf8b9f49274c4ad0057082f5ee5",
+     "gw-2   gateway  10.39.0.3:8790   ok         3s ago  3s ago     0       n-3ce91240ce6de6cbe44e9161f67cb1fa",
+     "gw-3   gateway  10.39.0.9:8790   ok         3s ago  3s ago     0       n-0eeb06d1872c9fe4b0d9dfaa3ca1189c",
+     "gw-4   gateway  10.39.0.10:8790  ok         3s ago  3s ago     0       n-ebd4c17813eca1927e8f0c3c43fd0ea5",
+     "gw-5   gateway  10.39.0.11:8790  ok         3s ago  3s ago     0       n-0bfcadf6b2b7185b603c994221a9d078",
+     "gw-6   gateway  10.39.0.12:8790  ok         3s ago  3s ago     0       n-b9bcaf81b64be364355a576a51593beb",
+     "gw-7   gateway  10.39.0.13:8790  ok         3s ago  3s ago     0       n-5d17a84c988532a56423429e21a03450",
+     "gw-8   gateway  10.39.0.14:8790  ok         3s ago  3s ago     0       n-bfcfe51a5a04a6e0f1d3c0cbd3b13724",
+     "gw-9   gateway  10.39.0.15:8790  ok         3s ago  3s ago     0       n-ba654e1a626528bcd1ca6aa9c070e83c",
+     "Blocks of the group that run: 0",
+     "Shared: 6 settings, 109 lists of who passes, 75 lists of who signs in",
+     "At its first sync this node took 4 values of the group in place of its own; the own ones are kept in cluster.db, table replaced.",
+     "Since the start: 78 records taken, 0 refused, 0 put off (clock or unknown origin), 0 of a newer version unread"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.03",
+   "what": "GET /group on every gateway: a group, active, 13 members",
+   "verdict": "pass",
+   "data": {
+    "login_status": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ],
+    "state": [
+     "active"
+    ],
+    "members": [
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13
+    ],
+    "largest_clock_skew_ms_on_gw_1": 1
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.06",
+   "what": "before the measurement no gateway uses more than 0.15 of a core over 10 s (gateways that joined have fetched what the others hold); the rounds of 10 s it took",
+   "verdict": "pass",
+   "data": {
+    "gateways": 13,
+    "waited_s": 10,
+    "rounds": [
+     {
+      "at_s": 10,
+      "schild_cores_max": 0.08,
+      "mbit_per_s_in_max": 0.33,
+      "mbit_per_s_out_max": 0.33
+     }
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.10",
+   "what": "idle: 60 s without load, schild cores per gateway (the clock tick of the kernel is 10 ms)",
+   "verdict": "number",
+   "data": {
+    "gateways": 13,
+    "schild_cores_per_gateway": [
+     0.0435,
+     0.0344,
+     0.0346,
+     0.0306,
+     0.0344,
+     0.0583,
+     0.0545,
+     0.0668,
+     0.0469,
+     0.0331,
+     0.054,
+     0.0656,
+     0.0327
+    ],
+    "min": 0.0306,
+    "median": 0.0435,
+    "max": 0.0668,
+    "mean": 0.0453,
+    "server_busy_share_per_gateway": [
+     0.01,
+     0.009,
+     0.008,
+     0.007,
+     0.008,
+     0.014,
+     0.013,
+     0.015,
+     0.011,
+     0.008,
+     0.013,
+     0.015,
+     0.009
+    ],
+    "rss_mib_per_gateway": [
+     419.9,
+     422.9,
+     399.7,
+     390.2,
+     431.8,
+     432.1,
+     422.3,
+     418.6,
+     434.1,
+     421.4,
+     436.8,
+     427.7,
+     428.3
+    ],
+    "network_mbit_per_s_in_out_per_gateway": [
+     [
+      0.28,
+      0.28
+     ],
+     [
+      0.28,
+      0.28
+     ],
+     [
+      0.27,
+      0.28
+     ],
+     [
+      0.27,
+      0.28
+     ],
+     [
+      0.28,
+      0.28
+     ],
+     [
+      0.28,
+      0.28
+     ],
+     [
+      0.28,
+      0.28
+     ],
+     [
+      0.27,
+      0.28
+     ],
+     [
+      0.27,
+      0.28
+     ],
+     [
+      0.27,
+      0.28
+     ],
+     [
+      0.28,
+      0.28
+     ],
+     [
+      0.28,
+      0.28
+     ],
+     [
+      0.27,
+      0.28
+     ]
+    ],
+    "rounded": [
+     0.04,
+     0.03,
+     0.03,
+     0.03,
+     0.03,
+     0.06,
+     0.05,
+     0.07,
+     0.05,
+     0.03,
+     0.05,
+     0.07,
+     0.03
+    ]
+   },
+   "evidence": null
+  }
+ ]
+}
