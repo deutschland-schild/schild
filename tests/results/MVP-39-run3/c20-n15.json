@@ -1,0 +1,3341 @@
+{
+ "scenario": "c20-n15",
+ "seed": 39,
+ "started_at": "2026-12-04T18:43:07Z",
+ "finished_at": "2026-12-04T18:50:38Z",
+ "checks": [
+  {
+   "id": "20.00",
+   "what": "the lab: gateways, load clients, balancer type, package; per gateway the version, the SHA-256 of /usr/bin/schild, host name, cores, memory in MiB, CPU model",
+   "verdict": "info",
+   "data": {
+    "gateways": 15,
+    "load_clients": 2,
+    "balancer": "lb31",
+    "schild": "0.1.0-alpha.11 (package, channel alpha)",
+    "cluster": "on",
+    "per_gateway": {
+     "gw-1": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-1",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-2": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-2",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-3": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-3",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-4": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-4",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-5": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-5",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-6": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-6",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-7": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-7",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-8": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-8",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-9": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-9",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-10": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-10",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-11": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-11",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-12": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-12",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-13": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-13",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-14": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-14",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ],
+     "gw-15": [
+      "0.1.0~alpha.11",
+      "56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77",
+      "gw-15",
+      "4",
+      "7752",
+      "model not named, the same on every gateway"
+     ]
+    },
+    "load_client_cores_and_mib": [
+     [
+      "4",
+      "7752"
+     ],
+     [
+      "4",
+      "7752"
+     ]
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.01",
+   "what": "every gateway runs the same binary",
+   "verdict": "pass",
+   "data": {
+    "versions": [
+     "0.1.0~alpha.11"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.02",
+   "what": "`schild cluster status` on every gateway lists exactly 15 members by host name, all ok",
+   "verdict": "pass",
+   "data": {
+    "members_listed_per_gateway": [
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15
+    ],
+    "lines_not_ok": [],
+    "status_of_gw_1": [
+     "Group g-c952dc0fcc945b03a420a75bfdbe6f35",
+     "NODE   ROLE     ADDRESS          STATE      ASKED   WAS ASKED  BEHIND  ID",
+     "gw-1   gateway  10.39.0.2:8790   this node  -       -          -       n-702e076c5d2a53541cd8eeda161f26c8",
+     "gw-10  gateway  10.39.0.16:8790  ok         5s ago  5s ago     0       n-3c882f18e54bb9dabf7d32fbbf8ad237",
+     "gw-11  gateway  10.39.0.17:8790  ok         5s ago  5s ago     0       n-253cd4d5cd6f4be5b1693c21273cbd45",
+     "gw-12  gateway  10.39.0.18:8790  ok         5s ago  5s ago     0       n-0e3d38c89d1e8999bbea912ea6fcba2f",
+     "gw-13  gateway  10.39.0.19:8790  ok         5s ago  5s ago     0       n-8aa5acf8b9f49274c4ad0057082f5ee5",
+     "gw-14  gateway  10.39.0.7:8790   ok         5s ago  5s ago     0       n-b0266182da9a316b699c025006231648",
+     "gw-15  gateway  10.39.0.8:8790   ok         5s ago  5s ago     0       n-68776b3795d941fd4fb24f2ae858a9ff",
+     "gw-2   gateway  10.39.0.3:8790   ok         5s ago  5s ago     0       n-3ce91240ce6de6cbe44e9161f67cb1fa",
+     "gw-3   gateway  10.39.0.9:8790   ok         5s ago  5s ago     0       n-0eeb06d1872c9fe4b0d9dfaa3ca1189c",
+     "gw-4   gateway  10.39.0.10:8790  ok         5s ago  5s ago     0       n-ebd4c17813eca1927e8f0c3c43fd0ea5",
+     "gw-5   gateway  10.39.0.11:8790  ok         5s ago  5s ago     0       n-0bfcadf6b2b7185b603c994221a9d078",
+     "gw-6   gateway  10.39.0.12:8790  ok         5s ago  5s ago     0       n-b9bcaf81b64be364355a576a51593beb",
+     "gw-7   gateway  10.39.0.13:8790  ok         5s ago  5s ago     0       n-5d17a84c988532a56423429e21a03450",
+     "gw-8   gateway  10.39.0.14:8790  ok         5s ago  5s ago     0       n-bfcfe51a5a04a6e0f1d3c0cbd3b13724",
+     "gw-9   gateway  10.39.0.15:8790  ok         5s ago  5s ago     0       n-ba654e1a626528bcd1ca6aa9c070e83c",
+     "Blocks of the group that run: 0",
+     "Shared: 6 settings, 109 lists of who passes, 90 lists of who signs in",
+     "At its first sync this node took 4 values of the group in place of its own; the own ones are kept in cluster.db, table replaced.",
+     "Since the start: 8 records taken, 0 refused, 0 put off (clock or unknown origin), 0 of a newer version unread"
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.03",
+   "what": "GET /group on every gateway: a group, active, 15 members",
+   "verdict": "pass",
+   "data": {
+    "login_status": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ],
+    "state": [
+     "active"
+    ],
+    "members": [
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15
+    ],
+    "largest_clock_skew_ms_on_gw_1": 2
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.06",
+   "what": "before the measurement no gateway uses more than 0.15 of a core over 10 s (gateways that joined have fetched what the others hold); the rounds of 10 s it took",
+   "verdict": "pass",
+   "data": {
+    "gateways": 15,
+    "waited_s": 123,
+    "rounds": [
+     {
+      "at_s": 10,
+      "schild_cores_max": 0.72,
+      "mbit_per_s_in_max": 41.25,
+      "mbit_per_s_out_max": 9.83
+     },
+     {
+      "at_s": 21,
+      "schild_cores_max": 0.81,
+      "mbit_per_s_in_max": 44.69,
+      "mbit_per_s_out_max": 10.41
+     },
+     {
+      "at_s": 31,
+      "schild_cores_max": 0.92,
+      "mbit_per_s_in_max": 41.27,
+      "mbit_per_s_out_max": 13.07
+     },
+     {
+      "at_s": 41,
+      "schild_cores_max": 1.19,
+      "mbit_per_s_in_max": 34.7,
+      "mbit_per_s_out_max": 13.85
+     },
+     {
+      "at_s": 51,
+      "schild_cores_max": 1.42,
+      "mbit_per_s_in_max": 26.53,
+      "mbit_per_s_out_max": 10.66
+     },
+     {
+      "at_s": 62,
+      "schild_cores_max": 1.45,
+      "mbit_per_s_in_max": 7.35,
+      "mbit_per_s_out_max": 6.49
+     },
+     {
+      "at_s": 72,
+      "schild_cores_max": 1.2,
+      "mbit_per_s_in_max": 8.86,
+      "mbit_per_s_out_max": 11.42
+     },
+     {
+      "at_s": 82,
+      "schild_cores_max": 1.46,
+      "mbit_per_s_in_max": 7.01,
+      "mbit_per_s_out_max": 13.79
+     },
+     {
+      "at_s": 92,
+      "schild_cores_max": 1.46,
+      "mbit_per_s_in_max": 6.69,
+      "mbit_per_s_out_max": 13.0
+     },
+     {
+      "at_s": 103,
+      "schild_cores_max": 1.45,
+      "mbit_per_s_in_max": 5.03,
+      "mbit_per_s_out_max": 9.43
+     },
+     {
+      "at_s": 113,
+      "schild_cores_max": 1.06,
+      "mbit_per_s_in_max": 6.45,
+      "mbit_per_s_out_max": 9.82
+     },
+     {
+      "at_s": 123,
+      "schild_cores_max": 0.08,
+      "mbit_per_s_in_max": 0.31,
+      "mbit_per_s_out_max": 0.32
+     }
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.05",
+   "what": "machine speed before the load: SHA-256 in 4 processes for 3 s on every gateway at once, MB a second; `relative` is each against the fastest",
+   "verdict": "number",
+   "data": {
+    "gateways": 15,
+    "mb_per_s_per_gateway": [
+     6768,
+     6992,
+     6511,
+     6361,
+     6812,
+     7052,
+     7053,
+     3749,
+     6971,
+     6555,
+     6682,
+     3745,
+     7021,
+     6968,
+     7011
+    ],
+    "min": 3745,
+    "max": 7053,
+    "relative": [
+     0.96,
+     0.99,
+     0.92,
+     0.9,
+     0.97,
+     1.0,
+     1.0,
+     0.53,
+     0.99,
+     0.93,
+     0.95,
+     0.53,
+     1.0,
+     0.99,
+     0.99
+    ],
+    "sum_relative": 13.65
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.10",
+   "what": "idle: 60 s without load, schild cores per gateway (the clock tick of the kernel is 10 ms)",
+   "verdict": "number",
+   "data": {
+    "gateways": 15,
+    "schild_cores_per_gateway": [
+     0.0514,
+     0.0347,
+     0.0317,
+     0.0346,
+     0.0298,
+     0.0653,
+     0.0612,
+     0.0769,
+     0.0545,
+     0.0329,
+     0.0568,
+     0.0715,
+     0.0342,
+     0.0637,
+     0.0618
+    ],
+    "min": 0.0298,
+    "median": 0.0545,
+    "max": 0.0769,
+    "mean": 0.0507,
+    "server_busy_share_per_gateway": [
+     0.012,
+     0.007,
+     0.008,
+     0.007,
+     0.007,
+     0.013,
+     0.015,
+     0.019,
+     0.014,
+     0.008,
+     0.016,
+     0.016,
+     0.009,
+     0.015,
+     0.014
+    ],
+    "rss_mib_per_gateway": [
+     305.4,
+     291.8,
+     281.8,
+     302.3,
+     314.7,
+     293.3,
+     286.3,
+     307.5,
+     300.4,
+     298.5,
+     304.1,
+     309.9,
+     285.0,
+     394.1,
+     379.8
+    ],
+    "network_mbit_per_s_in_out_per_gateway": [
+     [
+      0.31,
+      0.31
+     ],
+     [
+      0.3,
+      0.31
+     ],
+     [
+      0.3,
+      0.31
+     ],
+     [
+      0.3,
+      0.31
+     ],
+     [
+      0.3,
+      0.31
+     ],
+     [
+      0.3,
+      0.31
+     ],
+     [
+      0.31,
+      0.31
+     ],
+     [
+      0.31,
+      0.31
+     ],
+     [
+      0.3,
+      0.31
+     ],
+     [
+      0.3,
+      0.31
+     ],
+     [
+      0.3,
+      0.31
+     ],
+     [
+      0.3,
+      0.31
+     ],
+     [
+      0.3,
+      0.31
+     ],
+     [
+      0.31,
+      0.29
+     ],
+     [
+      0.31,
+      0.29
+     ]
+    ],
+    "rounded": [
+     0.05,
+     0.03,
+     0.03,
+     0.03,
+     0.03,
+     0.07,
+     0.06,
+     0.08,
+     0.05,
+     0.03,
+     0.06,
+     0.07,
+     0.03,
+     0.06,
+     0.06
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.20",
+   "what": "15 gateways, 30 s at 30000 requests a second straight to the gateways (480 kept TLS connections)",
+   "verdict": "number",
+   "data": {
+    "clients": 2,
+    "sent": 899489,
+    "failed": 0,
+    "codes": {
+     "200": 899489
+    },
+    "requests_per_s": 29954.3,
+    "latency_ms": {
+     "p50": 1.02,
+     "p95": 8.62,
+     "p99": 21.52,
+     "max": 64.6
+    },
+    "client_cpu_share": [
+     0.229,
+     0.174
+    ],
+    "client_cpus": [
+     4,
+     4
+    ],
+    "gateways": 15,
+    "load_clients": 2,
+    "connections_per_load_client": [
+     16,
+     16
+    ],
+    "asked_requests_per_s": 30000,
+    "path": "straight to the gateways",
+    "connections": 480,
+    "check": "20.20",
+    "requests_per_s_per_gateway": 1997.0,
+    "requests_per_s_per_load_client": [
+     14978.0,
+     14976.3
+    ],
+    "schild_cores_per_gateway": [
+     2.58,
+     2.2,
+     2.24,
+     2.32,
+     2.06,
+     2.26,
+     2.21,
+     3.62,
+     2.38,
+     2.28,
+     2.34,
+     3.49,
+     2.12,
+     2.27,
+     2.26
+    ],
+    "server_busy_share_per_gateway": [
+     0.658,
+     0.585,
+     0.54,
+     0.615,
+     0.494,
+     0.576,
+     0.536,
+     0.91,
+     0.615,
+     0.53,
+     0.613,
+     0.876,
+     0.524,
+     0.577,
+     0.56
+    ],
+    "server_steal_share_per_gateway": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rss_mib_per_gateway": [
+     386.5,
+     386.4,
+     385.3,
+     379.8,
+     379.9,
+     384.3,
+     377.7,
+     393.9,
+     389.8,
+     388.2,
+     390.0,
+     395.0,
+     375.9,
+     394.7,
+     413.3
+    ],
+    "network_mbit_per_s_in_out_per_gateway": [
+     [
+      17.7,
+      18.55
+     ],
+     [
+      18.21,
+      18.51
+     ],
+     [
+      18.01,
+      18.6
+     ],
+     [
+      18.02,
+      18.46
+     ],
+     [
+      18.17,
+      18.46
+     ],
+     [
+      17.75,
+      18.56
+     ],
+     [
+      17.77,
+      18.5
+     ],
+     [
+      17.83,
+      18.39
+     ],
+     [
+      17.95,
+      18.46
+     ],
+     [
+      17.89,
+      18.34
+     ],
+     [
+      18.0,
+      18.37
+     ],
+     [
+      17.77,
+      18.33
+     ],
+     [
+      18.19,
+      18.36
+     ],
+     [
+      17.88,
+      18.27
+     ],
+     [
+      18.01,
+      18.17
+     ]
+    ],
+    "requests_counted_by_each_gateway": {
+     "per_gateway": [
+      60030,
+      60029,
+      60031,
+      60030,
+      59743,
+      60030,
+      60030,
+      59428,
+      60030,
+      60017,
+      60030,
+      59985,
+      60017,
+      60030,
+      60029
+     ],
+     "total": 899489,
+     "share_percent": [
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.64,
+      6.67,
+      6.67,
+      6.61,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67
+     ],
+     "min": 59428,
+     "max": 60031,
+     "max_by_min": 1.01
+    },
+    "open_connections_in_the_middle": {
+     "per_gateway": [
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32
+     ],
+     "total": 480,
+     "share_percent": [
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67
+     ],
+     "min": 32,
+     "max": 32,
+     "max_by_min": 1.0
+    },
+    "answered_per_gateway": [
+     60030,
+     60029,
+     60031,
+     60030,
+     59743,
+     60030,
+     60030,
+     59428,
+     60030,
+     60017,
+     60030,
+     59985,
+     60017,
+     60030,
+     60029
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.30",
+   "what": "15 gateways, 30 s at as many as the answers allow requests a second straight to the gateways (480 kept TLS connections)",
+   "verdict": "number",
+   "data": {
+    "clients": 2,
+    "sent": 1798855,
+    "failed": 0,
+    "codes": {
+     "200": 1798855
+    },
+    "requests_per_s": 59891.6,
+    "latency_ms": {
+     "p50": 5.64,
+     "p95": 22.71,
+     "p99": 39.05,
+     "max": 438.42
+    },
+    "client_cpu_share": [
+     0.351,
+     0.231
+    ],
+    "client_cpus": [
+     4,
+     4
+    ],
+    "gateways": 15,
+    "load_clients": 2,
+    "connections_per_load_client": [
+     16,
+     16
+    ],
+    "asked_requests_per_s": "as fast as the answers come",
+    "path": "straight to the gateways",
+    "connections": 480,
+    "check": "20.30",
+    "requests_per_s_per_gateway": 3992.8,
+    "requests_per_s_per_load_client": [
+     29914.5,
+     29977.1
+    ],
+    "schild_cores_per_gateway": [
+     3.86,
+     3.87,
+     3.87,
+     3.87,
+     3.84,
+     3.86,
+     3.86,
+     3.85,
+     3.87,
+     3.89,
+     3.86,
+     3.84,
+     3.88,
+     3.85,
+     3.86
+    ],
+    "server_busy_share_per_gateway": [
+     0.969,
+     0.971,
+     0.971,
+     0.972,
+     0.964,
+     0.968,
+     0.968,
+     0.967,
+     0.97,
+     0.975,
+     0.969,
+     0.965,
+     0.973,
+     0.965,
+     0.969
+    ],
+    "server_steal_share_per_gateway": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rss_mib_per_gateway": [
+     419.8,
+     421.4,
+     416.3,
+     405.1,
+     409.5,
+     422.9,
+     409.0,
+     400.5,
+     407.8,
+     413.1,
+     408.0,
+     404.9,
+     401.0,
+     407.3,
+     440.7
+    ],
+    "network_mbit_per_s_in_out_per_gateway": [
+     [
+      33.08,
+      33.71
+     ],
+     [
+      34.36,
+      38.82
+     ],
+     [
+      34.01,
+      38.39
+     ],
+     [
+      33.92,
+      37.45
+     ],
+     [
+      34.46,
+      38.93
+     ],
+     [
+      33.34,
+      35.58
+     ],
+     [
+      33.55,
+      37.51
+     ],
+     [
+      30.1,
+      18.71
+     ],
+     [
+      33.46,
+      35.77
+     ],
+     [
+      33.73,
+      36.12
+     ],
+     [
+      33.25,
+      33.41
+     ],
+     [
+      29.74,
+      18.89
+     ],
+     [
+      34.36,
+      38.54
+     ],
+     [
+      33.28,
+      35.24
+     ],
+     [
+      33.22,
+      35.54
+     ]
+    ],
+    "requests_counted_by_each_gateway": {
+     "per_gateway": [
+      118195,
+      136480,
+      135456,
+      132508,
+      137402,
+      125489,
+      132152,
+      59908,
+      126239,
+      127194,
+      117370,
+      61300,
+      137707,
+      125735,
+      125720
+     ],
+     "total": 1798855,
+     "share_percent": [
+      6.57,
+      7.59,
+      7.53,
+      7.37,
+      7.64,
+      6.98,
+      7.35,
+      3.33,
+      7.02,
+      7.07,
+      6.52,
+      3.41,
+      7.66,
+      6.99,
+      6.99
+     ],
+     "min": 59908,
+     "max": 137707,
+     "max_by_min": 2.299
+    },
+    "open_connections_in_the_middle": {
+     "per_gateway": [
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32
+     ],
+     "total": 480,
+     "share_percent": [
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67
+     ],
+     "min": 32,
+     "max": 32,
+     "max_by_min": 1.0
+    },
+    "answered_per_gateway": [
+     118195,
+     136480,
+     135456,
+     132508,
+     137402,
+     125489,
+     132152,
+     59908,
+     126239,
+     127194,
+     117370,
+     61300,
+     137707,
+     125735,
+     125720
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.31",
+   "what": "15 gateways, 30 s at as many as the answers allow requests a second straight to the gateways (480 kept TLS connections)",
+   "verdict": "number",
+   "data": {
+    "clients": 2,
+    "sent": 1825646,
+    "failed": 0,
+    "codes": {
+     "200": 1825646
+    },
+    "requests_per_s": 60804.0,
+    "latency_ms": {
+     "p50": 5.76,
+     "p95": 22.5,
+     "p99": 37.25,
+     "max": 128.47
+    },
+    "client_cpu_share": [
+     0.313,
+     0.238
+    ],
+    "client_cpus": [
+     4,
+     4
+    ],
+    "gateways": 15,
+    "load_clients": 2,
+    "connections_per_load_client": [
+     16,
+     16
+    ],
+    "asked_requests_per_s": "as fast as the answers come",
+    "path": "straight to the gateways",
+    "connections": 480,
+    "check": "20.31",
+    "requests_per_s_per_gateway": 4053.6,
+    "requests_per_s_per_load_client": [
+     30479.7,
+     30324.3
+    ],
+    "schild_cores_per_gateway": [
+     3.88,
+     3.89,
+     3.9,
+     3.9,
+     3.9,
+     3.88,
+     3.88,
+     3.89,
+     3.88,
+     3.91,
+     3.89,
+     3.88,
+     3.88,
+     3.88,
+     3.88
+    ],
+    "server_busy_share_per_gateway": [
+     0.975,
+     0.976,
+     0.98,
+     0.979,
+     0.978,
+     0.974,
+     0.973,
+     0.977,
+     0.973,
+     0.98,
+     0.975,
+     0.973,
+     0.975,
+     0.972,
+     0.972
+    ],
+    "server_steal_share_per_gateway": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rss_mib_per_gateway": [
+     424.8,
+     424.9,
+     428.8,
+     415.8,
+     406.4,
+     407.3,
+     424.6,
+     421.5,
+     403.6,
+     424.7,
+     422.2,
+     419.1,
+     425.7,
+     424.4,
+     431.6
+    ],
+    "network_mbit_per_s_in_out_per_gateway": [
+     [
+      32.94,
+      32.7
+     ],
+     [
+      34.26,
+      37.91
+     ],
+     [
+      34.32,
+      38.6
+     ],
+     [
+      34.47,
+      38.7
+     ],
+     [
+      35.11,
+      41.33
+     ],
+     [
+      33.76,
+      36.23
+     ],
+     [
+      33.96,
+      37.29
+     ],
+     [
+      30.78,
+      19.56
+     ],
+     [
+      33.86,
+      35.47
+     ],
+     [
+      34.1,
+      38.2
+     ],
+     [
+      33.36,
+      33.75
+     ],
+     [
+      31.04,
+      19.71
+     ],
+     [
+      34.61,
+      38.54
+     ],
+     [
+      33.77,
+      35.29
+     ],
+     [
+      34.01,
+      35.84
+     ]
+    ],
+    "requests_counted_by_each_gateway": {
+     "per_gateway": [
+      114686,
+      133609,
+      135816,
+      137447,
+      146600,
+      128241,
+      131697,
+      63215,
+      125310,
+      135249,
+      118535,
+      64291,
+      137997,
+      125792,
+      127161
+     ],
+     "total": 1825646,
+     "share_percent": [
+      6.28,
+      7.32,
+      7.44,
+      7.53,
+      8.03,
+      7.02,
+      7.21,
+      3.46,
+      6.86,
+      7.41,
+      6.49,
+      3.52,
+      7.56,
+      6.89,
+      6.97
+     ],
+     "min": 63215,
+     "max": 146600,
+     "max_by_min": 2.319
+    },
+    "open_connections_in_the_middle": {
+     "per_gateway": [
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32
+     ],
+     "total": 480,
+     "share_percent": [
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67
+     ],
+     "min": 32,
+     "max": 32,
+     "max_by_min": 1.0
+    },
+    "answered_per_gateway": [
+     114686,
+     133609,
+     135816,
+     137447,
+     146600,
+     128241,
+     131697,
+     63215,
+     125310,
+     135249,
+     118535,
+     64291,
+     137997,
+     125792,
+     127161
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.32",
+   "what": "15 gateways, 30 s at as many as the answers allow requests a second straight to the gateways (480 kept TLS connections)",
+   "verdict": "number",
+   "data": {
+    "clients": 2,
+    "sent": 1829185,
+    "failed": 0,
+    "codes": {
+     "200": 1829185
+    },
+    "requests_per_s": 60905.1,
+    "latency_ms": {
+     "p50": 5.8,
+     "p95": 22.08,
+     "p99": 37.8,
+     "max": 134.72
+    },
+    "client_cpu_share": [
+     0.307,
+     0.249
+    ],
+    "client_cpus": [
+     4,
+     4
+    ],
+    "gateways": 15,
+    "load_clients": 2,
+    "connections_per_load_client": [
+     16,
+     16
+    ],
+    "asked_requests_per_s": "as fast as the answers come",
+    "path": "straight to the gateways",
+    "connections": 480,
+    "check": "20.32",
+    "requests_per_s_per_gateway": 4060.3,
+    "requests_per_s_per_load_client": [
+     30404.4,
+     30500.7
+    ],
+    "schild_cores_per_gateway": [
+     3.89,
+     3.9,
+     3.91,
+     3.91,
+     3.91,
+     3.88,
+     3.87,
+     3.87,
+     3.89,
+     3.91,
+     3.88,
+     3.84,
+     3.89,
+     3.88,
+     3.89
+    ],
+    "server_busy_share_per_gateway": [
+     0.975,
+     0.978,
+     0.981,
+     0.981,
+     0.98,
+     0.973,
+     0.971,
+     0.972,
+     0.974,
+     0.981,
+     0.973,
+     0.965,
+     0.977,
+     0.974,
+     0.975
+    ],
+    "server_steal_share_per_gateway": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rss_mib_per_gateway": [
+     417.8,
+     421.5,
+     432.1,
+     427.8,
+     409.4,
+     419.9,
+     404.3,
+     425.2,
+     420.4,
+     418.3,
+     412.5,
+     418.2,
+     424.0,
+     424.9,
+     429.2
+    ],
+    "network_mbit_per_s_in_out_per_gateway": [
+     [
+      33.35,
+      33.86
+     ],
+     [
+      34.05,
+      36.4
+     ],
+     [
+      34.52,
+      39.56
+     ],
+     [
+      34.51,
+      39.08
+     ],
+     [
+      35.34,
+      42.34
+     ],
+     [
+      33.82,
+      36.32
+     ],
+     [
+      33.78,
+      36.78
+     ],
+     [
+      30.77,
+      18.96
+     ],
+     [
+      33.74,
+      34.54
+     ],
+     [
+      34.31,
+      40.05
+     ],
+     [
+      33.75,
+      35.71
+     ],
+     [
+      30.53,
+      18.67
+     ],
+     [
+      34.11,
+      35.82
+     ],
+     [
+      33.93,
+      35.54
+     ],
+     [
+      33.9,
+      35.67
+     ]
+    ],
+    "requests_counted_by_each_gateway": {
+     "per_gateway": [
+      118717,
+      128065,
+      140887,
+      139353,
+      151662,
+      128303,
+      129904,
+      60672,
+      121402,
+      143231,
+      126893,
+      60521,
+      126530,
+      125967,
+      127078
+     ],
+     "total": 1829185,
+     "share_percent": [
+      6.49,
+      7.0,
+      7.7,
+      7.62,
+      8.29,
+      7.01,
+      7.1,
+      3.32,
+      6.64,
+      7.83,
+      6.94,
+      3.31,
+      6.92,
+      6.89,
+      6.95
+     ],
+     "min": 60521,
+     "max": 151662,
+     "max_by_min": 2.506
+    },
+    "open_connections_in_the_middle": {
+     "per_gateway": [
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32
+     ],
+     "total": 480,
+     "share_percent": [
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67
+     ],
+     "min": 32,
+     "max": 32,
+     "max_by_min": 1.0
+    },
+    "answered_per_gateway": [
+     118717,
+     128065,
+     140887,
+     139353,
+     151662,
+     128303,
+     129904,
+     60672,
+     121402,
+     143231,
+     126893,
+     60521,
+     126530,
+     125967,
+     127078
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.39",
+   "what": "maximum straight to 15 gateways: requests a second of the 3 repeats and their median; latency, CPU and the load clients are those of the median repeat",
+   "verdict": "number",
+   "data": {
+    "gateways": 15,
+    "cluster": "on",
+    "load_clients": 2,
+    "requests_per_s_repeats": [
+     59891.6,
+     60804.0,
+     60905.1
+    ],
+    "requests_per_s_median": 60804.0,
+    "requests_per_s_per_gateway": 4053.6,
+    "failed_repeats": [
+     0,
+     0,
+     0
+    ],
+    "codes_repeats": [
+     {
+      "200": 1798855
+     },
+     {
+      "200": 1825646
+     },
+     {
+      "200": 1829185
+     }
+    ],
+    "latency_ms": {
+     "p50": 5.76,
+     "p95": 22.5,
+     "p99": 37.25,
+     "max": 128.47
+    },
+    "server_busy_share_per_gateway": [
+     0.975,
+     0.976,
+     0.98,
+     0.979,
+     0.978,
+     0.974,
+     0.973,
+     0.977,
+     0.973,
+     0.98,
+     0.975,
+     0.973,
+     0.975,
+     0.972,
+     0.972
+    ],
+    "server_busy_share_min_max_repeats": [
+     [
+      0.964,
+      0.975
+     ],
+     [
+      0.972,
+      0.98
+     ],
+     [
+      0.965,
+      0.981
+     ]
+    ],
+    "server_steal_share_max_repeats": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "schild_cores_per_gateway": [
+     3.88,
+     3.89,
+     3.9,
+     3.9,
+     3.9,
+     3.88,
+     3.88,
+     3.89,
+     3.88,
+     3.91,
+     3.89,
+     3.88,
+     3.88,
+     3.88,
+     3.88
+    ],
+    "client_cpu_share_repeats": [
+     [
+      0.351,
+      0.231
+     ],
+     [
+      0.313,
+      0.238
+     ],
+     [
+      0.307,
+      0.249
+     ]
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.40",
+   "what": "15 gateways, 30 s at 30000 requests a second through the balancer (480 kept TLS connections)",
+   "verdict": "number",
+   "data": {
+    "clients": 2,
+    "sent": 891665,
+    "failed": 0,
+    "codes": {
+     "200": 891665
+    },
+    "requests_per_s": 29507.2,
+    "latency_ms": {
+     "p50": 1.56,
+     "p95": 8.78,
+     "p99": 21.33,
+     "max": 414.69
+    },
+    "client_cpu_share": [
+     0.279,
+     0.176
+    ],
+    "client_cpus": [
+     4,
+     4
+    ],
+    "gateways": 15,
+    "load_clients": 2,
+    "connections_per_load_client": [
+     240,
+     240
+    ],
+    "asked_requests_per_s": 30000,
+    "path": "through the balancer",
+    "connections": 480,
+    "check": "20.40",
+    "requests_per_s_per_gateway": 1967.1,
+    "requests_per_s_per_load_client": [
+     14708.8,
+     14798.3
+    ],
+    "schild_cores_per_gateway": [
+     2.3,
+     2.35,
+     2.31,
+     2.19,
+     1.88,
+     2.18,
+     2.16,
+     3.57,
+     2.26,
+     2.11,
+     2.28,
+     3.45,
+     2.35,
+     2.29,
+     2.22
+    ],
+    "server_busy_share_per_gateway": [
+     0.578,
+     0.604,
+     0.601,
+     0.562,
+     0.403,
+     0.589,
+     0.553,
+     0.896,
+     0.578,
+     0.524,
+     0.561,
+     0.869,
+     0.635,
+     0.6,
+     0.615
+    ],
+    "server_steal_share_per_gateway": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rss_mib_per_gateway": [
+     394.3,
+     399.9,
+     403.3,
+     411.4,
+     395.8,
+     409.7,
+     396.2,
+     416.0,
+     397.9,
+     411.0,
+     411.7,
+     405.8,
+     412.5,
+     413.3,
+     423.3
+    ],
+    "network_mbit_per_s_in_out_per_gateway": [
+     [
+      17.79,
+      18.77
+     ],
+     [
+      18.22,
+      18.77
+     ],
+     [
+      18.13,
+      18.71
+     ],
+     [
+      18.12,
+      18.7
+     ],
+     [
+      18.05,
+      17.09
+     ],
+     [
+      18.04,
+      18.71
+     ],
+     [
+      18.05,
+      18.66
+     ],
+     [
+      17.86,
+      18.62
+     ],
+     [
+      18.05,
+      18.73
+     ],
+     [
+      18.12,
+      18.6
+     ],
+     [
+      18.06,
+      18.55
+     ],
+     [
+      17.88,
+      18.55
+     ],
+     [
+      18.25,
+      18.56
+     ],
+     [
+      18.02,
+      18.5
+     ],
+     [
+      18.06,
+      18.43
+     ]
+    ],
+    "requests_counted_by_each_gateway": {
+     "per_gateway": [
+      59883,
+      59886,
+      59885,
+      59852,
+      53773,
+      59893,
+      59882,
+      59426,
+      59885,
+      59890,
+      59878,
+      59869,
+      59896,
+      59883,
+      59884
+     ],
+     "total": 891665,
+     "share_percent": [
+      6.72,
+      6.72,
+      6.72,
+      6.71,
+      6.03,
+      6.72,
+      6.72,
+      6.66,
+      6.72,
+      6.72,
+      6.72,
+      6.71,
+      6.72,
+      6.72,
+      6.72
+     ],
+     "min": 53773,
+     "max": 59896,
+     "max_by_min": 1.114
+    },
+    "open_connections_in_the_middle": {
+     "per_gateway": [
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32
+     ],
+     "total": 480,
+     "share_percent": [
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67,
+      6.67
+     ],
+     "min": 32,
+     "max": 32,
+     "max_by_min": 1.0
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.41",
+   "what": "15 gateways, 30 s at as many as the answers allow requests a second through the balancer (480 kept TLS connections)",
+   "verdict": "number",
+   "data": {
+    "clients": 2,
+    "sent": 1812084,
+    "failed": 0,
+    "codes": {
+     "200": 1812084
+    },
+    "requests_per_s": 60342.0,
+    "latency_ms": {
+     "p50": 5.79,
+     "p95": 21.72,
+     "p99": 36.38,
+     "max": 421.37
+    },
+    "client_cpu_share": [
+     0.348,
+     0.239
+    ],
+    "client_cpus": [
+     4,
+     4
+    ],
+    "gateways": 15,
+    "load_clients": 2,
+    "connections_per_load_client": [
+     240,
+     240
+    ],
+    "asked_requests_per_s": "as fast as the answers come",
+    "path": "through the balancer",
+    "connections": 480,
+    "check": "20.41",
+    "requests_per_s_per_gateway": 4022.8,
+    "requests_per_s_per_load_client": [
+     30140.0,
+     30202.1
+    ],
+    "schild_cores_per_gateway": [
+     3.9,
+     3.9,
+     3.92,
+     3.92,
+     3.86,
+     3.9,
+     3.89,
+     3.89,
+     3.9,
+     3.91,
+     3.9,
+     3.88,
+     3.9,
+     3.92,
+     3.9
+    ],
+    "server_busy_share_per_gateway": [
+     0.978,
+     0.98,
+     0.983,
+     0.982,
+     0.968,
+     0.977,
+     0.974,
+     0.976,
+     0.978,
+     0.981,
+     0.977,
+     0.974,
+     0.98,
+     0.982,
+     0.978
+    ],
+    "server_steal_share_per_gateway": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rss_mib_per_gateway": [
+     422.3,
+     420.5,
+     436.1,
+     420.7,
+     420.2,
+     434.0,
+     419.4,
+     429.1,
+     419.2,
+     422.3,
+     428.4,
+     417.6,
+     435.6,
+     419.8,
+     432.8
+    ],
+    "network_mbit_per_s_in_out_per_gateway": [
+     [
+      33.57,
+      33.84
+     ],
+     [
+      34.92,
+      38.43
+     ],
+     [
+      35.0,
+      39.99
+     ],
+     [
+      34.92,
+      40.18
+     ],
+     [
+      35.6,
+      41.85
+     ],
+     [
+      33.92,
+      36.48
+     ],
+     [
+      34.07,
+      37.36
+     ],
+     [
+      31.06,
+      19.27
+     ],
+     [
+      34.16,
+      35.37
+     ],
+     [
+      34.47,
+      38.21
+     ],
+     [
+      33.99,
+      34.84
+     ],
+     [
+      31.14,
+      19.37
+     ],
+     [
+      34.53,
+      36.4
+     ],
+     [
+      34.51,
+      36.96
+     ],
+     [
+      34.06,
+      36.21
+     ]
+    ],
+    "requests_counted_by_each_gateway": {
+     "per_gateway": [
+      116661,
+      133524,
+      138687,
+      140389,
+      145819,
+      126508,
+      129541,
+      61131,
+      122317,
+      132598,
+      120343,
+      61925,
+      127161,
+      129624,
+      125856
+     ],
+     "total": 1812084,
+     "share_percent": [
+      6.44,
+      7.37,
+      7.65,
+      7.75,
+      8.05,
+      6.98,
+      7.15,
+      3.37,
+      6.75,
+      7.32,
+      6.64,
+      3.42,
+      7.02,
+      7.15,
+      6.95
+     ],
+     "min": 61131,
+     "max": 145819,
+     "max_by_min": 2.385
+    },
+    "open_connections_in_the_middle": {
+     "per_gateway": [
+      32,
+      33,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32
+     ],
+     "total": 481,
+     "share_percent": [
+      6.65,
+      6.86,
+      6.65,
+      6.65,
+      6.65,
+      6.65,
+      6.65,
+      6.65,
+      6.65,
+      6.65,
+      6.65,
+      6.65,
+      6.65,
+      6.65,
+      6.65
+     ],
+     "min": 32,
+     "max": 33,
+     "max_by_min": 1.031
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.45",
+   "what": "no request of a load step failed and every answer was 200",
+   "verdict": "pass",
+   "data": {
+    "steps": 6,
+    "sent": 9056924
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.46",
+   "what": "the load set no block",
+   "verdict": "pass",
+   "data": {
+    "blocks_counted_before": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "blocks_counted_after": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.50",
+   "what": "20 blocks set through the dashboard API, each on another of 15 gateways: every call answers 200 and every address was let in before",
+   "verdict": "pass",
+   "data": {
+    "block_status": [
+     "200"
+    ],
+    "set_on": [
+     "gw-10",
+     "gw-2",
+     "gw-9",
+     "gw-1",
+     "gw-8",
+     "gw-15",
+     "gw-7",
+     "gw-14",
+     "gw-6",
+     "gw-13",
+     "gw-5",
+     "gw-12",
+     "gw-4",
+     "gw-11",
+     "gw-3",
+     "gw-10",
+     "gw-2",
+     "gw-9",
+     "gw-1",
+     "gw-8"
+    ],
+    "block_call_ms": {
+     "n": 20,
+     "min": 1.8,
+     "p50": 4.7,
+     "p95": 9.1,
+     "p99": 23.7,
+     "max": 23.7
+    }
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.51",
+   "what": "ms from the block call until all the other 14 gateways refuse the address, per block (the last gateway)",
+   "verdict": "number",
+   "data": {
+    "n": 20,
+    "min": 87.3,
+    "p50": 191.5,
+    "p95": 275.7,
+    "p99": 305.8,
+    "max": 305.8,
+    "gateways": 15
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.52",
+   "what": "ms from the block call until each of the other gateways refuses the address (280 times)",
+   "verdict": "number",
+   "data": {
+    "n": 280,
+    "min": 71.2,
+    "p50": 137.8,
+    "p95": 257.4,
+    "p99": 273.9,
+    "max": 305.8,
+    "gateways": 15
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.53",
+   "what": "ms from the block call until the gateway it was set on refuses the address",
+   "verdict": "number",
+   "data": {
+    "n": 20,
+    "min": 3.5,
+    "p50": 5.5,
+    "p95": 6.4,
+    "p99": 7.6,
+    "max": 7.6
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.54",
+   "what": "every block was refused by every other gateway within 1 s (MVP-27 must: within 1 s at p95)",
+   "verdict": "pass",
+   "data": {
+    "not_refused_within_10_s": 0,
+    "over_1_s": 0,
+    "of": 280
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.55",
+   "what": "3 s after the last lift no gateway counts a block",
+   "verdict": "pass",
+   "data": {
+    "blocks_counted_per_gateway": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.rows",
+   "what": "every block of the scenario",
+   "verdict": "info",
+   "data": [
+    {
+     "address": "198.18.118.68",
+     "set_on": "gw-10",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 3.2,
+     "before": {
+      "gw-1": 200,
+      "gw-7": 200,
+      "gw-6": 200,
+      "gw-2": 200,
+      "gw-9": 200,
+      "gw-3": 200,
+      "gw-11": 200,
+      "gw-14": 200,
+      "gw-5": 200,
+      "gw-8": 200,
+      "gw-10": 200,
+      "gw-4": 200,
+      "gw-12": 200,
+      "gw-13": 200,
+      "gw-15": 200
+     },
+     "block_ms": {
+      "gw-1": 88.0,
+      "gw-2": 84.2,
+      "gw-3": 84.9,
+      "gw-4": 84.7,
+      "gw-5": 86.0,
+      "gw-6": 87.5,
+      "gw-7": 85.9,
+      "gw-8": 86.7,
+      "gw-9": 87.2,
+      "gw-10": 6.1,
+      "gw-11": 87.1,
+      "gw-12": 86.9,
+      "gw-13": 85.5,
+      "gw-14": 86.2,
+      "gw-15": 87.7
+     }
+    },
+    {
+     "address": "198.18.118.69",
+     "set_on": "gw-2",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 2.4,
+     "before": {
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-10": 200,
+      "gw-8": 200,
+      "gw-6": 200,
+      "gw-11": 200,
+      "gw-13": 200,
+      "gw-15": 200,
+      "gw-9": 200,
+      "gw-12": 200,
+      "gw-14": 200
+     },
+     "block_ms": {
+      "gw-1": 138.8,
+      "gw-2": 3.7,
+      "gw-3": 138.6,
+      "gw-4": 139.1,
+      "gw-5": 137.9,
+      "gw-6": 139.1,
+      "gw-7": 137.2,
+      "gw-8": 145.9,
+      "gw-9": 137.8,
+      "gw-10": 137.3,
+      "gw-11": 139.4,
+      "gw-12": 140.5,
+      "gw-13": 138.9,
+      "gw-14": 139.2,
+      "gw-15": 139.5
+     }
+    },
+    {
+     "address": "198.18.118.70",
+     "set_on": "gw-9",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 4.3,
+     "before": {
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-13": 200,
+      "gw-14": 200,
+      "gw-10": 200,
+      "gw-9": 200,
+      "gw-11": 200,
+      "gw-12": 200,
+      "gw-15": 200
+     },
+     "block_ms": {
+      "gw-1": 126.7,
+      "gw-2": 128.8,
+      "gw-3": 128.3,
+      "gw-4": 129.3,
+      "gw-5": 128.9,
+      "gw-6": 126.9,
+      "gw-7": 127.5,
+      "gw-8": 127.7,
+      "gw-9": 6.1,
+      "gw-10": 128.5,
+      "gw-11": 124.9,
+      "gw-12": 129.2,
+      "gw-13": 127.9,
+      "gw-14": 130.3,
+      "gw-15": 130.6
+     }
+    },
+    {
+     "address": "198.18.118.71",
+     "set_on": "gw-1",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 23.7,
+     "before": {
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-7": 200,
+      "gw-9": 200,
+      "gw-5": 200,
+      "gw-10": 200,
+      "gw-12": 200,
+      "gw-13": 200,
+      "gw-8": 200,
+      "gw-14": 200,
+      "gw-11": 200,
+      "gw-15": 200
+     },
+     "block_ms": {
+      "gw-1": 5.8,
+      "gw-2": 197.4,
+      "gw-3": 199.4,
+      "gw-4": 202.0,
+      "gw-5": 198.2,
+      "gw-6": 199.7,
+      "gw-7": 199.9,
+      "gw-8": 199.5,
+      "gw-9": 200.8,
+      "gw-10": 198.8,
+      "gw-11": 201.9,
+      "gw-12": 204.2,
+      "gw-13": 201.6,
+      "gw-14": 200.4,
+      "gw-15": 203.5
+     }
+    },
+    {
+     "address": "198.18.118.72",
+     "set_on": "gw-8",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 5.3,
+     "before": {
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-6": 200,
+      "gw-9": 200,
+      "gw-10": 200,
+      "gw-8": 200,
+      "gw-12": 200,
+      "gw-14": 200,
+      "gw-11": 200,
+      "gw-13": 200,
+      "gw-15": 200
+     },
+     "block_ms": {
+      "gw-1": 216.6,
+      "gw-2": 216.4,
+      "gw-3": 217.5,
+      "gw-4": 220.7,
+      "gw-5": 217.8,
+      "gw-6": 215.6,
+      "gw-7": 217.1,
+      "gw-8": 5.6,
+      "gw-9": 225.4,
+      "gw-10": 218.1,
+      "gw-11": 218.5,
+      "gw-12": 220.4,
+      "gw-13": 216.0,
+      "gw-14": 214.9,
+      "gw-15": 218.0
+     }
+    },
+    {
+     "address": "198.18.118.73",
+     "set_on": "gw-15",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 5.0,
+     "before": {
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-9": 200,
+      "gw-10": 200,
+      "gw-6": 200,
+      "gw-8": 200,
+      "gw-11": 200,
+      "gw-7": 200,
+      "gw-12": 200,
+      "gw-14": 200,
+      "gw-13": 200,
+      "gw-15": 200
+     },
+     "block_ms": {
+      "gw-1": 81.0,
+      "gw-2": 77.2,
+      "gw-3": 81.4,
+      "gw-4": 79.3,
+      "gw-5": 82.1,
+      "gw-6": 80.0,
+      "gw-7": 84.4,
+      "gw-8": 81.9,
+      "gw-9": 80.6,
+      "gw-10": 83.5,
+      "gw-11": 78.4,
+      "gw-12": 87.3,
+      "gw-13": 78.1,
+      "gw-14": 82.2,
+      "gw-15": 5.4
+     }
+    },
+    {
+     "address": "198.18.118.74",
+     "set_on": "gw-7",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 4.7,
+     "before": {
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-6": 200,
+      "gw-8": 200,
+      "gw-9": 200,
+      "gw-11": 200,
+      "gw-12": 200,
+      "gw-13": 200,
+      "gw-10": 200,
+      "gw-15": 200,
+      "gw-14": 200
+     },
+     "block_ms": {
+      "gw-1": 84.3,
+      "gw-2": 73.9,
+      "gw-3": 74.5,
+      "gw-4": 71.2,
+      "gw-5": 257.9,
+      "gw-6": 75.7,
+      "gw-7": 5.7,
+      "gw-8": 77.4,
+      "gw-9": 72.5,
+      "gw-10": 73.7,
+      "gw-11": 73.8,
+      "gw-12": 75.9,
+      "gw-13": 73.2,
+      "gw-14": 76.0,
+      "gw-15": 77.6
+     }
+    },
+    {
+     "address": "198.18.118.75",
+     "set_on": "gw-14",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 9.1,
+     "before": {
+      "gw-9": 200,
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-10": 200,
+      "gw-5": 200,
+      "gw-11": 200,
+      "gw-4": 200,
+      "gw-13": 200,
+      "gw-14": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-6": 200,
+      "gw-15": 200,
+      "gw-12": 200
+     },
+     "block_ms": {
+      "gw-1": 210.7,
+      "gw-2": 211.4,
+      "gw-3": 216.5,
+      "gw-4": 213.3,
+      "gw-5": 212.3,
+      "gw-6": 245.8,
+      "gw-7": 213.5,
+      "gw-8": 214.6,
+      "gw-9": 212.6,
+      "gw-10": 211.1,
+      "gw-11": 212.4,
+      "gw-12": 212.1,
+      "gw-13": 211.6,
+      "gw-14": 7.6,
+      "gw-15": 212.8
+     }
+    },
+    {
+     "address": "198.18.118.76",
+     "set_on": "gw-6",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 8.4,
+     "before": {
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-2": 200,
+      "gw-6": 200,
+      "gw-8": 200,
+      "gw-10": 200,
+      "gw-9": 200,
+      "gw-13": 200,
+      "gw-11": 200,
+      "gw-14": 200,
+      "gw-15": 200,
+      "gw-12": 200
+     },
+     "block_ms": {
+      "gw-1": 248.4,
+      "gw-2": 251.8,
+      "gw-3": 250.5,
+      "gw-4": 248.6,
+      "gw-5": 246.5,
+      "gw-6": 4.2,
+      "gw-7": 247.1,
+      "gw-8": 249.6,
+      "gw-9": 247.7,
+      "gw-10": 250.0,
+      "gw-11": 250.9,
+      "gw-12": 252.1,
+      "gw-13": 247.4,
+      "gw-14": 255.4,
+      "gw-15": 248.9
+     }
+    },
+    {
+     "address": "198.18.118.77",
+     "set_on": "gw-13",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 4.9,
+     "before": {
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-9": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-11": 200,
+      "gw-10": 200,
+      "gw-12": 200,
+      "gw-13": 200,
+      "gw-15": 200,
+      "gw-14": 200
+     },
+     "block_ms": {
+      "gw-1": 98.4,
+      "gw-2": 96.2,
+      "gw-3": 99.8,
+      "gw-4": 99.1,
+      "gw-5": 97.3,
+      "gw-6": 101.6,
+      "gw-7": 100.7,
+      "gw-8": 100.0,
+      "gw-9": 100.4,
+      "gw-10": 96.6,
+      "gw-11": 107.7,
+      "gw-12": 98.3,
+      "gw-13": 5.7,
+      "gw-14": 100.6,
+      "gw-15": 98.0
+     }
+    },
+    {
+     "address": "198.18.118.78",
+     "set_on": "gw-5",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 5.4,
+     "before": {
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-7": 200,
+      "gw-9": 200,
+      "gw-10": 200,
+      "gw-6": 200,
+      "gw-11": 200,
+      "gw-8": 200,
+      "gw-13": 200,
+      "gw-12": 200,
+      "gw-15": 200,
+      "gw-14": 200
+     },
+     "block_ms": {
+      "gw-1": 262.5,
+      "gw-2": 254.6,
+      "gw-3": 256.4,
+      "gw-4": 253.0,
+      "gw-5": 5.9,
+      "gw-6": 253.3,
+      "gw-7": 252.3,
+      "gw-8": 275.7,
+      "gw-9": 273.9,
+      "gw-10": 255.9,
+      "gw-11": 260.7,
+      "gw-12": 253.7,
+      "gw-13": 251.2,
+      "gw-14": 259.7,
+      "gw-15": 256.8
+     }
+    },
+    {
+     "address": "198.18.118.79",
+     "set_on": "gw-12",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 7.6,
+     "before": {
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-5": 200,
+      "gw-11": 200,
+      "gw-8": 200,
+      "gw-6": 200,
+      "gw-13": 200,
+      "gw-10": 200,
+      "gw-9": 200,
+      "gw-7": 200,
+      "gw-12": 200,
+      "gw-15": 200,
+      "gw-14": 200
+     },
+     "block_ms": {
+      "gw-1": 256.4,
+      "gw-2": 256.1,
+      "gw-3": 256.8,
+      "gw-4": 258.4,
+      "gw-5": 259.2,
+      "gw-6": 258.1,
+      "gw-7": 253.7,
+      "gw-8": 259.1,
+      "gw-9": 274.6,
+      "gw-10": 257.0,
+      "gw-11": 259.4,
+      "gw-12": 4.7,
+      "gw-13": 255.2,
+      "gw-14": 257.4,
+      "gw-15": 258.6
+     }
+    },
+    {
+     "address": "198.18.118.80",
+     "set_on": "gw-4",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 4.1,
+     "before": {
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-7": 200,
+      "gw-2": 200,
+      "gw-10": 200,
+      "gw-5": 200,
+      "gw-8": 200,
+      "gw-9": 200,
+      "gw-14": 200,
+      "gw-6": 200,
+      "gw-11": 200,
+      "gw-13": 200,
+      "gw-12": 200,
+      "gw-15": 200
+     },
+     "block_ms": {
+      "gw-1": 197.2,
+      "gw-2": 197.8,
+      "gw-3": 198.7,
+      "gw-4": 4.9,
+      "gw-5": 199.7,
+      "gw-6": 196.5,
+      "gw-7": 217.7,
+      "gw-8": 199.0,
+      "gw-9": 202.5,
+      "gw-10": 199.2,
+      "gw-11": 196.2,
+      "gw-12": 202.0,
+      "gw-13": 198.1,
+      "gw-14": 195.0,
+      "gw-15": 200.6
+     }
+    },
+    {
+     "address": "198.18.118.81",
+     "set_on": "gw-11",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 6.0,
+     "before": {
+      "gw-2": 200,
+      "gw-1": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-12": 200,
+      "gw-6": 200,
+      "gw-15": 200,
+      "gw-10": 200,
+      "gw-9": 200,
+      "gw-13": 200,
+      "gw-11": 200,
+      "gw-14": 200
+     },
+     "block_ms": {
+      "gw-1": 84.3,
+      "gw-2": 82.3,
+      "gw-3": 85.0,
+      "gw-4": 90.6,
+      "gw-5": 84.6,
+      "gw-6": 86.9,
+      "gw-7": 84.9,
+      "gw-8": 87.7,
+      "gw-9": 88.2,
+      "gw-10": 80.6,
+      "gw-11": 3.7,
+      "gw-12": 86.5,
+      "gw-13": 85.4,
+      "gw-14": 87.3,
+      "gw-15": 103.0
+     }
+    },
+    {
+     "address": "198.18.118.82",
+     "set_on": "gw-3",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 3.1,
+     "before": {
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-4": 200,
+      "gw-1": 200,
+      "gw-5": 200,
+      "gw-11": 200,
+      "gw-7": 200,
+      "gw-9": 200,
+      "gw-10": 200,
+      "gw-14": 200,
+      "gw-13": 200,
+      "gw-8": 200,
+      "gw-15": 200,
+      "gw-6": 200,
+      "gw-12": 200
+     },
+     "block_ms": {
+      "gw-1": 120.9,
+      "gw-2": 119.0,
+      "gw-3": 3.8,
+      "gw-4": 117.9,
+      "gw-5": 118.2,
+      "gw-6": 119.6,
+      "gw-7": 116.4,
+      "gw-8": 123.6,
+      "gw-9": 119.8,
+      "gw-10": 120.5,
+      "gw-11": 118.5,
+      "gw-12": 121.1,
+      "gw-13": 126.7,
+      "gw-14": 122.2,
+      "gw-15": 121.6
+     }
+    },
+    {
+     "address": "198.18.118.83",
+     "set_on": "gw-10",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 2.2,
+     "before": {
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-7": 200,
+      "gw-4": 200,
+      "gw-6": 200,
+      "gw-5": 200,
+      "gw-8": 200,
+      "gw-1": 200,
+      "gw-11": 200,
+      "gw-10": 200,
+      "gw-13": 200,
+      "gw-9": 200,
+      "gw-15": 200,
+      "gw-14": 200,
+      "gw-12": 200
+     },
+     "block_ms": {
+      "gw-1": 130.5,
+      "gw-2": 109.7,
+      "gw-3": 112.3,
+      "gw-4": 112.7,
+      "gw-5": 110.9,
+      "gw-6": 111.7,
+      "gw-7": 113.1,
+      "gw-8": 137.0,
+      "gw-9": 112.5,
+      "gw-10": 5.5,
+      "gw-11": 130.3,
+      "gw-12": 136.7,
+      "gw-13": 113.4,
+      "gw-14": 111.8,
+      "gw-15": 110.3
+     }
+    },
+    {
+     "address": "198.18.118.84",
+     "set_on": "gw-2",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 1.8,
+     "before": {
+      "gw-1": 200,
+      "gw-4": 200,
+      "gw-3": 200,
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-6": 200,
+      "gw-10": 200,
+      "gw-9": 200,
+      "gw-8": 200,
+      "gw-7": 200,
+      "gw-11": 200,
+      "gw-13": 200,
+      "gw-12": 200,
+      "gw-14": 200,
+      "gw-15": 200
+     },
+     "block_ms": {
+      "gw-1": 99.8,
+      "gw-2": 3.6,
+      "gw-3": 96.6,
+      "gw-4": 101.2,
+      "gw-5": 100.3,
+      "gw-6": 100.0,
+      "gw-7": 100.5,
+      "gw-8": 98.1,
+      "gw-9": 106.7,
+      "gw-10": 96.0,
+      "gw-11": 156.9,
+      "gw-12": 97.8,
+      "gw-13": 99.5,
+      "gw-14": 99.2,
+      "gw-15": 97.1
+     }
+    },
+    {
+     "address": "198.18.118.85",
+     "set_on": "gw-9",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 2.9,
+     "before": {
+      "gw-2": 200,
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-6": 200,
+      "gw-7": 200,
+      "gw-8": 200,
+      "gw-4": 200,
+      "gw-12": 200,
+      "gw-10": 200,
+      "gw-9": 200,
+      "gw-11": 200,
+      "gw-5": 200,
+      "gw-13": 200,
+      "gw-15": 200,
+      "gw-14": 200
+     },
+     "block_ms": {
+      "gw-1": 77.4,
+      "gw-2": 73.5,
+      "gw-3": 74.3,
+      "gw-4": 73.8,
+      "gw-5": 75.9,
+      "gw-6": 75.1,
+      "gw-7": 75.6,
+      "gw-8": 79.5,
+      "gw-9": 6.4,
+      "gw-10": 74.7,
+      "gw-11": 76.4,
+      "gw-12": 112.3,
+      "gw-13": 77.1,
+      "gw-14": 76.1,
+      "gw-15": 77.8
+     }
+    },
+    {
+     "address": "198.18.118.86",
+     "set_on": "gw-1",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 2.3,
+     "before": {
+      "gw-3": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-4": 200,
+      "gw-8": 200,
+      "gw-6": 200,
+      "gw-12": 200,
+      "gw-7": 200,
+      "gw-11": 200,
+      "gw-9": 200,
+      "gw-14": 200,
+      "gw-13": 200,
+      "gw-10": 200,
+      "gw-15": 200
+     },
+     "block_ms": {
+      "gw-1": 3.5,
+      "gw-2": 170.8,
+      "gw-3": 172.6,
+      "gw-4": 175.6,
+      "gw-5": 177.5,
+      "gw-6": 178.3,
+      "gw-7": 175.2,
+      "gw-8": 177.9,
+      "gw-9": 191.5,
+      "gw-10": 173.2,
+      "gw-11": 178.1,
+      "gw-12": 175.8,
+      "gw-13": 172.1,
+      "gw-14": 173.5,
+      "gw-15": 177.1
+     }
+    },
+    {
+     "address": "198.18.118.87",
+     "set_on": "gw-8",
+     "block_status": 200,
+     "lift_status": 200,
+     "block_call_ms": 2.6,
+     "before": {
+      "gw-4": 200,
+      "gw-1": 200,
+      "gw-2": 200,
+      "gw-5": 200,
+      "gw-7": 200,
+      "gw-3": 200,
+      "gw-6": 200,
+      "gw-8": 200,
+      "gw-10": 200,
+      "gw-9": 200,
+      "gw-13": 200,
+      "gw-14": 200,
+      "gw-15": 200,
+      "gw-12": 200,
+      "gw-11": 200
+     },
+     "block_ms": {
+      "gw-1": 203.8,
+      "gw-2": 204.7,
+      "gw-3": 236.0,
+      "gw-4": 202.7,
+      "gw-5": 205.6,
+      "gw-6": 202.9,
+      "gw-7": 205.0,
+      "gw-8": 4.0,
+      "gw-9": 253.2,
+      "gw-10": 203.7,
+      "gw-11": 206.3,
+      "gw-12": 305.8,
+      "gw-13": 209.5,
+      "gw-14": 204.8,
+      "gw-15": 239.6
+     }
+    }
+   ],
+   "evidence": null
+  },
+  {
+   "id": "20.61",
+   "what": "machine speed after the load: SHA-256 in 4 processes for 3 s on every gateway at once, MB a second; `relative` is each against the fastest",
+   "verdict": "number",
+   "data": {
+    "gateways": 15,
+    "mb_per_s_per_gateway": [
+     6984,
+     6945,
+     6301,
+     6213,
+     6856,
+     7017,
+     7022,
+     3741,
+     7047,
+     6525,
+     6949,
+     3731,
+     6917,
+     6954,
+     6981
+    ],
+    "min": 3731,
+    "max": 7047,
+    "relative": [
+     0.99,
+     0.99,
+     0.89,
+     0.88,
+     0.97,
+     1.0,
+     1.0,
+     0.53,
+     1.0,
+     0.93,
+     0.99,
+     0.53,
+     0.98,
+     0.99,
+     0.99
+    ],
+    "sum_relative": 13.65
+   },
+   "evidence": null
+  },
+  {
+   "id": "20.60",
+   "what": "memory after the load: resident memory of the schild process per gateway in MiB, and what the server has",
+   "verdict": "number",
+   "data": {
+    "gateways": 15,
+    "rss_mib_per_gateway": [
+     387.1,
+     398.1,
+     399.6,
+     394.4,
+     409.3,
+     407.0,
+     374.3,
+     397.3,
+     393.0,
+     388.9,
+     393.2,
+     386.1,
+     384.9,
+     408.5,
+     395.4
+    ],
+    "min": 374.3,
+    "median": 394.4,
+    "max": 409.3,
+    "mem_total_mib": [
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752,
+     7752
+    ],
+    "mem_available_mib": [
+     6993,
+     6961,
+     6973,
+     6977,
+     6984,
+     6974,
+     6987,
+     7003,
+     6963,
+     6996,
+     6983,
+     7010,
+     6965,
+     6948,
+     6963
+    ]
+   },
+   "evidence": null
+  }
+ ]
+}

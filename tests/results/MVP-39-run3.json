@@ -1,0 +1,7221 @@
+{
+ "results_version": 0,
+ "spec": "MVP-39",
+ "run_id": "run3",
+ "started_at": "2026-12-04T17:36:31Z",
+ "finished_at": "2026-12-04T19:11:00Z",
+ "seed": 39,
+ "profile": "unit",
+ "host": {
+  "os": "Debian 13, cloud servers",
+  "arch": "amd64",
+  "cpus": 4,
+  "mem_mb": 7680
+ },
+ "images": [
+  {
+   "name": "schild:0.1.0-alpha.11",
+   "digest": "sha256:56e12759972dbc563883b917d9cd1f79707345c4d55fb6894f0be2170ff13d77"
+  }
+ ],
+ "hypotheses": [
+  "D3"
+ ],
+ "metrics": [
+  {
+   "name": "checks",
+   "value": 79.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 1.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 20.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "info"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 118.0,
+   "unit": "count",
+   "labels": {
+    "verdict": "number"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 8.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n2",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n2",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 8.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n4",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n4",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 8.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n8",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n8",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 7.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n8-second",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 1.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n8-second",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 8.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n13",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n13",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 4.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n13-idle",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n13-idle",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n13-loads2-straight",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n13-loads2-straight",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 9.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n15",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n15",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 6.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n15-loads1-straight",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n15-loads1-straight",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 9.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n16",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n16",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 2.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "cluster-off",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "cluster-off",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 5.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n16-off",
+    "verdict": "pass"
+   }
+  },
+  {
+   "name": "checks",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "scenario": "c20-n16-off",
+    "verdict": "fail"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0098,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0138,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "median",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0138,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0118,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "mean",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 3999.9,
+   "unit": "rps",
+   "labels": {
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.94,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.97,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 2.0,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.49,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.505,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.051,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 10428.1,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight_per_gateway",
+   "value": 5214.1,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 10428.1,
+   "unit": "rps",
+   "labels": {
+    "repeat": "1",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 10511.5,
+   "unit": "rps",
+   "labels": {
+    "repeat": "2",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 10348.9,
+   "unit": "rps",
+   "labels": {
+    "repeat": "3",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "20.39",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.61,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "20.39",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 16.28,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "20.39",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 24.93,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "20.39",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.994,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "check": "20.39",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.994,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.063,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 3999.5,
+   "unit": "rps",
+   "labels": {
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.39,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 2.33,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.24,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.95,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 2.07,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.491,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.538,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.067,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "4000"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 10136.5,
+   "unit": "rps",
+   "labels": {
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.83,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 16.72,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 27.82,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.97,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.97,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.993,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.994,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.066,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.106,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 165.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 250.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 250.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 369098752.0,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "min",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 374027059.2,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "median",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 374027059.2,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "max",
+    "gateways": "2",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0155,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0165,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "median",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.021,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0173,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "mean",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 7999.6,
+   "unit": "rps",
+   "labels": {
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.02,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.83,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.71,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.93,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 2.05,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.394,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.561,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.073,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 21062.4,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight_per_gateway",
+   "value": 5265.6,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 21062.4,
+   "unit": "rps",
+   "labels": {
+    "repeat": "1",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 21085.7,
+   "unit": "rps",
+   "labels": {
+    "repeat": "2",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 20563.8,
+   "unit": "rps",
+   "labels": {
+    "repeat": "3",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "20.39",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "20.39",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 15.96,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "20.39",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 25.17,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "20.39",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.991,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "check": "20.39",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.993,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.107,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 7998.8,
+   "unit": "rps",
+   "labels": {
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.36,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 2.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 6.14,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.93,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 2.16,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.44,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.562,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.095,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "8000"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 21151.7,
+   "unit": "rps",
+   "labels": {
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.46,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 16.42,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 25.61,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.96,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.96,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.99,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.992,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.125,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.164,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 186.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 254.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 255.0,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 372873625.6,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "min",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 384303104.0,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "median",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 387763404.8,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "max",
+    "gateways": "4",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0229,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0317,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "median",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0487,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0319,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "mean",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 15974.3,
+   "unit": "rps",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.08,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.11,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 16.29,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.97,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.33,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.419,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.839,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.126,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.013,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 37405.0,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight_per_gateway",
+   "value": 4675.6,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 36869.1,
+   "unit": "rps",
+   "labels": {
+    "repeat": "1",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 37405.0,
+   "unit": "rps",
+   "labels": {
+    "repeat": "2",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 37671.0,
+   "unit": "rps",
+   "labels": {
+    "repeat": "3",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.96,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 18.95,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 34.51,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.979,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.986,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.159,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 15938.7,
+   "unit": "rps",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.42,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.76,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 17.25,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.82,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.28,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.409,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.827,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.159,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.021,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 36972.6,
+   "unit": "rps",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.14,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 19.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 33.14,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.91,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.93,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.982,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.986,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.215,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 2.267,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 130.2,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 239.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 316.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 384093388.8,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 396781158.4,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "median",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 415970099.2,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3761.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.05",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7098.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.05",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 7.27,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.05",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.019,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0318,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "median",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0457,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0298,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "mean",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 15795.4,
+   "unit": "rps",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.03,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.43,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 15.72,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.77,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.32,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.388,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.835,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.123,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.113,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 36558.4,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight_per_gateway",
+   "value": 4569.8,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 36388.4,
+   "unit": "rps",
+   "labels": {
+    "repeat": "1",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 36558.4,
+   "unit": "rps",
+   "labels": {
+    "repeat": "2",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 36777.0,
+   "unit": "rps",
+   "labels": {
+    "repeat": "3",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.11,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 19.77,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 35.85,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.98,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.985,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.161,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 15998.6,
+   "unit": "rps",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.36,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 6.88,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 20.77,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.86,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.41,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.426,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.859,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.154,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.0,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "16000"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 36130.5,
+   "unit": "rps",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.25,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 19.95,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 34.3,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.91,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.94,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.981,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.986,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.207,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 2.332,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3757.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.61",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7052.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.61",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 7.22,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.61",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 403072614.4,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "min",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 421003264.0,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "median",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 430859878.4,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "max",
+    "gateways": "8",
+    "cluster": "on",
+    "run": "second",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 2845.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.05",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 6953.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.05",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 11.05,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.05",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.036,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.255,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "median",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 1.2995,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.3556,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "mean",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 25959.4,
+   "unit": "rps",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.17,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 10.4,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 25.69,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 2.11,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.59,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.519,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.901,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.145,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.013,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 53247.9,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight_per_gateway",
+   "value": 4096.0,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 53682.1,
+   "unit": "rps",
+   "labels": {
+    "repeat": "1",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 53247.9,
+   "unit": "rps",
+   "labels": {
+    "repeat": "2",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 52984.5,
+   "unit": "rps",
+   "labels": {
+    "repeat": "3",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.57,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 22.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 38.55,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.974,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.985,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.225,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 25899.8,
+   "unit": "rps",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 10.49,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 24.59,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 2.03,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.57,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.482,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.897,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.201,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.014,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 52064.7,
+   "unit": "rps",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.92,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 22.45,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 39.11,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.84,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.9,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.964,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.979,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.253,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 2.211,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 150.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 262.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 270.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3754.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.61",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7067.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.61",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 11.69,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.61",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 387239116.8,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 415445811.2,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "median",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 442499072.0,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "4"
+   }
+  },
+  {
+   "name": "waited_until_quiet",
+   "value": 10.0,
+   "unit": "s",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "idle"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0306,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "idle"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0435,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "median",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "idle"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0668,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "idle"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0453,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "mean",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "idle"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3751.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.05",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7052.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.05",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 11.68,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.05",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 25966.3,
+   "unit": "rps",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.05,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 10.55,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 24.58,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 2.11,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.57,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.515,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.894,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.24,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.007,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "26000"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 52734.6,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "max_throughput_straight_per_gateway",
+   "value": 4056.5,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 53106.5,
+   "unit": "rps",
+   "labels": {
+    "repeat": "1",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 52734.6,
+   "unit": "rps",
+   "labels": {
+    "repeat": "2",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 51550.7,
+   "unit": "rps",
+   "labels": {
+    "repeat": "3",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.73,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 21.98,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 38.71,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.96,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.981,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.285,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3731.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.61",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7048.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.61",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 11.64,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.61",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 413138944.0,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "min",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 430859878.4,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "median",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 468608614.4,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "max",
+    "gateways": "13",
+    "cluster": "on",
+    "run": "loads2-straight",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "waited_until_quiet",
+   "value": 123.0,
+   "unit": "s",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3745.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.05",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7053.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.05",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 13.65,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.05",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0298,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0545,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "median",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0769,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0507,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "mean",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 29954.3,
+   "unit": "rps",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.02,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 8.62,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 21.52,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 2.06,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.62,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.494,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.91,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.229,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.01,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 60804.0,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "max_throughput_straight_per_gateway",
+   "value": 4053.6,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 59891.6,
+   "unit": "rps",
+   "labels": {
+    "repeat": "1",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 60804.0,
+   "unit": "rps",
+   "labels": {
+    "repeat": "2",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 60905.1,
+   "unit": "rps",
+   "labels": {
+    "repeat": "3",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.76,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 22.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 37.25,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.972,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.98,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.351,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 29507.2,
+   "unit": "rps",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.56,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 8.78,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 21.33,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.88,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.57,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.403,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.896,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.279,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.114,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 60342.0,
+   "unit": "rps",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.79,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 21.72,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 36.38,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.86,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.92,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.968,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.983,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.348,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 2.385,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 191.5,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 275.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 305.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3731.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.61",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7047.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.61",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 13.65,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.61",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 392481996.8,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 413558374.4,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "median",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 429182156.8,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "2"
+   }
+  },
+  {
+   "name": "waited_until_quiet",
+   "value": 10.0,
+   "unit": "s",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3733.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.05",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7043.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.05",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 13.71,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.05",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 29716.1,
+   "unit": "rps",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.1,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 10.37,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 24.26,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.92,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.66,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.295,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.921,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.353,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.072,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "30000"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 60454.2,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight_per_gateway",
+   "value": 4030.3,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 60454.2,
+   "unit": "rps",
+   "labels": {
+    "repeat": "1",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 60853.4,
+   "unit": "rps",
+   "labels": {
+    "repeat": "2",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 60183.2,
+   "unit": "rps",
+   "labels": {
+    "repeat": "3",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.59,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 22.09,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 38.17,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.968,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.977,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.512,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3713.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.61",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7061.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.61",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 13.75,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.61",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 426141286.4,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "min",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 439772774.4,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "median",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 459381145.6,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "max",
+    "gateways": "15",
+    "cluster": "on",
+    "run": "loads1-straight",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "waited_until_quiet",
+   "value": 175.0,
+   "unit": "s",
+   "labels": {
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3745.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.05",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7040.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.05",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 14.64,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.05",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0322,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0601,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "median",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0792,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0544,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "mean",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 31708.3,
+   "unit": "rps",
+   "labels": {
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.15,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 12.22,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 27.35,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 2.13,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.75,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.506,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.943,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.385,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.047,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 62694.4,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight_per_gateway",
+   "value": 3918.4,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 62036.6,
+   "unit": "rps",
+   "labels": {
+    "repeat": "1",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 62741.5,
+   "unit": "rps",
+   "labels": {
+    "repeat": "2",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 62694.4,
+   "unit": "rps",
+   "labels": {
+    "repeat": "3",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 5.87,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 22.89,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 38.08,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.964,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.974,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.517,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 31723.3,
+   "unit": "rps",
+   "labels": {
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.47,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 11.36,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 24.92,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 2.02,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.65,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.54,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.919,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.371,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.023,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.40",
+    "path": "through_the_balancer",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 61891.7,
+   "unit": "rps",
+   "labels": {
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 6.12,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 22.32,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 36.98,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.84,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.88,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.963,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.973,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.481,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 2.463,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1",
+    "check": "20.41",
+    "path": "through_the_balancer",
+    "asked": "as_fast_as_the_answers_come"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 184.8,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "samples": "20",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 385.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "samples": "20",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "block_refused_on_last_gateway",
+   "value": 462.6,
+   "unit": "ms",
+   "labels": {
+    "quantile": "max",
+    "samples": "20",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3724.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.61",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7047.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.61",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 14.75,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.61",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 407581491.2,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 418801254.4,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "median",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 428657868.8,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "on",
+    "run": "main",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "waited_until_quiet",
+   "value": 10.0,
+   "unit": "s",
+   "labels": {
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3792.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.05",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7094.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.05",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 14.7,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.05",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0048,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0083,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "median",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0108,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off"
+   }
+  },
+  {
+   "name": "idle_schild_cores_per_gateway",
+   "value": 0.0076,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "mean",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off"
+   }
+  },
+  {
+   "name": "throughput",
+   "value": 31804.8,
+   "unit": "rps",
+   "labels": {
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 1.09,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.81,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 11.2,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 1.54,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "schild_cores",
+   "value": 3.08,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.168,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.782,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.362,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "requests_share_max_by_min",
+   "value": 1.005,
+   "unit": "ratio",
+   "labels": {
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1",
+    "check": "20.20",
+    "path": "straight_to_the_gateways",
+    "asked": "32000"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 80331.6,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight_per_gateway",
+   "value": 5020.7,
+   "unit": "rps",
+   "labels": {
+    "quantile": "median",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 79128.4,
+   "unit": "rps",
+   "labels": {
+    "repeat": "1",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 80444.0,
+   "unit": "rps",
+   "labels": {
+    "repeat": "2",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "max_throughput_straight",
+   "value": 80331.6,
+   "unit": "rps",
+   "labels": {
+    "repeat": "3",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "failed_requests",
+   "value": 0.0,
+   "unit": "count",
+   "labels": {
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 4.67,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p50",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 15.7,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p95",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "latency",
+   "value": 27.94,
+   "unit": "ms",
+   "labels": {
+    "quantile": "p99",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.984,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "min",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "server_busy_share",
+   "value": 0.988,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "load_client_cpu_share",
+   "value": 0.566,
+   "unit": "ratio",
+   "labels": {
+    "quantile": "max",
+    "check": "20.39",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 3739.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "min",
+    "check": "20.61",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "machine_speed_sha256_mb_per_s",
+   "value": 7106.0,
+   "unit": "count",
+   "labels": {
+    "quantile": "max",
+    "check": "20.61",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "machine_speed_sum_relative_to_fastest",
+   "value": 14.59,
+   "unit": "ratio",
+   "labels": {
+    "check": "20.61",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 329567436.8,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "min",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 338690048.0,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "median",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  },
+  {
+   "name": "schild_rss_after_load",
+   "value": 348127232.0,
+   "unit": "bytes",
+   "labels": {
+    "quantile": "max",
+    "gateways": "16",
+    "cluster": "off",
+    "run": "off",
+    "load_clients": "1"
+   }
+  }
+ ],
+ "kill_criteria": [],
+ "verdict": "fail",
+ "notes": "Scaling measurement of a cluster on cloud servers: 2 to 16 gateways, 4, 2, 1 load clients, balancer lb31, package 0.1.0-alpha.11 (package, channel alpha). The image digest is the SHA-256 of /usr/bin/schild of the package. Scenarios c20-n2 c20-n4 c20-n8 c20-n8-second c20-n13 c20-n13-idle c20-n13-loads2-straight c20-n15 c20-n15-loads1-straight c20-n16 cluster-off c20-n16-off. Report: tests/results/MVP-39-run3.md. Humans decide on kill criteria.",
+ "artifacts": [
+  "tests/results/MVP-39-run3.md",
+  "tests/results/MVP-39-run3-checks.md"
+ ],
+ "git_rev": "3461cc2"
+}
