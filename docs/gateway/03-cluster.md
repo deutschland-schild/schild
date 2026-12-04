@@ -134,6 +134,17 @@ Nur wenn beide Seiten denselben Eintrag haben, gilt der Wert des Clusters. Ein B
 
 Erreicht ein Server zehn Sekunden lang keinen anderen Server, bedient er mit dem Stand, den er hat. Das gilt nur für einen Server, der schon einmal im Cluster abgeglichen war. Ein neuer Server, der den Cluster noch nie erreicht hat, bleibt auf 503. Das ändert sich erst, wenn er einen Server erreicht, der den Stand des Clusters hat. Ein ganz neuer Cluster wird erst bereit, wenn jeder Server aus `cluster.peers` einmal gestartet ist. Starte beim ersten Mal also alle Server.
 
+**Eigener Port für die Prüfung.** Mit `listen.health` in `schild.yaml` beantwortet Schild die Prüfung auf einem eigenen Port, über HTTP und ohne den Namen einer Website:
+
+```yaml
+listen:
+  health: "10.0.0.2:8789"     # die private Adresse dieses Servers
+```
+
+`GET /readyz` und `GET /health` antworten mit 200, wenn der Server bereit ist, sonst mit 503. `GET /healthz` antwortet mit 200, solange der Prozess läuft. Jeder andere Pfad antwortet mit 404. Der Port prüft nicht, ob der Server schon ein Zertifikat hat. Lege ihn in das private Netz. Mit ihm kannst du auch für Port 80 einer TLS-Website die Bereitschaft prüfen.
+
+Manche Balancer senden das PROXY-Protokoll auch in ihrer Prüfung, sobald es für den Traffic eingeschaltet ist. Beim Loadbalancer der Hetzner Cloud haben wir das am 04.12.2026 beobachtet. Der Port nimmt deshalb einen PROXY-Header an (Version 1 und 2) und antwortet mit und ohne ihn gleich. Die Adresse aus dem Header verwendet er nicht. Bis einschließlich 0.1.0-alpha.11 antwortete der Port auf eine solche Prüfung mit 400, und der Balancer hielt jeden Server für ausgefallen.
+
 **Echte Adresse der Besucher:innen.** Hinter einem Balancer im TCP-Modus kommt die Adresse über das PROXY-Protokoll. In einem Cluster verlangt Schild dafür eine Liste erlaubter Absender im Caddyfile:
 
 ```caddyfile
