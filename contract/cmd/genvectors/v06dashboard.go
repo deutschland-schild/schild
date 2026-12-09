@@ -56,3 +56,38 @@ func genSiteConfigAudit(g *gen) {
 	add(false, "audit-stream-relative", "D108: stdout or an absolute path.", map[string]any{"stream": "audit.jsonl"})
 	add(false, "audit-unknown-key", "D108: no other key.", map[string]any{"forget": true})
 }
+
+// genSiteConfigD114 writes the config vectors of dashboard.tls (D114):
+// optional TLS 1.3 on loopback and container wildcards, required on any other
+// non-loopback listen.dashboard address, cert_file and key_file together.
+func genSiteConfigD114(g *gen) {
+	const c = "config/schild"
+	ctx := vectors.Context{}
+	add := func(valid bool, name string, code contract.Code, desc string, mutate func(x map[string]any)) {
+		x := siteConfig()
+		mutate(x)
+		g.add(c, name, valid, code, desc, ctx, mustJSON(x), x)
+	}
+	add(true, "dashboard-tls-loopback-without-tls", "", "D114: loopback listen.dashboard without dashboard.tls stays valid (SSH tunnel).", func(x map[string]any) {
+		x["listen"] = map[string]any{"dashboard": "127.0.0.1:8788"}
+	})
+	add(true, "dashboard-tls-non-loopback-with-tls", "", "D114: non-loopback listen.dashboard with dashboard.tls cert_file and key_file.", func(x map[string]any) {
+		x["listen"] = map[string]any{"dashboard": "10.8.0.1:8788"}
+		x["dashboard"] = map[string]any{
+			"allowed_hosts": []any{"dash.vpn.example"},
+			"tls":           map[string]any{"cert_file": "/etc/schild/dash.crt", "key_file": "/etc/schild/dash.key"},
+		}
+	})
+	add(true, "dashboard-tls-any-interface", "", "D114: 0.0.0.0 without dashboard.tls stays valid in config for containers publishing on host loopback (checked at runtime).", func(x map[string]any) {
+		x["listen"] = map[string]any{"dashboard": "0.0.0.0:8788"}
+	})
+	add(false, "dashboard-tls-non-loopback-without-tls", contract.CodeConfig, "D114: non-loopback listen.dashboard without dashboard.tls is refused.", func(x map[string]any) {
+		x["listen"] = map[string]any{"dashboard": "10.8.0.1:8788"}
+	})
+	add(false, "dashboard-tls-cert-without-key", contract.CodeConfig, "D114: dashboard.tls cert_file and key_file belong together.", func(x map[string]any) {
+		x["dashboard"] = map[string]any{"tls": map[string]any{"cert_file": "/etc/schild/dash.crt"}}
+	})
+	add(false, "dashboard-tls-unknown-key", contract.CodeSchema, "D114: unknown key under dashboard.tls is refused by schema.", func(x map[string]any) {
+		x["dashboard"] = map[string]any{"tls": map[string]any{"cert_file": "/etc/schild/dash.crt", "key_file": "/etc/schild/dash.key", "ca_file": "/etc/schild/ca.crt"}}
+	})
+}

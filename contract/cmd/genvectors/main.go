@@ -178,6 +178,8 @@ func main() {
 	genWebsiteScope(g)
 	genWebsiteScopeSettings(g)
 	genWebsiteStatusCRS(g)
+	// D114 (2026-12-09): TLS on the dashboard listener.
+	genSiteConfigD114(g)
 	g.summary()
 }
 
