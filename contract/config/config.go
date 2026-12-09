@@ -374,7 +374,7 @@ type Dashboard struct {
 	AllowedHosts []string `json:"allowed_hosts,omitempty"`
 	// TLS is the certificate of the dashboard listener (D114). Required when
 	// listen.dashboard is not on loopback (except 0.0.0.0 / [::] in a container).
-	TLS DashboardTLS `json:"tls"`
+	TLS DashboardTLS `json:"tls,omitzero"`
 }
 
 // DashboardTLS names the certificate files of the dashboard listener.
