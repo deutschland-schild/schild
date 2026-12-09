@@ -38,13 +38,17 @@ func WarnDashboardExposed(log *slog.Logger, cfg *config.Site) {
 
 // DashboardURL is the address to open for a dashboard listen address as seen
 // from the host itself: a wildcard or empty host becomes loopback.
-func DashboardURL(addr string) string {
+func DashboardURL(addr string, tlsOn bool) string {
+	scheme := "http://"
+	if tlsOn {
+		scheme = "https://"
+	}
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
-		return "http://" + addr
+		return scheme + addr
 	}
 	if ip, err := netip.ParseAddr(host); host == "" || (err == nil && ip.IsUnspecified()) {
 		host = "127.0.0.1"
 	}
-	return "http://" + net.JoinHostPort(host, port)
+	return scheme + net.JoinHostPort(host, port)
 }

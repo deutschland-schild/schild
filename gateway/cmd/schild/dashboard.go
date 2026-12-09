@@ -71,7 +71,7 @@ func cmdDashboard(args []string) error {
 		if err != nil {
 			return err
 		}
-		printSetupCode(os.Stdout, code, cfg.Listen.Dashboard)
+		printSetupCode(os.Stdout, code, cfg.Listen.Dashboard, cfg.Dashboard.TLS.On())
 		return nil
 	}
 	r, err := resetPassword(ctx, cfg.NodeName, app.DataDir(cfg, *data), hostAccount(os.Getenv, currentUser))
@@ -99,9 +99,9 @@ func setupCode(ctx context.Context, dir, account string) (string, error) {
 	return "", fmt.Errorf("dashboard setup-code: %w", err)
 }
 
-func printSetupCode(w io.Writer, code, listen string) {
+func printSetupCode(w io.Writer, code, listen string, tlsOn bool) {
 	fmt.Fprintf(w, "one-time setup code: %s\n", code)
-	fmt.Fprintf(w, "open %s (from your own machine: ssh -L, or your VPN) and set the dashboard password with it.\n", app.DashboardURL(listen))
+	fmt.Fprintf(w, "open %s (from your own machine: ssh -L, or your VPN) and set the dashboard password with it.\n", app.DashboardURL(listen, tlsOn))
 	fmt.Fprintln(w, "the code is valid until a password is set or schild restarts.")
 }
 

@@ -846,7 +846,7 @@ func (a *App) Run(ctx context.Context) error {
 	if a.setupCode != "" && *cfg.Dashboard.Enabled {
 		// One line, so `grep setup_code` on the log finds everything needed.
 		a.log.Warn("FIRST START: the dashboard has no password yet. Open dashboard_url (from your own machine through ssh -L, see docs) and set one with setup_code. Show the code again: schild dashboard setup-code",
-			"setup_code", a.setupCode, "dashboard_url", DashboardURL(cfg.Listen.Dashboard), "dashboard", cfg.Listen.Dashboard)
+			"setup_code", a.setupCode, "dashboard_url", DashboardURL(cfg.Listen.Dashboard, cfg.Dashboard.TLS.On()), "dashboard", cfg.Listen.Dashboard)
 	}
 	if a.resetPending {
 		a.log.Warn("dashboard: access was reset on the host. Set a new password with the one-time setup code shown by schild dashboard reset-password",
@@ -877,7 +877,7 @@ func (a *App) Run(ctx context.Context) error {
 		if *cfg.Dashboard.Enabled {
 			ds := &http.Server{Addr: cfg.Listen.Dashboard, Handler: a.Dashboard.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 			servers = append(servers, ds)
-			go func() { errc <- listen(ds, "dashboard") }()
+			go func() { errc <- listenDashboard(ds, cfg.Dashboard.TLS) }()
 		}
 		a.startAgentListener(&servers)
 		a.startAgentAPI(inner)
@@ -1064,6 +1064,33 @@ func ingressFor(cfg *config.Site, dataDir string, body []byte) (*caddymod.Ingres
 func listen(s *http.Server, name string) error {
 	if err := s.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("%s listener %s: %w", name, s.Addr, err)
+	}
+	return nil
+}
+
+const dashboardAnyInterfaceEnv = "SCHILD_DASHBOARD_ANY_INTERFACE"
+
+// listenDashboard serves the dashboard listener. When dashboard.tls is set it
+// serves TLS 1.3 using the same certificate loader as the integration API;
+// otherwise it serves plain HTTP on loopback (or on 0.0.0.0 / [::] inside a
+// container, D114).
+func listenDashboard(s *http.Server, tlsCfg config.DashboardTLS) error {
+	if !tlsCfg.On() {
+		if anyInterface(s.Addr) && !inContainer() && os.Getenv(dashboardAnyInterfaceEnv) != "1" {
+			return fmt.Errorf("dashboard listener %s: listen.dashboard names every interface without dashboard.tls, which schild opens in a container only: use 127.0.0.1, set dashboard.tls, or set %s=1 if the port is not reachable from outside", s.Addr, dashboardAnyInterfaceEnv)
+		}
+		return listen(s, "dashboard")
+	}
+	ln, err := net.Listen("tcp", s.Addr)
+	if err != nil {
+		return fmt.Errorf("dashboard listener %s: %w", s.Addr, err)
+	}
+	ln, err = wrapTLSListener(ln, tlsCfg.CertFile, tlsCfg.KeyFile)
+	if err != nil {
+		return fmt.Errorf("dashboard listener %s: %w", s.Addr, err)
+	}
+	if err := s.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("dashboard listener %s: %w", s.Addr, err)
 	}
 	return nil
 }
