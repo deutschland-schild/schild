@@ -70,10 +70,12 @@ func (r *rulesDir) count(result string) float64 {
 }
 
 // The case of the measurement: an exception for one rule on one path, no restart.
+// Since CRS 4.31, rule 932260 inspects ARGS rather than REQUEST_FILENAME, so the
+// query parameter carries the trigger while the path matches whoamiException.
 func TestReloadTakesAnException(t *testing.T) {
 	app.Parallel(t)
 	r := newRules(t)
-	const whoami, attack = "/api/v1/users/whoami", "/?x=1%27%20OR%20%271%27%3D%271"
+	const whoami, attack = "/api/v1/users/whoami?cmd=whoami", "/?x=1%27%20OR%20%271%27%3D%271"
 	if got := r.status(whoami); got != http.StatusForbidden {
 		t.Fatalf("whoami before the exception: %d", got)
 	}
