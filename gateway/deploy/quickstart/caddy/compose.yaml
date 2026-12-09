@@ -59,7 +59,7 @@ services:
         chown -R 65532:65532 /to
   schild:
     # A fixed version, never "latest": you decide when to update.
-    image: ${SCHILD_IMAGE:-ghcr.io/deutschland-schild/schild:0.1.0-alpha.12}
+    image: ${SCHILD_IMAGE:-ghcr.io/deutschland-schild/schild:0.1.0-alpha.13}
     restart: unless-stopped
     # Time for a stop: in a cluster schild leaves traffic for
     # cluster.drain.delay_s and gives running requests grace_s (15 + 30 s)
@@ -99,8 +99,13 @@ services:
       # reports, read only, and the request directory of "Jetzt prüfen".
       # - /var/lib/schild/host-check:/var/lib/schild/host-check:ro
       # - /run/schild-check:/run/schild-check
-    # environment:
-    #   SCHILD_HOST_CHECK_TRIGGER: /run/schild-check/request
+    environment:
+      # Required because schild.yaml binds listen.dashboard to 0.0.0.0:8788
+      # inside the bridge container without TLS. Safe only as long as ports
+      # above publishes 8788 on 127.0.0.1 of the host only (never with
+      # network_mode: host or without 127.0.0.1:).
+      SCHILD_DASHBOARD_ANY_INTERFACE: "1"
+      # SCHILD_HOST_CHECK_TRIGGER: /run/schild-check/request
     # Does your Caddyfile name other containers (reverse_proxy app:3000)? Then
     # schild has to join their network, as your Caddy container did:
     # networks: [default, apps]
@@ -125,7 +130,7 @@ services:
   # cannot match it). For real IPv6 filtering use network_mode: host or native
   # Docker IPv6 routing without userland-proxy.
   firewall:
-    image: ${SCHILD_IMAGE:-ghcr.io/deutschland-schild/schild:0.1.0-alpha.12}
+    image: ${SCHILD_IMAGE:-ghcr.io/deutschland-schild/schild:0.1.0-alpha.13}
     profiles: [firewall]
     command: ["firewall", "run"]
     restart: unless-stopped

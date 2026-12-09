@@ -112,13 +112,11 @@ func (a *App) startIntegrationAPI() {
 	}
 	scheme := "http"
 	if !c.Loopback() {
-		cert, err := tls.LoadX509KeyPair(c.TLS.CertFile, c.TLS.KeyFile)
+		ln, err = wrapTLSListener(ln, c.TLS.CertFile, c.TLS.KeyFile)
 		if err != nil {
-			_ = ln.Close()
 			fail(err)
 			return
 		}
-		ln = tls.NewListener(ln, &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}})
 		scheme = "https"
 	}
 	srv := &http.Server{Addr: addr, Handler: a.IntegrationAPI.Handler(addr), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
@@ -139,4 +137,16 @@ func (a *App) stopIntegrationAPI() {
 		_ = a.integration.srv.Close()
 		a.integration.srv = nil
 	}
+}
+
+// wrapTLSListener loads a certificate/key pair once at startup and wraps ln
+// with TLS 1.3 (Go's default TLS 1.3 cipher suites and curves). Closes ln on
+// error. Shared by the integration API and dashboard listeners (D107, D114).
+func wrapTLSListener(ln net.Listener, certFile, keyFile string) (net.Listener, error) {
+	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+	if err != nil {
+		_ = ln.Close()
+		return nil, err
+	}
+	return tls.NewListener(ln, &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}}), nil
 }

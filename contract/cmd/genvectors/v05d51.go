@@ -9,7 +9,7 @@ import (
 
 // D51: the audit event of an incident download.
 
-func genEventsD51(g *gen) {
+func genEventsIncidentExport(g *gen) {
 	const c = "events"
 	ctx := vectors.Context{}
 	add := func(valid bool, code contract.Code, name, desc string, e map[string]any) {

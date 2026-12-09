@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/netip"
 	"os"
 	"strings"
 
@@ -370,7 +372,19 @@ type Dashboard struct {
 	// opened (D76). localhost, IP addresses and the host of listen.dashboard
 	// need no entry.
 	AllowedHosts []string `json:"allowed_hosts,omitempty"`
+	// TLS is the certificate of the dashboard listener (D114). Required when
+	// listen.dashboard is not on loopback (except 0.0.0.0 / [::] in a container).
+	TLS DashboardTLS `json:"tls,omitzero"`
 }
+
+// DashboardTLS names the certificate files of the dashboard listener.
+type DashboardTLS struct {
+	CertFile string `json:"cert_file"`
+	KeyFile  string `json:"key_file"`
+}
+
+// On reports whether both files are named.
+func (t DashboardTLS) On() bool { return t.CertFile != "" && t.KeyFile != "" }
 
 // HostCheck is the v0.3 server check and agent section (host-check.md).
 type HostCheck struct {
@@ -635,6 +649,9 @@ func (s *Site) check() error {
 	if err := s.checkHealthListen(); err != nil {
 		return err
 	}
+	if err := s.checkDashboard(); err != nil {
+		return err
+	}
 	if err := s.checkAgentAPI(); err != nil {
 		return err
 	}
@@ -645,6 +662,40 @@ func (s *Site) check() error {
 		return err
 	}
 	return s.Behaviour.check()
+}
+
+// checkDashboard enforces dashboard.tls rules (D114): cert_file and key_file
+// belong together, and a non-loopback listen.dashboard requires dashboard.tls
+// unless it binds every interface (0.0.0.0 / [::], allowed in a container whose
+// port is published on the host's loopback and checked at runtime).
+func (s *Site) checkDashboard() error {
+	d := &s.Dashboard
+	if (d.TLS.CertFile == "") != (d.TLS.KeyFile == "") {
+		return contract.Errf(contract.CodeConfig, "dashboard.tls: cert_file and key_file belong together")
+	}
+	if d.Enabled != nil && !*d.Enabled {
+		return nil
+	}
+	if d.TLS.On() || dashboardLoopbackOrAny(s.Listen.Dashboard) {
+		return nil
+	}
+	return contract.Errf(contract.CodeConfig, "listen.dashboard %s is not on loopback and needs dashboard.tls (cert_file, key_file): dashboard sessions never travel in plain text", s.Listen.Dashboard)
+}
+
+func dashboardLoopbackOrAny(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "" || strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	ip = ip.Unmap()
+	return ip.IsLoopback() || ip.IsUnspecified()
 }
 
 // checkHealthListen ensures the optional dedicated load-balancer readiness

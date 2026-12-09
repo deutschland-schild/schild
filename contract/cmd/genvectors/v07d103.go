@@ -6,9 +6,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
-// genSiteConfigD103: agent_api.listen also takes every interface, for a
+// genSiteConfigAgentAPIAnyInterface: agent_api.listen also takes every interface, for a
 // container whose port is published on the loopback of its host.
-func genSiteConfigD103(g *gen) {
+func genSiteConfigAgentAPIAnyInterface(g *gen) {
 	add := func(name, desc, listen string) {
 		x := standaloneConfig()
 		x["agent_api"] = map[string]any{"listen": listen}

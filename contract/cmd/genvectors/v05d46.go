@@ -10,12 +10,12 @@ import (
 // D46 (2026-10-31): open connections, what counts as held memory, a stall is not
 // blocked. Appended last so earlier vectors keep their numbers.
 
-func genD46(g *gen) {
-	genBodyLimitsD46(g)
-	genSiteConfigD46(g)
+func genOpenConnectionLimits(g *gen) {
+	genBodyLimitsConnections(g)
+	genSiteConfigConnectionLimits(g)
 }
 
-func genBodyLimitsD46(g *gen) {
+func genBodyLimitsConnections(g *gen) {
 	const c = "body-limits"
 	ctx := vectors.Context{}
 	ok := func(name, desc string, in, res m) { g.addResult(c, name, true, "", desc, ctx, mustJSON(in), in, res) }
@@ -86,7 +86,7 @@ func genBodyLimitsD46(g *gen) {
 	bad(contract.CodeSchema, "read-outcome-unknown", "D46: three ends.", ro("stalled"))
 }
 
-func genSiteConfigD46(g *gen) {
+func genSiteConfigConnectionLimits(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
 	add := func(valid bool, code contract.Code, name, desc string, q m) {

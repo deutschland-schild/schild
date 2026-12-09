@@ -306,3 +306,42 @@ func TestWaitingPageDefault(t *testing.T) {
 		t.Fatal("WaitingPage.On")
 	}
 }
+
+func TestDashboardTLSConfig(t *testing.T) {
+	base := "config_version: 0\nnode_name: web-1\nupstream: {url: \"http://app:80\"}\n"
+	valid := []string{
+		base,
+		base + "listen: {dashboard: \"127.0.0.1:8788\"}\n",
+		base + "listen: {dashboard: \"[::1]:8788\"}\n",
+		base + "listen: {dashboard: \"localhost:8788\"}\n",
+		base + "listen: {dashboard: \"0.0.0.0:8788\"}\n",
+		base + "listen: {dashboard: \"[::]:8788\"}\n",
+		base + "listen: {dashboard: \"10.8.0.1:8788\"}\ndashboard:\n  tls:\n    cert_file: \"/etc/schild/dash.crt\"\n    key_file: \"/etc/schild/dash.key\"\n",
+		base + "listen: {dashboard: \"10.8.0.1:8788\"}\ndashboard:\n  enabled: false\n",
+	}
+	for _, y := range valid {
+		if _, err := ParseSite([]byte(y)); err != nil {
+			t.Errorf("valid config rejected: %v\n%s", err, y)
+		}
+	}
+	invalid := []struct {
+		name string
+		yaml string
+		code contract.Code
+		want string
+	}{
+		{"non-loopback without tls", base + "listen: {dashboard: \"10.8.0.1:8788\"}\n", contract.CodeConfig, "is not on loopback and needs dashboard.tls"},
+		{"cert without key", base + "dashboard:\n  tls:\n    cert_file: \"/etc/schild/dash.crt\"\n", contract.CodeConfig, "cert_file and key_file belong together"},
+		{"key without cert", base + "dashboard:\n  tls:\n    key_file: \"/etc/schild/dash.key\"\n", contract.CodeConfig, "cert_file and key_file belong together"},
+		{"unknown key under tls", base + "dashboard:\n  tls:\n    cert_file: \"/etc/schild/dash.crt\"\n    key_file: \"/etc/schild/dash.key\"\n    ca_file: \"/etc/schild/ca.crt\"\n", contract.CodeSchema, ""},
+	}
+	for _, c := range invalid {
+		_, err := ParseSite([]byte(c.yaml))
+		if contract.CodeOf(err) != c.code {
+			t.Errorf("%s: got err=%v (code %q), want code %q", c.name, err, contract.CodeOf(err), c.code)
+		}
+		if c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: got err=%v, want substring %q", c.name, err, c.want)
+		}
+	}
+}

@@ -8,7 +8,7 @@ import (
 
 // D92 (2026-11-19): no browser check. schild.yaml may still set a scenario to
 // challenge; the gateway reads it as observe and warns.
-func genSiteConfigD92(g *gen) {
+func genSiteConfigRecommendedScenarios(g *gen) {
 	const c = "config/schild"
 	x := siteConfig()
 	x["behaviour"] = map[string]any{"scenarios": map[string]any{"path_probing": map[string]any{"mode": "challenge"}}}

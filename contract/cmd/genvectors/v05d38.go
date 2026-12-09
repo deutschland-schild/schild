@@ -11,7 +11,7 @@ import (
 // request events, the audit event of `schild dashboard reset-password`,
 // and the website status rule "schild's own store marks only the server".
 
-func genEventsV05D38(g *gen) {
+func genEventsStorageBounds(g *gen) {
 	const c = "events"
 	ctx := vectors.Context{}
 	add := func(valid bool, code contract.Code, name, desc string, e map[string]any) {
@@ -42,7 +42,7 @@ func genEventsV05D38(g *gen) {
 		cloudEvent("schild.dashboard.access_reset.v1", "reset-api", map[string]any{"via": "dashboard_api", "users_removed": 1, "sessions_ended": 3}))
 }
 
-func genWebsiteStatusD38(g *gen) {
+func genWebsiteStatusStorageBounds(g *gen) {
 	const c = "website-status"
 	ctx := vectors.Context{}
 	traffic := map[string]any{"requests": 12000, "forwarded": 11900, "fail_closed": 0, "upstream_errors": 3, "upstream_timeouts": 0, "status_5xx": 4}

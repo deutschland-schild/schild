@@ -25,6 +25,9 @@ func (r *Report) Site(cfg *config.Site) {
 			r.PublicKey("host_check.agents.keys", k.KeyID, k.PublicKey)
 		}
 	}
+	if cfg.Dashboard.TLS.CertFile != "" {
+		r.ServingCert("dashboard.tls.cert_file", cfg.Dashboard.TLS.CertFile)
+	}
 	r.TrustAnchors()
 }
 

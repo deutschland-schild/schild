@@ -17,7 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-func TestFirewallBlocksLeaveOutOwnAndCutAsD87(t *testing.T) {
+// TestFirewallBlocksLeaveOutOwnAndCapByPriority verifies firewall block filtering and capping (D87).
+func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	Parallel(t)
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	eng := behaviour.New(behaviour.Config{Behaviour: config.Behaviour{}})

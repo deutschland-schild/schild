@@ -355,7 +355,7 @@ func TestSetupCodeCommand(t *testing.T) {
 		}
 	}
 	var out bytes.Buffer
-	printSetupCode(&out, h.App.SetupCode(), "0.0.0.0:8788")
+	printSetupCode(&out, h.App.SetupCode(), "0.0.0.0:8788", false)
 	if !strings.Contains(out.String(), h.App.SetupCode()) || !strings.Contains(out.String(), "http://127.0.0.1:8788") {
 		t.Fatalf("output:\n%s", out.String())
 	}

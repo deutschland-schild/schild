@@ -72,7 +72,7 @@ func TestOTelMapping(t *testing.T) {
 	}
 }
 
-func TestWireTypesD36(t *testing.T) {
+func TestWebsiteMonitoringWireTypes(t *testing.T) {
 	_, c := openAPI(t)
 	tr := traffic()
 	hist := LatencyHistogram{Scheme: HistogramScheme, Counts: map[string]int64{"20": 700}}

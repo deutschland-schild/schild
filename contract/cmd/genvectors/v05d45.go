@@ -10,12 +10,12 @@ import (
 // D45 (2026-10-30): requests waiting for the backend, memory pressure, a stalled
 // body. Appended last so earlier vectors keep their numbers.
 
-func genD45(g *gen) {
-	genBodyLimitsD45(g)
-	genSiteConfigD45(g)
+func genWaitingRequestLimits(g *gen) {
+	genBodyLimitsWaitingRequests(g)
+	genSiteConfigWaitingRequestLimits(g)
 }
 
-func genBodyLimitsD45(g *gen) {
+func genBodyLimitsWaitingRequests(g *gen) {
 	const c = "body-limits"
 	ctx := vectors.Context{}
 	ok := func(name, desc string, in, res m) { g.addResult(c, name, true, "", desc, ctx, mustJSON(in), in, res) }
@@ -121,7 +121,7 @@ func genBodyLimitsD45(g *gen) {
 	bad(contract.CodeSchema, "large-limit-no-memory", "D45: memory_bytes is required.", m{"op": "large_in_flight"})
 }
 
-func genSiteConfigD45(g *gen) {
+func genSiteConfigWaitingRequestLimits(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
 	add := func(valid bool, code contract.Code, name, desc string, q m) {

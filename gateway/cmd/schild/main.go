@@ -33,6 +33,9 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
@@ -545,19 +548,27 @@ func cmdStatus(args []string) error {
 	fmt.Printf("data dir:        %s (%.1f MB)\n", dir, float64(st.SizeBytes())/(1<<20))
 	es, _ := st.ListAllow(ctx)
 	fmt.Printf("allowlist:       %d stored + %d in schild.yaml\n", len(es), len(cfg.Allowlist))
-	statusListeners := []struct{ name, addr string }{{"dashboard", cfg.Listen.Dashboard}, {"metrics", cfg.Listen.Metrics}}
+	type statusListener struct {
+		name        string
+		addr        string
+		display     string
+		tlsCertFile string
+	}
+	dashTLS := cfg.Dashboard.TLS.On()
+	dashCert := ""
+	if dashTLS {
+		dashCert = cfg.Dashboard.TLS.CertFile
+	}
+	statusListeners := []statusListener{
+		{name: "dashboard", addr: cfg.Listen.Dashboard, display: app.DashboardURL(cfg.Listen.Dashboard, dashTLS), tlsCertFile: dashCert},
+		{name: "metrics", addr: cfg.Listen.Metrics, display: cfg.Listen.Metrics},
+	}
 	if cfg.Listen.Health != "" {
-		statusListeners = append(statusListeners, struct{ name, addr string }{"health", cfg.Listen.Health})
+		statusListeners = append(statusListeners, statusListener{name: "health", addr: cfg.Listen.Health, display: cfg.Listen.Health})
 	}
 	for _, p := range statusListeners {
-		c := &http.Client{Timeout: 2 * time.Second}
-		resp, err := c.Get(readyURL(p.addr))
-		state := "not reachable (is schild running?)"
-		if err == nil {
-			state = resp.Status
-			resp.Body.Close()
-		}
-		fmt.Printf("%-16s %s %s\n", p.name+":", p.addr, state)
+		state := probeReady(p.addr, p.tlsCertFile)
+		fmt.Printf("%-16s %s %s\n", p.name+":", p.display, state)
 	}
 	for _, n := range dropped {
 		fmt.Printf("WARNING:         %s\n", n)
@@ -565,13 +576,92 @@ func cmdStatus(args []string) error {
 	return nil
 }
 
+// statusTLSConfig builds a verified TLS 1.3 client config for the local
+// /readyz probe using the configured serving certificate file as trust anchor
+// and picking ServerName from the certificate's SANs (first DNS SAN, else
+// first IP SAN).
+func statusTLSConfig(certFile string) (*tls.Config, error) {
+	pemBytes, err := os.ReadFile(certFile)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", certFile, err)
+	}
+	var leaf *x509.Certificate
+	rest := pemBytes
+	for len(rest) > 0 {
+		var blk *pem.Block
+		blk, rest = pem.Decode(rest)
+		if blk == nil {
+			break
+		}
+		if blk.Type != "CERTIFICATE" {
+			continue
+		}
+		c, err := x509.ParseCertificate(blk.Bytes)
+		if err != nil {
+			return nil, fmt.Errorf("parse %s: %w", certFile, err)
+		}
+		leaf = c
+		break
+	}
+	if leaf == nil {
+		return nil, fmt.Errorf("no certificate found in %s", certFile)
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(pemBytes) {
+		return nil, fmt.Errorf("no valid PEM certificate in %s", certFile)
+	}
+	var serverName string
+	switch {
+	case len(leaf.DNSNames) > 0:
+		serverName = leaf.DNSNames[0]
+	case len(leaf.IPAddresses) > 0:
+		serverName = leaf.IPAddresses[0].String()
+	}
+	return &tls.Config{
+		MinVersion: tls.VersionTLS13,
+		RootCAs:    pool,
+		ServerName: serverName,
+	}, nil
+}
+
+// probeReady asks the listener's /readyz endpoint and returns its HTTP status
+// or a human-readable error state without aborting `schild status`.
+func probeReady(addr, tlsCertFile string) string {
+	c := &http.Client{Timeout: 2 * time.Second}
+	if tlsCertFile != "" {
+		tc, err := statusTLSConfig(tlsCertFile)
+		if err != nil {
+			return fmt.Sprintf("tls error: %v", err)
+		}
+		c.Transport = &http.Transport{TLSClientConfig: tc}
+	}
+	resp, err := c.Get(readyURLWithScheme(addr, tlsCertFile != ""))
+	if err != nil {
+		if tlsCertFile != "" {
+			return fmt.Sprintf("not reachable (%v)", err)
+		}
+		return "not reachable (is schild running?)"
+	}
+	defer resp.Body.Close()
+	return resp.Status
+}
+
 // readyURL is the /readyz URL of a listen address as seen from this host: a
 // wildcard or empty host (":9101", "0.0.0.0:9101", "[::]:9101") is asked on
 // loopback.
-func readyURL(addr string) string {
+func readyURL(addr string) string { return readyURLWithScheme(addr, false) }
+
+func readyURLWithScheme(addr string, tlsOn bool) string {
+	scheme := "http://"
+	if tlsOn {
+		scheme = "https://"
+	}
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
-		return "http://" + addr + "/readyz"
+		return scheme + addr + "/readyz"
 	}
 	switch host {
 	case "", "0.0.0.0":
@@ -579,7 +669,7 @@ func readyURL(addr string) string {
 	case "::":
 		host = "::1"
 	}
-	return "http://" + net.JoinHostPort(host, port) + "/readyz"
+	return scheme + net.JoinHostPort(host, port) + "/readyz"
 }
 
 func cmdFront(args []string) error {
@@ -954,7 +1044,11 @@ func localChecks(cfg *config.Site, dataDir string) []string {
 		case app.Loopback(l.addr):
 			out = append(out, fmt.Sprintf("ok        %s on %s (loopback; reach it with ssh -L)", l.name, l.addr))
 		case l.name == "dashboard" && *cfg.Dashboard.Enabled:
-			out = append(out, fmt.Sprintf("WARN      dashboard on %s: %s", l.addr, app.DashboardExposedMsg))
+			msg := app.DashboardExposedMsg
+			if cfg.Dashboard.TLS.On() {
+				msg = app.DashboardExposedTLSMsg
+			}
+			out = append(out, fmt.Sprintf("WARN      dashboard on %s: %s", l.addr, msg))
 		case l.name == "health":
 			out = append(out, fmt.Sprintf("ok        health on %s (dedicated readiness listener for load balancers)", l.addr))
 		default:

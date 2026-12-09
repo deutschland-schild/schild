@@ -8,7 +8,7 @@ import (
 )
 
 // D57 (2026-11-02, MVP-29): the event of a crawler policy change.
-func genEventsD57(g *gen) {
+func genEventsCrawlerPolicy(g *gen) {
 	add := func(valid bool, name, desc string, d m) {
 		var code contract.Code
 		if !valid {

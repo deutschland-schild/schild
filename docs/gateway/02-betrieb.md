@@ -213,9 +213,22 @@ Getestet ist die Ausstellung gegen einen Nachbau der Hetzner-API und eine Test-Z
 
 ### Dashboard von außen erreichen
 
-Ab Werk hört das Dashboard auf `127.0.0.1:8788` und ist damit nur auf dem Server selbst erreichbar. Der einfachste Weg hinein ist der SSH-Tunnel aus den [ersten Schritten](00-installieren.md#erste-schritte). Ein VPN geht genauso.
+Ab Werk hört das Dashboard auf `127.0.0.1:8788` und ist damit nur auf dem Server selbst erreichbar. Der einfachste Weg hinein ist der SSH-Tunnel aus den [ersten Schritten](00-installieren.md#erste-schritte). Über Loopback spricht das Dashboard weiter Klartext-HTTP. Für einen Container im Bridge-Netz mit `listen.dashboard: "0.0.0.0:8788"` ohne TLS musst du `SCHILD_DASHBOARD_ANY_INTERFACE=1` setzen — das gilt innerhalb wie außerhalb eines Containers und ist nur dann gedacht, wenn der Port ausschließlich auf `127.0.0.1` des Hosts veröffentlicht ist (`127.0.0.1:8788:8788`, nie mit `network_mode: host`). Mit dem Schalter warnt Schild beim Start, dass das Dashboard im Klartext auf jeder Adresse hört.
 
-Willst du das Dashboard unter einem eigenen Namen erreichen, stellst du einen eigenen Proxy mit TLS davor und beschränkst den Zugang dort, zum Beispiel auf dein VPN. Lass den Proxy nur HTTPS anbieten oder HTTP auf HTTPS umleiten, sonst geht dein Passwort im Klartext über die Leitung.
+Willst du das Dashboard direkt über eine VPN-Adresse erreichen, legst du `listen.dashboard` auf diese Adresse und gibst unter `dashboard.tls` Zertifikat und Schlüssel an. Ohne `dashboard.tls` startet Schild auf einer Adresse außerhalb von Loopback nicht. Der Listener spricht nur TLS 1.3 und setzt beim Sitzungs-Cookie `Secure`. Schild holt für diesen Port kein eigenes Zertifikat; nach einem Tausch der Dateien startest du Schild neu.
+
+```yaml
+listen:
+  dashboard: "10.8.0.1:8788"
+
+dashboard:
+  allowed_hosts: ["schild.vpn.example"]
+  tls:
+    cert_file: "/etc/schild/dashboard.crt"
+    key_file: "/etc/schild/dashboard.key"
+```
+
+Alternativ lässt du `listen.dashboard` auf `127.0.0.1:8788`, stellst einen eigenen Proxy mit TLS davor und beschränkst den Zugang dort, zum Beispiel auf dein VPN. Lass den Proxy nur HTTPS anbieten oder HTTP auf HTTPS umleiten, sonst geht dein Passwort im Klartext über die Leitung.
 
 Das Dashboard prüft bei jeder Anfrage, unter welchem Namen es angesprochen wird (den `Host`-Header). Das schützt vor DNS-Rebinding: Eine fremde Webseite kann deinen Browser sonst dazu bringen, das Dashboard unter ihrem eigenen Namen abzufragen. Ohne Eintrag antwortet das Dashboard unter `localhost`, unter jeder IP-Adresse (`127.0.0.1`, die Adresse im VPN) und unter dem Host aus `listen.dashboard`. Für den SSH-Tunnel und den Aufruf über eine IP-Adresse musst du also nichts einstellen.
 
