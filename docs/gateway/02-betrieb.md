@@ -213,7 +213,7 @@ Getestet ist die Ausstellung gegen einen Nachbau der Hetzner-API und eine Test-Z
 
 ### Dashboard von außen erreichen
 
-Ab Werk hört das Dashboard auf `127.0.0.1:8788` und ist damit nur auf dem Server selbst erreichbar. Der einfachste Weg hinein ist der SSH-Tunnel aus den [ersten Schritten](00-installieren.md#erste-schritte). Über Loopback (und im Container auf `0.0.0.0:8788`, wenn der Port nur auf `127.0.0.1` des Hosts liegt) spricht das Dashboard weiter Klartext-HTTP.
+Ab Werk hört das Dashboard auf `127.0.0.1:8788` und ist damit nur auf dem Server selbst erreichbar. Der einfachste Weg hinein ist der SSH-Tunnel aus den [ersten Schritten](00-installieren.md#erste-schritte). Über Loopback (und im Container auf `0.0.0.0:8788`, wenn der Port nur auf `127.0.0.1` des Hosts liegt) spricht das Dashboard weiter Klartext-HTTP. Läuft der Container im Host-Netz (`network_mode: host`), setze `listen.dashboard` immer auf `127.0.0.1:8788` oder auf eine feste Adresse mit `dashboard.tls` — sonst liegt Port 8788 im Klartext auf jeder Adresse des Hosts.
 
 Willst du das Dashboard direkt über eine VPN-Adresse erreichen, legst du `listen.dashboard` auf diese Adresse und gibst unter `dashboard.tls` Zertifikat und Schlüssel an. Ohne `dashboard.tls` startet Schild auf einer Adresse außerhalb von Loopback nicht. Der Listener spricht nur TLS 1.3 und setzt beim Sitzungs-Cookie `Secure`. Schild holt für diesen Port kein eigenes Zertifikat; nach einem Tausch der Dateien startest du Schild neu.
 
