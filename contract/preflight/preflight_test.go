@@ -179,6 +179,12 @@ func TestTestCARefused(t *testing.T) {
 	r = newReport(env{})
 	r.ServingCert("tls.cert_file", leaf)
 	wantRefused(t, r, KindTestCAIssue)
+	// Dashboard TLS serving certificate via Site(cfg).
+	r = newReport(env{})
+	cfg := &config.Site{}
+	cfg.Dashboard.TLS.CertFile = leaf
+	r.Site(cfg)
+	wantRefused(t, r, KindTestCAIssue)
 }
 
 func TestTestCAFingerprintRefused(t *testing.T) {

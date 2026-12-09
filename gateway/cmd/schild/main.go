@@ -33,6 +33,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -545,19 +546,34 @@ func cmdStatus(args []string) error {
 	fmt.Printf("data dir:        %s (%.1f MB)\n", dir, float64(st.SizeBytes())/(1<<20))
 	es, _ := st.ListAllow(ctx)
 	fmt.Printf("allowlist:       %d stored + %d in schild.yaml\n", len(es), len(cfg.Allowlist))
-	statusListeners := []struct{ name, addr string }{{"dashboard", cfg.Listen.Dashboard}, {"metrics", cfg.Listen.Metrics}}
+	type statusListener struct {
+		name    string
+		addr    string
+		display string
+		tls     bool
+	}
+	dashTLS := cfg.Dashboard.TLS.On()
+	statusListeners := []statusListener{
+		{name: "dashboard", addr: cfg.Listen.Dashboard, display: app.DashboardURL(cfg.Listen.Dashboard, dashTLS), tls: dashTLS},
+		{name: "metrics", addr: cfg.Listen.Metrics, display: cfg.Listen.Metrics},
+	}
 	if cfg.Listen.Health != "" {
-		statusListeners = append(statusListeners, struct{ name, addr string }{"health", cfg.Listen.Health})
+		statusListeners = append(statusListeners, statusListener{name: "health", addr: cfg.Listen.Health, display: cfg.Listen.Health})
 	}
 	for _, p := range statusListeners {
 		c := &http.Client{Timeout: 2 * time.Second}
-		resp, err := c.Get(readyURL(p.addr))
+		if p.tls {
+			// Localhost / IP probe for readiness only; the certificate may be
+			// issued for an internal VPN host name or private CA.
+			c.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13}} //nolint:gosec
+		}
+		resp, err := c.Get(readyURLWithScheme(p.addr, p.tls))
 		state := "not reachable (is schild running?)"
 		if err == nil {
 			state = resp.Status
 			resp.Body.Close()
 		}
-		fmt.Printf("%-16s %s %s\n", p.name+":", p.addr, state)
+		fmt.Printf("%-16s %s %s\n", p.name+":", p.display, state)
 	}
 	for _, n := range dropped {
 		fmt.Printf("WARNING:         %s\n", n)
@@ -568,10 +584,16 @@ func cmdStatus(args []string) error {
 // readyURL is the /readyz URL of a listen address as seen from this host: a
 // wildcard or empty host (":9101", "0.0.0.0:9101", "[::]:9101") is asked on
 // loopback.
-func readyURL(addr string) string {
+func readyURL(addr string) string { return readyURLWithScheme(addr, false) }
+
+func readyURLWithScheme(addr string, tlsOn bool) string {
+	scheme := "http://"
+	if tlsOn {
+		scheme = "https://"
+	}
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
-		return "http://" + addr + "/readyz"
+		return scheme + addr + "/readyz"
 	}
 	switch host {
 	case "", "0.0.0.0":
@@ -579,7 +601,7 @@ func readyURL(addr string) string {
 	case "::":
 		host = "::1"
 	}
-	return "http://" + net.JoinHostPort(host, port) + "/readyz"
+	return scheme + net.JoinHostPort(host, port) + "/readyz"
 }
 
 func cmdFront(args []string) error {

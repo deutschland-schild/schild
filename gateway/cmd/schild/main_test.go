@@ -19,4 +19,10 @@ func TestReadyURL(t *testing.T) {
 			t.Errorf("%s: %s, want %s", addr, got, want)
 		}
 	}
+	if got := readyURLWithScheme("10.0.0.5:8788", true); got != "https://10.0.0.5:8788/readyz" {
+		t.Errorf("tls readyURL: %s, want https://10.0.0.5:8788/readyz", got)
+	}
+	if got := readyURLWithScheme("0.0.0.0:8788", true); got != "https://127.0.0.1:8788/readyz" {
+		t.Errorf("tls wildcard readyURL: %s, want https://127.0.0.1:8788/readyz", got)
+	}
 }
