@@ -54,8 +54,13 @@ services:
       # reports, read only, and the request directory of "Jetzt prüfen".
       # - /var/lib/schild/host-check:/var/lib/schild/host-check:ro
       # - /run/schild-check:/run/schild-check
-    # environment:
-    #   SCHILD_HOST_CHECK_TRIGGER: /run/schild-check/request
+    environment:
+      # Required because schild.yaml binds listen.dashboard to 0.0.0.0:8788
+      # inside the bridge container without TLS. Safe only as long as ports
+      # above publishes 8788 on 127.0.0.1 of the host only (never with
+      # network_mode: host or without 127.0.0.1:).
+      SCHILD_DASHBOARD_ANY_INTERFACE: "1"
+      # SCHILD_HOST_CHECK_TRIGGER: /run/schild-check/request
     # Container logs stay bounded: at most 5 files of 10 MB.
     logging:
       options:

@@ -877,7 +877,7 @@ func (a *App) Run(ctx context.Context) error {
 		if *cfg.Dashboard.Enabled {
 			ds := &http.Server{Addr: cfg.Listen.Dashboard, Handler: a.Dashboard.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 			servers = append(servers, ds)
-			go func() { errc <- listenDashboard(ds, cfg.Dashboard.TLS) }()
+			go func() { errc <- listenDashboard(ds, cfg.Dashboard.TLS, a.log) }()
 		}
 		a.startAgentListener(&servers)
 		a.startAgentAPI(inner)
@@ -1070,14 +1070,31 @@ func listen(s *http.Server, name string) error {
 
 const dashboardAnyInterfaceEnv = "SCHILD_DASHBOARD_ANY_INTERFACE"
 
+func unspecifiedAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsUnspecified()
+}
+
 // listenDashboard serves the dashboard listener. When dashboard.tls is set it
 // serves TLS 1.3 using the same certificate loader as the integration API;
-// otherwise it serves plain HTTP on loopback (or on 0.0.0.0 / [::] inside a
-// container, D114).
-func listenDashboard(s *http.Server, tlsCfg config.DashboardTLS) error {
+// otherwise an unspecified address (0.0.0.0 / [::] / :port) requires
+// SCHILD_DASHBOARD_ANY_INTERFACE=1 both inside and outside a container (D114).
+func listenDashboard(s *http.Server, tlsCfg config.DashboardTLS, log *slog.Logger) error {
 	if !tlsCfg.On() {
-		if anyInterface(s.Addr) && !inContainer() && os.Getenv(dashboardAnyInterfaceEnv) != "1" {
-			return fmt.Errorf("dashboard listener %s: listen.dashboard names every interface without dashboard.tls, which schild opens in a container only: use 127.0.0.1, set dashboard.tls, or set %s=1 if the port is not reachable from outside", s.Addr, dashboardAnyInterfaceEnv)
+		if unspecifiedAddr(s.Addr) {
+			if os.Getenv(dashboardAnyInterfaceEnv) != "1" {
+				return fmt.Errorf("dashboard listener %s: listen.dashboard names every interface without dashboard.tls; use 127.0.0.1, set dashboard.tls, or set %s=1 only when the port is not reachable from outside (e.g. published on 127.0.0.1 of the host)", s.Addr, dashboardAnyInterfaceEnv)
+			}
+			if log != nil {
+				log.Warn("dashboard listening in plain HTTP on every interface (SCHILD_DASHBOARD_ANY_INTERFACE=1): you are responsible for keeping this port unreachable from outside (e.g. published on 127.0.0.1 of the host only)", "listen", s.Addr)
+			}
 		}
 		return listen(s, "dashboard")
 	}

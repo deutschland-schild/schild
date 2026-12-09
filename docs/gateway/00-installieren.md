@@ -116,6 +116,7 @@ docker run -d --name schild --restart unless-stopped \
   --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   --add-host host.docker.internal:host-gateway \
   -p 80:80 -p 443:443 -p 127.0.0.1:8788:8788 -p 127.0.0.1:8789:8789 \
+  -e SCHILD_DASHBOARD_ANY_INTERFACE=1 \
   -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" \
   -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
@@ -130,7 +131,7 @@ Worauf du achten solltest:
 - Nennt dein Caddyfile andere Container beim Namen (`reverse_proxy app:3000`), muss Schild im selben Docker-Netz hängen wie vorher dein Caddy. Ergänze dafür `--network <name>`. Eine Anwendung direkt auf dem Server erreicht der Container unter `host.docker.internal`.
 - Bindet dein Caddy weitere Ordner ein, etwa für statische Dateien, gib sie Schild genauso mit (`-v`).
 - Der Container läuft ohne Root-Rechte (Benutzer 65532), mit schreibgeschütztem Dateisystem und ohne Sonderrechte. Die Ports 80 und 443 darf er trotzdem öffnen, weil Docker das in seinen eigenen Netzen jedem Benutzer erlaubt. Mit `--network host` gilt das nicht.
-- Das `127.0.0.1` vor Port 8788 muss bleiben. Ohne es wäre das Dashboard aus dem Internet erreichbar.
+- Das `127.0.0.1` vor Port 8788 muss bleiben. Ohne es wäre das Dashboard aus dem Internet erreichbar. `SCHILD_DASHBOARD_ANY_INTERFACE=1` erlaubt dem Container, das Dashboard innen auf `0.0.0.0:8788` ohne TLS zu öffnen — nutze den Schalter nur, solange Port 8788 wie hier ausschließlich auf `127.0.0.1` des Hosts veröffentlicht ist (nie mit `--network host`).
 - Port 443 ist nur für TCP veröffentlicht. Schild kündigt HTTP/3 in seinen Antworten weiter an (Header `alt-svc`), der UDP-Port dafür ist aber zu. Browser bleiben deshalb bei HTTP/2.
 
 ### Als Paket unter Debian und Ubuntu
@@ -315,6 +316,7 @@ docker run -d --name schild --restart unless-stopped \
   --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   --add-host host.docker.internal:host-gateway \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:8788:8788 -p 127.0.0.1:8789:8789 \
+  -e SCHILD_DASHBOARD_ANY_INTERFACE=1 \
   -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" \
   -v schild-data:/var/lib/schild \
   ghcr.io/deutschland-schild/schild:0.1.0-alpha.13

@@ -57,6 +57,7 @@ docker run -d --name schild --restart unless-stopped \
   --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   --add-host host.docker.internal:host-gateway \
   -p 80:80 -p 443:443 -p 127.0.0.1:8788:8788 -p 127.0.0.1:8789:8789 \
+  -e SCHILD_DASHBOARD_ANY_INTERFACE=1 \
   -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
   ghcr.io/deutschland-schild/schild:0.1.0-alpha.13

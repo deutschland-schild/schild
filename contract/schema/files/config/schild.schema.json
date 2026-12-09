@@ -190,7 +190,7 @@
           "items": { "type": "string", "maxLength": 253, "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]{0,62})?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,62})?)*$" }
         },
         "tls": {
-          "description": "D114: certificate of the dashboard listener, required when listen.dashboard is not on loopback (except 0.0.0.0 or [::] in a container, which publishes on the host's loopback; semantic check, code config). TLS 1.3 only. The files are read at the start; a new certificate needs a restart. schild orders no certificate for this listener.",
+          "description": "D114: certificate of the dashboard listener, required when listen.dashboard is not on loopback (except unspecified 0.0.0.0 / [::], which is accepted in config and refused at runtime without dashboard.tls unless SCHILD_DASHBOARD_ANY_INTERFACE=1; semantic check, code config). TLS 1.3 only. The files are read at the start; a new certificate needs a restart. schild orders no certificate for this listener.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

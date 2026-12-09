@@ -9,13 +9,13 @@ The section of a version becomes the text of its GitHub release, so its heading 
 ### Dashboard TLS
 
 - New: `dashboard.tls` (`cert_file`, `key_file`) serves TLS 1.3 on `listen.dashboard` using the same certificate loader and defaults as `integration_api.tls` (D114). The files are read at startup; replacing them needs a restart.
-- Required when `listen.dashboard` is bound to a non-loopback address (for example a VPN address). Loopback (`127.0.0.1`, `[::1]`, `localhost`) keeps speaking plain HTTP for SSH tunnels (`ssh -L`), and unspecified addresses (`0.0.0.0`, `[::]`) stay valid without TLS inside a container that publishes the port on the host's loopback (refused outside a container unless `SCHILD_DASHBOARD_ANY_INTERFACE=1`).
+- Required when `listen.dashboard` is bound to a non-loopback address (for example a VPN address). Loopback (`127.0.0.1`, `[::1]`, `localhost`) keeps speaking plain HTTP for SSH tunnels (`ssh -L`). Unspecified addresses (`0.0.0.0`, `[::]`) without `dashboard.tls` remain valid in configuration, but at runtime `schild` refuses to open them both inside and outside a container unless `SCHILD_DASHBOARD_ANY_INTERFACE=1` is set (with a startup warning; set it only when the port is unreachable from outside, e.g. published on `127.0.0.1` of the host).
 - With TLS active the dashboard session cookie carries `Secure` alongside `HttpOnly` and `SameSite=Strict`, `dashboard.allowed_hosts` (D76) keeps refusing foreign `Host` headers with `403`, `schild preflight` checks `dashboard.tls.cert_file` against the test lab CA, and `schild status` probes and displays the dashboard URL with the matching `http://` or `https://` scheme.
 - Updated [docs/gateway/02-betrieb.md](docs/gateway/02-betrieb.md) with a VPN configuration example for `dashboard.tls` and `dashboard.allowed_hosts`.
 
 ### Upgrade
 
-- From `0.1.0-alpha.12`: change the image tag, run `sudo apt update && sudo apt install schild` and `sudo systemctl restart schild`, or replace the binary and restart. Configs using loopback (`127.0.0.1:8788`) or the Docker quickstart (`0.0.0.0:8788` in a container) need no change. If `listen.dashboard` is bound to another non-loopback address (such as a VPN IP), add `dashboard.tls` (`cert_file` and `key_file`) before restarting.
+- From `0.1.0-alpha.12`: change the image tag, run `sudo apt update && sudo apt install schild` and `sudo systemctl restart schild`, or replace the binary and restart. Configs using loopback (`127.0.0.1:8788`) need no change. If you run the dashboard in a container on `0.0.0.0:8788` without `dashboard.tls`, set `SCHILD_DASHBOARD_ANY_INTERFACE=1` before restarting or take over the updated quickstart Compose file. If `listen.dashboard` is bound to another non-loopback address (such as a VPN IP), add `dashboard.tls` (`cert_file` and `key_file`) before restarting.
 
 ## 0.1.0-alpha.12
 
