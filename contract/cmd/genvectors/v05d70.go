@@ -14,7 +14,7 @@ import (
 // without /*, so /wp-login.php/x (path info) is /wp-login.php. The expected
 // results are written out by hand; the generator stops when the Go
 // implementation disagrees. The generator appends.
-func genAccessGateD70(g *gen) {
+func genAccessGateSubpaths(g *gen) {
 	const c = "access-gate"
 	type M = map[string]any
 	paths := func(patterns ...any) M {

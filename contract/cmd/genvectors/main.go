@@ -120,8 +120,8 @@ func main() {
 	// D38 (2026-10-29): storage bounds and log hygiene.
 	genStorageBounds(g)
 	genHostReportV05Logs(g)
-	genEventsV05D38(g)
-	genWebsiteStatusD38(g)
+	genEventsStorageBounds(g)
+	genWebsiteStatusStorageBounds(g)
 	// Initiator decisions 2026-10-29 evening: ingress order rule (D31
 	// amendment) and re-checked requests (D33 amendment).
 	genIngressOrder(g)
@@ -130,46 +130,46 @@ func main() {
 	// D39 (2026-10-30, MVP-26): the CrowdSec Hub source.
 	genCrowdsecHub(g)
 	// D41 and D42 (2026-10-30): body limits, agent block writes.
-	genD41D42(g)
+	genBodyLimitsAndAgentBlocks(g)
 	// D44 (2026-10-30): bodies waiting for the backend, the multipart class.
-	genD44(g)
-	genEventsD51(g)
-	genD45(g)
-	genD46(g)
-	genSiteConfigD52(g)
-	genEventsD54(g)
+	genWaitingBodyLimits(g)
+	genEventsIncidentExport(g)
+	genWaitingRequestLimits(g)
+	genOpenConnectionLimits(g)
+	genSiteConfigLivewireException(g)
+	genEventsAgentRuleExceptions(g)
 	// D56 (2026-11-02, MVP-14 step 1): the access lock.
 	genAccessGate(g)
-	genEventsD56(g)
+	genEventsAccessLock(g)
 	// D57 (2026-11-02, MVP-29): crawler control.
 	genCrawlerPolicy(g)
-	genEventsD57(g)
+	genEventsCrawlerPolicy(g)
 	// D63 (2026-11-04): real paths in the request ring by default.
-	genSiteConfigD63(g)
+	genSiteConfigRequestRingPaths(g)
 	// D69 (2026-11-06): request hosts as Caddy reads them.
-	genWebsiteDeriveD69(g)
+	genWebsiteDeriveCaddyHosts(g)
 	// D70 (2026-11-06): a protected path covers what lies below it.
-	genAccessGateD70(g)
+	genAccessGateSubpaths(g)
 	// D73 (2026-11-06): rule repositories, one rule effect.
 	genRuleEffect(g)
-	genSiteConfigD73(g)
-	genEventsD73(g)
+	genSiteConfigRuleRepositories(g)
+	genEventsRuleRepositories(g)
 	// D76 (2026-11-10): Host check of the dashboard.
-	genSiteConfigD76(g)
+	genSiteConfigDashboardAllowedHosts(g)
 	// D84 (2026-11-12): rule exceptions from the dashboard.
-	genEventsD84(g)
+	genEventsDashboardRuleExceptions(g)
 	// D88 (2026-11-18): addresses blocked by hand in the dashboard.
-	genEventsD88(g)
-	genSiteConfigD89(g)
+	genEventsManualBlocks(g)
+	genSiteConfigNoProtectionMode(g)
 	// D92 (2026-11-19): no browser check, recommended scenario modes.
-	genSiteConfigD92(g)
+	genSiteConfigRecommendedScenarios(g)
 	// D95 (2026-11-19): preset limits switched one by one.
-	genSiteConfigD95(g)
+	genSiteConfigPresetLimitModes(g)
 	// D105 (MVP-27): the records of a group of gateways.
 	genClusterRecord(g)
 	// Draft (MVP-36): the audit log.
 	genAudit(g)
-	genSiteConfigD103(g)
+	genSiteConfigAgentAPIAnyInterface(g)
 	// MVP-36 as built: audit.keep_days and audit.stream.
 	genSiteConfigAudit(g)
 	// D108: the hints of the audit log mark only the server.
@@ -179,7 +179,7 @@ func main() {
 	genWebsiteScopeSettings(g)
 	genWebsiteStatusCRS(g)
 	// D114 (2026-12-09): TLS on the dashboard listener.
-	genSiteConfigD114(g)
+	genSiteConfigDashboardTLS(g)
 	g.summary()
 }
 

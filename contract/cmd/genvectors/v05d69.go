@@ -9,7 +9,7 @@ import (
 // D69 (2026-11-06): a request Host resolves as Caddy's host matcher reads
 // it, so a spelling Caddy routes to a site block never resolves to another
 // website or to none. The generator appends.
-func genWebsiteDeriveD69(g *gen) {
+func genWebsiteDeriveCaddyHosts(g *gen) {
 	const c = "website-derive"
 	const P = "protected"
 	in := map[string]any{"mode": "ingress", "blocks": []any{

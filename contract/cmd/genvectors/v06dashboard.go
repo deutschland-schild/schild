@@ -7,10 +7,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
-// genSiteConfigD76 writes the config vectors of dashboard.allowed_hosts
+// genSiteConfigDashboardAllowedHosts writes the config vectors of dashboard.allowed_hosts
 // (D76): the host names the dashboard answers besides localhost, IP
 // addresses and the host of listen.dashboard.
-func genSiteConfigD76(g *gen) {
+func genSiteConfigDashboardAllowedHosts(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
 	add := func(valid bool, name, desc string, hosts any) {
@@ -57,10 +57,10 @@ func genSiteConfigAudit(g *gen) {
 	add(false, "audit-unknown-key", "D108: no other key.", map[string]any{"forget": true})
 }
 
-// genSiteConfigD114 writes the config vectors of dashboard.tls (D114):
+// genSiteConfigDashboardTLS writes the config vectors of dashboard.tls (D114):
 // optional TLS 1.3 on loopback and container wildcards, required on any other
 // non-loopback listen.dashboard address, cert_file and key_file together.
-func genSiteConfigD114(g *gen) {
+func genSiteConfigDashboardTLS(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
 	add := func(valid bool, name string, code contract.Code, desc string, mutate func(x map[string]any)) {

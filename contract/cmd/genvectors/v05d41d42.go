@@ -12,14 +12,14 @@ import (
 // D41 (body limits) and D42 (agent block writes), 2026-10-30. Appended last so
 // earlier vectors keep their numbers.
 
-func genD41D42(g *gen) {
+func genBodyLimitsAndAgentBlocks(g *gen) {
 	genBodyLimits(g)
 	genAgentBlock(g)
 	genWaitingPageBodyBusy(g)
 	genStorageBudgetBody(g)
-	genSiteConfigD41D42(g)
-	genEventsD42(g)
-	genHubWriteD42(g)
+	genSiteConfigBodyLimitsAndAgentBlocks(g)
+	genEventsAgentBlocks(g)
+	genHubWriteAgentBlocks(g)
 }
 
 type m = map[string]any
@@ -294,7 +294,7 @@ func genStorageBudgetBody(g *gen) {
 	in("disk-budget-body-spool-error", "D41: a disk smaller than the budget refuses the start; lower waf.body.max_in_flight_bytes.", 4*gib, 3*gib, "error")
 }
 
-func genSiteConfigD41D42(g *gen) {
+func genSiteConfigBodyLimitsAndAgentBlocks(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
 	add := func(valid bool, code contract.Code, name, desc string, key string, v m) {
@@ -322,7 +322,7 @@ func genSiteConfigD41D42(g *gen) {
 	add(false, contract.CodeSchema, "agent-max-blocks-high", "D42: at most 4096.", "agent_api", m{"max_agent_blocks": 4097})
 }
 
-func genEventsD42(g *gen) {
+func genEventsAgentBlocks(g *gen) {
 	const c = "events"
 	ctx := vectors.Context{}
 	client := m{"ip": "203.0.113.7", "attribution": "tcp_peer", "allowlisted": false, "geo": m{"country": "DE", "asn": 64496, "net_class": "hosting"}}
@@ -365,7 +365,7 @@ func genEventsD42(g *gen) {
 	}())
 }
 
-func genHubWriteD42(g *gen) {
+func genHubWriteAgentBlocks(g *gen) {
 	const c = "crowdsec-hub"
 	ctx := vectors.Context{}
 	_ = ctx

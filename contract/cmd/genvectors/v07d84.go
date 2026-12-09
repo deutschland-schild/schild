@@ -8,7 +8,7 @@ import (
 )
 
 // D84 (2026-11-12): rule exceptions set and removed in the dashboard.
-func genEventsD84(g *gen) {
+func genEventsDashboardRuleExceptions(g *gen) {
 	data := func(set m, drop ...string) m {
 		x := m{"id": 1900000, "website": "app.example.org", "path": "/livewire/update", "target": "ARGS:json.components.*.updates.body", "repository": "crs", "rules": []string{"933180"},
 			"actor": "dashboard", "reason": "math text is blocked"}

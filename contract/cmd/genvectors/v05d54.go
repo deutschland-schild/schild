@@ -8,7 +8,7 @@ import (
 )
 
 // D54 (2026-11-01): rule exceptions through the agent API.
-func genEventsD54(g *gen) {
+func genEventsAgentRuleExceptions(g *gen) {
 	data := func(drop ...string) m {
 		x := m{"id": 1900000, "website": "app.example.org", "path": "/livewire/update", "target": "ARGS:json.components.*.updates.body", "repository": "crs", "rules": []string{"933180"},
 			"token_id": "tok_000000000001", "token_label": "Local agent", "reason": "math text is blocked"}

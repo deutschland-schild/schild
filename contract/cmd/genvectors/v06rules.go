@@ -155,10 +155,10 @@ func genRuleEffect(g *gen) {
 	inv("agent-write-no-operation", "The check names the operation.", map[string]any{"op": "agent_write", "scope": "rules:write"})
 }
 
-// genSiteConfigD73 writes the schild.yaml vectors of the rules block (D73):
+// genSiteConfigRuleRepositories writes the schild.yaml vectors of the rules block (D73):
 // one block for the three repositories replaces waf.crs, crowdsec_hub and
 // SCHILD_LOCAL_RULES; the old keys are refused, no aliases.
-func genSiteConfigD73(g *gen) {
+func genSiteConfigRuleRepositories(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
 	add := func(valid bool, name, desc string, edit func(m map[string]any)) {
@@ -194,8 +194,8 @@ func genSiteConfigD73(g *gen) {
 	add(false, "rules-local-crowdsec-key", "D73: repository keys stay with their repository.", rulesOf(map[string]any{"local": map[string]any{"auto_update": false}}))
 }
 
-// genEventsD73 writes the event vectors of the rule events (D73).
-func genEventsD73(g *gen) {
+// genEventsRuleRepositories writes the event vectors of the rule events (D73).
+func genEventsRuleRepositories(g *gen) {
 	add := func(valid bool, name, desc, typ string, d map[string]any) {
 		var code contract.Code
 		if !valid {

@@ -9,7 +9,7 @@ import (
 
 // D63 (2026-11-04): every record keeps the real (redacted) path; the switch
 // monitoring.requests.raw_paths is gone. The generator appends.
-func genSiteConfigD63(g *gen) {
+func genSiteConfigRequestRingPaths(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
 	x := siteConfig()

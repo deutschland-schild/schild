@@ -8,7 +8,7 @@ import (
 )
 
 // D88 (2026-11-18): an address blocked by hand in the dashboard.
-func genEventsD88(g *gen) {
+func genEventsManualBlocks(g *gen) {
 	client := m{"ip": "203.0.113.7", "attribution": "tcp_peer", "allowlisted": false, "geo": m{"country": "DE", "asn": 64496, "net_class": "hosting"}}
 	data := func(set m, drop ...string) m {
 		x := m{"actor": "dashboard", "effect": "block", "client": client, "key_bits": 32, "duration_s": 86400, "until": "2026-11-19T10:00:00Z", "incident": "K7QM-4XWD",

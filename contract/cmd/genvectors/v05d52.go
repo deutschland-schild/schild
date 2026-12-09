@@ -9,7 +9,7 @@ import (
 
 // D52 (2026-11-01): the built-in Livewire exception can be switched off. The
 // generator appends, so no earlier vector changes.
-func genSiteConfigD52(g *gen) {
+func genSiteConfigLivewireException(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
 	add := func(valid bool, code contract.Code, name, desc string, v any) {

@@ -7,10 +7,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
-// genSiteConfigD95: preset limits are switched one by one
+// genSiteConfigPresetLimitModes: preset limits are switched one by one
 // (behaviour.preset_limit_modes); preset_limits left open means the
 // recommendation of every limit.
-func genSiteConfigD95(g *gen) {
+func genSiteConfigPresetLimitModes(g *gen) {
 	const c = "config/schild"
 	add := func(name string, valid bool, code contract.Code, desc string, beh map[string]any) {
 		x := siteConfig()

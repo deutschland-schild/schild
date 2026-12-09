@@ -8,7 +8,7 @@ import (
 
 // D89 (2026-11-18): no protection mode. schild.yaml may still carry mode, the
 // gateway ignores it; the test profile observes on its own.
-func genSiteConfigD89(g *gen) {
+func genSiteConfigNoProtectionMode(g *gen) {
 	const c = "config/schild"
 	add := func(name, desc string, edit func(m map[string]any)) {
 		x := siteConfig()

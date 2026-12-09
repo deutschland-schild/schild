@@ -10,12 +10,12 @@ import (
 // D44 (2026-10-30): bodies waiting for the backend, and the multipart class.
 // Appended last so earlier vectors keep their numbers.
 
-func genD44(g *gen) {
-	genBodyLimitsD44(g)
-	genSiteConfigD44(g)
+func genWaitingBodyLimits(g *gen) {
+	genBodyLimitsWaiting(g)
+	genSiteConfigWaitingBodyLimits(g)
 }
 
-func genBodyLimitsD44(g *gen) {
+func genBodyLimitsWaiting(g *gen) {
 	const c = "body-limits"
 	ctx := vectors.Context{}
 	ok := func(name, desc string, in, res m) { g.addResult(c, name, true, "", desc, ctx, mustJSON(in), in, res) }
@@ -104,7 +104,7 @@ func genBodyLimitsD44(g *gen) {
 	bad(contract.CodeSchema, "content-types-one-value", "D44: content_types is for a header sent more than once.", m{"op": "size", "content_types": []any{"text/plain"}, "bytes": 1, "raw_limit_bytes": rawL, "body_limit_bytes": live})
 }
 
-func genSiteConfigD44(g *gen) {
+func genSiteConfigWaitingBodyLimits(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
 	add := func(valid bool, code contract.Code, name, desc string, b m) {

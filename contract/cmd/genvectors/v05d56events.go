@@ -8,7 +8,7 @@ import (
 )
 
 // D56 (2026-11-02, MVP-14 step 1): events of the access lock.
-func genEventsD56(g *gen) {
+func genEventsAccessLock(g *gen) {
 	add := func(valid bool, name, desc, typ string, d m) {
 		var code contract.Code
 		if !valid {
