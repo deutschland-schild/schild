@@ -118,29 +118,32 @@ func (s *Server) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 	var before, after map[string]any
 	errNotFound := errors.New("not_found")
 	errNotCovered := errors.New("not_covered")
-	err = s.PortalKeys.Update(r.Context(), func(keys []portalkeys.Key) ([]portalkeys.Key, error) {
-		for i := range keys {
-			if keys[i].ID != keyID {
-				continue
+	err = s.portalAudited(r.Context(), "portal_key.rights", keyID, website, func(ctx context.Context) (any, any, error) {
+		err := s.PortalKeys.Update(ctx, func(keys []portalkeys.Key) ([]portalkeys.Key, error) {
+			for i := range keys {
+				if keys[i].ID != keyID {
+					continue
+				}
+				if !keys[i].Covers(website) {
+					return nil, errNotCovered
+				}
+				oldCaps, hadOwn := keys[i].PerWebsite[website]
+				if !hadOwn {
+					oldCaps = keys[i].Allow
+				}
+				before = map[string]any{"allow": oldCaps, "own": hadOwn}
+				if keys[i].PerWebsite == nil {
+					keys[i].PerWebsite = map[string][]string{}
+				}
+				keys[i].PerWebsite[website] = caps
+				after = map[string]any{"allow": caps, "own": true}
+				cp := keys[i]
+				updated = &cp
+				return keys, nil
 			}
-			if !keys[i].Covers(website) {
-				return nil, errNotCovered
-			}
-			oldCaps, hadOwn := keys[i].PerWebsite[website]
-			if !hadOwn {
-				oldCaps = keys[i].Allow
-			}
-			before = map[string]any{"allow": oldCaps, "own": hadOwn}
-			if keys[i].PerWebsite == nil {
-				keys[i].PerWebsite = map[string][]string{}
-			}
-			keys[i].PerWebsite[website] = caps
-			after = map[string]any{"allow": caps, "own": true}
-			cp := keys[i]
-			updated = &cp
-			return keys, nil
-		}
-		return nil, errNotFound
+			return nil, errNotFound
+		})
+		return before, after, err
 	})
 	switch {
 	case errors.Is(err, errNotFound):
@@ -153,7 +156,6 @@ func (s *Server) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 		Problem(w, http.StatusInternalServerError, "internal", "Could not update portal key.")
 		return
 	}
-	s.recordPortalAudit(r.Context(), "portal_key.rights", keyID, website, before, after)
 	writeJSON(w, toPortalKeyInfo(*updated))
 }
 
@@ -170,23 +172,26 @@ func (s *Server) resetPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 	var updated *portalkeys.Key
 	var before, after map[string]any
 	errNotFound := errors.New("not_found")
-	err := s.PortalKeys.Update(r.Context(), func(keys []portalkeys.Key) ([]portalkeys.Key, error) {
-		for i := range keys {
-			if keys[i].ID != keyID {
-				continue
+	err := s.portalAudited(r.Context(), "portal_key.rights", keyID, website, func(ctx context.Context) (any, any, error) {
+		err := s.PortalKeys.Update(ctx, func(keys []portalkeys.Key) ([]portalkeys.Key, error) {
+			for i := range keys {
+				if keys[i].ID != keyID {
+					continue
+				}
+				oldCaps, hadOwn := keys[i].PerWebsite[website]
+				if !hadOwn {
+					oldCaps = keys[i].Allow
+				}
+				before = map[string]any{"allow": oldCaps, "own": hadOwn}
+				delete(keys[i].PerWebsite, website)
+				after = map[string]any{"allow": keys[i].Allow, "own": false}
+				cp := keys[i]
+				updated = &cp
+				return keys, nil
 			}
-			oldCaps, hadOwn := keys[i].PerWebsite[website]
-			if !hadOwn {
-				oldCaps = keys[i].Allow
-			}
-			before = map[string]any{"allow": oldCaps, "own": hadOwn}
-			delete(keys[i].PerWebsite, website)
-			after = map[string]any{"allow": keys[i].Allow, "own": false}
-			cp := keys[i]
-			updated = &cp
-			return keys, nil
-		}
-		return nil, errNotFound
+			return nil, errNotFound
+		})
+		return before, after, err
 	})
 	if errors.Is(err, errNotFound) {
 		Problem(w, http.StatusNotFound, "not_found", "No such portal key.")
@@ -196,7 +201,6 @@ func (s *Server) resetPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 		Problem(w, http.StatusInternalServerError, "internal", "Could not update portal key.")
 		return
 	}
-	s.recordPortalAudit(r.Context(), "portal_key.rights", keyID, website, before, after)
 	writeJSON(w, toPortalKeyInfo(*updated))
 }
 
@@ -232,31 +236,32 @@ func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
 		newVal = t.UTC().Format("2006-01-02T15:04:05Z")
 	}
 
-	raw, err := s.St.Get(r.Context(), integrationDataFromKey)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		Problem(w, http.StatusInternalServerError, "internal", "Could not read data_from.")
-		return
-	}
-	m := map[string]string{}
-	if len(raw) > 0 {
-		_ = json.Unmarshal(raw, &m)
-	}
-	oldVal := m[website]
-	if newVal == "" {
-		delete(m, website)
-	} else {
-		m[website] = newVal
-	}
-	outRaw, err := json.Marshal(m)
+	// The value and its entry are one change in schild.db.
+	err := s.portalAudited(r.Context(), "website.data_from", website, website, func(ctx context.Context) (any, any, error) {
+		raw, err := s.St.Get(ctx, integrationDataFromKey)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, nil, err
+		}
+		m := map[string]string{}
+		if len(raw) > 0 {
+			_ = json.Unmarshal(raw, &m)
+		}
+		oldVal := m[website]
+		if newVal == "" {
+			delete(m, website)
+		} else {
+			m[website] = newVal
+		}
+		outRaw, err := json.Marshal(m)
+		if err != nil {
+			return nil, nil, err
+		}
+		return map[string]any{"data_from": oldVal}, map[string]any{"data_from": newVal}, s.St.Put(ctx, integrationDataFromKey, outRaw)
+	})
 	if err != nil {
-		Problem(w, http.StatusInternalServerError, "internal", "Could not encode data_from.")
-		return
-	}
-	if err := s.St.Put(r.Context(), integrationDataFromKey, outRaw); err != nil {
 		Problem(w, http.StatusInternalServerError, "internal", "Could not store data_from.")
 		return
 	}
-	s.recordPortalAudit(r.Context(), "website.data_from", website, website, map[string]any{"data_from": oldVal}, map[string]any{"data_from": newVal})
 	var respVal *string
 	if newVal != "" {
 		respVal = &newVal
@@ -264,17 +269,25 @@ func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"website": website, "data_from": respVal})
 }
 
-func (s *Server) recordPortalAudit(ctx context.Context, action, subject, website string, before, after any) {
-	if s.Audit == nil {
-		return
-	}
+// portalAudited runs write and records its audit entry in the same
+// transaction of schild.db (contracts/audit.md section 4): when the entry
+// cannot be written the change is not made, and the caller answers an
+// error. write returns what the entry shows as before and after. A call
+// without an origin, or a gateway without an audit log, writes the change
+// alone.
+func (s *Server) portalAudited(ctx context.Context, action, subject, website string, write func(ctx context.Context) (before, after any, err error)) error {
 	o, ok := auditlog.OriginOf(ctx)
-	if !ok {
-		return
+	if s.Audit == nil || !ok {
+		_, _, err := write(ctx)
+		return err
 	}
-	e := o.Entry(action)
-	e.Subject, e.Website, e.Before, e.After = subject, website, before, after
-	_ = s.Audit.Tx(ctx, func(_ context.Context, rec *auditlog.Rec) error {
+	return s.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		before, after, err := write(ctx)
+		if err != nil {
+			return err
+		}
+		e := o.Entry(action)
+		e.Subject, e.Website, e.Before, e.After = subject, website, before, after
 		rec.Add(e)
 		return nil
 	})
