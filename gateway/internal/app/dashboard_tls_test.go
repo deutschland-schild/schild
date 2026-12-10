@@ -66,10 +66,11 @@ func writeTestDashboardCert(t *testing.T, dir string) (certPath, keyPath string,
 	return certPath, keyPath, pool
 }
 
-// TestDashboardTLS verifies D114 on a real listener: HTTPS (TLS 1.3) answers,
-// plain HTTP on the same port fails, TLS 1.2 is refused, the session cookie
-// carries Secure + HttpOnly + SameSite=Strict, and dashboard.allowed_hosts
-// still refuses a foreign Host header with 403 over TLS.
+// TestDashboardTLS verifies D114 on a real listener: HTTPS (TLS 1.3, key
+// exchange X25519MLKEM768) answers, plain HTTP on the same port fails, TLS
+// 1.2 is refused, the session cookie carries Secure + HttpOnly +
+// SameSite=Strict, and dashboard.allowed_hosts still refuses a foreign Host
+// header with 403 over TLS.
 func TestDashboardTLS(t *testing.T) {
 	dir := t.TempDir()
 	certPath, keyPath, pool := writeTestDashboardCert(t, dir)
@@ -95,6 +96,11 @@ func TestDashboardTLS(t *testing.T) {
 	}
 	if resp.TLS == nil || resp.TLS.Version != tls.VersionTLS13 {
 		t.Fatalf("expected TLS 1.3, got %v", resp.TLS)
+	}
+	// The key exchange is the post-quantum hybrid that Go offers by default
+	// (#118). The integration API shares wrapTLSListener, so this covers it.
+	if resp.TLS.CurveID != tls.X25519MLKEM768 {
+		t.Fatalf("key exchange %v, want X25519MLKEM768", resp.TLS.CurveID)
 	}
 
 	// 2. Plain HTTP on the same port fails.

@@ -307,6 +307,34 @@ func TestHelloStoresNothingBeforeItIsChecked(t *testing.T) {
 	}
 }
 
+// The mesh keys its connections with the post-quantum hybrid X25519MLKEM768
+// that Go offers by default (#118): the node's server and the mesh client as
+// they are. A curve list or a GODEBUG setting that drops it fails here.
+func TestMeshKeyExchangeIsPostQuantumHybrid(t *testing.T) {
+	a := newTestNode(t, "web-1")
+	inGroup(t, testSecret, a)
+	a.peers = nil
+	a.start()
+	_, key, _ := ed25519.GenerateKey(rand.Reader)
+	cert, err := selfCert(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := meshClient(cert, func(ed25519.PublicKey) bool { return true }, 5*time.Second)
+	defer c.CloseIdleConnections()
+	resp, err := c.Get("https://" + a.addr + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.TLS == nil {
+		t.Fatal("the mesh answered without TLS")
+	}
+	if resp.TLS.CurveID != tls.X25519MLKEM768 {
+		t.Fatalf("key exchange %v, want X25519MLKEM768", resp.TLS.CurveID)
+	}
+}
+
 // The address of a removed member is not asked every second.
 func TestSeekAsksARemovedMemberOnceAMinute(t *testing.T) {
 	var calls atomic.Int32
