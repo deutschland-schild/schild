@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/vectors"
@@ -56,7 +57,11 @@ type overloaded struct {
 }
 
 func newOverloaded(t *testing.T, reason string) *overloaded {
-	o := &overloaded{e: newEnv(t, decide.ModeObserve)}
+	return newOverloadedWithEnv(t, newEnv(t, decide.ModeObserve), reason, false)
+}
+
+func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *overloaded {
+	o := &overloaded{e: e}
 	g := o.e.g
 	o.website.Store("")
 	g.siteID = func(string) string { return o.website.Load().(string) }
@@ -89,7 +94,12 @@ func newOverloaded(t *testing.T, reason string) *overloaded {
 				time.Sleep(30 * time.Millisecond)
 			}
 		}
-		t.Cleanup(func() { time.Sleep(60 * time.Millisecond) }) // abandoned evaluations finish
+		t.Cleanup(func() {
+			time.Sleep(60 * time.Millisecond) // abandoned evaluations finish
+			if inBubble {
+				synctest.Wait()
+			}
+		})
 	case waitingpage.ReasonNotReady:
 		g.Engine = &waf.Engine{}
 	case waitingpage.ReasonBodyBusy:
@@ -129,7 +139,13 @@ func TestWaitingPageVectorsThroughGate(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("vectors: %v (%d)", err, len(files))
 	}
-	envs := map[string]*overloaded{}
+	type vec struct {
+		name string
+		in   wpInput
+		want waitingpage.Result
+	}
+	byReason := map[string][]vec{}
+	var reasons []string
 	n := 0
 	for _, f := range files {
 		v, err := vectors.Load(f)
@@ -147,19 +163,25 @@ func TestWaitingPageVectorsThroughGate(t *testing.T) {
 		if in.Reason == waitingpage.ReasonPanic {
 			continue // answered by the Caddy adapter (caddymod TestPanicRecovered)
 		}
-		o := envs[in.Reason]
-		if o == nil {
-			o = newOverloaded(t, in.Reason)
-			envs[in.Reason] = o
+		if _, ok := byReason[in.Reason]; !ok {
+			reasons = append(reasons, in.Reason)
 		}
-		t.Run(filepath.Base(f), func(t *testing.T) {
-			w := o.do(in)
-			checkAnswer(t, in, want, w)
-			if o.hits.Load() != 0 {
-				t.Fatal("an overloaded request reached the backend")
-			}
-		})
+		byReason[in.Reason] = append(byReason[in.Reason], vec{name: filepath.Base(f), in: in, want: want})
 		n++
+	}
+	for _, reason := range reasons {
+		t.Run(reason, func(t *testing.T) {
+			runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
+				o := newOverloadedWithEnv(t, e, reason, true)
+				for _, vc := range byReason[reason] {
+					w := o.do(vc.in)
+					checkAnswer(t, vc.in, vc.want, w)
+					if o.hits.Load() != 0 {
+						t.Fatalf("%s: an overloaded request reached the backend", vc.name)
+					}
+				}
+			})
+		})
 	}
 	if n < 50 {
 		t.Fatalf("only %d vectors ran", n)

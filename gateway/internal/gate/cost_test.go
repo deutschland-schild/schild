@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -27,6 +29,27 @@ func (e *tenv) sendFrom(ip, method, path, ctype, body string, hdr map[string]str
 	var rd io.Reader
 	if body != "" {
 		rd = strings.NewReader(body)
+	}
+	if e.h != nil {
+		req := httptest.NewRequest(method, path, rd)
+		req.RemoteAddr = "127.0.0.1:12345"
+		req.Host = "shop.example"
+		req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")
+		req.Header.Set("Accept", "text/html")
+		req.Header.Set("X-Forwarded-For", ip)
+		if ctype != "" {
+			req.Header.Set("Content-Type", ctype)
+		}
+		for k, v := range hdr {
+			if k == "Host" {
+				req.Host = v
+				continue
+			}
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		e.h.ServeHTTP(rec, req)
+		return rec.Code
 	}
 	req, _ := http.NewRequest(method, e.srv.URL+path, rd)
 	req.Host = "shop.example"
@@ -174,52 +197,56 @@ func TestRequestShapeLimits(t *testing.T) {
 // expensive per evaluation) from many clients plus ordinary GETs from others.
 // The expensive ones share the heavy slots; ordinary GETs keep being answered.
 func TestManyArgsFloodKeepsOrdinaryGETsAnswered(t *testing.T) {
-	wallClock(t)
-	e := newEnv(t, decide.ModeObserve)
-	s := e.g.Settings()
-	s.EvalTimeout = time.Minute
-	s.Limits.Args = 1000
-	e.g.SetSettings(s)
-	e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, QueueWait: 20 * time.Millisecond})
-	h := newHolder("body")
-	var bodies atomic.Int64
-	e.g.TestHook = func(p string) {
-		if p == "body" && bodies.Add(1) > 2 {
-			p = "passthrough" // hold the two flood requests that got the heavy slots
-		}
-		h.hook(p)
-	}
-	const flood = 10
-	var wg sync.WaitGroup
-	var busy, passed atomic.Int64
-	for i := range flood {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			switch e.sendFrom(fmt.Sprintf("198.51.100.%d", 10+i), "GET", "/search?"+manyArgs(300), "", "", nil) {
-			case 503:
-				busy.Add(1)
-			case 200:
-				passed.Add(1)
+	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
+		s := e.g.Settings()
+		s.EvalTimeout = time.Minute
+		s.Limits.Args = 1000
+		e.g.SetSettings(s)
+		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, QueueWait: 20 * time.Millisecond})
+		h := newHolder("body")
+		var bodies atomic.Int64
+		e.g.TestHook = func(p string) {
+			if p == "body" && bodies.Add(1) > 2 {
+				p = "passthrough" // hold the two flood requests that got the heavy slots
 			}
-		}()
-	}
-	<-h.entered
-	<-h.entered
-	waitFor(t, "flood beyond the heavy slots answered", func() bool { return busy.Load() == flood-2 })
-	for i := range 6 {
-		if c := e.sendFrom(fmt.Sprintf("203.0.113.%d", 20+i), "GET", "/page?id=7", "", "", nil); c != 200 {
-			t.Fatalf("ordinary GET %d during the flood: %d", i, c)
+			h.hook(p)
 		}
-	}
-	close(h.release)
-	wg.Wait()
-	if passed.Load() != 2 || e.hits.Load() != 2+6 {
-		t.Fatalf("passed %d, backend hits %d", passed.Load(), e.hits.Load())
-	}
-	if st := e.g.EvalStats(); st.InFlight != 0 || st.MemInUse != 0 {
-		t.Fatalf("not released: %+v", st)
-	}
+		const flood = 10
+		var wg sync.WaitGroup
+		var busy, passed atomic.Int64
+		for i := range flood {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				switch e.sendFrom(fmt.Sprintf("198.51.100.%d", 10+i), "GET", "/search?"+manyArgs(300), "", "", nil) {
+				case 503:
+					busy.Add(1)
+				case 200:
+					passed.Add(1)
+				}
+			}()
+		}
+		<-h.entered
+		<-h.entered
+		time.Sleep(25 * time.Millisecond)
+		synctest.Wait()
+		if busy.Load() != flood-2 {
+			t.Fatalf("busy %d, want %d", busy.Load(), flood-2)
+		}
+		for i := range 6 {
+			if c := e.sendFrom(fmt.Sprintf("203.0.113.%d", 20+i), "GET", "/page?id=7", "", "", nil); c != 200 {
+				t.Fatalf("ordinary GET %d during the flood: %d", i, c)
+			}
+		}
+		close(h.release)
+		wg.Wait()
+		if passed.Load() != 2 || e.hits.Load() != 2+6 {
+			t.Fatalf("passed %d, backend hits %d", passed.Load(), e.hits.Load())
+		}
+		if st := e.g.EvalStats(); st.InFlight != 0 || st.MemInUse != 0 {
+			t.Fatalf("not released: %+v", st)
+		}
+	})
 }
 
 // Security audit 2026-11-05: a long path costs CRS time like a long query
@@ -227,46 +254,50 @@ func TestManyArgsFloodKeepsOrdinaryGETsAnswered(t *testing.T) {
 // too, and other visitors got 503. A long request target is expensive now:
 // the client gets its share and ordinary GETs keep being answered.
 func TestLongPathFloodKeepsOrdinaryGETsAnswered(t *testing.T) {
-	wallClock(t)
-	e := newEnv(t, decide.ModeObserve)
-	s := e.g.Settings()
-	s.EvalTimeout = time.Minute
-	e.g.SetSettings(s)
-	e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, PerClient: 2, QueueWait: 20 * time.Millisecond})
-	h := newHolder("headers")
-	var headers atomic.Int64
-	e.g.TestHook = func(p string) {
-		if p == "headers" && headers.Add(1) > 2 {
-			p = "passthrough" // hold the two long paths that got a slot
-		}
-		h.hook(p)
-	}
-	path := "/kategorie/" + strings.Repeat("schuhe-herren/", 600) // 8 KiB, under the hard limit
-	const flood = 6
-	var wg sync.WaitGroup
-	var busy atomic.Int64
-	for range flood {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if e.sendFrom("198.51.100.7", "GET", path, "", "", nil) == 503 {
-				busy.Add(1)
+	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
+		s := e.g.Settings()
+		s.EvalTimeout = time.Minute
+		e.g.SetSettings(s)
+		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, PerClient: 2, QueueWait: 20 * time.Millisecond})
+		h := newHolder("headers")
+		var headers atomic.Int64
+		e.g.TestHook = func(p string) {
+			if p == "headers" && headers.Add(1) > 2 {
+				p = "passthrough" // hold the two long paths that got a slot
 			}
-		}()
-	}
-	<-h.entered
-	<-h.entered
-	waitFor(t, "long paths beyond the client's share answered", func() bool { return busy.Load() == flood-2 })
-	for i := range 6 {
-		if c := e.sendFrom(fmt.Sprintf("203.0.113.%d", 20+i), "GET", "/page?id=7", "", "", nil); c != 200 {
-			t.Fatalf("ordinary GET %d during the flood: %d", i, c)
+			h.hook(p)
 		}
-	}
-	close(h.release)
-	wg.Wait()
-	if e.hits.Load() != 2+6 {
-		t.Fatalf("backend hits %d", e.hits.Load())
-	}
+		path := "/kategorie/" + strings.Repeat("schuhe-herren/", 600) // 8 KiB, under the hard limit
+		const flood = 6
+		var wg sync.WaitGroup
+		var busy atomic.Int64
+		for range flood {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if e.sendFrom("198.51.100.7", "GET", path, "", "", nil) == 503 {
+					busy.Add(1)
+				}
+			}()
+		}
+		<-h.entered
+		<-h.entered
+		time.Sleep(25 * time.Millisecond)
+		synctest.Wait()
+		if busy.Load() != flood-2 {
+			t.Fatalf("busy %d, want %d", busy.Load(), flood-2)
+		}
+		for i := range 6 {
+			if c := e.sendFrom(fmt.Sprintf("203.0.113.%d", 20+i), "GET", "/page?id=7", "", "", nil); c != 200 {
+				t.Fatalf("ordinary GET %d during the flood: %d", i, c)
+			}
+		}
+		close(h.release)
+		wg.Wait()
+		if e.hits.Load() != 2+6 {
+			t.Fatalf("backend hits %d", e.hits.Load())
+		}
+	})
 }
 
 // Rotating /64s inside one /48 does not collect a share per /64 (security
@@ -524,59 +555,63 @@ func TestMemoryBudgetBoundsExpensiveEvaluations(t *testing.T) {
 // (all transformed values cached), and the live heap grows by about two
 // evaluations, not twelve.
 func TestManyArgsFloodMemoryBound(t *testing.T) {
-	wallClock(t)
-	e := newEnv(t, decide.ModeObserve)
-	s := e.g.Settings()
-	s.EvalTimeout = time.Minute
-	s.Limits.Args = 1000
-	e.g.SetSettings(s)
-	query := manyArgs(400)
-	cost := e.g.EvalLimits().Estimate(Shape{QueryArgs: waf.QueryArgs(query), QueryBytes: len(query)})
-	e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 16, MaxHeavy: 8, PerClient: 16, MemBudget: 2*cost.Mem + cost.Mem/2, QueueWait: 20 * time.Millisecond})
-	// Hold after phase 2, when the transaction holds the most.
-	h := newHolder("body-done")
-	e.g.TestHook = h.hook
-	// One unheld evaluation first, so pools and caches exist before the baseline.
-	go func() { <-h.entered; h.release <- struct{}{} }()
-	if c := e.sendFrom("198.51.100.1", "GET", "/search?"+query, "", "", nil); c != 200 {
-		t.Fatalf("warm-up: %d", c)
-	}
-	runtime.GC()
-	var m0 runtime.MemStats
-	runtime.ReadMemStats(&m0)
+	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
+		s := e.g.Settings()
+		s.EvalTimeout = time.Minute
+		s.Limits.Args = 1000
+		e.g.SetSettings(s)
+		query := manyArgs(400)
+		cost := e.g.EvalLimits().Estimate(Shape{QueryArgs: waf.QueryArgs(query), QueryBytes: len(query)})
+		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 16, MaxHeavy: 8, PerClient: 16, MemBudget: 2*cost.Mem + cost.Mem/2, QueueWait: 20 * time.Millisecond})
+		// Hold after phase 2, when the transaction holds the most.
+		h := newHolder("body-done")
+		e.g.TestHook = h.hook
+		// One unheld evaluation first, so pools and caches exist before the baseline.
+		go func() { <-h.entered; h.release <- struct{}{} }()
+		if c := e.sendFrom("198.51.100.1", "GET", "/search?"+query, "", "", nil); c != 200 {
+			t.Fatalf("warm-up: %d", c)
+		}
+		runtime.GC()
+		var m0 runtime.MemStats
+		runtime.ReadMemStats(&m0)
 
-	const flood = 12
-	var wg sync.WaitGroup
-	var busy atomic.Int64
-	for i := range flood {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if e.sendFrom(fmt.Sprintf("198.51.100.%d", 10+i), "GET", "/search?"+query, "", "", nil) == 503 {
-				busy.Add(1)
-			}
-		}()
-	}
-	<-h.entered
-	<-h.entered
-	waitFor(t, "flood beyond the memory budget answered", func() bool { return busy.Load() == flood-2 })
-	st := e.g.EvalStats()
-	if st.HeavyInFlight != 2 || st.MemInUse > e.g.EvalLimits().MemBudget {
-		t.Fatalf("held %d, mem %d of %d", st.HeavyInFlight, st.MemInUse, e.g.EvalLimits().MemBudget)
-	}
-	runtime.GC()
-	var m1 runtime.MemStats
-	runtime.ReadMemStats(&m1)
-	grown := int64(m1.HeapAlloc) - int64(m0.HeapAlloc)
-	if grown > 2*cost.Mem {
-		t.Fatalf("live heap grew by %d MiB with 2 evaluations held, estimate %d MiB each", grown>>20, cost.Mem>>20)
-	}
-	t.Logf("live heap +%d MiB with 2 of %d held (estimate %d MiB each)", grown>>20, flood, cost.Mem>>20)
-	close(h.release)
-	wg.Wait()
-	if st := e.g.EvalStats(); st.InFlight != 0 || st.MemInUse != 0 {
-		t.Fatalf("not released: %+v", st)
-	}
+		const flood = 12
+		var wg sync.WaitGroup
+		var busy atomic.Int64
+		for i := range flood {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if e.sendFrom(fmt.Sprintf("198.51.100.%d", 10+i), "GET", "/search?"+query, "", "", nil) == 503 {
+					busy.Add(1)
+				}
+			}()
+		}
+		<-h.entered
+		<-h.entered
+		time.Sleep(25 * time.Millisecond)
+		synctest.Wait()
+		if busy.Load() != flood-2 {
+			t.Fatalf("busy %d, want %d", busy.Load(), flood-2)
+		}
+		st := e.g.EvalStats()
+		if st.HeavyInFlight != 2 || st.MemInUse > e.g.EvalLimits().MemBudget {
+			t.Fatalf("held %d, mem %d of %d", st.HeavyInFlight, st.MemInUse, e.g.EvalLimits().MemBudget)
+		}
+		runtime.GC()
+		var m1 runtime.MemStats
+		runtime.ReadMemStats(&m1)
+		grown := int64(m1.HeapAlloc) - int64(m0.HeapAlloc)
+		if grown > 2*cost.Mem {
+			t.Fatalf("live heap grew by %d MiB with 2 evaluations held, estimate %d MiB each", grown>>20, cost.Mem>>20)
+		}
+		t.Logf("live heap +%d MiB with 2 of %d held (estimate %d MiB each)", grown>>20, flood, cost.Mem>>20)
+		close(h.release)
+		wg.Wait()
+		if st := e.g.EvalStats(); st.InFlight != 0 || st.MemInUse != 0 {
+			t.Fatalf("not released: %+v", st)
+		}
+	})
 }
 
 // MVP-19 re-measurement, finding 4: a text body gets an allowance on top of
@@ -606,25 +641,25 @@ func TestBodyBudget(t *testing.T) {
 }
 
 func TestLargeFormWithinBodyAllowance(t *testing.T) {
-	wallClock(t)
-	e := newEnv(t, decide.ModeObserve)
-	s := e.g.Settings()
-	s.EvalTimeout = 20 * time.Millisecond
-	e.g.SetSettings(s)
-	e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 2, BodyAllowance: time.Second, QueueWait: time.Second})
-	h := newHolder("body")
-	e.g.TestHook = h.hook
-	code := make(chan int, 1)
-	go func() {
-		code <- e.sendFrom("198.51.100.5", "POST", "/contact", "application/x-www-form-urlencoded", form(40<<10), nil)
-	}()
-	<-h.entered
-	time.Sleep(100 * time.Millisecond) // well past eval_timeout, far below the allowance (40 s)
-	close(h.release)
-	if c := <-code; c != 200 {
-		t.Fatalf("large form: %d, want 200", c)
-	}
-	if e.hits.Load() != 1 {
-		t.Fatalf("backend hits %d", e.hits.Load())
-	}
+	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
+		s := e.g.Settings()
+		s.EvalTimeout = 20 * time.Millisecond
+		e.g.SetSettings(s)
+		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 2, BodyAllowance: time.Second, QueueWait: time.Second})
+		h := newHolder("body")
+		e.g.TestHook = h.hook
+		code := make(chan int, 1)
+		go func() {
+			code <- e.sendFrom("198.51.100.5", "POST", "/contact", "application/x-www-form-urlencoded", form(40<<10), nil)
+		}()
+		<-h.entered
+		time.Sleep(100 * time.Millisecond) // well past eval_timeout, far below the allowance (40 s)
+		close(h.release)
+		if c := <-code; c != 200 {
+			t.Fatalf("large form: %d, want 200", c)
+		}
+		if e.hits.Load() != 1 {
+			t.Fatalf("backend hits %d", e.hits.Load())
+		}
+	})
 }

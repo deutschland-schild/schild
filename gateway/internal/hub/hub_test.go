@@ -20,9 +20,10 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/keys"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
@@ -562,19 +563,111 @@ func TestSetThatNeverCompilesIsRefused(t *testing.T) {
 	}
 }
 
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// runInProcess runs fn inside a testing/synctest bubble with an in-process HTTP
+// RoundTripper (no TCP listener) and SQLite opened outside the bubble.
+func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
+	if keys.Release {
+		t.Skip("needs the test hub URL, which release builds ignore")
+	}
+	t.Helper()
+	path := o.path
+	if path == "" {
+		path = filepath.Join(t.TempDir(), "schild.db")
+	}
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	t.Setenv(crowdsec.TestURLEnv, "http://hub.test")
+	image := o.image
+	if image == nil && !o.noImage {
+		image = imageOf(t, index("one", "two", "three", "four"), strings.Repeat("a", 40), "2026-10-01T00:00:00Z")
+	}
+	if o.noImage {
+		image = []byte{}
+	}
+	state := o.state
+	if state == "" {
+		state = crowdsec.StateDetect
+	}
+
+	synctest.Test(t, func(t *testing.T) {
+		e := &env{t: t, st: st, path: path}
+		settling := 86400
+		e.cfg.Store(&config.Site{Rules: config.Rules{Crowdsec: config.CrowdsecRules{State: state, AutoUpdate: &o.auto, IntervalS: 3600, Pin: o.pin, SettlingS: &settling, DisabledRules: o.disabled}}})
+		now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
+		e.now.Store(&now)
+		e.engine = &waf.Engine{}
+		e.mgr = ruleset.NewComposer(e.engine, waf.Config{}, quiet, nil)
+		e.b = &countingBuilder{Builder: e.mgr.HubBuilder()}
+		e.dec = &decisions{disabled: map[string]string{}}
+		ctx, cancel := context.WithCancel(context.Background())
+		e.cancel = cancel
+		e.ev = eventlog.New(e.st, "test", nil, quiet)
+		e.ev.Validate = true
+		var bg sync.WaitGroup
+		bg.Add(1)
+		go func() { defer bg.Done(); e.ev.Run(ctx) }()
+		client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			rec := httptest.NewRecorder()
+			e.reqs.Add(1)
+			e.lastUA.Store(r.UserAgent())
+			if r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "" {
+				t.Errorf("credentials sent to the hub")
+			}
+			if s := e.status.Load(); s != 0 {
+				rec.WriteHeader(int(s))
+				return rec.Result(), nil
+			}
+			b := e.body.Load()
+			sum := sha256.Sum256(*b)
+			tag := `"` + hex.EncodeToString(sum[:8]) + `"`
+			if r.Header.Get("If-None-Match") != "" {
+				e.etags.Add(1)
+				if r.Header.Get("If-None-Match") == tag {
+					rec.WriteHeader(http.StatusNotModified)
+					return rec.Result(), nil
+				}
+			}
+			rec.Header().Set("ETag", tag)
+			_, _ = rec.Write(*b)
+			return rec.Result(), nil
+		})}
+		e.src = hub.New(hub.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+			Decisions: e.dec, Image: image, Client: client, Check: o.check, Cost: o.cost, CompileTimeout: o.timeout})
+		e.src.Prepare(ctx)
+		if err := e.mgr.Start(); err != nil {
+			t.Fatal(err)
+		}
+		e.src.AfterStart()
+		t.Cleanup(func() {
+			cancel()
+			bg.Wait()
+		})
+		fn(t, e)
+	})
+}
+
 func TestSlowBuildIsAbandoned(t *testing.T) {
-	e := newEnv(t, setup{auto: true, timeout: 30 * time.Millisecond})
-	e.b.delay = 200 * time.Millisecond
-	before := e.engine.Current()
-	e.serve(index("one", "two", "three", "four", "five"))
-	e.src.Check(context.Background())
-	if st := e.status2(); st.LastRefusal == nil || st.LastRefusal.Code != crowdsec.RefuseCompileTime || st.RulesLoaded != 4 {
-		t.Fatalf("%+v", st)
-	}
-	time.Sleep(300 * time.Millisecond) // the abandoned build ends
-	if e.engine.Current() != before {
-		t.Fatal("an abandoned build went live")
-	}
+	runInProcess(t, setup{auto: true, timeout: 30 * time.Millisecond}, func(t *testing.T, e *env) {
+		e.b.delay = 200 * time.Millisecond
+		before := e.engine.Current()
+		e.serve(index("one", "two", "three", "four", "five"))
+		e.src.Check(context.Background())
+		if st := e.status2(); st.LastRefusal == nil || st.LastRefusal.Code != crowdsec.RefuseCompileTime || st.RulesLoaded != 4 {
+			t.Fatalf("%+v", st)
+		}
+		time.Sleep(300 * time.Millisecond) // the abandoned build ends
+		synctest.Wait()
+		if e.engine.Current() != before {
+			t.Fatal("an abandoned build went live")
+		}
+	})
 }
 
 func TestHostileUpdateNeverStopsRequests(t *testing.T) {

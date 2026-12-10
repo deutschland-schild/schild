@@ -16,6 +16,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
@@ -52,6 +53,7 @@ type tenv struct {
 	ev       *eventlog.Log
 	srv      *httptest.Server
 	backend  *httptest.Server
+	h        http.Handler
 	hits     atomic.Int64
 	lastBody atomic.Value
 	cancel   context.CancelFunc
@@ -119,11 +121,83 @@ func newEnv(t *testing.T, mode string) *tenv {
 	return e
 }
 
+// runInProcess runs fn inside a testing/synctest bubble with an in-process Gate
+// (no TCP listeners). Store and GeoIP are opened outside the bubble so external
+// database/sql background goroutines do not belong to the bubble.
+func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
+	t.Helper()
+	inst := crsInstance(t)
+	st, err := store.Open(filepath.Join(t.TempDir(), "s.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	gp := filepath.Join(t.TempDir(), "geo.mmdb")
+	_ = geo.WriteFixture(gp)
+	geoReader, _ := geo.Open(gp)
+	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
+
+	synctest.Test(t, func(t *testing.T) {
+		e := &tenv{st: st}
+		ctx, cancel := context.WithCancel(context.Background())
+		e.cancel = cancel
+		e.ev = eventlog.New(st, "test-node", nil, quiet)
+		e.ev.Validate = true
+		g := New(Settings{Mode: mode, Limits: waf.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
+		g.Engine = &waf.Engine{}
+		g.Engine.Swap(inst)
+		g.Allow = allowlist.New()
+		g.Geo = geoReader
+		g.Events = e.ev
+		g.Counters = NewCounters()
+		g.Log = quiet
+		g.SetReady(true)
+		var bg sync.WaitGroup
+		bg.Add(2)
+		go func() { defer bg.Done(); e.ev.Run(ctx) }()
+		go func() { defer bg.Done(); g.RunIncidents(ctx, st) }()
+		e.g = g
+		e.h = g.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			e.hits.Add(1)
+			b, _ := io.ReadAll(r.Body)
+			sum := sha256.Sum256(b)
+			e.lastBody.Store(hex.EncodeToString(sum[:]))
+			w.Header().Set("X-Body-Len", fmt.Sprint(len(b)))
+			_, _ = io.WriteString(w, "backend ok")
+		}))
+		t.Cleanup(func() {
+			cancel()
+			bg.Wait()
+		})
+		fn(t, e)
+	})
+}
+
 func (e *tenv) do(t *testing.T, method, path, ctype, body string, hdr map[string]string) *http.Response {
 	t.Helper()
 	var rd io.Reader
 	if body != "" {
 		rd = strings.NewReader(body)
+	}
+	if e.h != nil {
+		req := httptest.NewRequest(method, path, rd)
+		req.RemoteAddr = "127.0.0.1:12345"
+		req.Host = "shop.example"
+		req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")
+		req.Header.Set("Accept", "text/html")
+		if ctype != "" {
+			req.Header.Set("Content-Type", ctype)
+		}
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		e.h.ServeHTTP(rec, req)
+		resp := rec.Result()
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		resp.Header.Set("X-Test-Body", string(b))
+		return resp
 	}
 	req, _ := http.NewRequest(method, e.srv.URL+path, rd)
 	req.Host = "shop.example"
@@ -221,31 +295,32 @@ func TestModesAndBlockPage(t *testing.T) {
 }
 
 func TestTimeoutNeverPasses(t *testing.T) {
-	wallClock(t)
 	for _, phase := range []string{"headers", "body"} {
 		t.Run(phase, func(t *testing.T) {
-			e := newEnv(t, decide.ModeObserve)
-			s := e.g.Settings()
-			s.EvalTimeout = 50 * time.Millisecond
-			e.g.SetSettings(s)
-			e.g.SetWaitingPage(false) // the answer before D37; waiting_test.go covers D37
-			e.g.TestHook = func(p string) {
-				if p == phase {
-					time.Sleep(300 * time.Millisecond)
+			runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
+				s := e.g.Settings()
+				s.EvalTimeout = 50 * time.Millisecond
+				e.g.SetSettings(s)
+				e.g.SetWaitingPage(false) // the answer before D37; waiting_test.go covers D37
+				e.g.TestHook = func(p string) {
+					if p == phase {
+						time.Sleep(300 * time.Millisecond)
+					}
 				}
-			}
-			start := time.Now()
-			r := e.do(t, "POST", "/contact", "application/x-www-form-urlencoded", "a=1&b=2", nil)
-			if r.StatusCode != 503 || e.hits.Load() != 0 {
-				t.Fatalf("timeout: status %d, backend hits %d", r.StatusCode, e.hits.Load())
-			}
-			if d := time.Since(start); d > 250*time.Millisecond {
-				t.Fatalf("503 took %s, must answer at the timeout", d)
-			}
-			if r.Header.Get("Retry-After") == "" || r.Header.Get("X-Schild-Incident") == "" {
-				t.Fatal("503 without Retry-After/incident")
-			}
-			time.Sleep(400 * time.Millisecond) // the abandoned evaluation finishes and closes its transaction
+				start := time.Now()
+				r := e.do(t, "POST", "/contact", "application/x-www-form-urlencoded", "a=1&b=2", nil)
+				if r.StatusCode != 503 || e.hits.Load() != 0 {
+					t.Fatalf("timeout: status %d, backend hits %d", r.StatusCode, e.hits.Load())
+				}
+				if d := time.Since(start); d > 250*time.Millisecond {
+					t.Fatalf("503 took %s, must answer at the timeout", d)
+				}
+				if r.Header.Get("Retry-After") == "" || r.Header.Get("X-Schild-Incident") == "" {
+					t.Fatal("503 without Retry-After/incident")
+				}
+				time.Sleep(400 * time.Millisecond) // the abandoned evaluation finishes and closes its transaction
+				synctest.Wait()
+			})
 		})
 	}
 }
