@@ -37,23 +37,27 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	if app.GroupConfigVersion([]byte(h1), "rules") != v {
 		t.Error("a node with listen.health and one without have different config versions")
 	}
-	// agent_api.listen and integration_api.listen can also be bound to each
-	// server's private address, while other settings in those sections still
-	// contribute to the checksum.
-	a1 := "mode: autoblock\nagent_api: {enabled: true, listen: \"10.0.0.1:8788\"}\nintegration_api: {enabled: true, listen: \"10.0.0.1:8791\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	a2 := "mode: autoblock\nagent_api: {enabled: true, listen: \"10.0.0.2:8788\"}\nintegration_api: {enabled: true, listen: \"10.0.0.2:8791\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	if app.GroupConfigVersion([]byte(a1), "rules") != app.GroupConfigVersion([]byte(a2), "rules") {
-		t.Error("two nodes that differ in agent_api.listen and integration_api.listen only have different config versions")
-	}
-	aOnlyListen := "mode: autoblock\nagent_api: {listen: \"10.0.0.1:8788\"}\nintegration_api: {listen: \"10.0.0.1:8791\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	if app.GroupConfigVersion([]byte(aOnlyListen), "rules") != v {
-		t.Error("a node with only agent_api.listen/integration_api.listen and one without have different config versions")
+	// Management, API, host_check and host-specific storage/monitoring/cluster
+	// settings may legitimately differ between nodes (for example, dashboard or
+	// APIs enabled on one node only, or different mount/interface lists).
+	for name, same := range map[string]string{
+		"dashboard enabled on one node": "mode: autoblock\ndashboard: {enabled: true, allowed_hosts: [\"admin.example\"], session_ttl_minutes: 60}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"dashboard disabled on one node": "mode: autoblock\ndashboard: {enabled: false}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"agent_api and integration_api enabled on one node": "mode: autoblock\nagent_api: {enabled: true, listen: \"10.0.0.1:8788\"}\nintegration_api: {enabled: true, listen: \"10.0.0.1:8791\", allowed_hosts: [\"api.example\"]}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"host_check on one node": "mode: autoblock\nhost_check: {report_dir: \"/var/lib/schild/host-check\", agents: {enabled: true, listen: \"10.0.0.1:8792\"}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"cluster name_from_host and allow_public_listen": "mode: autoblock\ncluster:\n  enabled: true\n  name_from_host: true\n  allow_public_listen: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"storage.path and monitoring mounts/interfaces": "mode: autoblock\nstorage: {path: \"/srv/schild\"}\nmonitoring: {mounts: [\"/\", \"/srv\"], interfaces: [\"eth0\"]}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+	} {
+		if app.GroupConfigVersion([]byte(same), "rules") != v {
+			t.Errorf("%s: different config version", name)
+		}
 	}
 	for name, other := range map[string]string{
-		"another mode":           "node_name: web-1\nmode: observe\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"another peers":          "node_name: web-1\nmode: autoblock\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\"]\n",
-		"another proxy listener": "node_name: web-1\nmode: autoblock\nlisten: {proxy: \":8081\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"integration_api enabled differs": "mode: autoblock\nintegration_api: {enabled: true, listen: \"10.0.0.1:8791\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"another mode":            "node_name: web-1\nmode: observe\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"another peers":           "node_name: web-1\nmode: autoblock\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\"]\n",
+		"another proxy listener":  "node_name: web-1\nmode: autoblock\nlisten: {proxy: \":8081\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"another monitoring keep": "node_name: web-1\nmode: autoblock\nmonitoring: {mounts: [\"/\"], keep: {ten_seconds_hours: 12}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"another rule state":      "node_name: web-1\nmode: autoblock\nrules: {crs: {state: detect}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 	} {
 		if app.GroupConfigVersion([]byte(other), "rules") == v {
 			t.Errorf("%s: same config version", name)

@@ -92,41 +92,45 @@ type groupVersions struct {
 }
 
 // groupConfigVersion is the config version a node tells its group: SHA-256
-// over schild.yaml as loaded, without the keys that differ from node to
-// node by design (node_name, listen.dashboard, listen.metrics,
-// listen.health, agent_api.listen, integration_api.listen, cluster.name,
-// cluster.listen, cluster.advertise) and with cluster.peers
-// in order, and over rules.d. A file that does not parse hashes as its
-// bytes. listen.health, agent_api.listen and integration_api.listen are
-// bound to the private address of each server, so leaving them out avoids
-// false cluster_config_drift notices (found for listen.health by MVP-39).
+// over schild.yaml as loaded, without the keys and node-local sections that
+// differ from node to node by design (node_name, dashboard, agent_api,
+// integration_api, host_check, listen.dashboard, listen.metrics,
+// listen.health, cluster.name, cluster.name_from_host, cluster.listen,
+// cluster.advertise, cluster.allow_public_listen, storage.path,
+// monitoring.mounts, monitoring.interfaces) and with cluster.peers in order,
+// and over rules.d. A file that does not parse hashes as its bytes. Leaving
+// out node-local management, API, listener and host keys avoids false
+// cluster_config_drift notices when e.g. the dashboard or an API is enabled
+// on one node only.
 func groupConfigVersion(raw []byte, localRules string) string {
 	h := sha256.New()
 	var doc map[string]any
 	if j, err := config.YAMLToJSON(raw); err == nil && json.Unmarshal(j, &doc) == nil {
-		delete(doc, "node_name")
-		if l, ok := doc["listen"].(map[string]any); ok {
-			delete(l, "dashboard")
-			delete(l, "metrics")
-			delete(l, "health")
-			if len(l) == 0 {
-				delete(doc, "listen")
-			}
+		for _, key := range []string{"node_name", "dashboard", "agent_api", "integration_api", "host_check"} {
+			delete(doc, key)
 		}
-		for _, section := range []string{"agent_api", "integration_api"} {
+		deleteKeys := func(section string, keys ...string) {
 			if m, ok := doc[section].(map[string]any); ok {
-				delete(m, "listen")
+				for _, k := range keys {
+					delete(m, k)
+				}
 				if len(m) == 0 {
 					delete(doc, section)
 				}
 			}
 		}
+		deleteKeys("listen", "dashboard", "metrics", "health")
+		deleteKeys("storage", "path")
+		deleteKeys("monitoring", "mounts", "interfaces")
 		if c, ok := doc["cluster"].(map[string]any); ok {
-			delete(c, "name")
-			delete(c, "listen")
-			delete(c, "advertise")
+			for _, k := range []string{"name", "name_from_host", "listen", "advertise", "allow_public_listen"} {
+				delete(c, k)
+			}
 			if ps, ok := c["peers"].([]any); ok {
 				slices.SortFunc(ps, func(x, y any) int { return strings.Compare(fmt.Sprint(x), fmt.Sprint(y)) })
+			}
+			if len(c) == 0 {
+				delete(doc, "cluster")
 			}
 		}
 		// encoding/json writes the keys of a map in order.
