@@ -4,6 +4,39 @@ Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](co
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## 0.1.0-alpha.14
+
+### Integration API and agent API
+
+- Fixed: a release of a block through the integration API (`blocks:release`) writes the lift and its audit entry in one transaction, before the block ends. Before, the block ended first and an error of the audit entry was dropped (#124).
+- Fixed: in a cluster, the gateway that releases a block notes the lift for the group. Before, the other gateways did not learn of the release. No test runs this path in a cluster yet.
+- Fixed: the guard "automatic blocks only" of the release never matched, because it compared the reason text of the incident with the source names. It now reads the decision sources of the incident and of the running block. The guard is a second line: a block set through the dashboard or the agent API has an event without a website, so the release answered `404` before the guard, in earlier versions too.
+- Changed: a release no longer writes its reason into the allowlist reference of the incident. The reason is in the audit entry, and the entry names the incident.
+- Fixed: the agent API writes a change of a portal key (website rights, reset of the rights, `data_from`) and its audit entry in one transaction. Before, an error of the audit entry was dropped, so a change could stand without an entry. When the entry cannot be written, the call answers `500` and the change is not made.
+- Known limit: two releases of one incident at the same time can both write a `block.lift` entry.
+
+### Cluster of gateways
+
+- Fixed: `cluster_config_drift` showed when the dashboard (`dashboard.enabled`), `agent_api`, `integration_api` or `host_check` was on at one gateway of a cluster only (#121). The config checksum the gateways compare now leaves out what differs per gateway by design: `node_name`, `dashboard`, `agent_api`, `integration_api`, `host_check`, `listen.{dashboard,metrics,health}`, `cluster.{name,name_from_host,listen,advertise,allow_public_listen}`, `storage.path` and `monitoring.{mounts,interfaces}`. Everything that decides about protection and traffic is compared as before.
+
+### Dependencies
+
+- OWASP CRS `4.31.0` and `modernc.org/sqlite` `1.63.0` (#117). CRS `4.31.0` reads `tx.allowed_methods` as tokens between pipes. The gateway sets the list in that form, with the same methods as before.
+
+### Tests and internals
+
+- The rules of cluster blocks are a package of their own, `gateway/internal/blockrules`, without database and network (#123, part of #57). No change of behaviour.
+- The timer tests of `gateway/internal/jobs`, `gate` and `hub` run on virtual time with `testing/synctest` (#122, part of #57).
+- Tests pin the post-quantum hybrid key exchange `X25519MLKEM768` on the dashboard listener, the integration API and the cluster mesh (#120). Go negotiates it by default, and the tests fail when a change drops it.
+
+### Website
+
+- The website names the current release again. An earlier change had put it back to `0.1.0-alpha.11` and removed the entries of `0.1.0-alpha.12` and `0.1.0-alpha.13` from its changelog.
+
+### Upgrade
+
+- From `0.1.0-alpha.13`: change the image tag, run `sudo apt update && sudo apt install schild` and `sudo systemctl restart schild`, or replace the binary and restart. `schild.yaml` needs no change. In a cluster, update every gateway: while the versions are mixed, the gateways compute different config checksums and can show `cluster_config_drift`.
+
 ## 0.1.0-alpha.13
 
 ### Dashboard TLS

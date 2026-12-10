@@ -2,7 +2,7 @@
 
 A reverse proxy with a web application firewall in front of your website: one static binary with an embedded **Caddy v2**, **Coraza**, the **OWASP CRS**, the public CrowdSec Hub rules, and a local dashboard. Everything it records stays on your server.
 
-Status: **alpha** (`0.1.0-alpha.13`). There is no protection mode (D89): each rule repository, scenario and limit has its own switch; by default the OWASP CRS and your own rules block from the start, four of the five behaviour scenarios block after the 14-day learning period (D92), `aggressive_crawl` and rate limits start in observe mode, and CrowdSec Hub rules start in detect mode. For a careful start set `rules.crs.state: detect`, and know the [one-minute way out](#one-minute-way-out). Commands, flags, config defaults and the dashboard may still change; the contracts in [`../contracts`](../contracts/) change only with a new version. Report vulnerabilities as described in [SECURITY.md](../SECURITY.md), never in a public issue.
+Status: **alpha** (`0.1.0-alpha.14`). There is no protection mode (D89): each rule repository, scenario and limit has its own switch; by default the OWASP CRS and your own rules block from the start, four of the five behaviour scenarios block after the 14-day learning period (D92), `aggressive_crawl` and rate limits start in observe mode, and CrowdSec Hub rules start in detect mode. For a careful start set `rules.crs.state: detect`, and know the [one-minute way out](#one-minute-way-out). Commands, flags, config defaults and the dashboard may still change; the contracts in [`../contracts`](../contracts/) change only with a new version. Report vulnerabilities as described in [SECURITY.md](../SECURITY.md), never in a public issue.
 
 Two setups:
 
@@ -44,14 +44,14 @@ The lines in the Caddyfile: once the snippet `(schild) { schild }` (on three lin
 **Docker** (official `caddy` image; the container name `caddy` and the volume `caddy_data` for its `/data` are examples, `docker ps` and `docker volume ls` show yours), in the folder of your Caddyfile:
 
 ```sh
-curl -fsSLo schild.yaml https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.13/gateway/deploy/quickstart/caddy/schild.yaml
+curl -fsSLo schild.yaml https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.14/gateway/deploy/quickstart/caddy/schild.yaml
 docker run --rm -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
-  ghcr.io/deutschland-schild/schild:0.1.0-alpha.13 ingress validate -adapt-only    # lists the lines to add
+  ghcr.io/deutschland-schild/schild:0.1.0-alpha.14 ingress validate -adapt-only    # lists the lines to add
 docker run --rm -v caddy_data:/from:ro -v schild-data:/to caddy:2 sh -c \
   'mkdir -p /to/caddy && cp -a /from/caddy/. /to/caddy/ && chmod 700 /to/caddy && chown -R 65532:65532 /to'
 docker run --rm --read-only --cap-drop ALL -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
-  ghcr.io/deutschland-schild/schild:0.1.0-alpha.13 ingress validate                # full check in the container schild will run in
+  ghcr.io/deutschland-schild/schild:0.1.0-alpha.14 ingress validate                # full check in the container schild will run in
 docker stop caddy
 docker run -d --name schild --restart unless-stopped \
   --read-only --cap-drop ALL --security-opt no-new-privileges:true \
@@ -60,7 +60,7 @@ docker run -d --name schild --restart unless-stopped \
   -e SCHILD_DASHBOARD_ANY_INTERFACE=1 \
   -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
-  ghcr.io/deutschland-schild/schild:0.1.0-alpha.13
+  ghcr.io/deutschland-schild/schild:0.1.0-alpha.14
 docker exec schild schild dashboard setup-code
 ```
 
@@ -84,7 +84,7 @@ schild listens on port 8080 and passes requests on to your application. Nothing 
 **Docker.** Copy [deploy/quickstart/compose.yaml](deploy/quickstart/compose.yaml) and [deploy/quickstart/schild.yaml](deploy/quickstart/schild.yaml) into one folder, set `upstream.url` in `schild.yaml` to your application, then:
 
 ```sh
-docker compose up -d                                   # image ghcr.io/deutschland-schild/schild:0.1.0-alpha.13
+docker compose up -d                                   # image ghcr.io/deutschland-schild/schild:0.1.0-alpha.14
 docker compose exec schild schild dashboard setup-code # one-time code for the first login
 ```
 
