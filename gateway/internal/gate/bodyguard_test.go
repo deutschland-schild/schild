@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	dto "github.com/prometheus/client_model/go"
@@ -279,23 +280,29 @@ func TestBodyGatewayFull(t *testing.T) {
 // The limits hold for no_block, as every hard limit; a bypass_waf body is
 // never read by the gate and takes no place.
 func TestBodyLimitsAndAllowlist(t *testing.T) {
-	e, h := bodyEnv(t, decide.ModeObserve)
-	s := e.g.Settings()
-	s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1, 1
-	e.g.SetSettings(s)
-	e.g.Allow.Set([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: allowlist.NoBlock, Expires: "never"}, {ID: "b", IP: "192.0.2.7", Label: "me", Level: allowlist.BypassWAF, Expires: "never"}})
-	o := startBody(h, "198.51.100.7", "text/plain")
-	e.waitBodies(t, 1)
-	if w := sendBody(h, "198.51.100.7", ""); w.Code != http.StatusTooManyRequests {
-		t.Fatalf("no_block: %d", w.Code)
-	}
-	o.close()
-	by := startBody(h, "192.0.2.7", "text/plain")
-	time.Sleep(20 * time.Millisecond)
-	if e.inFlight() != 0 {
-		t.Fatal("a bypass_waf body took a place")
-	}
-	by.close()
+	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
+		e.g.Metrics = metrics.New()
+		h := e.g.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { e.hits.Add(1); _, _ = io.Copy(io.Discard, r.Body) }))
+		s := e.g.Settings()
+		s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1, 1
+		e.g.SetSettings(s)
+		e.g.Allow.Set([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: allowlist.NoBlock, Expires: "never"}, {ID: "b", IP: "192.0.2.7", Label: "me", Level: allowlist.BypassWAF, Expires: "never"}})
+		o := startBody(h, "198.51.100.7", "text/plain")
+		synctest.Wait()
+		if e.inFlight() != 1 {
+			t.Fatalf("inFlight %d, want 1", e.inFlight())
+		}
+		if w := sendBody(h, "198.51.100.7", ""); w.Code != http.StatusTooManyRequests {
+			t.Fatalf("no_block: %d", w.Code)
+		}
+		o.close()
+		by := startBody(h, "192.0.2.7", "text/plain")
+		synctest.Wait()
+		if e.inFlight() != 0 {
+			t.Fatal("a bypass_waf body took a place")
+		}
+		by.close()
+	})
 }
 
 // Held bytes stay until the request ended, after the read ended. A multipart
