@@ -14,6 +14,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/blockrules"
 )
 
 // A fingerprint of the state (initiator, 2026-11-22). The records of a
@@ -236,17 +237,7 @@ func (a *App) hashedBlocks(now time.Time) (incidents []string, ends time.Time) {
 	if err != nil {
 		return nil, ends
 	}
-	for _, rec := range recs {
-		b, ok := a.groupBlockOf(rec)
-		if !ok || !b.info.Until.After(now) {
-			continue
-		}
-		if ends.IsZero() || b.info.Until.Before(ends) {
-			ends = b.info.Until
-		}
-		incidents = append(incidents, b.info.Incident)
-	}
-	return incidents, ends
+	return blockrules.HashedBlocks(recs, a.Cluster.ID(), now)
 }
 
 // statePoints reads the point of the vector and of every class.
