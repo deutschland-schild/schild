@@ -174,6 +174,7 @@ func TestWaitingPageVectorsThroughGate(t *testing.T) {
 			runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
 				o := newOverloadedWithEnv(t, e, reason, true)
 				for _, vc := range byReason[reason] {
+					t.Logf("vector %s", vc.name) // the last one logged is the one that failed
 					w := o.do(vc.in)
 					checkAnswer(t, vc.in, vc.want, w)
 					if o.hits.Load() != 0 {

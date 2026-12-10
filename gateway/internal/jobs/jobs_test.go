@@ -124,13 +124,16 @@ type runner struct {
 	done   chan struct{}
 }
 
-func start(st Store, lead Lead, c *clock, name string, sched func() Schedule, run func(context.Context, *Run) error) *runner {
+// start runs the loop of a task and stops it when the test ends. A test that
+// fails before its own stop then leaves no goroutine in the synctest bubble.
+func start(t *testing.T, st Store, lead Lead, c *clock, name string, sched func() Schedule, run func(context.Context, *Run) error) *runner {
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &runner{cancel: cancel, done: make(chan struct{})}
 	go func() {
 		defer close(r.done)
 		Loop(ctx, st, lead, Task{Name: name, Schedule: sched, Run: run, Now: c.now, Look: 2 * time.Millisecond})
 	}()
+	t.Cleanup(r.stop)
 	return r
 }
 
@@ -170,7 +173,7 @@ func TestIntervalRunsOncePerPeriodAlsoAcrossARestartAndAClockPutBack(t *testing.
 	synctest.Test(t, func(t *testing.T) {
 		st, c, cnt := newMem(), &clock{t: utc("2026-11-22T10:00:00Z")}, &counter{}
 		sched := func() Schedule { return Schedule{Every: time.Hour} }
-		r := start(st, Alone{}, c, "task", sched, cnt.run)
+		r := start(t, st, Alone{}, c, "task", sched, cnt.run)
 		waitFor(t, "the first run", func() bool { return cnt.n() == 1 })
 		settle()
 		if cnt.n() != 1 {
@@ -178,7 +181,7 @@ func TestIntervalRunsOncePerPeriodAlsoAcrossARestartAndAClockPutBack(t *testing.
 		}
 		// The process ends and starts again: the notes say the period ran.
 		r.stop()
-		r = start(st, Alone{}, c, "task", sched, cnt.run)
+		r = start(t, st, Alone{}, c, "task", sched, cnt.run)
 		settle()
 		c.add(59 * time.Minute)
 		settle()
@@ -207,7 +210,7 @@ func TestTimeOfDayStartsWithItsNextOccurrenceAndASwitchedOffTaskNeverRuns(t *tes
 		s := Schedule{}
 		sched := func() Schedule { mu.Lock(); defer mu.Unlock(); return s }
 		set := func(n Schedule) { mu.Lock(); s = n; mu.Unlock() }
-		r := start(st, Alone{}, c, "summary", sched, cnt.run)
+		r := start(t, st, Alone{}, c, "summary", sched, cnt.run)
 		defer r.stop()
 		settle()
 		if cnt.n() != 0 {
@@ -240,7 +243,7 @@ func TestAChangedTimeOfDayBringsNoSecondRunOfAPeriodThatRan(t *testing.T) {
 		s := Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin"}
 		sched := func() Schedule { mu.Lock(); defer mu.Unlock(); return s }
 		set := func(n Schedule) { mu.Lock(); s = n; mu.Unlock() }
-		r := start(st, Alone{}, c, "summary", sched, cnt.run)
+		r := start(t, st, Alone{}, c, "summary", sched, cnt.run)
 		defer r.stop()
 		settle()
 		c.set(utc("2026-11-23T06:00:00Z")) // 07:00: runs
@@ -274,13 +277,13 @@ func TestAPeriodNobodyWasUpForRunsOnceWhenStillCurrentAndIsNeverMadeUpInARow(t *
 	synctest.Test(t, func(t *testing.T) {
 		st, c, cnt := newMem(), &clock{t: utc("2026-11-22T14:00:00Z")}, &counter{}
 		sched := func() Schedule { return Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin"} }
-		r := start(st, Alone{}, c, "summary", sched, cnt.run)
+		r := start(t, st, Alone{}, c, "summary", sched, cnt.run)
 		settle() // first seen: starts with the next occurrence
 		r.stop()
 		// Nobody is up for three mornings. At the next start, in the afternoon
 		// of the third day, the summary of that day runs, once.
 		c.set(utc("2026-11-25T13:00:00Z"))
-		r = start(st, Alone{}, c, "summary", sched, cnt.run)
+		r = start(t, st, Alone{}, c, "summary", sched, cnt.run)
 		waitFor(t, "the late run", func() bool { return cnt.n() == 1 })
 		settle()
 		if cnt.n() != 1 || !cnt.periods[0].Equal(utc("2026-11-25T06:00:00Z")) {
@@ -292,11 +295,11 @@ func TestAPeriodNobodyWasUpForRunsOnceWhenStillCurrentAndIsNeverMadeUpInARow(t *
 		st, cnt = newMem(), &counter{}
 		c.set(utc("2026-11-22T14:00:00Z"))
 		late := func() Schedule { return Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin", MaxLate: 2 * time.Hour} }
-		r = start(st, Alone{}, c, "summary", late, cnt.run)
+		r = start(t, st, Alone{}, c, "summary", late, cnt.run)
 		settle()
 		r.stop()
 		c.set(utc("2026-11-25T13:00:00Z")) // 7 hours after 07:00
-		r = start(st, Alone{}, c, "summary", late, cnt.run)
+		r = start(t, st, Alone{}, c, "summary", late, cnt.run)
 		settle()
 		if cnt.n() != 0 {
 			t.Fatal("a period older than MaxLate ran")
@@ -340,7 +343,7 @@ func TestABrokenRunIsTakenUpAgainAndDoesOnlyWhatIsMissing(t *testing.T) {
 			}
 			return nil
 		}
-		r := start(st, Alone{}, c, "summary", sched, run)
+		r := start(t, st, Alone{}, c, "summary", sched, run)
 		defer r.stop()
 		waitFor(t, "the first run", func() bool { mu.Lock(); defer mu.Unlock(); return len(periods) == 1 })
 		settle()
@@ -421,8 +424,8 @@ func TestATakeOverFinishesTheRunOfTheProcessThatDied(t *testing.T) {
 				return nil
 			}
 		}
-		r1 := start(st, first, c, "summary", sched, run("first", true))
-		r2 := start(st, second, c, "summary", sched, run("second", false))
+		r1 := start(t, st, first, c, "summary", sched, run("first", true))
+		r2 := start(t, st, second, c, "summary", sched, run("second", false))
 		defer r2.stop()
 		<-hang
 		// The first one dies; the second one leads from now on.
@@ -459,7 +462,7 @@ func TestTwoProcessesRunAPeriodOnce(t *testing.T) {
 		lk := &sync.Mutex{}
 		var rs []*runner
 		for i := 0; i < 4; i++ {
-			rs = append(rs, start(st, &lead{leads: true, lock: lk}, c, "task", sched, cnt.run))
+			rs = append(rs, start(t, st, &lead{leads: true, lock: lk}, c, "task", sched, cnt.run))
 		}
 		for round := 1; round <= 5; round++ {
 			waitFor(t, "a run", func() bool { return cnt.n() == round })
@@ -506,7 +509,7 @@ func TestNotesOfTheBuildBeforeCountAsAFinishedPeriod(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st, c, cnt := newMem(), &clock{t: utc("2026-11-22T10:00:00Z")}, &counter{}
 		_ = st.Put("task", utc("2026-11-22T09:30:00Z"), time.Time{})
-		r := start(st, Alone{}, c, "task", func() Schedule { return Schedule{Every: time.Hour} }, cnt.run)
+		r := start(t, st, Alone{}, c, "task", func() Schedule { return Schedule{Every: time.Hour} }, cnt.run)
 		defer r.stop()
 		settle()
 		if cnt.n() != 0 {
