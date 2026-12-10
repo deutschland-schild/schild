@@ -17,7 +17,7 @@ func TestErasureAnswersTheSameForTheNodeThatDecidedAndTheOthers(t *testing.T) {
 	key, _ := behaviour.KeyOf(netip.MustParseAddr("203.0.113.77"))
 	at := time.Date(2026, 11, 27, 10, 0, 0, 500e6, time.UTC)
 	a := &App{}
-	a.groupBlocks.erased = map[behaviour.Key]erasure{key: {at: at, until: at.Add(time.Hour)}}
+	a.groupBlocks.state.NoteErased(key, at, at.Add(time.Hour))
 	since := at.Add(60*time.Second + 300*time.Millisecond) // 10:01:00.800, in the record 10:01:00
 	if own, others := a.erasedBefore(key, since), a.erasedBefore(key, since.Truncate(time.Second)); own != others || !own {
 		t.Errorf("the deciding node says %v, a node with the record says %v; both must say that the erasure ended the block", own, others)

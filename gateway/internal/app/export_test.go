@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/blockrules"
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )
@@ -212,7 +213,7 @@ func SetTestLiftWrite(f func(a *App, incident string) error) (undo func()) {
 
 // SetGroupBlocksMax sets how many running blocks this node holds before it
 // hands no further block to its group.
-func (a *App) SetGroupBlocksMax(n int64) { a.groupBlocks.max.Store(n) }
+func (a *App) SetGroupBlocksMax(n int64) { a.groupBlocks.state.SetMaxBlocks(n) }
 
 // SetTestClientBlocks makes f run while a node releases or erases an
 // address, after it read the blocks of the client and before it acts.
@@ -283,9 +284,9 @@ func RemoveStaged(dataDir string) { removeStaged(dataDir) }
 // ReleaseMemory is the memory of releases of a node (noteReleased,
 // releasedBefore), on its own.
 func ReleaseMemory() (note func(ip string, at time.Time), before func(ip string, since, now time.Time) bool, size func() int) {
-	g := &groupBlocks{released: map[behaviour.Key]time.Time{}}
+	s := blockrules.New(nil)
 	key := func(ip string) behaviour.Key { k, _ := behaviour.KeyOf(netip.MustParseAddr(ip)); return k }
-	return func(ip string, at time.Time) { g.noteReleased(key(ip), at) },
-		func(ip string, since, now time.Time) bool { return g.releasedBefore(key(ip), since, now) },
-		func() int { return len(g.released) }
+	return func(ip string, at time.Time) { s.NoteReleasedAt(key(ip), at) },
+		func(ip string, since, now time.Time) bool { return s.ReleasedBeforeAt(key(ip), since, now) },
+		func() int { return s.ReleasedCount() }
 }
