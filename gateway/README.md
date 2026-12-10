@@ -428,7 +428,7 @@ These are builder numbers. B01/B02/B07/K3/T19 are measured by the test lab (MVP-
 | github.com/caddyserver/caddy/v2 | v2.11.9 | Apache-2.0 |
 | github.com/corazawaf/coraza/v3 | v3.8.1 | Apache-2.0 |
 | github.com/corazawaf/coraza-caddy/v2 | v2.6.2 (stock `http.handlers.waf` compiled in for custom routes) | Apache-2.0 |
-| github.com/corazawaf/coraza-coreruleset/crs/v4 | v4.30.0 (OWASP CRS 4.30) | Apache-2.0 (CRS itself Apache-2.0) |
+| github.com/corazawaf/coraza-coreruleset/crs/v4 | v4.31.0 (OWASP CRS 4.31) | Apache-2.0 (CRS itself Apache-2.0) |
 | modernc.org/sqlite | v1.62.0 | BSD-3-Clause |
 | github.com/oschwald/maxminddb-golang/v2 | v2.9.1 | ISC |
 | github.com/maxmind/mmdbwriter | v1.2.0 (test fixture writer) | Apache-2.0 / MIT |
@@ -437,7 +437,7 @@ These are builder numbers. B01/B02/B07/K3/T19 are measured by the test lab (MVP-
 | github.com/santhosh-tekuri/jsonschema/v6 | v6.0.3 (API contract tests) | Apache-2.0 |
 | DB-IP Lite data | monthly | CC BY 4.0 (attribution in the image) |
 
-Toolchain (DECISIONS D24, closes D21's toolchain point and open point 7; the versions moved on since): Go 1.27 with **Coraza v3.8.1, coraza-caddy v2.6.2, Caddy v2.11.9** and CRS 4.30 (`coraza-coreruleset/crs/v4` v4.30.0). The module `coraza-coreruleset/v4` is frozen at CRS 4.25.0 and replaced by `crs/v4` and `lts/v4`. coraza-caddy still requires the frozen module, so `load_owasp_crs` on the stock `http.handlers.waf` of a custom route gets CRS 4.25.0, not the CRS of the gate.
+Toolchain (DECISIONS D24, closes D21's toolchain point and open point 7; the versions moved on since): Go 1.27 with **Coraza v3.8.1, coraza-caddy v2.6.2, Caddy v2.11.9** and CRS 4.31 (`coraza-coreruleset/crs/v4` v4.31.0). The module `coraza-coreruleset/v4` is frozen at CRS 4.25.0 and replaced by `crs/v4` and `lts/v4`. coraza-caddy still requires the frozen module, so `load_owasp_crs` on the stock `http.handlers.waf` of a custom route gets CRS 4.25.0, not the CRS of the gate.
 
 Behaviour changes that matter for the gateway (checked when upgrading from Coraza 3.3.3, coraza-caddy 2.1.0, Caddy 2.10.0):
 

@@ -11,7 +11,7 @@ import (
 var Version = "0.1.0-alpha"
 
 // CRSVersion is the OWASP CRS release embedded via coraza-coreruleset.
-const CRSVersion = "4.30.0"
+const CRSVersion = "4.31.0"
 
 // String renders the version line shown by `schild version` and the dashboard.
 func String() string {
