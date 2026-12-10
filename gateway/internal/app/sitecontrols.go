@@ -389,8 +389,14 @@ func (a *App) portalBlockRemove(ctx context.Context, website, id string) (found,
 
 // portalBlockRelease releases an active automatic block whose incident belongs
 // to website. Returns found=false if the incident does not exist or belongs to
-// another website (isolation).
-func (a *App) portalBlockRelease(ctx context.Context, website, incident, reason string) (found, released bool, err error) {
+// another website (isolation). A block a person or an agent set is not
+// released here: released=false, and the block stands.
+//
+// The lift and its audit entry are one change, written before the block
+// ends: a node of a group notes the lift for the group in the same
+// transaction (store/outbox.go), and when the entry cannot be written the
+// block keeps running. The reason travels in the origin of ctx.
+func (a *App) portalBlockRelease(ctx context.Context, website, incident, _ string) (found, released bool, err error) {
 	inc, err := a.Store.GetIncident(ctx, incident)
 	if errors.Is(err, store.ErrNotFound) {
 		return false, false, nil
@@ -403,23 +409,50 @@ func (a *App) portalBlockRelease(ctx context.Context, website, incident, reason 
 	if err != nil || ev.Site != website {
 		return false, false, nil
 	}
-	// Check if the block is running.
-	if a.Behaviour == nil || !a.Behaviour.IncidentRunning(incident) {
+	// Check if the block runs, on this node or in the group.
+	if a.Behaviour == nil {
+		return true, false, nil
+	}
+	held := a.groupHolds(incident)
+	if !held && !a.Behaviour.IncidentRunning(incident) {
 		return true, false, nil
 	}
 	// Only automatic blocks can be released via blocks:release.
-	if strings.HasPrefix(inc.Reason, "agent:") || inc.Reason == behaviour.DashboardSource {
+	sources := inc.Sources
+	if key, ok := a.Behaviour.IncidentKey(incident); ok {
+		if run, ok := a.Behaviour.ActiveBlock(key.Addr()); ok && run.Incident == incident {
+			sources = append(slices.Clone(sources), behaviour.BlockSource(run.Scenario))
+		}
+	}
+	if !automaticBlock(sources) {
 		return true, false, nil
 	}
-	lifted := a.Behaviour.LiftIncident(incident)
-	if lifted {
-		client := inc.IP
-		if addr, err := netip.ParseAddr(client); err == nil {
-			client = addr.Unmap().String()
-		}
-		_ = a.writeAudited(ctx, one("block.lift", incident, website, map[string]any{"client": client}, nil), func(ctx context.Context) error {
-			return a.Store.MarkUnblocked(ctx, incident, time.Now().UTC(), reason)
-		})
+	client := inc.IP
+	if addr, err := netip.ParseAddr(client); err == nil {
+		client = addr.Unmap().String()
 	}
-	return true, lifted, nil
+	now := time.Now().UTC()
+	err = a.writeAudited(ctx, one("block.lift", incident, website, map[string]any{"client": client}, nil), func(ctx context.Context) error {
+		return a.Store.NoteLifts(ctx, now, incident)
+	})
+	if err != nil {
+		return true, false, err
+	}
+	// In a group the lift counts also when no block ended on this node: the
+	// group held the block, and the lift ends it where it runs.
+	return true, a.endIncident(incident) || held, nil
+}
+
+// automaticBlock reports whether the decision sources of an incident name a
+// block of a scenario and no block a person or an agent set. The sources
+// decide, not the reason: the reason is text for a reader.
+func automaticBlock(sources []string) bool {
+	automatic := false
+	for _, s := range sources {
+		if strings.HasPrefix(s, behaviour.AgentSource) || s == behaviour.DashboardSource {
+			return false
+		}
+		automatic = automatic || strings.HasPrefix(s, "behaviour:")
+	}
+	return automatic
 }
