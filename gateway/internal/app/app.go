@@ -132,6 +132,8 @@ type App struct {
 	droppedOverlay atomic.Bool
 	droppedLimits  atomic.Bool
 	mirror         *eventlog.NDJSONMirror
+	sumFlushMu     sync.Mutex
+	sumRetry       map[store.SummaryKey]int
 	sumMu          sync.Mutex
 	summaries      map[store.SummaryKey]int
 	allowVersion   atomic.Int64
@@ -223,6 +225,7 @@ type App struct {
 	storeWatch      *store.Watcher
 	sharedDue       atomic.Bool
 	sharedRan       time.Time
+	sharedRuleRetry time.Time // next attempt after failed activation, under sharedMu
 	sharedWasSynced bool
 	sharedRounds    atomic.Int64
 	stateGen        atomic.Uint64
@@ -683,12 +686,27 @@ func (a *App) addSummary(outcome, country string, t time.Time) {
 }
 
 func (a *App) flushSummaries(ctx context.Context) {
+	// The timer and shutdown may overlap. Only hold sumMu for the swap,
+	// never while waiting for SQLite on the request path.
+	a.sumFlushMu.Lock()
+	defer a.sumFlushMu.Unlock()
 	a.sumMu.Lock()
-	s := a.summaries
+	fresh := a.summaries
 	a.summaries = map[store.SummaryKey]int{}
 	a.sumMu.Unlock()
-	if err := a.Store.AddSummaries(ctx, s); err != nil {
-		a.log.Error("write summaries", "err", err)
+	// Keep at most one failed interval. Retry it separately so a persistent
+	// outage cannot accumulate an unbounded history or lose fresh counts.
+	if len(a.sumRetry) > 0 {
+		if _, err := a.Store.AddSummaries(ctx, a.sumRetry); err != nil {
+			a.log.Error("summary retry failed, dropping previous interval", "err", err)
+		}
+		a.sumRetry = nil
+	}
+	if retry, err := a.Store.AddSummaries(ctx, fresh); err != nil {
+		if retry {
+			a.sumRetry = fresh
+		}
+		a.log.Error("write summaries", "err", err, "retry_pending", retry)
 	}
 }
 
@@ -860,12 +878,7 @@ func (a *App) Run(ctx context.Context) error {
 		metricsMux := http.NewServeMux()
 		metricsMux.Handle("GET /metrics", a.Metrics.Handler())
 		metricsMux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok\n")) })
-		metricsMux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-			if !a.Gate.Ready() {
-				w.WriteHeader(503)
-			}
-			_, _ = w.Write([]byte("ok\n"))
-		})
+		metricsMux.HandleFunc("GET /readyz", a.readiness)
 		ms := &http.Server{Addr: cfg.Listen.Metrics, Handler: metricsMux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 		servers = append(servers, ms)
 		go func() { errc <- listen(ms, "metrics") }()
@@ -1299,16 +1312,17 @@ func (a *App) HealthHandler() http.Handler {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	readiness := func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		if !a.Gate.Ready() {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte("not ready\n"))
-			return
-		}
-		_, _ = w.Write([]byte("ok\n"))
-	}
-	mux.HandleFunc("GET /readyz", readiness)
-	mux.HandleFunc("GET /health", readiness)
+	mux.HandleFunc("GET /readyz", a.readiness)
+	mux.HandleFunc("GET /health", a.readiness)
 	return mux
+}
+
+func (a *App) readiness(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	if !a.Gate.Ready() {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte("not ready\n"))
+		return
+	}
+	_, _ = w.Write([]byte("ok\n"))
 }

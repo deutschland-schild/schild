@@ -4,6 +4,14 @@ Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](co
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## Unreleased
+
+- The dashboard resumes interrupted event streams beyond the first 1,000 events. Live events and history use the same filters. Repeated deliveries from a peer no longer announce duplicate events.
+- A gateway retries a failed rule reload after a cluster change. The baseline protection metric follows the running CRS.
+- The gateway retries a failed statistics write once if the transaction failed before commit. It preserves unreadable local job notes and logs the error.
+- The metrics listener now returns `not ready` with HTTP 503 on `/readyz` when the node is out of service.
+- Updated the build to Go 1.27.5, golang.org/x/net to v0.64.0 and golang.org/x/crypto to v0.60.0.
+
 ## 0.1.0-alpha.14
 
 ### Integration API and agent API

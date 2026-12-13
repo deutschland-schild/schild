@@ -36,3 +36,15 @@ func SetSharedSafety(d time.Duration) (undo func()) {
 func (a *App) StateHashes() map[string]string {
 	return a.stateHashes(context.Background(), time.Now())
 }
+
+// SharedRuleRetry reports whether the last activation failed and optionally
+// advances only this node's retry deadline.
+func (a *App) SharedRuleRetry(advance bool) bool {
+	a.sharedMu.Lock()
+	defer a.sharedMu.Unlock()
+	pending := !a.sharedRuleRetry.IsZero()
+	if pending && advance {
+		a.sharedRuleRetry = time.Now()
+	}
+	return pending
+}

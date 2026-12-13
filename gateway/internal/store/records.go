@@ -424,23 +424,24 @@ type SummaryKey struct {
 	Country string
 }
 
-// AddSummaries adds counts.
-func (s *Store) AddSummaries(ctx context.Context, counts map[SummaryKey]int) error {
+// AddSummaries reports whether the caller can safely retry a failed write.
+// Once Commit was attempted its outcome may be unknown.
+func (s *Store) AddSummaries(ctx context.Context, counts map[SummaryKey]int) (retry bool, err error) {
 	if len(counts) == 0 {
-		return nil
+		return false, nil
 	}
 	tx, err := s.begin(ctx)
 	if err != nil {
-		return err
+		return true, err
 	}
 	defer tx.Rollback()
 	for k, n := range counts {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO summaries(hour, outcome, country, count) VALUES(?,?,?,?)
 			ON CONFLICT(hour, outcome, country) DO UPDATE SET count = count + excluded.count`, k.Hour, k.Outcome, k.Country, n); err != nil {
-			return err
+			return true, err
 		}
 	}
-	return tx.Commit()
+	return false, tx.Commit()
 }
 
 // SummaryTotals sums counts per outcome since a time.

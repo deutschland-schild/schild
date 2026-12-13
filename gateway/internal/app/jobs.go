@@ -3,11 +3,15 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // oncePerPeriod runs a named task once per period: on a single gateway once
@@ -65,25 +69,43 @@ type localJobs struct{ a *App }
 // two tasks that write at once must not lose each other's note.
 var localJobsMu sync.Mutex
 
-func (l *localJobs) load() map[string]localNote {
-	m := map[string]localNote{}
-	if raw, err := l.a.Store.Get(context.Background(), localJobsKey); err == nil {
-		_ = json.Unmarshal(raw, &m)
+func (l *localJobs) load() (map[string]localNote, error) {
+	raw, err := l.a.Store.Get(context.Background(), localJobsKey)
+	if errors.Is(err, store.ErrNotFound) {
+		return map[string]localNote{}, nil
 	}
-	return m
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]localNote
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return nil, fmt.Errorf("decode job notes: %w", err)
+	}
+	if m == nil {
+		return nil, errors.New("expected an object for job notes")
+	}
+	return m, nil
 }
 
 func (l *localJobs) Get(id string) (time.Time, bool) {
 	localJobsMu.Lock()
 	defer localJobsMu.Unlock()
-	n, ok := l.load()[id]
+	m, err := l.load()
+	if err != nil {
+		ratelog.Error(l.a.log, "read local job notes", "err", err)
+		return time.Time{}, false
+	}
+	n, ok := m[id]
 	return n.At, ok
 }
 
 func (l *localJobs) Put(id string, at, expires time.Time) error {
 	localJobsMu.Lock()
 	defer localJobsMu.Unlock()
-	m := l.load()
+	m, err := l.load()
+	if err != nil {
+		return err
+	}
 	now := time.Now()
 	for k, n := range m {
 		if !n.Expires.IsZero() && n.Expires.Before(now) {
