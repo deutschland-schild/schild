@@ -4,15 +4,42 @@ Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](co
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
-## Unreleased
+## 0.1.0-alpha.15
 
-- The dashboard resumes interrupted event streams beyond the first 1,000 events. Live events and history use the same filters. Repeated deliveries from a peer no longer announce duplicate events.
-- A gateway retries a failed rule reload after a cluster change. The baseline protection metric follows the running CRS.
-- The gateway retries a failed statistics write once if the transaction failed before commit. `schild_summary_counts_dropped_total` counts the requests of an interval it gives up. A store that cannot be read no longer makes it write over the notes of its local tasks. Notes that cannot be decoded are kept as a copy (`jobs_local_v1_unreadable`) and start again, so the tasks run on.
-- The metrics listener now returns `not ready` with HTTP 503 on `/readyz` when the node is out of service.
-- Updated the build to Go 1.27.5, golang.org/x/net to v0.64.0 and golang.org/x/crypto to v0.60.0.
-- The filters `path` and `q` of the events match ASCII letters in either case, in the history and now in the live stream too. The contract says so.
-- The security workflow accepts a govulncheck finding only when `osv-scanner.toml` of the module lists it with a reason and an end date. The four findings in go-jose v3 are listed until 2027-02-20: the code is reached only by `acme_server`, which schild refuses.
+A maintenance release: security updates of Go, a fix for rules in a cluster and a live view that resumes from the store. No new function, no change of `schild.yaml`, no migration.
+
+### Security updates
+
+- Go `1.27.5`, `golang.org/x/net` `v0.64.0` and `golang.org/x/crypto` `v0.60.0` (#129). Go `1.27.5` fixes six vulnerabilities in `net/http`, HTTP/2, `mime/multipart` and `encoding/json` that `govulncheck` reported in code the gateway calls.
+- Known and accepted until 2027-02-20: four findings in go-jose v3, which comes in through the PKI modules of Caddy and has no fixed release. The flawed code is reached only by `acme_server`, and schild refuses `acme_server` in a Caddyfile.
+
+### Cluster of gateways
+
+- Fixed: a gateway that could not build its rules after a change on another gateway kept the old rules, while its settings and its dashboard showed the new state. A test with two gateways showed this for 60 seconds after the database worked again. The gateway now tries again in its sync loop until the running rules match the stored settings.
+- Fixed: `schild_baseline_protection_active` followed the settings. It now follows the CRS that runs.
+- Fixed: an event that a gateway received a second time from another gateway was announced to the live view again, with the sequence number of another event. Only events that were stored are announced now, and only after the commit.
+
+### Dashboard
+
+- Fixed: after an interruption the live view of the events loaded at most 1,000 missed events and lost the ones after them. It now reads every missed event from the store, in pages, and then goes on live. The live view reads from the store in general, so a slow browser no longer loses its connection when many events arrive.
+- Changed: the live view uses the filters of the history. `path` and `q` match ASCII letters in either case, as the history always did; before, the live view compared them exactly. The contract says so now.
+- Cost: an event sent to one open live view takes about 16 µs of CPU, against about 6 µs before. With a few open dashboards the difference does not show. Nothing limits the number of open live views.
+
+### Operation
+
+- Fixed: when the hourly statistics could not be written, the counts of that interval were lost. The gateway keeps one failed interval and writes it with the next one. `schild_summary_counts_dropped_total` counts the requests of an interval it gives up.
+- Fixed: `/readyz` on the metrics listener answered `ok` with status 503 while the gateway was out of service. It answers `not ready` now, as the other listeners do. The status code is the same as before.
+- Fixed: a store that could not be read made a single gateway write over the notes of its tasks (the rotation of the keys of the browser check). Notes that cannot be decoded are kept as a copy under `jobs_local_v1_unreadable` and start again.
+
+### Tests and internals
+
+- The security workflow accepts a `govulncheck` finding only when `osv-scanner.toml` of the module lists it with a reason and an end date (`scripts/govulncheck.py`). One list holds the accepted findings of both scanners.
+
+### Upgrade
+
+- From `0.1.0-alpha.14`: change the image tag, run `sudo apt update && sudo apt install schild` and `sudo systemctl restart schild`, or replace the binary and restart. `schild.yaml` needs no change, and the databases stay as they are.
+- A health check that compares the text of `/readyz` on the metrics listener (`listen.metrics`) with `ok` at status 503 has to expect `not ready`. A check that reads the status code needs no change.
+- A live filter on `path` or `q` now matches ASCII letters in either case, so it can show more events than before.
 
 ## 0.1.0-alpha.14
 

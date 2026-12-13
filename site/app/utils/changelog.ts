@@ -14,6 +14,7 @@ const release = (date: string, version: string, text: string): ChangelogEntry =>
 })
 
 export const CHANGELOG: ChangelogEntry[] = [
+  release('2026-12-13', '0.1.0-alpha.15', 'Ein Wartungsrelease: Go 1.27.5 schließt sechs Schwachstellen der Standardbibliothek, die im Anfragepfad liegen. Im Cluster holt ein Gateway einen fehlgeschlagenen Regelaufbau jetzt selbst nach, statt mit den alten Regeln weiterzulaufen. Die Live-Ansicht der Ereignisse lädt nach einer Unterbrechung alle verpassten Ereignisse nach und filtert wie die Historie.'),
   release('2026-12-10', '0.1.0-alpha.14', 'Eine Freigabe über die Integration-API schreibt die Freigabe und ihren Eintrag im Audit-Log jetzt zusammen und gilt im Cluster auf allen Gateways. Im Cluster löst es keine Abweichungs-Meldung mehr aus, wenn Dashboard, Agent-API, Integration-API oder Server-Check nur auf einem Gateway an sind. Das OWASP Core Rule Set ist auf 4.31.0 aktualisiert.'),
   release('2026-12-09', '0.1.0-alpha.13', 'Das Dashboard unterstützt jetzt TLS 1.3 direkt über dashboard.tls (cert_file und key_file). Auf Adressen außerhalb von Loopback (etwa einer VPN-Adresse) verlangt Schild TLS; Loopback für SSH-Tunnel und Container-Quickstarts auf 0.0.0.0 funktionieren weiter unverändert.'),
   release('2026-12-04', '0.1.0-alpha.12', 'Korrekturen aus den ersten Cluster-Messungen: listen.health nimmt PROXY-Protokoll-Header von Loadbalancern an und löst keine falsche Abweichungs-Meldung mehr aus, schild cluster status zählt laufende Sperren richtig und credential_stuffing zählt die ersten 32 Benutzernamen exakt.'),
