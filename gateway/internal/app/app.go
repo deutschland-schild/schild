@@ -137,6 +137,7 @@ type App struct {
 	sumMu          sync.Mutex
 	summaries      map[store.SummaryKey]int
 	allowVersion   atomic.Int64
+	allowReloadMu  sync.Mutex // one ReloadAllow at a time
 	started        time.Time
 	// dashLimits are the rate limits created in the dashboard (MVP-17); they
 	// are appended to behaviour.rate_limits and validated with the file.
@@ -657,8 +658,22 @@ func (a *App) ruleHits(now time.Time) (map[string]int64, int64) {
 	return a.Gate.Counters.Hits.Rules(now), a.Gate.Counters.Rolling.Sum(stats.Requests, 24*time.Hour, now)
 }
 
+// allowListed runs in ReloadAllow after the entries are read (a variable
+// for tests).
+var allowListed = func() {}
+
 // ReloadAllow loads config and stored allowlist entries into the matcher.
+//
+// The version is read before the entries. An entry that is stored while
+// the entries are read then has a version the matcher does not hold, and
+// the loop "allowlist-reload" loads again. Read after them, the version
+// covered an entry the matcher never got, and nothing loaded it until the
+// next change. One reload runs at a time, so an older list cannot be set
+// over a newer one.
 func (a *App) ReloadAllow(ctx context.Context) error {
+	a.allowReloadMu.Lock()
+	defer a.allowReloadMu.Unlock()
+	version := a.Store.AllowVersion(ctx)
 	var entries []store.AllowEntry
 	for i, e := range a.Config().Allowlist {
 		entries = append(entries, store.AllowEntry{ID: fmt.Sprintf("cfg-%d", i+1), IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
@@ -670,10 +685,11 @@ func (a *App) ReloadAllow(ctx context.Context) error {
 	}
 	entries = append(entries, stored...)
 	entries = append(entries, a.loadWebsiteAllow(ctx)...)
+	allowListed()
 	for _, e := range a.Allow.Set(entries) {
 		a.log.Warn("allowlist entry skipped", "err", e)
 	}
-	a.allowVersion.Store(a.Store.AllowVersion(ctx))
+	a.allowVersion.Store(version)
 	a.dropAllowlistedBlocks()
 	return nil
 }

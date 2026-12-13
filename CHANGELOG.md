@@ -6,6 +6,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ## Unreleased
 
+- Fixed: an allowlist entry that was stored while the gateway loaded its allowlist did not take effect until the next change of the allowlist or a restart. The gateway read the version of the allowlist after its entries, so it held the version of the new entry without the entry. It reads the version first now, and one load runs at a time.
 - The dashboard resumes interrupted event streams beyond the first 1,000 events. Live events and history use the same filters. Repeated deliveries from a peer no longer announce duplicate events.
 - A gateway retries a failed rule reload after a cluster change. The baseline protection metric follows the running CRS.
 - The gateway retries a failed statistics write once if the transaction failed before commit. `schild_summary_counts_dropped_total` counts the requests of an interval it gives up. A store that cannot be read no longer makes it write over the notes of its local tasks. Notes that cannot be decoded are kept as a copy (`jobs_local_v1_unreadable`) and start again, so the tasks run on.
