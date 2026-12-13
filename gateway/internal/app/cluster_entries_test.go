@@ -92,6 +92,57 @@ func TestEntryCodecs(t *testing.T) {
 	}
 }
 
+// The empty map of the website policies is one entry, `["entries"]`, and a
+// map with policies is one entry per website. A node that holds policies
+// keeps them when the entry of the empty map of another node arrives, and
+// when that entry is removed again: neither says anything about the
+// policies, which have records of their own.
+func TestEmptyObjectEntryKeepsTheEntriesInside(t *testing.T) {
+	Parallel(t)
+	sc := objectCodec{depth: 2}
+	held := []byte(`{"entries":{"shop":{"policy":{"x":1}}},"prefix":"abc"}`)
+	empty := map[string][]byte{`["entries"]`: []byte(`{}`)}
+
+	out, err := sc.join(held, empty, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameJSON(t, out, string(held))
+	out, _ = sc.join(held, nil, []string{`["entries"]`})
+	sameJSON(t, out, string(held))
+
+	// In one round with a policy, in whatever order the two are put in
+	// (a map is walked in no order: many times).
+	for i := 0; i < 50; i++ {
+		out, _ = sc.join([]byte(`{"entries":{},"prefix":"abc"}`), map[string][]byte{
+			`["entries"]`:        []byte(`{}`),
+			`["entries","shop"]`: []byte(`{"policy":{"x":1}}`),
+		}, nil)
+		sameJSON(t, out, string(held))
+	}
+	// The first policy of a group: it arrives, and the entry of the empty
+	// map is removed.
+	out, _ = sc.join([]byte(`{"entries":{},"prefix":"abc"}`), map[string][]byte{`["entries","shop"]`: []byte(`{"policy":{"x":1}}`)}, []string{`["entries"]`})
+	sameJSON(t, out, string(held))
+
+	// What stays as it was: the empty map on a node that holds none or an
+	// empty one, its removal there, and a website whose policy is an empty
+	// object (an entry at the depth of the cut is a value, replaced whole).
+	out, _ = sc.join([]byte(`{"prefix":"abc"}`), empty, nil)
+	sameJSON(t, out, `{"entries":{},"prefix":"abc"}`)
+	out, _ = sc.join([]byte(`{"entries":{},"prefix":"abc"}`), nil, []string{`["entries"]`})
+	sameJSON(t, out, `{"prefix":"abc"}`)
+	out, _ = sc.join(held, map[string][]byte{`["entries","shop"]`: []byte(`{}`)}, nil)
+	sameJSON(t, out, `{"entries":{"shop":{}},"prefix":"abc"}`)
+	out, _ = sc.join(held, nil, []string{`["entries","shop"]`})
+	sameJSON(t, out, `{"prefix":"abc"}`)
+
+	// The settings overlay is cut the same way, deeper.
+	oc := objectCodec{depth: 8}
+	out, _ = oc.join([]byte(`{"rules":{"crs":{"state":"detect"}}}`), map[string][]byte{`["rules"]`: []byte(`{}`), `["rules","crs"]`: []byte(`{}`)}, nil)
+	sameJSON(t, out, `{"rules":{"crs":{"state":"detect"}}}`)
+}
+
 // Split then join of nothing is the same set of entries, for every codec.
 func TestEntryCodecsRoundTrip(t *testing.T) {
 	Parallel(t)

@@ -7,6 +7,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 ## Unreleased
 
 - Cluster: in a new group one gateway writes all first entries of the browser check. A gateway that took the keys of the group before the empty list of website policies arrived published its own empty list. The values were equal, so no setting was lost, but the group held records of two writers.
+- Cluster: a gateway keeps its website policies of the browser check when an empty list of policies arrives from another gateway. Before, the empty list replaced them. A gateway that ran alone with policies and then formed a new group with a new gateway lost them when the new gateway handed over the first entries. No log line said so. The first policy set in a group did not reach the other gateways either. The removal of the empty list took the new policy with it there. The crawler rules and the access lock store their website policies with the same code, so the fix covers them too.
 
 ## 0.1.0-alpha.15
 
