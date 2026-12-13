@@ -1,6 +1,6 @@
 module github.com/deutschland-schild/schild/gateway
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/caddy-dns/hetzner/v2 v2.0.1
@@ -19,8 +19,8 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.63.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0
 	modernc.org/sqlite v1.63.0
