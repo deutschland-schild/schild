@@ -5,6 +5,7 @@ package app_test
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -106,6 +107,20 @@ func TestNodeNotInStepListensAndAnswers503(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("readiness of a node that never reached its group: %d, want 503", resp.StatusCode)
+	}
+	for path, want := range map[string]struct {
+		status int
+		body   string
+	}{"/readyz": {503, "not ready\n"}, "/healthz": {200, "ok\n"}} {
+		resp, err := http.Get("http://" + h.MetricsAddr + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != want.status || string(body) != want.body {
+			t.Fatalf("%s: %d %q %v", path, resp.StatusCode, body, err)
+		}
 	}
 }
 

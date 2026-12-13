@@ -4,6 +4,16 @@ Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](co
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## Unreleased
+
+- The dashboard resumes interrupted event streams beyond the first 1,000 events. Live events and history use the same filters. Repeated deliveries from a peer no longer announce duplicate events.
+- A gateway retries a failed rule reload after a cluster change. The baseline protection metric follows the running CRS.
+- The gateway retries a failed statistics write once if the transaction failed before commit. `schild_summary_counts_dropped_total` counts the requests of an interval it gives up. A store that cannot be read no longer makes it write over the notes of its local tasks. Notes that cannot be decoded are kept as a copy (`jobs_local_v1_unreadable`) and start again, so the tasks run on.
+- The metrics listener now returns `not ready` with HTTP 503 on `/readyz` when the node is out of service.
+- Updated the build to Go 1.27.5, golang.org/x/net to v0.64.0 and golang.org/x/crypto to v0.60.0.
+- The filters `path` and `q` of the events match ASCII letters in either case, in the history and now in the live stream too. The contract says so.
+- The security workflow accepts a govulncheck finding only when `osv-scanner.toml` of the module lists it with a reason and an end date. The four findings in go-jose v3 are listed until 2027-02-20: the code is reached only by `acme_server`, which schild refuses.
+
 ## 0.1.0-alpha.14
 
 ### Integration API and agent API

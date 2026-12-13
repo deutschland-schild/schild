@@ -1,6 +1,6 @@
 module github.com/deutschland-schild/schild/testlab
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/deutschland-schild/schild/contract v0.0.0-20261204180113-5df82e322f01
@@ -25,7 +25,7 @@ require (
 	github.com/prometheus/procfs v0.23.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect

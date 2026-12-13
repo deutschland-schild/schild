@@ -21,6 +21,9 @@ type Metrics struct {
 	HardLimits    *prometheus.CounterVec
 	EventsWritten prometheus.Counter
 	EventsDropped prometheus.Counter
+	// SummaryCountsDropped counts requests that left the hourly statistics
+	// because their interval could not be written (App.flushSummaries).
+	SummaryCountsDropped prometheus.Counter
 	// IncidentHitsDropped: hits of an aggregated incident lost under load.
 	IncidentHitsDropped prometheus.Counter
 	RuleSwaps           prometheus.Counter
@@ -60,6 +63,7 @@ func New() *Metrics {
 	m.EventsWritten = prometheus.NewCounter(prometheus.CounterOpts{Name: "schild_events_written_total", Help: "Local events written."})
 	m.IncidentHitsDropped = prometheus.NewCounter(prometheus.CounterOpts{Name: "schild_incident_hits_dropped_total", Help: "Hits of aggregated incidents dropped: the pending map was full or the row never appeared."})
 	m.EventsDropped = prometheus.NewCounter(prometheus.CounterOpts{Name: "schild_events_dropped_total", Help: "Local events dropped because the writer queue was full."})
+	m.SummaryCountsDropped = prometheus.NewCounter(prometheus.CounterOpts{Name: "schild_summary_counts_dropped_total", Help: "Requests dropped from the hourly statistics after a failed store write."})
 	m.RuleSwaps = prometheus.NewCounter(prometheus.CounterOpts{Name: "schild_rule_swaps_total", Help: "Atomic WAF rule swaps."})
 	m.RuleSwapSeconds = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "schild_rule_swap_build_seconds", Help: "Time to build a new WAF instance before the swap.",
 		Buckets: []float64{.01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10}})
@@ -97,7 +101,7 @@ func New() *Metrics {
 		m.ConnectionsOpen, m.ConnsRefused, m.ConnsEvicted, m.LocalRulesReloads, m.AccessLogins} {
 		f(c)
 	}
-	for _, c := range []prometheus.Collector{m.Requests, m.WAFSeconds, m.HardLimits, m.EventsWritten, m.EventsDropped, m.IncidentHitsDropped,
+	for _, c := range []prometheus.Collector{m.Requests, m.WAFSeconds, m.HardLimits, m.EventsWritten, m.EventsDropped, m.SummaryCountsDropped, m.IncidentHitsDropped,
 		m.RuleSwaps, m.RuleSwapSeconds, m.BaselineProtection} {
 		f(c)
 	}

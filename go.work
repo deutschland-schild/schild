@@ -1,6 +1,6 @@
-go 1.27.4
+go 1.27.5
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 // All Go modules. Components import github.com/deutschland-schild/schild/contract;
 // inside this workspace the import resolves to ./contract. Component go.mod

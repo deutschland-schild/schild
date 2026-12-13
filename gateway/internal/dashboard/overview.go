@@ -6,11 +6,8 @@ import (
 	"errors"
 	"math"
 	"net/http"
-	"net/netip"
-	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
@@ -133,57 +130,6 @@ func (s *Server) Overview(ctx context.Context) Overview {
 
 // ---------------------------------------------------------------- SSE
 
-func matches(f store.EventFilter, e *store.EventRow) bool {
-	if f.Type != "" && e.Type != f.Type {
-		return false
-	}
-	if f.Country != "" && e.Country != f.Country {
-		return false
-	}
-	if f.ASN != nil && e.ASN != *f.ASN {
-		return false
-	}
-	if f.Path != "" && !strings.HasPrefix(e.Path, f.Path) {
-		return false
-	}
-	if f.Outcome != "" && e.Outcome != f.Outcome {
-		return false
-	}
-	if f.Session != "" && e.Session != f.Session {
-		return false
-	}
-	if f.Site != "" && e.Site != f.Site {
-		return false
-	}
-	if f.Rule != "" {
-		found := false
-		for _, r := range e.Rules {
-			if r == f.Rule {
-				found = true
-			}
-		}
-		if !found {
-			return false
-		}
-	}
-	if f.Q != "" {
-		q := f.Q
-		if !strings.Contains(e.Path, q) && !strings.Contains(e.UA, q) && !strings.Contains(e.Incident, q) && !strings.Contains(e.Summary, q) {
-			return false
-		}
-	}
-	if f.IP != "" {
-		if strings.Contains(f.IP, "/") {
-			if !ipInPrefix(e.IP, f.IP) {
-				return false
-			}
-		} else if !sameIP(e.IP, f.IP) {
-			return false
-		}
-	}
-	return true
-}
-
 func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	f := q.eventFilter()
@@ -197,34 +143,34 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	var sub *eventlog.Sub
+	// Subscribe first so a commit during the initial read wakes us up.
+	var changed <-chan struct{}
 	if s.Events != nil {
-		sub = s.Events.Bus().Subscribe()
-		defer s.Events.Bus().Unsubscribe(sub)
+		var unsubscribe func()
+		changed, unsubscribe = s.Events.Bus().Subscribe()
+		defer unsubscribe()
+	}
+	through, err := s.St.MaxSeq(ctx)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	cursor := through
+	if last := r.Header.Get("Last-Event-ID"); last != "" && len(last) <= 64 {
+		e, err := s.St.GetEvent(ctx, last)
+		switch {
+		case err == nil:
+			cursor = e.Seq
+		case !errors.Is(err, store.ErrNotFound):
+			s.internal(w, err)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(200)
 	_, _ = w.Write([]byte("retry: 3000\n\n"))
-	var sent int64
-	if last := r.Header.Get("Last-Event-ID"); last != "" && len(last) <= 64 {
-		if e, err := s.St.GetEvent(ctx, last); err == nil {
-			// replay what was missed (bounded), then continue live
-			rows, err := s.St.EventsAfter(ctx, f, e.Seq, 1000)
-			if err == nil {
-				for _, row := range rows {
-					if !writeEvent(w, row) {
-						return
-					}
-					sent = row.Seq
-				}
-			}
-		}
-	}
-	if sent == 0 {
-		sent = s.St.MaxSeq(ctx)
-	}
 	fl.Flush()
 	every := s.streamCheck
 	if every <= 0 {
@@ -232,37 +178,60 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	keep := time.NewTicker(every)
 	defer keep.Stop()
-	var ch <-chan *store.EventRow
-	if sub != nil {
-		ch = sub.C
+	heartbeat := func() bool {
+		if s.currentSession(r) == nil {
+			return false
+		}
+		if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
+			return false
+		}
+		fl.Flush()
+		return true
 	}
+	// Read each committed range with the same SQL filter as the history.
+	// A ticker check between pages keeps session checks active during replay.
+	const pageSize = 128
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-keep.C:
-			// The session was checked once, at the start. A logout, a
-			// password change, `schild dashboard reset-password` or its
-			// expiry must end an open stream as well, not only new requests.
-			if s.currentSession(r) == nil {
+			if !heartbeat() {
 				return
 			}
-			if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
+		default:
+		}
+		if cursor < through {
+			rows, err := s.St.EventsAfter(ctx, f, cursor, through, pageSize)
+			if err != nil {
 				return
 			}
-			fl.Flush()
-		case row, ok := <-ch:
-			if !ok {
-				return // fell behind: the browser reconnects with Last-Event-ID
+			for _, row := range rows {
+				if ctx.Err() != nil || !writeEvent(w, row) {
+					return
+				}
+				cursor = row.Seq
 			}
-			if row.Seq <= sent || !matches(f, row) {
-				continue
+			if len(rows) < pageSize {
+				cursor = through
 			}
-			if !writeEvent(w, row) {
+			if len(rows) > 0 {
+				fl.Flush()
+			}
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-keep.C:
+			if !heartbeat() {
 				return
 			}
-			sent = row.Seq
-			fl.Flush()
+		case <-changed:
+			through, err = s.St.MaxSeq(ctx)
+			if err != nil {
+				return
+			}
 		}
 	}
 }
@@ -283,18 +252,3 @@ func writeEvent(w http.ResponseWriter, row *store.EventRow) bool {
 }
 
 var errNoFlush = errors.New("dashboard: response writer cannot flush")
-
-func ipInPrefix(ip, cidr string) bool {
-	a, err := netip.ParseAddr(ip)
-	if err != nil {
-		return false
-	}
-	p, err := netip.ParsePrefix(cidr)
-	return err == nil && p.Contains(a.Unmap())
-}
-
-func sameIP(a, b string) bool {
-	x, err1 := netip.ParseAddr(a)
-	y, err2 := netip.ParseAddr(b)
-	return err1 == nil && err2 == nil && x.Unmap() == y.Unmap()
-}

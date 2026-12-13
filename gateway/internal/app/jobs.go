@@ -3,11 +3,15 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // oncePerPeriod runs a named task once per period: on a single gateway once
@@ -52,6 +56,10 @@ var (
 // (cluster.Node.Jobs); this key is per node and is not shared.
 const localJobsKey = "jobs_local_v1"
 
+// localJobsUnreadableKey holds the last value of localJobsKey that could
+// not be decoded, for whoever looks into what happened to it.
+const localJobsUnreadableKey = "jobs_local_v1_unreadable"
+
 type localNote struct {
 	At      time.Time `json:"at"`
 	Expires time.Time `json:"expires,omitzero"`
@@ -65,25 +73,54 @@ type localJobs struct{ a *App }
 // two tasks that write at once must not lose each other's note.
 var localJobsMu sync.Mutex
 
-func (l *localJobs) load() map[string]localNote {
-	m := map[string]localNote{}
-	if raw, err := l.a.Store.Get(context.Background(), localJobsKey); err == nil {
-		_ = json.Unmarshal(raw, &m)
+// load reads the notes. A store that cannot be read is an error: the caller
+// must not write over notes it did not see. A value that is no object of
+// notes is different, it stays unreadable however often it is read: load
+// keeps a copy of it under localJobsUnreadableKey and starts with no notes,
+// so the tasks run on and the next Put writes a value that can be read.
+func (l *localJobs) load() (map[string]localNote, error) {
+	ctx := context.Background()
+	raw, err := l.a.Store.Get(ctx, localJobsKey)
+	if errors.Is(err, store.ErrNotFound) {
+		return map[string]localNote{}, nil
 	}
-	return m
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]localNote
+	if err := json.Unmarshal(raw, &m); err != nil || m == nil {
+		if err == nil {
+			err = errors.New("not an object")
+		}
+		if perr := l.a.Store.Put(ctx, localJobsUnreadableKey, raw); perr != nil {
+			return nil, fmt.Errorf("keep unreadable job notes: %w", perr)
+		}
+		ratelog.Error(l.a.log, "local job notes are unreadable: a copy is kept and the tasks start without notes",
+			"err", err, "copy", localJobsUnreadableKey)
+		return map[string]localNote{}, nil
+	}
+	return m, nil
 }
 
 func (l *localJobs) Get(id string) (time.Time, bool) {
 	localJobsMu.Lock()
 	defer localJobsMu.Unlock()
-	n, ok := l.load()[id]
+	m, err := l.load()
+	if err != nil {
+		ratelog.Error(l.a.log, "read local job notes", "err", err)
+		return time.Time{}, false
+	}
+	n, ok := m[id]
 	return n.At, ok
 }
 
 func (l *localJobs) Put(id string, at, expires time.Time) error {
 	localJobsMu.Lock()
 	defer localJobsMu.Unlock()
-	m := l.load()
+	m, err := l.load()
+	if err != nil {
+		return err
+	}
 	now := time.Now()
 	for k, n := range m {
 		if !n.Expires.IsZero() && n.Expires.Before(now) {

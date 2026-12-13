@@ -145,9 +145,7 @@ func (a *App) sharedThings() []sharedThing {
 			}
 		}),
 		a.tableThing(contract.ClassAccess, "rule_decisions", 3, func(ctx context.Context) {
-			if err := a.Repos.Reload(ctx); err != nil {
-				a.log.Error("cluster: rules not built again after a rule was disabled or enabled on another node; the running rules stay", "err", err)
-			}
+			a.reloadSharedRules(ctx)
 		}),
 		a.tableThing(contract.ClassLogins, "users", 1, func(ctx context.Context) {
 			if a.Dashboard != nil {
@@ -208,6 +206,20 @@ func (a *App) holdFirstKeys() bool {
 	return now.Sub(a.firstKeysLead) < firstKeysSettle
 }
 
+// reloadSharedRules runs under sharedMu. Once the store has accepted the
+// change, subsequent rounds see identical records. Retry activation separately
+// from replication and always rebuild from the latest state.
+func (a *App) reloadSharedRules(ctx context.Context) {
+	err := a.Repos.Reload(ctx)
+	a.Metrics.BaselineProtection.Set(boolf(a.Composer.Config().CRS))
+	if err != nil {
+		a.sharedRuleRetry = time.Now().Add(sharedSafety)
+		ratelog.Error(a.log, "cluster: rule activation failed, retry scheduled", "err", err)
+		return
+	}
+	a.sharedRuleRetry = time.Time{}
+}
+
 // takeStoredSettings stores the settings overlay or the dashboard's rate
 // limits of another node and applies both, validated with this node's
 // schild.yaml as at the start. A value that does not fit this node's file
@@ -251,10 +263,7 @@ func (a *App) takeStoredSettings(id string) func(ctx context.Context, old, v []b
 		// States and CRS settings of the rule repositories need the rules
 		// built again; the registry takes its own lock, so after ours.
 		if !reflect.DeepEqual(prev.Rules, next.Rules) {
-			a.Metrics.BaselineProtection.Set(boolf(next.Rules.CRS.State != "off"))
-			if err := a.Repos.Reload(ctx); err != nil {
-				a.log.Error("cluster: rules not built again after a change on another node; the running rules stay", "err", err)
-			}
+			a.reloadSharedRules(ctx)
 		}
 		return nil
 	}
@@ -474,6 +483,9 @@ func (a *App) syncShared(ctx context.Context) {
 	defer a.sharedMu.Unlock()
 	synced := node.Synced()
 	now := time.Now()
+	if !a.sharedRuleRetry.IsZero() && !now.Before(a.sharedRuleRetry) {
+		a.reloadSharedRules(ctx)
+	}
 	if !a.sharedDue.Swap(false) && len(a.sharedPending) == 0 && a.sharedRepair == nil && synced == a.sharedWasSynced && now.Sub(a.sharedRan) < sharedSafety {
 		return
 	}

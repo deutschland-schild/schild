@@ -127,7 +127,7 @@ func TestEventsListFilterCursor(t *testing.T) {
 	if _, _, err := s.ListEvents(ctx, EventFilter{IP: "not-an-ip"}, 0, 10); err == nil {
 		t.Fatal("invalid ip filter must fail")
 	}
-	after, err := s.EventsAfter(ctx, EventFilter{}, rows[20].Seq, 100)
+	after, err := s.EventsAfter(ctx, EventFilter{}, rows[20].Seq, rows[len(rows)-1].Seq, 100)
 	if err != nil || len(after) != 4 {
 		t.Fatalf("after: %d %v", len(after), err)
 	}

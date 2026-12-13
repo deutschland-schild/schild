@@ -53,7 +53,7 @@ func (s *Store) ResetDashboardAccess(ctx context.Context, setupHash []byte, now 
 		if err != nil {
 			return res, err
 		}
-		written, err := insertEventsTx(ctx, tx, []*EventRow{row})
+		written, _, err := insertEventsTx(ctx, tx, []*EventRow{row})
 		if err != nil {
 			return res, err
 		}
