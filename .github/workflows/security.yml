@@ -61,9 +61,14 @@ jobs:
       - run: go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
       - name: Scan the shipped modules
         run: |
+          # A finding in code a module calls fails the job, unless the
+          # module's osv-scanner.toml accepts it with a reason and an end
+          # date (scripts/govulncheck.py).
+          failed=0
           for m in gateway contract lab relay; do
-            (cd "$m" && "$(go env GOPATH)/bin/govulncheck" ./...)
+            python3 scripts/govulncheck.py "$(go env GOPATH)/bin/govulncheck" "$m" || failed=1
           done
+          exit "$failed"
 
   dashboard-vulnerabilities:
     name: dashboard-vulnerabilities
