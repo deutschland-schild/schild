@@ -27,6 +27,7 @@ A maintenance release: security updates of Go, a fix for rules in a cluster and 
 
 ### Operation
 
+- Fixed: an allowlist entry that was stored while the gateway loaded its allowlist did not take effect until the next change of the allowlist or a restart (#131). The gateway read the version of the allowlist after its entries, so it held the version of the new entry without the entry. It reads the version first now, and one load runs at a time.
 - Fixed: when the hourly statistics could not be written, the counts of that interval were lost. The gateway keeps one failed interval and writes it with the next one. `schild_summary_counts_dropped_total` counts the requests of an interval it gives up.
 - Fixed: `/readyz` on the metrics listener answered `ok` with status 503 while the gateway was out of service. It answers `not ready` now, as the other listeners do. The status code is the same as before.
 - Fixed: a store that could not be read made a single gateway write over the notes of its tasks (the rotation of the keys of the browser check). Notes that cannot be decoded are kept as a copy under `jobs_local_v1_unreadable` and start again.
