@@ -656,11 +656,11 @@ paths:
         - { name: ip, in: query, schema: { type: string, maxLength: 64 }, description: Exact IP or CIDR. }
         - { name: country, in: query, schema: { type: string, pattern: "^[A-Z]{2}$" } }
         - { name: asn, in: query, schema: { type: integer, minimum: 0 } }
-        - { name: path, in: query, schema: { type: string, maxLength: 512 }, description: Path prefix. }
+        - { name: path, in: query, schema: { type: string, maxLength: 512 }, description: "Path prefix. ASCII letters match in either case, other letters exactly." }
         - { name: rule, in: query, schema: { type: string, maxLength: 32 }, description: Rule id (CRS, local or CrowdSec Hub number). }
         - { name: outcome, in: query, schema: { $ref: "#/components/schemas/Outcome" } }
         - { name: session, in: query, schema: { type: string, maxLength: 40 } }
-        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Free text over path, user agent and incident. }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: "Free text over path, user agent, incident and summary. ASCII letters match in either case, other letters exactly." }
         - { $ref: "#/components/parameters/Site" }
         - name: net_class
           in: query
@@ -694,7 +694,7 @@ paths:
         - { name: ip, in: query, schema: { type: string, maxLength: 64 }, description: Exact IP or CIDR. }
         - { name: country, in: query, schema: { type: string, pattern: "^[A-Z]{2}$" } }
         - { name: asn, in: query, schema: { type: integer, minimum: 0 } }
-        - { name: path, in: query, schema: { type: string, maxLength: 512 }, description: Path prefix. }
+        - { name: path, in: query, schema: { type: string, maxLength: 512 }, description: "Path prefix. ASCII letters match in either case, other letters exactly." }
         - { name: rule, in: query, schema: { type: string, maxLength: 32 } }
         - { name: outcome, in: query, schema: { $ref: "#/components/schemas/Outcome" } }
         - { name: session, in: query, schema: { type: string, maxLength: 40 } }

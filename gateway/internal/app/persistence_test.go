@@ -54,28 +54,35 @@ func TestSummaryRetryIsBounded(t *testing.T) {
 	}
 }
 
-func TestLocalJobsPreserveUnreadableState(t *testing.T) {
+// A value that cannot be decoded is kept as a copy and the notes start
+// again, so the tasks run on. A store that cannot be read keeps Put from
+// writing over notes it did not see.
+func TestLocalJobsUnreadableState(t *testing.T) {
 	a := persistenceApp(t)
 	j := &localJobs{a: a}
 	for _, bad := range []string{"{", "null", "[]"} {
 		if err := a.Store.Put(t.Context(), localJobsKey, []byte(bad)); err != nil {
 			t.Fatal(err)
 		}
-		if err := j.Put("next", time.Now(), time.Time{}); err == nil {
-			t.Fatal("overwrote invalid state")
+		if err := j.Put("next", time.Now(), time.Time{}); err != nil {
+			t.Fatalf("%q: tasks stay stopped: %v", bad, err)
 		}
-		raw, err := a.Store.Get(t.Context(), localJobsKey)
-		if err != nil || string(raw) != bad {
-			t.Fatalf("changed job notes: %s %v", raw, err)
+		if _, ok := j.Get("next"); !ok {
+			t.Fatalf("%q: note not written", bad)
+		}
+		kept, err := a.Store.Get(t.Context(), localJobsUnreadableKey)
+		if err != nil || string(kept) != bad {
+			t.Fatalf("%q: copy is %q, %v", bad, kept, err)
 		}
 	}
-	if err := a.Store.Delete(t.Context(), localJobsKey); err != nil {
+	if err := j.Put("other", time.Now(), time.Time{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := j.Put("next", time.Now(), time.Time{}); err != nil {
-		t.Fatal(err)
+	a.Store.Close()
+	if err := j.Put("next", time.Now(), time.Time{}); err == nil {
+		t.Fatal("a store that cannot be read was written")
 	}
-	if _, ok := j.Get("next"); !ok {
-		t.Fatal("missing note after recovery")
+	if _, ok := j.Get("next"); ok {
+		t.Fatal("a store that cannot be read gave a note")
 	}
 }

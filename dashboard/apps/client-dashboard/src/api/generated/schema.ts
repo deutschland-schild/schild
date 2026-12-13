@@ -6300,13 +6300,13 @@ export interface operations {
                 ip?: string;
                 country?: string;
                 asn?: number;
-                /** @description Path prefix. */
+                /** @description Path prefix. ASCII letters match in either case, other letters exactly. */
                 path?: string;
                 /** @description Rule id (CRS */
                 rule?: string;
                 outcome?: components["schemas"]["Outcome"];
                 session?: string;
-                /** @description Free text over path */
+                /** @description Free text over path, user agent, incident and summary. ASCII letters match in either case, other letters exactly. */
                 q?: string;
                 /** @description Only this website (WebsiteId from listWebsites). Without it: all websites together. Events, incidents, behaviour hits and waves belong to the website their request Host resolves to (contract/websites Set.Resolve; site-wide behaviour hits and waves by their host); monitoring and requests by the website the gate counted them for. An id this gateway does not serve: 400 invalid (pointer #/query/site). An unprotected website: empty results (schild sees none of its requests). */
                 site?: components["parameters"]["Site"];
@@ -6346,7 +6346,7 @@ export interface operations {
                 ip?: string;
                 country?: string;
                 asn?: number;
-                /** @description Path prefix. */
+                /** @description Path prefix. ASCII letters match in either case, other letters exactly. */
                 path?: string;
                 rule?: string;
                 outcome?: components["schemas"]["Outcome"];
