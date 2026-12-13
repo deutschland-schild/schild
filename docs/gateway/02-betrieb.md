@@ -711,6 +711,7 @@ Für Alarme im Alltag sind besonders diese Metriken nützlich:
 | `schild_baseline_protection_active` | `1`, wenn Grundschutz aktiv (WAF + CRS laufen); alarmieren bei `== 0` |
 | `schild_memory_pressure` | `-1` kein Bremswerk aktiv (keine cgroup-v2-Speichergrenze lesbar; im Log steht „no memory pressure brake“), `0` normal, `1` Bodies werden abgewiesen, `2` alle Anfragen werden abgewiesen; alarmiere bei `> 0` und prüfe bei dauerhafter `-1`, ob für dein Setup ein Bremswerk möglich ist |
 | `schild_events_dropped_total` | Verlorene Ereignisse bei voller Writer-Queue; alarmieren bei Anstieg |
+| `schild_summary_counts_dropped_total` | Anfragen, die in der Stundenstatistik fehlen, weil die Datenbank ihr Intervall nicht angenommen hat; alarmieren bei Anstieg |
 | `schild_hard_limit_rejects_total` | Abweisungen durch harte Grenzen (nach `code`) |
 | `schild_requests_total` | Anfragen nach Ergebnis (`outcome`) |
 | `schild_waf_seconds` | WAF-Latenz pro Anfrage (Histogramm) |

@@ -699,15 +699,32 @@ func (a *App) flushSummaries(ctx context.Context) {
 	if len(a.sumRetry) > 0 {
 		if _, err := a.Store.AddSummaries(ctx, a.sumRetry); err != nil {
 			a.log.Error("summary retry failed, dropping previous interval", "err", err)
+			a.summariesDropped(a.sumRetry)
 		}
 		a.sumRetry = nil
 	}
 	if retry, err := a.Store.AddSummaries(ctx, fresh); err != nil {
 		if retry {
 			a.sumRetry = fresh
+		} else {
+			// The commit was tried and its outcome is not known. Writing
+			// the interval again could count it twice, so it is given up.
+			a.summariesDropped(fresh)
 		}
 		a.log.Error("write summaries", "err", err, "retry_pending", retry)
 	}
+}
+
+// summariesDropped counts the requests of an interval that is given up.
+func (a *App) summariesDropped(s map[store.SummaryKey]int) {
+	if a.Metrics == nil {
+		return
+	}
+	n := 0
+	for _, c := range s {
+		n += c
+	}
+	a.Metrics.SummaryCountsDropped.Add(float64(n))
 }
 
 // Retention applies the retention settings once: age retention, the

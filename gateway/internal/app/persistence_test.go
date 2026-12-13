@@ -6,6 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
+	"github.com/deutschland-schild/schild/gateway/internal/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
@@ -16,7 +19,7 @@ func persistenceApp(t *testing.T) *App {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	return &App{Store: st, log: slog.New(slog.DiscardHandler), summaries: map[store.SummaryKey]int{}}
+	return &App{Store: st, Metrics: metrics.New(), log: slog.New(slog.DiscardHandler), summaries: map[store.SummaryKey]int{}}
 }
 
 func TestSummaryRetry(t *testing.T) {
@@ -51,6 +54,11 @@ func TestSummaryRetryIsBounded(t *testing.T) {
 	totals, err := a.Store.SummaryTotals(t.Context(), now)
 	if err != nil || totals["pass"] != 1 {
 		t.Fatalf("want only last interval, got %v, %v", totals, err)
+	}
+	// Three intervals failed, each with one request. The last was kept
+	// and written, the two before it are counted as lost.
+	if got := testutil.ToFloat64(a.Metrics.SummaryCountsDropped); got != 2 {
+		t.Fatalf("dropped counts %v, want 2", got)
 	}
 }
 
