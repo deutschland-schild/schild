@@ -79,13 +79,13 @@ func (s *Server) ResetAccess(ctx context.Context, hostUser string) (string, stor
 			node = c.NodeName
 		}
 	}
-	code, row, res, err := ResetAccess(ctx, s.St, node, ViaControlPath, hostUser, s.now())
+	code, _, res, err := ResetAccess(ctx, s.St, node, ViaControlPath, hostUser, s.now())
 	if err != nil {
 		return "", res, err
 	}
 	s.setPendingSetup(HashSetupCode(code))
 	if s.Events != nil {
-		s.Events.Bus().Publish(row)
+		s.Events.Bus().Notify()
 	}
 	if s.Log != nil {
 		s.Log.Warn("dashboard access reset on the host: users and sessions removed, first-run setup needs the code shown to the host command",

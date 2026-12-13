@@ -65,68 +65,86 @@ func ipKey(ip string) string {
 	return clientip.Key(a)
 }
 
-// InsertEvents writes a batch in one transaction and returns the sequence
-// numbers assigned to the rows.
+// InsertEvents sets the sequence numbers of newly inserted rows.
 func (s *Store) InsertEvents(ctx context.Context, rows []*EventRow) error {
+	_, err := s.InsertNewEvents(ctx, rows)
+	return err
+}
+
+// InsertNewEvents returns only rows inserted by this batch, in commit order.
+// With an outer transaction, defer publication with AfterCommit.
+func (s *Store) InsertNewEvents(ctx context.Context, rows []*EventRow) ([]*EventRow, error) {
 	if len(rows) == 0 {
-		return nil
+		return nil, nil
 	}
 	tx, err := s.begin(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
-	written, err := insertEventsTx(ctx, tx, rows)
+	written, inserted, err := insertEventsTx(ctx, tx, rows)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		return err
+		return nil, err
 	}
-	// Bytes handed to SQLite count towards the next size-cap pass (D38).
-	s.written.Add(written)
-	s.noteOwn(ctx)
-	return nil
+	if len(inserted) > 0 {
+		AfterCommit(ctx, func() { s.written.Add(written); s.noteOwn(ctx) })
+	}
+	return inserted, nil
 }
 
 // insertEventsTx writes rows inside tx, sets their sequence numbers and
 // returns the bytes written (payload and index keys) for the size cap.
-func insertEventsTx(ctx context.Context, tx *txn, rows []*EventRow) (int64, error) {
+func insertEventsTx(ctx context.Context, tx *txn, rows []*EventRow) (int64, []*EventRow, error) {
 	st, err := tx.PrepareContext(ctx, `INSERT OR IGNORE INTO events(id, time_ms, type, ip, ip_key, country, asn, method, host, path, status, score, outcome, rules, incident, session, ua, summary, body, site, cls)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	defer st.Close()
 	var rs *sql.Stmt // event_rules of alert events (alerts.go)
 	var written int64
+	var inserted []*EventRow
 	for _, e := range rows {
 		res, err := st.ExecContext(ctx, e.ID, ms(e.Time), e.Type, e.IP, ipKey(e.IP), e.Country, e.ASN, e.Method, e.Host, e.Path, e.Status, e.Score,
 			e.Outcome, joinList(e.Rules), e.Incident, e.Session, e.UA, e.Summary, e.Body, e.Site, EventClass(e))
 		if err != nil {
-			return 0, err
+			return 0, nil, err
 		}
-		if n, _ := res.RowsAffected(); n == 1 {
-			written += eventBytes(e)
+		n, err := res.RowsAffected()
+		if err != nil {
+			return 0, nil, err
 		}
-		if id, err := res.LastInsertId(); err == nil {
-			e.Seq = id
+		if n == 0 {
+			continue
 		}
-		if n, _ := res.RowsAffected(); n == 1 && len(e.Rules) > 0 && isAlert(e) {
+		id, err := res.LastInsertId()
+		if err != nil {
+			return 0, nil, err
+		}
+		e.Seq = id
+		written += eventBytes(e)
+		if inserted == nil {
+			inserted = make([]*EventRow, 0, len(rows))
+		}
+		inserted = append(inserted, e)
+		if len(e.Rules) > 0 && isAlert(e) {
 			if rs == nil {
 				if rs, err = tx.PrepareContext(ctx, `INSERT OR IGNORE INTO event_rules(rule, site, time_ms, seq) VALUES(?, ?, ?, ?)`); err != nil {
-					return 0, err
+					return 0, nil, err
 				}
 				defer rs.Close()
 			}
 			for _, r := range e.Rules {
 				if _, err := rs.ExecContext(ctx, r, e.Site, ms(e.Time), e.Seq); err != nil {
-					return 0, err
+					return 0, nil, err
 				}
 			}
 		}
 	}
-	return written, nil
+	return written, inserted, nil
 }
 
 // EventFilter selects events. Zero values do not filter.
@@ -343,8 +361,8 @@ func (s *Store) listMatching(ctx context.Context, f EventFilter, cursor int64, l
 	}
 }
 
-// EventsAfter returns events with seq > after, oldest first (SSE replay).
-func (s *Store) EventsAfter(ctx context.Context, f EventFilter, after int64, limit int) ([]*EventRow, error) {
+// EventsAfter returns events with after < seq <= through, oldest first.
+func (s *Store) EventsAfter(ctx context.Context, f EventFilter, after, through int64, limit int) ([]*EventRow, error) {
 	where, args, err := f.where()
 	if err != nil {
 		return nil, err
@@ -352,8 +370,8 @@ func (s *Store) EventsAfter(ctx context.Context, f EventFilter, after int64, lim
 	if where != "" {
 		where += " AND "
 	}
-	where += "seq > ?"
-	args = append(args, after, limit)
+	where += "seq > ? AND seq <= ?"
+	args = append(args, after, through, limit)
 	rows, err := s.q(ctx).QueryContext(ctx, "SELECT "+eventCols+" FROM events WHERE "+where+" ORDER BY seq ASC LIMIT ?", args...)
 	if err != nil {
 		return nil, err
@@ -406,10 +424,10 @@ func (s *Store) RecentAddresses(ctx context.Context, limit int) ([]EventAddress,
 }
 
 // MaxSeq returns the newest event sequence number.
-func (s *Store) MaxSeq(ctx context.Context) int64 {
+func (s *Store) MaxSeq(ctx context.Context) (int64, error) {
 	var n sql.NullInt64
-	_ = s.q(ctx).QueryRowContext(ctx, "SELECT MAX(seq) FROM events").Scan(&n)
-	return n.Int64
+	err := s.q(ctx).QueryRowContext(ctx, "SELECT MAX(seq) FROM events").Scan(&n)
+	return n.Int64, err
 }
 
 // Related returns other events of the same session or IP within window.

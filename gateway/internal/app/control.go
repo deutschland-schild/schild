@@ -210,7 +210,7 @@ func (a *App) resetDashboard(ctx context.Context, account string) (string, store
 		return "", res, errors.New("the users and sessions are removed, but the new setup code could not be read back from the store; restart schild and use the code this command printed, or run it again")
 	}
 	if a.Events != nil && row != nil {
-		a.Events.Bus().Publish(row)
+		a.Events.Bus().Notify()
 	}
 	a.log.Warn("dashboard access reset on the host: users and sessions removed, first-run setup needs the code shown to the host command",
 		"users_removed", res.UsersRemoved, "sessions_ended", res.SessionsEnded)

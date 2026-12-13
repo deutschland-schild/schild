@@ -152,11 +152,12 @@ func (l *Log) Ingest(ctx context.Context, rows []*store.EventRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	if err := l.st.InsertEvents(ctx, rows); err != nil {
+	inserted, err := l.st.InsertNewEvents(ctx, rows)
+	if err != nil {
 		return err
 	}
-	for _, r := range rows {
-		l.bus.Publish(r)
+	if len(inserted) > 0 {
+		store.AfterCommit(ctx, l.bus.Notify)
 	}
 	return nil
 }
@@ -187,7 +188,7 @@ func (l *Log) Run(ctx context.Context) {
 			return
 		}
 		wctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		err := l.st.InsertEvents(wctx, batch)
+		inserted, err := l.st.InsertNewEvents(wctx, batch)
 		cancel()
 		if err != nil {
 			ratelog.Error(l.log, "write events", "err", err, "n", len(batch))
@@ -195,15 +196,13 @@ func (l *Log) Run(ctx context.Context) {
 				l.m.EventsDropped.Add(float64(len(batch)))
 				l.markDropped(int64(len(batch)))
 			}
-		} else {
+		} else if len(inserted) > 0 {
 			if l.m != nil {
-				l.m.EventsWritten.Add(float64(len(batch)))
+				l.m.EventsWritten.Add(float64(len(inserted)))
 			}
-			for _, r := range batch {
-				l.bus.Publish(r)
-			}
+			l.bus.Notify()
 			if l.Mirror != nil {
-				l.Mirror.Write(batch)
+				l.Mirror.Write(inserted)
 			}
 		}
 		batch = make([]*store.EventRow, 0, 512)
@@ -257,59 +256,33 @@ func (l *Log) Flush(ctx context.Context) {
 	}
 }
 
-// Bus fans out written events to live subscribers.
+// Bus signals committed batches. Subscribers read in database order, so
+// concurrent commits may notify in either order and slow readers need one bit.
 type Bus struct {
 	mu   sync.Mutex
-	subs map[*Sub]struct{}
+	subs map[chan struct{}]struct{}
 }
 
-// Sub is one subscriber. C is closed when the subscriber falls behind.
-type Sub struct {
-	C      chan *store.EventRow
-	closed bool
-}
+func NewBus() *Bus { return &Bus{subs: make(map[chan struct{}]struct{})} }
 
-// NewBus returns an empty hub.
-func NewBus() *Bus { return &Bus{subs: map[*Sub]struct{}{}} }
-
-// Subscribe registers a subscriber with a bounded buffer.
-func (b *Bus) Subscribe() *Sub {
-	s := &Sub{C: make(chan *store.EventRow, 256)}
+// Subscribe returns a coalescing notification channel and its cleanup.
+func (b *Bus) Subscribe() (<-chan struct{}, func()) {
+	ch := make(chan struct{}, 1)
 	b.mu.Lock()
-	b.subs[s] = struct{}{}
+	b.subs[ch] = struct{}{}
 	b.mu.Unlock()
-	return s
+	return ch, func() { b.mu.Lock(); delete(b.subs, ch); b.mu.Unlock() }
 }
 
-// Unsubscribe removes a subscriber.
-func (b *Bus) Unsubscribe(s *Sub) {
+func (b *Bus) Notify() {
 	b.mu.Lock()
-	if _, ok := b.subs[s]; ok {
-		delete(b.subs, s)
-		if !s.closed {
-			close(s.C)
-			s.closed = true
-		}
-	}
-	b.mu.Unlock()
-}
-
-// Publish delivers r to every subscriber; a full subscriber is disconnected
-// (it reconnects with Last-Event-ID and replays from the store).
-func (b *Bus) Publish(r *store.EventRow) {
-	b.mu.Lock()
-	for s := range b.subs {
+	defer b.mu.Unlock()
+	for ch := range b.subs {
 		select {
-		case s.C <- r:
+		case ch <- struct{}{}:
 		default:
-			delete(b.subs, s)
-			if !s.closed {
-				close(s.C)
-				s.closed = true
-			}
 		}
 	}
-	b.mu.Unlock()
 }
 
 // RequestData is the data of a request event with checked_paths (D33
