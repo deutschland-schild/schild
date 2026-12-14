@@ -5,7 +5,7 @@ package routes
 
 import (
 	"fmt"
-	"net/url"
+	"net/netip"
 	"regexp"
 	"sort"
 	"strings"
@@ -32,7 +32,16 @@ const (
 var (
 	idRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 	hostRE = regexp.MustCompile(`^(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?$`)
+	// upstreamRE is the form of an upstream (contracts/cluster.md, section
+	// 5, routes): the scheme in any case, a name or an IPv6 address in
+	// brackets, an optional port. The rule is written out so that every
+	// reader of a record decides the same, whatever its URL library does.
+	// It does not say that the address can be dialled: Caddy decides that.
+	upstreamRE = regexp.MustCompile(`^[Hh][Tt][Tt][Pp][Ss]?://([A-Za-z0-9._-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(:[0-9]{1,5})?$`)
 )
+
+// ValidID reports whether s is a route id.
+func ValidID(s string) bool { return idRE.MatchString(s) }
 
 // Route is one declarative ingress route replicated across a cluster.
 type Route struct {
@@ -104,12 +113,14 @@ func (r Route) Validate() error {
 }
 
 func validateUpstream(id, raw string) error {
-	if raw == "" || hasUnsafeTokenChars(raw) {
-		return contract.Errf(contract.CodeSchema, "route %q: invalid upstream %q", id, raw)
-	}
-	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	m := upstreamRE.FindStringSubmatch(raw)
+	if m == nil {
 		return contract.Errf(contract.CodeSchema, "route %q: upstream %q must be http(s)://host[:port]", id, raw)
+	}
+	if host := m[1]; host[0] == '[' {
+		if a, err := netip.ParseAddr(host[1 : len(host)-1]); err != nil || !a.Is6() {
+			return contract.Errf(contract.CodeSchema, "route %q: upstream %q: no IPv6 address in the brackets", id, raw)
+		}
 	}
 	return nil
 }

@@ -87,3 +87,29 @@ func TestRenderOptionsOff(t *testing.T) {
 		t.Errorf("expected Host override when preserve_host=false:\n%s", got)
 	}
 }
+
+// The rule of an upstream is written out (contracts/cluster.md, section 5,
+// routes), so that a reader in another language decides the same.
+func TestUpstreamRule(t *testing.T) {
+	route := func(u string) Route {
+		return Route{ID: "ok", Hosts: []string{"a.example"}, Upstreams: []string{u}}
+	}
+	for _, u := range []string{
+		"http://10.0.0.5:8080", "https://backend-1.internal", "HTTP://app_server", "HttpS://APP.internal:443",
+		"http://[fd00::12]:8080", "http://[::ffff:10.0.0.5]", "http://h:0", "http://" + strings.Repeat("a", 253) + ":65535",
+	} {
+		if err := route(u).Validate(); err != nil {
+			t.Errorf("%q refused: %v", u, err)
+		}
+	}
+	for _, u := range []string{
+		"", "10.0.0.5:8080", "ftp://10.0.0.5", "http:/10.0.0.5", "http://", "http://h/", "http://h/x", "http://h?", "http://h?x=1", "http://u@h", "http://@h",
+		"http://h:", "http://h:http", "http://h:123456", "http://fd00::12:8080", "http://[fd00::12", "http://[1.2]", "http://[::::]", "http://[10.0.0.5]",
+		"http://[fe80::1%25eth0]", "http://a~b", "http://a!b", "http://bücher.example", "http://h%C3%BC", "http://h\n", "http://h x", "http://{env.X}",
+		"http://" + strings.Repeat("a", 254),
+	} {
+		if err := route(u).Validate(); err == nil {
+			t.Errorf("%q taken", u)
+		}
+	}
+}

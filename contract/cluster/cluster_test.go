@@ -4,8 +4,11 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/routes"
 )
 
 var t0 = time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
@@ -357,6 +360,66 @@ func TestCertificateFiles(t *testing.T) {
 	for name, r := range bad {
 		if err := ro.Check(r, t0); !errors.Is(err, ErrSchema) {
 			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+// A record of class routes as the gateways of 0.1.0-alpha.9 to alpha.15
+// wrote it is taken: a route without expires, and a removal without data
+// whose expires is 30 days after the wall clock of the writer, in whole
+// seconds, while its hybrid clock may be ahead of that wall clock.
+func TestRouteRecords(t *testing.T) {
+	ro, ka, _ := group(t)
+	now := t0.Add(time.Hour)
+	origin := NodeID(ka.Public().(ed25519.PublicKey))
+	rt := routes.Route{ID: "shop", Hosts: []string{"shop.example"}, Upstreams: []string{"http://10.0.0.5:8080"}}
+	rec := func(id string, hlc uint64, deleted bool, expires string, data any) *Record {
+		r := &Record{V: Version, Group: ro.Group, Class: ClassRoutes, ID: id, Origin: origin, Seq: 9, HLC: hlc, Deleted: deleted, Expires: expires}
+		if err := r.Sign(ka, data); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	wall := now.Add(-time.Minute).Add(417 * time.Millisecond)
+	written := TimeText(wall.Add(RouteTombstoneKeep))
+	for name, r := range map[string]*Record{
+		"route":                         rec("shop", HLCOf(wall), false, "", rt),
+		"removal":                       rec("shop", HLCOf(wall), true, written, nil),
+		"removal, clock 60 s ahead":     rec("shop", HLCOf(wall.Add(MaxClockAhead))+7, true, written, nil),
+		"removal, earliest":             rec("shop", HLCOf(now), true, TimeText(now.Add(RouteTombstoneKeep-RouteTombstoneSlack)), nil),
+		"removal, latest":               rec("shop", HLCOf(now), true, TimeText(now.Add(RouteTombstoneKeep+RouteTombstoneSlack)), nil),
+		"removal of the longest id":     rec("s"+strings.Repeat("h", 63), HLCOf(wall), true, written, nil),
+		"removal of an id of one digit": rec("7", HLCOf(wall), true, written, nil),
+	} {
+		if err := ro.Check(r, now); err != nil {
+			t.Errorf("%s: refused: %v", name, err)
+		}
+	}
+	if got, err := DecodeRoute(rec("shop", HLCOf(wall), false, "", rt)); err != nil || got == nil || got.ID != "shop" {
+		t.Errorf("DecodeRoute of a route: %v, %v", got, err)
+	}
+	if got, err := DecodeRoute(rec("shop", HLCOf(wall), true, written, nil)); err != nil || got != nil {
+		t.Errorf("DecodeRoute of a removal: %v, %v", got, err)
+	}
+	other := rt
+	other.ID = "blog"
+	for name, r := range map[string]*Record{
+		"removal of the id !":           rec("!", HLCOf(wall), true, written, nil),
+		"removal without expires":       rec("shop", HLCOf(wall), true, "", nil),
+		"removal that ends in an hour":  rec("shop", HLCOf(wall), true, TimeText(wall.Add(time.Hour)), nil),
+		"removal a second too early":    rec("shop", HLCOf(now), true, TimeText(now.Add(RouteTombstoneKeep-RouteTombstoneSlack-time.Second)), nil),
+		"removal a second too late":     rec("shop", HLCOf(now), true, TimeText(now.Add(RouteTombstoneKeep+RouteTombstoneSlack+time.Second)), nil),
+		"removal with a fraction":       rec("shop", HLCOf(now), true, strings.TrimSuffix(TimeText(now.Add(RouteTombstoneKeep)), "Z")+".5Z", nil),
+		"removal with a one-digit hour": rec("shop", HLCOf(now), true, "2026-12-21T3:00:00Z", nil),
+		"removal with data":             rec("shop", HLCOf(wall), true, written, rt),
+		"route with expires":            rec("shop", HLCOf(wall), false, written, rt),
+		"route without data":            rec("shop", HLCOf(wall), false, "", nil),
+		"route of another id":           rec("shop", HLCOf(wall), false, "", other),
+		"route with an unknown field":   rec("shop", HLCOf(wall), false, "", map[string]any{"id": "shop", "hosts": []string{"shop.example"}, "upstreams": []string{"http://10.0.0.5:8080"}, "weight": 1}),
+		"route with an upstream path":   rec("shop", HLCOf(wall), false, "", map[string]any{"id": "shop", "hosts": []string{"shop.example"}, "upstreams": []string{"http://10.0.0.5:8080/x"}}),
+	} {
+		if err := ro.Check(r, now); !errors.Is(err, ErrSchema) {
+			t.Errorf("%s: %v, want ErrSchema", name, err)
 		}
 	}
 }

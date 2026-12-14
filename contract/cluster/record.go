@@ -18,10 +18,10 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-
-	"github.com/deutschland-schild/schild/contract/routes"
 	"strings"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/routes"
 )
 
 // Version is the record version this implementation reads and writes. A
@@ -151,7 +151,8 @@ const (
 )
 
 // Record is one change of one thing: the member with id n-…, the block of
-// one incident. Data is the standard base64 of the class's JSON object;
+// one incident. Data is the standard base64 of the class's JSON object, or
+// empty where the class says a record has none (the removal of a route);
 // the signature covers the decoded bytes, so no re-encoding of JSON on the
 // way can break or bend it.
 type Record struct {
@@ -233,8 +234,8 @@ func (r *Record) Payload() ([]byte, error) {
 	return p, nil
 }
 
-// Sign fills Data and Sig. data is the class's value (nil for a tombstone
-// without one).
+// Sign fills Data and Sig. data is the class's value (nil for a record
+// without data).
 func (r *Record) Sign(key ed25519.PrivateKey, data any) error {
 	var p []byte
 	if data != nil {
@@ -243,13 +244,16 @@ func (r *Record) Sign(key ed25519.PrivateKey, data any) error {
 			return err
 		}
 	}
+	return r.SignRaw(key, p)
+}
+
+// SignRaw is Sign for data that is bytes already: they are signed as they
+// are, with no encoding in between (nil: a record without data).
+func (r *Record) SignRaw(key ed25519.PrivateKey, p []byte) error {
 	if len(p) > MaxData {
 		return fmt.Errorf("%w: data over %d bytes", ErrSchema, MaxData)
 	}
 	r.Data = base64.StdEncoding.EncodeToString(p)
-	if p == nil {
-		r.Data = ""
-	}
 	r.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(key, r.signingBytes(p)))
 	return nil
 }
@@ -279,7 +283,11 @@ func (r *Record) shape() error {
 		return ErrSchema
 	}
 	switch r.Class {
-	case ClassMembers, ClassErasure, ClassCertificates, ClassJobs, ClassRoutes:
+	case ClassMembers, ClassErasure, ClassCertificates, ClassJobs:
+	case ClassRoutes:
+		if !routes.ValidID(r.ID) {
+			return ErrSchema
+		}
 	case RetiredClassBlocks:
 		return ErrSchema
 	case ClassIncidentBlocks, ClassLifts:
@@ -313,14 +321,43 @@ func (r *Record) ExpiresAt() (time.Time, bool) {
 // TimeText formats t as records carry times.
 func TimeText(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
-// DecodeRoute checks and decodes a ClassRoutes record. A deleted record
-// (tombstone) carries an expiry and returns nil, nil.
+// The removal of a route (contracts/cluster.md, section 5, routes). Its
+// record names when it is dropped: RouteTombstoneKeep after the wall part
+// of its own clock, RouteTombstoneSlack more or less. A gateway writes the
+// keep after its wall clock; its hybrid clock may be ahead of that, which
+// is what the slack is for. The bounds read the record alone, so every
+// node decides the same at any time.
+const (
+	RouteTombstoneKeep  = 30 * 24 * time.Hour
+	RouteTombstoneSlack = 24 * time.Hour
+)
+
+// DecodeRoute checks a record of class routes and returns its route; nil
+// for a removal.
+//
+// The id is a route id, for a write and for a removal. A removal has no
+// data and an expires in whole seconds within the bounds above. A write
+// has no expires, and its data is a valid route with the id of the record.
 func DecodeRoute(r *Record) (*routes.Route, error) {
+	if !routes.ValidID(r.ID) {
+		return nil, ErrSchema
+	}
 	if r.Deleted {
-		if r.Expires == "" {
+		if p, err := r.Payload(); err != nil || len(p) != 0 {
+			return nil, ErrSchema
+		}
+		exp, ok := r.ExpiresAt()
+		if !ok || TimeText(exp) != r.Expires {
+			return nil, ErrSchema
+		}
+		at := HLCTime(r.HLC)
+		if exp.Before(at.Add(RouteTombstoneKeep-RouteTombstoneSlack)) || exp.After(at.Add(RouteTombstoneKeep+RouteTombstoneSlack)) {
 			return nil, ErrSchema
 		}
 		return nil, nil
+	}
+	if r.Expires != "" {
+		return nil, ErrSchema
 	}
 	var rt routes.Route
 	if err := decodeData(r, &rt); err != nil {

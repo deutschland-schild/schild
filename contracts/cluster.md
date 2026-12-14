@@ -30,10 +30,10 @@ One change of one thing, as a JSON object:
 | `hlc` | hybrid logical clock of the write: wall clock in milliseconds in the upper 48 bits, a counter in the lower 16 |
 | `deleted` | a tombstone: the thing is gone, and the record stays so that an older write cannot bring it back |
 | `expires` | RFC 3339, UTC, seconds: when every node drops the record; absent: never |
-| `data` | standard base64 of the class's JSON object |
+| `data` | standard base64 of the class's JSON object. The empty text where the class says a record has no data: in this version the removal of a route (section 4a) |
 | `sig` | standard base64 of the Ed25519 signature |
 
-The signature covers `schild-cluster-record-v1`, `v`, `group`, `class`, `id`, `origin`, `seq`, `hlc`, `deleted` (`1` or `0`), `expires` and the decoded bytes of `data`, in this order, each as its length in decimal, a space, the bytes and a space. Numbers are decimal text. One record is at most 512 KiB on the wire, its data at most 256 KiB.
+The signature covers `schild-cluster-record-v1`, `v`, `group`, `class`, `id`, `origin`, `seq`, `hlc`, `deleted` (`1` or `0`), `expires` and the decoded bytes of `data`, in this order, each as its length in decimal, a space, the bytes and a space. Numbers are decimal text. One record is at most 512 KiB on the wire, its data at most 256 KiB decoded. A record without data is signed over zero bytes: its `data` is the empty text, not the JSON `null` and not an empty object.
 
 ## 3. Which record is the state
 
@@ -49,20 +49,59 @@ In this order; the first failing check decides.
 | --- | --- | --- | --- |
 | 1 | `version` | `v` is not 1 | kept unread |
 | 2 | `group` | another group | never |
-| 3 | `schema` | fields missing; or class `blocks`, the class of 0.1.0-alpha.6, which this version does not have (section 16) | never |
+| 3 | `schema` | fields missing; or an `id` that its class cannot have (an incident number for `incident_blocks` and `lifts`, a thing and the hash of a key for `settings`, `access` and `logins`, a route id for `routes`); or class `blocks`, the class of 0.1.0-alpha.6, which this version does not have (section 16) | never |
 | 3a | `class` | any other class this version does not have | kept unread |
 | 3b | `schema` | `expires` no time | never |
 | 4 | `clock` | the wall part of `hlc` is more than 60 s ahead of the receiver | asked for again |
 | 5 | `origin` | the origin is no member and the record is not a node's record of itself with the admission of the group secret; or the record is a member record, no tombstone, whose data decodes and carries no admission of the group secret | asked for again |
 | 6 | `removed` | the origin was removed and `hlc` is not before its removal | never |
+| 6a | `schema` | `data` is no standard base64, or decodes to more than 256 KiB | never |
 | 7 | `signature` | does not verify with the origin's key | never |
-| 8 | `schema` | the data does not fit its class (section 5), unknown fields included | never |
+| 8 | `schema` | the record does not fit its class (section 5, and section 4a for `routes`): its data, unknown fields included, and what the class says of `deleted` and `expires` | never |
 
 Rule 4 reaches further than the node whose clock is wrong. A node takes the time of every record it takes into its own hybrid clock, so after a node that was up to 60 s ahead wrote, the records of the others carry a time up to 60 s ahead of their own wall clocks, for as long as that lead lasts (at most a minute after the last such record). A third node whose clock is behind by less than 60 s may put their records off in that time: with one node 57 s ahead before, a node 30 s behind took nothing for about half a minute (second lab run, N4). The rule is not changed; clocks have to agree.
 
 A record that is refused for good is counted and never applied or stored. A record kept unread (checks 1 and 3a) is stored as it came, not applied, counted as `unread` and handed on to the members that ask; at its start a node checks the records it keeps unread again and takes those its build reads now. So a later build may bring a class or a record version without a cut: an older node carries the records and says that it does not read them. (0.1.0-alpha.6 refused an unknown class for good; see section 16.) A record that may pass later holds back the sequence number the node asks its peers from, so it comes again.
 
 Records a removed member signed before its removal stand: what it decided while it was a member reads the same on a node that joins later.
+
+## 4a. A record of class `routes`
+
+Every rule of a record of this class, with the check of section 4 that refuses it. All of them refuse with `schema`, for good. The Go reader (`cluster.DecodeRoute`, `routes.Route.Validate`) and the cross-check in Python (`tools/crosscheck.py`) hold the same rules. Vectors: `cluster-record`, valid 098 to 164. What a gateway does with a route is in section 5.
+
+| Record | Rule | Check |
+| --- | --- | --- |
+| every record | `id` is a route id: a lower-case letter or a digit, then up to 63 of lower-case letters, digits, `.`, `_` and `-` | 3 |
+| every record | `expires`, when present, is a time | 3b |
+| every record | `data` is standard base64 and at most 256 KiB decoded | 6a |
+| a route (`deleted` absent or false) | no `expires` | 8 |
+| a route | `data` is one JSON object, a valid route (below), whose `id` is the `id` of the record | 8 |
+| a removal (`deleted` true) | no data: `data` is the empty text | 8 |
+| a removal | `expires` is present, in whole seconds, and lies 29 to 31 days after the wall part of the record's own `hlc`, both bounds included | 8 |
+
+The `id` is checked before the origin and the signature. So a record with a malformed id is refused for good whoever sent it, and is not asked for again. The other rules of the class need the signature first: a record that breaks one of them and whose signature does not verify is refused for the signature (check 7).
+
+- **A valid route.** The fields of the route API, and no others:
+  - `id`: a route id, as above.
+  - `hosts`: a list of 1 to 64 names, none twice. A name has at most 253 bytes with its port. It is lower case: labels of letters, digits and hyphens, joined by dots, no label over 63 characters, none that starts or ends with a hyphen. `*.` may stand in front and `:` with a port of 1 to 5 digits behind.
+  - `upstreams`: a list of 1 to 16 addresses. An address is `http://` or `https://` (the letters of the scheme in any case), then a host, then optionally `:` and a port of 1 to 5 digits. The host is a name of 1 to 253 letters, digits, `.`, `_` and `-`, or an IPv6 address in brackets, in the text form of RFC 4291 and without a zone. Nothing else: no user, no path (not even a `/`), no query, no fragment, no space.
+  - `tls`: `auto`, `on_demand` or `off`. Absent or empty: `auto`.
+  - `health_uri`: absent or empty, or a text of at most 256 bytes that starts with `/` and holds no space, no control character (a byte up to 0x20, or 0x7f) and none of `{`, `}`, `"`, `'`, `\`, `#`, `;` and the backtick.
+  - `schild`, `preserve_host`, `forward_real_ip` (absent: true) and `upstream_tls_insecure` (absent: false): `true` or `false`.
+  - A field of another type or an unknown field refuses the record. A field that is `null` reads as absent. As for every class, both readers take a field name in any case of its letters; a gateway writes the names as they stand here.
+- **The upstream rule is written out.** It was "what the URL library of the build parses" before, which no second reader can hold and which changes with a version of Go. The rule says how an address is written. It does not say that the address can be reached: the gateway on which a route is set loads it into its Caddy first (section 5).
+- **What `expires` of a removal is measured against.** The record itself: the wall part of its `hlc`, in milliseconds. It is not measured against the clock of the reader, so every node decides the same of one record at any time, and a record taken today is not refused later. A gateway writes `expires` 30 days after its wall clock, in whole seconds. Its hybrid clock is that wall clock or ahead of it: by up to 60 s after it took the record of a node whose clock is ahead (check 4), by more only after its own wall clock was set back. So `expires` of what a gateway writes lies between 30 days less about a minute and 30 days after `hlc`. The day either way is room for a clock that was set back.
+- **Why both bounds.** The removal is the only evidence that a route is gone. With an early `expires` every node drops it, and a node that still holds the route hands it over again (section 5). With a late one the record never leaves `cluster.db`.
+- **Size.** The class has no bound of its own. The limits of section 2 hold: data over 256 KiB decoded is refused by check 6a, and a record over 512 KiB on the wire is refused and counted by the call that carries it, before check 1. A valid route that a gateway writes is under 22 KiB.
+- **Which record is the state** is decided by section 3 and by nothing of this class. Of two records of one route the later `hlc` is the state: a later set replaces a removal, and a removal is taken and does not become the state while the node holds a later set. At the same `hlc` the removal stands.
+- **Records of 0.1.0-alpha.9 to 0.1.0-alpha.15.** Those gateways write a route without `expires` whose data passed the same checks of `id`, `hosts`, `tls` and `health_uri`, and a removal with no data and `expires` 30 days after their wall clock, for the id of a route they held. A reader of this version takes all of them, with the exceptions named next.
+- **Stricter than 0.1.0-alpha.9 to 0.1.0-alpha.15.** Those gateways take the following records, and this version refuses them. In a group that runs both, the two then hold different routes. None of them is written by the route API in ordinary use. The first four no gateway writes at all; the last two a gateway of those versions writes in the case named.
+  - A removal whose `id` is no route id.
+  - A removal with data.
+  - A removal whose `expires` is not 29 to 31 days after its `hlc`, or has a fraction of a second.
+  - A route with `expires`.
+  - A removal written by a gateway whose hybrid clock was more than a day ahead of its wall clock. That takes a wall clock set back by more than a day.
+  - A route with an upstream that the Go URL parser took and the rule above does not, when the Caddy of the writing gateway also loaded it: a host name with a character other than letters, digits, `.`, `_` and `-` (a name with letters outside ASCII among them), a host name over 253 bytes, an IPv6 address with a zone, a port of more than 5 digits, a `:` without a port, a `?` without a query. An upstream with a path is taken by those readers too, but no gateway writes one: Caddy refuses it.
 
 ## 5. Classes
 
@@ -136,7 +175,7 @@ What the dashboard and the agent API set, who passes and who may sign in. Each t
 
 ### routes
 
-The declarative routes of the client dashboard API (`listRoutes`, `getRoute`, `putRoute`, `deleteRoute`): a website a gateway serves in addition to its Caddyfile, set at runtime. One route is one record, and `id` is the route id. Go: `contract/routes`, `cluster.DecodeRoute`. No vector covers this class yet, and `tools/crosscheck.py` does not know it.
+The declarative routes of the client dashboard API (`listRoutes`, `getRoute`, `putRoute`, `deleteRoute`): a website a gateway serves in addition to its Caddyfile, set at runtime. One route is one record, and `id` is the route id. Go: `contract/routes`, `cluster.DecodeRoute`. Section 4a holds the rules of the record, of a route and of a removal, with the checks that refuse and the vectors.
 
 - Data: the route as the API takes it. `id` (equal to the record's `id`; a lower-case letter or digit, then up to 63 of lower-case letters, digits, `.`, `_` and `-`), `hosts` (1 to 64 names, none twice, each at most 253 bytes, lower case, optionally with `*.` in front and a port behind), `upstreams` (1 to 16, each `http://` or `https://` with a host and an optional port, without user, query or fragment), and optional `schild` (absent: true), `tls` (`auto`, `on_demand`, `off`; absent: `auto`), `upstream_tls_insecure`, `preserve_host` (absent: true), `forward_real_ip` (absent: true) and `health_uri` (starts with `/`, at most 256 bytes). An upstream and `health_uri` hold no space, no control character and none of `{`, `}`, `"`, `'`, `\`, `#`, `;` and the backtick. A record whose data does not fit, unknown fields included, is refused (`schema`, check 8 of section 4).
 - **A change** is a new record of the same `id` with the whole route. It carries no `expires`. **A removal** is a tombstone with `expires` 30 days after the removal; a tombstone without `expires` is refused (`schema`). Per route the later record is the state (section 3), on every node: of two gateways that change or remove the same route at the same moment one stands, the same on both.
