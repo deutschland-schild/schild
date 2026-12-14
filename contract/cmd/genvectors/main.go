@@ -180,6 +180,8 @@ func main() {
 	genWebsiteStatusCRS(g)
 	// D114 (2026-12-09): TLS on the dashboard listener.
 	genSiteConfigDashboardTLS(g)
+	// Class routes of the group records (review of 2026-12-14).
+	genClusterRoutes(g)
 	g.summary()
 }
 
