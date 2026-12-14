@@ -252,6 +252,18 @@ var errLost = errors.New("cluster: the write lost against a later record of the 
 // which the clock rules out unless the store holds a record from a clock
 // far ahead.
 func (s *state) publish(class, id string, data any, deleted bool, expires time.Time) (*contract.Record, error) {
+	return s.publishIf(class, id, data, deleted, expires, false)
+}
+
+// ErrHeld: the store holds a record of the thing, a tombstone included, so
+// a write that is only for a thing without one was not made (PublishNew).
+var ErrHeld = errors.New("cluster: the store holds a record of this thing")
+
+// publishIf is publish; with onlyNew it writes only when the store holds no
+// record that is the state of (class, id), and returns ErrHeld otherwise.
+// The look and the write are one transaction under the write lock, so no
+// record of another node comes between them.
+func (s *state) publishIf(class, id string, data any, deleted bool, expires time.Time, onlyNew bool) (*contract.Record, error) {
 	if s.group == "" {
 		return nil, ErrNoGroup
 	}
@@ -262,6 +274,15 @@ func (s *state) publish(class, id string, data any, deleted bool, expires time.T
 		return nil, err
 	}
 	defer tx.Rollback()
+	if onlyNew {
+		var one int
+		switch err := tx.QueryRow(`SELECT 1 FROM records WHERE class = ? AND id = ? AND state = ? LIMIT 1`, class, id, stateWinner).Scan(&one); {
+		case err == nil:
+			return nil, fmt.Errorf("%w (%s %s)", ErrHeld, class, id)
+		case !errors.Is(err, sql.ErrNoRows):
+			return nil, err
+		}
+	}
 	var seq int64
 	if err := tx.QueryRow(`SELECT seq FROM vector WHERE origin = ?`, s.id).Scan(&seq); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err

@@ -176,7 +176,7 @@ func Open(o Options) (*Node, error) {
 				return nil, err
 			}
 			n.stale.Store(true)
-			n.log.Warn("cluster: this node was not in step with its group for longer than a removed entry is remembered; it takes the state of its group anew from a member that is in step and hands over none of the settings, access and login entries it held",
+			n.log.Warn("cluster: this node was not in step with its group for longer than a removed entry is remembered; it takes the state of its group anew from a member that is in step and hands over none of the settings, access and login entries and none of the routes it held",
 				"away", away.Round(time.Hour).String(), "keep", EntryTombstoneKeep.String())
 		}
 	}
@@ -184,7 +184,8 @@ func Open(o Options) (*Node, error) {
 }
 
 // EntryTombstoneKeep is how long the record of a removed entry of the
-// classes settings, access and logins stays (its expires). A node that was
+// classes settings, access and logins and of a removed route stays (its
+// expires). A node that was
 // not in step with its group for longer may hold an entry whose removal the
 // group has forgotten; it takes the group's state anew (Open, Stale).
 const EntryTombstoneKeep = 30 * 24 * time.Hour
@@ -197,8 +198,10 @@ const markInStepAt = "in_step_at"
 const inStepNoteEvery = 10 * time.Minute
 
 // sharedClasses are the classes whose removed entries end with their
-// tombstone (EntryTombstoneKeep).
-var sharedClasses = []string{contract.ClassSettings, contract.ClassAccess, contract.ClassLogins}
+// tombstone (EntryTombstoneKeep). The routes are one of them: a node that
+// was away for longer may hold the record of a route whose removal the
+// group has forgotten, and no member would ever take that record back.
+var sharedClasses = []string{contract.ClassSettings, contract.ClassAccess, contract.ClassLogins, contract.ClassRoutes}
 
 // forgetShared drops what a node that was away too long holds of the
 // shared classes, what it noted of having brought its values in step (the
@@ -490,6 +493,21 @@ func (n *Node) Publish(class, id string, data any, deleted bool, expires time.Ti
 	}
 	if class == contract.ClassMembers {
 		_ = n.reload()
+	}
+	n.wake()
+	return rec, nil
+}
+
+// PublishNew is Publish for a thing the group holds no record of: it writes
+// the record only when this node's store holds none that is the state of
+// (class, id), a tombstone included, and returns ErrHeld otherwise. The
+// look and the write are one step, so a record another node wrote of the
+// thing is never replaced by it: the handover of something a node held
+// before it had a group (the routes of the gateway).
+func (n *Node) PublishNew(class, id string, data any) (*contract.Record, error) {
+	rec, err := n.publishIf(class, id, data, false, time.Time{}, true)
+	if err != nil {
+		return nil, err
 	}
 	n.wake()
 	return rec, nil
