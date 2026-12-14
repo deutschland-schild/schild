@@ -79,3 +79,102 @@ func TestMixedOldGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The rollback: web-1 ran a later build in a pair of that build and is
+// started here on the earlier release, with the same directory. It holds a
+// change it could not send before it stopped, and web-2, still on the later
+// build, published the last shared value again meanwhile.
+// TestMixedVersionRollbackKeepsAnUnsentEdit runs this.
+func TestMixedOldRestart(t *testing.T) {
+	dir := os.Getenv("MIXED_DIR")
+	if dir == "" {
+		t.Skip("run by TestMixedVersionRollbackKeepsAnUnsentEdit")
+	}
+	peers := strings.Split(os.Getenv("MIXED_PEERS"), ",")
+	file := func(name string) string { return filepath.Join(dir, name) }
+	a := &groupNode{name: "web-1", dir: filepath.Join(dir, "a"), addr: peers[0], secretFile: os.Getenv("MIXED_SECRET"), peers: peers}
+	a.start(t)
+	inService(t, a)
+	if err := os.WriteFile(file("ready"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The other process waits for the change on web-2 and says when it is
+	// done. A replay that this gateway took for news has replaced the
+	// change here by then.
+	a.h.WaitFor("the other gateway is done", func() bool {
+		_, err := os.Stat(file("finish"))
+		return err == nil
+	})
+	if err := os.WriteFile(file("result"), []byte(kvOf(a, "mixed_v1")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The rolling upgrade with a change in between: both gateways run the
+// earlier release and no website has a policy of the browser check. web-1
+// is upgraded and the first policy is set on it while web-2 still runs the
+// earlier release. That release does not take the first policy of a group
+// (the removal of the empty map of policies takes the policy with it), so
+// this gateway says what web-2 runs then, and stops web-2 for its upgrade.
+// TestMixedVersionFirstPolicyHoldsAfterTheLastUpgrade runs this.
+func TestMixedOldPolicy(t *testing.T) {
+	dir := os.Getenv("MIXED_DIR")
+	if dir == "" {
+		t.Skip("run by TestMixedVersionFirstPolicyHoldsAfterTheLastUpgrade")
+	}
+	peers := strings.Split(os.Getenv("MIXED_PEERS"), ",")
+	node := func(i int) *groupNode {
+		return &groupNode{name: []string{"web-1", "web-2"}[i], dir: filepath.Join(dir, []string{"a", "b"}[i]), addr: peers[i], secretFile: os.Getenv("MIXED_SECRET"), peers: peers}
+	}
+	file := func(name string) string { return filepath.Join(dir, name) }
+	waitFile := func(g *groupNode, name string) {
+		g.h.WaitFor("the other process wrote "+name, func() bool {
+			_, err := os.Stat(file(name))
+			return err == nil
+		})
+	}
+	a, b := node(0), node(1)
+	a.start(t)
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	b.start(t)
+	inService(t, a, b)
+	// Both hold one set of keys of the browser check before web-1 stops.
+	b.h.WaitFor("both gateways share the keys of the browser check", func() bool {
+		x, y := a.h.App.HumanCheck.State(), b.h.App.HumanCheck.State()
+		return x != nil && y != nil && len(x.ClearanceKey) > 0 && string(x.ClearanceKey) == string(y.ClearanceKey)
+	})
+	website := b.h.App.Sites.View().Websites()[0].ID
+	if err := a.h.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file("ready"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The other process started web-1 on the later build and set the policy.
+	waitFile(b, "policy")
+	b.h.WaitFor("web-2 holds the record of the policy", func() bool {
+		v, _ := b.h.App.SharedEntryRecord("human_check_v1", `["entries","`+website+`"]`)
+		return v != ""
+	})
+	window := "web-2 on the earlier release does not run the policy"
+	if b.h.App.HumanCheckEntry(website) != nil {
+		window = "web-2 on the earlier release runs the policy"
+	}
+	if err := os.WriteFile(file("window"), []byte(window), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.h.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file("stopped"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Minute)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(file("finish")); err == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("the other process did not finish")
+}

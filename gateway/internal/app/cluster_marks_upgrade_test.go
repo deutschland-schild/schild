@@ -5,8 +5,10 @@ package app_test
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -59,6 +61,24 @@ func upgradeScene(t *testing.T) (a, b *groupNode) {
 // oldMarks writes the notes of a stopped gateway the way 0.1.0-alpha.15
 // wrote them: per entry the hash of the bytes it held.
 func oldMarks(t *testing.T, g *groupNode, entries map[string]string) {
+	t.Helper()
+	m := map[string]string{}
+	for k, v := range entries {
+		m[k] = byteSum(v)
+	}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	execCluster(t, g.clusterDir(), `UPDATE meta SET v = ? WHERE k = ?`, string(raw), "mark:entries:settings/"+upgradeKey)
+	// That release knew no other place of marks.
+	execCluster(t, g.clusterDir(), `DELETE FROM meta WHERE k = ?`, "mark:entries:v2:settings/"+upgradeKey)
+}
+
+// earlierReleaseRan writes the notes of a stopped gateway the way a gateway
+// of 0.1.0-alpha.15 leaves them that ran on the directory of a later build:
+// it wrote its own notes and did not touch the notes of the later build.
+func earlierReleaseRan(t *testing.T, g *groupNode, entries map[string]string) {
 	t.Helper()
 	m := map[string]string{}
 	for k, v := range entries {
@@ -223,4 +243,108 @@ func TestUpgradeKeepsAnEditItCannotPlaceForRecovery(t *testing.T) {
 	if !ok || string(kept) != edit {
 		t.Errorf("the edit of web-1 is not kept in cluster.db (table replaced): %q", kept)
 	}
+}
+
+// The same for a removal. The gateway removed the entry, and the group
+// changed it. There is no value to keep: the removal itself is noted in
+// cluster.db (table replaced), so the operator sees that it did not hold.
+func TestUpgradeNotesARemovalItCannotPlace(t *testing.T) {
+	app.Parallel(t)
+	a, b := upgradeScene(t)
+	const winner = `{"z":9,"b":2}`
+	receivedNotApplied(t, a, b, winner)
+	offline(t, a, `{"c":{"y":1,"x":2}}`)
+	oldMarks(t, a, map[string]string{upgradeEntry: upgradeShared, upgradeOther: `{"y":1,"x":2}`})
+	a.start(t)
+	inService(t, a)
+	upgradeEnds(t, a, b, `{"a":`+winner+`,"c":{"y":1,"x":2}}`)
+	kept, ok := replacedKeys(t, a)["settings/"+upgradeKey+" "+upgradeEntry+" (removed)"]
+	if !ok || len(kept) != 0 {
+		t.Errorf("the removal of web-1 is not noted in cluster.db (table replaced): found %v, value %q, rows %v", ok, kept, replacedKeys(t, a))
+	}
+}
+
+// A gateway keeps, next to its own notes, notes that 0.1.0-alpha.15 reads:
+// per entry the hash of the bytes it holds. A gateway that is set back to
+// that release then knows what it brought in step.
+func TestMarksStayReadableForTheEarlierRelease(t *testing.T) {
+	app.Parallel(t)
+	a, b := upgradeScene(t)
+	want := map[string]string{upgradeEntry: byteSum(upgradeShared), upgradeOther: byteSum(`{"y":1,"x":2}`)}
+	read := func(g *groupNode) map[string]string {
+		var m map[string]string
+		_ = json.Unmarshal([]byte(markOf(t, g, "entries:settings/"+upgradeKey)), &m)
+		return m
+	}
+	if got := read(a); len(got) != 2 || got[upgradeEntry] != want[upgradeEntry] || got[upgradeOther] != want[upgradeOther] {
+		t.Errorf("web-1 does not hold the notes 0.1.0-alpha.15 reads: %v, want %v", got, want)
+	}
+	// web-2 took the entries; its notes are hashes of bytes too.
+	b.h.WaitFor("web-2 noted the value as in step", func() bool { return len(b.h.App.MarksForEarlierRelease(upgradeKey)) == 2 })
+	for k, m := range b.h.App.MarksForEarlierRelease(upgradeKey) {
+		if len(m) != 64 {
+			t.Errorf("web-2 holds a note of %s that 0.1.0-alpha.15 does not read: %s", k, m)
+		}
+	}
+}
+
+// A gateway was set back to 0.1.0-alpha.15 and upgraded again. The earlier
+// release brought an entry in step with another value and wrote its own
+// note; the note of the later build still names the value from before. The
+// gateway goes by the note of the earlier release: nothing changed on it
+// since, so it takes a record it received and never applied. Going by its
+// own old note it read its value as a change and published it over the
+// record.
+func TestUpgradeAfterARollbackGoesByTheNotesOfTheEarlierRelease(t *testing.T) {
+	app.Parallel(t)
+	a, b := upgradeScene(t)
+	const winner = `{"z":9,"b":2}`
+	receivedNotApplied(t, a, b, winner)
+	const between = `{"z":5,"b":2}`
+	offline(t, a, `{"a":`+between+`,"c":{"y":1,"x":2}}`)
+	earlierReleaseRan(t, a, map[string]string{upgradeEntry: between, upgradeOther: `{"y":1,"x":2}`})
+	a.start(t)
+	inService(t, a)
+	upgradeEnds(t, a, b, `{"a":`+winner+`,"c":{"y":1,"x":2}}`)
+	if v, origin := a.h.App.SharedEntryRecord(upgradeKey, upgradeEntry); v != winner || origin != b.h.App.Cluster.ID() {
+		t.Errorf("the record of the entry is %s of %s, not the one web-2 wrote", v, origin)
+	}
+}
+
+// The read of the records of the group fails at the first round in step.
+// The gateway reads them again with the next round and takes the record it
+// received before it stopped. It used to count the thing as taken, and the
+// record waited for the repair.
+func TestStartTakesARecordAfterTheRecordsWereNotRead(t *testing.T) {
+	app.Parallel(t)
+	a, b := upgradeScene(t)
+	const winner = `{"z":9,"b":2}`
+	receivedNotApplied(t, a, b, winner)
+	offline(t, a, upgradeStart)
+	var failed func() int
+	a.beforeLoops = func(x *app.App) { failed = x.FailClassState("settings/"+upgradeKey, 1) }
+	a.start(t)
+	inService(t, a)
+	upgradeEnds(t, a, b, `{"a":`+winner+`,"c":{"y":1,"x":2}}`)
+	if n := failed(); n != 1 {
+		t.Fatalf("the read of the records failed %d times, not once: the test did not reach the round it is about", n)
+	}
+	if n := a.h.App.StateRepairs(); n != 0 {
+		t.Errorf("web-1 needed %d repairs", n)
+	}
+}
+
+// markOf reads a mark from the cluster.db of a gateway that is stopped.
+func markOf(t *testing.T, g *groupNode, key string) string {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(g.clusterDir(), "cluster.db")+"?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var v []byte
+	if err := db.QueryRow(`SELECT v FROM meta WHERE k = ?`, "mark:"+key).Scan(&v); err != nil {
+		t.Fatalf("mark %s: %v", key, err)
+	}
+	return string(v)
 }

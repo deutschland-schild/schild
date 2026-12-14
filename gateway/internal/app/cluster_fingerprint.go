@@ -619,7 +619,7 @@ func (a *App) repairThing(ctx context.Context, t sharedThing) {
 		}
 		// The mark must not call the group's value "no news".
 		if marked && t.marked(v.K, mark, val) {
-			delete(marks, v.K)
+			a.dropMark(t, v.K)
 			changed = true
 		}
 		note(v.K, pendingEntry{v: val, node: v.Node})
@@ -628,7 +628,7 @@ func (a *App) repairThing(ctx context.Context, t sharedThing) {
 	// all is handed over again.
 	for k, cur := range local {
 		if !seen[k] && t.marked(k, marks[k], cur) {
-			delete(marks, k)
+			a.dropMark(t, k)
 			changed = true
 		}
 	}

@@ -267,8 +267,16 @@ type App struct {
 	sharedBeforeWrite func(thing string)
 	// sharedGet, when set, stands in for the lookup of the record of an
 	// entry (entryRecord); tests make a lookup fail with it.
-	sharedGet    func(thing, entry string) (*contract.Record, error)
-	sharedMarks  map[string]map[string]string
+	sharedGet func(thing, entry string) (*contract.Record, error)
+	// sharedState, when set, stands in for the read of the records of the
+	// class of a thing ("class/id") at its first round in step
+	// (classState); tests make it fail.
+	sharedState func(thing string) ([]*contract.Record, error)
+	sharedMarks map[string]map[string]string
+	// sharedBase: per thing and entry the hash of the bytes this node held
+	// when it brought the entry in step, the mark 0.1.0-alpha.15 reads
+	// (marksOf).
+	sharedBase   map[string]map[string]string
 	sharedCaught map[string]bool
 	// hubShare is the hub source as the group shares its index
 	// (cluster_hub.go); tests put another one in.

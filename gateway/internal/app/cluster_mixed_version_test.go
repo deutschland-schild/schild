@@ -3,12 +3,19 @@
 package app_test
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	contract "github.com/deutschland-schild/schild/contract/cluster"
+	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/humancheck"
 )
 
 // A rolling upgrade: one gateway of a pair is upgraded while the other
@@ -39,6 +46,89 @@ func TestMixedVersionUpgradeKeepsAnUnsentEdit(t *testing.T) {
 	}
 }
 
+// oldProcess is the test binary of the earlier release, running one test
+// of testdata/mixed as a process of its own. The two processes tell each
+// other where they are by files in dir.
+type oldProcess struct {
+	t      *testing.T
+	dir    string
+	out    strings.Builder
+	exited chan error
+}
+
+func startOld(t *testing.T, old, test, dir string, a *groupNode, env ...string) *oldProcess {
+	t.Helper()
+	p := &oldProcess{t: t, dir: dir, exited: make(chan error, 1)}
+	cmd := exec.Command(old, "-test.run=^"+test+"$", "-test.count=1", "-test.timeout=5m")
+	cmd.Env = append(append(os.Environ(), "MIXED_DIR="+dir, "MIXED_PEERS="+strings.Join(a.peers, ","), "MIXED_SECRET="+a.secretFile), env...)
+	cmd.Stdout, cmd.Stderr = &p.out, &p.out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	go func() { p.exited <- cmd.Wait() }()
+	t.Cleanup(func() {
+		// A test that failed on the way leaves the process: it ends here.
+		_ = os.WriteFile(filepath.Join(dir, "finish"), nil, 0o600)
+		_ = cmd.Process.Kill()
+	})
+	return p
+}
+
+// wait waits until the old process wrote a file.
+func (p *oldProcess) wait(name string) {
+	p.t.Helper()
+	for {
+		if _, err := os.Stat(filepath.Join(p.dir, name)); err == nil {
+			return
+		}
+		select {
+		case err := <-p.exited:
+			p.t.Fatalf("the gateway of the earlier release stopped before it wrote %s: %v\n%s", name, err, p.out.String())
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// tell writes a file the old process waits for.
+func (p *oldProcess) tell(name string) {
+	p.t.Helper()
+	if err := os.WriteFile(filepath.Join(p.dir, name), nil, 0o600); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// finish tells the old process to end and fails when its test failed.
+func (p *oldProcess) finish() {
+	p.t.Helper()
+	p.tell("finish")
+	if err := <-p.exited; err != nil {
+		p.t.Fatalf("the gateway of the earlier release failed: %v\n%s", err, p.out.String())
+	}
+}
+
+func (p *oldProcess) read(name string) string {
+	p.t.Helper()
+	b, err := os.ReadFile(filepath.Join(p.dir, name))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return string(b)
+}
+
+// mixedDirs gives the gateways of a pair the directories both processes
+// know: <dir>/a and <dir>/b.
+func mixedDirs(t *testing.T, nodes []*groupNode) string {
+	t.Helper()
+	dir := t.TempDir()
+	for i, d := range []string{"a", "b"} {
+		nodes[i].dir = filepath.Join(dir, d)
+		if err := os.Mkdir(nodes[i].dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
 func mixedUpgrade(t *testing.T, old, replay string) {
 	const (
 		key   = "mixed_v1"
@@ -47,42 +137,11 @@ func mixedUpgrade(t *testing.T, old, replay string) {
 	)
 	nodes := newGroup(t, "web-1", "web-2")
 	a := nodes[0]
-	dir := t.TempDir()
-	a.dir = filepath.Join(dir, "a")
-	for _, d := range []string{"a", "b"} {
-		if err := os.Mkdir(filepath.Join(dir, d), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	cmd := exec.Command(old, "-test.run=^TestMixedOldGateway$", "-test.count=1", "-test.timeout=5m")
-	cmd.Env = append(os.Environ(), "MIXED_DIR="+dir, "MIXED_PEERS="+strings.Join(a.peers, ","), "MIXED_SECRET="+a.secretFile,
-		"MIXED_START="+start, "MIXED_EDIT="+edit, "MIXED_REPLAY="+replay)
-	var out strings.Builder
-	cmd.Stdout, cmd.Stderr = &out, &out
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
-	finish := func() error {
-		if err := os.WriteFile(filepath.Join(dir, "finish"), nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return <-exited
-	}
-	// The old process ran both gateways on the earlier release, stopped
-	// web-1 with the change, and published the replay on web-2.
-	ready := filepath.Join(dir, "ready")
-	for {
-		if _, err := os.Stat(ready); err == nil {
-			break
-		}
-		select {
-		case err := <-exited:
-			t.Fatalf("the gateway of the earlier release stopped before it was ready: %v\n%s", err, out.String())
-		case <-time.After(50 * time.Millisecond):
-		}
-	}
+	dir := mixedDirs(t, nodes)
+	// The old process runs both gateways on the earlier release, stops
+	// web-1 with the change, and publishes the replay on web-2.
+	p := startOld(t, old, "TestMixedOldGateway", dir, a, "MIXED_START="+start, "MIXED_EDIT="+edit, "MIXED_REPLAY="+replay)
+	p.wait("ready")
 	a.start(t)
 	inService(t, a)
 	deadline := time.Now().Add(15 * time.Second)
@@ -90,20 +149,125 @@ func mixedUpgrade(t *testing.T, old, replay string) {
 		time.Sleep(25 * time.Millisecond)
 	}
 	upgraded := kvOf(a, key)
-	if err := finish(); err != nil {
-		t.Fatalf("the gateway of the earlier release failed: %v\n%s", err, out.String())
-	}
-	result, err := os.ReadFile(filepath.Join(dir, "result"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	p.finish()
+	result := p.read("result")
 	if !sameJSON(upgraded, edit) {
 		t.Errorf("the upgraded gateway lost the change it had not sent: it stores %s", upgraded)
 	}
-	if !sameJSON(string(result), edit) {
+	if !sameJSON(result, edit) {
 		t.Errorf("the gateway of the earlier release does not hold the change: it stores %s", result)
 	}
 	if !sameJSON(kvOf(a, key), edit) {
 		t.Errorf("the change did not stay on the upgraded gateway: it stores %s", kvOf(a, key))
 	}
+}
+
+// A rollback: both gateways of a pair run this build. One is stopped with a
+// change it could not send, and is started again on the earlier release,
+// with the same directory. The other gateway published the last shared
+// value of the entry again meanwhile. The change holds on both afterwards.
+//
+// The earlier release reads its own marks only: per entry the hash of the
+// bytes the gateway held. This build keeps such marks next to its own
+// (marksOf). With marks of this build alone the earlier release took the
+// replay for news and lost the change.
+//
+// The replay has the fields in the order they had. With another order the
+// earlier release loses the change in a pair of its own too, since it
+// compares bytes; a rollback cannot do better than that release does.
+func TestMixedVersionRollbackKeepsAnUnsentEdit(t *testing.T) {
+	old := os.Getenv("SCHILD_OLD_APP_TEST")
+	if old == "" {
+		t.Skip("SCHILD_OLD_APP_TEST is not set (scripts/mixed-version-test.sh)")
+	}
+	const (
+		key, entry = "mixed_v1", `o["a"]`
+		start      = `{"a":{"z":1,"b":2},"c":{"y":1,"x":2}}`
+		edit       = `{"a":{"z":3,"b":2},"c":{"y":1,"x":2}}`
+	)
+	ctx := context.Background()
+	nodes := newGroup(t, "web-1", "web-2")
+	a, b := nodes[0], nodes[1]
+	dir := mixedDirs(t, nodes)
+	a.start(t)
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	b.start(t)
+	inService(t, a, b)
+	if err := a.h.App.Store.Put(ctx, key, []byte(start)); err != nil {
+		t.Fatal(err)
+	}
+	b.h.WaitFor("web-2 holds the value", func() bool { return kvOf(b, key) != "" })
+	a.h.WaitFor("web-1 noted the value as in step", func() bool { return len(a.h.App.MarksForEarlierRelease(key)) == 2 })
+	if err := a.h.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	solo := apptest.New(t, apptest.Options{Dir: a.dir})
+	if err := solo.App.Store.Put(ctx, key, []byte(edit)); err != nil {
+		t.Fatal(err)
+	}
+	if err := solo.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.h.App.Cluster.Publish(contract.ClassSettings, contract.EntryID(key, entry), contract.NewValue(entry, []byte(`{"z":1,"b":2}`), b.name), false, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	// web-1 comes back on the earlier release.
+	p := startOld(t, old, "TestMixedOldRestart", dir, a)
+	p.wait("ready")
+	deadline := time.Now().Add(15 * time.Second)
+	for !sameJSON(kvOf(b, key), edit) && time.Now().Before(deadline) {
+		time.Sleep(25 * time.Millisecond)
+	}
+	p.finish()
+	if result := p.read("result"); !sameJSON(result, edit) {
+		t.Errorf("the gateway set back to the earlier release lost the change it had not sent: it stores %s", result)
+	}
+	if !sameJSON(kvOf(b, key), edit) {
+		t.Errorf("the gateway of this build does not hold the change: it stores %s", kvOf(b, key))
+	}
+}
+
+// A rolling upgrade with a change in between. The earlier release does not
+// take the first website policy of a group, and a later build on the other
+// gateway cannot change that. So the supported way is: no changes while the
+// gateways run different versions, and a look at the policies after the
+// last restart (docs/gateway/03-cluster.md, the upgrade from
+// 0.1.0-alpha.15). This test makes the change all the same, on the gateway
+// that was upgraded first, and says what holds at the end: once the second
+// gateway runs this build too, both run the policy. What the second gateway
+// ran in between is logged and not judged.
+func TestMixedVersionFirstPolicyHoldsAfterTheLastUpgrade(t *testing.T) {
+	old := os.Getenv("SCHILD_OLD_APP_TEST")
+	if old == "" {
+		t.Skip("SCHILD_OLD_APP_TEST is not set (scripts/mixed-version-test.sh)")
+	}
+	nodes := newGroup(t, "web-1", "web-2")
+	a, b := nodes[0], nodes[1]
+	dir := mixedDirs(t, nodes)
+	// The old process runs both gateways on the earlier release and stops
+	// web-1 for its upgrade.
+	p := startOld(t, old, "TestMixedOldPolicy", dir, a)
+	p.wait("ready")
+	a.start(t)
+	inService(t, a)
+	website := a.h.App.Sites.View().Websites()[0].ID
+	if _, err := a.h.App.SetHumanCheck(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, app.AccessByDashboard, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	p.tell("policy")
+	// The old process says what web-2 runs now, and stops it.
+	p.wait("stopped")
+	t.Log("while the versions differed: " + p.read("window"))
+	b.start(t)
+	inService(t, a, b)
+	onBoth(t, nodes, humancheck.StoreKey, "after the last upgrade the gateways do not both run the policy", func(g *groupNode) bool {
+		e := g.h.App.HumanCheckEntry(website)
+		return e != nil && e.Policy.Mode == hc.ModeAlways
+	})
+	sameStored(t, nodes, humancheck.StoreKey, "after the last upgrade")
+	staysOnBoth(t, nodes, humancheck.StoreKey, "both gateways ran the policy after the last upgrade", func(g *groupNode) bool {
+		e := g.h.App.HumanCheckEntry(website)
+		return e != nil && e.Policy.Mode == hc.ModeAlways
+	})
+	p.finish()
 }

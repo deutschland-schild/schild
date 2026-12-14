@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the mixed-version test of the gateway: one gateway of a pair on an
+# Runs the mixed-version tests of the gateway: one gateway of a pair on an
 # earlier release, as a process of its own, and one on this checkout.
 #
 #   scripts/mixed-version-test.sh [tag]      default: v0.1.0-alpha.15
