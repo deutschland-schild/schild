@@ -365,6 +365,10 @@ func (wholeCodec) split(blob []byte) (map[string][]byte, error) {
 	return map[string][]byte{"": blob}, nil
 }
 
+// opaque: the gateway does not read a value that is one piece. It is the
+// same value only by its bytes (sharedThing.sum).
+func (wholeCodec) opaque(string) bool { return true }
+
 func (wholeCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte, error) {
 	if v, ok := set[""]; ok {
 		return v, nil
