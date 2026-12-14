@@ -72,8 +72,9 @@ config_version: 0
 #     state: detect
 
 # The name of this gateway in the dashboard and in the logs
-# (lowercase letters, digits and "-").
-node_name: %s
+# (lowercase letters, digits and "-"). In quotes, so that a name of
+# digits or a word such as "on" stays a text.
+node_name: %q
 
 upstream:
   # Your application, as schild reaches it.
