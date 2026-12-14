@@ -503,7 +503,9 @@ func (n *Node) Publish(class, id string, data any, deleted bool, expires time.Ti
 // (class, id), a tombstone included, and returns ErrHeld otherwise. The
 // look and the write are one step, so a record another node wrote of the
 // thing is never replaced by it: the handover of something a node held
-// before it had a group (the routes of the gateway).
+// before it had a group (the routes of the gateway). It returns ErrCancelled
+// while this node holds a note that it does not hand the thing over
+// (CancelNew).
 func (n *Node) PublishNew(class, id string, data any) (*contract.Record, error) {
 	rec, err := n.publishIf(class, id, data, false, time.Time{}, 0, true)
 	if err != nil {
@@ -511,6 +513,45 @@ func (n *Node) PublishNew(class, id string, data any) (*contract.Record, error) 
 	}
 	n.wake()
 	return rec, nil
+}
+
+// CancelNew notes, in the store, that this node does not hand over a thing
+// it held before it had a group: the thing was removed on this node before
+// its record was written. note says what was cancelled. The note is written
+// only when the store holds no record that is the state of (class, id), a
+// tombstone included; otherwise CancelNew returns ErrHeld and the caller has
+// to look at that record. The look and the write are one step. While the
+// note is there, PublishNew writes no record of the thing (ErrCancelled).
+// The note stays on this node and is no record: a thing of another node
+// with the same id is left alone.
+func (n *Node) CancelNew(class, id string, note []byte) error {
+	return n.cancelNew(class, id, note)
+}
+
+// CancelledNew returns the notes of CancelNew of a class, by id.
+func (n *Node) CancelledNew(class string) (map[string][]byte, error) {
+	return n.cancelledNew(class)
+}
+
+// ForgetCancelled removes the note of CancelNew of one thing.
+func (n *Node) ForgetCancelled(class, id string) error {
+	return n.forgetCancelled(class, id)
+}
+
+// CanWrite reports whether the store takes a write now: it begins a write
+// and takes it back. A caller that has to do something it cannot undo
+// before it writes a record (the gateway loads a route into Caddy) asks
+// first. No promise: the write itself can still fail.
+func (n *Node) CanWrite() error {
+	n.wmu.Lock()
+	defer n.wmu.Unlock()
+	tx, err := n.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.Exec(`UPDATE meta SET v = v WHERE k = 'hlc'`)
+	return err
 }
 
 // PublishRemoval writes a tombstone without data whose expires is keep

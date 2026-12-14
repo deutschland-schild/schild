@@ -46,6 +46,80 @@ func TestPublishNewWritesOnlyWhatTheGroupHasNoRecordOf(t *testing.T) {
 	}
 }
 
+// CancelNew notes that a thing is not handed over. The note is written only
+// when the store holds no record of the thing, and while it is there
+// PublishNew writes none. It is in the store, so it holds over a restart.
+// (Before, a route removed while its handover was still to do left nothing
+// durable but two files, and came back when they were not written: review
+// round 2, finding A.)
+func TestCancelNewStopsTheHandoverOfAThing(t *testing.T) {
+	a := newTestNode(t, "web-1")
+	inGroup(t, testSecret, a)
+	a.start()
+
+	if err := a.node.CancelNew(testClass, "mine", []byte("what was cancelled")); err != nil {
+		t.Fatalf("a thing without a record: %v", err)
+	}
+	if _, err := a.node.PublishNew(testClass, "mine", block("mine", time.Time{})); !errors.Is(err, ErrCancelled) {
+		t.Fatalf("the handover of a cancelled thing: %v, want ErrCancelled", err)
+	}
+	if got := a.holds("mine"); got != "" {
+		t.Fatalf("a cancelled thing has a record: %q", got)
+	}
+	notes, err := a.node.CancelledNew(testClass)
+	if err != nil || len(notes) != 1 || string(notes["mine"]) != "what was cancelled" {
+		t.Fatalf("the notes: %q, %v", notes, err)
+	}
+	if other, err := a.node.CancelledNew("other"); err != nil || len(other) != 0 {
+		t.Fatalf("the notes of another class: %q, %v", other, err)
+	}
+
+	// The group holds a record of the thing, a tombstone included: nothing
+	// is noted, the record stands.
+	a.publishBlock("held")
+	if err := a.node.CancelNew(testClass, "held", nil); !errors.Is(err, ErrHeld) {
+		t.Fatalf("a thing with a record: %v, want ErrHeld", err)
+	}
+	if _, err := a.node.Publish(testClass, "held", lift("web-1"), true, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.node.CancelNew(testClass, "held", nil); !errors.Is(err, ErrHeld) {
+		t.Fatalf("a thing the group removed: %v, want ErrHeld", err)
+	}
+	if notes, _ := a.node.CancelledNew(testClass); len(notes) != 1 {
+		t.Fatalf("a refused note was written: %q", notes)
+	}
+
+	// Forgotten, the thing can be handed over again.
+	if err := a.node.ForgetCancelled(testClass, "mine"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.node.PublishNew(testClass, "mine", block("mine", time.Time{})); err != nil {
+		t.Fatalf("the handover after the note was forgotten: %v", err)
+	}
+}
+
+// CanWrite says whether the store takes a write now, and writes nothing.
+func TestCanWriteLooksAndWritesNothing(t *testing.T) {
+	a := newTestNode(t, "web-1")
+	inGroup(t, testSecret, a)
+	n, err := Open(Options{Dir: a.dir, Listen: a.addr, Log: quiet()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := n.vector()
+	if err := n.CanWrite(); err != nil {
+		t.Fatalf("a store that takes writes: %v", err)
+	}
+	if after, _ := n.vector(); len(after) != len(before) {
+		t.Fatalf("the look wrote: %v, before %v", after, before)
+	}
+	n.Close()
+	if err := n.CanWrite(); err == nil {
+		t.Fatal("a closed store takes a write")
+	}
+}
+
 // A node that was away longer than a removal is remembered drops its
 // records of the routes too: it may hold the record of a route the group
 // removed, and no member would take that record back.
