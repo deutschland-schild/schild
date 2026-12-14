@@ -86,9 +86,10 @@ package app
 // in the goroutine of the sync, which holds the node's lock of one take at a
 // time (takeMu) and no other lock of the node. With mu held this file calls
 // the node only where the node takes its write or roster lock and gives it
-// back (Get, State, Publish, PublishNew, Keep, Synced, Stale); it never
-// calls what waits for a take (Resync, Take). Reading the Caddyfile and the
-// load itself take the lock of the ingress and run without mu.
+// back (Get, State, Publish, PublishRemoval, PublishNew, Keep, Synced,
+// Stale); it never calls what waits for a take (Resync, Take). Reading the
+// Caddyfile and the load itself take the lock of the ingress and run
+// without mu.
 
 import (
 	"bytes"
@@ -371,7 +372,11 @@ func (a *App) composeCaddyfile(all []routes.Route) (text []byte, inForce bool, e
 }
 
 // publishRoute writes the record of a route to the group: the route, or
-// with r nil its removal.
+// with r nil its removal. Both are records as contracts/cluster.md section
+// 4a has them, so that every reader takes them (contract.DecodeRoute): a
+// route has no expires and its data is the route, and a removal has no
+// data and an expires contract.RouteTombstoneKeep after the wall part of
+// its own clock.
 func (a *App) publishRoute(id string, r *routes.Route) (*contract.Record, error) {
 	if f := testRoutePublish.Load(); f != nil {
 		if err := (*f)(a, id, r == nil); err != nil {
@@ -379,7 +384,7 @@ func (a *App) publishRoute(id string, r *routes.Route) (*contract.Record, error)
 		}
 	}
 	if r == nil {
-		return a.Cluster.Publish(contract.ClassRoutes, id, nil, true, time.Now().Add(entryTombstoneKeep))
+		return a.Cluster.PublishRemoval(contract.ClassRoutes, id, contract.RouteTombstoneKeep)
 	}
 	return a.Cluster.Publish(contract.ClassRoutes, id, *r, false, time.Time{})
 }

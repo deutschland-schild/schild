@@ -82,3 +82,61 @@ func TestStaleNodeDropsItsRouteRecords(t *testing.T) {
 		t.Fatal("a stale node kept the record of a route")
 	}
 }
+
+// PublishRemoval writes a tombstone without data whose expires is measured
+// from the clock of the record, not from the wall clock of the node. The
+// reader of class routes measures it the same way (contract.DecodeRoute,
+// contracts/cluster.md section 4a), so the removal is taken also when the
+// hybrid clock of the node is days ahead of its wall clock: after the wall
+// clock was set back.
+func TestPublishRemovalMeasuresFromTheClockOfTheRecord(t *testing.T) {
+	now := time.Now()
+	a := newTestNode(t, "web-1")
+	inGroup(t, testSecret, a)
+	open := func(at time.Time) *Node {
+		n, err := Open(Options{Dir: a.dir, Listen: a.addr, Log: quiet(), Now: func() time.Time { return at }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	route := map[string]any{"id": "shop", "hosts": []string{"shop.example"}, "upstreams": []string{"http://127.0.0.1:9001"}}
+
+	n := open(now)
+	set, err := n.Publish(contract.ClassRoutes, "shop", route, false, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.Close()
+
+	// The wall clock is set back by three days: the clock of the next
+	// record stays after the record held.
+	back := now.Add(-3 * 24 * time.Hour)
+	n = open(back)
+	defer n.Close()
+	gone, err := n.PublishRemoval(contract.ClassRoutes, "shop", contract.RouteTombstoneKeep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gone.HLC <= set.HLC {
+		t.Fatalf("the removal has the clock %d, not after the set at %d", gone.HLC, set.HLC)
+	}
+	if !gone.Deleted || gone.Data != "" {
+		t.Fatalf("the removal: deleted %v, data %q", gone.Deleted, gone.Data)
+	}
+	if want := contract.TimeText(contract.HLCTime(gone.HLC).Add(contract.RouteTombstoneKeep)); gone.Expires != want {
+		t.Fatalf("expires %s, want %s: 30 days after the clock of the record", gone.Expires, want)
+	}
+	if rt, err := contract.DecodeRoute(gone); err != nil || rt != nil {
+		t.Fatalf("the reader refuses the removal: %v", err)
+	}
+	// What the wall clock would have given is refused by the reader.
+	wall := *gone
+	wall.Expires = contract.TimeText(back.Add(contract.RouteTombstoneKeep))
+	if _, err := contract.DecodeRoute(&wall); err == nil {
+		t.Fatal("a removal whose expires is 30 days after a wall clock three days behind passes the reader: the test does not test")
+	}
+	if EntryTombstoneKeep != contract.RouteTombstoneKeep {
+		t.Fatalf("a removed route is remembered for %s, a node is stale after %s", contract.RouteTombstoneKeep, EntryTombstoneKeep)
+	}
+}

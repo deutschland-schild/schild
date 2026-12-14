@@ -252,7 +252,7 @@ var errLost = errors.New("cluster: the write lost against a later record of the 
 // which the clock rules out unless the store holds a record from a clock
 // far ahead.
 func (s *state) publish(class, id string, data any, deleted bool, expires time.Time) (*contract.Record, error) {
-	return s.publishIf(class, id, data, deleted, expires, false)
+	return s.publishIf(class, id, data, deleted, expires, 0, false)
 }
 
 // ErrHeld: the store holds a record of the thing, a tombstone included, so
@@ -262,8 +262,10 @@ var ErrHeld = errors.New("cluster: the store holds a record of this thing")
 // publishIf is publish; with onlyNew it writes only when the store holds no
 // record that is the state of (class, id), and returns ErrHeld otherwise.
 // The look and the write are one transaction under the write lock, so no
-// record of another node comes between them.
-func (s *state) publishIf(class, id string, data any, deleted bool, expires time.Time, onlyNew bool) (*contract.Record, error) {
+// record of another node comes between them. With keep set, expires is not
+// the argument: it is keep after the wall part of the clock the record
+// gets (PublishRemoval).
+func (s *state) publishIf(class, id string, data any, deleted bool, expires time.Time, keep time.Duration, onlyNew bool) (*contract.Record, error) {
 	if s.group == "" {
 		return nil, ErrNoGroup
 	}
@@ -299,6 +301,9 @@ func (s *state) publishIf(class, id string, data any, deleted bool, expires time
 	s.clock.Observe(uint64(last))
 	s.clock.Observe(uint64(held))
 	rec := &contract.Record{V: contract.Version, Group: s.group, Class: class, ID: id, Origin: s.id, Seq: uint64(seq) + 1, HLC: s.clock.Next(s.now()), Deleted: deleted}
+	if keep > 0 {
+		expires = contract.HLCTime(rec.HLC).Add(keep)
+	}
 	if !expires.IsZero() {
 		rec.Expires = contract.TimeText(expires)
 	}

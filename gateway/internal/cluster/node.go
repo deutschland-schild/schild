@@ -505,7 +505,23 @@ func (n *Node) Publish(class, id string, data any, deleted bool, expires time.Ti
 // thing is never replaced by it: the handover of something a node held
 // before it had a group (the routes of the gateway).
 func (n *Node) PublishNew(class, id string, data any) (*contract.Record, error) {
-	rec, err := n.publishIf(class, id, data, false, time.Time{}, true)
+	rec, err := n.publishIf(class, id, data, false, time.Time{}, 0, true)
+	if err != nil {
+		return nil, err
+	}
+	n.wake()
+	return rec, nil
+}
+
+// PublishRemoval writes a tombstone without data whose expires is keep
+// after the wall part of its own clock, in whole seconds. The clock of a
+// record is taken in the transaction that stores it and may be ahead of
+// the wall clock of this node. A class whose readers measure expires
+// against the clock of the record (the removal of a route,
+// contracts/cluster.md section 4a) gets a record that keeps its bounds
+// whatever the two clocks of this node say.
+func (n *Node) PublishRemoval(class, id string, keep time.Duration) (*contract.Record, error) {
+	rec, err := n.publishIf(class, id, nil, true, time.Time{}, keep, false)
 	if err != nil {
 		return nil, err
 	}
