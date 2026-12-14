@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -271,6 +272,13 @@ func (a *App) swapIngress(body []byte, from int, force, check bool, audit *ingre
 	}
 	res, err := a.reloadIngress(body, from, force, check)
 	res.SHA256 = a.ingress.sha
+	if !check && !res.Unchanged && (res.config != nil || IngressCode(err) == IngressNotStored) && !a.routes.loading.Load() {
+		// Another Caddyfile is in force, and it was not put there by the
+		// load of the declarative routes: they may not run any more. Their
+		// look loads them behind it (syncRoutes).
+		a.routes.replaced.Store(true)
+		a.routes.runs.Store(false)
+	}
 	if audit != nil && res.config != nil {
 		actx, cancel := context.WithTimeout(context.WithoutCancel(audit.ctx), auditWait)
 		res.NotAudited = a.auditCaddyConfig(actx, res.config, audit.by)
@@ -435,6 +443,10 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 	return res, nil
 }
 
+// testPutInPlace, in tests, runs before a staged file takes its place; its
+// error is the error of that step.
+var testPutInPlace atomic.Pointer[func(path string) error]
+
 // stageSent writes text to a new file next to SentCaddyfilePath and returns
 // its name.
 func stageSent(dataDir string, text []byte) (string, error) {
@@ -469,6 +481,11 @@ func stageSent(dataDir string, text []byte) (string, error) {
 // putInPlace renames staged to path in one step and syncs the directory, so
 // that the name holds after a power loss.
 func putInPlace(staged, path string) error {
+	if f := testPutInPlace.Load(); f != nil {
+		if err := (*f)(path); err != nil {
+			return err
+		}
+	}
 	if err := os.Rename(staged, path); err != nil {
 		return err
 	}

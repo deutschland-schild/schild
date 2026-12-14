@@ -120,8 +120,14 @@ func routesReport(what string, gws []*routeGateway, ids ...string) string {
 	return what
 }
 
-// routesSettle waits until cond holds on every gateway. The wait is shorter
-// than any repair of a group; a step that holds only later did not hold.
+// routesSettle waits until cond holds on every gateway, three looks in a
+// row. The wait is shorter than any repair of a group; a step that holds
+// only later did not hold.
+//
+// One look is not enough: it reads the gateways one after the other, and a
+// record put in between two of these readings makes a look pass for a state
+// that no moment had (the first gateway read before the record, the second
+// after it).
 func routesSettle(t *testing.T, gws []*routeGateway, what string, cond func(g *routeGateway) bool, ids ...string) {
 	t.Helper()
 	all := func() bool {
@@ -133,11 +139,16 @@ func routesSettle(t *testing.T, gws []*routeGateway, what string, cond func(g *r
 		return true
 	}
 	deadline := time.Now().Add(15 * time.Second)
-	for !all() && time.Now().Before(deadline) {
+	for held := 0; held < 3; {
+		if all() {
+			held++
+		} else {
+			held = 0
+			if !time.Now().Before(deadline) {
+				t.Fatal(routesReport(what, gws, ids...))
+			}
+		}
 		time.Sleep(20 * time.Millisecond)
-	}
-	if !all() {
-		t.Fatal(routesReport(what, gws, ids...))
 	}
 }
 
@@ -194,10 +205,16 @@ func TestGroupRoutesAreSetOnEitherGateway(t *testing.T) {
 	routesOn(t, gws, "a route set after the removal of the last one", "shop>http://127.0.0.1:9031", "again>http://127.0.0.1:9004")
 }
 
-// Both gateways set a route at the same moment, neither knowing of the
-// other's: different routes all stay, and of two changes of the same route
-// one stands, the same on both, and it is the one the record of the group
-// names (contracts/cluster.md section 3).
+// Both gateways set a route in the same moment, many times over: different
+// routes all stay, and of two changes of the same route one stands, the same
+// on both, and it is the one the record of the group names
+// (contracts/cluster.md section 3).
+//
+// The two calls start together and nothing sets their order: this test
+// runs many orders and names none. The orders that broke something are
+// forced one by one in TestRouteChangedWhileARecordOfItArrives,
+// TestRouteChangedWhileARecordOfItIsPutIn and
+// TestTwoRoutesWithOneHostSetOnTwoGateways.
 func TestGroupRoutesSetOnBothAtTheSameMoment(t *testing.T) {
 	app.Parallel(t)
 	a, b := routePair(t)
@@ -296,6 +313,10 @@ func TestGroupRoutesSetOnBothAtTheSameMoment(t *testing.T) {
 // for the group, so this gateway has to hold its own change too. (It held
 // the other gateway's: the record that arrived was put in as it came, after
 // the gateway had put its own change in and before it wrote the record.)
+//
+// The order is forced: web-1 stops right before it writes its record, with
+// the lock of its routes held, until the record of web-2 is the state of
+// the route in the store of web-1. The test fails when that did not happen.
 func TestRouteChangedWhileARecordOfItArrives(t *testing.T) {
 	app.Parallel(t)
 	a, b := routePair(t)
@@ -303,27 +324,64 @@ func TestRouteChangedWhileARecordOfItArrives(t *testing.T) {
 	a.put(t, "shop", "http://127.0.0.1:9001")
 	routesOn(t, gws, "the route before the changes", "shop>http://127.0.0.1:9001")
 
-	// web-1 stops right before it writes the record of its change, until
-	// the record of web-2 is the state of the route on web-1 and web-1 had
-	// time to put it in.
 	var once sync.Once
+	arrived := false
 	a.loads.BeforePublish(func(id string) {
 		once.Do(func() {
 			b.put(t, "shop", "http://127.0.0.1:9022")
 			deadline := time.Now().Add(10 * time.Second)
-			for a.record("shop") != "shop>http://127.0.0.1:9022" && time.Now().Before(deadline) {
+			for !arrived && time.Now().Before(deadline) {
+				arrived = a.record("shop") == "shop>http://127.0.0.1:9022"
 				time.Sleep(10 * time.Millisecond)
 			}
-			time.Sleep(300 * time.Millisecond)
 		})
 	})
 	a.put(t, "shop", "http://127.0.0.1:9011")
 	a.loads.BeforePublish(nil)
+	if !arrived {
+		t.Fatal("the record of web-2 did not arrive on web-1 before web-1 wrote its own: the order this test is for did not happen")
+	}
 	for _, g := range gws {
 		g := g
 		g.h.WaitFor("the record of web-1 is the state on "+g.name, func() bool { return g.record("shop") == "shop>http://127.0.0.1:9011" })
 	}
 	routesOn(t, gws, "a route changed on web-1 while the record of web-2's change arrived (the record of the group names web-1's)", "shop>http://127.0.0.1:9011")
+}
+
+// The same, one step earlier: the record of web-2 arrives while web-1 loads
+// its change, and web-1 puts it in (it does not hold the lock of its routes
+// during a load). web-1 then writes its record, which is the later one: its
+// change stands on both, and what it loaded last is that change.
+func TestRouteChangedWhileARecordOfItIsPutIn(t *testing.T) {
+	app.Parallel(t)
+	a, b := routePair(t)
+	gws := []*routeGateway{a, b}
+	a.put(t, "shop", "http://127.0.0.1:9001")
+	routesOn(t, gws, "the route before the changes", "shop>http://127.0.0.1:9001")
+
+	var once sync.Once
+	putIn := false
+	a.loads.OnLoad(func() {
+		once.Do(func() {
+			b.put(t, "shop", "http://127.0.0.1:9022")
+			deadline := time.Now().Add(10 * time.Second)
+			for !putIn && time.Now().Before(deadline) {
+				putIn = a.held() == "shop>http://127.0.0.1:9022"
+				time.Sleep(10 * time.Millisecond)
+			}
+		})
+	})
+	a.put(t, "shop", "http://127.0.0.1:9011")
+	a.loads.OnLoad(nil)
+	if !putIn {
+		t.Fatal("web-1 did not put in the record of web-2 during its load: the order this test is for did not happen")
+	}
+	routesOn(t, gws, "a route changed on web-1 while it put in the record of web-2's change", "shop>http://127.0.0.1:9011")
+	for _, g := range gws {
+		if got := g.record("shop"); got != "shop>http://127.0.0.1:9011" {
+			t.Errorf("%s: the record of the route is %s", g.name, got)
+		}
+	}
 }
 
 // soloRoutes runs the gateway of g alone, without a group, and sets routes
@@ -423,53 +481,6 @@ func TestGatewayWithRoutesJoinsARunningGroup(t *testing.T) {
 	routesOn(t, gws, "a change and a removal after the join", "shop>http://127.0.0.1:9011", "both>http://127.0.0.1:9002")
 }
 
-// The write of a route record to the group fails once. The route holds on
-// the gateway it was set on (the answer said so), and the gateway writes
-// the record again by itself: the other gateway gets the route, and a
-// removal whose record failed likewise.
-func TestRoutePublishThatFailedIsWrittenAgain(t *testing.T) {
-	app.Parallel(t)
-	a, b := routePair(t)
-	gws := []*routeGateway{a, b}
-	a.put(t, "blog", "http://127.0.0.1:9002")
-	routesOn(t, gws, "a route before the failure", "blog>http://127.0.0.1:9002")
-
-	a.loads.FailPublish(1)
-	a.put(t, "shop", "http://127.0.0.1:9001")
-	if got := a.held(); !strings.Contains(got, "shop>http://127.0.0.1:9001") {
-		t.Fatalf("web-1 does not hold the route it answered for: [%s]", got)
-	}
-	routesOn(t, gws, "a route whose record failed once", "shop>http://127.0.0.1:9001", "blog>http://127.0.0.1:9002")
-
-	a.loads.FailPublish(1)
-	a.put(t, "shop", "http://127.0.0.1:9011")
-	routesOn(t, gws, "a change whose record failed once", "shop>http://127.0.0.1:9011", "blog>http://127.0.0.1:9002")
-
-	b.loads.FailPublish(1)
-	b.del(t, "blog")
-	routesOn(t, gws, "a removal whose record failed once", "shop>http://127.0.0.1:9011")
-
-	// The gateway stops before the record of a change is written: it writes
-	// it after its next start. (The route has a record, the one of before,
-	// so this is not the handover of a route the group lacks.)
-	a.loads.FailPublish(1 << 20)
-	a.put(t, "shop", "http://127.0.0.1:9033")
-	time.Sleep(1500 * time.Millisecond) // a round of the loop that writes again
-	if got := b.held(); got != "shop>http://127.0.0.1:9011" {
-		t.Fatalf("web-2 holds a change whose record was never written: [%s]", got)
-	}
-	if err := a.h.Stop(); err != nil {
-		t.Fatal(err)
-	}
-	a.loads.FailPublish(0)
-	a.start(t)
-	inService(t, a.groupNode)
-	routesSettle(t, gws, "a change whose record was not written before a restart", func(g *routeGateway) bool {
-		want := "shop>http://127.0.0.1:9033"
-		return g.held() == want && (g == a || g.loaded() == want)
-	}, "shop")
-}
-
 // A gateway that is not in step with its group yet: it holds a route from
 // the time it ran alone, and a route is set on it by a call. The call is a
 // change made now, and its record is written at once. The route from before
@@ -483,8 +494,10 @@ func TestRoutesOfAGatewayThatIsNotInStepYet(t *testing.T) {
 	b.start(t)
 	b.h.WaitFor("the mesh of web-2 listens", func() bool { return b.h.App.Cluster.Addr() != "" })
 	b.put(t, "new", "http://127.0.0.1:9002")
-	// Longer than a round of the loop that hands routes over.
-	time.Sleep(time.Second)
+	// The look that hands routes over, more than once.
+	for i := 0; i < 3; i++ {
+		b.h.App.SyncRoutes()
+	}
 	if b.h.App.Cluster.Synced() {
 		t.Fatal("web-2 is in step with a group whose other gateway never ran")
 	}

@@ -70,7 +70,7 @@ func (s *Server) putRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Routes.Put(r.Context(), rt); err != nil {
-		problem(w, http.StatusBadRequest, "route_rejected", err.Error(), nil)
+		routeProblem(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, rt)
@@ -87,8 +87,32 @@ func (s *Server) deleteRoute(w http.ResponseWriter, r *http.Request) {
 			problem(w, http.StatusNotFound, "not_found", "Route nicht gefunden.", nil)
 			return
 		}
-		problem(w, http.StatusBadRequest, "route_rejected", err.Error(), nil)
+		routeProblem(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// routeProblem answers a call that the route manager refused. A refusal
+// changed nothing on this gateway and wrote nothing to its group.
+//   - 409 conflict: another route has one of the hosts.
+//   - 503 route_not_stored: the change could not be made durable (the record
+//     of the group, the file of a single gateway, or routes that cannot be
+//     read). The same call may pass later.
+//   - 400 route_rejected: the route does not keep its bounds, or Caddy or a
+//     check of schild refused the load.
+func routeProblem(w http.ResponseWriter, err error) {
+	var coded interface{ RouteCode() string }
+	code := ""
+	if errors.As(err, &coded) {
+		code = coded.RouteCode()
+	}
+	switch code {
+	case "host_taken":
+		problem(w, http.StatusConflict, "conflict", err.Error(), nil)
+	case "not_stored", "unreadable":
+		problem(w, http.StatusServiceUnavailable, "route_not_stored", err.Error(), nil)
+	default:
+		problem(w, http.StatusBadRequest, "route_rejected", err.Error(), nil)
+	}
 }

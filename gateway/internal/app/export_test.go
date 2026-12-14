@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -299,16 +300,37 @@ type RouteLoads struct {
 	mu          sync.Mutex
 	n           int
 	last        string
+	real        bool
 	failPublish int
+	attempts    int
 	before      func(id string)
+	onLoad      func()
 }
 
 // BeforePublish sets what runs on this gateway right before it writes the
-// record of a route to the group.
+// record of a route to the group. The gateway holds the lock of its routes
+// then: a record that arrives is not put in before the write is done.
 func (l *RouteLoads) BeforePublish(f func(id string)) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.before = f
+}
+
+// OnLoad sets what runs on this gateway while it loads routes. The gateway
+// does not hold the lock of its routes then: a record that arrives is put
+// in.
+func (l *RouteLoads) OnLoad(f func()) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.onLoad = f
+}
+
+// RealLoads makes the gateway load its routes into Caddy after all; what
+// stays of the fake is FailPublish and BeforePublish.
+func (l *RouteLoads) RealLoads() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.real = true
 }
 
 // Last is the set of routes of the latest load, as "id>upstream" sorted and
@@ -317,6 +339,14 @@ func (l *RouteLoads) Last() (routes string, n int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.last, l.n
+}
+
+// Attempts is how often this gateway set out to write a route record to
+// the group, failed writes included.
+func (l *RouteLoads) Attempts() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.attempts
 }
 
 // FailPublish makes the next n writes of a route record to the group fail
@@ -348,6 +378,15 @@ func FakeRouteLoads(dataDir string) *RouteLoads {
 				return false, nil
 			}
 			l := v.(*RouteLoads)
+			l.mu.Lock()
+			real, onLoad := l.real, l.onLoad
+			l.mu.Unlock()
+			if real {
+				return false, nil
+			}
+			if onLoad != nil {
+				onLoad()
+			}
 			out := make([]string, 0, len(all))
 			for _, r := range all {
 				out = append(out, r.ID+">"+strings.Join(r.Upstreams, ","))
@@ -374,6 +413,7 @@ func FakeRouteLoads(dataDir string) *RouteLoads {
 			}
 			l.mu.Lock()
 			defer l.mu.Unlock()
+			l.attempts++
 			if l.failPublish > 0 {
 				l.failPublish--
 				return errors.New("test: the write of the route record fails")
@@ -384,3 +424,50 @@ func FakeRouteLoads(dataDir string) *RouteLoads {
 	})
 	return l
 }
+
+// SyncRoutes runs the look of the routes now (syncRoutes).
+func (a *App) SyncRoutes() { a.syncRoutes() }
+
+// SplitRoutes is splitRoutes, RoutesHeader the line it cuts at.
+var SplitRoutes = splitRoutes
+
+const RoutesHeader = routesHeader
+
+// ResolveRoutes is resolveRoutes for routes with records at the clocks
+// given (0: no record) from the origins given.
+func ResolveRoutes(all []routes.Route, hlc map[string]uint64, origin map[string]string) (load []string, lost []RouteConflict) {
+	items, order := map[string]routes.Route{}, map[string]routeOrder{}
+	for _, r := range all {
+		items[r.ID] = r
+		if hlc[r.ID] != 0 {
+			order[r.ID] = routeOrder{hlc: hlc[r.ID], origin: origin[r.ID]}
+		}
+	}
+	l, m := resolveRoutes(items, order)
+	for _, r := range l {
+		load = append(load, r.ID)
+	}
+	for _, c := range m {
+		lost = append(lost, c)
+	}
+	sort.Slice(lost, func(i, j int) bool { return lost[i].ID < lost[j].ID })
+	return load, lost
+}
+
+// FailSentStore makes the step that puts a loaded Caddyfile in its place
+// in dataDir fail, until the function returned is called: Caddy runs the
+// Caddyfile and the data directory does not hold it (IngressNotStored).
+func FailSentStore(dataDir string) (restore func()) {
+	f := func(path string) error {
+		if strings.HasPrefix(path, dataDir) {
+			return errors.New("test: the Caddyfile is not stored")
+		}
+		return nil
+	}
+	testPutInPlace.Store(&f)
+	return func() { testPutInPlace.Store(nil) }
+}
+
+// RouteHandoverPath is where a gateway keeps the list of the routes it has
+// to hand over.
+func RouteHandoverPath(dataDir string) string { return filepath.Join(dataDir, routesHandoverFileName) }
