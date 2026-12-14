@@ -395,6 +395,7 @@ func (a *App) startSharedState(ctx context.Context) {
 	}
 	a.Cluster.On(contract.ClassErasure, func(rec *contract.Record) { a.takeErasure(context.Background(), rec) })
 	a.Cluster.On(contract.ClassRoutes, a.takeRoute)
+	a.goLoop(ctx, "cluster-routes", tick(routesLookEvery, a.syncRoutes))
 	a.Dashboard.Erased = a.erasedInGroup
 	// Before the mesh runs: see migrateMarks.
 	a.sharedMu.Lock()

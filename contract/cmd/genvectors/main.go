@@ -166,7 +166,7 @@ func main() {
 	// D95 (2026-11-19): preset limits switched one by one.
 	genSiteConfigPresetLimitModes(g)
 	// D105 (MVP-27): the records of a group of gateways.
-	genClusterRecord(g)
+	clusterRecordLate := genClusterRecord(g)
 	// Draft (MVP-36): the audit log.
 	genAudit(g)
 	genSiteConfigAgentAPIAnyInterface(g)
@@ -183,6 +183,9 @@ func main() {
 	// D115: the identity of a rule exception.
 	genRuleException(g)
 	genEventsRuleExceptionKey(g)
+	// Class routes of the group records (review of 2026-12-14).
+	genClusterRoutes(g)
+	clusterRecordLate()
 	g.summary()
 }
 

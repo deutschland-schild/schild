@@ -252,6 +252,20 @@ var errLost = errors.New("cluster: the write lost against a later record of the 
 // which the clock rules out unless the store holds a record from a clock
 // far ahead.
 func (s *state) publish(class, id string, data any, deleted bool, expires time.Time) (*contract.Record, error) {
+	return s.publishIf(class, id, data, deleted, expires, 0, false)
+}
+
+// ErrHeld: the store holds a record of the thing, a tombstone included, so
+// a write that is only for a thing without one was not made (PublishNew).
+var ErrHeld = errors.New("cluster: the store holds a record of this thing")
+
+// publishIf is publish; with onlyNew it writes only when the store holds no
+// record that is the state of (class, id), and returns ErrHeld otherwise.
+// The look and the write are one transaction under the write lock, so no
+// record of another node comes between them. With keep set, expires is not
+// the argument: it is keep after the wall part of the clock the record
+// gets (PublishRemoval).
+func (s *state) publishIf(class, id string, data any, deleted bool, expires time.Time, keep time.Duration, onlyNew bool) (*contract.Record, error) {
 	if s.group == "" {
 		return nil, ErrNoGroup
 	}
@@ -262,6 +276,18 @@ func (s *state) publish(class, id string, data any, deleted bool, expires time.T
 		return nil, err
 	}
 	defer tx.Rollback()
+	if onlyNew {
+		if err := holdsRecord(tx, class, id); err != nil {
+			return nil, err
+		}
+		var one int
+		switch err := tx.QueryRow(`SELECT 1 FROM meta WHERE k = ?`, cancelledKey(class, id)).Scan(&one); {
+		case err == nil:
+			return nil, fmt.Errorf("%w (%s %s)", ErrCancelled, class, id)
+		case !errors.Is(err, sql.ErrNoRows):
+			return nil, err
+		}
+	}
 	var seq int64
 	if err := tx.QueryRow(`SELECT seq FROM vector WHERE origin = ?`, s.id).Scan(&seq); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -278,6 +304,9 @@ func (s *state) publish(class, id string, data any, deleted bool, expires time.T
 	s.clock.Observe(uint64(last))
 	s.clock.Observe(uint64(held))
 	rec := &contract.Record{V: contract.Version, Group: s.group, Class: class, ID: id, Origin: s.id, Seq: uint64(seq) + 1, HLC: s.clock.Next(s.now()), Deleted: deleted}
+	if keep > 0 {
+		expires = contract.HLCTime(rec.HLC).Add(keep)
+	}
 	if !expires.IsZero() {
 		rec.Expires = contract.TimeText(expires)
 	}
@@ -302,6 +331,79 @@ func (s *state) publish(class, id string, data any, deleted bool, expires time.T
 		return nil, err
 	}
 	return rec, tx.Commit()
+}
+
+// holdsRecord returns ErrHeld when the store holds a record that is the
+// state of (class, id), a tombstone included.
+func holdsRecord(tx *sql.Tx, class, id string) error {
+	var one int
+	switch err := tx.QueryRow(`SELECT 1 FROM records WHERE class = ? AND id = ? AND state = ? LIMIT 1`, class, id, stateWinner).Scan(&one); {
+	case err == nil:
+		return fmt.Errorf("%w (%s %s)", ErrHeld, class, id)
+	case !errors.Is(err, sql.ErrNoRows):
+		return err
+	}
+	return nil
+}
+
+// ErrCancelled: this node noted that it does not hand the thing over
+// (CancelNew), so PublishNew wrote nothing.
+var ErrCancelled = errors.New("cluster: the handover of this thing was cancelled on this node")
+
+const cancelledPrefix = "cancelled:"
+
+func cancelledKey(class, id string) string { return cancelledPrefix + class + "/" + id }
+
+// cancelNew notes that this node does not hand over the thing (class, id),
+// with note to tell what was cancelled. It writes the note only when the
+// store holds no record that is the state of the thing, and returns ErrHeld
+// otherwise. The look and the write are one transaction under the write
+// lock, as in publishIf: either the group has a record of the thing and
+// nothing is noted, or the note is stored and PublishNew writes no record
+// of the thing while it is.
+func (s *state) cancelNew(class, id string, note []byte) error {
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := holdsRecord(tx, class, id); err != nil {
+		return err
+	}
+	if err := setMeta(tx, cancelledKey(class, id), note); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// cancelledNew returns the notes of cancelNew of a class, by id.
+func (s *state) cancelledNew(class string) (map[string][]byte, error) {
+	prefix := cancelledKey(class, "")
+	rows, err := s.db.Query(`SELECT k, v FROM meta WHERE substr(k, 1, ?) = ?`, len(prefix), prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]byte{}
+	for rows.Next() {
+		var k string
+		var v []byte
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k[len(prefix):]] = v
+	}
+	return out, rows.Err()
+}
+
+// forgetCancelled removes the note of cancelNew of one thing.
+func (s *state) forgetCancelled(class, id string) error {
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	_, err := s.db.Exec(`DELETE FROM meta WHERE k = ?`, cancelledKey(class, id))
+	return err
 }
 
 // winners returns the records that are the state of a class.

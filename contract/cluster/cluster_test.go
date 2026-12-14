@@ -4,8 +4,11 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/routes"
 )
 
 var t0 = time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
@@ -357,6 +360,161 @@ func TestCertificateFiles(t *testing.T) {
 	for name, r := range bad {
 		if err := ro.Check(r, t0); !errors.Is(err, ErrSchema) {
 			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+// A record of class routes as the gateways of 0.1.0-alpha.9 to alpha.15
+// wrote it is taken: a route without expires, and a removal without data
+// whose expires is 30 days after the wall clock of the writer, in whole
+// seconds, while its hybrid clock may be ahead of that wall clock.
+func TestRouteRecords(t *testing.T) {
+	ro, ka, _ := group(t)
+	now := t0.Add(time.Hour)
+	origin := NodeID(ka.Public().(ed25519.PublicKey))
+	rt := routes.Route{ID: "shop", Hosts: []string{"shop.example"}, Upstreams: []string{"http://10.0.0.5:8080"}}
+	rec := func(id string, hlc uint64, deleted bool, expires string, data any) *Record {
+		r := &Record{V: Version, Group: ro.Group, Class: ClassRoutes, ID: id, Origin: origin, Seq: 9, HLC: hlc, Deleted: deleted, Expires: expires}
+		if err := r.Sign(ka, data); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	wall := now.Add(-time.Minute).Add(417 * time.Millisecond)
+	written := TimeText(wall.Add(RouteTombstoneKeep))
+	for name, r := range map[string]*Record{
+		"route":                         rec("shop", HLCOf(wall), false, "", rt),
+		"removal":                       rec("shop", HLCOf(wall), true, written, nil),
+		"removal, clock 60 s ahead":     rec("shop", HLCOf(wall.Add(MaxClockAhead))+7, true, written, nil),
+		"removal, earliest":             rec("shop", HLCOf(now), true, TimeText(now.Add(RouteTombstoneKeep-RouteTombstoneSlack)), nil),
+		"removal, latest":               rec("shop", HLCOf(now), true, TimeText(now.Add(RouteTombstoneKeep+RouteTombstoneSlack)), nil),
+		"removal of the longest id":     rec("s"+strings.Repeat("h", 63), HLCOf(wall), true, written, nil),
+		"removal of an id of one digit": rec("7", HLCOf(wall), true, written, nil),
+	} {
+		if err := ro.Check(r, now); err != nil {
+			t.Errorf("%s: refused: %v", name, err)
+		}
+	}
+	if got, err := DecodeRoute(rec("shop", HLCOf(wall), false, "", rt)); err != nil || got == nil || got.ID != "shop" {
+		t.Errorf("DecodeRoute of a route: %v, %v", got, err)
+	}
+	if got, err := DecodeRoute(rec("shop", HLCOf(wall), true, written, nil)); err != nil || got != nil {
+		t.Errorf("DecodeRoute of a removal: %v, %v", got, err)
+	}
+	other := rt
+	other.ID = "blog"
+	// The two bounds of the API schema, in bytes: an upstream of at most
+	// routes.MaxUpstreamLen, and data of at most routes.MaxEncodedLen as it
+	// is in the record, spaces included.
+	upstream := func(n int) routes.Route {
+		r := rt
+		r.Upstreams = []string{"http://" + strings.Repeat("u", n-len("http://"))}
+		return r
+	}
+	padded := func(n int) *Record {
+		r := &Record{V: Version, Group: ro.Group, Class: ClassRoutes, ID: "shop", Origin: origin, Seq: 9, HLC: HLCOf(wall)}
+		p := `{"id":"shop","hosts":["shop.example"],"upstreams":["http://10.0.0.5:8080"]`
+		if err := r.SignRaw(ka, []byte(p+strings.Repeat(" ", n-len(p)-1)+"}")); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	for name, r := range map[string]*Record{
+		"route with an upstream of 256 bytes": rec("shop", HLCOf(wall), false, "", upstream(routes.MaxUpstreamLen)),
+		"route with data of 32 KiB":           padded(routes.MaxEncodedLen),
+	} {
+		if err := ro.Check(r, now); err != nil {
+			t.Errorf("%s: refused: %v", name, err)
+		}
+	}
+	for name, r := range map[string]*Record{
+		"route with an upstream of 257 bytes":  rec("shop", HLCOf(wall), false, "", upstream(routes.MaxUpstreamLen+1)),
+		"route with data of 32 KiB and a byte": padded(routes.MaxEncodedLen + 1),
+		"route with data of 256 KiB":           padded(MaxData),
+	} {
+		if err := ro.Check(r, now); !errors.Is(err, ErrSchema) {
+			t.Errorf("%s: %v, want ErrSchema", name, err)
+		}
+	}
+	for name, r := range map[string]*Record{
+		"removal of the id !":           rec("!", HLCOf(wall), true, written, nil),
+		"removal without expires":       rec("shop", HLCOf(wall), true, "", nil),
+		"removal that ends in an hour":  rec("shop", HLCOf(wall), true, TimeText(wall.Add(time.Hour)), nil),
+		"removal a second too early":    rec("shop", HLCOf(now), true, TimeText(now.Add(RouteTombstoneKeep-RouteTombstoneSlack-time.Second)), nil),
+		"removal a second too late":     rec("shop", HLCOf(now), true, TimeText(now.Add(RouteTombstoneKeep+RouteTombstoneSlack+time.Second)), nil),
+		"removal with a fraction":       rec("shop", HLCOf(now), true, strings.TrimSuffix(TimeText(now.Add(RouteTombstoneKeep)), "Z")+".5Z", nil),
+		"removal with a one-digit hour": rec("shop", HLCOf(now), true, "2026-12-21T3:00:00Z", nil),
+		"removal with data":             rec("shop", HLCOf(wall), true, written, rt),
+		"route with expires":            rec("shop", HLCOf(wall), false, written, rt),
+		"route without data":            rec("shop", HLCOf(wall), false, "", nil),
+		"route of another id":           rec("shop", HLCOf(wall), false, "", other),
+		"route with an unknown field":   rec("shop", HLCOf(wall), false, "", map[string]any{"id": "shop", "hosts": []string{"shop.example"}, "upstreams": []string{"http://10.0.0.5:8080"}, "weight": 1}),
+		"route with an upstream path":   rec("shop", HLCOf(wall), false, "", map[string]any{"id": "shop", "hosts": []string{"shop.example"}, "upstreams": []string{"http://10.0.0.5:8080/x"}}),
+	} {
+		if err := ro.Check(r, now); !errors.Is(err, ErrSchema) {
+			t.Errorf("%s: %v, want ErrSchema", name, err)
+		}
+	}
+}
+
+// The data of a record is one JSON value with nothing behind it, and a
+// field has the name the class writes, byte for byte: for every class that
+// reads its data as fields. (Before, Go took what stood behind the object,
+// and a field name in any case of its letters, the long s and the Kelvin
+// sign included. The cross-check in Python folded other letters, so the two
+// readers took different records: review round 2, finding E.)
+func TestDataIsOneValueWithExactFieldNames(t *testing.T) {
+	ro, _, kb := group(t)
+	origin := NodeID(kb.Public().(ed25519.PublicKey))
+	raw := func(class, id, data string) *Record {
+		r := &Record{V: Version, Group: ro.Group, Class: class, ID: id, Origin: origin, Seq: 1, HLC: HLCOf(t0)}
+		if class == ClassErasure {
+			r.Expires = TimeText(t0.Add(ErasureKeepS * time.Second))
+		}
+		if err := r.SignRaw(kb, []byte(data)); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	const key = `["retention","events_days"]`
+	value := `{"key":"[\"retention\",\"events_days\"]","value":"MzA=","node":"web-2"}`
+	entry := func(data string) error {
+		_, err := DecodeValue(raw(ClassSettings, EntryID("settings_overlay_v1", key), data))
+		return err
+	}
+	erasure := func(data string) error {
+		_, err := DecodeErasure(raw(ClassErasure, "203.0.113.7", data))
+		return err
+	}
+	route := func(data string) error {
+		_, err := DecodeRoute(raw(ClassRoutes, "shop", data))
+		return err
+	}
+	const shop = `{"id":"shop","hosts":["shop.example"],"upstreams":["http://10.0.0.5:8080"]}`
+	for _, tc := range []struct {
+		name string
+		err  error
+		ok   bool
+	}{
+		{"a value", entry(value), true},
+		{"a value with white space around it", entry(" \n" + value + "\n\t "), true},
+		{"a value, then a closing bracket", entry(value + "]"), false},
+		{"a value, then a closing brace", entry(value + "}"), false},
+		{"a value, then a second value", entry(value + value), false},
+		{"a value with the field Key", entry(strings.Replace(value, `"key"`, `"Key"`, 1)), false},
+		{"a value with the Kelvin sign in key", entry(strings.Replace(value, `"key"`, "\"Key\"", 1)), false},
+		{"a value with an escaped letter in key", entry(strings.Replace(value, `"key"`, `"key"`, 1)), true},
+		{"an erasure", erasure(`{"ip":"203.0.113.7","node":"web-2"}`), true},
+		{"an erasure, then a closing bracket", erasure(`{"ip":"203.0.113.7","node":"web-2"}]`), false},
+		{"an erasure with the field IP", erasure(`{"IP":"203.0.113.7","node":"web-2"}`), false},
+		{"a route", route(shop), true},
+		{"a route, then a closing brace", route(shop + "}"), false},
+		{"a route with the ligature st in hosts", route(strings.Replace(shop, `"hosts"`, "\"hoﬆs\"", 1)), false},
+		{"a route with the long s in hosts", route(strings.Replace(shop, `"hosts"`, "\"hoſts\"", 1)), false},
+		{"a route with the field HOSTS", route(strings.Replace(shop, `"hosts"`, `"HOSTS"`, 1)), false},
+	} {
+		if (tc.err == nil) != tc.ok {
+			t.Errorf("%s: %v, want taken: %v", tc.name, tc.err, tc.ok)
 		}
 	}
 }

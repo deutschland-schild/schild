@@ -847,6 +847,10 @@ func (a *App) Loops(ctx context.Context) {
 	a.goLoop(ctx, "allowlist-dns", tick(5*time.Minute, func() { a.Allow.RefreshDNS(ctx) }))
 	a.goLoop(ctx, "behaviour-sweep", tick(time.Minute, a.Behaviour.Sweep))
 	a.startCluster(ctx)
+	if a.Cluster == nil {
+		// A gateway of a group starts this look with its group (startSharedState).
+		a.goLoop(ctx, "routes", tick(routesLookEvery, a.syncRoutes))
+	}
 	a.startJobs(ctx)
 	a.goLoop(ctx, "summaries", tick(time.Minute, func() {
 		a.flushSummaries(ctx)
