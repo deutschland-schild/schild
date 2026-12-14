@@ -376,36 +376,92 @@ func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
 	return nil
 }
 
-// noteReplacedExceptions logs and keeps every exception this gateway held
-// that the group replaces with another exception of the same id. Two
-// gateways drew the same id for two exceptions at the same moment
-// (freeExceptionID): the later one stands in the group, and the other is
-// gone on every gateway. It is kept in cluster.db (table replaced), and the
-// log line names it, so the operator can set it again. A change of an
-// exception never touches website, path, target or repository, so a
-// difference there is another exception. It runs under exceptionsMu.
+// noteReplacedExceptions keeps and logs every exception this gateway held
+// that the group replaces with another one under the same id. The record
+// with the later clock stands in the group, and the other is gone on every
+// gateway. It runs under exceptionsMu, called by the sync (sharedMu held).
+//
+// A record under the id of an exception this gateway holds is one of three
+// things (exceptionLost):
+//
+//   - A change of the exception. Taking rules out is the only change there
+//     is (removeRuleExceptionLocked), and it keeps the scope, the time, the
+//     author and the token of the creation. The rules that stand are rules
+//     this gateway held. Nothing is kept.
+//   - The same exception set a second time: on two gateways at the same
+//     moment (freeExceptionID gives both the same id), or removed and set
+//     again. The scope is the same and the one that stands holds every rule
+//     of the other, so no request loses anything it was allowed. The later
+//     clock decides which reason, author and time stand. Nothing is kept.
+//   - Another exception. Two different requests got the same id, which
+//     happens in one of 100000 cases, or a gateway of an older build picked
+//     the id. The scope differs, or the scope is the same and a rule of the
+//     one this gateway held is not in the one that stands. That one is kept
+//     in cluster.db (table replaced) and the log line names it.
+//
+// The third case is not always a loss, and this gateway cannot tell: a
+// gateway that removed the exception and set another under its id leaves
+// the same record as one that never saw it. So the log line says what
+// happened and leaves the cause open.
+//
+// An exception this gateway never brought in step is not kept here. The
+// sync keeps every such entry itself when it takes the group's value over
+// it (syncThing, takeGroupThing): that is a gateway that joins a group
+// with exceptions of its own, or one that set an exception a moment before
+// the record of the other arrived.
 func (a *App) noteReplacedExceptions(next []contractapi.RuleException) {
+	marks := a.sharedMarks[contract.ClassSettings+"/"+ruleExceptionsKey]
 	for _, x := range a.exceptions {
 		i := slices.IndexFunc(next, func(n contractapi.RuleException) bool { return n.ID == x.ID })
-		if i < 0 {
+		if i < 0 || !exceptionLost(x, next[i]) {
 			continue
 		}
-		if n := next[i]; n.Website == x.Website && n.Path == x.Path && n.Target == x.Target && n.Repository == x.Repository {
+		entry := "[" + strconv.Itoa(x.ID) + "]"
+		if _, inStep := marks[entry]; !inStep {
 			continue
 		}
 		var kerr error = errors.New("no cluster node")
 		if raw, err := json.Marshal(x); err != nil {
 			kerr = err
 		} else if a.Cluster != nil {
-			kerr = a.Cluster.Keep(contract.ClassSettings+"/"+ruleExceptionsKey+" ["+strconv.Itoa(x.ID)+"]", raw)
+			kerr = a.Cluster.Keep(contract.ClassSettings+"/"+ruleExceptionsKey+" "+entry, raw)
 		}
-		args := []any{"id", x.ID, "website", x.Website, "path", x.Path, "target", x.Target, "repository", x.Repository, "rules", strings.Join(x.Rules, ","), "set_by", x.SetBy}
+		n := next[i]
+		args := []any{"id", x.ID, "website", x.Website, "path", x.Path, "target", x.Target, "repository", x.Repository, "rules", strings.Join(x.Rules, ","), "set_by", x.SetBy, "created", x.Created,
+			"now_website", n.Website, "now_path", n.Path, "now_target", n.Target, "now_repository", n.Repository, "now_rules", strings.Join(n.Rules, ","), "now_set_by", n.SetBy, "now_created", n.Created}
 		if kerr == nil {
-			a.log.Warn("cluster: another gateway set a different rule exception with the same id at the same moment; this one is gone from the group and kept in cluster.db (table replaced), set it again", args...)
+			a.log.Warn("cluster: the group holds another rule exception under the id of one this gateway held; the one it held is gone from the group and kept in cluster.db (table replaced). Set it again unless it was removed on purpose", args...)
 		} else {
-			a.log.Error("cluster: another gateway set a different rule exception with the same id at the same moment; this one is gone from the group and could not be kept in cluster.db (table replaced), set it again", append(args, "err", kerr)...)
+			a.log.Error("cluster: the group holds another rule exception under the id of one this gateway held; the one it held is gone from the group and could not be kept in cluster.db (table replaced). Set it again unless it was removed on purpose", append(args, "err", kerr)...)
 		}
 	}
+}
+
+// exceptionLost reports whether the exception now, which the group holds
+// under the id of held, takes something away that held allowed: it is
+// neither a change of held nor the same exception set again
+// (noteReplacedExceptions).
+//
+// The time of a creation counts seconds, and two exceptions set in the same
+// second by the same author look like one creation. So the fields of the
+// creation alone do not make a record a change: its rules must also be
+// rules of held, as after a change. Two cases stay open. Two gateways that
+// take different rules out of one exception at the same moment read as a
+// loss, and the one this gateway held is kept and logged. And an exception
+// that loses in the same second, to one of the same author, scope and id
+// that holds only some of its rules, reads as a change and is not kept.
+func exceptionLost(held, now contractapi.RuleException) bool {
+	if !sameExceptionScope(held, now) {
+		return true
+	}
+	within := func(xs, ys []string) bool {
+		return !slices.ContainsFunc(xs, func(r string) bool { return !slices.Contains(ys, r) })
+	}
+	if within(held.Rules, now.Rules) {
+		return false // every rule this gateway held still stands
+	}
+	sameCreation := held.Created == now.Created && held.SetBy == now.SetBy && held.TokenID == now.TokenID
+	return !(sameCreation && within(now.Rules, held.Rules))
 }
 
 // startSharedState wires the shared things and erasures into the node.

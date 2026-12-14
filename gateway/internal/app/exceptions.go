@@ -2,11 +2,12 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"math/rand/v2"
 	"net/http"
 	"slices"
 	"strconv"
@@ -127,31 +128,77 @@ func exceptionEntry(action string, x contractapi.RuleException, reason string, b
 	}
 }
 
-// exceptionIDTries is how often freeExceptionID draws before it takes the
-// lowest free id. A gateway keeps at most MaxExceptions of 100000 ids, so
-// the first draw is free in all but a few of a thousand cases.
+// exceptionIDTries is how many ids freeExceptionID derives from a request
+// before it takes the lowest free id. A gateway keeps at most MaxExceptions
+// of 100000 ids, so the first one is free in all but a few of a thousand
+// cases.
 const exceptionIDTries = 16
 
-// pickExceptionID draws one of n ids (a variable for tests).
-var pickExceptionID = rand.IntN
+// sameExceptionScope reports whether two exceptions hold for the same
+// website, path, target and repository. No change of an exception touches
+// these.
+func sameExceptionScope(x, y contractapi.RuleException) bool {
+	return x.Website == y.Website && x.Path == y.Path && x.Target == y.Target && x.Repository == y.Repository
+}
 
-// freeExceptionID picks a free id of the range at random. The gateways of a
-// group share the exceptions as one list with an entry per id, and each
-// picks the id on its own: with the lowest free id, two gateways that set
-// two exceptions at the same moment took the same one, and one exception
-// replaced the other. Two random ids are the same in one of 100000 such
-// cases; takeRuleExceptions logs that case. Nothing reads an order from the
-// ids. After exceptionIDTries taken draws it is the lowest free id. A full
-// range gives ExceptionIDMax+1, which the composer refuses; MaxExceptions
-// keeps the range far from full.
-func freeExceptionID(xs []contractapi.RuleException) int {
-	taken := make(map[int]bool, len(xs))
-	for _, x := range xs {
-		taken[x.ID] = true
-	}
+// sameExceptionRequest reports whether x is what a request for y asks for:
+// the same scope and the same rules. A request for an exception that
+// stands is answered with it and sets nothing (createRuleExceptionBy).
+// Both rule lists are sorted: a creation sorts them and a change only
+// takes rules out.
+func sameExceptionRequest(x, y contractapi.RuleException) bool {
+	return sameExceptionScope(x, y) && slices.Equal(x.Rules, y.Rules)
+}
+
+// exceptionIdentity is what sameExceptionRequest compares, as bytes that no
+// two different requests share: the JSON of the scope and the sorted rules.
+func exceptionIdentity(x contractapi.RuleException) []byte {
+	raw, _ := json.Marshal([]any{x.Website, x.Path, x.Target, x.Repository, x.Rules})
+	return raw
+}
+
+// exceptionIDAt maps an identity and the number of the try to one of the
+// ids of the range, as an offset (a variable for tests). Every gateway and
+// every start gives the same offset. A build that derives it differently
+// only loses the merge of freeExceptionID with gateways of another build.
+var exceptionIDAt = func(identity []byte, try int) int {
+	h := sha256.New()
+	h.Write(identity)
+	h.Write([]byte{0, byte(try)})
 	const span = contractapi.ExceptionIDMax - contractapi.ExceptionIDMin + 1
-	for range exceptionIDTries {
-		if id := contractapi.ExceptionIDMin + pickExceptionID(span); !taken[id] {
+	return int(binary.BigEndian.Uint64(h.Sum(nil)[:8]) % span)
+}
+
+// freeExceptionID derives the id of a new exception from what it is: a hash
+// of its scope and rules, mapped into the range. The gateways of a group
+// share the exceptions as one list with an entry per id, and each picks the
+// id on its own. So the id must come out the same for the same request and
+// different for different ones:
+//
+//   - The same exception set on two gateways at the same moment takes the
+//     same id on both. The group then holds it once, a second request is
+//     answered with that id on every gateway, and one removal removes it
+//     everywhere. With a random id the two stood side by side under two
+//     ids, and a removal left one in force.
+//   - Two different exceptions take the same id in one of 100000 cases.
+//     With the lowest free id they took the same one whenever they were set
+//     at the same moment, and one replaced the other.
+//     noteReplacedExceptions keeps and logs the one that loses.
+//
+// An id that another exception of this gateway holds is passed over: the
+// next try derives another id from the same request, in a fixed order, so
+// two gateways that hold the same exceptions still agree. After
+// exceptionIDTries taken ids it is the lowest free id. Nothing reads an
+// order from the ids. A full range gives ExceptionIDMax+1, which the
+// composer refuses; MaxExceptions keeps the range far from full.
+func freeExceptionID(xs []contractapi.RuleException, x contractapi.RuleException) int {
+	taken := make(map[int]bool, len(xs))
+	for _, held := range xs {
+		taken[held.ID] = true
+	}
+	identity := exceptionIdentity(x)
+	for try := range exceptionIDTries {
+		if id := contractapi.ExceptionIDMin + exceptionIDAt(identity, try); !taken[id] {
 			return id
 		}
 	}
@@ -195,9 +242,13 @@ func (a *App) createRuleExceptionBy(ctx context.Context, req contractapi.Excepti
 	slices.Sort(req.Rules)
 	a.exceptionsMu.Lock()
 	defer a.exceptionsMu.Unlock()
-	for _, x := range a.exceptions {
-		if x.Website == req.Website && x.Path == req.Path && x.Target == req.Target && x.Repository == req.Repository && slices.Equal(x.Rules, req.Rules) {
-			return x, nil
+	now := time.Now().UTC()
+	x := contractapi.RuleException{Website: w.ID, Hosts: w.Hosts, Path: req.Path, Target: req.Target, Repository: req.Repository,
+		Rules: req.Rules, Reason: req.Reason, SetBy: actor,
+		TokenID: tokenID, TokenLabel: label, Created: now.Format(time.RFC3339)}
+	for _, held := range a.exceptions {
+		if sameExceptionRequest(held, x) {
+			return held, nil
 		}
 	}
 	if actor == contractapi.SetByIntegration {
@@ -215,10 +266,7 @@ func (a *App) createRuleExceptionBy(ctx context.Context, req contractapi.Excepti
 	if len(a.exceptions) >= contractapi.MaxExceptions {
 		return contractapi.RuleException{}, &agentapi.ErrExceptionRefused{Code: contractapi.CodeExceptionCap, Status: http.StatusConflict, Detail: fmt.Sprintf("This gateway keeps at most %d exceptions.", contractapi.MaxExceptions)}
 	}
-	now := time.Now().UTC()
-	x := contractapi.RuleException{ID: freeExceptionID(a.exceptions), Website: w.ID, Hosts: w.Hosts, Path: req.Path, Target: req.Target, Repository: req.Repository,
-		Rules: req.Rules, Reason: req.Reason, SetBy: actor,
-		TokenID: tokenID, TokenLabel: label, Created: now.Format(time.RFC3339)}
+	x.ID = freeExceptionID(a.exceptions, x)
 	if err := a.applyRuleExceptions(ctx, append(slices.Clone(a.exceptions), x), exceptionEntry("rule_exception.set", x, req.Reason, nil, exceptionState(x))); err != nil {
 		return contractapi.RuleException{}, err
 	}
