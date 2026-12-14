@@ -419,6 +419,16 @@ func (a *App) startSharedState(ctx context.Context) {
 	a.Cluster.On(contract.ClassErasure, func(rec *contract.Record) { a.takeErasure(context.Background(), rec) })
 	a.Cluster.On(contract.ClassRoutes, a.takeRoute)
 	a.Dashboard.Erased = a.erasedInGroup
+	// Before the mesh runs: see migrateMarks.
+	a.sharedMu.Lock()
+	for _, t := range append(append([]sharedThing{}, a.shared...), a.genericThings(ctx, false)...) {
+		var local map[string][]byte
+		if blob, err := t.read(ctx); err == nil {
+			local, _ = t.codec.split(blob)
+		}
+		a.migrateMarks(t, a.marksOf(t), local)
+	}
+	a.sharedMu.Unlock()
 	a.storeWatch = a.Store.Watch()
 	a.goLoop(ctx, "cluster-state", func(ctx context.Context) {
 		defer a.storeWatch.Close()
@@ -485,7 +495,8 @@ func (a *App) noteShared(rec *contract.Record) {
 // thing: entry key -> hash of its value. Called with sharedMu held.
 //
 // The hash is the one of the value in one JSON form (canonSum), not of its
-// bytes. A value is written in two forms: by the code that owns it, with
+// bytes, for every entry the gateway cuts out of JSON it owns
+// (sharedThing.sum). A value is written in two forms: by the code that owns it, with
 // the fields of an entry in the order of its Go type, and by the sync, which
 // puts entries of other nodes in and writes the fields in the order of the
 // alphabet. Compared by its bytes, every entry of a value read as changed
@@ -494,6 +505,10 @@ func (a *App) noteShared(rec *contract.Record) {
 // node did with the entry at the same moment: a policy removed on one
 // gateway came back when another gateway changed the policy of another
 // website in the same second.
+//
+// A mark of this form starts with markForm. A mark without it is one of
+// 0.1.0-alpha.15, which hashed the bytes of the entry (legacyMark), and
+// migrateMarks rewrites it.
 func (a *App) marksOf(t sharedThing) map[string]string {
 	if m, ok := a.sharedMarks[t.key()]; ok {
 		return m
@@ -504,6 +519,116 @@ func (a *App) marksOf(t sharedThing) map[string]string {
 	}
 	a.sharedMarks[t.key()] = m
 	return m
+}
+
+// markForm starts a mark that says how it was made: the hash of the entry
+// the way its thing compares values (sharedThing.sum).
+const markForm = "2:"
+
+// legacyMark reports whether a mark is one of 0.1.0-alpha.15: the hash of
+// the bytes the gateway held of the entry then.
+func legacyMark(m string) bool { return !strings.HasPrefix(m, markForm) }
+
+// opaque reports whether an entry is a value the gateway does not read: a
+// key, or a value of another owner in one piece. Such a value is the same
+// only when its bytes are the same.
+func (t sharedThing) opaque(k string) bool {
+	o, ok := t.codec.(interface{ opaque(key string) bool })
+	return ok && o.opaque(k)
+}
+
+// sum is the hash two values of an entry share when they are the same value.
+// What the gateway cuts out of JSON it owns (a row, an item of a list, a
+// field of an object) is the same when it says the same: the code that owns
+// a value and the sync write the fields of an entry in different orders. An
+// opaque entry is the same by its bytes.
+func (t sharedThing) sum(k string, v []byte) string {
+	if t.opaque(k) {
+		return sum(v)
+	}
+	return canonSum(v)
+}
+
+func (t sharedThing) same(k string, v, w []byte) bool { return t.sum(k, v) == t.sum(k, w) }
+
+// mark is the mark of an entry that holds v.
+func (t sharedThing) mark(k string, v []byte) string { return markForm + t.sum(k, v) }
+
+// marked reports whether mark m says v. A legacy mark was made of bytes
+// this build cannot see any more, so it says v when it is the hash of the
+// bytes of v or of v in one JSON form: a value the sync of the old build
+// wrote is in that form already.
+func (t sharedThing) marked(k, m string, v []byte) bool {
+	if !legacyMark(m) {
+		return m == t.mark(k, v)
+	}
+	return m != "" && (m == sum(v) || (!t.opaque(k) && m == canonSum(v)))
+}
+
+// entryRecord returns the record that is the state of an entry of a thing,
+// nil when there is none.
+func (a *App) entryRecord(t sharedThing, k string) (*contract.Record, error) {
+	if a.sharedGet != nil {
+		return a.sharedGet(t.key(), k)
+	}
+	return a.Cluster.Get(t.class, contract.EntryID(t.id, k))
+}
+
+// entryValue returns what a record says of its entry: the value, nil for a
+// removal. ok is false for a record that is not read.
+func entryValue(rec *contract.Record) (p pendingEntry, ok bool) {
+	v, err := contract.DecodeValue(rec)
+	if err != nil {
+		return p, false
+	}
+	p = pendingEntry{node: v.Node}
+	if !rec.Deleted {
+		val, _ := v.Bytes()
+		if val == nil {
+			val = []byte{}
+		}
+		p.v = val
+	}
+	return p, true
+}
+
+// migrateMarks rewrites the marks 0.1.0-alpha.15 left. A legacy mark is the
+// hash of bytes, and a record that says the same in another order of fields
+// does not match it: after an upgrade such a record read as news and took
+// back a change made on this node that had not left yet. So each legacy
+// mark is tied to a value this build can compare, while that value is still
+// at hand: the entry as this node holds it, when nothing changed here, or
+// else the record that is the state of the entry, which is the value this
+// node last shared unless another node changed the entry since. It runs
+// before the mesh starts (startSharedState), so no record of this run has
+// replaced the last shared one, and again with every round until no legacy
+// mark is left. A mark that fits neither stays as it is: the entry changed
+// here and in the group, and syncThing keeps what this node held when the
+// group's value replaces it. local is nil when the value was not read.
+// Called with sharedMu held.
+func (a *App) migrateMarks(t sharedThing, marks map[string]string, local map[string][]byte) {
+	changed := false
+	for k, m := range marks {
+		if !legacyMark(m) {
+			continue
+		}
+		if cur, here := local[k]; here && t.marked(k, m, cur) {
+			marks[k] = t.mark(k, cur)
+			changed = true
+			continue
+		}
+		rec, err := a.entryRecord(t, k)
+		if err != nil || rec == nil || rec.Deleted {
+			continue
+		}
+		if p, ok := entryValue(rec); ok && t.marked(k, m, p.v) {
+			marks[k] = t.mark(k, p.v)
+			changed = true
+		}
+	}
+	if changed {
+		a.saveMarks(t)
+	}
 }
 
 func (a *App) saveMarks(t sharedThing) {
@@ -581,6 +706,7 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		return
 	}
 	marks := a.marksOf(t)
+	a.migrateMarks(t, marks, local)
 	changed := false
 
 	// What other nodes changed since the last round.
@@ -600,24 +726,48 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		}
 		if recs, err := node.State(t.class); err == nil {
 			for _, rec := range recs {
-				if thing, ok := contract.ThingOf(rec.Class, rec.ID); !ok || thing != t.id || rec.Deleted {
+				if thing, ok := contract.ThingOf(rec.Class, rec.ID); !ok || thing != t.id {
 					continue
 				}
 				v, err := contract.DecodeValue(rec)
 				if err != nil {
 					continue
 				}
-				if _, seen := marks[v.K]; seen {
+				p, ok := entryValue(rec)
+				if !ok {
 					continue
 				}
 				if _, queued := pending[v.K]; queued {
 					continue
 				}
-				val, _ := v.Bytes()
+				if m, seen := marks[v.K]; seen {
+					// An entry this node brought in step before. Its record
+					// may have changed without a note: the node took the
+					// record into cluster.db and stopped before this loop put
+					// it into the value, and the note went with the process.
+					// When nothing changed here since, the record is taken
+					// now. It used to wait for the repair, and after an
+					// upgrade from marks of bytes the node published its old
+					// value over it, with a new clock. A legacy mark that fits
+					// neither side (migrateMarks) is taken as well: nothing
+					// says which change is later, the group's stands on every
+					// node already, and what this node held is kept.
+					cur, here := local[v.K]
+					unchanged := here && t.marked(v.K, m, cur)
+					news := p.v == nil || !t.marked(v.K, m, p.v)
+					if !news || !(unchanged || (legacyMark(m) && rec.Origin != node.ID())) {
+						continue
+					}
+					if here && p.v != nil && t.same(v.K, cur, p.v) {
+						continue
+					}
+				} else if rec.Deleted {
+					continue
+				}
 				if pending == nil {
 					pending = map[string]pendingEntry{}
 				}
-				pending[v.K] = pendingEntry{v: val, node: v.Node}
+				pending[v.K] = p
 			}
 		}
 	}
@@ -639,7 +789,7 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 	// by which note came first.
 	self := node.ID()
 	for k, p := range pending {
-		rec, err := node.Get(t.class, contract.EntryID(t.id, k))
+		rec, err := a.entryRecord(t, k)
 		if err != nil {
 			continue // not read: the note stands as it was
 		}
@@ -649,25 +799,17 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		}
 		cur, here := local[k]
 		mark, marked := marks[k]
-		if rec.Origin == self && ((here && (!marked || mark != canonSum(cur))) || (!here && marked)) {
+		if rec.Origin == self && ((here && (!marked || !t.marked(k, mark, cur))) || (!here && marked)) {
 			// This node's own record is the state, and the entry changed
 			// here since: that change leaves with this round.
 			delete(pending, k)
 			continue
 		}
-		v, err := contract.DecodeValue(rec)
-		if err != nil {
+		var ok bool
+		if p, ok = entryValue(rec); !ok {
 			continue
 		}
-		p = pendingEntry{node: v.Node}
-		if !rec.Deleted {
-			val, _ := v.Bytes()
-			if val == nil {
-				val = []byte{}
-			}
-			p.v = val
-		}
-		if (p.v == nil && !here && !marked) || (p.v != nil && here && canonSum(cur) == canonSum(p.v) && marked && mark == canonSum(cur)) {
+		if (p.v == nil && !here && !marked) || (p.v != nil && here && t.same(k, cur, p.v) && marked && t.marked(k, mark, cur)) {
 			delete(pending, k) // this node holds the state of the entry already
 			continue
 		}
@@ -676,7 +818,7 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 	for k, p := range pending {
 		// A removal is always taken: an entry the group removed never
 		// comes back through a node that still holds it.
-		if m, seen := marks[k]; p.v != nil && seen && m == canonSum(p.v) {
+		if m, seen := marks[k]; p.v != nil && seen && t.marked(k, m, p.v) {
 			delete(pending, k)
 		}
 	}
@@ -768,11 +910,15 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		} else {
 			// Any local entry never brought in step yet that is replaced by
 			// the group's value is kept in cluster.db (table replaced).
+			// So is an entry under a legacy mark that fits neither side
+			// (migrateMarks): it changed here, and nothing says whether the
+			// group's value is later.
 			for k, p := range pending {
-				if _, seen := marks[k]; seen {
+				cur, here := local[k]
+				if m, seen := marks[k]; seen && !(legacyMark(m) && here && !t.marked(k, m, cur)) {
 					continue
 				}
-				if cur, here := local[k]; here && (p.v == nil || canonSum(cur) != canonSum(p.v)) {
+				if here && (p.v == nil || !t.same(k, cur, p.v)) {
 					if kerr := node.Keep(t.key()+" "+k, cur); kerr == nil {
 						a.log.Warn("cluster: this node takes the group's value of an entry both held; its own is kept in cluster.db (table replaced)", "thing", t.key(), "entry", k)
 					} else {
@@ -792,7 +938,7 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		}
 		for k := range pending {
 			if v, ok := stored[k]; ok {
-				marks[k] = canonSum(v)
+				marks[k] = t.mark(k, v)
 			} else {
 				delete(marks, k)
 			}
@@ -829,20 +975,17 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		name := node.Name()
 		sent := 0
 		for k, v := range local {
-			h := canonSum(v)
+			h := t.mark(k, v)
 			if marks[k] == h {
 				continue
 			}
 			// The record that is the state of the entry says the same
-			// already: nothing changed here. A note of a build that compared
-			// the bytes of a value, not what it says, reads so once.
-			if rec, err := node.Get(t.class, contract.EntryID(t.id, k)); err == nil && rec != nil && !rec.Deleted {
-				if held, err := contract.DecodeValue(rec); err == nil {
-					if val, _ := held.Bytes(); canonSum(val) == h {
-						marks[k] = h
-						changed = true
-						continue
-					}
+			// already: nothing changed here.
+			if rec, err := a.entryRecord(t, k); err == nil && rec != nil && !rec.Deleted {
+				if p, ok := entryValue(rec); ok && t.same(k, p.v, v) {
+					marks[k] = h
+					changed = true
+					continue
 				}
 			}
 			if sent >= maxEntryPublishes {
@@ -927,7 +1070,7 @@ func (a *App) takeGroupThing(ctx context.Context, t sharedThing, blob []byte, lo
 	set, del := map[string][]byte{}, []string{}
 	gone := map[string][]byte{} // what this node gives up
 	for k, v := range group {
-		if cur, here := local[k]; !here || canonSum(cur) != canonSum(v) {
+		if cur, here := local[k]; !here || !t.same(k, cur, v) {
 			set[k] = v
 			if here {
 				gone[k] = cur
@@ -972,7 +1115,7 @@ func (a *App) takeGroupThing(ctx context.Context, t sharedThing, blob []byte, lo
 	}
 	marks := make(map[string]string, len(local))
 	for k, v := range local {
-		marks[k] = canonSum(v)
+		marks[k] = t.mark(k, v)
 	}
 	a.sharedMarks[t.key()] = marks
 	a.saveMarks(t)

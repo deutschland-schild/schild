@@ -66,7 +66,7 @@ func (a *App) SharedEntryState(key, entry string) string {
 	if m, ok := a.sharedMarks[t.key()][entry]; ok {
 		mark = "another value"
 		for _, name := range []string{"web-1", "web-2"} {
-			if m == sum([]byte(`"`+name+`"`)) {
+			if t.marked(entry, m, []byte(`"`+name+`"`)) {
 				mark = name
 			}
 		}

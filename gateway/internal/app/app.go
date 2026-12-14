@@ -30,6 +30,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/keys"
@@ -264,8 +265,11 @@ type App struct {
 	// sharedBeforeWrite, when set, runs before the sync writes a thing it
 	// put together (tests: a change made on this node at that moment).
 	sharedBeforeWrite func(thing string)
-	sharedMarks       map[string]map[string]string
-	sharedCaught      map[string]bool
+	// sharedGet, when set, stands in for the lookup of the record of an
+	// entry (entryRecord); tests make a lookup fail with it.
+	sharedGet    func(thing, entry string) (*contract.Record, error)
+	sharedMarks  map[string]map[string]string
+	sharedCaught map[string]bool
 	// hubShare is the hub source as the group shares its index
 	// (cluster_hub.go); tests put another one in.
 	hubShare atomic.Pointer[hubIndex]
