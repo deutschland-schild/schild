@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
@@ -21,11 +22,65 @@ const (
 
 // routeManager holds the declarative cluster routes of this gateway and
 // debounces Caddy reloads triggered by peer updates.
+//
+// Two rules keep a gateway of a group in line with the records of the
+// group, whatever arrives while a call runs:
+//   - applyMu is held from the reading of the routes to the end of their
+//     load. A load therefore never puts an older set in force after a newer
+//     one: a route taken from another gateway while a call loads is loaded
+//     by the debounced reload that follows the call.
+//   - A change of this gateway is put into items and written as a record in
+//     one step under mu, and a record taken from another gateway is not put
+//     in as it came: under mu the gateway looks up the record that is the
+//     state of the route at that moment (takeRoute).
+//
+// Lock order: applyMu, then mu. Neither is taken with a lock of the cluster
+// node held.
 type routeManager struct {
-	mu    sync.Mutex
-	items map[string]routes.Route
-	loaded bool
-	timer *time.Timer
+	applyMu sync.Mutex
+	mu      sync.Mutex
+	items   map[string]routes.Route
+	loaded  bool
+	timer   *time.Timer
+}
+
+// testRouteLoad, in tests, takes the place of the load into Caddy for the
+// gateways it answers for (handled): a process runs one Caddy, so two
+// gateways of one test cannot both load routes.
+var testRouteLoad atomic.Pointer[func(a *App, all []routes.Route) (handled bool, err error)]
+
+// testRoutePublish, in tests, runs before a route record is written to the
+// group; its error is the error of the write.
+var testRoutePublish atomic.Pointer[func(a *App, id string, deleted bool) error]
+
+// loadRoutes puts the base Caddyfile with the routes all in force.
+func (a *App) loadRoutes(all []routes.Route) (IngressReload, error) {
+	if f := testRouteLoad.Load(); f != nil {
+		if handled, err := (*f)(a, all); handled {
+			return IngressReload{}, err
+		}
+	}
+	merged, err := a.composeCaddyfile(all)
+	if err != nil {
+		return IngressReload{}, err
+	}
+	return a.LoadIngress(merged, false)
+}
+
+// publishRoute writes the record of a route to the group: the route, or
+// with r nil its removal.
+func (a *App) publishRoute(id string, r *routes.Route) error {
+	if f := testRoutePublish.Load(); f != nil {
+		if err := (*f)(a, id, r == nil); err != nil {
+			return err
+		}
+	}
+	if r == nil {
+		_, err := a.Cluster.Publish(contract.ClassRoutes, id, nil, true, time.Now().Add(entryTombstoneKeep))
+		return err
+	}
+	_, err := a.Cluster.Publish(contract.ClassRoutes, id, *r, false, time.Time{})
+	return err
 }
 
 func (a *App) routesPath() string {
@@ -100,6 +155,8 @@ func (a *App) PutRoute(ctx context.Context, r routes.Route) (IngressReload, erro
 	if err := r.Validate(); err != nil {
 		return IngressReload{}, err
 	}
+	a.routes.applyMu.Lock()
+	defer a.routes.applyMu.Unlock()
 	a.routes.mu.Lock()
 	a.ensureRoutesLocked()
 	candidate := make([]routes.Route, 0, len(a.routes.items)+1)
@@ -113,27 +170,21 @@ func (a *App) PutRoute(ctx context.Context, r routes.Route) (IngressReload, erro
 		a.routes.mu.Unlock()
 		return IngressReload{}, err
 	}
-	merged, err := a.composeCaddyfile(candidate)
-	if err != nil {
-		a.routes.mu.Unlock()
-		return IngressReload{}, err
-	}
 	a.routes.mu.Unlock()
 
-	res, err := a.LoadIngress(merged, false)
+	res, err := a.loadRoutes(candidate)
 	if err != nil {
 		return res, err
 	}
 
 	a.routes.mu.Lock()
+	defer a.routes.mu.Unlock()
 	a.routes.items[r.ID] = r
-	saveErr := a.saveRoutesLocked()
-	a.routes.mu.Unlock()
-	if saveErr != nil {
-		a.log.Error("routes: loaded in caddy, failed to persist routes.json", "id", r.ID, "err", saveErr)
+	if err := a.saveRoutesLocked(); err != nil {
+		a.log.Error("routes: loaded in caddy, failed to persist routes.json", "id", r.ID, "err", err)
 	}
 	if a.Cluster != nil {
-		if _, err := a.Cluster.Publish(contract.ClassRoutes, r.ID, r, false, time.Time{}); err != nil {
+		if err := a.publishRoute(r.ID, &r); err != nil {
 			a.log.Warn("routes: failed to publish route to cluster", "id", r.ID, "err", err)
 		}
 	}
@@ -143,6 +194,8 @@ func (a *App) PutRoute(ctx context.Context, r routes.Route) (IngressReload, erro
 // DeleteRoute removes a declarative route, reloads Caddy, persists, and
 // publishes a tombstone to the cluster.
 func (a *App) DeleteRoute(ctx context.Context, id string) (IngressReload, error) {
+	a.routes.applyMu.Lock()
+	defer a.routes.applyMu.Unlock()
 	a.routes.mu.Lock()
 	a.ensureRoutesLocked()
 	if _, ok := a.routes.items[id]; !ok {
@@ -155,27 +208,21 @@ func (a *App) DeleteRoute(ctx context.Context, id string) (IngressReload, error)
 			candidate = append(candidate, existing)
 		}
 	}
-	merged, err := a.composeCaddyfile(candidate)
-	if err != nil {
-		a.routes.mu.Unlock()
-		return IngressReload{}, err
-	}
 	a.routes.mu.Unlock()
 
-	res, err := a.LoadIngress(merged, false)
+	res, err := a.loadRoutes(candidate)
 	if err != nil {
 		return res, err
 	}
 
 	a.routes.mu.Lock()
+	defer a.routes.mu.Unlock()
 	delete(a.routes.items, id)
-	saveErr := a.saveRoutesLocked()
-	a.routes.mu.Unlock()
-	if saveErr != nil {
-		a.log.Error("routes: removed in caddy, failed to persist routes.json", "id", id, "err", saveErr)
+	if err := a.saveRoutesLocked(); err != nil {
+		a.log.Error("routes: removed in caddy, failed to persist routes.json", "id", id, "err", err)
 	}
 	if a.Cluster != nil {
-		if _, err := a.Cluster.Publish(contract.ClassRoutes, id, nil, true, time.Now().Add(entryTombstoneKeep)); err != nil {
+		if err := a.publishRoute(id, nil); err != nil {
 			a.log.Warn("routes: failed to publish route deletion to cluster", "id", id, "err", err)
 		}
 	}
@@ -206,16 +253,34 @@ func (a *App) composeCaddyfile(all []routes.Route) ([]byte, error) {
 	return out, nil
 }
 
-// takeRoute applies a ClassRoutes record received from a cluster peer and
-// schedules a debounced zero-downtime Caddy reload.
+// takeRoute notes that another gateway wrote the record rec of a route and
+// puts the state of that route in, then schedules a debounced zero-downtime
+// Caddy reload.
+//
+// It does not put in rec as it came. Between the moment the node stored rec
+// and this call, a call on this gateway may have written a later record of
+// the same route (PutRoute, DeleteRoute): rec put in then would leave this
+// gateway with the route of the other one while every record, and so the
+// other gateway, says this gateway's. So it looks up the record that is the
+// state now. When that one is this gateway's own, the route is in place: a
+// change of this gateway goes into items and into its record in one step.
 func (a *App) takeRoute(rec *contract.Record) {
+	a.routes.mu.Lock()
+	defer a.routes.mu.Unlock()
+	a.ensureRoutesLocked()
+	if cur, err := a.Cluster.Get(contract.ClassRoutes, rec.ID); err != nil {
+		a.log.Warn("routes: the record of a route is not read, taking the one that arrived", "id", rec.ID, "err", err)
+	} else if cur != nil {
+		if cur.Origin == a.Cluster.ID() {
+			return
+		}
+		rec = cur
+	}
 	rt, err := contract.DecodeRoute(rec)
 	if err != nil {
 		a.log.Warn("routes: ignoring invalid cluster route record", "id", rec.ID, "err", err)
 		return
 	}
-	a.routes.mu.Lock()
-	a.ensureRoutesLocked()
 	if rec.Deleted || rt == nil {
 		delete(a.routes.items, rec.ID)
 	} else {
@@ -228,21 +293,17 @@ func (a *App) takeRoute(rec *contract.Record) {
 		a.routes.timer.Stop()
 	}
 	a.routes.timer = time.AfterFunc(routeReloadDebounc, a.applySyncedRoutes)
-	a.routes.mu.Unlock()
 }
 
 func (a *App) applySyncedRoutes() {
+	a.routes.applyMu.Lock()
+	defer a.routes.applyMu.Unlock()
 	all := a.ListRoutes()
 	if err := routes.CheckHostConflicts(all); err != nil {
 		a.log.Warn("routes: cluster route host conflict, skipping reload", "err", err)
 		return
 	}
-	merged, err := a.composeCaddyfile(all)
-	if err != nil {
-		a.log.Warn("routes: cannot compose Caddyfile for synced routes", "err", err)
-		return
-	}
-	if _, err := a.LoadIngress(merged, false); err != nil {
+	if _, err := a.loadRoutes(all); err != nil {
 		a.log.Warn("routes: debounced reload of synced routes failed", "err", err)
 	}
 }
