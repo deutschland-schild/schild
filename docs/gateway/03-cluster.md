@@ -377,33 +377,6 @@ Stellst du `delay_s` oder `grace_s` höher, gib systemd und Docker entsprechend 
 
 Ab dieser Version teilen die Server Sperren in einem neuen Format. Ein Server mit 0.1.0-alpha.6 liest es nicht, und die neue Version liest das alte Format nicht. Aktualisiere deshalb alle Server eines Clusters zusammen. Sperren und Freigaben, die der Cluster vorher geteilt hat, übernimmt die neue Version nicht. Ein einzelnes Gateway ohne Cluster betrifft das nicht.
 
-## Von 0.1.0-alpha.15 aktualisieren
-
-Du aktualisierst die Server eines Clusters nacheinander. Der Cluster bleibt dabei im Traffic. Für die Zeit, in der die Server verschiedene Versionen fahren, gilt eine Regel: Ändere keine Einstellungen. Das gilt für das Dashboard, die Agent-API und Portale.
-
-Der Grund ist ein Fehler in 0.1.0-alpha.15. Ein Server mit dieser Version übernimmt die erste Website-Richtlinie eines Clusters nicht. Das betrifft den Browser-Check, den Zugriffsschutz und die Crawler-Regeln, solange noch keine Website eine solche Richtlinie hat. Die neue Version behebt den Fehler auf dem Server, der sie fährt. Einen Server mit der alten Version kann sie nicht korrigieren. Im Test mit zwei Servern wendete der Server mit 0.1.0-alpha.15 eine solche Richtlinie nicht an. Nach seinem Update lief sie auf beiden.
-
-So gehst du vor:
-
-1. Öffne die Seite „Cluster“. Bei jedem Server muss unter „Stand“ „gleich“ stehen.
-2. Ändere ab jetzt keine Einstellungen, bis du Schritt 5 abgeschlossen hast.
-3. Halte den ersten Server an, installiere die neue Version und starte ihn (siehe [Einen Server geplant anhalten](#einen-server-geplant-anhalten)).
-4. Warte, bis der Server wieder Anfragen annimmt und sein Stand gleich ist. Wiederhole Schritt 3 dann mit dem nächsten Server.
-5. Wenn alle Server die neue Version fahren, öffne das Dashboard jedes Servers. Vergleiche die Richtlinien der Websites für Browser-Check, Zugriffsschutz und Crawler. Sie müssen auf allen Servern gleich sein. Die Version jedes Servers steht auf der Seite „Cluster“ in seinen Details.
-
-Fehlt eine Richtlinie auf einem Server, warte eine Minute. Server mit abweichendem Stand gleichen sich von selbst neu ab (siehe [Hinweise](#hinweise)). Bleibt der Unterschied, entferne die Richtlinie auf einem Server und setze sie neu.
-
-**Zurück auf 0.1.0-alpha.15.** Du kannst die alte Version auf demselben Datenordner starten. Die neue Version führt ihre Notizen über den geteilten Stand zusätzlich in der Form, die 0.1.0-alpha.15 liest. Geh dabei genauso vor wie beim Update:
-
-1. Prüfe auf der Seite „Cluster“, dass der Stand aller Server gleich ist.
-2. Ändere keine Einstellungen, bis alle Server wieder 0.1.0-alpha.15 fahren.
-3. Setze einen Server nach dem anderen zurück.
-4. Vergleiche danach die Richtlinien der Websites auf jedem Server, wie in Schritt 5 oben.
-
-Mit der alten Version sind ihre Fehler wieder da, auch der mit der ersten Website-Richtlinie. Eine Änderung, die ein Server vor dem Zurücksetzen noch nicht weitergegeben hatte, kann 0.1.0-alpha.15 in einem Fall verlieren: wenn ein anderer Server den alten Wert desselben Eintrags inzwischen erneut gesendet hat und die Felder dabei in anderer Reihenfolge stehen. Ohne Änderungen während des Zurücksetzens kommt es dazu nicht.
-
-**Wenn ein Server nach dem Update einen eigenen Wert aufgibt.** Hatte ein Server vor dem Update eine Änderung, die noch nicht bei den anderen angekommen war, und hat der Cluster denselben Eintrag inzwischen auch geändert, kann der Server nicht erkennen, welche Änderung später war. Dann gilt der Wert des Clusters. Den eigenen Wert bewahrt der Server in `cluster.db` auf (Tabelle `replaced`) und schreibt eine Warnung in sein Log. War die eigene Änderung das Entfernen des Eintrags, gibt es keinen Wert zum Aufbewahren. Der Server vermerkt dann das Entfernen in derselben Tabelle, mit dem Zusatz `(removed)` am Namen des Eintrags. Der Eintrag ist auf diesem Server wieder da. Entferne ihn noch einmal, wenn er weg soll. Ohne Änderungen während des Updates kommt es dazu nicht.
-
 ## Einen Server aus dem Cluster nehmen
 
 1. Nimm den Server zuerst aus dem Loadbalancer, oder halte ihn mit `schild cluster drain` an.
