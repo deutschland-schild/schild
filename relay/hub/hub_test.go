@@ -259,3 +259,68 @@ func TestDeliveredCallback(t *testing.T) {
 		t.Fatal("Delivered not called")
 	}
 }
+
+// serveDuringConnect runs one stream request whose client connects with a
+// backlog (the full sync of one withdrawal) and calls during in the window
+// between the registration of the client and its first write. It waits for
+// want delivered events, ends the request when cancelAfter is set, and fails
+// when the handler does not return. It returns the delivered types.
+func serveDuringConnect(t *testing.T, during func(h *Hub), want int, cancelAfter bool) []string {
+	t.Helper()
+	delivered := make(chan string, 16)
+	var h *Hub
+	h = New(Options{ID: "lab-a", Heartbeat: -1,
+		Snapshot: func() []stream.Event { return []stream.Event{{Type: stream.TypeWithdrawal, Envelope: env()}} },
+		Track: func(_ *http.Request, connected bool) {
+			if connected {
+				during(h)
+			}
+		},
+		Delivered: func(_ *http.Request, typ, _ string, _ []byte) { delivered <- typ },
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req := httptest.NewRequest(http.MethodGet, stream.Path, nil).WithContext(ctx)
+	returned := make(chan struct{})
+	go func() { h.ServeHTTP(httptest.NewRecorder(), req); close(returned) }()
+
+	var got []string
+	for len(got) < want {
+		select {
+		case typ := <-delivered:
+			got = append(got, typ)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("the stream handler delivered %d of %d events and then stood still", len(got), want)
+		}
+	}
+	if cancelAfter {
+		cancel()
+	}
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream handler did not return")
+	}
+	return got
+}
+
+// An event published while a client with a backlog connects must not block
+// the handler: the client gets the backlog and the event, and the handler
+// ends when the request ends.
+func TestPublishWhileClientConnects(t *testing.T) {
+	got := serveDuringConnect(t, func(h *Hub) {
+		if _, err := h.Publish(stream.Event{Type: stream.TypeBundle, Envelope: env()}, ""); err != nil {
+			t.Error(err)
+		}
+	}, 2, true)
+	if got[0] != stream.TypeWithdrawal || got[1] != stream.TypeBundle {
+		t.Fatalf("delivered %v, want the backlog and then the published event", got)
+	}
+}
+
+// A hub that closes while a client with a backlog connects must end the
+// handler of that client. A handler that stays blocked keeps its connection
+// open and holds up the shutdown of the server.
+func TestCloseWhileClientConnects(t *testing.T) {
+	serveDuringConnect(t, func(h *Hub) { h.Close() }, 1, false)
+}
