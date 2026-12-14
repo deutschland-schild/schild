@@ -171,6 +171,18 @@ func pathOf(key string) ([]string, bool) {
 // (`["entries", <website>]`) and none for itself. The two forms meet when a
 // node that holds fields takes the entry of a node that holds none.
 
+//
+// The same holds for any value that is no object above the depth of the cut
+// (a number, a text, a list, null) against entries inside: the entries win.
+// An entry below such a value replaces it with an object, and such a value
+// is not put in while this node holds entries where it would go. So a set
+// of `["p"]` and a set of `["p","k"]` end the same way in either order and
+// in one call, and the removal of one entry never brings a value back over
+// the entries next to it. The value is put in once nothing is inside: the
+// sync looks its record up with the removal of the last entry (syncThing).
+// At the depth of the cut a value is one piece, whatever it is, and a key
+// below the cut names nothing: it is neither set nor removed.
+
 // marker reports whether an entry is such an empty object.
 func (c objectCodec) marker(path []string, val any) bool {
 	obj, ok := val.(map[string]any)
@@ -219,9 +231,13 @@ func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]b
 	// other way round the entry met a map with a policy in it and said
 	// nothing, the removal took the map away, and this node held no map
 	// where the node that removed the policy holds an empty one.
+	// In the order of the keys, removals and sets alike: what a call returns
+	// never depends on the order a map hands its keys out.
+	del = append([]string{}, del...)
+	sort.Strings(del)
 	for _, k := range del {
 		path, ok := pathOf(k)
-		if !ok {
+		if !ok || len(path) > c.depth {
 			continue
 		}
 		// Remove the leaf, then every parent it left empty.
@@ -251,7 +267,13 @@ func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]b
 			}
 		}
 	}
-	for k, v := range set {
+	keys := make([]string, 0, len(set))
+	for k := range set {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := set[k]
 		path, ok := pathOf(k)
 		if !ok || len(path) > c.depth {
 			continue
@@ -274,8 +296,9 @@ func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]b
 		// An empty object above the depth of the cut says only that the
 		// object is there and holds nothing on the node that wrote it. What
 		// this node holds inside are entries of their own, each with its
-		// own record: they stay.
-		if c.marker(path, val) && c.filled(path, m[path[len(path)-1]]) {
+		// own record: they stay. So they do against a value that is no
+		// object (see above).
+		if obj, ok := val.(map[string]any); (!ok || len(obj) == 0) && c.filled(path, m[path[len(path)-1]]) {
 			continue
 		}
 		m[path[len(path)-1]] = val
@@ -364,6 +387,10 @@ func (wholeCodec) split(blob []byte) (map[string][]byte, error) {
 	}
 	return map[string][]byte{"": blob}, nil
 }
+
+// opaque: the gateway does not read a value that is one piece. It is the
+// same value only by its bytes (sharedThing.sum).
+func (wholeCodec) opaque(string) bool { return true }
 
 func (wholeCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte, error) {
 	if v, ok := set[""]; ok {

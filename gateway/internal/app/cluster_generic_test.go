@@ -5,28 +5,48 @@ package app_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
+// kvOf is what a gateway stores under a key; "" when it stores nothing. A
+// read that fails ends the test: two gateways that both fail to read must
+// not compare as equal.
 func kvOf(g *groupNode, key string) string {
+	g.h.T.Helper()
 	v, err := g.h.App.Store.Get(context.Background(), key)
-	if err != nil {
+	if errors.Is(err, store.ErrNotFound) {
 		return ""
+	}
+	if err != nil {
+		g.h.T.Fatalf("%s does not read %s: %v", g.name, key, err)
 	}
 	return string(v)
 }
 
+// sameJSON compares two values by what they say. Numbers keep every digit.
 func sameJSON(a, b string) bool {
-	var x, y any
-	if json.Unmarshal([]byte(a), &x) != nil || json.Unmarshal([]byte(b), &y) != nil {
+	parse := func(s string) (string, bool) {
+		var x any
+		d := json.NewDecoder(strings.NewReader(s))
+		d.UseNumber()
+		if d.Decode(&x) != nil || d.More() {
+			return "", false
+		}
+		out, err := json.Marshal(x)
+		return string(out), err == nil
+	}
+	x, okx := parse(a)
+	y, oky := parse(b)
+	if !okx || !oky {
 		return a == b
 	}
-	xa, _ := json.Marshal(x)
-	ya, _ := json.Marshal(y)
-	return string(xa) == string(ya)
+	return x == y
 }
 
 // A key of the store nobody registered is shared all the same: a feature

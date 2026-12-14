@@ -38,6 +38,8 @@ type groupNode struct {
 	mode string
 	// extra: more YAML of this node's schild.yaml.
 	extra string
+	// beforeLoops runs on the app of the next start before its loops run.
+	beforeLoops func(a *app.App)
 }
 
 func (g *groupNode) clusterDir() string { return app.ClusterDir(filepath.Join(g.dir, "data")) }
@@ -54,7 +56,7 @@ func (g *groupNode) clusterYAML() string {
 
 func (g *groupNode) start(t *testing.T) {
 	t.Helper()
-	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: g.clusterYAML() + g.extra, Mode: g.mode})
+	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: g.clusterYAML() + g.extra, Mode: g.mode, BeforeLoops: g.beforeLoops})
 	if g.h.App.Cluster == nil {
 		t.Fatalf("%s: no cluster node", g.name)
 	}

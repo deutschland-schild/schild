@@ -149,11 +149,12 @@ func (a *App) BreakSharedKey(ctx context.Context, key string, v []byte) error {
 		return err
 	}
 	marks := a.marksOf(t)
+	base := a.sharedBase[t.key()]
 	for k := range marks {
-		delete(marks, k)
+		a.dropMark(t, k)
 	}
 	for k, e := range entries {
-		marks[k] = sum(e)
+		marks[k], base[k] = sum(e), sum(e)
 	}
 	a.saveMarks(t)
 	return nil
