@@ -157,3 +157,32 @@ func TestInitDefaults(t *testing.T) {
 		t.Errorf("path from the flag %q", got)
 	}
 }
+
+// A host name that YAML reads as something else than a text (digits only,
+// a number with an exponent, a hex number, a word such as "on" or "null")
+// is still a valid node name: the starter config holds it in quotes.
+func TestInitNodeNameThatYAMLReadsAsNoText(t *testing.T) {
+	for _, name := range []string{"845393217012", "12e345678901", "0x1f", "1e5", "on", "off", "yes", "no", "true", "false", "null", "0777", "1-2"} {
+		b, err := initConfig("http://127.0.0.1:3000", name)
+		if err != nil {
+			t.Errorf("init with node name %q: %v", name, err)
+			continue
+		}
+		cfg, err := config.ParseSite(b)
+		if err != nil {
+			t.Errorf("node name %q: the starter config is not valid: %v", name, err)
+			continue
+		}
+		if cfg.NodeName != name {
+			t.Errorf("node name %q is read as %q", name, cfg.NodeName)
+		}
+		b, cfg, err = caddySwapYAML("/etc/caddy/Caddyfile", name)
+		if err != nil {
+			t.Errorf("init -caddyfile with node name %q: %v", name, err)
+			continue
+		}
+		if cfg.NodeName != name {
+			t.Errorf("init -caddyfile: node name %q is read as %q in:\n%s", name, cfg.NodeName, b)
+		}
+	}
+}
