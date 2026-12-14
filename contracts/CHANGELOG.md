@@ -4,6 +4,8 @@
 
 Not backwards compatible with v0.5 for the gateway; nothing is installed outside the test lab. The lab and relay contracts (signal, feedback, ack, submission, checkpoint, rule-bundle, withdrawal, stream, log-tree, peer-request, `config-lab`, the lab dashboard API) do not change. `make contracts-test`: 1937 vectors after D72, 2022 after D73, Go and Python agree.
 
+**Entries and a plain value at one place; a lookup that fails (2026-12-14).** No wire change, no vector change. [cluster.md](cluster.md), section 5: where one place of an object is a plain value in one record and entries in others, the entries win, and the plain value takes effect with the removal of the last entry. A node that cannot look up the record of a noted entry puts nothing in for it in that round. The gateway did the first already; the second is new.
+
 **The empty map of website policies (2026-12-14).** No wire change, no vector change. [cluster.md](cluster.md), section 5: a map of website policies that holds none is one entry of its own. It never replaces the policies another node holds in that map, and its removal removes none of them. The gateway did not hold this before: the first policy of a group did not reach the other nodes.
 
 **Event filters `path` and `q` (2026-12-13).** No wire change. `client-dashboard.openapi.yaml` says what the gateway does: ASCII letters match in either case, other letters exactly, for `/events` and `/events/stream` alike. The description of `q` was cut after "path" by its unquoted comma and names the summary now.
