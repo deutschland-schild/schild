@@ -279,8 +279,10 @@ func TestGatewayBuildsItsRoutesFromTheRecordsAtItsStart(t *testing.T) {
 	a.put(t, "shop", "http://127.0.0.1:9001")
 	a.put(t, "blog", "http://127.0.0.1:9002")
 	b.put(t, "gone", "http://127.0.0.1:9003")
-	a.del(t, "gone")
 	const want = "blog>http://127.0.0.1:9002 shop>http://127.0.0.1:9001"
+	// web-1 removes a route of web-2: it has to hold the route first.
+	routesOn(t, gws, "the route of web-2 on both", append(strings.Fields(want), "gone>http://127.0.0.1:9003")...)
+	a.del(t, "gone")
 	routesOn(t, gws, "the routes before", strings.Fields(want)...)
 	for _, g := range gws {
 		if err := g.h.Stop(); err != nil {
