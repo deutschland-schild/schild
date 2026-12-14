@@ -3,7 +3,10 @@
 package app
 
 import (
+	"errors"
 	"fmt"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
@@ -77,4 +80,31 @@ func (a *App) SharedEntryState(key, entry string) string {
 	}
 	return fmt.Sprintf("mark %s, note %s, rounds %d, last round %s ago, work left %v",
 		mark, note, a.sharedRounds.Load(), time.Since(a.sharedRan).Round(time.Millisecond), a.sharedDue.Load())
+}
+
+// SharedWork says how many entries of other gateways wait to be put into a
+// thing ("class/id"), a running round included: the count is read between
+// two rounds.
+func (a *App) SharedWork(thing string) int {
+	a.sharedMu.Lock()
+	defer a.sharedMu.Unlock()
+	return len(a.sharedPending[thing])
+}
+
+// FailEntryLookups makes the next n lookups of the record of one entry of a
+// thing ("class/id") fail, and returns how many failed so far.
+func (a *App) FailEntryLookups(thing, entry string, n int) (failed func() int) {
+	var left, done atomic.Int64
+	left.Store(int64(n))
+	a.sharedMu.Lock()
+	defer a.sharedMu.Unlock()
+	a.sharedGet = func(th, k string) (*contract.Record, error) {
+		if th == thing && k == entry && left.Add(-1) >= 0 {
+			done.Add(1)
+			return nil, errors.New("test: the record is not read")
+		}
+		class, id, _ := strings.Cut(th, "/")
+		return a.Cluster.Get(class, contract.EntryID(id, k))
+	}
+	return func() int { return int(done.Load()) }
 }

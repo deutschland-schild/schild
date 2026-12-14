@@ -832,6 +832,12 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		// with the removal. Without it this node held no object where the
 		// group holds an empty one, the two named a difference of their
 		// states, and only the repair ended it.
+		//
+		// The record is put in whatever it says. The codec decides whether
+		// it takes effect: an object that still holds entries on this node
+		// keeps them, against an empty object and against any other value
+		// (objectCodec.join), so the removal of one entry never installs a
+		// value over the entries next to it.
 		if pc, ok := t.codec.(interface{ parents(key string) []string }); ok {
 			for k, p := range pending {
 				if p.v != nil {
@@ -844,22 +850,33 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 					if _, here := local[pk]; here {
 						continue
 					}
-					rec, err := node.Get(t.class, contract.EntryID(t.id, pk))
-					if err != nil || rec == nil || rec.Deleted {
-						continue
-					}
-					v, err := contract.DecodeValue(rec)
+					rec, err := a.entryRecord(t, pk)
 					if err != nil {
+						// Not read. Applied now, the removal left this node
+						// without the object the group holds, until the
+						// repair. It waits for the next round and its lookup.
+						if a.sharedPending[t.key()] == nil {
+							a.sharedPending[t.key()] = map[string]pendingEntry{}
+						}
+						if _, newer := a.sharedPending[t.key()][k]; !newer {
+							a.sharedPending[t.key()][k] = p
+						}
+						delete(pending, k)
+						a.sharedDue.Store(true)
+						ratelog.Warn(a.log, "cluster: the record of an object was not read, the removal of its entry waits", "thing", t.key(), "err", err)
+						break
+					}
+					if rec == nil || rec.Deleted {
 						continue
 					}
-					val, _ := v.Bytes()
-					if val == nil {
-						val = []byte{}
+					if pe, ok := entryValue(rec); ok {
+						pending[pk] = pe
 					}
-					pending[pk] = pendingEntry{v: val, node: v.Node}
 				}
 			}
 		}
+	}
+	if len(pending) > 0 {
 		set, del := map[string][]byte{}, []string{}
 		from := ""
 		for k, p := range pending {
