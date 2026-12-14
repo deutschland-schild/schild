@@ -180,8 +180,12 @@ var (
 func (a *App) firstOnce(t sharedThing) sharedThing {
 	t.hold = a.holdFirstKeys
 	t.first = func(entry string) bool {
+		// Not the policy of a website. The map of the policies is an entry
+		// of its own while it is empty, and every node makes that one at
+		// its first start too: a node that took the keys before it arrived
+		// handed over its own.
 		path, ok := pathOf(entry)
-		return ok && path[0] != "entries" // the policies of the websites
+		return ok && (path[0] != "entries" || len(path) == 1)
 	}
 	return t
 }

@@ -173,7 +173,8 @@ func TestChangeWhileAValueOfTheGroupIsWrittenLeaves(t *testing.T) {
 
 // The first keys of the browser check leave the node that writes them entry
 // by entry. A node that holds only some of them so far still waits for the
-// rest and does not add its own: one node writes the first keys.
+// rest and does not add its own: one node writes the first keys, and the
+// empty map of the policies that every new node holds next to them.
 func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	// Nobody hands its own over for the length of this test.
 	// Undone after the nodes stopped: cleanups run after a defer, and a
@@ -214,6 +215,20 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	b.h.WaitFor("web-2 runs the keys of web-1", func() bool {
 		x := b.h.App.HumanCheck.State()
 		return string(x.ChallengeKey) == string(st.ChallengeKey) && string(x.ClearanceKey) == string(st.ClearanceKey)
+	})
+	// The map of the policies is empty on a new node and an entry of its
+	// own, made at the first start like the keys. It leaves web-1 with them
+	// and may arrive after the last key: web-2 waits for it as well. It
+	// used to hand over its own here, the one record of a second writer.
+	const policies = `["entries"]`
+	time.Sleep(1500 * time.Millisecond)
+	if _, origin := b.h.App.SharedEntryRecord(humancheck.StoreKey, policies); origin != "" {
+		t.Errorf("web-2 handed over its own empty map of the policies (the record is of %s)", origin)
+	}
+	hand(policies, `{}`)
+	b.h.WaitFor("web-2 holds the map of the policies of web-1", func() bool {
+		_, origin := b.h.App.SharedEntryRecord(humancheck.StoreKey, policies)
+		return origin == a.h.App.Cluster.ID()
 	})
 }
 

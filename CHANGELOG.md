@@ -4,6 +4,10 @@ Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](co
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## Unreleased
+
+- Cluster: in a new group one gateway writes all first entries of the browser check. A gateway that took the keys of the group before the empty list of website policies arrived published its own empty list. The values were equal, so no setting was lost, but the group held records of two writers.
+
 ## 0.1.0-alpha.15
 
 A maintenance release: security updates of Go, a fix for rules in a cluster and a live view that resumes from the store. No new function, no change of `schild.yaml`, no migration.
