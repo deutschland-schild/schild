@@ -6,6 +6,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 
 ## Unreleased
 
+- Fixed: the event stream of the lab and the relay could leave a connection blocked for good. This happened when an event was published, or the service shut down, in the moment a client connected and had earlier events to receive. That client got no events until it connected again, and a shutdown waited for the blocked connection until its time limit. The stream now serves the client and ends on shutdown.
 - Cluster: in a new group one gateway writes all first entries of the browser check. A gateway that took the keys of the group before the empty list of website policies arrived published its own empty list. The values were equal, so no setting was lost, but the group held records of two writers.
 
 ## 0.1.0-alpha.15

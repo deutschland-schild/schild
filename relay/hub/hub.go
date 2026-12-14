@@ -395,7 +395,13 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(backlog) > 0 {
-		c.notify <- struct{}{}
+		// The client is registered since the lock was released, so Publish or
+		// Close may have filled notify already. Nothing reads notify before
+		// the loop below: a blocking send here would never return.
+		select {
+		case c.notify <- struct{}{}:
+		default:
+		}
 	}
 	keep := h.o.Heartbeat
 	if keep < 0 {
