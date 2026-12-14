@@ -456,3 +456,65 @@ func TestRouteRecords(t *testing.T) {
 		}
 	}
 }
+
+// The data of a record is one JSON value with nothing behind it, and a
+// field has the name the class writes, byte for byte: for every class that
+// reads its data as fields. (Before, Go took what stood behind the object,
+// and a field name in any case of its letters, the long s and the Kelvin
+// sign included. The cross-check in Python folded other letters, so the two
+// readers took different records: review round 2, finding E.)
+func TestDataIsOneValueWithExactFieldNames(t *testing.T) {
+	ro, _, kb := group(t)
+	origin := NodeID(kb.Public().(ed25519.PublicKey))
+	raw := func(class, id, data string) *Record {
+		r := &Record{V: Version, Group: ro.Group, Class: class, ID: id, Origin: origin, Seq: 1, HLC: HLCOf(t0)}
+		if class == ClassErasure {
+			r.Expires = TimeText(t0.Add(ErasureKeepS * time.Second))
+		}
+		if err := r.SignRaw(kb, []byte(data)); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	const key = `["retention","events_days"]`
+	value := `{"key":"[\"retention\",\"events_days\"]","value":"MzA=","node":"web-2"}`
+	entry := func(data string) error {
+		_, err := DecodeValue(raw(ClassSettings, EntryID("settings_overlay_v1", key), data))
+		return err
+	}
+	erasure := func(data string) error {
+		_, err := DecodeErasure(raw(ClassErasure, "203.0.113.7", data))
+		return err
+	}
+	route := func(data string) error {
+		_, err := DecodeRoute(raw(ClassRoutes, "shop", data))
+		return err
+	}
+	const shop = `{"id":"shop","hosts":["shop.example"],"upstreams":["http://10.0.0.5:8080"]}`
+	for _, tc := range []struct {
+		name string
+		err  error
+		ok   bool
+	}{
+		{"a value", entry(value), true},
+		{"a value with white space around it", entry(" \n" + value + "\n\t "), true},
+		{"a value, then a closing bracket", entry(value + "]"), false},
+		{"a value, then a closing brace", entry(value + "}"), false},
+		{"a value, then a second value", entry(value + value), false},
+		{"a value with the field Key", entry(strings.Replace(value, `"key"`, `"Key"`, 1)), false},
+		{"a value with the Kelvin sign in key", entry(strings.Replace(value, `"key"`, "\"Key\"", 1)), false},
+		{"a value with an escaped letter in key", entry(strings.Replace(value, `"key"`, `"key"`, 1)), true},
+		{"an erasure", erasure(`{"ip":"203.0.113.7","node":"web-2"}`), true},
+		{"an erasure, then a closing bracket", erasure(`{"ip":"203.0.113.7","node":"web-2"}]`), false},
+		{"an erasure with the field IP", erasure(`{"IP":"203.0.113.7","node":"web-2"}`), false},
+		{"a route", route(shop), true},
+		{"a route, then a closing brace", route(shop + "}"), false},
+		{"a route with the ligature st in hosts", route(strings.Replace(shop, `"hosts"`, "\"hoﬆs\"", 1)), false},
+		{"a route with the long s in hosts", route(strings.Replace(shop, `"hosts"`, "\"hoſts\"", 1)), false},
+		{"a route with the field HOSTS", route(strings.Replace(shop, `"hosts"`, `"HOSTS"`, 1)), false},
+	} {
+		if (tc.err == nil) != tc.ok {
+			t.Errorf("%s: %v, want taken: %v", tc.name, tc.err, tc.ok)
+		}
+	}
+}

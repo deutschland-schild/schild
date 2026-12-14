@@ -4307,7 +4307,9 @@ def cl_decode(rec, fields):
     an integer, a boolean, a map of strings, a list of strings ("list") or a
     boolean that may be absent ("optbool"); one that is missing or null is
     empty. An unknown field refuses the record, and so does data that is no
-    JSON object (null counts as an empty one)."""
+    JSON object (null counts as an empty one). A field name is known only
+    when it is the name of the class byte for byte. json.loads refuses data
+    with anything but white space behind the first value."""
     p = cl_payload(rec)
     if len(p) == 0:
         raise ClRefuse("schema")
@@ -4321,11 +4323,13 @@ def cl_decode(rec, fields):
         return out
     if not (isinstance(doc, tuple) and len(doc) == 2 and doc[0] == "obj"):
         raise ClRefuse("schema")
-    fold = {name.casefold(): name for name in fields}
     for key, val in doc[1]:
-        name = key if key in fields else fold.get(key.casefold())
-        if name is None:
+        # A field is named exactly as the class writes it: no other case and
+        # no folding of letters, which two languages do differently
+        # (cluster.md section 5, "The data of a record").
+        if key not in fields:
             raise ClRefuse("schema")
+        name = key
         kind = fields[name]
         if val is None:
             # A null empties a list and an optional boolean, also one named

@@ -1,10 +1,13 @@
 package cluster
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/netip"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -167,17 +170,62 @@ func DecodeMember(r *Record) (*Member, error) {
 	return &m, nil
 }
 
+// decodeData reads the data of a record into the struct v points to, as
+// contracts/cluster.md section 5 has it for every class ("The data of a
+// record"): one JSON value and nothing behind it but white space, and every
+// field named exactly as the class writes it. Go's encoding/json alone holds
+// neither rule: Decoder.More does not look for the end of the input, and a
+// field name matches in any case of its letters, the long s and the Kelvin
+// sign included. A second reader folds other letters.
 func decodeData(r *Record, v any) error {
 	p, err := r.Payload()
 	if err != nil || len(p) == 0 {
 		return ErrSchema
 	}
-	d := json.NewDecoder(strings.NewReader(string(p)))
+	if !exactFields(p, v) {
+		return ErrSchema
+	}
+	d := json.NewDecoder(bytes.NewReader(p))
 	d.DisallowUnknownFields()
-	if err := d.Decode(v); err != nil || d.More() {
+	if err := d.Decode(v); err != nil {
+		return ErrSchema
+	}
+	if _, err := d.Token(); err != io.EOF {
 		return ErrSchema
 	}
 	return nil
+}
+
+// exactFields reports whether every name of the JSON object p is, byte for
+// byte, the name of a field of the struct v points to. Data that is no
+// object passes: Decode judges it.
+func exactFields(p []byte, v any) bool {
+	t := reflect.TypeOf(v).Elem()
+	names := make(map[string]bool, t.NumField())
+	for i := 0; i < t.NumField(); i++ {
+		name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+		if name != "" && name != "-" {
+			names[name] = true
+		}
+	}
+	d := json.NewDecoder(bytes.NewReader(p))
+	if tok, err := d.Token(); err != nil || tok != json.Delim('{') {
+		return true
+	}
+	for d.More() {
+		key, err := d.Token()
+		if err != nil {
+			return false
+		}
+		if name, ok := key.(string); !ok || !names[name] {
+			return false
+		}
+		var skip json.RawMessage
+		if err := d.Decode(&skip); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // Value is the data of a record of the classes settings, access and logins:

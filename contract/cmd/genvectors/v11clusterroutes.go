@@ -233,4 +233,22 @@ func genClusterRoutes(g *gen) {
 	}
 	g.addResult(c, "route-data-over-256-kib", true, "", "One byte more, with the same signature: refused for its size (check 6a) before the signature is looked at. (input_decoded is left out for its size.)",
 		ctx, mustJSON(big(over)), nil, cluster.VectorResult{Reason: "schema"})
+
+	// ---- the data is one JSON value, and a field has one name (section 5,
+	// "The data of a record"; review of 2026-12-14, round 2, finding E). Go's
+	// Decoder.More took what stands behind the object, and the two readers
+	// folded the letters of a field name differently.
+	const route = `{"id":"shop","hosts":["shop.example"],"upstreams":["http://10.0.0.5:8080"]}`
+	at50 := func(data string) *cluster.Record { return raw(b, id, 2, h(50*time.Minute), false, "", data) }
+	taken("route-data-white-space-around", "White space before and behind the object is no data.", at50(" \n"+route+"\r\n\t "), nil, nil)
+	no8("route-data-then-closing-bracket", "Nothing stands behind the object: not a closing bracket.", at50(route+"]"))
+	no8("route-data-then-closing-brace", "And not a closing brace.", at50(route+"}"))
+	no8("route-data-then-second-object", "And not a second object.", at50(route+"{}"))
+	no8("route-data-then-comma", "And not a comma.", at50(route+","))
+	named := func(name string) *cluster.Record { return at50(strings.Replace(route, `"hosts"`, `"`+name+`"`, 1)) }
+	no8("route-field-name-upper-case", "A field is named exactly as the class writes it: HOSTS is an unknown field.", named("HOSTS"))
+	no8("route-field-name-first-letter-upper-case", "So is Hosts.", named("Hosts"))
+	no8("route-field-name-ligature-st", "The ligature U+FB06 is not the letters s and t.", named("ho\ufb06s"))
+	no8("route-field-name-long-s", "The long s U+017F is not the letter s.", named("ho\u017fts"))
+	taken("route-field-name-escaped", "A name is compared after its JSON escapes are read: \\u0068osts is hosts.", named(`\u0068osts`), nil, nil)
 }
