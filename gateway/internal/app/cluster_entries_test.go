@@ -1,8 +1,10 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -242,6 +244,298 @@ func TestRemovalOfTheLastEntryLeavesTheEmptyObject(t *testing.T) {
 	}
 	if got := sc.parents(`not a key`); len(got) != 0 {
 		t.Errorf("parents of what is no key: %v", got)
+	}
+}
+
+// The edges of the object codec: empty values, empty objects at every
+// depth, a value that changes between a field and an object, and the
+// removal of the last field.
+func TestObjectCodecEdges(t *testing.T) {
+	Parallel(t)
+	oc := objectCodec{depth: 8}
+	sc := objectCodec{depth: 2}
+	entries := func(c objectCodec, blob string) map[string]string {
+		t.Helper()
+		es, err := c.split([]byte(blob))
+		if err != nil {
+			t.Fatalf("%s: %v", blob, err)
+		}
+		out := map[string]string{}
+		for k, v := range es {
+			out[k] = string(v)
+		}
+		return out
+	}
+	// No value, an empty object and blanks have no entries.
+	for _, blob := range []string{``, ` `, `{}`, ` {} `} {
+		if es := entries(oc, blob); len(es) != 0 {
+			t.Errorf("%q has entries: %v", blob, es)
+		}
+	}
+	if _, err := oc.split([]byte(`{"a":`)); err == nil {
+		t.Error("a value that is no JSON is split")
+	}
+	// An empty object below the root is one entry; with a field it is one
+	// entry per field and none of its own. Empty lists, null and "" are
+	// values.
+	want := map[string]string{`["a"]`: `{}`, `["b","c"]`: `{}`, `["d"]`: `[]`, `["e"]`: `null`, `["f"]`: `""`, `["g","h"]`: `1`}
+	if got := entries(oc, `{"a":{},"b":{"c":{}},"d":[],"e":null,"f":"","g":{"h":1}}`); !reflect.DeepEqual(got, want) {
+		t.Errorf("split: %v, want %v", got, want)
+	}
+	// At the depth of the cut an object is a value, empty or not.
+	want = map[string]string{`["entries","shop"]`: `{}`, `["entries","blog"]`: `{"deep":{}}`}
+	if got := entries(sc, `{"entries":{"shop":{},"blog":{"deep":{}}}}`); !reflect.DeepEqual(got, want) {
+		t.Errorf("split at the depth of the cut: %v, want %v", got, want)
+	}
+
+	join := func(c objectCodec, blob string, set map[string]string, del ...string) string {
+		t.Helper()
+		s := map[string][]byte{}
+		for k, v := range set {
+			s[k] = []byte(v)
+		}
+		out, err := c.join([]byte(blob), s, del)
+		if err != nil {
+			t.Fatalf("join %s: %v", blob, err)
+		}
+		return string(out)
+	}
+	// The last field of nested objects is removed: every object it leaves
+	// empty goes with it, and the value is the empty object.
+	sameJSON(t, []byte(join(oc, `{"rules":{"crs":{"state":"detect"}}}`, nil, `["rules","crs","state"]`)), `{}`)
+	sameJSON(t, []byte(join(oc, `{"rules":{"crs":{"state":"detect"}},"x":1}`, nil, `["rules","crs","state"]`)), `{"x":1}`)
+	// Only the objects it leaves empty.
+	sameJSON(t, []byte(join(oc, `{"rules":{"crs":{"state":"detect","level":2}}}`, nil, `["rules","crs","state"]`)), `{"rules":{"crs":{"level":2}}}`)
+	// A removal of what is not there changes nothing.
+	sameJSON(t, []byte(join(oc, `{"a":1}`, nil, `["b"]`, `["a","b"]`, `["c","d","e"]`, `no key`)), `{"a":1}`)
+	sameJSON(t, []byte(join(oc, ``, nil, `["a"]`)), `{}`)
+	// The first entries of a value that is not there.
+	sameJSON(t, []byte(join(sc, ``, map[string]string{`["entries","shop"]`: `{"x":1}`, `["prefix"]`: `"abc"`})), `{"entries":{"shop":{"x":1}},"prefix":"abc"}`)
+	sameJSON(t, []byte(join(sc, ``, map[string]string{`["entries"]`: `{}`})), `{"entries":{}}`)
+	// A field becomes an object: the entries of its fields arrive, the
+	// entry of the field is removed. And back.
+	sameJSON(t, []byte(join(oc, `{"a":5}`, map[string]string{`["a","b"]`: `1`}, `["a"]`)), `{"a":{"b":1}}`)
+	sameJSON(t, []byte(join(oc, `{"a":{"b":1}}`, map[string]string{`["a"]`: `5`}, `["a","b"]`)), `{"a":5}`)
+	// An entry below the depth of the cut, one with no key and one that is
+	// no JSON are left out.
+	sameJSON(t, []byte(join(sc, `{"p":1}`, map[string]string{`["entries","shop","deeper"]`: `1`, `[]`: `1`, `x`: `1`, `["q"]`: `{`})), `{"p":1}`)
+	// Numbers keep their digits.
+	sameJSON(t, []byte(join(sc, `{"entries":{"shop":{"epoch":12952599533041541748}}}`, map[string]string{`["prefix"]`: `"abc"`})),
+		`{"entries":{"shop":{"epoch":12952599533041541748}},"prefix":"abc"}`)
+	if out := join(sc, `{"entries":{"shop":{"epoch":12952599533041541748}}}`, nil); !bytes.Contains([]byte(out), []byte(`12952599533041541748`)) {
+		t.Errorf("a large number lost its digits: %s", out)
+	}
+}
+
+// The edges of the table codec: a table without rows, the removal of its
+// last row, the first row, and dumps that are no table.
+func TestTableCodecEdges(t *testing.T) {
+	Parallel(t)
+	tc := tableCodec{pk: 1}
+	empty := []byte(`{"columns":["id","ip"],"rows":[]}`)
+	if es, err := tc.split(empty); err != nil || len(es) != 0 {
+		t.Errorf("a table without rows: %v, %v", es, err)
+	}
+	// Rows that are null, as a nil slice is written.
+	if es, err := tc.split([]byte(`{"columns":["id","ip"],"rows":null}`)); err != nil || len(es) != 0 {
+		t.Errorf("a table with null rows: %v, %v", es, err)
+	}
+	// The first row, and the last one removed again: the table stays a
+	// table with its columns and a list of rows.
+	out, err := tc.join(empty, map[string][]byte{`["al_1"]`: []byte(`["al_1","203.0.113.1"]`)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameJSON(t, out, `{"columns":["id","ip"],"rows":[["al_1","203.0.113.1"]]}`)
+	out, _ = tc.join(out, nil, []string{`["al_1"]`})
+	if string(out) != string(empty) {
+		t.Errorf("the last row removed: %s, want %s", out, empty)
+	}
+	// A removal of a row that is not there, and a join of nothing.
+	out, _ = tc.join(empty, nil, []string{`["al_9"]`})
+	if string(out) != string(empty) {
+		t.Errorf("a removal from a table without rows: %s", out)
+	}
+	// A row set and removed in one call is gone: a removal is always taken.
+	out, _ = tc.join(empty, map[string][]byte{`["al_1"]`: []byte(`["al_1","203.0.113.1"]`)}, []string{`["al_1"]`})
+	if string(out) != string(empty) {
+		t.Errorf("a row set and removed at once: %s", out)
+	}
+	// A key of several columns; numbers and strings are different keys.
+	t3 := tableCodec{pk: 2}
+	es, err := t3.split([]byte(`{"columns":["a","b","c"],"rows":[["x",1,"p"],["x","1","q"]]}`))
+	if err != nil || len(es) != 2 || string(es[`["x",1]`]) != `["x",1,"p"]` || string(es[`["x","1"]`]) != `["x","1","q"]` {
+		t.Errorf("keys of several columns: %v, %v", es, err)
+	}
+	// What is no table.
+	if _, err := tc.split(nil); err == nil {
+		t.Error("no value is split as a table")
+	}
+	if _, err := tc.split([]byte(`{"columns":["id"],"rows":[[]]}`)); err == nil {
+		t.Error("a row without its key is split")
+	}
+	if _, err := tc.join([]byte(`[]`), nil, nil); err == nil {
+		t.Error("a list is joined as a table")
+	}
+}
+
+// The edges of the list codec: no list, the empty list, null, the removal
+// of the last item, the first item, and lists that cannot be cut.
+func TestListCodecEdges(t *testing.T) {
+	Parallel(t)
+	lc := listCodec{id: "id"}
+	for _, blob := range []string{``, ` `, `[]`, `null`} {
+		es, err := lc.split([]byte(blob))
+		if err != nil || len(es) != 0 {
+			t.Errorf("%q: %v, %v", blob, es, err)
+		}
+		// The first item of each.
+		out, err := lc.join([]byte(blob), map[string][]byte{`["a"]`: []byte(`{"id":"a","limit":1}`)}, nil)
+		if err != nil {
+			t.Fatalf("%q: %v", blob, err)
+		}
+		sameJSON(t, out, `[{"id":"a","limit":1}]`)
+		// A removal from each: the empty list, never null.
+		out, _ = lc.join([]byte(blob), nil, []string{`["a"]`})
+		if string(out) != `[]` {
+			t.Errorf("%q after a removal: %s", blob, out)
+		}
+	}
+	// The last item removed.
+	out, _ := lc.join([]byte(`[{"id":"a","limit":1}]`), nil, []string{`["a"]`})
+	if string(out) != `[]` {
+		t.Errorf("the last item removed: %s", out)
+	}
+	// An id that is a number and one that is text are two items.
+	es, err := lc.split([]byte(`[{"id":7},{"id":"7"}]`))
+	if err != nil || len(es) != 2 || es[`[7]`] == nil || es[`["7"]`] == nil {
+		t.Errorf("number and text as id: %v, %v", es, err)
+	}
+	// The order a node had stays, what is new follows sorted.
+	out, _ = lc.join([]byte(`[{"id":"m"},{"id":"b"}]`), map[string][]byte{`["z"]`: []byte(`{"id":"z"}`), `["a"]`: []byte(`{"id":"a"}`), `["b"]`: []byte(`{"id":"b","x":1}`)}, nil)
+	if string(out) != `[{"id":"m"},{"id":"b","x":1},{"id":"a"},{"id":"z"}]` {
+		t.Errorf("order after a join: %s", out)
+	}
+	// An item under a key that is not its id, and one that is no object,
+	// are left out.
+	out, _ = lc.join([]byte(`[]`), map[string][]byte{`["a"]`: []byte(`{"id":"b"}`), `["c"]`: []byte(`7`), `["d"]`: []byte(`{"name":"d"}`)}, nil)
+	if string(out) != `[]` {
+		t.Errorf("items that are none: %s", out)
+	}
+	// What cannot be cut: an item without an id, a value that is no list.
+	for _, blob := range []string{`[{"name":"x"}]`, `[7]`, `{"id":"a"}`, `"text"`} {
+		if _, err := lc.split([]byte(blob)); err == nil {
+			t.Errorf("%s is split as a list", blob)
+		}
+	}
+}
+
+// A key nobody registered is cut by its shape, and its shape changes when
+// it gets its first field or item and when it loses the last one: the
+// empty object and the empty list are one piece.
+func TestAutoCodecEdges(t *testing.T) {
+	Parallel(t)
+	ac := autoCodec{}
+	keys := func(blob string) string {
+		t.Helper()
+		es, err := ac.split([]byte(blob))
+		if err != nil {
+			t.Fatalf("%s: %v", blob, err)
+		}
+		var out []string
+		for k := range es {
+			out = append(out, k)
+		}
+		sort.Strings(out)
+		return strings.Join(out, " ")
+	}
+	for blob, want := range map[string]string{
+		``:                        ``,
+		`{}`:                      `/`,
+		`[]`:                      `/`,
+		`null`:                    `/`,
+		`plain text`:              `/`,
+		`{"a":1,"b":{}}`:          `o["a"] o["b"]`,
+		`[{"id":"a"},{"id":"b"}]`: `l["a"] l["b"]`,
+		`[{"id":1}]`:              `/`, // an id that is no text: one piece
+		`[{"id":"a"},{"id":"a"}]`: `/`, // an id twice: one piece
+		`[{"id":""}]`:             `/`,
+		`[1,2]`:                   `/`,
+	} {
+		if got := strings.ReplaceAll(keys(blob), `/`, ``); got != strings.ReplaceAll(want, `/`, ``) {
+			t.Errorf("%s is cut into %q, want %q", blob, got, want)
+		}
+		if es, _ := ac.split([]byte(blob)); want == `/` && string(es[""]) != blob {
+			t.Errorf("%s is not one piece", blob)
+		}
+	}
+	join := func(blob string, set map[string]string, del ...string) string {
+		t.Helper()
+		s := map[string][]byte{}
+		for k, v := range set {
+			s[k] = []byte(v)
+		}
+		out, err := ac.join([]byte(blob), s, del)
+		if err != nil {
+			t.Fatalf("join %s: %v", blob, err)
+		}
+		return string(out)
+	}
+	// The last item of a list is removed on another node: the list arrives
+	// empty as one piece and the item is removed, in one call or in two.
+	if out := join(`[{"id":"a"}]`, map[string]string{``: `[]`}, `l["a"]`); out != `[]` {
+		t.Errorf("the last item removed, one call: %s", out)
+	}
+	if out := join(join(`[{"id":"a"}]`, nil, `l["a"]`), map[string]string{``: `[]`}); out != `[]` {
+		t.Errorf("the last item removed, removal first: %s", out)
+	}
+	if out := join(join(`[{"id":"a"}]`, map[string]string{``: `[]`}), nil, `l["a"]`); out != `[]` {
+		t.Errorf("the last item removed, empty list first: %s", out)
+	}
+	// The first item after that: it arrives, and the one piece is removed.
+	if out := join(`[]`, map[string]string{`l["b"]`: `{"id":"b"}`}, ``); out != `[{"id":"b"}]` {
+		t.Errorf("the first item of an empty list, one call: %s", out)
+	}
+	if out := join(join(`[]`, map[string]string{`l["b"]`: `{"id":"b"}`}), nil, ``); out != `[{"id":"b"}]` {
+		t.Errorf("the first item of an empty list, item first: %s", out)
+	}
+	// The same for an object.
+	if out := join(`{"a":1}`, map[string]string{``: `{}`}, `o["a"]`); out != `{}` {
+		t.Errorf("the last field removed: %s", out)
+	}
+	if out := join(`{}`, map[string]string{`o["b"]`: `2`}, ``); out != `{"b":2}` {
+		t.Errorf("the first field of an empty object: %s", out)
+	}
+	// A value that changes its shape replaces the entries of the old one.
+	if out := join(`{"a":1}`, map[string]string{`l["x"]`: `{"id":"x"}`}, `o["a"]`); out != `[{"id":"x"}]` {
+		t.Errorf("an object that becomes a list: %s", out)
+	}
+	// The removal of the one piece of a value that is cut says nothing.
+	if out := join(`{"a":1}`, nil, ``); out != `{"a":1}` {
+		t.Errorf("the removal of the one piece of an object: %s", out)
+	}
+	// The removal of a value that is one piece removes it.
+	if out := join(`plain text`, nil, ``); out != `` {
+		t.Errorf("a removed value: %q", out)
+	}
+}
+
+// A value that is one piece: no value has no entry, and its removal leaves
+// no value.
+func TestWholeCodecEdges(t *testing.T) {
+	Parallel(t)
+	wc := wholeCodec{}
+	if es, err := wc.split(nil); err != nil || len(es) != 0 {
+		t.Errorf("no value: %v, %v", es, err)
+	}
+	if out, _ := wc.join([]byte("key"), nil, []string{""}); out != nil {
+		t.Errorf("a removed value: %q", out)
+	}
+	if out, _ := wc.join([]byte("key"), nil, []string{"other"}); string(out) != "key" {
+		t.Errorf("the removal of another entry: %q", out)
+	}
+	if out, _ := wc.join(nil, map[string][]byte{"": []byte("key")}, []string{""}); string(out) != "key" {
+		t.Errorf("a value set and removed at once: %q", out)
 	}
 }
 
