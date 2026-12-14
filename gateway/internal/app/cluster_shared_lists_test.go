@@ -1,0 +1,244 @@
+//go:build !release
+
+package app_test
+
+import (
+	"context"
+	"fmt"
+	"net/netip"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/app"
+)
+
+// The rule exceptions (rule_exceptions_v2): the first one of a group, a
+// change (one of its rules is taken out), the removal of the last one and
+// an exception set after that on the other gateway. Each gateway builds
+// its rules with what it took.
+func TestGroupSharesRuleExceptions(t *testing.T) {
+	// Not parallel: an exception needs a website with host names, and the
+	// harness sets the environment for a Caddyfile.
+	a, b := websitesPair(t)
+	nodes := []*groupNode{a, b}
+	ctx := context.Background()
+	const key = app.RuleExceptionsKey
+	rulesOf := func(g *groupNode) string {
+		var out []string
+		for _, x := range g.h.App.RuleExceptions() {
+			out = append(out, fmt.Sprintf("%d:%s:%s", x.ID, x.Path, strings.Join(x.Rules, "+")))
+		}
+		sort.Strings(out)
+		return strings.Join(out, " ")
+	}
+	holds := func(want string) func(g *groupNode) bool {
+		return func(g *groupNode) bool { return rulesOf(g) == want }
+	}
+
+	x, err := a.h.App.CreateRuleException(ctx, contractapi.ExceptionRequest{Website: "a.example", Path: "/admin", Target: "ARGS:html", Repository: "crs", Rules: []string{"941100", "941160"}, Reason: "editor"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	onBoth(t, nodes, key, "the first rule exception did not reach both gateways", holds(fmt.Sprintf("%d:/admin:941100+941160", x.ID)))
+
+	if ok, err := b.h.App.RemoveRuleException(ctx, x.ID, []string{"941160"}); err != nil || !ok {
+		t.Fatalf("take a rule out: %v %v", ok, err)
+	}
+	onBoth(t, nodes, key, "the change of the rule exception did not reach both gateways", holds(fmt.Sprintf("%d:/admin:941100", x.ID)))
+	sameStored(t, nodes, key, "after a change")
+
+	if ok, err := a.h.App.RemoveRuleException(ctx, x.ID, nil); err != nil || !ok {
+		t.Fatalf("remove: %v %v", ok, err)
+	}
+	onBoth(t, nodes, key, "the removal of the last rule exception did not reach both gateways", holds(""))
+	sameStored(t, nodes, key, "after the removal of the last exception")
+
+	y, err := b.h.App.CreateRuleException(ctx, contractapi.ExceptionRequest{Website: "b.example", Path: "/cms", Target: "ARGS:body", Repository: "crs", Rules: []string{"941100"}, Reason: "editor"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := holds(fmt.Sprintf("%d:/cms:941100", y.ID))
+	onBoth(t, nodes, key, "a rule exception set after the removal did not reach both gateways", want)
+	staysOnBoth(t, nodes, key, "the rule exception was set again", want)
+	sameStored(t, nodes, key, "at the end")
+}
+
+// The rate limits of the dashboard (behaviour_rate_limits_v1): the first
+// one, one more on the other gateway at the same moment, a change, and the
+// removal down to the last one.
+func TestGroupSharesRateLimits(t *testing.T) {
+	app.Parallel(t)
+	a, b := pair(t)
+	nodes := []*groupNode{a, b}
+	inService(t, nodes...)
+	ctx := context.Background()
+	const key = app.DashLimitsKey
+	limit := func(id string, n int) config.RateLimit {
+		return config.RateLimit{ID: id, Route: "/api/" + id + "/*", Methods: []string{"POST"}, Limit: n, Per: "1m", Burst: n + 2, Mode: "observe"}
+	}
+	// set stores the limits of a gateway the way the dashboard does: the
+	// list it holds, with one limit added, changed or left out.
+	set := func(g *groupNode, change func(list []config.RateLimit) []config.RateLimit) {
+		t.Helper()
+		if _, err := g.h.App.SetDashboardLimits(ctx, change(g.h.App.DashboardLimits())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(l config.RateLimit) func([]config.RateLimit) []config.RateLimit {
+		return func(list []config.RateLimit) []config.RateLimit {
+			return append(append([]config.RateLimit{}, list...), l)
+		}
+	}
+	drop := func(id string) func([]config.RateLimit) []config.RateLimit {
+		return func(list []config.RateLimit) []config.RateLimit {
+			out := []config.RateLimit{}
+			for _, l := range list {
+				if l.ID != id {
+					out = append(out, l)
+				}
+			}
+			return out
+		}
+	}
+	// holds: the limits in force, as "id=limit".
+	holds := func(want string) func(g *groupNode) bool {
+		return func(g *groupNode) bool {
+			var out []string
+			for _, l := range g.h.App.DashboardLimits() {
+				out = append(out, fmt.Sprintf("%s=%d", l.ID, l.Limit))
+			}
+			sort.Strings(out)
+			return strings.Join(out, " ") == want
+		}
+	}
+
+	set(a, add(limit("rl-orders", 10)))
+	onBoth(t, nodes, key, "the first rate limit did not reach both gateways", holds("rl-orders=10"))
+
+	// One more on each gateway at the same moment: both stay.
+	set(a, add(limit("rl-login", 5)))
+	set(b, add(limit("rl-search", 30)))
+	onBoth(t, nodes, key, "two rate limits added at the same moment are not both on both gateways", holds("rl-login=5 rl-orders=10 rl-search=30"))
+
+	set(b, func(list []config.RateLimit) []config.RateLimit {
+		out := append([]config.RateLimit{}, list...)
+		for i := range out {
+			if out[i].ID == "rl-orders" {
+				out[i].Limit, out[i].Burst = 20, 22
+			}
+		}
+		return out
+	})
+	onBoth(t, nodes, key, "the change of a rate limit did not reach both gateways", holds("rl-login=5 rl-orders=20 rl-search=30"))
+
+	set(a, drop("rl-login"))
+	set(a, drop("rl-search"))
+	onBoth(t, nodes, key, "the removal of two rate limits did not reach both gateways", holds("rl-orders=20"))
+	set(b, drop("rl-orders"))
+	onBoth(t, nodes, key, "the removal of the last rate limit did not reach both gateways", holds(""))
+	staysOnBoth(t, nodes, key, "the last rate limit was removed", holds(""))
+	sameStored(t, nodes, key, "after the removal of the last rate limit")
+
+	set(b, add(limit("rl-again", 7)))
+	onBoth(t, nodes, key, "a rate limit set after the removal did not reach both gateways", holds("rl-again=7"))
+	sameStored(t, nodes, key, "at the end")
+}
+
+// The own addresses and the blocks of one website (website_allowlist_v1,
+// website_blocks_v1), as a portal sets them: the first entry, one on each
+// gateway at the same moment, the removal down to the last one, and an
+// entry set after that on the other gateway.
+func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
+	app.Parallel(t)
+	a, b := pair(t)
+	nodes := []*groupNode{a, b}
+	inService(t, nodes...)
+	ctx := context.Background()
+	website := a.h.App.Sites.View().Websites()[0].ID
+	ids := func(key, want string) func(g *groupNode) bool {
+		return func(g *groupNode) bool { return idsOf(g, key) == want }
+	}
+	sorted := func(ids ...string) string {
+		sort.Strings(ids)
+		return strings.Join(ids, " ")
+	}
+
+	// Own addresses.
+	passes := func(g *groupNode, ip string) bool {
+		lvl, _, _ := g.h.App.Allow.MatchFor(netip.MustParseAddr(ip), website, time.Now())
+		return lvl != ""
+	}
+	const allowKey = app.WebsiteAllowlistKey
+	allow := func(g *groupNode, ip string) string {
+		t.Helper()
+		e, err := g.h.App.AddWebsiteAllow(ctx, website, ip, "office")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e.ID
+	}
+	first := allow(a, "198.51.100.10")
+	onBoth(t, nodes, allowKey, "the first own address of a website did not reach both gateways", ids(allowKey, first))
+	onBoth(t, nodes, allowKey, "the own address of the website does not pass on both gateways", func(g *groupNode) bool { return passes(g, "198.51.100.10") })
+	x, y := allow(a, "198.51.100.11"), allow(b, "198.51.100.12")
+	onBoth(t, nodes, allowKey, "two own addresses added at the same moment are not both on both gateways", ids(allowKey, sorted(first, x, y)))
+	for _, id := range []string{first, x} {
+		if ok, err := b.h.App.RemoveWebsiteAllow(ctx, website, id); err != nil || !ok {
+			t.Fatalf("remove %s: %v %v", id, ok, err)
+		}
+	}
+	onBoth(t, nodes, allowKey, "the removal of two own addresses did not reach both gateways", ids(allowKey, y))
+	if ok, err := a.h.App.RemoveWebsiteAllow(ctx, website, y); err != nil || !ok {
+		t.Fatalf("remove %s: %v %v", y, ok, err)
+	}
+	onBoth(t, nodes, allowKey, "the removal of the last own address did not reach both gateways", ids(allowKey, ""))
+	onBoth(t, nodes, allowKey, "an own address that was removed still passes", func(g *groupNode) bool { return !passes(g, "198.51.100.12") })
+	sameStored(t, nodes, allowKey, "after the removal of the last own address")
+	again := allow(b, "198.51.100.13")
+	onBoth(t, nodes, allowKey, "an own address set after the removal did not reach both gateways", ids(allowKey, again))
+	staysOnBoth(t, nodes, allowKey, "an own address was set again", ids(allowKey, again))
+	sameStored(t, nodes, allowKey, "at the end")
+
+	// Blocks set by hand.
+	const blockKey = app.WebsiteBlocksKey
+	block := func(g *groupNode, ip string) string {
+		t.Helper()
+		blk, err := g.h.App.AddWebsiteBlock(ctx, website, ip, "abuse", time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return blk.ID
+	}
+	listed := func(want string) func(g *groupNode) bool {
+		return func(g *groupNode) bool {
+			var got []string
+			for _, blk := range g.h.App.WebsiteBlocks(ctx, website) {
+				got = append(got, blk.ID)
+			}
+			return sorted(got...) == want
+		}
+	}
+	first = block(a, "203.0.113.90")
+	onBoth(t, nodes, blockKey, "the first block of a website did not reach both gateways", listed(first))
+	x, y = block(a, "203.0.113.91"), block(b, "203.0.113.92")
+	onBoth(t, nodes, blockKey, "two blocks set at the same moment are not both on both gateways", listed(sorted(first, x, y)))
+	for _, id := range []string{first, y} {
+		if ok, err := a.h.App.RemoveWebsiteBlock(ctx, website, id); err != nil || !ok {
+			t.Fatalf("remove %s: %v %v", id, ok, err)
+		}
+	}
+	onBoth(t, nodes, blockKey, "the removal of two blocks did not reach both gateways", listed(x))
+	if ok, err := b.h.App.RemoveWebsiteBlock(ctx, website, x); err != nil || !ok {
+		t.Fatalf("remove %s: %v %v", x, ok, err)
+	}
+	onBoth(t, nodes, blockKey, "the removal of the last block did not reach both gateways", listed(""))
+	sameStored(t, nodes, blockKey, "after the removal of the last block")
+	again = block(a, "203.0.113.93")
+	onBoth(t, nodes, blockKey, "a block set after the removal did not reach both gateways", listed(again))
+	staysOnBoth(t, nodes, blockKey, "a block was set again", listed(again))
+	sameStored(t, nodes, blockKey, "at the end")
+}

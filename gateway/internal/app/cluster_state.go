@@ -447,6 +447,17 @@ func (a *App) noteShared(rec *contract.Record) {
 
 // marks returns what this node last brought in step with the group of a
 // thing: entry key -> hash of its value. Called with sharedMu held.
+//
+// The hash is the one of the value in one JSON form (canonSum), not of its
+// bytes. A value is written in two forms: by the code that owns it, with
+// the fields of an entry in the order of its Go type, and by the sync, which
+// puts entries of other nodes in and writes the fields in the order of the
+// alphabet. Compared by its bytes, every entry of a value read as changed
+// after each such write, and the node published entries nobody had changed
+// as its own, with a new clock. Such a record stood against what another
+// node did with the entry at the same moment: a policy removed on one
+// gateway came back when another gateway changed the policy of another
+// website in the same second.
 func (a *App) marksOf(t sharedThing) map[string]string {
 	if m, ok := a.sharedMarks[t.key()]; ok {
 		return m
@@ -602,7 +613,7 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		}
 		cur, here := local[k]
 		mark, marked := marks[k]
-		if rec.Origin == self && ((here && (!marked || mark != sum(cur))) || (!here && marked)) {
+		if rec.Origin == self && ((here && (!marked || mark != canonSum(cur))) || (!here && marked)) {
 			// This node's own record is the state, and the entry changed
 			// here since: that change leaves with this round.
 			delete(pending, k)
@@ -620,7 +631,7 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 			}
 			p.v = val
 		}
-		if (p.v == nil && !here && !marked) || (p.v != nil && here && sum(cur) == sum(p.v) && marked && mark == sum(cur)) {
+		if (p.v == nil && !here && !marked) || (p.v != nil && here && canonSum(cur) == canonSum(p.v) && marked && mark == canonSum(cur)) {
 			delete(pending, k) // this node holds the state of the entry already
 			continue
 		}
@@ -629,11 +640,48 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 	for k, p := range pending {
 		// A removal is always taken: an entry the group removed never
 		// comes back through a node that still holds it.
-		if m, seen := marks[k]; p.v != nil && seen && m == sum(p.v) {
+		if m, seen := marks[k]; p.v != nil && seen && m == canonSum(p.v) {
 			delete(pending, k)
 		}
 	}
 	if len(pending) > 0 {
+		// The removal of the last entry of an object leaves the object
+		// empty, and the node that removed it may hold the empty object as
+		// an entry of its own (the map of the website policies: `["entries"]`
+		// with the value {}). That entry said nothing while this node held
+		// entries in the object, so it was not put in when it came. Now it
+		// says what the object is: the record that is its state is put in
+		// with the removal. Without it this node held no object where the
+		// group holds an empty one, the two named a difference of their
+		// states, and only the repair ended it.
+		if pc, ok := t.codec.(interface{ parents(key string) []string }); ok {
+			for k, p := range pending {
+				if p.v != nil {
+					continue
+				}
+				for _, pk := range pc.parents(k) {
+					if _, queued := pending[pk]; queued {
+						continue
+					}
+					if _, here := local[pk]; here {
+						continue
+					}
+					rec, err := node.Get(t.class, contract.EntryID(t.id, pk))
+					if err != nil || rec == nil || rec.Deleted {
+						continue
+					}
+					v, err := contract.DecodeValue(rec)
+					if err != nil {
+						continue
+					}
+					val, _ := v.Bytes()
+					if val == nil {
+						val = []byte{}
+					}
+					pending[pk] = pendingEntry{v: val, node: v.Node}
+				}
+			}
+		}
 		set, del := map[string][]byte{}, []string{}
 		from := ""
 		for k, p := range pending {
@@ -688,7 +736,7 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 				if _, seen := marks[k]; seen {
 					continue
 				}
-				if cur, here := local[k]; here && (p.v == nil || sum(cur) != sum(p.v)) {
+				if cur, here := local[k]; here && (p.v == nil || canonSum(cur) != canonSum(p.v)) {
 					if kerr := node.Keep(t.key()+" "+k, cur); kerr == nil {
 						a.log.Warn("cluster: this node takes the group's value of an entry both held; its own is kept in cluster.db (table replaced)", "thing", t.key(), "entry", k)
 					} else {
@@ -708,7 +756,7 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		}
 		for k := range pending {
 			if v, ok := stored[k]; ok {
-				marks[k] = sum(v)
+				marks[k] = canonSum(v)
 			} else {
 				delete(marks, k)
 			}
@@ -745,9 +793,21 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		name := node.Name()
 		sent := 0
 		for k, v := range local {
-			h := sum(v)
+			h := canonSum(v)
 			if marks[k] == h {
 				continue
+			}
+			// The record that is the state of the entry says the same
+			// already: nothing changed here. A note of a build that compared
+			// the bytes of a value, not what it says, reads so once.
+			if rec, err := node.Get(t.class, contract.EntryID(t.id, k)); err == nil && rec != nil && !rec.Deleted {
+				if held, err := contract.DecodeValue(rec); err == nil {
+					if val, _ := held.Bytes(); canonSum(val) == h {
+						marks[k] = h
+						changed = true
+						continue
+					}
+				}
 			}
 			if sent >= maxEntryPublishes {
 				a.sharedDue.Store(true) // the rest with the next look
@@ -831,7 +891,7 @@ func (a *App) takeGroupThing(ctx context.Context, t sharedThing, blob []byte, lo
 	set, del := map[string][]byte{}, []string{}
 	gone := map[string][]byte{} // what this node gives up
 	for k, v := range group {
-		if cur, here := local[k]; !here || sum(cur) != sum(v) {
+		if cur, here := local[k]; !here || canonSum(cur) != canonSum(v) {
 			set[k] = v
 			if here {
 				gone[k] = cur
@@ -876,7 +936,7 @@ func (a *App) takeGroupThing(ctx context.Context, t sharedThing, blob []byte, lo
 	}
 	marks := make(map[string]string, len(local))
 	for k, v := range local {
-		marks[k] = sum(v)
+		marks[k] = canonSum(v)
 	}
 	a.sharedMarks[t.key()] = marks
 	a.saveMarks(t)
