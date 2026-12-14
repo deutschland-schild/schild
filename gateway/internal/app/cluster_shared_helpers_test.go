@@ -80,8 +80,12 @@ func staysOnBoth(t *testing.T, nodes []*groupNode, key, what string, cond func(g
 // recordOf names the record that is the state of an entry of a key of the
 // store: the gateway that wrote it and its number there.
 func recordOf(g *groupNode, key, entry string) string {
+	g.h.T.Helper()
 	rec, err := g.h.App.Cluster.Get(contract.ClassSettings, contract.EntryID(key, entry))
-	if err != nil || rec == nil {
+	if err != nil {
+		g.h.T.Fatalf("%s does not read the record of %s %s: %v", g.name, key, entry, err)
+	}
+	if rec == nil {
 		return "none"
 	}
 	return fmt.Sprintf("%s/%d", rec.Origin, rec.Seq)
@@ -107,12 +111,18 @@ func websitesPair(t *testing.T) (a, b *groupNode) {
 	return a, b
 }
 
-// idsOf returns the ids of a stored list, sorted, as one text.
+// idsOf returns the ids of a stored list, sorted, as one text; "" for no
+// list and for an empty one. A value that is no list ends the test.
 func idsOf(g *groupNode, key string) string {
+	g.h.T.Helper()
 	var list []struct {
 		ID json.RawMessage `json:"id"`
 	}
-	_ = json.Unmarshal([]byte(kvOf(g, key)), &list)
+	if v := kvOf(g, key); v != "" {
+		if err := json.Unmarshal([]byte(v), &list); err != nil {
+			g.h.T.Fatalf("%s stores no list under %s: %v", g.name, key, err)
+		}
+	}
 	ids := make([]string, 0, len(list))
 	for _, it := range list {
 		ids = append(ids, strings.Trim(string(it.ID), `"`))
@@ -121,11 +131,13 @@ func idsOf(g *groupNode, key string) string {
 	return strings.Join(ids, " ")
 }
 
-// tableOf is a shared table of a gateway as the group cuts it into rows.
+// tableOf is a shared table of a gateway as the group cuts it into rows. A
+// read that fails ends the test.
 func tableOf(g *groupNode, table string) string {
+	g.h.T.Helper()
 	b, err := g.h.App.Store.DumpShared(context.Background(), table)
 	if err != nil {
-		return "unreadable: " + err.Error()
+		g.h.T.Fatalf("%s does not read the table %s: %v", g.name, table, err)
 	}
 	return string(b)
 }
