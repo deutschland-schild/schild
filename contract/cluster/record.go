@@ -65,7 +65,7 @@ const RetiredClassBlocks = "blocks"
 // the keys the gateway stores them under.
 var things = map[string][]string{
 	ClassSettings: {"settings_overlay_v1", "behaviour_rate_limits_v1", "rules_state_by_v1", "crawler_policies_v1", "access_protections_v1",
-		"human_check_v1", "rule_exceptions_v2", "agent_pseudonym_key_v1"},
+		"human_check_v1", "rule_exceptions_v2", "agent_pseudonym_key_v1", "website_allowlist_v1", "website_blocks_v1"},
 	ClassAccess: {"allowlist", "ip_exceptions", "rule_decisions"},
 	ClassLogins: {"users", "sessions", "agent_tokens"},
 }
