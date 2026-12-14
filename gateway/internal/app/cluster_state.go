@@ -9,6 +9,9 @@ import (
 	"fmt"
 	"net/netip"
 	"reflect"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
@@ -368,8 +371,41 @@ func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
 		}
 		return err
 	}
+	a.noteReplacedExceptions(next)
 	a.exceptions = next
 	return nil
+}
+
+// noteReplacedExceptions logs and keeps every exception this gateway held
+// that the group replaces with another exception of the same id. Two
+// gateways drew the same id for two exceptions at the same moment
+// (freeExceptionID): the later one stands in the group, and the other is
+// gone on every gateway. It is kept in cluster.db (table replaced), and the
+// log line names it, so the operator can set it again. A change of an
+// exception never touches website, path, target or repository, so a
+// difference there is another exception. It runs under exceptionsMu.
+func (a *App) noteReplacedExceptions(next []contractapi.RuleException) {
+	for _, x := range a.exceptions {
+		i := slices.IndexFunc(next, func(n contractapi.RuleException) bool { return n.ID == x.ID })
+		if i < 0 {
+			continue
+		}
+		if n := next[i]; n.Website == x.Website && n.Path == x.Path && n.Target == x.Target && n.Repository == x.Repository {
+			continue
+		}
+		var kerr error = errors.New("no cluster node")
+		if raw, err := json.Marshal(x); err != nil {
+			kerr = err
+		} else if a.Cluster != nil {
+			kerr = a.Cluster.Keep(contract.ClassSettings+"/"+ruleExceptionsKey+" ["+strconv.Itoa(x.ID)+"]", raw)
+		}
+		args := []any{"id", x.ID, "website", x.Website, "path", x.Path, "target", x.Target, "repository", x.Repository, "rules", strings.Join(x.Rules, ","), "set_by", x.SetBy}
+		if kerr == nil {
+			a.log.Warn("cluster: another gateway set a different rule exception with the same id at the same moment; this one is gone from the group and kept in cluster.db (table replaced), set it again", args...)
+		} else {
+			a.log.Error("cluster: another gateway set a different rule exception with the same id at the same moment; this one is gone from the group and could not be kept in cluster.db (table replaced), set it again", append(args, "err", kerr)...)
+		}
+	}
 }
 
 // startSharedState wires the shared things and erasures into the node.

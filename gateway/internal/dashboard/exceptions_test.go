@@ -62,7 +62,7 @@ func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 	req := agentapi.ExceptionRequest{Website: "shop.example", Path: "/kontakt", Target: "ARGS:message", Repository: "crs", Rules: []string{"942100"},
 		Reason: "SQL examples in the contact form"}
 	x := decode[agentapi.RuleException](t, expect(t, h, "POST", "/rule-exceptions", req, 200, "RuleException"))
-	if x.ID != agentapi.ExceptionIDMin || x.SetBy != agentapi.SetByDashboard || x.TokenID != "" || x.TokenLabel != "" || x.Reason != req.Reason {
+	if x.ID < agentapi.ExceptionIDMin || x.ID > agentapi.ExceptionIDMax || x.SetBy != agentapi.SetByDashboard || x.TokenID != "" || x.TokenLabel != "" || x.Reason != req.Reason {
 		t.Fatalf("created: %+v", x)
 	}
 	if got := contact(h, "message"); got != 200 {
