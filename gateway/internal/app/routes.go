@@ -55,6 +55,9 @@ type routeManager struct {
 	// record is written again until it succeeds (sendRoutes), also after a
 	// restart (markRoutesUnsent). nil: not read yet.
 	unsent map[string]bool
+	// handedOver: since its start this gateway looked, in step with its
+	// group, for routes it holds and the group has no record of.
+	handedOver bool
 }
 
 // testRouteLoad, in tests, takes the place of the load into Caddy for the
@@ -150,10 +153,19 @@ func (a *App) writeRouteLocked(id string) error {
 	return err
 }
 
-// sendRoutes writes the records this gateway still owes its group: of a
-// route whose record failed when it was set, changed or removed here. The
-// answer to the call said that the route holds, and it does on this
+// sendRoutes writes the records this gateway still owes its group.
+//
+// Of a route whose record failed when it was set, changed or removed here:
+// the answer to the call said that the route holds, and it does on this
 // gateway; without this the other gateways never got it.
+//
+// And of a route this gateway holds and the group has no record of: a
+// gateway that used the route API alone and then got a group, or one whose
+// cluster directory is new. It hands these over once it is in step, as it
+// does with its settings and certificates. Before that it does not know
+// what the group holds: by then the records of the group are in its store
+// and their routes in its routes.json, so a route both held is the group's
+// and has a record, and only what the group lacks is written.
 func (a *App) sendRoutes() {
 	node := a.Cluster
 	if node == nil || node.Removed() {
@@ -163,6 +175,24 @@ func (a *App) sendRoutes() {
 	defer a.routes.mu.Unlock()
 	a.ensureRoutesLocked()
 	unsent := a.unsentRoutesLocked()
+	if !a.routes.handedOver && node.Synced() {
+		looked, found := true, 0
+		for id := range a.routes.items {
+			rec, err := node.Get(contract.ClassRoutes, id)
+			switch {
+			case err != nil:
+				looked = false
+			case rec == nil && !unsent[id]:
+				unsent[id] = true
+				found++
+			}
+		}
+		if found > 0 {
+			a.saveUnsentRoutesLocked()
+			a.log.Info("routes: this gateway holds routes the group has no record of, handing them over", "routes", found)
+		}
+		a.routes.handedOver = looked
+	}
 	if len(unsent) == 0 {
 		return
 	}
