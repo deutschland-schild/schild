@@ -164,6 +164,26 @@ func pathOf(key string) ([]string, bool) {
 	return path, true
 }
 
+// An object is cut into one entry per field down to depth. An empty object
+// above that depth has no field to cut, so it is one entry of its own (the
+// map of the website policies of a new node: `["entries"]` with the value
+// {}), while the same object with fields is one entry per field
+// (`["entries", <website>]`) and none for itself. The two forms meet when a
+// node that holds fields takes the entry of a node that holds none.
+
+// marker reports whether an entry is such an empty object.
+func (c objectCodec) marker(path []string, val any) bool {
+	obj, ok := val.(map[string]any)
+	return ok && len(obj) == 0 && len(path) < c.depth
+}
+
+// filled reports whether the value at path is an object with fields that
+// are entries of their own.
+func (c objectCodec) filled(path []string, cur any) bool {
+	obj, ok := cur.(map[string]any)
+	return ok && len(obj) > 0 && len(path) < c.depth
+}
+
 func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte, error) {
 	root := map[string]any{}
 	if len(bytes.TrimSpace(blob)) > 0 {
@@ -193,6 +213,13 @@ func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]b
 			}
 			m = next
 		}
+		// An empty object above the depth of the cut says only that the
+		// object is there and holds nothing on the node that wrote it. What
+		// this node holds inside are entries of their own, each with its
+		// own record: they stay.
+		if c.marker(path, val) && c.filled(path, m[path[len(path)-1]]) {
+			continue
+		}
 		m[path[len(path)-1]] = val
 	}
 	for _, k := range del {
@@ -213,6 +240,11 @@ func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]b
 			m = next
 		}
 		if chain == nil {
+			continue
+		}
+		// The same for a removal: it takes the entry of the empty object
+		// away, not the entries this node holds inside it.
+		if c.filled(path, m[path[len(path)-1]]) {
 			continue
 		}
 		delete(m, path[len(path)-1])
