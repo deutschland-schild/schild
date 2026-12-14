@@ -16,6 +16,8 @@ import urllib.parse
 CTL_PORT = 9927
 PASSWORD = "measure-27-lab-pass"
 SITE = "app.sg27.test"
+# More sites behind the Caddyfile of every node a scenario writes from now on; a scenario sets and clears it.
+CADDY_MORE = ""
 MESH_PORT = 8790
 DASH_PORT = 8788
 WEB_PORT = 80
@@ -644,7 +646,7 @@ class Node(VM):
             "\treverse_proxy %s:8080" % self.lab["app"].ip,
             "}",
         ]
-        self.put("/etc/schild/Caddyfile", "\n".join(l for l in caddy if l != "") + "\n")
+        self.put("/etc/schild/Caddyfile", "\n".join(l for l in caddy if l != "") + "\n" + CADDY_MORE)
         if cluster:
             self.put("/etc/schild/cluster.secret", self.lab["secret"] + "\n", "600")
 
