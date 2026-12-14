@@ -13,11 +13,18 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/routes"
+	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
 )
 
 const (
 	routesFileName     = "routes.json"
 	routeReloadDebounc = 150 * time.Millisecond
+	// routesSendEvery is how often a gateway of a group looks for routes
+	// whose record it still has to write (sendRoutes).
+	routesSendEvery = time.Second
+	// markRoutesUnsent is the note of these routes in cluster.db: a JSON
+	// list of route ids.
+	markRoutesUnsent = "routes_unsent"
 )
 
 // routeManager holds the declarative cluster routes of this gateway and
@@ -42,6 +49,12 @@ type routeManager struct {
 	items   map[string]routes.Route
 	loaded  bool
 	timer   *time.Timer
+	// unsent names the routes of this gateway that the group does not know
+	// as this gateway holds them: the write of the record failed. The
+	// route, or its removal, is in force here and in routes.json; the
+	// record is written again until it succeeds (sendRoutes), also after a
+	// restart (markRoutesUnsent). nil: not read yet.
+	unsent map[string]bool
 }
 
 // testRouteLoad, in tests, takes the place of the load into Caddy for the
@@ -81,6 +94,88 @@ func (a *App) publishRoute(id string, r *routes.Route) error {
 	}
 	_, err := a.Cluster.Publish(contract.ClassRoutes, id, *r, false, time.Time{})
 	return err
+}
+
+// unsentRoutesLocked returns the routes whose record is still to be
+// written, read from the note in cluster.db at the first call. Called with
+// routes.mu held, on a gateway of a group.
+func (a *App) unsentRoutesLocked() map[string]bool {
+	if a.routes.unsent == nil {
+		a.routes.unsent = map[string]bool{}
+		var ids []string
+		if raw := a.Cluster.Mark(markRoutesUnsent); raw != "" && json.Unmarshal([]byte(raw), &ids) == nil {
+			for _, id := range ids {
+				a.routes.unsent[id] = true
+			}
+		}
+	}
+	return a.routes.unsent
+}
+
+// saveUnsentRoutesLocked writes the note of the unsent routes.
+func (a *App) saveUnsentRoutesLocked() {
+	ids := make([]string, 0, len(a.routes.unsent))
+	for id := range a.routes.unsent {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	raw, err := json.Marshal(ids)
+	if err == nil {
+		err = a.Cluster.SetMark(markRoutesUnsent, string(raw))
+	}
+	if err != nil {
+		a.log.Warn("routes: the note of the routes still to be written to the group is not stored; a restart before they are written leaves them on this gateway only", "err", err)
+	}
+}
+
+// writeRouteLocked writes the record of the route id as this gateway holds
+// it, the route or its removal, and notes the route as unsent when the
+// write fails. Called with routes.mu held, on a gateway of a group.
+func (a *App) writeRouteLocked(id string) error {
+	var err error
+	if r, ok := a.routes.items[id]; ok {
+		err = a.publishRoute(id, &r)
+	} else {
+		err = a.publishRoute(id, nil)
+	}
+	unsent := a.unsentRoutesLocked()
+	if (err != nil) != unsent[id] {
+		if err != nil {
+			unsent[id] = true
+		} else {
+			delete(unsent, id)
+		}
+		a.saveUnsentRoutesLocked()
+	}
+	return err
+}
+
+// sendRoutes writes the records this gateway still owes its group: of a
+// route whose record failed when it was set, changed or removed here. The
+// answer to the call said that the route holds, and it does on this
+// gateway; without this the other gateways never got it.
+func (a *App) sendRoutes() {
+	node := a.Cluster
+	if node == nil || node.Removed() {
+		return
+	}
+	a.routes.mu.Lock()
+	defer a.routes.mu.Unlock()
+	a.ensureRoutesLocked()
+	unsent := a.unsentRoutesLocked()
+	if len(unsent) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(unsent))
+	for id := range unsent {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		if err := a.writeRouteLocked(id); err != nil {
+			ratelog.Warn(a.log, "routes: the record of a route is not written to the group, trying again", "id", id, "err", err)
+		}
+	}
 }
 
 func (a *App) routesPath() string {
@@ -184,8 +279,8 @@ func (a *App) PutRoute(ctx context.Context, r routes.Route) (IngressReload, erro
 		a.log.Error("routes: loaded in caddy, failed to persist routes.json", "id", r.ID, "err", err)
 	}
 	if a.Cluster != nil {
-		if err := a.publishRoute(r.ID, &r); err != nil {
-			a.log.Warn("routes: failed to publish route to cluster", "id", r.ID, "err", err)
+		if err := a.writeRouteLocked(r.ID); err != nil {
+			a.log.Warn("routes: failed to publish route to cluster, trying again", "id", r.ID, "err", err)
 		}
 	}
 	return res, nil
@@ -222,8 +317,8 @@ func (a *App) DeleteRoute(ctx context.Context, id string) (IngressReload, error)
 		a.log.Error("routes: removed in caddy, failed to persist routes.json", "id", id, "err", err)
 	}
 	if a.Cluster != nil {
-		if err := a.publishRoute(id, nil); err != nil {
-			a.log.Warn("routes: failed to publish route deletion to cluster", "id", id, "err", err)
+		if err := a.writeRouteLocked(id); err != nil {
+			a.log.Warn("routes: failed to publish route deletion to cluster, trying again", "id", id, "err", err)
 		}
 	}
 	return res, nil
@@ -264,10 +359,16 @@ func (a *App) composeCaddyfile(all []routes.Route) ([]byte, error) {
 // other gateway, says this gateway's. So it looks up the record that is the
 // state now. When that one is this gateway's own, the route is in place: a
 // change of this gateway goes into items and into its record in one step.
+// (A change whose record failed is the exception, see below.)
 func (a *App) takeRoute(rec *contract.Record) {
 	a.routes.mu.Lock()
 	defer a.routes.mu.Unlock()
 	a.ensureRoutesLocked()
+	if a.unsentRoutesLocked()[rec.ID] {
+		// A change made here has not left yet: it is not taken back. Its
+		// record is written later than this one and decides for the group.
+		return
+	}
 	if cur, err := a.Cluster.Get(contract.ClassRoutes, rec.ID); err != nil {
 		a.log.Warn("routes: the record of a route is not read, taking the one that arrived", "id", rec.ID, "err", err)
 	} else if cur != nil {

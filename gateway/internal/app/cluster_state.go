@@ -382,6 +382,7 @@ func (a *App) startSharedState(ctx context.Context) {
 	}
 	a.Cluster.On(contract.ClassErasure, func(rec *contract.Record) { a.takeErasure(context.Background(), rec) })
 	a.Cluster.On(contract.ClassRoutes, a.takeRoute)
+	a.goLoop(ctx, "cluster-routes", tick(routesSendEvery, a.sendRoutes))
 	a.Dashboard.Erased = a.erasedInGroup
 	a.storeWatch = a.Store.Watch()
 	a.goLoop(ctx, "cluster-state", func(ctx context.Context) {
