@@ -65,7 +65,7 @@ const RetiredClassBlocks = "blocks"
 // the keys the gateway stores them under.
 var things = map[string][]string{
 	ClassSettings: {"settings_overlay_v1", "behaviour_rate_limits_v1", "rules_state_by_v1", "crawler_policies_v1", "access_protections_v1",
-		"human_check_v1", "rule_exceptions_v2", "agent_pseudonym_key_v1"},
+		"human_check_v1", "rule_exceptions_v3", "agent_pseudonym_key_v1"},
 	ClassAccess: {"allowlist", "ip_exceptions", "rule_decisions"},
 	ClassLogins: {"users", "sessions", "agent_tokens"},
 }
@@ -83,12 +83,13 @@ func Things(class string) []string { return things[class] }
 // PerNodeSettings are the keys that describe one node and never travel.
 // A record that names one is refused, so no member can set them on another.
 var PerNodeSettings = map[string]string{
-	"installed_at_v1":         "when this node was installed: the start of its own learning phase and the name of its event store",
-	"dashboard_setup_code_v1": "the pending first-run or reset code of this node, shown in its own log",
-	"crowdsec_hub_status_v1":  "when this node last downloaded the hub index and what it answered",
-	"crowdsec_hub_set_v1":     "the hub rules this node holds; the group hands the index on by its own messages (hub, hub_index)",
-	"allow_version":           "a counter of this node's allowlist changes for its own caches",
-	"jobs_local_v1":           "when a once-per-period task last ran on a single gateway; a node of a group keeps that in the shared jobs records, and sharing this key would double them",
+	"installed_at_v1":           "when this node was installed: the start of its own learning phase and the name of its event store",
+	"dashboard_setup_code_v1":   "the pending first-run or reset code of this node, shown in its own log",
+	"crowdsec_hub_status_v1":    "when this node last downloaded the hub index and what it answered",
+	"crowdsec_hub_set_v1":       "the hub rules this node holds; the group hands the index on by its own messages (hub, hub_index)",
+	"allow_version":             "a counter of this node's allowlist changes for its own caches",
+	"rule_exception_numbers_v1": "the SecRule ids this node gave the rules it generates for its rule exceptions, and that it took over the exceptions of rule_exceptions_v2; each gateway numbers on its own (D115)",
+	"jobs_local_v1":             "when a once-per-period task last ran on a single gateway; a node of a group keeps that in the shared jobs records, and sharing this key would double them",
 }
 
 // SettingKey reports whether s can be a thing of class settings: a named

@@ -5,7 +5,7 @@ import { HUB_LABEL, hubBaseId, hubRuleText, isHubId, skipText, updateText } from
 import { buildNav } from '../src/lib/nav'
 import { decisionText, effectText, exceptionField, exceptionTarget, exceptionTargetOf, ownerText, parseExceptionRules, parseExceptionTarget, REPOSITORIES, REPOSITORY_STATES, RULE_STATUS, ruleFileName, stateExplain, websiteStateLines } from '../src/lib/rules'
 import { annotationLabel, annotationLink } from '../src/lib/websites'
-import { repositoryEffect, ruleEffect } from '../src/mock/rules'
+import { exceptionId, repositoryEffect, ruleEffect } from '../src/mock/rules'
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, settle, type, waitFor } from './helpers'
 
 const mock = mockServer()
@@ -267,17 +267,21 @@ describe('exceptions set and removed in the dashboard (D84)', () => {
     wrapper.unmount()
   })
 
-  it('shows exceptions for the same field as one entry, the rules folded by kind, and removes all parts at once', async () => {
-    // What an agent sets for a free-text field: more rules than one exception holds (16), so several parts.
+  it('shows the rules of two requests for one field as one exception, the rules folded by kind, with both reasons', async () => {
+    // What an agent sets for a free-text field: more rules than one request names (16), so two requests. The
+    // gateway holds them as one exception (D115) and names the reason of each rule.
     const base = mock.state.ruleRepos.exceptions[0]!
     const ids = [930100, 930110, 930120, 932120, 932125, 932130, 932140, 932160, 932170, 932171, 932175, 932180, 933100, 933110, 941100, 941110, 941120, 942100, 942140, 942151].map(String)
-    const part = (n: number, rules: string[], reason: string) => ({ ...base, id: 1900100 + n, path: '/converter', target: 'ARGS:json.text', rules, reason, created: `2026-11-02T12:40:2${n}Z` })
-    mock.state.ruleRepos.exceptions = [base, part(1, ids.slice(0, 16), 'Freitext mit Code, Teil 1'), part(2, ids.slice(16), 'Freitext mit Code, Teil 2')]
+    const id = await exceptionId(base.website, '/converter', 'ARGS:json.text', base.repository)
+    const grants = (n: number, rules: string[], reason: string) => rules.map(rule => ({ rule, reason, set_by: base.set_by, token_id: base.token_id, token_label: base.token_label, created: `2026-11-02T12:40:2${n}Z` }))
+    const both = [...grants(1, ids.slice(0, 16), 'Freitext mit Code, Teil 1'), ...grants(2, ids.slice(16), 'Freitext mit Code, Teil 2')]
+    mock.state.ruleRepos.exceptions = [base, { ...base, id, rule_number: 1900101, path: '/converter', target: 'ARGS:json.text', rules: ids, reason: both[0]!.reason, created: both[0]!.created, grants: both }]
     const { wrapper } = await mountApp('/settings/rules/local?view=exceptions')
     await waitFor(() => document.querySelectorAll('[data-testid="rule-exception"]').length === 2)
     expect(byTestId('tab-exceptions')!.textContent).toContain('(2)')
-    const entry = document.querySelector<HTMLElement>('[data-exception="1900101"]')!
+    const entry = document.querySelector<HTMLElement>(`[data-exception="${id}"]`)!
     expect(entry.textContent).toContain('20 Regeln ausgenommen')
+    expect(entry.textContent).toContain('erzeugte Regel 1900101 auf diesem Gateway')
     expect(entry.textContent).toContain('Freitext mit Code, Teil 1')
     expect(entry.querySelector('[data-testid="rule-exception-more-reasons"]')!.textContent).toContain('Eine weitere Begründung')
     const families = entry.querySelector('[data-testid="rule-exception-families"] summary')!.textContent!

@@ -6,7 +6,7 @@
       "action": "rule_exception.set",
       "subject": {
         "kind": "rule_exception",
-        "id": "1900003"
+        "id": "42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05"
       },
       "website": "shop.example",
       "actor": {
@@ -29,7 +29,7 @@
       "action": "rule_exception.set",
       "subject": {
         "kind": "rule_exception",
-        "id": "1900001"
+        "id": "d86b71253050746aff62dd01da399285a79eed186160b5c19eb9918b7923b84f"
       },
       "website": "shop.example",
       "actor": {

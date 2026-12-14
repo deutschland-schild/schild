@@ -470,7 +470,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		req := contractapi.ExceptionRequest{Website: auditSite, Path: "/kontakt", Target: "ARGS:message", Repository: "crs", Rules: []string{"942100", "941100"},
 			Reason: m.marks.Listed("exception.reason")}
 		exception = decode[contractapi.RuleException](t, m.call(t, "POST", "/rule-exceptions", req, 200))
-		m.entries(t, "createRuleException", want{Action: "rule_exception.set", Subject: fmt.Sprint(exception.ID), Website: auditSite, Reason: req.Reason, Fields: map[string]field{
+		m.entries(t, "createRuleException", want{Action: "rule_exception.set", Subject: exception.Key, Website: auditSite, Reason: req.Reason, Fields: map[string]field{
 			"/path":       {Change: "added", After: "/kontakt"},
 			"/target":     {Change: "added", After: "ARGS:message"},
 			"/repository": {Change: "added", After: "crs"},
@@ -481,29 +481,29 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	t.Run("removeRuleExceptionRule", func(t *testing.T) {
-		if exception.ID == 0 {
+		if exception.Key == "" {
 			t.Skip("no exception")
 		}
-		m.call(t, "DELETE", fmt.Sprintf("/rule-exceptions/%d/rules/941100", exception.ID), nil, 200)
-		m.entries(t, "removeRuleExceptionRule", want{Action: "rule_exception.remove", Subject: fmt.Sprint(exception.ID), Website: auditSite, Fields: map[string]field{
+		m.call(t, "DELETE", fmt.Sprintf("/rule-exceptions/%s/rules/941100", exception.Key), nil, 200)
+		m.entries(t, "removeRuleExceptionRule", want{Action: "rule_exception.remove", Subject: exception.Key, Website: auditSite, Fields: map[string]field{
 			"/rules": {Change: "changed", Removed: []string{"941100"}},
 		}, Absent: []string{"/path", "/target", "/repository"}})
-		m.call(t, "DELETE", fmt.Sprintf("/rule-exceptions/%d/rules/941100", exception.ID), nil, 404)
+		m.call(t, "DELETE", fmt.Sprintf("/rule-exceptions/%s/rules/941100", exception.Key), nil, 404)
 		m.log.None(t, "removeRuleExceptionRule of a rule that is out")
 	})
 
 	t.Run("removeRuleException", func(t *testing.T) {
-		if exception.ID == 0 {
+		if exception.Key == "" {
 			t.Skip("no exception")
 		}
-		m.call(t, "DELETE", fmt.Sprintf("/rule-exceptions/%d", exception.ID), nil, 200)
-		m.entries(t, "removeRuleException", want{Action: "rule_exception.remove", Subject: fmt.Sprint(exception.ID), Website: auditSite, Fields: map[string]field{
+		m.call(t, "DELETE", fmt.Sprintf("/rule-exceptions/%s", exception.Key), nil, 200)
+		m.entries(t, "removeRuleException", want{Action: "rule_exception.remove", Subject: exception.Key, Website: auditSite, Fields: map[string]field{
 			"/path":       {Change: "removed", Before: "/kontakt"},
 			"/target":     {Change: "removed", Before: "ARGS:message"},
 			"/repository": {Change: "removed", Before: "crs"},
 			"/rules":      {Change: "removed", Removed: []string{"942100"}},
 		}})
-		m.call(t, "DELETE", fmt.Sprintf("/rule-exceptions/%d", exception.ID), nil, 404)
+		m.call(t, "DELETE", fmt.Sprintf("/rule-exceptions/%s", exception.Key), nil, 404)
 		m.log.None(t, "removeRuleException of an exception that is gone")
 	})
 

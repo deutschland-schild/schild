@@ -90,6 +90,7 @@ RESULT_LIMITS = {"bot-match": 4 << 20, "geo-map": 64 << 10,
                  "human-check": 64 << 10,  # MVP-12 v1_cut
                  "audit": 1 << 20,  # draft, MVP-36
                  "website-scope": 1 << 20,  # draft, D110 (MVP-34)
+                 "rule-exception": 1 << 20,  # D115
                  "cluster-record": 4 << 20}  # D105 (MVP-27)
 FORBIDDEN_FIELDS = [
     "ip", "ips", "ip_address", "ip_prefix", "ip_hash", "ip_pseudonym", "oprf", "client_ip", "remote_addr", "remote_ip",
@@ -3547,6 +3548,67 @@ def ws_rx_escape(x):
     return "".join("\\" + c if c in "\\.+*?()|[]{}^$" else c for c in x)
 
 
+# D115: the identity of a rule exception (rule-exception.schema.json),
+# written from the contract text, independent of contract/agentapi.
+RX_PATH = re.compile(r"^/[A-Za-z0-9._~/{}-]{0,255}\Z")
+RX_TARGET = re.compile(r"^(?:ARGS|REQUEST_COOKIES|REQUEST_HEADERS):[A-Za-z0-9_.*\[\]-]{1,160}\Z")
+RX_TARGET_NAME = re.compile(r":.*[A-Za-z0-9_-]")
+RX_RULE = re.compile(r"^[1-9][0-9]{0,8}\Z")
+RX_KEY = re.compile(r"^[0-9a-f]{64}\Z")
+RX_CREATED = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
+RX_SEGMENT = re.compile(r"\{[a-z0-9_]{1,32}\}")
+RX_RULE_RANGE = {"crs": (910000, 948999), "crowdsec": (60000000, 99999999)}
+
+
+def rx_scope_ok(website, path, target, repository):
+    if not isinstance(website, str) or website == "" or repository not in RX_RULE_RANGE:
+        return False
+    return bool(RX_PATH.match(path)) and bool(RX_TARGET.match(target)) and bool(RX_TARGET_NAME.search(target))
+
+
+def rx_key(website, path, target, repository):
+    coll, _, name = target.partition(":")
+    h = hashlib.sha256()
+    for part in (website, RX_SEGMENT.sub("{}", path), coll + ":" + name.lower(), repository):
+        h.update(part.encode("utf-8") + b"\x00")
+    return h.hexdigest()
+
+
+def rule_exception(v):
+    if v["op"] == "id":
+        if not rx_scope_ok(v["website"], v["path"], v["target"], v["repository"]):
+            raise Reject("schema", "no scope of a rule exception")
+        return {"id": rx_key(v["website"], v["path"], v["target"], v["repository"])}
+    seen, by_key = set(), {}
+    for g in v["grants"]:
+        ok = rx_scope_ok(g["website"], g["path"], g["target"], g["repository"])
+        if ok:
+            lo, hi = RX_RULE_RANGE[g["repository"]]
+            ok = bool(RX_RULE.match(g["rule"])) and lo <= int(g["rule"]) <= hi
+        ok = ok and len(g["hosts"]) > 0 and bool(RX_CREATED.match(g["created"]))
+        ok = ok and g["set_by"] in ("agent", "dashboard", "integration")
+        ok = ok and bool(RX_KEY.match(g["exception"])) and g["exception"] == rx_key(g["website"], g["path"], g["target"], g["repository"])
+        if not ok:
+            raise Reject("schema", "no grant of a rule exception")
+        if (g["exception"], g["rule"]) in seen:
+            raise Reject("schema", "a grant comes twice")
+        seen.add((g["exception"], g["rule"]))
+        by_key.setdefault(g["exception"], []).append(g)
+    items = []
+    for key, gs in by_key.items():
+        gs.sort(key=lambda g: (g["created"].encode(), g["rule"].encode()))
+        first, last = gs[0], gs[-1]
+        items.append({"id": key, "rule_number": 0, "website": first["website"], "hosts": list(last["hosts"]), "path": first["path"],
+                      "target": first["target"], "repository": first["repository"],
+                      "rules": sorted((g["rule"] for g in gs), key=lambda r: r.encode()), "reason": first["reason"],
+                      "set_by": first["set_by"], "token_id": first["token_id"], "token_label": first["token_label"],
+                      "created": first["created"],
+                      "grants": [{"rule": g["rule"], "reason": g["reason"], "set_by": g["set_by"], "token_id": g["token_id"],
+                                  "token_label": g["token_label"], "created": g["created"]} for g in gs]})
+    items.sort(key=lambda x: (x["created"].encode(), x["id"]))
+    return {"items": items}
+
+
 def website_exception(v):
     path = v["path"]
     if any(c in WS_PLACEHOLDER.sub("", path) for c in "{}"):
@@ -4194,12 +4256,13 @@ CL_MAX_DATA = 256 << 10
 CL_MAX_ID = 512
 CL_THINGS = {
     "settings": {"settings_overlay_v1", "behaviour_rate_limits_v1", "rules_state_by_v1", "crawler_policies_v1",
-                 "access_protections_v1", "human_check_v1", "rule_exceptions_v2", "agent_pseudonym_key_v1"},
+                 "access_protections_v1", "human_check_v1", "rule_exceptions_v3", "agent_pseudonym_key_v1"},
     "access": {"allowlist", "ip_exceptions", "rule_decisions"},
     "logins": {"users", "sessions", "agent_tokens"},
 }
 # Keys of the gateway's store that describe one node and never travel.
-CL_PER_NODE_SETTINGS = {"installed_at_v1", "dashboard_setup_code_v1", "crowdsec_hub_status_v1", "crowdsec_hub_set_v1", "allow_version", "jobs_local_v1"}
+CL_PER_NODE_SETTINGS = {"installed_at_v1", "dashboard_setup_code_v1", "crowdsec_hub_status_v1", "crowdsec_hub_set_v1", "allow_version", "jobs_local_v1",
+                        "rule_exception_numbers_v1"}
 CL_SETTING_KEY = re.compile(r"^[a-z][a-z0-9_]{0,63}\Z")
 CL_TIME_PLAIN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}([.,]\d+)?Z$")
 CL_TIME = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})([.,]\d+)?Z$")
@@ -4925,6 +4988,8 @@ def run_vector(checker, keys, v):
                 result = website_visitor(doc)
             elif c == "website-scope":
                 result = website_scope(doc)
+            elif c == "rule-exception":
+                result = rule_exception(doc)
             elif c == "waiting-page":
                 result = waiting_page(doc)
             elif c == "body-limits":

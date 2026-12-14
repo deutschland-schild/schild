@@ -1,0 +1,93 @@
+{
+  "contract": "rule-exception",
+  "description": "Two requests for one field are one exception with the rules of both. Reason, author and time are those of the older.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"grants\":[{\"created\":\"2026-12-14T10:00:01Z\",\"exception\":\"42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05\",\"hosts\":[\"shop.example\",\"www.shop.example\"],\"path\":\"/checkout\",\"reason\":\"second\",\"repository\":\"crs\",\"rule\":\"942100\",\"set_by\":\"agent\",\"target\":\"ARGS:note\",\"token_id\":\"tok_000000000001\",\"token_label\":\"Local agent\",\"website\":\"shop.example\"},{\"created\":\"2026-12-14T10:00:00Z\",\"exception\":\"42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05\",\"hosts\":[\"shop.example\",\"www.shop.example\"],\"path\":\"/checkout\",\"reason\":\"first\",\"repository\":\"crs\",\"rule\":\"941100\",\"set_by\":\"dashboard\",\"target\":\"ARGS:note\",\"token_id\":\"\",\"token_label\":\"\",\"website\":\"shop.example\"}],\"op\":\"view\"}",
+  "input_decoded": {
+    "grants": [
+      {
+        "created": "2026-12-14T10:00:01Z",
+        "exception": "42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05",
+        "hosts": [
+          "shop.example",
+          "www.shop.example"
+        ],
+        "path": "/checkout",
+        "reason": "second",
+        "repository": "crs",
+        "rule": "942100",
+        "set_by": "agent",
+        "target": "ARGS:note",
+        "token_id": "tok_000000000001",
+        "token_label": "Local agent",
+        "website": "shop.example"
+      },
+      {
+        "created": "2026-12-14T10:00:00Z",
+        "exception": "42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05",
+        "hosts": [
+          "shop.example",
+          "www.shop.example"
+        ],
+        "path": "/checkout",
+        "reason": "first",
+        "repository": "crs",
+        "rule": "941100",
+        "set_by": "dashboard",
+        "target": "ARGS:note",
+        "token_id": "",
+        "token_label": "",
+        "website": "shop.example"
+      }
+    ],
+    "op": "view"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "items": [
+        {
+          "id": "42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05",
+          "rule_number": 0,
+          "website": "shop.example",
+          "hosts": [
+            "shop.example",
+            "www.shop.example"
+          ],
+          "path": "/checkout",
+          "target": "ARGS:note",
+          "repository": "crs",
+          "rules": [
+            "941100",
+            "942100"
+          ],
+          "reason": "first",
+          "set_by": "dashboard",
+          "token_id": "",
+          "token_label": "",
+          "created": "2026-12-14T10:00:00Z",
+          "grants": [
+            {
+              "rule": "941100",
+              "reason": "first",
+              "set_by": "dashboard",
+              "token_id": "",
+              "token_label": "",
+              "created": "2026-12-14T10:00:00Z"
+            },
+            {
+              "rule": "942100",
+              "reason": "second",
+              "set_by": "agent",
+              "token_id": "tok_000000000001",
+              "token_label": "Local agent",
+              "created": "2026-12-14T10:00:01Z"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

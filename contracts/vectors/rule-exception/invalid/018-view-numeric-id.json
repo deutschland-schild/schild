@@ -1,0 +1,35 @@
+{
+  "contract": "rule-exception",
+  "description": "A grant carries no number: the number of the generated rule stays on its gateway.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"grants\":[{\"created\":\"2026-12-14T10:00:00Z\",\"exception\":\"42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05\",\"hosts\":[\"shop.example\",\"www.shop.example\"],\"id\":1900000,\"path\":\"/checkout\",\"reason\":\"Order notes hold free text\",\"repository\":\"crs\",\"rule\":\"942100\",\"set_by\":\"dashboard\",\"target\":\"ARGS:note\",\"token_id\":\"\",\"token_label\":\"\",\"website\":\"shop.example\"}],\"op\":\"view\"}",
+  "input_decoded": {
+    "grants": [
+      {
+        "created": "2026-12-14T10:00:00Z",
+        "exception": "42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05",
+        "hosts": [
+          "shop.example",
+          "www.shop.example"
+        ],
+        "id": 1900000,
+        "path": "/checkout",
+        "reason": "Order notes hold free text",
+        "repository": "crs",
+        "rule": "942100",
+        "set_by": "dashboard",
+        "target": "ARGS:note",
+        "token_id": "",
+        "token_label": "",
+        "website": "shop.example"
+      }
+    ],
+    "op": "view"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

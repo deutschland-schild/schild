@@ -10,7 +10,7 @@
       "operation": "agent:createAgentException",
       "result": "done",
       "actor": { "kind": "agent", "id": "tok_0123456789ab", "label": "coding-agent" },
-      "subject": { "kind": "rule_exception", "id": "1900001" },
+      "subject": { "kind": "rule_exception", "id": "734fca4a3afebc2e7d0dea98fd9aa69c0cb739542f87c6d6bd2b6dad1841bed9" },
       "website": "shop.example",
       "change": {
         "fields": [

@@ -1,0 +1,15 @@
+{
+  "contract": "rule-exception",
+  "description": "An op is named.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"grants\":[]}",
+  "input_decoded": {
+    "grants": []
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

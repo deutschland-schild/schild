@@ -665,9 +665,17 @@
    },
    "AgentException": {
     "additionalProperties": false,
+    "description": "One value (website, path, target, repository) with the rules taken off it. reason, set_by, token_id, token_label and created are those of its oldest rule.",
     "properties": {
      "created": {
       "$ref": "#/components/schemas/Timestamp"
+     },
+     "grants": {
+      "description": "D115: every rule with who took it off, why and when, the oldest first. Two requests for one value are one exception; this list keeps the reason and author of each.",
+      "items": {
+       "$ref": "#/components/schemas/RuleExceptionGrant"
+      },
+      "type": "array"
      },
      "hosts": {
       "items": {
@@ -677,10 +685,8 @@
       "type": "array"
      },
      "id": {
-      "description": "Also its SecRule id.",
-      "maximum": 1999999,
-      "minimum": 1900000,
-      "type": "integer"
+      "$ref": "#/components/schemas/RuleExceptionId",
+      "description": "Names the exception in removeAgentException, on every gateway of a cluster."
      },
      "path": {
       "maxLength": 256,
@@ -698,6 +704,12 @@
        "crowdsec"
       ],
       "type": "string"
+     },
+     "rule_number": {
+      "description": "The SecRule id of the rule the answering gateway generated. Each gateway of a cluster numbers on its own; no call takes this number.",
+      "maximum": 1999999,
+      "minimum": 1900000,
+      "type": "integer"
      },
      "rules": {
       "items": {
@@ -734,6 +746,7 @@
     },
     "required": [
      "id",
+     "rule_number",
      "website",
      "hosts",
      "path",
@@ -744,7 +757,8 @@
      "set_by",
      "token_id",
      "token_label",
-     "created"
+     "created",
+     "grants"
     ],
     "type": "object"
    },
@@ -4896,6 +4910,53 @@
     ],
     "type": "string"
    },
+   "RuleExceptionGrant": {
+    "additionalProperties": false,
+    "description": "D115: one rule of a rule exception with its author.",
+    "properties": {
+     "created": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "reason": {
+      "maxLength": 300,
+      "type": "string",
+      "x-untrusted": true
+     },
+     "rule": {
+      "$ref": "#/components/schemas/RuleId"
+     },
+     "set_by": {
+      "enum": [
+       "agent",
+       "dashboard",
+       "integration"
+      ],
+      "type": "string"
+     },
+     "token_id": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "token_label": {
+      "maxLength": 64,
+      "type": "string"
+     }
+    },
+    "required": [
+     "rule",
+     "reason",
+     "set_by",
+     "token_id",
+     "token_label",
+     "created"
+    ],
+    "type": "object"
+   },
+   "RuleExceptionId": {
+    "description": "D115: the id of a rule exception, the same on every gateway of a cluster. It is the key of what the exception holds for, so no gateway picks it: SHA-256 in lower-case hex over website, path, target and repository, each followed by a zero byte; every {name} segment of the path counts as {} and the name of the target in lower case (contract/agentapi ExceptionKey, vectors rule-exception).",
+    "pattern": "^[0-9a-f]{64}$",
+    "type": "string"
+   },
    "RuleId": {
     "description": "The SecRule id as a string; crowdsec: the base id of the hub rule (stable across updates), the hub name is name.",
     "pattern": "^[1-9][0-9]{0,8}$",
@@ -7430,7 +7491,7 @@
     ]
    },
    "post": {
-    "description": "Takes named rules off one field of one page of one website, e.g. when normal text in a form is blocked. Everything else stays checked. In force at once, until removed. The suggestions of testAgentRequest fit as they are; add a reason. Scope exceptions:write.\n\nErrors: 400 `unknown_rule` (does not run here), 404 unknown website, 409 `not_supported` (local rules get no exception), `website_without_hosts`, `exception_cap` (256 reached), `exception_refused` (the rules did not build, nothing changed).",
+    "description": "Takes named rules off one field of one page of one website, e.g. when normal text in a form is blocked. Everything else stays checked. In force at once, until removed. The suggestions of testAgentRequest fit as they are; add a reason. Scope exceptions:write.\n\nAn exception is known by what it holds for: website, path, target and repository. A request names at most 16 rules. A request for a value that has an exception adds the rules it does not hold yet, so more than 16 rules for one value arrive as several requests and end as one exception. A request that names nothing new changes nothing. Both answer 200 with the exception as it stands, so a request that is sent again does no harm.\n\nErrors: 400 `unknown_rule` (does not run here), 404 unknown website, 409 `not_supported` (local rules get no exception), `website_without_hosts`, `exception_cap` (256 exceptions reached, or 4096 rules in all of them), `exception_refused` (the rules did not build, nothing changed).",
     "operationId": "createAgentException",
     "requestBody": {
      "content": {
@@ -7477,7 +7538,7 @@
   },
   "/exceptions/{id}/remove": {
    "post": {
-    "description": "Removes one exception by id, whoever set it. The rules apply again at once. With `rules`, only those are taken out and the exception stays for the others. Scope exceptions:write.\n\nErrors: 404 unknown id or a rule the exception does not hold, 409 `exception_refused`.",
+    "description": "Removes one exception by its id (field `id` of listAgentExceptions), whoever set it. The rules apply again at once. With `rules`, only those are taken out and the exception stays for the others. Scope exceptions:write.\n\nErrors: 404 unknown id, a value that is no id (the number `rule_number` is none), or a rule the exception does not hold, 409 `exception_refused`.",
     "operationId": "removeAgentException",
     "parameters": [
      {
@@ -7485,9 +7546,7 @@
       "name": "id",
       "required": true,
       "schema": {
-       "maximum": 1999999,
-       "minimum": 1900000,
-       "type": "integer"
+       "$ref": "#/components/schemas/RuleExceptionId"
       }
      }
     ],

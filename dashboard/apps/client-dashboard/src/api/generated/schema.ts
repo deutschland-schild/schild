@@ -493,7 +493,7 @@ export interface paths {
         /** The rule exceptions in force on this gateway (D54, D83): named rules of crs or crowdsec taken off one field of one page of one website, set in the dashboard or through the agent API, each with its reason and who set it. Exceptions written by hand into rules.d are rules of the repository local and are not listed here. */
         get: operations["listRuleExceptions"];
         put?: never;
-        /** Set a rule exception in the dashboard (D84): the same exception, the same checks and the same store as createAgentException, with set_by dashboard and no token. In force before the answer returns, survives a restart. An identical exception stands: 200, nothing changes. 400 `invalid` with the fields, or `unknown_rule` for a rule that does not run here; 404 for an unknown website; 409 `not_supported` for repository local, `website_without_hosts`, `exception_cap` or `exception_refused` (the rules did not build, the running rules stay). Recorded as schild.rule.exception_set.v1 with actor dashboard. Session and CSRF header. */
+        /** Set a rule exception in the dashboard (D84): the same exception, the same checks and the same store as createAgentException, with set_by dashboard and no token. In force before the answer returns, survives a restart. An exception is known by what it holds for (website, path, target, repository; D115): a request for a value that has an exception adds the rules it does not hold yet, and one that names nothing new changes nothing; both answer 200 with the exception as it stands. 400 `invalid` with the fields, or `unknown_rule` for a rule that does not run here; 404 for an unknown website; 409 `not_supported` for repository local, `website_without_hosts`, `exception_cap` (256 exceptions, or 4096 rules in all of them) or `exception_refused` (the rules did not build, the running rules stay). Recorded as schild.rule.exception_set.v1 with actor dashboard and the rules that were added. Session and CSRF header. */
         post: operations["createRuleException"];
         delete?: never;
         options?: never;
@@ -511,7 +511,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove one rule exception, whoever set it (D84). The rules apply again before the answer returns. 404 for an unknown id. Recorded as schild.rule.exception_removed.v1 with actor dashboard. Session and CSRF header. */
+        /** Remove one rule exception, whoever set it (D84). The rules apply again before the answer returns. The exception is named by its id (D115), never by the number of its rule (rule_number): 404 for an unknown id and for anything that is no id. Recorded as schild.rule.exception_removed.v1 with actor dashboard. Session and CSRF header. */
         delete: operations["removeRuleException"];
         options?: never;
         head?: never;
@@ -528,7 +528,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Take one rule out of a rule exception, whoever set it (D86): the rule applies again to the field before the answer returns; the exception stands with the other rules, its id, reason, author and time unchanged. Taking out the last rule removes the exception. 404 for an unknown id or a rule the exception does not hold; 409 `exception_refused` (the rules did not build, the running rules stay). Recorded as schild.rule.exception_removed.v1 with actor dashboard, the exception's id and only the rule taken out. Session and CSRF header. */
+        /** Take one rule out of a rule exception, whoever set it (D86): the rule applies again to the field before the answer returns; the exception stands with the other rules, under its id. Its reason, author and time are those of its oldest rule (RuleException): they change only when that rule is the one taken out. Taking out the last rule removes the exception. 404 for an unknown id or a rule the exception does not hold; 409 `exception_refused` (the rules did not build, the running rules stay). Recorded as schild.rule.exception_removed.v1 with actor dashboard, the exception's id and only the rule taken out. Session and CSRF header. */
         delete: operations["removeRuleExceptionRule"];
         options?: never;
         head?: never;
@@ -1739,9 +1739,11 @@ export interface components {
         RuleRepositoryList: {
             items: components["schemas"]["RuleRepository"][];
         };
-        /** @description One exception as the agent API answers it (AgentException). */
+        /** @description One exception as the agent API answers it (AgentException). D115: an exception is one value (website, path, target, repository) with the rules taken off it. reason, set_by, token_id, token_label and created are those of its oldest rule; a rule added later by someone else does not change them. */
         RuleException: {
-            id: number;
+            id: components["schemas"]["RuleExceptionId"];
+            /** @description The SecRule id of the rule this gateway generated for the exception. For reading a log of this gateway only: each gateway of a cluster numbers on its own, and no call takes the number. */
+            rule_number: number;
             website: string;
             hosts: string[];
             path: string;
@@ -1759,7 +1761,21 @@ export interface components {
             token_id: string;
             token_label: string;
             created: components["schemas"]["Timestamp"];
+            /** @description D115: every rule with who took it off, why and when, the oldest first. Two requests for one value are one exception; this list keeps the reason and author of each. */
+            grants: components["schemas"]["RuleExceptionGrant"][];
         };
+        /** @description D115: one rule of a rule exception with its author. */
+        RuleExceptionGrant: {
+            rule: components["schemas"]["RuleId"];
+            reason: string;
+            /** @enum {string} */
+            set_by: "agent" | "dashboard" | "integration";
+            token_id: string;
+            token_label: string;
+            created: components["schemas"]["Timestamp"];
+        };
+        /** @description D115: the id of a rule exception, the same on every gateway of a cluster. It is the key of what the exception holds for, so no gateway picks it: SHA-256 in lower-case hex over website, path, target and repository, each followed by a zero byte; every {name} segment of the path counts as {} and the name of the target in lower case (contract/agentapi ExceptionKey, vectors rule-exception). */
+        RuleExceptionId: string;
         /** @description The body of createAgentException (AgentExceptionRequest), field by field. */
         RuleExceptionRequest: {
             /** @description It needs hosts. */
@@ -4681,7 +4697,10 @@ export interface components {
         ruleExceptionChange: {
             /** @enum {string} */
             actor?: "dashboard" | "agent" | "integration";
+            /** @description The SecRule id of the rule the gateway that wrote the event generated for the exception. Since D115 each gateway numbers on its own: the number names the exception on that gateway only. */
             id: number;
+            /** @description D115: the id of the exception, the same on every gateway of a group (contract/agentapi ExceptionKey). Absent in an event written before D115. */
+            exception_id?: string;
             website: string;
             path: string;
             target: string;
@@ -4942,7 +4961,10 @@ export interface components {
                 ruleExceptionChange: {
                     /** @enum {string} */
                     actor?: "dashboard" | "agent" | "integration";
+                    /** @description The SecRule id of the rule the gateway that wrote the event generated for the exception. Since D115 each gateway numbers on its own: the number names the exception on that gateway only. */
                     id: number;
+                    /** @description D115: the id of the exception, the same on every gateway of a group (contract/agentapi ExceptionKey). Absent in an event written before D115. */
+                    exception_id?: string;
                     website: string;
                     path: string;
                     target: string;
@@ -6559,7 +6581,7 @@ export interface operations {
                 "X-CSRF-Token": components["parameters"]["CSRF"];
             };
             path: {
-                id: number;
+                id: components["schemas"]["RuleExceptionId"];
             };
             cookie?: never;
         };
@@ -6585,7 +6607,7 @@ export interface operations {
                 "X-CSRF-Token": components["parameters"]["CSRF"];
             };
             path: {
-                id: number;
+                id: components["schemas"]["RuleExceptionId"];
                 rule: components["schemas"]["RuleId"];
             };
             cookie?: never;

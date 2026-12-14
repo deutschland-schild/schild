@@ -1,0 +1,19 @@
+{
+  "contract": "rule-exception",
+  "description": "Local rules get no exception.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/checkout\",\"repository\":\"local\",\"target\":\"ARGS:note\",\"website\":\"shop.example\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/checkout",
+    "repository": "local",
+    "target": "ARGS:note",
+    "website": "shop.example"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

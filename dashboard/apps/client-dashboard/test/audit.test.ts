@@ -22,7 +22,7 @@ import {
   WAYS,
 } from '../src/lib/audit'
 import { buildNav } from '../src/lib/nav'
-import { MOCK_GONE_ALLOW, MOCK_GONE_EVENT } from '../src/mock/audit'
+import { MOCK_EXCEPTION, MOCK_EXCEPTION_FROM_EVENT, MOCK_GONE_ALLOW, MOCK_GONE_EVENT } from '../src/mock/audit'
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, waitFor } from './helpers'
 
 const mock = mockServer()
@@ -143,7 +143,7 @@ describe('wording of the audit log', () => {
   it('knows the page of an object', () => {
     const at = (action: string, kind: string, id?: string, website?: string) => objectLink({ action, subject: { kind, ...(id ? { id } : {}) }, ...(website ? { website } : {}) })?.to
     expect(at('allowlist.add', 'allowlist_entry', 'al-2')).toBe('/own-ips')
-    expect(at('rule_exception.set', 'rule_exception', '1900000')).toBe('/settings/rules/local?view=exceptions')
+    expect(at('rule_exception.set', 'rule_exception', MOCK_EXCEPTION)).toBe('/settings/rules/local?view=exceptions')
     expect(at('token.add', 'token', 'tok_000000000003')).toBe('/settings#agent-api')
     expect(at('settings.set', 'setting', 'retention')).toBe('/settings#retention')
     expect(at('agent_api.set', 'setting')).toBe('/settings#agent-api')
@@ -214,7 +214,7 @@ describe('the mock serves listAudit like the contract', () => {
     const session = (find(e => e.action === 'settings.set').actor as { session: string }).session
     expect(ids(await list(`?session=${session}`))).toEqual(where(e => (e.actor as { session?: string }).session === session))
     expect(ids(await list(`?session=${session}`)).length).toBeGreaterThanOrEqual(2)
-    expect(ids(await list(`?event=${MOCK_GONE_EVENT}`))).toEqual(where(e => e.action === 'rule_exception.set' && e.subject.id === '1900000'))
+    expect(ids(await list(`?event=${MOCK_GONE_EVENT}`))).toEqual(where(e => e.action === 'rule_exception.set' && e.subject.id === MOCK_EXCEPTION))
     const block = find(e => e.action === 'block.set')
     expect(ids(await list(`?incident=${block.subject.id}`))).toEqual([block.id])
     // [from, to): the entry at `from` is in, the one at `to` is not.
@@ -456,13 +456,13 @@ describe('Einstellungen > Protokoll', () => {
       expect(href('audit-object-link'), e.action).toBe(to)
       cleanup()
     }
-    await check(find(e => e.subject.id === '1900000'), '/settings/rules/local?view=exceptions')
+    await check(find(e => e.subject.id === MOCK_EXCEPTION), '/settings/rules/local?view=exceptions')
     await check(find(e => e.action === 'token.add'), '/settings#agent-api')
     await check(find(e => e.action === 'crawlers.set'), '/w/shop.example/ai-crawlers')
     const block = find(e => e.action === 'block.set')
     await check(block, `/incidents/${block.subject.id}`)
     // The exception made in the dashboard is not in force any more.
-    await openEntry(find(e => e.subject.id === '1900004'))
+    await openEntry(find(e => e.subject.id === MOCK_EXCEPTION_FROM_EVENT))
     await waitFor(() => !!byTestId('audit-object-gone'))
     cleanup()
     // A token leads to what it did.
@@ -471,7 +471,7 @@ describe('Einstellungen > Protokoll', () => {
   })
 
   it('leads from an entry to its cause, and says when the event is gone', async () => {
-    const made = find(e => e.subject.id === '1900004')
+    const made = find(e => e.subject.id === MOCK_EXCEPTION_FROM_EVENT)
     const event = (made.cause as { event: string }).event
     await openEntry(made)
     await waitFor(() => !!byTestId('audit-cause-link'))
@@ -480,7 +480,7 @@ describe('Einstellungen > Protokoll', () => {
     expect(byTestId('audit-cause-gone')).toBeNull()
     cleanup()
 
-    await openEntry(find(e => e.subject.id === '1900000'))
+    await openEntry(find(e => e.subject.id === MOCK_EXCEPTION))
     await waitFor(() => !!byTestId('audit-cause-gone'))
     expect(byTestId('audit-cause-gone')!.textContent).toContain(AUDIT_COPY.eventGone)
     expect(byTestId('audit-cause-link')).toBeNull()
@@ -620,9 +620,17 @@ describe('"Zuletzt geändert von …" and the way back from an event or incident
   it('names who set a rule exception last', async () => {
     await mountApp('/settings/rules/local?view=exceptions')
     await waitFor(() => !!byTestId('rule-exception') && !!byTestId('last-change'))
-    const e = find(x => x.subject.id === '1900000')
+    const e = find(x => x.subject.id === MOCK_EXCEPTION)
     expect(byTestId('rule-exception')!.querySelector('[data-testid="last-change"]')!.textContent).toContain('Zuletzt geändert von coding-agent')
-    expect(href('last-change-link')).toBe(`${AUDIT_PATH}?subject=rule_exception&subject_id=1900000&entry=${e.id}`)
+    expect(href('last-change-link')).toBe(`${AUDIT_PATH}?subject=rule_exception&subject_id=${MOCK_EXCEPTION}&entry=${e.id}`)
+    cleanup()
+
+    // An entry from before D115 names the number of the rule, which the exception kept on this gateway.
+    const number = String(mock.state.ruleRepos.exceptions[0]!.rule_number)
+    mock.state.audit = entries().map(x => x.subject.id === MOCK_EXCEPTION ? { ...x, subject: { ...x.subject, id: number } } : x)
+    await mountApp('/settings/rules/local?view=exceptions')
+    await waitFor(() => !!byTestId('rule-exception') && !!byTestId('last-change'))
+    expect(href('last-change-link')).toBe(`${AUDIT_PATH}?subject=rule_exception&subject_id=${number}&entry=${e.id}`)
     cleanup()
 
     mock.state.audit = entries().filter(x => x.subject.kind !== 'rule_exception')
@@ -649,7 +657,7 @@ describe('"Zuletzt geändert von …" and the way back from an event or incident
   })
 
   it('leads from an event to what was changed because of it', async () => {
-    const made = find(e => e.subject.id === '1900004')
+    const made = find(e => e.subject.id === MOCK_EXCEPTION_FROM_EVENT)
     const event = (made.cause as { event: string }).event
     await mountApp(`/events?event=${event}&time=all`)
     await waitFor(() => !!byTestId('audit-trail'))

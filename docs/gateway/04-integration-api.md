@@ -183,13 +183,17 @@ Die Ausnahme gilt sofort, nur für die Hosts dieser Website, nur für diesen Pfa
 
 ```bash
 curl -s $API/exceptions -H "Authorization: Bearer $S"            # auflisten
-curl -s $API/exceptions/1900003/remove \
+curl -s $API/exceptions/$ID/remove \
   -H "Authorization: Bearer $S" -H "Content-Type: application/json" \
   -d '{"reason":"nicht mehr nötig"}'                             # entfernen
 curl -s $API/changes -H "Authorization: Bearer $S"               # was an der Website geändert wurde
 ```
 
-Die Liste zeigt auch die Ausnahmen, die du als Betreiber gesetzt hast. Entfernen kann eine Sitzung nur, was über die API gesetzt wurde.
+`$ID` ist die `id` der Ausnahme aus der Liste: ein Text aus 64 Hex-Zeichen. Er ist auf jedem Gateway eines Clusters derselbe. Bis 0.1.0-alpha.15 war die `id` eine Zahl.
+
+Eine Ausnahme gilt für einen Wert auf einem Pfad. Setzt du für denselben Wert weitere Regeln, kommen sie zur bestehenden Ausnahme dazu.
+
+Die Liste zeigt auch die Ausnahmen, die du als Betreiber gesetzt hast. Entfernen kann eine Sitzung nur, was über die API gesetzt wurde. Hast du als Betreiber für denselben Wert eigene Regeln ausgenommen, bleiben sie beim Entfernen stehen.
 
 Eine Website hält über die API höchstens 50 Ausnahmen und nimmt 60 Änderungen pro Stunde an. Darüber antwortet das Gateway mit `429` und dem Code `write_budget`.
 

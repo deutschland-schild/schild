@@ -1,18 +1,43 @@
 {
   "items": [
     {
-      "id": 1900000,
+      "id": "7ebaae67870b25a7dbbb40497ba608b4df5d1ce17e817639ec3c9a232418f00e",
+      "rule_number": 1900000,
       "website": "verein.example",
-      "hosts": ["verein.example", "www.verein.example"],
+      "hosts": [
+        "verein.example",
+        "www.verein.example"
+      ],
       "path": "/livewire/update",
       "target": "ARGS:json.components.*.updates.body",
       "repository": "crs",
-      "rules": ["932160", "933160"],
+      "rules": [
+        "932160",
+        "933160"
+      ],
       "reason": "Text field of the editor: code samples in normal text were blocked.",
       "set_by": "agent",
       "token_id": "tok_000000000001",
       "token_label": "maintenance-agent",
-      "created": "2026-10-28T08:40:00Z"
+      "created": "2026-10-28T08:40:00Z",
+      "grants": [
+        {
+          "rule": "932160",
+          "reason": "Text field of the editor: code samples in normal text were blocked.",
+          "set_by": "agent",
+          "token_id": "tok_000000000001",
+          "token_label": "maintenance-agent",
+          "created": "2026-10-28T08:40:00Z"
+        },
+        {
+          "rule": "933160",
+          "reason": "Text field of the editor: code samples in normal text were blocked.",
+          "set_by": "agent",
+          "token_id": "tok_000000000001",
+          "token_label": "maintenance-agent",
+          "created": "2026-10-28T08:40:00Z"
+        }
+      ]
     }
   ],
   "max": 256

@@ -180,6 +180,9 @@ func main() {
 	genWebsiteStatusCRS(g)
 	// D114 (2026-12-09): TLS on the dashboard listener.
 	genSiteConfigDashboardTLS(g)
+	// D115: the identity of a rule exception.
+	genRuleException(g)
+	genEventsRuleExceptionKey(g)
 	g.summary()
 }
 

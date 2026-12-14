@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 )
 
 // A thing the group shares (a list, the settings overlay, the policies of
@@ -333,6 +335,87 @@ func (c listCodec) join(blob []byte, set map[string][]byte, del []string) ([]byt
 	for k, v := range set {
 		var obj map[string]json.RawMessage
 		if json.Unmarshal(v, &obj) != nil || "["+string(obj[c.id])+"]" != k {
+			continue
+		}
+		if _, ok := items[k]; !ok {
+			added = append(added, k)
+		}
+		items[k] = v
+	}
+	for _, k := range del {
+		delete(items, k)
+	}
+	// The order this node had, then what is new, the same on every node.
+	sort.Strings(added)
+	out := make([]json.RawMessage, 0, len(items))
+	for _, k := range append(order, added...) {
+		if v, ok := items[k]; ok {
+			out = append(out, v)
+		}
+	}
+	return json.Marshal(out)
+}
+
+// ---- the grants of the rule exceptions (D115): a JSON list of grants, one
+// entry per grant. Its key is the key of the exception and the rule
+// (contractapi.GrantEntryKey), so the rules of one exception are entries of
+// their own: two gateways that set different rules for one value both keep
+// theirs, and a removal removes the rules it names and no other.
+
+type exceptionCodec struct{}
+
+func (exceptionCodec) items(blob []byte) ([]string, map[string]json.RawMessage, error) {
+	var list []json.RawMessage
+	if len(bytes.TrimSpace(blob)) > 0 {
+		if err := json.Unmarshal(blob, &list); err != nil {
+			return nil, nil, err
+		}
+	}
+	var order []string
+	items := map[string]json.RawMessage{}
+	for _, it := range list {
+		var g struct {
+			Key  *string `json:"exception"`
+			Rule *string `json:"rule"`
+		}
+		if json.Unmarshal(it, &g) != nil || g.Key == nil || g.Rule == nil {
+			return nil, nil, errors.New("item of the rule exceptions has no exception and rule")
+		}
+		k := contractapi.GrantEntryKey(*g.Key, *g.Rule)
+		if _, dup := items[k]; !dup {
+			order = append(order, k)
+		}
+		var buf bytes.Buffer
+		_ = json.Compact(&buf, it)
+		items[k] = buf.Bytes()
+	}
+	return order, items, nil
+}
+
+func (c exceptionCodec) split(blob []byte) (map[string][]byte, error) {
+	_, items, err := c.items(blob)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]byte, len(items))
+	for k, v := range items {
+		out[k] = v
+	}
+	return out, nil
+}
+
+func (c exceptionCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte, error) {
+	order, items, err := c.items(blob)
+	if err != nil {
+		return nil, err
+	}
+	var added []string
+	for k, v := range set {
+		// An entry of another node has to be a grant, under its own key. An
+		// entry of another shape (a gateway of an older build that found
+		// this value in its store shares it as one piece) says nothing.
+		var g contractapi.ExceptionGrant
+		if json.Unmarshal(v, &g) != nil || !contractapi.ValidGrant(g) || contractapi.GrantEntryKey(g.Key, g.Rule) != k {
 			continue
 		}
 		if _, ok := items[k]; !ok {

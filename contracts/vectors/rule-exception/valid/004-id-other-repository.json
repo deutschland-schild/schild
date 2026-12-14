@@ -1,0 +1,21 @@
+{
+  "contract": "rule-exception",
+  "description": "The same field for the rules of another repository is another exception.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/checkout\",\"repository\":\"crowdsec\",\"target\":\"ARGS:note\",\"website\":\"shop.example\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/checkout",
+    "repository": "crowdsec",
+    "target": "ARGS:note",
+    "website": "shop.example"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "id": "9fe43ab6ff84b2480b4e014b48acd8005f95e8be6a70256d8bbbbff60e922444"
+    }
+  }
+}

@@ -213,8 +213,13 @@ type RuleApprovalChange struct {
 // RuleExceptionChange is the data of schild.rule.exception_set.v1 and
 // schild.rule.exception_removed.v1 (D54, D73). Actor is agent or dashboard
 // (D84); only an agent names a token, and only its reason is required.
+//
+// D115: Key is the id of the exception (exception_id), the same on every
+// gateway of a group. ID is the SecRule id of the rule the gateway that wrote the event
+// generated for it; each gateway numbers on its own.
 type RuleExceptionChange struct {
 	ID         int      `json:"id"`
+	Key        string   `json:"exception_id,omitempty"`
 	Website    string   `json:"website"`
 	Path       string   `json:"path"`
 	Target     string   `json:"target"`

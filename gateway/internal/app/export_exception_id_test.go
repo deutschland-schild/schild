@@ -4,18 +4,29 @@ package app
 
 import (
 	"context"
-	"testing"
+
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 )
 
-// DrawExceptionID makes every gateway of the test derive the id at offset
-// d of the range for every new rule exception, whatever it is: the case of
-// two different exceptions with the same id, which the real derivation
-// gives in one of 100000 cases. An id that is taken goes on to d+1, d+2, ...
-func DrawExceptionID(t *testing.T, d int) {
-	t.Helper()
-	old := exceptionIDAt
-	exceptionIDAt = func(_ []byte, try int) int { return d + try }
-	t.Cleanup(func() { exceptionIDAt = old })
+// The store rows of the rule exceptions (tests).
+const (
+	RuleExceptionsV2Key = ruleExceptionsV2Key
+	ExceptionNumbersKey = exceptionNumbersKey
+	// MarkGenericThings is the note of the keys of the store a gateway
+	// shared without registration.
+	MarkGenericThings = markGenericThings
+)
+
+// SharedGenericIDs are the keys of the store this gateway shares without
+// registration.
+func (a *App) SharedGenericIDs() []string {
+	a.sharedMu.Lock()
+	defer a.sharedMu.Unlock()
+	var out []string
+	for id := range a.sharedGeneric {
+		out = append(out, id)
+	}
+	return out
 }
 
 // HoldRuleExceptionSync stops the sync of the shared things of this gateway:
@@ -34,4 +45,27 @@ func (a *App) HoldRuleExceptionSync() (release func()) {
 		}
 		a.sharedMu.Unlock()
 	}
+}
+
+// CreateRuleExceptionAs is createRuleException of an actor: an agent with
+// its token, or a portal (integration) with its key.
+func (a *App) CreateRuleExceptionAs(ctx context.Context, req contractapi.ExceptionRequest, actor, tokenID, label string) (contractapi.RuleException, error) {
+	return a.createRuleExceptionBy(ctx, req, actor, tokenID, label)
+}
+
+// RemovePortalException is removeException of the integration API.
+func (a *App) RemovePortalException(ctx context.Context, website, key string) (found, own bool, err error) {
+	return a.removePortalException(ctx, website, key, "test", "pk_test", "portal")
+}
+
+// PortalExceptions is listExceptions of the integration API.
+func (a *App) PortalExceptions(ctx context.Context, website string) []contractapi.RuleException {
+	return a.portalExceptions(ctx, website)
+}
+
+// ExceptionGrants are the grants this gateway stores.
+func (a *App) ExceptionGrants() []contractapi.ExceptionGrant {
+	a.exceptionsMu.Lock()
+	defer a.exceptionsMu.Unlock()
+	return append([]contractapi.ExceptionGrant(nil), a.grants...)
 }

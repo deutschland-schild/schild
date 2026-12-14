@@ -81,6 +81,8 @@ const (
 	AuditEntry = "audit-entry"
 	// Draft (D110, MVP-34): the website scope.
 	WebsiteScope = "website-scope"
+	// D115: the identity of a rule exception and its grants.
+	RuleException = "rule-exception"
 )
 
 var (

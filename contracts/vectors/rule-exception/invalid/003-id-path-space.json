@@ -1,0 +1,19 @@
+{
+  "contract": "rule-exception",
+  "description": "No space in a path.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/check out\",\"repository\":\"crs\",\"target\":\"ARGS:note\",\"website\":\"shop.example\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/check out",
+    "repository": "crs",
+    "target": "ARGS:note",
+    "website": "shop.example"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

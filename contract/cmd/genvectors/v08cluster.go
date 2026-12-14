@@ -337,4 +337,11 @@ func genClusterRecord(g *gen) {
 			m{"client": "203.0.113.7", "bits": 32, "source": "behaviour:path_probing", "level": 1, "since": cluster.TimeText(Now.Add(-time.Minute)), "until": until, "duration_s": 3660, "incident": "K7QF-2M9X", "net_class": "hosting", "node": "web-2"}))
 	si("blocks-lift-of-alpha-6", "Its lift, a tombstone of class blocks, is refused the same way.",
 		rec(b, cluster.RetiredClassBlocks, "203.0.113.7", 2, h(41*time.Minute), true, liftEnd, m{"incident": "K7QF-2M9X", "node": "web-2"}))
+	// D115: a rule exception travels as one entry per rule, and the numbers
+	// of the generated rules stay on their gateway. Appended last.
+	grantKey := `["0000000000000000000000000000000000000000000000000000000000000000","942100"]`
+	taken("rule-exception-grant", "One rule of one rule exception is one record: its key names the id of the exception and the rule.",
+		in(roster, entry(cluster.ClassSettings, "rule_exceptions_v3", grantKey, 8, false, "", cluster.NewValue(grantKey, []byte(`{"rule":"942100"}`), "web-2")), nil), nil)
+	refused("schema", "rule-exception-numbers", "The numbers of the rules a gateway generates for its exceptions never travel.",
+		in(roster, entry(cluster.ClassSettings, "rule_exception_numbers_v1", `o["numbers"]`, 9, false, "", cluster.NewValue(`o["numbers"]`, []byte(`{}`), "web-2")), nil))
 }

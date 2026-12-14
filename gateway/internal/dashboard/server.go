@@ -103,7 +103,7 @@ type Server struct {
 	// (D84); a refusal is an *ExceptionRefused. nil: not available.
 	CreateException func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error)
 	// RemoveException with rules takes only those out (D86).
-	RemoveException func(ctx context.Context, id int, rules []string) (bool, error)
+	RemoveException func(ctx context.Context, key string, rules []string) (bool, error)
 	// Crawlers is crawler control of the websites (D57).
 	Crawlers CrawlerFuncs
 	// Behaviour is MVP-17 (v0.4); nil disables the behaviour operations.

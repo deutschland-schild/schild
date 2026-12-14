@@ -1,0 +1,21 @@
+{
+  "contract": "rule-exception",
+  "description": "A path counts as written.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/Checkout\",\"repository\":\"crs\",\"target\":\"ARGS:note\",\"website\":\"shop.example\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/Checkout",
+    "repository": "crs",
+    "target": "ARGS:note",
+    "website": "shop.example"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "id": "82f234a17e1adb1435e05ad14cc35bd781658c6e94080200f3e1b61de5029c7d"
+    }
+  }
+}
