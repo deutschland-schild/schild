@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"sort"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/blockrules"
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
@@ -289,4 +291,96 @@ func ReleaseMemory() (note func(ip string, at time.Time), before func(ip string,
 	return func(ip string, at time.Time) { s.NoteReleasedAt(key(ip), at) },
 		func(ip string, since, now time.Time) bool { return s.ReleasedBeforeAt(key(ip), since, now) },
 		func() int { return s.ReleasedCount() }
+}
+
+// RouteLoads is what a gateway of a test did in place of loading its routes
+// into Caddy (FakeRouteLoads).
+type RouteLoads struct {
+	mu          sync.Mutex
+	n           int
+	last        string
+	failPublish int
+	before      func(id string)
+}
+
+// BeforePublish sets what runs on this gateway right before it writes the
+// record of a route to the group.
+func (l *RouteLoads) BeforePublish(f func(id string)) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.before = f
+}
+
+// Last is the set of routes of the latest load, as "id>upstream" sorted and
+// joined by spaces, and how many loads there were.
+func (l *RouteLoads) Last() (routes string, n int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.last, l.n
+}
+
+// FailPublish makes the next n writes of a route record to the group fail
+// on this gateway.
+func (l *RouteLoads) FailPublish(n int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.failPublish = n
+}
+
+var (
+	routeFakes     sync.Map // data directory -> *RouteLoads
+	routeFakesOnce sync.Once
+)
+
+// FakeRouteLoads makes the gateway that runs on dataDir, now or later, note
+// its routes instead of loading them into Caddy: a process runs one Caddy,
+// and a test of two gateways that both set routes needs neither. Everything
+// above the load (the checks, routes.json, the records of the group) runs
+// as it is. The hooks stay for the process and answer only for the
+// directories named here, so the test may run in parallel.
+func FakeRouteLoads(dataDir string) *RouteLoads {
+	l := &RouteLoads{}
+	routeFakes.Store(dataDir, l)
+	routeFakesOnce.Do(func() {
+		load := func(a *App, all []routes.Route) (bool, error) {
+			v, ok := routeFakes.Load(a.dataDir)
+			if !ok {
+				return false, nil
+			}
+			l := v.(*RouteLoads)
+			out := make([]string, 0, len(all))
+			for _, r := range all {
+				out = append(out, r.ID+">"+strings.Join(r.Upstreams, ","))
+			}
+			sort.Strings(out)
+			l.mu.Lock()
+			l.n++
+			l.last = strings.Join(out, " ")
+			l.mu.Unlock()
+			return true, nil
+		}
+		testRouteLoad.Store(&load)
+		publish := func(a *App, id string, deleted bool) error {
+			v, ok := routeFakes.Load(a.dataDir)
+			if !ok {
+				return nil
+			}
+			l := v.(*RouteLoads)
+			l.mu.Lock()
+			before := l.before
+			l.mu.Unlock()
+			if before != nil {
+				before(id)
+			}
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			if l.failPublish > 0 {
+				l.failPublish--
+				return errors.New("test: the write of the route record fails")
+			}
+			return nil
+		}
+		testRoutePublish.Store(&publish)
+	})
+	return l
 }
