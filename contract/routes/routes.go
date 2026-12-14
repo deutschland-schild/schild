@@ -4,6 +4,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -26,7 +27,13 @@ const (
 	MaxHosts        = 64
 	MaxHostLen      = 253
 	MaxUpstreams    = 16
+	MaxUpstreamLen  = 256
 	MaxHealthURILen = 256
+	// MaxEncodedLen bounds the JSON of one route. The bounds of the fields
+	// keep a route below it; it is checked on its own so that a route that
+	// passes always fits a record of the group (contract/cluster MaxData),
+	// whatever field is added later.
+	MaxEncodedLen = 32 << 10
 )
 
 var (
@@ -100,10 +107,16 @@ func (r Route) Validate() error {
 			return contract.Errf(contract.CodeSchema, "route %q: invalid health_uri %q", r.ID, r.HealthURI)
 		}
 	}
+	if raw, err := json.Marshal(r); err != nil || len(raw) > MaxEncodedLen {
+		return contract.Errf(contract.CodeSchema, "route %q: larger than %d bytes as JSON", r.ID, MaxEncodedLen)
+	}
 	return nil
 }
 
 func validateUpstream(id, raw string) error {
+	if len(raw) > MaxUpstreamLen {
+		return contract.Errf(contract.CodeSchema, "route %q: an upstream has %d bytes, more than %d", id, len(raw), MaxUpstreamLen)
+	}
 	if raw == "" || hasUnsafeTokenChars(raw) {
 		return contract.Errf(contract.CodeSchema, "route %q: invalid upstream %q", id, raw)
 	}
