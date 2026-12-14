@@ -30,12 +30,13 @@ func TestRuleExceptionsList(t *testing.T) {
 	if l.Items == nil || len(l.Items) != 0 || l.Max != agentapi.MaxExceptions {
 		t.Fatalf("empty: %+v", l)
 	}
-	one := agentapi.RuleException{ID: agentapi.ExceptionIDMin, Website: "verein.example", Hosts: []string{"verein.example"}, Path: "/livewire/update",
+	one := agentapi.RuleException{Key: agentapi.ExceptionKey("verein.example", "/livewire/update", "ARGS:json.components.*.updates.body", "crs"), RuleNumber: agentapi.ExceptionIDMin, Website: "verein.example", Hosts: []string{"verein.example"}, Path: "/livewire/update",
 		Target: "ARGS:json.components.*.updates.body", Repository: "crs", Rules: []string{"932235"}, Reason: "code samples in a text field",
-		SetBy: agentapi.SetByAgent, TokenID: "tok_000000000001", TokenLabel: "maintenance-agent", Created: "2026-10-28T08:40:00Z"}
+		SetBy: agentapi.SetByAgent, TokenID: "tok_000000000001", TokenLabel: "maintenance-agent", Created: "2026-10-28T08:40:00Z",
+		Grants: []agentapi.RuleGrant{{Rule: "932235", Reason: "code samples in a text field", SetBy: agentapi.SetByAgent, TokenID: "tok_000000000001", TokenLabel: "maintenance-agent", Created: "2026-10-28T08:40:00Z"}}}
 	h.App.Dashboard.Exceptions = func(context.Context) []agentapi.RuleException { return []agentapi.RuleException{one} }
 	l = decode[agentapi.ExceptionList](t, expect(t, h, "GET", "/rule-exceptions", nil, 200, "RuleExceptionList"))
-	if len(l.Items) != 1 || l.Items[0].ID != one.ID || l.Items[0].Rules[0] != "932235" {
+	if len(l.Items) != 1 || l.Items[0].Key != one.Key || l.Items[0].RuleNumber != one.RuleNumber || l.Items[0].Rules[0] != "932235" {
 		t.Fatalf("one: %+v", l)
 	}
 }
@@ -62,7 +63,7 @@ func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 	req := agentapi.ExceptionRequest{Website: "shop.example", Path: "/kontakt", Target: "ARGS:message", Repository: "crs", Rules: []string{"942100"},
 		Reason: "SQL examples in the contact form"}
 	x := decode[agentapi.RuleException](t, expect(t, h, "POST", "/rule-exceptions", req, 200, "RuleException"))
-	if x.ID < agentapi.ExceptionIDMin || x.ID > agentapi.ExceptionIDMax || x.SetBy != agentapi.SetByDashboard || x.TokenID != "" || x.TokenLabel != "" || x.Reason != req.Reason {
+	if x.Key != agentapi.ExceptionKey("shop.example", "/kontakt", "ARGS:message", "crs") || x.RuleNumber < agentapi.ExceptionIDMin || x.RuleNumber > agentapi.ExceptionIDMax || x.SetBy != agentapi.SetByDashboard || x.TokenID != "" || x.TokenLabel != "" || x.Reason != req.Reason {
 		t.Fatalf("created: %+v", x)
 	}
 	if got := contact(h, "message"); got != 200 {
@@ -74,18 +75,20 @@ func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 	// The same again stands, and the list knows one.
 	again := decode[agentapi.RuleException](t, expect(t, h, "POST", "/rule-exceptions", req, 200, "RuleException"))
 	l := decode[agentapi.ExceptionList](t, expect(t, h, "GET", "/rule-exceptions", nil, 200, "RuleExceptionList"))
-	if again.ID != x.ID || len(l.Items) != 1 {
+	if again.Key != x.Key || again.RuleNumber != x.RuleNumber || len(l.Items) != 1 {
 		t.Fatalf("again %+v, list %+v", again, l)
 	}
 
-	l = decode[agentapi.ExceptionList](t, expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%d", x.ID), nil, 200, "RuleExceptionList"))
+	l = decode[agentapi.ExceptionList](t, expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%s", x.Key), nil, 200, "RuleExceptionList"))
 	if len(l.Items) != 0 {
 		t.Fatalf("after the removal: %+v", l)
 	}
 	if got := contact(h, "message"); got != 403 {
 		t.Fatalf("after the removal: %d", got)
 	}
-	expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%d", x.ID), nil, 404, "Problem")
+	expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%s", x.Key), nil, 404, "Problem")
+	// The number of the generated rule names no exception in a call.
+	expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%d", x.RuleNumber), nil, 404, "Problem")
 
 	h.Flush()
 	for _, typ := range []string{events.RuleExceptionSet, events.RuleExceptionRemoved} {
@@ -115,16 +118,16 @@ func TestRuleExceptionRuleTakenOutInTheDashboard(t *testing.T) {
 	if got := contact(h, "message"); got != 200 {
 		t.Fatalf("with the exception: %d", got)
 	}
-	expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%d/rules/941100", x.ID), nil, 404, "Problem")
-	expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%d/rules/942100", x.ID+1), nil, 404, "Problem")
-	l := decode[agentapi.ExceptionList](t, expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%d/rules/942100", x.ID), nil, 200, "RuleExceptionList"))
-	if len(l.Items) != 1 || l.Items[0].ID != x.ID || strings.Join(l.Items[0].Rules, ",") != "932235" || l.Items[0].Reason != req.Reason || l.Items[0].Created != x.Created {
+	expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%s/rules/941100", x.Key), nil, 404, "Problem")
+	expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%s/rules/942100", agentapi.ExceptionKey("shop.example", "/kontakt", "ARGS:other", "crs")), nil, 404, "Problem")
+	l := decode[agentapi.ExceptionList](t, expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%s/rules/942100", x.Key), nil, 200, "RuleExceptionList"))
+	if len(l.Items) != 1 || l.Items[0].Key != x.Key || l.Items[0].RuleNumber != x.RuleNumber || strings.Join(l.Items[0].Rules, ",") != "932235" || l.Items[0].Reason != req.Reason || l.Items[0].Created != x.Created {
 		t.Fatalf("after taking 942100 out: %+v", l)
 	}
 	if got := contact(h, "message"); got != 403 {
 		t.Fatalf("942100 checks the field again: %d", got)
 	}
-	l = decode[agentapi.ExceptionList](t, expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%d/rules/932235", x.ID), nil, 200, "RuleExceptionList"))
+	l = decode[agentapi.ExceptionList](t, expect(t, h, "DELETE", fmt.Sprintf("/rule-exceptions/%s/rules/932235", x.Key), nil, 200, "RuleExceptionList"))
 	if len(l.Items) != 0 {
 		t.Fatalf("the last rule out removes the exception: %+v", l)
 	}

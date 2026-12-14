@@ -44,16 +44,18 @@ type ExceptionDeps struct {
 	// contract.CodeExceptionCap when the website holds
 	// contract.MaxExceptionsPerWebsite set through this API.
 	Create func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error)
-	// Remove removes an exception of the website that was set through this
-	// API. found is false for an unknown id and for an id of another
-	// website; own is false for one the operator or an agent set.
-	Remove func(ctx context.Context, website string, id int, reason, keyID, label string) (found, own bool, err error)
+	// Remove takes out of an exception of the website the rules that were
+	// set through this API. found is false for an unknown key and for a key
+	// of another website; own is false for an exception that holds no such
+	// rule.
+	Remove func(ctx context.Context, website, key string, reason, keyID, label string) (found, own bool, err error)
 }
 
 // Exception is a rule exception of the website: a rule that no longer looks
 // at one named value on one path.
 type Exception struct {
-	ID         int      `json:"id"`
+	// Key is the id of the exception (D115).
+	Key        string   `json:"id"`
 	Path       string   `json:"path"`
 	Target     string   `json:"target"`
 	Repository string   `json:"repository"`
@@ -63,7 +65,8 @@ type Exception struct {
 	Reason string `json:"reason"`
 	// SetBy is portal (through this API) or operator.
 	SetBy string `json:"set_by"`
-	// Removable: removeException takes it. False for one of the operator.
+	// Removable: removeException takes out the rules set through this API.
+	// False for an exception that holds none.
 	Removable bool   `json:"removable"`
 	Created   string `json:"created"`
 }
@@ -76,7 +79,7 @@ type ExceptionList struct {
 }
 
 func exception(x contractapi.RuleException) Exception {
-	out := Exception{ID: x.ID, Path: x.Path, Target: x.Target, Repository: x.Repository, Rules: x.Rules, SetBy: "operator", Created: x.Created}
+	out := Exception{Key: x.Key, Path: x.Path, Target: x.Target, Repository: x.Repository, Rules: x.Rules, SetBy: "operator", Created: x.Created}
 	if out.Rules == nil {
 		out.Rules = []string{}
 	}
@@ -203,7 +206,7 @@ func (s *Server) removeException(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := callerOf(r)
-	id, err := strconv.Atoi(r.PathValue("id"))
+	key := r.PathValue("id")
 	var in RemoveRequest
 	if !readBody(w, r, &in) {
 		return
@@ -213,14 +216,14 @@ func (s *Server) removeException(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	notFound := func() { Problem(w, http.StatusNotFound, "not_found", "No such exception of this website.") }
-	if err != nil || id < contractapi.ExceptionIDMin || id > contractapi.ExceptionIDMax {
+	if !contractapi.ValidExceptionKey(key) {
 		notFound()
 		return
 	}
 	if !s.budget(w, r) {
 		return
 	}
-	found, own, err := s.Exceptions.Remove(r.Context(), c.session.Website, id, in.Reason, c.key.ID, c.key.Label)
+	found, own, err := s.Exceptions.Remove(r.Context(), c.session.Website, key, in.Reason, c.key.ID, c.key.Label)
 	switch {
 	case err != nil:
 		s.exceptionFailed(w, err)

@@ -1,0 +1,32 @@
+{
+  "contract": "events",
+  "description": "D115: a removal names it too.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"data\":{\"actor\":\"dashboard\",\"exception_id\":\"744a5d5dbf66923faf3bec1dd38dee753904143bc04eeafc7cfaa214df9ded51\",\"id\":1900000,\"path\":\"/livewire/update\",\"reason\":\"\",\"repository\":\"crs\",\"rules\":[\"933180\"],\"target\":\"ARGS:json.components.*.updates.body\",\"website\":\"app.example.org\"},\"datacontenttype\":\"application/json\",\"id\":\"922cf209-c6fe-4efb-b5bf-dfee5e170004\",\"source\":\"schild://web-1\",\"specversion\":\"1.0\",\"time\":\"2026-10-26T11:59:58.123Z\",\"type\":\"schild.rule.exception_removed.v1\"}",
+  "input_decoded": {
+    "data": {
+      "actor": "dashboard",
+      "exception_id": "744a5d5dbf66923faf3bec1dd38dee753904143bc04eeafc7cfaa214df9ded51",
+      "id": 1900000,
+      "path": "/livewire/update",
+      "reason": "",
+      "repository": "crs",
+      "rules": [
+        "933180"
+      ],
+      "target": "ARGS:json.components.*.updates.body",
+      "website": "app.example.org"
+    },
+    "datacontenttype": "application/json",
+    "id": "922cf209-c6fe-4efb-b5bf-dfee5e170004",
+    "source": "schild://web-1",
+    "specversion": "1.0",
+    "time": "2026-10-26T11:59:58.123Z",
+    "type": "schild.rule.exception_removed.v1"
+  },
+  "expect": {
+    "valid": true
+  }
+}

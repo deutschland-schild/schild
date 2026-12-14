@@ -1,0 +1,51 @@
+{
+  "contract": "rule-exception",
+  "description": "A rule of an exception comes once.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"grants\":[{\"created\":\"2026-12-14T10:00:00Z\",\"exception\":\"42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05\",\"hosts\":[\"shop.example\",\"www.shop.example\"],\"path\":\"/checkout\",\"reason\":\"Order notes hold free text\",\"repository\":\"crs\",\"rule\":\"942100\",\"set_by\":\"dashboard\",\"target\":\"ARGS:note\",\"token_id\":\"\",\"token_label\":\"\",\"website\":\"shop.example\"},{\"created\":\"2026-12-14T10:00:01Z\",\"exception\":\"42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05\",\"hosts\":[\"shop.example\",\"www.shop.example\"],\"path\":\"/checkout\",\"reason\":\"Order notes hold free text\",\"repository\":\"crs\",\"rule\":\"942100\",\"set_by\":\"agent\",\"target\":\"ARGS:note\",\"token_id\":\"tok_000000000001\",\"token_label\":\"Local agent\",\"website\":\"shop.example\"}],\"op\":\"view\"}",
+  "input_decoded": {
+    "grants": [
+      {
+        "created": "2026-12-14T10:00:00Z",
+        "exception": "42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05",
+        "hosts": [
+          "shop.example",
+          "www.shop.example"
+        ],
+        "path": "/checkout",
+        "reason": "Order notes hold free text",
+        "repository": "crs",
+        "rule": "942100",
+        "set_by": "dashboard",
+        "target": "ARGS:note",
+        "token_id": "",
+        "token_label": "",
+        "website": "shop.example"
+      },
+      {
+        "created": "2026-12-14T10:00:01Z",
+        "exception": "42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05",
+        "hosts": [
+          "shop.example",
+          "www.shop.example"
+        ],
+        "path": "/checkout",
+        "reason": "Order notes hold free text",
+        "repository": "crs",
+        "rule": "942100",
+        "set_by": "agent",
+        "target": "ARGS:note",
+        "token_id": "tok_000000000001",
+        "token_label": "Local agent",
+        "website": "shop.example"
+      }
+    ],
+    "op": "view"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

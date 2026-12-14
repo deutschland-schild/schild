@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 )
 
-// The rule exceptions (rule_exceptions_v2): the first one of a group, a
+// The rule exceptions (rule_exceptions_v3): the first one of a group, a
 // change (one of its rules is taken out), the removal of the last one and
 // an exception set after that on the other gateway. Each gateway builds
 // its rules with what it took.
@@ -30,7 +30,7 @@ func TestGroupSharesRuleExceptions(t *testing.T) {
 	rulesOf := func(g *groupNode) string {
 		var out []string
 		for _, x := range g.h.App.RuleExceptions() {
-			out = append(out, fmt.Sprintf("%d:%s:%s", x.ID, x.Path, strings.Join(x.Rules, "+")))
+			out = append(out, fmt.Sprintf("%s:%s:%s", x.Key, x.Path, strings.Join(x.Rules, "+")))
 		}
 		sort.Strings(out)
 		return strings.Join(out, " ")
@@ -43,15 +43,15 @@ func TestGroupSharesRuleExceptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	onBoth(t, nodes, key, "the first rule exception did not reach both gateways", holds(fmt.Sprintf("%d:/admin:941100+941160", x.ID)))
+	onBoth(t, nodes, key, "the first rule exception did not reach both gateways", holds(fmt.Sprintf("%s:/admin:941100+941160", x.Key)))
 
-	if ok, err := b.h.App.RemoveRuleException(ctx, x.ID, []string{"941160"}); err != nil || !ok {
+	if ok, err := b.h.App.RemoveRuleException(ctx, x.Key, []string{"941160"}); err != nil || !ok {
 		t.Fatalf("take a rule out: %v %v", ok, err)
 	}
-	onBoth(t, nodes, key, "the change of the rule exception did not reach both gateways", holds(fmt.Sprintf("%d:/admin:941100", x.ID)))
+	onBoth(t, nodes, key, "the change of the rule exception did not reach both gateways", holds(fmt.Sprintf("%s:/admin:941100", x.Key)))
 	sameStored(t, nodes, key, "after a change")
 
-	if ok, err := a.h.App.RemoveRuleException(ctx, x.ID, nil); err != nil || !ok {
+	if ok, err := a.h.App.RemoveRuleException(ctx, x.Key, nil); err != nil || !ok {
 		t.Fatalf("remove: %v %v", ok, err)
 	}
 	onBoth(t, nodes, key, "the removal of the last rule exception did not reach both gateways", holds(""))
@@ -61,7 +61,7 @@ func TestGroupSharesRuleExceptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := holds(fmt.Sprintf("%d:/cms:941100", y.ID))
+	want := holds(fmt.Sprintf("%s:/cms:941100", y.Key))
 	onBoth(t, nodes, key, "a rule exception set after the removal did not reach both gateways", want)
 	staysOnBoth(t, nodes, key, "the rule exception was set again", want)
 	sameStored(t, nodes, key, "at the end")

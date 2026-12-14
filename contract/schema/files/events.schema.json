@@ -693,7 +693,8 @@
       "else": { "required": ["token_id", "token_label"], "properties": { "reason": { "minLength": 1 } } },
       "properties": {
         "actor": { "type": "string", "enum": ["dashboard", "agent", "integration"] },
-        "id": { "type": "integer", "minimum": 1900000, "maximum": 1999999 },
+        "id": { "description": "The SecRule id of the rule the gateway that wrote the event generated for the exception. Since D115 each gateway numbers on its own: the number names the exception on that gateway only.", "type": "integer", "minimum": 1900000, "maximum": 1999999 },
+        "exception_id": { "description": "D115: the id of the exception, the same on every gateway of a group (contract/agentapi ExceptionKey). Absent in an event written before D115.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "website": { "type": "string", "minLength": 1, "maxLength": 253 },
         "path": { "type": "string", "pattern": "^/", "maxLength": 256 },
         "target": { "type": "string", "maxLength": 180 },

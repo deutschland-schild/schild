@@ -75,7 +75,7 @@ export function useCreateRuleException() {
 export function useRemoveRuleException() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => unwrap(api.DELETE('/rule-exceptions/{id}', { params: { header: csrf(), path: { id } } })),
+    mutationFn: (id: string) => unwrap(api.DELETE('/rule-exceptions/{id}', { params: { header: csrf(), path: { id } } })),
     onSuccess: list => qc.setQueryData(ruleKeys.exceptions, list),
     // 404: someone else removed it already.
     onError: () => void qc.invalidateQueries({ queryKey: ruleKeys.exceptions }),
@@ -86,7 +86,7 @@ export function useRemoveRuleException() {
 export function useRemoveRuleExceptionRule() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, rule }: { id: number, rule: string }) =>
+    mutationFn: ({ id, rule }: { id: string, rule: string }) =>
       unwrap(api.DELETE('/rule-exceptions/{id}/rules/{rule}', { params: { header: csrf(), path: { id, rule } } })),
     onSuccess: list => qc.setQueryData(ruleKeys.exceptions, list),
     onError: () => void qc.invalidateQueries({ queryKey: ruleKeys.exceptions }),

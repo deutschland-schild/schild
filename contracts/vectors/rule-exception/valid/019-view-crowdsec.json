@@ -1,0 +1,67 @@
+{
+  "contract": "rule-exception",
+  "description": "An exception for a crowdsec rule names its base id.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"grants\":[{\"created\":\"2026-12-14T10:00:00Z\",\"exception\":\"9b4500b68bbf8f37cf252e5460a4fb00c60c78389a29a7c8fe9d1df079b810c3\",\"hosts\":[\"shop.example\",\"www.shop.example\"],\"path\":\"/search\",\"reason\":\"Order notes hold free text\",\"repository\":\"crowdsec\",\"rule\":\"62846312\",\"set_by\":\"agent\",\"target\":\"ARGS:q\",\"token_id\":\"tok_000000000001\",\"token_label\":\"Local agent\",\"website\":\"shop.example\"}],\"op\":\"view\"}",
+  "input_decoded": {
+    "grants": [
+      {
+        "created": "2026-12-14T10:00:00Z",
+        "exception": "9b4500b68bbf8f37cf252e5460a4fb00c60c78389a29a7c8fe9d1df079b810c3",
+        "hosts": [
+          "shop.example",
+          "www.shop.example"
+        ],
+        "path": "/search",
+        "reason": "Order notes hold free text",
+        "repository": "crowdsec",
+        "rule": "62846312",
+        "set_by": "agent",
+        "target": "ARGS:q",
+        "token_id": "tok_000000000001",
+        "token_label": "Local agent",
+        "website": "shop.example"
+      }
+    ],
+    "op": "view"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "items": [
+        {
+          "id": "9b4500b68bbf8f37cf252e5460a4fb00c60c78389a29a7c8fe9d1df079b810c3",
+          "rule_number": 0,
+          "website": "shop.example",
+          "hosts": [
+            "shop.example",
+            "www.shop.example"
+          ],
+          "path": "/search",
+          "target": "ARGS:q",
+          "repository": "crowdsec",
+          "rules": [
+            "62846312"
+          ],
+          "reason": "Order notes hold free text",
+          "set_by": "agent",
+          "token_id": "tok_000000000001",
+          "token_label": "Local agent",
+          "created": "2026-12-14T10:00:00Z",
+          "grants": [
+            {
+              "rule": "62846312",
+              "reason": "Order notes hold free text",
+              "set_by": "agent",
+              "token_id": "tok_000000000001",
+              "token_label": "Local agent",
+              "created": "2026-12-14T10:00:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

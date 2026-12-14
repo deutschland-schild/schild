@@ -1,0 +1,21 @@
+{
+  "contract": "rule-exception",
+  "description": "A path with a changing segment.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/orders/{id}/note\",\"repository\":\"crs\",\"target\":\"ARGS:json.items.*.text\",\"website\":\"shop.example\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/orders/{id}/note",
+    "repository": "crs",
+    "target": "ARGS:json.items.*.text",
+    "website": "shop.example"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "id": "2accbb0736adddb9debf4bb16931624367cf9e91fb05b14102daa54623b9589b"
+    }
+  }
+}

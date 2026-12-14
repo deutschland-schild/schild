@@ -36,8 +36,8 @@ func (a *App) CreateRuleException(ctx context.Context, req contractapi.Exception
 
 // RemoveRuleException is removeRuleException of the dashboard; with rules
 // it takes only those out (removeRuleExceptionRule).
-func (a *App) RemoveRuleException(ctx context.Context, id int, rules []string) (bool, error) {
-	return a.removeRuleException(ctx, id, rules, "test", "", "")
+func (a *App) RemoveRuleException(ctx context.Context, key string, rules []string) (bool, error) {
+	return a.removeRuleException(ctx, key, rules, "test", "", "")
 }
 
 // WebsiteAllowlist is the list of own addresses of a website.

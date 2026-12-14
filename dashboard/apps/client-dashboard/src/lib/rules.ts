@@ -201,7 +201,10 @@ export function exceptionField(target: string): { kind: string, name: string } {
 }
 
 /** What an exception can name (D84), as the form offers it. The prefix is the target without the name. */
-/** Exceptions for the same field shown as one entry: the parts an agent had to cut it into (16 rules each). */
+/**
+ * One entry of the list: the exception of one field. `parts` holds that exception. The gateway keeps one
+ * exception per field (D115), so there is one part; a list that names a field twice still shows as one entry.
+ */
 export interface ExceptionGroup {
   key: string
   first: RuleException
@@ -211,8 +214,9 @@ export interface ExceptionGroup {
 }
 
 /**
- * One entry per website, page, field and repository. An exception holds at most 16 rules, so one field
- * left out for more rules arrives as several exceptions that differ in their rules only.
+ * One entry per website, page, field and repository. A request names at most 16 rules; the gateway adds the
+ * rules of every request for a field to one exception and names the reason and author of each rule in
+ * `grants` (D115). The reasons of an entry are those of its rules, the oldest first.
  */
 export function groupExceptions(items: RuleException[]): ExceptionGroup[] {
   const groups = new Map<string, ExceptionGroup>()
@@ -222,7 +226,7 @@ export function groupExceptions(items: RuleException[]): ExceptionGroup[] {
     g.parts.push(x)
     if (Date.parse(x.created) < Date.parse(g.first.created)) g.first = x
     for (const r of x.rules) if (!g.rules.includes(r)) g.rules.push(r)
-    if (x.reason && !g.reasons.includes(x.reason)) g.reasons.push(x.reason)
+    for (const reason of [x.reason, ...x.grants.map(gr => gr.reason)]) if (reason && !g.reasons.includes(reason)) g.reasons.push(reason)
     groups.set(key, g)
   }
   for (const g of groups.values()) g.rules.sort((a, b) => Number(a) - Number(b))

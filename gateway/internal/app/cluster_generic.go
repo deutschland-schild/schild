@@ -230,14 +230,21 @@ func (a *App) genericThings(ctx context.Context, synced bool) []sharedThing {
 			var ids []string
 			if json.Unmarshal([]byte(raw), &ids) == nil {
 				for _, id := range ids {
-					a.sharedGeneric[id] = true
+					// Not a thing this build names or has retired. A gateway
+					// that ran an earlier build noted a thing it did not know
+					// (rule_exceptions_v3, while other gateways already ran
+					// this build) as a key of the store. Kept, the thing
+					// would be shared twice, once without its codec.
+					if !retiredSettings[id] && !a.sharedNamed[contract.ClassSettings+"/"+id] {
+						a.sharedGeneric[id] = true
+					}
 				}
 			}
 		}
 	}
 	before := len(a.sharedGeneric)
 	add := func(id string) {
-		if a.sharedGeneric[id] || a.sharedNamed[contract.ClassSettings+"/"+id] {
+		if a.sharedGeneric[id] || a.sharedNamed[contract.ClassSettings+"/"+id] || retiredSettings[id] {
 			return
 		}
 		if !contract.SettingKey(id) {

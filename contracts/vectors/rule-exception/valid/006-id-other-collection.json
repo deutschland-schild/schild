@@ -1,0 +1,21 @@
+{
+  "contract": "rule-exception",
+  "description": "A cookie of the same name is another value.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/checkout\",\"repository\":\"crs\",\"target\":\"REQUEST_COOKIES:note\",\"website\":\"shop.example\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/checkout",
+    "repository": "crs",
+    "target": "REQUEST_COOKIES:note",
+    "website": "shop.example"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "id": "45c2cd9f698f36f4f03c0a8c25da0300fb961e53a217cc9af8bae76b04b277f1"
+    }
+  }
+}

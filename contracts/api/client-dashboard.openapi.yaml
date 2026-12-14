@@ -814,10 +814,13 @@ paths:
       summary: >-
         Set a rule exception in the dashboard (D84): the same exception, the same checks and the same store as
         createAgentException, with set_by dashboard and no token. In force before the answer returns, survives a
-        restart. An identical exception stands: 200, nothing changes. 400 `invalid` with the fields, or `unknown_rule`
+        restart. An exception is known by what it holds for (website, path, target, repository; D115): a request for a
+        value that has an exception adds the rules it does not hold yet, and one that names nothing new changes
+        nothing; both answer 200 with the exception as it stands. 400 `invalid` with the fields, or `unknown_rule`
         for a rule that does not run here; 404 for an unknown website; 409 `not_supported` for repository local,
-        `website_without_hosts`, `exception_cap` or `exception_refused` (the rules did not build, the running rules
-        stay). Recorded as schild.rule.exception_set.v1 with actor dashboard. Session and CSRF header.
+        `website_without_hosts`, `exception_cap` (256 exceptions, or 4096 rules in all of them) or `exception_refused`
+        (the rules did not build, the running rules stay). Recorded as schild.rule.exception_set.v1 with actor
+        dashboard and the rules that were added. Session and CSRF header.
       parameters: [{ $ref: "#/components/parameters/CSRF" }]
       requestBody:
         required: true
@@ -839,10 +842,12 @@ paths:
       tags: [rules]
       operationId: removeRuleException
       summary: >-
-        Remove one rule exception, whoever set it (D84). The rules apply again before the answer returns. 404 for an
-        unknown id. Recorded as schild.rule.exception_removed.v1 with actor dashboard. Session and CSRF header.
+        Remove one rule exception, whoever set it (D84). The rules apply again before the answer returns. The
+        exception is named by its id (D115), never by the number of its rule (rule_number): 404 for an unknown id and
+        for anything that is no id. Recorded as schild.rule.exception_removed.v1 with actor dashboard. Session and CSRF
+        header.
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1900000, maximum: 1999999 } }
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/RuleExceptionId" } }
         - { $ref: "#/components/parameters/CSRF" }
       responses:
         default: { $ref: "#/components/responses/Problem" }
@@ -858,13 +863,14 @@ paths:
       operationId: removeRuleExceptionRule
       summary: >-
         Take one rule out of a rule exception, whoever set it (D86): the rule applies again to the field before the
-        answer returns; the exception stands with the other rules, its id, reason, author and time unchanged. Taking
+        answer returns; the exception stands with the other rules, under its id. Its reason, author and time are
+        those of its oldest rule (RuleException): they change only when that rule is the one taken out. Taking
         out the last rule removes the exception. 404 for an unknown id or a rule the exception does not hold; 409
         `exception_refused` (the rules did not build, the running rules stay). Recorded as
         schild.rule.exception_removed.v1 with actor dashboard, the exception's id and only the rule taken out.
         Session and CSRF header.
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1900000, maximum: 1999999 } }
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/RuleExceptionId" } }
         - { name: rule, in: path, required: true, schema: { $ref: "#/components/schemas/RuleId" } }
         - { $ref: "#/components/parameters/CSRF" }
       responses:
@@ -2565,10 +2571,14 @@ components:
     RuleException:
       type: object
       additionalProperties: false
-      description: One exception as the agent API answers it (AgentException).
-      required: [id, website, hosts, path, target, repository, rules, reason, set_by, token_id, token_label, created]
+      description: >-
+        One exception as the agent API answers it (AgentException). D115: an exception is one value (website, path,
+        target, repository) with the rules taken off it. reason, set_by, token_id, token_label and created are those
+        of its oldest rule; a rule added later by someone else does not change them.
+      required: [id, rule_number, website, hosts, path, target, repository, rules, reason, set_by, token_id, token_label, created, grants]
       properties:
-        id: { type: integer, minimum: 1900000, maximum: 1999999 }
+        id: { $ref: "#/components/schemas/RuleExceptionId" }
+        rule_number: { type: integer, minimum: 1900000, maximum: 1999999, description: "The SecRule id of the rule this gateway generated for the exception. For reading a log of this gateway only: each gateway of a cluster numbers on its own, and no call takes the number." }
         website: { type: string, maxLength: 253 }
         hosts: { type: array, items: { type: string, maxLength: 253 } }
         path: { type: string, maxLength: 256, x-untrusted: true }
@@ -2580,6 +2590,30 @@ components:
         token_id: { type: string, maxLength: 64 }
         token_label: { type: string, maxLength: 64 }
         created: { $ref: "#/components/schemas/Timestamp" }
+        grants:
+          type: array
+          description: "D115: every rule with who took it off, why and when, the oldest first. Two requests for one value are one exception; this list keeps the reason and author of each."
+          items: { $ref: "#/components/schemas/RuleExceptionGrant" }
+    RuleExceptionGrant:
+      type: object
+      additionalProperties: false
+      description: "D115: one rule of a rule exception with its author."
+      required: [rule, reason, set_by, token_id, token_label, created]
+      properties:
+        rule: { $ref: "#/components/schemas/RuleId" }
+        reason: { type: string, maxLength: 300, x-untrusted: true }
+        set_by: { type: string, enum: [agent, dashboard, integration] }
+        token_id: { type: string, maxLength: 64 }
+        token_label: { type: string, maxLength: 64 }
+        created: { $ref: "#/components/schemas/Timestamp" }
+    RuleExceptionId:
+      description: >-
+        D115: the id of a rule exception, the same on every gateway of a cluster. It is the key of what the exception
+        holds for, so no gateway picks it: SHA-256 in lower-case hex over
+        website, path, target and repository, each followed by a zero byte; every {name} segment of the path counts
+        as {} and the name of the target in lower case (contract/agentapi ExceptionKey, vectors rule-exception).
+      type: string
+      pattern: "^[0-9a-f]{64}$"
     RuleExceptionRequest:
       type: object
       additionalProperties: false

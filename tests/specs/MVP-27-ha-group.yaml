@@ -11,7 +11,7 @@ id: MVP-27
 # - blocks: behaviour.Engine holds them in memory, store.kept_blocks keeps the ones over 24 h; nftfw (D87) reads the
 #   running blocks over the agent API (syncAgentFirewall, long poll) and is the only part with CAP_NET_ADMIN.
 # - settings moved into the dashboard since D53 (D89, D93, D101): kv rows settings_overlay_v1,
-#   behaviour_rate_limits_v1, crawler_policies_v1, human_check_v1, access_protections_v1, rule_exceptions_v2,
+#   behaviour_rate_limits_v1, crawler_policies_v1, human_check_v1, access_protections_v1, rule_exceptions_v3,
 #   rules_state_by_v1, and the table rule_decisions. A group in which the dashboard is read-only would take back what
 #   those decisions gave; hence class `settings` below.
 # - human_check_v1 and access_protections_v1 hold the keys behind the visitor's cookies: without sharing them a
@@ -81,7 +81,7 @@ mesh:
 classes:                            # what leaves a node, and how two writes of the same thing settle
   control:                          # small, every gateway holds all of it
     blocks: 'every address block that runs (scenario, limit, wave, by hand D88, agent D42) with source, level, until, incident and deciding node; a lift is a tombstone. Last writer wins per client key, except that a lift by a person beats a block by a detector of the same second'
-    access: 'allowlist, IP exceptions, rule_decisions, rule_exceptions_v2'
+    access: 'allowlist, IP exceptions, rule_decisions, rule_exceptions_v3'
     settings: 'what the dashboard and the agent API set: settings_overlay_v1, behaviour_rate_limits_v1, crawler_policies_v1, rules_state_by_v1, the policies of human_check_v1 and access_protections_v1, event_rules. One record per key, last writer wins, both values in the change log'
     secrets: 'the keys behind visitor cookies (human check, access lock), agent_pseudonym_key_v1, TLS session ticket keys. Only between gateways, only over the mesh, never in a log or an export'
     logins: 'users, sessions, agent tokens of every scope. A logout or a revoked token is a tombstone'

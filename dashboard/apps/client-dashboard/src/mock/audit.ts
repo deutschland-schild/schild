@@ -9,6 +9,7 @@ import type { AuditEntry } from '@/api/audit'
 import type { MockState } from './data'
 import type { WebsiteHandlerTools } from './websites'
 import { http, HttpResponse } from 'msw'
+import exceptionsFixture from '../../../../../contracts/api/fixtures/client/listRuleExceptions.json'
 
 const isoS = (ms: number) => new Date(Math.floor(ms / 1000) * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')
 const MIN = 60_000
@@ -22,6 +23,9 @@ const SESSION_NOW = '5e1f0a9c'
 const SESSION_BEFORE = '0a1b2c3d'
 const OFFICE = '198.51.100.20'
 /** An event the mock no longer holds: past retention.events_days. */
+/** The exception of the fixture list, and one that was set from an event and is gone since. An exception is named by its id (D115). */
+export const MOCK_EXCEPTION = exceptionsFixture.items[0]!.id
+export const MOCK_EXCEPTION_FROM_EVENT = 'a32219018c40d362d17c1b3d9ce1fd7d5b6d8ad3066cab448f8514493904571e'
 export const MOCK_GONE_EVENT = '6f1d2c3b-4a59-4e68-9a7b-8c9d0e1f2a3b'
 /** An own IP that expired and is gone; its history stays. */
 export const MOCK_GONE_ALLOW = 'al-7c2e'
@@ -69,7 +73,7 @@ export function createAuditState(st: Pick<MockState, 'scenario' | 'events' | 'in
     ...(fromEvent
       ? [{
           time: isoS(t0 - 5 * HOUR), class: 'change' as const, action: 'rule_exception.set', operation: 'dashboard:createRuleException',
-          actor: admin(SESSION_BEFORE), address: OFFICE, subject: { kind: 'rule_exception', id: '1900004' }, website: fromEvent.site!,
+          actor: admin(SESSION_BEFORE), address: OFFICE, subject: { kind: 'rule_exception', id: MOCK_EXCEPTION_FROM_EVENT }, website: fromEvent.site!,
           cause: { event: fromEvent.id },
           change: { fields: [
             { field: '/path', change: 'added' as const, after: fromEvent.path ?? '/kontakt' },
@@ -139,7 +143,7 @@ export function createAuditState(st: Pick<MockState, 'scenario' | 'events' | 'in
     },
     {
       time: isoS(t0 - 12 * DAY), class: 'change', action: 'rule_exception.set', operation: 'agent:createAgentException',
-      actor: agent, address: '192.0.2.10', subject: { kind: 'rule_exception', id: '1900000' }, website: 'verein.example',
+      actor: agent, address: '192.0.2.10', subject: { kind: 'rule_exception', id: MOCK_EXCEPTION }, website: 'verein.example',
       cause: { event: MOCK_GONE_EVENT },
       change: { fields: [
         { field: '/path', change: 'added', after: '/livewire/update' },

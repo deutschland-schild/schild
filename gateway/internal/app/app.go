@@ -106,9 +106,13 @@ type App struct {
 	Audit       *auditlog.Log
 	auditStream io.Writer
 	// Rule exceptions of agents (D54), exceptionsMu around changes.
-	exceptionsMu sync.Mutex
-	exceptions   []contractapi.RuleException
-	Engine       *waf.Engine
+	// grants is what the store holds, exceptions the same read as
+	// exceptions with the SecRule ids of this gateway (exceptionNums).
+	exceptionsMu  sync.Mutex
+	grants        []contractapi.ExceptionGrant
+	exceptions    []contractapi.RuleException
+	exceptionNums exceptionNumbers
+	Engine        *waf.Engine
 	// Composer builds and swaps the WAF, Repos are the rule repositories
 	// crs, crowdsec and local (D73).
 	Composer  *ruleset.Composer
@@ -626,8 +630,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		x, err := a.createRuleException(ctx, req, "", "")
 		return x, dashboardRefusal(err)
 	}
-	a.Dashboard.RemoveException = func(ctx context.Context, id int, rules []string) (bool, error) {
-		ok, err := a.removeRuleException(ctx, id, rules, "", "", "")
+	a.Dashboard.RemoveException = func(ctx context.Context, key string, rules []string) (bool, error) {
+		ok, err := a.removeRuleException(ctx, key, rules, "", "", "")
 		return ok, dashboardRefusal(err)
 	}
 	a.Dashboard.Requests = a.Requests

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.schild.invalid/v0/rule-exception.schema.json",
+  "title": "Rule exception id and view (D115)",
+  "description": "Input of the rule-exception vectors (contract/agentapi ExceptionKey, ExceptionsOf; D115; cluster.md section 5, rule_exceptions_v3). op id: the id of an exception, the key of what it holds for; result {id}. op view: the grants a gateway stores, read as exceptions; result {items}. A grant whose exception is not the id of its scope, whose rule is no rule of its repository, or that comes twice is a schema error. Pure functions; never sent anywhere.",
+  "oneOf": [
+    { "$ref": "#/$defs/id" },
+    { "$ref": "#/$defs/view" }
+  ],
+  "$defs": {
+    "website": { "type": "string", "minLength": 1, "maxLength": 253 },
+    "path": { "type": "string", "maxLength": 256 },
+    "target": { "type": "string", "maxLength": 180 },
+    "repository": { "type": "string", "maxLength": 16 },
+    "id": {
+      "description": "SHA-256, lower-case hex, over website, path, target and repository, each followed by a zero byte. In the path every {name} segment counts as {}; the name of the target (after the first colon) counts in ASCII lower case.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "website", "path", "target", "repository"],
+      "properties": {
+        "op": { "const": "id" },
+        "website": { "$ref": "#/$defs/website" },
+        "path": { "$ref": "#/$defs/path" },
+        "target": { "$ref": "#/$defs/target" },
+        "repository": { "$ref": "#/$defs/repository" }
+      }
+    },
+    "grant": {
+      "description": "One rule of one exception, with who took it off and why. As an entry of rule_exceptions_v3 its key is the JSON list [exception, rule].",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exception", "rule", "website", "hosts", "path", "target", "repository", "reason", "set_by", "token_id", "token_label", "created"],
+      "properties": {
+        "exception": { "description": "The id of the exception the grant belongs to.", "type": "string", "maxLength": 64 },
+        "rule": { "type": "string", "maxLength": 16 },
+        "website": { "$ref": "#/$defs/website" },
+        "hosts": { "type": "array", "maxItems": 256, "items": { "type": "string", "minLength": 1, "maxLength": 253 } },
+        "path": { "$ref": "#/$defs/path" },
+        "target": { "$ref": "#/$defs/target" },
+        "repository": { "$ref": "#/$defs/repository" },
+        "reason": { "type": "string", "maxLength": 300 },
+        "set_by": { "type": "string", "maxLength": 16 },
+        "token_id": { "type": "string", "maxLength": 64 },
+        "token_label": { "type": "string", "maxLength": 64 },
+        "created": { "description": "UTC, whole seconds, as 2026-12-14T10:00:00Z.", "type": "string", "maxLength": 32 }
+      }
+    },
+    "view": {
+      "description": "One exception per id, the oldest first, then by id. rules: the rules of its grants, sorted by their bytes. reason, set_by, token_id, token_label and created: those of its oldest grant (the earliest created, then the lowest rule); website, path and target as that grant wrote them. hosts: those of its newest grant. grants: every rule with its own reason, set_by, token_id, token_label and created, the oldest first. rule_number is 0: a gateway sets the number of the rule it generates, and the number is no part of the contract between gateways.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "grants"],
+      "properties": {
+        "op": { "const": "view" },
+        "grants": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/grant" } }
+      }
+    }
+  }
+}

@@ -274,7 +274,7 @@ func TestAuditMatrixAgent(t *testing.T) {
 		if err := json.Unmarshal(m.call(t, "POST", "/agent/v0/exceptions", coderTok, jsonOf(req), 200), &exception); err != nil {
 			t.Fatal(err)
 		}
-		m.entries(t, "createAgentException", coderTok, coder, want{Action: "rule_exception.set", Subject: fmt.Sprint(exception.ID), Website: auditSite, Reason: req.Reason, Fields: map[string]field{
+		m.entries(t, "createAgentException", coderTok, coder, want{Action: "rule_exception.set", Subject: exception.Key, Website: auditSite, Reason: req.Reason, Fields: map[string]field{
 			"/path":       {Change: "added", After: "/search"},
 			"/target":     {Change: "added", After: "ARGS:q"},
 			"/repository": {Change: "added", After: "crs"},
@@ -285,17 +285,17 @@ func TestAuditMatrixAgent(t *testing.T) {
 	})
 
 	t.Run("removeAgentException", func(t *testing.T) {
-		if exception.ID == 0 {
+		if exception.Key == "" {
 			t.Skip("no exception")
 		}
-		path := fmt.Sprintf("/agent/v0/exceptions/%d/remove", exception.ID)
+		path := fmt.Sprintf("/agent/v0/exceptions/%s/remove", exception.Key)
 		reason := m.marks.Listed("exception.remove.reason")
 		m.call(t, "POST", path, coderTok, jsonOf(map[string]any{"reason": reason, "rules": []string{"941100"}}), 200)
-		m.entries(t, "removeAgentException", coderTok, coder, want{Action: "rule_exception.remove", Subject: fmt.Sprint(exception.ID), Website: auditSite, Reason: reason, Fields: map[string]field{
+		m.entries(t, "removeAgentException", coderTok, coder, want{Action: "rule_exception.remove", Subject: exception.Key, Website: auditSite, Reason: reason, Fields: map[string]field{
 			"/rules": {Change: "changed", Removed: []string{"941100"}},
 		}, Absent: []string{"/path", "/target", "/repository"}})
 		m.call(t, "POST", path, coderTok, `{"reason":"done"}`, 200)
-		m.entries(t, "removeAgentException", coderTok, coder, want{Action: "rule_exception.remove", Subject: fmt.Sprint(exception.ID), Website: auditSite, Reason: "done", Fields: map[string]field{
+		m.entries(t, "removeAgentException", coderTok, coder, want{Action: "rule_exception.remove", Subject: exception.Key, Website: auditSite, Reason: "done", Fields: map[string]field{
 			"/path":       {Change: "removed", Before: "/search"},
 			"/target":     {Change: "removed", Before: "ARGS:q"},
 			"/repository": {Change: "removed", Before: "crs"},
