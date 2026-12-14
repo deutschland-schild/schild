@@ -247,12 +247,15 @@ func TestRemovedMemberIsCutOff(t *testing.T) {
 	for i, r := range recs {
 		if r.ID == "203.0.113.9" {
 			// Counted now, or refused and counted when web-1 asked web-3
-			// the last time before it stopped asking.
+			// the last time before it stopped asking. Or web-2 asked web-3
+			// that last time: then web-2 refused and counted it, web-1
+			// heard from web-2 that the record is covered, and web-1 does
+			// not look at it again. One member counted it in every case.
 			if n, _ := a.node.take([]json.RawMessage{raws[i]}, map[string]uint64{r.Origin: r.Seq}); n != 0 || a.holds("203.0.113.9") != "" {
 				t.Errorf("a record of a removed member was applied (%d)", n)
 			}
-			if a.node.Rejected.Load() == 0 {
-				t.Error("the refused record was not counted")
+			if a.node.Rejected.Load()+b.node.Rejected.Load() == 0 {
+				t.Error("the refused record was not counted by any member")
 			}
 		}
 	}
