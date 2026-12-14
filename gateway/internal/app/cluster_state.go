@@ -634,6 +634,43 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 		}
 	}
 	if len(pending) > 0 {
+		// The removal of the last entry of an object leaves the object
+		// empty, and the node that removed it may hold the empty object as
+		// an entry of its own (the map of the website policies: `["entries"]`
+		// with the value {}). That entry said nothing while this node held
+		// entries in the object, so it was not put in when it came. Now it
+		// says what the object is: the record that is its state is put in
+		// with the removal. Without it this node held no object where the
+		// group holds an empty one, the two named a difference of their
+		// states, and only the repair ended it.
+		if pc, ok := t.codec.(interface{ parents(key string) []string }); ok {
+			for k, p := range pending {
+				if p.v != nil {
+					continue
+				}
+				for _, pk := range pc.parents(k) {
+					if _, queued := pending[pk]; queued {
+						continue
+					}
+					if _, here := local[pk]; here {
+						continue
+					}
+					rec, err := node.Get(t.class, contract.EntryID(t.id, pk))
+					if err != nil || rec == nil || rec.Deleted {
+						continue
+					}
+					v, err := contract.DecodeValue(rec)
+					if err != nil {
+						continue
+					}
+					val, _ := v.Bytes()
+					if val == nil {
+						val = []byte{}
+					}
+					pending[pk] = pendingEntry{v: val, node: v.Node}
+				}
+			}
+		}
 		set, del := map[string][]byte{}, []string{}
 		from := ""
 		for k, p := range pending {

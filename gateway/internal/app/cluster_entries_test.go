@@ -190,3 +190,56 @@ func emptyOf(c entryCodec, blob string) []byte {
 	}
 	return nil
 }
+
+// The last entry of an object leaves a node as two records: the removal of
+// the entry and, where the node that removed it keeps the object empty, the
+// entry of the empty object. Put in with one call, in two calls and in
+// either order, the node that takes them ends with the empty object.
+func TestRemovalOfTheLastEntryLeavesTheEmptyObject(t *testing.T) {
+	Parallel(t)
+	sc := objectCodec{depth: 2}
+	held := []byte(`{"entries":{"shop":{"policy":{"x":1}}},"prefix":"abc"}`)
+	empty := map[string][]byte{`["entries"]`: []byte(`{}`)}
+	gone := []string{`["entries","shop"]`}
+	want := `{"entries":{},"prefix":"abc"}`
+
+	// One call (a map is walked in no order: many times).
+	for i := 0; i < 50; i++ {
+		out, err := sc.join(held, empty, gone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sameJSON(t, out, want)
+	}
+	// The removal first, the empty object after it.
+	out, _ := sc.join(held, nil, gone)
+	sameJSON(t, out, `{"prefix":"abc"}`)
+	out, _ = sc.join(out, empty, nil)
+	sameJSON(t, out, want)
+	// The empty object first: it says nothing while the object holds an
+	// entry. The sync puts it in again with the removal (parents).
+	out, _ = sc.join(held, empty, nil)
+	sameJSON(t, out, string(held))
+	out, _ = sc.join(out, empty, gone)
+	sameJSON(t, out, want)
+
+	// One of two entries removed: the object is not empty, its entry of the
+	// empty object still says nothing.
+	two := []byte(`{"entries":{"shop":{"policy":{"x":1}},"blog":{"policy":{"x":2}}},"prefix":"abc"}`)
+	out, _ = sc.join(two, empty, gone)
+	sameJSON(t, out, `{"entries":{"blog":{"policy":{"x":2}}},"prefix":"abc"}`)
+
+	// The objects an entry lies in, the outermost first.
+	if got := sc.parents(`["entries","shop"]`); !reflect.DeepEqual(got, []string{`["entries"]`}) {
+		t.Errorf("parents of an entry of a map: %v", got)
+	}
+	if got := (objectCodec{depth: 8}).parents(`["rules","crs","state"]`); !reflect.DeepEqual(got, []string{`["rules"]`, `["rules","crs"]`}) {
+		t.Errorf("parents of a setting: %v", got)
+	}
+	if got := sc.parents(`["prefix"]`); len(got) != 0 {
+		t.Errorf("a field of the value itself lies in no object: %v", got)
+	}
+	if got := sc.parents(`not a key`); len(got) != 0 {
+		t.Errorf("parents of what is no key: %v", got)
+	}
+}

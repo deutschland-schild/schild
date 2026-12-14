@@ -184,6 +184,25 @@ func (c objectCodec) filled(path []string, cur any) bool {
 	return ok && len(obj) > 0 && len(path) < c.depth
 }
 
+// parents returns the keys of the objects an entry lies in, the outermost
+// first: `["entries"]` for `["entries","shop"]`. Each may be an entry of its
+// own, while it is empty.
+func (c objectCodec) parents(key string) []string {
+	path, ok := pathOf(key)
+	if !ok {
+		return nil
+	}
+	var out []string
+	for n := 1; n < len(path); n++ {
+		parts := make([]any, n)
+		for i, p := range path[:n] {
+			parts[i] = p
+		}
+		out = append(out, keyOf(parts...))
+	}
+	return out
+}
+
 func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte, error) {
 	root := map[string]any{}
 	if len(bytes.TrimSpace(blob)) > 0 {
@@ -193,35 +212,13 @@ func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]b
 			return nil, err
 		}
 	}
-	for k, v := range set {
-		path, ok := pathOf(k)
-		if !ok || len(path) > c.depth {
-			continue
-		}
-		var val any
-		d := json.NewDecoder(bytes.NewReader(v))
-		d.UseNumber()
-		if d.Decode(&val) != nil {
-			continue
-		}
-		m := root
-		for _, p := range path[:len(path)-1] {
-			next, ok := m[p].(map[string]any)
-			if !ok {
-				next = map[string]any{}
-				m[p] = next
-			}
-			m = next
-		}
-		// An empty object above the depth of the cut says only that the
-		// object is there and holds nothing on the node that wrote it. What
-		// this node holds inside are entries of their own, each with its
-		// own record: they stay.
-		if c.marker(path, val) && c.filled(path, m[path[len(path)-1]]) {
-			continue
-		}
-		m[path[len(path)-1]] = val
-	}
+	// Removals first. The last policy of a map leaves as two records, the
+	// removal of the policy and the entry of the empty map, and both may be
+	// put in with one call: the removal empties the map and takes it away
+	// with its last field, and the entry of the empty map puts it back. The
+	// other way round the entry met a map with a policy in it and said
+	// nothing, the removal took the map away, and this node held no map
+	// where the node that removed the policy holds an empty one.
 	for _, k := range del {
 		path, ok := pathOf(k)
 		if !ok {
@@ -253,6 +250,35 @@ func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]b
 				delete(chain[i-1], path[i-1])
 			}
 		}
+	}
+	for k, v := range set {
+		path, ok := pathOf(k)
+		if !ok || len(path) > c.depth {
+			continue
+		}
+		var val any
+		d := json.NewDecoder(bytes.NewReader(v))
+		d.UseNumber()
+		if d.Decode(&val) != nil {
+			continue
+		}
+		m := root
+		for _, p := range path[:len(path)-1] {
+			next, ok := m[p].(map[string]any)
+			if !ok {
+				next = map[string]any{}
+				m[p] = next
+			}
+			m = next
+		}
+		// An empty object above the depth of the cut says only that the
+		// object is there and holds nothing on the node that wrote it. What
+		// this node holds inside are entries of their own, each with its
+		// own record: they stay.
+		if c.marker(path, val) && c.filled(path, m[path[len(path)-1]]) {
+			continue
+		}
+		m[path[len(path)-1]] = val
 	}
 	return json.Marshal(root)
 }
