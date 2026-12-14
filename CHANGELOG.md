@@ -19,6 +19,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 - Cluster: a removal that names a place inside a value the group shares as one piece changes nothing. Before, it could remove a part of that value.
 - Cluster: a gateway that cannot read the record of an object while it takes the removal of the last entry applies the removal in the next round. Before, it stored no object where the group holds an empty one, until the repair ran.
 - Tests: group tests set, change and remove every shared setting on two gateways, down to the last entry.
+- Tests: `scripts/mixed-version-test.sh` runs a gateway of 0.1.0-alpha.15 and a gateway of the checkout in one group, as two processes. It checks that an upgrade keeps a change the upgraded gateway had not sent. `go test` skips this test when no binary of the earlier release is given.
 
 ## 0.1.0-alpha.15
 
