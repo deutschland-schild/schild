@@ -403,6 +403,39 @@ func TestRouteRecords(t *testing.T) {
 	}
 	other := rt
 	other.ID = "blog"
+	// The two bounds of the API schema, in bytes: an upstream of at most
+	// routes.MaxUpstreamLen, and data of at most routes.MaxEncodedLen as it
+	// is in the record, spaces included.
+	upstream := func(n int) routes.Route {
+		r := rt
+		r.Upstreams = []string{"http://" + strings.Repeat("u", n-len("http://"))}
+		return r
+	}
+	padded := func(n int) *Record {
+		r := &Record{V: Version, Group: ro.Group, Class: ClassRoutes, ID: "shop", Origin: origin, Seq: 9, HLC: HLCOf(wall)}
+		p := `{"id":"shop","hosts":["shop.example"],"upstreams":["http://10.0.0.5:8080"]`
+		if err := r.SignRaw(ka, []byte(p+strings.Repeat(" ", n-len(p)-1)+"}")); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	for name, r := range map[string]*Record{
+		"route with an upstream of 256 bytes": rec("shop", HLCOf(wall), false, "", upstream(routes.MaxUpstreamLen)),
+		"route with data of 32 KiB":           padded(routes.MaxEncodedLen),
+	} {
+		if err := ro.Check(r, now); err != nil {
+			t.Errorf("%s: refused: %v", name, err)
+		}
+	}
+	for name, r := range map[string]*Record{
+		"route with an upstream of 257 bytes":  rec("shop", HLCOf(wall), false, "", upstream(routes.MaxUpstreamLen+1)),
+		"route with data of 32 KiB and a byte": padded(routes.MaxEncodedLen + 1),
+		"route with data of 256 KiB":           padded(MaxData),
+	} {
+		if err := ro.Check(r, now); !errors.Is(err, ErrSchema) {
+			t.Errorf("%s: %v, want ErrSchema", name, err)
+		}
+	}
 	for name, r := range map[string]*Record{
 		"removal of the id !":           rec("!", HLCOf(wall), true, written, nil),
 		"removal without expires":       rec("shop", HLCOf(wall), true, "", nil),

@@ -1,6 +1,6 @@
 {
   "contract": "cluster-record",
-  "description": "A removal as a gateway writes it: a tombstone without data, with expires 30 days after the removal.",
+  "description": "A removal as a gateway writes it: a tombstone without data, with expires 30 days after the wall part of its own clock.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

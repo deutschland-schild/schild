@@ -4410,13 +4410,15 @@ def cl_thing_of(cls, rid):
     return None
 
 
-# Class routes (cluster.md section 5): one declarative route per record.
+# Class routes (cluster.md sections 4a and 5): one declarative route per record.
 CL_ROUTE = {"id": "str", "hosts": "list", "upstreams": "list", "schild": "optbool", "tls": "str", "upstream_tls_insecure": "bool",
             "preserve_host": "optbool", "forward_real_ip": "optbool", "health_uri": "str"}
 CL_ROUTE_ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
 CL_ROUTE_HOST = re.compile(r"(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?\Z")
 CL_ROUTE_UPSTREAM = re.compile(r"[Hh][Tt][Tt][Pp][Ss]?://([A-Za-z0-9._-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(:[0-9]{1,5})?\Z")
 CL_ROUTE_EXPIRES = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z", re.ASCII)
+CL_ROUTE_MAX_UPSTREAM = 256   # bytes of one upstream, scheme and port included
+CL_ROUTE_MAX_DATA = 32 << 10  # bytes of the decoded data of a route, as they are
 CL_ROUTE_KEEP_MS = 30 * 86400 * 1000
 CL_ROUTE_SLACK_MS = 86400 * 1000
 
@@ -4427,7 +4429,10 @@ def cl_route_token(s):
 
 
 def cl_route_upstream(u):
-    """A scheme in any case, a name or an IPv6 address in brackets, an optional port."""
+    """At most 256 bytes; a scheme in any case, a name or an IPv6 address in
+    brackets, an optional port."""
+    if cl_blen(u) > CL_ROUTE_MAX_UPSTREAM:
+        return False
     m = CL_ROUTE_UPSTREAM.match(u)
     if not m:
         return False
@@ -4457,6 +4462,10 @@ def cl_route(rec):
             raise ClRefuse("schema")
         return
     if expires != "":
+        raise ClRefuse("schema")
+    # The bound of a route is measured on the decoded data as it is, before
+    # any JSON is read (Go: cluster.DecodeRoute, routes.MaxEncodedLen).
+    if len(cl_payload(rec)) > CL_ROUTE_MAX_DATA:
         raise ClRefuse("schema")
     r = cl_decode(rec, CL_ROUTE)
     hosts, ups = r["hosts"], r["upstreams"]

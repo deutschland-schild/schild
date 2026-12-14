@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
-// Class routes (cluster.md section 5, routes; review of 2026-12-14): what a
+// Class routes (cluster.md sections 4a and 5, routes; review of 2026-12-14): what a
 // record of a declarative route is, what its removal is, and which of two
 // records of one route is the state. Appended to the cluster-record
 // vectors; the expected results are written out, not computed.
@@ -100,9 +100,9 @@ func genClusterRoutes(g *gen) {
 	taken("route-every-field", "Every field of a route. An upstream is a scheme in any case, a name or an IPv6 address in brackets, and an optional port.", set(b, 2, h(50*time.Minute), full), nil, nil)
 	taken("route-fields-null", "A field that is null reads as absent.",
 		raw(b, id, 2, h(50*time.Minute), false, "", `{"id":"shop","hosts":["shop.example"],"upstreams":["http://10.0.0.5:8080"],"schild":null,"tls":null,"health_uri":null}`), nil, nil)
-	taken("route-removed", "A removal as a gateway writes it: a tombstone without data, with expires 30 days after the removal.", gone(b, 3, 51*time.Minute, keep), nil, nil)
+	taken("route-removed", "A removal as a gateway writes it: a tombstone without data, with expires 30 days after the wall part of its own clock.", gone(b, 3, 51*time.Minute, keep), nil, nil)
 	ahead := rec(b, cluster.ClassRoutes, id, 3, h(51*time.Minute+60*time.Second), true, cluster.TimeText(at(51*time.Minute).Add(keep)), nil)
-	taken("route-removed-clock-ahead-of-wall", "The hybrid clock of the writer was 60 s ahead of its wall clock, so expires lies 60 s less than 30 days after the clock of the record.", ahead, nil, nil)
+	taken("route-removed-clock-ahead-of-wall", "A removal as a gateway of 0.1.0-alpha.9 to 0.1.0-alpha.15 writes it, with expires 30 days after its wall clock. Its hybrid clock was 60 s ahead of that, so expires lies 60 s less than 30 days after the clock of the record.", ahead, nil, nil)
 	taken("route-removed-expires-29-days", "The earliest expires: 29 days after the wall part of the record's clock.", gone(b, 3, 51*time.Minute, keep-24*time.Hour), nil, nil)
 	taken("route-removed-expires-31-days", "The latest expires: 31 days after the wall part of the record's clock.", gone(b, 3, 51*time.Minute, keep+24*time.Hour), nil, nil)
 
@@ -197,26 +197,40 @@ func genClusterRoutes(g *gen) {
 	up("route-upstream-name-with-other-characters", "A name has letters, digits, the dot, the hyphen and the underscore.", "http://shop~1.internal")
 	up("route-upstream-empty-port", "A colon is followed by a port.", "http://10.0.0.5:")
 	up("route-upstream-block", "An upstream holds no space and no brace: it is written into a Caddyfile.", "http://10.0.0.5:8080 {\n}")
+	// An upstream has at most 256 bytes as a whole (routes.MaxUpstreamLen,
+	// the bound of the API schema). Both addresses fit the form: only the
+	// length tells them apart.
+	longest := "http://" + strings.Repeat("u", routes.MaxUpstreamLen-len("http://"))
+	taken("route-upstream-256-bytes", "An upstream of 256 bytes, scheme and port included: the longest one.", with(func(r *routes.Route) { r.Upstreams = []string{longest} }), nil, nil)
+	up("route-upstream-257-bytes", "An upstream has at most 256 bytes. This one keeps the form and is one byte longer.", longest+"u")
 	no8("route-tls-unknown", "tls is auto, on_demand or off.", with(func(r *routes.Route) { r.TLS = "internal" }))
 	no8("route-health-uri-relative", "health_uri starts with a slash.", with(func(r *routes.Route) { r.HealthURI = "healthz" }))
 	no8("route-health-uri-257-bytes", "health_uri has at most 256 bytes.", with(func(r *routes.Route) { r.HealthURI = "/" + strings.Repeat("a", 256) }))
 	no8("route-health-uri-with-space", "health_uri holds no space.", with(func(r *routes.Route) { r.HealthURI = "/health check" }))
 
-	// ---- the size of the data (check 6a). The class has no bound of its own.
+	// ---- the size of the data. A route has at most 32 KiB of data, measured
+	// on the decoded data of the record as it is (check 8). The bound of
+	// every record, 256 KiB, comes before the signature (check 6a).
 	compact := mustJSON(shop())
 	pad := func(n int) string {
 		return string(compact[:len(compact)-1]) + strings.Repeat(" ", n-len(compact)) + "}"
 	}
 	big := func(r *cluster.Record) m { return in(r, nil) }
+	g.addResult(c, "route-data-32-kib", true, "", "A route whose data is 32 KiB (32768 bytes) of JSON, filled up with spaces: the bound of the class, measured on the decoded data as it is. (input_decoded is left out for its size.)",
+		ctx, mustJSON(big(raw(b, id, 2, h(50*time.Minute), false, "", pad(routes.MaxEncodedLen)))), nil, cluster.VectorResult{Taken: true})
+	g.addResult(c, "route-data-over-32-kib", true, "", "One byte more, signed by a member: refused by the class (check 8). (input_decoded is left out for its size.)",
+		ctx, mustJSON(big(raw(b, id, 2, h(50*time.Minute), false, "", pad(routes.MaxEncodedLen+1)))), nil, cluster.VectorResult{Reason: "schema"})
 	atLimit := raw(b, id, 2, h(50*time.Minute), false, "", pad(cluster.MaxData))
-	g.addResult(c, "route-data-256-kib", true, "", "A route whose data is 256 KiB of JSON, filled up with spaces: the limit of every record, and the class has no smaller one. (input_decoded is left out for its size.)",
-		ctx, mustJSON(big(atLimit)), nil, cluster.VectorResult{Taken: true})
-	over := blank(b, cluster.ClassRoutes, id, 2, h(50*time.Minute), false, "")
+	sig := atLimit.Sig
+	atLimit.Seq = 3
+	g.addResult(c, "route-data-256-kib-bad-signature", true, "", "Data of 256 KiB, the bound of every record, with a signature that does not verify: the size passes check 6a, so the record is refused for its signature (check 7). With a signature that verifies the class would refuse it (check 8). (input_decoded is left out for its size.)",
+		ctx, mustJSON(big(atLimit)), nil, cluster.VectorResult{Reason: "signature"})
+	over := blank(b, cluster.ClassRoutes, id, 3, h(50*time.Minute), false, "")
 	over.Data = base64.StdEncoding.EncodeToString([]byte(pad(cluster.MaxData + 1)))
-	over.Sig = atLimit.Sig
+	over.Sig = sig
 	if bytes.Equal([]byte(over.Data), []byte(atLimit.Data)) {
 		panic("oversized vector is not oversized")
 	}
-	g.addResult(c, "route-data-over-256-kib", true, "", "One byte more: refused for its size (check 6a) before the signature is looked at, so the signature of this vector is not one of its data. (input_decoded is left out for its size.)",
+	g.addResult(c, "route-data-over-256-kib", true, "", "One byte more, with the same signature: refused for its size (check 6a) before the signature is looked at. (input_decoded is left out for its size.)",
 		ctx, mustJSON(big(over)), nil, cluster.VectorResult{Reason: "schema"})
 }

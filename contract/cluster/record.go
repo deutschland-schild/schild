@@ -321,12 +321,13 @@ func (r *Record) ExpiresAt() (time.Time, bool) {
 // TimeText formats t as records carry times.
 func TimeText(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
-// The removal of a route (contracts/cluster.md, section 5, routes). Its
-// record names when it is dropped: RouteTombstoneKeep after the wall part
-// of its own clock, RouteTombstoneSlack more or less. A gateway writes the
-// keep after its wall clock; its hybrid clock may be ahead of that, which
-// is what the slack is for. The bounds read the record alone, so every
-// node decides the same at any time.
+// The removal of a route (contracts/cluster.md, section 4a). Its record
+// names when it is dropped: RouteTombstoneKeep after the wall part of its
+// own clock, RouteTombstoneSlack more or less. A gateway of this version
+// writes the keep after the clock of the record. A gateway of
+// 0.1.0-alpha.9 to alpha.15 writes it after its wall clock; its hybrid
+// clock may be ahead of that, which is what the slack is for. The bounds
+// read the record alone, so every node decides the same at any time.
 const (
 	RouteTombstoneKeep  = 30 * 24 * time.Hour
 	RouteTombstoneSlack = 24 * time.Hour
@@ -337,7 +338,10 @@ const (
 //
 // The id is a route id, for a write and for a removal. A removal has no
 // data and an expires in whole seconds within the bounds above. A write
-// has no expires, and its data is a valid route with the id of the record.
+// has no expires, and its data is a valid route with the id of the record,
+// of at most routes.MaxEncodedLen bytes. That bound is measured on the
+// decoded data of the record as it is, before any JSON is read, so that a
+// reader in another language measures the same bytes.
 func DecodeRoute(r *Record) (*routes.Route, error) {
 	if !routes.ValidID(r.ID) {
 		return nil, ErrSchema
@@ -357,6 +361,9 @@ func DecodeRoute(r *Record) (*routes.Route, error) {
 		return nil, nil
 	}
 	if r.Expires != "" {
+		return nil, ErrSchema
+	}
+	if p, err := r.Payload(); err != nil || len(p) > routes.MaxEncodedLen {
 		return nil, ErrSchema
 	}
 	var rt routes.Route

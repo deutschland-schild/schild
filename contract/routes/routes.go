@@ -29,10 +29,14 @@ const (
 	MaxUpstreams    = 16
 	MaxUpstreamLen  = 256
 	MaxHealthURILen = 256
-	// MaxEncodedLen bounds the JSON of one route. The bounds of the fields
-	// keep a route below it; it is checked on its own so that a route that
-	// passes always fits a record of the group (contract/cluster MaxData),
-	// whatever field is added later.
+	// MaxEncodedLen bounds the JSON of one route, in bytes. The bounds of
+	// the fields keep a route as Go writes it below it; it is checked on its
+	// own so that a route that passes always fits a record of the group
+	// (contract/cluster MaxData), whatever field is added later. A reader
+	// of a record measures the decoded data of the record as it is
+	// (cluster.DecodeRoute), which a second reader can do exactly; Validate
+	// measures the JSON this package writes, which is that data for every
+	// record a gateway writes.
 	MaxEncodedLen = 32 << 10
 )
 
@@ -40,9 +44,11 @@ var (
 	idRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 	hostRE = regexp.MustCompile(`^(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?$`)
 	// upstreamRE is the form of an upstream (contracts/cluster.md, section
-	// 5, routes): the scheme in any case, a name or an IPv6 address in
-	// brackets, an optional port. The rule is written out so that every
-	// reader of a record decides the same, whatever its URL library does.
+	// 4a): the scheme in any case, a name or an IPv6 address in brackets,
+	// an optional port. An upstream has at most MaxUpstreamLen bytes as a
+	// whole, which validateUpstream checks first. The rule is written out
+	// so that every reader of a record decides the same, whatever its URL
+	// library does.
 	// It does not say that the address can be dialled: Caddy decides that.
 	upstreamRE = regexp.MustCompile(`^[Hh][Tt][Tt][Pp][Ss]?://([A-Za-z0-9._-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(:[0-9]{1,5})?$`)
 )

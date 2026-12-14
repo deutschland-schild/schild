@@ -1,6 +1,6 @@
 {
   "contract": "cluster-record",
-  "description": "The hybrid clock of the writer was 60 s ahead of its wall clock, so expires lies 60 s less than 30 days after the clock of the record.",
+  "description": "A removal as a gateway of 0.1.0-alpha.9 to 0.1.0-alpha.15 writes it, with expires 30 days after its wall clock. Its hybrid clock was 60 s ahead of that, so expires lies 60 s less than 30 days after the clock of the record.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
