@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/routes"
@@ -50,7 +51,7 @@ func TestRouteLoadThatIsNotStoredIsALoad(t *testing.T) {
 	if _, err := b.App.PutRoute(ctx, benchRoute(b, "extra")); err != nil {
 		t.Fatalf("a route whose Caddyfile is not stored: %v", err)
 	}
-	if _, held := b.App.GetRoute("extra"); !held || !b.served("extra.example") {
+	if _, held, _ := b.App.GetRoute("extra"); !held || !b.served("extra.example") {
 		t.Fatalf("the route is held: %v, served: %v; want both", held, b.served("extra.example"))
 	}
 	if b.sent() != "" {
@@ -59,7 +60,7 @@ func TestRouteLoadThatIsNotStoredIsALoad(t *testing.T) {
 	if _, err := b.App.DeleteRoute(ctx, "extra"); err != nil {
 		t.Fatalf("the removal of a route whose Caddyfile is not stored: %v", err)
 	}
-	if _, held := b.App.GetRoute("extra"); held || b.served("extra.example") {
+	if _, held, _ := b.App.GetRoute("extra"); held || b.served("extra.example") {
 		t.Fatalf("the removed route is held: %v, served: %v; want neither", held, b.served("extra.example"))
 	}
 	if !b.served("shop.example") {
@@ -80,13 +81,13 @@ func TestRouteCallThatIsNotStoredRunsNothing(t *testing.T) {
 	if _, err := b.App.PutRoute(ctx, benchRoute(b, "extra")); app.RouteCode(err) != app.RouteNotStored {
 		t.Fatalf("a route whose file is not written: %v, want a refusal with the code %s", err, app.RouteNotStored)
 	}
-	if _, held := b.App.GetRoute("extra"); held || b.served("extra.example") {
+	if _, held, _ := b.App.GetRoute("extra"); held || b.served("extra.example") {
 		t.Fatalf("the refused route is held: %v, served: %v; want neither", held, b.served("extra.example"))
 	}
 	if _, err := b.App.DeleteRoute(ctx, "first"); app.RouteCode(err) != app.RouteNotStored {
 		t.Fatalf("a removal whose file is not written: %v, want a refusal with the code %s", err, app.RouteNotStored)
 	}
-	if _, held := b.App.GetRoute("first"); !held || !b.served("first.example") {
+	if _, held, _ := b.App.GetRoute("first"); !held || !b.served("first.example") {
 		t.Fatalf("the route whose removal was refused is held: %v, served: %v; want both", held, b.served("first.example"))
 	}
 	unblock()
@@ -121,22 +122,23 @@ func TestRouteCallWithoutARecordRunsNothing(t *testing.T) {
 	if _, err := a.h.App.PutRoute(ctx, testRoute("first", a.h.Backend.URL)); err != nil || !served("first.example") {
 		t.Fatalf("a route: %v, served: %v", err, served("first.example"))
 	}
-	b.h.WaitFor("web-2 holds the route", func() bool { _, ok := b.h.App.GetRoute("first"); return ok })
+	b.h.WaitFor("web-2 holds the route", func() bool { _, ok, _ := b.h.App.GetRoute("first"); return ok })
 
 	loads.FailPublish(2)
 	if _, err := a.h.App.PutRoute(ctx, testRoute("extra", a.h.Backend.URL)); app.RouteCode(err) != app.RouteNotStored {
 		t.Fatalf("a route whose record is not written: %v, want a refusal with the code %s", err, app.RouteNotStored)
 	}
-	if _, held := a.h.App.GetRoute("extra"); held || served("extra.example") {
+	if _, held, _ := a.h.App.GetRoute("extra"); held || served("extra.example") {
 		t.Fatalf("the refused route is held: %v, served: %v; want neither", held, served("extra.example"))
 	}
 	if _, err := a.h.App.DeleteRoute(ctx, "first"); app.RouteCode(err) != app.RouteNotStored {
 		t.Fatalf("a removal whose record is not written: %v, want a refusal with the code %s", err, app.RouteNotStored)
 	}
-	if _, held := a.h.App.GetRoute("first"); !held || !served("first.example") {
+	if _, held, _ := a.h.App.GetRoute("first"); !held || !served("first.example") {
 		t.Fatalf("the route whose removal was refused is held: %v, served: %v; want both", held, served("first.example"))
 	}
-	if got := len(b.h.App.ListRoutes()); got != 1 {
+	if list, err := b.h.App.ListRoutes(); err != nil || len(list) != 1 {
+		got := len(list)
 		t.Fatalf("web-2 holds %d routes after two refused calls on web-1, want 1", got)
 	}
 }
@@ -162,8 +164,8 @@ func TestRoutesAreSetBehindTheCaddyfileInForce(t *testing.T) {
 	if _, err := b.App.PutRoute(ctx, benchRoute(b, "more")); err != nil {
 		t.Fatal(err)
 	}
-	base, generated := app.SplitRoutes([]byte(b.sent()))
-	if string(base) != string(sent) || strings.Count(string(generated), "# schild-route: ") != 2 || strings.Count(b.sent(), app.RoutesHeader) != 1 {
+	base, generated := app.SplitRoutes([]byte(b.sent()), "")
+	if string(base) != string(sent) || strings.Count(string(generated), "# schild-route: ") != 2 || strings.Count(b.sent(), "# schild-routes: ") != 1 {
 		t.Fatalf("the Caddyfile the gateway keeps is not the sent one and two routes behind it:\n%s", b.sent())
 	}
 	for _, id := range []string{"extra", "more"} {
@@ -221,7 +223,7 @@ func TestStartLoadsTheRoutesWhenTheCaddyfileHoldsOthers(t *testing.T) {
 	}
 	// The Caddyfile of the last load that was stored: with kept and gone,
 	// without extra.
-	sent := groupCaddyfile + "\n" + app.RoutesHeader + routes.RenderCaddyfile([]routes.Route{kept, gone})
+	sent := string(app.ComposeRoutes([]byte(groupCaddyfile), routes.RenderCaddyfile([]routes.Route{kept, gone})))
 	b := &reloadBench{Harness: apptest.New(t, apptest.Options{Dir: dir, Listeners: true, Caddyfile: groupCaddyfile, SentCaddyfile: sent}), t: t}
 	b.WaitFor("the ingress of the start runs", func() bool {
 		_, err := b.App.ReloadIngress(false)
@@ -240,19 +242,176 @@ func TestStartLoadsTheRoutesWhenTheCaddyfileHoldsOthers(t *testing.T) {
 	}
 }
 
-// splitRoutes finds what schild wrote behind a Caddyfile, also in a text of
-// the build before the header line, and gives the text before it back as
-// it was.
+// A Caddyfile is sent, Caddy takes it, and the data directory cannot hold
+// it: the gateway runs a Caddyfile that a start would not read. A route set
+// after that goes behind the Caddyfile that runs. (Before, the routes were
+// put behind the Caddyfile of the data directory, the one before: the
+// website of the sent Caddyfile stopped answering with the next route.
+// Review round 2, finding G, first case.)
+func TestRoutesAreSetBehindACaddyfileThatRunsAndIsNotStored(t *testing.T) {
+	b := startReloadBench(t, groupCaddyfile)
+	ctx := context.Background()
+	restore := app.FailSentStore(b.data())
+	_, err := b.App.LoadIngress(b.fill(groupCaddyfile+sentSite), false)
+	restore()
+	if app.IngressCode(err) != app.IngressNotStored {
+		t.Fatalf("a sent Caddyfile the data directory cannot hold: %v, want the code %s", err, app.IngressNotStored)
+	}
+	if b.sent() != "" || !b.served("sent.example") {
+		t.Fatalf("the sent Caddyfile is stored: %v, its website served: %v; want not stored and served", b.sent() != "", b.served("sent.example"))
+	}
+	if _, err := b.App.PutRoute(ctx, benchRoute(b, "extra")); err != nil {
+		t.Fatal(err)
+	}
+	if !b.served("sent.example") || !b.served("extra.example") || !b.served("shop.example") {
+		t.Fatalf("after a route was set: the website of the sent Caddyfile served: %v, the route: %v, the website of the file: %v; want all three",
+			b.served("sent.example"), b.served("extra.example"), b.served("shop.example"))
+	}
+	if _, err := b.App.DeleteRoute(ctx, "extra"); err != nil {
+		t.Fatal(err)
+	}
+	if !b.served("sent.example") || b.served("extra.example") {
+		t.Fatalf("after the route was removed: the website of the sent Caddyfile served: %v, the route: %v", b.served("sent.example"), b.served("extra.example"))
+	}
+}
+
+// A sent Caddyfile holds a comment that starts like the block of a route,
+// and a website behind it. They are the operator's: a route set after that
+// goes behind them. (Before, everything from that comment on was taken for
+// routes schild wrote and replaced by the routes of the gateway: the
+// website stopped answering. Review round 2, finding G, second case.)
+func TestTextThatLooksLikeARouteStaysInTheCaddyfile(t *testing.T) {
+	b := startReloadBench(t, groupCaddyfile)
+	ctx := context.Background()
+	sent := b.fill(groupCaddyfile + "\n# schild-route: mine\n" + strings.TrimPrefix(sentSite, "\n"))
+	if _, err := b.App.LoadIngress(sent, false); err != nil || !b.served("sent.example") {
+		t.Fatalf("the sent Caddyfile: %v, its website served: %v", err, b.served("sent.example"))
+	}
+	for _, id := range []string{"extra", "more"} {
+		if _, err := b.App.PutRoute(ctx, benchRoute(b, id)); err != nil {
+			t.Fatal(err)
+		}
+		if !b.served("sent.example") || !b.served(id+".example") {
+			t.Fatalf("after route %s was set: the website of the sent Caddyfile served: %v, the route: %v; want both", id, b.served("sent.example"), b.served(id+".example"))
+		}
+	}
+	if base, _ := app.SplitRoutes([]byte(b.sent()), ""); string(base) != string(sent) {
+		t.Fatalf("the Caddyfile the gateway keeps is not the sent one before its routes:\n%s", b.sent())
+	}
+	for _, id := range []string{"extra", "more"} {
+		if _, err := b.App.DeleteRoute(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !b.served("sent.example") || b.sent() != string(sent) {
+		t.Fatalf("after the routes were removed: the website of the sent Caddyfile served: %v, the gateway keeps:\n%s", b.served("sent.example"), b.sent())
+	}
+}
+
+// While a call sets a route, another Caddyfile is sent: after the call
+// decided which routes to load and before it loads them. The call reads the
+// Caddyfile that runs and puts the new one in force in one step, so it puts
+// its routes behind the Caddyfile that was just sent. (Before, the call had
+// read the Caddyfile earlier and put that one back in force. The website of
+// the sent Caddyfile was gone, and nothing loaded it again: the note of the
+// other load was dropped because a load of the routes ran. Review round 2,
+// finding G, read part.)
+func TestRouteLoadKeepsACaddyfileSentMeanwhile(t *testing.T) {
+	b := startReloadBench(t, groupCaddyfile)
+	ctx := context.Background()
+	if _, err := b.App.PutRoute(ctx, benchRoute(b, "first")); err != nil {
+		t.Fatal(err)
+	}
+	var once sync.Once
+	var sendErr error
+	restore := app.BeforeRouteSwap(b.data(), func() {
+		once.Do(func() { _, sendErr = b.App.LoadIngress(b.fill(groupCaddyfile+sentSite), false) })
+	})
+	defer restore()
+	_, err := b.App.PutRoute(ctx, benchRoute(b, "extra"))
+	restore()
+	if err != nil || sendErr != nil {
+		t.Fatalf("the route: %v, the Caddyfile sent meanwhile: %v", err, sendErr)
+	}
+	all := func(what string) {
+		t.Helper()
+		for _, host := range []string{"sent.example", "first.example", "extra.example", "shop.example"} {
+			if !b.served(host) {
+				t.Fatalf("%s: %s is not served", what, host)
+			}
+		}
+	}
+	all("after the call")
+	b.App.SyncRoutes()
+	all("after the next look")
+}
+
+// A build before the header line put the blocks of its routes behind the
+// Caddyfile as they are. A start takes them for schild's when they are the
+// routes the gateway holds, and the next route replaces them: no route is
+// there twice.
+func TestRoutesOfABuildBeforeTheHeaderLineAreReplaced(t *testing.T) {
+	dir := t.TempDir()
+	kept := testRoute("kept", "http://127.0.0.1:1")
+	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal([]routes.Route{kept})
+	if err := os.WriteFile(filepath.Join(dir, "data", "routes.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sent := groupCaddyfile + "\n" + routes.RenderCaddyfile([]routes.Route{kept})
+	b := &reloadBench{Harness: apptest.New(t, apptest.Options{Dir: dir, Listeners: true, Caddyfile: groupCaddyfile, SentCaddyfile: sent}), t: t}
+	b.WaitFor("the ingress of the start runs", func() bool {
+		_, err := b.App.ReloadIngress(false)
+		return err == nil
+	})
+	runs := func(host string) bool {
+		code, _ := b.body(host)
+		return code == 502
+	}
+	if _, err := b.App.PutRoute(context.Background(), testRoute("extra", "http://127.0.0.1:1")); err != nil {
+		t.Fatalf("a route behind a Caddyfile with the routes of the build before: %v", err)
+	}
+	if !runs("kept.example") || !runs("extra.example") || !b.served("shop.example") {
+		t.Fatalf("the route of before runs: %v, the new one: %v, the website of the Caddyfile is served: %v", runs("kept.example"), runs("extra.example"), b.served("shop.example"))
+	}
+	if n := strings.Count(b.sent(), "# schild-route: kept\n"); n != 1 {
+		t.Fatalf("the Caddyfile the gateway keeps holds the route of before %d times:\n%s", n, b.sent())
+	}
+	if base, generated := app.SplitRoutes([]byte(b.sent()), ""); string(base) != string(b.fill(groupCaddyfile)) || generated == nil {
+		t.Fatalf("the Caddyfile before the routes is not the one of before:\n%s", base)
+	}
+}
+
+// splitRoutes finds what schild wrote behind a Caddyfile and gives the text
+// before it back as it was. What schild wrote is known by the digest of its
+// header line, and blocks of a build before that line only when they are
+// the routes the gateway holds. A text that only looks like schild's stays
+// part of the Caddyfile. (Before, everything behind the first line that
+// started like the block of a route was taken for schild's and replaced by
+// the next load: review round 2, finding G.)
 func TestSplitRoutes(t *testing.T) {
 	rendered := routes.RenderCaddyfile([]routes.Route{testRoute("shop", "http://127.0.0.1:9001")})
-	for _, tc := range []struct{ name, text, base, generated string }{
-		{"no routes", "a {\n}\n", "a {\n}\n", ""},
-		{"routes behind the header", "a {\n}\n\n" + app.RoutesHeader + rendered, "a {\n}\n", rendered},
-		{"routes of the build before", "a {\n}\n\n" + rendered, "a {\n}\n", rendered},
-		{"nothing before the routes", app.RoutesHeader + rendered, "", rendered},
-		{"a comment that only looks like the mark", "a {\n\t# not a # schild-route: x\n}\n", "a {\n\t# not a # schild-route: x\n}\n", ""},
+	other := routes.RenderCaddyfile([]routes.Route{testRoute("blog", "http://127.0.0.1:9002")})
+	header := app.RoutesHeader(rendered)
+	site := "b.example {\n\trespond ok\n}\n"
+	for _, tc := range []struct{ name, text, legacy, base, generated string }{
+		{"no routes", "a {\n}\n", "", "a {\n}\n", ""},
+		{"routes behind the header", "a {\n}\n\n" + header + rendered, "", "a {\n}\n", rendered},
+		{"what ComposeRoutes wrote", string(app.ComposeRoutes([]byte("a {\n}"), rendered)), "", "a {\n}\n", rendered},
+		{"nothing before the routes", header + rendered, "", "", rendered},
+		{"routes of the build before, the ones the gateway holds", "a {\n}\n\n" + rendered, rendered, "a {\n}\n", rendered},
+		{"routes of the build before, others than the gateway holds", "a {\n}\n\n" + rendered, other, "a {\n}\n\n" + rendered, ""},
+		{"routes of the build before, nothing known of them", "a {\n}\n\n" + rendered, "", "a {\n}\n\n" + rendered, ""},
+		{"a comment that starts like the block of a route, then a site", "a {\n}\n# schild-route: mine\n" + site, rendered, "a {\n}\n# schild-route: mine\n" + site, ""},
+		{"the header of other blocks", "a {\n}\n\n" + app.RoutesHeader(other) + rendered, "", "a {\n}\n\n" + app.RoutesHeader(other) + rendered, ""},
+		{"a site behind the blocks of the header", "a {\n}\n\n" + header + rendered + site, "", "a {\n}\n\n" + header + rendered + site, ""},
+		{"blocks changed by hand", "a {\n}\n\n" + header + strings.Replace(rendered, "9001", "9009", 1), "", "a {\n}\n\n" + header + strings.Replace(rendered, "9001", "9009", 1), ""},
+		{"a line that looks like the header, then schild's", "# schild-routes: sha256=00 mine\na {\n}\n\n" + header + rendered, "", "# schild-routes: sha256=00 mine\na {\n}\n", rendered},
+		{"a comment that only looks like the mark", "a {\n\t# not a # schild-route: x\n}\n", "", "a {\n\t# not a # schild-route: x\n}\n", ""},
 	} {
-		base, generated := app.SplitRoutes([]byte(tc.text))
+		base, generated := app.SplitRoutes([]byte(tc.text), tc.legacy)
 		if string(base) != tc.base || string(generated) != tc.generated {
 			t.Errorf("%s: before %q, routes %q; want %q and %q", tc.name, base, generated, tc.base, tc.generated)
 		}

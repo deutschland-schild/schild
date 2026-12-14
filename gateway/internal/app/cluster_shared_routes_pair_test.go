@@ -76,8 +76,12 @@ func (g *routeGateway) del(t *testing.T, id string) {
 
 // held is the routes of a gateway (routes.json), as "id>upstream".
 func (g *routeGateway) held() string {
+	list, err := g.h.App.ListRoutes()
+	if err != nil {
+		return "unreadable: " + err.Error()
+	}
 	var out []string
-	for _, r := range g.h.App.ListRoutes() {
+	for _, r := range list {
 		out = append(out, r.ID+">"+strings.Join(r.Upstreams, ","))
 	}
 	sort.Strings(out)
@@ -316,7 +320,9 @@ func TestGroupRoutesSetOnBothAtTheSameMoment(t *testing.T) {
 //
 // The order is forced: web-1 stops right before it writes its record, with
 // the lock of its routes held, until the record of web-2 is the state of
-// the route in the store of web-1. The test fails when that did not happen.
+// the route in the store of web-1. It waits for the record itself, not for
+// a time: awaitTaken returns when the record reached web-1. The test fails
+// when that did not happen.
 func TestRouteChangedWhileARecordOfItArrives(t *testing.T) {
 	app.Parallel(t)
 	a, b := routePair(t)
@@ -328,16 +334,14 @@ func TestRouteChangedWhileARecordOfItArrives(t *testing.T) {
 	arrived := false
 	a.loads.BeforePublish(func(id string) {
 		once.Do(func() {
+			inStore := a.loads.Taken("shop", false)
 			b.put(t, "shop", "http://127.0.0.1:9022")
-			deadline := time.Now().Add(10 * time.Second)
-			for !arrived && time.Now().Before(deadline) {
-				arrived = a.record("shop") == "shop>http://127.0.0.1:9022"
-				time.Sleep(10 * time.Millisecond)
-			}
+			arrived = awaitTaken(inStore) && a.record("shop") == "shop>http://127.0.0.1:9022"
 		})
 	})
 	a.put(t, "shop", "http://127.0.0.1:9011")
 	a.loads.BeforePublish(nil)
+	a.loads.OnTake(nil)
 	if !arrived {
 		t.Fatal("the record of web-2 did not arrive on web-1 before web-1 wrote its own: the order this test is for did not happen")
 	}
@@ -363,16 +367,14 @@ func TestRouteChangedWhileARecordOfItIsPutIn(t *testing.T) {
 	putIn := false
 	a.loads.OnLoad(func() {
 		once.Do(func() {
+			inView := a.loads.Taken("shop", true)
 			b.put(t, "shop", "http://127.0.0.1:9022")
-			deadline := time.Now().Add(10 * time.Second)
-			for !putIn && time.Now().Before(deadline) {
-				putIn = a.held() == "shop>http://127.0.0.1:9022"
-				time.Sleep(10 * time.Millisecond)
-			}
+			putIn = awaitTaken(inView) && a.held() == "shop>http://127.0.0.1:9022"
 		})
 	})
 	a.put(t, "shop", "http://127.0.0.1:9011")
 	a.loads.OnLoad(nil)
+	a.loads.OnTake(nil)
 	if !putIn {
 		t.Fatal("web-1 did not put in the record of web-2 during its load: the order this test is for did not happen")
 	}
@@ -381,6 +383,18 @@ func TestRouteChangedWhileARecordOfItIsPutIn(t *testing.T) {
 		if got := g.record("shop"); got != "shop>http://127.0.0.1:9011" {
 			t.Errorf("%s: the record of the route is %s", g.name, got)
 		}
+	}
+}
+
+// awaitTaken waits for a record that is on its way to a gateway
+// (RouteLoads.Taken). The wait ends with the record. The minute only ends a
+// test whose record never comes.
+func awaitTaken(taken <-chan struct{}) bool {
+	select {
+	case <-taken:
+		return true
+	case <-time.After(time.Minute):
+		return false
 	}
 }
 

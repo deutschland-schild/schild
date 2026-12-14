@@ -12,9 +12,14 @@ import (
 
 // RouteFuncs connects the dashboard API to the gateway's declarative cluster
 // route manager (ClassRoutes).
+//
+// List and Get return an error when the gateway does not know its routes
+// (its routes.json cannot be read): the answer is 503 then, never an empty
+// list or "not found" (contracts/cluster.md section 5, routes, "Files that
+// cannot be read").
 type RouteFuncs struct {
-	List   func() []routes.Route
-	Get    func(id string) (routes.Route, bool)
+	List   func() ([]routes.Route, error)
+	Get    func(id string) (routes.Route, bool, error)
 	Put    func(ctx context.Context, r routes.Route) error
 	Delete func(ctx context.Context, id string) error
 }
@@ -31,7 +36,11 @@ func (s *Server) listRoutes(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"routes": []routes.Route{}})
 		return
 	}
-	list := s.Routes.List()
+	list, err := s.Routes.List()
+	if err != nil {
+		routeProblem(w, err)
+		return
+	}
 	if list == nil {
 		list = []routes.Route{}
 	}
@@ -44,7 +53,11 @@ func (s *Server) getRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	rt, ok := s.Routes.Get(id)
+	rt, ok, err := s.Routes.Get(id)
+	if err != nil {
+		routeProblem(w, err)
+		return
+	}
 	if !ok {
 		problem(w, http.StatusNotFound, "not_found", "Route nicht gefunden.", nil)
 		return
@@ -94,11 +107,13 @@ func (s *Server) deleteRoute(w http.ResponseWriter, r *http.Request) {
 }
 
 // routeProblem answers a call that the route manager refused. A refusal
-// changed nothing on this gateway and wrote nothing to its group.
+// wrote nothing to the group and left the routes of the gateway as they
+// were; the text of a 503 says when the routes of before are not loaded
+// again yet.
 //   - 409 conflict: another route has one of the hosts.
 //   - 503 route_not_stored: the change could not be made durable (the record
-//     of the group, the file of a single gateway, or routes that cannot be
-//     read). The same call may pass later.
+//     of the group, the file of a single gateway), or the routes cannot be
+//     read, which refuses the reads too. The same call may pass later.
 //   - 400 route_rejected: the route does not keep its bounds, or Caddy or a
 //     check of schild refused the load.
 func routeProblem(w http.ResponseWriter, err error) {

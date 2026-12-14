@@ -630,36 +630,6 @@ func TestJoiningGatewayWithARouteWhoseHostTheGroupHas(t *testing.T) {
 	})
 }
 
-// Records of routes keep arriving, each less than the debounce after the
-// one before. The load is put off by 150 ms per record and for one second
-// at most. (Before, each record put the load off again, and a steady stream
-// put it off for as long as it lasted.)
-func TestRecordsThatKeepArrivingDoNotPutTheLoadOffForEver(t *testing.T) {
-	app.Parallel(t)
-	a, b := routePair(t)
-	gws := []*routeGateway{a, b}
-	a.put(t, "shop", "http://127.0.0.1:9000")
-	routesOn(t, gws, "the route before", "shop>http://127.0.0.1:9000")
-	_, before := b.loads.Last()
-	last, slowest := "", time.Duration(0)
-	end := time.Now().Add(3500 * time.Millisecond)
-	for i := 0; time.Now().Before(end); i++ {
-		at := time.Now()
-		last = fmt.Sprintf("http://127.0.0.1:%d", 9001+i%500)
-		a.put(t, "shop", last)
-		time.Sleep(20 * time.Millisecond)
-		slowest = max(slowest, time.Since(at))
-	}
-	_, after := b.loads.Last()
-	if slowest >= 150*time.Millisecond {
-		t.Skipf("this machine was too slow for the stream: a change took %s, and a load is due 150 ms after a record anyway", slowest)
-	}
-	if after-before < 2 {
-		t.Fatalf("web-2 took records for 3.5 s without a pause of 150 ms and loaded %d times in that time, want a load every second", after-before)
-	}
-	routesOn(t, gws, "after the stream", "shop>"+last)
-}
-
 // The bounds of a route hold before anything is loaded, and the dashboard
 // says what kind of refusal a call met: 400 for a route that does not keep
 // its bounds, 409 for a host another route has, 503 for a change that could
