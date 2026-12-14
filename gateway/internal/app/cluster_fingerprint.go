@@ -298,7 +298,7 @@ func (a *App) computeStateLook(ctx context.Context, now time.Time) (look *stateL
 			if len(k) > contract.MaxEntryKey || len(v) > contract.MaxData/4*3-2048 {
 				continue // too large to share: it holds on this node only
 			}
-			if marks[k] != sum(v) {
+			if marks[k] != canonSum(v) {
 				unsettled[t.class] = true // changed here, not handed over yet
 			}
 			lines[t.class] = append(lines[t.class], t.id+"\x00"+k+"\x00"+canonSum(v))
@@ -597,7 +597,7 @@ func (a *App) repairThing(ctx context.Context, t sharedThing) {
 		cur, here := local[v.K]
 		mark, marked := marks[v.K]
 		// Changed or removed here and not handed over yet: that stands.
-		if (here && marked && mark != sum(cur)) || (here && !marked) || (!here && marked) {
+		if (here && marked && mark != canonSum(cur)) || (here && !marked) || (!here && marked) {
 			continue
 		}
 		if rec.Deleted {
@@ -614,7 +614,7 @@ func (a *App) repairThing(ctx context.Context, t sharedThing) {
 			continue
 		}
 		// The mark must not call the group's value "no news".
-		if marked && mark == sum(val) {
+		if marked && mark == canonSum(val) {
 			delete(marks, v.K)
 			changed = true
 		}
@@ -623,7 +623,7 @@ func (a *App) repairThing(ctx context.Context, t sharedThing) {
 	// An entry this node believes shared that the group does not hold at
 	// all is handed over again.
 	for k, cur := range local {
-		if !seen[k] && marks[k] == sum(cur) {
+		if !seen[k] && marks[k] == canonSum(cur) {
 			delete(marks, k)
 			changed = true
 		}

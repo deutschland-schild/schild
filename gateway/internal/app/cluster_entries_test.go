@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -241,5 +242,33 @@ func TestRemovalOfTheLastEntryLeavesTheEmptyObject(t *testing.T) {
 	}
 	if got := sc.parents(`not a key`); len(got) != 0 {
 		t.Errorf("parents of what is no key: %v", got)
+	}
+}
+
+// An entry is compared by what it says, not by its bytes: the order of its
+// fields and the blanks between them do not make it another value. A
+// change of a value, of a number's digits or of the order of a list does.
+func TestEntriesAreComparedByWhatTheySay(t *testing.T) {
+	Parallel(t)
+	typed := `{"protection":{"website":"shop","scope":"site"},"hash":"x","epoch":12952599533041541748}`
+	sorted := `{"epoch":12952599533041541748,"hash":"x","protection":{"scope":"site","website":"shop"}}`
+	if canonSum([]byte(typed)) != canonSum([]byte(sorted)) || canonSum([]byte(typed)) != canonSum([]byte(" "+strings.ReplaceAll(typed, `,`, ` , `))) {
+		t.Error("the same entry in another order of its fields reads as another value")
+	}
+	for _, other := range []string{
+		`{"epoch":12952599533041541749,"hash":"x","protection":{"scope":"site","website":"shop"}}`,
+		`{"epoch":12952599533041541748,"hash":"y","protection":{"scope":"site","website":"shop"}}`,
+		`{"epoch":12952599533041541748,"hash":"x","protection":{"scope":"site"}}`,
+	} {
+		if canonSum([]byte(other)) == canonSum([]byte(sorted)) {
+			t.Errorf("another entry reads as the same value: %s", other)
+		}
+	}
+	if canonSum([]byte(`[1,2]`)) == canonSum([]byte(`[2,1]`)) {
+		t.Error("a list in another order reads as the same value")
+	}
+	// What is no JSON is compared by its bytes.
+	if canonSum([]byte("key a")) == canonSum([]byte("key b")) || canonSum([]byte("key a")) != canonSum([]byte("key a")) {
+		t.Error("values that are no JSON are not compared by their bytes")
 	}
 }
