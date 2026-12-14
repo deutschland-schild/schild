@@ -212,3 +212,65 @@ func TestFirstWebsitePolicyOfAGroupReachesTheOtherNode(t *testing.T) {
 		t.Fatalf("the first policy did not stay on both nodes:\n%s\n%s", humanCheckOf(a, website), humanCheckOf(b, website))
 	}
 }
+
+// The last policy of a group is removed on one node: the other node holds
+// none afterwards, both hold the same records of the map, and a policy set
+// after that on the other node reaches the first one again. The empty map
+// that comes back as one entry must not stand against the removal.
+func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
+	t.Cleanup(app.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
+	a, b := pair(t)
+	nodes := []*groupNode{a, b}
+	for _, g := range nodes {
+		g := g
+		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.InService() })
+	}
+	ctx := context.Background()
+	website := a.h.App.Sites.View().Websites()[0].ID
+	held := func(want bool) func() bool {
+		return func() bool {
+			for _, g := range nodes {
+				e := g.h.App.HumanCheckEntry(website)
+				if (e != nil && e.Policy.Mode == hc.ModeAlways) != want {
+					return false
+				}
+			}
+			return true
+		}
+	}
+	settle := func(what string, cond func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(20 * time.Second)
+		for !cond() && time.Now().Before(deadline) {
+			time.Sleep(50 * time.Millisecond)
+		}
+		if !cond() {
+			t.Fatalf("%s:\n%s\n%s", what, humanCheckOf(a, website), humanCheckOf(b, website))
+		}
+		time.Sleep(2 * time.Second)
+		if !cond() {
+			t.Fatalf("%s, and it did not stay so:\n%s\n%s", what, humanCheckOf(a, website), humanCheckOf(b, website))
+		}
+	}
+	if _, err := a.h.App.SetHumanCheck(ctx, website, hc.Policy{Mode: hc.ModeAlways}, app.AccessByDashboard, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	settle("the policy did not reach both nodes", held(true))
+
+	if err := a.h.App.RemoveHumanCheck(ctx, website); err != nil {
+		t.Fatal(err)
+	}
+	settle("the removal of the last policy did not reach both nodes", held(false))
+	// Both hold the same record of the map, whichever it is.
+	va, _ := a.h.App.SharedEntryRecord(humancheck.StoreKey, `["entries"]`)
+	vb, _ := b.h.App.SharedEntryRecord(humancheck.StoreKey, `["entries"]`)
+	if va != vb {
+		t.Errorf("the nodes hold different records of the empty map: web-1 %q, web-2 %q\n%s\n%s", va, vb, humanCheckOf(a, website), humanCheckOf(b, website))
+	}
+
+	// The other node sets a policy after that.
+	if _, err := b.h.App.SetHumanCheck(ctx, website, hc.Policy{Mode: hc.ModeAlways}, app.AccessByDashboard, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	settle("a policy set after the removal did not reach both nodes", held(true))
+}
