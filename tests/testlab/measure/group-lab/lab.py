@@ -656,7 +656,10 @@ class Node(VM):
 
     def start(self):
         self.started_at = now()
-        self.spawn("exec %s run -config %s >>%s 2>&1" % (self.binary, self.CFG, self.LOG))
+        # The dashboard listens on every interface of the VM without TLS: the
+        # driver in the client VM calls it over the host-only test network.
+        # Since D114 a gateway refuses that unless this variable says so.
+        self.spawn("SCHILD_DASHBOARD_ANY_INTERFACE=1 exec %s run -config %s >>%s 2>&1" % (self.binary, self.CFG, self.LOG))
         return self
 
     def alive(self):
