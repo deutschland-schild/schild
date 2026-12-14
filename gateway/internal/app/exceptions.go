@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
+	"math/rand/v2"
 	"net/http"
 	"slices"
 	"strconv"
@@ -126,9 +127,36 @@ func exceptionEntry(action string, x contractapi.RuleException, reason string, b
 	}
 }
 
+// exceptionIDTries is how often freeExceptionID draws before it takes the
+// lowest free id. A gateway keeps at most MaxExceptions of 100000 ids, so
+// the first draw is free in all but a few of a thousand cases.
+const exceptionIDTries = 16
+
+// pickExceptionID draws one of n ids (a variable for tests).
+var pickExceptionID = rand.IntN
+
+// freeExceptionID picks a free id of the range at random. The gateways of a
+// group share the exceptions as one list with an entry per id, and each
+// picks the id on its own: with the lowest free id, two gateways that set
+// two exceptions at the same moment took the same one, and one exception
+// replaced the other. Two random ids are the same in one of 100000 such
+// cases; takeRuleExceptions logs that case. Nothing reads an order from the
+// ids. After exceptionIDTries taken draws it is the lowest free id. A full
+// range gives ExceptionIDMax+1, which the composer refuses; MaxExceptions
+// keeps the range far from full.
 func freeExceptionID(xs []contractapi.RuleException) int {
+	taken := make(map[int]bool, len(xs))
+	for _, x := range xs {
+		taken[x.ID] = true
+	}
+	const span = contractapi.ExceptionIDMax - contractapi.ExceptionIDMin + 1
+	for range exceptionIDTries {
+		if id := contractapi.ExceptionIDMin + pickExceptionID(span); !taken[id] {
+			return id
+		}
+	}
 	id := contractapi.ExceptionIDMin
-	for slices.ContainsFunc(xs, func(x contractapi.RuleException) bool { return x.ID == id }) {
+	for taken[id] {
 		id++
 	}
 	return id
