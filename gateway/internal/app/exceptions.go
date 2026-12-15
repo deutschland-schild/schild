@@ -299,7 +299,7 @@ func (a *App) loadRuleExceptions(ctx context.Context) (string, error) {
 	if dropped > 0 {
 		a.log.Warn("rule exceptions: stored entries that are no grant of a rule exception are not in force", "entries", dropped)
 	}
-	before, took := len(grants), false
+	before, took, hadV2 := len(grants), false, false
 	if !nums.TookV2 {
 		rawV2, err := get(ruleExceptionsV2Key)
 		if err != nil {
@@ -309,7 +309,7 @@ func (a *App) loadRuleExceptions(ctx context.Context) (string, error) {
 		if grants, nums, skipped, err = takeExceptionsV2(rawV2, grants, nums); err != nil {
 			return "", fmt.Errorf("rule exceptions of %s: %w", ruleExceptionsV2Key, err)
 		}
-		took = true
+		took, hadV2 = true, len(bytes.TrimSpace(rawV2)) > 0
 		if len(rawV2) > 0 {
 			a.log.Info("rule exceptions: took over the exceptions of the earlier format; they are addressed by their key now", "rules", len(grants)-before, "skipped", skipped)
 		}
@@ -318,7 +318,8 @@ func (a *App) loadRuleExceptions(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("rule exceptions: %w", err)
 	}
-	if took && len(grants) > before {
+	// Also when the count stays: a grant of v2 may have replaced a later one.
+	if took && (hadV2 || len(grants) > before) {
 		raw, err := json.Marshal(grants)
 		if err == nil {
 			err = a.Store.Put(ctx, ruleExceptionsKey, raw)
@@ -347,6 +348,19 @@ func (a *App) putExceptionNumbers(ctx context.Context, n exceptionNumbers) error
 		return err
 	}
 	return a.Store.Put(ctx, exceptionNumbersKey, raw)
+}
+
+// keepExceptionNumbers stores the numbers in force again after a change of
+// the grants was refused: the numbers go to the store before the grants, and
+// an exception that stands keeps its number over a restart (D115). It runs
+// under exceptionsMu.
+func (a *App) keepExceptionNumbers(ctx context.Context, wrote bool) {
+	if !wrote {
+		return
+	}
+	if err := a.putExceptionNumbers(ctx, a.exceptionNums); err != nil {
+		a.log.Error("rule exceptions: the numbers of a refused change stay stored; an exception may have another number after a restart", "err", err)
+	}
 }
 
 func (a *App) listRuleExceptions(context.Context) []contractapi.RuleException {
@@ -383,7 +397,9 @@ func (a *App) applyRuleExceptions(ctx context.Context, next []contractapi.Except
 		next = []contractapi.ExceptionGrant{}
 	}
 	raw, err := json.Marshal(next)
+	wrote := false
 	if err == nil && !nums.same(a.exceptionNums) {
+		wrote = true
 		// The numbers first: a number the grants do not use is given up at
 		// the next change, a grant without a number would get another one
 		// at the next start.
@@ -393,6 +409,7 @@ func (a *App) applyRuleExceptions(ctx context.Context, next []contractapi.Except
 		err = a.putAudited(ctx, ruleExceptionsKey, raw, entries)
 	}
 	if err != nil {
+		a.keepExceptionNumbers(ctx, wrote)
 		if old, rerr := renderRuleExceptions(a.exceptions); rerr == nil {
 			_, _ = a.Composer.SetExceptions(old)
 		}
@@ -619,7 +636,13 @@ func (a *App) removeGrantsLocked(ctx context.Context, x contractapi.RuleExceptio
 	if err := a.applyRuleExceptions(ctx, next, exceptionEntry("rule_exception.remove", x.Key, x.Website, reason, x, after, true, stands)); err != nil {
 		return false, err
 	}
-	a.emitRuleException(events.RuleExceptionRemoved, time.Now().UTC(), gone, reason, actor, tokenID, label, "rule exception removed")
+	// An exception holds more rules than one request and one event name:
+	// the removal is one event per MaxExceptionRules rules.
+	now := time.Now().UTC()
+	for part := range slices.Chunk(gone.Rules, contractapi.MaxExceptionRules) {
+		gone.Rules = part
+		a.emitRuleException(events.RuleExceptionRemoved, now, gone, reason, actor, tokenID, label, "rule exception removed")
+	}
 	return true, nil
 }
 

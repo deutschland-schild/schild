@@ -69,3 +69,10 @@ func (a *App) ExceptionGrants() []contractapi.ExceptionGrant {
 	defer a.exceptionsMu.Unlock()
 	return append([]contractapi.ExceptionGrant(nil), a.grants...)
 }
+
+// TakeStaleRuleExceptions hands the receiver grants of the group against a
+// stored list that is no longer the stored one, as a change that arrives
+// late does.
+func (a *App) TakeStaleRuleExceptions(old []byte) error {
+	return a.takeRuleExceptions(context.Background(), old, []byte("[]"))
+}

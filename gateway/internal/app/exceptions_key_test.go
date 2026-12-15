@@ -123,6 +123,88 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 	if got := sqlIn(h, "message"); got != 200 {
 		t.Fatalf("with 35 rules in one exception: %d", got)
 	}
+	// The removal of all 35 is events the schema takes: 16 rules each at
+	// most, every rule once. apptest validates events and drops others.
+	if ok, err := h.App.RemoveRuleException(ctx, x.Key, nil); err != nil || !ok {
+		t.Fatalf("remove: %v %v", ok, err)
+	}
+	h.Flush()
+	rows, _, _ = h.App.Store.ListEvents(ctx, store.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
+	var removed []string
+	for _, r := range rows {
+		var e struct {
+			Data events.RuleExceptionChange `json:"data"`
+		}
+		_ = json.Unmarshal(r.Body, &e)
+		if len(e.Data.Rules) > contractapi.MaxExceptionRules || e.Data.Key != x.Key {
+			t.Errorf("a removal event names %d rules of %s", len(e.Data.Rules), e.Data.Key)
+		}
+		removed = append(removed, e.Data.Rules...)
+	}
+	slices.Sort(removed)
+	if len(rows) != 3 || len(slices.Compact(removed)) != 3+len(many) {
+		t.Fatalf("the removal is %d events with %d rules, want 3 events with %d rules", len(rows), len(removed), 3+len(many))
+	}
+}
+
+// A change of the group that the store refuses leaves the number of an
+// exception that stands, also over a restart.
+func TestARefusedChangeKeepsTheNumberOfAnException(t *testing.T) {
+	dir := t.TempDir()
+	h := shopGateway(t, dir)
+	ctx := context.Background()
+	x, err := h.App.CreateRuleException(ctx, shopReq("ARGS:message", "941100"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _ := json.Marshal(h.App.ExceptionGrants())
+	if _, err = h.App.CreateRuleException(ctx, shopReq("ARGS:message", "942100")); err != nil {
+		t.Fatal(err)
+	}
+	if err = h.App.TakeStaleRuleExceptions(old); err == nil {
+		t.Fatal("a change against a list that is not the stored one was taken")
+	}
+	if got := h.App.RuleExceptions()[0].RuleNumber; got != x.RuleNumber {
+		t.Fatalf("after the refused change the exception has number %d, want %d", got, x.RuleNumber)
+	}
+	if err = h.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	h = shopGateway(t, dir)
+	if got := h.App.RuleExceptions()[0].RuleNumber; got != x.RuleNumber {
+		t.Fatalf("after a restart the exception has number %d, want %d", got, x.RuleNumber)
+	}
+}
+
+// A grant of the earlier build that is older than a stored grant for the
+// same rule replaces it at the takeover, and the next start reads the same.
+func TestTheTakeoverStoresAGrantItReplaced(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "data", "schild.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := contractapi.ExceptionKey("shop.example", "/kontakt", "ARGS:message", "crs")
+	later := []contractapi.ExceptionGrant{{Key: key, Rule: "942100", Website: "shop.example", Hosts: []string{"shop.example"}, Path: "/kontakt", Target: "ARGS:message",
+		Repository: "crs", Reason: "later", SetBy: contractapi.SetByDashboard, Created: "2026-12-03T10:00:00Z"}}
+	before := []map[string]any{{"id": 1900000, "website": "shop.example", "hosts": []string{"shop.example"}, "path": "/kontakt", "target": "ARGS:message",
+		"repository": "crs", "rules": []string{"942100"}, "reason": "from before", "set_by": "agent", "token_id": "tok_000000000001", "token_label": "agent", "created": "2026-12-01T10:00:00Z"}}
+	for k, v := range map[string]any{app.RuleExceptionsKey: later, app.RuleExceptionsV2Key: before} {
+		raw, _ := json.Marshal(v)
+		if err := st.Put(context.Background(), k, raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.Close()
+	for start := 1; start <= 2; start++ {
+		h := shopGateway(t, dir)
+		if list := h.App.RuleExceptions(); len(list) != 1 || list[0].Reason != "from before" || list[0].RuleNumber != 1900000 {
+			t.Fatalf("start %d lists %+v, want the older grant with number 1900000", start, list)
+		}
+		if err := h.Stop(); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // A request that fails changes nothing: no exception, no rule, no number

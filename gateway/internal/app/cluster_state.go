@@ -369,13 +369,15 @@ func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
 	if _, err := a.Composer.SetExceptions(text); err != nil {
 		return fmt.Errorf("the rules did not build with the exceptions of the group: %w", err)
 	}
-	if !nums.same(a.exceptionNums) {
+	wrote := !nums.same(a.exceptionNums)
+	if wrote {
 		err = a.putExceptionNumbers(ctx, nums)
 	}
 	if err == nil {
 		err = a.Store.Swap(ctx, ruleExceptionsKey, old, v)
 	}
 	if err != nil {
+		a.keepExceptionNumbers(ctx, wrote)
 		if old, rerr := renderRuleExceptions(a.exceptions); rerr == nil {
 			_, _ = a.Composer.SetExceptions(old)
 		}
