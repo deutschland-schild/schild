@@ -40,6 +40,14 @@ const markGenericThings = "generic_things"
 //   - anything else, the empty object and the empty list included: one
 //     entry, key "", and the later change wins.
 //
+// What an owner can rely on: a value in one piece arrives with the bytes it
+// was stored with, and every change of its bytes is shared. An object with
+// fields and a list of objects with ids are read as JSON. Their fields may
+// come back in another order and without blanks, a name that comes twice in
+// one object keeps its last value, and a change of order or blanks alone is
+// no change. The order of a list of another shape counts, and so does every
+// digit of a number.
+//
 // The first letter of a key names the shape, so a node that holds nothing
 // of the value yet knows how to put the entries together.
 type autoCodec struct{}
@@ -113,6 +121,13 @@ func (autoCodec) split(blob []byte) (map[string][]byte, error) {
 	}
 	return map[string][]byte{"": blob}, nil
 }
+
+// opaque: a value in one piece (key "") belongs to an owner the gateway does
+// not know, and the sync never rewrites it. It is the same value only by its
+// bytes. A field of an object and an item of a list are JSON the sync reads
+// and writes again, with the fields in the order of the alphabet, so they
+// are the same when they say the same (sharedThing.sum).
+func (autoCodec) opaque(key string) bool { return key == "" }
 
 // part returns the entries of one shape, without the letter.
 func autoPart(shape byte, set map[string][]byte, del []string) (map[string][]byte, []string) {
@@ -215,14 +230,21 @@ func (a *App) genericThings(ctx context.Context, synced bool) []sharedThing {
 			var ids []string
 			if json.Unmarshal([]byte(raw), &ids) == nil {
 				for _, id := range ids {
-					a.sharedGeneric[id] = true
+					// Not a thing this build names or has retired. A gateway
+					// that ran an earlier build noted a thing it did not know
+					// (rule_exceptions_v3, while other gateways already ran
+					// this build) as a key of the store. Kept, the thing
+					// would be shared twice, once without its codec.
+					if !retiredSettings[id] && !a.sharedNamed[contract.ClassSettings+"/"+id] {
+						a.sharedGeneric[id] = true
+					}
 				}
 			}
 		}
 	}
 	before := len(a.sharedGeneric)
 	add := func(id string) {
-		if a.sharedGeneric[id] || a.sharedNamed[contract.ClassSettings+"/"+id] {
+		if a.sharedGeneric[id] || a.sharedNamed[contract.ClassSettings+"/"+id] || retiredSettings[id] {
 			return
 		}
 		if !contract.SettingKey(id) {

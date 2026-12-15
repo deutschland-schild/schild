@@ -4,12 +4,16 @@ package agentapi_test
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 )
 
 // A Livewire update as the code of a math app sends it: the text a user types
@@ -29,6 +33,23 @@ func testSample(t *testing.T, a *apptestAgent, tok string) contractapi.TestResul
 		t.Fatal(err)
 	}
 	return res
+}
+
+// answer names what a visit got that the test did not expect. A 503 of the
+// gate is the waiting page for several limits; the counter of the hard limits
+// says which one it was.
+func answer(a *apptestAgent, r *http.Response) string {
+	out := fmt.Sprintf(" (Retry-After %q, Schild-Waiting %q", r.Header.Get("Retry-After"), r.Header.Get("Schild-Waiting"))
+	ch := make(chan prometheus.Metric, 64)
+	a.h.App.Metrics.HardLimits.Collect(ch)
+	close(ch)
+	for m := range ch {
+		var d dto.Metric
+		if m.Write(&d) == nil && len(d.Label) == 1 {
+			out += fmt.Sprintf(", hard limit %s: %v", d.Label[0].GetValue(), d.Counter.GetValue())
+		}
+	}
+	return out + ")"
 }
 
 // TestAgentFindsExceptionBeforeLive is the case of D55: an agent that knows the
@@ -54,7 +75,7 @@ func TestAgentFindsExceptionBeforeLive(t *testing.T) {
 		t.Fatalf("suggestion %+v", s)
 	}
 	if r := a.h.Visit("POST", "/livewire/update", "198.51.100.20", "application/json", mathUpdate); r.StatusCode != 403 {
-		t.Fatalf("live before: %d", r.StatusCode)
+		t.Fatalf("live before: %d%s", r.StatusCode, answer(a, r))
 	}
 
 	// The sample changed nothing, and the read token cannot write.
@@ -121,7 +142,7 @@ func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 		t.Errorf("shop.example detects with the CRS: would_block %v, anomaly %d; want false and the points of the sample", res.WouldBlock, res.Anomaly)
 	}
 	if r := a.h.Visit("POST", "/livewire/update", "198.51.100.20", "application/json", mathUpdate); r.StatusCode != 200 {
-		t.Errorf("the same request live: %d, want it passed", r.StatusCode)
+		t.Errorf("the same request live: %d, want it passed%s", r.StatusCode, answer(a, r))
 	}
 }
 

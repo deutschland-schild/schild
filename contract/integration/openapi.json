@@ -821,23 +821,21 @@
       "$ref": "#/components/schemas/Timestamp"
      },
      "id": {
-      "maximum": 1999999,
-      "minimum": 1900000,
-      "type": "integer"
+      "$ref": "#/components/schemas/ExceptionId"
      },
      "path": {
       "maxLength": 256,
       "type": "string"
      },
      "reason": {
-      "description": "As given with createException. Empty for an exception of the operator.",
+      "description": "As given with the oldest createException that still has a rule in it. Empty for an exception of the operator.",
       "maxLength": 300,
       "pattern": "^[^\\x00-\\x1F\\x7F]*$",
       "type": "string",
       "x-untrusted": true
      },
      "removable": {
-      "description": "removeException takes it.",
+      "description": "removeException takes out the rules set through this API. True when there is one.",
       "type": "boolean"
      },
      "repository": {
@@ -848,14 +846,16 @@
       "type": "string"
      },
      "rules": {
+      "description": "Every rule taken off the value, whoever set it. A request names 16 rules at most; an exception holds the rules of every request for its value.",
       "items": {
        "maxLength": 9,
        "type": "string"
       },
-      "maxItems": 16,
+      "maxItems": 4096,
       "type": "array"
      },
      "set_by": {
+      "description": "portal: at least one of its rules was set through this API.",
       "enum": [
        "portal",
        "operator"
@@ -879,6 +879,11 @@
      "created"
     ],
     "type": "object"
+   },
+   "ExceptionId": {
+    "description": "The id of a rule exception: 64 hex digits, the same on every gateway of a cluster. It names the exception in removeException. Until D115 it was a number.",
+    "pattern": "^[0-9a-f]{64}$",
+    "type": "string"
    },
    "ExceptionList": {
     "additionalProperties": false,
@@ -2285,7 +2290,7 @@
   },
   "/exceptions": {
    "get": {
-    "description": "Needs `exceptions:write`. Also the ones the operator set; those are not removable here and carry no reason.",
+    "description": "Needs `exceptions:write`. Also the ones the operator set; those are not removable here and carry no reason. An exception is one value (path, target, repository) with the rules taken off it.",
     "operationId": "listExceptions",
     "responses": {
      "200": {
@@ -2305,7 +2310,7 @@
     "summary": "The rule exceptions of the website"
    },
    "post": {
-    "description": "Needs `exceptions:write`. Rules of the Core Rule Set no longer look at one named value on one path\nof this website. The exception holds for the hosts of the website only. Take path and rule ids\nfrom an event (getEvent, `matches` with `exception: yes`). The same exception asked twice answers\nthe one that stands. 400 `not_supported` for another repository than crs, 400 `unknown_rule`,\n409 `exception_cap` (50 per website through this API, 256 per gateway), 409\n`website_without_hosts`, 409 `exception_refused` (the rules did not build; nothing changed),\n429 `write_budget`.\n",
+    "description": "Needs `exceptions:write`. Rules of the Core Rule Set no longer look at one named value on one path\nof this website. The exception holds for the hosts of the website only. Take path and rule ids\nfrom an event (getEvent, `matches` with `exception: yes`). An exception is known by its path,\ntarget and repository: a request for a value that has an exception adds the rules it does not\nhold yet, and the same request asked twice answers the one that stands. 400 `not_supported` for\nanother repository than crs, 400 `unknown_rule`, 409 `exception_cap` (50 per website through this\nAPI, 256 per gateway, 4096 rules in the exceptions of a gateway), 409\n`website_without_hosts`, 409 `exception_refused` (the rules did not build; nothing changed),\n429 `write_budget`.\n",
     "operationId": "createException",
     "requestBody": {
      "content": {
@@ -2345,7 +2350,7 @@
   },
   "/exceptions/{id}/remove": {
    "post": {
-    "description": "Needs `exceptions:write`. 404 `not_found` for an id of another website and for an unknown id\nalike, 409 `not_own` for an exception the operator set, 429 `write_budget`.\n",
+    "description": "Needs `exceptions:write`. Takes out the rules that were set through this API. Rules the operator\nset for the same value stay: the exception then stands with those and reads as the operator's.\n404 `not_found` for an id of another website and for an unknown id alike, 409 `not_own` for an\nexception that holds no rule set through this API, 429 `write_budget`.\n",
     "operationId": "removeException",
     "parameters": [
      {
@@ -2353,9 +2358,7 @@
       "name": "id",
       "required": true,
       "schema": {
-       "maximum": 1999999,
-       "minimum": 1900000,
-       "type": "integer"
+       "$ref": "#/components/schemas/ExceptionId"
       }
      }
     ],
@@ -2371,7 +2374,7 @@
     },
     "responses": {
      "204": {
-      "description": "Removed; the rules look at the value again."
+      "description": "Removed; the rules set through this API look at the value again."
      },
      "default": {
       "$ref": "#/components/responses/Problem"

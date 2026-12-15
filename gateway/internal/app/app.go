@@ -30,6 +30,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/keys"
@@ -105,9 +106,13 @@ type App struct {
 	Audit       *auditlog.Log
 	auditStream io.Writer
 	// Rule exceptions of agents (D54), exceptionsMu around changes.
-	exceptionsMu sync.Mutex
-	exceptions   []contractapi.RuleException
-	Engine       *waf.Engine
+	// grants is what the store holds, exceptions the same read as
+	// exceptions with the SecRule ids of this gateway (exceptionNums).
+	exceptionsMu  sync.Mutex
+	grants        []contractapi.ExceptionGrant
+	exceptions    []contractapi.RuleException
+	exceptionNums exceptionNumbers
+	Engine        *waf.Engine
 	// Composer builds and swaps the WAF, Repos are the rule repositories
 	// crs, crowdsec and local (D73).
 	Composer  *ruleset.Composer
@@ -264,8 +269,19 @@ type App struct {
 	// sharedBeforeWrite, when set, runs before the sync writes a thing it
 	// put together (tests: a change made on this node at that moment).
 	sharedBeforeWrite func(thing string)
-	sharedMarks       map[string]map[string]string
-	sharedCaught      map[string]bool
+	// sharedGet, when set, stands in for the lookup of the record of an
+	// entry (entryRecord); tests make a lookup fail with it.
+	sharedGet func(thing, entry string) (*contract.Record, error)
+	// sharedState, when set, stands in for the read of the records of the
+	// class of a thing ("class/id") at its first round in step
+	// (classState); tests make it fail.
+	sharedState func(thing string) ([]*contract.Record, error)
+	sharedMarks map[string]map[string]string
+	// sharedBase: per thing and entry the hash of the bytes this node held
+	// when it brought the entry in step, the mark 0.1.0-alpha.15 reads
+	// (marksOf).
+	sharedBase   map[string]map[string]string
+	sharedCaught map[string]bool
 	// hubShare is the hub source as the group shares its index
 	// (cluster_hub.go); tests put another one in.
 	hubShare atomic.Pointer[hubIndex]
@@ -614,8 +630,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		x, err := a.createRuleException(ctx, req, "", "")
 		return x, dashboardRefusal(err)
 	}
-	a.Dashboard.RemoveException = func(ctx context.Context, id int, rules []string) (bool, error) {
-		ok, err := a.removeRuleException(ctx, id, rules, "", "", "")
+	a.Dashboard.RemoveException = func(ctx context.Context, key string, rules []string) (bool, error) {
+		ok, err := a.removeRuleException(ctx, key, rules, "", "", "")
 		return ok, dashboardRefusal(err)
 	}
 	a.Dashboard.Requests = a.Requests
@@ -831,6 +847,10 @@ func (a *App) Loops(ctx context.Context) {
 	a.goLoop(ctx, "allowlist-dns", tick(5*time.Minute, func() { a.Allow.RefreshDNS(ctx) }))
 	a.goLoop(ctx, "behaviour-sweep", tick(time.Minute, a.Behaviour.Sweep))
 	a.startCluster(ctx)
+	if a.Cluster == nil {
+		// A gateway of a group starts this look with its group (startSharedState).
+		a.goLoop(ctx, "routes", tick(routesLookEvery, a.syncRoutes))
+	}
 	a.startJobs(ctx)
 	a.goLoop(ctx, "summaries", tick(time.Minute, func() {
 		a.flushSummaries(ctx)

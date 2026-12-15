@@ -1,0 +1,21 @@
+{
+  "contract": "rule-exception",
+  "description": "The id of one field of one page of one website.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/checkout\",\"repository\":\"crs\",\"target\":\"ARGS:note\",\"website\":\"shop.example\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/checkout",
+    "repository": "crs",
+    "target": "ARGS:note",
+    "website": "shop.example"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "id": "42fb468e23d4cbf76b37fdc1ec11674f041ac62985b73364f9a31548013e6f05"
+    }
+  }
+}

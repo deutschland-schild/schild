@@ -25,6 +25,7 @@ import threading
 import time
 import urllib.parse
 
+import lab as labmod
 from lab import (Conn, Dash, Load, MESH_PORT, PASSWORD, SITE, api, get, now, pct, proxy_v1, summary, tcp_open,
                  wait_until)
 from run import CLIENT_NET, R, first_login, fresh_group, members_ok, mesh_rules
@@ -466,7 +467,12 @@ def s13(lab):
 def s14(lab):
     S = "s14"
     N = lab.nodes[:3]
-    D, ready = group_ready(lab, N, extra=AGENT)
+    # A site on :443, so that a route of the route API (a host without a scheme, so HTTPS) changes no listen address.
+    labmod.CADDY_MORE = "https://tls.%s {\n\ttls internal\n\trespond 204\n}\n" % SITE
+    try:
+        D, ready = group_ready(lab, N, extra=AGENT)
+    finally:
+        labmod.CADDY_MORE = ""
     W = SITE
     rows = []           # (id, operation, where, status, seconds per other node, verdict, note)
     turn = [0]
@@ -587,6 +593,21 @@ def s14(lab):
     for e in al(D[0]).values():
         if e.get("label") == "lab mine":
             D[0].call("DELETE", "/allowlist/%s" % e.get("id"))
+    # --- routes of the route API (class routes): set, changed and removed, each on another node
+    RH = "route." + SITE
+    up1 = up2 = "http://%s:8080" % lab.app.ip
+    def rts(d):
+        return {x["id"]: x for x in J(d, "/routes").get("routes", [])}
+    def route_visit(info):
+        # A number without a verdict: over plain HTTP the lab answered 200 with and without the route (run of
+        # 2026-12-14), so this does not show whether Caddy serves the route. That needs a request over TLS.
+        time.sleep(1.5)     # a node loads its routes at most 1 s after the record
+        return {"http_status_for_the_route_host_on_each_node": [req(n.ip, "GET", "/", claim=CLIENT_NET + "78", host=RH)[0] for n in N]}
+    op("14.23", "putRoute (a new route with its own host)", lambda a: a.call("PUT", "/routes/lab-route", {"id": "lab-route", "hosts": [RH], "upstreams": [up1]}),
+       lambda d, i: rts(d).get("lab-route", {}).get("hosts") == [RH], effect=route_visit)
+    op("14.24", "putRoute (the same route with a second host)", lambda a: a.call("PUT", "/routes/lab-route", {"id": "lab-route", "hosts": [RH, "route2." + SITE], "upstreams": [up2]}),
+       lambda d, i: len(rts(d).get("lab-route", {}).get("hosts", [])) == 2, effect=route_visit)
+    op("14.25", "deleteRoute", lambda a: a.call("DELETE", "/routes/lab-route"), lambda d, i: "lab-route" not in rts(d), effect=route_visit)
     # --- website: access lock, maintenance, crawler policy
     def acc(d):
         return J(d, "/websites/%s/access" % W)

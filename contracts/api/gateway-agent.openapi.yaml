@@ -175,7 +175,9 @@ paths:
       description: |-
         Takes named rules off one field of one page of one website, e.g. when normal text in a form is blocked. Everything else stays checked. In force at once, until removed. The suggestions of testAgentRequest fit as they are; add a reason. Scope exceptions:write.
 
-        Errors: 400 `unknown_rule` (does not run here), 404 unknown website, 409 `not_supported` (local rules get no exception), `website_without_hosts`, `exception_cap` (256 reached), `exception_refused` (the rules did not build, nothing changed).
+        An exception is known by what it holds for: website, path, target and repository. A request names at most 16 rules. A request for a value that has an exception adds the rules it does not hold yet, so more than 16 rules for one value arrive as several requests and end as one exception. A request that names nothing new changes nothing. Both answer 200 with the exception as it stands, so a request that is sent again does no harm.
+
+        Errors: 400 `unknown_rule` (does not run here), 404 unknown website, 409 `not_supported` (local rules get no exception), `website_without_hosts`, `exception_cap` (256 exceptions reached, or 4096 rules in all of them), `exception_refused` (the rules did not build, nothing changed).
       requestBody:
         required: true
         content:
@@ -198,11 +200,11 @@ paths:
       operationId: removeAgentException
       summary: "Remove a rule exception"
       description: |-
-        Removes one exception by id, whoever set it. The rules apply again at once. With `rules`, only those are taken out and the exception stays for the others. Scope exceptions:write.
+        Removes one exception by its id (field `id` of listAgentExceptions), whoever set it. The rules apply again at once. With `rules`, only those are taken out and the exception stays for the others. Scope exceptions:write.
 
-        Errors: 404 unknown id or a rule the exception does not hold, 409 `exception_refused`.
+        Errors: 404 unknown id, a value that is no id (the number `rule_number` is none), or a rule the exception does not hold, 409 `exception_refused`.
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1900000, maximum: 1999999 } }
+        - { name: id, in: path, required: true, schema: { $ref: "client-dashboard.openapi.yaml#/components/schemas/RuleExceptionId" } }
       requestBody:
         required: true
         content:
@@ -1310,9 +1312,11 @@ components:
     AgentException:
       type: object
       additionalProperties: false
-      required: [id, website, hosts, path, target, repository, rules, reason, set_by, token_id, token_label, created]
+      description: "One value (website, path, target, repository) with the rules taken off it. reason, set_by, token_id, token_label and created are those of its oldest rule."
+      required: [id, rule_number, website, hosts, path, target, repository, rules, reason, set_by, token_id, token_label, created, grants]
       properties:
-        id: { type: integer, minimum: 1900000, maximum: 1999999, description: "Also its SecRule id." }
+        id: { $ref: "client-dashboard.openapi.yaml#/components/schemas/RuleExceptionId", description: "Names the exception in removeAgentException, on every gateway of a cluster." }
+        rule_number: { type: integer, minimum: 1900000, maximum: 1999999, description: "The SecRule id of the rule the answering gateway generated. Each gateway of a cluster numbers on its own; no call takes this number." }
         website: { type: string, maxLength: 253 }
         hosts: { type: array, items: { type: string, maxLength: 253 } }
         path: { type: string, maxLength: 256, x-untrusted: true }
@@ -1324,6 +1328,10 @@ components:
         token_id: { type: string, maxLength: 64 }
         token_label: { type: string, maxLength: 64 }
         created: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Timestamp" }
+        grants:
+          type: array
+          description: "D115: every rule with who took it off, why and when, the oldest first. Two requests for one value are one exception; this list keeps the reason and author of each."
+          items: { $ref: "client-dashboard.openapi.yaml#/components/schemas/RuleExceptionGrant" }
     AgentExceptionList:
       type: object
       additionalProperties: false

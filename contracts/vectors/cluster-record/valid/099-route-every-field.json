@@ -1,0 +1,54 @@
+{
+  "contract": "cluster-record",
+  "description": "Every field of a route. An upstream is a scheme in any case, a name or an IPv6 address in brackets, and an optional port.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"group\":\"g-c1e5a133bdfa0a42a97f392f3317882e\",\"members\":[{\"v\":1,\"group\":\"g-c1e5a133bdfa0a42a97f392f3317882e\",\"class\":\"members\",\"id\":\"n-d99f637fa8d3e0ab64da1628a9154b98\",\"origin\":\"n-d99f637fa8d3e0ab64da1628a9154b98\",\"seq\":1,\"hlc\":117506860646400000,\"data\":\"eyJuYW1lIjoid2ViLTEiLCJyb2xlIjoiZ2F0ZXdheSIsInB1YmxpY19rZXkiOiIrK05hYWVtVVN0aTYrL2VrNWVEeWpMaVhqcEpLZUFUeWJ6QmJ3Z0FNVWZnPSIsImFkZHJlc3MiOiIxMC4wLjAuMTo4NzkwIiwiam9pbmVkIjoiMjAyNi0xMC0yNlQxMTowMDowMFoiLCJhZG1pdF9wdWJsaWNfa2V5IjoiMTRkTWRWVDI1czN6T3VkQkI3NHBuS0FoUWZOYkZwc1NoRE1nVDVkbkhTdz0iLCJhZG1pdCI6IkZyVkVhdGpITUZJVWtLZERadnZtbWk3aEZrMEUvbUtHWTVTQ0JtemxvYnNoUlBKWmJ5Qkx5SUlxWUtBQTQ3Q2hGWlhsTmVLbWtNVUI2UVNWbDU2WEJBPT0ifQ==\",\"sig\":\"QTpWUOUZzwX2BOUag5SwHkJwXkOW5O0N7TbOG5pGNKyuQlod6ATICNVnmdlhnc1lGwaHBcCkj5mpznHnayHnBw==\"},{\"v\":1,\"group\":\"g-c1e5a133bdfa0a42a97f392f3317882e\",\"class\":\"members\",\"id\":\"n-21e8d937ff0a91788e6e027b7c9242f8\",\"origin\":\"n-21e8d937ff0a91788e6e027b7c9242f8\",\"seq\":1,\"hlc\":117506860711936000,\"data\":\"eyJuYW1lIjoid2ViLTIiLCJyb2xlIjoiZ2F0ZXdheSIsInB1YmxpY19rZXkiOiJ5Zkk4alkyeDlLdHFab2pqYW9sR0dwNVdtbktRMGhpZ3pvdCtCVlhQMGg0PSIsImFkZHJlc3MiOiIxMC4wLjAuMjo4NzkwIiwiam9pbmVkIjoiMjAyNi0xMC0yNlQxMTowMDowMFoiLCJhZG1pdF9wdWJsaWNfa2V5IjoiMTRkTWRWVDI1czN6T3VkQkI3NHBuS0FoUWZOYkZwc1NoRE1nVDVkbkhTdz0iLCJhZG1pdCI6Ik5WWkd0V04ySDhGb2dWaFYxbHpQNVhzelVOb3FNOHVlVW1VTHQ0YXZnU1N4eEJvVUk5di9iZDcwZ1FKUHBqcWEvM1RyUld3MXF4NXJmVlBDeU5pTkN3PT0ifQ==\",\"sig\":\"NXswn/Bd9qMuKg2zs85eNpnXJHkSwI3BzpQ7mqyAgT6f11wjoor6YlJk7pDAdf31s3O4nw/spuKN/X9zkJM1DA==\"}],\"record\":{\"v\":1,\"group\":\"g-c1e5a133bdfa0a42a97f392f3317882e\",\"class\":\"routes\",\"id\":\"api.internal_v2-a\",\"origin\":\"n-21e8d937ff0a91788e6e027b7c9242f8\",\"seq\":2,\"hlc\":117507057254400000,\"data\":\"eyJpZCI6ImFwaS5pbnRlcm5hbF92Mi1hIiwiaG9zdHMiOlsiKi5hcGkuZXhhbXBsZSIsImFwaS5leGFtcGxlOjg0NDMiXSwidXBzdHJlYW1zIjpbImh0dHBzOi8vYmFja2VuZC0xLmludGVybmFsOjg0NDMiLCJodHRwczovL1tmZDAwOjoxMl06ODQ0MyIsIkhUVFA6Ly9hcHBfc2VydmVyIl0sInNjaGlsZCI6ZmFsc2UsInRscyI6Im9uX2RlbWFuZCIsInVwc3RyZWFtX3Rsc19pbnNlY3VyZSI6dHJ1ZSwicHJlc2VydmVfaG9zdCI6ZmFsc2UsImZvcndhcmRfcmVhbF9pcCI6ZmFsc2UsImhlYWx0aF91cmkiOiIvaGVhbHRoej9kZWVwPTEifQ==\",\"sig\":\"8UxIYnZ4UIAqnAX244CDPOYFWtS/yLes4BDNCfy7yTbHEboqn+cEnsTpCsyHNtuYM70dzAAbzNW+TGzN1KqUDg==\"}}",
+  "input_decoded": {
+    "group": "g-c1e5a133bdfa0a42a97f392f3317882e",
+    "members": [
+      {
+        "v": 1,
+        "group": "g-c1e5a133bdfa0a42a97f392f3317882e",
+        "class": "members",
+        "id": "n-d99f637fa8d3e0ab64da1628a9154b98",
+        "origin": "n-d99f637fa8d3e0ab64da1628a9154b98",
+        "seq": 1,
+        "hlc": 117506860646400000,
+        "data": "eyJuYW1lIjoid2ViLTEiLCJyb2xlIjoiZ2F0ZXdheSIsInB1YmxpY19rZXkiOiIrK05hYWVtVVN0aTYrL2VrNWVEeWpMaVhqcEpLZUFUeWJ6QmJ3Z0FNVWZnPSIsImFkZHJlc3MiOiIxMC4wLjAuMTo4NzkwIiwiam9pbmVkIjoiMjAyNi0xMC0yNlQxMTowMDowMFoiLCJhZG1pdF9wdWJsaWNfa2V5IjoiMTRkTWRWVDI1czN6T3VkQkI3NHBuS0FoUWZOYkZwc1NoRE1nVDVkbkhTdz0iLCJhZG1pdCI6IkZyVkVhdGpITUZJVWtLZERadnZtbWk3aEZrMEUvbUtHWTVTQ0JtemxvYnNoUlBKWmJ5Qkx5SUlxWUtBQTQ3Q2hGWlhsTmVLbWtNVUI2UVNWbDU2WEJBPT0ifQ==",
+        "sig": "QTpWUOUZzwX2BOUag5SwHkJwXkOW5O0N7TbOG5pGNKyuQlod6ATICNVnmdlhnc1lGwaHBcCkj5mpznHnayHnBw=="
+      },
+      {
+        "v": 1,
+        "group": "g-c1e5a133bdfa0a42a97f392f3317882e",
+        "class": "members",
+        "id": "n-21e8d937ff0a91788e6e027b7c9242f8",
+        "origin": "n-21e8d937ff0a91788e6e027b7c9242f8",
+        "seq": 1,
+        "hlc": 117506860711936000,
+        "data": "eyJuYW1lIjoid2ViLTIiLCJyb2xlIjoiZ2F0ZXdheSIsInB1YmxpY19rZXkiOiJ5Zkk4alkyeDlLdHFab2pqYW9sR0dwNVdtbktRMGhpZ3pvdCtCVlhQMGg0PSIsImFkZHJlc3MiOiIxMC4wLjAuMjo4NzkwIiwiam9pbmVkIjoiMjAyNi0xMC0yNlQxMTowMDowMFoiLCJhZG1pdF9wdWJsaWNfa2V5IjoiMTRkTWRWVDI1czN6T3VkQkI3NHBuS0FoUWZOYkZwc1NoRE1nVDVkbkhTdz0iLCJhZG1pdCI6Ik5WWkd0V04ySDhGb2dWaFYxbHpQNVhzelVOb3FNOHVlVW1VTHQ0YXZnU1N4eEJvVUk5di9iZDcwZ1FKUHBqcWEvM1RyUld3MXF4NXJmVlBDeU5pTkN3PT0ifQ==",
+        "sig": "NXswn/Bd9qMuKg2zs85eNpnXJHkSwI3BzpQ7mqyAgT6f11wjoor6YlJk7pDAdf31s3O4nw/spuKN/X9zkJM1DA=="
+      }
+    ],
+    "record": {
+      "v": 1,
+      "group": "g-c1e5a133bdfa0a42a97f392f3317882e",
+      "class": "routes",
+      "id": "api.internal_v2-a",
+      "origin": "n-21e8d937ff0a91788e6e027b7c9242f8",
+      "seq": 2,
+      "hlc": 117507057254400000,
+      "data": "eyJpZCI6ImFwaS5pbnRlcm5hbF92Mi1hIiwiaG9zdHMiOlsiKi5hcGkuZXhhbXBsZSIsImFwaS5leGFtcGxlOjg0NDMiXSwidXBzdHJlYW1zIjpbImh0dHBzOi8vYmFja2VuZC0xLmludGVybmFsOjg0NDMiLCJodHRwczovL1tmZDAwOjoxMl06ODQ0MyIsIkhUVFA6Ly9hcHBfc2VydmVyIl0sInNjaGlsZCI6ZmFsc2UsInRscyI6Im9uX2RlbWFuZCIsInVwc3RyZWFtX3Rsc19pbnNlY3VyZSI6dHJ1ZSwicHJlc2VydmVfaG9zdCI6ZmFsc2UsImZvcndhcmRfcmVhbF9pcCI6ZmFsc2UsImhlYWx0aF91cmkiOiIvaGVhbHRoej9kZWVwPTEifQ==",
+      "sig": "8UxIYnZ4UIAqnAX244CDPOYFWtS/yLes4BDNCfy7yTbHEboqn+cEnsTpCsyHNtuYM70dzAAbzNW+TGzN1KqUDg=="
+    }
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "taken": true,
+      "reason": "",
+      "replaces": null
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "contract": "rule-exception",
+  "description": "A website is named.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/checkout\",\"repository\":\"crs\",\"target\":\"ARGS:note\",\"website\":\"\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/checkout",
+    "repository": "crs",
+    "target": "ARGS:note",
+    "website": ""
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

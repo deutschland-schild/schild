@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
@@ -248,20 +249,23 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 		t.Errorf("A does not list its exception: %s", b)
 	}
 	rm := map[string]any{"reason": "not needed"}
-	c1, b1 = p.do("POST", fmt.Sprintf("/exceptions/%d/remove", x.ID), sb, rm)
-	c2, b2 = p.do("POST", "/exceptions/1999990/remove", sb, rm)
+	c1, b1 = p.do("POST", fmt.Sprintf("/exceptions/%s/remove", x.Key), sb, rm)
+	c2, b2 = p.do("POST", "/exceptions/"+contractapi.ExceptionKey("b.example", "/nothing", "ARGS:q", "crs")+"/remove", sb, rm)
 	same("removeException", c1, b1, c2, b2, 404)
+	// A number, as an exception was addressed before D115, names none.
+	c2, b2 = p.do("POST", "/exceptions/1999990/remove", sb, rm)
+	same("removeException by a number", c1, b1, c2, b2, 404)
 	// The exception of the operator is listed, not removable.
 	code, raw := h.API("POST", "/rule-exceptions", map[string]any{"website": "a.example", "path": "/admin", "target": "ARGS:html", "repository": "crs", "rules": []string{"941100"}, "reason": "operator"})
 	if code/100 != 2 {
 		t.Fatalf("operator exception: %d %s", code, raw)
 	}
-	var opx struct{ ID int }
+	var opx struct{ ID string }
 	_ = json.Unmarshal(raw, &opx)
 	if b := p.ok(integrationapi.OpListExceptions, 200, "GET", "/exceptions", sa, nil); !strings.Contains(b, `"set_by":"operator"`) || strings.Contains(b, `"reason":"operator"`) {
 		t.Errorf("the operator's exception in the list of A: %s", b)
 	}
-	if code, b := p.do("POST", fmt.Sprintf("/exceptions/%d/remove", opx.ID), sa, rm); code != 409 || !strings.Contains(b, contract.CodeNotOwn) {
+	if code, b := p.do("POST", fmt.Sprintf("/exceptions/%s/remove", opx.ID), sa, rm); code != 409 || !strings.Contains(b, contract.CodeNotOwn) {
 		t.Errorf("remove the operator's exception: %d %s", code, b)
 	}
 	// The change is in the audit log with the key, the session and the
@@ -283,7 +287,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 			t.Errorf("audit log lacks %s: %s", want, entry)
 		}
 	}
-	p.ok(integrationapi.OpRemoveException, 204, "POST", fmt.Sprintf("/exceptions/%d/remove", x.ID), sa, rm)
+	p.ok(integrationapi.OpRemoveException, 204, "POST", fmt.Sprintf("/exceptions/%s/remove", x.Key), sa, rm)
 	p.ok(integrationapi.OpOpenAPI, 200, "GET", "/openapi.json", sa, nil)
 
 	// A capability the session does not hold.

@@ -55,8 +55,12 @@ func TestGroupSharesRoutes(t *testing.T) {
 	}
 	// held: the routes of a gateway, as "id>upstream".
 	held := func(g *groupNode) string {
+		list, err := g.h.App.ListRoutes()
+		if err != nil {
+			return "unreadable: " + err.Error()
+		}
 		var out []string
-		for _, r := range g.h.App.ListRoutes() {
+		for _, r := range list {
 			out = append(out, r.ID+">"+strings.Join(r.Upstreams, ","))
 		}
 		sort.Strings(out)

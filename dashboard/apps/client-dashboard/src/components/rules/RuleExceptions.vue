@@ -19,8 +19,8 @@ import RuleExceptionDialog from './RuleExceptionDialog.vue'
 
 /**
  * The rule exceptions in force (D83): where schild leaves named rules out, why, and who set it. Set and
- * removed here (D84) or through the agent API. Exceptions for the same field are one entry: an exception
- * holds 16 rules, so more rules arrive in parts. A single rule comes out with its ×, the rest stays (D86).
+ * removed here (D84) or through the agent API. A field has one exception (D115): a request names 16 rules,
+ * and more rules for the same field add to it. A single rule comes out with its ×, the rest stays (D86).
  * Without `always` the card hides while there are none.
  */
 const props = defineProps<{ repository?: RuleException['repository'], always?: boolean }>()
@@ -31,22 +31,23 @@ const siteName = (id: string) => websiteName(websites.data.value?.websites.find(
 const countText = (n: number) => n === 1 ? '1 Regel ausgenommen' : `${formatNumber(n)} Regeln ausgenommen`
 /** Up to this many rules are listed open; more fold behind their kinds. */
 const OPEN_RULES = 16
-/** Who set the parts: one text when all agree. */
-const setByAll = (g: ExceptionGroup) => [...new Set(g.parts.map(setBy))]
-const setBy = (x: RuleException) => x.set_by === 'dashboard' ? 'im Dashboard gesetzt'
+/** Who set the rules: one text when all agree. */
+const setByAll = (g: ExceptionGroup) => [...new Set(g.parts.flatMap(p => p.grants.length ? p.grants.map(setBy) : [setBy(p)]))]
+const setBy = (x: Pick<RuleException, 'set_by' | 'token_label'>) => x.set_by === 'dashboard' ? 'im Dashboard gesetzt'
   : x.set_by === 'integration' ? (x.token_label ? `gesetzt über Portal „${x.token_label}“` : 'über ein Portal gesetzt')
     : x.token_label ? `gesetzt von Agent „${x.token_label}“` : 'von einem Agenten gesetzt'
 
 /**
  * Who changed an exception last (MVP-36): one call for the newest audit entries of all exceptions, newest
  * first. Without an entry the exception is older than the log keeps, which is only known when the call
- * returned everything.
+ * returned everything. An entry names the exception by its id. One from before D115 names the number of
+ * its rule, which the exception kept on this gateway (`rule_number`).
  */
 const audit = useAuditLast({ subject: 'rule_exception' }, 200)
 function lastChange(g: ExceptionGroup) {
   const page = audit.data.value
   if (!page) return undefined
-  const ids = new Set(g.parts.map(p => String(p.id)))
+  const ids = new Set(g.parts.flatMap(p => [p.id, String(p.rule_number)]))
   return page.items.find(e => !!e.subject.id && ids.has(e.subject.id)) ?? (page.next_cursor ? undefined : null)
 }
 
@@ -149,9 +150,10 @@ async function doTakeOut() {
               countText(g.rules.length),
               `seit ${formatDateTime(g.first.created)}`,
               ...setByAll(g),
+              `erzeugte Regel ${g.parts.map(p => p.rule_number).join(', ')} auf diesem Gateway`,
             ]"
           />
-          <LastChange :entry="lastChange(g)" :filters="{ subject: 'rule_exception', subject_id: String(lastChange(g)?.subject.id ?? g.first.id) }" />
+          <LastChange :entry="lastChange(g)" :filters="{ subject: 'rule_exception', subject_id: lastChange(g)?.subject.id ?? g.first.id }" />
           <p v-if="g.reasons.length" class="text-sm text-pretty" data-testid="rule-exception-reason">
             <span class="text-muted-foreground">Begründung:</span> {{ g.reasons[0] }}
           </p>

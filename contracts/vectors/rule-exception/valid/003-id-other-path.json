@@ -1,0 +1,21 @@
+{
+  "contract": "rule-exception",
+  "description": "Another path, another id.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/checkout/\",\"repository\":\"crs\",\"target\":\"ARGS:note\",\"website\":\"shop.example\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/checkout/",
+    "repository": "crs",
+    "target": "ARGS:note",
+    "website": "shop.example"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "id": "e48472d529df36e21b1008ed9085c090fe17c072028c5f5e00a21e85194b49c8"
+    }
+  }
+}

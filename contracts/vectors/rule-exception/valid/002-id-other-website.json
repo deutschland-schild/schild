@@ -1,0 +1,21 @@
+{
+  "contract": "rule-exception",
+  "description": "Another website, another id.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/checkout\",\"repository\":\"crs\",\"target\":\"ARGS:note\",\"website\":\"blog.example\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/checkout",
+    "repository": "crs",
+    "target": "ARGS:note",
+    "website": "blog.example"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "id": "72c098c97c5380886e0b1b2b1d5f4430d4d8f1ae30e5b5ed39a7b890aef6a173"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "contract": "rule-exception",
+  "description": "The name of a segment says nothing to the rule: this is the id of /orders/{id}/note.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"id\",\"path\":\"/orders/{order}/note\",\"repository\":\"crs\",\"target\":\"ARGS:json.items.*.text\",\"website\":\"shop.example\"}",
+  "input_decoded": {
+    "op": "id",
+    "path": "/orders/{order}/note",
+    "repository": "crs",
+    "target": "ARGS:json.items.*.text",
+    "website": "shop.example"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "id": "2accbb0736adddb9debf4bb16931624367cf9e91fb05b14102daa54623b9589b"
+    }
+  }
+}

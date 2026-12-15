@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -30,6 +31,16 @@ type runningIngress struct {
 	json    []byte // the config Caddy runs; nil before the start and from the stop on
 	storage string
 	sha     string // SHA-256 of the Caddyfile text that runs, hex
+	// text is the Caddyfile text that runs. It is what the declarative
+	// routes are put behind (loadRoutes): the data directory may hold
+	// another text after a load that was not stored (IngressNotStored), and
+	// ingress.caddyfile may have changed since it was read.
+	text []byte
+	// legacyRoutes is the text of the route blocks a build before the
+	// header line with a digest wrote behind the Caddyfile that runs, when
+	// the start found them to be the routes this gateway holds
+	// (routesInForce). "" from the first load of the routes on.
+	legacyRoutes string
 }
 
 // started: Caddy runs ing, adapted from text. then runs before the first
@@ -37,7 +48,7 @@ type runningIngress struct {
 func (r *runningIngress) started(ing *caddymod.Ingress, text []byte, then func()) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.json, r.storage, r.sha = ing.JSON, ing.StorageRoot, textSHA(text)
+	r.json, r.storage, r.sha, r.text = ing.JSON, ing.StorageRoot, textSHA(text), text
 	then()
 }
 
@@ -176,6 +187,10 @@ const (
 	fromInForce = iota // the sent Caddyfile, else the file
 	fromFile           // ingress.caddyfile; the sent Caddyfile is dropped
 	fromText           // the request; it becomes the sent Caddyfile
+	// fromRoutes: the Caddyfile that runs with the declarative routes behind
+	// it, composed once the lock of the ingress is held (loadRoutes). It
+	// becomes the sent Caddyfile, as fromText.
+	fromRoutes
 )
 
 // CheckIngress runs the checks of LoadIngress on text and changes nothing.
@@ -253,12 +268,34 @@ type ingressAudit struct {
 }
 
 func (a *App) swapIngress(body []byte, from int, force, check bool, audit *ingressAudit) (IngressReload, error) {
+	return a.swapIngressOf(body, nil, from, force, check, audit)
+}
+
+// swapIngressOf is swapIngress. With from fromRoutes the text is not an
+// argument: compose makes it from the Caddyfile that runs, with the lock of
+// the ingress held. So no other load comes between the reading of that
+// Caddyfile and the swap, and a load of the routes never puts an older
+// Caddyfile back in force. compose returns nothing true when there is
+// nothing to load.
+func (a *App) swapIngressOf(body []byte, compose func(inForce []byte, legacyRoutes string) (text []byte, nothing bool), from int, force, check bool, audit *ingressAudit) (IngressReload, error) {
 	cfg := a.Config()
 	if !cfg.CaddyIngress() {
 		return IngressReload{}, refused(IngressNotIngress, errors.New("schild.yaml has no ingress.caddyfile, there is nothing to reload"))
 	}
 	a.ingress.mu.Lock()
 	defer a.ingress.mu.Unlock()
+	routesLoad := from == fromRoutes
+	if routesLoad {
+		inForce, err := a.textInForceLocked()
+		if err != nil {
+			return IngressReload{SHA256: a.ingress.sha}, refused(IngressInvalid, err)
+		}
+		var nothing bool
+		if body, nothing = compose(inForce, a.ingress.legacyRoutes); nothing {
+			return IngressReload{SHA256: a.ingress.sha}, nil
+		}
+		from = fromText
+	}
 	if a.ingress.json == nil || a.Draining() {
 		// A gateway that stops still runs its Caddyfile.
 		return IngressReload{SHA256: a.ingress.sha}, refused(IngressBusy, errors.New("this gateway is starting or stopping"))
@@ -271,6 +308,18 @@ func (a *App) swapIngress(body []byte, from int, force, check bool, audit *ingre
 	}
 	res, err := a.reloadIngress(body, from, force, check)
 	res.SHA256 = a.ingress.sha
+	if routesLoad && (err == nil || IngressCode(err) == IngressNotStored) {
+		// What runs has the header line of this build, or no routes.
+		a.ingress.legacyRoutes = ""
+	}
+	if !check && !res.Unchanged && (res.config != nil || IngressCode(err) == IngressNotStored) && !routesLoad {
+		// Another Caddyfile is in force, and this call is not the load of
+		// the declarative routes: they may not run any more. Their look
+		// loads them behind it (syncRoutes). The call says so itself: a
+		// flag of the gateway would let a load of the routes that runs at
+		// the same moment hide this one.
+		a.routes.replaced.Store(true)
+	}
 	if audit != nil && res.config != nil {
 		actx, cancel := context.WithTimeout(context.WithoutCancel(audit.ctx), auditWait)
 		res.NotAudited = a.auditCaddyConfig(actx, res.config, audit.by)
@@ -301,6 +350,16 @@ func (a *App) swapIngress(body []byte, from int, force, check bool, audit *ingre
 	}
 	a.log.Info("ingress: Caddyfile reloaded", "caddyfile", cfg.Ingress.Caddyfile, "websites", res.Websites, "sent", sent)
 	return res, nil
+}
+
+// textInForceLocked is the Caddyfile text that runs; before the start of
+// Caddy, the text a start reads. Called with the lock of the ingress held.
+func (a *App) textInForceLocked() ([]byte, error) {
+	if a.ingress.text != nil {
+		return a.ingress.text, nil
+	}
+	text, _, err := CaddyfileInForce(a.Config(), a.dataDir)
+	return text, err
 }
 
 // reloadIngress checks and loads the Caddyfile: body (fromText), the text in
@@ -414,7 +473,7 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 	}
 	if !force && bytes.Equal(ing.JSON, a.ingress.json) {
 		res.Unchanged = true
-		a.ingress.sha = textSHA(text)
+		a.ingress.sha, a.ingress.text = textSHA(text), text
 		res.config = a.ingress.json
 		if err := store(); err != nil {
 			return res, notStored(err)
@@ -427,13 +486,17 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 		return res, refused(IngressCaddyRefused, fmt.Errorf("load Caddyfile %s: %w", cfg.Ingress.Caddyfile, err))
 	}
 	commit()
-	a.ingress.json, a.ingress.sha = ing.JSON, textSHA(text)
+	a.ingress.json, a.ingress.sha, a.ingress.text = ing.JSON, textSHA(text), text
 	res.config = ing.JSON
 	if err := store(); err != nil {
 		return res, notStored(err)
 	}
 	return res, nil
 }
+
+// testPutInPlace, in tests, runs before a staged file takes its place; its
+// error is the error of that step.
+var testPutInPlace atomic.Pointer[func(path string) error]
 
 // stageSent writes text to a new file next to SentCaddyfilePath and returns
 // its name.
@@ -469,6 +532,11 @@ func stageSent(dataDir string, text []byte) (string, error) {
 // putInPlace renames staged to path in one step and syncs the directory, so
 // that the name holds after a power loss.
 func putInPlace(staged, path string) error {
+	if f := testPutInPlace.Load(); f != nil {
+		if err := (*f)(path); err != nil {
+			return err
+		}
+	}
 	if err := os.Rename(staged, path); err != nil {
 		return err
 	}

@@ -298,9 +298,13 @@ func (a *App) computeStateLook(ctx context.Context, now time.Time) (look *stateL
 			if len(k) > contract.MaxEntryKey || len(v) > contract.MaxData/4*3-2048 {
 				continue // too large to share: it holds on this node only
 			}
-			if marks[k] != canonSum(v) {
+			if !t.marked(k, marks[k], v) {
 				unsettled[t.class] = true // changed here, not handed over yet
 			}
+			// The hash of the value in one JSON form for every entry, as
+			// contracts/cluster.md section 14 says and every build computes
+			// it, also for an entry that is compared by its bytes elsewhere
+			// (sharedThing.sum).
 			lines[t.class] = append(lines[t.class], t.id+"\x00"+k+"\x00"+canonSum(v))
 		}
 		for k := range marks {
@@ -597,7 +601,7 @@ func (a *App) repairThing(ctx context.Context, t sharedThing) {
 		cur, here := local[v.K]
 		mark, marked := marks[v.K]
 		// Changed or removed here and not handed over yet: that stands.
-		if (here && marked && mark != canonSum(cur)) || (here && !marked) || (!here && marked) {
+		if (here && marked && !t.marked(v.K, mark, cur)) || (here && !marked) || (!here && marked) {
 			continue
 		}
 		if rec.Deleted {
@@ -610,12 +614,12 @@ func (a *App) repairThing(ctx context.Context, t sharedThing) {
 		if val == nil {
 			val = []byte{}
 		}
-		if here && canonSum(cur) == canonSum(val) {
+		if here && t.same(v.K, cur, val) {
 			continue
 		}
 		// The mark must not call the group's value "no news".
-		if marked && mark == canonSum(val) {
-			delete(marks, v.K)
+		if marked && t.marked(v.K, mark, val) {
+			a.dropMark(t, v.K)
 			changed = true
 		}
 		note(v.K, pendingEntry{v: val, node: v.Node})
@@ -623,8 +627,8 @@ func (a *App) repairThing(ctx context.Context, t sharedThing) {
 	// An entry this node believes shared that the group does not hold at
 	// all is handed over again.
 	for k, cur := range local {
-		if !seen[k] && marks[k] == canonSum(cur) {
-			delete(marks, k)
+		if !seen[k] && t.marked(k, marks[k], cur) {
+			a.dropMark(t, k)
 			changed = true
 		}
 	}

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 )
 
 // A thing the group shares (a list, the settings overlay, the policies of
@@ -171,6 +173,18 @@ func pathOf(key string) ([]string, bool) {
 // (`["entries", <website>]`) and none for itself. The two forms meet when a
 // node that holds fields takes the entry of a node that holds none.
 
+//
+// The same holds for any value that is no object above the depth of the cut
+// (a number, a text, a list, null) against entries inside: the entries win.
+// An entry below such a value replaces it with an object, and such a value
+// is not put in while this node holds entries where it would go. So a set
+// of `["p"]` and a set of `["p","k"]` end the same way in either order and
+// in one call, and the removal of one entry never brings a value back over
+// the entries next to it. The value is put in once nothing is inside: the
+// sync looks its record up with the removal of the last entry (syncThing).
+// At the depth of the cut a value is one piece, whatever it is, and a key
+// below the cut names nothing: it is neither set nor removed.
+
 // marker reports whether an entry is such an empty object.
 func (c objectCodec) marker(path []string, val any) bool {
 	obj, ok := val.(map[string]any)
@@ -219,9 +233,13 @@ func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]b
 	// other way round the entry met a map with a policy in it and said
 	// nothing, the removal took the map away, and this node held no map
 	// where the node that removed the policy holds an empty one.
+	// In the order of the keys, removals and sets alike: what a call returns
+	// never depends on the order a map hands its keys out.
+	del = append([]string{}, del...)
+	sort.Strings(del)
 	for _, k := range del {
 		path, ok := pathOf(k)
-		if !ok {
+		if !ok || len(path) > c.depth {
 			continue
 		}
 		// Remove the leaf, then every parent it left empty.
@@ -251,7 +269,13 @@ func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]b
 			}
 		}
 	}
-	for k, v := range set {
+	keys := make([]string, 0, len(set))
+	for k := range set {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := set[k]
 		path, ok := pathOf(k)
 		if !ok || len(path) > c.depth {
 			continue
@@ -274,8 +298,9 @@ func (c objectCodec) join(blob []byte, set map[string][]byte, del []string) ([]b
 		// An empty object above the depth of the cut says only that the
 		// object is there and holds nothing on the node that wrote it. What
 		// this node holds inside are entries of their own, each with its
-		// own record: they stay.
-		if c.marker(path, val) && c.filled(path, m[path[len(path)-1]]) {
+		// own record: they stay. So they do against a value that is no
+		// object (see above).
+		if obj, ok := val.(map[string]any); (!ok || len(obj) == 0) && c.filled(path, m[path[len(path)-1]]) {
 			continue
 		}
 		m[path[len(path)-1]] = val
@@ -354,6 +379,87 @@ func (c listCodec) join(blob []byte, set map[string][]byte, del []string) ([]byt
 	return json.Marshal(out)
 }
 
+// ---- the grants of the rule exceptions (D115): a JSON list of grants, one
+// entry per grant. Its key is the key of the exception and the rule
+// (contractapi.GrantEntryKey), so the rules of one exception are entries of
+// their own: two gateways that set different rules for one value both keep
+// theirs, and a removal removes the rules it names and no other.
+
+type exceptionCodec struct{}
+
+func (exceptionCodec) items(blob []byte) ([]string, map[string]json.RawMessage, error) {
+	var list []json.RawMessage
+	if len(bytes.TrimSpace(blob)) > 0 {
+		if err := json.Unmarshal(blob, &list); err != nil {
+			return nil, nil, err
+		}
+	}
+	var order []string
+	items := map[string]json.RawMessage{}
+	for _, it := range list {
+		var g struct {
+			Key  *string `json:"exception"`
+			Rule *string `json:"rule"`
+		}
+		if json.Unmarshal(it, &g) != nil || g.Key == nil || g.Rule == nil {
+			return nil, nil, errors.New("item of the rule exceptions has no exception and rule")
+		}
+		k := contractapi.GrantEntryKey(*g.Key, *g.Rule)
+		if _, dup := items[k]; !dup {
+			order = append(order, k)
+		}
+		var buf bytes.Buffer
+		_ = json.Compact(&buf, it)
+		items[k] = buf.Bytes()
+	}
+	return order, items, nil
+}
+
+func (c exceptionCodec) split(blob []byte) (map[string][]byte, error) {
+	_, items, err := c.items(blob)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]byte, len(items))
+	for k, v := range items {
+		out[k] = v
+	}
+	return out, nil
+}
+
+func (c exceptionCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte, error) {
+	order, items, err := c.items(blob)
+	if err != nil {
+		return nil, err
+	}
+	var added []string
+	for k, v := range set {
+		// An entry of another node has to be a grant, under its own key. An
+		// entry of another shape (a gateway of an older build that found
+		// this value in its store shares it as one piece) says nothing.
+		var g contractapi.ExceptionGrant
+		if json.Unmarshal(v, &g) != nil || !contractapi.ValidGrant(g) || contractapi.GrantEntryKey(g.Key, g.Rule) != k {
+			continue
+		}
+		if _, ok := items[k]; !ok {
+			added = append(added, k)
+		}
+		items[k] = v
+	}
+	for _, k := range del {
+		delete(items, k)
+	}
+	// The order this node had, then what is new, the same on every node.
+	sort.Strings(added)
+	out := make([]json.RawMessage, 0, len(items))
+	for _, k := range append(order, added...) {
+		if v, ok := items[k]; ok {
+			out = append(out, v)
+		}
+	}
+	return json.Marshal(out)
+}
+
 // ---- a value that is one piece (a key).
 
 type wholeCodec struct{}
@@ -364,6 +470,10 @@ func (wholeCodec) split(blob []byte) (map[string][]byte, error) {
 	}
 	return map[string][]byte{"": blob}, nil
 }
+
+// opaque: the gateway does not read a value that is one piece. It is the
+// same value only by its bytes (sharedThing.sum).
+func (wholeCodec) opaque(string) bool { return true }
 
 func (wholeCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte, error) {
 	if v, ok := set[""]; ok {

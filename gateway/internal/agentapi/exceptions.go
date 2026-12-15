@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
@@ -27,9 +26,9 @@ func (e *ErrExceptionRefused) Error() string { return e.Code + ": " + e.Detail }
 type ExceptionDeps struct {
 	List   func(ctx context.Context) []contractapi.RuleException
 	Create func(ctx context.Context, req contractapi.ExceptionRequest, tokenID, label string) (contractapi.RuleException, error)
-	// Remove reports false for an unknown id or a rule the exception does not
-	// hold. With rules it takes only those out (D86).
-	Remove func(ctx context.Context, id int, rules []string, reason, tokenID, label string) (bool, error)
+	// Remove reports false for an unknown key or a rule the exception does
+	// not hold. With rules it takes only those out (D86).
+	Remove func(ctx context.Context, key string, rules []string, reason, tokenID, label string) (bool, error)
 }
 
 func (s *Server) listExceptions(w http.ResponseWriter, r *http.Request) {
@@ -106,14 +105,18 @@ func (s *Server) createException(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, ex)
 }
 
+// noExceptionKey answers a call that names no id of an exception: a number,
+// as an exception was addressed before D115, or anything else.
+const noExceptionKey = "No exception with this id. The id of an exception is 64 hex digits (field id of listAgentExceptions), not the number of its rule (rule_number)."
+
 func (s *Server) removeException(w http.ResponseWriter, r *http.Request) {
 	ci := s.exceptionWriter(w, r, contractapi.OpRemoveException)
 	if ci == nil {
 		return
 	}
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil {
-		Problem(w, http.StatusNotFound, "not_found", "No exception with this id.")
+	key := r.PathValue("id")
+	if !contractapi.ValidExceptionKey(key) {
+		Problem(w, http.StatusNotFound, "not_found", noExceptionKey)
 		return
 	}
 	var req contractapi.ExceptionRemoveRequest
@@ -128,7 +131,7 @@ func (s *Server) removeException(w http.ResponseWriter, r *http.Request) {
 		Problem(w, http.StatusBadRequest, "invalid", fmt.Sprintf("rules names 1 to %d rule ids of the exception, each once; leave it out to remove the whole exception.", contractapi.MaxExceptionRules))
 		return
 	}
-	ok, err := s.Exceptions.Remove(r.Context(), id, req.Rules, contractapi.Sanitize(req.Reason, contractapi.MaxReason), ci.token.ID, ci.token.Label)
+	ok, err := s.Exceptions.Remove(r.Context(), key, req.Rules, contractapi.Sanitize(req.Reason, contractapi.MaxReason), ci.token.ID, ci.token.Label)
 	if err != nil {
 		refuseException(w, err)
 		return

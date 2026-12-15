@@ -18,10 +18,10 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-
-	"github.com/deutschland-schild/schild/contract/routes"
 	"strings"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/routes"
 )
 
 // Version is the record version this implementation reads and writes. A
@@ -65,7 +65,7 @@ const RetiredClassBlocks = "blocks"
 // the keys the gateway stores them under.
 var things = map[string][]string{
 	ClassSettings: {"settings_overlay_v1", "behaviour_rate_limits_v1", "rules_state_by_v1", "crawler_policies_v1", "access_protections_v1",
-		"human_check_v1", "rule_exceptions_v2", "agent_pseudonym_key_v1"},
+		"human_check_v1", "rule_exceptions_v3", "agent_pseudonym_key_v1", "website_allowlist_v1", "website_blocks_v1"},
 	ClassAccess: {"allowlist", "ip_exceptions", "rule_decisions"},
 	ClassLogins: {"users", "sessions", "agent_tokens"},
 }
@@ -83,12 +83,13 @@ func Things(class string) []string { return things[class] }
 // PerNodeSettings are the keys that describe one node and never travel.
 // A record that names one is refused, so no member can set them on another.
 var PerNodeSettings = map[string]string{
-	"installed_at_v1":         "when this node was installed: the start of its own learning phase and the name of its event store",
-	"dashboard_setup_code_v1": "the pending first-run or reset code of this node, shown in its own log",
-	"crowdsec_hub_status_v1":  "when this node last downloaded the hub index and what it answered",
-	"crowdsec_hub_set_v1":     "the hub rules this node holds; the group hands the index on by its own messages (hub, hub_index)",
-	"allow_version":           "a counter of this node's allowlist changes for its own caches",
-	"jobs_local_v1":           "when a once-per-period task last ran on a single gateway; a node of a group keeps that in the shared jobs records, and sharing this key would double them",
+	"installed_at_v1":           "when this node was installed: the start of its own learning phase and the name of its event store",
+	"dashboard_setup_code_v1":   "the pending first-run or reset code of this node, shown in its own log",
+	"crowdsec_hub_status_v1":    "when this node last downloaded the hub index and what it answered",
+	"crowdsec_hub_set_v1":       "the hub rules this node holds; the group hands the index on by its own messages (hub, hub_index)",
+	"allow_version":             "a counter of this node's allowlist changes for its own caches",
+	"rule_exception_numbers_v1": "the SecRule ids this node gave the rules it generates for its rule exceptions, and that it took over the exceptions of rule_exceptions_v2; each gateway numbers on its own (D115)",
+	"jobs_local_v1":             "when a once-per-period task last ran on a single gateway; a node of a group keeps that in the shared jobs records, and sharing this key would double them",
 }
 
 // SettingKey reports whether s can be a thing of class settings: a named
@@ -151,7 +152,8 @@ const (
 )
 
 // Record is one change of one thing: the member with id n-…, the block of
-// one incident. Data is the standard base64 of the class's JSON object;
+// one incident. Data is the standard base64 of the class's JSON object, or
+// empty where the class says a record has none (the removal of a route);
 // the signature covers the decoded bytes, so no re-encoding of JSON on the
 // way can break or bend it.
 type Record struct {
@@ -233,8 +235,8 @@ func (r *Record) Payload() ([]byte, error) {
 	return p, nil
 }
 
-// Sign fills Data and Sig. data is the class's value (nil for a tombstone
-// without one).
+// Sign fills Data and Sig. data is the class's value (nil for a record
+// without data).
 func (r *Record) Sign(key ed25519.PrivateKey, data any) error {
 	var p []byte
 	if data != nil {
@@ -243,13 +245,16 @@ func (r *Record) Sign(key ed25519.PrivateKey, data any) error {
 			return err
 		}
 	}
+	return r.SignRaw(key, p)
+}
+
+// SignRaw is Sign for data that is bytes already: they are signed as they
+// are, with no encoding in between (nil: a record without data).
+func (r *Record) SignRaw(key ed25519.PrivateKey, p []byte) error {
 	if len(p) > MaxData {
 		return fmt.Errorf("%w: data over %d bytes", ErrSchema, MaxData)
 	}
 	r.Data = base64.StdEncoding.EncodeToString(p)
-	if p == nil {
-		r.Data = ""
-	}
 	r.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(key, r.signingBytes(p)))
 	return nil
 }
@@ -279,7 +284,11 @@ func (r *Record) shape() error {
 		return ErrSchema
 	}
 	switch r.Class {
-	case ClassMembers, ClassErasure, ClassCertificates, ClassJobs, ClassRoutes:
+	case ClassMembers, ClassErasure, ClassCertificates, ClassJobs:
+	case ClassRoutes:
+		if !routes.ValidID(r.ID) {
+			return ErrSchema
+		}
 	case RetiredClassBlocks:
 		return ErrSchema
 	case ClassIncidentBlocks, ClassLifts:
@@ -313,14 +322,50 @@ func (r *Record) ExpiresAt() (time.Time, bool) {
 // TimeText formats t as records carry times.
 func TimeText(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
-// DecodeRoute checks and decodes a ClassRoutes record. A deleted record
-// (tombstone) carries an expiry and returns nil, nil.
+// The removal of a route (contracts/cluster.md, section 4a). Its record
+// names when it is dropped: RouteTombstoneKeep after the wall part of its
+// own clock, RouteTombstoneSlack more or less. A gateway of this version
+// writes the keep after the clock of the record. A gateway of
+// 0.1.0-alpha.9 to alpha.15 writes it after its wall clock; its hybrid
+// clock may be ahead of that, which is what the slack is for. The bounds
+// read the record alone, so every node decides the same at any time.
+const (
+	RouteTombstoneKeep  = 30 * 24 * time.Hour
+	RouteTombstoneSlack = 24 * time.Hour
+)
+
+// DecodeRoute checks a record of class routes and returns its route; nil
+// for a removal.
+//
+// The id is a route id, for a write and for a removal. A removal has no
+// data and an expires in whole seconds within the bounds above. A write
+// has no expires, and its data is a valid route with the id of the record,
+// of at most routes.MaxEncodedLen bytes. That bound is measured on the
+// decoded data of the record as it is, before any JSON is read, so that a
+// reader in another language measures the same bytes.
 func DecodeRoute(r *Record) (*routes.Route, error) {
+	if !routes.ValidID(r.ID) {
+		return nil, ErrSchema
+	}
 	if r.Deleted {
-		if r.Expires == "" {
+		if p, err := r.Payload(); err != nil || len(p) != 0 {
+			return nil, ErrSchema
+		}
+		exp, ok := r.ExpiresAt()
+		if !ok || TimeText(exp) != r.Expires {
+			return nil, ErrSchema
+		}
+		at := HLCTime(r.HLC)
+		if exp.Before(at.Add(RouteTombstoneKeep-RouteTombstoneSlack)) || exp.After(at.Add(RouteTombstoneKeep+RouteTombstoneSlack)) {
 			return nil, ErrSchema
 		}
 		return nil, nil
+	}
+	if r.Expires != "" {
+		return nil, ErrSchema
+	}
+	if p, err := r.Payload(); err != nil || len(p) > routes.MaxEncodedLen {
+		return nil, ErrSchema
 	}
 	var rt routes.Route
 	if err := decodeData(r, &rt); err != nil {

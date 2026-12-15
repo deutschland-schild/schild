@@ -90,6 +90,7 @@ RESULT_LIMITS = {"bot-match": 4 << 20, "geo-map": 64 << 10,
                  "human-check": 64 << 10,  # MVP-12 v1_cut
                  "audit": 1 << 20,  # draft, MVP-36
                  "website-scope": 1 << 20,  # draft, D110 (MVP-34)
+                 "rule-exception": 1 << 20,  # D115
                  "cluster-record": 4 << 20}  # D105 (MVP-27)
 FORBIDDEN_FIELDS = [
     "ip", "ips", "ip_address", "ip_prefix", "ip_hash", "ip_pseudonym", "oprf", "client_ip", "remote_addr", "remote_ip",
@@ -3547,6 +3548,67 @@ def ws_rx_escape(x):
     return "".join("\\" + c if c in "\\.+*?()|[]{}^$" else c for c in x)
 
 
+# D115: the identity of a rule exception (rule-exception.schema.json),
+# written from the contract text, independent of contract/agentapi.
+RX_PATH = re.compile(r"^/[A-Za-z0-9._~/{}-]{0,255}\Z")
+RX_TARGET = re.compile(r"^(?:ARGS|REQUEST_COOKIES|REQUEST_HEADERS):[A-Za-z0-9_.*\[\]-]{1,160}\Z")
+RX_TARGET_NAME = re.compile(r":.*[A-Za-z0-9_-]")
+RX_RULE = re.compile(r"^[1-9][0-9]{0,8}\Z")
+RX_KEY = re.compile(r"^[0-9a-f]{64}\Z")
+RX_CREATED = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
+RX_SEGMENT = re.compile(r"\{[a-z0-9_]{1,32}\}")
+RX_RULE_RANGE = {"crs": (910000, 948999), "crowdsec": (60000000, 99999999)}
+
+
+def rx_scope_ok(website, path, target, repository):
+    if not isinstance(website, str) or website == "" or repository not in RX_RULE_RANGE:
+        return False
+    return bool(RX_PATH.match(path)) and bool(RX_TARGET.match(target)) and bool(RX_TARGET_NAME.search(target))
+
+
+def rx_key(website, path, target, repository):
+    coll, _, name = target.partition(":")
+    h = hashlib.sha256()
+    for part in (website, RX_SEGMENT.sub("{}", path), coll + ":" + name.lower(), repository):
+        h.update(part.encode("utf-8") + b"\x00")
+    return h.hexdigest()
+
+
+def rule_exception(v):
+    if v["op"] == "id":
+        if not rx_scope_ok(v["website"], v["path"], v["target"], v["repository"]):
+            raise Reject("schema", "no scope of a rule exception")
+        return {"id": rx_key(v["website"], v["path"], v["target"], v["repository"])}
+    seen, by_key = set(), {}
+    for g in v["grants"]:
+        ok = rx_scope_ok(g["website"], g["path"], g["target"], g["repository"])
+        if ok:
+            lo, hi = RX_RULE_RANGE[g["repository"]]
+            ok = bool(RX_RULE.match(g["rule"])) and lo <= int(g["rule"]) <= hi
+        ok = ok and len(g["hosts"]) > 0 and bool(RX_CREATED.match(g["created"]))
+        ok = ok and g["set_by"] in ("agent", "dashboard", "integration")
+        ok = ok and bool(RX_KEY.match(g["exception"])) and g["exception"] == rx_key(g["website"], g["path"], g["target"], g["repository"])
+        if not ok:
+            raise Reject("schema", "no grant of a rule exception")
+        if (g["exception"], g["rule"]) in seen:
+            raise Reject("schema", "a grant comes twice")
+        seen.add((g["exception"], g["rule"]))
+        by_key.setdefault(g["exception"], []).append(g)
+    items = []
+    for key, gs in by_key.items():
+        gs.sort(key=lambda g: (g["created"].encode(), g["rule"].encode()))
+        first, last = gs[0], gs[-1]
+        items.append({"id": key, "rule_number": 0, "website": first["website"], "hosts": list(last["hosts"]), "path": first["path"],
+                      "target": first["target"], "repository": first["repository"],
+                      "rules": sorted((g["rule"] for g in gs), key=lambda r: r.encode()), "reason": first["reason"],
+                      "set_by": first["set_by"], "token_id": first["token_id"], "token_label": first["token_label"],
+                      "created": first["created"],
+                      "grants": [{"rule": g["rule"], "reason": g["reason"], "set_by": g["set_by"], "token_id": g["token_id"],
+                                  "token_label": g["token_label"], "created": g["created"]} for g in gs]})
+    items.sort(key=lambda x: (x["created"].encode(), x["id"]))
+    return {"items": items}
+
+
 def website_exception(v):
     path = v["path"]
     if any(c in WS_PLACEHOLDER.sub("", path) for c in "{}"):
@@ -4194,12 +4256,14 @@ CL_MAX_DATA = 256 << 10
 CL_MAX_ID = 512
 CL_THINGS = {
     "settings": {"settings_overlay_v1", "behaviour_rate_limits_v1", "rules_state_by_v1", "crawler_policies_v1",
-                 "access_protections_v1", "human_check_v1", "rule_exceptions_v2", "agent_pseudonym_key_v1"},
+                 "access_protections_v1", "human_check_v1", "rule_exceptions_v3", "agent_pseudonym_key_v1",
+                 "website_allowlist_v1", "website_blocks_v1"},
     "access": {"allowlist", "ip_exceptions", "rule_decisions"},
     "logins": {"users", "sessions", "agent_tokens"},
 }
 # Keys of the gateway's store that describe one node and never travel.
-CL_PER_NODE_SETTINGS = {"installed_at_v1", "dashboard_setup_code_v1", "crowdsec_hub_status_v1", "crowdsec_hub_set_v1", "allow_version", "jobs_local_v1"}
+CL_PER_NODE_SETTINGS = {"installed_at_v1", "dashboard_setup_code_v1", "crowdsec_hub_status_v1", "crowdsec_hub_set_v1", "allow_version", "jobs_local_v1",
+                        "rule_exception_numbers_v1"}
 CL_SETTING_KEY = re.compile(r"^[a-z][a-z0-9_]{0,63}\Z")
 CL_TIME_PLAIN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}([.,]\d+)?Z$")
 CL_TIME = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})([.,]\d+)?Z$")
@@ -4303,9 +4367,12 @@ def cl_signing_bytes(rec, data):
 
 def cl_decode(rec, fields):
     """The data of a record as the fields of its class. A field is a string,
-    an integer, a boolean or a map of strings; one that is missing or null is
+    an integer, a boolean, a map of strings, a list of strings ("list") or a
+    boolean that may be absent ("optbool"); one that is missing or null is
     empty. An unknown field refuses the record, and so does data that is no
-    JSON object (null counts as an empty one)."""
+    JSON object (null counts as an empty one). A field name is known only
+    when it is the name of the class byte for byte. json.loads refuses data
+    with anything but white space behind the first value."""
     p = cl_payload(rec)
     if len(p) == 0:
         raise ClRefuse("schema")
@@ -4313,20 +4380,31 @@ def cl_decode(rec, fields):
         doc = json.loads(p.decode("utf-8", "replace"), object_pairs_hook=lambda pairs: ("obj", pairs))
     except ValueError:
         raise ClRefuse("schema")
-    out = {name: {"str": "", "int": 0, "bool": False, "map": {}}[kind] for name, kind in fields.items()}
+    empty = {"str": "", "int": 0, "bool": False, "map": {}, "list": [], "optbool": None}
+    out = {name: empty[kind] for name, kind in fields.items()}
     if doc is None:
         return out
     if not (isinstance(doc, tuple) and len(doc) == 2 and doc[0] == "obj"):
         raise ClRefuse("schema")
-    fold = {name.casefold(): name for name in fields}
     for key, val in doc[1]:
-        name = key if key in fields else fold.get(key.casefold())
-        if name is None:
+        # A field is named exactly as the class writes it: no other case and
+        # no folding of letters, which two languages do differently
+        # (cluster.md section 5, "The data of a record").
+        if key not in fields:
             raise ClRefuse("schema")
+        name = key
         kind = fields[name]
         if val is None:
+            # A null empties a list and an optional boolean, also one named
+            # twice; every other field keeps what it has.
+            if kind in ("list", "optbool"):
+                out[name] = empty[kind]
             continue
-        if kind == "str" and isinstance(val, str):
+        if kind == "list" and isinstance(val, list) and all(x is None or isinstance(x, str) for x in val):
+            out[name] = ["" if x is None else x for x in val]
+        elif kind == "optbool" and isinstance(val, bool):
+            out[name] = val
+        elif kind == "str" and isinstance(val, str):
             out[name] = val
         elif kind == "int" and isinstance(val, int) and not isinstance(val, bool) and -(1 << 63) <= val < (1 << 63):
             out[name] = val
@@ -4399,10 +4477,81 @@ def cl_thing_of(cls, rid):
     return None
 
 
+# Class routes (cluster.md sections 4a and 5): one declarative route per record.
+CL_ROUTE = {"id": "str", "hosts": "list", "upstreams": "list", "schild": "optbool", "tls": "str", "upstream_tls_insecure": "bool",
+            "preserve_host": "optbool", "forward_real_ip": "optbool", "health_uri": "str"}
+CL_ROUTE_ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
+CL_ROUTE_HOST = re.compile(r"(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?\Z")
+CL_ROUTE_UPSTREAM = re.compile(r"[Hh][Tt][Tt][Pp][Ss]?://([A-Za-z0-9._-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(:[0-9]{1,5})?\Z")
+CL_ROUTE_EXPIRES = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z", re.ASCII)
+CL_ROUTE_MAX_UPSTREAM = 256   # bytes of one upstream, scheme and port included
+CL_ROUTE_MAX_DATA = 32 << 10  # bytes of the decoded data of a route, as they are
+CL_ROUTE_KEEP_MS = 30 * 86400 * 1000
+CL_ROUTE_SLACK_MS = 86400 * 1000
+
+
+def cl_route_token(s):
+    """No space, no control character and no character that ends a token of a Caddyfile."""
+    return not any(ord(ch) <= 0x20 or ch in "\x7f{}\"'`\\#;" for ch in s)
+
+
+def cl_route_upstream(u):
+    """At most 256 bytes; a scheme in any case, a name or an IPv6 address in
+    brackets, an optional port."""
+    if cl_blen(u) > CL_ROUTE_MAX_UPSTREAM:
+        return False
+    m = CL_ROUTE_UPSTREAM.match(u)
+    if not m:
+        return False
+    host = m.group(1)
+    if host.startswith("["):
+        try:
+            ipaddress.IPv6Address(host[1:-1])
+        except ValueError:
+            return False
+    return True
+
+
+def cl_route(rec):
+    deleted, expires = bool(rec.get("deleted")), rec.get("expires", "")
+    if not CL_ROUTE_ID.match(rec["id"]):
+        raise ClRefuse("schema")
+    if deleted:
+        # A removal: no data, and an end in whole seconds 30 days after the
+        # wall part of its own clock, a day more or less.
+        if len(cl_payload(rec)) != 0 or not CL_ROUTE_EXPIRES.match(expires):
+            raise ClRefuse("schema")
+        end = cl_time(expires)
+        if end is None:
+            raise ClRefuse("schema")
+        after = int(end) * 1000 - (rec["hlc"] >> 16)
+        if not CL_ROUTE_KEEP_MS - CL_ROUTE_SLACK_MS <= after <= CL_ROUTE_KEEP_MS + CL_ROUTE_SLACK_MS:
+            raise ClRefuse("schema")
+        return
+    if expires != "":
+        raise ClRefuse("schema")
+    # The bound of a route is measured on the decoded data as it is, before
+    # any JSON is read (Go: cluster.DecodeRoute, routes.MaxEncodedLen).
+    if len(cl_payload(rec)) > CL_ROUTE_MAX_DATA:
+        raise ClRefuse("schema")
+    r = cl_decode(rec, CL_ROUTE)
+    hosts, ups = r["hosts"], r["upstreams"]
+    ok = (r["id"] == rec["id"]
+          and 1 <= len(hosts) <= 64 and len(set(hosts)) == len(hosts)
+          and all(1 <= cl_blen(h) <= 253 and CL_ROUTE_HOST.match(h) for h in hosts)
+          and 1 <= len(ups) <= 16 and all(cl_route_upstream(u) for u in ups)
+          and r["tls"] in ("", "auto", "on_demand", "off")
+          and (r["health_uri"] == "" or (cl_blen(r["health_uri"]) <= 256 and r["health_uri"].startswith("/") and cl_route_token(r["health_uri"]))))
+    if not ok:
+        raise ClRefuse("schema")
+
+
 def cl_class_rules(rec):
     cls, deleted, expires = rec["class"], bool(rec.get("deleted")), rec.get("expires", "")
     if cls == "members":
         cl_member(rec)
+    elif cls == "routes":
+        cl_route(rec)
     elif cls == "incident_blocks":
         # D109: one block per record, the id is the incident, never a tombstone.
         b = cl_decode(rec, CL_INCIDENT_BLOCK)
@@ -4476,6 +4625,9 @@ def cl_check(roster, group, rec, now):
             raise ClRefuse("schema")
     elif cls in ("incident_blocks", "lifts"):
         if not CL_INCIDENT_ID.match(rec["id"]):
+            raise ClRefuse("schema")
+    elif cls == "routes":
+        if not CL_ROUTE_ID.match(rec["id"]):
             raise ClRefuse("schema")
     elif cls == "blocks":
         # The class of 0.1.0-alpha.6 is gone: refused for good, not kept unread.
@@ -4925,6 +5077,8 @@ def run_vector(checker, keys, v):
                 result = website_visitor(doc)
             elif c == "website-scope":
                 result = website_scope(doc)
+            elif c == "rule-exception":
+                result = rule_exception(doc)
             elif c == "waiting-page":
                 result = waiting_page(doc)
             elif c == "body-limits":

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -342,7 +341,7 @@ func TestAgentRepositoryWriteRefusals(t *testing.T) {
 }
 
 // An agent takes single rules out of an exception (D86): the exception stays
-// for the others with its id; naming every rule left removes it.
+// for the others under its key; naming every rule left removes it.
 func TestAgentExceptionRulesTakenOut(t *testing.T) {
 	a := hubAgent(t)
 	a.h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
@@ -354,7 +353,7 @@ func TestAgentExceptionRulesTakenOut(t *testing.T) {
 		t.Fatalf("create: %d %s", w.Code, w.Body)
 	}
 	remove := func(body string) *httptest.ResponseRecorder {
-		return a.do("POST", "/agent/v0/exceptions/"+strconv.Itoa(x.ID)+"/remove", tok, "application/json", body)
+		return a.do("POST", "/agent/v0/exceptions/"+x.Key+"/remove", tok, "application/json", body)
 	}
 	for body, code := range map[string]int{
 		`{"reason":"r","rules":[]}`:                  400,
@@ -368,7 +367,7 @@ func TestAgentExceptionRulesTakenOut(t *testing.T) {
 	}
 	w = remove(`{"reason":"941100 is needed again","rules":["941100"]}`)
 	var l contractapi.ExceptionList
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &l) != nil || len(l.Items) != 1 || l.Items[0].ID != x.ID ||
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &l) != nil || len(l.Items) != 1 || l.Items[0].Key != x.Key || l.Items[0].RuleNumber != x.RuleNumber ||
 		strings.Join(l.Items[0].Rules, ",") != "932235,942100" || l.Items[0].Reason != "search" || l.Items[0].Created != x.Created {
 		t.Fatalf("one rule out: %d %s", w.Code, w.Body)
 	}

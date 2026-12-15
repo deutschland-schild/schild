@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"unicode/utf8"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
@@ -24,7 +23,7 @@ var exceptionRefusals = map[string]string{
 	"not_found":                      "Diese Website gibt es hier nicht.",
 	contractapi.CodeWebsiteNoHosts:   "Diese Website hat keine eigenen Adressen. Eine Ausnahme würde für jede Website dieses Gateways gelten.",
 	contractapi.CodeUnknownRule:      "Mindestens eine dieser Regeln läuft auf diesem Gateway nicht. Prüf die Nummern unter Regeln.",
-	contractapi.CodeExceptionCap:     fmt.Sprintf("Mehr als %d Ausnahmen hält ein Gateway nicht. Entfern zuerst eine, die du nicht mehr brauchst.", contractapi.MaxExceptions),
+	contractapi.CodeExceptionCap:     fmt.Sprintf("Ein Gateway hält höchstens %d Ausnahmen mit zusammen %d Regeln. Entfern zuerst eine, die du nicht mehr brauchst.", contractapi.MaxExceptions, contractapi.MaxExceptionGrants),
 	contractapi.CodeExceptionRefused: "Die Regeln ließen sich mit dieser Ausnahme nicht bauen. Es gelten weiter die bisherigen Regeln.",
 }
 
@@ -127,12 +126,12 @@ func (s *Server) createRuleException(w http.ResponseWriter, r *http.Request) {
 
 // removeRuleException takes one back, whoever set it.
 func (s *Server) removeRuleException(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil || s.RemoveException == nil {
+	key := r.PathValue("id")
+	if !contractapi.ValidExceptionKey(key) || s.RemoveException == nil {
 		problem(w, http.StatusNotFound, "not_found", "Diese Ausnahme gibt es nicht.", nil)
 		return
 	}
-	ok, err := s.RemoveException(r.Context(), id, nil)
+	ok, err := s.RemoveException(r.Context(), key, nil)
 	if err != nil {
 		s.refuseException(w, err)
 		return
@@ -147,13 +146,13 @@ func (s *Server) removeRuleException(w http.ResponseWriter, r *http.Request) {
 // removeRuleExceptionRule takes one rule out of an exception (D86); the
 // exception stays for its other rules.
 func (s *Server) removeRuleExceptionRule(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	key := r.PathValue("id")
 	rule := r.PathValue("rule")
-	if err != nil || s.RemoveException == nil || !contractapi.ValidRuleList([]string{rule}) {
+	if !contractapi.ValidExceptionKey(key) || s.RemoveException == nil || !contractapi.ValidRuleList([]string{rule}) {
 		problem(w, http.StatusNotFound, "not_found", "Diese Ausnahme gibt es nicht.", nil)
 		return
 	}
-	ok, err := s.RemoveException(r.Context(), id, []string{rule})
+	ok, err := s.RemoveException(r.Context(), key, []string{rule})
 	if err != nil {
 		s.refuseException(w, err)
 		return

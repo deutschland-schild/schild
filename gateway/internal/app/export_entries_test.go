@@ -3,7 +3,12 @@
 package app
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
@@ -66,7 +71,7 @@ func (a *App) SharedEntryState(key, entry string) string {
 	if m, ok := a.sharedMarks[t.key()][entry]; ok {
 		mark = "another value"
 		for _, name := range []string{"web-1", "web-2"} {
-			if m == sum([]byte(`"`+name+`"`)) {
+			if t.marked(entry, m, []byte(`"`+name+`"`)) {
 				mark = name
 			}
 		}
@@ -77,4 +82,73 @@ func (a *App) SharedEntryState(key, entry string) string {
 	}
 	return fmt.Sprintf("mark %s, note %s, rounds %d, last round %s ago, work left %v",
 		mark, note, a.sharedRounds.Load(), time.Since(a.sharedRan).Round(time.Millisecond), a.sharedDue.Load())
+}
+
+// SharedWork says how many entries of other gateways wait to be put into a
+// thing ("class/id"), a running round included: the count is read between
+// two rounds.
+func (a *App) SharedWork(thing string) int {
+	a.sharedMu.Lock()
+	defer a.sharedMu.Unlock()
+	return len(a.sharedPending[thing])
+}
+
+// FailEntryLookups makes the next n lookups of the record of one entry of a
+// thing ("class/id") fail, and returns how many failed so far.
+func (a *App) FailEntryLookups(thing, entry string, n int) (failed func() int) {
+	var left, done atomic.Int64
+	left.Store(int64(n))
+	a.sharedMu.Lock()
+	defer a.sharedMu.Unlock()
+	a.sharedGet = func(th, k string) (*contract.Record, error) {
+		if th == thing && k == entry && left.Add(-1) >= 0 {
+			done.Add(1)
+			return nil, errors.New("test: the record is not read")
+		}
+		class, id, _ := strings.Cut(th, "/")
+		return a.Cluster.Get(class, contract.EntryID(id, k))
+	}
+	return func() int { return int(done.Load()) }
+}
+
+// FailClassState makes the next n reads of the records of the group fail
+// that a gateway makes for one thing ("class/id") at its first round in
+// step, and returns how many failed so far. Set before the loops run
+// (apptest.Options.BeforeLoops) it meets the first round.
+func (a *App) FailClassState(thing string, n int) (failed func() int) {
+	var left, done atomic.Int64
+	left.Store(int64(n))
+	a.sharedMu.Lock()
+	defer a.sharedMu.Unlock()
+	a.sharedState = func(th string) ([]*contract.Record, error) {
+		if th == thing && left.Add(-1) >= 0 {
+			done.Add(1)
+			return nil, errors.New("test: the records are not read")
+		}
+		class, _, _ := strings.Cut(th, "/")
+		return a.Cluster.State(class)
+	}
+	return func() int { return int(done.Load()) }
+}
+
+// ShareObject shares a key of the store as an object that is cut into
+// entries down to depth, as the website policies are at depth 2, without a
+// check of what the value says. Call it on every gateway of the group
+// before the key is stored.
+func (a *App) ShareObject(key string, depth int) {
+	a.sharedMu.Lock()
+	defer a.sharedMu.Unlock()
+	t := a.kvThing(key, objectCodec{depth: depth}, nil)
+	a.genericThings(context.Background(), false) // the names are listed
+	a.shared = append(a.shared, t)
+	a.sharedNamed[t.key()] = true
+	delete(a.sharedGeneric, key)
+}
+
+// MarksForEarlierRelease returns the marks of a key of the store as
+// 0.1.0-alpha.15 reads them: entry -> mark.
+func (a *App) MarksForEarlierRelease(key string) map[string]string {
+	m := map[string]string{}
+	_ = json.Unmarshal([]byte(a.Cluster.Mark(marksV1+contract.ClassSettings+"/"+key)), &m)
+	return m
 }

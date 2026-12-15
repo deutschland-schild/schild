@@ -123,6 +123,9 @@ type Options struct {
 	// NewFails: the test expects app.New to refuse the start; the harness
 	// then holds its error (NewErr) and nothing runs.
 	NewFails bool
+	// BeforeLoops runs on the app after app.New and before its loops start:
+	// a test sets a hook there that the first round of a loop has to meet.
+	BeforeLoops func(a *app.App)
 }
 
 // FreeAddr returns a 127.0.0.1 address for a listener of the app, which
@@ -204,6 +207,9 @@ func New(t testing.TB, o Options) *Harness {
 	}
 	a.Events.Validate = true
 	h.App = a
+	if o.BeforeLoops != nil {
+		o.BeforeLoops(a)
+	}
 	if o.Listeners {
 		h.done = make(chan error, 1)
 		go func() { h.done <- a.Run(ctx) }()

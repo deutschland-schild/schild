@@ -4,8 +4,9 @@
 package routes
 
 import (
+	"encoding/json"
 	"fmt"
-	"net/url"
+	"net/netip"
 	"regexp"
 	"sort"
 	"strings"
@@ -26,13 +27,34 @@ const (
 	MaxHosts        = 64
 	MaxHostLen      = 253
 	MaxUpstreams    = 16
+	MaxUpstreamLen  = 256
 	MaxHealthURILen = 256
+	// MaxEncodedLen bounds the JSON of one route, in bytes. The bounds of
+	// the fields keep a route as Go writes it below it; it is checked on its
+	// own so that a route that passes always fits a record of the group
+	// (contract/cluster MaxData), whatever field is added later. A reader
+	// of a record measures the decoded data of the record as it is
+	// (cluster.DecodeRoute), which a second reader can do exactly; Validate
+	// measures the JSON this package writes, which is that data for every
+	// record a gateway writes.
+	MaxEncodedLen = 32 << 10
 )
 
 var (
 	idRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 	hostRE = regexp.MustCompile(`^(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?$`)
+	// upstreamRE is the form of an upstream (contracts/cluster.md, section
+	// 4a): the scheme in any case, a name or an IPv6 address in brackets,
+	// an optional port. An upstream has at most MaxUpstreamLen bytes as a
+	// whole, which validateUpstream checks first. The rule is written out
+	// so that every reader of a record decides the same, whatever its URL
+	// library does.
+	// It does not say that the address can be dialled: Caddy decides that.
+	upstreamRE = regexp.MustCompile(`^[Hh][Tt][Tt][Pp][Ss]?://([A-Za-z0-9._-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(:[0-9]{1,5})?$`)
 )
+
+// ValidID reports whether s is a route id.
+func ValidID(s string) bool { return idRE.MatchString(s) }
 
 // Route is one declarative ingress route replicated across a cluster.
 type Route struct {
@@ -100,16 +122,26 @@ func (r Route) Validate() error {
 			return contract.Errf(contract.CodeSchema, "route %q: invalid health_uri %q", r.ID, r.HealthURI)
 		}
 	}
+	if raw, err := json.Marshal(r); err != nil || len(raw) > MaxEncodedLen {
+		return contract.Errf(contract.CodeSchema, "route %q: larger than %d bytes as JSON", r.ID, MaxEncodedLen)
+	}
 	return nil
 }
 
 func validateUpstream(id, raw string) error {
-	if raw == "" || hasUnsafeTokenChars(raw) {
-		return contract.Errf(contract.CodeSchema, "route %q: invalid upstream %q", id, raw)
+	// The length first, in bytes: the bound of the API schema, and the
+	// grammar below is never run over a long text.
+	if len(raw) > MaxUpstreamLen {
+		return contract.Errf(contract.CodeSchema, "route %q: an upstream has %d bytes, more than %d", id, len(raw), MaxUpstreamLen)
 	}
-	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	m := upstreamRE.FindStringSubmatch(raw)
+	if m == nil {
 		return contract.Errf(contract.CodeSchema, "route %q: upstream %q must be http(s)://host[:port]", id, raw)
+	}
+	if host := m[1]; host[0] == '[' {
+		if a, err := netip.ParseAddr(host[1 : len(host)-1]); err != nil || !a.Is6() {
+			return contract.Errf(contract.CodeSchema, "route %q: upstream %q: no IPv6 address in the brackets", id, raw)
+		}
 	}
 	return nil
 }

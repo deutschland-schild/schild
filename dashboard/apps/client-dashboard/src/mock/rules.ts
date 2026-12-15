@@ -364,6 +364,18 @@ export function createRulesState(scenario: Scenario, t0: number): RulesMock {
 const ORDER: Record<RuleRepositoryId, number> = { crs: 0, crowdsec: 1, local: 2 }
 const STATES: RuleRepositoryState[] = ['off', 'detect', 'block']
 
+/**
+ * The id of a rule exception as the contract derives it (D115, RuleExceptionId): SHA-256 over website, path,
+ * target and repository, each followed by a zero byte; `{name}` segments count as `{}`, the name of the
+ * target in lower case.
+ */
+export async function exceptionId(website: string, path: string, target: string, repository: string): Promise<string> {
+  const at = target.indexOf(':')
+  const parts = [website, path.replace(/\{[a-z0-9_]{1,32}\}/g, '{}'), at < 0 ? target : target.slice(0, at + 1) + target.slice(at + 1).toLowerCase(), repository]
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.map(p => `${p}\0`).join('')))
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
+}
+
 export function ruleHandlers(t: WebsiteHandlerTools): HttpHandler[] {
   const { base, guard, problem } = t
   const json = (body: object, status = 200) => HttpResponse.json(body as Record<string, unknown>, { status })
@@ -404,11 +416,22 @@ export function ruleHandlers(t: WebsiteHandlerTools): HttpHandler[] {
       if (!reason || reason.length > 300) errors.push({ pointer: '/reason', detail: 'eine Zeile' })
       if (errors.length) return problem(400, 'invalid', 'So lässt sich die Ausnahme nicht anlegen.', errors)
       if (rules.some(r => !ruleOf(repository, r) && !t.state().ruleRepos.rules.some(x => x.repository === repository && x.id.startsWith(r)))) return problem(400, 'unknown_rule', 'Mindestens eine dieser Regeln läuft auf diesem Gateway nicht. Prüf die Nummern unter Regeln.')
-      const same = list.find(x => x.website === website && x.path === path && x.target === target && x.repository === repository && x.rules.join() === [...rules].sort().join())
-      if (same) return json(same)
+      // D115: one exception per website, page, field and repository. A request for a field that has one
+      // adds the rules it does not hold yet, each with the reason of this request.
+      const created = isoS(t.now())
+      const grant = (rule: string) => ({ rule, reason, set_by: 'dashboard' as const, token_id: '', token_label: '', created })
+      const id = await exceptionId(website, path, target, repository)
+      const held = list.find(x => x.id === id)
+      if (held) {
+        const add = [...rules].sort().filter(r => !held.rules.includes(r))
+        held.rules = [...held.rules, ...add].sort()
+        held.grants.push(...add.map(grant))
+        return json(held)
+      }
       if (list.length >= exceptionsFixture.max) return problem(409, 'exception_cap', `Mehr als ${exceptionsFixture.max} Ausnahmen hält ein Gateway nicht. Entfern zuerst eine, die du nicht mehr brauchst.`)
       const made: RuleException = {
-        id: Math.max(1_900_000, ...list.map(x => x.id)) + 1,
+        id,
+        rule_number: Math.max(1_899_999, ...list.map(x => x.rule_number)) + 1,
         website,
         hosts: [website],
         path,
@@ -416,17 +439,18 @@ export function ruleHandlers(t: WebsiteHandlerTools): HttpHandler[] {
         repository: repository as RuleException['repository'],
         rules: [...rules].sort(),
         reason,
-        created: isoS(t.now()),
+        created,
         set_by: 'dashboard',
         token_id: '',
         token_label: '',
+        grants: [...rules].sort().map(grant),
       }
       list.push(made)
       return json(made)
     })),
     http.delete(`${base}/rule-exceptions/:id`, guard('write', ({ params }) => {
       const st = t.state().ruleRepos
-      const at = st.exceptions.findIndex(x => String(x.id) === params.id)
+      const at = st.exceptions.findIndex(x => x.id === params.id)
       if (at < 0) return problem(404, 'not_found', 'Diese Ausnahme gibt es nicht mehr.')
       st.exceptions.splice(at, 1)
       return json({ items: st.exceptions, max: exceptionsFixture.max })
@@ -434,11 +458,11 @@ export function ruleHandlers(t: WebsiteHandlerTools): HttpHandler[] {
     // D86: one rule out; the last one out removes the exception.
     http.delete(`${base}/rule-exceptions/:id/rules/:rule`, guard('write', ({ params }) => {
       const st = t.state().ruleRepos
-      const at = st.exceptions.findIndex(x => String(x.id) === params.id)
+      const at = st.exceptions.findIndex(x => x.id === params.id)
       const x = st.exceptions[at]
       if (!x || !x.rules.includes(String(params.rule))) return problem(404, 'not_found', 'Diese Regel ist in der Ausnahme nicht mehr enthalten.')
       const left = x.rules.filter(r => r !== params.rule)
-      if (left.length) st.exceptions[at] = { ...x, rules: left }
+      if (left.length) st.exceptions[at] = { ...x, rules: left, grants: x.grants.filter(g => g.rule !== params.rule) }
       else st.exceptions.splice(at, 1)
       return json({ items: st.exceptions, max: exceptionsFixture.max })
     })),
