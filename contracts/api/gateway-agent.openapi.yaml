@@ -648,6 +648,24 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
   /blocks:
+    get:
+      tags: [blocks]
+      operationId: listAgentBlocks
+      summary: "List active blocks"
+      description: "Running address blocks on this gateway (newest first), optionally filtered by `source` (exact name or prefix such as `agent` or `behaviour`) and `net_class`, together with the calling token's block write budget and active agent block cap."
+      parameters:
+        - { name: source, in: query, schema: { type: string, maxLength: 64, pattern: "^[a-z0-9:_-]+$" } }
+        - { name: net_class, in: query, schema: { $ref: "../common.schema.json#/$defs/netClass" } }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Active blocks and block write budget.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentBlockList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
     post:
       tags: [blocks]
       operationId: createAgentBlock
@@ -706,13 +724,15 @@ paths:
       tags: [events]
       operationId: listAgentEvents
       summary: "List events"
-      description: "Events in a window of at most 24 h, newest first, filtered by `type`, `outcome`, `ip` and `site`. `scan_capped: true` means 10000 rows were read: continue with next_cursor."
+      description: "Events in a window of at most 24 h, newest first, filtered by `type`, `outcome`, `ip`, `net_class`, `min_score` and `site`. `scan_capped: true` means 10000 rows were read: continue with next_cursor."
       parameters:
         - { name: from, in: query, required: true, schema: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Timestamp" } }
         - { name: to, in: query, required: true, schema: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Timestamp" } }
         - { name: type, in: query, schema: { type: string, pattern: "^schild\\.[a-z]+\\.[a-z_]+\\.v1$" } }
         - { name: outcome, in: query, schema: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Outcome" } }
         - { $ref: "#/components/parameters/Address" }
+        - { name: net_class, in: query, schema: { $ref: "../common.schema.json#/$defs/netClass" } }
+        - { name: min_score, in: query, schema: { type: integer, minimum: 0, maximum: 10000 } }
         - { $ref: "client-dashboard.openapi.yaml#/components/parameters/Site" }
         - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
@@ -723,6 +743,28 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AgentEventPage" }
+  /events/stream:
+    get:
+      tags: [events]
+      operationId: streamAgentEvents
+      summary: "Stream live events"
+      description: "Server-sent events stream (`event: event`, `id: <event_id>`, `data: <AgentEvent JSON>`) for external event-driven agents. Non-blocking and fail-open on the request path. Optional server-side filters (`site`, `type`, `outcome`, `net_class`, `min_score`); `Last-Event-ID` replays up to 1000 missed events. Holds one in-flight request slot of the token and closes when the token expires or is revoked."
+      parameters:
+        - { name: type, in: query, schema: { type: string, pattern: "^schild\\.[a-z]+\\.[a-z_]+\\.v1$" } }
+        - { name: outcome, in: query, schema: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Outcome" } }
+        - { name: net_class, in: query, schema: { $ref: "../common.schema.json#/$defs/netClass" } }
+        - { name: min_score, in: query, schema: { type: integer, minimum: 0, maximum: 10000 } }
+        - { $ref: "client-dashboard.openapi.yaml#/components/parameters/Site" }
+        - { name: Last-Event-ID, in: header, schema: { $ref: "../common.schema.json#/$defs/uuid" } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Live event stream.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
   /events/{id}:
     get:
       tags: [events]
@@ -1435,6 +1477,44 @@ components:
       required: [reason]
       properties:
         reason: { type: string, minLength: 1, maxLength: 300, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true, description: "Why. Required. Recorded in schild.block.lifted.v1." }
+    AgentBlockBudget:
+      description: "Current block write budget of the calling token and active agent block cap of this gateway."
+      type: object
+      additionalProperties: false
+      required: [writes_per_hour, writes_used, writes_remaining, max_blocks, running, oldest_write_age_s]
+      properties:
+        writes_per_hour: { type: integer, minimum: 0 }
+        writes_used: { type: integer, minimum: 0 }
+        writes_remaining: { type: integer, minimum: 0 }
+        max_blocks: { type: integer, minimum: 0 }
+        running: { type: integer, minimum: 0 }
+        oldest_write_age_s: { type: integer, minimum: 0 }
+    AgentActiveBlock:
+      description: "One running address block on this gateway. No full IP address."
+      type: object
+      additionalProperties: false
+      required: [client_pseudonym, client_net, net_class, source, since, until, duration_s, level, persisted]
+      properties:
+        client_pseudonym: { $ref: "#/components/schemas/ClientPseudonym" }
+        client_net: { $ref: "#/components/schemas/ClientNet" }
+        net_class: { $ref: "../common.schema.json#/$defs/netClass" }
+        source: { type: string, maxLength: 64 }
+        incident: { $ref: "client-dashboard.openapi.yaml#/components/schemas/IncidentNumber" }
+        event_id: { $ref: "../common.schema.json#/$defs/uuid" }
+        since: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Timestamp" }
+        until: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Timestamp" }
+        duration_s: { type: integer, minimum: 1, maximum: 604800 }
+        level: { type: integer, minimum: 0, maximum: 16 }
+        persisted: { type: boolean }
+    AgentBlockList:
+      description: "Active blocks on this gateway and the calling token's block write budget."
+      type: object
+      additionalProperties: false
+      required: [items, total, budget]
+      properties:
+        items: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/AgentActiveBlock" } }
+        total: { type: integer, minimum: 0 }
+        budget: { $ref: "#/components/schemas/AgentBlockBudget" }
     AgentBlockResult:
       description: "What the write did. A block applies to every website on this gateway."
       type: object

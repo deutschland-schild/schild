@@ -331,7 +331,7 @@ So kann ein Auftrag klingen:
 
 - **Anfragen testen, bevor sie echt sind.** Er schickt eine Beispielanfrage, so wie dein Code sie sendet, durch die laufenden Regeln einer Website. Schild antwortet, welche Regel an welchem Feld anschlägt und ob sie sperren würde, und schlägt die passende Ausnahme gleich vor. Dabei wird nichts weitergeleitet, gezählt oder gespeichert.
 - **Fehlalarme beheben.** Schild nennt die Regeln, an denen vor allem normale Besucher:innen hängen bleiben. Dein Agent sieht sich die Anfragen dazu an und legt eine [Ausnahme](#ausnahmen) an: einzelne Regeln, für ein Feld auf einer Seite einer Website. Alles andere bleibt geprüft.
-- **Nachsehen, was los ist.** Status, Last, Ereignisse, Vorfälle, einzelne Anfragen und Bots, je Website. Ereignisse, Vorfälle und Anfragen nennen die IP-Adresse, solange Schild sie aufbewahrt. Dein Agent kann also sagen, was eine bestimmte Adresse gemacht hat.
+- **Nachsehen, was los ist.** Status, Last, Ereignisse (auch live als Stream), laufende Sperren, Vorfälle, einzelne Anfragen und Bots, je Website. Ereignisse, Vorfälle und Anfragen nennen die IP-Adresse, solange Schild sie aufbewahrt. Dein Agent kann also sagen, was eine bestimmte Adresse gemacht hat.
 - **Eine Adresse sperren.** Für eine begrenzte Zeit und mit Begründung: höchstens 24 Stunden, Adressen aus Rechenzentren höchstens 7 Tage. Aufheben kann er die Sperre auch.
 - **Crawler steuern.** KI-Crawler und andere Bots je Website erlauben oder sperren, siehe [Bots und KI-Crawler](#bots-und-ki-crawler).
 - **Regeln schalten.** Ein [Regel-Repository](#regeln) auf Aus, Erkennen oder Sperren stellen und einzelne Regeln ausschalten.

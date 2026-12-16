@@ -207,6 +207,62 @@
      }
     ]
    },
+   "AgentActiveBlock": {
+    "additionalProperties": false,
+    "description": "One running address block on this gateway. No full IP address.",
+    "properties": {
+     "client_net": {
+      "$ref": "#/components/schemas/ClientNet"
+     },
+     "client_pseudonym": {
+      "$ref": "#/components/schemas/ClientPseudonym"
+     },
+     "duration_s": {
+      "maximum": 604800,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "event_id": {
+      "$ref": "#/components/schemas/Uuid"
+     },
+     "incident": {
+      "$ref": "#/components/schemas/IncidentNumber"
+     },
+     "level": {
+      "maximum": 16,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "net_class": {
+      "$ref": "#/components/schemas/NetClass"
+     },
+     "persisted": {
+      "type": "boolean"
+     },
+     "since": {
+      "$ref": "#/components/schemas/Timestamp"
+     },
+     "source": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "until": {
+      "$ref": "#/components/schemas/Timestamp"
+     }
+    },
+    "required": [
+     "client_pseudonym",
+     "client_net",
+     "net_class",
+     "source",
+     "since",
+     "until",
+     "duration_s",
+     "level",
+     "persisted"
+    ],
+    "type": "object"
+   },
    "AgentAuditPage": {
     "additionalProperties": false,
     "description": "A page of the audit log as an agent sees it: entries of class change and credential, without `address` and without `user`, `session`, `account` and `on_behalf_of` of the actor.",
@@ -228,6 +284,71 @@
     "required": [
      "items",
      "next_cursor"
+    ],
+    "type": "object"
+   },
+   "AgentBlockBudget": {
+    "additionalProperties": false,
+    "description": "Current block write budget of the calling token and active agent block cap of this gateway.",
+    "properties": {
+     "max_blocks": {
+      "minimum": 0,
+      "type": "integer"
+     },
+     "oldest_write_age_s": {
+      "minimum": 0,
+      "type": "integer"
+     },
+     "running": {
+      "minimum": 0,
+      "type": "integer"
+     },
+     "writes_per_hour": {
+      "minimum": 0,
+      "type": "integer"
+     },
+     "writes_remaining": {
+      "minimum": 0,
+      "type": "integer"
+     },
+     "writes_used": {
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "writes_per_hour",
+     "writes_used",
+     "writes_remaining",
+     "max_blocks",
+     "running",
+     "oldest_write_age_s"
+    ],
+    "type": "object"
+   },
+   "AgentBlockList": {
+    "additionalProperties": false,
+    "description": "Active blocks on this gateway and the calling token's block write budget.",
+    "properties": {
+     "budget": {
+      "$ref": "#/components/schemas/AgentBlockBudget"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AgentActiveBlock"
+      },
+      "maxItems": 200,
+      "type": "array"
+     },
+     "total": {
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "budget"
     ],
     "type": "object"
    },
@@ -7237,6 +7358,56 @@
    }
   },
   "/blocks": {
+   "get": {
+    "description": "Running address blocks on this gateway (newest first), optionally filtered by `source` (exact name or prefix such as `agent` or `behaviour`) and `net_class`, together with the calling token's block write budget and active agent block cap.",
+    "operationId": "listAgentBlocks",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "source",
+      "schema": {
+       "maxLength": 64,
+       "pattern": "^[a-z0-9:_-]+$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "net_class",
+      "schema": {
+       "$ref": "#/components/schemas/NetClass"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Limit"
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentBlockList"
+        }
+       }
+      },
+      "description": "Active blocks and block write budget."
+     },
+     "400": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "List active blocks",
+    "tags": [
+     "blocks"
+    ]
+   },
    "post": {
     "description": "Blocks one client for a limited time on every website of this gateway. Name it by `event_id`, `incident` or `client_pseudonym`, never by address: the gateway uses the address it recorded. At most 24 h, 7 days for hosting networks. A client that is already blocked stays as it is (`changed: false`). In the test profile the block is only recorded (`effect: would_block`). Scope blocks:write.\n\nErrors: 400 `duration_over_cap`, 404 unknown target (a `visitor` of queryRequests has no address: use the event_id of the record), 409 `target_gone` (address no longer stored, or older than 7 days), `unreliable_attribution`, `private_address`, `own_address`, `shared_address` (cgnat, mobile, tor), `released` (the operator released this client), 429 `block_budget`, `block_cap`.",
     "operationId": "createAgentBlock",
@@ -7363,7 +7534,7 @@
   },
   "/events": {
    "get": {
-    "description": "Events in a window of at most 24 h, newest first, filtered by `type`, `outcome`, `ip` and `site`. `scan_capped: true` means 10000 rows were read: continue with next_cursor.",
+    "description": "Events in a window of at most 24 h, newest first, filtered by `type`, `outcome`, `ip`, `net_class`, `min_score` and `site`. `scan_capped: true` means 10000 rows were read: continue with next_cursor.",
     "operationId": "listAgentEvents",
     "parameters": [
      {
@@ -7401,6 +7572,22 @@
       "$ref": "#/components/parameters/Address"
      },
      {
+      "in": "query",
+      "name": "net_class",
+      "schema": {
+       "$ref": "#/components/schemas/NetClass"
+      }
+     },
+     {
+      "in": "query",
+      "name": "min_score",
+      "schema": {
+       "maximum": 10000,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     {
       "$ref": "#/components/parameters/Site"
      },
      {
@@ -7426,6 +7613,80 @@
      }
     },
     "summary": "List events",
+    "tags": [
+     "events"
+    ]
+   }
+  },
+  "/events/stream": {
+   "get": {
+    "description": "Server-sent events stream (`event: event`, `id: <event_id>`, `data: <AgentEvent JSON>`) for external event-driven agents. Non-blocking and fail-open on the request path. Optional server-side filters (`site`, `type`, `outcome`, `net_class`, `min_score`); `Last-Event-ID` replays up to 1000 missed events. Holds one in-flight request slot of the token and closes when the token expires or is revoked.",
+    "operationId": "streamAgentEvents",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "type",
+      "schema": {
+       "pattern": "^schild\\.[a-z]+\\.[a-z_]+\\.v1$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "outcome",
+      "schema": {
+       "$ref": "#/components/schemas/Outcome"
+      }
+     },
+     {
+      "in": "query",
+      "name": "net_class",
+      "schema": {
+       "$ref": "#/components/schemas/NetClass"
+      }
+     },
+     {
+      "in": "query",
+      "name": "min_score",
+      "schema": {
+       "maximum": 10000,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Site"
+     },
+     {
+      "in": "header",
+      "name": "Last-Event-ID",
+      "schema": {
+       "$ref": "#/components/schemas/Uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/event-stream": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Live event stream."
+     },
+     "400": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "summary": "Stream live events",
     "tags": [
      "events"
     ]

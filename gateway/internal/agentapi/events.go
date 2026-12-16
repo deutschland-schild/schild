@@ -240,6 +240,74 @@ func trimTo(s string, n int) string {
 	return s
 }
 
+type agentEventFilter struct {
+	typ         string
+	outcome     string
+	site        string
+	netClass    string
+	hasMinScore bool
+	minScore    int
+}
+
+func (s *Server) parseEventFilter(w http.ResponseWriter, r *http.Request) (agentEventFilter, bool) {
+	q := r.URL.Query()
+	var f agentEventFilter
+	f.typ = q.Get("type")
+	f.outcome = q.Get("outcome")
+	f.netClass = q.Get("net_class")
+	site, ok := s.siteParam(w, r)
+	if !ok {
+		return f, false
+	}
+	f.site = site
+	if f.typ != "" && !typeRe.MatchString(f.typ) {
+		invalid(w, "type", "event type")
+		return f, false
+	}
+	if f.outcome != "" && !outcomes[f.outcome] {
+		invalid(w, "outcome", "passed, blocked or would_block")
+		return f, false
+	}
+	if f.netClass != "" && !netClasses[f.netClass] {
+		invalid(w, "net_class", "known net class")
+		return f, false
+	}
+	if v := q.Get("min_score"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 10000 {
+			invalid(w, "min_score", "0 to 10000")
+			return f, false
+		}
+		f.hasMinScore, f.minScore = true, n
+	}
+	return f, true
+}
+
+func (f agentEventFilter) matchesRow(e *store.EventRow) bool {
+	if f.typ != "" && e.Type != f.typ {
+		return false
+	}
+	if f.outcome != "" && e.Outcome != f.outcome {
+		return false
+	}
+	if f.site != "" && e.Site != f.site {
+		return false
+	}
+	if f.hasMinScore && e.Score < f.minScore {
+		return false
+	}
+	return true
+}
+
+func (f agentEventFilter) matchesEvent(ev contractapi.Event) bool {
+	if f.netClass != "" {
+		if ev.Geo == nil || ev.Geo.NetClass != f.netClass {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	from, to, ok := window(w, r, contractapi.EventWindow)
 	if !ok {
@@ -249,25 +317,15 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	q := r.URL.Query()
-	typ, outcome := q.Get("type"), q.Get("outcome")
-	site, ok := s.siteParam(w, r)
+	f, ok := s.parseEventFilter(w, r)
 	if !ok {
-		return
-	}
-	if typ != "" && !typeRe.MatchString(typ) {
-		invalid(w, "type", "event type")
-		return
-	}
-	if outcome != "" && !outcomes[outcome] {
-		invalid(w, "outcome", "passed, blocked or would_block")
 		return
 	}
 	addr, ok := addressParam(w, r)
 	if !ok {
 		return
 	}
-	bms, bseq, err := parseCursor(q.Get("cursor"))
+	bms, bseq, err := parseCursor(r.URL.Query().Get("cursor"))
 	if err != nil {
 		invalid(w, "cursor", "bad cursor")
 		return
@@ -277,7 +335,7 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	scanned, more := 0, false
 	for {
 		chunk := min(1000, contractapi.MaxScanRows-scanned)
-		rows, err := s.St.EventsInRange(r.Context(), from, to, site, bms, seq, chunk)
+		rows, err := s.St.EventsInRange(r.Context(), from, to, f.site, bms, seq, chunk)
 		if err != nil {
 			Problem(w, http.StatusInternalServerError, "internal", "")
 			return
@@ -286,11 +344,16 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 		for _, e := range rows {
 			scanned++
 			bms, seq = e.Time.UnixMilli(), e.Seq
-			if (typ == "" || e.Type == typ) && (outcome == "" || e.Outcome == outcome) && (!addr.IsValid() || address(e.IP) == addr.String()) {
-				page.Items = append(page.Items, s.event(e, false))
-				if full = len(page.Items) == limit; full {
-					break
-				}
+			if !f.matchesRow(e) || (addr.IsValid() && address(e.IP) != addr.String()) {
+				continue
+			}
+			ev := s.event(e, false)
+			if !f.matchesEvent(ev) {
+				continue
+			}
+			page.Items = append(page.Items, ev)
+			if full = len(page.Items) == limit; full {
+				break
 			}
 		}
 		if full {
@@ -313,6 +376,161 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 		c.rows = scanned
 	}
 	writeJSON(w, page)
+}
+
+// maxEventStreamSubscribers caps open /events/stream SSE connections.
+const maxEventStreamSubscribers = 16
+
+func (s *Server) acquireEventStream() bool {
+	s.eventSubsMu.Lock()
+	defer s.eventSubsMu.Unlock()
+	if s.eventSubs >= maxEventStreamSubscribers {
+		return false
+	}
+	s.eventSubs++
+	return true
+}
+
+func (s *Server) releaseEventStream() {
+	s.eventSubsMu.Lock()
+	s.eventSubs--
+	s.eventSubsMu.Unlock()
+}
+
+func writeAgentSSEEvent(w http.ResponseWriter, ev contractapi.Event) bool {
+	b, err := json.Marshal(ev)
+	if err != nil {
+		return true
+	}
+	if _, err := fmt.Fprintf(w, "id: %s\nevent: event\ndata: %s\n\n", ev.ID, b); err != nil {
+		return false
+	}
+	return true
+}
+
+// streamEvents streams filtered live AgentEvent objects over SSE.
+func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
+	f, ok := s.parseEventFilter(w, r)
+	if !ok {
+		return
+	}
+	lastID := r.Header.Get("Last-Event-ID")
+	if lastID != "" && !uuidRe.MatchString(lastID) {
+		invalid(w, "Last-Event-ID", "UUID v4")
+		return
+	}
+	if s.Events == nil {
+		Problem(w, http.StatusNotFound, "not_found", "Live event streaming is not available on this gateway.")
+		return
+	}
+	if !s.acquireEventStream() {
+		w.Header().Set("Retry-After", "5")
+		Problem(w, http.StatusTooManyRequests, "rate_limited", "Too many concurrent event stream subscribers.")
+		return
+	}
+	defer s.releaseEventStream()
+
+	ctx := r.Context()
+	changed, unsubscribe := s.Events.Bus().Subscribe()
+	defer unsubscribe()
+
+	through, err := s.St.MaxSeq(ctx)
+	if err != nil {
+		Problem(w, http.StatusInternalServerError, "internal", "")
+		return
+	}
+	cursor := through
+	if lastID != "" {
+		e, err := s.St.GetEvent(ctx, lastID)
+		switch {
+		case err == nil:
+			cursor = e.Seq
+			// Cap replay to the newest 1000 sequence numbers when Last-Event-ID is very old.
+			if through-cursor > 1000 {
+				cursor = through - 1000
+			}
+		case !errors.Is(err, store.ErrNotFound):
+			Problem(w, http.StatusInternalServerError, "internal", "")
+			return
+		}
+	}
+
+	rc := http.NewResponseController(w)
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	if _, err := w.Write([]byte("retry: 3000\n\n")); err != nil {
+		return
+	}
+	_ = rc.Flush()
+
+	every := s.streamCheck
+	if every <= 0 {
+		every = streamRecheck
+	}
+	keep := time.NewTicker(every)
+	defer keep.Stop()
+
+	storeFilter := store.EventFilter{Type: f.typ, Outcome: f.outcome, Site: f.site}
+	const pageSize = 128
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-keep.C:
+			if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
+				return
+			}
+			_ = rc.Flush()
+		default:
+		}
+		if cursor < through {
+			rows, err := s.St.EventsAfter(ctx, storeFilter, cursor, through, pageSize)
+			if err != nil {
+				return
+			}
+			wrote := false
+			for _, row := range rows {
+				cursor = row.Seq
+				if ctx.Err() != nil {
+					return
+				}
+				if !f.matchesRow(row) {
+					continue
+				}
+				ev := s.event(row, false)
+				if !f.matchesEvent(ev) {
+					continue
+				}
+				if !writeAgentSSEEvent(w, ev) {
+					return
+				}
+				wrote = true
+			}
+			if len(rows) < pageSize {
+				cursor = through
+			}
+			if wrote {
+				_ = rc.Flush()
+			}
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-keep.C:
+			if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
+				return
+			}
+			_ = rc.Flush()
+		case <-changed:
+			through, err = s.St.MaxSeq(ctx)
+			if err != nil {
+				return
+			}
+		}
+	}
 }
 
 func (s *Server) getEvent(w http.ResponseWriter, r *http.Request) {

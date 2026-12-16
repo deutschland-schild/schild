@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "client_pseudonym": "p1-0123456789abcdef",
+      "client_net": "198.51.100.0/24",
+      "net_class": "hosting",
+      "source": "agent:tok_0123456789ab",
+      "incident": "ABCD-2345",
+      "event_id": "11111111-1111-4111-8111-111111111111",
+      "since": "2026-11-19T12:00:00Z",
+      "until": "2026-11-19T13:00:00Z",
+      "duration_s": 3600,
+      "level": 1,
+      "persisted": false
+    }
+  ],
+  "total": 1,
+  "budget": {
+    "writes_per_hour": 600,
+    "writes_used": 1,
+    "writes_remaining": 599,
+    "max_blocks": 2000,
+    "running": 1,
+    "oldest_write_age_s": 42
+  }
+}
