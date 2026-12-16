@@ -17,6 +17,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
@@ -31,6 +32,7 @@ const prefix = "/agent/v0"
 // Server serves the agent API.
 type Server struct {
 	St      *store.Store
+	Events  *eventlog.Log
 	Monitor *monitoring.Monitor
 	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
 	Requests *reqring.Ring
@@ -81,6 +83,9 @@ type Server struct {
 	refused   map[refusedKey]int
 	// streamCheck overrides streamRecheck (tests).
 	streamCheck time.Duration
+	// eventSubs tracks open /events/stream SSE subscribers.
+	eventSubsMu sync.Mutex
+	eventSubs   int
 }
 
 type refusedKey struct {
@@ -158,6 +163,7 @@ func (s *Server) init() {
 			h(pattern, ops[path], f)
 		}, prefix)
 		h("GET "+prefix+"/events", "listAgentEvents", s.listEvents)
+		h("GET "+prefix+"/events/stream", "streamAgentEvents", s.streamEvents)
 		h("GET "+prefix+"/events/{id}", "getAgentEvent", s.getEvent)
 		h("GET "+prefix+"/incidents", "listAgentIncidents", s.listIncidents)
 		h("GET "+prefix+"/incidents/{incident}", "getAgentIncident", s.getIncident)
@@ -174,6 +180,7 @@ func (s *Server) init() {
 		h("POST "+prefix+"/rule-repositories/{repository}/reset", contractapi.OpResetRuleRepository, s.resetRepository)
 		h("GET "+prefix+"/rules/{repository}/{rule}", "getAgentRule", s.getRule)
 		h("PATCH "+prefix+"/rules/{repository}/{rule}", contractapi.OpUpdateRule, s.updateRule)
+		h("GET "+prefix+"/blocks", "listAgentBlocks", s.listBlocks)
 		h("POST "+prefix+"/blocks", contractapi.OpCreateBlock, s.createBlock)
 		h("POST "+prefix+"/incidents/{incident}/lift", contractapi.OpLiftBlock, s.liftBlock)
 		h("GET "+prefix+"/exceptions", "listAgentExceptions", s.listExceptions)
@@ -285,7 +292,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, addr string) {
 	}
 	ci := &callInfo{token: tok}
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, ci))
-	if strings.HasSuffix(r.URL.Path, "/monitoring/stream") {
+	if strings.HasSuffix(r.URL.Path, "/monitoring/stream") || strings.HasSuffix(r.URL.Path, "/events/stream") {
 		// The token's expiry ends the stream (s.now may be a test clock).
 		ctx, cancel := context.WithTimeout(r.Context(), tok.Expires.Sub(s.now()))
 		defer cancel()
