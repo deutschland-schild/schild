@@ -48,6 +48,10 @@ type Metrics struct {
 	BodiesBelowMinRate prometheus.Counter
 	BodyReadSeconds    prometheus.Histogram
 	BodyRate           prometheus.Histogram
+	ExportSent         *prometheus.CounterVec
+	ExportDropped      *prometheus.CounterVec
+	ExportErrors       *prometheus.CounterVec
+	ExportQueueLen     *prometheus.GaugeVec
 }
 
 // New registers all metrics on a fresh registry.
@@ -97,8 +101,13 @@ func New() *Metrics {
 	m.BodiesBelowMinRate = prometheus.NewCounter(prometheus.CounterOpts{Name: bodylimit.PromBodiesBelowMinRate, Help: "Request bodies an enforced minimum rate would have ended."})
 	m.BodyReadSeconds = prometheus.NewHistogram(prometheus.HistogramOpts{Name: bodylimit.PromBodyReadSeconds, Help: "Time from the start to the end of reading a request body.", Buckets: bodylimit.ReadSecondsBuckets})
 	m.BodyRate = prometheus.NewHistogram(prometheus.HistogramOpts{Name: bodylimit.PromBodyRate, Help: "Receive rate of request bodies over complete windows.", Buckets: bodylimit.RateBuckets})
+	m.ExportSent = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "schild_export_sent_total", Help: "Records delivered to an external export sink."}, []string{"sink"})
+	m.ExportDropped = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "schild_export_dropped_total", Help: "Records dropped by an external export sink (queue full or send error)."}, []string{"sink"})
+	m.ExportErrors = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "schild_export_errors_total", Help: "Failed batch deliveries to an external export sink."}, []string{"sink"})
+	m.ExportQueueLen = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "schild_export_queue_len", Help: "Current number of records buffered for an external export sink."}, []string{"sink"})
 	for _, c := range []prometheus.Collector{m.BodiesInFlight, m.BodyBytesInFlight, m.BodiesWaiting, m.BodyWaitingBytes, m.RequestsWaiting, m.MemoryPressure, m.BodySpoolBytes, m.BodiesAborted, m.BodiesBelowMinRate, m.BodyReadSeconds, m.BodyRate,
-		m.ConnectionsOpen, m.ConnsRefused, m.ConnsEvicted, m.LocalRulesReloads, m.AccessLogins} {
+		m.ConnectionsOpen, m.ConnsRefused, m.ConnsEvicted, m.LocalRulesReloads, m.AccessLogins,
+		m.ExportSent, m.ExportDropped, m.ExportErrors, m.ExportQueueLen} {
 		f(c)
 	}
 	for _, c := range []prometheus.Collector{m.Requests, m.WAFSeconds, m.HardLimits, m.EventsWritten, m.EventsDropped, m.SummaryCountsDropped, m.IncidentHitsDropped,

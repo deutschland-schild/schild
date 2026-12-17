@@ -1,0 +1,56 @@
+id: MVP-40
+title: "Event and request export to VictoriaLogs and NATS, configured in schild.yaml"
+ships: true
+status: ENTWURF
+image: schild
+hypotheses: [D1, D3]
+refs: [MVP-02, MVP-21, MVP-22, MVP-27, MVP-36]
+depends_on: [MVP-02, MVP-22]
+contracts:
+  in: [local events (events.schema.json), request ring (contract/requests), config-schild (schild.schema.json)]
+  out: "export section in config-schild (contracts/config/schild.schema.json, contract/config/export.go), Prometheus export metrics"
+why: >-
+  Operators who already run central log and alerting stacks (such as VictoriaLogs or NATS -> ClickHouse)
+  want Schild security events and optionally access records in their own infrastructure alongside Prometheus
+  metrics. Today events stay in local SQLite and the built-in Caddy distribution does not carry third-party
+  Caddy log-writer plugins. An opt-in, non-blocking export configured in schild.yaml gives operators structured
+  streaming without adding external dependencies to the default offline gateway.
+streams:
+  events: "local security events from eventlog (WAF hits, blocks, scenarios, rate limits, waves, rule changes); on by default when a sink is enabled"
+  requests: "local per-request records from reqring (without query string, cookies, or body); off by default due to volume"
+privacy:
+  - "off by default: no traffic data leaves the server unless the operator enables a sink in schild.yaml"
+  - "ip_mode controls client IP redaction before export: truncated (default, IPv4 /24 and IPv6 /48), full (raw IP), or none (field omitted)"
+  - "secrets (bearer token, basic auth password, NATS credentials/nkey/token) are read from files on disk (never inline in schild.yaml)"
+  - "local retention and GDPR Art. 17 erasure do not reach copies already exported to external systems; documented in docs/gateway/02-betrieb.md"
+sinks:
+  victorialogs: "HTTP POST of gzip-compressed NDJSON batches to /insert/jsonline with configurable stream_fields, extra_fields, bearer_token_file or basic_auth, using Go standard library only"
+  nats: "asynchronous JSON publish via nats.go to <subject_prefix>.events.<short_type> and <subject_prefix>.requests, supporting Core NATS and optional JetStream, TLS, and file-based auth (creds_file, nkey_file, token_file)"
+cluster:
+  - "every node exports only the events and requests it served itself (no export leader, no cluster-replicated duplicates)"
+  - "every exported record carries the node name so operators can filter or aggregate per node and per website"
+  - "identical schild.yaml export blocks work across all cluster nodes when cluster.name_from_host is enabled"
+guarantees:
+  - "non-blocking: emitting to a sink is a bounded channel send; a slow or unreachable sink never slows down HTTP requests or SQLite event writes"
+  - "bounded memory: each sink has its own fixed-size queue (queue_size) and batching worker; overflow drops records and increments schild_export_dropped_total"
+  - "observable: Prometheus metrics report sent, dropped, errors, and current queue length per sink"
+  - "graceful shutdown: queued batches are flushed within a bounded shutdown timeout"
+must:
+  - "export is disabled by default; with no sink enabled, zero outbound connections are made"
+  - "config schema and Go validation reject invalid URLs, inline secrets, conflicting auth options, and enabled sinks with all streams off"
+  - "VictoriaLogs sink sends valid gzip-compressed NDJSON with _stream_fields, _time_field, _msg_field, and configured auth header"
+  - "NATS sink publishes valid JSON to the configured subject prefix for both events and requests (Core NATS and JetStream)"
+  - "ip_mode truncated masks IPv4 to /24 and IPv6 to /48; ip_mode none omits the IP field; ip_mode full keeps the full IP"
+  - "a blocked or unreachable sink never stalls eventlog SQLite writes or request handling and increments drop/error metrics"
+  - "in a cluster, foreign events and foreign requests replicated from peer nodes are never re-exported"
+measure:
+  - "unit and integration tests against httptest.Server (VictoriaLogs) and embedded in-process nats-server (Core NATS and JetStream)"
+  - "backpressure test: slow sink drops overflow cleanly while eventlog flush completes without delay"
+  - "contract test suite: Go and Python agree on all schild.schema.json vectors"
+kill_if: "a slow or dead export sink stalls request handling or SQLite writes OR export sends data when disabled OR secrets appear in schild.yaml or logs OR cluster nodes duplicate peer events"
+done: "make contracts-test && make gateway-test"
+out_of_scope:
+  - "Prometheus Remote Write push (covered by vmagent scraping 127.0.0.1:9101/metrics)"
+  - "third-party Caddy log-writer plugins inside the schild binary"
+  - "central multi-cluster fleet management or remote rule distribution"
+  - "exporting audit.db entries (covered separately by audit.stream in MVP-36)"

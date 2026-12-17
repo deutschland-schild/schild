@@ -175,6 +175,93 @@
         }
       }
     },
+    "export": {
+      "x-scope": "gateway",
+      "description": "MVP-40: optional, non-blocking export of this node's own local events and requests to external log or messaging systems (VictoriaLogs, NATS). Off by default. Local retention and Art. 17 erasure do not reach already exported copies.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "streams": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "events": { "description": "Export local security events from eventlog (WAF hits, blocks, scenarios, limits, waves). Default true when any sink is enabled.", "type": "boolean", "default": true },
+            "requests": { "description": "Export local per-request records from reqring (without query string, cookies, or body). Default false due to volume.", "type": "boolean", "default": false }
+          }
+        },
+        "ip_mode": {
+          "description": "How client IP addresses are written to exported records: truncated (IPv4 /24, IPv6 /48; default), full (raw address), or none (field omitted).",
+          "type": "string",
+          "enum": ["truncated", "full", "none"],
+          "default": "truncated"
+        },
+        "queue_size": { "description": "Per-sink in-memory channel capacity. Overflow drops records and increments schild_export_dropped_total.", "type": "integer", "minimum": 64, "maximum": 131072, "default": 8192 },
+        "batch_size": { "description": "Maximum number of records per batch sent to a sink.", "type": "integer", "minimum": 1, "maximum": 5000, "default": 500 },
+        "flush_interval_ms": { "description": "Maximum time in milliseconds before a partial batch is flushed.", "type": "integer", "minimum": 100, "maximum": 60000, "default": 1000 },
+        "victorialogs": {
+          "description": "VictoriaLogs HTTP NDJSON (gzip) sink (/insert/jsonline).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "url": { "description": "VictoriaLogs JSON-line ingest URL (http:// or https://, e.g. https://logs.example.internal/insert/jsonline).", "type": "string", "minLength": 1, "maxLength": 2048 },
+            "bearer_token_file": { "$ref": "#/$defs/path", "description": "File holding the Bearer token (mode 0600). Mutually exclusive with basic_auth." },
+            "basic_auth": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "username": { "type": "string", "minLength": 1, "maxLength": 256 },
+                "password_file": { "$ref": "#/$defs/path", "description": "File holding the HTTP Basic password (mode 0600)." }
+              }
+            },
+            "timeout_ms": { "type": "integer", "minimum": 500, "maximum": 60000, "default": 5000 },
+            "stream_fields": {
+              "description": "Field names passed as _stream_fields to VictoriaLogs (low-cardinality fields only).",
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" }
+            },
+            "extra_fields": {
+              "description": "Optional static string fields added to every exported record (e.g. env, customer).",
+              "type": "object",
+              "maxProperties": 16,
+              "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+              "additionalProperties": { "type": "string", "maxLength": 256 }
+            }
+          }
+        },
+        "nats": {
+          "description": "NATS sink publishing JSON records to <subject_prefix>.events.<type> and <subject_prefix>.requests.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "urls": {
+              "description": "NATS server URLs (nats:// or tls://).",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+            },
+            "subject_prefix": {
+              "description": "Subject prefix for published messages.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+              "maxLength": 128,
+              "default": "schild"
+            },
+            "jetstream": { "description": "Use JetStream Publish instead of Core NATS fire-and-forget.", "type": "boolean", "default": false },
+            "creds_file": { "$ref": "#/$defs/path", "description": "NATS user credentials file (JWT + NKey seed, mode 0600)." },
+            "nkey_file": { "$ref": "#/$defs/path", "description": "NATS NKey seed file (mode 0600)." },
+            "token_file": { "$ref": "#/$defs/path", "description": "File holding the NATS auth token (mode 0600)." },
+            "ca_file": { "$ref": "#/$defs/path", "description": "Optional PEM CA bundle for NATS TLS." },
+            "timeout_ms": { "type": "integer", "minimum": 500, "maximum": 60000, "default": 5000 }
+          }
+        }
+      }
+    },
     "dashboard": {
       "x-scope": "gateway",
       "type": "object",

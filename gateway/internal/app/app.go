@@ -51,6 +51,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/exporter"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/hosts"
@@ -121,6 +122,7 @@ type App struct {
 	Allow     *allowlist.List
 	Geo       *geo.DB
 	Events    *eventlog.Log
+	Exporter  *exporter.Dispatcher
 	Metrics   *metrics.Metrics
 	Dashboard *dashboard.Server
 	// Hosts is the server check and agents (MVP-11); nil without host_check.
@@ -434,6 +436,14 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
 	}
 	a.Events.Sites = a.Sites
+	if cfg.Export.Enabled() {
+		exp, err := exporter.New(cfg.Export, a.eventNode(cfg), a.Metrics, log)
+		if err != nil {
+			return nil, err
+		}
+		a.Exporter = exp
+		a.Events.OnWritten = exp.EmitEvents
+	}
 	// Test lab evaluation: mirror local events as an NDJSON file for the
 	// evaluator. Never in release builds (the file is outside retention).
 	if dir := os.Getenv("SCHILD_EVENTS_NDJSON_DIR"); dir != "" {
@@ -635,6 +645,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		return ok, dashboardRefusal(err)
 	}
 	a.Dashboard.Requests = a.Requests
+	if a.Exporter != nil && a.Requests != nil {
+		a.Requests.OnLocal = a.Exporter.EmitRequest
+	}
 	if a.botEngine != nil {
 		a.Dashboard.Bots = a.botDir
 	}
@@ -869,6 +882,9 @@ func (a *App) Loops(ctx context.Context) {
 	if a.Requests != nil {
 		a.Requests.Start(ctx)
 	}
+	if a.Exporter != nil {
+		a.Exporter.Start(ctx)
+	}
 	if a.botEngine != nil {
 		a.botEngine.Start(ctx)
 	}
@@ -1006,6 +1022,9 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	if a.Requests != nil {
 		_ = a.Requests.Close()
+	}
+	if a.Exporter != nil {
+		a.Exporter.Close(sctx)
 	}
 	if a.robots != nil {
 		a.robots.Close()

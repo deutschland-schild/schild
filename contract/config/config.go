@@ -63,6 +63,7 @@ type Site struct {
 	Rules    Rules              `json:"rules"`   // v0.6 (D73)
 	Cluster  Cluster            `json:"cluster"` // MVP-27, D105
 	Audit    Audit              `json:"audit"`   // MVP-36, D108
+	Export   Export             `json:"export"`  // MVP-40
 }
 
 // Audit is the audit log (contracts/audit.md).
@@ -470,6 +471,7 @@ func (s *Site) defaults() {
 	}
 	s.Geo.defaults()
 	s.Bots.defaults() // v0.5 (MVP-22)
+	s.Export.defaults() // MVP-40
 	orStr(&s.Storage.Path, "/var/lib/schild")
 	orInt(&s.Retention.RawIPDays, 14)
 	orInt(&s.Retention.EventsDays, 14)
@@ -659,6 +661,9 @@ func (s *Site) check() error {
 		return err
 	}
 	if err := s.Cluster.check(); err != nil {
+		return err
+	}
+	if err := s.Export.check(); err != nil {
 		return err
 	}
 	return s.Behaviour.check()

@@ -1,0 +1,275 @@
+package exporter
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
+	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/store"
+)
+
+type publishedMsg struct {
+	Subject string
+	Payload []byte
+}
+
+// mockNATSServer speaks enough of the NATS wire protocol (INFO, CONNECT, PING,
+// PUB, SUB, HPUB) to test the real nats.go client for Core NATS and JetStream.
+type mockNATSServer struct {
+	ln           net.Listener
+	requireToken string
+	mu           sync.Mutex
+	msgs         []publishedMsg
+	jsSeq        uint64
+}
+
+func startMockNATS(t *testing.T, requireToken string) *mockNATSServer {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	s := &mockNATSServer{ln: ln, requireToken: requireToken}
+	go s.acceptLoop()
+	t.Cleanup(func() { _ = ln.Close() })
+	return s
+}
+
+func (s *mockNATSServer) URL() string {
+	return "nats://" + s.ln.Addr().String()
+}
+
+func (s *mockNATSServer) acceptLoop() {
+	for {
+		c, err := s.ln.Accept()
+		if err != nil {
+			return
+		}
+		go s.handleConn(c)
+	}
+}
+
+func (s *mockNATSServer) handleConn(c net.Conn) {
+	defer c.Close()
+	addr := s.ln.Addr().(*net.TCPAddr)
+	info := fmt.Sprintf(`INFO {"server_id":"MOCK","server_name":"mock","version":"2.10.0","proto":1,"host":"127.0.0.1","port":%d,"headers":true,"max_payload":1048576,"jetstream":true}`+"\r\n", addr.Port)
+	_, _ = c.Write([]byte(info))
+
+	br := bufio.NewReader(c)
+	subs := map[string]string{} // subject prefix -> sid
+	for {
+		line, err := br.ReadString('\n')
+		if err != nil {
+			return
+		}
+		line = strings.TrimRight(line, "\r\n")
+		switch {
+		case strings.HasPrefix(line, "CONNECT "):
+			if s.requireToken != "" && !strings.Contains(line, s.requireToken) {
+				_, _ = c.Write([]byte("-ERR 'Authorization Violation'\r\n"))
+				return
+			}
+		case line == "PING":
+			_, _ = c.Write([]byte("PONG\r\n"))
+		case strings.HasPrefix(line, "SUB "):
+			parts := strings.Fields(line)
+			if len(parts) >= 3 {
+				subs[parts[1]] = parts[len(parts)-1]
+			}
+		case strings.HasPrefix(line, "PUB "):
+			parts := strings.Fields(line)
+			if len(parts) < 3 {
+				return
+			}
+			subj := parts[1]
+			reply := ""
+			sizeIdx := 2
+			if len(parts) == 4 {
+				reply = parts[2]
+				sizeIdx = 3
+			}
+			n, err := strconv.Atoi(parts[sizeIdx])
+			if err != nil {
+				return
+			}
+			buf := make([]byte, n+2)
+			if _, err := io.ReadFull(br, buf); err != nil {
+				return
+			}
+			payload := append([]byte(nil), buf[:n]...)
+			s.mu.Lock()
+			s.msgs = append(s.msgs, publishedMsg{Subject: subj, Payload: payload})
+			s.jsSeq++
+			seq := s.jsSeq
+			s.mu.Unlock()
+			if reply != "" {
+				// Reply with a JetStream PubAck if a reply inbox was provided.
+				ack := fmt.Sprintf(`{"stream":"SCHILD","seq":%d}`, seq)
+				sid := "1"
+				for pat, id := range subs {
+					if pat == reply || (strings.HasSuffix(pat, ".*") && strings.HasPrefix(reply, strings.TrimSuffix(pat, "*"))) {
+						sid = id
+						break
+					}
+				}
+				_, _ = c.Write([]byte(fmt.Sprintf("MSG %s %s %d\r\n%s\r\n", reply, sid, len(ack), ack)))
+			}
+		case strings.HasPrefix(line, "HPUB "):
+			parts := strings.Fields(line)
+			if len(parts) < 4 {
+				return
+			}
+			subj := parts[1]
+			reply := ""
+			hdrIdx, totIdx := 2, 3
+			if len(parts) == 5 {
+				reply = parts[2]
+				hdrIdx, totIdx = 3, 4
+			}
+			hdrLen, _ := strconv.Atoi(parts[hdrIdx])
+			totLen, _ := strconv.Atoi(parts[totIdx])
+			buf := make([]byte, totLen+2)
+			if _, err := io.ReadFull(br, buf); err != nil {
+				return
+			}
+			payload := append([]byte(nil), buf[hdrLen:totLen]...)
+			s.mu.Lock()
+			s.msgs = append(s.msgs, publishedMsg{Subject: subj, Payload: payload})
+			s.jsSeq++
+			seq := s.jsSeq
+			s.mu.Unlock()
+			if reply != "" {
+				ack := fmt.Sprintf(`{"stream":"SCHILD","seq":%d}`, seq)
+				sid := "1"
+				for pat, id := range subs {
+					if pat == reply || (strings.HasSuffix(pat, ".*") && strings.HasPrefix(reply, strings.TrimSuffix(pat, "*"))) {
+						sid = id
+						break
+					}
+				}
+				_, _ = c.Write([]byte(fmt.Sprintf("MSG %s %s %d\r\n%s\r\n", reply, sid, len(ack), ack)))
+			}
+		}
+	}
+}
+
+func (s *mockNATSServer) Messages() []publishedMsg {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]publishedMsg, len(s.msgs))
+	copy(out, s.msgs)
+	return out
+}
+
+func TestNATSSinkCoreAndJetStream(t *testing.T) {
+	for _, jetstream := range []bool{false, true} {
+		name := "core"
+		if jetstream {
+			name = "jetstream"
+		}
+		t.Run(name, func(t *testing.T) {
+			srv := startMockNATS(t, "test-nats-token")
+			tokFile := filepath.Join(t.TempDir(), "nats.token")
+			if err := os.WriteFile(tokFile, []byte("test-nats-token\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			on := true
+			cfg := config.Export{
+				Streams:         config.ExportStreams{Events: &on, Requests: true},
+				IPMode:          config.ExportIPFull,
+				QueueSize:       64,
+				BatchSize:       10,
+				FlushIntervalMS: 100,
+				NATS: config.NATSExport{
+					Enabled:       true,
+					URLs:          []string{srv.URL()},
+					SubjectPrefix: "schild.prod",
+					JetStream:     jetstream,
+					TokenFile:     tokFile,
+					TimeoutMS:     2000,
+				},
+			}
+			m := metrics.New()
+			d, err := New(cfg, "gw-2", m, nil)
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			d.Start(ctx)
+
+			d.EmitEvents([]*store.EventRow{{
+				ID:      "ev-99",
+				Time:    time.Date(2026, 12, 17, 12, 30, 0, 0, time.UTC),
+				Type:    "schild.request.blocked.v1",
+				IP:      "203.0.113.9",
+				Site:    "neos.example",
+				Outcome: "blocked_waf",
+			}})
+			d.EmitRequest(&reqring.Entry{
+				T:       time.Date(2026, 12, 17, 12, 30, 1, 0, time.UTC).UnixMilli(),
+				Client:  netip.MustParseAddr("198.51.100.12"),
+				Site:    "neos.example",
+				RawPath: "/neos/login",
+				Status:  200,
+			})
+
+			cancel()
+			sctx, scancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer scancel()
+			d.Close(sctx)
+
+			msgs := srv.Messages()
+			if len(msgs) != 2 {
+				t.Fatalf("got %d NATS messages, want 2", len(msgs))
+			}
+			if msgs[0].Subject != "schild.prod.events.request.blocked" {
+				t.Fatalf("event subject = %q, want schild.prod.events.request.blocked", msgs[0].Subject)
+			}
+			if msgs[1].Subject != "schild.prod.requests" {
+				t.Fatalf("request subject = %q, want schild.prod.requests", msgs[1].Subject)
+			}
+			var rec Record
+			if err := json.Unmarshal(msgs[0].Payload, &rec); err != nil {
+				t.Fatalf("unmarshal event: %v", err)
+			}
+			if rec.Node != "gw-2" || rec.IP != "203.0.113.9" || rec.Site != "neos.example" {
+				t.Fatalf("event record = %+v", rec)
+			}
+			if sent := testutil.ToFloat64(m.ExportSent.WithLabelValues("nats")); sent != 2 {
+				t.Fatalf("schild_export_sent_total = %v, want 2", sent)
+			}
+		})
+	}
+}
+
+func TestNATSSinkStartsWhenBrokerDown(t *testing.T) {
+	// An unreachable NATS broker must never prevent Schild from starting.
+	cfg := config.NATSExport{
+		Enabled:       true,
+		URLs:          []string{"nats://127.0.0.1:1"},
+		SubjectPrefix: "schild",
+		TimeoutMS:     500,
+	}
+	s, err := NewNATSSink(cfg, "gw-1", nil)
+	if err != nil {
+		t.Fatalf("NewNATSSink should not fail startup when broker is down: %v", err)
+	}
+	_ = s.Close()
+}

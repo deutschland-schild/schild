@@ -665,8 +665,9 @@ Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der a
 | Index der CrowdSec-Hub-Regeln, stündlich | GitHub | `rules.crowdsec.auto_update: false` oder `rules.crowdsec.state: off` |
 | Adresslisten echter Crawler, täglich | die Betreiber der Crawler (Google, OpenAI …) | `bots.ranges_fetch: false` |
 | Geodaten, nur wenn du IPinfo oder MaxMind einrichtest | der jeweilige Anbieter | Anbieter nicht einrichten |
+| Export von Ereignissen oder Anfragen, nur wenn du `export` einschaltest | dein eigenes VictoriaLogs oder NATS | ab Werk aus (`export.victorialogs.enabled: false`, `export.nats.enabled: false`) |
 
-Dabei wird keine Besucheradresse übertragen.
+Ohne aktivierten Export wird keine Besucheradresse übertragen. Schaltest du `export` ein, verlässt nur das den Server, was du unter `export.streams` und `export.ip_mode` freigibst (Standard: gekürzte Adressen auf `/24` bzw. `/48`). Deine lokalen Aufbewahrungsfristen und eine Löschung nach Art. 17 DSGVO im Dashboard erreichen bereits exportierte Kopien nicht.
 
 **Offline- / Air-Gap-Betrieb:** Soll Schild gar keine Verbindungen nach draußen aufbauen, schalte beide Abrufe in `schild.yaml` ab:
 
@@ -715,6 +716,55 @@ Für Alarme im Alltag sind besonders diese Metriken nützlich:
 | `schild_hard_limit_rejects_total` | Abweisungen durch harte Grenzen (nach `code`) |
 | `schild_requests_total` | Anfragen nach Ergebnis (`outcome`) |
 | `schild_waf_seconds` | WAF-Latenz pro Anfrage (Histogramm) |
+| `schild_export_sent_total` | An ein Export-Ziel zugestellte Einträge (nach `sink`) |
+| `schild_export_dropped_total` | Verworfene Export-Einträge bei voller Queue oder Zustellfehler (nach `sink`); alarmieren bei Anstieg |
+| `schild_export_errors_total` | Fehlgeschlagene Batch-Zustellungen (nach `sink`); alarmieren bei Anstieg |
+| `schild_export_queue_len` | Aktuelle Füllung der Export-Queue (nach `sink`) |
+
+Willst du Metriken in **VictoriaMetrics** sammeln, reicht ein lokaler `vmagent`, der `127.0.0.1:9101/metrics` abfragt und per Prometheus Remote Write an dein zentrales VictoriaMetrics weiterreicht. In einem Cluster fragt `vmagent` jeden Server einzeln ab; die Summe über den Cluster bildet VictoriaMetrics.
+
+## Ereignisse und Anfragen exportieren (VictoriaLogs und NATS)
+
+Wenn du bereits ein zentrales Log- oder Messaging-System betreibst, kann Schild die eigenen Ereignisse (WAF-Treffer, Sperren, Szenarien, Limits, Wellen) und auf Wunsch auch einzelne Anfragen direkt aus `schild.yaml` heraus dorthin streamen. Ab Werk ist der Export aus.
+
+Jedes Ziel arbeitet hinter einer eigenen, begrenzten Queue im Arbeitsspeicher. Ist dein Zielsystem langsam oder nicht erreichbar, bremst das weder die Prüfung von Anfragen noch die lokale Datenbank: Überzählige Einträge werden verworfen und in `schild_export_dropped_total` gezählt.
+
+```yaml
+export:
+  streams:
+    events: true                  # Sicherheitsereignisse (Standard: true)
+    requests: false               # einzelne Anfragen ohne Query/Cookies/Body (Standard: false)
+  ip_mode: truncated              # truncated (/24, /48), full oder none
+  queue_size: 8192
+  batch_size: 500
+  flush_interval_ms: 1000
+
+  victorialogs:
+    enabled: true
+    url: https://logs.example.internal/insert/jsonline
+    bearer_token_file: /etc/schild/vlogs.token   # Datei mit Mode 0600 (oder basic_auth)
+    timeout_ms: 5000
+    stream_fields: [node, site, stream, type]
+    extra_fields:
+      env: prod
+
+  nats:
+    enabled: true
+    urls:
+      - tls://nats.example.internal:4222
+    subject_prefix: schild        # schild.events.<typ> und schild.requests
+    jetstream: false              # true für JetStream Publish
+    creds_file: /etc/schild/nats.creds           # oder nkey_file / token_file (Mode 0600)
+    timeout_ms: 5000
+```
+
+Was du beim Betrieb beachten solltest:
+
+- **Zugangsdaten gehören in Dateien:** Schild lehnt Zugangsdaten direkt in URLs ab. Lege Tokens, Passwörter oder NATS-Credentials in eigene Dateien mit Modus `0600` ab, die nur der Benutzer `schild` lesen darf.
+- **VictoriaLogs:** Schild sendet gzip-komprimiertes NDJSON an `/insert/jsonline` und setzt `_time_field=time`, `_msg_field=summary` sowie `_stream_fields` automatisch. Halte `stream_fields` auf Felder mit wenigen Ausprägungen (`node`, `site`, `stream`, `type`), nie auf `ip` oder `path`.
+- **NATS:** Schild verbindet sich mit automatischem Reconnect. Ist der Broker beim Start von Schild nicht erreichbar, startet Schild trotzdem und verbindet sich beim nächsten Versand neu. Ereignisse landen unter `<subject_prefix>.events.<kurztyp>` (zum Beispiel `schild.events.request.blocked`), Anfragen unter `<subject_prefix>.requests`.
+- **Im Cluster:** Jeder Server exportiert ausschließlich die Ereignisse und Anfragen, die er selbst bedient hat. Einträge, die ein Server für das Dashboard von anderen Peers nachzieht, werden nicht noch einmal exportiert. Du kannst denselben `export`-Block auf alle Server im Cluster ausrollen; mit `cluster.name_from_host: true` trägt jeder Server automatisch seinen eigenen Namen im Feld `node`.
+- **Datenschutz:** `ip_mode: truncated` (Standard) kürzt IPv4 auf `/24` und IPv6 auf `/48`, `none` lässt das Feld weg, `full` überträgt die vollständige Adresse. Lokale Aufbewahrungsfristen (`retention`) und Löschungen nach Art. 17 DSGVO im Dashboard greifen nicht auf bereits exportierte Daten in VictoriaLogs oder NATS.
 
 ## Befehle
 
