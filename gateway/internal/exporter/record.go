@@ -1,5 +1,5 @@
 // Package exporter streams this node's own local events and optional request
-// records to external sinks (VictoriaLogs, NATS) configured in schild.yaml
+// records to external sinks (OTLP/HTTP, NATS) configured in schild.yaml
 // (MVP-40). Every sink runs behind its own bounded queue and background worker
 // so a slow or unreachable target never slows down HTTP requests or SQLite.
 package exporter
@@ -22,10 +22,11 @@ const (
 	StreamRequest = "request"
 )
 
-// Record is the flat JSON payload exported to VictoriaLogs and NATS.
+// Record is the flat JSON payload exported to NATS and mapped to OTLP logRecords.
 type Record struct {
-	Time      string   `json:"time"`
-	Node      string   `json:"node"`
+	Time         string   `json:"time"`
+	TimeUnixNano int64    `json:"-"`
+	Node         string   `json:"node"`
 	Stream    string   `json:"stream"`
 	Site      string   `json:"site,omitempty"`
 	Type      string   `json:"type"`
@@ -58,8 +59,9 @@ func FromEventRow(node, ipMode string, r *store.EventRow) Record {
 		summary = fmt.Sprintf("%s %s %s (%s)", r.Type, r.Method, r.Path, r.Outcome)
 	}
 	return Record{
-		Time:      r.Time.UTC().Format(time.RFC3339Nano),
-		Node:      node,
+		Time:         r.Time.UTC().Format(time.RFC3339Nano),
+		TimeUnixNano: r.Time.UTC().UnixNano(),
+		Node:         node,
 		Stream:    StreamEvent,
 		Site:      r.Site,
 		Type:      r.Type,
@@ -110,8 +112,9 @@ func FromRequestEntry(node, ipMode string, e *reqring.Entry) Record {
 	}
 	summary := fmt.Sprintf("%s %s %d %s", method, e.RawPath, e.Status, outcome)
 	return Record{
-		Time:      time.UnixMilli(e.T).UTC().Format(time.RFC3339Nano),
-		Node:      node,
+		Time:         time.UnixMilli(e.T).UTC().Format(time.RFC3339Nano),
+		TimeUnixNano: time.UnixMilli(e.T).UTC().UnixNano(),
+		Node:         node,
 		Stream:    StreamRequest,
 		Site:      e.Site,
 		Type:      StreamRequest,

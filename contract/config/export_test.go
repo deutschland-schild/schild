@@ -41,9 +41,6 @@ func TestExportDefaults(t *testing.T) {
 	if s.Export.NATS.SubjectPrefix != DefaultNATSSubjectPrefix {
 		t.Fatalf("nats.subject_prefix = %q, want %q", s.Export.NATS.SubjectPrefix, DefaultNATSSubjectPrefix)
 	}
-	if len(s.Export.VictoriaLogs.StreamFields) != len(DefaultVictoriaLogsStreamFields) {
-		t.Fatalf("stream_fields = %v, want %v", s.Export.VictoriaLogs.StreamFields, DefaultVictoriaLogsStreamFields)
-	}
 }
 
 func TestExportValidBothSinks(t *testing.T) {
@@ -56,14 +53,16 @@ export:
   queue_size: 4096
   batch_size: 250
   flush_interval_ms: 500
-  victorialogs:
+  otlp:
     enabled: true
-    url: https://logs.example.internal/insert/jsonline
-    bearer_token_file: /etc/schild/vlogs.token
+    endpoint: https://logs.example.internal/insert/opentelemetry/v1/logs
+    bearer_token_file: /etc/schild/otlp.token
+    headers:
+      AccountID: "0"
+      ProjectID: "0"
     timeout_ms: 3000
-    stream_fields: [node, site, stream]
-    extra_fields:
-      env: prod
+    resource_attributes:
+      deployment.environment: prod
   nats:
     enabled: true
     urls:
@@ -78,7 +77,7 @@ export:
 	if err != nil {
 		t.Fatalf("ParseSite: %v", err)
 	}
-	if !s.Export.Enabled() || !s.Export.VictoriaLogs.Enabled || !s.Export.NATS.Enabled {
+	if !s.Export.Enabled() || !s.Export.OTLP.Enabled || !s.Export.NATS.Enabled {
 		t.Fatal("expected both sinks enabled")
 	}
 	if !s.Export.Streams.Requests || !s.Export.EventsEnabled() {
@@ -87,8 +86,11 @@ export:
 	if s.Export.IPMode != ExportIPFull {
 		t.Fatalf("ip_mode = %q, want full", s.Export.IPMode)
 	}
-	if s.Export.VictoriaLogs.ExtraFields["env"] != "prod" {
-		t.Fatalf("extra_fields = %v", s.Export.VictoriaLogs.ExtraFields)
+	if s.Export.OTLP.ResourceAttributes["deployment.environment"] != "prod" {
+		t.Fatalf("resource_attributes = %v", s.Export.OTLP.ResourceAttributes)
+	}
+	if s.Export.OTLP.Headers["AccountID"] != "0" {
+		t.Fatalf("headers = %v", s.Export.OTLP.Headers)
 	}
 }
 
@@ -105,66 +107,78 @@ export:
   streams:
     events: false
     requests: false
-  victorialogs:
+  otlp:
     enabled: true
-    url: https://logs.example.internal/insert/jsonline
+    endpoint: https://logs.example.internal/insert/opentelemetry/v1/logs
 `,
 			want: "at least one stream",
 		},
 		{
-			name: "victorialogs missing url",
+			name: "otlp missing endpoint",
 			yml: `
 export:
-  victorialogs:
+  otlp:
     enabled: true
 `,
-			want: "url is required",
+			want: "endpoint is required",
 		},
 		{
-			name: "victorialogs inline credentials",
+			name: "otlp inline credentials",
 			yml: `
 export:
-  victorialogs:
+  otlp:
     enabled: true
-    url: https://user:secret@logs.example.internal/insert/jsonline
+    endpoint: https://user:secret@logs.example.internal/v1/logs
 `,
 			want: "inline credentials",
 		},
 		{
-			name: "victorialogs bad scheme",
+			name: "otlp bad scheme",
 			yml: `
 export:
-  victorialogs:
+  otlp:
     enabled: true
-    url: ftp://logs.example.internal/insert/jsonline
+    endpoint: ftp://logs.example.internal/v1/logs
 `,
 			want: "http:// or https://",
 		},
 		{
-			name: "victorialogs conflicting auth",
+			name: "otlp conflicting auth",
 			yml: `
 export:
-  victorialogs:
+  otlp:
     enabled: true
-    url: https://logs.example.internal/insert/jsonline
-    bearer_token_file: /etc/schild/vlogs.token
+    endpoint: https://logs.example.internal/v1/logs
+    bearer_token_file: /etc/schild/otlp.token
     basic_auth:
       username: schild
-      password_file: /etc/schild/vlogs.pass
+      password_file: /etc/schild/otlp.pass
 `,
 			want: "mutually exclusive",
 		},
 		{
-			name: "victorialogs incomplete basic auth",
+			name: "otlp incomplete basic auth",
 			yml: `
 export:
-  victorialogs:
+  otlp:
     enabled: true
-    url: https://logs.example.internal/insert/jsonline
+    endpoint: https://logs.example.internal/v1/logs
     basic_auth:
       username: schild
 `,
 			want: "belong together",
+		},
+		{
+			name: "otlp inline Authorization header",
+			yml: `
+export:
+  otlp:
+    enabled: true
+    endpoint: https://logs.example.internal/v1/logs
+    headers:
+      Authorization: "Bearer secret"
+`,
+			want: "not allowed inline",
 		},
 		{
 			name: "nats missing urls",

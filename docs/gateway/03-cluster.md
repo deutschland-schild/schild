@@ -50,7 +50,7 @@ Ein paar Dinge beschreiben einen einzelnen Server. Deshalb teilt der Cluster sie
 - Die Grenze für fehlgeschlagene Anmeldungen am Dashboard zählt pro Server.
 - Was `schild firewall run` über die Firewall seines Hosts meldet, kennt nur das Gateway, das es gefragt hat. Deshalb steht der Zustand der Firewall in der Liste der Sperren nur auf diesem Server.
 - Manche Anzeigen zeigen nur den Server, dessen Dashboard du geöffnet hast: die Werte von diesem Moment auf der Seite „Auslastung“ (Prozesse, Festplatten, Verbindungen), die Live-Ansicht im Sekundentakt und die Zähler unter „Schutzstatus“.
-- Metriken (`/metrics`) und ein aktivierter [Export zu VictoriaLogs oder NATS](02-betrieb.md#ereignisse-und-anfragen-exportieren-victorialogs-und-nats) liefern immer nur die Daten, die dieser Server selbst bedient hat. So entstehen in VictoriaMetrics, VictoriaLogs oder NATS keine Duplikate, und es gibt keinen einzelnen Export-Server als Ausfallpunkt.
+- Metriken (`/metrics`) und ein aktivierter [Export über OTLP oder NATS](02-betrieb.md#ereignisse-und-anfragen-exportieren-otlp-und-nats) liefern immer nur die Daten, die dieser Server selbst bedient hat. So entstehen in VictoriaMetrics, VictoriaLogs, Loki oder NATS keine Duplikate, und es gibt keinen einzelnen Export-Server als Ausfallpunkt.
 
 ## So ist ein Cluster aufgebaut
 

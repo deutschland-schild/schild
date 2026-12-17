@@ -58,12 +58,12 @@ func New(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger) (
 		log = slog.Default()
 	}
 	var sinks []Sink
-	if cfg.VictoriaLogs.Enabled {
-		vl, err := NewVictoriaLogsSink(cfg.VictoriaLogs)
+	if cfg.OTLP.Enabled {
+		osink, err := NewOTLPSink(cfg.OTLP, node)
 		if err != nil {
-			return nil, fmt.Errorf("export.victorialogs: %w", err)
+			return nil, fmt.Errorf("export.otlp: %w", err)
 		}
-		sinks = append(sinks, vl)
+		sinks = append(sinks, osink)
 	}
 	if cfg.NATS.Enabled {
 		ns, err := NewNATSSink(cfg.NATS, node, log)

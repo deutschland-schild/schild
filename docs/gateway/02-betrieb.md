@@ -665,7 +665,7 @@ Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der a
 | Index der CrowdSec-Hub-Regeln, stündlich | GitHub | `rules.crowdsec.auto_update: false` oder `rules.crowdsec.state: off` |
 | Adresslisten echter Crawler, täglich | die Betreiber der Crawler (Google, OpenAI …) | `bots.ranges_fetch: false` |
 | Geodaten, nur wenn du IPinfo oder MaxMind einrichtest | der jeweilige Anbieter | Anbieter nicht einrichten |
-| Export von Ereignissen oder Anfragen, nur wenn du `export` einschaltest | dein eigenes VictoriaLogs oder NATS | ab Werk aus (`export.victorialogs.enabled: false`, `export.nats.enabled: false`) |
+| Export von Ereignissen oder Anfragen, nur wenn du `export` einschaltest | dein eigenes OTLP-Ziel (z. B. VictoriaLogs, Loki) oder NATS | ab Werk aus (`export.otlp.enabled: false`, `export.nats.enabled: false`) |
 
 Ohne aktivierten Export wird keine Besucheradresse übertragen. Schaltest du `export` ein, verlässt nur das den Server, was du unter `export.streams` und `export.ip_mode` freigibst (Standard: gekürzte Adressen auf `/24` bzw. `/48`). Deine lokalen Aufbewahrungsfristen und eine Löschung nach Art. 17 DSGVO im Dashboard erreichen bereits exportierte Kopien nicht.
 
@@ -723,7 +723,7 @@ Für Alarme im Alltag sind besonders diese Metriken nützlich:
 
 Willst du Metriken in **VictoriaMetrics** sammeln, reicht ein lokaler `vmagent`, der `127.0.0.1:9101/metrics` abfragt und per Prometheus Remote Write an dein zentrales VictoriaMetrics weiterreicht. In einem Cluster fragt `vmagent` jeden Server einzeln ab; die Summe über den Cluster bildet VictoriaMetrics.
 
-## Ereignisse und Anfragen exportieren (VictoriaLogs und NATS)
+## Ereignisse und Anfragen exportieren (OTLP und NATS)
 
 Wenn du bereits ein zentrales Log- oder Messaging-System betreibst, kann Schild die eigenen Ereignisse (WAF-Treffer, Sperren, Szenarien, Limits, Wellen) und auf Wunsch auch einzelne Anfragen direkt aus `schild.yaml` heraus dorthin streamen. Ab Werk ist der Export aus.
 
@@ -739,14 +739,16 @@ export:
   batch_size: 500
   flush_interval_ms: 1000
 
-  victorialogs:
+  otlp:
     enabled: true
-    url: https://logs.example.internal/insert/jsonline
-    bearer_token_file: /etc/schild/vlogs.token   # Datei mit Mode 0600 (oder basic_auth)
+    # Beispiel für VictoriaLogs; ebenso für Loki (/otlp/v1/logs) oder OTel Collector (/v1/logs)
+    endpoint: https://logs.example.internal/insert/opentelemetry/v1/logs
+    bearer_token_file: /etc/schild/otlp.token    # Datei mit Mode 0600 (oder basic_auth)
+    headers:                                     # optional, z. B. für Multi-Tenancy
+      AccountID: "0"
     timeout_ms: 5000
-    stream_fields: [node, site, stream, type]
-    extra_fields:
-      env: prod
+    resource_attributes:
+      deployment.environment: prod
 
   nats:
     enabled: true
@@ -760,11 +762,11 @@ export:
 
 Was du beim Betrieb beachten solltest:
 
-- **Zugangsdaten gehören in Dateien:** Schild lehnt Zugangsdaten direkt in URLs ab. Lege Tokens, Passwörter oder NATS-Credentials in eigene Dateien mit Modus `0600` ab, die nur der Benutzer `schild` lesen darf.
-- **VictoriaLogs:** Schild sendet gzip-komprimiertes NDJSON an `/insert/jsonline` und setzt `_time_field=time`, `_msg_field=summary` sowie `_stream_fields` automatisch. Halte `stream_fields` auf Felder mit wenigen Ausprägungen (`node`, `site`, `stream`, `type`), nie auf `ip` oder `path`.
+- **Zugangsdaten gehören in Dateien:** Schild lehnt Zugangsdaten direkt in URLs sowie `Authorization`- oder `Cookie`-Header unter `headers` ab. Lege Tokens, Passwörter oder NATS-Credentials in eigene Dateien mit Modus `0600` ab, die nur der Benutzer `schild` lesen darf.
+- **OTLP/HTTP (VictoriaLogs, Loki, OTel Collector):** Schild sendet gzip-komprimiertes OTLP/HTTP-JSON (`ExportLogsServiceRequest`) mit `service.name: schild-gateway`, `host.name: <node>` und deinen `resource_attributes`. VictoriaLogs übernimmt diese Resource-Attributes automatisch als Stream-Felder.
 - **NATS:** Schild verbindet sich mit automatischem Reconnect. Ist der Broker beim Start von Schild nicht erreichbar, startet Schild trotzdem und verbindet sich beim nächsten Versand neu. Ereignisse landen unter `<subject_prefix>.events.<kurztyp>` (zum Beispiel `schild.events.request.blocked`), Anfragen unter `<subject_prefix>.requests`.
-- **Im Cluster:** Jeder Server exportiert ausschließlich die Ereignisse und Anfragen, die er selbst bedient hat. Einträge, die ein Server für das Dashboard von anderen Peers nachzieht, werden nicht noch einmal exportiert. Du kannst denselben `export`-Block auf alle Server im Cluster ausrollen; mit `cluster.name_from_host: true` trägt jeder Server automatisch seinen eigenen Namen im Feld `node`.
-- **Datenschutz:** `ip_mode: truncated` (Standard) kürzt IPv4 auf `/24` und IPv6 auf `/48`, `none` lässt das Feld weg, `full` überträgt die vollständige Adresse. Lokale Aufbewahrungsfristen (`retention`) und Löschungen nach Art. 17 DSGVO im Dashboard greifen nicht auf bereits exportierte Daten in VictoriaLogs oder NATS.
+- **Im Cluster:** Jeder Server exportiert ausschließlich die Ereignisse und Anfragen, die er selbst bedient hat. Einträge, die ein Server für das Dashboard von anderen Peers nachzieht, werden nicht noch einmal exportiert. Du kannst denselben `export`-Block auf alle Server im Cluster ausrollen; mit `cluster.name_from_host: true` trägt jeder Server automatisch seinen eigenen Namen (`host.name` bzw. `node`).
+- **Datenschutz:** `ip_mode: truncated` (Standard) kürzt IPv4 auf `/24` und IPv6 auf `/48`, `none` lässt das Feld weg, `full` überträgt die vollständige Adresse. Lokale Aufbewahrungsfristen (`retention`) und Löschungen nach Art. 17 DSGVO im Dashboard greifen nicht auf bereits exportierte Daten im Zielsystem.
 
 ## Befehle
 

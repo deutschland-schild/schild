@@ -1,7 +1,6 @@
 package exporter
 
 import (
-	"bufio"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -43,11 +42,11 @@ func TestFormatIP(t *testing.T) {
 
 func TestShortEventType(t *testing.T) {
 	cases := map[string]string{
-		"schild.request.blocked.v1":      "request.blocked",
-		"schild.behaviour.triggered.v1":  "behaviour.triggered",
-		"schild.ratelimit.exceeded.v1":   "ratelimit.exceeded",
-		"custom.event":                   "custom.event",
-		"":                               "unknown",
+		"schild.request.blocked.v1":     "request.blocked",
+		"schild.behaviour.triggered.v1": "behaviour.triggered",
+		"schild.ratelimit.exceeded.v1":  "ratelimit.exceeded",
+		"custom.event":                  "custom.event",
+		"":                              "unknown",
 	}
 	for in, want := range cases {
 		if got := ShortEventType(in); got != want {
@@ -56,23 +55,36 @@ func TestShortEventType(t *testing.T) {
 	}
 }
 
-func TestVictoriaLogsSink(t *testing.T) {
+func attrMap(attrs []otlpKeyValue) map[string]string {
+	out := make(map[string]string, len(attrs))
+	for _, a := range attrs {
+		if a.Value.StringValue != nil {
+			out[a.Key] = *a.Value.StringValue
+		} else if a.Value.IntValue != nil {
+			out[a.Key] = *a.Value.IntValue
+		}
+	}
+	return out
+}
+
+func TestOTLPSink(t *testing.T) {
 	dir := t.TempDir()
-	tokFile := filepath.Join(dir, "vlogs.token")
-	if err := os.WriteFile(tokFile, []byte("secret-vlogs-token\n"), 0o600); err != nil {
+	tokFile := filepath.Join(dir, "otlp.token")
+	if err := os.WriteFile(tokFile, []byte("secret-otlp-token\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	var mu sync.Mutex
-	var gotAuth, gotEncoding, gotQuery string
-	var gotLines []map[string]any
+	var gotAuth, gotEncoding, gotContentType, gotAccount string
+	var gotReqs []otlpExportLogsRequest
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		gotAuth = r.Header.Get("Authorization")
 		gotEncoding = r.Header.Get("Content-Encoding")
-		gotQuery = r.URL.RawQuery
+		gotContentType = r.Header.Get("Content-Type")
+		gotAccount = r.Header.Get("AccountID")
 
 		gz, err := gzip.NewReader(r.Body)
 		if err != nil {
@@ -80,15 +92,12 @@ func TestVictoriaLogsSink(t *testing.T) {
 			return
 		}
 		defer gz.Close()
-		sc := bufio.NewScanner(gz)
-		for sc.Scan() {
-			var obj map[string]any
-			if err := json.Unmarshal(sc.Bytes(), &obj); err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
-			}
-			gotLines = append(gotLines, obj)
+		var payload otlpExportLogsRequest
+		if err := json.NewDecoder(gz).Decode(&payload); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
+		gotReqs = append(gotReqs, payload)
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()
@@ -100,13 +109,13 @@ func TestVictoriaLogsSink(t *testing.T) {
 		QueueSize:       64,
 		BatchSize:       10,
 		FlushIntervalMS: 100,
-		VictoriaLogs: config.VictoriaLogsExport{
-			Enabled:         true,
-			URL:             srv.URL + "/insert/jsonline",
-			BearerTokenFile: tokFile,
-			TimeoutMS:       2000,
-			StreamFields:    []string{"node", "site", "stream", "type"},
-			ExtraFields:     map[string]string{"env": "prod"},
+		OTLP: config.OTLPExport{
+			Enabled:            true,
+			Endpoint:           srv.URL + "/insert/opentelemetry/v1/logs",
+			BearerTokenFile:    tokFile,
+			Headers:            map[string]string{"AccountID": "42"},
+			TimeoutMS:          2000,
+			ResourceAttributes: map[string]string{"deployment.environment": "prod"},
 		},
 	}
 	m := metrics.New()
@@ -151,28 +160,41 @@ func TestVictoriaLogsSink(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
-	if gotAuth != "Bearer secret-vlogs-token" {
+	if gotAuth != "Bearer secret-otlp-token" {
 		t.Fatalf("Authorization = %q, want Bearer token", gotAuth)
 	}
-	if gotEncoding != "gzip" {
-		t.Fatalf("Content-Encoding = %q, want gzip", gotEncoding)
+	if gotEncoding != "gzip" || gotContentType != "application/json" {
+		t.Fatalf("encoding=%q content-type=%q", gotEncoding, gotContentType)
 	}
-	if gotQuery == "" {
-		t.Fatal("expected VictoriaLogs query parameters (_stream_fields, _time_field, _msg_field)")
+	if gotAccount != "42" {
+		t.Fatalf("AccountID header = %q, want 42", gotAccount)
 	}
-	if len(gotLines) != 2 {
-		t.Fatalf("got %d lines, want 2", len(gotLines))
+
+	var allRecords []otlpLogRecord
+	var resAttrs map[string]string
+	for _, req := range gotReqs {
+		for _, rl := range req.ResourceLogs {
+			resAttrs = attrMap(rl.Resource.Attributes)
+			for _, sl := range rl.ScopeLogs {
+				allRecords = append(allRecords, sl.LogRecords...)
+			}
+		}
 	}
-	if gotLines[0]["ip"] != "203.0.113.0/24" {
-		t.Fatalf("event ip = %v, want 203.0.113.0/24", gotLines[0]["ip"])
+	if resAttrs["service.name"] != "schild-gateway" || resAttrs["host.name"] != "gw-1" || resAttrs["deployment.environment"] != "prod" {
+		t.Fatalf("resource attributes = %v", resAttrs)
 	}
-	if gotLines[0]["env"] != "prod" {
-		t.Fatalf("extra field env = %v, want prod", gotLines[0]["env"])
+	if len(allRecords) != 2 {
+		t.Fatalf("got %d logRecords, want 2", len(allRecords))
 	}
-	if gotLines[1]["stream"] != StreamRequest || gotLines[1]["ip"] != "198.51.100.0/24" {
-		t.Fatalf("request line = %+v", gotLines[1])
+	evAttrs := attrMap(allRecords[0].Attributes)
+	if allRecords[0].SeverityText != "WARN" || evAttrs["client.address"] != "203.0.113.0/24" || evAttrs["schild.waf.rules"] != "942100" {
+		t.Fatalf("event record = %+v attrs=%v", allRecords[0], evAttrs)
 	}
-	if sent := testutil.ToFloat64(m.ExportSent.WithLabelValues("victorialogs")); sent != 2 {
+	reqAttrs := attrMap(allRecords[1].Attributes)
+	if allRecords[1].SeverityText != "INFO" || reqAttrs["schild.stream"] != StreamRequest || reqAttrs["client.address"] != "198.51.100.0/24" {
+		t.Fatalf("request record = %+v attrs=%v", allRecords[1], reqAttrs)
+	}
+	if sent := testutil.ToFloat64(m.ExportSent.WithLabelValues("otlp")); sent != 2 {
 		t.Fatalf("schild_export_sent_total = %v, want 2", sent)
 	}
 }
@@ -238,7 +260,7 @@ func TestDispatcherNonBlockingOverflow(t *testing.T) {
 	}
 }
 
-func TestVictoriaLogsErrorStatusCountsErrorAndDrop(t *testing.T) {
+func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		http.Error(w, "boom", http.StatusInternalServerError)
@@ -252,9 +274,9 @@ func TestVictoriaLogsErrorStatusCountsErrorAndDrop(t *testing.T) {
 		QueueSize:       16,
 		BatchSize:       10,
 		FlushIntervalMS: 100,
-		VictoriaLogs: config.VictoriaLogsExport{
+		OTLP: config.OTLPExport{
 			Enabled:   true,
-			URL:       srv.URL + "/insert/jsonline",
+			Endpoint:  srv.URL + "/v1/logs",
 			TimeoutMS: 2000,
 		},
 	}
@@ -271,10 +293,10 @@ func TestVictoriaLogsErrorStatusCountsErrorAndDrop(t *testing.T) {
 	defer scancel()
 	d.Close(sctx)
 
-	if errs := testutil.ToFloat64(m.ExportErrors.WithLabelValues("victorialogs")); errs < 1 {
+	if errs := testutil.ToFloat64(m.ExportErrors.WithLabelValues("otlp")); errs < 1 {
 		t.Fatalf("schild_export_errors_total = %v, want >= 1", errs)
 	}
-	if dropped := testutil.ToFloat64(m.ExportDropped.WithLabelValues("victorialogs")); dropped != 1 {
+	if dropped := testutil.ToFloat64(m.ExportDropped.WithLabelValues("otlp")); dropped != 1 {
 		t.Fatalf("schild_export_dropped_total = %v, want 1", dropped)
 	}
 }
