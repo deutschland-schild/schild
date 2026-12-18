@@ -89,66 +89,113 @@ func ParseNft(b []byte) Ruleset { return parseNft(b, "") }
 // says nothing about IPv6.
 func ParseNftFamily(b []byte, family string) Ruleset { return parseNft(b, family) }
 
+// nftState is what the parseNft loop keeps while it walks one ruleset.
+type nftState struct {
+	r       Ruleset
+	family  string // "" reads every family, else only family and inet
+	chain   string
+	inInput bool
+	skip    bool // inside a table the family filter leaves out
+}
+
+// parseNft reads `nft list ruleset` line by line. A table line ends the chain
+// it was in, so a chain of the same name in another table starts over.
 func parseNft(b []byte, family string) Ruleset {
-	var r Ruleset
-	skip := false
+	st := nftState{r: Ruleset{}, family: family}
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 4<<20)
-	chain, table := "", ""
-	inInput := false
 	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		switch {
-		case strings.HasPrefix(line, "table "):
-			f := strings.Fields(line)
-			if len(f) >= 3 {
-				table = f[2]
-				skip = family != "" && f[1] != family && f[1] != "inet"
-			}
-			if table == "firewalld" && !skip {
-				r.Firewalld = true
-			}
-			chain, inInput = "", false
-		case skip:
-		case strings.HasPrefix(line, "chain "):
-			f := strings.Fields(line)
-			if len(f) >= 2 {
-				chain = f[1]
-			}
-			inInput = false
-			switch {
-			case chain == "DOCKER" || chain == "DOCKER-USER" || strings.HasPrefix(chain, "DOCKER-"):
-				r.Docker = true
-			case strings.HasPrefix(chain, "ufw-"):
-				r.UFW = true
-			}
-		case strings.HasPrefix(line, "type filter hook input"):
-			inInput = true
-			if m := nftPolicyRe.FindStringSubmatch(line); m != nil {
-				r.InputPolicy = strictest(r.InputPolicy, m[1])
-			} else {
-				r.InputPolicy = strictest(r.InputPolicy, "accept")
-			}
-		case line == "}" || line == "":
-		default:
-			if inInput && !strings.HasPrefix(line, "type ") {
-				r.InputRules++
-				words := strings.Fields(quotedRe.ReplaceAllString(line, `""`))
-				switch {
-				case nftCatchAll(words):
-					r.InputCatchAll, r.InputFilters = true, true
-				case nftDropRule(words) && !sourceBlocklist(line) && !strings.Contains(line, "ct state invalid"):
-					r.InputFilters = true
-				case strings.Contains(line, "jump ufw-"):
-					r.InputFilters = true
-				}
-			}
-			if chain == "DOCKER-USER" && !strings.HasPrefix(line, "type ") && line != "return" && !strings.HasSuffix(line, " return") && !strings.HasPrefix(line, "counter packets") {
-				r.DockerUserRules++
-			}
+		st.line(strings.TrimSpace(sc.Text()))
+	}
+	return st.r
+}
+
+// line takes one trimmed ruleset line into the state.
+func (st *nftState) line(line string) {
+	switch {
+	case strings.HasPrefix(line, "table "):
+		st.tableLine(line)
+	case st.skip:
+	case strings.HasPrefix(line, "chain "):
+		st.chainLine(strings.Fields(line))
+	case strings.HasPrefix(line, "type filter hook input"):
+		st.inputHook(line)
+	case line == "}" || line == "":
+	default:
+		st.ruleLine(line)
+	}
+}
+
+// tableLine starts a table. The family filter leaves out tables of the other
+// family; the tables of the family inet filter both.
+func (st *nftState) tableLine(line string) {
+	f := strings.Fields(line)
+	if len(f) >= 3 {
+		st.skip = st.family != "" && f[1] != st.family && f[1] != "inet"
+		if f[2] == "firewalld" && !st.skip {
+			st.r.Firewalld = true
 		}
 	}
-	return r
+	st.chain, st.inInput = "", false
+}
+
+// chainLine starts a chain and records the software whose chains exist.
+func (st *nftState) chainLine(f []string) {
+	if len(f) >= 2 {
+		st.chain = f[1]
+	}
+	st.inInput = false
+	switch {
+	case st.chain == "DOCKER" || st.chain == "DOCKER-USER" || strings.HasPrefix(st.chain, "DOCKER-"):
+		st.r.Docker = true
+	case strings.HasPrefix(st.chain, "ufw-"):
+		st.r.UFW = true
+	}
+}
+
+// inputHook records the policy of an input hook: a hook without a policy
+// accepts, and the stricter of all input hooks wins.
+func (st *nftState) inputHook(line string) {
+	st.inInput = true
+	policy := "accept"
+	if m := nftPolicyRe.FindStringSubmatch(line); m != nil {
+		policy = m[1]
+	}
+	st.r.InputPolicy = strictest(st.r.InputPolicy, policy)
+}
+
+// ruleLine counts a rule and records whether it filters or denies. A type
+// line is no rule.
+func (st *nftState) ruleLine(line string) {
+	if !strings.HasPrefix(line, "type ") {
+		if st.inInput {
+			st.inputRule(line)
+		}
+		if st.chain == "DOCKER-USER" && !st.isDockerReturn(line) {
+			st.r.DockerUserRules++
+		}
+	}
+}
+
+// inputRule counts an input rule and records whether it filters a service
+// or drops everything that reaches it.
+func (st *nftState) inputRule(line string) {
+	st.r.InputRules++
+	words := strings.Fields(quotedRe.ReplaceAllString(line, `""`))
+	switch {
+	case nftCatchAll(words):
+		st.r.InputCatchAll, st.r.InputFilters = true, true
+	case nftDropRule(words) && !sourceBlocklist(line) && !strings.Contains(line, "ct state invalid"):
+		st.r.InputFilters = true
+	case strings.Contains(line, "jump ufw-"):
+		st.r.InputFilters = true
+	}
+}
+
+// isDockerReturn reports the lines of DOCKER-USER that are no rule of their
+// own: a plain return and a bare counter line.
+func (st *nftState) isDockerReturn(line string) bool {
+	return line == "return" || strings.HasSuffix(line, " return") || strings.HasPrefix(line, "counter packets")
 }
 
 // strictest keeps the stricter of two input policies (several input hooks
@@ -163,50 +210,75 @@ func strictest(a, b string) string {
 
 var iptPolicyRe = regexp.MustCompile(`^:INPUT\s+(ACCEPT|DROP|REJECT)`)
 
+// iptState is what the ParseIptablesSave loop keeps while it walks the dump.
+type iptState struct {
+	r     Ruleset
+	table string
+}
+
 // ParseIptablesSave parses `iptables-save` output.
 func ParseIptablesSave(b []byte) Ruleset {
-	var r Ruleset
+	st := iptState{}
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 4<<20)
-	table := ""
 	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		switch {
-		case strings.HasPrefix(line, "*"):
-			table = line[1:]
-		case strings.HasPrefix(line, ":"):
-			if m := iptPolicyRe.FindStringSubmatch(line); m != nil && table == "filter" {
-				r.InputPolicy = strictest(r.InputPolicy, strings.ToLower(m[1]))
-			}
-			name := strings.Fields(line[1:])
-			if len(name) > 0 {
-				switch {
-				case strings.HasPrefix(name[0], "DOCKER"):
-					r.Docker = true
-				case strings.HasPrefix(name[0], "ufw-"):
-					r.UFW = true
-				case strings.HasPrefix(name[0], "IN_public") || strings.HasPrefix(name[0], "INPUT_ZONES"):
-					r.Firewalld = true
-				}
-			}
-		case strings.HasPrefix(line, "-A INPUT ") && table == "filter":
-			r.InputRules++
-			drop := strings.Contains(line, "-j DROP") || strings.Contains(line, "-j REJECT")
-			switch {
-			case drop && iptCatchAll(line):
-				r.InputCatchAll, r.InputFilters = true, true
-			case drop && !sourceBlocklist(line) && !strings.Contains(line, "--ctstate INVALID") && !strings.Contains(line, "--state INVALID"):
-				r.InputFilters = true
-			case strings.Contains(line, "-j ufw-") || strings.Contains(line, "-j INPUT_"):
-				r.InputFilters = true
-			}
-		case strings.HasPrefix(line, "-A DOCKER-USER ") && table == "filter":
-			if !strings.HasSuffix(line, "-j RETURN") {
-				r.DockerUserRules++
-			}
+		st.line(strings.TrimSpace(sc.Text()))
+	}
+	return st.r
+}
+
+// line takes one trimmed dump line into the state.
+func (st *iptState) line(line string) {
+	switch {
+	case strings.HasPrefix(line, "*"):
+		st.table = line[1:]
+	case strings.HasPrefix(line, ":"):
+		st.chainLine(line)
+	case st.table == "filter" && strings.HasPrefix(line, "-A INPUT "):
+		st.inputRule(line)
+	case st.table == "filter" && strings.HasPrefix(line, "-A DOCKER-USER "):
+		if !strings.HasSuffix(line, "-j RETURN") {
+			st.r.DockerUserRules++
 		}
 	}
-	return r
+}
+
+// chainLine reads a chain declaration: the filter table carries the input
+// policy, every table carries the chains that name ufw, firewalld or Docker.
+func (st *iptState) chainLine(line string) {
+	if st.table == "filter" {
+		if m := iptPolicyRe.FindStringSubmatch(line); m != nil {
+			st.r.InputPolicy = strictest(st.r.InputPolicy, strings.ToLower(m[1]))
+		}
+	}
+	name := strings.Fields(line[1:])
+	if len(name) == 0 {
+		return
+	}
+	switch {
+	case strings.HasPrefix(name[0], "DOCKER"):
+		st.r.Docker = true
+	case strings.HasPrefix(name[0], "ufw-"):
+		st.r.UFW = true
+	case strings.HasPrefix(name[0], "IN_public") || strings.HasPrefix(name[0], "INPUT_ZONES"):
+		st.r.Firewalld = true
+	}
+}
+
+// inputRule counts an INPUT rule of the filter table and records whether it
+// filters a service or drops everything that reaches it. Blocklists of
+// source addresses and invalid-state drops do not count.
+func (st *iptState) inputRule(line string) {
+	st.r.InputRules++
+	drop := strings.Contains(line, "-j DROP") || strings.Contains(line, "-j REJECT")
+	switch {
+	case drop && iptCatchAll(line):
+		st.r.InputCatchAll, st.r.InputFilters = true, true
+	case drop && !sourceBlocklist(line) && !strings.Contains(line, "--ctstate INVALID") && !strings.Contains(line, "--state INVALID"):
+		st.r.InputFilters = true
+	case strings.Contains(line, "-j ufw-") || strings.Contains(line, "-j INPUT_"):
+		st.r.InputFilters = true
+	}
 }
 
 // iptCatchAll: "-A INPUT -j DROP" or "-j REJECT [--reject-with X]" with at
