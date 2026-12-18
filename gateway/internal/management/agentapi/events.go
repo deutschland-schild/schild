@@ -434,6 +434,10 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 // maxEventStreamSubscribers caps open /events/stream SSE connections.
 const maxEventStreamSubscribers = 16
 
+// eventStreamWriteTimeout bounds each SSE write+flush so a half-open or stalled
+// connection (e.g. a dropped SSH tunnel) cannot hold a subscriber slot forever.
+const eventStreamWriteTimeout = 10 * time.Second
+
 func (s *Server) acquireEventStream() bool {
 	s.eventSubsMu.Lock()
 	defer s.eventSubsMu.Unlock()
@@ -456,6 +460,20 @@ func writeAgentSSEEvent(w http.ResponseWriter, ev contractapi.Event) bool {
 		return true
 	}
 	if _, err := fmt.Fprintf(w, "id: %s\nevent: event\ndata: %s\n\n", ev.ID, b); err != nil {
+		return false
+	}
+	return true
+}
+
+// writeSSEFlush bounds fn + Flush with eventStreamWriteTimeout and clears the
+// write deadline afterwards so idle periods between keep-alives are unaffected.
+func writeSSEFlush(rc *http.ResponseController, fn func() error) bool {
+	_ = rc.SetWriteDeadline(time.Now().Add(eventStreamWriteTimeout))
+	defer func() { _ = rc.SetWriteDeadline(time.Time{}) }()
+	if err := fn(); err != nil {
+		return false
+	}
+	if err := rc.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		return false
 	}
 	return true
@@ -513,10 +531,12 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
-	if _, err := w.Write([]byte("retry: 3000\n\n")); err != nil {
+	if !writeSSEFlush(rc, func() error {
+		_, err := w.Write([]byte("retry: 3000\n\n"))
+		return err
+	}) {
 		return
 	}
-	_ = rc.Flush()
 
 	every := s.streamCheck
 	if every <= 0 {
@@ -532,10 +552,12 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 			return
 		case <-keep.C:
-			if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
+			if !writeSSEFlush(rc, func() error {
+				_, err := w.Write([]byte(": keep-alive\n\n"))
+				return err
+			}) {
 				return
 			}
-			_ = rc.Flush()
 		default:
 		}
 		if cursor < through {
@@ -544,9 +566,11 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			wrote := false
+			_ = rc.SetWriteDeadline(time.Now().Add(eventStreamWriteTimeout))
 			for _, row := range rows {
 				cursor = row.Seq
 				if ctx.Err() != nil {
+					_ = rc.SetWriteDeadline(time.Time{})
 					return
 				}
 				if !f.matchesRow(row) {
@@ -557,6 +581,7 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 				if !writeAgentSSEEvent(w, ev) {
+					_ = rc.SetWriteDeadline(time.Time{})
 					return
 				}
 				wrote = true
@@ -565,18 +590,24 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 				cursor = through
 			}
 			if wrote {
-				_ = rc.Flush()
+				if err := rc.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+					_ = rc.SetWriteDeadline(time.Time{})
+					return
+				}
 			}
+			_ = rc.SetWriteDeadline(time.Time{})
 			continue
 		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-keep.C:
-			if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
+			if !writeSSEFlush(rc, func() error {
+				_, err := w.Write([]byte(": keep-alive\n\n"))
+				return err
+			}) {
 				return
 			}
-			_ = rc.Flush()
 		case <-changed:
 			through, err = s.St.MaxSeq(ctx)
 			if err != nil {
