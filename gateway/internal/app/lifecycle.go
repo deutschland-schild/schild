@@ -3,8 +3,11 @@ package app
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
 )
 
 // Component is a subsystem managed explicitly by App.
@@ -20,6 +23,13 @@ type Component interface {
 type LoopRunner interface {
 	Component
 	Run(ctx context.Context)
+}
+
+// Starter is implemented by components whose Start method spawns its own
+// background work and returns immediately.
+type Starter interface {
+	Component
+	Start(ctx context.Context)
 }
 
 // Reloadable is implemented by components that react to runtime configuration
@@ -57,6 +67,37 @@ func newLoopComponent(name string, run func(context.Context)) LoopRunner {
 	return loopComponent{name: name, run: run}
 }
 
+type starterComponent struct {
+	name  string
+	start func(context.Context)
+	close func() error
+}
+
+func (s starterComponent) Name() string              { return s.name }
+func (s starterComponent) Start(ctx context.Context) { s.start(ctx) }
+func (s starterComponent) Cleanup() error {
+	if s.close == nil {
+		return nil
+	}
+	return s.close()
+}
+
+func newStarterComponent(name string, start func(context.Context), closeFn func() error) Component {
+	return starterComponent{name: name, start: start, close: closeFn}
+}
+
+type cleanerComponent struct {
+	name  string
+	close func() error
+}
+
+func (c cleanerComponent) Name() string   { return c.name }
+func (c cleanerComponent) Cleanup() error { return c.close() }
+
+func newCleanerComponent(name string, closeFn func() error) Cleaner {
+	return cleanerComponent{name: name, close: closeFn}
+}
+
 // registerComponent adds c to App's explicit lifecycle list.
 func (a *App) registerComponent(c Component) {
 	if c == nil {
@@ -65,11 +106,15 @@ func (a *App) registerComponent(c Component) {
 	a.components = append(a.components, c)
 }
 
-// startComponents launches every registered LoopRunner via goLoop.
+// startComponents launches every registered LoopRunner via goLoop and every
+// Starter via Start(ctx) in registration order.
 func (a *App) startComponents(ctx context.Context) {
 	for _, c := range a.components {
 		if r, ok := c.(LoopRunner); ok {
 			a.goLoop(ctx, r.Name(), r.Run)
+		}
+		if s, ok := c.(Starter); ok {
+			s.Start(ctx)
 		}
 	}
 }
@@ -97,4 +142,83 @@ func (a *App) cleanupComponents() {
 			}
 		}
 	}
+}
+
+// registerDefaultComponents wires App's background loops and shutdown cleanups
+// into the explicit component lifecycle in a single readable place.
+func (a *App) registerDefaultComponents() {
+	a.registerComponent(newLoopComponent("events", a.Events.Run))
+	a.registerComponent(newLoopComponent("incidents", func(ctx context.Context) {
+		a.Gate.RunIncidents(ctx, a.Store)
+	}))
+	a.registerComponent(newLoopComponent("body-spool", a.spoolLoop))
+	a.registerComponent(newLoopComponent("memory", a.watchMemory))
+	// Reports the suppressed tail of rate-limited warnings (D38 section 5).
+	a.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
+	a.registerComponent(newLoopComponent("crowdsec", a.Repos.Run))
+	a.registerComponent(newLoopComponent("allowlist-reload", func(ctx context.Context) {
+		every(ctx, 2*time.Second, func() {
+			if v := a.Store.AllowVersion(ctx); v != a.allowVersion.Load() {
+				_ = a.ReloadAllow(ctx)
+			}
+		})
+	}))
+	a.registerComponent(newLoopComponent("allowlist-dns", func(ctx context.Context) {
+		every(ctx, 5*time.Minute, func() { a.Allow.RefreshDNS(ctx) })
+	}))
+	a.registerComponent(newLoopComponent("behaviour-sweep", tick(time.Minute, a.Behaviour.Sweep)))
+	a.registerComponent(newLoopComponent("summaries", func(ctx context.Context) {
+		every(ctx, time.Minute, func() {
+			a.flushSummaries(ctx)
+			if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
+				a.Gate.Exceptions.Load(xs)
+			}
+		})
+	}))
+	a.registerComponent(newLoopComponent("retention", a.retentionLoop))
+	a.registerComponent(newLoopComponent("audit", a.Audit.Run))
+	if a.Hosts != nil {
+		a.registerComponent(newLoopComponent("hosts", a.Hosts.Loop))
+	}
+	if a.mirror != nil {
+		a.registerComponent(newCleanerComponent("event-mirror", func() error {
+			a.mirror.Close()
+			return nil
+		}))
+	}
+	if a.Monitor != nil {
+		a.registerComponent(newStarterComponent("monitor", a.Monitor.Start, a.Monitor.Close))
+	}
+	if a.Requests != nil {
+		a.registerComponent(newStarterComponent("reqring", a.Requests.Start, a.Requests.Close))
+	}
+	if a.botEngine != nil {
+		a.registerComponent(newStarterComponent("bots", a.botEngine.Start, func() error {
+			a.botEngine.Close()
+			return nil
+		}))
+	}
+	if a.robots != nil {
+		a.registerComponent(newStarterComponent("robots-store", a.robots.Start, func() error {
+			a.robots.Close()
+			return nil
+		}))
+		a.registerComponent(newLoopComponent("robots", a.robotsLoop))
+	}
+	a.registerComponent(newLoopComponent("storage-budget", a.storageBudgetLoop))
+	// The geo download is the only outbound connection of geo; it never
+	// blocks request handling.
+	if a.GeoUpdater != nil {
+		a.registerComponent(newLoopComponent("geo-download", a.GeoUpdater.Run))
+	}
+	a.registerComponent(newLoopComponent("geo-reload", tick(time.Hour, func() {
+		if a.Geo != nil {
+			if err := a.Geo.Reload(); err != nil {
+				// No database at all was said once at start.
+				if _, ok := geo.Found(a.Config().Geo.DBPath); ok {
+					a.log.Warn("geo reload", "err", err)
+				}
+			}
+		}
+	})))
 }

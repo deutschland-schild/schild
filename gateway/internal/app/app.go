@@ -59,7 +59,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
@@ -657,13 +656,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	if err := a.openCluster(cfg); err != nil {
 		return nil, err
 	}
-	// Register self-contained background components explicitly (lifecycle.go).
-	a.registerComponent(newLoopComponent("body-spool", a.spoolLoop))
-	a.registerComponent(newLoopComponent("memory", a.watchMemory))
-	// Reports the suppressed tail of rate-limited warnings (D38 section 5).
-	a.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
-	a.registerComponent(newLoopComponent("storage-budget", a.storageBudgetLoop))
-
+	a.registerDefaultComponents()
 	a.Gate.SetReady(true)
 	return a, nil
 }
@@ -837,67 +830,18 @@ func (a *App) retentionLoop(ctx context.Context) {
 
 // Loops starts the background goroutines (no listeners).
 func (a *App) Loops(ctx context.Context) {
-	a.goLoop(ctx, "events", a.Events.Run)
-	a.goLoop(ctx, "incidents", func(ctx context.Context) { a.Gate.RunIncidents(ctx, a.Store) })
-	a.startComponents(ctx)
 	// The crowdsec rules update in the background and never block request
 	// handling (D39).
 	a.Repos.Hub().AroundCheck(func(ctx context.Context, check func()) {
 		a.auditRulesLoaded(ctx, rules.RepoCrowdsec, "system:hub_update", check)
 	})
-	a.goLoop(ctx, "crowdsec", a.Repos.Run)
-	a.goLoop(ctx, "allowlist-reload", tick(2*time.Second, func() {
-		if v := a.Store.AllowVersion(ctx); v != a.allowVersion.Load() {
-			_ = a.ReloadAllow(ctx)
-		}
-	}))
-	a.goLoop(ctx, "allowlist-dns", tick(5*time.Minute, func() { a.Allow.RefreshDNS(ctx) }))
-	a.goLoop(ctx, "behaviour-sweep", tick(time.Minute, a.Behaviour.Sweep))
+	a.startComponents(ctx)
 	a.startCluster(ctx)
 	if a.Cluster == nil {
 		// A gateway of a group starts this look with its group (startSharedState).
 		a.goLoop(ctx, "routes", tick(routesLookEvery, a.syncRoutes))
 	}
 	a.startJobs(ctx)
-	a.goLoop(ctx, "summaries", tick(time.Minute, func() {
-		a.flushSummaries(ctx)
-		if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-			a.Gate.Exceptions.Load(xs)
-		}
-	}))
-	a.goLoop(ctx, "retention", a.retentionLoop)
-	a.goLoop(ctx, "audit", a.Audit.Run)
-	if a.Hosts != nil {
-		a.goLoop(ctx, "hosts", a.Hosts.Loop)
-	}
-	if a.Monitor != nil {
-		a.Monitor.Start(ctx)
-	}
-	if a.Requests != nil {
-		a.Requests.Start(ctx)
-	}
-	if a.botEngine != nil {
-		a.botEngine.Start(ctx)
-	}
-	if a.robots != nil {
-		a.robots.Start(ctx)
-		a.goLoop(ctx, "robots", a.robotsLoop)
-	}
-	// The geo download is the only outbound connection of geo; it never
-	// blocks request handling.
-	if a.GeoUpdater != nil {
-		a.goLoop(ctx, "geo-download", a.GeoUpdater.Run)
-	}
-	a.goLoop(ctx, "geo-reload", tick(time.Hour, func() {
-		if a.Geo != nil {
-			if err := a.Geo.Reload(); err != nil {
-				// No database at all was said once at start.
-				if _, ok := geo.Found(a.Config().Geo.DBPath); ok {
-					a.log.Warn("geo reload", "err", err)
-				}
-			}
-		}
-	}))
 	a.Allow.RefreshDNS(ctx)
 }
 
@@ -1002,23 +946,8 @@ func (a *App) Run(ctx context.Context) error {
 		a.log.Warn("background loops still running at shutdown; closing the stores anyway")
 	}
 	a.cleanupComponents()
-	if a.mirror != nil {
-		a.mirror.Close()
-	}
 	if a.Cluster != nil {
 		a.Cluster.Close()
-	}
-	if a.Monitor != nil {
-		_ = a.Monitor.Close()
-	}
-	if a.Requests != nil {
-		_ = a.Requests.Close()
-	}
-	if a.robots != nil {
-		a.robots.Close()
-	}
-	if a.botEngine != nil {
-		a.botEngine.Close()
 	}
 	a.closeAudit()
 	_ = a.Store.Close()
