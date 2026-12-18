@@ -3,7 +3,6 @@ package monitoring
 import (
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -325,14 +324,6 @@ func trafficField(t *cm.TrafficCounters, f string) (int64, bool) {
 
 // ---------------------------------------------------------------- breakdown
 
-// MaxBreakdownBuckets bounds one breakdown: the default 10 min ring (14 d).
-const MaxBreakdownBuckets = 2016
-
-type mergedEntry struct {
-	e          cm.TopEntry
-	presentMin int64
-}
-
 // Breakdown answers getTrafficBreakdown.
 func (m NodeView) Breakdown(by string, from, to time.Time, site string, filters []string, top int, now time.Time) (TrafficBreakdown, error) {
 	sel, err := m.selectSite(site)
@@ -343,18 +334,9 @@ func (m NodeView) Breakdown(by string, from, to time.Time, site string, filters 
 	if err != nil {
 		return TrafficBreakdown{}, err
 	}
-	valid, ringDim := false, false
-	for _, d := range cm.Dimensions {
-		valid = valid || d == by
-	}
-	for _, d := range cm.RingFilterDimensions {
-		ringDim = ringDim || d == by
-	}
-	if !valid && !ringDim {
-		return TrafficBreakdown{}, &ErrInvalid{"by", "unknown dimension"}
-	}
-	if !from.Before(to) {
-		return TrafficBreakdown{}, &ErrInvalid{"from", "from must be before to"}
+	ringDim, err := validateBreakdown(by, from, to)
+	if err != nil {
+		return TrafficBreakdown{}, err
 	}
 	if len(fs) > 0 || ringDim {
 		// Two dimensions at once, and addresses and User-Agents at all
@@ -362,186 +344,25 @@ func (m NodeView) Breakdown(by string, from, to time.Time, site string, filters 
 		// else 409 filter_unavailable.
 		return m.breakdownRing(by, from, to, site, sel, fs, top, now)
 	}
-	ring := m.rings[1]
-	if from.Before(ring.Oldest(now)) || int(to.Sub(from)/ring.Step) > cm.MaxPoints || !sel.whole {
-		// Per-website top lists live in the 10 min ring only (D36).
-		ring = m.rings[2]
-	}
-	if int(to.Sub(from)/ring.Step) > MaxBreakdownBuckets {
-		return TrafficBreakdown{}, &ErrInvalid{"from", fmt.Sprintf("at most %d buckets", MaxBreakdownBuckets)}
-	}
-	start, end := ring.Start(from), ring.Start(to.Add(-time.Nanosecond))
-	if o := ring.Oldest(now); start.Before(o) {
-		start = o
-	}
-	merged := map[string]*mergedEntry{}
-	var total cm.TrafficCounters
-	var missSum int64
-	estimated := cm.EstimatedDimensions[by] || (!sel.whole && by == "country")
-	listK := cm.TopK
-	if !sel.whole {
-		listK = cm.SiteTopK
-	}
-	parts := readBreakdown(by)
-	if !sel.whole {
-		parts.core = coreSites // the website's counters are in its part
-		parts.site = sel.id
-	}
-	if by == "status_class" || by == "site" {
-		parts.top = false // from the counters
-	}
-	parts.only = onlyOf(sel)
-	if by == "site" {
-		// One totals row per bucket, not every website's part (evening
-		// measurement 2026-10-29 4.2).
-		parts = readParts{core: coreTraffic, siteTotals: true}
-	}
-	if sel.none {
-		end = start.Add(-ring.Step) // nothing to read
-	}
-	v := m.view()
-	single := v == nil || v.Protected <= 1
-	cov := coverage{step: ring.Step}
-	read := func(fn func(t time.Time, b *cm.MetricBucket)) error {
-		if ring.Resolution != m.rings[2].Resolution {
-			return m.readNodes(ring, start, end, parts, func(t time.Time, b *cm.MetricBucket) {
-				cov.add(t, b.Partial, b.GapKind)
-				fn(t, b)
-			})
-		}
-		// A partial or lost 10 min bucket (a hard kill) is read from its
-		// minutes while the 1 min ring keeps them (evening measurement
-		// 2026-10-29 4.3). The 1 min ring has no per-website top lists:
-		// a website's list breakdown reads the 10 min bucket as it is
-		// (partial).
-		fine := sel.whole || by == "site" || by == "status_class"
-		return m.readFilledMerged(start, end, now, parts, fine, &cov, func(t time.Time, b *cm.MetricBucket, _ float64) { fn(t, b) })
-	}
-	err = read(func(t time.Time, b0 *cm.MetricBucket) {
-		b := siteBucket(b0, sel)
-		if b == nil {
-			return
-		}
-		total.Add(&b.Traffic)
-		var list []cm.TopEntry
-		switch by {
-		case "status_class":
-			s := b.Traffic.Status
-			list = []cm.TopEntry{{Key: "1xx", Requests: s.S1xx}, {Key: "2xx", Requests: s.S2xx}, {Key: "3xx", Requests: s.S3xx},
-				{Key: "4xx", Requests: s.S4xx, Stopped: stoppedOfClass(&b.Traffic, "4xx")}, {Key: "5xx", Requests: s.S5xx, Stopped: stoppedOfClass(&b.Traffic, "5xx")}}
-		case "site":
-			switch {
-			case len(b.Sites) > 0:
-				for _, st := range b.Sites {
-					list = append(list, cm.TopEntry{Key: st.Site, Requests: st.Traffic.Requests, Stopped: st.Traffic.Stopped, WouldBlock: st.Traffic.WouldBlock})
-				}
-			case single:
-				key := DefaultSite
-				if v != nil && len(v.Websites()) > 0 {
-					key = v.Websites()[0].ID
-				}
-				list = []cm.TopEntry{{Key: key, Requests: b.Traffic.Requests, Stopped: b.Traffic.Stopped, WouldBlock: b.Traffic.WouldBlock}}
-			}
-		default:
-			if b.Top != nil {
-				list = topList(b.Top, by)
-			}
-		}
-		var min int64
-		full := estimated && len(list) >= listK
-		if full {
-			min = list[0].Requests
-			for _, e := range list {
-				min = minInt(min, e.Requests)
-			}
-			missSum += min
-		}
-		for _, e := range list {
-			if e.Requests == 0 && e.Stopped == 0 {
-				continue
-			}
-			x := merged[e.Key]
-			if x == nil {
-				x = &mergedEntry{e: cm.TopEntry{Key: e.Key, Label: e.Label}}
-				merged[e.Key] = x
-			}
-			x.e.Requests += e.Requests
-			x.e.Stopped += e.Stopped
-			x.e.WouldBlock += e.WouldBlock
-			x.e.Detections += e.Detections
-			x.e.Error += e.Error
-			if full {
-				x.presentMin += min
-			}
-			if x.e.Label == "" {
-				x.e.Label = e.Label
-			}
-		}
-	})
+	win, err := m.breakdownRange(sel, from, to, now)
 	if err != nil {
 		return TrafficBreakdown{}, err
 	}
-	items := make([]cm.TopEntry, 0, len(merged))
-	for _, x := range merged {
-		e := x.e
-		if estimated {
-			// A bucket whose full list does not name this key may have
-			// counted it up to the smallest listed count: that is part of
-			// the upper bound (requests) and of the overcount (error).
-			miss := missSum - x.presentMin
-			e.Requests += miss
-			e.Error += miss
-		} else {
-			e.Error = 0
-		}
-		if by != "path" {
-			e.Detections = 0
-		}
-		items = append(items, e)
+	parts := breakdownParts(by, sel)
+	agg := newBreakdownAgg(m, by, sel)
+	cov := coverage{step: win.ring.Step}
+	if err := m.readBreakdownBuckets(win, parts, sel, by, &cov, agg.add); err != nil {
+		return TrafficBreakdown{}, err
 	}
-	// Rank by the guaranteed count (requests - error), then by the upper
-	// bound: a key seen in a few buckets of a long range carries a large
-	// error and must not push out keys that are certainly frequent.
-	sort.Slice(items, func(i, j int) bool {
-		gi, gj := items[i].Requests-items[i].Error, items[j].Requests-items[j].Error
-		if gi != gj {
-			return gi > gj
-		}
-		if items[i].Requests != items[j].Requests {
-			return items[i].Requests > items[j].Requests
-		}
-		return items[i].Key < items[j].Key
-	})
-	tot := BreakdownCounts{Requests: total.Requests, Stopped: total.Stopped, WouldBlock: total.WouldBlock}
-	if by == "rule" {
-		tot = BreakdownCounts{Requests: total.Detections, Stopped: total.BlockedWAF, WouldBlock: total.Detections - total.BlockedWAF}
-	}
-	other := tot
-	if top <= 0 {
-		top = 20
-	}
-	if len(items) > top {
-		items = items[:top]
-	}
-	for _, e := range items {
-		other.Requests -= e.Requests - e.Error
-		other.Stopped -= e.Stopped
-		other.WouldBlock -= e.WouldBlock
-	}
-	other.Requests, other.Stopped, other.WouldBlock = max(0, other.Requests), max(0, other.Stopped), max(0, other.WouldBlock)
-	out := TrafficBreakdown{By: by, From: ts(from), To: ts(to), Resolution: string(ring.Resolution), Site: site, Exact: !estimated, Partial: m.incomplete(&cov, end), GapKind: m.gapKind(&cov, end), Source: "rings", Total: tot, Items: items, Other: other}
+	items := agg.items()
+	tot := breakdownTotals(agg.total, by)
+	items, other := breakdownTop(items, tot, top)
+	out := TrafficBreakdown{By: by, From: ts(from), To: ts(to), Resolution: string(win.ring.Resolution), Site: site, Exact: !agg.estimated, Partial: m.incomplete(&cov, win.end), GapKind: m.gapKind(&cov, win.end), Source: "rings", Total: tot, Items: items, Other: other}
 	if by == "bot_category" || by == "ua_class" {
 		v := m.BotVerification()
 		out.BotVerification = &v
 	}
 	return out, nil
-}
-
-func minInt(a, b int64) int64 {
-	if a < b {
-		return a
-	}
-	return b
 }
 
 func topList(t *cm.BucketTop, by string) []cm.TopEntry {

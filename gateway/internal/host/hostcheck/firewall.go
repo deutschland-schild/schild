@@ -237,10 +237,31 @@ var (
 	ufwPolicyRe  = regexp.MustCompile(`(?m)^\s*DEFAULT_INPUT_POLICY\s*=\s*"?(ACCEPT|DROP|REJECT)"?`)
 )
 
-func (c *checker) checkFirewall() {
-	const area = "firewall"
-	// What the unprivileged user can read: ufw and firewalld configuration.
-	ufwOn, ufwPolicy := false, ""
+// firewallRead is what checkFirewall learned about the host's firewall
+// configuration and rulesets before it reports findings.
+type firewallRead struct {
+	rs, rs6   *Ruleset // IPv4 and IPv6 rulesets; nil when unreadable
+	src       string   // nft or iptables
+	rerr      error
+	ufwOn     bool
+	ufwPolicy string
+	fwdOn     bool
+}
+
+// firewallActiveRule reports whether a ruleset filters incoming traffic.
+func firewallActiveRule(rs *Ruleset) bool {
+	return rs != nil && (rs.InputPolicy == "drop" || rs.InputPolicy == "reject" || rs.InputFilters)
+}
+
+// firewallDenies reports whether a ruleset has a default deny or catch-all
+// drop for incoming traffic.
+func firewallDenies(rs *Ruleset) bool {
+	return rs != nil && (rs.InputPolicy == "drop" || rs.InputPolicy == "reject" || rs.InputCatchAll)
+}
+
+// readUfwConfig reads what the unprivileged user can read: ufw and
+// firewalld configuration.
+func (c *checker) readUfwConfig() (ufwOn bool, ufwPolicy string) {
 	if b, err := c.env.ReadFile("/etc/ufw/ufw.conf", 64<<10); err == nil {
 		if m := ufwEnabledRe.FindSubmatch(b); m != nil {
 			ufwOn = string(m[1]) == "yes"
@@ -251,33 +272,20 @@ func (c *checker) checkFirewall() {
 			ufwPolicy = strings.ToLower(string(m[1]))
 		}
 	}
-	fwdOn := exists(c.env, "/etc/systemd/system/multi-user.target.wants/firewalld.service")
-	c.facts.dockerPresent = exists(c.env, "/var/run/docker.sock") || exists(c.env, "/run/docker.sock") || exists(c.env, "/usr/bin/dockerd")
-	// The ruleset itself needs CAP_NET_ADMIN.
-	var rs, rs6 *Ruleset // IPv4 and IPv6
-	src := ""
-	var rerr error
-	nftEmpty, noIptables := false, false
-	if res, err := c.env.Run(c.ctx, CmdNft); err == nil && res.Exit == 0 && len(bytes.TrimSpace(res.Stdout)) > 0 {
+	return ufwOn, ufwPolicy
+}
+
+// readRulesets reads the ruleset via nft, falling back to iptables-save.
+func (c *checker) readRulesets() (rs, rs6 *Ruleset, src string, rerr error) {
+	var nftEmpty, noIptables bool
+	res, err := c.env.Run(c.ctx, CmdNft)
+	if err == nil && res.Exit == 0 && len(bytes.TrimSpace(res.Stdout)) > 0 {
 		r, r6 := ParseNftFamily(res.Stdout, "ip"), ParseNftFamily(res.Stdout, "ip6")
 		rs, rs6, src = &r, &r6, "nft"
 	} else {
 		rerr = err
 		nftEmpty = err == nil && res.Exit == 0
-		if res2, err2 := c.env.Run(c.ctx, CmdIptablesSave); err2 == nil && res2.Exit == 0 && len(bytes.TrimSpace(res2.Stdout)) > 0 {
-			r := ParseIptablesSave(res2.Stdout)
-			rs, src, rerr = &r, "iptables", nil
-			// iptables-save lists the IPv4 rules only.
-			if res6, err6 := c.env.Run(c.ctx, CmdIp6tablesSave); err6 == nil && res6.Exit == 0 && len(bytes.TrimSpace(res6.Stdout)) > 0 {
-				r6 := ParseIptablesSave(res6.Stdout)
-				rs6 = &r6
-			}
-		} else if noIptables = err2 == ErrNotInstalled; rerr == nil || readErr(rerr) == ReasonNotInstalled {
-			rerr = err2
-			if err2 == nil {
-				rerr = errPermissionLike
-			}
-		}
+		rs, rs6, src, rerr, noIptables = c.readIptables(rerr)
 	}
 	// nft answered as root with no table at all and there is no iptables
 	// that could hold rules nft does not show: the host has no rules. That
@@ -285,30 +293,79 @@ func (c *checker) checkFirewall() {
 	if rs == nil && nftEmpty && noIptables && c.env.IsRoot() {
 		rs, rs6, src, rerr = &Ruleset{}, &Ruleset{}, "nft", nil
 	}
+	return rs, rs6, src, rerr
+}
+
+// readIptables reads IPv4 and IPv6 rules with iptables-save after nft gave
+// no usable ruleset. It returns the rulesets, the updated error, and
+// whether iptables is not installed.
+func (c *checker) readIptables(rerr error) (rs, rs6 *Ruleset, src string, nextErr error, noIptables bool) {
+	nextErr = rerr
+	res2, err2 := c.env.Run(c.ctx, CmdIptablesSave)
+	if err2 == nil && res2.Exit == 0 && len(bytes.TrimSpace(res2.Stdout)) > 0 {
+		r := ParseIptablesSave(res2.Stdout)
+		rs, src, nextErr = &r, "iptables", nil
+		// iptables-save lists the IPv4 rules only.
+		if res6, err6 := c.env.Run(c.ctx, CmdIp6tablesSave); err6 == nil && res6.Exit == 0 && len(bytes.TrimSpace(res6.Stdout)) > 0 {
+			r6 := ParseIptablesSave(res6.Stdout)
+			rs6 = &r6
+		}
+		return rs, rs6, src, nextErr, false
+	}
+	noIptables = err2 == ErrNotInstalled
+	if rerr == nil || readErr(rerr) == ReasonNotInstalled {
+		nextErr = err2
+		if err2 == nil {
+			nextErr = errPermissionLike
+		}
+	}
+	return nil, nil, "", nextErr, noIptables
+}
+
+func (c *checker) readFirewall() firewallRead {
+	ufwOn, ufwPolicy := c.readUfwConfig()
+	fwdOn := exists(c.env, "/etc/systemd/system/multi-user.target.wants/firewalld.service")
+	c.facts.dockerPresent = exists(c.env, "/var/run/docker.sock") || exists(c.env, "/run/docker.sock") || exists(c.env, "/usr/bin/dockerd")
+	// The ruleset itself needs CAP_NET_ADMIN.
+	rs, rs6, src, rerr := c.readRulesets()
 	if rs != nil && rs.Docker {
 		c.facts.dockerPresent = true
 	}
+	return firewallRead{rs: rs, rs6: rs6, src: src, rerr: rerr, ufwOn: ufwOn, ufwPolicy: ufwPolicy, fwdOn: fwdOn}
+}
+
+func (c *checker) checkFirewall() {
+	st := c.readFirewall()
 	// IPv6 has its own rules. They count when the host has an address
 	// that is reachable over IPv6; without one nothing arrives that way.
-	v6 := rs != nil && c.publicIPv6()
-	active6 := rs6 != nil && (rs6.InputPolicy == "drop" || rs6.InputPolicy == "reject" || rs6.InputFilters)
-	deny6 := rs6 != nil && (rs6.InputPolicy == "drop" || rs6.InputPolicy == "reject" || rs6.InputCatchAll)
-	// firewall.active
+	v6 := st.rs != nil && c.publicIPv6()
+	active6 := firewallActiveRule(st.rs6)
+	deny6 := firewallDenies(st.rs6)
+	fixOn := fixFirewallOn(c.facts.family, c.facts.sshPort)
+	c.reportFirewallActive(st, fixOn, v6, active6)
+	c.reportFirewallDefaultIncoming(st, fixOn, v6, deny6)
+	c.reportFirewallDockerBypass(st)
+}
+
+// reportFirewallActive reports firewall.active for the active IPv4/IPv6
+// filtering ruleset. A default deny or catch-all rule counts as filtering.
+func (c *checker) reportFirewallActive(st firewallRead, fixOn string, v6, active6 bool) {
+	const area = "firewall"
+	src, rs, rs6 := st.src, st.rs, st.rs6
 	ev := hc.Evidence{Source: src}
 	active, how := false, ""
 	switch {
-	case rs != nil && (rs.InputPolicy == "drop" || rs.InputPolicy == "reject" || rs.InputFilters):
+	case firewallActiveRule(rs):
 		active, how = true, src
-	case ufwOn:
+	case st.ufwOn:
 		active, how = true, "ufw"
-	case fwdOn:
+	case st.fwdOn:
 		active, how = true, "firewalld"
 	}
 	if how != "" {
 		ev.Source = how
 	}
 	ev.Enabled = bp(active)
-	fixOn := fixFirewallOn(c.facts.family, c.facts.sshPort)
 	needs := NeedsNetAdmin
 	switch {
 	case active && how == src && v6 && rs6 == nil:
@@ -324,37 +381,49 @@ func (c *checker) checkFirewall() {
 			"Auf dem Server selbst werden eingehende Verbindungen nicht gefiltert. Jeder Dienst, der auf einer Netzwerkadresse lauscht, ist dann von außen erreichbar, wenn nicht eine Firewall deines Hosters davor filtert. Die sieht der Check vom Server aus nicht. Hast du eine solche Firewall, kannst du den Befund im Dashboard als akzeptiert markieren. Eine Firewall lässt nur durch, was du freigibst. Gib vor dem Einschalten den SSH-Port frei, sonst sperrst du dich aus.",
 			fixOn, ev))
 	default:
-		c.add(unreadable("firewall.active", area, "Ob eine Firewall filtert, ließ sich nicht lesen (weder ufw noch firewalld eingerichtet, Regeln nicht lesbar).", reasonOr(rerr, ReasonPermission), needs, hc.Evidence{Source: "nft"}))
+		c.add(unreadable("firewall.active", area, "Ob eine Firewall filtert, ließ sich nicht lesen (weder ufw noch firewalld eingerichtet, Regeln nicht lesbar).", reasonOr(st.rerr, ReasonPermission), needs, hc.Evidence{Source: "nft"}))
 	}
-	// firewall.default_incoming
-	policy, psrc := "", src
+}
+
+// inputPolicy resolves the effective default incoming policy and its source
+// from the ruleset or the ufw/firewalld configuration.
+func inputPolicy(st firewallRead) (policy, psrc string) {
+	psrc = st.src
 	switch {
-	case rs != nil && rs.InputPolicy != "":
-		policy = rs.InputPolicy
-		if policy == "accept" && rs.InputCatchAll {
+	case st.rs != nil && st.rs.InputPolicy != "":
+		policy = st.rs.InputPolicy
+		if policy == "accept" && st.rs.InputCatchAll {
 			// Accept policy with a final drop/reject rule (firewalld). Rules
 			// that drop only some ports or addresses leave the rest open.
 			policy = "reject"
 		}
-	case ufwOn && ufwPolicy != "":
-		policy, psrc = ufwPolicy, "ufw"
-	case fwdOn:
+	case st.ufwOn && st.ufwPolicy != "":
+		policy, psrc = st.ufwPolicy, "ufw"
+	case st.fwdOn:
 		policy, psrc = "reject", "firewalld"
-	case rs != nil:
+	case st.rs != nil:
 		policy = "accept"
 	}
+	return policy, psrc
+}
+
+// reportFirewallDefaultIncoming reports firewall.default_incoming.
+func (c *checker) reportFirewallDefaultIncoming(st firewallRead, fixOn string, v6, deny6 bool) {
+	const area = "firewall"
+	policy, psrc := inputPolicy(st)
 	pev := hc.Evidence{Source: psrc, Policy: policy, Expected: sp("drop")}
+	needs := NeedsNetAdmin
 	switch policy {
 	case "drop", "reject":
-		if psrc == src && v6 && rs6 == nil {
-			c.add(unreadable("firewall.default_incoming", area, "Die Grundregel für eingehende Verbindungen über IPv6 ließ sich nicht lesen.", ReasonPermission, needs, hc.Evidence{Source: src}))
-			break
+		if psrc == st.src && v6 && st.rs6 == nil {
+			c.add(unreadable("firewall.default_incoming", area, "Die Grundregel für eingehende Verbindungen über IPv6 ließ sich nicht lesen.", ReasonPermission, needs, hc.Evidence{Source: st.src}))
+			return
 		}
-		if psrc == src && v6 && !deny6 {
+		if psrc == st.src && v6 && !deny6 {
 			c.add(finding("firewall.default_incoming", area, "medium", "Über IPv6 ist eingehend alles erlaubt",
 				"Für IPv4 wird abgewiesen, was keine Regel erlaubt. Für IPv6 lässt die Grundregel alles durch, was keine Regel ausdrücklich sperrt, und der Server hat eine öffentliche IPv6-Adresse. Setze für IPv6 dieselbe Grundregel wie für IPv4.",
-				"", hc.Evidence{Source: src, Policy: "accept", Expected: sp("drop")}))
-			break
+				"", hc.Evidence{Source: st.src, Policy: "accept", Expected: sp("drop")}))
+			return
 		}
 		c.add(ok("firewall.default_incoming", area, "Eingehend gilt: abweisen, was nicht erlaubt ist", "Verbindungen, die keine Regel erlaubt, werden abgewiesen.", pev))
 	case "accept":
@@ -362,26 +431,31 @@ func (c *checker) checkFirewall() {
 			"Die Grundregel für eingehende Verbindungen lässt alles durch, was keine Regel ausdrücklich sperrt. Üblich ist es umgekehrt: alles abweisen und nur nötige Ports freigeben.",
 			fixOn, pev))
 	default:
-		c.add(unreadable("firewall.default_incoming", area, "Die Grundregel für eingehende Verbindungen ließ sich nicht lesen.", reasonOr(rerr, ReasonPermission), needs, hc.Evidence{Source: "nft"}))
+		c.add(unreadable("firewall.default_incoming", area, "Die Grundregel für eingehende Verbindungen ließ sich nicht lesen.", reasonOr(st.rerr, ReasonPermission), needs, hc.Evidence{Source: "nft"}))
 	}
-	// firewall.docker_bypass
+}
+
+// reportFirewallDockerBypass reports firewall.docker_bypass.
+func (c *checker) reportFirewallDockerBypass(st firewallRead) {
+	const area = "firewall"
 	const bid = "firewall.docker_bypass"
-	dev := hc.Evidence{Source: src, Enabled: bp(c.facts.dockerPresent)}
+	dev := hc.Evidence{Source: st.src, Enabled: bp(c.facts.dockerPresent)}
 	if dev.Source == "" {
 		dev.Source = "nft"
 	}
+	needs := NeedsNetAdmin
 	switch {
 	case !c.facts.dockerPresent:
 		c.add(ok(bid, area, "Kein Docker gefunden", "Docker ist nicht installiert, es kann also keine Regeln an der Firewall vorbei setzen.", dev))
-	case !ufwOn && !fwdOn:
+	case !st.ufwOn && !st.fwdOn:
 		c.add(ok(bid, area, "Docker ohne ufw oder firewalld", "Docker setzt seine Regeln direkt; ufw oder firewalld, die umgangen werden könnten, sind nicht aktiv. Welche Ports Docker veröffentlicht, steht im Bereich Ports.", dev))
-	case rs == nil:
-		c.add(unreadable(bid, area, "Ob Docker-Ports an ufw oder firewalld vorbei offen sind, ließ sich nicht lesen.", reasonOr(rerr, ReasonPermission), needs, dev))
-	case rs.DockerUserRules > 0:
+	case st.rs == nil:
+		c.add(unreadable(bid, area, "Ob Docker-Ports an ufw oder firewalld vorbei offen sind, ließ sich nicht lesen.", reasonOr(st.rerr, ReasonPermission), needs, dev))
+	case st.rs.DockerUserRules > 0:
 		c.add(ok(bid, area, "Docker-Ports werden zusätzlich gefiltert", "In der Kette DOCKER-USER stehen eigene Regeln, die vor Docker greifen.", dev))
 	default:
 		fw := "ufw"
-		if !ufwOn {
+		if !st.ufwOn {
 			fw = "firewalld"
 		}
 		c.add(finding(bid, area, "medium", "Docker-Ports umgehen "+fw,
