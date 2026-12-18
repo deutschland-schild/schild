@@ -21,7 +21,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -131,15 +130,15 @@ func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
 // Operation ids, as in the OpenAPI document.
 const (
-	OpOpenAPI         = "getOpenAPI"
-	OpOpenSession     = "openSession"
-	OpListWebsites    = "listWebsites"
-	OpGetSession      = "getSession"
-	OpEndSession      = "endSession"
-	OpGetWebsite      = "getWebsite"
-	OpGetReport       = "getReport"
-	OpGetBreakdown    = "getBreakdown"
-	OpGetRealtime     = "getRealtime"
+	OpOpenAPI              = "getOpenAPI"
+	OpOpenSession          = "openSession"
+	OpListWebsites         = "listWebsites"
+	OpGetSession           = "getSession"
+	OpEndSession           = "endSession"
+	OpGetWebsite           = "getWebsite"
+	OpGetReport            = "getReport"
+	OpGetBreakdown         = "getBreakdown"
+	OpGetRealtime          = "getRealtime"
 	OpListEvents           = "listEvents"
 	OpGetEvent             = "getEvent"
 	OpSuggestException     = "suggestException"
@@ -159,54 +158,6 @@ const (
 	OpSetMaintenance       = "setMaintenance"
 	OpListChanges          = "listChanges"
 )
-
-func (s *Server) init() {
-	s.once.Do(func() {
-		k, err := s.St.PseudonymKey(context.Background())
-		if err != nil {
-			k = contract.NewSignKey()
-		}
-		s.pseudo = k
-		s.total = make(chan struct{}, max(1, s.cfg().MaxConcurrentTotal))
-		s.ops = map[string]operation{}
-		mux := http.NewServeMux()
-		h := func(pattern string, op operation, f http.HandlerFunc) {
-			s.ops[pattern] = op
-			mux.HandleFunc(pattern, f)
-		}
-		h("GET "+prefix+"/openapi.json", operation{id: OpOpenAPI, by: byAny}, func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write(contract.OpenAPI)
-		})
-		h("POST "+prefix+"/sessions", operation{id: OpOpenSession, by: byKey}, s.openSession)
-		h("GET "+prefix+"/websites", operation{id: OpListWebsites, by: byKey}, s.listWebsites)
-		h("GET "+prefix+"/session", operation{id: OpGetSession, by: bySession}, s.getSession)
-		h("DELETE "+prefix+"/session", operation{id: OpEndSession, by: bySession}, s.endSession)
-		h("GET "+prefix+"/website", operation{id: OpGetWebsite, by: bySession}, s.getWebsite)
-		h("GET "+prefix+"/report", operation{id: OpGetReport, by: bySession, capability: contract.CapTrafficRead}, s.getReport)
-		h("GET "+prefix+"/breakdown", operation{id: OpGetBreakdown, by: bySession, capability: contract.CapTrafficRead}, s.getBreakdown)
-		h("GET "+prefix+"/realtime", operation{id: OpGetRealtime, by: bySession, capability: contract.CapTrafficRead}, s.getRealtime)
-		h("GET "+prefix+"/events", operation{id: OpListEvents, by: bySession, capability: contract.CapEventsRead}, s.listEvents)
-		h("GET "+prefix+"/events/{event}", operation{id: OpGetEvent, by: bySession, capability: contract.CapEventsRead}, s.getEvent)
-		h("GET "+prefix+"/events/{event}/exception", operation{id: OpSuggestException, by: bySession, capability: contract.CapEventsRead}, s.suggestException)
-		h("GET "+prefix+"/exceptions", operation{id: OpListExceptions, by: bySession, capability: contract.CapExceptionsWrite}, s.listExceptions)
-		h("POST "+prefix+"/exceptions", operation{id: OpCreateException, by: bySession, capability: contract.CapExceptionsWrite, write: true}, s.createException)
-		h("POST "+prefix+"/exceptions/{id}/remove", operation{id: OpRemoveException, by: bySession, capability: contract.CapExceptionsWrite, write: true}, s.removeException)
-		h("GET "+prefix+"/allowlist", operation{id: OpListAllowlist, by: bySession, capability: contract.CapAllowlistWrite}, s.listAllowlist)
-		h("POST "+prefix+"/allowlist", operation{id: OpCreateAllowlistEntry, by: bySession, capability: contract.CapAllowlistWrite, write: true}, s.createAllowlistEntry)
-		h("DELETE "+prefix+"/allowlist/{id}", operation{id: OpRemoveAllowlistEntry, by: bySession, capability: contract.CapAllowlistWrite, write: true}, s.removeAllowlistEntry)
-		h("GET "+prefix+"/blocks", operation{id: OpListBlocks, by: bySession, anyOf: []string{contract.CapBlocksWrite, contract.CapBlocksRelease}}, s.listBlocks)
-		h("POST "+prefix+"/blocks", operation{id: OpCreateBlock, by: bySession, capability: contract.CapBlocksWrite, write: true}, s.createBlock)
-		h("DELETE "+prefix+"/blocks/{id}", operation{id: OpRemoveBlock, by: bySession, capability: contract.CapBlocksWrite, write: true}, s.removeBlock)
-		h("POST "+prefix+"/blocks/{incident}/release", operation{id: OpReleaseBlock, by: bySession, capability: contract.CapBlocksRelease, write: true}, s.releaseBlock)
-		h("GET "+prefix+"/access", operation{id: OpGetAccess, by: bySession, capability: contract.CapAccessWrite}, s.getAccess)
-		h("PUT "+prefix+"/access", operation{id: OpSetAccess, by: bySession, capability: contract.CapAccessWrite, write: true}, s.setAccess)
-		h("DELETE "+prefix+"/access", operation{id: OpRemoveAccess, by: bySession, capability: contract.CapAccessWrite, write: true}, s.removeAccess)
-		h("PUT "+prefix+"/maintenance", operation{id: OpSetMaintenance, by: bySession, capability: contract.CapAccessWrite, write: true}, s.setMaintenance)
-		h("GET "+prefix+"/changes", operation{id: OpListChanges, by: bySession, anyOf: []string{contract.CapExceptionsWrite, contract.CapAllowlistWrite, contract.CapBlocksWrite, contract.CapBlocksRelease, contract.CapAccessWrite}}, s.listChanges)
-		s.mux = mux
-	})
-}
 
 // Operations lists the operations the server serves: pattern -> id, the
 // capability it needs and who calls it (tests against the OpenAPI document).
@@ -266,6 +217,7 @@ func peer(r *http.Request) string {
 	return p.String()
 }
 
+// refused notes a call the API turned away in the audit log.
 func (s *Server) refused(r *http.Request, c *caller) {
 	call := auditlog.RefusedCall{Action: "integration_api.call", Operation: auditlog.WayIntegration + ":any", Actor: auditlog.Actor{Kind: auditlog.WayIntegration}, Address: peer(r)}
 	if c != nil && c.key != nil {
@@ -293,30 +245,24 @@ var writeAction = map[string]string{
 	OpSetMaintenance:       "maintenance.set",
 }
 
+// serve guards a call of the API and runs the operation the route names:
+// browser calls, foreign hosts and paths outside the prefix are refused
+// before any work, then the overall capacity, the caller's token, its
+// per-key or per-session limit, the route's guard and the session's
+// capability decide what happens. The answer is buffered, so an answer that
+// would exceed 1 MiB becomes an internal error instead of a partial body.
 func (s *Server) serve(w http.ResponseWriter, r *http.Request, addr string) {
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	// The API is called by the backend of a portal. A browser sends Origin
-	// on every call that could change something; none is answered.
-	if r.Header.Get("Origin") != "" || !s.hostOK(r.Host, addr) {
-		Problem(w, http.StatusForbidden, "forbidden", "Calls from a browser or for another host are refused.")
-		return
-	}
-	if r.URL.Path != prefix && !strings.HasPrefix(r.URL.Path, prefix+"/") {
-		Problem(w, http.StatusForbidden, "forbidden", "Not part of the integration API.")
+	if !s.admitCall(w, r, addr) {
 		return
 	}
 	_, pattern := s.mux.Handler(r)
 	op, known := s.ops[pattern]
 	// All portals together: the dashboard of the operator stays usable.
-	select {
-	case s.total <- struct{}{}:
-		defer func() { <-s.total }()
-	default:
-		w.Header().Set("Retry-After", "1")
-		Problem(w, http.StatusTooManyRequests, "rate_limited", "Too many calls of all portals at once.")
+	leave, ok := s.enterCall(w)
+	if !ok {
 		return
 	}
+	defer leave()
 	c, ok := s.authenticate(r)
 	if !ok {
 		s.refused(r, nil)
@@ -325,51 +271,110 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, addr string) {
 		return
 	}
 	c.op = op
-	limitKey := c.key.ID
-	if c.session != nil {
-		limitKey = c.session.ID
-	}
-	release, retry := s.limits.admit(limitKey, s.cfg().RequestsPerMinute, s.cfg().MaxConcurrent, s.now())
-	if release == nil {
-		s.refused(r, c)
-		w.Header().Set("Retry-After", strconv.Itoa(retry))
-		Problem(w, http.StatusTooManyRequests, "rate_limited", "Too many calls with this key or session.")
+	leaveLimit, ok := s.enterLimit(w, r, c)
+	if !ok {
 		return
 	}
-	defer release()
+	defer leaveLimit()
 	if !known {
 		// After the authentication, so a caller without a key learns no
 		// route. A known path with another method is no route either.
 		Problem(w, http.StatusNotFound, "not_found", "No such operation in the integration API.")
 		return
 	}
+	if !s.allowed(w, r, c) {
+		return
+	}
+	s.dispatch(w, r, op, c)
+}
+
+// admitCall sets the response headers and refuses a call from a browser, for
+// another host or outside the API's path prefix.
+func (s *Server) admitCall(w http.ResponseWriter, r *http.Request, addr string) bool {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	// The API is called by the backend of a portal. A browser sends Origin
+	// on every call that could change something; none is answered.
+	if r.Header.Get("Origin") != "" || !s.hostOK(r.Host, addr) {
+		Problem(w, http.StatusForbidden, "forbidden", "Calls from a browser or for another host are refused.")
+		return false
+	}
+	if r.URL.Path != prefix && !strings.HasPrefix(r.URL.Path, prefix+"/") {
+		Problem(w, http.StatusForbidden, "forbidden", "Not part of the integration API.")
+		return false
+	}
+	return true
+}
+
+// enterCall takes a slot of the overall capacity; the returned function
+// returns it. ok false: the caller has been answered 429.
+func (s *Server) enterCall(w http.ResponseWriter) (leave func(), ok bool) {
+	select {
+	case s.total <- struct{}{}:
+		return func() { <-s.total }, true
+	default:
+		w.Header().Set("Retry-After", "1")
+		Problem(w, http.StatusTooManyRequests, "rate_limited", "Too many calls of all portals at once.")
+		return nil, false
+	}
+}
+
+// enterLimit takes a slot of the per-key or per-session limit; the returned
+// function releases it. ok false: the caller has been answered 429.
+func (s *Server) enterLimit(w http.ResponseWriter, r *http.Request, c *caller) (release func(), ok bool) {
+	limitKey := c.key.ID
+	if c.session != nil {
+		limitKey = c.session.ID
+	}
+	rel, retry := s.limits.admit(limitKey, s.cfg().RequestsPerMinute, s.cfg().MaxConcurrent, s.now())
+	if rel != nil {
+		return rel, true
+	}
+	s.refused(r, c)
+	w.Header().Set("Retry-After", strconv.Itoa(retry))
+	Problem(w, http.StatusTooManyRequests, "rate_limited", "Too many calls with this key or session.")
+	return nil, false
+}
+
+// allowed checks the route's guard and the session's capabilities, and
+// refuses the call in the audit log when they do not hold.
+func (s *Server) allowed(w http.ResponseWriter, r *http.Request, c *caller) bool {
+	op := c.op
 	switch {
 	case op.by == byKey && c.session != nil:
 		Problem(w, http.StatusForbidden, "forbidden", "This operation is called with the portal key, not with a session.")
-		return
+		return false
 	case op.by == bySession && c.session == nil:
 		Problem(w, http.StatusForbidden, "forbidden", "This operation is called with a session of one website (openSession), not with the portal key.")
-		return
+		return false
 	}
 	if op.capability != "" && !slices.Contains(c.session.Capabilities, op.capability) {
 		s.refused(r, c)
 		Problem(w, http.StatusForbidden, contract.CodeCapability, "This session does not hold "+op.capability+". Open a session that names it; the portal key has to allow it for this website.")
-		return
+		return false
 	}
-	if len(op.anyOf) > 0 {
-		has := false
-		for _, want := range op.anyOf {
-			if slices.Contains(c.session.Capabilities, want) {
-				has = true
-				break
-			}
-		}
-		if !has {
-			s.refused(r, c)
-			Problem(w, http.StatusForbidden, contract.CodeCapability, "This session needs one of "+strings.Join(op.anyOf, ", ")+".")
-			return
+	if len(op.anyOf) > 0 && !hasAnyCapability(c.session.Capabilities, op.anyOf) {
+		s.refused(r, c)
+		Problem(w, http.StatusForbidden, contract.CodeCapability, "This session needs one of "+strings.Join(op.anyOf, ", ")+".")
+		return false
+	}
+	return true
+}
+
+// hasAnyCapability reports whether the session holds at least one of want.
+func hasAnyCapability(have, want []string) bool {
+	for _, w := range want {
+		if slices.Contains(have, w) {
+			return true
 		}
 	}
+	return false
+}
+
+// dispatch runs the operation with the caller in the context, the session's
+// deadline and, for a write, the audit origin, and writes the buffered
+// answer back.
+func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, op operation, c *caller) {
 	ctx := context.WithValue(r.Context(), ctxKey{}, c)
 	if c.session != nil {
 		// A session ends with its time, also a long call.
@@ -432,16 +437,7 @@ func (s *Server) authenticate(r *http.Request) (*caller, bool) {
 	// What the key allows for the website now is the ceiling of every
 	// call, not only of the opening: rights taken from a website end the
 	// sessions that hold them.
-	rights := k.Rights(c.Website)
-	for _, want := range c.Capabilities {
-		if !slices.Contains(rights, want) {
-			return nil, false
-		}
-	}
-	if c.Addresses == contract.AddressesFull && !slices.Contains(rights, contract.CapAddressesFull) {
-		return nil, false
-	}
-	if ended, err := s.Keys.IsEnded(ctx, c.ID); err != nil || ended {
+	if !s.sessionRightsHold(ctx, k, c) {
 		return nil, false
 	}
 	// The website left the gateway: its session ends with it.
@@ -449,6 +445,22 @@ func (s *Server) authenticate(r *http.Request) (*caller, bool) {
 		return nil, false
 	}
 	return &caller{key: k, session: &c}, true
+}
+
+// sessionRightsHold checks the session against what its key allows for the
+// website right now and against the list of ended sessions.
+func (s *Server) sessionRightsHold(ctx context.Context, k *portalkeys.Key, c contract.Claims) bool {
+	rights := k.Rights(c.Website)
+	for _, want := range c.Capabilities {
+		if !slices.Contains(rights, want) {
+			return false
+		}
+	}
+	if c.Addresses == contract.AddressesFull && !slices.Contains(rights, contract.CapAddressesFull) {
+		return false
+	}
+	ended, err := s.Keys.IsEnded(ctx, c.ID)
+	return err == nil && !ended
 }
 
 func callerOf(r *http.Request) *caller {
@@ -477,288 +489,4 @@ func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
 		return false
 	}
 	return true
-}
-
-// ---------------------------------------------------------------- sessions
-
-// SessionRequest is the body of openSession.
-type SessionRequest struct {
-	Website      string   `json:"website"`
-	Capabilities []string `json:"capabilities"`
-	Actor        string   `json:"actor"`
-	TTLS         int      `json:"ttl_s,omitempty"`
-	Addresses    string   `json:"addresses,omitempty"`
-}
-
-// Session is the answer of openSession (with the token) and getSession.
-type Session struct {
-	Token        string   `json:"token,omitempty"`
-	Website      string   `json:"website"`
-	Capabilities []string `json:"capabilities"`
-	Actor        string   `json:"actor"`
-	Addresses    string   `json:"addresses"`
-	ExpiresAt    string   `json:"expires_at"`
-}
-
-func (s *Server) openSession(w http.ResponseWriter, r *http.Request) {
-	c := callerOf(r)
-	var req SessionRequest
-	if !readBody(w, r, &req) {
-		return
-	}
-	caps, err := contract.CheckCapabilities(req.Capabilities)
-	if err != nil {
-		Problem(w, http.StatusBadRequest, "invalid", "capabilities: "+err.Error())
-		return
-	}
-	if slices.Contains(caps, contract.CapAddressesFull) {
-		Problem(w, http.StatusBadRequest, "invalid", "capabilities: addresses:full is a right of the key, not of a session. Ask for full addresses with addresses: full.")
-		return
-	}
-	if !contract.ValidActor(req.Actor) {
-		Problem(w, http.StatusBadRequest, "invalid", "actor: the portal's id of the person it acts for, 1 to 64 of A-Z a-z 0-9 . _ - (no name, no mail address).")
-		return
-	}
-	ttl := req.TTLS
-	if ttl == 0 {
-		ttl = contract.DefaultTTL
-	}
-	if ttl < contract.MinTTL || ttl > contract.MaxTTL {
-		Problem(w, http.StatusBadRequest, "invalid", "ttl_s: 60 to 3600.")
-		return
-	}
-	addr := req.Addresses
-	if addr == "" {
-		addr = contract.AddressesNetwork
-	}
-	if addr != contract.AddressesNetwork && addr != contract.AddressesFull {
-		Problem(w, http.StatusBadRequest, "invalid", "addresses: network or full.")
-		return
-	}
-	if req.Website == "" || len(req.Website) > 253 {
-		Problem(w, http.StatusBadRequest, "invalid", "website: the id of a website of this portal key (listWebsites).")
-		return
-	}
-	// A website the key does not hold and a website nobody knows answer
-	// alike: the key learns nothing of the websites of others.
-	refuse := func() {
-		s.refused(r, c)
-		Problem(w, http.StatusForbidden, contract.CodeCapability, "The portal key does not allow this website or one of these capabilities for it. Nothing is cut silently: ask for what the key allows (listWebsites).")
-	}
-	if !c.key.Covers(req.Website) {
-		refuse()
-		return
-	}
-	if _, ok := s.Sites.View().Website(req.Website); !ok {
-		refuse()
-		return
-	}
-	rights := c.key.Rights(req.Website)
-	for _, want := range caps {
-		if !slices.Contains(rights, want) {
-			refuse()
-			return
-		}
-	}
-	if addr == contract.AddressesFull && !slices.Contains(rights, contract.CapAddressesFull) {
-		refuse()
-		return
-	}
-	if rel, retry := s.limits.admit("open:"+c.key.ID, s.cfg().SessionsPerMinute, 1<<30, s.now()); rel == nil {
-		w.Header().Set("Retry-After", strconv.Itoa(retry))
-		Problem(w, http.StatusTooManyRequests, "rate_limited", "This portal key opened too many sessions in a minute.")
-		return
-	} else {
-		rel()
-	}
-	now := s.now()
-	// The session never outlives its key.
-	exp := now.Add(time.Duration(ttl) * time.Second)
-	if end := portalkeys.ParseTime(c.key.Expires); end.Before(exp) {
-		exp = end
-	}
-	claims := contract.Claims{Key: c.key.ID, ID: contract.NewSessionID(), Website: req.Website, Capabilities: caps, Actor: req.Actor, Addresses: addr, Issued: now.Unix(), Expires: exp.Unix()}
-	tok, err := contract.SignSession(c.key.SigningKey(), claims)
-	if err != nil {
-		Problem(w, http.StatusInternalServerError, "internal", "The session could not be signed.")
-		return
-	}
-	w.WriteHeader(http.StatusCreated)
-	writeJSON(w, Session{Token: tok, Website: claims.Website, Capabilities: caps, Actor: claims.Actor, Addresses: addr, ExpiresAt: ts(exp)})
-}
-
-func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
-	c := callerOf(r).session
-	writeJSON(w, Session{Website: c.Website, Capabilities: c.Capabilities, Actor: c.Actor, Addresses: c.Addresses, ExpiresAt: ts(time.Unix(c.Expires, 0))})
-}
-
-func (s *Server) endSession(w http.ResponseWriter, r *http.Request) {
-	c := callerOf(r).session
-	err := s.Keys.End(context.WithoutCancel(r.Context()), c.ID, time.Unix(c.Expires, 0), s.now())
-	if errors.Is(err, portalkeys.ErrEndedFull) {
-		w.Header().Set("Retry-After", "60")
-		Problem(w, http.StatusTooManyRequests, "rate_limited", "Too many sessions were ended early within an hour; this one ends with its time.")
-		return
-	}
-	if err != nil {
-		Problem(w, http.StatusInternalServerError, "internal", "The session could not be ended; it ends with its time.")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// KeyWebsite is one website of a portal key.
-type KeyWebsite struct {
-	ID           string   `json:"id"`
-	Label        string   `json:"label"`
-	Capabilities []string `json:"capabilities"`
-}
-
-// KeyWebsites is the answer of listWebsites.
-type KeyWebsites struct {
-	Websites []KeyWebsite `json:"websites"`
-	// Truncated: the key holds more websites than one answer lists.
-	Truncated bool `json:"truncated"`
-}
-
-func (s *Server) listWebsites(w http.ResponseWriter, r *http.Request) {
-	c := callerOf(r)
-	out := KeyWebsites{Websites: []KeyWebsite{}}
-	for _, ws := range s.Sites.View().Websites() {
-		if !c.key.Covers(ws.ID) {
-			continue
-		}
-		if len(out.Websites) == 1000 {
-			out.Truncated = true
-			break
-		}
-		out.Websites = append(out.Websites, KeyWebsite{ID: ws.ID, Label: text(ws.Label, 253), Capabilities: slices.Clone(c.key.Rights(ws.ID))})
-	}
-	writeJSON(w, out)
-}
-
-// ---------------------------------------------------------------- writers
-
-type bufWriter struct {
-	h      http.Header
-	status int
-	wrote  bool
-	buf    bytes.Buffer
-}
-
-func (b *bufWriter) Header() http.Header { return b.h }
-func (b *bufWriter) WriteHeader(code int) {
-	if !b.wrote {
-		b.status, b.wrote = code, true
-	}
-}
-func (b *bufWriter) Write(p []byte) (int, error) {
-	if !b.wrote {
-		b.WriteHeader(200)
-	}
-	if b.buf.Len() > contract.MaxBytes+1 {
-		return 0, errors.New("response too large")
-	}
-	return b.buf.Write(p)
-}
-
-// ---------------------------------------------------------------- limits
-
-type credLimit struct {
-	window   []time.Time
-	inFlight int
-}
-
-// limiter bounds the calls per portal key and per session. Entries without
-// a call in the last minute are dropped, so a portal that opens a session
-// per visit leaves nothing behind.
-type limiter struct {
-	mu    sync.Mutex
-	m     map[string]*credLimit
-	swept time.Time
-}
-
-func (l *limiter) admit(key string, perMinute, concurrent int, now time.Time) (release func(), retry int) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.m == nil {
-		l.m = map[string]*credLimit{}
-	}
-	if now.Sub(l.swept) >= time.Minute {
-		l.swept = now
-		for k, c := range l.m {
-			if c.inFlight == 0 && (len(c.window) == 0 || now.Sub(c.window[len(c.window)-1]) >= time.Minute) {
-				delete(l.m, k)
-			}
-		}
-	}
-	c := l.m[key]
-	if c == nil {
-		c = &credLimit{}
-		l.m[key] = c
-	}
-	cut := 0
-	for cut < len(c.window) && now.Sub(c.window[cut]) >= time.Minute {
-		cut++
-	}
-	c.window = c.window[cut:]
-	if len(c.window) >= perMinute {
-		return nil, max(1, int((time.Minute-now.Sub(c.window[0])).Seconds()+0.999))
-	}
-	if c.inFlight >= concurrent {
-		return nil, 1
-	}
-	c.window = append(c.window, now)
-	c.inFlight++
-	return func() {
-		l.mu.Lock()
-		c.inFlight--
-		l.mu.Unlock()
-	}, 0
-}
-
-// writeBudget bounds the changes of one website and of all portals together
-// in a rolling hour: every rule exception builds the rules again.
-type writeBudget struct {
-	mu      sync.Mutex
-	website map[string][]time.Time
-	all     []time.Time
-}
-
-func trim(ts []time.Time, now time.Time) []time.Time {
-	cut := 0
-	for cut < len(ts) && now.Sub(ts[cut]) >= time.Hour {
-		cut++
-	}
-	return ts[cut:]
-}
-
-// take notes a change; ok false: the budget is used up, retry after seconds.
-func (b *writeBudget) take(website string, perWebsite, total int, now time.Time) (ok bool, retry int) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.website == nil {
-		b.website = map[string][]time.Time{}
-	}
-	b.all = trim(b.all, now)
-	ws := trim(b.website[website], now)
-	wait := func(ts []time.Time) int { return max(1, int((time.Hour-now.Sub(ts[0])).Seconds()+0.999)) }
-	switch {
-	case len(ws) >= perWebsite:
-		b.website[website] = ws
-		return false, wait(ws)
-	case len(b.all) >= total:
-		return false, wait(b.all)
-	}
-	if len(ws) == 0 {
-		// Websites without a change in the last hour leave the map.
-		for k, v := range b.website {
-			if v = trim(v, now); len(v) == 0 {
-				delete(b.website, k)
-			}
-		}
-	}
-	b.website[website] = append(ws, now)
-	b.all = append(b.all, now)
-	return true, 0
 }
