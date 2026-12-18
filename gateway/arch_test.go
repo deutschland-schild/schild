@@ -38,15 +38,17 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 }
 
 var legacyManagementFeatureImports = map[string]bool{
-	"internal/management/agentapi/blocks.go":        true,
-	"internal/management/dashboard/accesslock.go":   true,
-	"internal/management/dashboard/api.go":          true,
-	"internal/management/dashboard/behaviour.go":    true,
-	"internal/management/dashboard/blocks.go":       true,
-	"internal/management/dashboard/distributed.go":  true,
-	"internal/management/dashboard/humancheck.go":   true,
-	"internal/management/dashboard/server.go":       true,
-	"internal/management/dashboard/websites.go":     true,
+	"internal/management/agentapi/blocks.go":         true,
+	"internal/management/dashboard/accesslock.go":    true,
+	"internal/management/dashboard/behaviour.go":     true,
+	"internal/management/dashboard/blocks.go":        true,
+	"internal/management/dashboard/distributed.go":   true,
+	"internal/management/dashboard/events.go":        true,
+	"internal/management/dashboard/humancheck.go":    true,
+	"internal/management/dashboard/incidents.go":     true,
+	"internal/management/dashboard/server.go":        true,
+	"internal/management/dashboard/unblock.go":       true,
+	"internal/management/dashboard/websites.go":      true,
 	"internal/management/integrationapi/controls.go": true,
 }
 
