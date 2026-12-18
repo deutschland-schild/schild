@@ -28,7 +28,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/clientip"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
 )
 

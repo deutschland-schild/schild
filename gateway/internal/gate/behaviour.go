@@ -13,11 +13,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/pathtpl"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 // behaviourRequest builds the MVP-17 view of a request (local only).

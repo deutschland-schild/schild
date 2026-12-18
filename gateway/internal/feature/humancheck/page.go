@@ -8,7 +8,7 @@ import (
 	"net/http"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/pagekit"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/pagekit"
 )
 
 type interstitialData struct {

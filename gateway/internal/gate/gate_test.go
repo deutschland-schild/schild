@@ -21,12 +21,12 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/clientip"
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))

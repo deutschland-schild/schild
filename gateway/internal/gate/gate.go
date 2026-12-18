@@ -49,10 +49,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/blockpage"
-	"github.com/deutschland-schild/schild/gateway/internal/clientip"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
@@ -63,7 +63,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 // Settings can change at runtime (dashboard) and are swapped atomically.

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/waitingpage"
-	"github.com/deutschland-schild/schild/gateway/internal/pagekit"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/pagekit"
 )
 
 // Kind of stop.

@@ -31,7 +31,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 )
 
-const apiDoc = "../../../contracts/api/client-dashboard.openapi.yaml"
+const apiDoc = "../../../../contracts/api/client-dashboard.openapi.yaml"
 
 var (
 	compOnce sync.Once
@@ -171,7 +171,7 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"setHumanCheck":    {"HumanCheckState", dashboard.HumanCheckState{}},
 		"removeHumanCheck": {"HumanCheckState", dashboard.HumanCheckState{}},
 	}
-	files, _ := filepath.Glob("../../../contracts/api/fixtures/client/*.json")
+	files, _ := filepath.Glob("../../../../contracts/api/fixtures/client/*.json")
 	if len(files) == 0 {
 		t.Skip("no fixtures")
 	}

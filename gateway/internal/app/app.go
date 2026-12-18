@@ -41,9 +41,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/caddymod"
-	"github.com/deutschland-schild/schild/gateway/internal/clientip"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/diskbudget"
@@ -61,7 +61,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/webui"
 )
 

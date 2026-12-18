@@ -17,10 +17,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
-	"github.com/deutschland-schild/schild/gateway/internal/blockpage"
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 // D37 (MVP-23 step 1): the waiting-page vectors through the real gate. Each

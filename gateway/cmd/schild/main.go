@@ -63,7 +63,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/diskbudget"
-	"github.com/deutschland-schild/schild/gateway/internal/failopen"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/failopen"
 	"github.com/deutschland-schild/schild/gateway/internal/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/hostcli"
 	"github.com/deutschland-schild/schild/gateway/internal/hostsetup"

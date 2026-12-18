@@ -140,7 +140,7 @@ func TestJSONBodyInspected(t *testing.T) {
 // their ids moved out of the reserved range, which keeps the Coraza
 // semantics the subset relies on pinned to the Coraza version shipped here.
 func TestCorazaConformance(t *testing.T) {
-	files, _ := filepath.Glob("../../../contracts/vectors/seclang/valid/*.json")
+	files, _ := filepath.Glob("../../../../contracts/vectors/seclang/valid/*.json")
 	if len(files) == 0 {
 		t.Skip("contracts/vectors not present")
 	}

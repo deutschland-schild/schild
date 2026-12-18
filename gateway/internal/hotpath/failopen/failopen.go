@@ -23,7 +23,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
-	"github.com/deutschland-schild/schild/gateway/internal/pagekit"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/pagekit"
 	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
 )
 

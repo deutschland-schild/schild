@@ -10,8 +10,8 @@ import (
 	"unicode"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/blockpage"
-	"github.com/deutschland-schild/schild/gateway/internal/pagekit"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/pagekit"
 )
 
 // maxRetryAfter caps Retry-After of the maintenance page: search engines

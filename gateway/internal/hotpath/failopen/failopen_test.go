@@ -216,7 +216,7 @@ func TestShippedFrontsReadTheLockState(t *testing.T) {
 		}
 		return b
 	}
-	for name, doc := range map[string]string{"docker-compose.example.yml": string(read("../../deploy/docker-compose.example.yml"))} {
+	for name, doc := range map[string]string{"docker-compose.example.yml": string(read("../../../deploy/docker-compose.example.yml"))} {
 		// The front service: from "  front:" to the next key at its indent.
 		_, svc, ok := strings.Cut(doc, "\n  front:\n")
 		if !ok {
@@ -234,10 +234,10 @@ func TestShippedFrontsReadTheLockState(t *testing.T) {
 			t.Errorf("%s: front service without -access-dir on schild's storage mounted read-only:\n%s", name, svc)
 		}
 	}
-	if !strings.Contains(string(read("../../deploy/nginx-front.conf")), "if (!-f /var/lib/schild/access/active.json)") {
+	if !strings.Contains(string(read("../../../deploy/nginx-front.conf")), "if (!-f /var/lib/schild/access/active.json)") {
 		t.Error("nginx-front.conf fails open without the lock file")
 	}
-	if !strings.Contains(string(read("../../deploy/Caddyfile.front")), "@access_unknown not file {") {
+	if !strings.Contains(string(read("../../../deploy/Caddyfile.front")), "@access_unknown not file {") {
 		t.Error("Caddyfile.front fails open without the lock file")
 	}
 }

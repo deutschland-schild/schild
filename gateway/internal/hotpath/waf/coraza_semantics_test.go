@@ -22,7 +22,7 @@ var vecID = regexp.MustCompile(`id:(\d+)`)
 // bypassing the contract validator.
 func rejectedVector(t *testing.T, name string) *Instance {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("../../../contracts/vectors/seclang/invalid", name))
+	b, err := os.ReadFile(filepath.Join("../../../../contracts/vectors/seclang/invalid", name))
 	if os.IsNotExist(err) {
 		t.Skip("contracts/vectors not present")
 	}
