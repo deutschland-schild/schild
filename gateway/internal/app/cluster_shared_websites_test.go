@@ -15,7 +15,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/humancheck"
 )
 

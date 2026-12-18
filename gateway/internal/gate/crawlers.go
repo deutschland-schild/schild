@@ -4,7 +4,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/deutschland-schild/schild/gateway/internal/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/decide"
 )
 

@@ -51,7 +51,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/clientip"
-	"github.com/deutschland-schild/schild/gateway/internal/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/geo"
