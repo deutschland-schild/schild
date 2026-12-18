@@ -214,70 +214,76 @@ func closeAfter(w http.ResponseWriter) { w.Header().Set("Connection", "close") }
 var afterSignature = map[string]bool{string(contract.CodeRevoked): true, string(contract.CodeForbiddenField): true, string(contract.CodeForbiddenContent): true,
 	string(contract.CodeSchema): true, string(contract.CodeClockSkew): true, string(contract.CodeExpired): true, string(contract.CodeChannel): true, string(contract.CodeReplay): true}
 
-func (g *Gateway) serveReport(w http.ResponseWriter, r *http.Request) {
-	now := g.now()
-	peer := peerKey(r)
-	// An enrolled agent names its key in a header: its own request budget
-	// and a reserved slice of the body budget, so a flood from other
-	// addresses does not keep it in retry. The header is only a hint; the
-	// signature decides, and a mismatch is charged to the address too.
-	lane := ""
-	if k := r.Header.Get(AgentKeyHeader); k != "" && len(k) <= 128 {
-		if a, err := g.agent(r.Context(), "keyid", k); err == nil && a.Status == "enrolled" {
-			lane = a.ID
-		}
+// reportLane is the request budget a report is charged to: the address's
+// own, or the slice an enrolled agent's key header opens.
+type reportLane struct {
+	key    string
+	keyMax int
+	pool   *budget
+	// lane is the agent id the request runs on, empty when it runs on the
+	// address budget.
+	lane string
+	// header is the raw key header, kept to tell a lane claim from the
+	// signature that has to back it.
+	header string
+}
+
+// reportLaneOf picks the budget of a report request. An enrolled agent names
+// its key in a header: its own request budget and a reserved slice of the
+// body budget, so a flood from other addresses does not keep it in retry.
+// The header is only a hint; the signature decides, and a mismatch is
+// charged to the address too.
+func (g *Gateway) reportLaneOf(ctx context.Context, r *http.Request, peer string) reportLane {
+	res := reportLane{key: peer, keyMax: g.lim.PeerRequests, pool: g.bodies}
+	k := r.Header.Get(AgentKeyHeader)
+	if k == "" || len(k) > 128 {
+		return res
 	}
-	rateKey, rateMax, pool := peer, g.lim.PeerRequests, g.bodies
-	if lane != "" {
-		rateKey, rateMax, pool = "agent:"+lane, g.lim.AgentRequests, g.laneBodies
+	a, err := g.agent(ctx, "keyid", k)
+	if err != nil || a.Status != "enrolled" {
+		return res
 	}
-	if !g.limits.allow(rateKey, now, rateMax) {
-		closeAfter(w)
-		g.ack(w, "retry", "", "rate", 60)
-		return
-	}
-	raw, done, res := g.readBody(w, r, contract.LimitsFor(contract.KindAgentReport).MaxEnvelopeBytes, pool)
+	res.lane, res.header = a.ID, k
+	res.key, res.keyMax, res.pool = "agent:"+a.ID, g.lim.AgentRequests, g.laneBodies
+	return res
+}
+
+// answerBodyFailure answers a report whose body could not be read, without
+// verification. A busy gateway is its own state, not the sender's doing: the
+// request is refunded and the sender is asked to try again.
+func (g *Gateway) answerBodyFailure(w http.ResponseWriter, ln reportLane, res bodyResult) {
+	closeAfter(w)
 	switch res {
 	case bodyNoLength:
-		closeAfter(w)
 		g.ackHTTP(w, "rejected", "", string(contract.CodeMalformed), 0, http.StatusLengthRequired)
-		return
 	case bodyOversize:
-		closeAfter(w)
 		g.ack(w, "rejected", "", string(contract.CodeOversize), 0)
-		return
 	case bodyBusy:
-		// Busy is the gateway's state, not the sender's doing: not counted.
-		g.limits.refund(rateKey)
-		closeAfter(w)
+		g.limits.refund(ln.key)
 		g.ack(w, "retry", "", "", 30)
-		return
-	case bodyBroken:
-		closeAfter(w)
+	default: // bodyBroken
 		g.ack(w, "rejected", "", string(contract.CodeMalformed), 0)
-		return
 	}
-	defer done()
-	nonce, keyid, digest := peekNonce(raw)
-	if !g.acquire() {
-		g.limits.refund(rateKey)
-		g.ack(w, "retry", nonce, "", 30)
-		return
-	}
-	defer g.release()
-	ctx := r.Context()
-	status, code, detail := g.Ingest(ctx, raw)
-	signedByEnrolled := status == "accepted" || status == "duplicate" || (code != "" && afterSignature[code])
-	if code != "" && afterSignature[code] {
-		if a, err := g.agent(ctx, "keyid", keyid); err == nil {
-			g.recordReject(ctx, a.ID, code, detail)
-		}
-	}
+}
+
+// answerBusy answers a report when the verification slots are all taken:
+// nothing was verified, so the request is refunded and the sender is asked
+// to try again.
+func (g *Gateway) answerBusy(w http.ResponseWriter, ln reportLane, nonce string) {
+	g.limits.refund(ln.key)
+	g.ack(w, "retry", nonce, "", 30)
+}
+
+// chargeReport moves the charge of one request between the address budget
+// and the agent budget, once the signature has shown who the sender is.
+// signedByEnrolled is the signature's verdict on the sender, and the lane's
+// own header claim is not enough to keep its budget.
+func (g *Gateway) chargeReport(ctx context.Context, ln reportLane, peer, keyid, status string, now time.Time, signedByEnrolled bool) {
 	switch {
-	case lane != "" && (!signedByEnrolled || keyid != r.Header.Get(AgentKeyHeader)):
+	case ln.lane != "" && (!signedByEnrolled || keyid != ln.header):
 		// A lane claim the signature does not back: the address pays too.
 		g.limits.allow(peer, now, g.lim.PeerRequests)
-	case lane == "" && signedByEnrolled && status != "retry":
+	case ln.lane == "" && signedByEnrolled && status != "retry":
 		// An enrolled agent without the header (older agent): its request
 		// moves from the address budget to the agent's.
 		// Once the agent's own budget is used up, the address keeps the
@@ -287,19 +293,69 @@ func (g *Gateway) serveReport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if status == "retry" {
-		g.limits.refund(rateKey)
+		g.limits.refund(ln.key)
 	}
-	if code == string(contract.CodeReplay) {
-		// The same message again (ack lost): duplicate, not an attack.
-		if d, ok := g.nonceDigest(ctx, nonce); ok && d == digest {
-			g.ack(w, "duplicate", nonce, "", 0)
-			return
+}
+
+// replayOfAckLost reports whether a rejected replay is the same message
+// again (an ack lost): a duplicate, not an attack.
+func (g *Gateway) replayOfAckLost(ctx context.Context, nonce, digest string) bool {
+	d, ok := g.nonceDigest(ctx, nonce)
+	return ok && d == digest
+}
+
+// reportOutcome is what Ingest learned about one report request: the ack
+// status and, when rejected, the contract code and detail.
+type reportOutcome struct {
+	status, code, detail string
+	signedByEnrolled     bool
+}
+
+func (g *Gateway) serveReport(w http.ResponseWriter, r *http.Request) {
+	now := g.now()
+	peer := peerKey(r)
+	ctx := r.Context()
+	ln := g.reportLaneOf(ctx, r, peer)
+	if !g.limits.allow(ln.key, now, ln.keyMax) {
+		closeAfter(w)
+		g.ack(w, "retry", "", "rate", 60)
+		return
+	}
+	raw, done, res := g.readBody(w, r, contract.LimitsFor(contract.KindAgentReport).MaxEnvelopeBytes, ln.pool)
+	if res != bodyOK {
+		g.answerBodyFailure(w, ln, res)
+		return
+	}
+	defer done()
+	nonce, keyid, digest := peekNonce(raw)
+	if !g.acquire() {
+		g.answerBusy(w, ln, nonce)
+		return
+	}
+	defer g.release()
+	out := g.ingestReport(ctx, raw)
+	if out.code != "" && afterSignature[out.code] {
+		if a, err := g.agent(ctx, "keyid", keyid); err == nil {
+			g.recordReject(ctx, a.ID, out.code, out.detail)
 		}
 	}
-	if status == "rejected" {
-		ratelog.Warn(g.log, "agent report rejected", "code", code, "detail", detail, "peer", peer)
+	g.chargeReport(ctx, ln, peer, keyid, out.status, now, out.signedByEnrolled)
+	if out.code == string(contract.CodeReplay) && g.replayOfAckLost(ctx, nonce, digest) {
+		g.ack(w, "duplicate", nonce, "", 0)
+		return
 	}
-	g.ack(w, status, nonce, code, 30)
+	if out.status == "rejected" {
+		ratelog.Warn(g.log, "agent report rejected", "code", out.code, "detail", out.detail, "peer", peer)
+	}
+	g.ack(w, out.status, nonce, out.code, 30)
+}
+
+// ingestReport runs Ingest and packages the answer, with the signature's
+// verdict on the sender.
+func (g *Gateway) ingestReport(ctx context.Context, raw []byte) reportOutcome {
+	status, code, detail := g.Ingest(ctx, raw)
+	return reportOutcome{status: status, code: code, detail: detail,
+		signedByEnrolled: status == "accepted" || status == "duplicate" || (code != "" && afterSignature[code])}
 }
 
 // Ingest verifies and stores one agent report envelope. It returns the ack
