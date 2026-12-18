@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // AccessProtection is the access lock of a website in the API (D56).

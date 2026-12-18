@@ -36,7 +36,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"

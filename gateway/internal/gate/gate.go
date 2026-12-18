@@ -23,7 +23,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/deutschland-schild/schild/gateway/internal/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"io"
 	"log/slog"
 	"math"
