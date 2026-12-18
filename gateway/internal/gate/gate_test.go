@@ -24,7 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )

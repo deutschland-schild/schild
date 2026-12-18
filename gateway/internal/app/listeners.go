@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
-	"github.com/deutschland-schild/schild/gateway/internal/caddymod"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/pires/go-proxyproto"
 )
 

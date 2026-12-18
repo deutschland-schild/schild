@@ -15,7 +15,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/caddymod"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )

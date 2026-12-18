@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 

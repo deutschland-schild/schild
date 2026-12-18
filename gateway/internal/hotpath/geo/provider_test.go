@@ -46,7 +46,7 @@ func checkSame(t *testing.T, label, provider string, readers []*maxminddb.Reader
 }
 
 func TestTypedMatchesContractOnVectors(t *testing.T) {
-	root := filepath.Join("..", "..", "..", "contracts", "vectors", "geo-map")
+	root := filepath.Join("..", "..", "..", "..", "contracts", "vectors", "geo-map")
 	files, _ := filepath.Glob(filepath.Join(root, "*", "*.json"))
 	if len(files) == 0 {
 		t.Fatal("no geo-map vectors")

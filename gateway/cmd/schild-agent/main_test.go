@@ -14,7 +14,7 @@ var forbidden = []string{
 	"github.com/caddyserver/",
 	"github.com/corazawaf/",
 	"github.com/deutschland-schild/schild/gateway/internal/app",
-	"github.com/deutschland-schild/schild/gateway/internal/caddymod",
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod",
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf",
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard",
 	"github.com/deutschland-schild/schild/gateway/internal/webui",

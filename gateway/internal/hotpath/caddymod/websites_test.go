@@ -423,7 +423,7 @@ http://shared.example.org {
 // Caddyfile for the pinned Caddy, and its 502 handler refuses to fail open
 // while the lock file is missing (D71).
 func TestFrontCaddyfileAdapts(t *testing.T) {
-	raw, _, err := ReadCaddyfile("../../deploy/Caddyfile.front")
+	raw, _, err := ReadCaddyfile("../../../deploy/Caddyfile.front")
 	if err != nil {
 		t.Fatal(err)
 	}

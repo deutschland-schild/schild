@@ -21,7 +21,7 @@ import (
 // file are dropped on both sides. CheckConfig reports the vector's expected
 // findings as ingress.Message errors.
 func TestIngressOrderVectorsAdapt(t *testing.T) {
-	files, err := filepath.Glob("../../../contracts/vectors/ingress-order/valid/*.json")
+	files, err := filepath.Glob("../../../../contracts/vectors/ingress-order/valid/*.json")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("vectors: %d files, %v", len(files), err)
 	}
