@@ -15,16 +15,13 @@ package hub
 import (
 	"context"
 	_ "embed"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"math"
 	"net/http"
-	"regexp"
 	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -35,8 +32,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // Store rows next to crowdsec.StoreKey. The row of the dashboard's disabled
@@ -298,219 +295,6 @@ func (s *Source) AfterStart() {
 	}
 }
 
-func parseImage(raw []byte) *crowdsec.Set {
-	if len(raw) == 0 {
-		return nil
-	}
-	set, err := crowdsec.ParseSet(raw)
-	if err != nil {
-		return nil
-	}
-	return set
-}
-
-// candidate is one set that could load at start.
-type candidate struct {
-	present bool
-	l       *loaded
-	commit  string
-	time    string // Set.Time
-}
-
-func (c candidate) contract() crowdsec.Candidate {
-	return crowdsec.Candidate{Present: c.present, Valid: c.l != nil, Commit: c.commit, Time: c.time}
-}
-
-// chooseSet decides which set runs. This is the one place of that decision:
-// everything about the precedence lives in crowdsec.SelectSet and here.
-func (s *Source) chooseSet(ctx context.Context) *loaded {
-	cfg := s.cfg()
-	if cfg.State == crowdsec.StateOff {
-		return nil
-	}
-	stored, image := s.readStored(ctx), s.readImage()
-	switch crowdsec.SelectSet(cfg.State, cfg.Pin, stored.contract(), image.contract(), s.now()).Set {
-	case crowdsec.SetStored:
-		return stored.l
-	case crowdsec.SetImage:
-		return image.l
-	}
-	return nil
-}
-
-func (s *Source) readStored(ctx context.Context) candidate {
-	raw, err := s.o.Store.Get(ctx, crowdsec.StoreKey)
-	if err != nil {
-		return candidate{}
-	}
-	c := candidate{present: true}
-	var row storedRow
-	if err := json.Unmarshal(raw, &row); err != nil {
-		s.o.Log.Warn("crowdsec hub: stored set unreadable, not used", "err", err)
-		return c
-	}
-	set, err := crowdsec.ParseSet(row.Set)
-	if err != nil {
-		s.o.Log.Warn("crowdsec hub: stored set invalid, not used", "err", err)
-		return c
-	}
-	c.commit, c.time = set.HubCommit, set.Time()
-	if !row.CostChecked {
-		s.o.Log.Warn("crowdsec hub: stored set has no cost check, not used", "index", set.IndexDigest)
-		return c
-	}
-	c.l = s.load(set, crowdsec.SetStored, row.ETag, row.IndexSkipped)
-	if c.l != nil {
-		if code := crowdsec.CheckSetBounds(c.l.rules); code != "" {
-			s.o.Log.Warn("crowdsec hub: stored set above the bounds, not used", "index", set.IndexDigest, "code", code)
-			c.l = nil
-		}
-	}
-	return c
-}
-
-func (s *Source) readImage() candidate {
-	if s.img == nil {
-		return candidate{present: len(s.o.Image) > 0}
-	}
-	return candidate{present: true, commit: s.img.HubCommit, time: s.img.Time(), l: s.load(s.img, crowdsec.SetImage, "", nil)}
-}
-
-// image returns what the image snapshot runs, nil without a valid one. The
-// first call converts and compiles it, on an update or a reset, never on a
-// request path.
-func (s *Source) image() *loaded {
-	s.imgOnce.Do(func() {
-		if s.img != nil {
-			s.imgSet = s.load(s.img, crowdsec.SetImage, "", nil)
-		}
-	})
-	return s.imgSet
-}
-
-// load converts a set again (a newer contract applies to an old set) and
-// returns nil when no rule of it would run.
-func (s *Source) load(set *crowdsec.Set, source, etag string, extra []crowdsec.SkippedRule) *loaded {
-	rules := make([]crowdsec.SetRule, 0, len(set.Rules))
-	skipped := append([]crowdsec.SkippedRule{}, extra...)
-	taken := map[int]bool{}
-	for _, it := range set.Rules {
-		body, err := base64.StdEncoding.DecodeString(it.Content)
-		if err != nil {
-			continue
-		}
-		r, sk := crowdsec.Convert(it.Name, it.Version, it.Digest, body, it.Description)
-		if sk != nil {
-			skipped = append(skipped, crowdsec.SkippedRule{Name: it.Name, Version: it.Version, Code: sk.Code})
-			continue
-		}
-		if taken[r.BaseID] {
-			skipped = append(skipped, crowdsec.SkippedRule{Name: it.Name, Version: it.Version, Code: crowdsec.SkipIDCollision})
-			continue
-		}
-		taken[r.BaseID] = true
-		rules = append(rules, crowdsec.SetRule{Rule: *r, FirstSeen: it.FirstSeen, ChangedAt: it.ChangedAt})
-	}
-	rules, skipped = s.screen(rules, skipped)
-	rules, skipped, err := s.compile(rules, skipped)
-	if err != nil || len(rules) == 0 {
-		s.o.Log.Warn("crowdsec hub: set does not load", "set", source, "index", set.IndexDigest, "err", err)
-		return nil
-	}
-	sortSkipped(skipped)
-	return &loaded{source: source, etag: etag, indexDigest: set.IndexDigest, commit: set.HubCommit, fetchedAt: set.FetchedAt,
-		notSelected: set.NotSelected, rules: rules, skipped: skipped, extra: extra}
-}
-
-func sortSkipped(s []crowdsec.SkippedRule) {
-	sort.Slice(s, func(i, j int) bool { return s[i].Name < s[j].Name })
-}
-
-var (
-	lineRe = regexp.MustCompile(`^SecRule (\S+) "(.*)" "`)
-	rxOpRe = regexp.MustCompile(`^!?@rx (.*)$`)
-)
-
-// patterns returns every @rx operator and /regex/ selector of a rule.
-func patterns(r *crowdsec.SetRule) []string {
-	var out []string
-	for _, group := range r.SecLang {
-		for _, line := range strings.Split(group, "\n") {
-			m := lineRe.FindStringSubmatch(line)
-			if m == nil {
-				continue
-			}
-			if rx := rxOpRe.FindStringSubmatch(m[2]); rx != nil {
-				out = append(out, rx[1])
-			}
-			for _, v := range strings.Split(m[1], "|") {
-				if _, sel, ok := strings.Cut(v, ":"); ok && len(sel) > 2 && sel[0] == '/' && sel[len(sel)-1] == '/' {
-					out = append(out, sel[1:len(sel)-1])
-				}
-			}
-		}
-	}
-	return out
-}
-
-// screen applies what CheckIndex cannot know: the cost of every regex. Local
-// rules cannot take a crowdsec id: the composer keeps every repository in its
-// own range (D73).
-func (s *Source) screen(rules []crowdsec.SetRule, skipped []crowdsec.SkippedRule) ([]crowdsec.SetRule, []crowdsec.SkippedRule) {
-	kept := rules[:0:0]
-next:
-	for i := range rules {
-		r := &rules[i]
-		for _, p := range patterns(r) {
-			if crowdsec.CheckRegexCost(p) != nil {
-				skipped = append(skipped, crowdsec.SkippedRule{Name: r.Name, Version: r.Version, Code: crowdsec.SkipRegexCost})
-				continue next
-			}
-		}
-		kept = append(kept, *r)
-	}
-	return kept, skipped
-}
-
-// compile checks the rules alone. If the whole set fails, the rules are tried
-// one by one, those that fail are skipped, and the rest must compile together.
-func (s *Source) compile(rules []crowdsec.SetRule, skipped []crowdsec.SkippedRule) ([]crowdsec.SetRule, []crowdsec.SkippedRule, error) {
-	if len(rules) == 0 {
-		return rules, skipped, nil
-	}
-	if s.check(wafRules(rules)) == nil {
-		return rules, skipped, nil
-	}
-	kept := rules[:0:0]
-	for _, r := range rules {
-		if err := s.check(wafRules([]crowdsec.SetRule{r})); err != nil {
-			skipped = append(skipped, crowdsec.SkippedRule{Name: r.Name, Version: r.Version, Code: crowdsec.SkipCompileFailed})
-			continue
-		}
-		kept = append(kept, r)
-	}
-	if err := s.check(wafRules(kept)); err != nil {
-		return nil, skipped, err
-	}
-	return kept, skipped, nil
-}
-
-func clip(x []string) []string {
-	if len(x) > maxListItems {
-		return x[:maxListItems]
-	}
-	return x
-}
-
-func wafRules(rs []crowdsec.SetRule) []waf.HubRule {
-	out := make([]waf.HubRule, len(rs))
-	for i := range rs {
-		r := &rs[i]
-		out[i] = waf.HubRule{Name: r.Name, Version: r.Version, Label: r.Label, CVEs: clip(r.CVEs), BaseID: r.BaseID, Groups: r.SecLang}
-	}
-	return out
-}
-
 func (s *Source) running() *loaded {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -651,14 +435,7 @@ func (s *Source) SetState(ctx context.Context, rebuild bool) error {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
 	if s.cfg().State == crowdsec.StateOff {
-		if s.running() == nil && s.o.Builder.HubLoaded() == 0 {
-			return nil
-		}
-		if code := s.swap(nil); code != "" {
-			return errors.New(code)
-		}
-		s.setCurrent(nil)
-		return nil
+		return s.disable()
 	}
 	if s.running() != nil {
 		return nil
@@ -675,6 +452,18 @@ func (s *Source) SetState(ctx context.Context, rebuild bool) error {
 	case s.wake <- struct{}{}: // the set may be old: check soon
 	default:
 	}
+	return nil
+}
+
+// disable drops the running set for the off state (opMu held).
+func (s *Source) disable() error {
+	if s.running() == nil && s.o.Builder.HubLoaded() == 0 {
+		return nil
+	}
+	if code := s.swap(nil); code != "" {
+		return errors.New(code)
+	}
+	s.setCurrent(nil)
 	return nil
 }
 
@@ -710,16 +499,7 @@ func (s *Source) reset(ctx context.Context, tell bool) error {
 		s.setCurrent(l)
 		ev.SetSource, ev.IndexSHA256, ev.HubCommit, ev.RulesLoaded, ev.RulesSkipped = l.source, l.indexDigest, l.commit, len(l.rules), len(l.skipped)
 	}
-	s.mu.Lock()
-	s.st.Failing = false
-	// The index of before is neither handed to the group any more nor
-	// taken back from it (share.go).
-	s.share = nil
-	if now.After(s.resetAt) {
-		s.resetAt = now
-	}
-	onReset := s.onReset
-	s.mu.Unlock()
+	onReset := s.noteReset(now)
 	if tell && onReset != nil {
 		onReset(now)
 	}
@@ -733,57 +513,17 @@ func (s *Source) reset(ctx context.Context, tell bool) error {
 	return nil
 }
 
-// Summary returns the crowdsec object and the counts of the repository.
-// state is its effective state.
-func (s *Source) Summary(state string) Summary {
-	cfg := s.cfg()
-	now := s.now()
-	info := Info{SetSource: crowdsec.SetNone, AutoUpdate: *cfg.AutoUpdate, IntervalS: cfg.IntervalS, Pin: cfg.Pin, Skipped: []crowdsec.SkippedRule{}}
-	if cfg.SettlingS != nil {
-		info.SettlingS = *cfg.SettlingS
-	}
-	if s.img != nil {
-		if t, err := msg.ParseTime(s.img.FetchedAt); err == nil {
-			at, days := msg.FormatTime(t), max(0, int(now.Sub(t).Hours()/24))
-			info.SnapshotAt, info.SnapshotAgeDays = &at, &days
-		}
-	}
-	var sum Summary
+// noteReset records a reset made here or on a node of the group, drops what
+// the group must no longer hold, and returns onReset for the call outside mu.
+func (s *Source) noteReset(now time.Time) func(at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.cur != nil {
-		l := s.cur
-		info.SetSource, info.IndexSHA256, info.HubCommit = l.source, l.indexDigest, l.commit
-		sum.Loaded, sum.Skipped = len(l.rules), len(l.skipped)
-		if len(l.skipped) > 0 {
-			info.Skipped = append(info.Skipped, l.skipped...)
-		}
+	s.st.Failing = false
+	// The index of before is neither handed to the group any more nor
+	// taken back from it (share.go).
+	s.share = nil
+	if now.After(s.resetAt) {
+		s.resetAt = now
 	}
-	if s.st.LastCheck != "" {
-		v := s.st.LastCheck
-		info.LastCheckAt = &v
-	}
-	if s.st.LastChange != "" {
-		v := s.st.LastChange
-		sum.LastChangeAt, info.LastChange = &v, s.st.Change
-	}
-	info.LastRefusal = s.st.Refusal
-	switch {
-	case state == crowdsec.StateOff:
-		info.UpdateState = "off"
-	case cfg.Pin != "" && info.HubCommit == cfg.Pin:
-		info.UpdateState = "pinned"
-	case cfg.Pin != "":
-		info.UpdateState = "pin_pending"
-	case !*cfg.AutoUpdate:
-		info.UpdateState = "updates_off"
-	case s.st.Failing && s.st.Refusal != nil && (s.st.Refusal.Code == crowdsec.RefuseFetchFailed || s.st.Refusal.Code == crowdsec.RefuseFetchStatus):
-		info.UpdateState = "unreachable"
-	case s.st.Failing:
-		info.UpdateState = "refused"
-	default:
-		info.UpdateState = "current"
-	}
-	sum.Info = info
-	return sum
+	return s.onReset
 }
