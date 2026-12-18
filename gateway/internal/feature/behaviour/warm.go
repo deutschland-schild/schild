@@ -182,124 +182,193 @@ func (e *Engine) WarmPage(cursor int) (page *Warm, next int) {
 		return page, -1
 	}
 	cfg := e.cfg.Load()
-	now := e.now().UnixNano()
-	sec := int64(time.Second)
-	limits := map[uint16]*Limit{}
-	for _, l := range cfg.limits {
-		limits[l.idx] = l
-	}
-	size := func(id string) int64 { return int64(cfg.thr[id].WindowS) * sec }
+	p := &warmPage{e: e, cfg: cfg, now: e.now().UnixNano(), sec: int64(time.Second), limits: limitByIndex(cfg)}
 	for ; cursor < warmEnd && page.entries() < WarmPageEntries; cursor++ {
-		switch {
-		case cursor < warmClients:
-			e.buckets.each(cursor-warmBuckets, func(k bucketKey, b *bucket) {
-				l := limits[k.limit]
-				if l == nil || b.last == 0 {
-					return
-				}
-				tokens := min(float64(l.Burst), b.tokens+float64(max(now-b.last, 0))/1e9*l.rate)
-				if used := float64(l.Burst) - tokens; used >= 0.5 {
-					page.Limits = append(page.Limits, WarmLimit{Client: k.key.String(), Limit: l.ID, Used: used})
-				}
-			})
-		case cursor < warmSites:
-			login, stuffing, probing, crawl, waf := cfg.thr[config.ScenarioLoginBruteforce], size(config.ScenarioCredentialStuffing), size(config.ScenarioPathProbing), size(config.ScenarioAggressiveCrawl), size(config.ScenarioWAFRepeat)
-			e.clients.each(cursor-warmClients, func(k Key, s *clientState) {
-				c := WarmClient{Client: k.String(),
-					LoginFast: s.loginFast.value(now, int64(login.WindowS)*sec), LoginSlow: s.loginSlow.value(now, int64(login.SlowWindowS)*sec),
-					Crawl: s.crawl.value(now, crawl)}
-				if c.LoginFast > 0 || c.LoginSlow > 0 {
-					c.LoginN = s.loginN
-				}
-				if u := s.users; u != nil && u.start != 0 && now-u.start < stuffing && !u.h.blank() {
-					c.Users = u.h.registers()
-				}
-				if p := s.probe; p != nil && p.start != 0 && now-p.start < probing && p.weight > 0 {
-					c.Probe, c.ProbeW = append([]uint32(nil), p.ids...), p.weight
-				}
-				if w := s.waf; w != nil && w.start != 0 && now-w.start < waf && (len(w.ids) > 0 || w.hits > 0) {
-					c.WAF, c.WAFHits = append([]int(nil), w.ids...), w.hits
-				}
-				if c.LoginFast > 0 || c.LoginSlow > 0 || c.Crawl > 0 || c.Users != nil || c.ProbeW > 0 || c.WAF != nil || c.WAFHits > 0 {
-					page.Clients = append(page.Clients, c)
-				}
-			})
-		case cursor == warmSites:
-			e.sitesMu.Lock()
-			sites := make(map[string]*siteState, len(e.sites))
-			for h, s := range e.sites {
-				sites[h] = s
-			}
-			e.sitesMu.Unlock()
-			stuffing := size(config.ScenarioCredentialStuffing)
-			for h, s := range sites {
-				s.mu.Lock()
-				ws := WarmSite{Host: h, Crawl: s.total, Baseline: s.baseline}
-				if s.clients != nil && !s.clients.blank() {
-					ws.Clients = s.clients.registers()
-				}
-				if u := &s.users; u.h != nil && u.start != 0 && now-u.start < stuffing && !u.h.blank() {
-					ws.Users = u.h.registers()
-				}
-				s.mu.Unlock()
-				if ws.Crawl > 0 || ws.Baseline > 0 || ws.Clients != nil || ws.Users != nil {
-					page.Sites = append(page.Sites, ws)
-				}
-			}
-		case cursor < warmAccounts:
-			rt := cfg.dist.thr[config.DetectorRouteWave]
-			e.d.routes.each(cursor-warmRoutes, func(k string, s *routeState) {
-				host, route, ok := cutKey(k)
-				if !ok {
-					return
-				}
-				s.roll(now, rt)
-				wr := WarmRoute{Host: host, Route: route, Failed: s.failures, Passed: s.successes, New: s.newSenders, Baseline: s.baseline, Windows: s.windows}
-				if s.senders != nil && !s.senders.blank() {
-					wr.Senders = s.senders.registers()
-				}
-				if wr.Failed > 0 || wr.Passed > 0 || wr.Windows > 0 || wr.Senders != nil {
-					page.Routes = append(page.Routes, wr)
-				}
-			})
-		case cursor < warmWaves:
-			win := int64(cfg.dist.thr[config.DetectorAccountWave].WindowS) * sec
-			e.d.accounts.each(cursor-warmAccounts, func(user uint64, a *accountState) {
-				wa := WarmAccount{User: user}
-				if a.start != 0 && now-a.start < win {
-					wa.Failed = a.failures
-					wa.Senders = append([]uint64(nil), a.senders[:min(a.nSenders, len(a.senders))]...)
-				}
-				if a.flagged > now {
-					wa.FlaggedMS, wa.Attempts = (a.flagged-now)/int64(time.Millisecond), a.attempts
-				}
-				if wa.Failed > 0 || wa.FlaggedMS > 0 {
-					page.Accounts = append(page.Accounts, wa)
-				}
-			})
-		default:
-			t := e.now()
-			e.d.mu.Lock()
-			for key, w := range e.d.byKey {
-				if !w.Ended.IsZero() || !t.Before(w.Until) {
-					continue
-				}
-				_, _, noteKey := cutWaveKey(key)
-				n := WaveNote{ID: w.ID, Detector: w.Detector, Host: w.Host, Key: noteKey, Route: w.Route, Action: w.Action, Started: w.Started.UnixMilli(), Until: w.Until.UnixMilli(),
-					Senders: w.Senders, Count: w.Count, Threshold: w.Threshold, WindowS: w.WindowS, Baseline: w.Baseline, Fingerprint: w.Fingerprint, FPKind: w.FPKind,
-					UserAgents: w.UserAgents, RequestSig: w.RequestSig, WAFRules: capInts(w.WAFRules, 32), Incident: w.Incident, Strong: w.strongCluster}
-				for fp := range w.clusterFPs {
-					n.ClusterFPs = append(n.ClusterFPs, fp)
-				}
-				page.Waves = append(page.Waves, n)
-			}
-			e.d.mu.Unlock()
-		}
+		p.collect(page, cursor)
 	}
 	if cursor >= warmEnd {
 		return page, -1
 	}
 	return page, cursor
+}
+
+// warmPage is the state of one WarmPage pass: the engine, its configuration
+// and the time the page is taken at.
+type warmPage struct {
+	e      *Engine
+	cfg    *compiled
+	now    int64
+	sec    int64
+	limits map[uint16]*Limit
+}
+
+// limitByIndex maps the index of every compiled limit to the limit.
+func limitByIndex(cfg *compiled) map[uint16]*Limit {
+	limits := make(map[uint16]*Limit, len(cfg.limits))
+	for _, l := range cfg.limits {
+		limits[l.idx] = l
+	}
+	return limits
+}
+
+// size is the window of a scenario in nanoseconds.
+func (p *warmPage) size(id string) int64 { return int64(p.cfg.thr[id].WindowS) * p.sec }
+
+// collect adds the entries of the table of one cursor step to the page.
+func (p *warmPage) collect(page *Warm, cursor int) {
+	switch {
+	case cursor < warmClients:
+		p.collectLimits(page, cursor-warmBuckets)
+	case cursor < warmSites:
+		p.collectClients(page, cursor-warmClients)
+	case cursor == warmSites:
+		p.collectSites(page)
+	case cursor < warmAccounts:
+		p.collectRoutes(page, cursor-warmRoutes)
+	case cursor < warmWaves:
+		p.collectAccounts(page, cursor-warmAccounts)
+	default:
+		p.collectWaves(page)
+	}
+}
+
+// collectLimits adds the tokens used of one shard of the limit buckets.
+func (p *warmPage) collectLimits(page *Warm, shard int) {
+	p.e.buckets.each(shard, func(k bucketKey, b *bucket) {
+		l := p.limits[k.limit]
+		if l == nil || b.last == 0 {
+			return
+		}
+		tokens := min(float64(l.Burst), b.tokens+float64(max(p.now-b.last, 0))/1e9*l.rate)
+		if used := float64(l.Burst) - tokens; used >= 0.5 {
+			page.Limits = append(page.Limits, WarmLimit{Client: k.key.String(), Limit: l.ID, Used: used})
+		}
+	})
+}
+
+// collectClients adds the scenario state of one shard of the client table.
+func (p *warmPage) collectClients(page *Warm, shard int) {
+	login := p.cfg.thr[config.ScenarioLoginBruteforce]
+	stuffing, probing, crawl, waf := p.size(config.ScenarioCredentialStuffing), p.size(config.ScenarioPathProbing), p.size(config.ScenarioAggressiveCrawl), p.size(config.ScenarioWAFRepeat)
+	p.e.clients.each(shard, func(k Key, s *clientState) {
+		c := warmClient(k, s, login, p.now, p.sec, stuffing, probing, crawl, waf)
+		if c.LoginFast > 0 || c.LoginSlow > 0 || c.Crawl > 0 || c.Users != nil || c.ProbeW > 0 || c.WAF != nil || c.WAFHits > 0 {
+			page.Clients = append(page.Clients, c)
+		}
+	})
+}
+
+// warmClient is the warm state of one client: its windows and the registers
+// and ids of the sketches whose window is still open.
+func warmClient(k Key, s *clientState, login config.Thresholds, now, sec, stuffing, probing, crawl, waf int64) WarmClient {
+	c := WarmClient{Client: k.String(),
+		LoginFast: s.loginFast.value(now, int64(login.WindowS)*sec), LoginSlow: s.loginSlow.value(now, int64(login.SlowWindowS)*sec),
+		Crawl: s.crawl.value(now, crawl)}
+	if c.LoginFast > 0 || c.LoginSlow > 0 {
+		c.LoginN = s.loginN
+	}
+	if u := s.users; u != nil && u.start != 0 && now-u.start < stuffing && !u.h.blank() {
+		c.Users = u.h.registers()
+	}
+	if q := s.probe; q != nil && q.start != 0 && now-q.start < probing && q.weight > 0 {
+		c.Probe, c.ProbeW = append([]uint32(nil), q.ids...), q.weight
+	}
+	if w := s.waf; w != nil && w.start != 0 && now-w.start < waf && (len(w.ids) > 0 || w.hits > 0) {
+		c.WAF, c.WAFHits = append([]int(nil), w.ids...), w.hits
+	}
+	return c
+}
+
+// collectSites adds the crawl window, baseline and sketches of every site.
+func (p *warmPage) collectSites(page *Warm) {
+	e := p.e
+	e.sitesMu.Lock()
+	sites := make(map[string]*siteState, len(e.sites))
+	for h, s := range e.sites {
+		sites[h] = s
+	}
+	e.sitesMu.Unlock()
+	stuffing := p.size(config.ScenarioCredentialStuffing)
+	for h, s := range sites {
+		ws := warmSite(h, s, p.now, stuffing)
+		if ws.Crawl > 0 || ws.Baseline > 0 || ws.Clients != nil || ws.Users != nil {
+			page.Sites = append(page.Sites, ws)
+		}
+	}
+}
+
+// warmSite is the warm state of one website: its window, baseline and the
+// registers of its sketches whose window is still open.
+func warmSite(h string, s *siteState, now, stuffing int64) WarmSite {
+	s.mu.Lock()
+	ws := WarmSite{Host: h, Crawl: s.total, Baseline: s.baseline}
+	if s.clients != nil && !s.clients.blank() {
+		ws.Clients = s.clients.registers()
+	}
+	if u := &s.users; u.h != nil && u.start != 0 && now-u.start < stuffing && !u.h.blank() {
+		ws.Users = u.h.registers()
+	}
+	s.mu.Unlock()
+	return ws
+}
+
+// collectRoutes adds the route_wave state of one shard of the route table.
+func (p *warmPage) collectRoutes(page *Warm, shard int) {
+	rt := p.cfg.dist.thr[config.DetectorRouteWave]
+	p.e.d.routes.each(shard, func(k string, s *routeState) {
+		host, route, ok := cutKey(k)
+		if !ok {
+			return
+		}
+		s.roll(p.now, rt)
+		wr := WarmRoute{Host: host, Route: route, Failed: s.failures, Passed: s.successes, New: s.newSenders, Baseline: s.baseline, Windows: s.windows}
+		if s.senders != nil && !s.senders.blank() {
+			wr.Senders = s.senders.registers()
+		}
+		if wr.Failed > 0 || wr.Passed > 0 || wr.Windows > 0 || wr.Senders != nil {
+			page.Routes = append(page.Routes, wr)
+		}
+	})
+}
+
+// collectAccounts adds the account_wave state of one shard of the account
+// table.
+func (p *warmPage) collectAccounts(page *Warm, shard int) {
+	win := int64(p.cfg.dist.thr[config.DetectorAccountWave].WindowS) * p.sec
+	p.e.d.accounts.each(shard, func(user uint64, a *accountState) {
+		wa := WarmAccount{User: user}
+		if a.start != 0 && p.now-a.start < win {
+			wa.Failed = a.failures
+			wa.Senders = append([]uint64(nil), a.senders[:min(a.nSenders, len(a.senders))]...)
+		}
+		if a.flagged > p.now {
+			wa.FlaggedMS, wa.Attempts = (a.flagged-p.now)/int64(time.Millisecond), a.attempts
+		}
+		if wa.Failed > 0 || wa.FlaggedMS > 0 {
+			page.Accounts = append(page.Accounts, wa)
+		}
+	})
+}
+
+// collectWaves adds the waves that run now.
+func (p *warmPage) collectWaves(page *Warm) {
+	e := p.e
+	t := e.now()
+	e.d.mu.Lock()
+	defer e.d.mu.Unlock()
+	for key, w := range e.d.byKey {
+		if !w.Ended.IsZero() || !t.Before(w.Until) {
+			continue
+		}
+		_, _, noteKey := cutWaveKey(key)
+		n := WaveNote{ID: w.ID, Detector: w.Detector, Host: w.Host, Key: noteKey, Route: w.Route, Action: w.Action, Started: w.Started.UnixMilli(), Until: w.Until.UnixMilli(),
+			Senders: w.Senders, Count: w.Count, Threshold: w.Threshold, WindowS: w.WindowS, Baseline: w.Baseline, Fingerprint: w.Fingerprint, FPKind: w.FPKind,
+			UserAgents: w.UserAgents, RequestSig: w.RequestSig, WAFRules: capInts(w.WAFRules, 32), Incident: w.Incident, Strong: w.strongCluster}
+		for fp := range w.clusterFPs {
+			n.ClusterFPs = append(n.ClusterFPs, fp)
+		}
+		page.Waves = append(page.Waves, n)
+	}
 }
 
 // cutKey splits the key of a route state, "host|route".
@@ -310,183 +379,4 @@ func cutKey(k string) (host, route string, ok bool) {
 		}
 	}
 	return "", "", false
-}
-
-// ApplyWarm takes a page of the running state of another node into this
-// engine's counters: it adds, or with raise brings up only what is below
-// (see the top of this file). skip leaves a client key out (an address that
-// was erased meanwhile). It decides nothing and writes no event. What does
-// not parse or names something this node does not have is left out, lists
-// are cut at their bounds and numbers at the bounds of the counts.
-func (e *Engine) ApplyWarm(w *Warm, raise bool, skip func(Key) bool) {
-	if w == nil {
-		return
-	}
-	cfg := e.cfg.Load()
-	t := e.now()
-	now := t.UnixNano()
-	sec := int64(time.Second)
-	num := func(v float64) float64 { return min(max(v, 0), shareMaxN) }
-	key := func(s string) (Key, bool) {
-		k, ok := sharedKey(s)
-		return k, ok && (skip == nil || !skip(k))
-	}
-	byID := make(map[string]*Limit, len(cfg.limits))
-	for _, l := range cfg.limits {
-		byID[l.ID] = l
-	}
-	for _, wl := range cut(w.Limits, warmMaxEntries) {
-		l := byID[wl.Limit]
-		k, ok := key(wl.Client)
-		if !ok || l == nil || !(wl.Used > 0) {
-			continue
-		}
-		// Never more than two bursts, as a count never brings a bucket
-		// further below zero than one.
-		used := min(wl.Used, 2*float64(l.Burst))
-		e.buckets.with(bucketKey{k, l.idx}, true, func(b *bucket) {
-			if b.last == 0 {
-				b.tokens, b.last = float64(l.Burst), now
-			}
-			b.tokens = min(float64(l.Burst), b.tokens+float64(max(now-b.last, 0))/1e9*l.rate)
-			b.last = now
-			if raise {
-				b.tokens = min(b.tokens, float64(l.Burst)-used)
-			} else {
-				b.tokens = max(b.tokens-used, -float64(l.Burst))
-			}
-		})
-	}
-	login := cfg.thr[config.ScenarioLoginBruteforce]
-	size := func(id string) int64 { return int64(cfg.thr[id].WindowS) * sec }
-	count := func(own, theirs int) int {
-		theirs = bounded(theirs)
-		if raise {
-			return max(own, theirs)
-		}
-		return min(own+theirs, shareMaxN)
-	}
-	for i := range cut(w.Clients, warmMaxEntries) {
-		wc := &w.Clients[i]
-		k, ok := key(wc.Client)
-		if !ok {
-			continue
-		}
-		e.clients.with(k, true, func(s *clientState) {
-			s.seen = now
-			s.loginFast.take(now, int64(login.WindowS)*sec, num(wc.LoginFast), raise)
-			s.loginSlow.take(now, int64(login.SlowWindowS)*sec, num(wc.LoginSlow), raise)
-			s.loginN = count(s.loginN, wc.LoginN)
-			s.crawl.take(now, size(config.ScenarioAggressiveCrawl), num(wc.Crawl), raise)
-			if len(wc.Users) > 0 {
-				if s.users == nil {
-					s.users = &userSketch{h: newHLL(6)}
-				}
-				if s.users.start == 0 || now-s.users.start >= size(config.ScenarioCredentialStuffing) {
-					s.users.start = now
-					s.users.h.reset()
-				}
-				s.users.h.merge(wc.Users)
-			}
-			if ids := cut(wc.Probe, shareProbes); len(ids) > 0 {
-				if s.probe == nil {
-					s.probe = &distinct[uint32]{}
-				}
-				// The member keeps the sum of the weights, not one per path:
-				// a path new to this node weighs the average, rounded up.
-				each := min(max((bounded(wc.ProbeW)+len(ids)-1)/len(ids), 1), probeWeight)
-				for _, id := range ids {
-					s.probe.add(now, size(config.ScenarioPathProbing), id, each, probeCapacity)
-				}
-			}
-			if ids := cut(wc.WAF, shareWAF); len(ids) > 0 || wc.WAFHits > 0 {
-				if s.waf == nil {
-					s.waf = &distinct[int]{}
-				}
-				for _, id := range ids {
-					s.waf.add(now, size(config.ScenarioWAFRepeat), id, 1, wafCapacity)
-				}
-				if s.waf.start != 0 {
-					s.waf.hits = count(s.waf.hits, wc.WAFHits)
-				}
-			}
-		})
-	}
-	for i := range cut(w.Sites, CapacitySites) {
-		ws := &w.Sites[i]
-		s := e.site(ws.Host)
-		if s == nil {
-			continue
-		}
-		s.mu.Lock()
-		if s.start == 0 {
-			s.start = now
-		}
-		if v := num(ws.Crawl); raise {
-			s.total = max(s.total, v)
-		} else {
-			s.total += v
-		}
-		// What a website's normal is was learned over days: a node that has
-		// none takes the member's, a node that has one keeps it.
-		if s.baseline == 0 && ws.Baseline > 0 {
-			s.baseline = num(ws.Baseline)
-		}
-		s.clients.merge(ws.Clients)
-		if len(ws.Users) > 0 {
-			if s.users.start == 0 || now-s.users.start >= size(config.ScenarioCredentialStuffing) {
-				s.users.start = now
-				s.users.h.reset()
-			}
-			s.users.h.merge(ws.Users)
-		}
-		s.mu.Unlock()
-	}
-	rt := cfg.dist.thr[config.DetectorRouteWave]
-	for i := range cut(w.Routes, CapacityRoutes) {
-		wr := &w.Routes[i]
-		if !e.knownHost(wr.Host) || !knownRoute(cfg, wr.Route) {
-			continue
-		}
-		e.d.routes.with(wr.Host+"|"+wr.Route, true, func(s *routeState) {
-			s.roll(now, rt)
-			s.lastSeen = now
-			if raise {
-				s.failures, s.successes, s.newSenders = max(s.failures, num(wr.Failed)), max(s.successes, num(wr.Passed)), max(s.newSenders, num(wr.New))
-			} else {
-				s.failures, s.successes, s.newSenders = s.failures+num(wr.Failed), s.successes+num(wr.Passed), s.newSenders+num(wr.New)
-			}
-			s.senders.merge(wr.Senders)
-			// The baseline of a route, like a website's: taken when this
-			// node has learned none.
-			if s.windows == 0 && wr.Windows > 0 {
-				s.baseline, s.windows = num(wr.Baseline), bounded(wr.Windows)
-			}
-		})
-	}
-	if cfg.dist.mode[config.DetectorAccountWave] != config.DistributedOff {
-		win := int64(cfg.dist.thr[config.DetectorAccountWave].WindowS) * sec
-		for i := range cut(w.Accounts, warmMaxEntries) {
-			wa := &w.Accounts[i]
-			e.d.accounts.with(wa.User, true, func(a *accountState) {
-				if a.start == 0 || now-a.start >= win {
-					a.start, a.failures, a.nSenders = now, 0, 0
-				}
-				a.lastSeen = now
-				a.failures = count(a.failures, wa.Failed)
-				for _, x := range cut(wa.Senders, len(a.senders)) {
-					a.addSender(x)
-				}
-				if wa.FlaggedMS > 0 {
-					until := now + min(wa.FlaggedMS*int64(time.Millisecond), int64(warmMaxFlagged), win)
-					a.flagged = max(a.flagged, until)
-					a.attempts = min(max(a.attempts, bounded(wa.Attempts)), 64)
-					a.next = max(a.next, now+int64(cfg.dist.accountWait(a.attempts)))
-				}
-			})
-		}
-	}
-	for i := range cut(w.Waves, CapacityWaves) {
-		e.adoptWave(cfg, &w.Waves[i], t)
-	}
 }

@@ -445,8 +445,9 @@ func (e *Engine) distReason(c *compiled, t time.Time) string {
 	return ""
 }
 
-// ---------------------------------------------------------------- observe
-
+// observeDistributed feeds one finished request into the distributed
+// detectors: shape_wave by request shape (also without an app answer), then
+// the route, fingerprint and account detectors on what the app answered.
 func (e *Engine) observeDistributed(c *compiled, r *Request, o Outcome, key Key) {
 	now := r.Time.UnixNano()
 	h := host(r.Host)
@@ -456,29 +457,7 @@ func (e *Engine) observeDistributed(c *compiled, r *Request, o Outcome, key Key)
 	sender := hashKey(key)
 	// sh: in a group, what the detectors count is noted for the other nodes.
 	sh := e.share.Load()
-	if o.Shape != "" && len(o.ShapeRules) > 0 && c.dist.mode[config.DetectorShapeWave] != config.DistributedOff {
-		t := c.dist.thr[config.DetectorShapeWave]
-		var n int
-		e.d.shapes.with(o.Shape, true, func(s *shapeState) {
-			if s.senders == nil {
-				s.senders = newHLL(6)
-			}
-			if s.start == 0 || now-s.start >= int64(t.WindowS)*int64(time.Second) {
-				s.start = now
-				s.senders.reset()
-			}
-			s.lastSeen = now
-			s.senders.add(sender)
-			n = int(s.senders.estimate() + 0.5)
-		})
-		if sh != nil {
-			sh.distShape(o.Shape, sender)
-		}
-		if n >= t.Count {
-			e.fireWave(c, r, config.DetectorShapeWave, "", o.Shape, trigger2{count: n, threshold: t.Count, window: t.WindowS, senders: n, sig: o.Shape, rules: o.ShapeRules,
-				route: redact.Path(r.Path)})
-		}
-	}
+	e.observeShape(c, r, o, sender, now, sh)
 	if !o.Forwarded {
 		return
 	}
@@ -498,8 +477,53 @@ func (e *Engine) observeDistributed(c *compiled, r *Request, o Outcome, key Key)
 	}
 	rk := h + "|" + route
 	first := !e.d.seenBefore(hashString(rk)^sender, now)
+	e.observeRoute(c, r, o, route, rk, sender, failed, first, now, sh)
+	if !failed {
+		if o.HasUser && e.HasSession(r) {
+			e.d.accounts.delete(o.UserHash) // success with a session cookie resets the account
+		}
+		return
+	}
+	// fingerprint_cluster: one client stack, many senders, rotating agents.
+	e.observeFingerprint(c, r, route, rk, sender, now, sh)
+	// account_wave: one account, many senders.
+	e.observeAccount(c, r, o, route, sender, now, sh)
+}
 
-	// route_wave and inconsistency share the route state.
+// observeShape counts one request of a shape (MVP-18 shape_wave) in its
+// senders sketch and fires the wave when enough senders share the shape.
+func (e *Engine) observeShape(c *compiled, r *Request, o Outcome, sender uint64, now int64, sh *sharer) {
+	if o.Shape == "" || len(o.ShapeRules) == 0 || c.dist.mode[config.DetectorShapeWave] == config.DistributedOff {
+		return
+	}
+	t := c.dist.thr[config.DetectorShapeWave]
+	var n int
+	e.d.shapes.with(o.Shape, true, func(s *shapeState) {
+		if s.senders == nil {
+			s.senders = newHLL(6)
+		}
+		if s.start == 0 || now-s.start >= int64(t.WindowS)*int64(time.Second) {
+			s.start = now
+			s.senders.reset()
+		}
+		s.lastSeen = now
+		s.senders.add(sender)
+		n = int(s.senders.estimate() + 0.5)
+	})
+	if sh != nil {
+		sh.distShape(o.Shape, sender)
+	}
+	if n >= t.Count {
+		e.fireWave(c, r, config.DetectorShapeWave, "", o.Shape, trigger2{count: n, threshold: t.Count, window: t.WindowS, senders: n, sig: o.Shape, rules: o.ShapeRules,
+			route: redact.Path(r.Path)})
+	}
+}
+
+// observeRoute counts one request of a route in route_wave and
+// inconsistency (they share the route state), notes it for the other nodes of
+// a group and fires the waves that reached their threshold.
+func (e *Engine) observeRoute(c *compiled, r *Request, o Outcome, route, rk string, sender uint64, failed, first bool, now int64, sh *sharer) {
+	h := host(r.Host)
 	rt := c.dist.thr[config.DetectorRouteWave]
 	it := c.dist.thr[config.DetectorInconsistency]
 	var rw, inc *trigger2
@@ -514,30 +538,9 @@ func (e *Engine) observeDistributed(c *compiled, r *Request, o Outcome, key Key)
 			s.successes++
 		} else {
 			s.failures++
-			thr := max(float64(rt.Count), rt.Factor*s.baseline)
-			senders := s.senders.estimate()
-			failShare := s.failures / (s.failures + s.successes)
-			newShare := s.newSenders / max(senders, 1)
-			// Require multiple distinct senders so one client cannot trigger
-			// route_tighten and throttle the whole login route globally.
-			if s.failures >= thr && int(senders+0.5) >= minRouteWaveSenders && (failShare >= 0.7 || newShare >= 0.7) {
-				rw = &trigger2{count: int(s.failures), threshold: int(thr + 0.5), window: rt.WindowS, senders: int(senders + 0.5), baseline: s.baseline, route: route}
-			}
+			rw = routeWaveTrigger(s, rt, route)
 		}
-		isize := int64(it.WindowS) * int64(time.Second)
-		if s.incStart == 0 || now-s.incStart >= isize {
-			s.incStart, s.incFails, s.incAll = now, 0, 0
-		}
-		if failed {
-			s.incAll++
-			if r.Inconsistent {
-				s.incFails++
-			}
-			senders := int(s.senders.estimate() + 0.5)
-			if s.incFails >= it.Count && s.incFails*2 >= s.incAll && senders >= minRouteWaveSenders {
-				inc = &trigger2{count: s.incFails, threshold: it.Count, window: it.WindowS, senders: senders, route: route}
-			}
-		}
+		inc = routeInconsistencyTrigger(s, it, r.Inconsistent, failed, now, route)
 	})
 	if sh != nil {
 		sh.distRoute(h, route, func(rc *RouteCount) {
@@ -562,81 +565,124 @@ func (e *Engine) observeDistributed(c *compiled, r *Request, o Outcome, key Key)
 	if inc != nil && c.dist.mode[config.DetectorInconsistency] != config.DistributedOff {
 		e.fireWave(c, r, config.DetectorInconsistency, h, route, *inc)
 	}
+}
+
+// routeWaveTrigger is the route_tighten trigger of a failed request, or nil
+// when the route has not reached its threshold. Senders are required so one
+// client cannot trigger route_tighten and throttle the whole login route
+// globally.
+func routeWaveTrigger(s *routeState, rt config.DetectorThresholds, route string) *trigger2 {
+	thr := max(float64(rt.Count), rt.Factor*s.baseline)
+	senders := s.senders.estimate()
+	failShare := s.failures / (s.failures + s.successes)
+	newShare := s.newSenders / max(senders, 1)
+	if s.failures >= thr && int(senders+0.5) >= minRouteWaveSenders && (failShare >= 0.7 || newShare >= 0.7) {
+		return &trigger2{count: int(s.failures), threshold: int(thr + 0.5), window: rt.WindowS, senders: int(senders + 0.5), baseline: s.baseline, route: route}
+	}
+	return nil
+}
+
+// routeInconsistencyTrigger is the inconsistency trigger of one request on
+// the route state: failed requests that are stage-0 inconsistent, in their
+// own window, over at least minRouteWaveSenders senders.
+func routeInconsistencyTrigger(s *routeState, it config.DetectorThresholds, inconsistent, failed bool, now int64, route string) *trigger2 {
+	isize := int64(it.WindowS) * int64(time.Second)
+	if s.incStart == 0 || now-s.incStart >= isize {
+		s.incStart, s.incFails, s.incAll = now, 0, 0
+	}
 	if !failed {
-		if o.HasUser && e.HasSession(r) {
-			e.d.accounts.delete(o.UserHash) // success with a session cookie resets the account
-		}
+		return nil
+	}
+	s.incAll++
+	if inconsistent {
+		s.incFails++
+	}
+	senders := int(s.senders.estimate() + 0.5)
+	if s.incFails >= it.Count && s.incFails*2 >= s.incAll && senders >= minRouteWaveSenders {
+		return &trigger2{count: s.incFails, threshold: it.Count, window: it.WindowS, senders: senders, route: route}
+	}
+	return nil
+}
+
+// observeFingerprint counts fingerprint_cluster: one client stack, many
+// senders, rotating agents.
+func (e *Engine) observeFingerprint(c *compiled, r *Request, route, rk string, sender uint64, now int64, sh *sharer) {
+	if r.Fingerprint == "" || c.dist.mode[config.DetectorFingerprintCluster] == config.DistributedOff {
 		return
 	}
-	// fingerprint_cluster: one client stack, many senders, rotating agents.
-	if r.Fingerprint != "" && c.dist.mode[config.DetectorFingerprintCluster] != config.DistributedOff {
-		ft := c.dist.thr[config.DetectorFingerprintCluster]
-		var tg *trigger2
-		e.d.fps.with(r.Fingerprint+"|"+rk, true, func(s *fpState) {
-			if s.senders == nil {
-				s.senders = newHLL(6)
-			}
-			if s.start == 0 || now-s.start >= int64(ft.WindowS)*int64(time.Second) {
-				s.start = now
-				s.senders.reset()
-				s.uas = s.uas[:0]
-			}
-			s.lastSeen = now
-			s.senders.add(sender)
-			ua := uint32(hashString(r.UserAgent))
-			found := false
-			for _, x := range s.uas {
-				if x == ua {
-					found = true
-					break
-				}
-			}
-			if !found && len(s.uas) < 16 {
-				s.uas = append(s.uas, ua)
-			}
-			if sh != nil {
-				sh.distFP(r.Fingerprint, h, route, sender, ua)
-			}
-			n := int(s.senders.estimate() + 0.5)
-			if n >= ft.Count && len(s.uas) >= 3 {
-				tg = &trigger2{count: n, threshold: ft.Count, window: ft.WindowS, senders: n, fp: r.Fingerprint, fpKind: r.FPKind, strong: r.StrongFP, uas: len(s.uas), route: route}
-			}
-		})
-		if tg != nil {
-			e.fireWave(c, r, config.DetectorFingerprintCluster, h, route, *tg)
+	h := host(r.Host)
+	ft := c.dist.thr[config.DetectorFingerprintCluster]
+	var tg *trigger2
+	e.d.fps.with(r.Fingerprint+"|"+rk, true, func(s *fpState) {
+		if s.senders == nil {
+			s.senders = newHLL(6)
 		}
+		if s.start == 0 || now-s.start >= int64(ft.WindowS)*int64(time.Second) {
+			s.start = now
+			s.senders.reset()
+			s.uas = s.uas[:0]
+		}
+		s.lastSeen = now
+		s.senders.add(sender)
+		ua := uint32(hashString(r.UserAgent))
+		found := false
+		for _, x := range s.uas {
+			if x == ua {
+				found = true
+				break
+			}
+		}
+		if !found && len(s.uas) < 16 {
+			s.uas = append(s.uas, ua)
+		}
+		if sh != nil {
+			sh.distFP(r.Fingerprint, h, route, sender, ua)
+		}
+		n := int(s.senders.estimate() + 0.5)
+		if n >= ft.Count && len(s.uas) >= 3 {
+			tg = &trigger2{count: n, threshold: ft.Count, window: ft.WindowS, senders: n, fp: r.Fingerprint, fpKind: r.FPKind, strong: r.StrongFP, uas: len(s.uas), route: route}
+		}
+	})
+	if tg != nil {
+		e.fireWave(c, r, config.DetectorFingerprintCluster, h, route, *tg)
 	}
-	// account_wave: one account, many senders.
-	if o.HasUser && c.dist.mode[config.DetectorAccountWave] != config.DistributedOff {
-		at := c.dist.thr[config.DetectorAccountWave]
-		size := int64(at.WindowS) * int64(time.Second)
-		var tg *trigger2
-		e.d.accounts.with(o.UserHash, true, func(a *accountState) {
-			if a.start == 0 || now-a.start >= size {
-				a.start, a.failures, a.nSenders = now, 0, 0
-			}
-			a.lastSeen = now
-			a.failures++
-			a.addSender(sender)
-			if sh != nil {
-				defer func() { sh.distAccount(o.UserHash, sender, a.flagged > now) }()
-			}
-			if a.flagged > now {
-				// every failed attempt while attacked doubles the wait
-				a.attempts++
-				a.next = now + int64(c.dist.accountWait(a.attempts))
-				a.flagged = now + size
-				return
-			}
-			if a.failures >= at.Count && a.nSenders >= 3 {
-				a.flagged, a.attempts = now+size, 1
-				a.next = now + int64(min(time.Duration(c.dist.slowdown.StartS)*time.Second, AccountWaitCap))
-				tg = &trigger2{count: a.failures, threshold: at.Count, window: at.WindowS, senders: a.nSenders, route: route}
-			}
-		})
-		if tg != nil {
-			e.fireWave(c, r, config.DetectorAccountWave, h, route, *tg)
+}
+
+// observeAccount counts account_wave: one account, many senders, and the
+// wait that grows with every further failed attempt while it is attacked.
+func (e *Engine) observeAccount(c *compiled, r *Request, o Outcome, route string, sender uint64, now int64, sh *sharer) {
+	if !o.HasUser || c.dist.mode[config.DetectorAccountWave] == config.DistributedOff {
+		return
+	}
+	h := host(r.Host)
+	at := c.dist.thr[config.DetectorAccountWave]
+	size := int64(at.WindowS) * int64(time.Second)
+	var tg *trigger2
+	e.d.accounts.with(o.UserHash, true, func(a *accountState) {
+		if a.start == 0 || now-a.start >= size {
+			a.start, a.failures, a.nSenders = now, 0, 0
 		}
+		a.lastSeen = now
+		a.failures++
+		a.addSender(sender)
+		if sh != nil {
+			defer func() { sh.distAccount(o.UserHash, sender, a.flagged > now) }()
+		}
+		if a.flagged > now {
+			// every failed attempt while attacked doubles the wait
+			a.attempts++
+			a.next = now + int64(c.dist.accountWait(a.attempts))
+			a.flagged = now + size
+			return
+		}
+		if a.failures >= at.Count && a.nSenders >= 3 {
+			a.flagged, a.attempts = now+size, 1
+			a.next = now + int64(min(time.Duration(c.dist.slowdown.StartS)*time.Second, AccountWaitCap))
+			tg = &trigger2{count: a.failures, threshold: at.Count, window: at.WindowS, senders: a.nSenders, route: route}
+		}
+	})
+	if tg != nil {
+		e.fireWave(c, r, config.DetectorAccountWave, h, route, *tg)
 	}
 }
 
