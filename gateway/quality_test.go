@@ -224,11 +224,12 @@ func TestCodeQualityRatchet(t *testing.T) {
 	}
 
 	// Global ratchet budgets (tightened after Wave 1: AP-1..AP-4, then after
-	// the integrated Wave 2 refactor branches: AP-5..AP-9, AP-11..AP-13).
+	// the integrated Wave 2 refactor branches: AP-5..AP-9, AP-11..AP-13, then
+	// after the integrated Wave 3 refactor branches: AP-10, AP-14).
 	const (
-		maxLargeFiles     = 15
+		maxLargeFiles     = 13
 		maxLargeFuncs     = 0
-		maxHighComplexity = 59
+		maxHighComplexity = 55
 	)
 	if snap.LargeFiles > maxLargeFiles {
 		t.Errorf("large files (>700 LOC): got %d, ratchet max %d", snap.LargeFiles, maxLargeFiles)
