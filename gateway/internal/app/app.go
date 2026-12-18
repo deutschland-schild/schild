@@ -299,6 +299,9 @@ type App struct {
 	// GroupFiles shares the certificate storage with the group
 	// (cluster_files.go); nil without a group or without a Caddyfile.
 	GroupFiles *groupFiles
+	// components holds subsystems managed through App's explicit lifecycle
+	// (lifecycle.go: startComponents, applyComponents, cleanupComponents).
+	components []Component
 }
 
 const (
@@ -654,6 +657,13 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	if err := a.openCluster(cfg); err != nil {
 		return nil, err
 	}
+	// Register self-contained background components explicitly (lifecycle.go).
+	a.registerComponent(newLoopComponent("body-spool", a.spoolLoop))
+	a.registerComponent(newLoopComponent("memory", a.watchMemory))
+	// Reports the suppressed tail of rate-limited warnings (D38 section 5).
+	a.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
+	a.registerComponent(newLoopComponent("storage-budget", a.storageBudgetLoop))
+
 	a.Gate.SetReady(true)
 	return a, nil
 }
@@ -829,10 +839,7 @@ func (a *App) retentionLoop(ctx context.Context) {
 func (a *App) Loops(ctx context.Context) {
 	a.goLoop(ctx, "events", a.Events.Run)
 	a.goLoop(ctx, "incidents", func(ctx context.Context) { a.Gate.RunIncidents(ctx, a.Store) })
-	a.goLoop(ctx, "body-spool", a.spoolLoop)
-	a.goLoop(ctx, "memory", a.watchMemory)
-	// Reports the suppressed tail of rate-limited warnings (D38 section 5).
-	a.goLoop(ctx, "ratelog", ratelog.Default.Run)
+	a.startComponents(ctx)
 	// The crowdsec rules update in the background and never block request
 	// handling (D39).
 	a.Repos.Hub().AroundCheck(func(ctx context.Context, check func()) {
@@ -876,7 +883,6 @@ func (a *App) Loops(ctx context.Context) {
 		a.robots.Start(ctx)
 		a.goLoop(ctx, "robots", a.robotsLoop)
 	}
-	a.goLoop(ctx, "storage-budget", a.storageBudgetLoop)
 	// The geo download is the only outbound connection of geo; it never
 	// blocks request handling.
 	if a.GeoUpdater != nil {
@@ -995,6 +1001,7 @@ func (a *App) Run(ctx context.Context) error {
 	if !a.waitLoops(5 * time.Second) {
 		a.log.Warn("background loops still running at shutdown; closing the stores anyway")
 	}
+	a.cleanupComponents()
 	if a.mirror != nil {
 		a.mirror.Close()
 	}
