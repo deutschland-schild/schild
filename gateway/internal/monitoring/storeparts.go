@@ -142,6 +142,29 @@ var (
 
 func readBreakdown(dim string) readParts { return readParts{core: coreTraffic, top: true, dim: dim} }
 
+// storeRow is one ring row as read: the bucket start and the core blob with
+// the flag that says whether the row carries top lists.
+type storeRow struct {
+	t         int64
+	core, top []byte
+}
+
+// storeRead is the state of one read pass: the rows to decode plus the
+// decoded buckets keyed by start. scratch and intern decode the part blobs
+// (string and []byte reuse), order keeps the row order of the ring.
+type storeRead struct {
+	s       *ringStore
+	ring    cm.Ring
+	ranges  [][2]int64
+	from    time.Time
+	to      time.Time
+	parts   readParts
+	scratch bytes.Buffer
+	intern  map[string]string
+	buckets map[int64]*cm.MetricBucket
+	order   []int64
+}
+
 // read calls fn for every stored bucket whose start is in [from, to] (both
 // bucket starts), oldest first; rows of overwritten slots (t outside the
 // range) are skipped. Only the selected parts are read and decoded.
@@ -149,126 +172,167 @@ func (s *ringStore) read(r cm.Ring, from, to time.Time, parts readParts, fn func
 	if to.Before(from) {
 		return nil
 	}
-	type row struct {
-		t         int64
-		core, top []byte
-	}
 	ranges := r.SlotRanges(from, to)
-	var rows []row
-	for _, sr := range ranges {
-		q, err := s.db.Query(`SELECT t, core, top FROM `+tableOf(r.Resolution)+` WHERE slot BETWEEN ? AND ? AND t BETWEEN ? AND ?`, sr[0], sr[1], from.Unix(), to.Unix())
-		if err != nil {
-			return err
-		}
-		for q.Next() {
-			var x row
-			if err := q.Scan(&x.t, &x.core, &x.top); err != nil {
-				q.Close()
-				return err
-			}
-			rows = append(rows, x)
-		}
-		q.Close()
-		if err := q.Err(); err != nil {
-			return err
-		}
-	}
-	if len(rows) == 0 {
-		return nil
+	rows, err := s.ringRows(r, ranges, from, to)
+	if err != nil || len(rows) == 0 {
+		return err
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].t < rows[j].t })
-	var scratch bytes.Buffer
-	intern := map[string]string{}
-	buckets := make(map[int64]*cm.MetricBucket, len(rows))
-	order := make([]int64, 0, len(rows))
-	gatewayTop := parts.top && (parts.site == "" || parts.site == "*")
-	hide := int64(0)
-	if r.Resolution == cm.Res10m {
-		hide = s.hide.Load()
+	rd := &storeRead{
+		s: s, ring: r, ranges: ranges, from: from, to: to, parts: parts,
+		intern:  map[string]string{},
+		buckets: make(map[int64]*cm.MetricBucket, len(rows)),
+		order:   make([]int64, 0, len(rows)),
 	}
+	hide := s.hidden10mStart(r)
+	gatewayTop := parts.wantsGatewayTop()
 	for _, x := range rows {
 		if hide != 0 && x.t == hide {
 			continue
 		}
-		b, err := decodeCore(x.core, parts.core, &scratch, intern)
+		b, err := decodeCore(x.core, parts.core, &rd.scratch, rd.intern)
 		if err != nil {
 			continue
 		}
 		if gatewayTop && len(x.top) > 0 {
 			b.Top = &cm.BucketTop{}
 		}
-		buckets[x.t] = b
-		order = append(order, x.t)
+		rd.buckets[x.t] = b
+		rd.order = append(rd.order, x.t)
 	}
-	// The websites' totals in one row per bucket.
-	if parts.siteTotals && parts.only != "-" {
-		err := s.partRows(r, ranges, from, to, "", []int{partSiteTotals}, func(_ string, t int64, _ int, z []byte) {
-			b := buckets[t]
-			if b == nil {
-				return
-			}
-			if ss, err := decodeSiteTotals(z, parts.only, &scratch, intern); err == nil {
-				b.Sites = ss
-			}
-		})
-		if err != nil {
-			return err
-		}
+	if err := rd.readSiteTotals(); err != nil {
+		return err
 	}
-	// The websites (their cores and, with a website selection, their
-	// lists), in their order in the bucket.
-	needSites := !parts.siteTotals && (parts.core == coreAll || parts.core == coreSites)
-	if needSites && parts.only != "-" {
-		owner := parts.only
-		if owner == "" {
-			owner = "*"
-		}
-		ords := map[int64][]int{}
-		err := s.partRows(r, ranges, from, to, owner, []int{partSite}, func(owner string, t int64, _ int, z []byte) {
-			b := buckets[t]
-			if b == nil || b.Sites == nil {
-				return
-			}
-			top := parts.top && (parts.site == "*" || parts.site == owner)
-			st, ord, err := decodeSitePart(z, owner, true, top, parts.dim, &scratch, intern)
-			if err != nil {
-				return
-			}
-			b.Sites = append(b.Sites, st)
-			ords[t] = append(ords[t], ord)
-		})
-		if err != nil {
-			return err
-		}
-		for t, o := range ords {
-			sort.Sort(byOrd{buckets[t].Sites, o})
-		}
+	if err := rd.readSites(gatewayTop); err != nil {
+		return err
 	}
 	if gatewayTop {
-		var kinds []int
-		for i, d := range topDims {
-			if parts.dim == "" || parts.dim == d {
-				kinds = append(kinds, partTop+i)
-			}
-		}
-		err := s.partRows(r, ranges, from, to, "", kinds, func(_ string, t int64, kind int, z []byte) {
-			b := buckets[t]
-			i := kind - partTop
-			if b == nil || b.Top == nil || i < 0 || i >= len(topDims) {
-				return
-			}
-			if es, err := decodeSection(z, &scratch); err == nil {
-				*topField(b.Top, topDims[i]) = es
-			}
-		})
-		if err != nil {
+		if err := rd.readGatewayTop(); err != nil {
 			return err
 		}
 	}
-	for _, t := range order {
-		fn(time.Unix(t, 0).UTC(), buckets[t])
+	for _, t := range rd.order {
+		fn(time.Unix(t, 0).UTC(), rd.buckets[t])
 	}
 	return nil
+}
+
+// ringRows reads the ring rows of the slot ranges with t in [from, to]:
+// the core blob and its top flag of every stored bucket.
+func (s *ringStore) ringRows(r cm.Ring, ranges [][2]int64, from, to time.Time) ([]storeRow, error) {
+	var rows []storeRow
+	for _, sr := range ranges {
+		q, err := s.db.Query(`SELECT t, core, top FROM `+tableOf(r.Resolution)+` WHERE slot BETWEEN ? AND ? AND t BETWEEN ? AND ?`, sr[0], sr[1], from.Unix(), to.Unix())
+		if err != nil {
+			return nil, err
+		}
+		for q.Next() {
+			var x storeRow
+			if err := q.Scan(&x.t, &x.core, &x.top); err != nil {
+				q.Close()
+				return nil, err
+			}
+			rows = append(rows, x)
+		}
+		q.Close()
+		if err := q.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return rows, nil
+}
+
+// hidden10mStart is the start of the 10 min bucket this process is still
+// collecting (0: none, or a ring of another resolution). Reads skip that
+// checkpoint row.
+func (s *ringStore) hidden10mStart(r cm.Ring) int64 {
+	if r.Resolution == cm.Res10m {
+		return s.hide.Load()
+	}
+	return 0
+}
+
+// wantsGatewayTop reports whether this read decodes the gateway's own top
+// lists (the lists of one dimension, all or none).
+func (p readParts) wantsGatewayTop() bool { return p.top && (p.site == "" || p.site == "*") }
+
+// readSiteTotals fills the websites' totals in one row per bucket
+// (partSiteTotals).
+func (rd *storeRead) readSiteTotals() error {
+	if !rd.parts.siteTotals || rd.parts.only == "-" {
+		return nil
+	}
+	return rd.s.partRows(rd.ring, rd.ranges, rd.from, rd.to, "", []int{partSiteTotals}, func(_ string, t int64, _ int, z []byte) {
+		b := rd.buckets[t]
+		if b == nil {
+			return
+		}
+		if ss, err := decodeSiteTotals(z, rd.parts.only, &rd.scratch, rd.intern); err == nil {
+			b.Sites = ss
+		}
+	})
+}
+
+// readSites adds the websites of every bucket (their cores and, with a
+// website selection, their lists), in their order in the bucket.
+func (rd *storeRead) readSites(gatewayTop bool) error {
+	parts := rd.parts
+	needSites := !parts.siteTotals && (parts.core == coreAll || parts.core == coreSites)
+	if !needSites || parts.only == "-" {
+		return nil
+	}
+	owner := parts.only
+	if owner == "" {
+		owner = "*"
+	}
+	ords := map[int64][]int{}
+	err := rd.s.partRows(rd.ring, rd.ranges, rd.from, rd.to, owner, []int{partSite}, func(owner string, t int64, _ int, z []byte) {
+		b := rd.buckets[t]
+		if b == nil || b.Sites == nil {
+			return
+		}
+		top := parts.top && (parts.site == "*" || parts.site == owner)
+		st, ord, err := decodeSitePart(z, owner, true, top, parts.dim, &rd.scratch, rd.intern)
+		if err != nil {
+			return
+		}
+		b.Sites = append(b.Sites, st)
+		ords[t] = append(ords[t], ord)
+	})
+	if err != nil {
+		return err
+	}
+	for t, o := range ords {
+		sort.Sort(byOrd{rd.buckets[t].Sites, o})
+	}
+	return nil
+}
+
+// gatewayTopKinds are the part kinds of the gateway's top lists for the
+// dimension selection of parts.
+func gatewayTopKinds(parts readParts) []int {
+	var kinds []int
+	for i, d := range topDims {
+		if parts.dim == "" || parts.dim == d {
+			kinds = append(kinds, partTop+i)
+		}
+	}
+	return kinds
+}
+
+// readGatewayTop fills the gateway's top lists of every bucket.
+func (rd *storeRead) readGatewayTop() error {
+	kinds := gatewayTopKinds(rd.parts)
+	return rd.s.partRows(rd.ring, rd.ranges, rd.from, rd.to, "", kinds, func(_ string, t int64, kind int, z []byte) {
+		b := rd.buckets[t]
+		i := kind - partTop
+		if b == nil || b.Top == nil || i < 0 || i >= len(topDims) {
+			return
+		}
+		if es, err := decodeSection(z, &rd.scratch); err == nil {
+			*topField(b.Top, topDims[i]) = es
+		}
+	})
 }
 
 // partRows calls fn for the part rows of the given kinds in the slot
