@@ -714,7 +714,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	t.Run("acceptHostFinding", func(t *testing.T) {
-		r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../hostcheck/testdata/hosts/debian12", Time: time.Now().UTC().Add(-time.Hour)}, hostcheck.Options{Role: hc.RoleGateway})
+		r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../../host/hostcheck/testdata/hosts/debian12", Time: time.Now().UTC().Add(-time.Hour)}, hostcheck.Options{Role: hc.RoleGateway})
 		b, err := hostcheck.Marshal(r)
 		if err != nil {
 			t.Fatal(err)
