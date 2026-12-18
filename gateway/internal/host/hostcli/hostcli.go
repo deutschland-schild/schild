@@ -23,8 +23,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
-	"github.com/deutschland-schild/schild/gateway/internal/hostagent"
-	"github.com/deutschland-schild/schild/gateway/internal/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/internal/ingressfile"
 )
 

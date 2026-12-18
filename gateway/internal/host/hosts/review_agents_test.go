@@ -30,7 +30,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/testkeys"
-	"github.com/deutschland-schild/schild/gateway/internal/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
 // reviewReport returns a valid agent report payload for signer at now.

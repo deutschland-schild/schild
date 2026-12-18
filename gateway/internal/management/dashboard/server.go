@@ -42,7 +42,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/hosts"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/passhash"
 	"github.com/deutschland-schild/schild/gateway/internal/ratelog"

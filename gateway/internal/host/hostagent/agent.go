@@ -42,7 +42,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/verify"
-	"github.com/deutschland-schild/schild/gateway/internal/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
 // DefaultDir holds the agent key and state (outside any checkout).

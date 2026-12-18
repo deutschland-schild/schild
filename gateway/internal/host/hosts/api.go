@@ -18,7 +18,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/internal/ingressfile"
 )
 

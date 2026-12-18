@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
 // TestCheckKeepsPreviousReport: the agent hands its previous report to the

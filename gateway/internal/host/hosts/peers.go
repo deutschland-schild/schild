@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/gateway/internal/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

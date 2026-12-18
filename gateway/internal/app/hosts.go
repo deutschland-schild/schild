@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
-	"github.com/deutschland-schild/schild/gateway/internal/hosts"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
 )
 
 // HostAgentsEnv switches app servers with schild-agent back on (TEST ONLY:

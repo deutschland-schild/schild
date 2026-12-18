@@ -28,12 +28,12 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/contract/vectors"
-	"github.com/deutschland-schild/schild/gateway/internal/hostagent"
-	"github.com/deutschland-schild/schild/gateway/internal/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-const exampleConfig = "../../../contracts/config/examples/schild.t0.yaml"
+const exampleConfig = "../../../../contracts/config/examples/schild.t0.yaml"
 
 type clock struct {
 	mu sync.Mutex
@@ -103,7 +103,7 @@ func (g *testGW) enrolKey(t testing.TB, name, status string) string {
 // through the gateway's ingest: valid ones are accepted, invalid ones are
 // rejected with exactly the expected code.
 func TestAgentReportVectors(t *testing.T) {
-	files, err := vectors.Files("../../../contracts/vectors/agent-report")
+	files, err := vectors.Files("../../../../contracts/vectors/agent-report")
 	if err != nil || len(files) == 0 {
 		t.Skip("no vectors")
 	}
@@ -156,7 +156,7 @@ func TestAgentReportVectors(t *testing.T) {
 // TestEnrolmentVectors: the same for enrolment requests. Valid vectors get
 // their code created first; invalid ones fail before the code is looked at.
 func TestEnrolmentVectors(t *testing.T) {
-	files, err := vectors.Files("../../../contracts/vectors/agent-enrolment")
+	files, err := vectors.Files("../../../../contracts/vectors/agent-enrolment")
 	if err != nil || len(files) == 0 {
 		t.Skip("no vectors")
 	}

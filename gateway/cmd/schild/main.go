@@ -65,8 +65,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/failopen"
 	"github.com/deutschland-schild/schild/gateway/internal/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/hostcli"
-	"github.com/deutschland-schild/schild/gateway/internal/hostsetup"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostsetup"
 	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )

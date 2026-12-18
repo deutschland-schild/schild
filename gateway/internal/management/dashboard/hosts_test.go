@@ -19,9 +19,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/hostagent"
-	"github.com/deutschland-schild/schild/gateway/internal/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/hosts"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
 )
 
 const canaryHost = "canary-7f3a9.example"

@@ -27,9 +27,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/hostagent"
-	"github.com/deutschland-schild/schild/gateway/internal/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/hosts"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
