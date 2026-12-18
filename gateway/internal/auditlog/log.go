@@ -149,10 +149,42 @@ func ForStore(ctx context.Context, st *store.Store, node string) *Log {
 
 const nodeKey = "node"
 
+// openState carries what one Open learned about the file: the reason a new
+// log starts ("" for a file that keeps its log) and the log name the file
+// holds ("" in a new file).
+type openState struct {
+	reason string
+	name   string
+}
+
 // Open opens audit.db at path for the running gateway and starts a new log
 // when there is none (audit.start). An unreadable file is renamed, never
 // deleted.
 func Open(ctx context.Context, st *store.Store, path string, opts Options) (*Log, error) {
+	l := newLog(st, path, opts)
+	if err := st.SetAuditState(ctx, nodeKey, l.Node()); err != nil {
+		return nil, fmt.Errorf("audit log: %w", err)
+	}
+	s := &openState{}
+	if err := s.checkPath(ctx, st, path); err != nil {
+		return nil, fmt.Errorf("audit log: %w", err)
+	}
+	if err := s.open(ctx, l); err != nil {
+		return nil, fmt.Errorf("audit log: %w", err)
+	}
+	if err := l.finishOpen(ctx, s); err != nil {
+		s.closeDB(l)
+		return nil, fmt.Errorf("audit log: %w", err)
+	}
+	if err := l.Move(ctx); err != nil && opts.Log != nil {
+		opts.Log.Warn("audit log: entries wait in schild.db, audit.db could not be written", "err", err)
+	}
+	return l, nil
+}
+
+// newLog builds the log of a running gateway with its node name (schild
+// when none is given) and its wake channels.
+func newLog(st *store.Store, path string, opts Options) *Log {
 	l := &Log{st: st, path: path, opts: opts, kick: make(chan struct{}, 1)}
 	l.refused.wake = make(chan struct{}, 1)
 	node := opts.Node
@@ -160,115 +192,171 @@ func Open(ctx context.Context, st *store.Store, path string, opts Options) (*Log
 		node = "schild"
 	}
 	l.node.Store(&node)
-	if err := st.SetAuditState(ctx, nodeKey, node); err != nil {
-		return nil, fmt.Errorf("audit log: %w", err)
+	return l
+}
+
+// checkPath decides whether Open starts a new log: the file is not there
+// (first start, or missing after a gateway held one). An error is a path
+// that cannot be checked at all.
+func (s *openState) checkPath(ctx context.Context, st *store.Store, path string) error {
+	_, err := os.Stat(path)
+	if err == nil {
+		return nil
 	}
-	reason := ""
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		reason = StartMissing
-		if had, _ := st.AuditState(ctx, store.AuditHadFile); had == "" {
-			reason = StartFirst
-		}
-	} else if err != nil {
-		return nil, fmt.Errorf("audit log: %w", err)
+	if !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
-	db, name, err := openFile(path)
-	if err != nil && reason == "" {
+	s.reason = StartMissing
+	if had, _ := st.AuditState(ctx, store.AuditHadFile); had == "" {
+		s.reason = StartFirst
+	}
+	return nil
+}
+
+// open opens audit.db and keeps its name in s. When a new log is due
+// already, a file that cannot be opened is that error.
+func (s *openState) open(ctx context.Context, l *Log) error {
+	db, name, err := openFile(l.path)
+	if err != nil && s.reason == "" {
 		// Unreadable: keep the file under another name and start anew.
-		moved := path + ".unreadable-" + l.now().Format("20060102T150405Z")
-		if rerr := os.Rename(path, moved); rerr != nil {
-			return nil, fmt.Errorf("audit log: %s is unreadable (%v) and cannot be moved away: %w", path, err, rerr)
+		if db, name, err = s.replace(ctx, l, err); err != nil {
+			return err
 		}
-		for _, ext := range []string{"-wal", "-shm"} {
-			_ = os.Rename(path+ext, moved+ext)
-		}
-		if opts.Log != nil {
-			opts.Log.Error("audit.db is unreadable: kept under another name, a new log starts", "path", path, "kept_as", moved, "err", err)
-		}
-		reason = StartUnreadable
-		db, name, err = openFile(path)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("audit log: %w", err)
+		return err
 	}
-	l.db = db
-	switch reason {
+	l.db, s.name = db, name
+	return nil
+}
+
+// replace moves the unreadable file aside (never deletes it) and opens a
+// new one. A file that cannot be moved away is the error of the first
+// attempt together with the reason it was not moved.
+func (s *openState) replace(ctx context.Context, l *Log, cause error) (*sql.DB, string, error) {
+	moved := l.path + ".unreadable-" + l.now().Format("20060102T150405Z")
+	if err := os.Rename(l.path, moved); err != nil {
+		return nil, "", fmt.Errorf("%s is unreadable (%v) and cannot be moved away: %w", l.path, cause, err)
+	}
+	for _, ext := range []string{"-wal", "-shm"} {
+		_ = os.Rename(l.path+ext, moved+ext)
+	}
+	if l.opts.Log != nil {
+		l.opts.Log.Error("audit.db is unreadable: kept under another name, a new log starts", "path", l.path, "kept_as", moved, "err", cause)
+	}
+	s.reason = StartUnreadable
+	return openFile(l.path)
+}
+
+// closeDB closes audit.db after Open failed.
+func (s *openState) closeDB(l *Log) {
+	if l.db != nil {
+		l.db.Close()
+		l.db = nil
+	}
+}
+
+// resolveName is the name of the log this start writes: a first start
+// keeps the name a command on the host may have written; a missing or
+// unreadable file starts a new log (with the configuration of every source
+// forgotten); any other start takes the name of schild.db, and with another
+// schild.db than the one that wrote the file the numbers of the file are
+// adopted.
+func (s *openState) resolveName(ctx context.Context, l *Log) (string, error) {
+	switch s.reason {
 	case StartFirst:
 		// A command on the host may have written before the first start:
 		// its name stays.
-		if name, err = st.AuditLogName(ctx); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("audit log: %w", err)
-		}
+		return l.st.AuditLogName(ctx)
 	case StartMissing, StartUnreadable:
-		if name, err = st.NewAuditLog(ctx); err == nil {
-			err = st.ClearAuditConfig(ctx)
-		}
-		if err != nil {
-			db.Close()
-			return nil, fmt.Errorf("audit log: %w", err)
-		}
+		return l.freshName(ctx)
+	}
+	return l.keptName(ctx, s.name)
+}
+
+// freshName starts a new log under a new name, with the configuration of
+// every source forgotten: a new log draws a new key (AuditConfigKey).
+func (l *Log) freshName(ctx context.Context) (string, error) {
+	name, err := l.st.NewAuditLog(ctx)
+	if err == nil {
+		err = l.st.ClearAuditConfig(ctx)
+	}
+	if err != nil {
+		return "", err
+	}
+	return name, nil
+}
+
+// keptName takes the name of an existing file: the one the file holds,
+// the one schild.db holds, or (when both are empty) the name of the log of
+// this node. The numbers schild.db keeps follow the file when the two
+// disagree.
+func (l *Log) keptName(ctx context.Context, name string) (string, error) {
+	have, err := l.st.AuditState(ctx, "log")
+	if err != nil {
+		return "", err
+	}
+	if name == "" {
+		name = have
+	}
+	switch {
+	case name == "":
+		return l.st.AuditLogName(ctx)
+	case have != name:
+		// Another schild.db than the one that wrote this file: go on
+		// after the numbers the file holds.
+		return name, l.adoptNumbers(ctx, name)
 	default:
-		have, err := st.AuditState(ctx, "log")
-		if err != nil {
-			db.Close()
-			return nil, fmt.Errorf("audit log: %w", err)
-		}
-		if name == "" {
-			name = have
-		}
-		if name == "" {
-			if name, err = st.AuditLogName(ctx); err != nil {
-				db.Close()
-				return nil, fmt.Errorf("audit log: %w", err)
-			}
-		} else if have != name {
-			// Another schild.db than the one that wrote this file: go on
-			// after the numbers the file holds.
-			nums, err := l.highest(ctx, name)
-			if err == nil {
-				err = st.AdoptAuditLog(ctx, name, nums)
-			}
-			if err != nil {
-				db.Close()
-				return nil, fmt.Errorf("audit log: %w", err)
-			}
-		} else {
-			// The same log, but schild.db may be older than the file (a
-			// backup put back): never draw a number the file holds.
-			nums, err := l.highest(ctx, name)
-			if err == nil {
-				err = st.RaiseAuditNumbers(ctx, nums)
-			}
-			if err != nil {
-				db.Close()
-				return nil, fmt.Errorf("audit log: %w", err)
-			}
-		}
+		// The same log, but schild.db may be older than the file (a
+		// backup put back): never draw a number the file holds.
+		return name, l.raiseNumbers(ctx, name)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO meta(k, v) VALUES('log', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, name); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("audit log: %w", err)
+}
+
+// adoptNumbers continues the log of an existing file under another
+// schild.db than the one that wrote it: its numbers follow the highest ones
+// the file holds.
+func (l *Log) adoptNumbers(ctx context.Context, name string) error {
+	nums, err := l.highest(ctx, name)
+	if err == nil {
+		err = l.st.AdoptAuditLog(ctx, name, nums)
 	}
-	if err := st.SetAuditState(ctx, store.AuditHadFile, "1"); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("audit log: %w", err)
+	return err
+}
+
+// raiseNumbers moves the numbers schild.db keeps up to the ones the file
+// holds: a schild.db from a backup next to a newer audit.db draws no id the
+// file already holds.
+func (l *Log) raiseNumbers(ctx context.Context, name string) error {
+	nums, err := l.highest(ctx, name)
+	if err == nil {
+		err = l.st.RaiseAuditNumbers(ctx, nums)
+	}
+	return err
+}
+
+// finishOpen takes the log name, records it in the file and in schild.db,
+// closes the refused entries a process before this one left open, and
+// writes the audit.start entry of a new log.
+func (l *Log) finishOpen(ctx context.Context, s *openState) error {
+	name, err := s.resolveName(ctx, l)
+	if err != nil {
+		return err
+	}
+	if _, err := l.db.ExecContext(ctx, `INSERT INTO meta(k, v) VALUES('log', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, name); err != nil {
+		return err
+	}
+	if err := l.st.SetAuditState(ctx, store.AuditHadFile, "1"); err != nil {
+		return err
 	}
 	if err := l.closeOpenRefused(ctx, true); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("audit log: %w", err)
+		return err
 	}
-	if reason != "" {
-		if err := l.Write(ctx, Entry{Action: "audit.start", Operation: "system:start", Actor: System(), Subject: name,
-			After: map[string]any{"reason": reason}}); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("audit log: %w", err)
-		}
+	if s.reason == "" {
+		return nil
 	}
-	if err := l.Move(ctx); err != nil && opts.Log != nil {
-		opts.Log.Warn("audit log: entries wait in schild.db, audit.db could not be written", "err", err)
-	}
-	return l, nil
+	return l.Write(ctx, Entry{Action: "audit.start", Operation: "system:start", Actor: System(), Subject: name,
+		After: map[string]any{"reason": s.reason}})
 }
 
 // openFile opens audit.db, creates its tables and returns the name of its

@@ -135,6 +135,12 @@ func parseCursor(c string) (timeMS, seq int64, err error) {
 	return timeMS, seq, nil
 }
 
+// listItem is one entry a page holds: its time and its body.
+type listItem struct {
+	timeMS int64
+	e      map[string]any
+}
+
 // List returns entries, newest first, and the cursor of the next page ("",
 // when there is none). It answers from audit.db and from the outbox: an
 // entry that waits there is on the first page.
@@ -146,94 +152,24 @@ func (l *Log) List(ctx context.Context, f Filter, cursor string, limit int) ([]m
 		limit = MaxPage
 	}
 	_ = l.Move(ctx) // best effort; what stays is read from the outbox below
-	type item struct {
-		timeMS int64
-		e      map[string]any
-	}
-	var items []item
 	// The entries that wait in the outbox come first, newest first, over as
 	// many pages as they need (cursor o<seq>); the file follows from its top.
-	next := ""
-	if before, waiting, err := outboxCursor(cursor); err != nil {
+	before, waiting, err := outboxCursor(cursor)
+	if err != nil {
 		return nil, "", err
-	} else if waiting {
-		cursor = ""
-	scan:
-		for {
-			rows, err := l.st.AuditOutboxBefore(ctx, before, outboxBatch)
-			if err != nil {
-				return nil, "", err
-			}
-			for _, r := range rows {
-				if len(items) == limit {
-					next = "o" + strconv.FormatInt(before, 10)
-					break scan
-				}
-				before = r.Seq
-				e, err := jsonx.ParseObject(r.Body)
-				if err != nil {
-					continue
-				}
-				if c := columns(e); f.match(c) {
-					items = append(items, item{c.timeMS, e})
-				}
-			}
-			if len(rows) < outboxBatch {
-				break
-			}
-		}
-		if next == "" && l.db != nil && len(items) == limit {
-			next = topCursor
-		}
 	}
-	// An entry is moved while this reads: it may be in the outbox and in
-	// the file. It is listed once.
-	seen := map[string]bool{}
-	for _, it := range items {
-		seen[str(it.e, "id")] = true
+	var items []listItem
+	next := ""
+	if waiting {
+		cursor = ""
+		if items, next, err = l.outboxPage(ctx, f, before, limit); err != nil {
+			return nil, "", err
+		}
 	}
 	if l.db != nil && len(items) < limit {
-		where, args := f.where()
-		if cursor != "" {
-			t, seq, err := parseCursor(cursor)
-			if err != nil {
-				return nil, "", err
-			}
-			where += " AND (time_ms < ? OR (time_ms = ? AND seq < ?))"
-			args = append(args, t, t, seq)
-		}
-		want := limit - len(items)
-		rows, err := l.db.QueryContext(ctx, `SELECT seq, time_ms, body FROM entries WHERE `+where+` ORDER BY time_ms DESC, seq DESC LIMIT ?`, append(args, want+1)...)
+		items, next, err = l.filePage(ctx, f, cursor, limit, items, next)
 		if err != nil {
 			return nil, "", err
-		}
-		defer rows.Close()
-		n := 0
-		for rows.Next() {
-			var seq, t int64
-			var body []byte
-			if err := rows.Scan(&seq, &t, &body); err != nil {
-				return nil, "", err
-			}
-			if n == want {
-				break
-			}
-			e, err := jsonx.ParseObject(body)
-			if err != nil {
-				continue
-			}
-			n++
-			next = "a" + strconv.FormatInt(t, 10) + "." + strconv.FormatInt(seq, 10)
-			if seen[str(e, "id")] {
-				continue
-			}
-			items = append(items, item{t, e})
-		}
-		if err := rows.Err(); err != nil {
-			return nil, "", err
-		}
-		if n < want {
-			next = ""
 		}
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].timeMS > items[j].timeMS })
@@ -242,6 +178,95 @@ func (l *Log) List(ctx context.Context, f Filter, cursor string, limit int) ([]m
 		out[i] = it.e
 	}
 	return out, next, nil
+}
+
+// outboxPage reads the entries of the outbox that pass f, newest first,
+// until limit is reached or the outbox is empty. before is where the scan
+// starts (the seq of the last entry of the previous page); the returned
+// cursor names the entry to continue at, "" when the page went to the end.
+func (l *Log) outboxPage(ctx context.Context, f Filter, before int64, limit int) ([]listItem, string, error) {
+	var items []listItem
+	for {
+		rows, err := l.st.AuditOutboxBefore(ctx, before, outboxBatch)
+		if err != nil {
+			return nil, "", err
+		}
+		for _, r := range rows {
+			if len(items) == limit {
+				return items, "o" + strconv.FormatInt(before, 10), nil
+			}
+			before = r.Seq
+			e, err := jsonx.ParseObject(r.Body)
+			if err != nil {
+				continue
+			}
+			if c := columns(e); f.match(c) {
+				items = append(items, listItem{c.timeMS, e})
+			}
+		}
+		if len(rows) < outboxBatch {
+			break
+		}
+	}
+	if l.db != nil && len(items) == limit {
+		return items, topCursor, nil
+	}
+	return items, "", nil
+}
+
+// filePage reads the entries of audit.db that pass f after cursor, newest
+// first, and adds to items until limit is reached. seen holds the ids the
+// outbox page already listed: an entry is moved while this reads, so it may
+// be in the outbox and in the file and is listed once. n is the number of
+// file entries the page took.
+func (l *Log) filePage(ctx context.Context, f Filter, cursor string, limit int, items []listItem, next string) ([]listItem, string, error) {
+	where, args := f.where()
+	if cursor != "" {
+		t, seq, err := parseCursor(cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		where += " AND (time_ms < ? OR (time_ms = ? AND seq < ?))"
+		args = append(args, t, t, seq)
+	}
+	seen := map[string]bool{}
+	for _, it := range items {
+		seen[str(it.e, "id")] = true
+	}
+	want := limit - len(items)
+	rows, err := l.db.QueryContext(ctx, `SELECT seq, time_ms, body FROM entries WHERE `+where+` ORDER BY time_ms DESC, seq DESC LIMIT ?`, append(args, want+1)...)
+	if err != nil {
+		return nil, "", err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var seq, t int64
+		var body []byte
+		if err := rows.Scan(&seq, &t, &body); err != nil {
+			return nil, "", err
+		}
+		if n == want {
+			break
+		}
+		e, err := jsonx.ParseObject(body)
+		if err != nil {
+			continue
+		}
+		n++
+		next = "a" + strconv.FormatInt(t, 10) + "." + strconv.FormatInt(seq, 10)
+		if seen[str(e, "id")] {
+			continue
+		}
+		items = append(items, listItem{t, e})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	if n < want {
+		next = ""
+	}
+	return items, next, nil
 }
 
 // View is List for a viewer that does not see everything (contract/audit
