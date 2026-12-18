@@ -294,3 +294,68 @@ func TestListAgentBlocksAndBudgetHeaders(t *testing.T) {
 		}
 	}
 }
+
+type failingFlushWriter struct {
+	hdr        http.Header
+	code       int
+	deadlines  []time.Time
+	flushCalls int
+	failAfter  int
+}
+
+func (f *failingFlushWriter) Header() http.Header {
+	if f.hdr == nil {
+		f.hdr = make(http.Header)
+	}
+	return f.hdr
+}
+func (f *failingFlushWriter) WriteHeader(statusCode int)  { f.code = statusCode }
+func (f *failingFlushWriter) Write(p []byte) (int, error) { return len(p), nil }
+func (f *failingFlushWriter) SetWriteDeadline(t time.Time) error {
+	f.deadlines = append(f.deadlines, t)
+	return nil
+}
+func (f *failingFlushWriter) FlushError() error {
+	f.flushCalls++
+	if f.flushCalls > f.failAfter {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+func TestEventStreamWriteDeadlineAndFlushError(t *testing.T) {
+	a := newAgent(t, "")
+	agentapi.SetStreamCheck(a.h.App.AgentAPI, 25*time.Millisecond)
+
+	fw := &failingFlushWriter{failAfter: 1}
+	req, err := http.NewRequest("GET", "http://"+listen+"/agent/v0/events/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = listen
+	req.Header.Set("Authorization", "Bearer "+a.token)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		a.srv.ServeHTTP(fw, req)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("event stream did not exit after keep-alive flush timeout")
+	}
+	if fw.code != http.StatusOK {
+		t.Fatalf("status: want 200, got %d", fw.code)
+	}
+	if len(fw.deadlines) < 2 || fw.deadlines[0].IsZero() || !fw.deadlines[1].IsZero() {
+		t.Fatalf("expected non-zero write deadline before flush and zero after, got %v", fw.deadlines)
+	}
+	// Subscriber slot must have been released cleanly: another stream opens with 200.
+	fw2 := &failingFlushWriter{failAfter: 0}
+	a.srv.ServeHTTP(fw2, req)
+	if fw2.code != http.StatusOK {
+		t.Fatalf("subsequent stream status: want 200, got %d", fw2.code)
+	}
+}
