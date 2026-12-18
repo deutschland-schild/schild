@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // Peer server-check replication across the cluster (MVP-38, D111, contracts/cluster.md 14a).

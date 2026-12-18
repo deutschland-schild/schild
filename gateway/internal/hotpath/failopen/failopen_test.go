@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))

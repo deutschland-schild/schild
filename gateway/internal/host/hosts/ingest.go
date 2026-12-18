@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/verify"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // zeroNonce answers requests whose nonce cannot be read.

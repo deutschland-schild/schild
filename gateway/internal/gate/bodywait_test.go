@@ -24,7 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 

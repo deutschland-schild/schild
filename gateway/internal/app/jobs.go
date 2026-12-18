@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/jobs"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

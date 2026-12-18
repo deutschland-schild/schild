@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
 func writeListenTestCert(t *testing.T, dir string) config.DashboardTLS {

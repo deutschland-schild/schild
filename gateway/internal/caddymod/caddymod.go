@@ -46,7 +46,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // binding is the gate of this process. It is set once per run (Bind) and

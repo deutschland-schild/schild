@@ -13,7 +13,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/management/integrationapi"
-	"github.com/deutschland-schild/schild/gateway/internal/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
 )
 
 // integrationListener is the listener of the integration API (MVP-35).

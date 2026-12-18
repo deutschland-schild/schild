@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/passhash"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/passhash"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

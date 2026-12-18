@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/redact"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/redact"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

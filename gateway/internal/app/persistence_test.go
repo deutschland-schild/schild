@@ -8,7 +8,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
-	"github.com/deutschland-schild/schild/gateway/internal/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

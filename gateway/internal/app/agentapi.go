@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/management/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

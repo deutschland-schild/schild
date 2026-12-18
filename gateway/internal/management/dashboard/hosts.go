@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // Server section of the dashboard (contracts v0.3, MVP-11). Host reports

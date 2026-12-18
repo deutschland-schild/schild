@@ -24,7 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/pagekit"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // Front is the front proxy.

@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/pathtpl"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/pathtpl"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 

@@ -13,7 +13,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/pathtpl"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/pathtpl"
 )
 
 // Aggregates over the ring (D36: two or more filters, a breakdown under a

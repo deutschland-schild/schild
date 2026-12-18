@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

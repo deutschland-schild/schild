@@ -62,12 +62,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/failopen"
 	"github.com/deutschland-schild/schild/gateway/internal/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostsetup"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

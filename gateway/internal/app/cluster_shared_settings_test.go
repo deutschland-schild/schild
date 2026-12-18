@@ -13,7 +13,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
 )
 

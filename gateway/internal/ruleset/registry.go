@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )

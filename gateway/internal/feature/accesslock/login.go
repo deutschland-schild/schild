@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/passhash"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/passhash"
 )
 
 // Login limits (D56): 5 wrong guesses of one address prefix within 15

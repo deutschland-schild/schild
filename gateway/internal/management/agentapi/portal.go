@@ -12,7 +12,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

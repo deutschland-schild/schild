@@ -19,8 +19,8 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	cr "github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/redact"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/redact"
 )
 
 // Dir is the directory of the ring below storage.path.

@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 

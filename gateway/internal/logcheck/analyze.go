@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/pathtpl"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/pathtpl"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
