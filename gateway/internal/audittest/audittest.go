@@ -203,70 +203,92 @@ func brief(es []Entry) string {
 
 func (w Want) check(t testing.TB, e Entry) {
 	t.Helper()
-	name := w.Action + " by " + w.Operation
-	text := func(what, want, got string) {
-		t.Helper()
-		switch {
-		case want == "*" && got == "":
-			t.Errorf("%s: no %s: %s", name, what, JSON(e))
-		case want != "*" && want != got:
-			t.Errorf("%s: %s is %q, want %q: %s", name, what, got, want, JSON(e))
-		}
-	}
+	f := wantFail{t: t, name: w.Action + " by " + w.Operation, e: e}
 	if got := Str(e, "result"); got != audit.ResultDone {
-		t.Errorf("%s: result %q, want done", name, got)
+		t.Errorf("%s: result %q, want done", f.name, got)
 	}
-	text("subject", w.Subject, Str(e, "subject", "id"))
-	text("website", w.Website, Str(e, "website"))
-	text("cause incident", w.Incident, Str(e, "cause", "incident"))
-	text("cause event", w.Event, Str(e, "cause", "event"))
-	text("reason", w.Reason, Str(e, "reason"))
-	for ptr, f := range w.Fields {
-		got, ok := FieldOf(e, ptr)
+	f.text("subject", w.Subject, Str(e, "subject", "id"))
+	f.text("website", w.Website, Str(e, "website"))
+	f.text("cause incident", w.Incident, Str(e, "cause", "incident"))
+	f.text("cause event", w.Event, Str(e, "cause", "event"))
+	f.text("reason", w.Reason, Str(e, "reason"))
+	f.fields(w.Fields)
+	f.absent(w.Absent)
+}
+
+type wantFail struct {
+	t    testing.TB
+	name string
+	e    Entry
+}
+
+func (f wantFail) text(what, want, got string) {
+	f.t.Helper()
+	switch {
+	case want == "*" && got == "":
+		f.t.Errorf("%s: no %s: %s", f.name, what, JSON(f.e))
+	case want != "*" && want != got:
+		f.t.Errorf("%s: %s is %q, want %q: %s", f.name, what, got, want, JSON(f.e))
+	}
+}
+
+func (f wantFail) fields(want map[string]Field) {
+	for ptr, want := range want {
+		got, ok := FieldOf(f.e, ptr)
 		if !ok {
-			t.Errorf("%s: the change does not name %s: %s", name, ptr, JSON(e["change"]))
+			f.t.Errorf("%s: the change does not name %s: %s", f.name, ptr, JSON(f.e["change"]))
 			continue
 		}
-		if f.Change != "" && Str(got, "change") != f.Change {
-			t.Errorf("%s: %s is %q, want %q: %s", name, ptr, Str(got, "change"), f.Change, JSON(got))
-		}
-		if f.Hidden != "" {
-			if Str(got, "hidden") != f.Hidden {
-				t.Errorf("%s: %s is not hidden as %s: %s", name, ptr, f.Hidden, JSON(got))
-			}
-			continue
-		}
-		if h := Str(got, "hidden"); h != "" {
-			t.Errorf("%s: the value of %s is hidden (%s), the action lists the field: %s", name, ptr, h, JSON(got))
-			continue
-		}
-		value := func(side string, want any) {
-			t.Helper()
-			have, there := got[side]
-			switch {
-			case want == nil && there:
-				t.Errorf("%s: %s has a value %s: %s", name, ptr, side, JSON(got))
-			case want == Any && !there:
-				t.Errorf("%s: %s has no value %s: %s", name, ptr, side, JSON(got))
-			case want != nil && want != Any && !same(want, have):
-				t.Errorf("%s: %s %s is %s, want %s", name, ptr, side, JSON(have), JSON(want))
-			}
-		}
-		if f.Added != nil || f.Removed != nil {
-			if !same(f.Added, got["added"]) && !(len(f.Added) == 0 && got["added"] == nil) {
-				t.Errorf("%s: %s added %s, want %s", name, ptr, JSON(got["added"]), JSON(f.Added))
-			}
-			if !same(f.Removed, got["removed"]) && !(len(f.Removed) == 0 && got["removed"] == nil) {
-				t.Errorf("%s: %s removed %s, want %s", name, ptr, JSON(got["removed"]), JSON(f.Removed))
-			}
-			continue
-		}
-		value("before", f.Before)
-		value("after", f.After)
+		f.field(ptr, want, got)
 	}
-	for _, ptr := range w.Absent {
-		if got, ok := FieldOf(e, ptr); ok {
-			t.Errorf("%s: the change names %s, which did not change: %s", name, ptr, JSON(got))
+}
+
+func (f wantFail) field(ptr string, want Field, got map[string]any) {
+	if want.Change != "" && Str(got, "change") != want.Change {
+		f.t.Errorf("%s: %s is %q, want %q: %s", f.name, ptr, Str(got, "change"), want.Change, JSON(got))
+	}
+	if want.Hidden != "" {
+		if Str(got, "hidden") != want.Hidden {
+			f.t.Errorf("%s: %s is not hidden as %s: %s", f.name, ptr, want.Hidden, JSON(got))
+		}
+		return
+	}
+	if h := Str(got, "hidden"); h != "" {
+		f.t.Errorf("%s: the value of %s is hidden (%s), the action lists the field: %s", f.name, ptr, h, JSON(got))
+		return
+	}
+	if want.Added != nil || want.Removed != nil {
+		f.delta(ptr, "added", want.Added, got["added"])
+		f.delta(ptr, "removed", want.Removed, got["removed"])
+		return
+	}
+	f.value(ptr, got, "before", want.Before)
+	f.value(ptr, got, "after", want.After)
+}
+
+func (f wantFail) delta(ptr, side string, want []string, got any) {
+	if !same(want, got) && !(len(want) == 0 && got == nil) {
+		f.t.Errorf("%s: %s %s %s, want %s", f.name, ptr, side, JSON(got), JSON(want))
+	}
+}
+
+func (f wantFail) value(ptr string, got map[string]any, side string, want any) {
+	f.t.Helper()
+	have, there := got[side]
+	switch {
+	case want == nil && there:
+		f.t.Errorf("%s: %s has a value %s: %s", f.name, ptr, side, JSON(got))
+	case want == Any && !there:
+		f.t.Errorf("%s: %s has no value %s: %s", f.name, ptr, side, JSON(got))
+	case want != nil && want != Any && !same(want, have):
+		f.t.Errorf("%s: %s %s is %s, want %s", f.name, ptr, side, JSON(have), JSON(want))
+	}
+}
+
+func (f wantFail) absent(absent []string) {
+	for _, ptr := range absent {
+		if got, ok := FieldOf(f.e, ptr); ok {
+			f.t.Errorf("%s: the change names %s, which did not change: %s", f.name, ptr, JSON(got))
 		}
 	}
 }
@@ -399,6 +421,21 @@ func Check(t testing.TB, e Entry) {
 		return
 	}
 	class, result := Str(e, "class"), Str(e, "result")
+	checkResult(fail, e, a, class, result)
+	if want := classLetters[class]; !strings.Contains(id, "-"+want+"-") {
+		fail("the letter of the id is not %q for class %q", want, class)
+	}
+	checkActionFields(fail, e, a, result)
+	if raw, _ := json.Marshal(e); len(raw) > 64<<10 {
+		fail("the entry is %d bytes, over 64 KiB", len(raw))
+	}
+	checkChangedFields(fail, e, a)
+}
+
+var classLetters = map[string]string{audit.ClassChange: "k", audit.ClassCredential: "k", audit.ClassPrivacy: "k", audit.ClassAccess: "a", audit.ClassRefused: "r"}
+
+// checkResult checks the result: done or refused with count and last.
+func checkResult(fail func(format string, args ...any), e Entry, a *audit.Action, class, result string) {
 	switch result {
 	case audit.ResultDone:
 		if class != a.Class {
@@ -420,9 +457,9 @@ func Check(t testing.TB, e Entry) {
 	default:
 		fail("result %q", result)
 	}
-	if want := map[string]string{audit.ClassChange: "k", audit.ClassCredential: "k", audit.ClassPrivacy: "k", audit.ClassAccess: "a", audit.ClassRefused: "r"}[class]; !strings.Contains(id, "-"+want+"-") {
-		fail("the letter of the id is not %q for class %q", want, class)
-	}
+}
+
+func checkActionFields(fail func(format string, args ...any), e Entry, a *audit.Action, result string) {
 	op := Str(e, "operation")
 	found := false
 	for _, o := range a.Operations {
@@ -449,9 +486,10 @@ func Check(t testing.TB, e Entry) {
 	case a.Website == "none" && site != "":
 		fail("website %q, the action says none", site)
 	}
-	if raw, _ := json.Marshal(e); len(raw) > 64<<10 {
-		fail("the entry is %d bytes, over 64 KiB", len(raw))
-	}
+}
+
+// checkChangedFields checks the changed fields of an entry.
+func checkChangedFields(fail func(format string, args ...any), e Entry, a *audit.Action) {
 	seen := map[string]bool{}
 	for _, f := range Fields(e) {
 		ptr := Str(f, "field")
