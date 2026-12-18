@@ -14,7 +14,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/blockrules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/blockrules"
 )
 
 // A fingerprint of the state (initiator, 2026-11-22). The records of a

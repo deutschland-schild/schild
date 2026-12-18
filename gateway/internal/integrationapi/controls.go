@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 func withReason(ctx context.Context, reason string) context.Context {

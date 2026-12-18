@@ -11,7 +11,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/blockrules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/blockrules"
 )
 
 func mustKey(t *testing.T, ip string) blockrules.Key {
