@@ -10,7 +10,7 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

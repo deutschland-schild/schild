@@ -7,7 +7,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // HumanCheckPolicyView is the browser verification policy of a website in the API.
