@@ -1,22 +1,16 @@
 package dashboard
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
-	"regexp"
 	"sort"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
@@ -203,39 +197,48 @@ func (m *ScenarioThresholdPatches) asMap() (map[string]config.Thresholds, []Fiel
 		if p == nil {
 			continue
 		}
-		b, at := scenarioBounds[id], "/thresholds/"+id
-		bad := func(field, detail string) { errs = append(errs, FieldError{Pointer: at + "/" + field, Detail: detail}) }
-		var t config.Thresholds
-		if v := p.Count; v != nil {
-			if t.Count = *v; *v < b.minCount || *v > 100000 {
-				bad("count", fmt.Sprintf("%d bis 100000", b.minCount))
-			}
-		}
-		if v := p.WindowS; v != nil {
-			if t.WindowS = *v; *v < b.minWindowS || *v > b.maxWindowS {
-				bad("window_s", fmt.Sprintf("%d bis %d Sekunden", b.minWindowS, b.maxWindowS))
-			}
-		}
-		slow := id == config.ScenarioLoginBruteforce
-		if v := p.SlowCount; v != nil {
-			if t.SlowCount = *v; !slow || *v < 2 || *v > 100000 {
-				bad("slow_count", "nur bei login_bruteforce, 2 bis 100000")
-			}
-		}
-		if v := p.SlowWindowS; v != nil {
-			if t.SlowWindowS = *v; !slow || *v < 60 || *v > 86400 {
-				bad("slow_window_s", "nur bei login_bruteforce, 60 bis 86400 Sekunden")
-			}
-		}
-		if v := p.BaselineFactor; v != nil {
-			if t.BaselineFactor = *v; id != config.ScenarioAggressiveCrawl || *v < 2 || *v > 1000 {
-				bad("baseline_factor", "nur bei aggressive_crawl, 2 bis 1000")
-			}
-		}
+		t, fe := thresholdBoundsOf(id, p)
 		out[id] = t
+		errs = append(errs, fe...)
 	}
 	sort.Slice(errs, func(i, j int) bool { return errs[i].Pointer < errs[j].Pointer })
 	return out, errs
+}
+
+// thresholdBoundsOf validates the patch of one scenario and returns what it
+// would set (zero fields: not set) and every value the bounds refuse.
+func thresholdBoundsOf(id string, p *ScenarioThresholdsPatch) (config.Thresholds, []FieldError) {
+	b, at := scenarioBounds[id], "/thresholds/"+id
+	var errs []FieldError
+	bad := func(field, detail string) { errs = append(errs, FieldError{Pointer: at + "/" + field, Detail: detail}) }
+	var t config.Thresholds
+	if v := p.Count; v != nil {
+		if t.Count = *v; *v < b.minCount || *v > 100000 {
+			bad("count", fmt.Sprintf("%d bis 100000", b.minCount))
+		}
+	}
+	if v := p.WindowS; v != nil {
+		if t.WindowS = *v; *v < b.minWindowS || *v > b.maxWindowS {
+			bad("window_s", fmt.Sprintf("%d bis %d Sekunden", b.minWindowS, b.maxWindowS))
+		}
+	}
+	slow := id == config.ScenarioLoginBruteforce
+	if v := p.SlowCount; v != nil {
+		if t.SlowCount = *v; !slow || *v < 2 || *v > 100000 {
+			bad("slow_count", "nur bei login_bruteforce, 2 bis 100000")
+		}
+	}
+	if v := p.SlowWindowS; v != nil {
+		if t.SlowWindowS = *v; !slow || *v < 60 || *v > 86400 {
+			bad("slow_window_s", "nur bei login_bruteforce, 60 bis 86400 Sekunden")
+		}
+	}
+	if v := p.BaselineFactor; v != nil {
+		if t.BaselineFactor = *v; id != config.ScenarioAggressiveCrawl || *v < 2 || *v > 1000 {
+			bad("baseline_factor", "nur bei aggressive_crawl, 2 bis 1000")
+		}
+	}
+	return t, errs
 }
 
 // BehaviourSettingsPatch is PATCH /behaviour/settings.
@@ -244,83 +247,6 @@ type BehaviourSettingsPatch struct {
 	Thresholds *ScenarioThresholdPatches `json:"thresholds,omitempty"`
 	// PresetLimitModes switches preset limits by id (D95).
 	PresetLimitModes map[string]string `json:"preset_limit_modes,omitempty"`
-}
-
-// RateLimitDraft is a limit for the dry run.
-type RateLimitDraft struct {
-	Route   string   `json:"route"`
-	Methods []string `json:"methods,omitempty"`
-	Limit   int      `json:"limit"`
-	Per     string   `json:"per"`
-	Burst   int      `json:"burst,omitempty"`
-	Site    string   `json:"site,omitempty"`
-}
-
-// RateLimitInput creates or replaces an own limit.
-type RateLimitInput struct {
-	Route           string   `json:"route"`
-	Methods         []string `json:"methods,omitempty"`
-	Limit           int      `json:"limit"`
-	Per             string   `json:"per"`
-	Burst           int      `json:"burst,omitempty"`
-	Mode            string   `json:"mode,omitempty"`
-	Site            string   `json:"site,omitempty"`
-	Label           string   `json:"label,omitempty"`
-	ConfirmSiteWide bool     `json:"confirm_site_wide,omitempty"`
-}
-
-// RateLimitDryRun is the Probelauf result.
-type RateLimitDryRun struct {
-	WindowH    int  `json:"window_h"`
-	Requests   int  `json:"requests"`
-	WouldLimit int  `json:"would_limit"`
-	Clients    int  `json:"clients"`
-	Sampled    bool `json:"sampled"`
-}
-
-// RateLimit in the API.
-type RateLimit struct {
-	ID              string   `json:"id"`
-	Label           string   `json:"label,omitempty"`
-	Route           string   `json:"route"`
-	Methods         []string `json:"methods,omitempty"`
-	Limit           int      `json:"limit"`
-	Per             string   `json:"per"`
-	Burst           int      `json:"burst"`
-	Mode            string   `json:"mode"`
-	Site            string   `json:"site,omitempty"`
-	Preset          string   `json:"preset,omitempty"`
-	Recommended     string   `json:"recommended,omitempty"`
-	ConfirmSiteWide bool     `json:"confirm_site_wide,omitempty"`
-	Source          string   `json:"source"`
-	Matched24h      int      `json:"matched_24h"`
-	Exceeded24h     int      `json:"exceeded_24h"`
-	Clients24h      int      `json:"clients_24h"`
-}
-
-// RateLimitPage is a page of limits.
-type RateLimitPage struct {
-	Items      []RateLimit `json:"items"`
-	NextCursor *string     `json:"next_cursor"`
-}
-
-// ReleaseRequest releases a client.
-type ReleaseRequest struct {
-	IP       string `json:"ip"`
-	Scenario string `json:"scenario,omitempty"`
-	LimitID  string `json:"limit_id,omitempty"`
-	Allow    string `json:"allow,omitempty"`
-	TTL      string `json:"ttl,omitempty"`
-	Label    string `json:"label,omitempty"`
-}
-
-// ReleaseResult is what a release did.
-type ReleaseResult struct {
-	IP               string   `json:"ip"`
-	BlocksEnded      int      `json:"blocks_ended"`
-	ExceptionUntil   *string  `json:"exception_until,omitempty"`
-	ExceptionSources []string `json:"exception_sources,omitempty"`
-	AllowlistEntry   *string  `json:"allowlist_entry"`
 }
 
 func (s *Server) behaviourRoutes(a func(string, http.HandlerFunc)) {
@@ -368,6 +294,64 @@ func dropChallenge(h *BehaviourHit) {
 	}
 }
 
+// hitScenario fills the fields of a scenario hit.
+func hitScenario(h *BehaviourHit, d *events.BehaviourTriggeredData) {
+	h.Kind, h.Scenario, h.Scope = "scenario", d.Scenario, d.Scope
+	h.KeyBits, h.Host, h.Route, h.Preset = d.KeyBits, d.Host, d.Route, d.Preset
+	h.Count, h.Threshold, h.WindowS = d.Count, d.Threshold, d.WindowS
+	h.Mode, h.Action, h.WouldAction, h.Reason, h.Level, h.Incident = d.Mode, d.Action, d.WouldAction, d.Reason, d.Level, d.Incident
+	dropChallenge(h)
+	h.DurationS = d.DurationS
+	if d.Until != "" {
+		u := d.Until
+		h.Until = &u
+	}
+}
+
+// hitRateLimit fills the fields of a rate-limit hit.
+func (s *Server) hitRateLimit(h *BehaviourHit, d *events.RateLimitExceededData) {
+	h.Kind, h.LimitID, h.Scope = "rate_limit", d.LimitID, ""
+	h.KeyBits, h.Host, h.Route = d.KeyBits, d.Host, d.Route
+	h.Count, h.Threshold, h.WindowS, h.PerS = d.Count, d.Limit, d.PerS, d.PerS
+	h.Mode, h.Action, h.Reason = d.Mode, d.Action, d.Reason
+	if d.Action == behaviour.ActionObserve && d.Reason == "" {
+		h.WouldAction = behaviour.ActionBlock
+	}
+	if s.Behaviour != nil {
+		for _, l := range s.Behaviour.Limits() {
+			if l.ID == d.LimitID {
+				h.LimitLabel, h.Preset = l.Label, l.Preset
+			}
+		}
+	}
+}
+
+// hitClient fills the client fields of a hit: address, geo, whether the block
+// is still in force and whether the client was released since.
+func (s *Server) hitClient(h *BehaviourHit, client *events.Client, eventID string, when, now time.Time) {
+	h.IP = client.IP
+	g := client.Geo
+	h.Geo = &Geo{Country: g.Country, City: g.City, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
+	ip, err := netip.ParseAddr(client.IP)
+	if err != nil || s.Behaviour == nil {
+		return
+	}
+	if h.Kind == "scenario" && h.Action == behaviour.ActionBlock {
+		// A block restored at start (D29 amendment, kept in
+		// schild.db) does not know its event id; its incident
+		// number names the hit (D36 measurement C: restored
+		// blocks showed active false while still blocking).
+		if b, ok := s.Behaviour.ActiveBlock(ip); ok && (b.EventID == eventID || b.EventID == "" && b.Incident != "" && b.Incident == h.Incident) {
+			h.Active = true
+		}
+	}
+	h.Released = s.Behaviour.ReleasedSince(ip, when)
+	if !h.Released && h.Scenario != "" && s.Gate != nil && s.Gate.Exceptions.Has(ip, "behaviour:"+h.Scenario, now) {
+		h.Released = true
+		h.Active = false
+	}
+}
+
 func (s *Server) hitOf(e *store.EventRow, now time.Time) (BehaviourHit, bool) {
 	var ev struct {
 		Data json.RawMessage `json:"data"`
@@ -383,61 +367,21 @@ func (s *Server) hitOf(e *store.EventRow, now time.Time) (BehaviourHit, bool) {
 		if json.Unmarshal(ev.Data, &d) != nil {
 			return h, false
 		}
-		h.Kind, h.Scenario, h.Scope = "scenario", d.Scenario, d.Scope
-		h.KeyBits, h.Host, h.Route, h.Preset = d.KeyBits, d.Host, d.Route, d.Preset
-		h.Count, h.Threshold, h.WindowS = d.Count, d.Threshold, d.WindowS
-		h.Mode, h.Action, h.WouldAction, h.Reason, h.Level, h.Incident = d.Mode, d.Action, d.WouldAction, d.Reason, d.Level, d.Incident
-		dropChallenge(&h)
-		h.DurationS = d.DurationS
-		if d.Until != "" {
-			u := d.Until
-			h.Until = &u
-		}
+		hitScenario(&h, &d)
 		client = d.Client
 	case events.RateLimitExceeded:
 		var d events.RateLimitExceededData
 		if json.Unmarshal(ev.Data, &d) != nil {
 			return h, false
 		}
-		h.Kind, h.LimitID, h.Scope = "rate_limit", d.LimitID, ""
-		h.KeyBits, h.Host, h.Route = d.KeyBits, d.Host, d.Route
-		h.Count, h.Threshold, h.WindowS, h.PerS = d.Count, d.Limit, d.PerS, d.PerS
-		h.Mode, h.Action, h.Reason = d.Mode, d.Action, d.Reason
-		if d.Action == behaviour.ActionObserve && d.Reason == "" {
-			h.WouldAction = behaviour.ActionBlock
-		}
+		s.hitRateLimit(&h, &d)
 		c := d.Client
 		client = &c
-		if s.Behaviour != nil {
-			for _, l := range s.Behaviour.Limits() {
-				if l.ID == d.LimitID {
-					h.LimitLabel, h.Preset = l.Label, l.Preset
-				}
-			}
-		}
 	default:
 		return h, false
 	}
 	if client != nil {
-		h.IP = client.IP
-		g := client.Geo
-		h.Geo = &Geo{Country: g.Country, City: g.City, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
-		if ip, err := netip.ParseAddr(client.IP); err == nil && s.Behaviour != nil {
-			if h.Kind == "scenario" && h.Action == behaviour.ActionBlock {
-				// A block restored at start (D29 amendment, kept in
-				// schild.db) does not know its event id; its incident
-				// number names the hit (D36 measurement C: restored
-				// blocks showed active false while still blocking).
-				if b, ok := s.Behaviour.ActiveBlock(ip); ok && (b.EventID == e.ID || b.EventID == "" && b.Incident != "" && b.Incident == h.Incident) {
-					h.Active = true
-				}
-			}
-			h.Released = s.Behaviour.ReleasedSince(ip, e.Time)
-			if !h.Released && h.Scenario != "" && s.Gate != nil && s.Gate.Exceptions.Has(ip, "behaviour:"+h.Scenario, now) {
-				h.Released = true
-				h.Active = false
-			}
-		}
+		s.hitClient(&h, client, e.ID, e.Time, now)
 	}
 	return h, true
 }
@@ -530,489 +474,4 @@ func (s *Server) getBehaviourHit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, d)
-}
-
-// ---------------------------------------------------------------- settings
-
-func thresholdsView(t config.Thresholds) ScenarioThresholds {
-	return ScenarioThresholds{Count: t.Count, WindowS: t.WindowS, SlowCount: t.SlowCount, SlowWindowS: t.SlowWindowS, BaselineFactor: t.BaselineFactor}
-}
-
-func (s *Server) behaviourSettings(ctx context.Context) BehaviourSettings {
-	b := s.Config().Behaviour
-	e := s.Behaviour
-	out := BehaviourSettings{Presets: append([]string{}, b.Presets...), LearningUntil: tsp(e.LearnUntil()),
-		BlockCapS: events.MaxBlockDefaultS, BlockStepsS: append([]int{}, events.LadderDefault...),
-		HostingBlockStepsS: append([]int{}, events.LadderHosting...), HostingBlockCapS: events.MaxBlockHostingS}
-	active := e.ActiveBlocks()
-	for _, id := range config.ScenarioIDs {
-		hits, would := e.Counts24h(id)
-		out.Scenarios = append(out.Scenarios, ScenarioSetting{ID: id, Mode: e.Mode(id), EffectiveMode: e.EffectiveMode(id), Recommended: config.ScenarioRecommended[id],
-			Thresholds: thresholdsView(e.Thresholds(id)), Defaults: thresholdsView(behaviour.Defaults[id]), Hits24h: hits, WouldBlock24h: would, BlocksActive: active[id]})
-	}
-	if s.InstalledAt != nil {
-		out.InstalledAt = tsp(s.InstalledAt(ctx))
-	}
-	return out
-}
-
-func (s *Server) getBehaviourSettings(w http.ResponseWriter, r *http.Request) {
-	if !s.behaviourAvailable(w) {
-		return
-	}
-	writeJSON(w, 200, s.behaviourSettings(r.Context()))
-}
-
-var behaviourModes = map[string]bool{config.BehaviourOff: true, config.BehaviourObserve: true, config.BehaviourBlock: true}
-
-func (s *Server) updateBehaviourSettings(w http.ResponseWriter, r *http.Request) {
-	if !s.behaviourAvailable(w) {
-		return
-	}
-	var p BehaviourSettingsPatch
-	if !decode(w, r, &p) {
-		return
-	}
-	modes := map[string]string{}
-	if p.Scenarios != nil {
-		modes = p.Scenarios.asMap()
-	}
-	for id, m := range modes {
-		if !behaviourModes[m] {
-			invalid(w, "Unbekannter Modus.", FieldError{Pointer: "/scenarios/" + id, Detail: "off, observe oder block"})
-			return
-		}
-	}
-	var thresholds map[string]config.Thresholds
-	if p.Thresholds != nil {
-		var errs []FieldError
-		if thresholds, errs = p.Thresholds.asMap(); len(errs) > 0 {
-			invalid(w, "Diese Schwelle ist nicht möglich.", errs...)
-			return
-		}
-	}
-	if len(p.PresetLimitModes) > 0 {
-		preset := map[string]bool{}
-		for _, l := range s.Behaviour.Limits() {
-			preset[l.ID] = l.Source == "preset"
-		}
-		var errs []FieldError
-		for id, m := range p.PresetLimitModes {
-			switch {
-			case !preset[id]:
-				errs = append(errs, FieldError{Pointer: "/preset_limit_modes/" + id, Detail: "kein voreingestelltes Limit"})
-			case !behaviourModes[m]:
-				errs = append(errs, FieldError{Pointer: "/preset_limit_modes/" + id, Detail: "off, observe oder block"})
-			}
-		}
-		if len(errs) > 0 {
-			sort.Slice(errs, func(i, j int) bool { return errs[i].Pointer < errs[j].Pointer })
-			invalid(w, "Dieses Limit lässt sich so nicht schalten.", errs...)
-			return
-		}
-	}
-	if s.ApplyBehaviour == nil {
-		problem(w, http.StatusServiceUnavailable, "unavailable", "Diese Einstellung lässt sich hier nicht ändern.", nil)
-		return
-	}
-	if _, err := s.ApplyBehaviour(r.Context(), modes, thresholds, p.PresetLimitModes); err != nil {
-		invalid(w, "Diese Einstellung ist nicht möglich: "+err.Error())
-		return
-	}
-	writeJSON(w, 200, s.behaviourSettings(r.Context()))
-}
-
-// ---------------------------------------------------------------- rate limits
-
-func (s *Server) limitView(l *behaviour.Limit) RateLimit {
-	ex, cl := s.Behaviour.LimitCounts24h(l.ID)
-	return RateLimit{ID: l.ID, Label: l.Label, Route: l.Route, Methods: l.Methods, Limit: l.Limit, Per: l.Per, Burst: l.Burst, Mode: l.Mode, Site: l.Site,
-		Preset: l.Preset, Recommended: l.Recommended, ConfirmSiteWide: l.ConfirmSiteWide, Source: l.Source, Matched24h: s.Behaviour.LimitMatched24h(l.ID), Exceeded24h: ex, Clients24h: cl}
-}
-
-func (s *Server) listRateLimits(w http.ResponseWriter, r *http.Request) {
-	if !s.behaviourAvailable(w) {
-		return
-	}
-	q := &query{r: r}
-	limit := q.limit()
-	off := 0
-	if c := r.URL.Query().Get("cursor"); c != "" {
-		n, err := strconv.Atoi(strings.TrimPrefix(c, "o"))
-		if err != nil || n < 0 || !strings.HasPrefix(c, "o") {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
-		}
-		off = n
-	}
-	if q.failed(w) {
-		return
-	}
-	all := s.Behaviour.Limits()
-	page := RateLimitPage{Items: []RateLimit{}}
-	for i := off; i < len(all) && len(page.Items) < limit; i++ {
-		page.Items = append(page.Items, s.limitView(all[i]))
-	}
-	if off+limit < len(all) {
-		c := "o" + strconv.Itoa(off+limit)
-		page.NextCursor = &c
-	}
-	writeJSON(w, 200, page)
-}
-
-var (
-	routeInputRe = regexp.MustCompile(`^/[A-Za-z0-9._~!&'()+,;=:@%/*-]{0,255}$`)
-	siteInputRe  = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)*[A-Za-z0-9-]{1,63}$`)
-	limitMethods = map[string]bool{"GET": true, "HEAD": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "OPTIONS": true}
-)
-
-// checkDraft validates the fields a draft and an input share.
-func checkDraft(d RateLimitDraft) []FieldError {
-	var fe []FieldError
-	if !routeInputRe.MatchString(d.Route) {
-		fe = append(fe, FieldError{Pointer: "/route", Detail: "Pfad mit / am Anfang; * für einen Abschnitt, ** für beliebig viele"})
-	}
-	if d.Limit < 1 || d.Limit > 100000 {
-		fe = append(fe, FieldError{Pointer: "/limit", Detail: "1 bis 100000"})
-	}
-	if _, err := config.ParsePer(d.Per); err != nil {
-		fe = append(fe, FieldError{Pointer: "/per", Detail: "z. B. 10s, 1m, 1h (höchstens 24h)"})
-	}
-	if d.Burst < 0 || d.Burst > 100000 {
-		fe = append(fe, FieldError{Pointer: "/burst", Detail: "1 bis 100000"})
-	}
-	for i, m := range d.Methods {
-		if !limitMethods[m] {
-			fe = append(fe, FieldError{Pointer: "/methods/" + strconv.Itoa(i), Detail: "GET, HEAD, POST, PUT, PATCH, DELETE oder OPTIONS"})
-		}
-	}
-	if d.Site != "" && (!siteInputRe.MatchString(d.Site) || len(d.Site) > 253) {
-		fe = append(fe, FieldError{Pointer: "/site", Detail: "Hostname, z. B. verein.example"})
-	}
-	return fe
-}
-
-func (s *Server) limitFromInput(w http.ResponseWriter, in RateLimitInput, id string) (config.RateLimit, bool) {
-	fe := checkDraft(RateLimitDraft{Route: in.Route, Methods: in.Methods, Limit: in.Limit, Per: in.Per, Burst: in.Burst, Site: in.Site})
-	if in.Mode != "" && in.Mode != config.BehaviourOff && in.Mode != config.BehaviourObserve && in.Mode != config.BehaviourBlock {
-		fe = append(fe, FieldError{Pointer: "/mode", Detail: "off, observe oder block"})
-	}
-	if len(in.Label) > 64 {
-		fe = append(fe, FieldError{Pointer: "/label", Detail: "höchstens 64 Zeichen"})
-	}
-	if config.SiteWideRoute(in.Route) && !in.ConfirmSiteWide {
-		fe = append(fe, FieldError{Pointer: "/confirm_site_wide", Detail: "Dieses Limit gilt für die ganze Website. Bestätige das ausdrücklich."})
-	}
-	if len(fe) > 0 {
-		invalid(w, "Dieses Limit ist so nicht möglich.", fe...)
-		return config.RateLimit{}, false
-	}
-	l := config.RateLimit{ID: id, Label: in.Label, Route: in.Route, Methods: in.Methods, Limit: in.Limit, Per: in.Per, Burst: in.Burst, Mode: in.Mode,
-		Site: in.Site, ConfirmSiteWide: in.ConfirmSiteWide}
-	if l.Burst == 0 {
-		l.Burst = l.Limit
-	}
-	if l.Mode == "" {
-		l.Mode = config.BehaviourObserve
-	}
-	return l, true
-}
-
-func (s *Server) saveLimits(w http.ResponseWriter, r *http.Request, limits []config.RateLimit) bool {
-	if s.SetDashboardLimits == nil {
-		problem(w, http.StatusServiceUnavailable, "unavailable", "Limits lassen sich hier nicht ändern.", nil)
-		return false
-	}
-	if _, err := s.SetDashboardLimits(r.Context(), limits); err != nil {
-		invalid(w, "Dieses Limit ist so nicht möglich: "+err.Error())
-		return false
-	}
-	return true
-}
-
-func (s *Server) findLimit(id string) *behaviour.Limit {
-	for _, l := range s.Behaviour.Limits() {
-		if l.ID == id {
-			return l
-		}
-	}
-	return nil
-}
-
-func (s *Server) dashLimits() []config.RateLimit {
-	if s.DashboardLimits == nil {
-		return nil
-	}
-	return s.DashboardLimits()
-}
-
-func (s *Server) createRateLimit(w http.ResponseWriter, r *http.Request) {
-	if !s.behaviourAvailable(w) {
-		return
-	}
-	var in RateLimitInput
-	if !decode(w, r, &in) {
-		return
-	}
-	l, ok := s.limitFromInput(w, in, "rl-"+randHex(4))
-	if !ok {
-		return
-	}
-	if !s.saveLimits(w, r, append(s.dashLimits(), l)) {
-		return
-	}
-	if cl := s.findLimit(l.ID); cl != nil {
-		writeJSON(w, http.StatusCreated, s.limitView(cl))
-		return
-	}
-	s.internal(w, errors.New("rate limit not applied"))
-}
-
-// ownLimit finds a dashboard limit; answers 404 or 409 otherwise.
-func (s *Server) ownLimit(w http.ResponseWriter, id string) (int, bool) {
-	for i, l := range s.dashLimits() {
-		if l.ID == id {
-			return i, true
-		}
-	}
-	if s.findLimit(id) != nil {
-		problem(w, http.StatusConflict, "config_limit", "Dieses Limit kommt aus einer Voreinstellung oder aus schild.yaml und lässt sich nur dort ändern.", nil)
-		return 0, false
-	}
-	problem(w, http.StatusNotFound, "not_found", "Dieses Limit gibt es nicht.", nil)
-	return 0, false
-}
-
-func (s *Server) updateRateLimit(w http.ResponseWriter, r *http.Request) {
-	if !s.behaviourAvailable(w) {
-		return
-	}
-	var in RateLimitInput
-	if !decode(w, r, &in) {
-		return
-	}
-	id := r.PathValue("limit_id")
-	i, ok := s.ownLimit(w, id)
-	if !ok {
-		return
-	}
-	l, ok := s.limitFromInput(w, in, id)
-	if !ok {
-		return
-	}
-	ls := s.dashLimits()
-	ls[i] = l
-	if !s.saveLimits(w, r, ls) {
-		return
-	}
-	writeJSON(w, 200, s.limitView(s.findLimit(id)))
-}
-
-func (s *Server) deleteRateLimit(w http.ResponseWriter, r *http.Request) {
-	if !s.behaviourAvailable(w) {
-		return
-	}
-	i, ok := s.ownLimit(w, r.PathValue("limit_id"))
-	if !ok {
-		return
-	}
-	ls := s.dashLimits()
-	ls = append(ls[:i], ls[i+1:]...)
-	if !s.saveLimits(w, r, ls) {
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// dryRunScan bounds the rows a Probelauf reads.
-const dryRunScan = 200000
-
-func (s *Server) dryRunRateLimit(w http.ResponseWriter, r *http.Request) {
-	var d RateLimitDraft
-	if !decode(w, r, &d) {
-		return
-	}
-	if fe := checkDraft(d); len(fe) > 0 {
-		invalid(w, "Dieses Limit ist so nicht möglich.", fe...)
-		return
-	}
-	l, err := behaviour.CompileLimit(config.RateLimit{Route: d.Route, Methods: d.Methods, Limit: d.Limit, Per: d.Per, Burst: d.Burst, Site: d.Site})
-	if err != nil {
-		invalid(w, "Dieses Limit ist so nicht möglich: "+err.Error())
-		return
-	}
-	prefix := d.Route
-	if i := strings.IndexByte(prefix, '*'); i >= 0 {
-		prefix = prefix[:i]
-	}
-	rows, err := s.St.RequestsSince(r.Context(), s.now().Add(-24*time.Hour), prefix, dryRunScan)
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	matching, over, clients := l.DryRun(func(yield func(time.Time, netip.Addr, string, string, string) bool) {
-		for _, x := range rows {
-			ip, err := netip.ParseAddr(x.IP)
-			if err != nil {
-				continue
-			}
-			if !yield(x.Time, ip, x.Method, x.Host, x.Path) {
-				return
-			}
-		}
-	})
-	// Unremarkable requests are stored as a sample (gate: EventsPerSecond,
-	// SampleRate), so the result is a lower bound.
-	writeJSON(w, 200, RateLimitDryRun{WindowH: 24, Requests: matching, WouldLimit: over, Clients: clients, Sampled: true})
-}
-
-// ---------------------------------------------------------------- release
-
-func (s *Server) releaseClient(w http.ResponseWriter, r *http.Request) {
-	if !s.behaviourAvailable(w) {
-		return
-	}
-	var req ReleaseRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	ip, ok := parseIP(w, req.IP, "/ip")
-	if !ok {
-		return
-	}
-	if req.Allow == "" {
-		req.Allow = "none"
-	}
-	if req.TTL == "" {
-		req.TTL = "7d"
-	}
-	var fe []FieldError
-	if req.Allow != "none" && req.Allow != "exception" && req.Allow != "permanent" {
-		fe = append(fe, FieldError{Pointer: "/allow", Detail: "none, exception oder permanent"})
-	}
-	if req.TTL != "24h" && req.TTL != "7d" && req.TTL != "30d" {
-		fe = append(fe, FieldError{Pointer: "/ttl", Detail: "24h, 7d oder 30d"})
-	}
-	if req.Scenario != "" && (&config.BehaviourScenarios{}).Get(req.Scenario) == nil {
-		fe = append(fe, FieldError{Pointer: "/scenario", Detail: "unbekanntes Szenario"})
-	}
-	if req.LimitID != "" && s.findLimit(req.LimitID) == nil {
-		fe = append(fe, FieldError{Pointer: "/limit_id", Detail: "unbekanntes Limit"})
-	}
-	if len(req.Label) > 64 {
-		fe = append(fe, FieldError{Pointer: "/label", Detail: "höchstens 64 Zeichen"})
-	}
-	if len(fe) > 0 {
-		invalid(w, "Diese Freigabe ist so nicht möglich.", fe...)
-		return
-	}
-	ctx := r.Context()
-	now := s.now()
-	res := ReleaseResult{IP: ip.String()}
-	// What the release sets next to the end of the blocks: an exception for
-	// a while, or an own IP for good. Checked before anything ends.
-	var exception *store.Exception
-	var allow *store.AllowEntry
-	switch req.Allow {
-	case "exception":
-		srcs := []string{"behaviour", "ratelimit"}
-		switch {
-		case req.Scenario != "":
-			srcs = []string{"behaviour:" + req.Scenario}
-		case req.LimitID != "":
-			srcs = []string{"ratelimit:" + req.LimitID}
-		}
-		days := map[string]time.Duration{"24h": 24 * time.Hour, "7d": 7 * 24 * time.Hour, "30d": 30 * 24 * time.Hour}[req.TTL]
-		exception = &store.Exception{IP: ip.String(), Sources: srcs, Expires: now.Add(days)}
-	case "permanent":
-		label := req.Label
-		if label == "" {
-			label = "Freigabe Verhalten"
-		}
-		e, errs := allowlist.Validate(allowlist.Input{IP: ip.String(), Label: label, Level: allowlist.NoBlock, TTL: "never"}, now)
-		if len(errs) > 0 {
-			invalid(w, "Diese Adresse lässt sich nicht dauerhaft erlauben.")
-			return
-		}
-		e.Source = "dashboard"
-		e.ID = store.NewID("al_")
-		allow = e
-	}
-	// On a node of a group a release ends every block the group holds of
-	// this client, also one that does not run on this node: the incidents
-	// the group holds and the incidents of the blocks that ended here are
-	// the lifts, one step with the end of the blocks. A single gateway
-	// notes no lift for a group, and still opens the transaction: the
-	// release, what it sets and their audit entries are one change
-	// (contracts/audit.md section 2: one block.lift per incident,
-	// client.release, allowlist.add).
-	release := func(held []string) error {
-		ended, incidents := s.Behaviour.ReleaseIncidents(ip)
-		res.BlocksEnded = ended
-		lifted := append(held, incidents...)
-		return s.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			if err := s.St.NoteLifts(ctx, now, lifted...); err != nil {
-				return err
-			}
-			seen := map[string]bool{}
-			for _, incident := range lifted {
-				if seen[incident] {
-					continue
-				}
-				seen[incident] = true
-				e := s.entry(r, "block.lift", "releaseClient")
-				e.Subject, e.Incident, e.Before = incident, incident, map[string]any{"client": ip.String()}
-				rec.Add(e)
-			}
-			e := s.entry(r, "client.release", "releaseClient")
-			state := map[string]any{"client": ip.String(), "allow": req.Allow}
-			if req.Scenario != "" {
-				state["scenario"] = req.Scenario
-			}
-			if req.LimitID != "" {
-				state["limit_id"] = req.LimitID
-			}
-			if exception != nil {
-				state["until"] = ts(exception.Expires)
-				if err := s.St.AddException(ctx, *exception); err != nil {
-					return err
-				}
-			}
-			e.After = state
-			rec.Add(e)
-			if allow != nil {
-				if err := s.St.AddAllow(ctx, allow); err != nil {
-					return err
-				}
-				e := s.entry(r, "allowlist.add", "releaseClient")
-				e.Subject, e.After = allow.ID, allowState(allow)
-				rec.Add(e)
-			}
-			return nil
-		})
-	}
-	var err error
-	if s.ClientBlocks != nil {
-		err = s.ClientBlocks(ip, release)
-	} else {
-		err = release(nil)
-	}
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	// After the transaction: what the change means in memory.
-	if exception != nil {
-		if s.Gate != nil {
-			s.Gate.Exceptions.Add(ip, exception.Sources, exception.Expires)
-		}
-		res.ExceptionUntil, res.ExceptionSources = tsp(exception.Expires), exception.Sources
-	}
-	if allow != nil {
-		s.reloadAllow(ctx)
-		res.AllowlistEntry = &allow.ID
-	}
-	if s.Log != nil {
-		s.Log.Info("client released in the dashboard", "ip", ip.String(), "blocks_ended", res.BlocksEnded, "allow", req.Allow)
-	}
-	writeJSON(w, 200, res)
 }
