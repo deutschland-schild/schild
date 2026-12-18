@@ -159,6 +159,14 @@ func (c *checker) listeners() ([]Listener, string, error) {
 	return out, "proc_net", nil
 }
 
+// portCounts counts the reported results per category; it drives the
+// "nothing found" result of a category that stayed empty.
+type portCounts struct {
+	docker, admin, public int
+}
+
+// checkPorts reports one result per listening TCP port that is not loopback
+// only, and three "nothing found" results when a category stays empty.
 func (c *checker) checkPorts() {
 	const area = "ports"
 	ls, src, err := c.listeners()
@@ -168,7 +176,26 @@ func (c *checker) checkPorts() {
 		}
 		return
 	}
-	// One entry per port: the most exposed address wins.
+	best := bestListener(ls)
+	var counts portCounts
+	for _, p := range sortedPorts(best) {
+		c.reportPort(area, src, p, best[p], &counts)
+	}
+	if counts.public == 0 {
+		c.add(ok("ports.public_service", area, "Kein Dienst lauscht im Netz", "Alle lauschenden Dienste sind nur lokal (127.0.0.1) erreichbar.", hc.Evidence{Source: src}))
+	}
+	if counts.docker == 0 {
+		c.add(ok("ports.docker_api", area, "Docker-Schnittstelle nicht im Netz", "Keine Docker-Schnittstelle lauscht auf einem Netzwerk-Port.", hc.Evidence{Source: src}))
+	}
+	if counts.admin == 0 {
+		c.add(ok("ports.admin_panel", area, "Keine bekannte Verwaltungsoberfläche im Netz", "Auf den üblichen Ports von Verwaltungsoberflächen lauscht nichts von außen Erreichbares.", hc.Evidence{Source: src}))
+	}
+}
+
+// bestListener keeps one entry per port: the most exposed address wins, and a
+// missing process name of the winner is filled from the other listeners of
+// the same port.
+func bestListener(ls []Listener) map[int]Listener {
 	best := map[int]Listener{}
 	for _, l := range ls {
 		if exposure(l.Addr) == exposeLoopback {
@@ -188,99 +215,129 @@ func (c *checker) checkPorts() {
 			best[l.Port] = b
 		}
 	}
+	return best
+}
+
+func sortedPorts(best map[int]Listener) []int {
 	ports := make([]int, 0, len(best))
 	for p := range best {
 		ports = append(ports, p)
 	}
 	sort.Ints(ports)
-	var docker, admin, public int
-	for _, p := range ports {
-		l := best[p]
-		cl, known := knownPorts[p]
+	return ports
+}
+
+// reportPort classifies one listening port and emits its result, bumping the
+// counter of the category it belongs to.
+func (c *checker) reportPort(area, src string, p int, l Listener, counts *portCounts) {
+	r := portFacts{p: p, l: l, cl: c.classifyPort(p, l), ex: exposure(l.Addr)}
+	r.subject = "tcp/" + strconv.Itoa(p)
+	r.ev = portEvidence(src, p, l)
+	r.where = exposureWhere(r.ex)
+	// The check sees the listening socket, not what reaches it: a firewall on
+	// the host or at the provider may close the port.
+	r.fwNote = " Ob der Port von außen wirklich offen ist, sieht der Check vom Server aus nicht: Eine Firewall auf dem Server oder bei deinem Hoster kann ihn sperren. Prüf das. Ist der Port von außen zu, kannst du den Befund im Dashboard als akzeptiert markieren."
+	r.fix = c.portFix(p, l.Process)
+	c.addPortFinding(area, r, counts)
+}
+
+// portFacts is everything the per-port finding builder needs; it is filled
+// once per listener so the builders keep short parameter lists.
+type portFacts struct {
+	p       int
+	l       Listener
+	cl      portClass
+	ex      int
+	subject string
+	ev      hc.Evidence
+	where   string
+	fwNote  string
+	fix     string
+}
+
+func (c *checker) classifyPort(p int, l Listener) portClass {
+	cl, known := knownPorts[p]
+	switch {
+	case l.Process == "dockerd" && p != 2376:
+		cl, known = portClass{"docker", "Docker API"}, true
+	case l.Process == "sshd" || p == c.facts.sshPort:
+		// SSH on its own port: never suggest closing it (lockout).
+		cl, known = portClass{"expected", "SSH"}, true
+	}
+	if !known {
+		cl = portClass{"other", "Dienst"}
+	}
+	return cl
+}
+
+func portEvidence(src string, p int, l Listener) hc.Evidence {
+	ev := hc.Evidence{Source: src, Port: p, Protocol: "tcp", Address: evAddr(l.Addr)}
+	if processRe.MatchString(l.Process) {
+		ev.Process = l.Process
+	}
+	return ev
+}
+
+func exposureWhere(ex int) string {
+	where := "auf allen Netzwerkschnittstellen, also auch auf der öffentlichen"
+	if ex == exposePublic {
+		where = "auf einer öffentlichen Adresse"
+	} else if ex == exposeInternal {
+		where = "nur im internen Netz"
+	}
+	return where
+}
+
+func (c *checker) addPortFinding(area string, r portFacts, counts *portCounts) {
+	ps := strconv.Itoa(r.p)
+	switch r.cl.kind {
+	case "docker", "docker_tls":
+		counts.docker++
+		sev := "critical"
+		expl := "Die Docker-Schnittstelle (" + r.cl.name + ") lauscht " + r.where + ". Wer sie erreicht, kann Container starten und damit den ganzen Server übernehmen."
 		switch {
-		case l.Process == "dockerd" && p != 2376:
-			cl, known = portClass{"docker", "Docker API"}, true
-		case l.Process == "sshd" || p == c.facts.sshPort:
-			// SSH on its own port: never suggest closing it (lockout).
-			cl, known = portClass{"expected", "SSH"}, true
+		case r.cl.kind == "docker_tls" && r.ex == exposeInternal:
+			sev = "low"
+		case r.cl.kind == "docker_tls":
+			sev = "medium"
+			expl += " Mit TLS und Client-Zertifikaten ist das nur so stark wie die Zertifikatsverwaltung."
+		case r.ex == exposeInternal:
+			sev = "high"
 		}
-		if !known {
-			cl = portClass{"other", "Dienst"}
+		c.add(sub(finding("ports.docker_api", area, sev, "Docker-Schnittstelle lauscht im Netz", expl+
+			" Docker braucht dafür keinen TCP-Port; der lokale Socket reicht. Entferne den tcp-Eintrag unter hosts in /etc/docker/daemon.json oder die Option -H tcp://... im systemd-Override von docker und starte Docker neu."+r.fwNote,
+			"", r.ev), r.subject))
+	case "admin":
+		counts.admin++
+		if r.ex == exposeInternal {
+			c.add(sub(ok("ports.admin_panel", area, r.cl.name+" nur im internen Netz", "Auf Port "+ps+" lauscht vermutlich "+r.cl.name+", aber nur im internen Netz.", r.ev), r.subject))
+			return
 		}
-		ex := exposure(l.Addr)
-		subject := "tcp/" + strconv.Itoa(p)
-		ev := hc.Evidence{Source: src, Port: p, Protocol: "tcp", Address: evAddr(l.Addr)}
-		if processRe.MatchString(l.Process) {
-			ev.Process = l.Process
+		c.add(sub(finding("ports.admin_panel", area, "medium", r.cl.name+" könnte von außen erreichbar sein",
+			"Auf Port "+ps+" lauscht vermutlich "+r.cl.name+" "+r.where+". Verwaltungsoberflächen sind ein beliebtes Ziel für Passwort-Raten und bekannte Lücken. Besser nur über SSH-Tunnel oder VPN erreichbar machen."+r.fwNote, r.fix, r.ev), r.subject))
+	case "db":
+		counts.public++
+		if r.ex == exposeInternal {
+			c.add(sub(finding("ports.public_service", area, "low", r.cl.name+" im internen Netz erreichbar",
+				r.cl.name+" lauscht auf Port "+ps+" "+r.where+". Das ist oft gewollt (App-Server und Datenbank getrennt). Prüf, ob nur die Server, die es brauchen, dorthin dürfen.", "", r.ev), r.subject))
+			return
 		}
-		where := "auf allen Netzwerkschnittstellen, also auch auf der öffentlichen"
-		if ex == exposePublic {
-			where = "auf einer öffentlichen Adresse"
-		} else if ex == exposeInternal {
-			where = "nur im internen Netz"
+		expl := r.cl.name + " lauscht auf Port " + ps + " " + r.where + ". Datenbanken und Caches gehören nicht ins Internet: Sie werden ständig nach schwachen Passwörtern und offenen Zugängen abgesucht."
+		if r.l.Process == "docker-proxy" {
+			expl += " Der Port wird von Docker veröffentlicht; trag in der Port-Zuordnung 127.0.0.1 davor ein (zum Beispiel 127.0.0.1:" + ps + ":" + ps + ")."
 		}
-		// The check sees the listening socket, not what reaches it: a firewall on
-		// the host or at the provider may close the port.
-		fwNote := " Ob der Port von außen wirklich offen ist, sieht der Check vom Server aus nicht: Eine Firewall auf dem Server oder bei deinem Hoster kann ihn sperren. Prüf das. Ist der Port von außen zu, kannst du den Befund im Dashboard als akzeptiert markieren."
-		fix := c.portFix(p, l.Process)
-		switch cl.kind {
-		case "docker", "docker_tls":
-			docker++
-			sev := "critical"
-			expl := "Die Docker-Schnittstelle (" + cl.name + ") lauscht " + where + ". Wer sie erreicht, kann Container starten und damit den ganzen Server übernehmen."
-			switch {
-			case cl.kind == "docker_tls" && ex == exposeInternal:
-				sev = "low"
-			case cl.kind == "docker_tls":
-				sev = "medium"
-				expl += " Mit TLS und Client-Zertifikaten ist das nur so stark wie die Zertifikatsverwaltung."
-			case ex == exposeInternal:
-				sev = "high"
-			}
-			c.add(sub(finding("ports.docker_api", area, sev, "Docker-Schnittstelle lauscht im Netz", expl+
-				" Docker braucht dafür keinen TCP-Port; der lokale Socket reicht. Entferne den tcp-Eintrag unter hosts in /etc/docker/daemon.json oder die Option -H tcp://... im systemd-Override von docker und starte Docker neu."+fwNote,
-				"", ev), subject))
-		case "admin":
-			admin++
-			if ex == exposeInternal {
-				c.add(sub(ok("ports.admin_panel", area, cl.name+" nur im internen Netz", "Auf Port "+strconv.Itoa(p)+" lauscht vermutlich "+cl.name+", aber nur im internen Netz.", ev), subject))
-				continue
-			}
-			c.add(sub(finding("ports.admin_panel", area, "medium", cl.name+" könnte von außen erreichbar sein",
-				"Auf Port "+strconv.Itoa(p)+" lauscht vermutlich "+cl.name+" "+where+". Verwaltungsoberflächen sind ein beliebtes Ziel für Passwort-Raten und bekannte Lücken. Besser nur über SSH-Tunnel oder VPN erreichbar machen."+fwNote, fix, ev), subject))
-		case "db":
-			public++
-			if ex == exposeInternal {
-				c.add(sub(finding("ports.public_service", area, "low", cl.name+" im internen Netz erreichbar",
-					cl.name+" lauscht auf Port "+strconv.Itoa(p)+" "+where+". Das ist oft gewollt (App-Server und Datenbank getrennt). Prüf, ob nur die Server, die es brauchen, dorthin dürfen.", "", ev), subject))
-				continue
-			}
-			expl := cl.name + " lauscht auf Port " + strconv.Itoa(p) + " " + where + ". Datenbanken und Caches gehören nicht ins Internet: Sie werden ständig nach schwachen Passwörtern und offenen Zugängen abgesucht."
-			if l.Process == "docker-proxy" {
-				expl += " Der Port wird von Docker veröffentlicht; trag in der Port-Zuordnung 127.0.0.1 davor ein (zum Beispiel 127.0.0.1:" + strconv.Itoa(p) + ":" + strconv.Itoa(p) + ")."
-			}
-			c.add(sub(finding("ports.public_service", area, "high", cl.name+" könnte von außen erreichbar sein", expl+fwNote, fix, ev), subject))
-		case "expected":
-			public++
-			c.add(sub(ok("ports.public_service", area, cl.name+" ist erreichbar", cl.name+" auf Port "+strconv.Itoa(p)+" ist "+where+" erreichbar. Das ist für diesen Dienst üblich.", ev), subject))
-		default:
-			public++
-			if ex == exposeInternal {
-				c.add(sub(ok("ports.public_service", area, "Port "+strconv.Itoa(p)+" nur im internen Netz", "Auf Port "+strconv.Itoa(p)+" lauscht ein Dienst nur im internen Netz.", ev), subject))
-				continue
-			}
-			c.add(sub(finding("ports.public_service", area, "low", "Port "+strconv.Itoa(p)+" könnte von außen erreichbar sein",
-				"Auf Port "+strconv.Itoa(p)+" lauscht ein Dienst "+where+". Wenn ihn niemand von außen braucht, binde ihn an 127.0.0.1 oder sperr den Port in der Firewall."+fwNote, fix, ev), subject))
+		c.add(sub(finding("ports.public_service", area, "high", r.cl.name+" könnte von außen erreichbar sein", expl+r.fwNote, r.fix, r.ev), r.subject))
+	case "expected":
+		counts.public++
+		c.add(sub(ok("ports.public_service", area, r.cl.name+" ist erreichbar", r.cl.name+" auf Port "+ps+" ist "+r.where+" erreichbar. Das ist für diesen Dienst üblich.", r.ev), r.subject))
+	default:
+		counts.public++
+		if r.ex == exposeInternal {
+			c.add(sub(ok("ports.public_service", area, "Port "+ps+" nur im internen Netz", "Auf Port "+ps+" lauscht ein Dienst nur im internen Netz.", r.ev), r.subject))
+			return
 		}
-	}
-	if public == 0 {
-		c.add(ok("ports.public_service", area, "Kein Dienst lauscht im Netz", "Alle lauschenden Dienste sind nur lokal (127.0.0.1) erreichbar.", hc.Evidence{Source: src}))
-	}
-	if docker == 0 {
-		c.add(ok("ports.docker_api", area, "Docker-Schnittstelle nicht im Netz", "Keine Docker-Schnittstelle lauscht auf einem Netzwerk-Port.", hc.Evidence{Source: src}))
-	}
-	if admin == 0 {
-		c.add(ok("ports.admin_panel", area, "Keine bekannte Verwaltungsoberfläche im Netz", "Auf den üblichen Ports von Verwaltungsoberflächen lauscht nichts von außen Erreichbares.", hc.Evidence{Source: src}))
+		c.add(sub(finding("ports.public_service", area, "low", "Port "+ps+" könnte von außen erreichbar sein",
+			"Auf Port "+ps+" lauscht ein Dienst "+r.where+". Wenn ihn niemand von außen braucht, binde ihn an 127.0.0.1 oder sperr den Port in der Firewall."+r.fwNote, r.fix, r.ev), r.subject))
 	}
 }
 
