@@ -9,12 +9,10 @@
 package agentapi
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
-	"errors"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"log/slog"
 	"net"
@@ -352,42 +350,6 @@ func (s *Server) endWhenRevoked(ctx context.Context, cancel context.CancelFunc, 
 	}
 }
 
-// isWriteCall reports whether r is one of the writes of this API.
-func isWriteCall(r *http.Request) bool {
-	parts := strings.Split(strings.TrimPrefix(r.URL.Path, prefix+"/"), "/")
-	for _, p := range parts {
-		if p == "" {
-			return false
-		}
-	}
-	switch r.Method {
-	case http.MethodPut:
-		// /portal-keys/{key}/websites/{website}, /portal-keys/data-from/{website}
-		return (len(parts) == 4 && parts[0] == "portal-keys" && parts[2] == "websites") ||
-			(len(parts) == 3 && parts[0] == "portal-keys" && parts[1] == "data-from")
-	case http.MethodDelete:
-		// /portal-keys/{key}/websites/{website}
-		return len(parts) == 4 && parts[0] == "portal-keys" && parts[2] == "websites"
-	case http.MethodPatch:
-		// /rule-repositories/{repository}, /rules/{repository}/{rule}
-		return len(parts) == 2 && parts[0] == "rule-repositories" || len(parts) == 3 && parts[0] == "rules"
-	case http.MethodPost:
-		switch {
-		case len(parts) == 1:
-			return parts[0] == "blocks" || parts[0] == "exceptions" || parts[0] == "crawlers"
-		case len(parts) == 2 && parts[0] == "firewall":
-			return parts[1] == "sync"
-		case len(parts) == 3 && parts[0] == "exceptions":
-			return parts[2] == "remove"
-		case len(parts) == 3 && parts[0] == "incidents":
-			return parts[2] == "lift"
-		case len(parts) == 3 && parts[0] == "rule-repositories":
-			return parts[2] == "sync" || parts[2] == "reset"
-		}
-	}
-	return false
-}
-
 func (s *Server) authenticate(r *http.Request) (*store.AgentToken, bool) {
 	a := r.Header.Get("Authorization")
 	tok, ok := strings.CutPrefix(a, "Bearer ")
@@ -542,45 +504,6 @@ func (s *Server) Flush(ctx context.Context) {
 		}
 	}
 }
-
-// ---------------------------------------------------------------- writers
-
-type bufWriter struct {
-	h      http.Header
-	status int
-	wrote  bool
-	buf    bytes.Buffer
-}
-
-func (b *bufWriter) Header() http.Header { return b.h }
-func (b *bufWriter) WriteHeader(code int) {
-	if !b.wrote {
-		b.status, b.wrote = code, true
-	}
-}
-func (b *bufWriter) Write(p []byte) (int, error) {
-	if !b.wrote {
-		b.WriteHeader(200)
-	}
-	if b.buf.Len() > contractapi.MaxBytes+1 {
-		return 0, errors.New("response too large")
-	}
-	return b.buf.Write(p)
-}
-
-type countWriter struct {
-	http.ResponseWriter
-	status int
-	n      int64
-}
-
-func (c *countWriter) WriteHeader(code int) { c.status = code; c.ResponseWriter.WriteHeader(code) }
-func (c *countWriter) Write(p []byte) (int, error) {
-	n, err := c.ResponseWriter.Write(p)
-	c.n += int64(n)
-	return n, err
-}
-func (c *countWriter) Unwrap() http.ResponseWriter { return c.ResponseWriter }
 
 // ---------------------------------------------------------------- status
 
