@@ -312,133 +312,6 @@ func (e *Engine) knownHost(h string) bool {
 
 func cut[T any](xs []T, n int) []T { return xs[:min(len(xs), n)] }
 
-// applyDist adds what the detectors of another node counted to this node's
-// aggregates. It decides nothing and writes no event; waves another node
-// detected are held here under their id.
-func (e *Engine) applyDist(c *compiled, dc *DistCounts) {
-	if dc == nil {
-		return
-	}
-	now := e.now()
-	n := now.UnixNano()
-	budget := shareDistBudget
-	senders := func(xs []uint64) []uint64 {
-		xs = cut(xs, min(shareDistSenders, budget))
-		budget -= len(xs)
-		return xs
-	}
-	rt, it := c.dist.thr[config.DetectorRouteWave], c.dist.thr[config.DetectorInconsistency]
-	for i := range cut(dc.Routes, shareDistEntries) {
-		rc := &dc.Routes[i]
-		if !e.knownHost(rc.Host) || !knownRoute(c, rc.Route) {
-			continue
-		}
-		ss := senders(rc.Senders)
-		e.d.routes.with(rc.Host+"|"+rc.Route, true, func(s *routeState) {
-			s.roll(n, rt)
-			s.lastSeen = n
-			for _, x := range ss {
-				s.senders.add(x)
-			}
-			s.newSenders += float64(bounded(rc.New))
-			s.successes += float64(bounded(rc.Passed))
-			s.failures += float64(bounded(rc.Failed))
-			if s.incStart == 0 || n-s.incStart >= int64(it.WindowS)*int64(time.Second) {
-				s.incStart, s.incFails, s.incAll = n, 0, 0
-			}
-			s.incAll += bounded(rc.IncAll)
-			s.incFails += min(bounded(rc.IncFailed), bounded(rc.IncAll))
-		})
-	}
-	if c.dist.mode[config.DetectorShapeWave] != config.DistributedOff {
-		t := c.dist.thr[config.DetectorShapeWave]
-		for i := range cut(dc.Shapes, shareDistEntries) {
-			sc := &dc.Shapes[i]
-			if sc.Sig == "" || len(sc.Sig) > shareDistText {
-				continue
-			}
-			ss := senders(sc.Senders)
-			e.d.shapes.with(sc.Sig, true, func(s *shapeState) {
-				if s.senders == nil {
-					s.senders = newHLL(6)
-				}
-				if s.start == 0 || n-s.start >= int64(t.WindowS)*int64(time.Second) {
-					s.start = n
-					s.senders.reset()
-				}
-				s.lastSeen = n
-				for _, x := range ss {
-					s.senders.add(x)
-				}
-			})
-		}
-	}
-	if c.dist.mode[config.DetectorFingerprintCluster] != config.DistributedOff {
-		t := c.dist.thr[config.DetectorFingerprintCluster]
-		for i := range cut(dc.FPs, shareDistEntries) {
-			fc := &dc.FPs[i]
-			if fc.FP == "" || len(fc.FP) > shareDistText || !e.knownHost(fc.Host) || !knownRoute(c, fc.Route) {
-				continue
-			}
-			ss := senders(fc.Senders)
-			e.d.fps.with(fc.FP+"|"+fc.Host+"|"+fc.Route, true, func(s *fpState) {
-				if s.senders == nil {
-					s.senders = newHLL(6)
-				}
-				if s.start == 0 || n-s.start >= int64(t.WindowS)*int64(time.Second) {
-					s.start = n
-					s.senders.reset()
-					s.uas = s.uas[:0]
-				}
-				s.lastSeen = n
-				for _, x := range ss {
-					s.senders.add(x)
-				}
-			uas:
-				for _, ua := range cut(fc.UAs, shareDistUAs) {
-					for _, x := range s.uas {
-						if x == ua {
-							continue uas
-						}
-					}
-					if len(s.uas) < 16 {
-						s.uas = append(s.uas, ua)
-					}
-				}
-			})
-		}
-	}
-	if c.dist.mode[config.DetectorAccountWave] != config.DistributedOff {
-		t := c.dist.thr[config.DetectorAccountWave]
-		size := int64(t.WindowS) * int64(time.Second)
-		for i := range cut(dc.Accounts, shareDistEntries) {
-			ac := &dc.Accounts[i]
-			ss := senders(ac.Senders)
-			failed := bounded(ac.Failed)
-			e.d.accounts.with(ac.User, true, func(a *accountState) {
-				if a.start == 0 || n-a.start >= size {
-					a.start, a.failures, a.nSenders = n, 0, 0
-				}
-				a.lastSeen = n
-				a.failures += failed
-				for _, x := range ss {
-					a.addSender(x)
-				}
-				if a.flagged > n || ac.Flagged {
-					// An attacked account waits for the group: the attempts
-					// on the other nodes double the wait here too.
-					a.attempts = min(a.attempts+max(failed, 1), 64)
-					a.next = n + int64(c.dist.accountWait(a.attempts))
-					a.flagged = n + size
-				}
-			})
-		}
-	}
-	for i := range cut(dc.Waves, shareDistWaves) {
-		e.adoptWave(c, &dc.Waves[i], now)
-	}
-}
-
 // accountWait is the wait of an attacked account after its n-th failed
 // attempt.
 func (d *distCompiled) accountWait(n int) time.Duration {
@@ -477,46 +350,16 @@ func validWaveID(id string) bool {
 // that observes (test profile, learning, detector on observe) enforces
 // nothing.
 func (e *Engine) adoptWave(c *compiled, wn *WaveNote, now time.Time) {
-	resp, ok := detectorResponse[wn.Detector]
-	if !ok || !validWaveID(wn.ID) || c.dist.mode[wn.Detector] == config.DistributedOff || wn.Key == "" || len(wn.Key) > shareDistText ||
-		len(wn.Route) > shareDistText || len(wn.Fingerprint) > shareDistText || len(wn.RequestSig) > shareDistText || len(wn.Incident) > 9 || len(wn.FPKind) > 32 {
+	resp, h, started, until, ok := e.waveNoteWindow(c, wn, now)
+	if !ok {
 		return
 	}
-	h := wn.Host
-	if wn.Detector == config.DetectorShapeWave {
-		h = ""
-	} else if !e.knownHost(h) || !knownRoute(c, wn.Key) {
-		return
-	}
-	maxDur := time.Duration(c.dist.tighten.MaxMinutes) * time.Minute
-	started, until := time.UnixMilli(wn.Started), time.UnixMilli(wn.Until)
-	if started.After(now.Add(time.Minute)) || now.Sub(started) > maxDur+Cooldown || until.Before(started) {
-		return
-	}
-	until = minTime(until, started.Add(maxDur))
 	k := waveKey(wn.Detector, h, wn.Key)
 	d := e.d
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if w := d.waves[wn.ID]; w != nil {
-		// A wave this node holds: it was extended or ended elsewhere.
-		if w.Detector != wn.Detector {
-			return
-		}
-		if until.After(w.Until) && w.Ended.IsZero() {
-			w.Until = until
-		}
-		w.Senders, w.Count = max(w.Senders, bounded(wn.Senders)), max(w.Count, bounded(wn.Count))
-		for _, fp := range cut(wn.ClusterFPs, 16) {
-			if len(w.clusterFPs) < 16 && len(fp) <= shareDistText {
-				w.clusterFPs[fp] = true
-			}
-		}
-		w.strongCluster = w.strongCluster || wn.Strong
-		if wn.Ended != 0 && w.Ended.IsZero() {
-			// Ended on another node (by the operator): no event here.
-			w.Ended, w.EndReason = time.UnixMilli(wn.Ended), "operator"
-		}
+		extendWave(w, wn, until)
 		return
 	}
 	if wn.Ended != 0 {
@@ -526,31 +369,100 @@ func (e *Engine) adoptWave(c *compiled, wn *WaveNote, now time.Time) {
 		// Two nodes detected the same wave within the second a note travels.
 		// The earlier one stays, on every node; the other leaves memory (its
 		// event stays, under the name of its node).
-		if cur.Started.Before(started) || (cur.Started.Equal(started) && cur.ID < wn.ID) {
+		if earlierWave(cur, wn, started) {
 			return
 		}
 		e.dropWave(cur.ID)
 	}
-	action := config.DistributedObserve
-	if wn.Action == config.DistributedRespond && c.dist.mode[wn.Detector] == config.DistributedRespond && e.distAction(c, now) == config.DistributedRespond {
-		action = config.DistributedRespond
-	}
-	w := &Wave{ID: wn.ID, Detector: wn.Detector, Host: h, Route: wn.Route, Response: resp, Mode: c.dist.mode[wn.Detector], Action: action,
-		Started: started, Until: until, Senders: bounded(wn.Senders), Count: bounded(wn.Count), Threshold: max(bounded(wn.Threshold), 1), WindowS: max(bounded(wn.WindowS), 1),
-		Baseline: wn.Baseline, Fingerprint: wn.Fingerprint, FPKind: wn.FPKind, UserAgents: bounded(wn.UserAgents), RequestSig: wn.RequestSig,
-		WAFRules: append([]int(nil), cut(wn.WAFRules, 32)...), clusterFPs: map[string]bool{}, strongCluster: wn.Strong, foreign: true}
+	action := e.waveAction(c, wn, now)
+	w := newWaveFromNote(c, wn, resp, h, started, until, action)
 	if action == config.DistributedObserve {
 		w.Reason = e.distReason(c, now)
 	} else if wn.Detector == config.DetectorShapeWave {
 		w.Incident = wn.Incident
 	}
-	for _, fp := range cut(wn.ClusterFPs, 16) {
-		if len(fp) <= shareDistText {
-			w.clusterFPs[fp] = true
-		}
-	}
+	mergeClusterFPs(w.clusterFPs, wn.ClusterFPs)
 	e.storeWave(w, k, now)
 	e.stats.add("wave:"+wn.Detector, now, 1)
+}
+
+// waveNoteWindow checks a wave note from another node and returns the
+// response of its detector, the host it applies to, and the times the wave
+// started and (cut at the tighten bound) is to run until. ok is false when
+// this node must ignore the note.
+func (e *Engine) waveNoteWindow(c *compiled, wn *WaveNote, now time.Time) (resp, h string, started, until time.Time, ok bool) {
+	resp, found := detectorResponse[wn.Detector]
+	if !found || !validWaveID(wn.ID) || c.dist.mode[wn.Detector] == config.DistributedOff || wn.Key == "" || len(wn.Key) > shareDistText ||
+		len(wn.Route) > shareDistText || len(wn.Fingerprint) > shareDistText || len(wn.RequestSig) > shareDistText || len(wn.Incident) > 9 || len(wn.FPKind) > 32 {
+		return "", "", time.Time{}, time.Time{}, false
+	}
+	h = wn.Host
+	if wn.Detector == config.DetectorShapeWave {
+		h = ""
+	} else if !e.knownHost(h) || !knownRoute(c, wn.Key) {
+		return "", "", time.Time{}, time.Time{}, false
+	}
+	maxDur := time.Duration(c.dist.tighten.MaxMinutes) * time.Minute
+	started, until = time.UnixMilli(wn.Started), time.UnixMilli(wn.Until)
+	if started.After(now.Add(time.Minute)) || now.Sub(started) > maxDur+Cooldown || until.Before(started) {
+		return "", "", time.Time{}, time.Time{}, false
+	}
+	return resp, h, started, minTime(until, started.Add(maxDur)), true
+}
+
+// extendWave updates a wave this node holds: it was extended or ended
+// elsewhere.
+func extendWave(w *Wave, wn *WaveNote, until time.Time) {
+	if w.Detector != wn.Detector {
+		return
+	}
+	if until.After(w.Until) && w.Ended.IsZero() {
+		w.Until = until
+	}
+	w.Senders, w.Count = max(w.Senders, bounded(wn.Senders)), max(w.Count, bounded(wn.Count))
+	mergeClusterFPs(w.clusterFPs, wn.ClusterFPs)
+	w.strongCluster = w.strongCluster || wn.Strong
+	if wn.Ended != 0 && w.Ended.IsZero() {
+		// Ended on another node (by the operator): no event here.
+		w.Ended, w.EndReason = time.UnixMilli(wn.Ended), "operator"
+	}
+}
+
+// earlierWave reports whether the wave this node holds, cur, is the earlier
+// of the two: it then stays, and the note's wave is dropped.
+func earlierWave(cur *Wave, wn *WaveNote, started time.Time) bool {
+	return cur.Started.Before(started) || (cur.Started.Equal(started) && cur.ID < wn.ID)
+}
+
+// waveAction is the response a wave of the group takes here: respond only
+// when the note responds, the detector responds here and this node may
+// respond now.
+func (e *Engine) waveAction(c *compiled, wn *WaveNote, now time.Time) string {
+	if wn.Action == config.DistributedRespond && c.dist.mode[wn.Detector] == config.DistributedRespond && e.distAction(c, now) == config.DistributedRespond {
+		return config.DistributedRespond
+	}
+	return config.DistributedObserve
+}
+
+// newWaveFromNote builds the wave this node holds for a note from another
+// node, within the bounds of the counts.
+func newWaveFromNote(c *compiled, wn *WaveNote, resp, h string, started, until time.Time, action string) *Wave {
+	w := &Wave{ID: wn.ID, Detector: wn.Detector, Host: h, Route: wn.Route, Response: resp, Mode: c.dist.mode[wn.Detector], Action: action,
+		Started: started, Until: until, Senders: bounded(wn.Senders), Count: bounded(wn.Count), Threshold: max(bounded(wn.Threshold), 1), WindowS: max(bounded(wn.WindowS), 1),
+		Baseline: wn.Baseline, Fingerprint: wn.Fingerprint, FPKind: wn.FPKind, UserAgents: bounded(wn.UserAgents), RequestSig: wn.RequestSig,
+		WAFRules: append([]int(nil), cut(wn.WAFRules, 32)...), clusterFPs: map[string]bool{}, strongCluster: wn.Strong, foreign: true}
+	mergeClusterFPs(w.clusterFPs, wn.ClusterFPs)
+	return w
+}
+
+// mergeClusterFPs adds the fingerprints of a note to a wave, within its
+// bounds.
+func mergeClusterFPs(dst map[string]bool, fps []string) {
+	for _, fp := range cut(fps, 16) {
+		if len(dst) < 16 && len(fp) <= shareDistText {
+			dst[fp] = true
+		}
+	}
 }
 
 // waveIDBucket: nodes that detect a wave within the same five minutes name
