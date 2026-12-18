@@ -123,31 +123,37 @@ func addressParam(w http.ResponseWriter, r *http.Request) (a netip.Addr, ok bool
 	return a.Unmap().WithZone(""), true
 }
 
+type eventGeoBody struct {
+	Country  string `json:"country"`
+	ASN      uint32 `json:"asn"`
+	ASOrg    string `json:"as_org"`
+	NetClass string `json:"net_class"`
+}
+
+type eventCrowdsecBody struct {
+	Name    string   `json:"name"`
+	Version string   `json:"version"`
+	Label   string   `json:"label"`
+	CVEs    []string `json:"cves"`
+}
+
+type eventRuleBody struct {
+	ID         int                `json:"id"`
+	Repository string             `json:"repository"`
+	Msg        string             `json:"msg"`
+	Severity   string             `json:"severity"`
+	Crowdsec   *eventCrowdsecBody `json:"crowdsec"`
+}
+
 type eventBody struct {
 	Data struct {
 		Client struct {
-			Geo struct {
-				Country  string `json:"country"`
-				ASN      uint32 `json:"asn"`
-				ASOrg    string `json:"as_org"`
-				NetClass string `json:"net_class"`
-			} `json:"geo"`
+			Geo eventGeoBody `json:"geo"`
 		} `json:"client"`
-		Rules []struct {
-			ID         int    `json:"id"`
-			Repository string `json:"repository"`
-			Msg        string `json:"msg"`
-			Severity   string `json:"severity"`
-			Crowdsec   *struct {
-				Name    string   `json:"name"`
-				Version string   `json:"version"`
-				Label   string   `json:"label"`
-				CVEs    []string `json:"cves"`
-			} `json:"crowdsec"`
-		} `json:"rules"`
-		Sampled    bool     `json:"sampled"`
-		DurationMS *float64 `json:"duration_ms"`
-		WAFMS      *float64 `json:"waf_ms"`
+		Rules      []eventRuleBody `json:"rules"`
+		Sampled    bool            `json:"sampled"`
+		DurationMS *float64        `json:"duration_ms"`
+		WAFMS      *float64        `json:"waf_ms"`
 		// WouldBlockReason (v0.5, D36 open items), request events only.
 		WouldBlockReason string `json:"would_block_reason"`
 	} `json:"data"`
@@ -162,22 +168,15 @@ func (s *Server) event(e *store.EventRow, detail bool) contractapi.Event {
 	if outcomes[e.Outcome] {
 		out.Outcome = e.Outcome
 	}
-	out.ClientPseudonym, out.ClientNet = s.client(e.IP)
-	out.IP = address(e.IP)
-	if e.Method != "" && len(e.Method) <= 16 && strings.ToUpper(e.Method) == e.Method {
-		out.Method = e.Method
-	}
+	s.addEventClient(&out, e)
+	out.Method = eventMethod(e.Method)
 	out.Host = contractapi.Sanitize(e.Host, contractapi.MaxHost)
 	out.Path = contractapi.Sanitize(e.Path, contractapi.MaxPath)
 	out.UserAgent = contractapi.Sanitize(e.UA, contractapi.MaxUserAgent)
 	if e.Status >= 100 && e.Status <= 599 {
 		out.Status = e.Status
 	}
-	for _, r := range e.Rules {
-		if len(out.Rules) < 128 && len(r) <= 32 {
-			out.Rules = append(out.Rules, r)
-		}
-	}
+	out.Rules = eventRules(e.Rules)
 	if !strings.HasPrefix(e.Type, "schild.request.") && e.Summary != "" {
 		out.Summary = contractapi.Sanitize(e.Summary, 300)
 	}
@@ -186,51 +185,105 @@ func (s *Server) event(e *store.EventRow, detail bool) contractapi.Event {
 	}
 	var b eventBody
 	if json.Unmarshal(e.Body, &b) == nil {
-		d := b.Data
-		g := d.Client.Geo
-		if countryRe.MatchString(g.Country) {
-			nc := g.NetClass
-			if !netClasses[nc] {
-				nc = "unknown"
-			}
-			out.Geo = &contractapi.Geo{Country: g.Country, ASN: g.ASN, ASOrg: contractapi.Sanitize(g.ASOrg, 256), NetClass: nc}
-		}
-		out.Sampled = d.Sampled
-		if out.Outcome == "would_block" && strings.HasPrefix(e.Type, "schild.request.") && slices.Contains(events.WouldBlockReasons, d.WouldBlockReason) {
-			out.WouldBlockReason = d.WouldBlockReason
-		}
-		if d.DurationMS != nil && *d.DurationMS >= 0 {
-			out.DurationMS = d.DurationMS
-		}
-		if d.WAFMS != nil && *d.WAFMS >= 0 {
-			out.WAFMS = d.WAFMS
-		}
-		if detail {
-			for _, m := range d.Rules {
-				if len(out.Matches) == 128 {
-					break
-				}
-				id := strconv.Itoa(m.ID)
-				if len(id) > 32 {
-					continue
-				}
-				repo := m.Repository
-				if repo != "crs" && repo != "local" && repo != "crowdsec" {
-					continue
-				}
-				match := contractapi.RuleMatch{ID: id, Repository: repo, Msg: contractapi.Sanitize(m.Msg, contractapi.MaxRuleMsg), Severity: trimTo(m.Severity, 16)}
-				if repo == "crowdsec" {
-					if m.Crowdsec == nil {
-						continue
-					}
-					match.ID = strconv.Itoa(crowdsec.BaseID(m.Crowdsec.Name))
-					match.Crowdsec = &contractapi.CrowdsecRule{Name: m.Crowdsec.Name, Version: m.Crowdsec.Version, Label: contractapi.Sanitize(m.Crowdsec.Label, 128), CVEs: m.Crowdsec.CVEs}
-				}
-				out.Matches = append(out.Matches, match)
-			}
+		s.addEventBody(&out, &b, detail)
+	}
+	return out
+}
+
+// addEventClient adds the client pseudonym, network and stored address of e.
+func (s *Server) addEventClient(out *contractapi.Event, e *store.EventRow) {
+	out.ClientPseudonym, out.ClientNet = s.client(e.IP)
+	out.IP = address(e.IP)
+}
+
+// eventMethod keeps an uppercase HTTP method, "" for anything else.
+func eventMethod(m string) string {
+	if m != "" && len(m) <= 16 && strings.ToUpper(m) == m {
+		return m
+	}
+	return ""
+}
+
+// eventRules keeps at most 128 rule ids of at most 32 bytes.
+func eventRules(in []string) []string {
+	var out []string
+	for _, r := range in {
+		if len(out) < 128 && len(r) <= 32 {
+			out = append(out, r)
 		}
 	}
 	return out
+}
+
+// addEventBody adds the fields of the JSON body of e: geo, sampling,
+// would_block reason, timing, and in detail the rule matches.
+func (s *Server) addEventBody(out *contractapi.Event, b *eventBody, detail bool) {
+	d := b.Data
+	out.Geo = eventGeo(d.Client.Geo)
+	out.Sampled = d.Sampled
+	if out.Outcome == "would_block" && strings.HasPrefix(out.Type, "schild.request.") && slices.Contains(events.WouldBlockReasons, d.WouldBlockReason) {
+		out.WouldBlockReason = d.WouldBlockReason
+	}
+	if d.DurationMS != nil && *d.DurationMS >= 0 {
+		out.DurationMS = d.DurationMS
+	}
+	if d.WAFMS != nil && *d.WAFMS >= 0 {
+		out.WAFMS = d.WAFMS
+	}
+	if detail {
+		out.Matches = eventMatches(d.Rules)
+	}
+}
+
+// eventGeo is the geo of an event when its country code is valid; an
+// unknown net class reads as "unknown".
+func eventGeo(g eventGeoBody) *contractapi.Geo {
+	if !countryRe.MatchString(g.Country) {
+		return nil
+	}
+	nc := g.NetClass
+	if !netClasses[nc] {
+		nc = "unknown"
+	}
+	return &contractapi.Geo{Country: g.Country, ASN: g.ASN, ASOrg: contractapi.Sanitize(g.ASOrg, 256), NetClass: nc}
+}
+
+// eventMatches turns the rules of a detail answer into matches: at most 128,
+// of the repositories crs, local and crowdsec.
+func eventMatches(in []eventRuleBody) []contractapi.RuleMatch {
+	var out []contractapi.RuleMatch
+	for _, m := range in {
+		if len(out) == 128 {
+			break
+		}
+		match, ok := eventMatch(m)
+		if ok {
+			out = append(out, match)
+		}
+	}
+	return out
+}
+
+// eventMatch is one rule match; false when its id or repository is not
+// allowed or its crowdsec details are missing.
+func eventMatch(m eventRuleBody) (contractapi.RuleMatch, bool) {
+	id := strconv.Itoa(m.ID)
+	if len(id) > 32 {
+		return contractapi.RuleMatch{}, false
+	}
+	repo := m.Repository
+	if repo != "crs" && repo != "local" && repo != "crowdsec" {
+		return contractapi.RuleMatch{}, false
+	}
+	match := contractapi.RuleMatch{ID: id, Repository: repo, Msg: contractapi.Sanitize(m.Msg, contractapi.MaxRuleMsg), Severity: trimTo(m.Severity, 16)}
+	if repo == "crowdsec" {
+		if m.Crowdsec == nil {
+			return contractapi.RuleMatch{}, false
+		}
+		match.ID = strconv.Itoa(crowdsec.BaseID(m.Crowdsec.Name))
+		match.Crowdsec = &contractapi.CrowdsecRule{Name: m.Crowdsec.Name, Version: m.Crowdsec.Version, Label: contractapi.Sanitize(m.Crowdsec.Label, 128), CVEs: m.Crowdsec.CVEs}
+	}
+	return match, true
 }
 
 func trimTo(s string, n int) string {

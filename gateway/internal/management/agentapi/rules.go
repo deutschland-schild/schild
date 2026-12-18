@@ -168,16 +168,9 @@ func testResult(req contractapi.TestRequest, mode string, a *waf.Analysis, hits 
 	res := contractapi.TestResult{Website: req.Website, Anomaly: a.CRSAnomaly, AnomalyThreshold: a.Threshold,
 		WouldBlock: a.CRSBlock && acts(effect, rules.RepoCRS, 0) || a.LocalBlock && acts(effect, rules.RepoLocal, 0),
 		Matches:    []contractapi.TestMatch{}, Suggestions: []contractapi.ExceptionSuggestion{}}
-	where := map[int][]waf.ProbeHit{}
-	for _, h := range hits {
-		where[h.ID] = append(where[h.ID], h)
-	}
-	path := contractapi.SuggestPath(req.Path)
-	type key struct{ repo, target string }
-	byTarget := map[key][]int{}
-	var order []key
+	tr := &testRun{res: &res, where: probeHitsByID(hits), byTarget: map[testTargetKey][]int{}}
 	for _, m := range a.Matches {
-		if m.Source == waf.SourceInternal || m.Exception || (m.ID >= contractapi.ExceptionIDMin && m.ID <= contractapi.ExceptionIDMax) {
+		if !testMatchCounts(m) {
 			continue // exceptions in force are no finding
 		}
 		repo, id := matchRepository(m)
@@ -187,37 +180,84 @@ func testResult(req contractapi.TestRequest, mode string, a *waf.Analysis, hits 
 		if repo == rules.RepoCrowdsec && acts(effect, repo, id) {
 			res.WouldBlock = true
 		}
-		rule := strconv.Itoa(id)
-		suggest := repo == rules.RepoCrowdsec || repo == rules.RepoCRS && m.Points > 0
-		seen := map[string]bool{}
-		for _, h := range where[m.ID] {
-			target := h.Variable
-			if h.Key != "" {
-				target += ":" + h.Key
-			}
-			if seen[target] || len(target) > 200 {
-				continue
-			}
-			seen[target] = true
-			res.Matches = append(res.Matches, contractapi.TestMatch{Repository: repo, Rule: rule, Msg: m.Msg, Severity: m.Severity, Points: m.Points, Target: target})
-			t := contractapi.SuggestTarget(h.Variable, h.Key)
-			if t == "" || path == "" || !suggest || !contractapi.IsExceptionRule(repo, id) {
-				continue
-			}
-			k := key{repo, t}
-			if _, ok := byTarget[k]; !ok {
-				order = append(order, k)
-			}
-			if !slices.Contains(byTarget[k], id) {
-				byTarget[k] = append(byTarget[k], id)
-			}
-		}
-		if len(seen) == 0 {
-			res.Matches = append(res.Matches, contractapi.TestMatch{Repository: repo, Rule: rule, Msg: m.Msg, Severity: m.Severity, Points: m.Points})
-		}
+		tr.addRule(req, m, repo, id)
 	}
-	for _, k := range order {
-		ids := byTarget[k]
+	tr.suggestions(req)
+	return res
+}
+
+// testTargetKey names a suggestion group: one field and repository.
+type testTargetKey struct{ repo, target string }
+
+// testRun carries the match and suggestion state of one request test.
+type testRun struct {
+	res      *contractapi.TestResult
+	where    map[int][]waf.ProbeHit
+	byTarget map[testTargetKey][]int
+	order    []testTargetKey
+}
+
+// probeHitsByID groups probe hits by rule id.
+func probeHitsByID(hits []waf.ProbeHit) map[int][]waf.ProbeHit {
+	where := map[int][]waf.ProbeHit{}
+	for _, h := range hits {
+		where[h.ID] = append(where[h.ID], h)
+	}
+	return where
+}
+
+// testMatchCounts reports whether a match is a finding: internal matches and
+// exceptions in force are none.
+func testMatchCounts(m waf.Match) bool {
+	return m.Source != waf.SourceInternal && !m.Exception && (m.ID < contractapi.ExceptionIDMin || m.ID > contractapi.ExceptionIDMax)
+}
+
+// addRule adds the matches of one rule and its named-field hits.
+func (tr *testRun) addRule(req contractapi.TestRequest, m waf.Match, repo string, id int) {
+	rule := strconv.Itoa(id)
+	suggest := repo == rules.RepoCrowdsec || repo == rules.RepoCRS && m.Points > 0
+	path := contractapi.SuggestPath(req.Path)
+	seen := map[string]bool{}
+	for _, h := range tr.where[m.ID] {
+		target := h.Variable
+		if h.Key != "" {
+			target += ":" + h.Key
+		}
+		if seen[target] || len(target) > 200 {
+			continue
+		}
+		seen[target] = true
+		tr.res.Matches = append(tr.res.Matches, contractapi.TestMatch{Repository: repo, Rule: rule, Msg: m.Msg, Severity: m.Severity, Points: m.Points, Target: target})
+		t := contractapi.SuggestTarget(h.Variable, h.Key)
+		if t == "" || path == "" || !suggest || !contractapi.IsExceptionRule(repo, id) {
+			continue
+		}
+		tr.addTarget(testTargetKey{repo, t}, id)
+	}
+	if len(seen) == 0 {
+		tr.res.Matches = append(tr.res.Matches, contractapi.TestMatch{Repository: repo, Rule: rule, Msg: m.Msg, Severity: m.Severity, Points: m.Points})
+	}
+}
+
+// addTarget adds a rule id to a suggestion group, keeping the order the
+// groups were first seen.
+func (tr *testRun) addTarget(k testTargetKey, id int) {
+	if _, ok := tr.byTarget[k]; !ok {
+		tr.order = append(tr.order, k)
+	}
+	if !slices.Contains(tr.byTarget[k], id) {
+		tr.byTarget[k] = append(tr.byTarget[k], id)
+	}
+}
+
+// suggestions writes the suggestion of each group when its path is valid.
+func (tr *testRun) suggestions(req contractapi.TestRequest) {
+	path := contractapi.SuggestPath(req.Path)
+	if path == "" {
+		return
+	}
+	for _, k := range tr.order {
+		ids := slices.Clone(tr.byTarget[k])
 		slices.Sort(ids)
 		if len(ids) > contractapi.MaxExceptionRules {
 			ids = ids[:contractapi.MaxExceptionRules]
@@ -226,7 +266,6 @@ func testResult(req contractapi.TestRequest, mode string, a *waf.Analysis, hits 
 		for i, id := range ids {
 			list[i] = strconv.Itoa(id)
 		}
-		res.Suggestions = append(res.Suggestions, contractapi.ExceptionSuggestion{Website: req.Website, Path: path, Target: k.target, Repository: k.repo, Rules: list})
+		tr.res.Suggestions = append(tr.res.Suggestions, contractapi.ExceptionSuggestion{Website: req.Website, Path: path, Target: k.target, Repository: k.repo, Rules: list})
 	}
-	return res
 }
