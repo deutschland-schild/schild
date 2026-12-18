@@ -87,19 +87,9 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 
 // TestNoInitInFeaturesOrApp enforces explicit wiring instead of hidden init()
 // registration magic in internal/app, internal/feature/*, and internal/verdict.
-// legacyInitAllowlist freezes the 3 pre-existing init() functions in internal/app
-// so no new init() can be introduced while existing ones are retired.
 func TestNoInitInFeaturesOrApp(t *testing.T) {
-	legacyInitAllowlist := map[string]bool{
-		"internal/app/cluster.go":      true,
-		"internal/app/cluster_warm.go": true,
-		"internal/app/jobs.go":         true,
-	}
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
 		if pkgRel != "internal/app" && !strings.HasPrefix(pkgRel, "internal/feature/") && pkgRel != "internal/verdict" {
-			return
-		}
-		if legacyInitAllowlist[filepath.ToSlash(path)] {
 			return
 		}
 		for _, decl := range file.Decls {

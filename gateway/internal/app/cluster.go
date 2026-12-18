@@ -96,12 +96,15 @@ var testBeforeMesh func(*App)
 
 // firstSyncWait is how long a node that reaches no member waits before it
 // says it is in service with the state it has.
-var firstSyncWaitNS atomic.Int64 // set in init; tests shorten it
-
-func init() { firstSyncWaitNS.Store(int64(10 * time.Second)) }
+var firstSyncWaitNS atomic.Int64 // zero means default 10s; tests shorten it
 
 // firstSyncWait reads it: loops of a node read while a test sets.
-func firstSyncWait() time.Duration { return time.Duration(firstSyncWaitNS.Load()) }
+func firstSyncWait() time.Duration {
+	if ns := firstSyncWaitNS.Load(); ns > 0 {
+		return time.Duration(ns)
+	}
+	return 10 * time.Second
+}
 
 // firstSyncWait is this node's own wait when overridden by a test, else the
 // process-wide firstSyncWait.

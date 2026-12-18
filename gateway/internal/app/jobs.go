@@ -156,6 +156,9 @@ func (a *App) startJobs(ctx context.Context) {
 // looked at (an atomic var for tests).
 var humanCheckKeysLookNS atomic.Int64
 
-func init() { humanCheckKeysLookNS.Store(int64(time.Hour)) }
-
-func humanCheckKeysLook() time.Duration { return time.Duration(humanCheckKeysLookNS.Load()) }
+func humanCheckKeysLook() time.Duration {
+	if ns := humanCheckKeysLookNS.Load(); ns > 0 {
+		return time.Duration(ns)
+	}
+	return time.Hour
+}

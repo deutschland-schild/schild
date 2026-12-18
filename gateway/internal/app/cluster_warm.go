@@ -55,13 +55,19 @@ var warmWaitNS atomic.Int64
 // handover failed (cluster_counts_not_taken). Tests may shorten it.
 var warmRetryNS atomic.Int64
 
-func init() {
-	warmWaitNS.Store(int64(5 * time.Second))
-	warmRetryNS.Store(int64(30 * time.Second))
+func warmWait() time.Duration {
+	if ns := warmWaitNS.Load(); ns > 0 {
+		return time.Duration(ns)
+	}
+	return 5 * time.Second
 }
 
-func warmWait() time.Duration  { return time.Duration(warmWaitNS.Load()) }
-func warmRetry() time.Duration { return time.Duration(warmRetryNS.Load()) }
+func warmRetry() time.Duration {
+	if ns := warmRetryNS.Load(); ns > 0 {
+		return time.Duration(ns)
+	}
+	return 30 * time.Second
+}
 
 type warmQuestion struct {
 	Cursor int `json:"cursor"`
