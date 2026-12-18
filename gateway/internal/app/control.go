@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )

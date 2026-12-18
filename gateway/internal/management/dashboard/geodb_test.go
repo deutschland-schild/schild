@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/geo"
 )
 

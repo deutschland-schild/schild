@@ -26,7 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/hosts"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 )

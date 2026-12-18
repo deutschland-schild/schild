@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
 // The scenarios observe: this test is about the waves; a single address

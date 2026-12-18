@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/management/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/portalkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/store"

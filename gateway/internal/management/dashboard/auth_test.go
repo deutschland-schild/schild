@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
 // TestLoginLimitHoldsInParallel: the 5 attempts per address and 15 minutes

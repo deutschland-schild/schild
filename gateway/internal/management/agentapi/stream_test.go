@@ -11,7 +11,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/management/agentapi"
 )
 
 // openStream opens the monitoring stream with tok and returns a channel that

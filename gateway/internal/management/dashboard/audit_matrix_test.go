@@ -26,7 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/audittest"
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/internal/hosts"

@@ -37,6 +37,19 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 	}
 }
 
+var legacyManagementFeatureImports = map[string]bool{
+	"internal/management/agentapi/blocks.go":        true,
+	"internal/management/dashboard/accesslock.go":   true,
+	"internal/management/dashboard/api.go":          true,
+	"internal/management/dashboard/behaviour.go":    true,
+	"internal/management/dashboard/blocks.go":       true,
+	"internal/management/dashboard/distributed.go":  true,
+	"internal/management/dashboard/humancheck.go":   true,
+	"internal/management/dashboard/server.go":       true,
+	"internal/management/dashboard/websites.go":     true,
+	"internal/management/integrationapi/controls.go": true,
+}
+
 // TestArchitectureImportBoundaries enforces the package dependency boundaries
 // documented in gateway/CODING_GUIDELINES.md so import cycles and hot-path
 // leaks are caught automatically at test time.
@@ -76,8 +89,10 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			}
 
 			// Rule 4: internal/management/* must not import internal/feature/*.
+			// legacyManagementFeatureImports freezes pre-existing files during the
+			// incremental migration to feature-owned Routes() mounts.
 			if strings.HasPrefix(pkgRel, "internal/management/") || pkgRel == "internal/management" {
-				if strings.HasPrefix(target, "feature/") {
+				if strings.HasPrefix(target, "feature/") && !legacyManagementFeatureImports[filepath.ToSlash(path)] {
 					t.Errorf("%s: management package must not import internal/%s", path, target)
 				}
 			}
