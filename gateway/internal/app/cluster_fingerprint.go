@@ -14,6 +14,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blockrules"
 )
 
@@ -444,6 +445,10 @@ func (a *App) noteMemberState(ctx context.Context, id string, hashes, points map
 	w.mu.Unlock()
 }
 
+// memberWord is the state word one member told: the hashes of its classes
+// and the points they were computed at.
+type memberWord struct{ hashes, points map[string]string }
+
 // watchState runs with the tell of the versions: it looks at this node's
 // state, compares it with what the reachable members told, and repairs a
 // difference that lasts.
@@ -454,38 +459,90 @@ func (a *App) watchState(ctx context.Context) {
 	}
 	now := time.Now()
 	own := a.stateNow(ctx, now, true)
+	told := a.toldStateWords(node, now)
+	repair := a.reconcileWatch(node, own, told, now)
+	a.repairDifferences(ctx, repair)
+}
+
+// toldStateWords collects the state words the reachable members told of this
+// node, within vitalsFresh: what a member said of its state is only a look at
+// the moment its word describes, and older words say nothing now.
+func (a *App) toldStateWords(node *cluster.Node, now time.Time) map[string]memberWord {
 	reach := map[string]bool{}
 	for _, id := range node.Reachable() {
 		reach[id] = true
 	}
-	type word struct{ hashes, points map[string]string }
 	a.groupVersions.mu.Lock()
-	told := map[string]word{}
+	defer a.groupVersions.mu.Unlock()
+	told := map[string]memberWord{}
 	for id, v := range a.groupVersions.told {
 		if reach[id] && now.Sub(v.at) < vitalsFresh && len(v.State) > 0 {
-			told[id] = word{v.State, v.StateAt}
+			told[id] = memberWord{v.State, v.StateAt}
 		}
 	}
-	a.groupVersions.mu.Unlock()
+	return told
+}
 
+// reconcileWatch notes this node's look, compares it with the words the
+// members told, names what has differed long enough to be repaired, and
+// forgets what was noted of members that are gone or not reached. The lock
+// of the watch is held throughout.
+func (a *App) reconcileWatch(node *cluster.Node, own *stateLook, told map[string]memberWord, now time.Time) map[string][]string {
 	w := &a.stateWatch
 	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.own = own
-	if w.since == nil {
-		w.since, w.soft, w.compared, w.repaired = map[string]time.Time{}, map[string]bool{}, map[string]time.Time{}, map[string]time.Time{}
-	}
+	w.initNotes()
 	repair := map[string][]string{}
 	for id, t := range told {
 		w.compareState(id, t.hashes, t.points, now)
-		for _, class := range stateClasses {
-			since, was := w.since[id+"/"+class]
-			if was && w.shown(id+"/"+class, now) && now.Sub(since) >= stateDiffRepair && now.Sub(w.repaired[id]) >= stateRepairEvery {
-				repair[id] = append(repair[id], class)
-			}
+		if classes := w.classesToRepair(id, now); len(classes) > 0 {
+			repair[id] = classes
 		}
 	}
 	// A member that is gone or not reached is not compared; what was noted
 	// of it does not stay.
+	w.forgetGoneMembers(told, node)
+	for id := range repair {
+		w.repaired[id] = now
+	}
+	for id := range w.repaired {
+		if !node.IsMember(id) {
+			delete(w.repaired, id)
+		}
+	}
+	return repair
+}
+
+// initNotes makes the notes of the watch before the first member is
+// compared. Called with the lock held.
+func (w *stateWatch) initNotes() {
+	if w.since == nil {
+		w.since, w.soft, w.compared, w.repaired = map[string]time.Time{}, map[string]bool{}, map[string]time.Time{}, map[string]time.Time{}
+	}
+}
+
+// classesToRepair names the classes of one member that differed long enough
+// to be repaired and whose repair is not yet due again. Nothing while the
+// difference is not shown or the repair towards the member is still within
+// stateRepairEvery. Called with the lock held.
+func (w *stateWatch) classesToRepair(id string, now time.Time) []string {
+	var out []string
+	for _, class := range stateClasses {
+		key := id + "/" + class
+		since, was := w.since[key]
+		if !was || !w.shown(key, now) || now.Sub(since) < stateDiffRepair || now.Sub(w.repaired[id]) < stateRepairEvery {
+			continue
+		}
+		out = append(out, class)
+	}
+	return out
+}
+
+// forgetGoneMembers drops what was noted of a member that is gone or not
+// reached, and what was noted of a key whose member is no longer one.
+// Called with the lock held.
+func (w *stateWatch) forgetGoneMembers(told map[string]memberWord, node *cluster.Node) {
 	for key := range w.since {
 		if id, _, _ := strings.Cut(key, "/"); told[id].hashes == nil {
 			delete(w.since, key)
@@ -497,23 +554,22 @@ func (a *App) watchState(ctx context.Context) {
 			delete(w.compared, key)
 		}
 	}
-	for id := range repair {
-		w.repaired[id] = now
+}
+
+// repairDifferences asks the members again for what they hold, in the
+// background, and applies what the group holds of the classes that differ.
+// It runs at most one at a time.
+func (a *App) repairDifferences(ctx context.Context, repair map[string][]string) {
+	w := &a.stateWatch
+	if len(repair) == 0 || !w.repairing.CompareAndSwap(false, true) {
+		return
 	}
-	for id := range w.repaired {
-		if !node.IsMember(id) {
-			delete(w.repaired, id)
+	go func() {
+		defer w.repairing.Store(false)
+		for id, classes := range repair {
+			a.repairState(ctx, id, classes)
 		}
-	}
-	w.mu.Unlock()
-	if len(repair) > 0 && w.repairing.CompareAndSwap(false, true) {
-		go func() {
-			defer w.repairing.Store(false)
-			for id, classes := range repair {
-				a.repairState(ctx, id, classes)
-			}
-		}()
-	}
+	}()
 }
 
 // shown reports whether a noted difference counts: one of what is in force
