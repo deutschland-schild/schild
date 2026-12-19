@@ -40,58 +40,85 @@ func order(c byte) int {
 
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
+// cmpPart compares two version fragments run by run: non-digit runs by
+// letter order, digit runs numerically (leading zeros ignored, the longer run
+// first). This is dpkg's verrevcmp, so "1.0~rc1" sorts before "1.0" and
+// "1.10" after "1.9".
 func cmpPart(a, b string) int {
 	i, j := 0, 0
 	for i < len(a) || j < len(b) {
-		// non-digit run
-		for (i < len(a) && !isDigit(a[i])) || (j < len(b) && !isDigit(b[j])) {
-			var ac, bc int
-			if i < len(a) && !isDigit(a[i]) {
-				ac = order(a[i])
-			}
-			if j < len(b) && !isDigit(b[j]) {
-				bc = order(b[j])
-			}
-			if ac != bc {
-				if ac < bc {
-					return -1
-				}
-				return 1
-			}
-			if i < len(a) && !isDigit(a[i]) {
-				i++
-			}
-			if j < len(b) && !isDigit(b[j]) {
-				j++
-			}
+		var c int
+		if i, j, c = cmpNonDigits(a, b, i, j); c != 0 {
+			return c
 		}
-		// digit run
-		for i < len(a) && a[i] == '0' {
+		if i, j, c = cmpDigits(a, b, i, j); c != 0 {
+			return c
+		}
+	}
+	return 0
+}
+
+// cmpNonDigits advances i and j over the next non-digit run and compares the
+// runs; c is 0 when the runs are equal or both empty. A run that ends the
+// string sorts before the other run, like dpkg's empty character would.
+func cmpNonDigits(a, b string, i, j int) (int, int, int) {
+	for nonDigitAt(a, i) || nonDigitAt(b, j) {
+		ac, bc := 0, 0
+		if nonDigitAt(a, i) {
+			ac = order(a[i])
+		}
+		if nonDigitAt(b, j) {
+			bc = order(b[j])
+		}
+		if ac != bc {
+			return i, j, cmpInt(ac, bc)
+		}
+		if nonDigitAt(a, i) {
 			i++
 		}
-		for j < len(b) && b[j] == '0' {
+		if nonDigitAt(b, j) {
 			j++
 		}
-		si, sj := i, j
-		for i < len(a) && isDigit(a[i]) {
-			i++
-		}
-		for j < len(b) && isDigit(b[j]) {
-			j++
-		}
-		da, db := a[si:i], b[sj:j]
-		if len(da) != len(db) {
-			if len(da) < len(db) {
-				return -1
-			}
-			return 1
-		}
-		if da != db {
-			if da < db {
-				return -1
-			}
-			return 1
-		}
+	}
+	return i, j, 0
+}
+
+// cmpDigits skips leading zeros, advances i and j over the next digit run and
+// compares the runs: the longer run is the larger number; equal lengths
+// compare lexically, which is numeric order for equal-length digit strings.
+func cmpDigits(a, b string, i, j int) (int, int, int) {
+	for i < len(a) && a[i] == '0' {
+		i++
+	}
+	for j < len(b) && b[j] == '0' {
+		j++
+	}
+	da, db := digitsAt(a, i), digitsAt(b, j)
+	i, j = i+len(da), j+len(db)
+	if len(da) != len(db) {
+		return i, j, cmpInt(len(da), len(db))
+	}
+	return i, j, strings.Compare(da, db)
+}
+
+func nonDigitAt(s string, i int) bool { return i < len(s) && !isDigit(s[i]) }
+
+// digitsAt returns the digit run of s starting at i.
+func digitsAt(s string, i int) string {
+	end := i
+	for end < len(s) && isDigit(s[end]) {
+		end++
+	}
+	return s[i:end]
+}
+
+// cmpInt returns the sign of a - b.
+func cmpInt(a, b int) int {
+	if a < b {
+		return -1
+	}
+	if a > b {
+		return 1
 	}
 	return 0
 }
