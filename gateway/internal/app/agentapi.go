@@ -15,16 +15,16 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/management/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // newAgentAPI returns the agent API (MVP-21, D33). Its own listener starts
 // in Run when the switch is on (D103).
 func (a *App) newAgentAPI() *agentapi.Server {
-	blocks := &agentapi.BlockDeps{Engine: a.Behaviour, Mode: func() string { return a.Gate.Settings().Mode }, Own: a.ownAddress,
+	blocks := &agentapi.BlockDeps{Engine: agentapiBlockEngine{e: a.Behaviour}, Mode: func() string { return a.Gate.Settings().Mode }, Own: a.ownAddress,
 		Released: func(ip netip.Addr) bool { return a.Gate.Exceptions.Running(ip, time.Now()) },
 		NetClass: func(ip netip.Addr) string {
 			if a.Geo == nil {

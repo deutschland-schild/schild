@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // The group of MVP-27 (D105) runs one set of CrowdSec Hub rules. Every node

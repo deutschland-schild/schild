@@ -8,11 +8,11 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )

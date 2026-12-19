@@ -1,0 +1,103 @@
+// Exceptions: the local unblock list that lets one client past the sources
+// that blocked an incident.
+
+package gate
+
+import (
+	"net/netip"
+	"sync"
+	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/store"
+)
+
+// Exceptions let one client past the sources that blocked an incident
+// (unblock in the dashboard). A client is an IPv4 address or an IPv6 /64, as
+// for incidents and blocks: an incident folds the requests of a whole /64, so
+// its unblock frees that /64, not the one address of its first request
+// (D43). Local only.
+type Exceptions struct {
+	mu sync.RWMutex
+	m  map[netip.Addr][]exception
+}
+
+type exception struct {
+	sources []string
+	until   time.Time
+}
+
+// exceptionKey is the client of an address: IPv4 as it is, IPv6 as its /64.
+func exceptionKey(ip netip.Addr) netip.Addr {
+	ip = ip.Unmap()
+	if ip.Is6() {
+		if p, err := ip.Prefix(64); err == nil {
+			return p.Addr()
+		}
+	}
+	return ip
+}
+
+// NewExceptions returns an empty set.
+func NewExceptions() *Exceptions { return &Exceptions{m: map[netip.Addr][]exception{}} }
+
+// Add stores an exception.
+func (e *Exceptions) Add(ip netip.Addr, sources []string, until time.Time) {
+	k := exceptionKey(ip)
+	e.mu.Lock()
+	e.m[k] = append(e.m[k], exception{sources: sources, until: until})
+	e.mu.Unlock()
+}
+
+// Load replaces all exceptions.
+func (e *Exceptions) Load(xs []store.Exception) {
+	m := map[netip.Addr][]exception{}
+	for _, x := range xs {
+		a, err := netip.ParseAddr(x.IP)
+		if err != nil {
+			continue
+		}
+		k := exceptionKey(a)
+		m[k] = append(m[k], exception{sources: x.Sources, until: x.Expires})
+	}
+	e.mu.Lock()
+	e.m = m
+	e.mu.Unlock()
+}
+
+// Running reports whether any exception of ip runs at now: the operator
+// released this client (D42, G6).
+func (e *Exceptions) Running(ip netip.Addr, now time.Time) bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	for _, x := range e.m[exceptionKey(ip)] {
+		if !now.After(x.until) {
+			return true
+		}
+	}
+	return false
+}
+
+// Any reports whether the set holds an exception at all, also one that is
+// over: a caller that looks at many clients skips them all when it is empty.
+func (e *Exceptions) Any() bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return len(e.m) > 0
+}
+
+// Has reports whether source is excepted for ip at now.
+func (e *Exceptions) Has(ip netip.Addr, source string, now time.Time) bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	for _, x := range e.m[exceptionKey(ip)] {
+		if now.After(x.until) {
+			continue
+		}
+		for _, s := range x.sources {
+			if s == source {
+				return true
+			}
+		}
+	}
+	return false
+}

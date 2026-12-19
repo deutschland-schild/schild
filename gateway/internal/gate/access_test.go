@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/passhash"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/passhash"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

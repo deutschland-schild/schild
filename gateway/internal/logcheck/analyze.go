@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/pathtpl"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/pathtpl"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 // Defaults mirrored from the client: waf.DefaultLimits (body, arguments) and
@@ -171,31 +171,31 @@ func precheck(lim Limits, cl int64, ce string, query string) string {
 
 var bodyMethods = map[string]bool{"POST": true, "PUT": true, "PATCH": true, "DELETE": true}
 
-// Add adds a parsed record.
-func (a *Analyzer) Add(siteName string, r Record) {
-	s := a.site(siteName)
-	s.records++
-	s.formats[r.Format]++
-	if r.Status > 0 {
-		s.statuses[r.Status]++
-	}
-	if !r.Time.IsZero() {
-		if s.first.IsZero() || r.Time.Before(s.first) {
-			s.first = r.Time
-		}
-		if r.Time.After(s.last) {
-			s.last = r.Time
-		}
-	}
-	lim := a.opt.Limits
+// request is what the limit checks of one record need, without re-deriving
+// it per check.
+type request struct {
+	lim    Limits
+	method string
+	tpl    string
+	query  string
+	body   int64
+	ip     string
+}
+
+// requestOf derives the method, path template, query and body size of a
+// record for the limit checks.
+func (a *Analyzer) requestOf(r Record) request {
 	path, query, _ := strings.Cut(r.URI, "?")
 	if i := strings.IndexByte(query, '#'); i >= 0 {
 		query = query[:i]
 	}
-	tpl := pathtpl.Template(path)
 	method := strings.ToUpper(r.Method)
+	return request{lim: a.opt.Limits, method: method, tpl: pathtpl.Template(path), query: query, body: recordBody(r, method), ip: r.IP}
+}
 
-	// Body size: bytes actually read, else the declared Content-Length.
+// recordBody is the body size of a record: bytes actually read, else the
+// declared Content-Length.
+func recordBody(r Record, method string) int64 {
 	body := r.BodyBytes
 	if body < 0 || (r.ContentLength > body) {
 		if r.ContentLength >= 0 {
@@ -208,6 +208,12 @@ func (a *Analyzer) Add(siteName string, r Record) {
 	if body < 0 && (r.Format == "nginx-json" || r.Format == "apache-check") && method != "" && !bodyMethods[method] {
 		body = 0
 	}
+	return body
+}
+
+// addBodySize adds the record to the site's size coverage: bodies of known
+// size, else the upper bound from request_length.
+func (s *site) addBodySize(r Record, body int64) {
 	switch {
 	case body > 0:
 		s.bodyKnown++
@@ -218,69 +224,123 @@ func (a *Analyzer) Add(siteName string, r Record) {
 	case r.RequestLength > 0:
 		s.rlOnly = append(s.rlOnly, r.RequestLength)
 	}
+}
 
-	// 413: the gate rejects a declared or streamed body above the limit.
-	if body >= 0 {
-		if precheck(lim, body, "", "") == CatBodyTooLarge {
-			a.hit(s, CatBodyTooLarge, true, tpl, r.IP, body)
+// checkEncoding runs the 415 check for a compressed request body. A log that
+// carries the Content-Encoding header counts as encoding coverage; an empty
+// encoding is no hit.
+func (a *Analyzer) checkEncoding(s *site, r Record, req request) {
+	if !r.EncodingKnown {
+		return
+	}
+	s.encodingKnown++
+	ce := strings.TrimSpace(r.ContentEncoding)
+	if ce == "" {
+		return
+	}
+	switch {
+	case req.body > 0:
+		if precheck(req.lim, req.body, ce, "") == CatBodyEncoding {
+			a.hit(s, CatBodyEncoding, true, req.tpl, req.ip, req.body)
 		}
-	} else if r.RequestLength > lim.BodyBytes {
+	case req.body < 0 && bodyMethods[req.method]:
+		if precheck(req.lim, -1, ce, "") == CatBodyEncoding {
+			a.hit(s, CatBodyEncoding, false, req.tpl, req.ip, 0)
+		}
+	}
+}
+
+// checkTooLarge runs the 413 check against the body limit. When the body size
+// is unknown the request_length is only an upper bound.
+func (a *Analyzer) checkTooLarge(s *site, r Record, req request) {
+	if req.body >= 0 {
+		if precheck(req.lim, req.body, "", "") == CatBodyTooLarge {
+			a.hit(s, CatBodyTooLarge, true, req.tpl, req.ip, req.body)
+		}
+		return
+	}
+	if r.RequestLength > req.lim.BodyBytes {
 		// request_length includes the request line and headers: an upper bound.
-		a.hit(s, CatBodyTooLarge, false, tpl, r.IP, r.RequestLength)
+		a.hit(s, CatBodyTooLarge, false, req.tpl, req.ip, r.RequestLength)
 	}
+}
 
-	// 415: compressed request body.
-	if r.EncodingKnown {
-		s.encodingKnown++
-		if ce := strings.TrimSpace(r.ContentEncoding); ce != "" {
-			switch {
-			case body > 0:
-				if precheck(lim, body, ce, "") == CatBodyEncoding {
-					a.hit(s, CatBodyEncoding, true, tpl, r.IP, body)
-				}
-			case body < 0 && bodyMethods[method]:
-				if precheck(lim, -1, ce, "") == CatBodyEncoding {
-					a.hit(s, CatBodyEncoding, false, tpl, r.IP, 0)
-				}
-			}
+// longestValue is the length of the longest query value.
+func longestValue(query string) int {
+	longest := 0
+	for _, kv := range strings.Split(query, "&") {
+		_, v, _ := strings.Cut(kv, "=")
+		if len(v) > longest {
+			longest = len(v)
 		}
 	}
+	return longest
+}
 
+// addQuery checks the arguments of a query string: the 400 check against the
+// gate's argument count and the 503 risk of one long query value (CRS cost
+// grows with the value).
+func (a *Analyzer) addQuery(s *site, req request) {
+	if req.query == "" {
+		return
+	}
 	// 400: more than Args query arguments (same count as the gate).
-	if query != "" {
-		n := strings.Count(query, "&") + 1
-		if n > s.maxArgs {
-			s.maxArgs = n
-		}
-		if precheck(lim, 0, "", query) == CatTooManyArgs {
-			a.hit(s, CatTooManyArgs, true, tpl, r.IP, int64(n))
-		}
-		// 503 risk: one long query value (CRS cost grows with the value).
-		longest := 0
-		for _, kv := range strings.Split(query, "&") {
-			_, v, _ := strings.Cut(kv, "=")
-			if len(v) > longest {
-				longest = len(v)
-			}
-		}
-		if longest > s.maxParamLen {
-			s.maxParamLen = longest
-		}
-		if est := estimateMS(int64(longest)); est >= float64(lim.EvalTimeoutMS)/2 {
-			a.hit(s, CatLongParam, est >= float64(lim.EvalTimeoutMS), tpl, r.IP, int64(longest))
-		}
+	n := strings.Count(req.query, "&") + 1
+	if n > s.maxArgs {
+		s.maxArgs = n
 	}
+	if precheck(req.lim, 0, "", req.query) == CatTooManyArgs {
+		a.hit(s, CatTooManyArgs, true, req.tpl, req.ip, int64(n))
+	}
+	longest := longestValue(req.query)
+	if longest > s.maxParamLen {
+		s.maxParamLen = longest
+	}
+	if est := estimateMS(int64(longest)); est >= float64(req.lim.EvalTimeoutMS)/2 {
+		a.hit(s, CatLongParam, est >= float64(req.lim.EvalTimeoutMS), req.tpl, req.ip, int64(longest))
+	}
+}
 
-	// 503 risk: a large urlencoded body. The log has only the body size, not
-	// the length of the longest field, so this is an upper bound.
-	if mt, _, _ := mime.ParseMediaType(r.ContentType); mt == "application/x-www-form-urlencoded" && body > 0 {
-		if body > s.maxFormBody {
-			s.maxFormBody = body
+// addForm is the 503 risk of a large urlencoded body. The log has only the
+// body size, not the length of the longest field, so this is an upper bound.
+func (a *Analyzer) addForm(s *site, r Record, req request) {
+	if mt, _, _ := mime.ParseMediaType(r.ContentType); mt == "application/x-www-form-urlencoded" && req.body > 0 {
+		if req.body > s.maxFormBody {
+			s.maxFormBody = req.body
 		}
-		if estimateMS(body) >= float64(lim.EvalTimeoutMS)/2 {
-			a.hit(s, CatLargeForm, false, tpl, r.IP, body)
+		if estimateMS(req.body) >= float64(req.lim.EvalTimeoutMS)/2 {
+			a.hit(s, CatLargeForm, false, req.tpl, req.ip, req.body)
 		}
 	}
+}
+
+// addTime widens the site's logged period.
+func (s *site) addTime(t time.Time) {
+	if !t.IsZero() {
+		if s.first.IsZero() || t.Before(s.first) {
+			s.first = t
+		}
+		if t.After(s.last) {
+			s.last = t
+		}
+	}
+}
+
+// Add adds a parsed record.
+func (a *Analyzer) Add(siteName string, r Record) {
+	s := a.site(siteName)
+	s.records++
+	s.formats[r.Format]++
+	if r.Status > 0 {
+		s.statuses[r.Status]++
+	}
+	s.addTime(r.Time)
+	req := a.requestOf(r)
+	s.addBodySize(r, req.body)
+	a.checkTooLarge(s, r, req)
+	a.checkEncoding(s, r, req)
+	a.addQuery(s, req)
+	a.addForm(s, r, req)
 }
 
 func estimateMS(bytes int64) float64 { return float64(bytes) / 1024 * MSPerKiB }

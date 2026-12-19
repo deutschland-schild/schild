@@ -7,7 +7,7 @@ useDefault = true
 description = "TEST ONLY canaries and invalid contract vectors"
 paths = [
   '''^tests/adversaries/host-check/canary/run\.sh$''',
-  '''^gateway/internal/hostcheck/review_hostcheck_test\.go$''',
+  '''^gateway/internal/host/hostcheck/review_hostcheck_test\.go$''',
   '''^contract/hostcheck/hostcheck_test\.go$''',
   '''^contracts/vectors/[a-z-]+/invalid/[0-9]+-[a-z-]*(pem|private-key)[a-z-]*\.json$''',
   '''^lab/README\.md$''',

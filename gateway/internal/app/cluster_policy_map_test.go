@@ -18,7 +18,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // nodeKeys makes n node keys and returns their seeds, lowest node id first:

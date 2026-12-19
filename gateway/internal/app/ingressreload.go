@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/caddymod"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/ingressfile"
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
@@ -286,19 +286,19 @@ func (a *App) swapIngressOf(body []byte, compose func(inForce []byte, legacyRout
 	defer a.ingress.mu.Unlock()
 	routesLoad := from == fromRoutes
 	if routesLoad {
-		inForce, err := a.textInForceLocked()
+		text, err := a.composeRoutesText(&ingressComposition{compose: compose})
 		if err != nil {
-			return IngressReload{SHA256: a.ingress.sha}, refused(IngressInvalid, err)
+			if errors.Is(err, errIngressNothing) {
+				return IngressReload{SHA256: a.ingress.sha}, nil
+			}
+			// The text could not be read: a refusal names the Caddyfile
+			// that stays in force.
+			return IngressReload{SHA256: a.ingress.sha}, err
 		}
-		var nothing bool
-		if body, nothing = compose(inForce, a.ingress.legacyRoutes); nothing {
-			return IngressReload{SHA256: a.ingress.sha}, nil
-		}
-		from = fromText
+		body, from = text, fromText
 	}
-	if a.ingress.json == nil || a.Draining() {
-		// A gateway that stops still runs its Caddyfile.
-		return IngressReload{SHA256: a.ingress.sha}, refused(IngressBusy, errors.New("this gateway is starting or stopping"))
+	if busy, err := a.ingressStaysBusy(); err != nil {
+		return busy, err
 	}
 	if from == fromText {
 		if err := sendable(body); err != nil {
@@ -320,36 +320,13 @@ func (a *App) swapIngressOf(body []byte, compose func(inForce []byte, legacyRout
 		// the same moment hide this one.
 		a.routes.replaced.Store(true)
 	}
-	if audit != nil && res.config != nil {
-		actx, cancel := context.WithTimeout(context.WithoutCancel(audit.ctx), auditWait)
-		res.NotAudited = a.auditCaddyConfig(actx, res.config, audit.by)
-		cancel()
-		if res.NotAudited != nil {
-			a.log.Error("audit entry not written, the Caddyfile is in force", "operation", audit.by.Operation, "err", res.NotAudited)
-		}
-	}
+	a.auditIngress(&res, audit)
 	if check {
 		// A question, not a change: nothing for the log.
 		return res, err
 	}
-	sent := from == fromText
-	switch {
-	case IngressCode(err) == IngressNotStored:
-		a.log.Error("ingress: the Caddyfile runs and is not stored, a start reads the one before", "caddyfile", cfg.Ingress.Caddyfile, "sent", sent, "err", err)
-		return res, err
-	case err != nil:
-		a.log.Error("ingress: the Caddyfile was not reloaded, the running one stays", "caddyfile", cfg.Ingress.Caddyfile, "sent", sent, "code", IngressCode(err), "err", err)
-		return res, err
-	}
-	for _, w := range res.Warnings {
-		a.log.Warn("ingress: "+w, "caddyfile", cfg.Ingress.Caddyfile)
-	}
-	if res.Unchanged {
-		a.log.Info("ingress: Caddyfile unchanged, nothing loaded", "caddyfile", cfg.Ingress.Caddyfile, "sent", sent)
-		return res, nil
-	}
-	a.log.Info("ingress: Caddyfile reloaded", "caddyfile", cfg.Ingress.Caddyfile, "websites", res.Websites, "sent", sent)
-	return res, nil
+	a.logIngressOutcome(res, err, ingressLog{caddyfile: cfg.Ingress.Caddyfile, sent: from == fromText})
+	return res, err
 }
 
 // textInForceLocked is the Caddyfile text that runs; before the start of
@@ -367,13 +344,9 @@ func (a *App) textInForceLocked() ([]byte, error) {
 func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressReload, error) {
 	cfg := a.Config()
 	var res IngressReload
-	inForce, err := SentCaddyfile(a.dataDir)
-	if from == fromInForce {
-		if err != nil {
-			return res, refused(IngressInvalid, err)
-		}
-		// nil: the file.
-		body = inForce
+	body, err := a.ingressBody(from, body)
+	if err != nil {
+		return res, err
 	}
 	ing, err := ingressFor(cfg, a.dataDir, body)
 	if ing != nil {
@@ -387,19 +360,9 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 		}
 		return res, refused(IngressInvalid, err)
 	}
-	if from == fromInForce && body != nil {
-		res.Warnings = append(res.Warnings, "the Caddyfile sent with schild ingress load is in force, "+cfg.Ingress.Caddyfile+" was not read. schild ingress reload -file goes back to the file")
-	}
-	// As at a start: a lost token must not stop a change of other websites,
-	// so it is a warning of the command and not a refusal.
-	for _, p := range caddymod.DNSTokenProblems(ing.JSON) {
-		res.Warnings = append(res.Warnings, p+"; schild obtains or renews no certificate that needs this token. Fix it and run schild ingress reload -force")
-	}
-	if ing.StorageRoot != a.ingress.storage {
-		return res, refused(IngressNeedsRestart, fmt.Errorf("the certificate storage changes from %s to %s, that needs a restart", a.ingress.storage, ing.StorageRoot))
-	}
-	if err := sameListeners(a.ingress.json, ing.JSON); err != nil {
-		return res, refused(IngressNeedsRestart, err)
+	a.addIngressWarnings(&res, cfg, from, body, ing)
+	if err := a.checkIngressRestart(ing); err != nil {
+		return res, err
 	}
 	cur := a.Sites.View()
 	next := deriveWebsitesOf(cfg, a.dataDir, cur, body)
@@ -417,79 +380,23 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 	// No lock is set between the check and the load.
 	a.accessMu.Lock()
 	defer a.accessMu.Unlock()
-	if ing.JSON, err = caddymod.BindWebsites(ing.JSON, next.Set.RouteWebsite); err != nil {
-		return res, refused(IngressCheckRefused, err)
+	if err := a.checkIngressServing(&res, cur, next, ing); err != nil {
+		return res, err
 	}
-	gone, err := a.lockedAndGone(cur, next, ing.JSON)
-	if err != nil {
-		return res, refused(IngressCheckRefused, err)
-	}
-	if len(gone) > 0 {
-		return res, refused(IngressLocked, fmt.Errorf("the access lock or the maintenance mode is on for %s, and the new Caddyfile changes how its names are served. While it is on, every block that serves a name of the website stays as it is: its own blocks, and a block that shares a name with it (a wildcard host, the block without a host). So do the settings of its server and the TLS settings for its names. End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), or leave these blocks as they are", strings.Join(gone, ", ")))
-	}
-	res.Websites = len(next.Websites())
-	if left := a.settingsLeft(cur, next); len(left) > 0 {
-		res.Warnings = append(res.Warnings, "no website has the name "+strings.Join(left, ", ")+" any more, so its browser check and its crawler rules apply to no website. A website is named by the first host of its block: keep that host first, or set them again for the new name")
-	}
-	if left := websiteSettingsLeft(cfg, next); len(left) > 0 {
-		res.Warnings = append(res.Warnings, "schild.yaml has settings under websites for "+strings.Join(left, ", ")+", and no website has that id, so they apply to no website. A website is named by the first host of its block: keep that host first, or change the id in schild.yaml")
-	}
+	a.addIngressWebsiteWarnings(&res, cfg, cur, next)
 	if check {
 		res.Checked = true
 		res.Unchanged = bytes.Equal(ing.JSON, a.ingress.json)
 		return res, nil
 	}
-	text := body
-	if text == nil {
-		// The reload read the file twice and found the same.
-		text, _ = os.ReadFile(cfg.Ingress.Caddyfile)
+	text := a.ingressText(cfg, body)
+	store, cleanup, err := a.ingressStoreFor(from, body)
+	if err != nil {
+		return res, err
 	}
-	// A sent text is written next to its place before Caddy takes the
-	// config, and takes its place after. So a refusal of Caddy has nothing
-	// to put back, and a full disk is found before anything changes.
-	store := func() error { return nil }
-	switch from {
-	case fromText:
-		staged, err := stageSent(a.dataDir, body)
-		if err != nil {
-			return res, refused(IngressNotWritable, fmt.Errorf("the Caddyfile passed the checks, and schild cannot keep it in its data directory: %w. Nothing was changed", err))
-		}
-		defer os.Remove(staged) // gone after the rename
-		store = func() error { return putInPlace(staged, SentCaddyfilePath(a.dataDir)) }
-	case fromFile:
-		store = func() error {
-			err := os.Remove(SentCaddyfilePath(a.dataDir))
-			switch {
-			case errors.Is(err, os.ErrNotExist):
-				return nil
-			case err != nil:
-				return err
-			}
-			return syncDir(filepath.Dir(SentCaddyfilePath(a.dataDir)))
-		}
-	}
-	notStored := func(err error) error {
-		return refused(IngressNotStored, fmt.Errorf("the Caddyfile runs, and schild could not store that in its data directory: %w. A start may read the Caddyfile that was in force before. Run the command again", err))
-	}
-	if !force && bytes.Equal(ing.JSON, a.ingress.json) {
-		res.Unchanged = true
-		a.ingress.sha, a.ingress.text = textSHA(text), text
-		res.config = a.ingress.json
-		if err := store(); err != nil {
-			return res, notStored(err)
-		}
-		return res, nil
-	}
-	commit, rollback := a.Sites.Swap(next)
-	if err := caddymod.Load(ing.JSON); err != nil {
-		rollback()
-		return res, refused(IngressCaddyRefused, fmt.Errorf("load Caddyfile %s: %w", cfg.Ingress.Caddyfile, err))
-	}
-	commit()
-	a.ingress.json, a.ingress.sha, a.ingress.text = ing.JSON, textSHA(text), text
-	res.config = ing.JSON
-	if err := store(); err != nil {
-		return res, notStored(err)
+	defer cleanup()
+	if err := a.commitIngress(&res, cfg, next, ing, text, force, store); err != nil {
+		return res, err
 	}
 	return res, nil
 }

@@ -5,13 +5,16 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"sync"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/gateway/internal/hosts"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // Peer server-check replication across the cluster (MVP-38, D111, contracts/cluster.md 14a).
@@ -27,116 +30,213 @@ const (
 	hostCheckLook     = 2 * time.Second
 )
 
+// Host-check answers that are warnings, not values: a peer report that is
+// not readable gzip or exceeds contract.MaxHostReportBytes is dropped.
+var (
+	errHostCheckGzip      = errors.New("cluster: peer host check not valid gzip")
+	errHostCheckOversized = errors.New("cluster: peer host check oversized or unreadable")
+)
+
 type hostCheckAsk struct {
 	Digest string `json:"digest"`
+}
+
+// hostCheckReplicator is the state the group host-check replication keeps
+// across its mesh callbacks and its background loop: the mutex guarding the
+// pulls in flight and the last digest announced to the peers.
+type hostCheckReplicator struct {
+	a        *App
+	node     *cluster.Node
+	mu       sync.Mutex
+	inFlight map[string]bool
+	last     string
+	said     time.Time
 }
 
 func (a *App) startGroupHostCheck(ctx context.Context) {
 	if a.Hosts == nil {
 		return
 	}
-	node := a.Cluster
-	node.OnAsk(askHostCheck, func(_ string, body []byte) ([]byte, error) {
+	h := &hostCheckReplicator{
+		a:        a,
+		node:     a.Cluster,
+		inFlight: map[string]bool{},
+	}
+	h.serve(ctx)
+	h.announce(ctx)
+	h.loop(ctx)
+}
+
+// serve answers the mesh question of a peer: the gzipped local report, but
+// only when its digest is the one the peer named.
+func (h *hostCheckReplicator) serve(ctx context.Context) {
+	h.node.OnAsk(askHostCheck, func(_ string, body []byte) ([]byte, error) {
 		var q hostCheckAsk
 		if err := json.Unmarshal(body, &q); err != nil {
 			return nil, err
 		}
-		info, raw, ok, err := a.Hosts.LocalReportRaw(ctx)
-		if err != nil || !ok || info.Digest != q.Digest {
+		raw, ok := h.answer(ctx, q.Digest)
+		if !ok {
 			return []byte{}, nil
 		}
-		var buf bytes.Buffer
-		gz := gzip.NewWriter(&buf)
-		if _, err := gz.Write(raw); err != nil {
-			return nil, err
-		}
-		if err := gz.Close(); err != nil {
-			return nil, err
-		}
-		return buf.Bytes(), nil
+		return gzipHostCheck(raw)
 	})
+}
 
-	var mu sync.Mutex
-	inFlight := map[string]bool{}
+// answer returns the raw local report when it exists and its digest is the
+// one asked for; the mesh question is then answered with the gzipped report.
+func (h *hostCheckReplicator) answer(ctx context.Context, digest string) ([]byte, bool) {
+	info, raw, ok, err := h.a.Hosts.LocalReportRaw(ctx)
+	if err != nil || !ok || info.Digest != digest {
+		return nil, false
+	}
+	return raw, true
+}
 
-	node.OnTell(tellHostCheck, func(from string, body []byte) {
+// gzipHostCheck compresses a local report for the mesh answer.
+func gzipHostCheck(raw []byte) ([]byte, error) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	if _, err := gz.Write(raw); err != nil {
+		return nil, err
+	}
+	if err := gz.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// announce handles the mesh announcement of a peer: when the digest it
+// names is not the one already stored, the peer's report is pulled.
+func (h *hostCheckReplicator) announce(ctx context.Context) {
+	h.node.OnTell(tellHostCheck, func(from string, body []byte) {
 		var in hosts.PeerReportInfo
 		if json.Unmarshal(body, &in) != nil || len(in.Digest) != 64 {
 			return
 		}
-		have, err := a.Hosts.PeerDigest(ctx, from)
-		if err != nil || have == in.Digest {
+		if !h.newerDigest(ctx, from, in.Digest) || !h.markInFlight(from) {
 			return
 		}
-		mu.Lock()
-		if inFlight[from] {
-			mu.Unlock()
-			return
-		}
-		inFlight[from] = true
-		mu.Unlock()
-
 		go func() {
-			defer func() {
-				mu.Lock()
-				delete(inFlight, from)
-				mu.Unlock()
-			}()
-			actx, cancel := context.WithTimeout(ctx, 15*time.Second)
-			q, _ := json.Marshal(hostCheckAsk{Digest: in.Digest})
-			gz, err := node.Ask(actx, from, askHostCheck, q)
-			cancel()
-			if err != nil || len(gz) == 0 {
-				return
-			}
-			gr, err := gzip.NewReader(bytes.NewReader(gz))
-			if err != nil {
-				ratelog.Warn(a.log, "cluster: peer host check not valid gzip", "from", node.PeerName(from), "err", err)
-				return
-			}
-			raw, err := io.ReadAll(io.LimitReader(gr, contract.MaxHostReportBytes+1))
-			_ = gr.Close()
-			if err != nil || len(raw) > contract.MaxHostReportBytes {
-				ratelog.Warn(a.log, "cluster: peer host check oversized or unreadable", "from", node.PeerName(from), "err", err)
-				return
-			}
-			name := node.PeerName(from)
-			if name == "" {
-				name = in.Hostname
-			}
-			if err := a.Hosts.UpsertPeerReport(ctx, from, name, in.Digest, raw); err != nil {
-				ratelog.Warn(a.log, "cluster: peer host check refused", "from", node.PeerName(from), "err", err)
-				return
-			}
+			defer h.clearInFlight(from)
+			h.pull(ctx, from, in.Digest, in.Hostname)
 		}()
 	})
+}
 
-	var last string
-	var said time.Time
-	a.goLoop(ctx, "cluster-hostcheck", tick(hostCheckLook, func() {
-		if node.Removed() {
+// newerDigest reports whether digest names a report other than the one
+// already stored for the peer.
+func (h *hostCheckReplicator) newerDigest(ctx context.Context, from, digest string) bool {
+	have, err := h.a.Hosts.PeerDigest(ctx, from)
+	return err == nil && have != digest
+}
+
+// markInFlight claims the pull of the peer and reports whether it claimed it
+// or another pull of the same peer was still running.
+func (h *hostCheckReplicator) markInFlight(from string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.inFlight[from] {
+		return false
+	}
+	h.inFlight[from] = true
+	return true
+}
+
+// clearInFlight releases the claim of the peer after its pull finished.
+func (h *hostCheckReplicator) clearInFlight(from string) {
+	h.mu.Lock()
+	delete(h.inFlight, from)
+	h.mu.Unlock()
+}
+
+// pull asks the peer for its report of the announced digest and stores it.
+func (h *hostCheckReplicator) pull(ctx context.Context, from, digest, hostname string) {
+	actx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	q, _ := json.Marshal(hostCheckAsk{Digest: digest})
+	gz, err := h.node.Ask(actx, from, askHostCheck, q)
+	cancel()
+	if err != nil || len(gz) == 0 {
+		return
+	}
+	raw, err := readPeerHostCheck(gz)
+	if err != nil {
+		msg := errHostCheckOversized.Error()
+		if errors.Is(err, errHostCheckGzip) {
+			msg = errHostCheckGzip.Error()
+		}
+		ratelog.Warn(h.a.log, msg, "from", h.node.PeerName(from), "err", err)
+		return
+	}
+	name := h.node.PeerName(from)
+	if name == "" {
+		name = hostname
+	}
+	if err := h.a.Hosts.UpsertPeerReport(ctx, from, name, digest, raw); err != nil {
+		ratelog.Warn(h.a.log, "cluster: peer host check refused", "from", h.node.PeerName(from), "err", err)
+		return
+	}
+}
+
+// readPeerHostCheck unpacks a gzipped peer report and bounds its size. The
+// error names the fault of the report; the underlying cause of gzip.NewReader
+// or io.ReadAll stays with it for the log.
+func readPeerHostCheck(gz []byte) ([]byte, error) {
+	gr, err := gzip.NewReader(bytes.NewReader(gz))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errHostCheckGzip, err)
+	}
+	raw, err := io.ReadAll(io.LimitReader(gr, contract.MaxHostReportBytes+1))
+	_ = gr.Close()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errHostCheckOversized, err)
+	}
+	if len(raw) > contract.MaxHostReportBytes {
+		return nil, errHostCheckOversized
+	}
+	return raw, nil
+}
+
+// loop announces the local digest on the mesh until ctx ends: only a changed
+// digest or a new announce window sends a message.
+func (h *hostCheckReplicator) loop(ctx context.Context) {
+	h.a.goLoop(ctx, "cluster-hostcheck", tick(hostCheckLook, func() {
+		if h.node.Removed() {
 			return
 		}
 		// Drop peer reports for members that left the cluster.
-		if st, err := node.Live(); err == nil && st != nil {
-			for _, m := range st.Members {
-				if m.Removed && !m.Self {
-					_ = a.Hosts.RemovePeer(ctx, m.ID)
-				}
-			}
-		}
-		info, _, ok, err := a.Hosts.LocalReportRaw(ctx)
-		if err != nil || !ok {
-			return
-		}
-		if info.Digest == last && time.Since(said) < hostCheckAnnounce {
-			return
-		}
-		body, err := json.Marshal(info)
-		if err != nil {
-			return
-		}
-		last, said = info.Digest, time.Now()
-		node.Tell(ctx, tellHostCheck, body)
+		h.dropRemoved(ctx)
+		h.announceLocal(ctx)
 	}))
+}
+
+// announceLocal tells the peers the digest of the local report when it
+// changed, or when the last announce is older than the announce window.
+func (h *hostCheckReplicator) announceLocal(ctx context.Context) {
+	info, _, ok, err := h.a.Hosts.LocalReportRaw(ctx)
+	if err != nil || !ok {
+		return
+	}
+	if info.Digest == h.last && time.Since(h.said) < hostCheckAnnounce {
+		return
+	}
+	body, err := json.Marshal(info)
+	if err != nil {
+		return
+	}
+	h.last, h.said = info.Digest, time.Now()
+	h.node.Tell(ctx, tellHostCheck, body)
+}
+
+// dropRemoved drops the stored reports of peers that left the cluster.
+func (h *hostCheckReplicator) dropRemoved(ctx context.Context) {
+	st, err := h.node.Live()
+	if err != nil || st == nil {
+		return
+	}
+	for _, m := range st.Members {
+		if m.Removed && !m.Self {
+			_ = h.a.Hosts.RemovePeer(ctx, m.ID)
+		}
+	}
 }

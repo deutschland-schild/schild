@@ -17,7 +17,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
-	"github.com/deutschland-schild/schild/gateway/internal/hostcli"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
 )
 
 func main() {

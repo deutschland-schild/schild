@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 // The local exceptions of the MVP-19 measurement (runbook pattern 9.4) and

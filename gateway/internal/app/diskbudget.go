@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/diskbudget"
 )
 
 // StorageBudget returns the last disk budget check (D38; nil before the

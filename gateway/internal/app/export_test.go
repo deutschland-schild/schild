@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/routes"
-	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/blockrules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/blockrules"
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )

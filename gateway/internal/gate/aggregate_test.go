@@ -17,8 +17,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

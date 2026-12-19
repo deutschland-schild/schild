@@ -20,7 +20,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/jobs"
-	"github.com/deutschland-schild/schild/gateway/internal/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
 type testNode struct {

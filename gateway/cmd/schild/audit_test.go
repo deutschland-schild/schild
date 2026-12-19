@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
-	"github.com/deutschland-schild/schild/gateway/internal/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
 // auditEntry is an audit entry as a test reads it.

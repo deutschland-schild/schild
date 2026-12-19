@@ -1,0 +1,107 @@
+# golangci-lint v2 configuration, repository root: https://golangci-lint.run/docs/configuration/file/
+# One canonical config for contributors and CI. Run it from the repository root:
+#   golangci-lint run ./...                     # or: cd gateway && golangci-lint run ./...
+#   golangci-lint fmt                           # goimports + gofumpt formatting
+# CI does not run it yet; the go job runs `go vet` and the tests (make test).
+version: "2"
+
+run:
+  # 10 minutes: the gateway is a large module; the default 1 minute is too short.
+  timeout: 10m
+  tests: true
+
+linters:
+  default: standard
+  enable:
+    - errorlint # errors.Is/As and %w in fmt.Errorf; no == on errors
+    - exhaustive # exhaustive switch/select over enums
+    - gocritic   # the default (style) checks
+    - gosec      # security: file permissions, weak crypto, path traversal, subprocesses
+  # Nothing disabled for now; add new linters to `enable` upwards, never to `disable` downwards.
+  settings:
+    gocritic:
+      # gocritic runs its default (style) checks; these are additional.
+      enabled-checks:
+        - dupImport
+        - regexpPattern
+        - sloppyReassign
+        - truncateCmp
+        - weakCond
+  exclusions:
+    # Default presets: the linters' own known false positives.
+    presets:
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      # Tests: no blanket exclusion for whole files. Only the gosec rules that make no sense in a test's
+      # context are switched off, each with its reason; everything else in tests is linted like any code.
+      - path: _test\.go
+        linters: [gosec]
+        text: "G101:" # hardcoded credentials: test keys, test passwords and test tokens are literals
+      - path: _test\.go
+        linters: [gosec]
+        text: "G115:" # integer conversion: test data is built from constants and small slices
+      - path: _test\.go
+        linters: [gosec]
+        text: "G122:" # filepath.Walk callback: the fixture trees belong to the test itself
+      - path: _test\.go
+        linters: [gosec]
+        text: "G204:" # subprocess: tests start the binaries they built
+      - path: _test\.go
+        linters: [gosec]
+        text: "G304:" # file read by variable: tests open fixtures and temp files
+      - path: _test\.go
+        linters: [gosec]
+        text: "G306:" # file permissions: fixtures are written readable for the binary under test
+      - path: _test\.go
+        linters: [gosec]
+        text: "G401:" # weak crypto: tests check that weak keys and MACs are refused
+      - path: _test\.go
+        linters: [gosec]
+        text: "G402:" # TLS settings: tests start TLS listeners on loopback with test CAs
+      - path: _test\.go
+        linters: [gosec]
+        text: "G404:" # math/rand: test data and jitter need no strong RNG
+      - path: _test\.go
+        linters: [gosec]
+        text: "G703:" # path traversal: tests write into their own t.TempDir()
+      - path: _test\.go
+        linters: [gosec]
+        text: "G202:" # SQL string concatenation: tests build statements for their own store
+      - path: _test\.go
+        linters: [gosec]
+        text: "G112:" # http.Server without ReadHeaderTimeout: test servers on loopback
+      - path: _test\.go
+        linters: [gosec]
+        text: "G116:" # bidi control chars: fixtures for the agent API that must refuse them
+      - path: _test\.go
+        linters: [gosec]
+        text: "G124:" # cookie attributes: tests build cookies on purpose without Secure/HttpOnly
+      - path: _test\.go
+        linters: [gosec]
+        text: "G702:" # command injection: tests start their own built binaries
+      - path: _test\.go
+        linters: [gosec]
+        text: "G704:" # SSRF: tests call their own loopback listeners
+      - path: _test\.go
+        linters: [gosec]
+        text: "G705:" # XSS: tests write their own fixture bytes
+      - path: _test\.go
+        linters: [gosec]
+        text: "G710:" # open redirect: tests exercise redirect handling of their own servers
+      # errcheck in tests: a cleanup call after the assertion of the test (Chmod, WriteFile, Close) is not
+      # checked; the test fails on the assertion itself, not on the cleanup. Everything else stays checked.
+      - path: _test\.go
+        linters: [errcheck]
+        text: 'Error return value .*(Chmod|WriteFile|Close|Write|Setenv|Exec|Rollback).* is not checked'
+
+# goimports and gofumpt are formatters in v2 (they do not run as linters any more).
+formatters:
+  enable:
+    - goimports
+    - gofumpt
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/deutschland-schild/schild

@@ -2,7 +2,6 @@ package ruleset
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -13,14 +12,13 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
 )
 
 // Settings is where the state of a repository lives: schild.yaml and the
@@ -77,6 +75,9 @@ type Registry struct {
 	local    *localRepo
 	repos    []Repository
 
+	// mu guards decisions, the repository/rule -> kind map: the request path
+	// and the reads of both APIs take it, the write path takes it through
+	// setDecision, dropDecision and decision only.
 	mu        sync.Mutex
 	decisions map[string]map[string]store.RuleDecision // repository/rule -> kind
 	// opMu serialises the writes of the APIs.
@@ -217,13 +218,34 @@ func (r *Registry) configDisabled(repository string) map[string]bool {
 // removeIDs are the disabled rules of crs or local as SecRule ids, those of
 // present only when present is not nil.
 func (r *Registry) removeIDs(repository string, present map[int]bool) []int {
+	set := r.configDisabledIDs(repository)
+	r.addDecisionIDs(set, repository)
+	var out []int
+	for id := range set {
+		if present == nil || present[id] {
+			out = append(out, id)
+		}
+	}
+	sort.Ints(out)
+	return out
+}
+
+// configDisabledIDs are the disabled rules of schild.yaml as SecRule ids, the
+// entries that are not ids left out.
+func (r *Registry) configDisabledIDs(repository string) map[int]bool {
 	set := map[int]bool{}
 	for id := range r.configDisabled(repository) {
 		if n, err := strconv.Atoi(id); err == nil {
 			set[n] = true
 		}
 	}
+	return set
+}
+
+// addDecisionIDs adds the rules disabled by a decision to set.
+func (r *Registry) addDecisionIDs(set map[int]bool, repository string) {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	prefix := repository + "\x00"
 	for k, m := range r.decisions {
 		if rule, ok := strings.CutPrefix(k, prefix); ok {
@@ -234,15 +256,6 @@ func (r *Registry) removeIDs(repository string, present map[int]bool) []int {
 			}
 		}
 	}
-	r.mu.Unlock()
-	var out []int
-	for id := range set {
-		if present == nil || present[id] {
-			out = append(out, id)
-		}
-	}
-	sort.Ints(out)
-	return out
 }
 
 // facts are the facts of contract/rules for one rule: crowdsec brings its
@@ -316,6 +329,21 @@ func (r *Registry) hits(now time.Time) (map[string]int64, int64) {
 // view builds the RuleRepository of one repository.
 func (r *Registry) view(repo Repository, mode string, now time.Time) RepositoryView {
 	id := repo.ID()
+	st, v := r.repositoryHeader(id, mode)
+	v.Websites = r.websiteStates(id, mode)
+	repo.Describe(&v, st)
+	for _, x := range repo.Rules() {
+		in := r.facts(id, x)
+		in.Mode, in.State, in.Now = mode, st, now.Unix()
+		v.Counts.Rules++
+		countStatus(&v.Counts, rules.Compute(in).Status)
+	}
+	return v
+}
+
+// repositoryHeader is the state and the effective state of a repository, the
+// part of the view that comes before the repository describes itself.
+func (r *Registry) repositoryHeader(id, mode string) (string, RepositoryView) {
 	base, overlay, owner := r.o.Settings.RuleState(id)
 	st, src := rules.EffectiveState(id, base, overlay, owner.By)
 	sw := rules.ApplySwitch(id, base, overlay, owner.By, "", owner.By, false)
@@ -333,20 +361,17 @@ func (r *Registry) view(repo Repository, mode string, now time.Time) RepositoryV
 	}
 	e := rules.EffectOfRepository(st, mode)
 	v.Effect, v.LimitedBy = e.Effect, e.LimitedBy
-	v.Websites = r.websiteStates(id, mode)
-	repo.Describe(&v, st)
-	for _, x := range repo.Rules() {
-		in := r.facts(id, x)
-		in.Mode, in.State, in.Now = mode, st, now.Unix()
-		v.Counts.Rules++
-		switch rules.Compute(in).Status {
-		case rules.StatusDisabled:
-			v.Counts.Disabled++
-		case rules.StatusSettling:
-			v.Counts.Settling++
-		}
+	return st, v
+}
+
+// countStatus counts one rule of a repository by its status.
+func countStatus(c *Counts, status string) {
+	switch status {
+	case rules.StatusDisabled:
+		c.Disabled++
+	case rules.StatusSettling:
+		c.Settling++
 	}
-	return v
 }
 
 // websiteStates lists the websites that set a state of their own for a
@@ -414,26 +439,35 @@ func (r *Registry) Rules(f Filter) []Rule {
 		if f.Repository != "" && x.ID() != f.Repository {
 			continue
 		}
-		for _, e := range x.Rules() {
-			rl := r.rule(x.ID(), e, mode, now, hits, total)
-			if f.Status == "" || rl.Status == f.Status {
-				out = append(out, rl)
-			}
+		out = r.appendRules(out, x.ID(), x.Rules(), f.Status, mode, now, hits, total)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return ruleLess(out[i], out[j]) })
+	return out
+}
+
+// appendRules adds the rules of one repository that match the status filter.
+func (r *Registry) appendRules(out []Rule, repository string, entries []Entry, status, mode string, now time.Time, hits map[string]int64, total int64) []Rule {
+	for _, e := range entries {
+		rl := r.rule(repository, e, mode, now, hits, total)
+		if status == "" || rl.Status == status {
+			out = append(out, rl)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if a.Hits24h != b.Hits24h {
-			return a.Hits24h > b.Hits24h
-		}
-		if a.Repository != b.Repository {
-			return repoOrder[a.Repository] < repoOrder[b.Repository]
-		}
-		x, _ := strconv.Atoi(a.ID)
-		y, _ := strconv.Atoi(b.ID)
-		return x < y
-	})
 	return out
+}
+
+// ruleLess is the order of the rule list: hits first, then by repository and
+// id.
+func ruleLess(a, b Rule) bool {
+	if a.Hits24h != b.Hits24h {
+		return a.Hits24h > b.Hits24h
+	}
+	if a.Repository != b.Repository {
+		return repoOrder[a.Repository] < repoOrder[b.Repository]
+	}
+	x, _ := strconv.Atoi(a.ID)
+	y, _ := strconv.Atoi(b.ID)
+	return x < y
 }
 
 func (r *Registry) entry(repository, id string) (Entry, bool) {
@@ -464,249 +498,27 @@ func (r *Registry) Rule(repository, id string) (RuleDetail, error) {
 	now := r.now()
 	hits, total := r.hits(now)
 	d := RuleDetail{Rule: r.rule(repository, e, r.o.Mode(), now, hits, total), SecLang: e.SecLang, File: e.File}
-	if repository == rules.RepoCrowdsec && r.configDisabled(repository)[e.Name] || repository != rules.RepoCrowdsec && r.configDisabled(repository)[id] {
+	if r.decisionByConfig(repository, id, e.Name) {
 		d.Decisions = append(d.Decisions, Decision{Kind: store.DecisionDisabled, By: rules.ByConfig})
 	}
-	for _, k := range []string{store.DecisionDisabled} {
-		if x, ok := r.decision(repository, id, k); ok {
-			dec := Decision{Kind: k, Version: x.Version, By: x.By, Note: x.Note, At: msg.FormatTime(x.At)}
-			if x.By == rules.ByAgent {
-				dec.Token = &TokenRef{TokenID: x.TokenID, Label: x.TokenLabel}
-			}
-			if k == store.DecisionDisabled && len(d.Decisions) > 0 {
-				continue // schild.yaml decides
-			}
+	if x, ok := r.decision(repository, id, store.DecisionDisabled); ok {
+		dec := Decision{Kind: store.DecisionDisabled, Version: x.Version, By: x.By, Note: x.Note, At: msg.FormatTime(x.At)}
+		if x.By == rules.ByAgent {
+			dec.Token = &TokenRef{TokenID: x.TokenID, Label: x.TokenLabel}
+		}
+		if len(d.Decisions) == 0 { // schild.yaml decides
 			d.Decisions = append(d.Decisions, dec)
 		}
 	}
 	return d, nil
 }
 
-// ---------------------------------------------------------------- writes
-
-// SetState sets the state of a repository, or drops the value set in the
-// dashboard or through the agent API with reset. No password on any
-// transition. off against the others rebuilds the WAF; detect against block
-// changes only the decision.
-func (r *Registry) SetState(ctx context.Context, id, state string, reset bool, a Actor) (RepositoryView, error) {
-	x := r.repo(id)
-	if x == nil {
-		return RepositoryView{}, ErrNotFound
+// decisionByConfig says whether schild.yaml disables the rule: crowdsec names
+// its rules there by name, crs and local by id.
+func (r *Registry) decisionByConfig(repository, id, name string) bool {
+	disabled := r.configDisabled(repository)
+	if repository == rules.RepoCrowdsec {
+		return disabled[name]
 	}
-	if !reset && state != rules.StateOff && state != rules.StateDetect && state != rules.StateBlock {
-		return RepositoryView{}, ErrInvalid
-	}
-	r.opMu.Lock()
-	defer r.opMu.Unlock()
-	base, overlay, owner := r.o.Settings.RuleState(id)
-	before, _ := rules.EffectiveState(id, base, overlay, owner.By)
-	sw := rules.ApplySwitch(id, base, overlay, owner.By, state, a.Kind, reset)
-	now := r.now()
-	o := Owner{}
-	if !reset {
-		o = Owner{By: a.Kind, At: msg.FormatTime(now), TokenID: a.TokenID, Label: a.Label}
-	}
-	if err := r.o.Settings.SetRuleState(ctx, id, state, reset, o); err != nil {
-		return RepositoryView{}, err
-	}
-	if sw.Changed {
-		r.log().Info("rule repository state changed", "repository", id, "from", before, "to", sw.State, "actor", a.Kind, "token", a.TokenID)
-		ev := events.RepositorySwitched{Repository: id, From: before, To: sw.State, Actor: a.Kind, StateSource: sw.Source, Reset: reset}
-		if a.Kind == rules.ByAgent {
-			ev.TokenID, ev.TokenLabel = a.TokenID, a.Label
-		}
-		if r.o.Events != nil {
-			r.o.Events.Emit(events.RuleRepositorySwitched, now, ev, eventlog.Index{Summary: id + " rules " + before + " to " + sw.State})
-		}
-	}
-	// The state stands; a rebuild that fails leaves the running rules until
-	// the next change.
-	switch id {
-	case rules.RepoCrowdsec:
-		if err := r.crowdsec.src.SetState(ctx, sw.Rebuild); err != nil {
-			r.log().Error("crowdsec state: WAF not rebuilt", "state", sw.State, "err", err)
-		}
-	default:
-		if sw.Rebuild {
-			if err := r.rebuild(id); err != nil {
-				r.log().Error("rule repository state: WAF not rebuilt", "repository", id, "state", sw.State, "err", err)
-			}
-		}
-	}
-	return r.view(x, r.o.Mode(), r.now()), nil
-}
-
-// SetCRSSettings sets the paranoia level and the blocking threshold of the
-// CRS from the dashboard (D101). The values replace what was set before, a
-// zero falls back to schild.yaml or the built-in default. A change builds the
-// WAF again next to the running one; a build that fails leaves the running
-// rules until the next change, as for a state.
-func (r *Registry) SetCRSSettings(ctx context.Context, id string, s CRSSettings) (RepositoryView, error) {
-	x := r.repo(id)
-	if x == nil {
-		return RepositoryView{}, ErrNotFound
-	}
-	if id != rules.RepoCRS {
-		return RepositoryView{}, ErrNotSupported
-	}
-	r.opMu.Lock()
-	defer r.opMu.Unlock()
-	before := r.cfg().Rules.CRS
-	if err := r.o.Settings.SetCRSSettings(ctx, s); err != nil {
-		return RepositoryView{}, err
-	}
-	after := r.cfg().Rules.CRS
-	if before.ParanoiaLevel != after.ParanoiaLevel || before.InboundAnomalyThreshold != after.InboundAnomalyThreshold {
-		r.log().Info("CRS settings changed in the dashboard", "paranoia_level", after.ParanoiaLevel, "inbound_anomaly_threshold", after.InboundAnomalyThreshold,
-			"paranoia_level_before", before.ParanoiaLevel, "inbound_anomaly_threshold_before", before.InboundAnomalyThreshold)
-		if r.State(id) != rules.StateOff {
-			if err := r.rebuild(id); err != nil {
-				r.log().Error("CRS settings: WAF not rebuilt", "err", err)
-			}
-		}
-	}
-	return r.view(x, r.o.Mode(), r.now()), nil
-}
-
-// Reload takes what another node of the group changed (MVP-27): the
-// disabled rules from the store and the states and CRS settings of the
-// configuration, and builds the rules again. A build that fails leaves the
-// running rules.
-func (r *Registry) Reload(ctx context.Context) error {
-	r.opMu.Lock()
-	defer r.opMu.Unlock()
-	ds, err := r.o.Store.RuleDecisions(ctx)
-	if err != nil {
-		return err
-	}
-	r.mu.Lock()
-	r.decisions = map[string]map[string]store.RuleDecision{}
-	for _, d := range ds {
-		if d.Kind == store.DecisionDisabled {
-			r.setDecision(d)
-		}
-	}
-	r.mu.Unlock()
-	var first error
-	for _, id := range []string{rules.RepoCRS, rules.RepoLocal} {
-		if err := r.rebuild(id); err != nil && first == nil {
-			first = err
-		}
-	}
-	if err := r.crowdsec.src.SetState(ctx, true); err != nil && first == nil {
-		first = err
-	}
-	return first
-}
-
-// rebuild builds crs or local again with their state and disabled rules.
-func (r *Registry) rebuild(id string) error {
-	state := r.State(id)
-	var change func(*waf.Config)
-	switch id {
-	case rules.RepoCRS:
-		disabled := r.removeIDs(id, nil)
-		change = func(cfg *waf.Config) { r.crs.Apply(cfg, state, disabled) }
-	case rules.RepoLocal:
-		set := r.local.current()
-		disabled := r.removeIDs(id, r.local.idsOf(set))
-		change = func(cfg *waf.Config) { r.local.Apply(cfg, state, disabled) }
-	default:
-		return nil
-	}
-	_, err := r.o.Composer.Rebuild(change)
-	return err
-}
-
-// Sync loads what the repository's source has now: crowdsec checks the hub,
-// local reads rules.d. crs: ErrNotSupported.
-func (r *Registry) Sync(ctx context.Context, id string) (SyncResult, error) {
-	x := r.repo(id)
-	if x == nil {
-		return SyncResult{}, ErrNotFound
-	}
-	return x.Sync(ctx)
-}
-
-// Reset goes back to what the image shipped: crowdsec only.
-func (r *Registry) Reset(ctx context.Context, id string) error {
-	x := r.repo(id)
-	if x == nil {
-		return ErrNotFound
-	}
-	return x.Reset(ctx)
-}
-
-// SetDisabled disables or enables one rule. crs and local are rebuilt
-// without it before this returns; a crowdsec rule stops at once. A rule
-// disabled in schild.yaml cannot be enabled here (ErrConfigLimit). Asking for
-// what is already so changes nothing and writes no event.
-func (r *Registry) SetDisabled(ctx context.Context, repository, id string, disabled bool, note string, a Actor) (RuleDetail, error) {
-	e, ok := r.entry(repository, id)
-	if !ok {
-		return RuleDetail{}, ErrNotFound
-	}
-	r.opMu.Lock()
-	defer r.opMu.Unlock()
-	in := r.facts(repository, e)
-	now := r.now()
-	switch {
-	case disabled == in.Disabled:
-		return r.Rule(repository, id)
-	case !disabled && in.DisabledBy == rules.ByConfig:
-		return RuleDetail{}, ErrConfigLimit
-	}
-	d := store.RuleDecision{Repository: repository, Rule: id, Kind: store.DecisionDisabled, By: a.Kind, TokenID: a.TokenID, TokenLabel: a.Label, Note: note, At: now}
-	old, had := r.decision(repository, id, store.DecisionDisabled)
-	// The decision is stored once the WAF is built with it: a change that
-	// fails is stored nowhere, so whoever listens to the store (the audit
-	// log) hears of a change that stands and of no other.
-	inMemory := func(on bool, d store.RuleDecision) {
-		r.mu.Lock()
-		if on {
-			r.setDecision(d)
-		} else {
-			r.dropDecision(repository, id, store.DecisionDisabled)
-		}
-		r.mu.Unlock()
-	}
-	apply := func() error {
-		if repository == rules.RepoCrowdsec {
-			r.crowdsec.src.Refresh()
-			return nil
-		}
-		return r.rebuild(repository)
-	}
-	inMemory(disabled, d)
-	if err := apply(); err != nil {
-		// The WAF did not build: take the decision back.
-		inMemory(had, old)
-		return RuleDetail{}, err
-	}
-	var err error
-	if disabled {
-		err = r.o.Store.PutRuleDecision(ctx, d)
-	} else {
-		err = r.o.Store.DeleteRuleDecision(ctx, repository, id, store.DecisionDisabled)
-	}
-	if err != nil {
-		inMemory(had, old)
-		if berr := apply(); berr != nil {
-			return RuleDetail{}, errors.Join(err, berr)
-		}
-		return RuleDetail{}, err
-	}
-	typ, verb := events.RuleEnabled, "enabled"
-	if disabled {
-		typ, verb = events.RuleDisabled, "disabled"
-	}
-	ev := events.RuleDisabledChange{Repository: repository, Rule: id, Name: e.Name, Actor: a.Kind, Note: note}
-	if a.Kind == rules.ByAgent {
-		ev.TokenID, ev.TokenLabel = a.TokenID, a.Label
-	}
-	r.log().Info("rule "+verb, "repository", repository, "rule", id, "actor", a.Kind, "token", a.TokenID)
-	if r.o.Events != nil {
-		r.o.Events.Emit(typ, now, ev, eventlog.Index{Summary: repository + " rule " + id + " " + verb})
-	}
-	return r.Rule(repository, id)
+	return disabled[id]
 }

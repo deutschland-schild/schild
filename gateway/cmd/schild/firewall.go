@@ -14,7 +14,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
-	"github.com/deutschland-schild/schild/gateway/internal/nftfw"
+	"github.com/deutschland-schild/schild/gateway/internal/host/nftfw"
 )
 
 const firewallUsage = `schild firewall run [-api URL] [-token-file FILE]

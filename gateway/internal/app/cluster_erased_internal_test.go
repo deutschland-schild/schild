@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // A record carries since in whole seconds, the engine knows it finer. The

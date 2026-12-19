@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
@@ -29,34 +29,32 @@ type blockOp struct {
 	foreign bool
 }
 
-func (a *App) startBlockWriter() {
+// startBlockWriter starts the writer of kept behaviour blocks. ctx is the
+// life of the app (the one app.New got): when it ends, the writer returns, so
+// the App and its engines are no longer pinned by the writer goroutine (a
+// test harness that runs a dozen apps in one process otherwise keeps every
+// App alive, and the container's held memory meets the memory pressure brake
+// of D45).
+func (a *App) startBlockWriter(ctx context.Context) {
 	a.blockOps = make(chan blockOp, 4096)
+	a.blockWriterDone = make(chan struct{})
 	go func() {
-		for op := range a.blockOps {
-			if op.flush != nil {
-				close(op.flush)
-				continue
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			if op.foreign {
-				ctx = store.Foreign(ctx)
-			}
-			var err error
-			switch {
-			case op.ended != "":
-				if err = a.Store.MarkUnblocked(ctx, op.ended, op.endedAt, ""); errors.Is(err, store.ErrNotFound) {
-					err = nil // already unblocked, deleted or never stored
+		defer close(a.blockWriterDone)
+		for {
+			select {
+			case <-ctx.Done():
+				// Write what is already queued before the writer ends: a
+				// block that was decided just before the stop stays kept.
+				for {
+					select {
+					case op := <-a.blockOps:
+						a.writeBlockOp(op)
+					default:
+						return
+					}
 				}
-			case op.put != nil && op.taken:
-				err = a.Store.PutTakenBlock(ctx, *op.put)
-			case op.put != nil:
-				err = a.Store.PutBlock(ctx, *op.put)
-			default:
-				err = a.Store.DeleteBlock(ctx, op.del)
-			}
-			cancel()
-			if err != nil {
-				ratelog.Error(a.log, "kept behaviour block not written", "err", err)
+			case op := <-a.blockOps:
+				a.writeBlockOp(op)
 			}
 		}
 	}()
@@ -64,6 +62,35 @@ func (a *App) startBlockWriter() {
 	a.Behaviour.Sink.PersistTaken = func(ab events.ActiveBlock) { a.queueBlockOp(blockOp{put: &ab, taken: true}) }
 	a.Behaviour.Sink.Unpersist = func(k string) { a.queueBlockOp(blockOp{del: k}) }
 	a.Behaviour.Sink.Ended = func(incident string, at time.Time) { a.queueBlockOp(blockOp{ended: incident, endedAt: at}) }
+}
+
+// writeBlockOp runs one queued kept-block write (or answers a flush).
+func (a *App) writeBlockOp(op blockOp) {
+	if op.flush != nil {
+		close(op.flush)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	if op.foreign {
+		ctx = store.Foreign(ctx)
+	}
+	var err error
+	switch {
+	case op.ended != "":
+		if err = a.Store.MarkUnblocked(ctx, op.ended, op.endedAt, ""); errors.Is(err, store.ErrNotFound) {
+			err = nil // already unblocked, deleted or never stored
+		}
+	case op.put != nil && op.taken:
+		err = a.Store.PutTakenBlock(ctx, *op.put)
+	case op.put != nil:
+		err = a.Store.PutBlock(ctx, *op.put)
+	default:
+		err = a.Store.DeleteBlock(ctx, op.del)
+	}
+	cancel()
+	if err != nil {
+		ratelog.Error(a.log, "kept behaviour block not written", "err", err)
+	}
 }
 
 func (a *App) queueBlockOp(op blockOp) {
@@ -79,14 +106,22 @@ func (a *App) queueBlockOp(op blockOp) {
 }
 
 // FlushBlocks waits until every queued kept-block write is done (tests,
-// shutdown).
+// shutdown). The writer returns when the app's context ends; a flush after
+// that returns at once (there is nobody left to wait for).
 func (a *App) FlushBlocks() {
 	if a.blockOps == nil {
 		return
 	}
 	done := make(chan struct{})
-	a.blockOps <- blockOp{flush: done}
-	<-done
+	select {
+	case a.blockOps <- blockOp{flush: done}:
+	case <-a.blockWriterDone:
+		return
+	}
+	select {
+	case <-done:
+	case <-a.blockWriterDone:
+	}
 }
 
 // restoreBlocks reloads the kept blocks at start; ended and allowlisted

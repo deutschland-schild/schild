@@ -4,8 +4,8 @@ import (
 	"net/http"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 )
 
 // accessSource names the access lock in the sources of a decision.

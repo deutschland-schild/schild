@@ -9,8 +9,8 @@ import (
 
 	"github.com/corazawaf/coraza/v3"
 
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 // D80, the net behind the refusal at build: with a WAF whose engine or body
