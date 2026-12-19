@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 )
@@ -108,115 +109,183 @@ func (c *checker) loadPackages() {
 	}
 }
 
+// comp is a runtime, server or database found on the host.
+type comp struct {
+	kind, name, version, source string
+	digits                      int // version components of the EOL cycle
+}
+
+// EOL finding ids per component kind, in reporting order.
+var eolFindingIDs = []string{"software.runtime_eol", "software.server_eol", "software.database_eol"}
+
+var eolIDByKind = map[string]string{
+	"runtime":  "software.runtime_eol",
+	"server":   "software.server_eol",
+	"database": "software.database_eol",
+}
+
+// binaryRuntime is a runtime installed outside the package manager: its
+// version comes from the first line of a version command or, for java, from
+// the release file next to the binary.
+type binaryRuntime struct {
+	cmd    Command
+	name   string
+	digits int
+	re     *regexp.Regexp
+}
+
+var binaryRuntimes = []binaryRuntime{
+	{CmdNodeVersion, "node", 1, regexp.MustCompile(`^v?([0-9]+\.[0-9]+\.[0-9]+)`)},
+	{CmdPHPVersion, "php", 2, regexp.MustCompile(`^PHP ([0-9]+\.[0-9]+\.[0-9]+)`)},
+	{CmdPythonVersion, "python", 2, regexp.MustCompile(`^Python ([0-9]+\.[0-9]+\.[0-9]+)`)},
+	{CmdJavaVersion, "java", 1, regexp.MustCompile(`version "([0-9]+(?:\.[0-9]+)*)`)},
+}
+
 func (c *checker) checkSoftware() {
-	src := c.facts.pkgSource
-	pk := make([]string, 0, len(c.facts.packages))
-	for n := range c.facts.packages {
-		pk = append(pk, n)
-	}
-	sort.Strings(pk)
-	type comp struct {
-		kind, name, version, source string
-		digits                      int
-	}
-	found := map[string]comp{} // by name: newest wins
-	for _, n := range pk {
-		v := c.facts.packages[n]
-		if pn := strings.ToLower(n); packageNameRe.MatchString(pn) && cleanVersion(v) != "" {
-			c.inv = append(c.inv, hc.InventoryItem{Kind: "os_package", Name: pn, Version: cleanVersion(v), Source: src})
-		}
-		for _, cl := range pkgClasses {
-			if !cl.re.MatchString(n) {
-				continue
-			}
-			up := Upstream(v)
-			if up == "" || Cycle(up, cl.digits) == "" || (cl.digits > 1 && !strings.Contains(up, ".")) {
-				continue // metapackages such as php-common 2:93
-			}
-			if old, ok := found[cl.name]; !ok || CompareVersions(up, old.version) > 0 {
-				found[cl.name] = comp{cl.kind, cl.name, up, src, cl.digits}
-			}
-		}
-	}
-	// Runtimes installed outside the package manager (binaries in PATH).
-	for _, b := range []struct {
-		cmd    Command
-		name   string
-		digits int
-		re     *regexp.Regexp
-	}{
-		{CmdNodeVersion, "node", 1, regexp.MustCompile(`^v?([0-9]+\.[0-9]+\.[0-9]+)`)},
-		{CmdPHPVersion, "php", 2, regexp.MustCompile(`^PHP ([0-9]+\.[0-9]+\.[0-9]+)`)},
-		{CmdPythonVersion, "python", 2, regexp.MustCompile(`^Python ([0-9]+\.[0-9]+\.[0-9]+)`)},
-		{CmdJavaVersion, "java", 1, regexp.MustCompile(`version "([0-9]+(?:\.[0-9]+)*)`)},
-	} {
-		if _, ok := found[b.name]; ok {
-			continue
-		}
-		if b.name == "java" {
-			// The JDK/JRE release file names the version without starting
-			// a JVM (which writes perf data and cannot start under
-			// MemoryDenyWriteExecute).
-			if v := c.javaReleaseVersion(); v != "" {
-				found["java"] = comp{"runtime", "java", v, "binary", 1}
-				continue
-			}
-		}
-		res, err := c.env.Run(c.ctx, b.cmd)
-		if err != nil || res.Exit != 0 {
-			continue
-		}
-		out := append(append([]byte{}, res.Stdout...), res.Stderr...)
-		line := strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
-		if m := b.re.FindStringSubmatch(line); m != nil {
-			found[b.name] = comp{"runtime", b.name, m[1], "binary", b.digits}
-		}
-	}
+	found := c.softwareComponents()
 	names := make([]string, 0, len(found))
 	for n := range found {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	ids := map[string]string{"runtime": "software.runtime_eol", "server": "software.server_eol", "database": "software.database_eol"}
 	reported := map[string]bool{}
 	now := c.env.Now()
 	for _, n := range names {
-		x := found[n]
-		cycle := Cycle(x.version, x.digits)
-		if n == "java" {
-			cycle = javaMajor(x.version)
-		}
-		eol := Table().LookupCycle(n, cycle)
-		item := hc.InventoryItem{Kind: x.kind, Name: n, Version: x.version, Source: x.source}
-		if eol != "" {
-			item.EOL = sp(eol)
-		}
-		c.inv = append(c.inv, item)
-		if eol == "" {
-			continue
-		}
-		id := ids[x.kind]
-		reported[id] = true
-		subject := n + "-" + cycle
-		ev := hc.Evidence{Source: "eol_table", Package: n, InstalledVersion: x.version, Date: eol}
-		label := displayName(n) + " " + cycle
-		if !past(eol, now) {
-			c.add(sub(ok(id, "software", label+" wird noch gepflegt", label+" bekommt bis "+eol+" Sicherheitskorrekturen.", ev), subject))
-			continue
-		}
-		sev, expl := "high", label+" bekommt seit "+eol+" keine Sicherheitskorrekturen mehr vom Projekt. Neue Lücken bleiben offen; plane den Wechsel auf eine gepflegte Version."
-		if x.source != "binary" && c.facts.osSupported {
-			sev = "low"
-			expl = label + " ist beim Projekt seit " + eol + " ohne Pflege. Die Version kommt aus den Paketquellen der Distribution, die oft noch Sicherheitskorrekturen nachliefert, solange die Distribution unterstützt wird. Plane trotzdem den Wechsel auf eine gepflegte Version."
-		}
-		c.add(sub(finding(id, "software", sev, label+" ohne Pflege", expl, "", ev), subject))
+		reported[c.reportComponent(found[n], now)] = true
 	}
-	for _, id := range []string{"software.runtime_eol", "software.server_eol", "software.database_eol"} {
+	c.reportComponentsWithoutEOL(reported)
+	c.checkApps()
+}
+
+// softwareComponents collects the runtimes, servers and databases from the
+// relevant packages, then adds the runtimes installed as binaries in PATH
+// when the package manager did not list them. Per name the newest version wins.
+func (c *checker) softwareComponents() map[string]comp {
+	found := map[string]comp{}
+	for _, n := range sortedKeys(c.facts.packages) {
+		v := c.facts.packages[n]
+		if pn := strings.ToLower(n); packageNameRe.MatchString(pn) && cleanVersion(v) != "" {
+			c.inv = append(c.inv, hc.InventoryItem{Kind: "os_package", Name: pn, Version: cleanVersion(v), Source: c.facts.pkgSource})
+		}
+		c.addPackageComponents(found, n, v)
+	}
+	for _, b := range binaryRuntimes {
+		c.addBinaryRuntime(found, b)
+	}
+	return found
+}
+
+// addPackageComponents records the classes n belongs to; for each class the
+// newest version wins.
+func (c *checker) addPackageComponents(found map[string]comp, n, v string) {
+	src := c.facts.pkgSource
+	for _, cl := range pkgClasses {
+		if !cl.re.MatchString(n) {
+			continue
+		}
+		up := Upstream(v)
+		if up == "" || Cycle(up, cl.digits) == "" || (cl.digits > 1 && !strings.Contains(up, ".")) {
+			continue // metapackages such as php-common 2:93
+		}
+		if old, ok := found[cl.name]; !ok || CompareVersions(up, old.version) > 0 {
+			found[cl.name] = comp{cl.kind, cl.name, up, src, cl.digits}
+		}
+	}
+}
+
+func (c *checker) addBinaryRuntime(found map[string]comp, b binaryRuntime) {
+	if _, ok := found[b.name]; ok {
+		return
+	}
+	if v := c.runtimeBinaryVersion(b); v != "" {
+		found[b.name] = comp{"runtime", b.name, v, "binary", b.digits}
+	}
+}
+
+// runtimeBinaryVersion asks the runtime itself for its version. Java is read
+// from the release file first: that names the version without starting a
+// JVM (which writes perf data and cannot start under MemoryDenyWriteExecute),
+// so the java version command runs only when the file is missing.
+func (c *checker) runtimeBinaryVersion(b binaryRuntime) string {
+	if b.name == "java" {
+		if v := c.javaReleaseVersion(); v != "" {
+			return v
+		}
+	}
+	res, err := c.env.Run(c.ctx, b.cmd)
+	if err != nil || res.Exit != 0 {
+		return ""
+	}
+	out := append(append([]byte{}, res.Stdout...), res.Stderr...)
+	line := strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
+	if m := b.re.FindStringSubmatch(line); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// reportComponent inventories x and reports its EOL state; it returns the EOL
+// finding id of the component kind, or "" when the cycle is not in the EOL
+// table and nothing was reported for it.
+func (c *checker) reportComponent(x comp, now time.Time) string {
+	cycle := Cycle(x.version, x.digits)
+	if x.name == "java" {
+		cycle = javaMajor(x.version)
+	}
+	eol := Table().LookupCycle(x.name, cycle)
+	item := hc.InventoryItem{Kind: x.kind, Name: x.name, Version: x.version, Source: x.source}
+	if eol != "" {
+		item.EOL = sp(eol)
+	}
+	c.inv = append(c.inv, item)
+	if eol == "" {
+		return ""
+	}
+	id := eolIDByKind[x.kind]
+	subject := x.name + "-" + cycle
+	ev := hc.Evidence{Source: "eol_table", Package: x.name, InstalledVersion: x.version, Date: eol}
+	label := displayName(x.name) + " " + cycle
+	if !past(eol, now) {
+		c.add(sub(ok(id, "software", label+" wird noch gepflegt", label+" bekommt bis "+eol+" Sicherheitskorrekturen.", ev), subject))
+		return id
+	}
+	sev, expl := eolFindingText(label, eol, x.source, c.facts.osSupported)
+	c.add(sub(finding(id, "software", sev, label+" ohne Pflege", expl, "", ev), subject))
+	return id
+}
+
+// eolFindingText gives the severity and explanation of an EOL finding. A
+// supported distribution often still backports security fixes into its
+// packages, so the server only carries a low finding; binaries installed
+// outside the package manager get no such credit.
+func eolFindingText(label, eol, source string, osSupported bool) (string, string) {
+	sev := "high"
+	expl := label + " bekommt seit " + eol + " keine Sicherheitskorrekturen mehr vom Projekt. Neue Lücken bleiben offen; plane den Wechsel auf eine gepflegte Version."
+	if source != "binary" && osSupported {
+		sev = "low"
+		expl = label + " ist beim Projekt seit " + eol + " ohne Pflege. Die Version kommt aus den Paketquellen der Distribution, die oft noch Sicherheitskorrekturen nachliefert, solange die Distribution unterstützt wird. Plane trotzdem den Wechsel auf eine gepflegte Version."
+	}
+	return sev, expl
+}
+
+// reportComponentsWithoutEOL reports an ok result for every kind the EOL table
+// found no cycle for, so no kind stays without a result.
+func (c *checker) reportComponentsWithoutEOL(reported map[string]bool) {
+	for _, id := range eolFindingIDs {
 		if !reported[id] {
 			c.add(ok(id, "software", "Nichts ohne Pflege gefunden", "Unter den erkannten Komponenten ist keine, deren Supportende in der mitgelieferten Liste steht und erreicht ist.", hc.Evidence{Source: "eol_table"}))
 		}
 	}
-	c.checkApps()
+}
+
+// sortedKeys returns the keys of m in sorted order.
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 var javaReleaseRe = regexp.MustCompile(`(?m)^JAVA_VERSION="([0-9]+(?:\.[0-9]+)*)`)
