@@ -207,103 +207,179 @@ func (e *Engine) ApplyCounts(c *Counts) {
 	e.applyDist(cfg, c.Dist)
 	t := e.now()
 	now := t.UnixNano()
-	if len(c.Limits) > shareEntries {
-		c.Limits = c.Limits[:shareEntries]
+	boundCounts(c)
+	byID := limitsByID(cfg)
+	for _, lc := range c.Limits {
+		e.applyLimitCount(byID, lc, now)
 	}
-	if len(c.Clients) > shareEntries {
-		c.Clients = c.Clients[:shareEntries]
+	for i := range c.Clients {
+		e.applyClientCount(cfg, &c.Clients[i], now)
 	}
-	if len(c.Sites) > CapacitySites {
-		c.Sites = c.Sites[:CapacitySites]
+	for i := range c.Sites {
+		e.applySiteCount(cfg, &c.Sites[i], now)
 	}
+}
+
+// boundCounts cuts the lists of what another node tells at the bounds of
+// what this node takes in.
+func boundCounts(c *Counts) {
+	c.Limits = c.Limits[:min(len(c.Limits), shareEntries)]
+	c.Clients = c.Clients[:min(len(c.Clients), shareEntries)]
+	c.Sites = c.Sites[:min(len(c.Sites), CapacitySites)]
+}
+
+// limitsByID indexes the limits this node has by their id, for what another
+// node tells.
+func limitsByID(cfg *compiled) map[string]*Limit {
 	byID := make(map[string]*Limit, len(cfg.limits))
 	for _, l := range cfg.limits {
 		byID[l.ID] = l
 	}
-	for _, lc := range c.Limits {
-		l, key := byID[lc.Limit], Key{}
-		var ok bool
-		if key, ok = sharedKey(lc.Client); !ok || l == nil || lc.N <= 0 {
-			continue
-		}
-		n := float64(bounded(lc.N))
-		e.buckets.with(bucketKey{key, l.idx}, true, func(b *bucket) {
-			if b.last == 0 {
-				b.tokens, b.last = float64(l.Burst), now
-			}
-			b.tokens = min(float64(l.Burst), b.tokens+float64(max(now-b.last, 0))/1e9*l.rate)
-			b.last = now
-			// Never further below zero than one burst: a node that tells
-			// too much cannot lock a client out for long.
-			b.tokens = max(b.tokens-n, -float64(l.Burst))
-		})
+	return byID
+}
+
+// applyLimitCount adds the tokens another node counted of one client key on
+// one limit. What does not parse, names a limit this node does not have, or
+// counts nothing is left out.
+func (e *Engine) applyLimitCount(byID map[string]*Limit, lc LimitCount, now int64) {
+	l := byID[lc.Limit]
+	key, ok := sharedKey(lc.Client)
+	if !ok || l == nil || lc.N <= 0 {
+		return
 	}
-	sec := int64(time.Second)
-	for i := range c.Clients {
-		cc := &c.Clients[i]
-		key, ok := sharedKey(cc.Client)
-		if !ok {
-			continue
+	n := float64(bounded(lc.N))
+	e.buckets.with(bucketKey{key, l.idx}, true, func(b *bucket) {
+		if b.last == 0 {
+			b.tokens, b.last = float64(l.Burst), now
 		}
-		e.clients.with(key, true, func(s *clientState) {
-			s.seen = now
-			if n := bounded(cc.LoginFailed); n > 0 {
-				th := cfg.thr[config.ScenarioLoginBruteforce]
-				s.loginFast.add(now, int64(th.WindowS)*sec, float32(n))
-				s.loginSlow.add(now, int64(th.SlowWindowS)*sec, float32(n))
-				s.loginN += n
-			}
-			if len(cc.Users) > 0 {
-				th := cfg.thr[config.ScenarioCredentialStuffing]
-				if s.users == nil {
-					s.users = &userSketch{h: newHLL(6)}
-				}
-				for _, u := range cc.Users[:min(len(cc.Users), shareUsers)] {
-					s.users.add(now, int64(th.WindowS)*sec, u)
-				}
-			}
-			if len(cc.Probe) > 0 {
-				th := cfg.thr[config.ScenarioPathProbing]
-				if s.probe == nil {
-					s.probe = &distinct[uint32]{}
-				}
-				for _, p := range cc.Probe[:min(len(cc.Probe), shareProbes)] {
-					s.probe.add(now, int64(th.WindowS)*sec, p.ID, min(max(p.W, 1), probeWeight), probeCapacity)
-				}
-			}
-			if n := bounded(cc.Crawl); n > 0 {
-				s.crawl.add(now, int64(cfg.thr[config.ScenarioAggressiveCrawl].WindowS)*sec, float32(n))
-			}
-			if len(cc.WAF) > 0 {
-				th := cfg.thr[config.ScenarioWAFRepeat]
-				if s.waf == nil {
-					s.waf = &distinct[int]{}
-				}
-				for _, id := range cc.WAF[:min(len(cc.WAF), shareWAF)] {
-					s.waf.add(now, int64(th.WindowS)*sec, id, 1, wafCapacity)
-				}
-				s.waf.hits += bounded(cc.WAFHits)
-			}
-		})
+		b.tokens = min(float64(l.Burst), b.tokens+float64(max(now-b.last, 0))/1e9*l.rate)
+		b.last = now
+		// Never further below zero than one burst: a node that tells
+		// too much cannot lock a client out for long.
+		b.tokens = max(b.tokens-n, -float64(l.Burst))
+	})
+}
+
+// applyClientCount adds what another node counted of one client key: the
+// scenarios of failed logins, user names, probed paths, crawl and WAF. What
+// does not parse is left out, lists are cut at their bounds and numbers at
+// the bounds of the counts.
+func (e *Engine) applyClientCount(cfg *compiled, cc *ClientCount, now int64) {
+	key, ok := sharedKey(cc.Client)
+	if !ok {
+		return
 	}
-	for i := range c.Sites {
-		sc := &c.Sites[i]
-		s := e.site(sc.Host)
-		if s == nil {
-			continue
-		}
-		if n := bounded(sc.Crawl); n > 0 {
-			s.addCrawl(now, int64(cfg.thr[config.ScenarioAggressiveCrawl].WindowS)*sec, n, sc.Clients[:min(len(sc.Clients), shareSiteIDs)])
-		}
-		if len(sc.Users) > 0 {
-			th := cfg.thr[config.ScenarioCredentialStuffing]
-			s.mu.Lock()
-			for _, u := range sc.Users[:min(len(sc.Users), shareSiteIDs)] {
-				s.users.add(now, int64(th.WindowS)*sec, u)
-			}
-			s.mu.Unlock()
-		}
+	e.clients.with(key, true, func(s *clientState) {
+		s.seen = now
+		s.addLoginFailures(cfg, cc, now)
+		s.addSharedUsers(cfg, cc.Users, now)
+		s.addSharedProbes(cfg, cc.Probe, now)
+		s.addSharedCrawl(cfg, cc.Crawl, now)
+		s.addSharedWAF(cfg, cc.WAF, cc.WAFHits, now)
+	})
+}
+
+// addLoginFailures adds the failed logins another node counted of the
+// client to its fast and slow windows.
+func (s *clientState) addLoginFailures(cfg *compiled, cc *ClientCount, now int64) {
+	if n := bounded(cc.LoginFailed); n > 0 {
+		th := cfg.thr[config.ScenarioLoginBruteforce]
+		s.loginFast.add(now, int64(th.WindowS)*int64(time.Second), float32(n))
+		s.loginSlow.add(now, int64(th.SlowWindowS)*int64(time.Second), float32(n))
+		s.loginN += n
 	}
+}
+
+// addSharedUsers adds the user names another node saw of the client's failed
+// logins to its sketch, within the bound of the counts.
+func (s *clientState) addSharedUsers(cfg *compiled, users []uint64, now int64) {
+	if len(users) == 0 {
+		return
+	}
+	th := cfg.thr[config.ScenarioCredentialStuffing]
+	if s.users == nil {
+		s.users = &userSketch{h: newHLL(6)}
+	}
+	for _, u := range users[:min(len(users), shareUsers)] {
+		s.users.add(now, int64(th.WindowS)*int64(time.Second), u)
+	}
+}
+
+// addSharedProbes adds the probed paths another node saw of the client to
+// its sketch, within the bound of the counts and with the weight of a probe
+// path kept in between one and probeWeight.
+func (s *clientState) addSharedProbes(cfg *compiled, probes []ProbeCount, now int64) {
+	if len(probes) == 0 {
+		return
+	}
+	th := cfg.thr[config.ScenarioPathProbing]
+	if s.probe == nil {
+		s.probe = &distinct[uint32]{}
+	}
+	for _, p := range probes[:min(len(probes), shareProbes)] {
+		s.probe.add(now, int64(th.WindowS)*int64(time.Second), p.ID, min(max(p.W, 1), probeWeight), probeCapacity)
+	}
+}
+
+// addSharedCrawl adds the crawl requests another node counted of the client
+// to its window.
+func (s *clientState) addSharedCrawl(cfg *compiled, crawl int, now int64) {
+	if n := bounded(crawl); n > 0 {
+		s.crawl.add(now, int64(cfg.thr[config.ScenarioAggressiveCrawl].WindowS)*int64(time.Second), float32(n))
+	}
+}
+
+// addSharedWAF adds the WAF rule ids and hits another node counted of the
+// client, the ids within the bound of the counts.
+func (s *clientState) addSharedWAF(cfg *compiled, waf []int, hits int, now int64) {
+	if len(waf) == 0 {
+		return
+	}
+	th := cfg.thr[config.ScenarioWAFRepeat]
+	if s.waf == nil {
+		s.waf = &distinct[int]{}
+	}
+	for _, id := range waf[:min(len(waf), shareWAF)] {
+		s.waf.add(now, int64(th.WindowS)*int64(time.Second), id, 1, wafCapacity)
+	}
+	s.waf.hits += bounded(hits)
+}
+
+// applySiteCount adds what another node counted of one website: the crawl
+// baseline (requests and the clients that made them) and the user names of
+// failed logins. A website this node does not know is left out, lists are
+// cut at their bounds.
+func (e *Engine) applySiteCount(cfg *compiled, sc *SiteCount, now int64) {
+	s := e.site(sc.Host)
+	if s == nil {
+		return
+	}
+	s.addSharedCrawl(cfg, sc, now)
+	s.addSharedSiteUsers(cfg, sc.Users, now)
+}
+
+// addSharedCrawl adds the crawl baseline another node counted of the website:
+// n requests of these clients, within the bound of the counts.
+func (s *siteState) addSharedCrawl(cfg *compiled, sc *SiteCount, now int64) {
+	n := bounded(sc.Crawl)
+	if n <= 0 {
+		return
+	}
+	s.addCrawl(now, int64(cfg.thr[config.ScenarioAggressiveCrawl].WindowS)*int64(time.Second), n, sc.Clients[:min(len(sc.Clients), shareSiteIDs)])
+}
+
+// addSharedSiteUsers adds the user names of failed logins another node saw
+// on the website to its sketch, within the bound of the counts.
+func (s *siteState) addSharedSiteUsers(cfg *compiled, users []uint64, now int64) {
+	if len(users) == 0 {
+		return
+	}
+	th := cfg.thr[config.ScenarioCredentialStuffing]
+	s.mu.Lock()
+	for _, u := range users[:min(len(users), shareSiteIDs)] {
+		s.users.add(now, int64(th.WindowS)*int64(time.Second), u)
+	}
+	s.mu.Unlock()
 }
 
 // addCrawl is observeCrawl for what another node counted: n requests of
