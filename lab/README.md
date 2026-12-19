@@ -1,8 +1,6 @@
 # schild-lab (MVP-03 lab core, MVP-10 server side)
 
-> **Planned part, test lab only.** The active production code lives in [`gateway/`](../gateway/) ([gateway/README.md](../gateway/README.md)); the Schild Gateway ships without labs features since D72.
-
-> **Status: prototype, test lab only.** Built and measured in the test lab (stage 2), not released and not run in production. Since D72 ([contracts/DECISIONS.md](../contracts/DECISIONS.md)) the Schild Gateway sends no signals and takes no rule bundles, so nothing in the released product talks to a lab; "client" below means the TEST ONLY clients of the test lab. The network is planned to come back as a rule repository (D73), with its own decision. Open measurements: [tests/results/REPORT.md](../tests/results/REPORT.md).
+> **Status: prototype, test lab only.** Built and measured in the test lab (stage 2), not released and not run in production. Per [ADR-0004](../specs/adr/0004-unified-rule-repositories.md), the standalone Schild Gateway sends no signals and takes no rule bundles, so nothing in the released product talks to a lab; "client" below means the TEST ONLY clients of the test lab. See [FEAT-17](../specs/features/federated-network-prototype.md) for the prototype scope and future rule-repository direction.
 >
 > The module builds inside the repository's Go workspace (`go.work`) only: it imports `contract` and `relay` without `require` or `replace` lines ([contracts/conventions.md](../contracts/conventions.md)), so `go install` from outside the repository does not work. Build with `make` or `lab/Dockerfile`.
 

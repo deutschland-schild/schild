@@ -1,0 +1,54 @@
+---
+id: FEAT-01
+title: Ingress, Proxy Mode, Live Reload & Readiness
+domain: core
+status: live
+updated: 2026-12-19
+summary: Runs schild as an embedded Caddy v2 ingress (default) or HTTP reverse proxy with live Caddyfile reloads, Hetzner DNS ACME, fail-open front proxy, and dedicated readiness listener.
+---
+
+# FEAT-01: Ingress, Proxy Mode, Live Reload & Readiness
+
+## 1. Purpose & Scope
+
+Schild operates in two deployment modes feeding the exact same request pipeline (`internal/gate`):
+
+1. **Ingress mode (default):** Embedded Caddy v2 (`v2.11.9`) on ports `80`/`443` with TLS/ACME, loading the operator's Caddyfile with the `schild` directive.
+2. **Proxy mode:** Plain HTTP reverse proxy (`listen.proxy`, default `0.0.0.0:8080`, `schild init` writes `127.0.0.1:8080`) behind nginx, Apache, `schild front`, or a load balancer.
+
+## 2. Behavior & Rules
+
+- **`schild` directive ordering:** Registered as `http.handlers.schild` ordered **before `redir`**, so Schild inspects the original request before `rewrite`, `try_files`, `basic_auth`, `reverse_proxy`, or `php_fastcgi`. Every site block reaching a backend (`reverse_proxy`, `php_fastcgi`, `handle_errors`, named routes) must have an unconditional `schild` directive unless listed in `ingress.unprotected_sites` (`contract/ingress`).
+- **Certificate storage:** `ingress.storage` defaults to `<storage.path>/caddy`. `schild init -caddyfile` guides a one-time copy of stock Caddy's storage so rolling back to stock Caddy never loses certificates.
+- **Zero-downtime Caddyfile reloads (`schild ingress reload` / `load`):** Validates adapted JSON, refuses changes to listen addresses/storage (`needs_restart`) or removals of locked/maintenance websites (`website_locked`), and reloads live on Linux via `SO_REUSEPORT` BPF socket preservation with a 500 ms drain window. `schild ingress load` persists the pushed Caddyfile in `<data>/ingress/sent.caddyfile` (max 8 MiB UTF-8); `reload -file` switches back to `ingress.caddyfile`.
+- **Hetzner DNS ACME:** Compiled-in `github.com/caddy-dns/hetzner/v2` module for wildcard/internal certificates; `schild ingress validate` verifies DNS token permissions (`DNSTokenProblems`).
+- **Client attribution:** Uses TCP peer unless peer is in `ingress.trusted_proxies` (rightmost untrusted hop in configured `client_ip_headers`, default `X-Forwarded-For`). Overly broad trusted ranges (`< /8` IPv4 or `< /32` IPv6) are ignored and raise health hint `trusted_proxies_too_broad`.
+- **Server headers:** `Server` and `Via` response headers are stripped unless `ingress.expose_server_headers: true`.
+- **Dedicated readiness listener (`listen.health`):** Optional HTTP listener (recommended port `8081`) serving `/readyz`, `/health`, `/healthz` without a site `Host` and transparently accepting/discarding PROXY protocol v1/v2 headers for cloud load balancers.
+- **Fail-open (proxy mode only):** `schild front` (and nginx/Caddy front templates) fails open **only** on `ECONNREFUSED`, never on timeout (`503`), and never while `<storage>/access/active.json` indicates an active access lock or is unreadable.
+
+## 3. Interfaces & Configuration
+
+- **Config (`schild.yaml`):** `ingress.caddyfile`, `ingress.storage`, `ingress.unprotected_sites`, `ingress.trusted_proxies`, `ingress.client_ip_headers`, `ingress.expose_server_headers`, `listen.proxy`, `listen.health`, `upstream.url`, `upstream.site_hosts`.
+- **CLI:** `schild init -caddyfile|-upstream`, `schild run`, `schild preflight`, `schild ingress validate [-adapt-only]`, `schild ingress reload [-force] [-file] [-check] [-json]`, `schild ingress load FILE|- [-check] [-json]`, `schild front`, `schild health`.
+- **Contracts:** [`contracts/ingress-order.md`](../../contracts/ingress-order.md), [`contracts/config/schild.schema.json`](../../contracts/config/schild.schema.json).
+
+## 4. Invariants & Acceptance Criteria
+
+- **AC-1:** A Caddyfile reaching `reverse_proxy` or `php_fastcgi` without an unconditional `schild` directive (and not in `unprotected_sites`) is refused by `schild run`, `preflight`, and `ingress validate`.
+- **AC-2:** `schild ingress reload` / `load` swaps routes on Linux without resetting active connections and refuses changes that would drop an active access lock or maintenance page.
+- **AC-3:** `listen.health` answers `200`/`503` identically with or without PROXY protocol v1/v2 headers.
+- **AC-4:** `schild front` fails open strictly on `ECONNREFUSED` when no access lock is active and returns `503` on timeout or active/unreadable lock state.
+
+## 5. Known Gaps & Non-Goals
+
+- Upstream URLs with path prefixes are not supported in proxy mode.
+- `schild ingress reload/load -json` output format is not yet a versioned contract schema.
+- Hetzner DNS ACME is verified against a mock API and test CA (no live public CA order in CI).
+
+## 6. Code & Verification Map
+
+- **Implementation:** `gateway/internal/caddymod/`, `gateway/internal/clientip/`, `gateway/internal/failopen/`, `gateway/internal/ingressfile/`, `gateway/internal/app/ingressreload.go`, `gateway/cmd/schild/`
+- **Contracts:** `contract/ingress/`, `contracts/vectors/ingress-order/`
+- **Tests:** `gateway/internal/caddymod/*_test.go`, `gateway/internal/failopen/*_test.go`, `gateway/internal/app/ingressreload_test.go`
+- **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md)

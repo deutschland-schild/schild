@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import { hubHref, LEGACY_BRAND } from './app/utils/hub'
+import { specHref } from './app/utils/specs'
 import { diagramHash, diagramsStamp, diagramSvg } from './scripts/mermaid-svgs.mjs'
 import { SITE_URL } from './app/utils/site'
 
@@ -77,6 +78,7 @@ function writeSitemap(publicDir: string, routes: { route: string, fileName?: str
 const HOOK_INPUTS = createHash('sha256')
   .update(readFileSync(fileURLToPath(import.meta.url)))
   .update(readFileSync(fileURLToPath(new URL('./app/utils/hub.ts', import.meta.url))))
+  .update(readFileSync(fileURLToPath(new URL('./app/utils/specs.ts', import.meta.url))))
   .update(diagramsStamp())
   .digest('hex').slice(0, 12)
 
@@ -186,6 +188,31 @@ function transformDoc(children: any[], collection: string, heading = false, keep
   })
 }
 
+function transformSpecDoc(children: any[], collection: 'features' | 'adr' | 'rfcs'): any[] {
+  return children.map((node) => {
+    if (!Array.isArray(node)) return node
+    const [tag, props, ...rest] = node
+    if (tag === 'pre') {
+      if (props?.language === 'mermaid' && typeof props.code === 'string') {
+        const diagram = diagramHash(props.code)
+        const svg = diagramSvg(diagram)
+        if (!svg) console.warn(`[diagrams] no pre-rendered SVG for ${diagram} (${collection}), falling back to client rendering – run: npm run diagrams`)
+        node[1] = { ...props, diagram, ...(svg ? { svg } : {}) }
+      }
+      return node
+    }
+    if (tag === 'code') {
+      if (textOf(node).length <= CODE_NOWRAP_MAX) node[1] = { ...props, class: 'whitespace-nowrap' }
+      return node
+    }
+    if (tag === 'a' && typeof props?.href === 'string') {
+      props.href = specHref(props.href, collection)
+    }
+    if (tag === 'table' && props) props['data-min-rem'] = tableMinRem(rest)
+    return [tag, props, ...transformSpecDoc(rest, collection)]
+  })
+}
+
 const cleanToc = (links: any[] = []): any[] => links
   .filter(l => !WORK_SECTIONS.has(l.text?.trim()))
   .map(l => ({ ...l, text: plainStatus(l.text ?? '', true), children: l.children ? cleanToc(l.children) : undefined }))
@@ -218,6 +245,16 @@ export default defineNuxtConfig({
       const body = ctx.content?.body
       if (body?.type !== 'minimark') return
       const collection = ctx.collection?.name ?? 'concept'
+      if (collection === 'features' || collection === 'adr' || collection === 'rfcs') {
+        // Nuxt Content v3 overwrites `id` with its internal document id; preserve the frontmatter `id` (e.g. FEAT-01, ADR-0001, RFC-0001) in `code`.
+        const fmId = typeof ctx.file?.body === 'string'
+          ? ctx.file.body.match(/^---\r?\n[\s\S]*?^id:\s*["']?([^\r\n"']+)["']?/m)?.[1]?.trim()
+          : undefined
+        const num = String(ctx.content?.path ?? '').match(/\/(\d{4})-/)?.[1]
+        ctx.content.code = fmId || (num ? `${collection === 'adr' ? 'ADR' : 'RFC'}-${num}` : '')
+        body.value = transformSpecDoc(body.value, collection)
+        return
+      }
       const { body: main, work } = splitWorkState(body.value)
       body.value = transformDoc(main, collection)
       if (work.length) body.value.push(['details', { class: 'doku-work' }, ['summary', {}, 'Nächste Schritte'], ...transformDoc(work, collection, false, true)])
@@ -237,7 +274,7 @@ export default defineNuxtConfig({
     publicAssets: [{ dir: fileURLToPath(new URL('../docs/brand/assets', import.meta.url)), baseURL: '/doku/marke/assets', maxAge: 0 }],
     prerender: {
       crawlLinks: true,
-      routes: ['/', '/doku', '/api', '/api/gateway-agent.openapi.json', '/architektur', '/doku-search.json', ...LEGACY_ROUTES],
+      routes: ['/', '/doku', '/specs', '/specs/features', '/specs/adr', '/specs/rfcs', '/api', '/api/gateway-agent.openapi.json', '/architektur', '/doku-search.json', ...LEGACY_ROUTES],
     },
   },
   app: {

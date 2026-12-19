@@ -61,6 +61,7 @@ watch(() => route.path, () => nextTick(revealActive))
             <span class="max-md:hidden">Suchen</span>
             <kbd class="rounded border border-line px-1 font-mono text-[11px] max-md:hidden">/</kbd>
           </button>
+          <NuxtLink to="/specs" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden">Specs</NuxtLink>
           <NuxtLink to="/api" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden">API</NuxtLink>
           <NuxtLink to="/" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist">
             <span aria-hidden="true">←</span> <span class="max-sm:hidden">Zur </span>Website

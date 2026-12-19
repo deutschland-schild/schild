@@ -1,6 +1,6 @@
 # Audit log (D108, MVP-36)
 
-Who changed what, when, through which way, and what it was before. One list for the dashboard, the agent API, the CLI, the configuration and later the integration API (MVP-35). Built in the gateway (`gateway/internal/auditlog`), not yet measured; section 11 says where the build differs from this text. The whole plan is [MVP-36](../tests/specs/MVP-36-audit-log.yaml).
+Who changed what, when, through which way, and what it was before. One list for the dashboard, the agent API, the CLI, the configuration, and the integration API (MVP-35). Built in the gateway (`gateway/internal/auditlog`), not yet measured; section 11 says where the build differs from this text. Legacy spec: [FEAT-16](../specs/features/audit-log-and-server-check.md).
 
 Go: `contract/audit`. Vectors: `audit` (input [audit.schema.json](audit.schema.json)), cross-checked by `tools/crosscheck.py`. An entry: [audit-entry.schema.json](audit-entry.schema.json). The closed list of actions: [audit-actions.json](audit-actions.json).
 
@@ -33,8 +33,7 @@ A failed sign-in holds no user name: what was typed there may be a password.
 
 [audit-actions.json](audit-actions.json) lists every action with its class, the kind of its subject, whether it belongs to a website, the operations that write it, and the fields whose values may be recorded. One operation may write several entries (`unblockIncident`: `block.lift` and `allowlist.add`). A release in the dashboard ends every block the node holds for that client ([cluster.md](cluster.md) section 5, D109) and writes one `block.lift` for each, with its incident as the subject, all in the transaction of the release. `privacy.erase` ends blocks too; it writes no `block.lift` for them and names their number in `/blocks`, so the entry of an erasure points to no incident of the client.
 
-- Every operation with POST, PUT, PATCH or DELETE of the dashboard API and the agent API is in an action or in `not_audited` with its reason (`TestAuditActions` in `contract/apispec`).
-- The documents do not name every route. `undocumented` lists the known ones (`PUT` and `DELETE /websites/{website}/human-check`). So the gateway's own test compares the list with the routes the servers register and with the subcommands of the CLI, not with the documents alone.
+- Every operation with POST, PUT, PATCH or DELETE of the dashboard API, agent API, and integration API is in an action or in `not_audited` with its reason (`TestAuditActions` in `contract/apispec`). `undocumented` in `audit-actions.json` is empty (`[]`); the gateway's own test compares the list with the routes the servers register and with the subcommands of the CLI, not with the documents alone.
 - Reading calls write no entry; the call log of the agent API stays for them. Decisions on requests are events.
 - A block from before a release whose record reaches the node after it (cluster.md, lifts) is lifted by the node itself: `block.lift` by `system:release`, with the incident.
 - What ends at a time its entry names (a block, a maintenance) writes no second entry. An own IP and a token that expire do (`system:expiry`): they are looked up long after.

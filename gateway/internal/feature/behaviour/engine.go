@@ -140,6 +140,11 @@ type Request struct {
 	Client      events.Client // full IP and geo (local only)
 	IP          netip.Addr
 	Allowlisted bool
+	// WebsiteAllowlisted marks an address matched by a website-scoped own IP
+	// (contracts/website-scope.md). It exempts from automatic blocks, rate
+	// limits, and website blocks, but operator/agent manual blocks still take
+	// precedence over it.
+	WebsiteAllowlisted bool
 	// TrustedProxy marks a client address that is itself a configured trusted
 	// proxy (e.g. after attribution fell back to the TCP peer): never blocked
 	// or rate-limited, so a malformed forwarding header cannot lock out every

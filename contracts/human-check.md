@@ -74,8 +74,8 @@ Format: `c1.<kind>.<exp_unix>.<b64url(mac_128bit)>`
 ## 5. Per-Instance Prefix & Endpoints
 
 - Prefix: `/_s-<8 lowercase base32 chars>/`, generated once per instance, stored in `schild.db`.
-- `POST {prefix}verify`: form or JSON `{token, number, return}`; verifies token + PoW solution `sha256(salt || decimal(number)) == challenge`, sets `__Host-schild_clr` (`kind=pow`), redirects `303 See Other` to `ret`.
-- `POST {prefix}continue`: form `{token, return}`; verifies token (no PoW) with a 2-second minimum token age, sets `__Host-schild_clr` (`kind=nojs`), redirects `303 See Other` to `ret`. Rejected with `403` while `under_attack` is active for `ret`.
+- `POST {prefix}verify`: form or JSON `{token, number}`; verifies token + PoW solution `sha256(salt || decimal(number)) == challenge`, sets `__Host-schild_clr` (`kind=pow`), redirects `303 See Other` to the signed `payload.ret` (any submitted `return` field is ignored).
+- `POST {prefix}continue`: form `{token}`; verifies token (no PoW) with a 2-second minimum token age (submits earlier than 2 s redirect `303 See Other` back to `payload.ret` without issuing a cookie), sets `__Host-schild_clr` (`kind=nojs`), redirects `303 See Other` to `payload.ret`. Rejected with `403` while `under_attack` is active for `payload.ret`.
 - Request body limit: 2 KiB. Rate-limited per `ip_prefix`. Fail-open on internal key/storage errors.
 
 ## 6. Interstitial Response

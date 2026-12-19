@@ -82,7 +82,7 @@ tags:
       not provided (they need sessions; open). Net class tabs vpn, proxy and tor appear only when the geo database
       provides them (Overview.geo_db.optional_fields).
   - name: audit
-    description: The audit log (contracts/audit.md), read only. Draft (MVP-36), not served yet.
+    description: The audit log (contracts/audit.md), read only.
   - name: agent-api
     description: Read-only view of the agent API call log; tokens are created, listed and revoked only on the host.
 paths:

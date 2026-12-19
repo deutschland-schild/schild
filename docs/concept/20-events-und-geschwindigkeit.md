@@ -243,11 +243,11 @@ Vorschläge sofort bei allen Clients im Probelauf mitlaufen zu lassen, wäre sch
 
 ### 4.5 Rückzug aller Netzregeln (ENTWURF, 27.10.2026)
 
-**Die Richtung hat der Initiator am 27.10.2026 entschieden, Status ENTWURF; die Vertragsänderung folgt mit Vertragsversion v0.4** (D26 in [`DECISIONS.md`](../../contracts/DECISIONS.md)).
+**Die Richtung hat der Initiator am 27.10.2026 entschieden, Status ENTWURF; die Vertragsänderung folgt mit Vertragsversion v0.4** (D26 in [ADRs](../../specs/adr/README.md)).
 
 Eine fehlerhafte Netzregel, die in vielen Shops den Bezahlschritt bricht, muss in Sekunden überall weg sein, ohne dass ein eigener, missbrauchbarer Notfall-Kanal entsteht.
 
-- **Kein Notfall-Kennzeichen.** „Alle Netzregeln zurückziehen“ ist ein gewöhnliches, k-von-n signiertes Bündel mit vollständigem Regelstand ([D04](../../contracts/DECISIONS.md)) und **null Netzregeln**, mit denselben Prüfungen wie jedes Bündel: k unabhängige Betreiber, steigende Version, Ablaufdatum, kein Rollback.
+- **Kein Notfall-Kennzeichen.** „Alle Netzregeln zurückziehen“ ist ein gewöhnliches, k-von-n signiertes Bündel mit vollständigem Regelstand ([D04](../../specs/adr/README.md)) und **null Netzregeln**, mit denselben Prüfungen wie jedes Bündel: k unabhängige Betreiber, steigende Version, Ablaufdatum, kein Rollback.
 - **Wieder einschalten** heißt: ein neues Bündel mit höherer Version und den Regeln, die wieder gelten sollen. Einen Zustand „Netz aus“ gibt es nicht.
 - **Der Grundschutz läuft weiter** (lokale Regeln, OWASP CRS, Presets, harte Limits).
 - **Eine Zustandszeile im Gateway:** „Regelstand <n> vom <Zeit>: <k> Netzregeln aktiv“ plus Grund aus dem Bündel (z. B. „Regel 7700123 traf legitime Bestellungen; alle Netzregeln zurückgezogen, Prüfung läuft“). Ohne Alarmton und Warnfarbe.
@@ -258,7 +258,7 @@ So braucht der Rückzug keine eigene Berechtigung, keinen eigenen Code-Pfad und 
 
 ### 4.6 Relay-Verzeichnis: Labs bürgen für Relays (ENTWURF, 27.10.2026)
 
-**Die Richtung hat der Initiator am 27.10.2026 entschieden, Status ENTWURF** (D27 in [`DECISIONS.md`](../../contracts/DECISIONS.md)). **Im Prototyp bleibt es bei der festen Relay-Liste** in `schild.yaml` (mindestens zwei Relays, D15).
+**Die Richtung hat der Initiator am 27.10.2026 entschieden, Status ENTWURF** (D27 in [ADRs](../../specs/adr/README.md)). **Im Prototyp bleibt es bei der festen Relay-Liste** in `schild.yaml` (mindestens zwei Relays, D15).
 
 Bei vielen Gateways kann niemand Relay-Listen von Hand pflegen, und eine offene Suche nach Relays wäre angreifbar. Deshalb: **Du wählst nur Labs. Die Labs sagen dir, welchen Relays sie trauen.**
 
@@ -274,7 +274,7 @@ Bei vielen Gateways kann niemand Relay-Listen von Hand pflegen, und eine offene 
 | Betreiber offen | Jeder Eintrag nennt den Betreiber, weil v1 für OHTTP verschiedene Betreiber für Relay und Lab braucht ([Prototyp-Verifikation](23-verifikation.md), E1) und Regel-Strom- und OHTTP-Relay getrennt sind (4.3). |
 | Eigene Relays | Fest eingetragene eigene Relays (z. B. beim Hoster) bleiben, auch wenn sich Lab-Listen ändern. |
 | Keine P2P-Suche | Vorerst keine Relay-Suche im Peer-to-Peer-Netz (Eclipse-Angriff). GossipSub erst später (2.2, OFFEN). |
-| Lokaler Vertrauensanker | Die Wahl der Labs und fest eingetragener Relays ändert sich nur lokal (Datei oder lokales Dashboard), **nie** über ein Schild Dashboard mit mehreren Gateways ([`tests/specs/MVP-13`](../../tests/specs/MVP-13-schild-dashboard.yaml)). |
+| Lokaler Vertrauensanker | Die Wahl der Labs und fest eingetragener Relays ändert sich nur lokal (Datei oder lokales Dashboard), **nie** über ein Schild Dashboard mit mehreren Gateways (`MVP-13`). |
 
 ```yaml
 # schild.yaml – sketch for v1, not in contracts v0

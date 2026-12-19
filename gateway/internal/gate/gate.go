@@ -251,7 +251,7 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 		ri.geo = geo.Unknown
 	}
 	if g.Allow != nil {
-		ri.allow, _, _ = g.Allow.MatchFor(ri.client.IP, g.reqSite(r, ri), ri.start)
+		ri.allow, _, ri.allowWebsite = g.Allow.MatchFor(ri.client.IP, g.reqSite(r, ri), ri.start)
 	}
 	return ri
 }

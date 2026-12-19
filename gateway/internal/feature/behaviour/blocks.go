@@ -44,6 +44,9 @@ func (e *Engine) Check(r *Request) Verdict {
 		if b == nil || b.until <= now {
 			return
 		}
+		if r.WebsiteAllowlisted && !IsManualScenario(b.scenario) {
+			return
+		}
 		if r.except("behaviour") || r.except(BlockSource(b.scenario)) {
 			return
 		}
@@ -53,13 +56,16 @@ func (e *Engine) Check(r *Request) Verdict {
 		// A kept block over 24 h whose table entry was evicted.
 		if lb, ok := e.longCheck(key, now); ok {
 			sc := strings.TrimPrefix(lb.ab.Source, "behaviour:")
-			if !r.except("behaviour") && !r.except(BlockSource(sc)) {
+			if (!r.WebsiteAllowlisted || IsManualScenario(sc)) && !r.except("behaviour") && !r.except(BlockSource(sc)) {
 				v = Verdict{Block: true, Scenario: sc, Until: time.Unix(0, lb.until), Incident: lb.ab.Incident}
 			}
 		}
 	}
 	if v.Block {
 		return v
+	}
+	if r.WebsiteAllowlisted {
+		return Verdict{WouldRateLimit: e.observeLimits(r, key, bits, false).WouldRateLimit}
 	}
 	if dv := e.checkDistributed(e.cfg.Load(), r); dv.RateLimited {
 		return dv

@@ -57,7 +57,7 @@ Gebaut und im Testlabor gemessen sind in beiden Beispielen die Schritte von der 
 | **Schild Lab** (Lab-Server) | Hoster, Hochschulen, CERTs, Community – und der Träger als ein Lab unter mehreren | Signale annehmen, Angriffe nachstellen, **selbst forschen** (CVE- und Patch-Analyse, Fuzzing, Honeypots, auch mit KI), Regeln vorschlagen und mitzeichnen; Regel-Repository und öffentliches Log | Go-Kern (Eingang, Signaturen, Feeds, Abstimmung); Analyse- und KI-Worker als Container in beliebiger Sprache; OpenTelemetry, Grafana |
 | **Relay** | Beliebig viele, beliebige Betreiber | Verteilt signierte Regeln (SSE, [Events und Geschwindigkeit](20-events-und-geschwindigkeit.md)); ändern kann es nichts | – |
 
-Regel-Repositories gehören zum Lab und enthalten signierte Regeln und Presets, keine Programme; Fernregeln nur aus einer festen SecLang-Teilmenge. **Einbau** als innerer Reverse-Proxy **hinter** dem vorhandenen Webserver (`127.0.0.1:8787`), wahlweise davor; SecLang bleibt ModSecurity-kompatibel. Fail-open und Upstream: [Technologie, KI und Sicherheitsarchitektur](04-technologie-und-security.md).
+Regel-Repositories gehören zum Lab und enthalten signierte Regeln und Presets, keine Programme; Fernregeln nur aus einer festen SecLang-Teilmenge. **Einbau** im Alpha-Gateway standardmäßig als Caddy-Distribution (Ports 80/443) oder als Reverse-Proxy **hinter** dem vorhandenen Webserver (Standardport `8080`); SecLang bleibt ModSecurity-kompatibel. Fail-open und Upstream: [Technologie, KI und Sicherheitsarchitektur](04-technologie-und-security.md).
 
 ## Drei Wege anzudocken
 
@@ -115,7 +115,7 @@ JWT ist ein Bearer-Token mit meist verkettbarer Kennung und bekannten Fallstrick
 | **Lab ↔ Lab** | mTLS plus HTTP Message Signatures ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421)) | bekannte Betreiber, nicht wiederholbar |
 | **Egress** (Plugin signiert ausgehenden Request) | RFC 9421, optional DPoP-ähnlich | an genau diesen Request gebunden |
 | **Dashboard-Login, Betreiber-API** | OIDC; kurzlebige JWT mit festem Algorithmus sind hier **in Ordnung** | klassischer Login-Fall |
-| **Freigabe-Cookie** nach der Prüfseite | kurzes HMAC-Cookie **ohne Kennung** (`__Host-schild_clr`, Art, Ablauf, MAC; gebunden an Host, IP-Präfix und User-Agent), Schlüssel nur lokal ([`tests/specs/MVP-12`](../../tests/specs/MVP-12-human-score.yaml), ENTWURF) | höchstens 60 Minuten, kein Zufallswert, der Besuche verketten könnte |
+| **Freigabe-Cookie** nach der Prüfseite | kurzes HMAC-Cookie **ohne Kennung** (`__Host-schild_clr`, Art, Ablauf, MAC; gebunden an Host, IP-Präfix und User-Agent), Schlüssel nur lokal ([FEAT-08](../../specs/features/browser-check.md), ENTWURF) | höchstens 60 Minuten, kein Zufallswert, der Besuche verketten könnte |
 | **Entsperr-Antrag** | signierte Vorfall-ID in der Sperrseite, Antwort nach RFC 9457 | kein Login, nicht fälschbar, nicht über Domains wiederverwendbar |
 
 ## Fremde Quellen und IP-Metadaten (ENTWURF)
@@ -141,7 +141,7 @@ Labs verteilen keine dieser Listen, auch keine Erlaubt-Listen (ENTSCHIEDEN 28.10
 
 Daraus entstehen `country`, `asn` und `net` (`mobile`, `residential`, `datacenter`, `tor`). Updates kommen signiert über den TUF-Kanal der Labs.
 
-**Weitergabe an die Anwendung** wie `CF-Connecting-IP`/`CF-IPCountry` bei Cloudflare, gebündelt in **einem** Header nach Structured Fields ([RFC 9651](https://www.rfc-editor.org/rfc/rfc9651)):
+**Geplante Weitergabe an die Anwendung (ENTWURF, im Alpha-Gateway noch nicht umgesetzt)** – ähnlich `CF-Connecting-IP`/`CF-IPCountry` bei Cloudflare, gebündelt in **einem** Header nach Structured Fields ([RFC 9651](https://www.rfc-editor.org/rfc/rfc9651)):
 
 ```http
 Forwarded: for=203.0.113.41;proto=https
@@ -164,12 +164,14 @@ Gateway und Dashboard sind **ein Binary**, die Rolle kommt aus dem Unterbefehl:
 
 | Unterbefehl | Rolle |
 | --- | --- |
-| `schild run` | Reverse-Proxy mit WAF (Caddy + Coraza + OWASP CRS), Signale, Regel-Updates |
-| `schild dashboard` | Dashboard (lokal; dieselbe Oberfläche gehostet) |
+| `schild run` | Ingress-Webserver / Reverse-Proxy mit WAF (Caddy + Coraza + OWASP CRS), integriertem Dashboard, Agent-API, Integration-API und Cluster-Mesh |
+| `schild init` · `schild preflight` · `schild status` | Erstkonfiguration, Konfigurationsprüfung, Statusabfrage |
+| `schild dashboard` | Dashboard-Wartung (`setup-code`, `reset-password`; die Oberfläche selbst läuft in `schild run`) |
 | `schild check` | Server-Check (nur lesen, eigener Prozess mit minimalen Rechten) |
-| `schild facts` · `schild validate` · `schild dry-run` | Werkzeuge für Betreiber, CI und den Agent-Skill `schild-rules` |
+| `schild ingress` · `schild rules` · `schild lock` · `schild allow` · `schild token` · `schild portal` · `schild firewall` · `schild cluster` · `schild audit` | Betriebs-Unterbefehle im Alpha-Gateway (vollständige Liste in [gateway/README.md](../../gateway/README.md)) |
+| `schild facts` · `schild validate` · `schild dry-run` *(geplant)* | Künftige Werkzeuge für CI und den Agent-Skill `schild-rules` (noch nicht gebaut) |
 
-v1 enthält genau diese Unterbefehle. Das Schild Lab ist ein eigener Baustein. ZU PRÜFEN: ob sein Go-Kern als `schild lab` aus demselben Release-Kanal kommt oder als eigenes Binary.
+Das Schild Lab (`schild-lab`) und Relay (`schild-relay`) sind eigene Programme im Testlabor.
 
 Also eine Installation, ein Update-Kanal, eine Signatur, reproduzierbar gebaut. Getrennt bleiben **Regeln und Programm** (Regeln über TUF, Programm nur aus dem Release-Kanal, kein Auto-Update) und **Prozesse mit unterschiedlichen Rechten**. Zunächst nur Linux.
 
@@ -212,7 +214,7 @@ sites:
 - **Keine Wirkung über Websites hinweg:** Eine Ausnahme oder ein Passwortschutz für die eine Website gilt nie für eine andere.
 - **Dashboard:** oben „Alle Websites“ oder eine einzelne, auf der Übersicht eine Karte pro Website mit ihren Alias-Domains; Ereignisse, Vorfälle, Freigaben und Regeln lassen sich nach Website filtern. Wer nur eine Website hat, sieht davon nichts.
 - **Datenschutz:** Domain und Website stehen nur im lokalen Protokoll. Signale enthalten weiterhin weder Host noch Domain; Labs sehen nicht, welche Websites auf einem Gateway laufen.
-- Mehrere Gateways in einem Dashboard (Agenturen, Hoster) regelt [`MVP-13`](../../tests/specs/MVP-13-schild-dashboard.yaml), dieser Abschnitt [`MVP-16`](../../tests/specs/MVP-16-multi-site.yaml).
+- Mehrere Gateways in einem Dashboard (Agenturen, Hoster) und Multi-Site-Konzepte liegen archiviert unter [Feature Specs](../../specs/features/README.md). Im Alpha-Gateway werden Websites im Ingress-Modus direkt aus dem Caddyfile abgeleitet ([Gateway-Betrieb](../gateway/02-betrieb.md)).
 
 ## Installation und Pakete (ENTWURF)
 
@@ -222,12 +224,11 @@ Kleine Websites laufen oft auf alten Distributionen; zum Upgrade drängt der Ser
 
 | Stufe | Weg | Für | Details |
 | --- | --- | --- | --- |
-| 1, mit dem ersten Release | Docker-Image | Server mit Docker, Kamal, Compose | aus der GitHub-Pipeline, amd64 und arm64, signiert mit cosign, mit SBOM |
-| geplant, noch nicht gebaut | Pakete für apt und dnf als Release-Dateien | Debian, Ubuntu, RHEL-Familie | Installation aus der heruntergeladenen Datei, kein eigenes Repository |
-| 1, mit dem ersten Release | Binary (`tar.gz`) mit systemd-Unit | Server ohne Docker, Offline-Server | `checksums.txt` (SHA-256), Signatur mit cosign |
-| 2, sobald es Nutzer:innen gibt | apt- und dnf-Repository | automatische Updates über die Paketverwaltung | signiert; Hosting und Schlüsselverwaltung offen |
+| 1, verfügbar (Alpha) | Docker-Image | Server mit Docker, Kamal, Compose | aus der GitHub-Pipeline, amd64 und arm64, signiert mit cosign, mit SBOM |
+| 1, verfügbar (Alpha) | Binary (`tar.gz`) mit systemd-Unit | Server ohne Docker, Offline-Server | `checksums.txt` (SHA-256), Signatur mit cosign |
+| 1, verfügbar (seit `0.1.0-alpha.3`) | Debian-/Ubuntu-Pakete & signiertes apt-Repository | Debian 12/13, Ubuntu 22.04/24.04 | automatische Updates über `apt`; `dnf`-Pakete noch nicht gebaut |
 
-**Stufe 1:** Ein Release-Tag baut alles aus demselben Stand (mit SBOM und Herkunftsnachweis). Die Images für den Betrieb kommen nur aus dieser Pipeline, nicht von einem Entwicklerrechner. Das Archiv mit dem Binary bringt eine systemd-Unit für `schild run` mit; `schild init` schreibt eine Konfiguration im Modus „beobachten“. Die geplanten Pakete sollen dazu einen eigenen Systemnutzer und den Timer für den Server-Check anlegen. Paket-Skripte starten nie im Sperrmodus. Im Container braucht Schild `network_mode: host` oder einen Proxy davor, der die echte Besucheradresse weitergibt; den Server-Check startest du dann auf dem Host.
+**Stufe 1:** Ein Release-Tag baut alles aus demselben Stand (mit SBOM und Herkunftsnachweis). Die Images für den Betrieb kommen nur aus dieser Pipeline, nicht von einem Entwicklerrechner. Das Archiv mit dem Binary bringt eine systemd-Unit für `schild run` mit; `schild init` schreibt eine Konfiguration (CRS und eigene Regeln aktiv auf `block`, CrowdSec Hub auf `detect`, Proxy-Default `127.0.0.1:8080` bzw. Caddy-Ingress). Die Debian-/Ubuntu-Pakete legen einen eigenen Systemnutzer an und starten ohne unaufgeforderten Neustart. Im Container braucht Schild `network_mode: host` oder einen Proxy davor, der die echte Besucheradresse weitergibt; den Server-Check startest du dann auf dem Host.
 
 **Stufe 2:** Das Repository lohnt sich, sobald jemand Updates über `apt` und `dnf` erwartet. Aufwendig ist dabei nicht das Paketieren, sondern der Signaturschlüssel: wer ihn hält, wie er rotiert wird und wie er in die Pipeline kommt. Vorgesehen ist dann:
 
@@ -311,7 +312,7 @@ host_check:
 
 ## Formulare und Passwortschutz (ENTWURF)
 
-**Formulare schützen (Turnstile-Ersatz ohne Drittanbieter).** Für ausgewählte `POST`-Routen prüft der Proxy ein Prüf-Token vor der Anwendung. Das Skript-Tag bindet der Betreiber **selbst** ein; Schild fügt nichts in Seiten ein. Das Skript löst bei der ersten Interaktion oder beim Absenden eine gedeckelte Rechenaufgabe (Proof-of-Work) und hängt das Ergebnis als verstecktes Feld an. Fehlt es, protokolliert Schild oder zeigt bei eingeschalteter Prüfung im Browser die Prüfseite (Schaltfläche ohne JavaScript). **Allein deshalb gesperrt wird nie.** Ein zufälliges Pfad-Präfix pro Installation (z. B. `/_s-k3x9q2mf/`) verhindert, dass eine Filterlisten-Zeile alle Schild-Websites trifft ([`tests/specs/MVP-12`](../../tests/specs/MVP-12-human-score.yaml)). Bausteine prüfen: [ALTCHA](https://altcha.org/) (MIT), Anubis. Proof-of-Work ist eine Kostenbremse, keine Bot-Erkennung ([Forschung](17-forschung-waf-und-ki-angriffe.md)). Rechtlich ZU PRÜFEN: Schon die Rechenaufgabe ist sehr wahrscheinlich ein Zugriff auf das Endgerät nach § 25 TDDDG, einwilligungsfrei nur als „unbedingt erforderlich“ ([Datenschutzkonzept, Abschnitt 10](24-datenschutz.md), Fragen 1 und 2).
+**Formulare schützen (Turnstile-Ersatz ohne Drittanbieter).** Für ausgewählte `POST`-Routen prüft der Proxy ein Prüf-Token vor der Anwendung. Das Skript-Tag bindet der Betreiber **selbst** ein; Schild fügt nichts in Seiten ein. Das Skript löst bei der ersten Interaktion oder beim Absenden eine gedeckelte Rechenaufgabe (Proof-of-Work) und hängt das Ergebnis als verstecktes Feld an. Fehlt es, protokolliert Schild oder zeigt bei eingeschalteter Prüfung im Browser die Prüfseite (Schaltfläche ohne JavaScript). **Allein deshalb gesperrt wird nie.** Ein zufälliges Pfad-Präfix pro Installation (z. B. `/_s-k3x9q2mf/`) verhindert, dass eine Filterlisten-Zeile alle Schild-Websites trifft ([FEAT-08](../../specs/features/browser-check.md)). Bausteine prüfen: [ALTCHA](https://altcha.org/) (MIT), Anubis. Proof-of-Work ist eine Kostenbremse, keine Bot-Erkennung ([Forschung](17-forschung-waf-und-ki-angriffe.md)). Rechtlich ZU PRÜFEN: Schon die Rechenaufgabe ist sehr wahrscheinlich ein Zugriff auf das Endgerät nach § 25 TDDDG, einwilligungsfrei nur als „unbedingt erforderlich“ ([Datenschutzkonzept, Abschnitt 10](24-datenschutz.md), Fragen 1 und 2).
 
 ```yaml
 human:
@@ -336,17 +337,17 @@ protect:
 
 - Nur ein **Argon2id-Hash**; Sitzungs-Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, signiert. Rate-Limit pro IP und Pfad, kurze Sperre nach Fehlern; eigene IPs ohne Passwort (`allowlist_bypass`).
 - Presets liefern Ausnahmen mit: Vor `/wp-admin/*` bleibt `/wp-admin/admin-ajax.php` frei (`except`).
-- Echte Benutzerkonten später über OIDC oder Passkeys (OFFEN, Einzelzugänge: [`tests/specs/MVP-14`](../../tests/specs/MVP-14-access-lock.yaml)).
+- Echte Benutzerkonten später über OIDC oder Passkeys (OFFEN, frühere Skizze: [FEAT-09](../../specs/features/access-lock-and-maintenance.md)).
 - Eine Regelliste für URL-Bereiche, die diesen Abschnitt aufnehmen könnte: [Zugriffsregeln](25-zugriffsregeln.md) (ENTWURF).
 
 ## Admin-Zugang, Dashboard-Sicherheit und VPN (ENTWURF)
 
 Wer das Dashboard übernimmt, kann den Schutz aushebeln, deshalb ist es **nie öffentlich**: ab Werk nur lokal (`127.0.0.1:8788`, Zugang per `ssh -L 8788:localhost:8788 server`), optional nur auf einem VPN-Interface (z. B. `wt0` bei [NetBird](https://netbird.io/), `tailscale0`, Headscale, WireGuard) oder gehostet mit nur ausgehender Verbindung. NetBird passt gut: Open Source (Server laut Dritten AGPLv3 seit 0.53, ZU PRÜFEN), WireGuard, selbst betreibbar, Unternehmen in Deutschland; SSH-Zugang seit v0.61, selbst gehostet ZU PRÜFEN. Schild bindet das VPN nur an.
 
-- **Passwort** (argon2id; ENTSCHIEDEN 01.11.2026, Initiator); Wiederherstellung mit `schild dashboard reset-password` per SSH. **Erneute Bestätigung** nur für den Moduswechsel und das Abschalten von Netzregeln (D40).
+- **Passwort** (argon2id; ENTSCHIEDEN 01.11.2026); Wiederherstellung mit `schild dashboard reset-password` per SSH. Im Alpha-Gateway gibt es keinen globalen Schutzmodus mehr (D89) und keine erneute Passwort-Bestätigung bei Einstellungsänderungen (D74).
 - Kein fremdes JavaScript, strenge CSP, `SameSite=Strict`, CSRF-Schutz, kurze Sitzungen, Login-Rate-Limits.
-- **Rechtetrennung:** Das Dashboard läuft unprivilegiert; der Schild-Kern validiert jede Anfrage (gleicher Validator wie für `schild.yaml`).
-- **Protokoll mit Hash-Kette**, Nachricht bei neuem Gerät; Rollen Admin und Nur-Lesen.
+- **Rechtetrennung:** Das Dashboard läuft im Alpha-Gateway im selben Prozess auf einem eigenen Listener (`127.0.0.1:8788`, optional private Adresse nur mit TLS `dashboard.tls`, D114).
+- **Änderungsprotokoll:** Das Alpha-Gateway schreibt ein eigenes Änderungsprotokoll (`audit.db`, sequenzielle IDs ohne Hash-Kette, `schild audit check`, eine Admin-Rolle); Rollen „Nur-Lesen“ und Benachrichtigungen bei neuem Gerät sind spätere Ausbaustufen.
 
 **Admin-Dienste nur über VPN.** Auf Wunsch beschränkt Schild SSH, Plesk, cPanel, Webmin, phpMyAdmin und `/wp-admin` auf das VPN (nftables/ufw/firewalld bzw. Passwort- oder Netzsperre). Nur hier ändert Schild die Firewall: ausdrücklich, mit Vorschau, im Protokoll und mit **Totmannschalter**. Bestätigst du den neuen Weg nicht binnen 5 Minuten, nimmt Schild die Änderung zurück.
 
@@ -398,7 +399,7 @@ bots:
 ```
 
 - **Ab Werk:** `geo.mode: off`; Bots `allow`, nur `unverified: challenge`.
-- **Solange die Prüfung im Browser aus ist (ab Werk)**, wirkt jede Aktion `challenge` wie Beobachten, aus welcher Regel sie auch kommt: zählen, protokollieren, **niemand wird allein deshalb gesperrt**. Das Dashboard zeigt, wie viele Anfragen geprüft worden wären (ENTWURF, [`tests/specs/MVP-12`](../../tests/specs/MVP-12-human-score.yaml)).
+- **Solange die Prüfung im Browser aus ist (ab Werk)**, wirkt jede Aktion `challenge` wie Beobachten, aus welcher Regel sie auch kommt: zählen, protokollieren, **niemand wird allein deshalb gesperrt**. Das Dashboard zeigt, wie viele Anfragen geprüft worden wären (ENTWURF, [FEAT-08](../../specs/features/browser-check.md)).
 - **Bot-Bestätigung** über veröffentlichte IP-Bereiche, Reverse- und Forward-DNS und Web Bot Auth (IETF-Entwurf, ZU PRÜFEN); der User-Agent allein bestätigt nie. Die Bereiche der Crawler lädt das Gateway selbst beim Herausgeber; ausgenommen wird ein Bot erst nach der eigenen Prüfung, und nur von der Bot- und IP-Bewertung, nie von WAF-Regeln (G6).
 - **Länder:** Angriffe kommen auch über gekaperte Geräte im Inland, und Länderregeln treffen Reisende und VPN-Nutzer. Deshalb Standard `challenge`, Geltung `admin`, vorher Probelauf. Länderregeln mindern Lärm, schützen aber nicht.
 

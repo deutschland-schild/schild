@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 export const DIAGRAM_DIR = fileURLToPath(new URL('../diagrams', import.meta.url))
-const DOCS_DIR = fileURLToPath(new URL('../../docs', import.meta.url))
+const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 
 // Bump when the Mermaid theme in MermaidDiagram.vue changes, so every SVG counts as stale.
 const THEME_VERSION = '1'
@@ -18,15 +18,25 @@ export function diagramSvg(hash) {
   return existsSync(file) ? readFileSync(file, 'utf8') : undefined
 }
 
-// Published doc folders and their routes (see COLLECTIONS in app/utils/hub.ts).
-const ROUTES = { gateway: '/doku/gateway', concept: '/doku/konzept', brand: '/doku/marke', stories: '/doku/personas' }
+// Published Markdown folders (relative to repo root) and their routes.
+const SOURCES = [
+  { dir: 'docs/gateway', base: '/doku/gateway' },
+  { dir: 'docs/concept', base: '/doku/konzept' },
+  { dir: 'docs/brand', base: '/doku/marke' },
+  { dir: 'docs/stories', base: '/doku/personas' },
+  { dir: 'specs/features', base: '/specs/features', exclude: ['README.md', '_template.md'] },
+  { dir: 'specs/adr', base: '/specs/adr', exclude: ['README.md', '_template.md'] },
+  { dir: 'specs/rfcs', base: '/specs/rfcs', exclude: ['README.md', '_template.md'] },
+]
 
-// Every ```mermaid block in the published docs: { route, hash }.
+// Every ```mermaid block in the published docs and specs: { route, hash }.
 export function docDiagrams() {
   const out = []
-  for (const [dir, base] of Object.entries(ROUTES)) {
-    for (const f of readdirSync(`${DOCS_DIR}/${dir}`).filter(f => f.endsWith('.md'))) {
-      const md = readFileSync(`${DOCS_DIR}/${dir}/${f}`, 'utf8')
+  for (const { dir, base, exclude = [] } of SOURCES) {
+    const abs = `${REPO_ROOT}/${dir}`
+    if (!existsSync(abs)) continue
+    for (const f of readdirSync(abs).filter(f => f.endsWith('.md') && !exclude.includes(f))) {
+      const md = readFileSync(`${abs}/${f}`, 'utf8')
       for (const m of md.matchAll(/^```mermaid[^\n]*\n([\s\S]*?)^```/gm)) out.push({ route: `${base}/${f.slice(0, -3)}`, hash: diagramHash(m[1]) })
     }
   }

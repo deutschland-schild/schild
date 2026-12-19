@@ -6,7 +6,7 @@ description: "Vom Konzept zum Prototyp: erst Schnittstellen festlegen, dann alle
 
 # Prototyp-Verifikation: Showstopper finden, bevor sie teuer werden
 
-**Status:** ENTWURF · Stand 26.10.2026, ergänzt 28.10.2026 · Baut auf [Testkonzept](14-testkonzept.md), [Red-Team-Review](15-red-team-review.md), [Architektur V1](21-architektur-v1.md) und [Offene Fragen, Annahmen und Risiken](11-offene-fragen-und-risiken.md) auf. Die Specs für die Umsetzung liegen auf Englisch in [`tests/specs/`](../../tests/README.md).
+**Status:** ENTWURF · Stand 26.10.2026, ergänzt 28.10.2026 · Baut auf [Testkonzept](14-testkonzept.md), [Red-Team-Review](15-red-team-review.md), [Architektur V1](21-architektur-v1.md) und [Offene Fragen, Annahmen und Risiken](11-offene-fragen-und-risiken.md) auf. Die Specs für die Umsetzung liegen auf Englisch in [`specs/`](../../specs/README.md).
 
 > **Labs, Relays und Verbund sind geplant.** Es gibt sie bisher nur im Testlabor, nicht im Betrieb. Benutzbar ist heute das Gateway, und es braucht keine Labs: [Funktionen des Gateways](../gateway/01-funktionen.md).
 
@@ -38,7 +38,7 @@ flowchart LR
 
 ## 2. Hypothesen und Kill-Kriterien
 
-Jede Hypothese hat ein Kill-Kriterium: Reißt es, ändern wir das Konzept – nicht die Messung. Die Schwellen unten sind **eingefroren** (ENTSCHIEDEN 26.10.2026, Initiator) und gelten unverändert für Stufe 3; ändern nur mit neuer Version dieses Dokuments und Begründung, nie nach Blick auf die Live-Daten. Stufe 2 hat M1–M7 ohne gerissenes Kriterium bestanden ([Bericht](../../tests/results/REPORT.md)).
+Jede Hypothese hat ein Kill-Kriterium: Reißt es, ändern wir das Konzept – nicht die Messung. Die Schwellen unten sind **eingefroren** (ENTSCHIEDEN 26.10.2026, Initiator) und gelten unverändert für Stufe 3; ändern nur mit neuer Version dieses Dokuments und Begründung, nie nach Blick auf die Live-Daten. Stufe 2 hat M1–M7 ohne gerissenes Kriterium bestanden (Bericht).
 
 ### Mechanik – lokal in Stufe 2
 
@@ -66,17 +66,17 @@ Jede Hypothese hat ein Kill-Kriterium: Reißt es, ändern wir das Konzept – ni
 
 | Image | Rolle | Prototyp oder nur Test |
 | --- | --- | --- |
-| `schild` (`schild run`) | Schild Gateway: Reverse-Proxy mit Coraza und OWASP CRS, lokale Events, Signale, Regel-Updates, Fail-open; mit Gateway-Dashboard ([MVP-09](../../tests/specs/MVP-09-client-dashboard.yaml)) und Server-Check `schild check` ([MVP-11](../../tests/specs/MVP-11-server-check-agent.yaml)) | **Prototyp** |
+| `schild` (`schild run`) | Schild Gateway: Reverse-Proxy mit Coraza und OWASP CRS, lokale Events, Signale, Regel-Updates, Fail-open; mit Gateway-Dashboard ([FEAT-12](../../specs/features/gateway-dashboard.md)) und Server-Check `schild check` ([FEAT-16](../../specs/features/audit-log-and-server-check.md)) | **Prototyp** |
 | `schild-agent` | Server-Check für App-Server hinter dem Gateway: nur lesen, meldet signiert an das Gateway, nie an Labs (MVP-11, Verträge v0.3); nicht in der ersten Gateway-Version (D60b), nur im Testlabor | **Prototyp** |
-| `schild-lab` | Lab-Kern: Eingang mit ACK, Warteschlange, Bewertung (zunächst Regeln und Statistik, keine KI), signierter Feed, öffentliches Log; mit Lab-Dashboard ([MVP-10](../../tests/specs/MVP-10-lab-dashboard.yaml)) | **Prototyp** |
+| `schild-lab` | Lab-Kern: Eingang mit ACK, Warteschlange, Bewertung (zunächst Regeln und Statistik, keine KI), signierter Feed, öffentliches Log; mit Lab-Dashboard ([FEAT-17](../../specs/features/federated-network-prototype.md)) | **Prototyp** |
 | `schild-relay` | Verteiler: öffentlicher SSE-Strom mit Checkpoints, Regel-Bündeln und Rückzügen | **Prototyp** |
 | `testlab-*` | Websites (WordPress, DVWA, Juice Shop, REST-API), Etikett-Abstreifer, Ground Truth, Auswertung, Mitschnitt | nur Test |
 | `attack-*`, `traffic-*` | Angriffe (nuclei, sqlmap, GoTestWAF, CRS-Regressionstests), Botnetz-Simulation, legitimer Traffic, Replay | nur Test |
 | `adversary-*` | bösartiges Lab, Sybil-Clients, vergiftete Regeln, SecLang-Fuzzer | nur Test |
 
-**Nicht im Prototyp:** KI-Worker, OHTTP und Privacy Pass (ab v1), Scoring-Abo, Föderation zwischen Labs verschiedener Betreiber, Egress. Als Entwurf für danach: human_score und Prüfseite ([MVP-12](../../tests/specs/MVP-12-human-score.yaml)), Schild Dashboard für mehrere Gateways ([MVP-13](../../tests/specs/MVP-13-schild-dashboard.yaml)), Zugangsschutz ([MVP-14](../../tests/specs/MVP-14-access-lock.yaml)), Netzwerkschutz für alle Ports ([MVP-15](../../tests/specs/MVP-15-network-blocking.yaml)), mehrere Websites mit Alias-Domains pro Gateway ([MVP-16](../../tests/specs/MVP-16-multi-site.yaml)).
+**Nicht im Prototyp:** KI-Worker, OHTTP und Privacy Pass (ab v1), Scoring-Abo, Föderation zwischen Labs verschiedener Betreiber, Egress. Als Entwurf für danach: human_score und Prüfseite ([FEAT-08](../../specs/features/browser-check.md)), Schild Dashboard für mehrere Gateways (`MVP-13`), Zugangsschutz ([FEAT-09](../../specs/features/access-lock-and-maintenance.md)), Netzwerkschutz für alle Ports (`MVP-15`), mehrere Websites mit Alias-Domains pro Gateway (`MVP-16`).
 
-**Nachträglich gebaut (28.10.2026), im Image `schild`:** Verhalten über mehrere Anfragen und Ratenbegrenzung ([MVP-17](../../tests/specs/MVP-17-behaviour-and-rate-limits.yaml)) und verteilte Angriffe über Residential Proxies ([MVP-18](../../tests/specs/MVP-18-distributed-attacks.yaml)). Beide sind mit Unit- und Integrationstests abgedeckt; Messungen im Testlabor stehen noch aus.
+**Nachträglich gebaut (28.10.2026), im Image `schild`:** Verhalten über mehrere Anfragen und Ratenbegrenzung ([FEAT-05](../../specs/features/behaviour-and-rate-limits.md)) und verteilte Angriffe über Residential Proxies ([FEAT-06](../../specs/features/distributed-waves.md)). Beide sind mit Unit- und Integrationstests abgedeckt; Messungen im Testlabor stehen noch aus.
 
 ## 4. Entscheidungen vor Stufe 1
 
@@ -85,7 +85,7 @@ Jede Hypothese hat ein Kill-Kriterium: Reißt es, ändern wir das Konzept – ni
 | E1 | Transport und Authentifizierung Client → Lab | Prototyp und Alpha (nur eigene Labs): direkt HTTPS, Schlüssel pro Website. Ab v1 (fremde Labs) **OHTTP Pflicht** über ein Relay eines anderen Betreibers als das Lab, dazu **unverkettbare Tokens** (Privacy Pass/ARC) statt Signatur pro Website. Transport und Authentifizierung sind deshalb von Anfang an austauschbar. | ENTSCHIEDEN (26.10.2026, Initiator) |
 | E2 | Signatur-Umschlag | DSSE mit Ed25519, Domain Separation pro Nachrichtentyp, für Lab-Feeds, Regeln, Empfehlungen; für Signale nur bis v1 | ENTWURF |
 | E3 | Regelverteilung | TUF-artige Metadaten (k von n, Version, Ablauf) über SSE; vorerst ohne Transparenz-Log-Zeugen | OFFEN |
-| E4 | Inhalt eines Signals | **Keine Besucher-IP**, auch nicht gekürzt, gehasht oder als Pseudonym, auf keiner Stufe ([`signal.md`](../../contracts/signal.md)). Stattdessen lokal abgeleitet: Land, ASN, Netzklasse, Browser-Familie mit Hauptversion, Bot-Kennzeichen; dazu Aktions-Signatur, Regel-IDs, Score, Kategorie; Zeit auf 5–15 min gerundet. JA4 nur im Prototyp und in der Alpha, ab v1 höchstens grob. **JA4: ZU PRÜFEN** (Stand 27.10.2026): JA4 stammt aus dem TLS-Handshake, ist aber ein Merkmal des Clients und widerspricht damit der Leitplanke „keine Fingerprints und nichts aus dem Browser an Labs“ ([Datenschutzkonzept, Abschnitt 10](24-datenschutz.md); [`tests/specs/MVP-12`](../../tests/specs/MVP-12-human-score.yaml) zählt JA4 zu den verbotenen Feldern). Vorschlag: JA4 bleibt lokal und fließt nur in den human_score; das optionale Feld `ja4` fällt mit der nächsten Vertragsversion aus dem Signal, bis dahin ist `signals.include_ja4` ab Werk aus. | ENTSCHIEDEN (26.10.2026, Initiator) · JA4 ZU PRÜFEN |
+| E4 | Inhalt eines Signals | **Keine Besucher-IP**, auch nicht gekürzt, gehasht oder als Pseudonym, auf keiner Stufe ([`signal.md`](../../contracts/signal.md)). Stattdessen lokal abgeleitet: Land, ASN, Netzklasse, Browser-Familie mit Hauptversion, Bot-Kennzeichen; dazu Aktions-Signatur, Regel-IDs, Score, Kategorie; Zeit auf 5–15 min gerundet. JA4 nur im Prototyp und in der Alpha, ab v1 höchstens grob. **JA4: ZU PRÜFEN** (Stand 27.10.2026): JA4 stammt aus dem TLS-Handshake, ist aber ein Merkmal des Clients und widerspricht damit der Leitplanke „keine Fingerprints und nichts aus dem Browser an Labs“ ([Datenschutzkonzept, Abschnitt 10](24-datenschutz.md); [FEAT-08](../../specs/features/browser-check.md) zählt JA4 zu den verbotenen Feldern). Vorschlag: JA4 bleibt lokal und fließt nur in den human_score; das optionale Feld `ja4` fällt mit der nächsten Vertragsversion aus dem Signal, bis dahin ist `signals.include_ja4` ab Werk aus. | ENTSCHIEDEN (26.10.2026, Initiator) · JA4 ZU PRÜFEN |
 | E5 | Unabhängige Betreiber im Live-Test | Alle Labs gehören zunächst einem Betreiber. Das Gateway hat deshalb ein Testprofil mit simulierten Betreibern, **nur** im Modus Beobachten und nie in Release-Builds | OFFEN |
 | E6 | Sprache | Go für Gateway, Lab-Kern und Verteiler ([Technik kompakt](13-technik-kompakt.md)); Testwerkzeuge frei | ENTWURF |
 | E7 | Was lokal bleibt | Im Gateway und im lokalen Dashboard **alle IPs und Standortangaben im Klartext**, wie in jedem Server-Log. Rohdaten standardmäßig 14 Tage (D51, Rechtsprüfung offen), danach gekürzt; Zusammenfassungen länger (einstellbar, OFFEN). Dashboard nur mit Login oder über localhost. Land und ASN aus einer mitgelieferten Datenbank (DB-IP Lite, CC BY 4.0, oder IPinfo Lite, CC BY-SA 4.0, ZU PRÜFEN), signiert mit den Regel-Updates verteilt; kein Nachschlagen bei Dritten. | FIXIERT (lokaler Klartext, Initiator) · Rest ENTWURF |
@@ -127,10 +127,10 @@ Recht (§ 202c StGB, Rollen nach DSGVO), Trägerschaft und Governance, das Bürg
 
 ## Als Nächstes
 
-Stand 27.10.2026, Quelle: [`DEVELOPMENT.md`](../../DEVELOPMENT.md) und [`tests/results/`](../../tests/results/REPORT.md).
+Stand 27.10.2026, Quelle: [`DEVELOPMENT.md`](../../DEVELOPMENT.md) und `tests/results/`.
 
-- [x] Stufe 1: Verträge eingefroren als `v0`, rückwärtskompatibel ergänzt durch `v0.1`–`v0.3` ([CHANGELOG](../../contracts/CHANGELOG.md)).
-- [x] Stufe 2: `schild`, `schild-lab`, `schild-relay` und das Testlab gebaut; M1–M7 ohne gerissenes Kill-Kriterium, mit benannten Lücken ([Bericht](../../tests/results/REPORT.md)).
+- [x] Stufe 1: Verträge eingefroren als `v0`, rückwärtskompatibel ergänzt durch `v0.1`–`v0.6` ([contracts/README.md](../../contracts/README.md)).
+- [x] Stufe 2: `schild`, `schild-lab`, `schild-relay` und das Testlab gebaut; M1–M7 ohne gerissenes Kill-Kriterium, mit benannten Lücken (Bericht).
 - [x] Dashboards gebaut: Gateway-Dashboard und Lab-Dashboard (MVP-09, MVP-10).
 - [x] Server-Check und `schild-agent` gebaut (MVP-11) und unabhängig nachgemessen; ein Befund zum Agent-Listener wartet auf eine Entscheidung des Initiators.
 - [x] M1 und M2 auf gepinnten Images unabhängig nachgemessen; das Runbook für Stufe 3 wurde am 6.11.2026 entfernt, das Gateway läuft live. Wie du es betreibst, steht unter [Betrieb](../gateway/02-betrieb.md).

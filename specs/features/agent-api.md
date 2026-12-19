@@ -1,0 +1,53 @@
+---
+id: FEAT-13
+title: Gateway Agent API
+domain: platform
+status: live
+updated: 2026-12-19
+summary: Exposes a self-describing OpenAPI 3.1 loopback API (/agent/v0) with single-scope bearer tokens so coding agents and automation can inspect traffic, test sample requests, and manage scoped rules, blocks, crawlers, and portal keys.
+---
+
+# FEAT-13: Gateway Agent API
+
+## 1. Purpose & Scope
+
+Allows developer coding agents and host automation tools to work with the gateway safely over plain HTTP + `curl` using its bundled OpenAPI specification (`GET /agent/v0/openapi.json`), without needing MCP servers or full admin credentials.
+
+## 2. Behavior & Rules
+
+- **Listener & switch:** Enabled by default (`agent_api.enabled: true`) on `127.0.0.1:8789` (container wildcard allowed when published on host loopback; outside containers `0.0.0.0` requires `SCHILD_AGENT_API_ANY_INTERFACE=1`). Without a valid bearer token every call answers `401`. Dashboard can toggle the listener live unless `agent_api.enabled: false` is fixed in `schild.yaml`.
+- **Host-only single-scope bearer tokens (`sat1_`, SHA-256 stored, TTL 1–365 d, default 90 d):**
+  - `agent:read` (default): all `GET` reads + `POST /agent/v0/rules/test` (dry-run sample request against live rules with zero forwarding/counting/storage).
+  - `exceptions:write`: + `createAgentException`, `removeAgentException` (content-addressed 64-hex IDs, narrow path+target+repository).
+  - `blocks:write`: + `createAgentBlock`, `liftAgentBlock` (budgets: `block_writes_per_hour` = 600, `max_agent_blocks` = 2,000).
+  - `rules:write`: + switch/sync/reset rule repositories & disable single rules.
+  - `crawlers:write`: + `setAgentCrawlers`.
+  - `portal:write`: + manage Integration API portal key per-website capabilities and `data_from`.
+  - `firewall:sync`: dedicated to `schild firewall run` long-poll only.
+  - `export:read`: dedicated to `GET /agent/v0/monitoring/buckets` only.
+- **Data & safety:** Events, incidents, and requests include full stored client IPs alongside pseudonyms and `/24`/`/48` (filterable by `?ip=`); visitor text is marked `x-untrusted: true`. Rate limits: `requests_per_minute` (default 120) and `max_concurrent` (default 2) per token.
+- **Bounded call log:** `schild token log` keeps up to 50,000 rows within `agent_api.log_days` (default 30), coalesces `429` refusals per token/minute, and evicts before events if `schild.db` hits `retention.max_size_mb`.
+
+## 3. Interfaces & Configuration
+
+- **Config (`schild.yaml`):** `agent_api.{enabled,listen,requests_per_minute,max_concurrent,log_days,block_writes_per_hour,max_agent_blocks}`.
+- **CLI:** `schild token add --scope SCOPE --expires 90d [--label TEXT]`, `schild token list`, `schild token revoke ID`, `schild token log [ID] [-n 50]`.
+- **API & Contract:** [`contracts/api/gateway-agent.openapi.yaml`](../../contracts/api/gateway-agent.openapi.yaml) (bundled at `contract/agentapi/openapi.json`).
+
+## 4. Invariants & Acceptance Criteria
+
+- **AC-1:** Every token holds exactly one immutable scope; calling a write endpoint without its matching scope returns `403 scope_required`.
+- **AC-2:** `POST /agent/v0/rules/test` never forwards to the upstream, never increments traffic counters, and never writes an event or block.
+- **AC-3:** Every write operation records an audit log entry (`actor: agent`) and takes effect before returning HTTP 2xx.
+
+## 5. Known Gaps & Non-Goals
+
+- Human-check and access-lock writes are not exposed on `/agent/v0` yet.
+- MCP protocol support was intentionally removed in favor of plain HTTP + OpenAPI (`GET /agent/v0/openapi.json`).
+
+## 6. Code & Verification Map
+
+- **Implementation:** `gateway/internal/agentapi/`, `gateway/cmd/schild/token.go`, `gateway/internal/app/agentswitch.go`
+- **Contracts:** `contract/agentapi/`, `contracts/api/gateway-agent.openapi.yaml`
+- **Tests:** `gateway/internal/agentapi/*_test.go`, `contract/agentapi/*_test.go`
+- **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

@@ -1,6 +1,6 @@
 # Lab co-signing, peer requests and the public log tree (contracts v0.1, v0.2)
 
-Addendum v0.1 to the frozen contracts v0 (backwards compatible: new endpoints, new optional fields, two new vector contracts). Decision: [DECISIONS](DECISIONS.md) D22. v0.2 (D24): signed stream subscriptions of peer labs (section 1). Go: `contract/peerauth`, `contract/logtree`; Python: `tools/crosscheck.py`; browser: `ui/apps/lab-dashboard/src/lib/logverify.ts`.
+Addendum v0.1 to the frozen contracts v0 (backwards compatible: new endpoints, new optional fields, two new vector contracts). Decision: [ADRs](../specs/adr/README.md) D22. v0.2 (D24): signed stream subscriptions of peer labs (section 1). Go: `contract/peerauth`, `contract/logtree`; Python: `tools/crosscheck.py`; browser: `ui/apps/lab-dashboard/src/lib/logverify.ts`.
 
 ## 1. Co-signing protocol on the feed port (7444)
 

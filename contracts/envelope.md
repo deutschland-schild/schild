@@ -1,6 +1,6 @@
 # Envelope: DSSE with Ed25519 (contracts v0)
 
-Every signed Schild message is a [DSSE v1](https://github.com/secure-systems-lab/dsse) envelope. Schema: [envelope.schema.json](envelope.schema.json). Go: `contract/dsse`, verification: `contract/verify`. Decision: [DECISIONS](DECISIONS.md) D01.
+Every signed Schild message is a [DSSE v1](https://github.com/secure-systems-lab/dsse) envelope. Schema: [envelope.schema.json](envelope.schema.json). Go: `contract/dsse`, verification: `contract/verify`. Decision: [ADRs](../specs/adr/README.md) D01.
 
 ```json
 {
@@ -33,7 +33,7 @@ One payload type per message kind, and every key has explicit purposes. A key ma
 | agent-report (v0.3) | `application/vnd.schild.agent-report.v0+json` | agent key (`agent`), trusted only by its gateway | exactly 1 signature, by the key the report names; revoked keys yield `revoked` ([host-check.md](host-check.md)) |
 | agent-enrolment (v0.3) | `application/vnd.schild.agent-enrolment.v0+json` | the new agent key itself (proof of possession) | exactly 1 signature, verified with the public key in the payload; not a trust-store kind |
 
-k is the client's `min_independent_operators` (floor 2, default 3, [config/schild.schema.json](config/schild.schema.json)). Several labs of one operator count once. Payloads are plain JSON objects with a `schema` field (for example `schild.signal/0.3`); see [DECISIONS](DECISIONS.md) D01 for why they are not CloudEvents in v0.
+k is the client's `min_independent_operators` (floor 2, default 3, [config/schild.schema.json](config/schild.schema.json)). Several labs of one operator count once. Payloads are plain JSON objects with a `schema` field (for example `schild.signal/0.3`); see [ADRs](../specs/adr/README.md) D01 for why they are not CloudEvents in v0.
 
 ## Key ids
 

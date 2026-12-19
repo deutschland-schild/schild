@@ -4,12 +4,27 @@ import (
 	"net/http"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 )
 
 const humanCheckSource = "human_check"
+
+// isGoodBotCategory reports whether a verified catalogue bot category should
+// bypass browser verification (contracts/human-check.md §2.3).
+func isGoodBotCategory(cat uint8) bool {
+	if int(cat) >= len(cm.BotCategories) {
+		return false
+	}
+	switch cm.BotCategories[cat] {
+	case "search_engine", "monitoring", "preview_social", "feed_reader":
+		return true
+	}
+	return false
+}
 
 // humanCheckEndpoint handles POST {prefix}verify and POST {prefix}continue
 // before behaviour/WAF so browsers submitting a PoW solution always reach it.
@@ -32,7 +47,21 @@ func (g *Gate) humanCheckEndpoint(w http.ResponseWriter, r *http.Request, ri *re
 func (g *Gate) humanCheckStop(w http.ResponseWriter, r *http.Request, ri *reqInfo, bv behaviour.Verdict) bool {
 	website := g.reqSite(r, ri)
 	sharedClass := ri.geo.NetClass == "cgnat" || ri.geo.NetClass == "mobile" || ri.geo.NetClass == "tor"
+	goodBot := false
+	if ip := ri.client.IP.Unmap(); ip.IsValid() {
+		if ua := r.UserAgent(); ua != "" {
+			if g.Monitor != nil {
+				bi := g.Monitor.ClassifyBot(ua, ip)
+				goodBot = bi.ID != 0 && bi.Verification == bots.VerVerified && isGoodBotCategory(bi.Category)
+			} else if g.Crawlers != nil && g.Crawlers.Engine() != nil {
+				if id, cat := g.Crawlers.Engine().MatchUA(ua); id != 0 {
+					goodBot = g.Crawlers.Engine().Verify(id, ip) == bots.VerVerified && isGoodBotCategory(uint8(cat))
+				}
+			}
+		}
+	}
 	sig := humancheck.RequestSignals{
+		GoodBot:            goodBot,
 		Allowlisted:        ri.allow != "",
 		SharedScenarioHit:  sharedClass && (bv.WouldRateLimit || bv.Scenario != ""),
 		AggressiveCrawlHit: bv.Scenario == "aggressive_crawl",

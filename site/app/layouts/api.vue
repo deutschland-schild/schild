@@ -17,6 +17,7 @@
           <span class="text-sm font-semibold whitespace-nowrap text-slate">Gateway API</span>
         </NuxtLink>
         <div class="ml-auto flex items-center gap-1 whitespace-nowrap max-sm:-mr-2.5">
+          <NuxtLink to="/specs" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden">Specs</NuxtLink>
           <NuxtLink to="/doku" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist">Dokumentation</NuxtLink>
           <NuxtLink to="/" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist">
             <span aria-hidden="true">←</span> <span class="max-sm:hidden">Zur </span>Website

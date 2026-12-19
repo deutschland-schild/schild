@@ -4,7 +4,7 @@ The test lab runs the schild gateway against realistic sites and traffic on
 isolated internal Docker networks and measures how well it works. The labs and
 relays (planned parts) run in the same stacks for their own tests. Since D72
 the gateway has no network features: it sends no signals, receives no rules
-and talks to no lab or relay (`contracts/DECISIONS.md`, D72). The test lab is
+and talks to no lab or relay ([ADR-0004](../../specs/adr/0004-unified-rule-repositories.md)). The test lab is
 never shipped; it uses the fixed TEST ONLY keys of `contracts/testkeys` and
 exists only in the `SCHILD_TEST_CA` world.
 

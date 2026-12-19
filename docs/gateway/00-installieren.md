@@ -5,7 +5,7 @@ description: "Schild Gateway installieren: als Caddy-Distribution oder hinter ng
 
 # Schild Gateway installieren
 
-**Status:** Alpha · Stand 21.11.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
+**Status:** Alpha · Stand 19.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
 
 **Kurz:**
 
@@ -282,7 +282,7 @@ Nennt dein Caddyfile andere Container beim Namen, trägst du deren Netz in `comp
 
 ### Was sich mit dem Wechsel ändert
 
-Ab dem Wechsel ist Schild dein Webserver. Es nimmt jede Anfrage an, mit deinem Caddyfile und deinen Zertifikaten, und reicht sie an deine Anwendung weiter. Das Core Rule Set sperrt bekannte Angriffe von Anfang an. Szenarien, Limits und die Regeln aus dem CrowdSec Hub schreiben erst nur mit, was sie gesperrt hätten. Abgelehnt werden außerdem Anfragen, die sich gar nicht prüfen lassen, etwa ein viel zu großer Body. Das sind die [harten Grenzen](01-funktionen.md#harte-grenzen).
+Ab dem Wechsel ist Schild dein Webserver. Es nimmt jede Anfrage an, mit deinem Caddyfile und deinen Zertifikaten, und reicht sie an deine Anwendung weiter. Das Core Rule Set, deine eigenen Regeln sowie die drei Schutz-Limits für Login, Passwort-Reset und XML-RPC sperren von Anfang an. Die vier Standard-Szenarien lernen 14 Tage mit, bevor sie sperren; die übrigen Limits und die Regeln aus dem CrowdSec Hub schreiben erst nur mit, was sie gesperrt hätten. Abgelehnt werden außerdem Anfragen, die sich gar nicht prüfen lassen, etwa ein viel zu großer Body. Das sind die [harten Grenzen](01-funktionen.md#harte-grenzen).
 
 Anders als hinter einem Webserver gibt es hier niemanden, der einspringt: Läuft Schild nicht, sind deine Websites nicht erreichbar, bis Schild oder Caddy wieder läuft. Halte den Weg zurück deshalb bereit.
 

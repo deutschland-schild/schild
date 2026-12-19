@@ -11,10 +11,11 @@ By taking part you accept the [Code of Conduct](CODE_OF_CONDUCT.md). Report vuln
 | `gateway/` | Schild Gateway (`schild`) |
 | `lab/`, `relay/` | Schild Lab and Relay (planned, test lab only) |
 | `dashboard/` | Gateway and lab dashboards (Vue, pnpm) |
-| `contract/`, `contracts/` | Contracts: Go library; schemas, vectors, decisions |
-| `tests/` | System-level tests: test lab, adversaries, specs, results (unit tests stay next to the code) |
-| `docs/` | Gateway docs, concept, brand, personas (German) |
-| `site/` | Website (Nuxt), renders `docs/` |
+| `specs/` | Engineering specs (English Markdown, rendered statically under `/specs`): living `features/`, `adr/`, and change `rfcs/` |
+| `contract/`, `contracts/` | Contracts: Go library; schemas, OpenAPI, golden vectors |
+| `tests/` | System-level tests: test lab, adversaries, local run results (unit tests stay next to the code) |
+| `docs/` | Gateway docs, concept, brand, personas (German) and ops (`docs/ops/`) |
+| `site/` | Website (Nuxt static), renders `docs/` under `/doku` and `specs/{features,adr,rfcs}` under `/specs` |
 | `skills/` | Agent skills |
 
 [AGENTS.md](AGENTS.md) holds the binding rules for humans and agents. Folder rules are in [docs/AGENTS.md](docs/AGENTS.md) and [DEVELOPMENT.md](DEVELOPMENT.md#rules-for-agents).
@@ -39,9 +40,9 @@ git config core.hooksPath .githooks
 
 ## Rules for changes
 
-- **Contracts first.** Contract changes go through the initiator with a new version.
-- **Builders do not measure their own work.** Keep evaluators and the code they judge apart.
-- **Language.** Code, identifiers, comments, commands, flags and config keys are English. UI, website and `docs/` are German in du-form.
+- **Spec-driven & contracts first.** Non-trivial features (Tier 2/3) start with a concise English RFC PR in [`specs/rfcs/`](specs/rfcs/README.md) (`draft → accepted`) before implementation. PRs changing shipped behaviour update the matching living Feature Spec in [`specs/features/`](specs/features/README.md). Interface changes update `contracts/` first and keep `make contracts-test` green.
+- **Independent verification.** Builders do not measure their own work: keep evaluators apart from the code they judge, and run an independent peer or fresh-context adversarial review on Tier 3 changes.
+- **Language.** Code, identifiers, comments, commands, flags, config keys, and `specs/` (`features/`, `adr/`, `rfcs/`) are **English**. UI, website, and user docs (`docs/gateway/`, `docs/concept/`, `docs/brand/`, `docs/stories/`) are **German in du-form**.
 - **Public copy.** Apply [skills/humanizer](skills/humanizer/SCHILD.md) and the wording rules in `AGENTS.md`. Claims need a demo or a measurement behind them.
 - **Attack tools** run only against your own containers on internal Docker networks.
 - **No secrets** and no personal data in commits, fixtures, issues or logs.

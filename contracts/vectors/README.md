@@ -85,7 +85,7 @@ Agent messages (v0.3, [../host-check.md](../host-check.md)):
 
 `seclang` vectors: the raw text is validated against [../seclang-subset.md](../seclang-subset.md), including the catch-all check against [../seclang-benign-corpus.json](../seclang-benign-corpus.json); every violation is `seclang`.
 
-v0.5 (MVP-22, D35, [../DECISIONS.md](../DECISIONS.md)):
+v0.5 ([FEAT-07](../../specs/features/bots-and-crawlers.md), [ADRs](../../specs/adr/README.md)):
 
 - `bot-catalogue`: `oversize` (4 MiB), `malformed`, `schema` ([../bot-catalogue.schema.json](../bot-catalogue.schema.json)), then `schema` for duplicate bot, range set or source ids, an unknown range set or source, a prefix that is not canonical (host bits, IPv4-mapped IPv6) and a `ua_match` or `automation_tokens` entry used twice (ASCII case-insensitive).
 - `bot-match` and `geo-map` are classifier vectors: a valid vector also has `expect.result`, and both implementations must return exactly that JSON value (`contracts-check` writes it into its verdicts, `crosscheck.py` compares it with the expectation and with Go). `bot-match`: `oversize` (4 MiB), `malformed`, `schema` ([../bot-match.schema.json](../bot-match.schema.json) with the embedded catalogue), the catalogue checks above and an unparsable client address (`schema`); the result is `{bot, category, verification}` at `context.now` (rules in the catalogue schema description). `geo-map`: `oversize` (64 KiB), `malformed`, `schema` ([../geo-map.schema.json](../geo-map.schema.json)), then `schema` for a mapped field of the wrong type or format (country, AS number, flags, names); the result is the normalised geo record.

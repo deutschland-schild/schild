@@ -71,7 +71,7 @@ export const HUB_SECTIONS: HubSectionDef[] = [
     label: 'Gateway',
     status: 'live',
     intro: 'Das Programm auf deinem Server: prüft jede Anfrage, bevor sie deine Website erreicht, mit Dashboard und Server-Check. Braucht keine Labs und kein Konto.',
-    docs: ['gateway/00-installieren', 'gateway/01-funktionen', 'gateway/02-betrieb', 'gateway/03-cluster', 'gateway/04-integration-api', 'concept/25-zugriffsregeln'],
+    docs: ['gateway/00-installieren', 'gateway/01-funktionen', 'gateway/02-betrieb', 'gateway/03-cluster', 'gateway/04-integration-api'],
     links: [
       { to: '/doku/gateway/00-installieren', label: 'Gateway installieren', description: 'Installieren, 14 Tage beobachten, einschalten. Auch auf alten Servern.' },
     ],
@@ -98,7 +98,7 @@ export const HUB_SECTIONS: HubSectionDef[] = [
     general: true,
     label: 'Gesamtsystem & Forschung',
     intro: 'Was alle Teile verbindet: Technik im Überblick, Sicherheitsarchitektur, Datenschutz, Produkt, stabile IDs, Stand der Technik und Forschung.',
-    docs: ['concept/13-technik-kompakt', 'concept/04-technologie-und-security', 'concept/24-datenschutz', 'concept/03-produkt-und-ux', 'concept/12-schnell-check', 'concept/19-spezifikation', 'concept/16-stand-der-technik', 'concept/17-forschung-waf-und-ki-angriffe'],
+    docs: ['concept/13-technik-kompakt', 'concept/04-technologie-und-security', 'concept/24-datenschutz', 'concept/03-produkt-und-ux', 'concept/25-zugriffsregeln', 'concept/12-schnell-check', 'concept/19-spezifikation', 'concept/16-stand-der-technik', 'concept/17-forschung-waf-und-ki-angriffe'],
   },
   {
     id: 'qualitaet',

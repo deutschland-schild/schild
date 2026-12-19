@@ -152,10 +152,11 @@ type reqInfo struct {
 	start     time.Time
 	eventID   string
 	requestID string // X-Request-Id of a trusted proxy, else the event id
-	client    clientip.Result
-	geo       geo.Info
-	allow     string
-	analysis  *waf.Analysis
+	client       clientip.Result
+	geo          geo.Info
+	allow        string
+	allowWebsite bool
+	analysis     *waf.Analysis
 	wafTime   time.Duration
 	limit     *waf.LimitError
 	decision  decide.Output

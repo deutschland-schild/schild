@@ -40,7 +40,7 @@ Die Bausteine sind Schild Gateway, Schild Dashboard, Schild Agent, Schild Lab un
 
 - **Eigene WAF**, weil nur wer jeden Request sieht, lokal blocken, prüfen und Signale erzeugen kann; sonst müsste jede Website erst ModSecurity einrichten.
 - **Basis:** [Caddy](https://caddyserver.com/) (Go, Apache 2.0) mit [Coraza](https://github.com/corazawaf/coraza) (OWASP) und OWASP Core Rule Set, dazu ein eigenes Schild-Modul für Presets, Signale, Quellen und die Prüfung im Browser (Zwischenseite mit Proof-of-Work, ab Werk aus).
-- **Einbau:** Standard ist der **innere Modus** hinter dem vorhandenen Webserver (`127.0.0.1:8787`). Mit `error_page 502 503 = @schild_bypass` läuft die Website bei echtem Ausfall weiter (fail-open), nicht bei Timeout (siehe „Härtung“). Wahlweise **davor** (äußerer Modus, mit TLS).
+- **Einbau:** Standard im Alpha-Gateway ist der **Ingress-Modus** als Caddy-Distribution (Ports 80/443 mit eigenem Caddyfile und TLS/ACME). Wahlweise läuft Schild im **Proxy-Modus** hinter nginx, Apache oder einem Load Balancer (Standardport `8080`). Mit `error_page 502 503 = @schild_bypass` läuft die Website hinter nginx bei echtem Ausfall weiter (fail-open), nicht bei Timeout (siehe „Härtung“).
 - **Regeln:** SecLang, kompatibel mit ModSecurity.
 - **Später:** performance-kritische Teile eventuell in Rust (z. B. Pingora), sobald Produktlinie 2 (Managed Reverse-Proxy) es verlangt; Protokoll und Formate bleiben sprachneutral.
 - **Upstream stärken:** Coraza und CRS tragen wenige Freiwillige; wir steuern Fixes und Presets bei und planen Sponsoring ein.
@@ -68,7 +68,7 @@ Laut [Red-Team-Review](15-red-team-review.md) hilft Konsens unter Labs gegen ein
 | **Lab-Regel verrät selbst gefundene Lücke** vor dem Patch. | **Commit-then-Reveal:** zuerst nur ein Hash der Regel, Klartext nach dem Patch oder spätestens nach 90 Tagen. Disclosure nach ISO/IEC 29147. |
 | **Rechenaufgabe stoppt keine Botnetze** und belastet alte Geräte. | Proof-of-Work nur als **Kostenbremse** kommunizieren. Adaptiv und gedeckelt; Ausweichweg ohne JavaScript; WCAG-2.2-Test; später Privacy-Pass-Token. |
 | **„Ihr baut CrowdSec nach“** | Abgleich mit CrowdSec entschieden ([Quellen](22-quellen-cve-ip-crowdsec.md), §4): keine Kopplung, Hub-Regeln als Kandidaten, Parallelbetrieb dokumentiert. Wir unterscheiden uns in der Governance (mehrere Betreiber, offener Algorithmus, Log, Neutralität, keine Besucher-IPs im Netz), nicht im Agent. „Dezentral“ sagen wir erst ab drei unabhängigen Labs. |
-| **Standard Autoblock** erzeugt Fehlalarme ab Tag 1. | Neue Installationen laufen **14 Tage im Modus „Beobachten“**, CRS-Paranoia-Level 1. Automatisch sperren ist erst ab der Phase „Externe Labs“ Standard ([Produkt, UX und Onboarding](03-produkt-und-ux.md)). Fehlalarmrate pro Regel öffentlich. |
+| **Standard Autoblock** erzeugt Fehlalarme ab Tag 1. | Im Alpha-Gateway sperren das OWASP CRS (Paranoia-Level 1), eigene Regeln und drei Schutz-Limits (Login, Passwort-Reset, XML-RPC) ab Start; CrowdSec Hub startet auf „Erkennen“ und die vier Standard-Szenarien lernen 14 Tage mit, bevor sie sperren. Jede Quelle lässt sich im Dashboard einzeln schalten. |
 
 ## Labs: Peer-to-Peer-Verbund mit Mehrheitsprinzip (IDEE, Oktober 2026)
 

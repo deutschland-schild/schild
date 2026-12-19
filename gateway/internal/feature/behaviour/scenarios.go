@@ -418,7 +418,7 @@ func (e *Engine) fire(r *Request, c *compiled, key Key, bits int, t trigger) {
 	}
 	exempt := t.exempt
 	switch {
-	case r.Allowlisted || r.TrustedProxy:
+	case r.Allowlisted || r.WebsiteAllowlisted || r.TrustedProxy:
 		exempt = ReasonAllowlisted
 	case r.except("behaviour") || r.except("behaviour:"+t.scenario):
 		exempt = ReasonReleased

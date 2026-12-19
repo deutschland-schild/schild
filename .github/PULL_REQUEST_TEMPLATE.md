@@ -1,11 +1,16 @@
 ## What and why
 
-<!-- What changes, and which problem does it solve? Link the issue. -->
+<!-- Describe the problem this PR solves and link the issue / RFC / Feature Spec. -->
 
-## Checks
+- **Kind:** [ ] Tier 1 (Fix / refactor / docs) · [ ] Tier 2/3 RFC PR · [ ] Tier 2/3 Implementation PR · [ ] ADR
+- **RFC / ADR / Feature Spec:** <!-- e.g. specs/rfcs/0002-..., specs/adr/0013-..., specs/features/..., or "n/a (Tier 1)" -->
+- **Issue:** <!-- e.g. Closes #123 -->
 
-- [ ] New functionality or a fix comes with a test, or the description says why not
-- [ ] Tests pass locally (`make test`, `pnpm check` or `npm run generate`, as far as touched)
+## Verification
+
+- [ ] Acceptance criteria (`AC-*`) or bug fix covered by automated tests (or explained above why not)
+- [ ] Local checks pass (`make test`, `cd dashboard && pnpm check`, `python3 scripts/check-specs.py`, `cd site && npm run generate` as touched)
+- [ ] Living Feature Spec (`specs/features/`), contracts (`contracts/`), and German user docs (`docs/gateway/`) match the change
 - [ ] Every commit is signed off (`git commit -s`)
-- [ ] Contracts, docs and website match the change
-- [ ] No secrets, personal data or unverified claims
+- [ ] No secrets, personal data, or unverified claims
+- [ ] I understand every line in this PR (including any AI-assisted code)
