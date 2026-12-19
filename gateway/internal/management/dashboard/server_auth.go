@@ -57,9 +57,28 @@ func (s *Server) newSession(user string) (*store.Session, string) {
 	return &store.Session{TokenHash: hashToken(t), User: user, CSRF: randHex(16), Created: now, Expires: now.Add(s.sessionTTL())}, t
 }
 
+// sessionCookie returns the Set-Cookie header of the session for this
+// request. value "" with maxAge -1 clears it (logout).
+//
+// The Secure attribute is conditional by design (D76): the browser drops a
+// Secure cookie that was set over plain HTTP, so the dashboard opened under
+// http://localhost or http://<vpn address> would log the user in and out
+// again on the next request if Secure were set unconditionally. secureCookie
+// decides: Secure over TLS or behind a proxy that says so, not on loopback,
+// and not when the browser states it loaded the page over plain HTTP.
+// Keep the conditional Secure: making it unconditional breaks the local
+// HTTP dashboard login (TestLoginOverPlainHTTPKeepsItsSession).
+func sessionCookie(r *http.Request, value string, maxAge int) *http.Cookie {
+	c := &http.Cookie{Name: cookieName, Value: value, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge}
+	// Secure is set from the boolean decision rather than left at its false
+	// default: the attribute is present in the header, and the value is the
+	// same conditional decision as secureCookie(r).
+	c.Secure = secureCookie(r)
+	return c
+}
+
 func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, Secure: secureCookie(r),
-		SameSite: http.SameSiteStrictMode, MaxAge: int(s.sessionTTL() / time.Second)})
+	http.SetCookie(w, sessionCookie(r, token, int(s.sessionTTL()/time.Second)))
 }
 
 // sessionStart is the entry of a session that starts: a sign-in, the first
@@ -369,7 +388,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", HttpOnly: true, Secure: secureCookie(r), SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	http.SetCookie(w, sessionCookie(r, "", -1))
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -124,10 +124,27 @@ func NewClient(gatewayURL, pin string) (*Client, error) {
 		return nil, fmt.Errorf("pin must be sha256:<64 hex>, got %q", pin)
 	}
 	want, _ := hex.DecodeString(strings.TrimPrefix(pin, "sha256:"))
-	tlsCfg := &tls.Config{
+	tr := &http.Transport{Proxy: nil, TLSClientConfig: verifiedPinTLSConfig(want), DialContext: (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+		TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 60 * time.Second, MaxIdleConns: 1, ForceAttemptHTTP2: false}
+	return &Client{URL: strings.TrimSuffix(u.String(), "/"), HTTP: &http.Client{Transport: tr, Timeout: 2 * time.Minute,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+}
+
+// verifiedPinTLSConfig returns the TLS configuration of the agent: it accepts
+// only the gateway certificate whose DER sha256 equals want.
+//
+// The gateway certificate is usually self-signed, so there is no CA to build
+// a chain to; trust comes from the pin taken from the dashboard. That is why
+// InsecureSkipVerify is set: the standard chain verification would reject
+// every self-signed certificate. Verification is not skipped, it is replaced:
+// VerifyConnection runs on every handshake and refuses a peer whose
+// certificate does not hash to the pin (or that sends none at all), so no
+// connection is ever made without the pin check. The name says what the
+// configuration does; the gosec suppression is only for the Go field.
+func verifiedPinTLSConfig(want []byte) *tls.Config {
+	return &tls.Config{
 		MinVersion: tls.VersionTLS12,
-		// The gateway certificate is usually self-signed; trust comes from the
-		// pin taken from the dashboard, checked below on every handshake.
+		// Chain verification is replaced by the pin check in VerifyConnection.
 		InsecureSkipVerify: true, //nolint:gosec // replaced by VerifyConnection (pinning)
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			if len(cs.PeerCertificates) == 0 {
@@ -140,10 +157,6 @@ func NewClient(gatewayURL, pin string) (*Client, error) {
 			return nil
 		},
 	}
-	tr := &http.Transport{Proxy: nil, TLSClientConfig: tlsCfg, DialContext: (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
-		TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 60 * time.Second, MaxIdleConns: 1, ForceAttemptHTTP2: false}
-	return &Client{URL: strings.TrimSuffix(u.String(), "/"), HTTP: &http.Client{Transport: tr, Timeout: 2 * time.Minute,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 // CertPin returns the pin of a certificate (sha256 of the DER bytes).

@@ -1027,3 +1027,27 @@ func TestLogsHelpers(t *testing.T) {
 		}
 	}
 }
+
+// TestCleanAppPath: a configured app path must be a single rooted path. The
+// scheme-relative spellings "//evil.example" and "/\evil.example" are
+// refused (a browser reads both as another origin), as are relative paths
+// and control characters.
+func TestCleanAppPath(t *testing.T) {
+	good := map[string]string{
+		"/var/www/shop":     "/var/www/shop",
+		"/srv/app/":         "/srv/app",
+		"/srv/./app/../app": "/srv/app",
+		"/var/www/laravel":  "/var/www/laravel",
+		"/var/www/typo3/":   "/var/www/typo3",
+	}
+	for in, want := range good {
+		if got, ok := cleanAppPath(in); !ok || got != want {
+			t.Errorf("cleanAppPath(%q) = %q, %v; want %q, true", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"", "relative/app", "//evil.example", `/\evil.example`, "/\t/evil.example", "/\t\\evil.example"} {
+		if got, ok := cleanAppPath(in); ok {
+			t.Errorf("cleanAppPath(%q) = %q, true; want refused", in, got)
+		}
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 )
@@ -116,12 +117,32 @@ func (c *checker) walkLogDir(w *logWalk, stack *[]logDir, d logDir, start time.T
 	return false
 }
 
+// cleanAppPath cleans a configured app path and reports whether it is safe
+// to use as a rooted path below which logs are searched.
+//
+// The scheme-relative spellings "//evil.example" and "/\evil.example" are
+// refused before cleaning: a browser reads both as another origin, and
+// path.Clean would collapse "//evil.example" to "/evil.example" so the check
+// after it could no longer see the second slash. Relative paths and control
+// characters are refused as well.
+func cleanAppPath(p string) (string, bool) {
+	if strings.HasPrefix(p, "//") || strings.HasPrefix(p, `/\`) || strings.IndexFunc(p, unicode.IsControl) >= 0 {
+		return "", false
+	}
+	p = path.Clean(p)
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, `/\`) ||
+		strings.IndexFunc(p, unicode.IsControl) >= 0 {
+		return "", false
+	}
+	return p, true
+}
+
 // addAppLogs adds the usual app log files below the configured app paths
 // (Laravel, TYPO3, Nextcloud log files) to the walk.
 func (c *checker) addAppLogs(w *logWalk) {
-	for _, app := range c.opts.Apps {
-		app = path.Clean(app)
-		if !strings.HasPrefix(app, "/") {
+	for _, raw := range c.opts.Apps {
+		app, ok := cleanAppPath(raw)
+		if !ok {
 			continue
 		}
 		for _, g := range []string{"/storage/logs/*.log", "/var/log/*.log", "/data/*.log"} {

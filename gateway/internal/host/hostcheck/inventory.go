@@ -475,9 +475,9 @@ func (c *checker) checkApps() {
 		return
 	}
 	now := c.env.Now()
-	for _, dir := range c.opts.Apps {
-		dir = path.Clean(dir)
-		if !absPathRe.MatchString(dir) {
+	for _, raw := range c.opts.Apps {
+		dir, valid := cleanAppPath(raw)
+		if !valid || !absPathRe.MatchString(dir) {
 			continue
 		}
 		a, err := DetectApp(c.env, dir)

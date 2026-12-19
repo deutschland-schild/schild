@@ -2,6 +2,8 @@ package hostagent
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/tls"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -84,6 +86,32 @@ func TestPinRefusesOtherCertificate(t *testing.T) {
 	good, _ := NewClient(srv.URL, CertPin(srv.Certificate()))
 	if _, err := good.post(context.Background(), "/x", []byte("{}"), strings.Repeat("a", 32), ""); err == nil || !hit {
 		t.Fatalf("a non-ack answer must be an error: %v", err)
+	}
+}
+
+// TestVerifiedPinTLSConfig: the TLS configuration that replaces chain
+// verification with the pin check. A wrong pin fails the handshake, the
+// pinned certificate passes. InsecureSkipVerify is set (the gateway
+// certificate is self-signed), so VerifyConnection must run and decide on
+// every handshake.
+func TestVerifiedPinTLSConfig(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+	wrong := sha256.Sum256([]byte("not the gateway certificate"))
+	right := sha256.Sum256(srv.Certificate().Raw)
+
+	dial := func(want []byte) error {
+		conn, err := tls.Dial("tcp", strings.TrimPrefix(srv.URL, "https://"), verifiedPinTLSConfig(want))
+		if err == nil {
+			_ = conn.Close()
+		}
+		return err
+	}
+	if err := dial(wrong[:]); err == nil {
+		t.Fatal("a wrong pin passed the handshake")
+	}
+	if err := dial(right[:]); err != nil {
+		t.Fatalf("the pinned certificate was refused: %v", err)
 	}
 }
 
