@@ -7,7 +7,6 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // HumanCheckPolicyView is the browser verification policy of a website in the API.
@@ -26,7 +25,7 @@ type HumanCheckPolicyView struct {
 type HumanCheckState struct {
 	Website string               `json:"website"`
 	Policy  HumanCheckPolicyView `json:"policy"`
-	Counts  humancheck.Counters  `json:"counts"`
+	Counts  HumanCheckCounters   `json:"counts"`
 }
 
 // HumanCheckInput is the request body of PUT /websites/{website}/human-check.
@@ -40,9 +39,9 @@ type HumanCheckInput struct {
 
 // HumanCheckFuncs connects the dashboard with the gateway's human check.
 type HumanCheckFuncs struct {
-	Entry  func(website string) *humancheck.Entry
-	Counts func() humancheck.Counters
-	Set    func(ctx context.Context, website string, in HumanCheckInput, user string) (*humancheck.Entry, error)
+	Entry  func(website string) *HumanCheckEntry
+	Counts func() HumanCheckCounters
+	Set    func(ctx context.Context, website string, in HumanCheckInput, user string) (*HumanCheckEntry, error)
 	Remove func(ctx context.Context, website, user string) error
 }
 
@@ -52,7 +51,7 @@ func (s *Server) humanCheckRoutes(a func(string, http.HandlerFunc)) {
 	a("DELETE "+apiPrefix+"/websites/{website}/human-check", s.op("removeHumanCheck", s.removeHumanCheck))
 }
 
-func humanCheckState(website string, e *humancheck.Entry, counts humancheck.Counters, now time.Time) HumanCheckState {
+func humanCheckState(website string, e *HumanCheckEntry, counts HumanCheckCounters, now time.Time) HumanCheckState {
 	p := hc.Policy{
 		Website:       website,
 		Mode:          hc.ModeOff,
@@ -104,7 +103,7 @@ func (s *Server) getHumanCheck(w http.ResponseWriter, r *http.Request) {
 	if !ok || s.humanCheckOff(w) {
 		return
 	}
-	var counts humancheck.Counters
+	var counts HumanCheckCounters
 	if s.HumanCheck.Counts != nil {
 		counts = s.HumanCheck.Counts()
 	}
@@ -134,7 +133,7 @@ func (s *Server) setHumanCheck(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	var counts humancheck.Counters
+	var counts HumanCheckCounters
 	if s.HumanCheck.Counts != nil {
 		counts = s.HumanCheck.Counts()
 	}
@@ -154,7 +153,7 @@ func (s *Server) removeHumanCheck(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	var counts humancheck.Counters
+	var counts HumanCheckCounters
 	if s.HumanCheck.Counts != nil {
 		counts = s.HumanCheck.Counts()
 	}

@@ -19,7 +19,6 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
@@ -36,7 +35,7 @@ const liftFlushWait = 2 * time.Second
 // BlockDeps is what the block writes need from the gateway. nil on Server: the
 // two operations answer 404.
 type BlockDeps struct {
-	Engine *behaviour.Engine
+	Engine BlockEngine
 	// Mode is the gateway mode.
 	Mode func() string
 	// Own: on the allowlist, an address of this host or a trusted proxy.
@@ -319,7 +318,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 		TokenID: tok.ID, TokenLabel: tok.Label, Reason: reason}
 	if v.Changed {
 		res.Incident = d.Engine.NewIncident()
-		bi, created := d.Engine.SetAgentBlock(behaviour.AgentBlock{IP: ev.ip, TokenID: tok.ID, NetClass: res.NetClass, Duration: dur, Incident: res.Incident, EventID: id, Time: now})
+		bi, created := d.Engine.SetAgentBlock(AgentBlock{IP: ev.ip, TokenID: tok.ID, NetClass: res.NetClass, Duration: dur, Incident: res.Incident, EventID: id, Time: now})
 		if !created { // a scenario was faster
 			res.Changed, res.Persisted, res.Incident = false, false, ""
 			s.answerRunning(w, res, bi)
@@ -341,7 +340,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 		// The block runs: its incident is stored whether the entry can be
 		// written or not, or the block could not be found and released.
 		d.Incident(&store.Incident{Incident: res.Incident, EventID: id, Time: now, IP: ev.ip.String(), Status: "blocked", Reason: "agent " + tok.Label + ": " + reason,
-			Sources: []string{behaviour.AgentSource + tok.ID}})
+			Sources: []string{AgentSource + tok.ID}})
 		if !s.written(w, s.Audit.Write(r.Context(), e)) {
 			return
 		}
@@ -354,7 +353,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 // answerRunning answers with the block that stands.
-func (s *Server) answerRunning(w http.ResponseWriter, res contractapi.BlockResult, bi behaviour.BlockInfo) {
+func (s *Server) answerRunning(w http.ResponseWriter, res contractapi.BlockResult, bi BlockInfo) {
 	until := ts(bi.Until)
 	res.Until, res.Incident, res.Persisted = &until, bi.Incident, bi.Persisted
 	res.DurationS = min(max(int(bi.Duration/time.Second), contractapi.MinBlockS), events.MaxBlockHostingS)
@@ -379,7 +378,7 @@ func netClassOf(nc string) string {
 }
 
 func keyBits(ip netip.Addr) int {
-	_, bits := behaviour.KeyOf(ip)
+	_, bits := blockKeyOf(ip)
 	return bits
 }
 

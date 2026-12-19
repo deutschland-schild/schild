@@ -37,23 +37,12 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 	}
 }
 
-var legacyManagementFeatureImports = map[string]bool{
-	"internal/management/agentapi/blocks.go":              true,
-	"internal/management/dashboard/accesslock.go":         true,
-	"internal/management/dashboard/behaviour.go":          true,
-	"internal/management/dashboard/behaviour_limits.go":   true,
-	"internal/management/dashboard/behaviour_release.go":  true,
-	"internal/management/dashboard/behaviour_settings.go": true,
-	"internal/management/dashboard/blocks.go":             true,
-	"internal/management/dashboard/distributed.go":        true,
-	"internal/management/dashboard/events.go":             true,
-	"internal/management/dashboard/humancheck.go":         true,
-	"internal/management/dashboard/incidents.go":          true,
-	"internal/management/dashboard/server.go":             true,
-	"internal/management/dashboard/unblock.go":            true,
-	"internal/management/dashboard/website_alerts.go":     true,
-	"internal/management/integrationapi/controls.go":      true,
-}
+// legacyManagementFeatureImports freezes pre-existing files during the
+// incremental migration to feature-owned Routes() mounts. The migration is
+// complete: internal/management/* reaches features only through
+// consumer-side interfaces and DTOs wired in internal/app. Keep this map
+// empty; never add a new entry.
+var legacyManagementFeatureImports = map[string]bool{}
 
 // TestArchitectureImportBoundaries enforces the package dependency boundaries
 // documented in gateway/CODING_GUIDELINES.md so import cycles and hot-path

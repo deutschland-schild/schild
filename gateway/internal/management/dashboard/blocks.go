@@ -11,7 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
@@ -91,9 +90,9 @@ func (s *Server) listBlocks(w http.ResponseWriter, r *http.Request) {
 	for _, b := range run[:min(len(run), maxBlockList)] {
 		rb := RunningBlock{Client: firewall.ClientOf(b.Key), Since: ts(b.Since), Until: ts(b.Until), DurationS: max(int(b.Duration/time.Second), 1),
 			Level: max(b.Level, 1), NetClass: b.NetClass, Incident: b.Incident, Kept: b.Persisted, Firewall: blockFirewall(fw.State, banned, firewall.ClientOf(b.Key))}
-		if tok, ok := strings.CutPrefix(b.Scenario, behaviour.AgentSource); ok {
+		if tok, ok := strings.CutPrefix(b.Scenario, BehaviourAgentSource); ok {
 			rb.Source, rb.TokenID = "agent", tok
-		} else if b.Scenario == behaviour.DashboardSource {
+		} else if b.Scenario == BehaviourDashboardSource {
 			rb.Source = "dashboard"
 		} else {
 			rb.Source, rb.Scenario = "scenario", b.Scenario
@@ -197,7 +196,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	reason := contractapi.Sanitize(req.Reason, contractapi.MaxReason)
 	incident := s.Behaviour.NewIncident()
 	id := msg.NewID()
-	bi, created := s.Behaviour.SetAgentBlock(behaviour.AgentBlock{IP: ip, Source: behaviour.DashboardSource, NetClass: geo.NetClass,
+	bi, created := s.Behaviour.SetAgentBlock(BehaviourAgentBlock{IP: ip, Source: BehaviourDashboardSource, NetClass: geo.NetClass,
 		Duration: time.Duration(req.DurationS) * time.Second, Incident: incident, EventID: id, Time: now})
 	if !created {
 		problem(w, http.StatusConflict, "already_blocked", fmt.Sprintf("Diese Adresse ist schon gesperrt, Vorfall %s.", bi.Incident), nil)
@@ -205,9 +204,9 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Gate != nil {
 		s.Gate.QueueIncident(&store.Incident{Incident: incident, EventID: id, Time: now, IP: ip.String(), Status: "blocked", Reason: "dashboard: " + reason,
-			Sources: []string{behaviour.DashboardSource}})
+			Sources: []string{BehaviourDashboardSource}})
 	}
-	key, bits := behaviour.KeyOf(ip)
+	key, bits := behaviourKeyOf(ip)
 	until := ts(bi.Until)
 	// The block runs in the engine and is kept by its writer, not by this
 	// call: the entry is written before the answer (contracts/audit.md

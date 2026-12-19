@@ -27,8 +27,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
@@ -43,12 +41,16 @@ import (
 type Server struct {
 	St          *store.Store
 	Gate        *gate.Gate
-	Allow       *allowlist.List
+	Allow       AllowAPI
 	Geo         *geo.DB
 	Events      *eventlog.Log
 	Config      func() *config.Site
 	Apply       func(ctx context.Context, p SettingsPatch) (*config.Site, error)
 	ReloadAllow func(ctx context.Context) error
+	// AllowValidate and AllowExpiry are the allowlist's own input rules
+	// (validate and TTL parsing), wired by internal/app.
+	AllowValidate AllowValidate
+	AllowExpiry   AllowExpiry
 	// SetupCode is the first-run code printed to the server log; a reset
 	// on the host (ResetAccess, LoadPendingSetup) replaces it by a hash.
 	SetupCode string
@@ -94,7 +96,10 @@ type Server struct {
 	// Crawlers is crawler control of the websites (D57).
 	Crawlers CrawlerFuncs
 	// Behaviour is MVP-17 (v0.4); nil disables the behaviour operations.
-	Behaviour *behaviour.Engine
+	Behaviour BehaviourAPI
+	// BehaviourDefaults are the built-in defaults of the scenarios and
+	// detectors, wired by internal/app.
+	BehaviourDefaults BehaviourDefaults
 	// ClientBlocks, on a node of a group, runs f with the incidents of the
 	// blocks the node holds for the client of ip (its running block and the
 	// block records of the group) and lets no block record of the group
@@ -136,7 +141,7 @@ type Server struct {
 	ClusterReasons func() []string
 	// BlockNode names the node of the group that decided a block; nil
 	// without a group.
-	BlockNode func(key behaviour.Key, incident string) (name string, self, ok bool)
+	BlockNode func(key BehaviourKey, incident string) (name string, self, ok bool)
 	// AgentAPI and SetAgentAPI are the switch of the agent API (D103). nil:
 	// schild.yaml decides and nothing can be switched (tests, no listeners).
 	AgentAPI    func(ctx context.Context) AgentAPIState
@@ -146,9 +151,12 @@ type Server struct {
 	FirewallState func() (firewall.Report, bool)
 	// OwnAddress and GeoOf serve createBlock (D88): an own address is never
 	// blocked, the net class of a shared one needs a confirmation.
-	OwnAddress         func(ip netip.Addr) bool
-	GeoOf              func(ip netip.Addr) events.Geo
-	ApplyBehaviour     func(ctx context.Context, scenarios map[string]string, thresholds map[string]config.Thresholds, presetLimitModes map[string]string) (*config.Site, error)
+	OwnAddress     func(ip netip.Addr) bool
+	GeoOf          func(ip netip.Addr) events.Geo
+	ApplyBehaviour func(ctx context.Context, scenarios map[string]string, thresholds map[string]config.Thresholds, presetLimitModes map[string]string) (*config.Site, error)
+	// CompileLimit compiles a rate limit for the dry run; nil: dry run is
+	// unavailable.
+	CompileLimit       func(config.RateLimit) (CompiledLimit, error)
 	SetDashboardLimits func(ctx context.Context, limits []config.RateLimit) (*config.Site, error)
 	DashboardLimits    func() []config.RateLimit
 	InstalledAt        func(ctx context.Context) time.Time

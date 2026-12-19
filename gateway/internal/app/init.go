@@ -329,7 +329,8 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 // newDashboard builds the dashboard server with its routes, geo lookup and
 // event log, and the cluster callbacks when the cluster is enabled.
 func (a *App) newDashboard(cfg *config.Site) {
-	a.Dashboard = &dashboard.Server{St: a.Store, Gate: a.Gate, Allow: a.Allow,
+	a.Dashboard = &dashboard.Server{St: a.Store, Gate: a.Gate, Allow: dashboardAllowAPI{l: a.Allow},
+		AllowValidate: dashboardAllowValidate, AllowExpiry: dashboardAllowExpiry,
 		Routes: dashboard.RouteFuncs{
 			List: a.ListRoutes,
 			Get:  a.GetRoute,
@@ -372,7 +373,9 @@ func (a *App) wireDashboardHosts(ctx context.Context, cfg *config.Site) error {
 	a.Dashboard.Repos = a.Repos
 	a.Dashboard.Access = a.dashboardAccess()
 	a.Dashboard.HumanCheck = a.dashboardHumanCheck()
-	a.Dashboard.Behaviour = a.Behaviour
+	a.Dashboard.Behaviour = dashboardBehaviour{e: a.Behaviour}
+	a.Dashboard.BehaviourDefaults = dashboardBehaviourDefaults()
+	a.Dashboard.CompileLimit = dashboardCompileLimit
 	a.Dashboard.OwnAddress = a.ownAddress
 	a.Dashboard.GeoOf = a.geoOf
 	a.Dashboard.ApplyBehaviour = a.ApplyBehaviour

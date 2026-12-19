@@ -14,7 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
@@ -199,7 +198,7 @@ func behaviourWouldReason(t time.Time, mode, reason string, rc reasonCtx) string
 	if rc.gatewayObserve {
 		rs = append(rs, decide.ReasonGatewayObserve)
 	}
-	if reason == behaviour.ReasonLearning || (rc.learning != nil && rc.learning(t)) {
+	if reason == BehaviourReasonLearning || (rc.learning != nil && rc.learning(t)) {
 		rs = append(rs, decide.ReasonLearning)
 	}
 	if mode != config.BehaviourBlock || reason == "challenge_unavailable" {
@@ -225,9 +224,9 @@ func rateLimitWouldReason(mode, reason string, rc reasonCtx) string {
 // exemptReason maps the behaviour reason of an exempt client.
 func exemptReason(reason string) string {
 	switch reason {
-	case behaviour.ReasonAllowlisted, behaviour.ReasonReleased:
+	case BehaviourReasonAllowlisted, BehaviourReasonReleased:
 		return decide.ReasonAllowlist
-	case behaviour.ReasonNetClass:
+	case BehaviourReasonNetClass:
 		return decide.ReasonSharedAddress
 	}
 	return ""

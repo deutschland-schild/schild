@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // AccessProtection is the access lock of a website in the API (D56).
@@ -58,13 +57,13 @@ type AccessProtectionInput struct {
 
 // AccessFuncs connect the dashboard with the access lock of the app.
 type AccessFuncs struct {
-	Entry  func(website string) *accesslock.Entry
-	Set    func(ctx context.Context, website string, in AccessProtectionInput, user string) (*accesslock.Entry, error)
+	Entry  func(website string) *AccessEntry
+	Set    func(ctx context.Context, website string, in AccessProtectionInput, user string) (*AccessEntry, error)
 	Remove func(ctx context.Context, website, user string) error
 	// Maintenance and SetMaintenance: the maintenance mode (D98); nil on a
 	// gateway without it.
-	Maintenance    func(website string) *accesslock.Maintenance
-	SetMaintenance func(ctx context.Context, website string, on bool, message, user string) (*accesslock.Maintenance, error)
+	Maintenance    func(website string) *AccessMaintenance
+	SetMaintenance func(ctx context.Context, website string, on bool, message, user string) (*AccessMaintenance, error)
 }
 
 func (s *Server) accessRoutes(a func(string, http.HandlerFunc)) {
@@ -74,7 +73,7 @@ func (s *Server) accessRoutes(a func(string, http.HandlerFunc)) {
 	a("PUT "+apiPrefix+"/websites/{website}/maintenance", s.op("setMaintenance", s.setMaintenance))
 }
 
-func (s *Server) accessState(website string, e *accesslock.Entry) AccessProtectionState {
+func (s *Server) accessState(website string, e *AccessEntry) AccessProtectionState {
 	st := AccessProtectionState{Website: website}
 	if s.Access.Maintenance != nil {
 		if m := s.Access.Maintenance(website); m != nil {

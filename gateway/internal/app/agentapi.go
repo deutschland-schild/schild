@@ -24,7 +24,7 @@ import (
 // newAgentAPI returns the agent API (MVP-21, D33). Its own listener starts
 // in Run when the switch is on (D103).
 func (a *App) newAgentAPI() *agentapi.Server {
-	blocks := &agentapi.BlockDeps{Engine: a.Behaviour, Mode: func() string { return a.Gate.Settings().Mode }, Own: a.ownAddress,
+	blocks := &agentapi.BlockDeps{Engine: agentapiBlockEngine{e: a.Behaviour}, Mode: func() string { return a.Gate.Settings().Mode }, Own: a.ownAddress,
 		Released: func(ip netip.Addr) bool { return a.Gate.Exceptions.Running(ip, time.Now()) },
 		NetClass: func(ip netip.Addr) string {
 			if a.Geo == nil {

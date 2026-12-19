@@ -8,7 +8,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
@@ -83,7 +82,7 @@ func (s *Server) releasePlanOf(w http.ResponseWriter, req ReleaseRequest, ip net
 	case "exception":
 		p.exception = releaseException(req, ip, now)
 	case "permanent":
-		allow, errs := allowlist.Validate(allowlist.Input{IP: ip.String(), Label: releaseLabel(req.Label), Level: allowlist.NoBlock, TTL: "never"}, now)
+		allow, errs := s.allowInput(AllowInput{IP: ip.String(), Label: releaseLabel(req.Label), Level: AllowlistLevelNoBlock, TTL: "never"}, now)
 		if len(errs) > 0 {
 			invalid(w, "Diese Adresse lässt sich nicht dauerhaft erlauben.")
 			return nil, false

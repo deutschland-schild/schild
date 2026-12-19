@@ -7,7 +7,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // ---------------------------------------------------------------- settings
@@ -26,7 +25,7 @@ func (s *Server) behaviourSettings(ctx context.Context) BehaviourSettings {
 	for _, id := range config.ScenarioIDs {
 		hits, would := e.Counts24h(id)
 		out.Scenarios = append(out.Scenarios, ScenarioSetting{ID: id, Mode: e.Mode(id), EffectiveMode: e.EffectiveMode(id), Recommended: config.ScenarioRecommended[id],
-			Thresholds: thresholdsView(e.Thresholds(id)), Defaults: thresholdsView(behaviour.Defaults[id]), Hits24h: hits, WouldBlock24h: would, BlocksActive: active[id]})
+			Thresholds: thresholdsView(e.Thresholds(id)), Defaults: thresholdsView(s.BehaviourDefaults.Scenarios[id]), Hits24h: hits, WouldBlock24h: would, BlocksActive: active[id]})
 	}
 	if s.InstalledAt != nil {
 		out.InstalledAt = tsp(s.InstalledAt(ctx))

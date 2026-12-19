@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
@@ -179,10 +178,10 @@ func agentBlock(e *store.EventRow, incident string) *BehaviourBlock {
 		return nil
 	}
 	if d.Actor == "dashboard" {
-		return &BehaviourBlock{Source: behaviour.DashboardSource, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
+		return &BehaviourBlock{Source: BehaviourDashboardSource, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
 			Persisted: d.Persisted}
 	}
-	return &BehaviourBlock{Source: behaviour.AgentSource + d.TokenID, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
+	return &BehaviourBlock{Source: BehaviourAgentSource + d.TokenID, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
 		Persisted: d.Persisted, SetBy: &BlockSetBy{TokenID: d.TokenID, TokenLabel: d.TokenLabel}, AgentReason: d.Reason}
 }
 

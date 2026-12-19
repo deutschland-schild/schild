@@ -106,8 +106,9 @@ Caddy modules with Caddy itself, never gateway components.
 - **Import boundaries** (`TestArchitectureImportBoundaries`): `verdict` has
   zero internal imports; `feature/A` never imports `internal/app` or
   `feature/B`; `hotpath/*` never imports `store` or `management/*`;
-  `management/*` never imports `feature/*` (the pre-existing exceptions are
-  frozen in `legacyManagementFeatureImports`).
+  `management/*` never imports `feature/*` (management reaches features
+  only through consumer-side interfaces and DTOs wired in `internal/app`;
+  `legacyManagementFeatureImports` is empty and stays empty).
 - **No `init()`** in `app`, `feature/*` or `verdict`
   (`TestNoInitInFeaturesOrApp`).
 - **No `fmt.Print*`** in `gate`, `verdict` or `feature/*`

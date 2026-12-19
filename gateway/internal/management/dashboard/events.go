@@ -14,7 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
@@ -291,7 +290,7 @@ func (s *Server) allowMine(w http.ResponseWriter, r *http.Request) {
 		in.TTL = "7d"
 	}
 	ip, _ := s.caller(r)
-	e, errs := allowlist.Validate(allowlist.Input{IP: ip.String(), Label: in.Label, Level: allowlist.NoBlock, TTL: in.TTL}, s.now())
+	e, errs := s.allowInput(AllowInput{IP: ip.String(), Label: in.Label, Level: AllowlistLevelNoBlock, TTL: in.TTL}, s.now())
 	if len(errs) > 0 {
 		delete(errs, "ip")
 		invalid(w, "Bitte prüf die markierten Felder.", fieldErrors(errs)...)
@@ -303,7 +302,7 @@ func (s *Server) allowMine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.reloadAllow(r.Context())
-	writeJSON(w, http.StatusCreated, s.allowView(&allowlist.Entry{AllowEntry: *e}, s.now()))
+	writeJSON(w, http.StatusCreated, s.allowView(&AllowEntry{AllowEntry: *e}, s.now()))
 }
 
 // ---------------------------------------------------------------- privacy

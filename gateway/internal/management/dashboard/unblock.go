@@ -14,8 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
@@ -74,7 +72,7 @@ func (s *Server) unblockRequest(w http.ResponseWriter, r *http.Request) (Unblock
 		invalid(w, "Die Notiz ist zu lang.", FieldError{Pointer: "/note", Detail: "höchstens 500 Zeichen"})
 		return req, false
 	}
-	if _, err := allowlist.Expiry(req.AllowTTL, s.now()); err != nil {
+	if _, err := s.checkAllowTTL(req.AllowTTL, s.now()); err != nil {
 		invalid(w, "Ungültige Dauer.", FieldError{Pointer: "/allow_ttl", Detail: "24h, 7d, 30d oder never"})
 		return req, false
 	}
@@ -105,7 +103,7 @@ func (s *Server) newUnblockPlan(in *store.Incident, req UnblockRequest, live boo
 	ip, ipErr, shortened := s.resolveUnblockClient(in, now)
 	p := unblockPlan{
 		in: in, req: req, now: now, live: live,
-		lift:    live || slices.ContainsFunc(in.Sources, behaviour.IsBlockSource),
+		lift:    live || slices.ContainsFunc(in.Sources, isBlockSource),
 		website: auditWebsite(in.Site),
 		ip:      ip, shortened: shortened,
 	}
@@ -168,7 +166,7 @@ func (s *Server) unblockAllowEntry(in *store.Incident, req UnblockRequest, ip ne
 	if !req.AllowIP || ipErr != nil || (shortened && !ip.Is4()) {
 		return nil
 	}
-	e, errs := allowlist.Validate(allowlist.Input{IP: ip.String(), Label: "Vorfall " + in.Incident, Level: allowlist.NoBlock, TTL: req.AllowTTL}, now)
+	e, errs := s.allowInput(AllowInput{IP: ip.String(), Label: "Vorfall " + in.Incident, Level: AllowlistLevelNoBlock, TTL: req.AllowTTL}, now)
 	if len(errs) != 0 {
 		return nil
 	}
@@ -350,7 +348,7 @@ func (s *Server) reloadAllow(ctx context.Context) {
 	}
 }
 
-func (s *Server) allowView(e *allowlist.Entry, now time.Time) AllowlistEntry {
+func (s *Server) allowView(e *AllowEntry, now time.Time) AllowlistEntry {
 	v := AllowlistEntry{ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label, Level: e.Level, Expires: e.Expires,
 		Expired: e.Expired(now), CreatedAt: ts(e.CreatedAt), Source: e.Source}
 	if v.Expires == "" {
@@ -406,8 +404,8 @@ func (s *Server) addAllow(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	e, errs := allowlist.Validate(allowlist.Input{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: in.Level, TTL: in.TTL}, s.now())
-	if in.Level == allowlist.BypassWAF && !in.ConfirmBypass {
+	e, errs := s.allowInput(AllowInput{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: in.Level, TTL: in.TTL}, s.now())
+	if in.Level == AllowlistLevelBypassWAF && !in.ConfirmBypass {
 		if errs == nil {
 			errs = map[string]string{}
 		}
@@ -423,7 +421,7 @@ func (s *Server) addAllow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.reloadAllow(r.Context())
-	writeJSON(w, http.StatusCreated, s.allowView(&allowlist.Entry{AllowEntry: *e}, s.now()))
+	writeJSON(w, http.StatusCreated, s.allowView(&AllowEntry{AllowEntry: *e}, s.now()))
 }
 
 // addAllowEntry stores an own IP and its audit entry in one transaction.

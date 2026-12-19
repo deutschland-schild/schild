@@ -9,7 +9,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 	"sort"
 )
@@ -157,7 +156,7 @@ func (s *Server) distributedRoutes(a func(string, http.HandlerFunc)) {
 var loginPaths = map[string]bool{"/wp-login.php": true, "/administrator/index.php": true, "/index.php": true, "/user/login": true, "/index.php/login": true,
 	"/typo3/login": true, "/typo3/index.php": true, "/login": true, "/signin": true, "/api/login": true, "/auth/login": true}
 
-func waveFromMemory(w behaviour.Wave, now time.Time) Wave {
+func waveFromMemory(w BehaviourWave, now time.Time) Wave {
 	v := Wave{ID: w.ID, Time: ts(w.Started), Detector: w.Detector, Host: w.Host, Route: w.Route, Senders: w.Senders, Count: w.Count, Threshold: w.Threshold,
 		WindowS: w.WindowS, Baseline: w.Baseline, Fingerprint: w.Fingerprint, FingerprintKind: w.FPKind, UserAgents: w.UserAgents, RequestSig: w.RequestSig,
 		WAFRules: w.WAFRules, Response: w.Response, Mode: modeOf(w.Mode), Action: w.Action, Reason: w.Reason, Active: w.Active(now), EndReason: w.EndReason,
@@ -307,13 +306,13 @@ func (s *Server) distributedSettings(ctx context.Context) DistributedSettings {
 	c := s.Config().Behaviour.Distributed
 	e := s.Behaviour
 	out := DistributedSettings{LearningDays: c.LearningDays, LearningUntil: tsp(e.LearnUntil()), GatewayObserve: s.Config().Mode == "observe",
-		RouteTighten: c.Responses.RouteTighten, AccountSlowdown: c.Responses.AccountSlowdown, Routes: c.Routes, FingerprintKind: behaviour.FPHeaders}
+		RouteTighten: c.Responses.RouteTighten, AccountSlowdown: c.Responses.AccountSlowdown, Routes: c.Routes, FingerprintKind: BehaviourFPHeaders}
 	if c.Fingerprint.JA4Header != "" {
-		out.FingerprintKind = behaviour.FPJA4
+		out.FingerprintKind = BehaviourFPJA4
 	}
 	for _, id := range config.DetectorIDs {
 		mode, eff := e.DistributedMode(id)
-		t, d := e.DistributedThresholds(id), behaviour.DistributedDefaults[id]
+		t, d := e.DistributedThresholds(id), s.BehaviourDefaults.Distributed[id]
 		out.Detectors = append(out.Detectors, DetectorSetting{ID: id, Mode: mode, EffectiveMode: eff, Waves24h: e.Waves24h(id),
 			Thresholds: DetectorThresholds{Count: t.Count, WindowS: t.WindowS, Factor: t.Factor},
 			Defaults:   DetectorThresholds{Count: d.Count, WindowS: d.WindowS, Factor: d.Factor}})

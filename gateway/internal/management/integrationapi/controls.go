@@ -12,10 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 func withReason(ctx context.Context, reason string) context.Context {
@@ -146,7 +143,7 @@ func toAllowlistEntry(r AllowlistEntryRecord) AllowlistEntry {
 		CIDR:      r.CIDR,
 		Host:      text(r.Host, 253),
 		Label:     text(r.Label, contract.MaxAllowlistLabel),
-		Level:     allowlist.NoBlock,
+		Level:     AllowlistLevelNoBlock,
 		Expires:   r.Expires,
 		SetBy:     setBy,
 		Removable: removable,
@@ -208,7 +205,7 @@ func (s *Server) createAllowlistEntry(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		p, err := behaviour.ParseWebsitePrefix(req.IP, req.CIDR)
+		p, err := ParseWebsitePrefix(req.IP, req.CIDR)
 		if err != nil {
 			Problem(w, http.StatusBadRequest, "invalid", err.Error())
 			return
@@ -284,8 +281,8 @@ func (s *Server) removeAllowlistEntry(w http.ResponseWriter, r *http.Request) {
 
 // BlockDeps are website-scoped manual blocks and automatic block releases.
 type BlockDeps struct {
-	List    func(ctx context.Context, website string) []behaviour.WebsiteBlock
-	Create  func(ctx context.Context, website, ip, cidr, reason string, dur time.Duration, keyID, keyLabel, actor string) (behaviour.WebsiteBlock, error)
+	List    func(ctx context.Context, website string) []WebsiteBlock
+	Create  func(ctx context.Context, website, ip, cidr, reason string, dur time.Duration, keyID, keyLabel, actor string) (WebsiteBlock, error)
 	Remove  func(ctx context.Context, website, id string) (found, own bool, err error)
 	Release func(ctx context.Context, website, incident, reason string) (found, released bool, err error)
 	IsCap   func(err error) bool
@@ -318,7 +315,7 @@ type ReleaseResult struct {
 	Released bool   `json:"released"`
 }
 
-func (s *Server) toBlockEntry(c *contract.Claims, b behaviour.WebsiteBlock) BlockEntry {
+func (s *Server) toBlockEntry(c *contract.Claims, b WebsiteBlock) BlockEntry {
 	ipStr := b.IP
 	cidrOut := ""
 	if ipStr == "" && b.CIDR != "" {
@@ -375,7 +372,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	req.IP = strings.TrimSpace(req.IP)
 	req.CIDR = strings.TrimSpace(req.CIDR)
-	p, err := behaviour.ParseWebsitePrefix(req.IP, req.CIDR)
+	p, err := ParseWebsitePrefix(req.IP, req.CIDR)
 	if err != nil {
 		Problem(w, http.StatusBadRequest, "invalid", err.Error())
 		return
@@ -483,10 +480,10 @@ func (s *Server) releaseBlock(w http.ResponseWriter, r *http.Request) {
 // AccessDeps are per-website access protection and maintenance mode,
 // implemented by the app.
 type AccessDeps struct {
-	Get            func(website string) (*accesslock.Entry, *accesslock.Maintenance)
-	SetAccess      func(ctx context.Context, website string, p access.Protection, password *string, removePassword bool, user string) (*accesslock.Entry, error)
+	Get            func(website string) (*AccessEntry, *AccessMaintenance)
+	SetAccess      func(ctx context.Context, website string, p access.Protection, password *string, removePassword bool, user string) (*AccessEntry, error)
 	RemoveAccess   func(ctx context.Context, website, user string) (bool, error)
-	SetMaintenance func(ctx context.Context, website string, on bool, message, user string) (*accesslock.Maintenance, error)
+	SetMaintenance func(ctx context.Context, website string, on bool, message, user string) (*AccessMaintenance, error)
 }
 
 // AccessProtection is the public view of access protection (never holds passwords).
@@ -512,7 +509,7 @@ type AccessState struct {
 	Maintenance MaintenanceState  `json:"maintenance"`
 }
 
-func toAccessState(e *accesslock.Entry, m *accesslock.Maintenance) AccessState {
+func toAccessState(e *AccessEntry, m *AccessMaintenance) AccessState {
 	out := AccessState{}
 	if e != nil {
 		paths := e.Protection.Paths

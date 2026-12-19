@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // RateLimitDraft is a limit for the dry run.
@@ -71,7 +70,7 @@ type RateLimitPage struct {
 	NextCursor *string     `json:"next_cursor"`
 }
 
-func (s *Server) limitView(l *behaviour.Limit) RateLimit {
+func (s *Server) limitView(l *BehaviourLimit) RateLimit {
 	ex, cl := s.Behaviour.LimitCounts24h(l.ID)
 	return RateLimit{ID: l.ID, Label: l.Label, Route: l.Route, Methods: l.Methods, Limit: l.Limit, Per: l.Per, Burst: l.Burst, Mode: l.Mode, Site: l.Site,
 		Preset: l.Preset, Recommended: l.Recommended, ConfirmSiteWide: l.ConfirmSiteWide, Source: l.Source, Matched24h: s.Behaviour.LimitMatched24h(l.ID), Exceeded24h: ex, Clients24h: cl}
@@ -176,7 +175,7 @@ func (s *Server) saveLimits(w http.ResponseWriter, r *http.Request, limits []con
 	return true
 }
 
-func (s *Server) findLimit(id string) *behaviour.Limit {
+func (s *Server) findLimit(id string) *BehaviourLimit {
 	for _, l := range s.Behaviour.Limits() {
 		if l.ID == id {
 			return l
@@ -282,7 +281,11 @@ func (s *Server) dryRunRateLimit(w http.ResponseWriter, r *http.Request) {
 		invalid(w, "Dieses Limit ist so nicht möglich.", fe...)
 		return
 	}
-	l, err := behaviour.CompileLimit(config.RateLimit{Route: d.Route, Methods: d.Methods, Limit: d.Limit, Per: d.Per, Burst: d.Burst, Site: d.Site})
+	if s.CompileLimit == nil {
+		problem(w, http.StatusServiceUnavailable, "unavailable", "Diese Einstellung lässt sich hier nicht ändern.", nil)
+		return
+	}
+	l, err := s.CompileLimit(config.RateLimit{Route: d.Route, Methods: d.Methods, Limit: d.Limit, Per: d.Per, Burst: d.Burst, Site: d.Site})
 	if err != nil {
 		invalid(w, "Dieses Limit ist so nicht möglich: "+err.Error())
 		return

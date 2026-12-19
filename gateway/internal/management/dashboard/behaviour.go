@@ -11,7 +11,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
@@ -82,8 +81,8 @@ type BlockSetBy struct {
 	TokenLabel string `json:"token_label"`
 }
 
-func blockView(b behaviour.BlockInfo) BehaviourBlock {
-	out := BehaviourBlock{Source: behaviour.BlockSource(b.Scenario), Until: ts(b.Until), Level: b.Level, Incident: b.Incident, NetClass: b.NetClass, Persisted: b.Persisted}
+func blockView(b BehaviourBlockInfo) BehaviourBlock {
+	out := BehaviourBlock{Source: behaviourSource(b.Scenario), Until: ts(b.Until), Level: b.Level, Incident: b.Incident, NetClass: b.NetClass, Persisted: b.Persisted}
 	if d := int(b.Duration / time.Second); d >= 1 {
 		out.DurationS = min(d, events.MaxBlockHostingS)
 	}
@@ -281,13 +280,13 @@ var scenarioIDs = config.ScenarioIDs
 func dropChallenge(h *BehaviourHit) {
 	const challenge, unavailable = "challenge", "challenge_unavailable"
 	if h.Mode == challenge {
-		h.Mode = behaviour.ActionObserve
+		h.Mode = BehaviourActionObserve
 	}
 	if h.Action == challenge {
-		h.Action = behaviour.ActionObserve
+		h.Action = BehaviourActionObserve
 	}
 	if h.WouldAction == challenge {
-		h.WouldAction = behaviour.ActionObserve
+		h.WouldAction = BehaviourActionObserve
 	}
 	if h.Reason == unavailable {
 		h.Reason = ""
@@ -314,8 +313,8 @@ func (s *Server) hitRateLimit(h *BehaviourHit, d *events.RateLimitExceededData) 
 	h.KeyBits, h.Host, h.Route = d.KeyBits, d.Host, d.Route
 	h.Count, h.Threshold, h.WindowS, h.PerS = d.Count, d.Limit, d.PerS, d.PerS
 	h.Mode, h.Action, h.Reason = d.Mode, d.Action, d.Reason
-	if d.Action == behaviour.ActionObserve && d.Reason == "" {
-		h.WouldAction = behaviour.ActionBlock
+	if d.Action == BehaviourActionObserve && d.Reason == "" {
+		h.WouldAction = BehaviourActionBlock
 	}
 	if s.Behaviour != nil {
 		for _, l := range s.Behaviour.Limits() {
@@ -336,7 +335,7 @@ func (s *Server) hitClient(h *BehaviourHit, client *events.Client, eventID strin
 	if err != nil || s.Behaviour == nil {
 		return
 	}
-	if h.Kind == "scenario" && h.Action == behaviour.ActionBlock {
+	if h.Kind == "scenario" && h.Action == BehaviourActionBlock {
 		// A block restored at start (D29 amendment, kept in
 		// schild.db) does not know its event id; its incident
 		// number names the hit (D36 measurement C: restored
@@ -409,9 +408,9 @@ func (s *Server) listBehaviourHits(w http.ResponseWriter, r *http.Request) {
 		f.Types = []string{events.BehaviourTriggered, events.RateLimitExceeded}
 	}
 	if active == "true" {
-		f.Type, f.Types, f.Outcome = events.BehaviourTriggered, nil, behaviour.ActionBlock
+		f.Type, f.Types, f.Outcome = events.BehaviourTriggered, nil, BehaviourActionBlock
 		if f.From.IsZero() {
-			f.From = s.now().Add(-behaviour.MaxBlock)
+			f.From = s.now().Add(-BehaviourMaxBlock)
 		}
 	}
 	rows, next, err := s.St.ListEvents(r.Context(), f, cursor, limit)
