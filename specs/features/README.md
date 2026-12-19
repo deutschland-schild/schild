@@ -1,6 +1,6 @@
 # Living Feature Specifications
 
-This directory holds the **living source of truth** for every implemented (or prototype) feature in Schild, written in **English Markdown** and rendered statically under `/specs/features`.
+This directory holds the **living source of truth** for every implemented (or prototype) feature in Schild, written in **English Markdown** and rendered statically under `/developers/features`.
 
 ## Rules
 

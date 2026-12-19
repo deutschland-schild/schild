@@ -1,7 +1,8 @@
-// Engineering Specs Portal (/specs): rendered statically from ../specs/{features,adr,rfcs}.
-// Shared by nuxt.config.ts (build time) and the /specs pages – keep free of Nuxt imports.
+// Developers Portal (/developers): rendered statically from ../specs/{features,adr,rfcs} and ../contracts/*.md.
+// Shared by nuxt.config.ts (build time) and the /developers pages – keep free of Nuxt imports.
 import { REPO_URL } from './release'
 
+export type DevCollection = 'features' | 'contracts' | 'adr' | 'rfcs'
 export type FeatureDomain = 'core' | 'protection' | 'platform'
 export type FeatureStatus = 'live' | 'partial' | 'prototype'
 export type RfcStatus = 'draft' | 'accepted' | 'implemented' | 'superseded'
@@ -51,9 +52,10 @@ export function formatSpecDate(value?: string | Date | null): string {
 }
 
 export function specSourceFile(path: string): string | undefined {
-  if (path.startsWith('/specs/features/')) return `specs/features/${path.slice('/specs/features/'.length)}.md`
-  if (path.startsWith('/specs/adr/')) return `specs/adr/${path.slice('/specs/adr/'.length)}.md`
-  if (path.startsWith('/specs/rfcs/')) return `specs/rfcs/${path.slice('/specs/rfcs/'.length)}.md`
+  if (path.startsWith('/developers/features/')) return `specs/features/${path.slice('/developers/features/'.length)}.md`
+  if (path.startsWith('/developers/contracts/')) return `contracts/${path.slice('/developers/contracts/'.length)}.md`
+  if (path.startsWith('/developers/adr/')) return `specs/adr/${path.slice('/developers/adr/'.length)}.md`
+  if (path.startsWith('/developers/rfcs/')) return `specs/rfcs/${path.slice('/developers/rfcs/'.length)}.md`
   return undefined
 }
 
@@ -66,12 +68,14 @@ export function githubRefUrl(ref?: string | null): { label: string, href: string
   return undefined
 }
 
-// Resolve relative Markdown links inside specs/{features,adr,rfcs}/*.md into /specs routes or GitHub repo links.
-export function specHref(raw: string, collection: 'features' | 'adr' | 'rfcs'): string {
+// Resolve relative Markdown links inside specs/{features,adr,rfcs}/*.md and contracts/*.md
+// into /developers routes or valid GitHub repo links.
+export function specHref(raw: string, collection: DevCollection, fileExists?: (relPath: string) => boolean): string {
   if (/^(https?:|mailto:|#)/.test(raw) || raw.startsWith('/')) return raw
   const [target, hash] = raw.split('#')
   const anchor = hash ? `#${hash}` : ''
-  const baseDir = `specs/${collection}`
+  const trailingSlash = target.endsWith('/')
+  const baseDir = collection === 'contracts' ? 'contracts' : `specs/${collection}`
   const parts = `${baseDir}/${target}`.split('/')
   const resolved: string[] = []
   for (const part of parts) {
@@ -86,12 +90,28 @@ export function specHref(raw: string, collection: 'features' | 'adr' | 'rfcs'): 
     const prefix = `specs/${col}/`
     if (noExt.startsWith(prefix) && !noExt.includes('/', prefix.length)) {
       const slug = noExt.slice(prefix.length)
-      if (slug && slug !== 'README' && slug !== '_template') return `/specs/${col}/${slug}${anchor}`
+      if (slug && slug !== 'README' && slug !== '_template') return `/developers/${col}/${slug}${anchor}`
+    }
+  }
+  if (!trailingSlash && noExt.startsWith('contracts/') && !noExt.includes('/', 'contracts/'.length)) {
+    const slug = noExt.slice('contracts/'.length)
+    // Route top-level contract Markdown specs directly into /developers/contracts/<slug>.
+    if (slug && slug !== 'README' && slug !== 'VERSION' && !slug.includes('.') && (!fileExists || fileExists(`contracts/${slug}.md`))) {
+      return `/developers/contracts/${slug}${anchor}`
     }
   }
   if (noExt.startsWith('docs/gateway/') && !noExt.includes('/', 'docs/gateway/'.length)) {
     const slug = noExt.slice('docs/gateway/'.length)
     if (slug && slug !== 'README') return `/doku/gateway/${slug}${anchor}`
   }
-  return `${REPO_URL}/blob/main/${rel}${anchor}`
+
+  // Nuxt Content strips `.md` from links before afterParse; restore `.md` when linking out to GitHub.
+  let gitRel = rel
+  if (!trailingSlash && !gitRel.split('/').pop()?.includes('.')) {
+    if (fileExists?.(`${gitRel}.md`) || /(?:^|\/)(?:README|_template|CHANGELOG|DEVELOPMENT|CONTRIBUTING|AGENTS)$/.test(gitRel)) {
+      gitRel = `${gitRel}.md`
+    }
+  }
+  const kind = trailingSlash ? 'tree' : 'blob'
+  return `${REPO_URL}/${kind}/main/${gitRel}${anchor}`
 }

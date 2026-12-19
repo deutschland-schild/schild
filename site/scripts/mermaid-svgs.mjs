@@ -24,9 +24,10 @@ const SOURCES = [
   { dir: 'docs/concept', base: '/doku/konzept' },
   { dir: 'docs/brand', base: '/doku/marke' },
   { dir: 'docs/stories', base: '/doku/personas' },
-  { dir: 'specs/features', base: '/specs/features', exclude: ['README.md', '_template.md'] },
-  { dir: 'specs/adr', base: '/specs/adr', exclude: ['README.md', '_template.md'] },
-  { dir: 'specs/rfcs', base: '/specs/rfcs', exclude: ['README.md', '_template.md'] },
+  { dir: 'specs/features', base: '/developers/features', exclude: ['README.md', '_template.md'] },
+  { dir: 'contracts', base: '/developers/contracts', exclude: ['README.md'] },
+  { dir: 'specs/adr', base: '/developers/adr', exclude: ['README.md', '_template.md'] },
+  { dir: 'specs/rfcs', base: '/developers/rfcs', exclude: ['README.md', '_template.md'] },
 ]
 
 // Every ```mermaid block in the published docs and specs: { route, hash }.

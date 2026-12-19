@@ -11,11 +11,11 @@ By taking part you accept the [Code of Conduct](CODE_OF_CONDUCT.md). Report vuln
 | `gateway/` | Schild Gateway (`schild`) |
 | `lab/`, `relay/` | Schild Lab and Relay (planned, test lab only) |
 | `dashboard/` | Gateway and lab dashboards (Vue, pnpm) |
-| `specs/` | Engineering specs (English Markdown, rendered statically under `/specs`): living `features/`, `adr/`, and change `rfcs/` |
+| `specs/` | Engineering specs (English Markdown, rendered statically under `/developers`): living `features/`, `adr/`, and change `rfcs/` |
 | `contract/`, `contracts/` | Contracts: Go library; schemas, OpenAPI, golden vectors |
 | `tests/` | System-level tests: test lab, adversaries, local run results (unit tests stay next to the code) |
 | `docs/` | Gateway docs, concept, brand, personas (German) and ops (`docs/ops/`) |
-| `site/` | Website (Nuxt static), renders `docs/` under `/doku` and `specs/{features,adr,rfcs}` under `/specs` |
+| `site/` | Website (Nuxt static), renders `docs/` under `/doku` and `specs/{features,adr,rfcs}` + `contracts/*.md` under `/developers` |
 | `skills/` | Agent skills |
 
 [AGENTS.md](AGENTS.md) holds the binding rules for humans and agents. Folder rules are in [docs/AGENTS.md](docs/AGENTS.md) and [DEVELOPMENT.md](DEVELOPMENT.md#rules-for-agents).

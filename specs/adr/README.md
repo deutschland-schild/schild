@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADRs)
 
-One concise English Markdown file per enduring architectural constraint, rendered statically under `/specs/adr`.
+One concise English Markdown file per enduring architectural constraint, rendered statically under `/developers/adr`.
 
 ## Rules
 

@@ -7,24 +7,25 @@ import {
   type FeatureDomain,
 } from '~/utils/specs'
 
-definePageMeta({ layout: 'specs' })
+definePageMeta({ layout: 'developers' })
 
 useHead({
   htmlAttrs: { lang: 'en' },
-  title: 'Engineering Specs – Deutschland-Schild',
+  title: 'Developers – Deutschland-Schild',
   meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
-  description: 'Living Feature Specs, Architecture Decision Records (ADRs), and RFCs for Schild, rendered statically from Git.',
+  description: 'Schild Developers Hub: Living Feature Specs, Executable Contracts, Architecture Decision Records (ADRs), RFCs, and OpenAPI reference.',
 })
 
-const { data } = await useAsyncData('specs-overview', async () => {
-  const [features, adrs, rfcs] = await Promise.all([
+const { data } = await useAsyncData('developers-overview', async () => {
+  const [features, contracts, adrs, rfcs] = await Promise.all([
     queryCollection('features').order('code', 'ASC').all(),
+    queryCollection('contracts').order('path', 'ASC').all(),
     queryCollection('adr').order('code', 'ASC').all(),
     queryCollection('rfcs').order('code', 'ASC').all(),
   ])
-  return { features, adrs, rfcs }
+  return { features, contracts, adrs, rfcs }
 })
 
 const featuresByDomain = computed(() => {
@@ -46,48 +47,60 @@ const featuresByDomain = computed(() => {
 
 <template>
   <div class="max-w-5xl py-8 lg:py-12">
-    <p class="kicker">Engineering · Spec-Driven Development</p>
-    <h1 class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Schild Engineering Specifications</h1>
+    <p class="kicker">Developers · Spec-Driven Engineering</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Build on &amp; with Schild</h1>
     <p class="mt-4 max-w-[70ch] leading-relaxed text-slate">
-      One clean source of truth for human developers and AI coding agents. Living Feature Specs document shipped reality on <code class="code">main</code>,
+      The single engineering source of truth for human contributors and AI coding agents — rendered directly from Git.
+      Living Feature Specs document shipped reality on <code class="code">main</code>, Contracts specify machine-verified wire and rule semantics,
       ADRs lock enduring architectural constraints, and RFCs govern new changes before code is written.
-      Machine-verified schemas live in <code class="code">contracts/</code>; German operator documentation lives under
-      <NuxtLink to="/doku" class="font-semibold text-link hover:underline">/doku</NuxtLink>.
+      German operator documentation lives under <NuxtLink to="/doku" class="font-semibold text-link hover:underline">/doku</NuxtLink>.
     </p>
 
-    <div class="mt-8 grid gap-4 sm:grid-cols-3" aria-label="Three engineering pillars">
-      <NuxtLink to="/specs/features" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Engineering pillars">
+      <NuxtLink to="/developers/features" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-xs font-semibold text-slate uppercase">Pillar 1 · Reality</span>
+          <span class="font-mono text-xs font-semibold text-slate uppercase">Reality</span>
           <span class="rounded-full bg-mist px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">{{ data?.features.length ?? 0 }}</span>
         </div>
         <h2 class="mt-2.5 text-lg font-bold tracking-tight text-ink group-hover:underline">Feature Specs</h2>
         <p class="mt-1.5 text-xs leading-relaxed text-slate">
-          Code-verified living specifications for every shipped capability (<code class="code">FEAT-01</code>–<code class="code">FEAT-17</code>). Updated in the same PR whenever behavior changes.
+          Code-verified living specs (<code class="code">FEAT-01</code>–<code class="code">FEAT-17</code>) updated in the same PR whenever behavior changes.
         </p>
         <span class="mt-auto pt-4 text-xs font-semibold text-link">Browse features →</span>
       </NuxtLink>
 
-      <NuxtLink to="/specs/adr" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
+      <NuxtLink to="/developers/contracts" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-xs font-semibold text-slate uppercase">Pillar 2 · Constraints</span>
+          <span class="font-mono text-xs font-semibold text-slate uppercase">Interfaces</span>
+          <span class="rounded-full bg-mist px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">{{ data?.contracts.length ?? 0 }}</span>
+        </div>
+        <h2 class="mt-2.5 text-lg font-bold tracking-tight text-ink group-hover:underline">Contracts</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-slate">
+          Detailed wire, rule, and safety specs from <code class="code">contracts/*.md</code>, cross-checked by Go &amp; Python on 2,520+ vectors.
+        </p>
+        <span class="mt-auto pt-4 text-xs font-semibold text-link">Read contracts →</span>
+      </NuxtLink>
+
+      <NuxtLink to="/developers/adr" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-xs font-semibold text-slate uppercase">Constraints</span>
           <span class="rounded-full bg-mist px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">{{ data?.adrs.length ?? 0 }}</span>
         </div>
         <h2 class="mt-2.5 text-lg font-bold tracking-tight text-ink group-hover:underline">ADRs</h2>
         <p class="mt-1.5 text-xs leading-relaxed text-slate">
-          Enduring architectural decisions (<code class="code">ADR-0001</code>–<code class="code">ADR-0012</code>) explaining why the system is built this way. Immutable; changed only by superseding.
+          Immutable architectural decisions (<code class="code">ADR-0001</code>–<code class="code">ADR-0012</code>) explaining why the system is built this way.
         </p>
         <span class="mt-auto pt-4 text-xs font-semibold text-link">Read all ADRs →</span>
       </NuxtLink>
 
-      <NuxtLink to="/specs/rfcs" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
+      <NuxtLink to="/developers/rfcs" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-xs font-semibold text-slate uppercase">Pillar 3 · Changes</span>
+          <span class="font-mono text-xs font-semibold text-slate uppercase">Changes</span>
           <span class="rounded-full bg-mist px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">{{ data?.rfcs.length ?? 0 }}</span>
         </div>
         <h2 class="mt-2.5 text-lg font-bold tracking-tight text-ink group-hover:underline">RFCs</h2>
         <p class="mt-1.5 text-xs leading-relaxed text-slate">
-          Spec-first change proposals reviewed and accepted before implementation begins. Once merged, resulting behavior moves into a Feature Spec.
+          Spec-first change proposals agreed before coding starts. Once shipped, outcomes move into Feature Specs.
         </p>
         <span class="mt-auto pt-4 text-xs font-semibold text-link">View RFCs →</span>
       </NuxtLink>
@@ -99,7 +112,10 @@ const featuresByDomain = computed(() => {
           <p class="font-mono text-xs font-semibold text-slate uppercase">Standard Operating Procedure</p>
           <h2 id="workflow-heading" class="mt-0.5 text-lg font-bold tracking-tight text-ink">How every change flows from idea to main</h2>
         </div>
-        <a :href="sourceUrl('specs/README.md')" target="_blank" rel="noopener" class="text-xs font-semibold text-link hover:underline">Full guide on GitHub ↗</a>
+        <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+          <NuxtLink to="/api" class="text-link hover:underline">OpenAPI Reference →</NuxtLink>
+          <a :href="sourceUrl('specs/README.md')" target="_blank" rel="noopener" class="text-link hover:underline">Workflow on GitHub ↗</a>
+        </div>
       </div>
 
       <div class="mt-4 grid gap-3 sm:grid-cols-3">
@@ -127,7 +143,7 @@ const featuresByDomain = computed(() => {
           <h2 id="features-heading" class="text-2xl font-bold tracking-tight">Living Feature Specs by Domain</h2>
           <p class="mt-1 text-sm text-slate">Every capability currently implemented in the repository, verified directly against code and contracts.</p>
         </div>
-        <NuxtLink to="/specs/features" class="text-sm font-semibold text-link hover:underline">Filter &amp; search all features →</NuxtLink>
+        <NuxtLink to="/developers/features" class="text-sm font-semibold text-link hover:underline">Filter all features →</NuxtLink>
       </div>
 
       <div v-for="group in featuresByDomain" :key="group.domain" class="mt-8">
@@ -151,9 +167,9 @@ const featuresByDomain = computed(() => {
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 id="adr-heading" class="text-2xl font-bold tracking-tight">Architecture Decision Records</h2>
-          <p class="mt-1 text-sm text-slate">Twelve foundational constraints covering contracts, hot-path latency, WAF safety, auth boundaries, cluster, storage, and releases.</p>
+          <p class="mt-1 text-sm text-slate">Foundational constraints covering contracts, hot-path latency, WAF safety, auth boundaries, cluster, storage, and releases.</p>
         </div>
-        <NuxtLink to="/specs/adr" class="text-sm font-semibold text-link hover:underline">All {{ data?.adrs.length ?? 0 }} ADRs →</NuxtLink>
+        <NuxtLink to="/developers/adr" class="text-sm font-semibold text-link hover:underline">All {{ data?.adrs.length ?? 0 }} ADRs →</NuxtLink>
       </div>
 
       <ul class="mt-5 grid gap-3 md:grid-cols-2">

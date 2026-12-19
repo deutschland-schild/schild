@@ -2,11 +2,11 @@
 import { sourceUrl } from '~/utils/release'
 import { formatSpecDate } from '~/utils/specs'
 
-definePageMeta({ layout: 'specs' })
+definePageMeta({ layout: 'developers' })
 
 useHead({
   htmlAttrs: { lang: 'en' },
-  title: 'Architecture Decision Records – Specs – Deutschland-Schild',
+  title: 'Architecture Decision Records – Developers – Deutschland-Schild',
   meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
@@ -20,7 +20,7 @@ const { data: adrs } = await useAsyncData('adr-index', () =>
 <template>
   <div class="max-w-5xl py-8 lg:py-12">
     <nav class="flex items-center gap-x-2 text-sm text-slate" aria-label="Breadcrumb">
-      <NuxtLink to="/specs" class="hover:text-ink">Engineering Specs</NuxtLink>
+      <NuxtLink to="/developers" class="hover:text-ink">Developers</NuxtLink>
       <span aria-hidden="true">/</span>
       <span class="text-ink">ADRs</span>
     </nav>
@@ -33,7 +33,7 @@ const { data: adrs } = await useAsyncData('adr-index', () =>
 
     <div class="mt-6 flex flex-wrap gap-3">
       <a :href="sourceUrl('specs/adr/_template.md')" target="_blank" rel="noopener" class="btn-primary !px-4 !py-2.5 !text-sm">ADR template on GitHub</a>
-      <NuxtLink to="/specs/features" class="btn-ghost !px-4 !py-2.5 !text-sm">Browse Feature Specs</NuxtLink>
+      <NuxtLink to="/developers/features" class="btn-ghost !px-4 !py-2.5 !text-sm">Browse Feature Specs</NuxtLink>
     </div>
 
     <ul class="mt-10 grid gap-3 md:grid-cols-2">

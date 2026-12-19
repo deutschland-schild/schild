@@ -2,19 +2,20 @@
 import { REPO_URL } from '~/utils/release'
 import { FEATURE_DOMAIN_SHORT, FEATURE_DOMAINS, type FeatureDomain } from '~/utils/specs'
 
-// Static English engineering layout for /specs/{features,adr,rfcs}.
-const navOpen = useState('specs-nav-open', () => false)
+// Static English engineering layout for /developers/{features,contracts,adr,rfcs}.
+const navOpen = useState('dev-nav-open', () => false)
 const route = useRoute()
 watch(() => route.fullPath, () => (navOpen.value = false))
 onKeyStroke('Escape', () => (navOpen.value = false))
 
-const { data: navData } = await useAsyncData('specs-nav', async () => {
-  const [features, adrs, rfcs] = await Promise.all([
+const { data: navData } = await useAsyncData('dev-nav', async () => {
+  const [features, contracts, adrs, rfcs] = await Promise.all([
     queryCollection('features').select('code', 'title', 'domain', 'status', 'path').order('code', 'ASC').all(),
+    queryCollection('contracts').select('slug', 'title', 'path').order('path', 'ASC').all(),
     queryCollection('adr').select('code', 'title', 'status', 'path').order('code', 'ASC').all(),
     queryCollection('rfcs').select('code', 'title', 'status', 'path').order('code', 'ASC').all(),
   ])
-  return { features, adrs, rfcs }
+  return { features, contracts, adrs, rfcs }
 })
 
 const featuresByDomain = computed(() => {
@@ -56,26 +57,27 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
         <button
           class="-ml-2 rounded-lg p-2 text-ink lg:hidden"
           :aria-expanded="navOpen"
-          aria-controls="specs-drawer"
+          aria-controls="dev-drawer"
           aria-label="Toggle navigation"
           @click="navOpen = !navOpen"
         >
           <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
-        <NuxtLink to="/specs" class="flex min-w-0 items-center gap-2.5" aria-label="Engineering Specs Overview">
+        <NuxtLink to="/developers" class="flex min-w-0 items-center gap-2.5" aria-label="Developers Overview">
           <BrandMark class="size-7 shrink-0" />
           <span class="truncate text-sm font-bold tracking-tight text-ink max-sm:hidden">Deutschland-Schild</span>
           <span class="h-4 w-px bg-line max-sm:hidden" aria-hidden="true" />
-          <span class="truncate text-sm font-semibold text-slate">Engineering Specs</span>
+          <span class="truncate text-sm font-semibold text-slate">Developers</span>
         </NuxtLink>
-        <nav class="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5 max-sm:-mr-2" aria-label="Engineering links">
-          <NuxtLink to="/specs" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden" :class="{ 'bg-mist': isActive('/specs') }">Overview</NuxtLink>
-          <NuxtLink to="/specs/features" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/specs/features') }">Features</NuxtLink>
-          <NuxtLink to="/specs/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/specs/adr') }">ADRs</NuxtLink>
-          <NuxtLink to="/specs/rfcs" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/specs/rfcs') }">RFCs</NuxtLink>
-          <span class="mx-1 h-4 w-px bg-line max-md:hidden" aria-hidden="true" />
-          <NuxtLink to="/api" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-md:hidden">API</NuxtLink>
-          <NuxtLink to="/doku" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-lg:hidden">Docs (DE)</NuxtLink>
+        <nav class="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5 max-sm:-mr-2" aria-label="Developer links">
+          <NuxtLink to="/developers" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden" :class="{ 'bg-mist': isActive('/developers') }">Overview</NuxtLink>
+          <NuxtLink to="/developers/features" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/features') }">Features</NuxtLink>
+          <NuxtLink to="/developers/contracts" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/contracts') }">Contracts</NuxtLink>
+          <NuxtLink to="/developers/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/adr') }">ADRs</NuxtLink>
+          <NuxtLink to="/developers/rfcs" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/rfcs') }">RFCs</NuxtLink>
+          <span class="mx-1 h-4 w-px bg-line max-lg:hidden" aria-hidden="true" />
+          <NuxtLink to="/api" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-lg:hidden">API</NuxtLink>
+          <NuxtLink to="/doku" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-xl:hidden">Docs (DE)</NuxtLink>
           <a :href="REPO_URL" target="_blank" rel="noopener" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-sm:hidden">GitHub ↗</a>
         </nav>
       </div>
@@ -83,19 +85,19 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
 
     <div class="mx-auto flex w-full max-w-[90rem] flex-1 gap-10 px-4 sm:px-6 lg:px-8">
       <aside class="hidden w-64 shrink-0 lg:block">
-        <nav class="sticky top-[var(--doku-header,3.5rem)] h-[calc(100vh-var(--doku-header,3.5rem))] overflow-y-auto overscroll-contain py-8 pr-3 text-sm" aria-label="Specifications navigation">
+        <nav class="sticky top-[var(--doku-header,3.5rem)] h-[calc(100vh-var(--doku-header,3.5rem))] overflow-y-auto overscroll-contain py-8 pr-3 text-sm" aria-label="Developers navigation">
           <div>
             <NuxtLink
-              to="/specs"
+              to="/developers"
               class="block rounded-md px-2.5 py-1.5 font-semibold transition"
-              :class="isActive('/specs') ? 'bg-mist text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
+              :class="isActive('/developers') ? 'bg-mist text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
             >
               Overview
             </NuxtLink>
           </div>
 
           <div class="mt-6">
-            <NuxtLink to="/specs/features" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
+            <NuxtLink to="/developers/features" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
               Feature Specs ({{ navData?.features.length ?? 0 }})
             </NuxtLink>
             <div v-for="group in featuresByDomain" :key="group.domain" class="mt-3">
@@ -117,7 +119,25 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
           </div>
 
           <div class="mt-6 border-t border-line pt-5">
-            <NuxtLink to="/specs/adr" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
+            <NuxtLink to="/developers/contracts" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
+              Contracts ({{ navData?.contracts.length ?? 0 }})
+            </NuxtLink>
+            <ul class="mt-2 space-y-0.5">
+              <li v-for="c in navData?.contracts ?? []" :key="c.path">
+                <NuxtLink
+                  :to="c.path"
+                  class="block rounded-md px-2.5 py-1.5 leading-snug transition"
+                  :class="isActive(c.path) ? 'bg-mist font-semibold text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
+                  :aria-current="isActive(c.path) ? 'page' : undefined"
+                >
+                  <span class="font-mono text-[11px] text-slate">{{ c.slug }}.md</span>
+                </NuxtLink>
+              </li>
+            </ul>
+          </div>
+
+          <div class="mt-6 border-t border-line pt-5">
+            <NuxtLink to="/developers/adr" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
               ADRs ({{ navData?.adrs.length ?? 0 }})
             </NuxtLink>
             <ul class="mt-2 space-y-0.5">
@@ -136,7 +156,7 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
           </div>
 
           <div class="mt-6 border-t border-line pt-5">
-            <NuxtLink to="/specs/rfcs" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
+            <NuxtLink to="/developers/rfcs" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
               RFCs ({{ navData?.rfcs.length ?? 0 }})
             </NuxtLink>
             <ul class="mt-2 space-y-0.5">
@@ -168,16 +188,16 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
 
     <!-- Mobile navigation drawer -->
     <Teleport to="body">
-      <div v-if="navOpen" id="specs-drawer" class="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Specifications navigation">
+      <div v-if="navOpen" id="dev-drawer" class="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Developers navigation">
         <div class="fixed inset-0 bg-ink/40" @click="navOpen = false" />
         <nav class="relative flex w-80 max-w-[85vw] flex-col overflow-y-auto bg-white p-5 text-sm shadow-xl">
           <div class="flex items-center justify-between border-b border-line pb-3">
-            <span class="font-bold text-ink">Engineering Specs</span>
+            <span class="font-bold text-ink">Developers</span>
             <button class="rounded-lg p-1.5 text-slate hover:bg-mist hover:text-ink" aria-label="Close navigation" @click="navOpen = false">✕</button>
           </div>
-          <NuxtLink to="/specs" class="mt-4 rounded-md px-2.5 py-1.5 font-semibold" :class="isActive('/specs') ? 'bg-mist text-ink' : 'text-slate'">Overview</NuxtLink>
+          <NuxtLink to="/developers" class="mt-4 rounded-md px-2.5 py-1.5 font-semibold" :class="isActive('/developers') ? 'bg-mist text-ink' : 'text-slate'">Overview</NuxtLink>
 
-          <NuxtLink to="/specs/features" class="mt-5 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
+          <NuxtLink to="/developers/features" class="mt-5 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
             Feature Specs ({{ navData?.features.length ?? 0 }})
           </NuxtLink>
           <div v-for="group in featuresByDomain" :key="group.domain" class="mt-2.5">
@@ -192,7 +212,18 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
             </ul>
           </div>
 
-          <NuxtLink to="/specs/adr" class="mt-5 border-t border-line pt-4 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
+          <NuxtLink to="/developers/contracts" class="mt-5 border-t border-line pt-4 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
+            Contracts ({{ navData?.contracts.length ?? 0 }})
+          </NuxtLink>
+          <ul class="mt-1.5 space-y-0.5">
+            <li v-for="c in navData?.contracts ?? []" :key="c.path">
+              <NuxtLink :to="c.path" class="block rounded-md px-2.5 py-1.5 font-mono text-xs" :class="isActive(c.path) ? 'bg-mist font-semibold text-ink' : 'text-slate'">
+                {{ c.slug }}.md
+              </NuxtLink>
+            </li>
+          </ul>
+
+          <NuxtLink to="/developers/adr" class="mt-5 border-t border-line pt-4 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
             ADRs ({{ navData?.adrs.length ?? 0 }})
           </NuxtLink>
           <ul class="mt-1.5 space-y-0.5">
@@ -204,7 +235,7 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
             </li>
           </ul>
 
-          <NuxtLink to="/specs/rfcs" class="mt-5 border-t border-line pt-4 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
+          <NuxtLink to="/developers/rfcs" class="mt-5 border-t border-line pt-4 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
             RFCs ({{ navData?.rfcs.length ?? 0 }})
           </NuxtLink>
           <ul class="mt-1.5 space-y-0.5">
@@ -221,7 +252,7 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
 
     <footer class="border-t border-line bg-paper py-6 text-xs text-slate">
       <div class="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <p>Rendered statically from <code class="code">specs/{features,adr,rfcs}</code> in Git (not indexed by search engines).</p>
+        <p>Rendered statically from <code class="code">specs/{features,adr,rfcs}</code> and <code class="code">contracts/*.md</code> in Git (not indexed by search engines).</p>
         <p class="flex items-center gap-4">
           <NuxtLink to="/doku" class="hover:text-ink hover:underline">User Docs (DE)</NuxtLink>
           <NuxtLink to="/api" class="hover:text-ink hover:underline">API</NuxtLink>

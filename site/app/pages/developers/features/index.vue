@@ -11,11 +11,11 @@ import {
   type FeatureStatus,
 } from '~/utils/specs'
 
-definePageMeta({ layout: 'specs' })
+definePageMeta({ layout: 'developers' })
 
 useHead({
   htmlAttrs: { lang: 'en' },
-  title: 'Feature Specs – Specs – Deutschland-Schild',
+  title: 'Feature Specs – Developers – Deutschland-Schild',
   meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
@@ -38,7 +38,7 @@ const filtered = computed(() => (features.value ?? []).filter((f) => {
 <template>
   <div class="max-w-5xl py-8 lg:py-12">
     <nav class="flex items-center gap-x-2 text-sm text-slate" aria-label="Breadcrumb">
-      <NuxtLink to="/specs" class="hover:text-ink">Engineering Specs</NuxtLink>
+      <NuxtLink to="/developers" class="hover:text-ink">Developers</NuxtLink>
       <span aria-hidden="true">/</span>
       <span class="text-ink">Feature Specs</span>
     </nav>
@@ -51,7 +51,7 @@ const filtered = computed(() => (features.value ?? []).filter((f) => {
 
     <div class="mt-6 flex flex-wrap gap-3">
       <a :href="sourceUrl('specs/features/_template.md')" target="_blank" rel="noopener" class="btn-primary !px-4 !py-2.5 !text-sm">Feature spec template</a>
-      <NuxtLink to="/specs/rfcs" class="btn-ghost !px-4 !py-2.5 !text-sm">Propose a change (RFC)</NuxtLink>
+      <NuxtLink to="/developers/rfcs" class="btn-ghost !px-4 !py-2.5 !text-sm">Propose a change (RFC)</NuxtLink>
     </div>
 
     <div class="mt-8 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by domain">
