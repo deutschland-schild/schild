@@ -1,6 +1,10 @@
-# Local dev server: docker compose up → http://localhost:3000
+# Local dev server: docker compose up site → http://localhost:3000 (or: docker compose --profile site up -d)
+# `docker compose up` without a service name starts nothing any more: `site` belongs to the profile `site`,
+# so the website container is not started as part of every Go dev session and `.devcontainer/devcontainer.json`
+# starts from the Go image (`mcr.microsoft.com/devcontainers/go:1-bookworm`).
 services:
   site:
+    profiles: ["site"]
     image: node:26-bookworm-slim
     working_dir: /app/site
     # Default bridge instead of a project network: no address pool is taken for one container.

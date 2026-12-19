@@ -1,5 +1,7 @@
 # Changelog of the Schild contracts
 
+This changelog is the detailed record, newest first. The short version history (what each version changed, with decisions and links) is at the top of [README.md](README.md#version-history). A version is a backwards-compatible addendum unless its entry says otherwise.
+
 ## v0.6 (2026-11-06, unreleased) - D72: the first gateway version has no labs features; D73: rule repositories
 
 Not backwards compatible with v0.5 for the gateway; nothing is installed outside the test lab. The lab and relay contracts (signal, feedback, ack, submission, checkpoint, rule-bundle, withdrawal, stream, log-tree, peer-request, `config-lab`, the lab dashboard API) do not change. `make contracts-test`: 1937 vectors after D72, 2022 after D73, Go and Python agree.
