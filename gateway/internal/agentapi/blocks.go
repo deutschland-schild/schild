@@ -11,7 +11,9 @@ import (
 	"mime"
 	"net/http"
 	"net/netip"
+	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -258,6 +260,119 @@ func oneTarget(n contractapi.BlockTargetName) bool {
 	return c == 1
 }
 
+var blockSourceRe = regexp.MustCompile(`^[a-z0-9:_-]{1,64}$`)
+
+func blockSourceOf(scenario string) string {
+	if scenario == "" {
+		return "unknown"
+	}
+	if scenario == "manual" || strings.Contains(scenario, ":") {
+		return scenario
+	}
+	return "behaviour:" + scenario
+}
+
+func matchesBlockSource(src, filter string) bool {
+	if filter == "" {
+		return true
+	}
+	return src == filter || strings.HasPrefix(src, filter+":")
+}
+
+func budgetStatus(b contractapi.BlockBudget) contractapi.BlockBudgetStatus {
+	rem := max(b.WritesPerHour-b.WritesUsed, 0)
+	return contractapi.BlockBudgetStatus{
+		WritesPerHour:   b.WritesPerHour,
+		WritesUsed:      b.WritesUsed,
+		WritesRemaining: rem,
+		MaxBlocks:       b.MaxBlocks,
+		Running:         b.Running,
+		OldestWriteAgeS: b.OldestWriteAgeS,
+	}
+}
+
+func setBlockBudgetHeaders(w http.ResponseWriter, b contractapi.BlockBudget) {
+	s := budgetStatus(b)
+	w.Header().Set("X-Block-Budget-Limit", strconv.Itoa(s.WritesPerHour))
+	w.Header().Set("X-Block-Budget-Remaining", strconv.Itoa(s.WritesRemaining))
+	w.Header().Set("X-Block-Cap-Limit", strconv.Itoa(s.MaxBlocks))
+	w.Header().Set("X-Block-Cap-Running", strconv.Itoa(s.Running))
+}
+
+func (s *Server) listBlocks(w http.ResponseWriter, r *http.Request) {
+	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
+	if ci == nil {
+		Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
+		return
+	}
+	if s.Blocks == nil || s.Blocks.Engine == nil {
+		Problem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
+		return
+	}
+	limit, ok := limitOf(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	sourceFilter := q.Get("source")
+	if sourceFilter != "" && !blockSourceRe.MatchString(sourceFilter) {
+		invalid(w, "source", "source name or prefix")
+		return
+	}
+	ncFilter := q.Get("net_class")
+	if ncFilter != "" && !netClasses[ncFilter] {
+		invalid(w, "net_class", "known net class")
+		return
+	}
+
+	d, c, tok := s.Blocks, s.cfg().AgentAPI, ci.token
+	now := s.now()
+	d.mu.Lock()
+	b := d.budget(tok.ID, c.BlockWritesPerHour, c.MaxAgentBlocks, now)
+	d.mu.Unlock()
+
+	running := d.Engine.RunningBlocks()
+	items := make([]contractapi.ActiveBlock, 0, min(len(running), limit))
+	total := 0
+	for _, rb := range running {
+		src := blockSourceOf(rb.Scenario)
+		if !matchesBlockSource(src, sourceFilter) {
+			continue
+		}
+		nc := netClassOf(rb.NetClass)
+		if ncFilter != "" && nc != ncFilter {
+			continue
+		}
+		total++
+		if len(items) >= limit {
+			continue
+		}
+		pseudonym, network := s.client(rb.Key.Addr().String())
+		durS := min(max(int(rb.Duration/time.Second), 1), events.MaxBlockHostingS)
+		ab := contractapi.ActiveBlock{
+			ClientPseudonym: pseudonym,
+			ClientNet:       network,
+			NetClass:        nc,
+			Source:          src,
+			Since:           ts(rb.Since),
+			Until:           ts(rb.Until),
+			DurationS:       durS,
+			Level:           rb.Level,
+			Persisted:       rb.Persisted,
+		}
+		if incidentRe.MatchString(rb.Incident) {
+			ab.Incident = rb.Incident
+		}
+		if uuidRe.MatchString(rb.EventID) {
+			ab.EventID = rb.EventID
+		}
+		items = append(items, ab)
+	}
+	ci.rows = len(items)
+	setBlockBudgetHeaders(w, b)
+	writeJSON(w, contractapi.BlockList{Items: items, Total: total, Budget: budgetStatus(b)})
+}
+
 func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 	if ci == nil {
@@ -295,9 +410,11 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 			ev.target.Running = true
 		}
 	}
+	b := d.budget(tok.ID, c.BlockWritesPerHour, c.MaxAgentBlocks, now)
 	v := contractapi.CheckBlock(contractapi.BlockInput{Scope: tok.Scope, Mode: d.Mode(), DurationS: req.DurationS, Reason: req.Reason, Target: ev.target,
-		Budget: d.budget(tok.ID, c.BlockWritesPerHour, c.MaxAgentBlocks, now)})
+		Budget: b})
 	if !v.Allowed {
+		setBlockBudgetHeaders(w, b)
 		refuseBlock(w, v)
 		return
 	}
@@ -308,6 +425,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 		res.LimitedBy = *v.LimitedBy
 	}
 	if !v.CountsBudget { // a running block stands
+		setBlockBudgetHeaders(w, b)
 		bi, _ := d.Engine.ActiveBlock(ev.ip)
 		s.answerRunning(w, res, bi)
 		return
@@ -321,6 +439,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 		res.Incident = d.Engine.NewIncident()
 		bi, created := d.Engine.SetAgentBlock(behaviour.AgentBlock{IP: ev.ip, TokenID: tok.ID, NetClass: res.NetClass, Duration: dur, Incident: res.Incident, EventID: id, Time: now})
 		if !created { // a scenario was faster
+			setBlockBudgetHeaders(w, b)
 			res.Changed, res.Persisted, res.Incident = false, false, ""
 			s.answerRunning(w, res, bi)
 			return
@@ -347,6 +466,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	d.spend(tok.ID, now)
+	setBlockBudgetHeaders(w, d.budget(tok.ID, c.BlockWritesPerHour, c.MaxAgentBlocks, now))
 	res.EventID = id
 	d.Emit(id, events.BlockSet, now, data, eventlog.Index{IP: ev.ip.String(), Country: ev.client.Geo.Country, ASN: ev.client.Geo.ASN, Outcome: blockOutcome(*v.Effect),
 		Incident: res.Incident, Summary: "agent block " + *v.Effect})

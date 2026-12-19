@@ -189,3 +189,36 @@ type SitesAffected struct {
 	Count int      `json:"count"`
 	Total int      `json:"total"`
 }
+
+// BlockBudgetStatus is the calling token's current block write budget and the
+// gateway's active agent block cap (OpenAPI AgentBlockBudget).
+type BlockBudgetStatus struct {
+	WritesPerHour   int `json:"writes_per_hour"`
+	WritesUsed      int `json:"writes_used"`
+	WritesRemaining int `json:"writes_remaining"`
+	MaxBlocks       int `json:"max_blocks"`
+	Running         int `json:"running"`
+	OldestWriteAgeS int `json:"oldest_write_age_s"`
+}
+
+// ActiveBlock is one running address block for agents (OpenAPI AgentActiveBlock).
+type ActiveBlock struct {
+	ClientPseudonym string `json:"client_pseudonym"`
+	ClientNet       string `json:"client_net"`
+	NetClass        string `json:"net_class"`
+	Source          string `json:"source"`
+	Incident        string `json:"incident,omitempty"`
+	EventID         string `json:"event_id,omitempty"`
+	Since           string `json:"since"`
+	Until           string `json:"until"`
+	DurationS       int    `json:"duration_s"`
+	Level           int    `json:"level"`
+	Persisted       bool   `json:"persisted"`
+}
+
+// BlockList is the answer of listAgentBlocks (OpenAPI AgentBlockList).
+type BlockList struct {
+	Items  []ActiveBlock     `json:"items"`
+	Total  int               `json:"total"`
+	Budget BlockBudgetStatus `json:"budget"`
+}
