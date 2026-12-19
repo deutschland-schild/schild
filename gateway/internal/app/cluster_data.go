@@ -270,25 +270,13 @@ func (g *groupData) pullRequests(ctx context.Context, peer string) (got int, dra
 		}
 		epoch, cur := g.cursor(key)
 		after := uint64(max(cur, 0))
-		question := requestsQuestion{After: after, Enc: encBlock, Limit: requestsBlockBatch}
-		if g.asBuildBefore() {
-			question = requestsQuestion{After: after}
-		}
-		q, _ := json.Marshal(question)
-		actx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		g.countAsk()
-		raw, err := a.Cluster.Ask(actx, peer, askRequests, q)
-		cancel()
-		if err != nil {
+		ans, ansHeads, answered := g.askRequests(ctx, peer, after)
+		ok = ok || answered
+		if ans == nil {
 			return got, false, said, ok
 		}
-		ans, err := decodeRequestsAnswer(raw, requestsBlockBatch)
-		if err != nil || ans.Epoch == "" || len(ans.Epoch) > 128 {
-			return got, false, said, ok
-		}
-		ok = true
-		if ans.Heads != nil && ans.Heads.Boot != "" && len(ans.Heads.Boot) <= 64 && !g.asBuildBefore() {
-			said = *ans.Heads
+		if ansHeads.Boot != "" {
+			said = ansHeads
 		}
 		if ans.Epoch != epoch {
 			// Another request store of the member than last time: its numbers start anew.
@@ -303,45 +291,27 @@ func (g *groupData) pullRequests(ctx context.Context, peer string) (got int, dra
 		// A number may jump ahead (the member restarted): the cursor follows
 		// whatever it says. It is the member's own cursor and bounds nothing
 		// but what this node asks that member next.
-		if ans.First > after+1 && after != 0 {
-			// The member deleted segments (retention, the size cap) that held
-			// numbers above this node's cursor. A first question counts
-			// nothing: it is the start.
-			missed := ans.First - after - 1
-			g.requestsMissed.Add(missed)
-			ratelog.Warn(a.log, "cluster: requests of another node left its request store before this node asked for them", "from", a.Cluster.PeerName(peer), "numbers", missed)
-		}
+		//
+		// A member that deleted segments (retention, the size cap) that held
+		// numbers above this node's cursor counts them as missed; a first
+		// question counts nothing, it is the start.
+		g.countMissed(peer, after, ans.First)
 		now := time.Now()
 		nrows := len(ans.Rows)
-		take := ans.Rows[:0]
-		for i := range ans.Rows {
-			if g.takesRequest(&ans.Rows[i], now) {
-				take = append(take, ans.Rows[i])
-			}
-		}
-		pctx, cancel := context.WithTimeout(ctx, requestsPlace)
-		placed := a.Requests.AddForeignWait(pctx, take)
-		cancel()
+		take := g.takeRequests(ans.Rows, now)
+		placed := g.placeRequests(ctx, take)
 		got += placed
 		if placed < len(take) {
 			// The writer did not keep up: go on after the last request that
 			// was handed over. Without numbers (a member of an earlier
 			// draft) the rest of this answer is lost, as it always was.
-			next := ans.Next
-			if placed > 0 && take[placed-1].Seq > after {
-				next = take[placed-1].Seq
-			} else if take[placed].Seq > 0 {
-				next = after
-			}
-			if next != after {
-				_ = a.Cluster.SetMark(key, ans.Epoch+":"+strconv.FormatUint(next, 10))
-			}
+			g.markRequests(key, ans.Epoch, resumeAt(after, ans.Next, take, placed))
 			return got, false, said, ok
 		}
 		if ans.Next == after {
 			return got, true, said, ok
 		}
-		_ = a.Cluster.SetMark(key, ans.Epoch+":"+strconv.FormatUint(ans.Next, 10))
+		g.markRequests(key, ans.Epoch, ans.Next)
 		// Half an answer of the earlier size or less: the member has no
 		// more for now.
 		if nrows < requestsBatch/2 {
@@ -349,6 +319,89 @@ func (g *groupData) pullRequests(ctx context.Context, peer string) (got int, dra
 		}
 	}
 	return got, false, said, ok
+}
+
+// askRequests asks a member for the requests it served after this node's
+// cursor and reads the answer (either form, at most requestsBlockBatch
+// entries). The answer is nil when the member answered nothing this node can
+// use. The heads are the member's own statement of its data, zero from a
+// member of an earlier build or when it said none this node takes; answered
+// reports that an answer arrived, whatever the heads.
+func (g *groupData) askRequests(ctx context.Context, peer string, after uint64) (ans *requestsAnswer, said heads, answered bool) {
+	question := requestsQuestion{After: after, Enc: encBlock, Limit: requestsBlockBatch}
+	if g.asBuildBefore() {
+		question = requestsQuestion{After: after}
+	}
+	q, _ := json.Marshal(question)
+	actx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	g.countAsk()
+	raw, err := g.a.Cluster.Ask(actx, peer, askRequests, q)
+	cancel()
+	if err != nil {
+		return nil, heads{}, false
+	}
+	ans, err = decodeRequestsAnswer(raw, requestsBlockBatch)
+	if err != nil || ans.Epoch == "" || len(ans.Epoch) > 128 {
+		return nil, heads{}, false
+	}
+	// The member's word of how far its own data went, read before anything
+	// else of the answer moves the cursor.
+	if ans.Heads != nil && ans.Heads.Boot != "" && len(ans.Heads.Boot) <= 64 && !g.asBuildBefore() {
+		said = *ans.Heads
+	}
+	return ans, said, true
+}
+
+// countMissed notes the numbers of requests of a member that left its request
+// store before this node asked for them, and says so once. A first question
+// counts nothing: it is the start.
+func (g *groupData) countMissed(peer string, after, first uint64) {
+	if first <= after+1 || after == 0 {
+		return
+	}
+	missed := first - after - 1
+	g.requestsMissed.Add(missed)
+	ratelog.Warn(g.a.log, "cluster: requests of another node left its request store before this node asked for them", "from", g.a.Cluster.PeerName(peer), "numbers", missed)
+}
+
+// takeRequests filters an answer down to the requests this node stores, in
+// place: the answer is no longer needed whole after this.
+func (g *groupData) takeRequests(rows []reqring.Entry, now time.Time) []reqring.Entry {
+	take := rows[:0]
+	for i := range rows {
+		if g.takesRequest(&rows[i], now) {
+			take = append(take, rows[i])
+		}
+	}
+	return take
+}
+
+// placeRequests hands the request ring over to its writer, waiting at most
+// requestsPlace for it: what did not fit comes again in a later answer.
+func (g *groupData) placeRequests(ctx context.Context, take []reqring.Entry) int {
+	pctx, cancel := context.WithTimeout(ctx, requestsPlace)
+	placed := g.a.Requests.AddForeignWait(pctx, take)
+	cancel()
+	return placed
+}
+
+// markRequests keeps the cursor of a member's requests as epoch and number.
+func (g *groupData) markRequests(key, epoch string, next uint64) {
+	_ = g.a.Cluster.SetMark(key, epoch+":"+strconv.FormatUint(next, 10))
+}
+
+// resumeAt is the cursor for the answer that the writer did not take whole:
+// it goes on after the last request that was handed over. Without numbers (a
+// member of an earlier draft) the rest of the answer is lost, as it always
+// was.
+func resumeAt(after, ansNext uint64, take []reqring.Entry, placed int) uint64 {
+	if placed > 0 && take[placed-1].Seq > after {
+		return take[placed-1].Seq
+	}
+	if take[placed].Seq > 0 {
+		return after
+	}
+	return ansNext
 }
 
 // Bounds of a request another node hands over: what a member sends is input
