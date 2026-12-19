@@ -264,7 +264,18 @@ func valueOf(b *cm.MetricBucket, q cm.Query, object string, step float64) *float
 	return &g.Avg
 }
 
+// trafficField selects the traffic counter named f, split by category to
+// keep the field lookup flat.
 func trafficField(t *cm.TrafficCounters, f string) (int64, bool) {
+	if v, ok := trafficSwitchField(t, f); ok {
+		return v, true
+	}
+	return trafficLimitsField(t, f)
+}
+
+// trafficSwitchField maps the plain traffic counters (requests through
+// detections) by field name.
+func trafficSwitchField(t *cm.TrafficCounters, f string) (int64, bool) {
 	switch f {
 	case "requests":
 		return t.Requests, true
@@ -300,6 +311,13 @@ func trafficField(t *cm.TrafficCounters, f string) (int64, bool) {
 		return t.PageViews, true
 	case "detections":
 		return t.Detections, true
+	}
+	return 0, false
+}
+
+// trafficLimitsField maps the status class, upstream and byte counters.
+func trafficLimitsField(t *cm.TrafficCounters, f string) (int64, bool) {
+	switch f {
 	case "status_1xx":
 		return t.Status.S1xx, true
 	case "status_2xx":
