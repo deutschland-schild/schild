@@ -248,11 +248,11 @@ export default defineNuxtConfig({
       const body = ctx.content?.body
       if (body?.type !== 'minimark') return
       const collection = ctx.collection?.name ?? 'concept'
-      if (collection === 'features' || collection === 'contracts' || collection === 'adr' || collection === 'rfcs') {
+      if (collection === 'features' || collection === 'contracts' || collection === 'adr' || collection === 'rfcs' || collection === 'roadmap') {
         if (collection === 'contracts') {
           ctx.content.slug = String(ctx.content?.path ?? '').split('/').pop() ?? ''
         }
-        else {
+        else if (collection !== 'roadmap') {
           // Nuxt Content v3 overwrites `id` with its internal document id; preserve the frontmatter `id` (e.g. FEAT-01, ADR-0001, RFC-0001) in `code`.
           const fmId = typeof ctx.file?.body === 'string'
             ? ctx.file.body.match(/^---\r?\n[\s\S]*?^id:\s*["']?([^\r\n"']+)["']?/m)?.[1]?.trim()
@@ -282,7 +282,7 @@ export default defineNuxtConfig({
     publicAssets: [{ dir: fileURLToPath(new URL('../docs/brand/assets', import.meta.url)), baseURL: '/doku/marke/assets', maxAge: 0 }],
     prerender: {
       crawlLinks: true,
-      routes: ['/', '/doku', '/developers', '/developers/features', '/developers/contracts', '/developers/adr', '/developers/rfcs', '/api', '/api/gateway-agent.openapi.json', '/architektur', '/doku-search.json', ...LEGACY_ROUTES],
+      routes: ['/', '/doku', '/developers', '/developers/roadmap', '/developers/features', '/developers/contracts', '/developers/adr', '/developers/rfcs', '/api', '/api/gateway-agent.openapi.json', '/architektur', '/doku-search.json', ...LEGACY_ROUTES],
     },
   },
   app: {

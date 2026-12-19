@@ -71,6 +71,7 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
         </NuxtLink>
         <nav class="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5 max-sm:-mr-2" aria-label="Developer links">
           <NuxtLink to="/developers" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden" :class="{ 'bg-mist': isActive('/developers') }">Overview</NuxtLink>
+          <NuxtLink to="/developers/roadmap" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden" :class="{ 'bg-mist': isActive('/developers/roadmap') }">Roadmap</NuxtLink>
           <NuxtLink to="/developers/features" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/features') }">Features</NuxtLink>
           <NuxtLink to="/developers/contracts" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/contracts') }">Contracts</NuxtLink>
           <NuxtLink to="/developers/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/adr') }">ADRs</NuxtLink>
@@ -86,13 +87,20 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
     <div class="mx-auto flex w-full max-w-[90rem] flex-1 gap-10 px-4 sm:px-6 lg:px-8">
       <aside class="hidden w-64 shrink-0 lg:block">
         <nav class="sticky top-[var(--doku-header,3.5rem)] h-[calc(100vh-var(--doku-header,3.5rem))] overflow-y-auto overscroll-contain py-8 pr-3 text-sm" aria-label="Developers navigation">
-          <div>
+          <div class="space-y-0.5">
             <NuxtLink
               to="/developers"
               class="block rounded-md px-2.5 py-1.5 font-semibold transition"
               :class="isActive('/developers') ? 'bg-mist text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
             >
               Overview
+            </NuxtLink>
+            <NuxtLink
+              to="/developers/roadmap"
+              class="block rounded-md px-2.5 py-1.5 font-semibold transition"
+              :class="isActive('/developers/roadmap') ? 'bg-mist text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
+            >
+              Roadmap (Target State)
             </NuxtLink>
           </div>
 
@@ -196,6 +204,7 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
             <button class="rounded-lg p-1.5 text-slate hover:bg-mist hover:text-ink" aria-label="Close navigation" @click="navOpen = false">✕</button>
           </div>
           <NuxtLink to="/developers" class="mt-4 rounded-md px-2.5 py-1.5 font-semibold" :class="isActive('/developers') ? 'bg-mist text-ink' : 'text-slate'">Overview</NuxtLink>
+          <NuxtLink to="/developers/roadmap" class="mt-1 rounded-md px-2.5 py-1.5 font-semibold" :class="isActive('/developers/roadmap') ? 'bg-mist text-ink' : 'text-slate'">Roadmap (Target State)</NuxtLink>
 
           <NuxtLink to="/developers/features" class="mt-5 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
             Feature Specs ({{ navData?.features.length ?? 0 }})

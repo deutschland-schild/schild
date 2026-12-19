@@ -31,6 +31,12 @@ const contractSchema = z.object({
   summary: z.string().optional(),
 })
 
+const roadmapSchema = z.object({
+  title: z.string(),
+  updated: z.union([z.string(), z.date()]).optional(),
+  summary: z.string().optional(),
+})
+
 const adrSchema = z.object({
   code: z.string().optional(),
   title: z.string(),
@@ -137,6 +143,15 @@ export default defineContentConfig({
         prefix: '/developers/rfcs',
       },
       schema: rfcSchema,
+    }),
+    roadmap: defineCollection({
+      type: 'page',
+      source: {
+        cwd: src('specs'),
+        include: 'ROADMAP.md',
+        prefix: '/developers',
+      },
+      schema: roadmapSchema,
     }),
   },
 })

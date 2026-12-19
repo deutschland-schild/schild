@@ -57,6 +57,11 @@ const featuresByDomain = computed(() => {
       German operator documentation lives under <NuxtLink to="/doku" class="font-semibold text-link hover:underline">/doku</NuxtLink>.
     </p>
 
+    <div class="mt-5 flex flex-wrap gap-3">
+      <NuxtLink to="/developers/roadmap" class="btn-primary !px-4 !py-2.5 !text-sm">Product &amp; Engineering Roadmap →</NuxtLink>
+      <NuxtLink to="/api" class="btn-ghost !px-4 !py-2.5 !text-sm">OpenAPI Reference</NuxtLink>
+    </div>
+
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Engineering pillars">
       <NuxtLink to="/developers/features" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
         <div class="flex items-center justify-between gap-2">

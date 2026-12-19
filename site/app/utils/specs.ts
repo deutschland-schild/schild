@@ -2,7 +2,7 @@
 // Shared by nuxt.config.ts (build time) and the /developers pages – keep free of Nuxt imports.
 import { REPO_URL } from './release'
 
-export type DevCollection = 'features' | 'contracts' | 'adr' | 'rfcs'
+export type DevCollection = 'features' | 'contracts' | 'adr' | 'rfcs' | 'roadmap'
 export type FeatureDomain = 'core' | 'protection' | 'platform'
 export type FeatureStatus = 'live' | 'partial' | 'prototype'
 export type RfcStatus = 'draft' | 'accepted' | 'implemented' | 'superseded'
@@ -61,6 +61,7 @@ export function formatSpecDate(value?: string | Date | null): string {
 }
 
 export function specSourceFile(path: string): string | undefined {
+  if (path === '/developers/roadmap') return 'specs/ROADMAP.md'
   if (path.startsWith('/developers/features/')) return `specs/features/${path.slice('/developers/features/'.length)}.md`
   if (path.startsWith('/developers/contracts/')) return `contracts/${path.slice('/developers/contracts/'.length)}.md`
   if (path.startsWith('/developers/adr/')) return `specs/adr/${path.slice('/developers/adr/'.length)}.md`
@@ -84,7 +85,7 @@ export function specHref(raw: string, collection: DevCollection, fileExists?: (r
   const [target, hash] = raw.split('#')
   const anchor = hash ? `#${hash}` : ''
   const trailingSlash = target.endsWith('/')
-  const baseDir = collection === 'contracts' ? 'contracts' : `specs/${collection}`
+  const baseDir = collection === 'contracts' ? 'contracts' : collection === 'roadmap' ? 'specs' : `specs/${collection}`
   const parts = `${baseDir}/${target}`.split('/')
   const resolved: string[] = []
   for (const part of parts) {

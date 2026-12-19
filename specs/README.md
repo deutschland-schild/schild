@@ -6,6 +6,7 @@ This directory is the single engineering source of truth for Schild, written in 
 
 | Pillar | Directory | Question it answers | Lifecycle |
 | --- | --- | --- | --- |
+| **Roadmap** *(Target State)* | [`specs/ROADMAP.md`](ROADMAP.md) | **What are we aiming to build (Now / Next / Later)?** | Single living overview table linking GitHub Issues, RFCs, and Feature Specs |
 | **Feature Specs** *(Living Specs)* | [`specs/features/`](features/README.md) | **What does each feature do today?** (behavior, config, APIs, `AC-*`, code map, known gaps) | Living: 1 file per domain, updated in the same PR whenever shipped behavior changes |
 | **ADRs** *(Architecture Decisions)* | [`specs/adr/`](adr/README.md) | **Why did we choose this lasting technical constraint?** | Immutable: 1 file per decision (`accepted` → `superseded` when replaced) |
 | **RFCs** *(Change Proposals)* | [`specs/rfcs/`](rfcs/README.md) | **What are we building next and how?** | Temporary: `draft` → `accepted` (PR 1) → `implemented` (PR 2 merges outcome into Feature Spec) |
