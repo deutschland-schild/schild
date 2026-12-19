@@ -79,6 +79,14 @@ func (m NodeView) TotalsCovered(site string, from, to, now time.Time) (*cm.Traff
 	return &tc, out, nil
 }
 
+// noDataKpiSet is the KPI row before any bucket is read: every KPI says
+// "no_data" until a counted bucket fills it.
+func noDataKpiSet() websites.KpiSet {
+	none := func(why string) websites.KpiValue { return websites.KpiValue{Unavailable: why} }
+	return websites.KpiSet{Visitors: none("no_data"), PageViews: none("no_data"), Requests: none("no_data"), Stopped: none("no_data"),
+		WouldBlock: none("no_data"), LatencyP95MS: none("no_data"), ErrorRate: none("no_data")}
+}
+
 // kpisRings returns the KPI row of a website over [from, to) from the 10 min
 // ring (ranges are rounded to 10 min), lost 10 min buckets from the 1 min
 // ring (readFilled). One filter answers requests,
@@ -97,12 +105,57 @@ func (m NodeView) kpisRings(site string, from, to time.Time, filters []string, n
 	if len(fs) > 1 || ringOnly(fs) {
 		return websites.KpiSet{}, ErrFilterUnavailable
 	}
-	none := func(why string) websites.KpiValue { return websites.KpiValue{Unavailable: why} }
-	out := websites.KpiSet{Visitors: none("no_data"), PageViews: none("no_data"), Requests: none("no_data"), Stopped: none("no_data"),
-		WouldBlock: none("no_data"), LatencyP95MS: none("no_data"), ErrorRate: none("no_data")}
+	out := noDataKpiSet()
 	if sel.none {
 		return out, nil
 	}
+	win := m.kpiWindow(sel, fs, from, to, now)
+	var cov coverage
+	if err := m.fillKpis(sel, fs, &win, now, &cov); err != nil || win.agg.n == 0 {
+		return out, err
+	}
+	// A range with a partial or missing bucket (a restart, a skipped write)
+	// is partial: the counters then miss the seconds schild was down. Exact
+	// only says counted vs estimate (contracts v0.5, D36 fix round 1).
+	partial, gap := m.incomplete(&cov, win.end), m.gapKind(&cov, win.end)
+	val := func(v float64, exact bool) websites.KpiValue {
+		return websites.KpiValue{Value: &v, Exact: exact, Partial: partial, GapKind: gap}
+	}
+	out.Requests, out.Stopped, out.WouldBlock = val(float64(win.agg.tc.Requests), true), val(float64(win.agg.tc.Stopped), true), val(float64(win.agg.tc.WouldBlock), true)
+	if len(fs) == 1 {
+		return kpiFilteredSet(out, sel, fs[0], val), nil
+	}
+	kpiWholeSet(&out, &win.agg, partial, gap, val)
+	return out, nil
+}
+
+// kpiRead is the read of the KPI row: the window in the 10 min ring, the
+// parts decoded for it, fine says whether the 1 min ring may refill lost
+// 10 min buckets, and agg is what the walk accumulated.
+type kpiRead struct {
+	start, end time.Time
+	parts      readParts
+	fine       bool
+	agg        kpiAgg
+}
+
+// kpiAgg is what the KPI read accumulates over the buckets: the traffic
+// counters, the latency histogram and the newest unique-day value per UTC
+// day. n counts the buckets that carried the selected website.
+type kpiAgg struct {
+	tc   cm.TrafficCounters
+	hist [cm.HistogramBuckets]int64
+	days map[int64]int64     // UTC day -> unique_day of its newest bucket
+	dayT map[int64]time.Time // UTC day -> start of that bucket
+	n    int
+}
+
+// kpiWindow resolves the read window and the read parts of the KPI row: the
+// 10 min ring clamped to its oldest bucket, the top lists of the one filter
+// and the website's part when the whole gateway is not selected. fine says
+// whether the 1 min ring may refill lost 10 min buckets - the per-website
+// top lists are in the 10 min ring only.
+func (m NodeView) kpiWindow(sel siteSel, fs []Filter, from, to, now time.Time) kpiRead {
 	ring := m.rings[2]
 	start, end := ring.Start(from), ring.Start(to.Add(-time.Nanosecond))
 	if o := ring.Oldest(now); start.Before(o) {
@@ -119,77 +172,93 @@ func (m NodeView) kpisRings(site string, from, to time.Time, filters []string, n
 	if !sel.whole {
 		parts.core = coreSites // the website's numbers are in its part
 	}
-	var tc cm.TrafficCounters
-	var hist [cm.HistogramBuckets]int64
-	days := map[int64]int64{}     // UTC day -> unique_day of its newest bucket
-	dayT := map[int64]time.Time{} // UTC day -> start of that bucket
-	n := 0
-	var cov coverage
 	// Per-website top lists are in the 10 min ring only.
-	fine := len(fs) == 0 || sel.whole
-	err = m.readFilled(start, end, now, parts, fine, &cov, func(t time.Time, b *cm.MetricBucket) {
+	return kpiRead{start: start, end: end, parts: parts, fine: len(fs) == 0 || sel.whole,
+		agg: kpiAgg{days: map[int64]int64{}, dayT: map[int64]time.Time{}}}
+}
+
+// fillKpis reads the buckets of the range and adds each one that carries the
+// selected website to the read's aggregates: the filtered traffic counters
+// under one filter, else the traffic counters, the latency histogram and the
+// unique-day value.
+func (m NodeView) fillKpis(sel siteSel, fs []Filter, r *kpiRead, now time.Time, cov *coverage) error {
+	return m.readFilled(r.start, r.end, now, r.parts, r.fine, cov, func(t time.Time, b *cm.MetricBucket) {
 		sb := siteBucket(b, sel)
 		if sb == nil {
 			return
 		}
-		n++
+		r.agg.n++
 		if len(fs) == 1 {
-			ft, ok := filteredTraffic(sb, fs[0])
-			if ok {
-				tc.Add(&ft)
+			if ft, ok := filteredTraffic(sb, fs[0]); ok {
+				r.agg.tc.Add(&ft)
 			}
 			return
 		}
-		tc.Add(&sb.Traffic)
-		for k, v := range sb.Latency.Total.Counts {
-			if i := atoiKey(k); i >= 0 && i < len(hist) {
-				hist[i] += v
-			}
-		}
-		if p := sb.Clients.UniqueDay; p != nil {
-			d := t.Unix() / 86400
-			if t.After(dayT[d]) || dayT[d].IsZero() {
-				days[d], dayT[d] = *p, t
-			}
-		}
+		r.agg.tc.Add(&sb.Traffic)
+		r.agg.addLatency(sb)
+		r.agg.addDay(t, sb)
 	})
-	if err != nil || n == 0 {
-		return out, err
-	}
-	// A range with a partial or missing bucket (a restart, a skipped write)
-	// is partial: the counters then miss the seconds schild was down. Exact
-	// only says counted vs estimate (contracts v0.5, D36 fix round 1).
-	partial, gap := m.incomplete(&cov, end), m.gapKind(&cov, end)
-	val := func(v float64, exact bool) websites.KpiValue {
-		return websites.KpiValue{Value: &v, Exact: exact, Partial: partial, GapKind: gap}
-	}
-	out.Requests, out.Stopped, out.WouldBlock = val(float64(tc.Requests), true), val(float64(tc.Stopped), true), val(float64(tc.WouldBlock), true)
-	if len(fs) == 1 {
-		exact := !cm.EstimatedDimensions[fs[0].Dim] && (sel.whole || fs[0].Dim != "country")
-		out.Requests.Exact, out.Stopped.Exact, out.WouldBlock.Exact = exact, exact, exact
-		need := none("filter_needs_requests")
-		if fs[0].Dim == "status_class" {
-			out.Stopped.Exact = exact && StatusStoppedExact
-			out.WouldBlock = need
+}
+
+// addLatency adds the bucket's latency histogram to agg.
+func (a *kpiAgg) addLatency(sb *cm.MetricBucket) {
+	for k, v := range sb.Latency.Total.Counts {
+		if i := atoiKey(k); i >= 0 && i < len(a.hist) {
+			a.hist[i] += v
 		}
-		out.Visitors, out.PageViews, out.LatencyP95MS, out.ErrorRate = need, need, need, need
-		return out, nil
 	}
-	out.PageViews = val(float64(tc.PageViews), true)
-	if tc.Requests > 0 {
-		out.ErrorRate = val(float64(tc.Status.S5xx)/float64(tc.Requests), true)
+}
+
+// addDay keeps unique_day of the newest bucket of the UTC day t falls in.
+func (a *kpiAgg) addDay(t time.Time, sb *cm.MetricBucket) {
+	if p := sb.Clients.UniqueDay; p != nil {
+		d := t.Unix() / 86400
+		if t.After(a.dayT[d]) || a.dayT[d].IsZero() {
+			a.days[d], a.dayT[d] = *p, t
+		}
 	}
-	if p := quantileOf(&hist, 0.95); p != nil {
+}
+
+// exactOf says whether the numbers under one filter are counted, not
+// estimated: not an estimated dimension, and country only for the whole
+// gateway (a website keeps no country top list).
+func exactOf(sel siteSel, f Filter) bool {
+	return !cm.EstimatedDimensions[f.Dim] && (sel.whole || f.Dim != "country")
+}
+
+// kpiFilteredSet fills the KPI row answered by one filter: requests, stopped
+// and would_block come from the top lists, the other KPIs need the request
+// ring (unavailable filter_needs_requests). Under status_class, stopped is
+// an estimate and would_block is unknown (StatusStoppedExact).
+func kpiFilteredSet(out websites.KpiSet, sel siteSel, f Filter, val func(float64, bool) websites.KpiValue) websites.KpiSet {
+	exact := exactOf(sel, f)
+	out.Requests.Exact, out.Stopped.Exact, out.WouldBlock.Exact = exact, exact, exact
+	need := websites.KpiValue{Unavailable: "filter_needs_requests"}
+	if f.Dim == "status_class" {
+		out.Stopped.Exact = exact && StatusStoppedExact
+		out.WouldBlock = need
+	}
+	out.Visitors, out.PageViews, out.LatencyP95MS, out.ErrorRate = need, need, need, need
+	return out
+}
+
+// kpiWholeSet fills the KPIs of the whole range (no filter): page views,
+// error rate, latency P95 and visitors from the read aggregates.
+func kpiWholeSet(out *websites.KpiSet, agg *kpiAgg, partial bool, gap string, val func(float64, bool) websites.KpiValue) {
+	out.PageViews = val(float64(agg.tc.PageViews), true)
+	if agg.tc.Requests > 0 {
+		out.ErrorRate = val(float64(agg.tc.Status.S5xx)/float64(agg.tc.Requests), true)
+	}
+	if p := quantileOf(&agg.hist, 0.95); p != nil {
 		out.LatencyP95MS = websites.KpiValue{Value: p, Exact: false, Partial: partial, GapKind: gap, ErrorBound: 0.25}
 	}
-	if len(days) > 0 {
+	if len(agg.days) > 0 {
 		var sum int64
-		for _, v := range days {
+		for _, v := range agg.days {
 			sum += v
 		}
 		out.Visitors = val(float64(sum), false)
 	}
-	return out, nil
 }
 
 // Realtime returns Echtzeit of a website: the last 5 minutes from memory
