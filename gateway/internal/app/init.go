@@ -248,7 +248,7 @@ func (a *App) newBehaviour(ctx context.Context) error {
 	a.SiteBlocks = behaviour.NewWebsiteBlockList()
 	a.Gate.SiteBlocks = a.SiteBlocks
 	a.reloadWebsiteBlocks(ctx)
-	a.startBlockWriter()
+	a.startBlockWriter(ctx)
 	a.Allow = allowlist.New()
 	a.Gate.Allow = a.Allow
 	return nil

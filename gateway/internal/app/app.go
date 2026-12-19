@@ -155,8 +155,12 @@ type App struct {
 	IntegrationAPI *integrationapi.Server
 	integration    integrationListener
 	agent          agentSwitch
-	// blockOps feeds the writer of kept behaviour blocks (D29 amendment).
-	blockOps chan blockOp
+	// blockOps feeds the writer of kept behaviour blocks (D29 amendment);
+	// blockWriterDone is closed when the writer returned (the app's context
+	// ended), so a flush after that returns instead of waiting for goroutine
+	// that is gone.
+	blockOps        chan blockOp
+	blockWriterDone chan struct{}
 	// Sites are the websites of this gateway (v0.5, D36).
 	Sites *sites.Registry
 	// budget is the last disk budget check (D38).
