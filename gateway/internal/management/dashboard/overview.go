@@ -155,68 +155,30 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	cursor := through
-	if last := r.Header.Get("Last-Event-ID"); last != "" && len(last) <= 64 {
-		e, err := s.St.GetEvent(ctx, last)
-		switch {
-		case err == nil:
-			cursor = e.Seq
-		case !errors.Is(err, store.ErrNotFound):
-			s.internal(w, err)
-			return
-		}
+	cursor, err := s.streamCursor(ctx, r, through)
+	if err != nil {
+		s.internal(w, err)
+		return
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Accel-Buffering", "no")
-	w.WriteHeader(200)
-	_, _ = w.Write([]byte("retry: 3000\n\n"))
-	fl.Flush()
+	writeStreamHead(w, fl)
 	every := s.streamCheck
 	if every <= 0 {
 		every = 15 * time.Second
 	}
 	keep := time.NewTicker(every)
 	defer keep.Stop()
-	heartbeat := func() bool {
-		if s.currentSession(r) == nil {
-			return false
-		}
-		if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
-			return false
-		}
-		fl.Flush()
-		return true
-	}
+	heartbeat := func() bool { return s.writeHeartbeat(w, fl, r) }
 	// Read each committed range with the same SQL filter as the history.
 	// A ticker check between pages keeps session checks active during replay.
 	const pageSize = 128
 	for {
-		select {
-		case <-ctx.Done():
+		if !pumpStreamTick(ctx, keep, heartbeat) {
 			return
-		case <-keep.C:
-			if !heartbeat() {
-				return
-			}
-		default:
 		}
 		if cursor < through {
-			rows, err := s.St.EventsAfter(ctx, f, cursor, through, pageSize)
-			if err != nil {
+			var ok bool
+			if through, cursor, ok = s.replayEvents(ctx, w, fl, f, cursor, through, pageSize); !ok {
 				return
-			}
-			for _, row := range rows {
-				if ctx.Err() != nil || !writeEvent(w, row) {
-					return
-				}
-				cursor = row.Seq
-			}
-			if len(rows) < pageSize {
-				cursor = through
-			}
-			if len(rows) > 0 {
-				fl.Flush()
 			}
 			continue
 		}
@@ -234,6 +196,78 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// streamCursor resolves the resume position from the Last-Event-ID header,
+// falling back to the current head when the event is unknown or too long.
+func (s *Server) streamCursor(ctx context.Context, r *http.Request, through int64) (int64, error) {
+	if last := r.Header.Get("Last-Event-ID"); last != "" && len(last) <= 64 {
+		e, err := s.St.GetEvent(ctx, last)
+		switch {
+		case err == nil:
+			return e.Seq, nil
+		case !errors.Is(err, store.ErrNotFound):
+			return 0, err
+		}
+	}
+	return through, nil
+}
+
+func writeStreamHead(w http.ResponseWriter, fl http.Flusher) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(200)
+	_, _ = w.Write([]byte("retry: 3000\n\n"))
+	fl.Flush()
+}
+
+// writeHeartbeat reports false when the session ended or the write failed.
+func (s *Server) writeHeartbeat(w http.ResponseWriter, fl http.Flusher, r *http.Request) bool {
+	if s.currentSession(r) == nil {
+		return false
+	}
+	if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
+		return false
+	}
+	fl.Flush()
+	return true
+}
+
+// pumpStreamTick serves the non-blocking ticker check at the top of the loop
+// and reports false when the stream must end.
+func pumpStreamTick(ctx context.Context, keep *time.Ticker, heartbeat func() bool) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-keep.C:
+		return heartbeat()
+	default:
+		return true
+	}
+}
+
+// replayEvents pages through committed events up to through. It returns the
+// advanced head, the new cursor and false when the stream must end.
+func (s *Server) replayEvents(ctx context.Context, w http.ResponseWriter, fl http.Flusher, f store.EventFilter,
+	cursor, through int64, pageSize int) (int64, int64, bool) {
+	rows, err := s.St.EventsAfter(ctx, f, cursor, through, pageSize)
+	if err != nil {
+		return through, cursor, false
+	}
+	for _, row := range rows {
+		if ctx.Err() != nil || !writeEvent(w, row) {
+			return through, cursor, false
+		}
+		cursor = row.Seq
+	}
+	if len(rows) < pageSize {
+		cursor = through
+	}
+	if len(rows) > 0 {
+		fl.Flush()
+	}
+	return through, cursor, true
 }
 
 func writeEvent(w http.ResponseWriter, row *store.EventRow) bool {
