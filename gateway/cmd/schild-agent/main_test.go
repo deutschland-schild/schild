@@ -48,7 +48,7 @@ func TestNoProxyDependencies(t *testing.T) {
 			hostagent = hostagent || d == "github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 		}
 		if !hostagent {
-			t.Errorf("schild-agent (tags %q) does not link internal/hostagent", tags)
+			t.Errorf("schild-agent (tags %q) does not link internal/host/hostagent", tags)
 		}
 	}
 }

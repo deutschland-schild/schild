@@ -97,7 +97,7 @@ make gateway-test          # vet (dev and release tags) + full suite (internal/a
 Use `make gateway-unit` while editing and `make gateway-test` before a commit:
 `internal/app` starts real gateways and measures time windows, so `gateway-test`
 runs it in separate processes (`APP_TEST_PROCS`). `make gateway-bench` runs the
-overhead benchmarks (`internal/gate`, `internal/waf`, `internal/caddymod`).
+overhead benchmarks (`internal/gate`, `internal/hotpath/waf`, `internal/hotpath/caddymod`).
 In a sandbox with a read-only module cache, run Go with
 `GOCACHE=/tmp/... CGO_ENABLED=0` and `go test -p 1`, and never touch
 `/cache/go/mod`.

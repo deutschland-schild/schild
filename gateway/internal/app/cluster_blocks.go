@@ -21,7 +21,7 @@ import (
 // it, and what ends a block before its time is a record of class lifts.
 // Two blocks of one client are two records and never touch each other.
 //
-// The pure decision and reconciliation rules live in internal/blockrules.
+// The pure decision and reconciliation rules live in internal/feature/blockrules.
 // This file adapts those rules to the cluster store, the behaviour engine,
 // SQLite outbox/incidents, and the dashboard/agent callbacks.
 

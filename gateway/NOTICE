@@ -36,7 +36,7 @@ IP geolocation data by DB-IP (https://db-ip.com) under CC BY 4.0, named in
 ------------------------------------------------------------------------------
 
 This product contains default thresholds for its behaviour scenarios
-(gateway/internal/behaviour, spec MVP-17: login_bruteforce, path_probing,
+(gateway/internal/feature/behaviour, spec MVP-17: login_bruteforce, path_probing,
 aggressive_crawl) that were adapted from scenarios of the CrowdSec Hub
 (https://github.com/crowdsecurity/hub), namely crowdsecurity/http-bf-wordpress_bf,
 crowdsecurity/http-generic-bf, crowdsecurity/http-probing and
@@ -108,7 +108,7 @@ the fetch date of each list are recorded in the catalogue.
 
 ------------------------------------------------------------------------------
 
-This product contains an end-of-life table (gateway/internal/hostcheck/eol.json,
+This product contains an end-of-life table (gateway/internal/host/hostcheck/eol.json,
 spec MVP-11) whose dates were checked against the API of endoflife.date
 (https://github.com/endoflife-date/endoflife.date); the source URL of each
 product is recorded in the table. endoflife.date is licensed under the MIT

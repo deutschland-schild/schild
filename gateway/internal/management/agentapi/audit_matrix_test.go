@@ -724,7 +724,7 @@ func TestAuditAgentRefused(t *testing.T) {
 // stops while their entries are written for the first time. It depends on
 // the moment of the stop, so it runs only when asked:
 //
-//	SCHILD_AUDIT_STOP_RACE=1 go test -run TestAuditRefusedAtStop ./internal/agentapi/
+//	SCHILD_AUDIT_STOP_RACE=1 go test -run TestAuditRefusedAtStop ./internal/management/agentapi/
 //
 // Twenty tokens of the wrong scope each try one write, then the gateway
 // stops at once and starts on the same data: every one of the twenty calls

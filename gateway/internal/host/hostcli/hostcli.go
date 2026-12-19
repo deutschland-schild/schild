@@ -3,8 +3,8 @@
 // `schild-agent` binary on app VMs (check, enrol, init, run, once, status).
 //
 // It must not import the proxy (Caddy, Coraza, the WAF, the dashboard):
-// schild-agent links only this package, internal/hostcheck,
-// internal/hostagent and the contract module. cmd/schild-agent's test
+// schild-agent links only this package, internal/host/hostcheck,
+// internal/host/hostagent and the contract module. cmd/schild-agent's test
 // fails when a proxy package shows up in its dependencies.
 package hostcli
 

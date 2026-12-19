@@ -4,7 +4,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 ## 1. Package boundaries
 
-- **Hot path vs. management:** Keep request-path logic (`internal/gate`, `internal/caddymod`, `internal/verdict`, `internal/feature/*`) strictly separate from management APIs (`internal/dashboard`, `internal/agentapi`, `internal/integrationapi`).
+- **Hot path vs. management:** Keep request-path logic (`internal/gate`, `internal/hotpath/caddymod`, `internal/verdict`, `internal/feature/*`) strictly separate from management APIs (`internal/management/dashboard`, `internal/management/agentapi`, `internal/management/integrationapi`).
 - **No cross-feature imports:** `internal/feature/<A>` must never import `internal/feature/<B>` or `internal/app`. Share hot-path contracts through `internal/verdict` or `contract/*`.
 - **No `internal/*` imports in `internal/verdict`:** `internal/verdict` stays dependency-free so both `gate` and `feature/*` can import it without cycles.
 - **No SQLite or management imports on the hot path:** Hot-path stages read compiled in-memory state (`atomic.Pointer`) only — never synchronous SQLite queries or management packages.
