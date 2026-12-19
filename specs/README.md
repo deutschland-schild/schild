@@ -18,7 +18,7 @@ Executable wire/API/config contracts live in [`contracts/`](../contracts/README.
 - **Direct PR** with a regression test (fails without fix, passes with fix). No RFC or ADR needed. Update the affected Feature Spec only if documented behavior was clarified.
 
 ### Tier 2 — New features, API/config/CLI changes, UI workflows (2 PRs)
-1. **PR 1 (RFC):** Open a PR adding `specs/rfcs/NNNN-<slug>.md` (`status: draft`) with concrete acceptance criteria (`AC-1`, `AC-2`, …) and non-goals. Review design, UX, and edge cases on GitHub + Netlify Deploy Preview before writing code. Merge with `status: accepted`.
+1. **PR 1 (RFC + optional UX prototype):** Open a PR adding `specs/rfcs/NNNN-<slug>.md` (`status: draft`) with concrete acceptance criteria (`AC-1`, `AC-2`, …) and non-goals. For UI features, add mock-mode views/fixtures in `dashboard/` — Netlify Deploy Previews automatically render both `/specs/rfcs/NNNN-...` and clickable UX previews at `/preview/` (gateway mock dashboard, supports `?scenario=default|observe|first-run|group|group-large`) and `/preview/lab/` (Lab Fleet UX prototype). Never commit compiled JS/CSS/font bundles into Git. Review design, UX, and edge cases before writing backend code. Merge with `status: accepted`.
 2. **PR 2 (Implementation):**
    - Update `contracts/` + golden vectors first (`make contracts-sync && make contracts-test`).
    - Implement code + automated tests covering every `AC-*` from the RFC.
