@@ -9,8 +9,8 @@ onKeyStroke('Escape', () => (navOpen.value = false))
 
 const { data: navData } = await useAsyncData('specs-nav', async () => {
   const [specs, adrs] = await Promise.all([
-    queryCollection('specs').select('id', 'title', 'status', 'path').order('id', 'ASC').all(),
-    queryCollection('adr').select('id', 'title', 'status', 'path').order('id', 'ASC').all(),
+    queryCollection('specs').select('code', 'title', 'status', 'path').order('code', 'ASC').all(),
+    queryCollection('adr').select('code', 'title', 'status', 'path').order('code', 'ASC').all(),
   ])
   return { specs, adrs }
 })
@@ -75,16 +75,16 @@ const isActive = (path: string) => route.path.replace(/\/$/, '') === path
 
           <div class="mt-6">
             <p class="px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">Feature Specs</p>
-            <ul class="mt-2 space-y-0.5">
+            <ul class="mt-2 space-y-1">
               <li v-for="s in navData?.specs ?? []" :key="s.path">
                 <NuxtLink
                   :to="s.path"
-                  class="flex items-start gap-2 rounded-md px-2.5 py-1.5 leading-snug transition"
+                  class="block rounded-md px-2.5 py-2 leading-snug transition"
                   :class="isActive(s.path) ? 'bg-mist font-semibold text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
                   :aria-current="isActive(s.path) ? 'page' : undefined"
                 >
-                  <span class="spec-id mt-0.5">{{ s.id }}</span>
-                  <span class="min-w-0 flex-1">{{ s.title }}</span>
+                  <span class="spec-id">{{ s.code }}</span>
+                  <span class="mt-1 block text-xs leading-snug">{{ s.title }}</span>
                 </NuxtLink>
               </li>
             </ul>
@@ -94,16 +94,16 @@ const isActive = (path: string) => route.path.replace(/\/$/, '') === path
             <NuxtLink to="/specs/adr" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
               Architecture Decisions (ADRs)
             </NuxtLink>
-            <ul class="mt-2 space-y-0.5">
+            <ul class="mt-2 space-y-1">
               <li v-for="a in navData?.adrs ?? []" :key="a.path">
                 <NuxtLink
                   :to="a.path"
-                  class="flex items-start gap-2 rounded-md px-2.5 py-1.5 leading-snug transition"
+                  class="block rounded-md px-2.5 py-2 leading-snug transition"
                   :class="isActive(a.path) ? 'bg-mist font-semibold text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
                   :aria-current="isActive(a.path) ? 'page' : undefined"
                 >
-                  <span class="spec-id mt-0.5">{{ a.id }}</span>
-                  <span class="min-w-0 flex-1">{{ a.title }}</span>
+                  <span class="spec-id">{{ a.code }}</span>
+                  <span class="mt-1 block text-xs leading-snug">{{ a.title }}</span>
                 </NuxtLink>
               </li>
             </ul>
@@ -132,20 +132,20 @@ const isActive = (path: string) => route.path.replace(/\/$/, '') === path
           </div>
           <NuxtLink to="/specs" class="mt-4 rounded-md px-2.5 py-1.5 font-semibold" :class="isActive('/specs') ? 'bg-mist text-ink' : 'text-slate'">Overview</NuxtLink>
           <p class="mt-5 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">Feature Specs</p>
-          <ul class="mt-1.5 space-y-0.5">
+          <ul class="mt-1.5 space-y-1">
             <li v-for="s in navData?.specs ?? []" :key="s.path">
-              <NuxtLink :to="s.path" class="flex items-start gap-2 rounded-md px-2.5 py-1.5" :class="isActive(s.path) ? 'bg-mist font-semibold text-ink' : 'text-slate'">
-                <span class="spec-id mt-0.5">{{ s.id }}</span>
-                <span>{{ s.title }}</span>
+              <NuxtLink :to="s.path" class="block rounded-md px-2.5 py-2" :class="isActive(s.path) ? 'bg-mist font-semibold text-ink' : 'text-slate'">
+                <span class="spec-id">{{ s.code }}</span>
+                <span class="mt-1 block text-xs leading-snug">{{ s.title }}</span>
               </NuxtLink>
             </li>
           </ul>
           <p class="mt-5 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">ADRs</p>
-          <ul class="mt-1.5 space-y-0.5">
+          <ul class="mt-1.5 space-y-1">
             <li v-for="a in navData?.adrs ?? []" :key="a.path">
-              <NuxtLink :to="a.path" class="flex items-start gap-2 rounded-md px-2.5 py-1.5" :class="isActive(a.path) ? 'bg-mist font-semibold text-ink' : 'text-slate'">
-                <span class="spec-id mt-0.5">{{ a.id }}</span>
-                <span>{{ a.title }}</span>
+              <NuxtLink :to="a.path" class="block rounded-md px-2.5 py-2" :class="isActive(a.path) ? 'bg-mist font-semibold text-ink' : 'text-slate'">
+                <span class="spec-id">{{ a.code }}</span>
+                <span class="mt-1 block text-xs leading-snug">{{ a.title }}</span>
               </NuxtLink>
             </li>
           </ul>

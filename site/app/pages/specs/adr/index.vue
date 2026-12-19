@@ -14,7 +14,7 @@ useSeoMeta({
 })
 
 const { data: adrs } = await useAsyncData('adr-index', () =>
-  queryCollection('adr').order('id', 'ASC').all())
+  queryCollection('adr').order('code', 'ASC').all())
 </script>
 
 <template>
@@ -40,7 +40,7 @@ const { data: adrs } = await useAsyncData('adr-index', () =>
       <li v-for="a in adrs ?? []" :key="a.path">
         <NuxtLink :to="a.path" class="group flex h-full flex-col rounded-xl border border-line p-5 transition hover:border-ink">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="spec-id">{{ a.id }}</span>
+            <span class="spec-id">{{ a.code }}</span>
             <SpecStatusBadge :status="a.status" />
             <span v-if="a.date" class="font-mono text-xs text-slate">{{ formatSpecDate(a.date) }}</span>
           </div>

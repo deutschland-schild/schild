@@ -16,7 +16,8 @@ const chapterSchema = z.object({
 })
 
 const specSchema = z.object({
-  id: z.string(),
+  // Nuxt Content v3 reserves `id` for its internal collection path; `code` holds the frontmatter `id` (e.g. SPEC-0001).
+  code: z.string().optional(),
   title: z.string(),
   status: z.enum(['draft', 'accepted', 'implemented', 'superseded']),
   tier: z.union([z.literal(2), z.literal(3)]),
@@ -28,7 +29,7 @@ const specSchema = z.object({
 })
 
 const adrSchema = z.object({
-  id: z.string(),
+  code: z.string().optional(),
   title: z.string(),
   status: z.enum(['accepted', 'superseded']),
   date: z.union([z.string(), z.date()]).optional(),

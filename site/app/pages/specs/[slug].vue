@@ -15,7 +15,7 @@ if (!page.value) throw createError({ statusCode: 404, statusMessage: 'Specificat
 
 useHead({
   htmlAttrs: { lang: 'en' },
-  title: () => `${page.value?.id}: ${page.value?.title} – Specs – Deutschland-Schild`,
+  title: () => `${page.value?.code}: ${page.value?.title} – Specs – Deutschland-Schild`,
   meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
@@ -43,11 +43,11 @@ onMounted(() => {
       <nav class="flex flex-wrap items-center gap-x-2 text-sm text-slate" aria-label="Breadcrumb">
         <NuxtLink to="/specs" class="hover:text-ink">Engineering Specs</NuxtLink>
         <span aria-hidden="true">/</span>
-        <span class="font-mono text-ink">{{ page.id }}</span>
+        <span class="font-mono text-ink">{{ page.code }}</span>
       </nav>
 
       <div class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-xs">
-        <span class="spec-id">{{ page.id }}</span>
+        <span class="spec-id">{{ page.code }}</span>
         <SpecStatusBadge :status="page.status" />
         <span class="rounded bg-mist px-2 py-0.5 font-mono font-semibold text-slate">Tier {{ page.tier }}</span>
         <span class="rounded bg-white px-2 py-0.5 font-medium text-slate ring-1 ring-line">{{ SPEC_AREA_LABEL[page.area] }}</span>

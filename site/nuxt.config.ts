@@ -246,6 +246,12 @@ export default defineNuxtConfig({
       if (body?.type !== 'minimark') return
       const collection = ctx.collection?.name ?? 'concept'
       if (collection === 'specs' || collection === 'adr') {
+        // Nuxt Content v3 overwrites `id` with its internal document id; preserve the frontmatter `id` (e.g. SPEC-0001) in `code`.
+        const fmId = typeof ctx.file?.body === 'string'
+          ? ctx.file.body.match(/^---\r?\n[\s\S]*?^id:\s*["']?([^\r\n"']+)["']?/m)?.[1]?.trim()
+          : undefined
+        const num = String(ctx.content?.path ?? '').match(/\/(\d{4})-/)?.[1]
+        ctx.content.code = fmId || (num ? `${collection === 'adr' ? 'ADR' : 'SPEC'}-${num}` : '')
         body.value = transformSpecDoc(body.value, collection)
         return
       }

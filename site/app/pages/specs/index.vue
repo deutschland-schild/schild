@@ -15,8 +15,8 @@ useSeoMeta({
 
 const { data } = await useAsyncData('specs-index', async () => {
   const [specs, adrs] = await Promise.all([
-    queryCollection('specs').order('id', 'ASC').all(),
-    queryCollection('adr').order('id', 'ASC').all(),
+    queryCollection('specs').order('code', 'ASC').all(),
+    queryCollection('adr').order('code', 'ASC').all(),
   ])
   return { specs, adrs }
 })
@@ -115,7 +115,7 @@ const filteredSpecs = computed(() => (data.value?.specs ?? []).filter((s) => {
         <li v-for="s in filteredSpecs" :key="s.path">
           <NuxtLink :to="s.path" class="group flex h-full flex-col rounded-xl border border-line p-5 transition hover:border-ink">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="spec-id">{{ s.id }}</span>
+              <span class="spec-id">{{ s.code }}</span>
               <SpecStatusBadge :status="s.status" />
               <span class="rounded bg-mist px-1.5 py-0.5 font-mono text-[11px] text-slate">Tier {{ s.tier }}</span>
               <span class="rounded bg-paper px-1.5 py-0.5 text-[11px] font-medium text-slate ring-1 ring-line">{{ SPEC_AREA_LABEL[s.area] }}</span>
@@ -144,7 +144,7 @@ const filteredSpecs = computed(() => (data.value?.specs ?? []).filter((s) => {
         <li v-for="a in data?.adrs ?? []" :key="a.path">
           <NuxtLink :to="a.path" class="group flex h-full flex-col rounded-xl border border-line p-5 transition hover:border-ink">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="spec-id">{{ a.id }}</span>
+              <span class="spec-id">{{ a.code }}</span>
               <SpecStatusBadge :status="a.status" />
               <span v-if="a.date" class="font-mono text-xs text-slate">{{ formatSpecDate(a.date) }}</span>
             </div>

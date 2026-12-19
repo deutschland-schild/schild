@@ -15,7 +15,7 @@ if (!page.value) throw createError({ statusCode: 404, statusMessage: 'ADR not fo
 
 useHead({
   htmlAttrs: { lang: 'en' },
-  title: () => `${page.value?.id}: ${page.value?.title} – ADRs – Deutschland-Schild`,
+  title: () => `${page.value?.code}: ${page.value?.title} – ADRs – Deutschland-Schild`,
   meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
@@ -43,11 +43,11 @@ onMounted(() => {
         <span aria-hidden="true">/</span>
         <NuxtLink to="/specs/adr" class="hover:text-ink">ADRs</NuxtLink>
         <span aria-hidden="true">/</span>
-        <span class="font-mono text-ink">{{ page.id }}</span>
+        <span class="font-mono text-ink">{{ page.code }}</span>
       </nav>
 
       <div class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-xs">
-        <span class="spec-id">{{ page.id }}</span>
+        <span class="spec-id">{{ page.code }}</span>
         <SpecStatusBadge :status="page.status" />
         <span v-if="page.date" class="font-mono text-slate">{{ formatSpecDate(page.date) }}</span>
         <span v-if="page.supersedes" class="text-slate">Supersedes <code class="code">{{ page.supersedes }}</code></span>
