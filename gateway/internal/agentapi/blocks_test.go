@@ -349,4 +349,46 @@ func TestAgentBlockKept(t *testing.T) {
 	}
 }
 
+// Cross-gateway fleet blocks (MVP-40, D116): only scope fleet:blocks may name a
+// raw IP address, and every guardrail (private, shared, own) still holds.
+func TestFleetBlocks(t *testing.T) {
+	a := blockAgent(t, "autoblock", "")
+	blocksTok := a.token(contractapi.ScopeBlocksWrite, "Agent")
+	fleetTok := a.token(contractapi.ScopeFleetBlocks, "SchildLab")
+
+	// Normal blocks:write token is refused for direct IP targets.
+	w := a.do("POST", blocksPath, blocksTok, "application/json", `{"target":{"address":"198.51.100.77"},"duration_s":3600,"reason":"fleet test"}`)
+	if w.Code != 403 {
+		t.Fatalf("blocks:write with address: want 403, got %d %s", w.Code, w.Body)
+	}
+
+	// fleet:blocks sets a block for an IP this gateway has never seen before.
+	w = a.do("POST", blocksPath, fleetTok, "application/json", `{"target":{"address":"198.51.100.77"},"duration_s":3600,"reason":"xmlrpc wave","origin_gateway":"wp-nord-01","group_id":"wp"}`)
+	if w.Code != 200 {
+		t.Fatalf("fleet:blocks create: %d %s", w.Code, w.Body)
+	}
+	res := decodeResult(t, w.Body.Bytes())
+	if res.Effect != contractapi.EffectBlock || !res.Changed || res.Incident == "" {
+		t.Fatalf("unexpected fleet block result: %+v", res)
+	}
+	if r := a.h.Visit("GET", "/produkte", "198.51.100.77", "", ""); r.StatusCode != 403 {
+		t.Fatalf("expected 403 for fleet-blocked IP, got %d", r.StatusCode)
+	}
+
+	// Private range is still refused even with fleet:blocks.
+	w = a.do("POST", blocksPath, fleetTok, "application/json", `{"target":{"address":"10.0.0.5"},"duration_s":3600,"reason":"bad"}`)
+	if w.Code != 409 {
+		t.Fatalf("private IP with fleet:blocks: want 409, got %d %s", w.Code, w.Body)
+	}
+
+	// fleet:blocks can lift the incident it created.
+	w = a.do("POST", "/agent/v0/incidents/"+res.Incident+"/lift", fleetTok, "application/json", `{"reason":"undo fleet block"}`)
+	if w.Code != 200 {
+		t.Fatalf("fleet:blocks lift: %d %s", w.Code, w.Body)
+	}
+	if r := a.h.Visit("GET", "/produkte", "198.51.100.77", "", ""); r.StatusCode == 403 {
+		t.Fatal("still blocked after fleet lift")
+	}
+}
+
 func mustAddr(s string) netip.Addr { return netip.MustParseAddr(s) }
