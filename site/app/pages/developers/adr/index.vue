@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { sourceUrl } from '~/utils/release'
-import { formatSpecDate } from '~/utils/specs'
+import { ADR_SCOPE_LABEL, ADR_SCOPES, formatSpecDate, type AdrScope } from '~/utils/specs'
 
 definePageMeta({ layout: 'developers' })
 
@@ -10,11 +10,23 @@ useHead({
   meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
-  description: 'Architecture Decision Records (ADRs) documenting enduring technical constraints in Schild.',
+  description: 'Architecture Decision Records (ADRs) documenting enduring technical constraints across Schild components.',
 })
 
 const { data: adrs } = await useAsyncData('adr-index', () =>
   queryCollection('adr').order('code', 'ASC').all())
+
+const selectedScope = ref<AdrScope | 'all'>('all')
+
+const activeScopes = computed(() => {
+  const present = new Set((adrs.value ?? []).map(a => a.scope))
+  return ADR_SCOPES.filter(s => present.has(s))
+})
+
+const filtered = computed(() => (adrs.value ?? []).filter((a) => {
+  if (selectedScope.value !== 'all' && a.scope !== selectedScope.value) return false
+  return true
+}))
 </script>
 
 <template>
@@ -36,12 +48,32 @@ const { data: adrs } = await useAsyncData('adr-index', () =>
       <NuxtLink to="/developers/features" class="btn-ghost !px-4 !py-2.5 !text-sm">Browse Feature Specs</NuxtLink>
     </div>
 
-    <ul class="mt-10 grid gap-3 md:grid-cols-2">
-      <li v-for="a in adrs ?? []" :key="a.path">
+    <div class="mt-8 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by component scope">
+      <button
+        class="rounded-full px-3 py-1 text-xs font-semibold transition"
+        :class="selectedScope === 'all' ? 'bg-ink text-white' : 'bg-mist text-slate hover:text-ink'"
+        @click="selectedScope = 'all'"
+      >
+        All components ({{ adrs?.length ?? 0 }})
+      </button>
+      <button
+        v-for="s in activeScopes"
+        :key="s"
+        class="rounded-full px-3 py-1 text-xs font-semibold transition"
+        :class="selectedScope === s ? 'bg-ink text-white' : 'bg-mist text-slate hover:text-ink'"
+        @click="selectedScope = s"
+      >
+        {{ ADR_SCOPE_LABEL[s] }}
+      </button>
+    </div>
+
+    <ul v-if="filtered.length" class="mt-6 grid gap-3 md:grid-cols-2">
+      <li v-for="a in filtered" :key="a.path">
         <NuxtLink :to="a.path" class="group flex h-full flex-col rounded-xl border border-line p-5 transition hover:border-ink">
           <div class="flex flex-wrap items-center gap-2">
             <span class="spec-id">{{ a.code }}</span>
             <SpecStatusBadge :status="a.status" />
+            <span class="rounded bg-paper px-1.5 py-0.5 text-[11px] font-medium text-slate ring-1 ring-line">{{ ADR_SCOPE_LABEL[a.scope] }}</span>
             <span v-if="a.date" class="font-mono text-xs text-slate">{{ formatSpecDate(a.date) }}</span>
           </div>
           <span class="mt-3 block text-base font-semibold text-ink group-hover:underline">{{ a.title }}</span>
@@ -49,5 +81,8 @@ const { data: adrs } = await useAsyncData('adr-index', () =>
         </NuxtLink>
       </li>
     </ul>
+    <p v-else class="mt-6 rounded-xl border border-line bg-paper p-6 text-sm text-slate">
+      No ADRs match the selected component scope.
+    </p>
   </div>
 </template>

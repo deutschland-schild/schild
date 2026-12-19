@@ -1,6 +1,7 @@
 ---
 id: ADR-0004
 title: Unified rule repositories without global protection mode or approvals
+scope: gateway
 status: accepted
 date: 2026-11-18
 supersedes: ""

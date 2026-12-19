@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { sourceUrl } from '~/utils/release'
 import {
+  ADR_SCOPE_LABEL,
   FEATURE_DOMAIN_LABEL,
   FEATURE_DOMAINS,
   formatSpecDate,
@@ -88,7 +89,7 @@ const featuresByDomain = computed(() => {
         </div>
         <h2 class="mt-2.5 text-lg font-bold tracking-tight text-ink group-hover:underline">ADRs</h2>
         <p class="mt-1.5 text-xs leading-relaxed text-slate">
-          Immutable architectural decisions (<code class="code">ADR-0001</code>–<code class="code">ADR-0012</code>) explaining why the system is built this way.
+          Immutable architectural decisions (<code class="code">ADR-0001</code>–<code class="code">ADR-0017</code>) scoped by component.
         </p>
         <span class="mt-auto pt-4 text-xs font-semibold text-link">Read all ADRs →</span>
       </NuxtLink>
@@ -178,6 +179,7 @@ const featuresByDomain = computed(() => {
             <div class="flex flex-wrap items-center gap-2">
               <span class="spec-id">{{ a.code }}</span>
               <SpecStatusBadge :status="a.status" />
+              <span class="rounded bg-paper px-1.5 py-0.5 text-[11px] font-medium text-slate ring-1 ring-line">{{ ADR_SCOPE_LABEL[a.scope] }}</span>
               <span v-if="a.date" class="font-mono text-xs text-slate">{{ formatSpecDate(a.date) }}</span>
             </div>
             <span class="mt-2.5 block text-sm font-semibold text-ink group-hover:underline">{{ a.title }}</span>

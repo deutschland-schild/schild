@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { sourceUrl } from '~/utils/release'
-import { formatSpecDate, specSourceFile } from '~/utils/specs'
+import { ADR_SCOPE_LABEL, formatSpecDate, specSourceFile } from '~/utils/specs'
 
 definePageMeta({ layout: 'developers' })
 
@@ -49,6 +49,7 @@ onMounted(() => {
       <div class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-xs">
         <span class="spec-id">{{ page.code }}</span>
         <SpecStatusBadge :status="page.status" />
+        <span class="rounded bg-white px-2 py-0.5 font-medium text-slate ring-1 ring-line">{{ ADR_SCOPE_LABEL[page.scope] }}</span>
         <span v-if="page.date" class="font-mono text-slate">{{ formatSpecDate(page.date) }}</span>
         <span v-if="page.supersedes" class="text-slate">Supersedes <code class="code">{{ page.supersedes }}</code></span>
         <a v-if="file" :href="sourceUrl(file)" target="_blank" rel="noopener" class="ml-auto font-semibold text-link hover:underline">Source on GitHub ↗</a>

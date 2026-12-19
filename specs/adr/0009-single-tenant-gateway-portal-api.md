@@ -1,6 +1,7 @@
 ---
 id: ADR-0009
 title: Single-tenant gateway with portal integration API (no customer logins)
+scope: gateway
 status: accepted
 date: 2026-11-25
 supersedes: ""

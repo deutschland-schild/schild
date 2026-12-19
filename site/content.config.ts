@@ -34,6 +34,7 @@ const contractSchema = z.object({
 const adrSchema = z.object({
   code: z.string().optional(),
   title: z.string(),
+  scope: z.enum(['cross-cutting', 'gateway', 'lab', 'relay', 'dashboard']),
   status: z.enum(['accepted', 'superseded']),
   date: z.union([z.string(), z.date()]).optional(),
   supersedes: z.string().optional(),

@@ -7,6 +7,7 @@ export type FeatureDomain = 'core' | 'protection' | 'platform'
 export type FeatureStatus = 'live' | 'partial' | 'prototype'
 export type RfcStatus = 'draft' | 'accepted' | 'implemented' | 'superseded'
 export type AdrStatus = 'accepted' | 'superseded'
+export type AdrScope = 'cross-cutting' | 'gateway' | 'lab' | 'relay' | 'dashboard'
 export type AnySpecStatus = FeatureStatus | RfcStatus | AdrStatus
 export type SpecArea = 'gateway' | 'cluster' | 'lab' | 'dashboard' | 'contracts' | 'process'
 
@@ -23,6 +24,14 @@ export const FEATURE_DOMAIN_SHORT: Record<FeatureDomain, string> = {
 }
 
 export const FEATURE_STATUSES: FeatureStatus[] = ['live', 'partial', 'prototype']
+export const ADR_SCOPES: AdrScope[] = ['cross-cutting', 'gateway', 'lab', 'relay', 'dashboard']
+export const ADR_SCOPE_LABEL: Record<AdrScope, string> = {
+  'cross-cutting': 'Cross-Cutting',
+  gateway: 'Gateway',
+  lab: 'Lab Server',
+  relay: 'Relay',
+  dashboard: 'Dashboard',
+}
 export const RFC_STATUSES: RfcStatus[] = ['draft', 'accepted', 'implemented', 'superseded']
 export const SPEC_AREAS: SpecArea[] = ['gateway', 'cluster', 'lab', 'dashboard', 'contracts', 'process']
 

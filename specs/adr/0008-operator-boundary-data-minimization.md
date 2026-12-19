@@ -1,6 +1,7 @@
 ---
 id: ADR-0008
 title: Data minimization at the operator trust boundary
+scope: cross-cutting
 status: accepted
 date: 2026-11-20
 supersedes: ""
