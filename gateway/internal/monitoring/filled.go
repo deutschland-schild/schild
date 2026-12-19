@@ -33,18 +33,29 @@ func (m NodeView) readFilledMerged(start, end, now time.Time, parts readParts, f
 	return m.fill(start, end, now, parts, fine, cov, true, fn)
 }
 
+// filledSpan is one 10 min bucket a fill pass saw, for the coverage.
+type filledSpan struct {
+	t       time.Time
+	partial bool
+	kind    string
+}
+
+// fillSlot collects the 1 min buckets that refill one 10 min bucket
+// starting at t.
+type fillSlot struct {
+	minutes []*cm.MetricBucket
+	span    float64
+	partial bool
+	kind    string
+}
+
 func (m NodeView) fill(start, end, now time.Time, parts readParts, fine bool, cov *coverage, merge bool, fn func(t time.Time, b *cm.MetricBucket, span float64)) error {
 	ring, ring1 := m.rings[2], m.rings[1]
 	cov.step = ring.Step
 	oldest1, cur := ring1.Oldest(now), ring.Start(now)
 	byMinute := func(t time.Time) bool { return fine && !t.Before(oldest1) && t.Before(cur) }
 	starts := m.store.startTimes(start, end.Add(ring.Step))
-	type span struct {
-		t       time.Time
-		partial bool
-		kind    string
-	}
-	var spans []span
+	var spans []filledSpan
 	covered := func() {
 		sort.Slice(spans, func(i, j int) bool { return spans[i].t.Before(spans[j].t) })
 		for _, s := range spans {
@@ -59,7 +70,7 @@ func (m NodeView) fill(start, end, now time.Time, parts readParts, fine bool, co
 			redo = append(redo, t)
 			return
 		}
-		spans = append(spans, span{t, b.Partial, b.GapKind})
+		spans = append(spans, filledSpan{t, b.Partial, b.GapKind})
 		fn(t, b, bucketSpan(t, ring.Step, b.Partial, starts))
 	})
 	if err != nil {
@@ -68,57 +79,76 @@ func (m NodeView) fill(start, end, now time.Time, parts readParts, fine bool, co
 	// Only buckets byMinute accepts can be refilled: the walk starts at
 	// oldest1 (on the grid of start) and stops at cur, so a range reaching
 	// far into the past or future costs no more than the 1 min ring.
-	t := start
-	for t.Before(oldest1) { // a Duration ends at about 292 years: jump in steps
-		n := oldest1.Sub(t) / ring.Step
-		if n == 0 {
-			break
-		}
-		t = t.Add(n * ring.Step)
-	}
-	for ; fine && !t.After(end) && t.Before(cur); t = t.Add(ring.Step) {
-		if !seen[t.Unix()] && byMinute(t) {
-			redo = append(redo, t)
-		}
-	}
+	redo = addMissingRedo(redo, seen, byMinute, fine, start, end, oldest1, cur, ring.Step)
 	if len(redo) == 0 {
 		covered()
 		return nil
 	}
 	// One read of the 1 min ring over the refilled buckets.
 	sort.Slice(redo, func(i, j int) bool { return redo[i].Before(redo[j]) })
-	type slot struct {
-		minutes []*cm.MetricBucket
-		span    float64
-		partial bool
-		kind    string
-	}
-	slots := make(map[int64]*slot, len(redo))
+	slots := make(map[int64]*fillSlot, len(redo))
 	for _, t := range redo {
-		slots[t.Unix()] = &slot{}
+		slots[t.Unix()] = &fillSlot{}
 	}
-	err = m.readNodes(ring1, redo[0], redo[len(redo)-1].Add(ring.Step-ring1.Step), parts, func(t1 time.Time, b *cm.MetricBucket) {
+	from := redo[0]
+	to := redo[len(redo)-1].Add(ring.Step - ring1.Step)
+	err = m.readNodes(ring1, from, to, parts, func(t1 time.Time, b *cm.MetricBucket) {
 		s := slots[ring.Start(t1).Unix()]
 		if s == nil {
 			return
 		}
-		s.partial = s.partial || b.Partial
-		if b.Partial {
-			s.kind = worseGap(s.kind, b.GapKind)
-		}
-		sp := bucketSpan(t1, ring1.Step, b.Partial, starts)
-		s.span += sp
-		if merge {
-			s.minutes = append(s.minutes, b)
-			return
-		}
-		s.minutes = append(s.minutes, nil) // counted only
-		fn(t1, b, sp)
+		s.add(t1, b, ring1.Step, starts, merge, fn)
 	})
 	if err != nil {
 		return err
 	}
-	perBucket := int(ring.Step / ring1.Step)
+	spans = append(spans, m.applySlots(redo, slots, seen, spans, ring, merge, fn)...)
+	covered()
+	return nil
+}
+
+// addMissingRedo appends the starts of 10 min buckets missing from the
+// ring while byMinute accepts them. t is the range start, stepped to the
+// oldest1 grid because a Duration ends at about 292 years.
+func addMissingRedo(redo []time.Time, seen map[int64]bool, byMinute func(time.Time) bool, fine bool, t, end, oldest1, cur time.Time, step time.Duration) []time.Time {
+	for t.Before(oldest1) {
+		n := oldest1.Sub(t) / step
+		if n == 0 {
+			break
+		}
+		t = t.Add(n * step)
+	}
+	for ; fine && !t.After(end) && t.Before(cur); t = t.Add(step) {
+		if !seen[t.Unix()] && byMinute(t) {
+			redo = append(redo, t)
+		}
+	}
+	return redo
+}
+
+// add notes one 1 min bucket in the fill slot: partial and gap kind
+// combine over its minutes, span adds up its coverage. Without merge
+// the bucket is passed on right away; with merge it is kept for
+// mergeMinutes.
+func (s *fillSlot) add(t1 time.Time, b *cm.MetricBucket, step time.Duration, starts []time.Time, merge bool, fn func(t time.Time, b *cm.MetricBucket, span float64)) {
+	s.partial = s.partial || b.Partial
+	if b.Partial {
+		s.kind = worseGap(s.kind, b.GapKind)
+	}
+	sp := bucketSpan(t1, step, b.Partial, starts)
+	s.span += sp
+	if merge {
+		s.minutes = append(s.minutes, b)
+		return
+	}
+	s.minutes = append(s.minutes, nil) // counted only
+	fn(t1, b, sp)
+}
+
+// applySlots closes every refilled 10 min bucket: its span goes to the
+// coverage and, when merging, the merged bucket goes to fn.
+func (m NodeView) applySlots(redo []time.Time, slots map[int64]*fillSlot, seen map[int64]bool, spans []filledSpan, ring cm.Ring, merge bool, fn func(t time.Time, b *cm.MetricBucket, span float64)) []filledSpan {
+	perBucket := int(ring.Step / m.rings[1].Step)
 	for _, t := range redo {
 		s := slots[t.Unix()]
 		n := len(s.minutes)
@@ -133,13 +163,12 @@ func (m NodeView) fill(start, end, now time.Time, parts readParts, fine bool, co
 		if !partial {
 			kind = ""
 		}
-		spans = append(spans, span{t, partial, kind})
+		spans = append(spans, filledSpan{t, partial, kind})
 		if merge && n > 0 {
 			fn(t, mergeMinutes(t, ring, s.minutes, partial, kind), s.span)
 		}
 	}
-	covered()
-	return nil
+	return spans
 }
 
 // mergeMinutes builds one bucket of ring starting at t from its minute
