@@ -1,6 +1,7 @@
 // Rule decisions and evaluation budgets of one request: what a matched
 // repository does (D73), the estimate and budget of a phase, and the answer
 // of a phase that did not finish.
+
 package gate
 
 import (

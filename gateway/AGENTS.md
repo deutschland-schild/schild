@@ -24,8 +24,12 @@ The request path is one chain, top-down, and imports only point down:
 One request: Caddy calls `http.handlers.schild` (`hotpath/caddymod`), bound to
 the one `gate.Gate`. `Gate.Serve` runs the stages, each reading compiled state
 from an `atomic.Pointer`; a rule swap is compile-once, swap-once in the
-background. Management packages never wrap the hot path, and nothing on the
-request path imports SQLite or a management package.
+background. Management packages never wrap the hot path. `hotpath/*` and
+`verdict` never import `store` or a management package. The request path
+never reads or writes SQLite: events and incidents reach `store` only through
+non-blocking sends to background writers (`gate.RunIncidents`, the
+`eventlog` writer), and `gate`/`feature/*` import `store` for record types
+and injected callbacks, not for queries during a request.
 
 ## 2. Where new code goes
 
@@ -65,9 +69,11 @@ These are contracts, not style:
   injected `log/slog` logger.
 - **No `init()`** in `app`, `feature/*`, `verdict`. Wire explicitly in
   `App.New`. (`hotpath/caddymod` keeps Caddy's own module `init()`.)
-- **Never block on storage in a request**: events, incidents, audit entries and
-  SQLite writes go to background writers through non-blocking sends. A failed
-  evaluation is answered 503, never passed.
+- **Never block a request on storage**: events, incidents, audit entries and
+  every SQLite write go to background writers through non-blocking sends (a
+  full queue drops the record and counts it, never waits). Request-path code
+  never runs a query or a write against `store`; the request path keeps its
+  own state in memory. A failed evaluation is answered 503, never passed.
 - **Fail closed on the request path**; never fail open on a timeout.
 - **Build new → validate → swap → cleanup** for runtime changes; an in-flight
   request keeps the instance it started with.
@@ -81,18 +87,19 @@ Run from the repository root unless noted:
 
 ```sh
 make gateway-unit          # fast loop: go test -short on ./internal/... except internal/app (< 15 s)
-cd gateway && go test .    # root guardrails: arch_test.go + quality_test.go (import boundaries, no init/fmt/Sleep)
+cd gateway && go test .    # module root guardrails: arch_test.go + quality_test.go (import boundaries, no init/fmt/Sleep)
 cd gateway && go test -race ./internal/...   # race detector when concurrency changes (needs cgo, CGO_ENABLED=1)
 golangci-lint run ./...    # v2 config at repo root: errcheck, errorlint, exhaustive, gocritic, gosec
-cd gateway && go vet ./... # part of make gateway-test; also run with -tags release
-make gateway-test          # full suite (internal/app split across processes); run before a commit
+cd gateway && go vet ./... # same as in make gateway-test; also run with -tags release
+make gateway-test          # vet (dev and release tags) + full suite (internal/app split across processes)
 ```
 
 Use `make gateway-unit` while editing and `make gateway-test` before a commit:
-`internal/app` starts real gateways and measures time windows, so it only runs
-in `gateway-test`. `make gateway-bench` runs the overhead benchmarks
-(`gate`, `waf`, `caddymod`). In a sandbox with a read-only module cache, run
-Go with `GOCACHE=/tmp/... CGO_ENABLED=0` and `go test -p 1`, and never touch
+`internal/app` starts real gateways and measures time windows, so `gateway-test`
+runs it in separate processes (`APP_TEST_PROCS`). `make gateway-bench` runs the
+overhead benchmarks (`internal/gate`, `internal/waf`, `internal/caddymod`).
+In a sandbox with a read-only module cache, run Go with
+`GOCACHE=/tmp/... CGO_ENABLED=0` and `go test -p 1`, and never touch
 `/cache/go/mod`.
 
 ## 5. Quality ratchets

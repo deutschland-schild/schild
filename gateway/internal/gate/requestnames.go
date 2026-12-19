@@ -1,5 +1,6 @@
 // Parameter names and session derivation straight from a request: the
 // shape of a request (names only, never values).
+
 package gate
 
 import (

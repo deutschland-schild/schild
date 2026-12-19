@@ -1,9 +1,8 @@
 // Package ruleset holds the rule repositories of the gateway behind one
 // interface (D73): crs (OWASP CRS, built into the binary), crowdsec (CrowdSec
-// Hub virtual patches, internal/hub) and local (the operator's rules.d).
-//
-// One Composer builds and swaps the WAF from their rules and checks the id
-// range of each repository; one Registry answers what a rule does right now
+// Hub virtual patches, internal/hub) and local (the operator's rules.d). One
+// Composer builds and swaps the WAF from their rules and checks the id range
+// of each repository; one Registry answers what a rule does right now
 // (contract/rules) on the request path and in both APIs, and is the one write
-// path for repository states, syncs, resets and decisions on single rules.
+// path for repository states, syncs, resets and the decisions on single rules.
 package ruleset

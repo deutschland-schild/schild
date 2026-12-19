@@ -1,6 +1,7 @@
 // This file holds the response path and local bookkeeping: forwarding, the
 // block page, the complete record, the incidents and the events of a finished
 // request.
+
 package gate
 
 import (

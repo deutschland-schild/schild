@@ -1,6 +1,7 @@
 // Request-path state of the gate: the runtime settings, the shared counters,
 // the rule-repository lookup, the per-request info record and the response
 // writer wrapper that every later stage reads.
+
 package gate
 
 import (
