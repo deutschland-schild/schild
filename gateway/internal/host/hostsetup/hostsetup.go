@@ -127,23 +127,45 @@ func (in *Installer) groupGID(name string) (int, bool) {
 
 // Plan resolves mode, group and binary path and renders the files.
 func (in *Installer) Plan(o Options) (*Plan, error) {
+	if err := validateArgs(o); err != nil {
+		return nil, err
+	}
+	p := &Plan{Mode: o.Mode, GID: o.GID}
+	if err := in.resolveModeAndGID(p); err != nil {
+		return nil, err
+	}
+	if p.GID < 1 || p.GID > 1<<31-1 {
+		return nil, errors.New("-gid: a group id above 0")
+	}
+	resolveBin(p, in.Self)
+	files, err := in.renderFiles(p, o)
+	if err != nil {
+		return nil, err
+	}
+	p.Files = files
+	return p, nil
+}
+
+// validateArgs checks -app, -cert and -caddyfile: each takes an absolute
+// path or glob without spaces, quotes or the characters systemd expands.
+func validateArgs(o Options) error {
 	args := append(append([]string{}, o.Apps...), o.Certs...)
 	if o.Caddyfile != "" {
 		args = append(args, o.Caddyfile)
 	}
 	for _, a := range args {
 		if !argRe.MatchString(a) {
-			return nil, fmt.Errorf("%q: -app, -cert and -caddyfile take an absolute path without spaces, quotes, %% or $", a)
+			return fmt.Errorf("%q: -app, -cert and -caddyfile take an absolute path without spaces, quotes, %% or $", a)
 		}
 	}
-	p := &Plan{Mode: o.Mode, GID: o.GID}
+	return nil
+}
+
+// resolveModeAndGID fills in the mode of `auto` and the default group id of
+// the resolved mode. The mode in the error is the one the caller asked for.
+func (in *Installer) resolveModeAndGID(p *Plan) error {
 	if p.Mode == "" || p.Mode == ModeAuto {
-		p.Mode = ModeContainer
-		for _, u := range serviceUnitPaths {
-			if in.exists(u) {
-				p.Mode = ModeService
-			}
-		}
+		p.Mode = in.detectMode()
 	}
 	switch p.Mode {
 	case ModeContainer:
@@ -154,26 +176,45 @@ func (in *Installer) Plan(o Options) (*Plan, error) {
 		if p.GID == 0 {
 			gid, ok := in.groupGID("schild")
 			if !ok {
-				return nil, errors.New("mode service: no group schild in /etc/group; name the group that reads the reports with -gid")
+				return errors.New("mode service: no group schild in /etc/group; name the group that reads the reports with -gid")
 			}
 			p.GID = gid
 		}
 	default:
-		return nil, fmt.Errorf("-mode %s: auto, container or service", o.Mode)
+		// The caller asked for this mode; p.Mode was resolved above.
+		return fmt.Errorf("-mode %s: auto, container or service", p.Mode)
 	}
-	if p.GID < 1 || p.GID > 1<<31-1 {
-		return nil, errors.New("-gid: a group id above 0")
-	}
+	return nil
+}
 
-	// A binary that already sits in a system directory stays there (a
-	// package owns /usr/bin/schild); anything else, such as a copy out of
-	// the image in /tmp, is installed to /usr/local/bin.
-	p.Bin = in.Self
-	if d := filepath.Dir(in.Self); d != "/usr/bin" && d != "/usr/local/bin" && d != "/usr/sbin" && d != "/usr/local/sbin" {
+// detectMode picks service when a schild.service is installed, else
+// container.
+func (in *Installer) detectMode() string {
+	mode := ModeContainer
+	for _, u := range serviceUnitPaths {
+		if in.exists(u) {
+			mode = ModeService
+		}
+	}
+	return mode
+}
+
+// resolveBin: a binary that already sits in a system directory stays there
+// (a package owns /usr/bin/schild); anything else, such as a copy out of the
+// image in /tmp, is installed to /usr/local/bin.
+func resolveBin(p *Plan, self string) {
+	p.Bin = self
+	if d := filepath.Dir(self); d != "/usr/bin" && d != "/usr/local/bin" && d != "/usr/sbin" && d != "/usr/local/sbin" {
 		p.Bin, p.CopyBin = DefaultBin, true
 	}
+}
 
+// renderFiles renders the embedded units, the tmpfiles entry and, for a
+// service install, the drop-in that lets schild.service write the request
+// file.
+func (in *Installer) renderFiles(p *Plan, o Options) ([]File, error) {
 	header := "# Written by `schild check install` (" + in.Version + "); `schild check uninstall` removes it.\n"
+	var files []File
 	for _, n := range unitNames {
 		b, err := units.ReadFile("units/" + n)
 		if err != nil {
@@ -184,7 +225,7 @@ func (in *Installer) Plan(o Options) (*Plan, error) {
 				return nil, err
 			}
 		}
-		p.Files = append(p.Files, File{Path: UnitDir + "/" + n, Body: append([]byte(header), b...)})
+		files = append(files, File{Path: UnitDir + "/" + n, Body: append([]byte(header), b...)})
 	}
 	b, err := units.ReadFile("units/schild-host-check.tmpfiles.conf")
 	if err != nil {
@@ -193,11 +234,11 @@ func (in *Installer) Plan(o Options) (*Plan, error) {
 	if b, err = renderTmpfiles(b, p.GID); err != nil {
 		return nil, err
 	}
-	p.Files = append(p.Files, File{Path: TmpfilesPath, Body: append([]byte(header), b...)})
+	files = append(files, File{Path: TmpfilesPath, Body: append([]byte(header), b...)})
 	if p.Mode == ModeService {
-		p.Files = append(p.Files, File{Path: DropInPath, Body: []byte(header + dropIn)})
+		files = append(files, File{Path: DropInPath, Body: []byte(header + dropIn)})
 	}
-	return p, nil
+	return files, nil
 }
 
 // dropIn lets schild.service (ProtectSystem=strict) write the request file.
