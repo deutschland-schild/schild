@@ -9,8 +9,8 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
@@ -137,9 +137,9 @@ func (a *App) RemoveHumanCheck(ctx context.Context, website string) error {
 
 func (a *App) dashboardHumanCheck() dashboard.HumanCheckFuncs {
 	return dashboard.HumanCheckFuncs{
-		Entry:  a.HumanCheckEntry,
-		Counts: func() humancheck.Counters { return a.HumanCheck.Counts() },
-		Set: func(ctx context.Context, website string, in dashboard.HumanCheckInput, user string) (*humancheck.Entry, error) {
+		Entry:  func(website string) *dashboard.HumanCheckEntry { return dashboardHumanCheckEntry(a.HumanCheckEntry(website)) },
+		Counts: func() dashboard.HumanCheckCounters { return dashboardHumanCheckCounters(a.HumanCheck.Counts()) },
+		Set: func(ctx context.Context, website string, in dashboard.HumanCheckInput, user string) (*dashboard.HumanCheckEntry, error) {
 			p := hc.Policy{
 				Website:       website,
 				Mode:          in.Mode,
@@ -148,7 +148,8 @@ func (a *App) dashboardHumanCheck() dashboard.HumanCheckFuncs {
 				ClearanceTTLS: in.ClearanceTTLS,
 				Difficulty:    in.Difficulty,
 			}
-			return a.SetHumanCheck(ctx, website, p, AccessByDashboard, user)
+			e, err := a.SetHumanCheck(ctx, website, p, AccessByDashboard, user)
+			return dashboardHumanCheckEntry(e), err
 		},
 		Remove: func(ctx context.Context, website, _ string) error {
 			return a.RemoveHumanCheck(ctx, website)

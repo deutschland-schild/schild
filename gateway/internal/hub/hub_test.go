@@ -33,7 +33,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
 	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))

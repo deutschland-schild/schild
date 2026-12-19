@@ -14,11 +14,11 @@ var forbidden = []string{
 	"github.com/caddyserver/",
 	"github.com/corazawaf/",
 	"github.com/deutschland-schild/schild/gateway/internal/app",
-	"github.com/deutschland-schild/schild/gateway/internal/caddymod",
-	"github.com/deutschland-schild/schild/gateway/internal/waf",
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard",
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod",
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf",
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard",
 	"github.com/deutschland-schild/schild/gateway/internal/webui",
-	"github.com/deutschland-schild/schild/gateway/internal/hosts",
+	"github.com/deutschland-schild/schild/gateway/internal/host/hosts",
 	"github.com/deutschland-schild/schild/gateway/internal/store",
 	"modernc.org/sqlite",
 }
@@ -45,10 +45,10 @@ func TestNoProxyDependencies(t *testing.T) {
 					t.Errorf("schild-agent (tags %q) links %s", tags, d)
 				}
 			}
-			hostagent = hostagent || d == "github.com/deutschland-schild/schild/gateway/internal/hostagent"
+			hostagent = hostagent || d == "github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 		}
 		if !hostagent {
-			t.Errorf("schild-agent (tags %q) does not link internal/hostagent", tags)
+			t.Errorf("schild-agent (tags %q) does not link internal/host/hostagent", tags)
 		}
 	}
 }

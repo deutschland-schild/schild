@@ -101,96 +101,6 @@ type options struct {
 	runExpr string   // -run, applied to the list of names
 }
 
-func parseArgs(args []string) (options, error) {
-	o := options{procs: 4, batch: 32, pkg: "./internal/app", timeout: 10 * time.Minute}
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if !strings.HasPrefix(a, "-") {
-			return o, fmt.Errorf("unexpected argument %q: the package is given with -pkg", a)
-		}
-		name, value, hasValue := strings.Cut(strings.TrimLeft(a, "-"), "=")
-		name = strings.TrimPrefix(name, "test.")
-		next := func() (string, error) {
-			if hasValue {
-				return value, nil
-			}
-			if i+1 >= len(args) {
-				return "", fmt.Errorf("flag -%s needs a value", name)
-			}
-			i++
-			return args[i], nil
-		}
-		switch takesValue, isBuild := buildFlags[name]; {
-		case name == "procs":
-			v, err := next()
-			if err != nil {
-				return o, err
-			}
-			// testport keeps 16 blocks of ports for the processes of a
-			// runner; one is for the parallel tests.
-			if o.procs, err = strconv.Atoi(v); err != nil || o.procs < 1 || o.procs > 15 {
-				return o, fmt.Errorf("-procs %q: want a number from 1 to 15", v)
-			}
-		case name == "batch":
-			v, err := next()
-			if err != nil {
-				return o, err
-			}
-			if o.batch, err = strconv.Atoi(v); err != nil || o.batch < 0 {
-				return o, fmt.Errorf("-batch %q: want a number from 0", v)
-			}
-		case name == "only":
-			v, err := next()
-			if err != nil {
-				return o, err
-			}
-			if v != "sequential" && v != "parallel" {
-				return o, fmt.Errorf("-only %q: want sequential or parallel", v)
-			}
-			o.only = v
-		case name == "pkg":
-			v, err := next()
-			if err != nil {
-				return o, err
-			}
-			o.pkg = v
-		case name == "timeout":
-			v, err := next()
-			if err != nil {
-				return o, err
-			}
-			if o.timeout, err = time.ParseDuration(v); err != nil {
-				return o, fmt.Errorf("-timeout %q: %v", v, err)
-			}
-		case name == "run":
-			v, err := next()
-			if err != nil {
-				return o, err
-			}
-			o.runExpr = v
-		case name == "v" && !hasValue:
-			o.verbose = true
-		case isBuild && !takesValue:
-			o.build = append(o.build, a)
-		case isBuild:
-			v, err := next()
-			if err != nil {
-				return o, err
-			}
-			o.build = append(o.build, "-"+name+"="+v)
-		case boolFlags[name] && !hasValue:
-			o.run = append(o.run, "-test."+name)
-		default:
-			v, err := next()
-			if err != nil {
-				return o, err
-			}
-			o.run = append(o.run, "-test."+name+"="+v)
-		}
-	}
-	return o, nil
-}
-
 func main() {
 	o, err := parseArgs(os.Args[1:])
 	if err != nil {
@@ -230,130 +140,38 @@ func run(ctx context.Context, o options) (bool, error) {
 	defer os.RemoveAll(tmp)
 	bin := filepath.Join(tmp, "pkg.test")
 	buildBegan := time.Now()
-	progress("building the test binary of %s", pkg.ImportPath)
-	if _, err := goCmd(ctx, append(append([]string{"test", "-c", "-o", bin}, o.build...), o.pkg)...); err != nil {
+	hasTests, err := buildTestBinary(ctx, o, pkg, bin)
+	if err != nil {
 		return false, err
 	}
-	if _, err := os.Stat(bin); err != nil {
-		fmt.Printf("?   \t%s\t[no test files]\n", pkg.ImportPath)
+	// A package without test files passed: the build printed the note.
+	if !hasTests {
 		return true, nil
 	}
-
-	names, err := listTests(ctx, bin, pkg.Dir, o.runExpr)
+	names, callers, err := selectTests(ctx, pkg, bin, o)
 	if err != nil {
 		return false, err
 	}
-	callers, err := parallelTests(pkg)
-	if err != nil {
-		return false, err
-	}
-	var sequential, parallel []string
-	for _, n := range names {
-		if callers[n] {
-			parallel = append(parallel, n)
-		} else {
-			sequential = append(sequential, n)
-		}
-	}
-	switch o.only {
-	case "sequential":
-		parallel, names = nil, sequential
-	case "parallel":
-		sequential, names = nil, parallel
-	}
+	sequential, parallel, names := splitTests(names, callers, o.only)
 	procs := min(o.procs, max(1, len(sequential)))
 	progress("built in %s. %d tests: %d sequential in %d processes, then %d parallel; limit %s from now",
 		time.Since(buildBegan).Round(time.Second), len(names), len(sequential), procs, len(parallel), o.timeout)
 
-	r := &runner{o: o, bin: bin, dir: pkg.Dir, start: time.Now(), finished: map[string]result{}, running: map[string]running{}, peak: map[string]int64{}}
-	if o.timeout > 0 {
-		// The test binaries end by themselves at the limit; this is for one
-		// that does not.
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, r.start.Add(o.timeout+15*time.Second))
-		defer cancel()
-	}
+	r, ctx, cancel := startRunner(ctx, o, bin, pkg.Dir)
+	defer cancel()
 	watchDone := make(chan struct{})
 	defer close(watchDone)
 	go r.watch(ctx, watchDone)
+
 	// Phase 1: the queue of the sequential tests.
-	queue := make(chan string)
-	busy := make([]time.Duration, procs)
-	var wg sync.WaitGroup
-	for w := 0; w < procs; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for name := range queue {
-				busy[w] += r.process(ctx, w, fmt.Sprintf("process %d", w+1), name, []string{name})
-			}
-		}()
-	}
-	for _, name := range sequential {
-		queue <- name
-	}
-	close(queue)
-	wg.Wait()
+	busy := runSequential(ctx, r, procs, sequential)
 	seqWall := time.Since(r.start)
 	// Phase 2: the parallel tests, in one process.
-	var parWall time.Duration
 	batches := split(parallel, o.batch)
-	if len(parallel) > 0 {
-		if len(sequential) > 0 {
-			progress("the sequential tests ended after %s", seqWall.Round(time.Second))
-		}
-		progress("the %d parallel tests start, in %d processes one after the other", len(parallel), len(batches))
-		for i, b := range batches {
-			process := fmt.Sprintf("parallel %d of %d", i+1, len(batches))
-			parWall += r.process(ctx, procs, process, fmt.Sprintf("%d parallel tests", len(b)), b)
-		}
-		progress("the parallel tests ended after %s", parWall.Round(time.Second))
-	}
+	parWall := runParallel(ctx, r, procs, len(sequential), seqWall, parallel, batches)
 
-	var missing []string
-	var seqSum, parSum float64
-	for _, n := range names {
-		res, done := r.finished[n]
-		if !done {
-			missing = append(missing, n)
-		}
-		if callers[n] {
-			parSum += res.seconds
-		} else {
-			seqSum += res.seconds
-		}
-	}
-	if len(missing) > 0 {
-		r.failed = true
-		fmt.Printf("--- %d tests did not finish: %s\n", len(missing), strings.Join(missing, " "))
-		progress("FAIL: %d tests did not finish", len(missing))
-	}
-	var b []string
-	for _, d := range busy {
-		b = append(b, d.Round(time.Second).String())
-	}
-	what := map[string]string{"": "", "sequential": ", the sequential tests", "parallel": ", the parallel tests"}[o.only]
-	if len(sequential) > 0 {
-		fmt.Printf("    sequential: %d tests of %.0fs together in %s; the processes worked %s\n", len(sequential), seqSum, seqWall.Round(time.Second), strings.Join(b, ", "))
-	}
-	if len(parallel) > 0 {
-		fmt.Printf("    parallel:   %d tests of %.0fs together in %s, in %d processes one after the other\n", len(parallel), parSum, parWall.Round(time.Second), len(batches))
-	}
-	fmt.Printf("    memory:     %d MiB at most in a process of a sequential test, %d MiB in a process of parallel tests\n", r.peak["sequential"], r.peak["parallel"])
-	slow := append([]string(nil), names...)
-	sort.SliceStable(slow, func(i, j int) bool { return r.finished[slow[i]].seconds > r.finished[slow[j]].seconds })
-	var top []string
-	for _, n := range slow[:min(5, len(slow))] {
-		top = append(top, fmt.Sprintf("%s %.0fs", n, r.finished[n].seconds))
-	}
-	fmt.Printf("    slowest:    %s\n", strings.Join(top, ", "))
-	total := time.Since(r.start).Seconds()
-	if r.failed {
-		fmt.Printf("FAIL\t%s%s\t%.3fs\n", pkg.ImportPath, what, total)
-		return false, nil
-	}
-	fmt.Printf("ok  \t%s%s\t%.3fs\n", pkg.ImportPath, what, total)
-	return true, nil
+	p := phases{seqWall: seqWall, parWall: parWall}
+	return r.report(o, pkg, names, callers, sequential, parallel, batches, p, busy), nil
 }
 
 // split deals names out to as few lists as hold at most size each (size 0:

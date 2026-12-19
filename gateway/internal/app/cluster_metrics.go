@@ -12,7 +12,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // The counters and charts of a group (MVP-27, D105, contracts/cluster.md

@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bots"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	cr "github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/pathtpl"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/pathtpl"
 )
 
 // ErrBusy: another query held the lock longer than maxWait (one at a time
@@ -138,11 +138,7 @@ func (r *Ring) load(fi *fileInfo, fn func(idx int, rec *Rec) bool) error {
 }
 
 func (r *Ring) loadAnchors(fi *fileInfo, fn func(idx int, rec *Rec) bool, anchor func(ev [16]byte, visitor [8]byte, t int64)) error {
-	frames, _, _, start, err := readFrames(fi.path)
-	if err != nil && fi.raw && errors.Is(err, os.ErrNotExist) {
-		// compressed meanwhile
-		frames, _, _, start, err = readFrames(strings.TrimSuffix(fi.path, ".raw") + ".z")
-	}
+	frames, start, err := openFileFrames(fi)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -151,31 +147,45 @@ func (r *Ring) loadAnchors(fi *fileInfo, fn func(idx int, rec *Rec) bool, anchor
 	}
 	var d dict
 	var rec Rec
-	stop := false
 	_, err = walkFrames(frames, start, &d, frameVisitor{
 		rec: func(idx int, p []byte) bool {
 			if decodeRec(p, start, &d, &rec) != nil {
 				return true
 			}
 			if !fn(idx, &rec) {
-				stop = true
 				return false
 			}
 			return true
 		},
-		anchor: func(ev [16]byte, vid uint64, t int64) {
-			if anchor == nil {
-				return
-			}
-			if v, ok := d.get(dictVisitor, vid); ok && len(v) == 8 {
-				var vk [8]byte
-				copy(vk[:], v)
-				anchor(ev, vk, t)
-			}
-		},
+		anchor: anchorVisitor(&d, anchor),
 	})
-	_ = stop
 	return err
+}
+
+// openFileFrames reads the frames of fi; a compressed file whose .raw file is
+// missing is read as its .z sibling ("compressed meanwhile").
+func openFileFrames(fi *fileInfo) ([]byte, int64, error) {
+	frames, _, _, start, err := readFrames(fi.path)
+	if err != nil && fi.raw && errors.Is(err, os.ErrNotExist) {
+		// compressed meanwhile
+		frames, _, _, start, err = readFrames(strings.TrimSuffix(fi.path, ".raw") + ".z")
+	}
+	return frames, start, err
+}
+
+// anchorVisitor builds the frame visitor that reports the visitor key of an
+// anchor frame from the dictionary; nil without an anchor callback.
+func anchorVisitor(d *dict, anchor func(ev [16]byte, visitor [8]byte, t int64)) func(ev [16]byte, vid uint64, t int64) {
+	return func(ev [16]byte, vid uint64, t int64) {
+		if anchor == nil {
+			return
+		}
+		if v, ok := d.get(dictVisitor, vid); ok && len(v) == 8 {
+			var vk [8]byte
+			copy(vk[:], v)
+			anchor(ev, vk, t)
+		}
+	}
 }
 
 // ---------------------------------------------------------------- filters
@@ -209,6 +219,11 @@ func AnyFilter() Filter {
 }
 
 func (f *Filter) match(r *Rec) bool {
+	return f.matchDimensions(r) && f.matchTaxonomy(r) && f.matchVisitor(r)
+}
+
+// matchDimensions compares the site, path and rule dimensions.
+func (f *Filter) matchDimensions(r *Rec) bool {
 	if f.Site != "" && r.Site != f.Site {
 		return false
 	}
@@ -224,6 +239,11 @@ func (f *Filter) match(r *Rec) bool {
 			return false
 		}
 	}
+	return true
+}
+
+// matchTaxonomy compares the outcome, status class and country dimensions.
+func (f *Filter) matchTaxonomy(r *Rec) bool {
 	if f.Outcome >= 0 && int(r.Outcome) != f.Outcome {
 		return false
 	}
@@ -233,6 +253,11 @@ func (f *Filter) match(r *Rec) bool {
 	if f.Country != "" && countryOf(r) != f.Country {
 		return false
 	}
+	return true
+}
+
+// matchVisitor compares the bot and visitor dimensions.
+func (f *Filter) matchVisitor(r *Rec) bool {
 	if f.BotCategory >= 0 && int(r.BotCat) != f.BotCategory {
 		return false
 	}
@@ -384,10 +409,40 @@ func (c cursor) String() string {
 	return strconv.FormatInt(c.start, 36) + "." + strconv.FormatInt(int64(c.idx), 36)
 }
 
+// queryPage is the state of one queryRequests page scan: the ring, the page
+// being filled, the files of the range newest first, the scanned record
+// count and the bot names of the wire form.
+type queryPage struct {
+	r       *Ring
+	page    *cr.Page
+	files   []fileInfo
+	p       QueryParams
+	bn      BotNames
+	scanned int
+}
+
 // Query answers queryRequests: matching records newest first (by segment,
 // then by order within it), at most MaxScan records read per call, then
 // scan_capped with a cursor.
 func (r *Ring) Query(ctx context.Context, p QueryParams, now time.Time) (cr.Page, error) {
+	p, cur, err := r.queryParams(p, now)
+	if err != nil {
+		return cr.Page{}, err
+	}
+	if err := r.wait(ctx); err != nil {
+		return cr.Page{}, err
+	}
+	defer r.unlock()
+	r.Flush()
+	q := r.newQueryPage(p)
+	if err := q.scan(ctx, cur); err != nil {
+		return cr.Page{}, err
+	}
+	return *q.page, nil
+}
+
+// queryParams applies the defaults and validates the parameters of a query.
+func (r *Ring) queryParams(p QueryParams, now time.Time) (QueryParams, cursor, error) {
 	if p.MaxWindow <= 0 {
 		p.MaxWindow = cr.MaxQueryWindow
 	}
@@ -398,96 +453,129 @@ func (r *Ring) Query(ctx context.Context, p QueryParams, now time.Time) (cr.Page
 		p.Limit = 50
 	}
 	if !p.From.Before(p.To) {
-		return cr.Page{}, &ErrInvalid{"from", "from muss vor to liegen"}
+		return p, cursor{}, &ErrInvalid{"from", "from muss vor to liegen"}
 	}
 	if p.To.Sub(p.From) > p.MaxWindow {
-		return cr.Page{}, &ErrInvalid{"from", fmt.Sprintf("höchstens %s auf einmal", hoursText(p.MaxWindow))}
+		return p, cursor{}, &ErrInvalid{"from", fmt.Sprintf("höchstens %s auf einmal", hoursText(p.MaxWindow))}
 	}
 	if lo, _ := r.Window(now); p.From.Before(lo.Add(-time.Minute)) {
-		return cr.Page{}, &ErrInvalid{"from", "nur die letzten " + hoursText(time.Duration(r.cfg.KeepHours)*time.Hour)}
+		return p, cursor{}, &ErrInvalid{"from", "nur die letzten " + hoursText(time.Duration(r.cfg.KeepHours)*time.Hour)}
 	}
 	var cur cursor
 	if p.Cursor != "" {
 		c, ok := parseCursor(p.Cursor)
 		if !ok {
-			return cr.Page{}, &ErrInvalid{"cursor", "unbekannter Cursor"}
+			return p, cursor{}, &ErrInvalid{"cursor", "unbekannter Cursor"}
 		}
 		cur = c
 	}
-	if err := r.wait(ctx); err != nil {
-		return cr.Page{}, err
-	}
-	defer r.unlock()
-	r.Flush()
+	return p, cur, nil
+}
+
+// newQueryPage prepares the page of one query: the files of the range,
+// newest first, and the page header with the covered-from mark.
+func (r *Ring) newQueryPage(p QueryParams) *queryPage {
 	from, to := p.From.UnixMilli(), p.To.UnixMilli()
 	files := r.snapshot(kindSeg, from, to)
 	sort.Slice(files, func(i, j int) bool { return files[i].start > files[j].start })
-	bn := r.bots()
 	page := cr.Page{From: FormatMs(from), To: FormatMs(to), Items: []cr.Record{}, SampleRate: 1, KeepHours: r.cfg.KeepHours}
 	if c := r.coveredFrom(); c > 0 {
 		k := FormatMs(c)
 		page.KeptFrom = &k
 	}
-	scanned := 0
-	for fi := range files {
-		f := &files[fi]
+	return &queryPage{r: r, page: &page, files: files, p: p, bn: r.bots()}
+}
+
+// scan walks the files newest first and fills the page: matching records
+// up to the limit, or the scan cap and the continuation cursor. A
+// cancelled context ends the scan with its error.
+func (q *queryPage) scan(ctx context.Context, cur cursor) error {
+	from, to := q.p.From.UnixMilli(), q.p.To.UnixMilli()
+	for fi := range q.files {
+		f := &q.files[fi]
 		if cur.start != 0 && f.start > cur.start {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
-			return cr.Page{}, err
+			q.page.Scanned = q.scanned
+			return err
 		}
-		page.SampleRate = min(page.SampleRate, f.rate())
+		q.page.SampleRate = min(q.page.SampleRate, f.rate())
 		// Decode the file, keep its records up to the cursor.
-		var recs []Rec
-		hi := -1
-		if cur.start == f.start {
-			hi = cur.idx
-		}
-		err := r.load(f, func(idx int, x *Rec) bool {
-			if hi >= 0 && idx >= hi {
-				return false
-			}
-			recs = append(recs, *x)
-			return true
-		})
-		if err != nil {
+		recs, ok := q.fileRecords(f, cur)
+		if !ok {
 			continue
 		}
-		lo := max(0, len(recs)-(p.MaxScan-scanned))
-		for i := len(recs) - 1; i >= lo; i-- {
-			x := &recs[i]
-			scanned++
-			if x.T < from || x.T >= to || !p.Filter.match(x) {
-				continue
-			}
-			page.Items = append(page.Items, wire(x, bn))
-			if len(page.Items) == p.Limit {
-				if i > 0 || fi < len(files)-1 {
-					c := cursor{f.start, i}.String()
-					if i == 0 {
-						c = cursor{nextStart(files, fi), 1 << 30}.String()
-					}
-					page.NextCursor = &c
-				}
-				page.Scanned = scanned
-				return page, nil
-			}
-		}
-		if lo > 0 {
-			c := cursor{f.start, lo}.String()
-			page.NextCursor, page.ScanCapped = &c, true
-			break
+		lo := max(0, len(recs)-(q.p.MaxScan-q.scanned))
+		if q.scanRecords(fi, f, recs, lo, from, to) {
+			return nil
 		}
 		cur = cursor{}
-		if scanned >= p.MaxScan && fi < len(files)-1 {
-			c := cursor{nextStart(files, fi), 1 << 30}.String()
-			page.NextCursor, page.ScanCapped = &c, true
-			break
+	}
+	q.page.Scanned = q.scanned
+	return nil
+}
+
+// fileRecords decodes the records of f up to the cursor; ok is false when
+// the file cannot be read (skipped, like an empty file).
+func (q *queryPage) fileRecords(f *fileInfo, cur cursor) ([]Rec, bool) {
+	var recs []Rec
+	hi := -1
+	if cur.start == f.start {
+		hi = cur.idx
+	}
+	err := q.r.load(f, func(idx int, x *Rec) bool {
+		if hi >= 0 && idx >= hi {
+			return false
+		}
+		recs = append(recs, *x)
+		return true
+	})
+	if err != nil {
+		return nil, false
+	}
+	return recs, true
+}
+
+// scanRecords matches the records of f (index lo..len-1, newest first) and
+// appends them to the page; true means the page is full or scan-capped and
+// the scan is done.
+func (q *queryPage) scanRecords(fi int, f *fileInfo, recs []Rec, lo int, from, to int64) bool {
+	for i := len(recs) - 1; i >= lo; i-- {
+		x := &recs[i]
+		q.scanned++
+		if x.T < from || x.T >= to || !q.p.Filter.match(x) {
+			continue
+		}
+		q.page.Items = append(q.page.Items, wire(x, q.bn))
+		if len(q.page.Items) == q.p.Limit {
+			if i > 0 || fi < len(q.files)-1 {
+				c := cursor{f.start, i}.String()
+				if i == 0 {
+					c = cursor{nextStart(q.files, fi), 1 << 30}.String()
+				}
+				q.page.NextCursor = &c
+			}
+			q.page.Scanned = q.scanned
+			return true
 		}
 	}
-	page.Scanned = scanned
-	return page, nil
+	if lo > 0 {
+		q.capCursor(f.start, lo)
+		return true
+	}
+	if q.scanned >= q.p.MaxScan && fi < len(q.files)-1 {
+		q.capCursor(nextStart(q.files, fi), 1<<30)
+		return true
+	}
+	return false
+}
+
+// capCursor sets the scan-capped continuation cursor at start/idx.
+func (q *queryPage) capCursor(start int64, idx int) {
+	c := cursor{start, idx}.String()
+	q.page.NextCursor, q.page.ScanCapped = &c, true
+	q.page.Scanned = q.scanned
 }
 
 func nextStart(files []fileInfo, i int) int64 {
@@ -506,152 +594,4 @@ func hoursText(d time.Duration) string {
 		return "1 Stunde"
 	}
 	return strconv.Itoa(h) + " Stunden"
-}
-
-// ---------------------------------------------------------------- context
-
-// Context answers getRequestContext for an event at t (the event's time):
-// the requests of the same visitor from 5 min before to 5 min after it.
-// The site strip and sites_affected are added by the caller.
-func (r *Ring) Context(ctx context.Context, eventID string, t time.Time, now time.Time) (cr.Context, error) {
-	ev, ok := parseUUID(eventID)
-	if !ok {
-		return cr.Context{}, &ErrInvalid{"event_id", "keine Ereignis-ID"}
-	}
-	if err := r.wait(ctx); err != nil {
-		return cr.Context{}, err
-	}
-	defer r.unlock()
-	r.Flush()
-	bn := r.bots()
-	w := cr.ContextWindow.Milliseconds()
-	out := cr.Context{EventID: eventID, State: "expired", From: FormatMs(t.UnixMilli() - w), To: FormatMs(t.UnixMilli() + w),
-		VisitorRequests: []cr.Record{}, SiteStrip: []cr.StripPoint{}}
-	if t.Before(now.Add(-time.Duration(max(r.cfg.KeepHours, r.cfg.PinKeepHours)) * time.Hour)) {
-		return out, nil
-	}
-	// 1. A pinned context: the anchor names the visitor.
-	tm := t.UnixMilli()
-	var anchorRec *Rec
-	var visitor [8]byte
-	pinned := false
-	var anchorT int64
-	for _, f := range r.snapshot(kindPin, tm-2*w, tm+2*w) {
-		_ = r.loadAnchors(&f, func(int, *Rec) bool { return !pinned }, func(e [16]byte, v [8]byte, at int64) {
-			if e == ev && !pinned {
-				pinned, visitor, anchorT = true, v, at
-			}
-		})
-		if pinned {
-			break
-		}
-	}
-	// 2. Else the record with the event id in the memory ring or the
-	// segments around t.
-	if !pinned {
-		find := func(x *Rec) {
-			if anchorRec == nil && x.HasEvent && x.EventID == ev {
-				y := *x
-				anchorRec = &y
-			}
-		}
-		r.mem.scan(tm-time.Minute.Milliseconds(), tm+time.Minute.Milliseconds(), find)
-		if anchorRec == nil {
-			for _, f := range r.snapshot(kindSeg, tm-time.Minute.Milliseconds(), tm+time.Minute.Milliseconds()) {
-				_ = r.load(&f, func(_ int, x *Rec) bool { find(x); return anchorRec == nil })
-				if anchorRec != nil {
-					break
-				}
-			}
-		}
-		if anchorRec == nil {
-			if o := r.coveredFrom(); o != 0 && tm >= o {
-				out.State = "sampled" // left out by sampling or lost to a full writer
-			}
-			return out, nil
-		}
-		visitor, anchorT = anchorRec.Visitor, anchorRec.T
-	}
-	from, to := anchorT-w, anchorT+w+1
-	out.From, out.To = FormatMs(anchorT-w), FormatMs(anchorT+w)
-	var recs []Rec
-	collect := func(x *Rec) {
-		if x.Visitor == visitor && x.T >= from && x.T < to {
-			recs = append(recs, *x)
-		}
-	}
-	state := "complete"
-	switch {
-	case pinned:
-		for _, f := range r.snapshot(kindPin, from-w, to+w) {
-			_ = r.load(&f, func(_ int, x *Rec) bool { collect(x); return true })
-		}
-	case r.mem.oldest() != 0 && r.mem.oldest() <= from:
-		r.mem.scan(from, to, collect)
-	default:
-		for _, f := range r.snapshot(kindSeg, from, to) {
-			if f.level > 0 {
-				state = "sampled"
-			}
-			_ = r.load(&f, func(_ int, x *Rec) bool { collect(x); return true })
-		}
-	}
-	sort.SliceStable(recs, func(i, j int) bool { return recs[i].T < recs[j].T })
-	recs = dedupe(recs)
-	out.State = state
-	sum := cr.VisitorSummary{}
-	for i := range recs {
-		x := &recs[i]
-		if anchorRec == nil && x.HasEvent && x.EventID == ev {
-			y := *x
-			anchorRec = &y
-		}
-		sum.Requests++
-		if x.PageView {
-			sum.PageViews++
-		}
-		if x.Status/100 == 2 {
-			sum.Status2xx++
-		}
-		if alert(x) {
-			sum.Alerts++
-		}
-		if len(out.VisitorRequests) < cr.MaxContextRequests {
-			out.VisitorRequests = append(out.VisitorRequests, wire(x, bn))
-		} else {
-			out.Truncated = true
-		}
-	}
-	switch {
-	case sum.Alerts == 0:
-		sum.Pattern = "no_alert"
-	case sum.Alerts == sum.Requests:
-		sum.Pattern = "alert_only"
-	default:
-		sum.Pattern = "in_session"
-	}
-	if sum.Requests > 0 {
-		out.VisitorSummary = &sum
-	}
-	if anchorRec != nil {
-		a := wire(anchorRec, bn)
-		out.Anchor = &a
-	}
-	return out, nil
-}
-
-// dedupe drops repeated records (two overlapping pins of one visitor).
-func dedupe(recs []Rec) []Rec {
-	if len(recs) < 2 {
-		return recs
-	}
-	out := recs[:1]
-	for i := 1; i < len(recs); i++ {
-		p, x := &out[len(out)-1], &recs[i]
-		if x.T == p.T && x.EventID == p.EventID && x.Path == p.Path && x.Status == p.Status && x.Outcome == p.Outcome && x.BytesOut == p.BytesOut {
-			continue
-		}
-		out = append(out, *x)
-	}
-	return out
 }

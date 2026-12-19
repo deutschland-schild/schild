@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
 // auditEntry is a change as a handler of the dashboard writes it.

@@ -5,10 +5,10 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 )
 
 const humanCheckSource = "human_check"

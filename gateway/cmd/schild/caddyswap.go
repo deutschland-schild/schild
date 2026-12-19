@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/caddymod"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 )
 
 // `schild init -caddyfile` (D79): schild runs as the admin's Caddy (it

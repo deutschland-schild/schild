@@ -17,7 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
 // The group in the dashboard (MVP-27, D105): the mode this gateway runs in,
@@ -333,16 +334,20 @@ func (a *App) GroupStatus() dashboard.GroupStatus {
 		return out
 	}
 	own := a.ownVersions()
-	a.groupVersions.mu.Lock()
-	told := make(map[string]toldVersions, len(a.groupVersions.told))
-	for id, v := range a.groupVersions.told {
-		told[id] = v
-	}
-	a.groupVersions.mu.Unlock()
+	told := a.toldSnapshot()
+	members, others, reached, differing := a.groupMemberRows(st, own, told, now)
+	out.Members = members
+	out.State = a.groupState(node, others, reached, now)
+	a.fillGroupShared(&out, st, own, differing)
+	return out
+}
 
-	var gateways, removed []dashboard.GroupMember
-	others, reached := 0, 0
-	differing := []string{}
+// groupMemberRows is the members as this node sees them, the removed ones
+// last, bounded to what the dashboard shows. others counts every member but
+// this node, reached those it reaches (in step). differing names the gateways
+// whose configuration differs from that of this node.
+func (a *App) groupMemberRows(st *cluster.Status, own nodeVersions, told map[string]toldVersions, now time.Time) (members []dashboard.GroupMember, others, reached int, differing []string) {
+	gateways, removed := []dashboard.GroupMember{}, []dashboard.GroupMember{}
 	for _, m := range st.Members {
 		row := dashboard.GroupMember{ID: m.ID, Name: m.Member.Name, Role: m.Member.Role, Address: m.Member.Address,
 			LastOut: dashboard.StampPtr(m.OutOK), LastIn: dashboard.StampPtr(m.InOK)}
@@ -366,60 +371,99 @@ func (a *App) GroupStatus() dashboard.GroupStatus {
 			row.State = "no_contact"
 		default:
 			row.State = "ok"
-			reached++
 		}
-		row.Config = "unknown"
-		if v, ok := told[m.ID]; ok {
-			row.Version = v.Version
-			if now.Sub(v.at) < vitalsFresh {
-				row.Vitals = v.Vitals
-			}
-			if v.hasSkew && now.Sub(v.at) < configFresh {
-				ms := v.skew.Milliseconds()
-				row.ClockSkewMS = &ms
-			}
-			row.SharedState = a.memberState(m.ID, v.State, row.State == "ok" && now.Sub(v.at) < vitalsFresh, now)
-			if now.Sub(v.at) < configFresh && own.Config != "" {
-				row.Config = "same"
-				if v.Config != own.Config {
-					row.Config = "differs"
-					differing = append(differing, row.Name)
-				}
-			}
+		if a.fillMemberTold(&row, m.ID, own, told, now) {
+			differing = append(differing, row.Name)
+		}
+		if row.State == "ok" {
+			reached++
 		}
 		gateways = append(gateways, row)
 	}
-	out.Members = append(gateways, removed...)
-	if len(out.Members) > dashboard.MaxGroupMembers {
-		out.Members = out.Members[:dashboard.MaxGroupMembers]
+	members = append(gateways, removed...)
+	if len(members) > dashboard.MaxGroupMembers {
+		members = members[:dashboard.MaxGroupMembers]
 	}
+	return members, others, reached, differing
+}
+
+// fillMemberTold fills what another gateway told this node of itself into the
+// row of a member. True says its configuration differs from that of this node.
+func (a *App) fillMemberTold(row *dashboard.GroupMember, id string, own nodeVersions, told map[string]toldVersions, now time.Time) bool {
+	v, ok := told[id]
+	if !ok {
+		row.Config = "unknown"
+		return false
+	}
+	row.Version = v.Version
+	if now.Sub(v.at) < vitalsFresh {
+		row.Vitals = v.Vitals
+	}
+	if v.hasSkew && now.Sub(v.at) < configFresh {
+		ms := v.skew.Milliseconds()
+		row.ClockSkewMS = &ms
+	}
+	row.SharedState = a.memberState(id, v.State, row.State == "ok" && now.Sub(v.at) < vitalsFresh, now)
+	row.Config = "unknown"
+	if now.Sub(v.at) < configFresh && own.Config != "" {
+		row.Config = "same"
+		if v.Config != own.Config {
+			row.Config = "differs"
+			return true
+		}
+	}
+	return false
+}
+
+// groupState is how the group stands as this node sees it: how many of the
+// other members it reaches, and whether it is in step itself.
+func (a *App) groupState(node *cluster.Node, others, reached int, now time.Time) string {
 	switch {
 	case node.Removed():
-		out.State = "removed"
+		return "removed"
 	case others > 0 && reached == 0:
-		out.State = "interrupted"
 		if !node.Synced() && now.Sub(a.started) < firstSyncWait() {
-			out.State = "syncing"
+			return "syncing"
 		}
+		return "interrupted"
 	case !node.Synced():
-		out.State = "syncing"
+		return "syncing"
 	case reached < others:
-		out.State = "degraded"
+		return "degraded"
 	default:
-		out.State = "active"
+		return "active"
 	}
+}
+
+// fillGroupShared adds what the group holds in common, how far the records
+// of the others have come, and the hint on a configuration that differs.
+func (a *App) fillGroupShared(out *dashboard.GroupStatus, st *cluster.Status, own nodeVersions, differing []string) {
 	out.Shared = &dashboard.GroupShared{Blocks: a.groupBlockCount(), Settings: st.Records[contract.ClassSettings], Access: st.Records[contract.ClassAccess],
 		Logins: st.Records[contract.ClassLogins]}
 	out.Counters = &dashboard.GroupCounters{Taken: st.Counters["applied"], Refused: st.Counters["rejected"], Deferred: st.Counters["deferred"], Unread: st.Counters["unread"]}
 	out.Replaced = &st.Replaced
-	if len(own.Config) >= 12 {
-		sort.Strings(differing)
-		if len(differing) > clusterMaxGateways {
-			differing = differing[:clusterMaxGateways]
-		}
-		out.Config = &dashboard.GroupConfig{Version: own.Config[:12], Differing: differing}
+	if len(own.Config) < 12 {
+		return
 	}
-	return out
+	if differing == nil {
+		differing = []string{}
+	}
+	sort.Strings(differing)
+	if len(differing) > clusterMaxGateways {
+		differing = differing[:clusterMaxGateways]
+	}
+	out.Config = &dashboard.GroupConfig{Version: own.Config[:12], Differing: differing}
+}
+
+// toldSnapshot copies what the others told this node.
+func (a *App) toldSnapshot() map[string]toldVersions {
+	a.groupVersions.mu.Lock()
+	defer a.groupVersions.mu.Unlock()
+	told := make(map[string]toldVersions, len(a.groupVersions.told))
+	for id, v := range a.groupVersions.told {
+		told[id] = v
+	}
+	return told
 }
 
 // erasedInGroup tells the group that an address was erased here, waits a

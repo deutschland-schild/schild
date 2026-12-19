@@ -6,7 +6,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 // crowdsecRepo is the repository crowdsec: the CrowdSec Hub virtual patches

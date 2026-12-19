@@ -15,11 +15,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/passhash"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/passhash"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
@@ -321,19 +321,21 @@ func newEpoch(old *accesslock.Entry) uint64 {
 // dashboardAccess connects the dashboard with the access lock.
 func (a *App) dashboardAccess() dashboard.AccessFuncs {
 	return dashboard.AccessFuncs{
-		Entry: a.AccessEntry,
-		Set: func(ctx context.Context, website string, in dashboard.AccessProtectionInput, user string) (*accesslock.Entry, error) {
-			return a.SetAccess(ctx, website, AccessChange{Protection: access.Protection{Scope: in.Scope, Paths: in.Paths, Except: in.Except,
+		Entry: func(website string) *dashboard.AccessEntry { return dashboardAccessEntry(a.AccessEntry(website)) },
+		Set: func(ctx context.Context, website string, in dashboard.AccessProtectionInput, user string) (*dashboard.AccessEntry, error) {
+			e, err := a.SetAccess(ctx, website, AccessChange{Protection: access.Protection{Scope: in.Scope, Paths: in.Paths, Except: in.Except,
 				Addresses: in.Addresses, OwnNetworks: in.OwnNetworks, Message: in.Message},
 				Password: in.Password, RemovePassword: in.RemovePassword, Actor: AccessByDashboard, User: user})
+			return dashboardAccessEntry(e), err
 		},
 		Remove: func(ctx context.Context, website, user string) error {
 			_, err := a.RemoveAccess(ctx, website, AccessByDashboard, user)
 			return err
 		},
-		Maintenance: a.MaintenanceOf,
-		SetMaintenance: func(ctx context.Context, website string, on bool, message, user string) (*accesslock.Maintenance, error) {
-			return a.SetMaintenance(ctx, website, on, message, AccessByDashboard, user)
+		Maintenance: func(website string) *dashboard.AccessMaintenance { return dashboardAccessMaintenance(a.MaintenanceOf(website)) },
+		SetMaintenance: func(ctx context.Context, website string, on bool, message, user string) (*dashboard.AccessMaintenance, error) {
+			m, err := a.SetMaintenance(ctx, website, on, message, AccessByDashboard, user)
+			return dashboardAccessMaintenance(m), err
 		},
 	}
 }

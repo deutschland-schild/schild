@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
 )
 
 // A checked body waits for the backend outside its transaction (D44,

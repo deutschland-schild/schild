@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // behaviourConfig builds the MVP-17 engine configuration.

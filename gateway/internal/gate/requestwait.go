@@ -8,10 +8,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
-	"github.com/deutschland-schild/schild/gateway/internal/blockpage"
-	"github.com/deutschland-schild/schild/gateway/internal/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 // Requests waiting for the backend (D45, contracts/body-limits.md section 2a).

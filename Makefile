@@ -3,8 +3,9 @@
 # Components add their own targets in <dir>/component.mk and tests/<dir>/component.mk (included below);
 # they never edit this file. See contracts/conventions.md, section Makefile.
 #
-#   make contracts-test        Go + Python check of all golden vectors (MVP-01 done)
-#   make contracts-fuzz        differential fuzz Go vs Python (SEED, FUZZ_N, FUZZ_VECTORS)
+# Every target documents itself with a `## description` comment: `make help` prints the root
+# targets and the targets of every included component.mk, grouped by file.
+#   make help                  all targets with a one-line description
 #   make test                  contracts-test + go test of every module + component tests, in short mode
 #                              (as in CI: the load and performance tests skip themselves)
 #   make test-full             the same with the load and performance tests (10k-client burst, fan-out, floods);
@@ -25,29 +26,29 @@ SHELL        := /bin/bash
 .DEFAULT_GOAL := help
 MAKEFLAGS    += --no-print-directory
 
-PROFILE ?= t0
-SPEC    ?=
-SEED    ?= 42
-TAGS    ?=
-TAG     ?= dev
+PROFILE ?= t0 ## test-lab profile: t0 (gateway + labs) or t1 (2 sites, 4 labs, 2 relays, agent lab)
+SPEC    ?= ## spec of `make eval`, e.g. MVP-01
+SEED    ?= 42 ## seed of the contract fuzzers
+TAGS    ?= ## extra Go build tags (release for a release build)
+TAG     ?= dev ## image tag of the dev images (never published)
 # What `schild version` reports: the image tag, 0.0.0-dev for the default tag (a release gets its version from the git tag).
 VERSION ?= $(if $(filter dev,$(TAG)),0.0.0-dev,$(TAG))
-FUZZ_N  ?= 100000
+FUZZ_N  ?= 100000 ## SecLang differential rules in make contracts-fuzz
 # Extra flags for every go test of make test. Default -short: load and performance tests (10k-client burst,
 # fan-out, floods, latency guards) skip themselves, a shared runner or a busy laptop cannot hold their bounds.
 # make test-full runs them (GO_TEST_FLAGS empty).
-GO_TEST_FLAGS ?= -short
+GO_TEST_FLAGS ?= -short ## extra go test flags; -short skips load and performance tests
 # The limit of one package. The tests of a group of gateways (gateway/internal/app) start several gateways
 # each and need more than go test's ten minutes on a hosted runner; the CI job (go) has 45 minutes.
-GO_TEST_TIMEOUT ?= 25m
-FUZZ_VECTORS ?= 2000
-GO      ?= go
-PNPM    ?= pnpm
-DOCKER  ?= docker
+GO_TEST_TIMEOUT ?= 25m ## go test -timeout per package
+FUZZ_VECTORS ?= 2000 ## vectors per contract in make contracts-fuzz
+GO      ?= go ## Go binary
+PNPM    ?= pnpm ## pnpm binary (dashboards)
+DOCKER  ?= docker ## docker binary
 # Geo data baked into the schild image: fixture (TEST ONLY documentation ranges,
 # no download, default for the local test lab) or dbip (downloads DB-IP Lite at
 # build time; use for stage 3: make images GATEWAY_GEO=dbip).
-GATEWAY_GEO ?= fixture
+GATEWAY_GEO ?= fixture ## geo data in the schild image: fixture (TEST ONLY, no download) or dbip
 
 export CGO_ENABLED := 0
 
@@ -73,9 +74,28 @@ SMOKE_TARGET        :=
 # it has jsonschema, otherwise a venv in .venv (gitignored).
 PY := $(shell python3 -I -c 'import jsonschema, referencing, yaml' >/dev/null 2>&1 && echo 'python3 -I' || echo '.venv/bin/python -I')
 
+# Help sources: the root Makefile and every included component.mk. A rule line
+# that ends in `## description` documents its target (the `##` is stripped);
+# `?=` variables and `## ...` banners follow the same rule. Targets are grouped
+# by the file that defines them, root first; help reads the sources themselves,
+# so a new component.mk shows up with no change here.
+HELP_FILES := Makefile $(sort $(wildcard */component.mk tests/*/component.mk))
+# awk programs, one per section. They never spell out a hash (make would read
+# everything after `#` as a comment): HELP_HASH is one hash, passed to awk with
+# -v h=... . In the programs `h h` is the two-hash marker and `$$0` is awk's
+# $0, because `$$` survives make as `$`.
+HELP_HASH := $(shell printf '\043')
+HELP_AWK_TARGETS = BEGIN { file = "" } FILENAME != file { file = FILENAME; header = 0 } $$0 ~ "^" h h " " { if (!header) { print ""; print file; header = 1 } print "  " substr($$0, 4); next } $$0 ~ "^[A-Za-z0-9][A-Za-z0-9_.-]*( [A-Za-z0-9_.-]+)* *:[^=].*" h h " " { split($$0, p, h h " "); split(p[1], r, ":"); n = r[1]; sub(/ +$$/, "", n); if (!header) { print ""; print file; header = 1 } if (length(n) <= 22) print "  " sprintf("%-24s", n) p[2]; else { print "  " n; print "  " sprintf("%-24s", "") p[2] } }
+HELP_AWK_VARS = $$0 ~ "^[A-Za-z0-9][A-Za-z0-9_.-]* *\\?=.*" h h " " { split($$0, p, h h " "); split(p[1], d, "?"); print "  " sprintf("%-24s", d[1]) p[2] }
+
 .PHONY: help
-help:
-	@awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' Makefile
+help: ## print this help: root targets, component targets, variables (parsed from `##` comments)
+	@echo "Deutschland-Schild: make targets (default goal: help)"
+	@awk -v h='$(HELP_HASH)' '$(HELP_AWK_TARGETS)' $(HELP_FILES)
+	@echo
+	@echo "Variables (make TARGET VAR=value overrides them)"
+	@awk -v h='$(HELP_HASH)' '$(HELP_AWK_VARS)' $(HELP_FILES)
+	@echo
 	@echo "Go modules: $(GO_MODULES)"
 	@echo "Component hooks: test=[$(TEST_TARGETS)] build=[$(BUILD_TARGETS)] images=[$(IMAGE_TARGETS)] eval=[$(EVAL_TARGETS)]"
 
@@ -86,7 +106,7 @@ help:
 	.venv/bin/python -m pip install --quiet 'jsonschema>=4.18,<5' 'PyYAML>=6,<7'
 
 .PHONY: py-deps
-py-deps:
+py-deps: ## create .venv with the Python cross-check dependencies when missing
 	@if [ "$(PY)" = ".venv/bin/python -I" ]; then $(MAKE) .venv/bin/python; fi
 
 .PHONY: contracts-sync
@@ -123,7 +143,7 @@ contracts-fuzz: py-deps ## differential fuzz of the SecLang subset, Go vs Python
 	$(PY) contracts/tools/crosscheck.py --contracts $(CHECK_DIR)/fuzz-audit --go $(CHECK_DIR)/fuzz-audit/go.json --agreement-only
 
 .PHONY: eval-MVP-01
-eval-MVP-01: contracts-test
+eval-MVP-01: contracts-test ## measurement for the contracts spec (MVP-01)
 
 # ------------------------------------------------------------------ Go
 
@@ -138,7 +158,7 @@ go-test: ## go test in every module (dev and release tags for contract); gateway
 	cd contract && $(GO) test $(GO_TEST_FLAGS) -tags release ./...
 
 .PHONY: test test-full
-test: contracts-test go-test $(TEST_TARGETS)
+test: contracts-test go-test $(TEST_TARGETS) ## contracts + go vet/test of every module + component tests (short mode)
 test-full: ## make test with the load and performance tests (quiet machine)
 	$(MAKE) test GO_TEST_FLAGS=
 
@@ -186,28 +206,28 @@ define dispatch
 endef
 
 .PHONY: testlab-up testlab-down traffic smoke
-testlab-up:
+testlab-up: ## start the test lab stack (PROFILE=t0|t1)
 	$(call dispatch,testlab-up,$(TESTLAB_UP_TARGET),TESTLAB_UP_TARGET,testlab)
-testlab-down:
+testlab-down: ## stop and remove the test lab stack (PROFILE=t0|t1)
 	$(call dispatch,testlab-down,$(TESTLAB_DOWN_TARGET),TESTLAB_DOWN_TARGET,testlab)
-traffic:
+traffic: ## generate test-lab traffic against the running stack (SCENARIO=... SEED=...)
 	$(call dispatch,traffic,$(TRAFFIC_TARGET),TRAFFIC_TARGET,testlab)
-smoke:
+smoke: ## end-to-end proof against the running test lab (PROFILE=t0|t1)
 	$(call dispatch,smoke,$(SMOKE_TARGET),SMOKE_TARGET,testlab)
 
 .PHONY: eval
-eval: ## make eval SPEC=MVP-0x
+eval: ## run one measurement for a registered spec (SPEC=MVP-0x)
 	@if [ -z "$(SPEC)" ]; then echo "eval: set SPEC=MVP-0x (available: $(EVAL_TARGETS))"; exit 1; fi
 	@if [ -z "$(filter eval-$(SPEC),$(EVAL_TARGETS))" ]; then echo "eval: no eval-$(SPEC) registered (available: $(EVAL_TARGETS))"; exit 1; fi
 	$(MAKE) eval-$(SPEC) PROFILE=$(PROFILE) SEED=$(SEED)
 
 .PHONY: selftest testlab-selftest
-selftest: $(SELFTEST_TARGETS)
+selftest: $(SELFTEST_TARGETS) ## evaluator self-test (planted faults)
 	@if [ -z "$(SELFTEST_TARGETS)" ]; then echo "selftest: no SELFTEST_TARGETS registered yet (owner: MVP-05)"; exit 1; fi
-testlab-selftest: selftest
+testlab-selftest: selftest ## alias of selftest
 
 # ------------------------------------------------------------------ housekeeping
 
 .PHONY: clean
-clean:
+clean: ## remove bin/ and contracts/.check
 	rm -rf $(BIN_DIR) $(CHECK_DIR)

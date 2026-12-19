@@ -10,9 +10,9 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/blockrules"
-	"github.com/deutschland-schild/schild/gateway/internal/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/blockrules"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
@@ -21,7 +21,7 @@ import (
 // it, and what ends a block before its time is a record of class lifts.
 // Two blocks of one client are two records and never touch each other.
 //
-// The pure decision and reconciliation rules live in internal/blockrules.
+// The pure decision and reconciliation rules live in internal/feature/blockrules.
 // This file adapts those rules to the cluster store, the behaviour engine,
 // SQLite outbox/incidents, and the dashboard/agent callbacks.
 

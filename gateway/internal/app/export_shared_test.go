@@ -7,7 +7,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // The keys of the store behind shared things, and the calls of the dashboard

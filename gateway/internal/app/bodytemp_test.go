@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/memlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/memlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
 func TestPrepareBodyTempCleans(t *testing.T) {

@@ -11,36 +11,44 @@ import (
 // maxSeries bounds the series of one answer (SeriesResult.series maxItems).
 const maxSeries = 128
 
+// seriesReadPlan is the resolved ring range of a Series query.
+type seriesReadPlan struct {
+	ring  cm.Ring
+	from  time.Time
+	end   time.Time
+	first time.Time
+	step  time.Duration
+	n     int
+	merge int
+}
+
+func newSeriesReadPlan(plan cm.SeriesPlan, now time.Time) seriesReadPlan {
+	pl := seriesReadPlan{
+		ring:  plan.Ring,
+		first: plan.First,
+		step:  plan.Step,
+		n:     plan.Points,
+		merge: plan.Merge,
+	}
+	pl.end = pl.first.Add(time.Duration(pl.n) * pl.step) // end of the last point
+	pl.from = pl.first
+	if o := pl.ring.Oldest(now); pl.from.Before(o) {
+		pl.from = o
+	}
+	return pl
+}
+
 // Series answers queryMetricSeries. v0.5 (D36): resolution auto over the
 // coarsest ring merges buckets per point (cm.Plan, buckets_per_point), a
 // rate divides by the seconds a point really covers, partial marks
 // incomplete points, site selects one website and one filter is answered
 // from the top lists (the per-website lists of the 10 min ring).
 func (m NodeView) Series(q SeriesQuery, now time.Time) (cm.SeriesResult, error) {
-	sel, err := m.selectSite(q.Site)
-	if err != nil {
-		return cm.SeriesResult{}, &ErrInvalid{"site", "unknown site"}
-	}
-	filters, err := ParseFilters(q.Filters)
+	sel, filters, qs, err := m.parseSeriesQuery(q)
 	if err != nil {
 		return cm.SeriesResult{}, err
 	}
-	if len(q.Metrics) == 0 || len(q.Metrics) > cm.MaxSeries {
-		return cm.SeriesResult{}, &ErrInvalid{"metric", "1 to 16 metrics"}
-	}
-	var qs []cm.Query
-	for _, s := range q.Metrics {
-		p, err := cm.ParseQuery(s)
-		if err != nil {
-			return cm.SeriesResult{}, &ErrInvalid{"metric", err.Error()}
-		}
-		qs = append(qs, p)
-	}
-	needRing := len(filters) > 1 || ringOnly(filters)
-	for _, p := range qs {
-		needRing = needRing || len(filters) > 0 && !filterMetric(p.Metric.ID)
-	}
-	if needRing {
+	if seriesNeedsRing(filters, qs) {
 		// MVP-22: the request ring answers within its window.
 		return m.seriesRing(q, sel, filters, qs, now)
 	}
@@ -52,7 +60,7 @@ func (m NodeView) Series(q SeriesQuery, now time.Time) (cm.SeriesResult, error) 
 		if !sel.whole {
 			rings = m.rings[2:]
 		}
-		if q.Resolution != "" && q.Resolution != "auto" && q.Resolution != string(rings[0].Resolution) && (len(rings) == 1 || q.Resolution != string(rings[1].Resolution)) {
+		if !seriesResolutionAllowed(q.Resolution, rings) {
 			return cm.SeriesResult{}, ErrFilterUnavailable
 		}
 	}
@@ -63,14 +71,72 @@ func (m NodeView) Series(q SeriesQuery, now time.Time) (cm.SeriesResult, error) 
 	if err != nil {
 		return cm.SeriesResult{}, &ErrInvalid{"from", err.Error()}
 	}
-	ring, n, step := plan.Ring, plan.Points, plan.Step
-	first := plan.First
-	end := first.Add(time.Duration(n) * step) // end of the last point
-	points := make([]*pointAgg, n)
-	from := first
-	if o := ring.Oldest(now); from.Before(o) {
-		from = o
+	pl := newSeriesReadPlan(plan, now)
+	parts := seriesParts(sel, filters)
+	starts := m.store.startTimes(pl.first, pl.end)
+	points, err := m.aggregateSeries(pl, sel, filters, parts, starts, now)
+	if err != nil {
+		return cm.SeriesResult{}, err
 	}
+	res := cm.SeriesResult{From: ts(pl.first), To: ts(pl.end), Resolution: pl.ring.Resolution, StepS: int(pl.step.Seconds()), Points: pl.n,
+		Site: q.Site, Series: []cm.MetricSeries{}, Restarts: []string{}}
+	if pl.merge > 1 {
+		res.BucketsPerPoint = pl.merge
+	}
+	for _, t := range starts {
+		res.Restarts = append(res.Restarts, ts(t))
+	}
+	if len(filters) == 1 {
+		res.Filters, res.Source = q.Filters, "rings"
+	}
+	res.Partial = seriesPartial(points, pl.first, pl.step, pl.ring.Start(now))
+	buckets, spans := seriesBuckets(points)
+	res.Series = m.seriesList(q, qs, filters, sel, buckets, spans)
+	return res, nil
+}
+
+func (m NodeView) parseSeriesQuery(q SeriesQuery) (siteSel, []Filter, []cm.Query, error) {
+	sel, err := m.selectSite(q.Site)
+	if err != nil {
+		return siteSel{}, nil, nil, &ErrInvalid{"site", "unknown site"}
+	}
+	filters, err := ParseFilters(q.Filters)
+	if err != nil {
+		return siteSel{}, nil, nil, err
+	}
+	if len(q.Metrics) == 0 || len(q.Metrics) > cm.MaxSeries {
+		return siteSel{}, nil, nil, &ErrInvalid{"metric", "1 to 16 metrics"}
+	}
+	var qs []cm.Query
+	for _, s := range q.Metrics {
+		p, err := cm.ParseQuery(s)
+		if err != nil {
+			return siteSel{}, nil, nil, &ErrInvalid{"metric", err.Error()}
+		}
+		qs = append(qs, p)
+	}
+	return sel, filters, qs, nil
+}
+
+func seriesNeedsRing(filters []Filter, qs []cm.Query) bool {
+	needRing := len(filters) > 1 || ringOnly(filters)
+	for _, p := range qs {
+		needRing = needRing || len(filters) > 0 && !filterMetric(p.Metric.ID)
+	}
+	return needRing
+}
+
+func seriesResolutionAllowed(res string, rings []cm.Ring) bool {
+	if res == "" || res == "auto" {
+		return true
+	}
+	if res == string(rings[0].Resolution) {
+		return true
+	}
+	return len(rings) > 1 && res == string(rings[1].Resolution)
+}
+
+func seriesParts(sel siteSel, filters []Filter) readParts {
 	parts := readSeries
 	if len(filters) == 1 {
 		parts = readParts{core: coreAll, top: true, dim: filters[0].Dim}
@@ -82,24 +148,32 @@ func (m NodeView) Series(q SeriesQuery, now time.Time) (cm.SeriesResult, error) 
 		}
 	}
 	parts.only = onlyOf(sel)
-	starts := m.store.startTimes(first, end)
-	read := func(fn func(t time.Time, b *cm.MetricBucket, span float64)) error {
-		if ring.Resolution != m.rings[2].Resolution {
-			return m.readNodes(ring, from, end.Add(-ring.Step), parts, func(t time.Time, b *cm.MetricBucket) {
-				fn(t, b, bucketSpan(t, ring.Step, b.Partial, starts))
-			})
-		}
-		// A partial or lost 10 min bucket (a hard kill) from its minutes
-		// while the 1 min ring keeps them (evening measurement 2026-10-29
-		// 4.3); a website's filtered series needs its top lists, which
-		// only the 10 min ring has.
-		var cov coverage
-		fine := !(len(filters) == 1 && !sel.whole)
-		return m.readFilledMerged(from, end.Add(-ring.Step), now, parts, fine, &cov, fn)
+	return parts
+}
+
+// readSeries reads the planned range and passes each bucket with its
+// covered span to fn.
+func (m NodeView) readSeries(pl seriesReadPlan, sel siteSel, filters []Filter, parts readParts, starts []time.Time, now time.Time, fn func(time.Time, *cm.MetricBucket, float64)) error {
+	if pl.ring.Resolution != m.rings[2].Resolution {
+		return m.readNodes(pl.ring, pl.from, pl.end.Add(-pl.ring.Step), parts, func(t time.Time, b *cm.MetricBucket) {
+			fn(t, b, bucketSpan(t, pl.ring.Step, b.Partial, starts))
+		})
 	}
-	if err := read(func(t time.Time, b *cm.MetricBucket, span float64) {
-		i := int(t.Sub(first) / step)
-		if i < 0 || i >= n {
+	// A partial or lost 10 min bucket (a hard kill) from its minutes
+	// while the 1 min ring keeps them (evening measurement 2026-10-29
+	// 4.3); a website's filtered series needs its top lists, which
+	// only the 10 min ring has.
+	var cov coverage
+	fine := !(len(filters) == 1 && !sel.whole)
+	return m.readFilledMerged(pl.from, pl.end.Add(-pl.ring.Step), now, parts, fine, &cov, fn)
+}
+
+// aggregateSeries reads the planned range and merges the buckets per point.
+func (m NodeView) aggregateSeries(pl seriesReadPlan, sel siteSel, filters []Filter, parts readParts, starts []time.Time, now time.Time) ([]*pointAgg, error) {
+	points := make([]*pointAgg, pl.n)
+	add := func(t time.Time, b *cm.MetricBucket, span float64) {
+		i := int(t.Sub(pl.first) / pl.step)
+		if i < 0 || i >= pl.n {
 			return
 		}
 		sb := siteBucket(b, sel)
@@ -117,78 +191,80 @@ func (m NodeView) Series(q SeriesQuery, now time.Time) (cm.SeriesResult, error) 
 			points[i] = &pointAgg{}
 		}
 		points[i].add(sb, span)
-	}); err != nil {
-		return cm.SeriesResult{}, err
 	}
-	res := cm.SeriesResult{From: ts(first), To: ts(end), Resolution: ring.Resolution, StepS: int(step.Seconds()), Points: n,
-		Site: q.Site, Series: []cm.MetricSeries{}, Restarts: []string{}}
-	if plan.Merge > 1 {
-		res.BucketsPerPoint = plan.Merge
+	if err := m.readSeries(pl, sel, filters, parts, starts, now, add); err != nil {
+		return nil, err
 	}
-	for _, t := range starts {
-		res.Restarts = append(res.Restarts, ts(t))
-	}
-	if len(filters) == 1 {
-		res.Filters, res.Source = q.Filters, "rings"
-	}
-	// Partial points: an incomplete bucket in it, or the point that holds
-	// the current (unwritten) bucket.
-	partial := make([]bool, n)
+	return points, nil
+}
+
+// seriesPartial marks partial or current (unwritten) points.
+func seriesPartial(points []*pointAgg, first time.Time, step time.Duration, cur time.Time) []bool {
+	partial := make([]bool, len(points))
 	anyPartial := false
-	cur := ring.Start(now)
 	for i := range points {
 		ps := first.Add(time.Duration(i) * step)
 		partial[i] = (points[i] != nil && points[i].partial) || (!cur.Before(ps) && cur.Before(ps.Add(step)))
 		anyPartial = anyPartial || partial[i]
 	}
-	if anyPartial {
-		res.Partial = partial
+	if !anyPartial {
+		return nil
 	}
-	buckets := make([]*cm.MetricBucket, n)
-	spans := make([]float64, n)
+	return partial
+}
+
+func seriesBuckets(points []*pointAgg) ([]*cm.MetricBucket, []float64) {
+	buckets := make([]*cm.MetricBucket, len(points))
+	spans := make([]float64, len(points))
 	for i, p := range points {
 		if p != nil {
 			buckets[i], spans[i] = p.bucket(), p.span
 		}
 	}
-	objectsOf := func(kind string) []string {
-		if q.Object != "" {
-			return []string{q.Object}
-		}
-		seen := map[string]bool{}
-		var out []string
-		for _, b := range buckets {
-			if b == nil {
-				continue
-			}
-			for _, o := range b.Objects {
-				if o.Kind == kind && !seen[o.Object] {
-					seen[o.Object] = true
-					out = append(out, o.Object)
-				}
-			}
-		}
-		if s := m.last.Load(); s != nil {
-			for _, o := range s.objects {
-				if o.kind == kind && !seen[o.object] {
-					seen[o.object] = true
-					out = append(out, o.object)
-				}
-			}
-		}
-		sort.Strings(out)
-		return out
+	return buckets, spans
+}
+
+func (m NodeView) seriesObjects(object string, buckets []*cm.MetricBucket, kind string) []string {
+	if object != "" {
+		return []string{object}
 	}
-	// At most maxSeries series: the cap ends both loops.
+	seen := map[string]bool{}
+	var out []string
+	for _, b := range buckets {
+		if b == nil {
+			continue
+		}
+		for _, o := range b.Objects {
+			if o.Kind == kind && !seen[o.Object] {
+				seen[o.Object] = true
+				out = append(out, o.Object)
+			}
+		}
+	}
+	if s := m.last.Load(); s != nil {
+		for _, o := range s.objects {
+			if o.kind == kind && !seen[o.object] {
+				seen[o.object] = true
+				out = append(out, o.object)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// seriesList builds at most maxSeries series: the cap ends both loops.
+func (m NodeView) seriesList(q SeriesQuery, qs []cm.Query, filters []Filter, sel siteSel, buckets []*cm.MetricBucket, spans []float64) []cm.MetricSeries {
+	out := []cm.MetricSeries{}
 series:
 	for _, p := range qs {
 		info := p.Metric.Info()
 		objs := []string{""}
 		if info.PerObject != "none" {
-			objs = objectsOf(info.PerObject)
+			objs = m.seriesObjects(q.Object, buckets, info.PerObject)
 		}
 		for _, o := range objs {
-			s := cm.MetricSeries{Metric: info.ID, Stat: p.Stat, Kind: info.Kind, Unit: info.Unit, Exact: info.Exact, ErrorBound: info.ErrorBound, Object: o, Values: make([]*float64, n)}
+			s := cm.MetricSeries{Metric: info.ID, Stat: p.Stat, Kind: info.Kind, Unit: info.Unit, Exact: info.Exact, ErrorBound: info.ErrorBound, Object: o, Values: make([]*float64, len(buckets))}
 			if len(filters) == 1 && cm.EstimatedDimensions[filters[0].Dim] || len(filters) == 1 && !sel.whole && filters[0].Dim == "country" {
 				s.Exact = false
 			}
@@ -200,13 +276,13 @@ series:
 					s.Values[i] = valueOf(b, p, o, spans[i])
 				}
 			}
-			res.Series = append(res.Series, s)
-			if len(res.Series) >= maxSeries {
+			out = append(out, s)
+			if len(out) >= maxSeries {
 				break series
 			}
 		}
 	}
-	return res, nil
+	return out
 }
 
 // bucketSpan is the seconds a bucket covers: a partial bucket after a

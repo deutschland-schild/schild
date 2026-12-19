@@ -180,56 +180,98 @@ func ReadStatus(dir string, now func() time.Time) (*Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &Status{Group: s.group, Node: s.id, Records: map[string]int{}, Counters: map[string]uint64{}}
-	type row struct {
-		out, in, behind int64
-		err             string
-	}
-	peers := map[string]row{}
+	st := &Status{Group: s.group, Node: s.id, Records: map[string]int{}, Counters: map[string]uint64{}, Blocks: -1}
 	// What the running node wrote last (saveStatus). A node of an earlier
 	// build wrote the same into tables of the store; without the file they
 	// are read, so a status right after an update still shows the last view.
 	view, fromFile := readStatusView(dir)
+	peers, err := statusPeers(s, view, fromFile)
+	if err != nil {
+		return nil, err
+	}
+	st.Members = statusMembers(s, ro, peers, view)
+	if st.Records, err = statusRecords(s); err != nil {
+		return nil, err
+	}
+	if st.Counters, err = statusCounters(s, view, fromFile); err != nil {
+		return nil, err
+	}
+	_ = s.db.QueryRow(`SELECT count(*) FROM replaced`).Scan(&st.Replaced)
+	st.ClockOut = statusClockOut(s)
+	if err := statusSeen(s, st, view, fromFile); err != nil {
+		return nil, err
+	}
+	return st, nil
+}
+
+// statusRow is the contact of a member as the last view of the running node
+// holds it: the times in the store's milliseconds, zero: none.
+type statusRow struct {
+	out, in, behind int64
+	err             string
+}
+
+// statusPeers reads the last view of the peers: from the status file the
+// running node wrote (fromFile true), or from the tables of the store, where
+// a node of an earlier build wrote them.
+func statusPeers(s *state, view statusView, fromFile bool) (map[string]statusRow, error) {
+	peers := map[string]statusRow{}
 	if fromFile {
 		for id, p := range view.Peers {
-			peers[id] = row{out: p.OutOK, in: p.InOK, behind: int64(p.Behind), err: p.Error}
+			peers[id] = statusRow{out: p.OutOK, in: p.InOK, behind: int64(p.Behind), err: p.Error}
 		}
-	} else {
-		rows, err := s.db.Query(`SELECT node, out_ok_ms, in_ok_ms, error, behind FROM peers`)
-		if err != nil {
+		return peers, nil
+	}
+	rows, err := s.db.Query(`SELECT node, out_ok_ms, in_ok_ms, error, behind FROM peers`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var r statusRow
+		if err := rows.Scan(&id, &r.out, &r.in, &r.err, &r.behind); err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var id string
-			var r row
-			if err := rows.Scan(&id, &r.out, &r.in, &r.err, &r.behind); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			peers[id] = r
-		}
-		rows.Close()
+		peers[id] = r
 	}
-	at := func(ms int64) time.Time {
-		if ms == 0 {
-			return time.Time{}
-		}
-		return time.UnixMilli(ms).UTC()
-	}
+	return peers, nil
+}
+
+// statusMembers is one row of Status per member of the group, with the
+// contact and the clock the running node noted.
+func statusMembers(s *state, ro *contract.Roster, peers map[string]statusRow, view statusView) []MemberStatus {
+	var members []MemberStatus
 	for _, e := range ro.Members() {
 		p := peers[e.ID]
-		m := MemberStatus{Entry: e, Self: e.ID == s.id, OutOK: at(p.out), InOK: at(p.in), Error: p.err, Behind: uint64(p.behind)}
-		if c, ok := view.Clocks[e.ID]; ok {
-			m.Clock, m.ClockAt = time.Duration(c.SkewMS)*time.Millisecond, at(c.At)
-		} else if v, err := s.meta("mark:" + markClock + e.ID); err == nil {
-			// The note of an earlier build.
-			var skew, noted int64
-			if _, err := fmt.Sscanf(string(v), "%d:%d", &skew, &noted); err == nil {
-				m.Clock, m.ClockAt = time.Duration(skew)*time.Millisecond, at(noted)
-			}
-		}
-		st.Members = append(st.Members, m)
+		m := MemberStatus{Entry: e, Self: e.ID == s.id, OutOK: statusTime(p.out), InOK: statusTime(p.in), Error: p.err, Behind: uint64(p.behind)}
+		m.Clock, m.ClockAt = statusNote(s, view, e.ID)
+		members = append(members, m)
 	}
+	return members
+}
+
+// statusNote is the clock of a member as the running node noted it
+// (NoteClock), or the note of an earlier build in the store.
+func statusNote(s *state, view statusView, id string) (skew time.Duration, at time.Time) {
+	if c, ok := view.Clocks[id]; ok {
+		return time.Duration(c.SkewMS) * time.Millisecond, statusTime(c.At)
+	}
+	v, err := s.meta("mark:" + markClock + id)
+	if err != nil {
+		return 0, time.Time{}
+	}
+	// The note of an earlier build.
+	var ms, noted int64
+	if _, err := fmt.Sscanf(string(v), "%d:%d", &ms, &noted); err != nil {
+		return 0, time.Time{}
+	}
+	return time.Duration(ms) * time.Millisecond, statusTime(noted)
+}
+
+// statusRecords is how many records of each class this node holds.
+func statusRecords(s *state) (map[string]int, error) {
+	records := map[string]int{}
 	rows, err := s.db.Query(`SELECT class, count(*) FROM records WHERE state = ? AND deleted = 0 GROUP BY class`, stateWinner)
 	if err != nil {
 		return nil, err
@@ -238,49 +280,82 @@ func ReadStatus(dir string, now func() time.Time) (*Status, error) {
 		var c string
 		var n int
 		if err := rows.Scan(&c, &n); err == nil {
-			st.Records[c] = n
+			records[c] = n
 		}
 	}
 	rows.Close()
+	return records, nil
+}
+
+// statusCounters is the counters of the running node: from the status file
+// the running node wrote (fromFile true), or from the table of the store.
+func statusCounters(s *state, view statusView, fromFile bool) (map[string]uint64, error) {
+	counters := map[string]uint64{}
 	if fromFile {
 		for k, n := range view.Counters {
-			st.Counters[k] = n
+			counters[k] = n
 		}
-	} else {
-		if rows, err = s.db.Query(`SELECT k, n FROM counters`); err != nil {
-			return nil, err
-		}
-		for rows.Next() {
-			var k string
-			var n int64
-			if err := rows.Scan(&k, &n); err == nil {
-				st.Counters[k] = uint64(n)
-			}
-		}
-		rows.Close()
+		return counters, nil
 	}
-	_ = s.db.QueryRow(`SELECT count(*) FROM replaced`).Scan(&st.Replaced)
-	if v, err := s.meta("mark:" + markClockOut); err == nil {
-		var noted int64
-		if _, err := fmt.Sscanf(string(v), "%d", &noted); err == nil && noted > 0 {
-			st.ClockOut = time.UnixMilli(noted).UTC()
+	rows, err := s.db.Query(`SELECT k, n FROM counters`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var k string
+		var n int64
+		if err := rows.Scan(&k, &n); err == nil {
+			counters[k] = uint64(n)
 		}
 	}
+	rows.Close()
+	return counters, nil
+}
+
+// statusClockOut is when the running node last noted that it left traffic
+// because its clock is off the group's (NoteClockOut); zero: it did not.
+func statusClockOut(s *state) time.Time {
+	v, err := s.meta("mark:" + markClockOut)
+	if err != nil {
+		return time.Time{}
+	}
+	var noted int64
+	if _, err := fmt.Sscanf(string(v), "%d", &noted); err != nil || noted <= 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(noted).UTC()
+}
+
+// statusSeen reads what only the running node says: when it last wrote its
+// view (Seen), and how many blocks of the group run on it (Blocks). The sign
+// is in the file, or in the store where a node of an earlier build wrote it.
+func statusSeen(s *state, st *Status, view statusView, fromFile bool) error {
 	st.Blocks = -1
 	if fromFile {
-		st.Seen = at(view.At)
+		st.Seen = statusTime(view.At)
 		if view.Blocks != nil {
 			st.Blocks = *view.Blocks
 		}
-		return st, nil
+		return nil
 	}
 	var seen int64
-	if err := s.db.QueryRow(`SELECT CAST(v AS INTEGER) FROM meta WHERE k = 'status_ms'`).Scan(&seen); err == nil {
-		st.Seen = at(seen)
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return nil, err
+	err := s.db.QueryRow(`SELECT CAST(v AS INTEGER) FROM meta WHERE k = 'status_ms'`).Scan(&seen)
+	if err == nil {
+		st.Seen = statusTime(seen)
+		return nil
 	}
-	return st, nil
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	return nil
+}
+
+// statusTime is a time noted in milliseconds; zero: never.
+func statusTime(ms int64) time.Time {
+	if ms == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms).UTC()
 }
 
 // ErrRemovedSelf: this node was removed from its group.
