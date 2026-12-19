@@ -445,6 +445,9 @@ func (a *App) fillGroupShared(out *dashboard.GroupStatus, st *cluster.Status, ow
 	if len(own.Config) < 12 {
 		return
 	}
+	if differing == nil {
+		differing = []string{}
+	}
 	sort.Strings(differing)
 	if len(differing) > clusterMaxGateways {
 		differing = differing[:clusterMaxGateways]
