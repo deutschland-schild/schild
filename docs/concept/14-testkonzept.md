@@ -18,7 +18,7 @@ description: "Schild-Testlab: das ganze System reproduzierbar in Docker testen �
 - Ausbau in Stufen T0 (ein Host) bis T3 (Egress); CI mit Kurzlauf pro Pull Request und nächtlichem Volllauf.
 - Alle Zielwerte sind Vorschläge bis zu den ersten T0-Läufen; Recht (§ 202c StGB, Datensatzlizenzen) noch zu prüfen. Reihenfolge: [Prototyp-Verifikation](23-verifikation.md).
 
-Jede Behauptung aus [Produkt, UX und Onboarding](03-produkt-und-ux.md), [Technologie, KI und Sicherheitsarchitektur](04-technologie-und-security.md) und [Technik kompakt](13-technik-kompakt.md) soll im Schild-Testlab messbar geprüft werden. Die Umsetzung für den Prototyp steht auf Englisch in den Specs [`MVP-05`](../../tests/specs/MVP-05-testlab.yaml) (Testlab), [`MVP-06`](../../tests/specs/MVP-06-traffic.yaml) (Traffic) und [`MVP-07`](../../tests/specs/MVP-07-adversaries.yaml) (Gegenspieler) und in [`tests/testlab/`](../../tests/testlab/README.md); dieses Dokument beschreibt das Ziel dahinter.
+Jede Behauptung aus [Produkt, UX und Onboarding](03-produkt-und-ux.md), [Technologie, KI und Sicherheitsarchitektur](04-technologie-und-security.md) und [Technik kompakt](13-technik-kompakt.md) soll im Schild-Testlab messbar geprüft werden. Die Umsetzung für den Prototyp steht auf Englisch in den Specs `MVP-05` (Testlab), `MVP-06` (Traffic) und `MVP-07` (Gegenspieler) und in [`tests/testlab/`](../../tests/testlab/README.md); dieses Dokument beschreibt das Ziel dahinter.
 
 **Begriffe:** Die **Labs** sammeln nicht nur Signale, sondern forschen selbst: Sie analysieren neue CVEs, Patches und Advisories, fuzzen verbreitete CMS und Plugins, betreiben Honeypots und leiten mit KI-Unterstützung Muster und Regeln ab. Betreiber eines Labs heißen **Lab-Betreiber**. Das **Schild-Testlab** ist die Testumgebung aus diesem Dokument.
 
@@ -76,7 +76,7 @@ flowchart TB
   SITES -. gespiegelt .-> SN
 ```
 
-Die lauffähigen Compose-Profile `t0` und `t1` liegen in [`tests/testlab/compose/`](../../tests/testlab/compose/); was sie leisten müssen, steht in [`MVP-05`](../../tests/specs/MVP-05-testlab.yaml). Die Bausteine im Zielbild:
+Die lauffähigen Compose-Profile `t0` und `t1` liegen in [`tests/testlab/compose/`](../../tests/testlab/compose/); was sie leisten müssen, steht in `MVP-05`. Die Bausteine im Zielbild:
 
 - **Verwundbare Websites:** WordPress auf PHP 7.4 mit bekannten verwundbaren Plugin-Versionen (welche Images noch verfügbar sind: ZU PRÜFEN), TYPO3 oder eine kleine PHP-App mit bekannten Fehlern, OWASP Juice Shop, DVWA, WebGoat und eine REST-API (z. B. OWASP crAPI oder eigene, ZU PRÜFEN). Jede hinter nginx oder Apache mit Schild Gateway im inneren Modus.
 - **Fünf Labs** mit unterschiedlichen Betreiberarten: offiziell, Hoster, Institut, Community, „bösartig“. Das bösartige Lab ist ein normales Lab mit Schalter für Fehlverhalten (vergiften, schweigen, einzelne Clients belügen). Jedes Lab hat eine eigene **Forschungs-Range**: ein abgeschottetes Netz mit Kopien der verwundbaren Container, Fuzzern und einem lokalen Open-Weight-Modell, ohne Verbindung zu `inet` oder zu den Clients.
@@ -103,7 +103,7 @@ min_operators: 2
 
 **Rechtlicher Rahmen (FIXIERT für das Testlab):** Angriffswerkzeuge laufen nur gegen eigene Container im Netz `inet` ohne Route nach außen; keine Ziele Dritter, keine Scans im Internet (Nonnegotiable 4). Werkzeuge im Sinne von § 202c StGB nur zum Prüfen eigener Systeme, Zweck und Umfang je Lauf dokumentiert. Datensätze nur mit geprüfter Lizenz. Rechtliche Einordnung durch Fachleute: ZU PRÜFEN.
 
-Generatoren, Replayer und Botnetz-Simulation des Prototyps: [`MVP-06`](../../tests/specs/MVP-06-traffic.yaml).
+Generatoren, Replayer und Botnetz-Simulation des Prototyps: `MVP-06`.
 
 **Aktive Angriffe**
 
@@ -207,7 +207,7 @@ Einzelne Requests fängt die WAF. Die gefährlichen Muster entstehen erst über 
 
 Für T19 wird jedes ausgehende Paket gegen das Signal-Schema geprüft. TLS zu den Labs bricht das Testlab dafür mit einer Test-CA auf; zusätzlich protokolliert das Gateway jedes gesendete Signal lokal, und beide Listen müssen übereinstimmen.
 
-Die Gegenspieler-Szenarien (T07, T08, T10, T11, T24) setzt [`MVP-07`](../../tests/specs/MVP-07-adversaries.yaml) um, die Traffic-Szenarien (T01–T05, T13, T14, T20, T21) [`MVP-06`](../../tests/specs/MVP-06-traffic.yaml).
+Die Gegenspieler-Szenarien (T07, T08, T10, T11, T24) setzt `MVP-07` um, die Traffic-Szenarien (T01–T05, T13, T14, T20, T21) `MVP-06`.
 
 ## 5a. Leistungsmessungen für Events und Verteilung (Vorschlag aus [Events und Geschwindigkeit](20-events-und-geschwindigkeit.md))
 

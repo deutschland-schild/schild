@@ -104,7 +104,7 @@ Der *Allergy Attack* bringt einen automatischen Signatur-Generator dazu, legitim
 
 - **Kein IP-Netzwissen (ENTSCHIEDEN, 26.10.2026).** IPs, auch als Pseudonym, stehen in keinem Signal, keiner verteilten Regel, keinem Preset, TUF-Target oder Transparenz-Log. Es gibt keine IP-Listen und keine IP-Abfragen über das Netz. Der Regel-Validator lehnt in Fernregeln `REMOTE_ADDR`, `@ipMatch`, `@ipMatchFromFile`, `@geoLookup` und IP-Variablen in `chain` ab. Land und ASN gehen nur als Merkmal eines Musters mit.
 - **Lokal bleiben** Ratenbegrenzung, eigene Sperren und lokal abgeglichene Fremdlisten per Opt-in (etwa AbuseIPDB, [Quellen](22-quellen-cve-ip-crowdsec.md)). Ihr Beitrag ist auf `+15` Punkte gedeckelt und hebt allein nie über eine Schwelle (40 bzw. 70); er verstärkt nur Aktionen, die schon verdächtig sind. **Null-Beitrag** gilt für `net_class` ∈ {`mobile`, `cgnat`, `tor`}, vom Gateway selbst verifizierte Bots, lokal freigegebene Absender (G6) und API-/Webhook-Pfade (Preset `skip: [challenge]`).
-- **Ausnahme Spamhaus DROP (Entwurf D28):** DROP listet gekaperte Netze ohne legitimen Traffic und sperrt ab Werk lokal auf Netzwerkebene, ohne Score; die ersten 7 Tage nur im Probelauf ([MVP-15](../../tests/specs/MVP-15-network-blocking.yaml)). Jedes Gateway holt die Liste direkt bei Spamhaus; einzelne Adressen lassen sich im Dashboard erlauben. Alle anderen Listen sind Opt-in.
+- **Ausnahme Spamhaus DROP (Entwurf D28):** DROP listet gekaperte Netze ohne legitimen Traffic und sperrt ab Werk lokal auf Netzwerkebene, ohne Score; die ersten 7 Tage nur im Probelauf (`MVP-15`). Jedes Gateway holt die Liste direkt bei Spamhaus; einzelne Adressen lassen sich im Dashboard erlauben. Alle anderen Listen sind Opt-in.
 
 ### G2 – Zählen nach Bürgen, Muster nur mit unabhängiger Reproduktion (P0)
 
@@ -178,7 +178,7 @@ Jede Regel über `observe` hinaus muss automatisch bestehen:
 
 ### G10 – Verteilte Angriffe über Residential Proxies (P1)
 
-Angreifer mieten Privatanschlüsse und wechseln mit jeder Anfrage IP und User-Agent. Zähler pro Absender (MVP-17) laufen dann nie voll, und eine IP-Sperre träfe beim nächsten Mal den Nachbarn mit derselben Adresse. Schild fragt deshalb nicht „wer schickt viel?“, sondern „was passiert gerade viel?“ (Initiator, 28.10.2026; [`MVP-18`](../../tests/specs/MVP-18-distributed-attacks.yaml)).
+Angreifer mieten Privatanschlüsse und wechseln mit jeder Anfrage IP und User-Agent. Zähler pro Absender (MVP-17) laufen dann nie voll, und eine IP-Sperre träfe beim nächsten Mal den Nachbarn mit derselben Adresse. Schild fragt deshalb nicht „wer schickt viel?“, sondern „was passiert gerade viel?“ (Initiator, 28.10.2026; [FEAT-06](../../specs/features/distributed-waves.md)).
 
 - **Zählen nach dem Ziel:** pro Website und Route Fehlversuche, Verhältnis von Fehlern zu Erfolgen und Anteil neuer Absender gegen den eigenen Normalzustand; pro Konto Fehlversuche über viele Adressen (Schlüssel nur im Arbeitsspeicher); pro Anfrageform dieselbe `request_sig` von vielen Adressen.
 - **Merkmale, die beim Wechseln bleiben:** TLS-Fingerabdruck JA4 und HTTP/2-Einstellungen, wenn Schild TLS selbst beendet (nur JA4 unter BSD-Lizenz, kein JA4+); Widersprüche zwischen User-Agent, Client Hints, `Sec-Fetch-*` und Fingerabdruck (human_score Stufe 0, [Datenschutzkonzept](24-datenschutz.md) Abschnitt 10); Verhalten wie ein POST auf den Login ohne vorheriges Formular, ohne Cookie, in gleichmäßigem Takt.

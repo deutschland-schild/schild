@@ -1,6 +1,6 @@
 # Relay stream: SSE with checkpoints, bundles and withdrawals (contracts v0)
 
-Labs publish, relays forward, clients verify everything. A relay is untrusted: it can delay or withhold, never forge (MVP-04). Schema of one event: [stream.schema.json](stream.schema.json). Go: `contract/stream` (framing, ids, priorities, freeze detection) and `contract/verify` (`Document(DocStream, ...)`). Decision: [DECISIONS](DECISIONS.md) D04, D13.
+Labs publish, relays forward, clients verify everything. A relay is untrusted: it can delay or withhold, never forge (MVP-04). Schema of one event: [stream.schema.json](stream.schema.json). Go: `contract/stream` (framing, ids, priorities, freeze detection) and `contract/verify` (`Document(DocStream, ...)`). Decision: [ADRs](../specs/adr/README.md) D04, D13.
 
 ## Endpoints (relays and labs alike)
 

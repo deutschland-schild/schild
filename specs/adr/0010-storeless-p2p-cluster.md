@@ -1,0 +1,32 @@
+---
+id: ADR-0010
+title: Storeless peer-to-peer cluster replication via signed records
+status: accepted
+date: 2026-11-21
+supersedes: ""
+summary: Gateways form HA groups of 2–16 nodes directly node-to-node over mutual TLS 1.3 using signed HLC records, requiring no external database, cache, or quorum.
+---
+
+# ADR-0010: Storeless peer-to-peer cluster replication via signed records
+
+## Context
+
+Small and medium operators frequently deploy **two** gateways behind a cloud load balancer for high availability. Requiring an external Valkey/Redis cluster, etcd, or a 3-node Raft quorum would double operational complexity and break 2-node deployments whenever one node restarts for maintenance.
+
+## Decision
+
+1. **Zero external store, zero quorum requirement:** Two gateways form a complete cluster (tested up to 16 nodes behind a load balancer). If one node fails or restarts, remaining nodes continue serving traffic uninterrupted with their full local state.
+2. **Mutual TLS 1.3 mesh with group secret admission:** Nodes authenticate via Ed25519 node keys over `cluster.listen` (private IP only). A shared `cluster.secret_file` (≥32 bytes, strict file permissions) admits new nodes; explicit removal (`schild cluster remove`) permanently revokes a node even if it still holds the secret.
+3. **Signed HLC records (`contracts/cluster.md`, record version `1`):** State replicates as signed, last-write-wins or conflict-free entry records across typed classes: `members`, `incident_blocks`, `lifts`, `settings`, `access`, `logins`, `erasure`, `certificates`, `jobs`, and `routes` (plus mesh sharing of events, incidents, request rings, metrics, and server-check reports). Unknown future classes/versions are stored unread for rolling upgrades.
+4. **Zero request-path blocking:** Requests never wait on peer RPCs; behaviour/rate-limit counters gossip asynchronously once per second.
+
+## Consequences
+
+- **Positive:** Trivial 2-node HA setup with a single shared secret file; survives network partitions and single-node failures without losing availability.
+- **Trade-offs:** Eventually consistent (~1 s propagation for blocks and counters); clock skew >60 s causes record deferral and self-eviction safeguards, so nodes must run NTP.
+- **Enforcement:** `cluster-record` golden vectors (Go + Python), `contract/cluster`, and multi-node convergence/partition tests in `gateway/internal/app` (`cluster_*_test.go`).
+
+## Alternatives Considered
+
+- **External Valkey / Redis control store:** Rejected because operators would have to deploy, secure, back up, and make highly available a second stateful system just to run two gateways.
+- **Embedded Raft consensus:** Rejected because Raft requires at least 3 nodes for fault tolerance and stalls writes during single-node maintenance in a 2-node setup.

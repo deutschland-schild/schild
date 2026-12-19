@@ -5,13 +5,13 @@ description: "Einbauen als Caddy-Distribution oder hinter nginx, beobachten und 
 
 # Schild Gateway betreiben
 
-**Status:** Alpha · Stand 21.11.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
+**Status:** Alpha · Stand 19.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
 
 **Kurz:**
 
 - Wie du Schild installierst, steht unter [Installieren](00-installieren.md). Diese Seite beginnt danach.
 - Schild ist eine Caddy-Distribution: Caddy mit eingebautem WAF-Modul. Entweder wechselst du von deinem Caddy darauf, dann ist Schild selbst der Webserver, mit deinem Caddyfile und deinen Zertifikaten. Oder es läuft hinter deinem Webserver (nginx, Apache) oder Load Balancer.
-- Jede Regelquelle, jedes Szenario und jedes Limit hat seinen eigenen Schalter. Ab Werk sperren das Core Rule Set, deine eigenen Regeln und vier der fünf Szenarien (nach 14 Tagen Lernzeit). Alles andere zählt nur mit.
+- Jede Regelquelle, jedes Szenario und jedes Limit hat seinen eigenen Schalter. Ab Werk sperren das Core Rule Set, deine eigenen Regeln, die drei Schutz-Limits für Login, Passwort-Reset und XML-RPC sowie vier der fünf Szenarien (nach 14 Tagen Lernzeit). Alles andere zählt nur mit.
 - Hinter einem Webserver läuft deine Website bei einem Ausfall von Schild weiter, wenn dein Webserver bei einer abgelehnten Verbindung direkt an die Anwendung weiterreicht – unsere Vorlagen (nginx, Caddy) machen das; ohne sie antwortet er mit 502. Nutzt du Schild als Caddy-Distribution, ist sie nicht erreichbar, bis Schild oder dein bisheriger Caddy wieder läuft. Der Weg zurück dauert in beiden Fällen eine Minute.
 - Aus deinem Traffic verlässt nichts den Server. Das Gateway schickt nichts an Labs oder Relays.
 
@@ -99,7 +99,7 @@ Wichtige Details zum Reload:
 - Beim Reload liest Schild nur das Caddyfile neu, nicht `schild.yaml`.
 - Führt ein Reload oder Load zu einer geänderten Konfiguration, erscheint ein Eintrag im [Protokoll](#protokoll-wer-was-geändert-hat) mit Benutzer und Zeitpunkt. Das gilt auch, wenn sich nur eine per `import` eingebundene Datei geändert hat. Reine Kommentar-Änderungen erzeugen keinen Eintrag, und der Inhalt des Caddyfiles wird nicht protokolliert.
 - Wenn du das Caddyfile als einzelne Datei in einen Container einbindest, bekommt der Container manche Editor-Änderungen (neu schreiben und umbenennen) nicht mit. Binde deshalb den gesamten Ordner ein, wenn du ohne Neustart neu laden willst.
-- Schild führt für 32 Websites eigene Kennzahlen. Eine entfernte Website behält ihren Platz bis zum nächsten Start; sind alle Plätze belegt, zählt eine neue Website bis dahin unter „Weitere Websites“.
+- Schild führt ab Werk für 32 Websites eigene Kennzahlen (`monitoring.websites.max_tracked`, einstellbar bis `4096`). Eine entfernte Website behält ihren Platz bis zum nächsten Start; sind alle Plätze belegt, zählt eine neue Website bis dahin unter „Weitere Websites“.
 
 ### Caddyfile aus einem Programm senden
 
@@ -169,7 +169,7 @@ Bei den Codes oben ist `result` gleich `refused`, und nichts wurde geändert. Be
 | `not_audited` | das neue Caddyfile läuft und ist gespeichert, aber der Eintrag im Protokoll fehlt |
 | `unknown_outcome` | die Antwort ging verloren. Das Log von Schild nennt das Ergebnis |
 
-`not_stored` und `not_audited` sind die einzigen Fehler, bei denen das neue Caddyfile trotzdem bereits läuft. Exit-Code ist 0 für `loaded`, `unchanged` und `accepted`, 2 für `usage` und 1 für alle anderen Fälle. Das JSON-Format kann sich noch ändern, solange D106 ein Vorschlag ist.
+`not_stored` und `not_audited` sind die einzigen Fehler, bei denen das neue Caddyfile trotzdem bereits läuft. Exit-Code ist 0 für `loaded`, `unchanged` und `accepted`, 2 für `usage` und 1 für alle anderen Fälle. Das JSON-Objekt ist derzeit noch kein fest versionierter Contract.
 
 ### Zertifikate über Hetzner DNS
 
@@ -319,6 +319,7 @@ Die erste Zeile der Ausgabe ist das Token, es beginnt mit `sat1_`. Schild zeigt 
 | `blocks:write` | dazu einzelne Sperren setzen und aufheben |
 | `rules:write` | dazu die [Regel-Repositories](01-funktionen.md#regeln) schalten, neu laden oder zurücksetzen und einzelne Regeln ausschalten |
 | `crawlers:write` | dazu die Crawler-Regeln ändern |
+| `portal:write` | dazu Rechte von Portal-Schlüsseln je Website und `data_from` pflegen ([Integration-API](04-integration-api.md)) |
 | `firewall:sync` | nur für `schild firewall run`: die gesperrten Adressen abholen, sonst nichts |
 | `export:read` | nur den Export für ein zentrales Dashboard |
 
@@ -454,7 +455,7 @@ websites:
 - Ein eigener Wert in `schild.yaml` hat Vorrang, auch wenn du das Repository für das Gateway im Dashboard umstellst. Eine Website mit `block` sperrt also weiter, selbst wenn das Gateway nur erkennt.
 - Enthält `websites` einen Namen, der im Caddyfile nicht vorkommt (oder nur unter `ingress.unprotected_sites` steht), startet Schild trotzdem und gibt eine Warnung im Log aus.
 
-In dieser Version lässt sich pro Website nur `state` festlegen, und ausschließlich in `schild.yaml`. Im Dashboard zeigt „Regeln“ bei jedem Repository, welche Websites einen eigenen Zustand haben; der Schalter dort gilt für alle übrigen Websites. Steht das Core Rule Set für eine Website auf `off` oder `detect`, erscheint sie mit dem Status „bitte ansehen“ samt Begründung, und die Startseite listet sie unter der Zeile zum Grundschutz auf. Die Zeile selbst und die Metrik `BaselineProtection` beziehen sich weiter auf das gesamte Gateway. Auch der Regeltest der Agent-API wertet Anfragen mit dem Zustand der jeweils angegebenen Website aus.
+In dieser Version lässt sich pro Website nur `state` festlegen, und ausschließlich in `schild.yaml`. Im Dashboard zeigt „Regeln“ bei jedem Repository, welche Websites einen eigenen Zustand haben; der Schalter dort gilt für alle übrigen Websites. Steht das Core Rule Set für eine Website auf `off` oder `detect`, erscheint sie mit dem Status „bitte ansehen“ samt Begründung, und die Startseite listet sie unter der Zeile zum Grundschutz auf. Die Zeile selbst und die Metrik `schild_baseline_protection_active` beziehen sich weiter auf das gesamte Gateway. Auch der Regeltest der Agent-API wertet Anfragen mit dem Zustand der jeweils angegebenen Website aus.
 
 ## Sperren in der Firewall
 

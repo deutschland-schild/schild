@@ -36,6 +36,7 @@ info:
     | `blocks:write` | the same, plus createAgentBlock, liftAgentBlock |
     | `rules:write` | the same, plus updateAgentRuleRepository, syncAgentRuleRepository, resetAgentRuleRepository, updateAgentRule |
     | `crawlers:write` | the same, plus setAgentCrawlers |
+    | `portal:write` | the same, plus listAgentPortalKeys, setAgentPortalKeyWebsite, setAgentWebsiteDataFrom |
     | `firewall:sync` | only syncAgentFirewall, for `schild firewall run` |
     | `export:read` | only listMetricBuckets, for the central dashboard |
 

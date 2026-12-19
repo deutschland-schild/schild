@@ -1,0 +1,55 @@
+---
+id: FEAT-11
+title: Traffic Monitoring, Request Ring, Geo & Disk Budget
+domain: platform
+status: live
+updated: 2026-12-19
+summary: Records fixed-size time-series metrics (metrics.db), a bounded local request ring (up to 14 days by default), local GeoIP enrichment, Prometheus metrics, and disk-fill projections.
+---
+
+# FEAT-11: Traffic Monitoring, Request Ring, Geo & Disk Budget
+
+## 1. Purpose & Scope
+
+Provides real-time and historical traffic/server visibility without external APM tools, visitor cookies, or unbounded disk growth.
+
+## 2. Behavior & Rules
+
+- **Fixed-size metric rings (`metrics.db`, layout 3, `gateway/internal/monitoring`):**
+  - Records every request at `gate.finish` (~0.55 µs, 0 allocations on common path) into three fixed rings (`10 s`, `1 min`, `10 min` slots: defaults `2160 + 2880 + 2016`), plus 10-second `/proc` & `/sys` host metrics (CPU, RAM, disk, network, bounded socket sampling).
+  - Tracks up to `monitoring.websites.max_tracked` websites individually (default `32`, configurable `1..4096`, overflow under `_other`). Unique visitors use HyperLogLog (~±3.3% standard error) and 7-day in-memory Bloom filters. Top-K lists (`K = 64`) report maximum overcount `error` and truncate keys at 64 bytes.
+  - File size stops growing once every ring slot is filled (`MetricsBoundBytes` formula: ~157 MiB with 0 websites, ~573 MiB worst-case with 32 websites).
+- **Local request ring (`gateway/internal/reqring`):**
+  - Stores individual requests (redacted real path, full IP, full User-Agent, status, latency, rules, geo) in bounded local segments (`monitoring.requests.max_size_mb`, `keep_hours` default `720` capped by `retention.raw_ip_days * 24` = **14 days / 336 h** by default).
+  - Pins context around incidents for `min(events_days, raw_ip_days)` days.
+- **Local GeoIP (`gateway/internal/geo`):**
+  - Default image embeds pinned DB-IP Lite (country + ASN, CC BY 4.0) with AS-org net-class heuristic (`hosting`, `education`, etc.).
+  - Optional BYOK enrichment (`geo.provider: ipinfo | maxmind`, `geo.token_file` or `SCHILD_GEO_TOKEN`, `geo.refresh_hours` = 24): downloads database locally over HTTPS with zero visitor data sent outbound.
+- **Disk budget & fill projection (`gateway/internal/diskbudget`):**
+  - Startup/preflight refuses if `retention.max_size_mb` (+10% + WALs) + `MetricsBoundBytes` + `monitoring.requests.max_size_mb` exceeds filesystem total capacity.
+  - Hourly runtime check raises `storage_budget` and `disk_fill_projection` (<14 days left) health hints.
+- **Prometheus listener (`listen.metrics`, default `127.0.0.1:9101`):** Serves `/metrics` (zero visitor-identifying labels), `/healthz`, and `/readyz`.
+
+## 3. Interfaces & Configuration
+
+- **Config (`schild.yaml`):** `monitoring.enabled`, `monitoring.keep.*`, `monitoring.websites.*`, `monitoring.requests.*`, `geo.db_path`, `geo.provider`, `geo.token_file`, `geo.refresh_hours`, `retention.*`, `listen.metrics`.
+- **APIs:** Dashboard `/api/v0/monitoring/*`, `/api/v0/requests*`; Agent `/agent/v0/monitoring/*`, `/agent/v0/requests*`; Integration `/integration/v0/report`, `/breakdown`, `/realtime`.
+- **Contracts:** [`contracts/storage-bounds.md`](../../contracts/storage-bounds.md), [`contracts/geo-map.schema.json`](../../contracts/geo-map.schema.json), `contract/monitoring/`, `contract/requests/`.
+
+## 4. Invariants & Acceptance Criteria
+
+- **AC-1:** `metrics.db` never grows unboundedly with traffic volume or high-cardinality paths/UAs (`TestMemoryFlatWithDistinctLongInputs`).
+- **AC-2:** `schild preflight` and `schild run` refuse configurations whose combined storage budget exceeds the filesystem capacity.
+- **AC-3:** No Prometheus metric label carries visitor IP, URL path, or User-Agent.
+
+## 5. Known Gaps & Non-Goals
+
+- Entry-page analytics (requires visitor sessions) and long-term 25-month daily rollups (`GET /history`) are not implemented.
+- Open CC0 geo dataset build pipeline is not built yet (releases ship DB-IP Lite).
+
+## 6. Code & Verification Map
+
+- **Implementation:** `gateway/internal/monitoring/`, `gateway/internal/reqring/`, `gateway/internal/geo/`, `gateway/internal/diskbudget/`, `gateway/internal/metrics/`, `gateway/internal/redact/`
+- **Contracts:** `contract/monitoring/`, `contract/requests/`, `contract/storage/`, `contract/geo/`
+- **Tests:** `gateway/internal/monitoring/*_test.go`, `gateway/internal/reqring/*_test.go`, `gateway/internal/diskbudget/*_test.go`
+- **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md)

@@ -1,6 +1,6 @@
 # Changelog
 
-Notable changes per release. Contract changes are in [contracts/CHANGELOG.md](contracts/CHANGELOG.md).
+Notable changes per release. Architectural decisions live in [specs/adr/](specs/adr/README.md).
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 

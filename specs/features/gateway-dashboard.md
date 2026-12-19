@@ -1,0 +1,52 @@
+---
+id: FEAT-12
+title: Embedded Gateway Dashboard & Privacy Tools
+domain: platform
+status: live
+updated: 2026-12-19
+summary: Serves an embedded German Vue 3 SPA on its own local/TLS-1.3 listener with Argon2id auth, CSRF/Host hardening, website-first navigation, live SSE events, and GDPR Art. 15/17 IP tools.
+---
+
+# FEAT-12: Embedded Gateway Dashboard & Privacy Tools
+
+## 1. Purpose & Scope
+
+Gives operators a calm, zero-setup German web interface (`du`-form) compiled straight into the `schild` binary (`//go:embed` in `gateway/internal/webui`) for inspecting traffic, triaging incidents, managing rules/exceptions/blocks/access/crawlers/human-check, viewing cluster servers, and handling GDPR data requests.
+
+## 2. Behavior & Rules
+
+- **Listener & TLS security (`ADR-0007`):**
+  - Default bind: `127.0.0.1:8788` (loopback only, reached via SSH tunnel).
+  - Binding to a specific non-loopback address (e.g. VPN interface) **requires** TLS 1.3 via `dashboard.tls` (`cert_file`, `key_file`).
+  - Wildcard plain-HTTP binds (`0.0.0.0` / `[::]`) are refused unless `SCHILD_DASHBOARD_ANY_INTERFACE=1` is set.
+  - DNS-rebinding guard: requests with a `Host` other than `localhost`, an IP, listen host, or `dashboard.allowed_hosts` return `403`.
+- **Authentication & hardening:**
+  - Single `admin` role. First password setup requires the one-time setup code logged at startup (`schild dashboard setup-code` while unset; `schild dashboard reset-password` wipes users/sessions via local control socket and prints a fresh code).
+  - Argon2id (`m=19 MiB, t=2, p=1`), `schild_session` `HttpOnly; SameSite=Strict` cookie, `X-CSRF-Token` + `Origin` check on every mutation, 5 failed logins / 15 min per address, strict CSP (`default-src 'self'`, `frame-ancestors 'none'`).
+  - Settings mutations persist to the runtime overlay in `schild.db` and take effect immediately without restart.
+- **Navigation IA (`dashboard/apps/client-dashboard`):** Website-first switcher (*Alle Websites*, per-website *Zugriffe / Ereignisse / Zugriffsschutz / KI-Crawler / Browser-Prüfung*, *Server*, *Cluster › Übersicht & Server-Checks*, *Regeln*, *Sperren*, *Eigene IPs*, *Einstellungen › Allgemein / Datenschutz / Protokoll*).
+- **GDPR Art. 15/17 & incident export:** Search, export, and delete all visitor records by IP across events, incidents (unless `keep_incidents`), sessions, allowlist, request ring, and cluster peers (`ClassErasure`). Note: `audit.db` is intentionally untouched by visitor IP erasure. Incident export (`POST /api/v0/incidents/{incident}/export`) writes `schild.incident.exported.v1`.
+
+## 3. Interfaces & Configuration
+
+- **Config (`schild.yaml`):** `listen.dashboard`, `dashboard.allowed_hosts`, `dashboard.tls.{cert_file,key_file}`.
+- **CLI:** `schild dashboard setup-code`, `schild dashboard reset-password`.
+- **API & Contract:** [`contracts/api/client-dashboard.openapi.yaml`](../../contracts/api/client-dashboard.openapi.yaml) (`/api/v0`, cursor pagination, RFC 9457 problem details, SSE live stream).
+
+## 4. Invariants & Acceptance Criteria
+
+- **AC-1:** Non-loopback dashboard binds without `dashboard.tls` are rejected at config validation; wildcard binds without TLS require `SCHILD_DASHBOARD_ANY_INTERFACE=1`.
+- **AC-2:** Every mutating `/api/v0` endpoint requires valid session + `X-CSRF-Token` + `Origin` check and is covered by `contracts/audit-actions.json`.
+- **AC-3:** Dashboard builds, typechecks, lints, unit tests, and Playwright mock E2E tests pass in CI (`cd dashboard && pnpm check && pnpm --filter @schild/client-dashboard test:e2e`).
+
+## 5. Known Gaps & Non-Goals
+
+- Multi-user RBAC (read-only role), OIDC/passkey login, and the Inbox / Posteingang start-page redesign (`InboxDraftView.vue` exists in dev/mock mode only) are not shipped.
+- On cluster deployments, the topbar `NodeFilter` currently renders on gateway-wide pages in addition to website pages (`dashboard/apps/client-dashboard/src/App.vue:69`).
+
+## 6. Code & Verification Map
+
+- **Implementation:** `gateway/internal/dashboard/`, `gateway/internal/webui/`, `dashboard/apps/client-dashboard/`, `dashboard/packages/{ui,app-kit}/`
+- **Contracts:** `contracts/api/client-dashboard.openapi.yaml`, `contract/apispec/`
+- **Tests:** `gateway/internal/dashboard/*_test.go`, `dashboard/` Vitest + Playwright E2E
+- **Related ADRs:** [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)

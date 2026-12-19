@@ -33,7 +33,7 @@ type Sender struct { Scheme, KeyID, Issuer string }
 
 ### privacypass-arc (v1, interface only)
 
-- The envelope will carry no client signature; the token travels in `Authorization: PrivateToken token=...`. The envelope schema v0 requires at least one signature, so v1 brings envelope schema v1 (open point in [DECISIONS](DECISIONS.md)).
+- The envelope will carry no client signature; the token travels in `Authorization: PrivateToken token=...`. The envelope schema v0 requires at least one signature, so v1 brings envelope schema v1 (open point in [ADRs](../specs/adr/README.md)).
 - The token's presentation context is `sha256(epoch || request_sig)`: one tip per client, epoch and signature, without linkability.
 
 ## Transports

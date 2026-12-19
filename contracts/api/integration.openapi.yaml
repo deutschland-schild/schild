@@ -37,7 +37,11 @@ info:
     | --- | --- |
     | `traffic:read` | getReport, getBreakdown, getRealtime |
     | `events:read` | listEvents, getEvent |
-    | `exceptions:write` | listExceptions, createException, removeException, listChanges |
+    | `exceptions:write` | listExceptions, suggestException, createException, removeException, listChanges |
+    | `allowlist:write` | listAllowlist, addAllowlist, removeAllowlist |
+    | `blocks:release` | listBlocks, releaseBlock |
+    | `blocks:write` | addBlock, removeBlock |
+    | `access:write` | getAccess, setAccess, removeAccess, setMaintenance |
     | `addresses:full` | a session may ask for `addresses: full` |
 
     Each one is named, on the key and in the session; none is implied. A session that asks for more than
@@ -80,9 +84,9 @@ info:
 
     ## Not in this version
 
-    Own addresses, blocks, the access mode and settings per website, history beyond the monitoring rings,
-    and exceptions suggested from an event are planned (capabilities allowlist:write, blocks:release,
-    blocks:write, access:write). A key cannot name them yet.
+    Long-term daily history beyond the monitoring rings (`GET /history`), generic per-website settings
+    (`/settings/{path}`), crawler/human-check management, and standalone `website:read` tokens are not
+    implemented in this version.
   license:
     name: see repository
 servers:
@@ -679,7 +683,7 @@ components:
           description: "What this session may do, each named once. `addresses:full` is not named here; ask for it with `addresses`."
           type: array
           minItems: 1
-          maxItems: 4
+          maxItems: 8
           items: { $ref: "#/components/schemas/Capability" }
         actor: { $ref: "#/components/schemas/Actor" }
         ttl_s: { type: integer, minimum: 60, maximum: 3600, default: 900, description: "Lifetime in seconds. A session never outlives its key." }
@@ -693,7 +697,7 @@ components:
         website: { $ref: "#/components/schemas/WebsiteId" }
         capabilities:
           type: array
-          maxItems: 4
+          maxItems: 8
           items: { $ref: "#/components/schemas/Capability" }
         actor: { $ref: "#/components/schemas/Actor" }
         addresses: { type: string, enum: [network, full] }
@@ -716,7 +720,7 @@ components:
               capabilities:
                 description: "What a session of this website may ask for."
                 type: array
-                maxItems: 4
+                maxItems: 8
                 items: { $ref: "#/components/schemas/Capability" }
         truncated: { type: boolean, description: "The key holds more than 1000 websites." }
     Website:
