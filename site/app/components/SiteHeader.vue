@@ -36,6 +36,7 @@ const groups: NavGroup[] = [
       { to: '/#vergleich', label: 'Vergleich', text: 'fail2ban, CrowdSec, Cloudflare' },
       { to: '/netz', label: 'Das Schild-Netz', text: 'Labs und Relays, geplant' },
       { to: '/netz#fahrplan', label: 'Fahrplan', text: 'Klein anfangen, dann wachsen' },
+      { to: '/developers', label: 'Developers', text: 'Specs, Contracts, ADRs, RFCs & Roadmap (EN)' },
     ],
   },
 ]

@@ -1,6 +1,7 @@
 ---
 id: ADR-0001
 title: Executable contracts first with independent Go and Python cross-checks
+scope: cross-cutting
 status: accepted
 date: 2026-10-26
 supersedes: ""

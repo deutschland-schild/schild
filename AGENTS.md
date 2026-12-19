@@ -6,8 +6,8 @@ Rules for AI coding agents and human contributors working in this repository. Fo
 
 | Path | Content |
 | --- | --- |
-| `site/` | Nuxt static site: renders `docs/` under `/doku` (German) and `specs/{features,adr,rfcs}` under `/specs` (English, `noindex`) |
-| `specs/` | Engineering specs (English Markdown, rendered statically under `/specs`): living `features/` (`FEAT-01`..), `adr/` (`ADR-0001`..), and change `rfcs/` (`RFC-0001`..) |
+| `site/` | Nuxt static site: renders `docs/` under `/doku` (German) and `specs/{features,adr,rfcs}` + `contracts/*.md` under `/developers` (English, `noindex`) |
+| `specs/` | Engineering specs (English Markdown, rendered statically under `/developers`): living `features/` (`FEAT-01`..), `adr/` (`ADR-0001`..), and change `rfcs/` (`RFC-0001`..) |
 | `docs/` | German public docs (`gateway/`, `concept/`, `brand/`, `stories/`) and ops (`ops/`) |
 | `gateway/` | Schild Gateway: Go module of `schild` (and `schild-agent`) |
 | `lab/` | Schild Lab: `schild-lab` (planned part, runs in the test lab only) |

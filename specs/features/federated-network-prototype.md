@@ -41,4 +41,4 @@ summary: Implements the prototype Lab Core (schild-lab), Lab Dashboard, and Rela
 - **Implementation:** `lab/`, `relay/`, `dashboard/apps/lab-dashboard/`, `tests/testlab/`, `tests/adversaries/`
 - **Contracts:** `contract/{dsse,msg,verify,transport,auth,stream,peerauth,logtree}/`
 - **Tests:** `make test`, `make adversaries-test`, `make testlab-up PROFILE=t1 && make smoke PROFILE=t1`
-- **Related ADRs:** [`ADR-0001`](../adr/0001-contracts-first-dual-crosscheck.md), [`ADR-0005`](../adr/0005-seclang-allowlist-subset.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)
+- **Related ADRs:** [`ADR-0001`](../adr/0001-contracts-first-dual-crosscheck.md), [`ADR-0005`](../adr/0005-seclang-allowlist-subset.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0016`](../adr/0016-federated-trust-chain-and-untrusted-relays.md)

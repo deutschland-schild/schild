@@ -1,6 +1,6 @@
 # Ingress order rule: no rewrite before schild (v0.5, D31 amendment 2026-10-29, MVP-19)
 
-`schild ingress validate` (and `schild run`, which runs the same check) refuses a Caddyfile in which a request rewrite can run before the schild handler that first inspects the request. Trigger: the measurement of 2026-10-29 evening (`tests/results/messung-2026-10-29-abend.md`, section 2.3) brought unchecked input to the backend with two Caddyfiles, P20 and P21: an explicit `route` hides the query from `schild` with `rewrite * /hidden?` and puts it back after `schild` with `uri replace`. The binding of the "already checked" marker does not help there, and P20 needs no `handle_errors` at all.
+`schild ingress validate` (and `schild run`, which runs the same check) refuses a Caddyfile in which a request rewrite can run before the schild handler that first inspects the request ([ADR-0014](../specs/adr/0014-embedded-caddy-ingress-runtime.md)). Background: an explicit `route` that hides the query from `schild` with `rewrite * /hidden?` and puts it back after `schild` with `uri replace` would deliver unchecked input to the backend without needing `handle_errors` at all.
 
 Go reference: `contract/ingress` (`Check`, `Message`, codes). Vectors: `ingress-order` (input [ingress-order.schema.json](ingress-order.schema.json)), Go and Python agree. The vector Caddyfiles were adapted with the stock Caddyfile adapter of the embedded Caddy (v2.11.4); `caddyfile` in each vector is the source, `servers` the adapter's `apps.http.servers`.
 

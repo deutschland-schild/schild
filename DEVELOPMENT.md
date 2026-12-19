@@ -15,7 +15,7 @@ Installing a released gateway is described for users in [docs/gateway/00-install
 
 ## Quickstart (local, Docker)
 
-Needs Go 1.27 (`go.work` names `toolchain go1.27.4`; an older local `go` downloads it automatically unless `GOTOOLCHAIN=local` is set), Node >= 22 with pnpm 12, Docker and Python 3 with `jsonschema` (else `make contracts-test` creates `.venv`). Everything runs on internal Docker networks; only the gateway publishes the dashboards on `127.0.0.1`.
+Needs Go 1.27 (`go.work` names `toolchain go1.27.5`; an older local `go` downloads it automatically unless `GOTOOLCHAIN=local` is set), Node >= 22 with pnpm 12, Docker and Python 3 with `jsonschema` (else `make contracts-test` creates `.venv`). Everything runs on internal Docker networks; only the gateway publishes the dashboards on `127.0.0.1`.
 
 ```sh
 make contracts-test                        # contracts v0.6: Go and Python agree on every golden vector
@@ -74,10 +74,11 @@ Editing copy in the browser (only under `npm run dev`): Alt+click (Mac: Option+c
 
 ## Specs & Architecture Decisions
 
-All engineering specifications live in English Markdown under `specs/` and are rendered statically under `/specs` (not indexed by search engines; automatic Netlify Deploy Previews on spec PRs):
+All engineering specifications live in English Markdown under `specs/` and `contracts/*.md` and are rendered statically under `/developers` (not indexed by search engines; automatic Netlify Deploy Previews on spec PRs):
 
+- **[specs/ROADMAP.md](specs/ROADMAP.md):** High-level target-state roadmap (Now / Next / Later), rendered at `/developers/roadmap`.
 - **[specs/features/](specs/features/README.md):** Code-verified living Feature Specs (`FEAT-01`–`FEAT-17`) describing shipped capabilities on `main`. Updated in the same PR whenever behavior changes.
-- **[specs/adr/](specs/adr/README.md):** Architecture Decision Records (`ADR-0001`–`ADR-0012`), one file per enduring architectural constraint.
+- **[specs/adr/](specs/adr/README.md):** Architecture Decision Records (`ADR-0001+`), one file per enduring architectural constraint, tagged by component `scope`.
 - **[specs/rfcs/](specs/rfcs/README.md):** Spec-first change proposals (`RFC-NNNN`) following our three-tier workflow (`draft → accepted → implemented`). Start from [`specs/rfcs/_template.md`](specs/rfcs/_template.md).
 
 Validate all three collections locally with:
@@ -94,10 +95,11 @@ go.work                Go workspace: contract gateway lab relay tests/adversarie
 gateway/               Schild Gateway: schild (and schild-agent), MVP-02/09/11 and later specs
 lab/  relay/           Schild Lab and Relay (MVP-03/04, planned parts, test lab only)
 dashboard/             pnpm workspace with both dashboards (MVP-09/10), embedded by make ui (the schild image builds its own)
-specs/                 English engineering specs, rendered statically under /specs
+specs/                 English engineering specs, rendered statically under /developers
+  ROADMAP.md           target-state roadmap (Now / Next / Later)
   features/            code-verified living Feature Specs (FEAT-01..FEAT-17)
-  adr/                 Architecture Decision Records (ADR-0001..ADR-0012)
-  rfcs/                spec-first change proposals (RFC-0001..)
+  adr/                 Architecture Decision Records (ADR-0001+)
+  rfcs/                spec-first change proposals (RFC-0001+)
 contracts/             schemas, docs, golden vectors, test keys, OpenAPI
   conventions.md       ownership, images, ports, env vars, subnets, results, UI embedding
   envelope.md auth.md signal.md seclang-subset.md stream.md cosign.md

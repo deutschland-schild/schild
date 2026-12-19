@@ -17,10 +17,10 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
 
 - **Access lock (`contract/access`, `gateway/internal/accesslock`):**
   - Scoped to a whole website (`site`) or specific path prefixes (`paths`, covering all subpaths beneath each configured prefix).
-  - Conditions use strict **`AND` logic** (`D58`): every configured condition (shared Argon2id password, explicit IP/CIDR addresses, operator own networks) must hold; no automatic expiry (stays active until lifted).
+  - Conditions use strict **`AND` logic**: every configured condition (shared Argon2id password, explicit IP/CIDR addresses, operator own networks) must hold; no automatic expiry (stays active until lifted).
   - Browser sign-in runs at `POST /.schild/access/login` with signed `HttpOnly` session cookies replicated across cluster nodes (`ClassLogins` / `ClassAccess`).
   - Runs at the very top of `internal/gate` (right after allowlist lookup) so nothing of a locked website reaches the backend or WAF without authorization.
-- **Maintenance mode (`D98`):** Independent switch per website alongside the access lock; serves a calm `503` maintenance page with optional custom message to visitors while still letting own networks through when configured.
+- **Maintenance mode:** Independent switch per website alongside the access lock; serves a calm `503` maintenance page with optional custom message to visitors while still letting own networks through when configured.
 - **Fail-closed lock file (`<storage>/access/active.json`):** Written at startup and on every lock/maintenance change so external front proxies (`schild front`, nginx/Caddy templates) refuse fail-open (`503`) whenever any lock is active or the marker file is unreadable.
 - **Reload safety:** `schild ingress reload` / `load` refuses any Caddyfile change that would remove a website or host currently under an active access lock or maintenance mode (`website_locked`).
 

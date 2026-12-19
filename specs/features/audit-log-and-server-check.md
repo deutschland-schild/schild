@@ -42,7 +42,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 
 ## 5. Known Gaps & Non-Goals
 
-- **`schild-agent` (remote app-VM host checks)** is built only with `--build-arg AGENT=1` and refused at startup by release gateways (`host_check.agents` disabled per D60b).
+- **`schild-agent` (remote app-VM host checks)** is built only with `--build-arg AGENT=1` and refused at startup by release gateways (`host_check.agents` is currently disabled in standalone releases).
 - Several non-SQLite writes (manual/agent blocks, distributed wave end, host-check ops, request-ring erasure) record audit entries immediately after the state mutation rather than inside one SQLite transaction (`contracts/audit.md` §11); rule-exception `cause` links and per-website audit timelines are not built yet.
 - Apt `Release` file does not yet include a `Valid-Until` header; `dnf`/RPM packages are not built yet.
 
@@ -51,4 +51,4 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 - **Implementation:** `gateway/internal/auditlog/`, `gateway/internal/hostcheck/`, `gateway/internal/hosts/`, `gateway/internal/hostsetup/`, `gateway/cmd/schild/{audit,check}.go`, `gateway/deploy/release/`
 - **Contracts:** `contract/audit/`, `contract/hostcheck/`, `contracts/vectors/{audit,host-report,agent-report,agent-enrolment,agent-ack}/`
 - **Tests:** `gateway/internal/auditlog/*_test.go`, `gateway/internal/hostcheck/*_test.go`, `gateway/internal/hosts/*_test.go`, `.github/workflows/ci.yml` (`image`)
-- **Related ADRs:** [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md), [`ADR-0012`](../adr/0012-release-build-hardening.md)
+- **Related ADRs:** [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md), [`ADR-0012`](../adr/0012-release-build-hardening.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md)

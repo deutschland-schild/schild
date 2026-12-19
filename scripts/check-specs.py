@@ -28,6 +28,7 @@ FEATURE_HEADINGS = [
 ]
 
 ADR_STATUSES = {"accepted", "superseded"}
+ADR_SCOPES = {"cross-cutting", "gateway", "lab", "relay", "dashboard"}
 ADR_HEADINGS = [
     "## Context",
     "## Decision",
@@ -164,6 +165,9 @@ def check_adrs() -> tuple[int, list[str]]:
 
         if meta.get("status", "") not in ADR_STATUSES:
             errors.append(f"{rel}: status {meta.get('status')!r} must be one of {sorted(ADR_STATUSES)}")
+
+        if meta.get("scope", "") not in ADR_SCOPES:
+            errors.append(f"{rel}: scope {meta.get('scope')!r} must be one of {sorted(ADR_SCOPES)}")
 
         for heading in ADR_HEADINGS:
             if heading not in body:

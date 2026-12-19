@@ -1,6 +1,6 @@
 # Server check and agent (contracts v0.3, MVP-11)
 
-Contract for `schild check` (read-only host findings) and `schild-agent` (the same checks on every app VM behind one gateway; until 2026-10-27 the subcommand `schild agent`, now a separate binary without proxy, WAF or dashboard; nothing on the wire changed), decided in [ADRs](../specs/adr/README.md) D25, specified in [FEAT-16](../specs/features/audit-log-and-server-check.md). Background (German): concept 13, sections "Server-Check" and "Mehrere Server hinter einem Gateway", and concept 24 (Datenschutz).
+Contract for `schild check` (read-only host findings) and `schild-agent` (standalone binary for app VMs linking no proxy, WAF, or dashboard code; [ADR-0015](../specs/adr/0015-static-single-binary-and-embedded-ui.md), [FEAT-16](../specs/features/audit-log-and-server-check.md)). Background (German): concept 13, sections "Server-Check" and "Mehrere Server hinter einem Gateway", and concept 24 (Datenschutz).
 
 | Contract | Schema | Go | Vectors |
 | --- | --- | --- | --- |

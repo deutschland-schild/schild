@@ -1,6 +1,7 @@
 ---
 id: ADR-0010
 title: Storeless peer-to-peer cluster replication via signed records
+scope: gateway
 status: accepted
 date: 2026-11-21
 supersedes: ""

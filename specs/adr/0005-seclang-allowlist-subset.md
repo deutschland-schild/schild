@@ -1,6 +1,7 @@
 ---
 id: ADR-0005
 title: Strict SecLang allowlist subset for untrusted and hub rules
+scope: cross-cutting
 status: accepted
 date: 2026-10-26
 supersedes: ""

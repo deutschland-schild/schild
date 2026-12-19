@@ -61,7 +61,7 @@ watch(() => route.path, () => nextTick(revealActive))
             <span class="max-md:hidden">Suchen</span>
             <kbd class="rounded border border-line px-1 font-mono text-[11px] max-md:hidden">/</kbd>
           </button>
-          <NuxtLink to="/specs" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden">Specs</NuxtLink>
+          <NuxtLink to="/developers" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden">Developers</NuxtLink>
           <NuxtLink to="/api" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden">API</NuxtLink>
           <NuxtLink to="/" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist">
             <span aria-hidden="true">←</span> <span class="max-sm:hidden">Zur </span>Website
@@ -98,7 +98,8 @@ watch(() => route.path, () => nextTick(revealActive))
           </button>
         </div>
         <div class="flex-1 overflow-y-auto overscroll-contain px-4 py-6"><DokuNav /></div>
-        <div class="flex shrink-0 gap-2 border-t border-line px-4 py-3 text-sm font-semibold sm:hidden">
+        <div class="flex shrink-0 flex-wrap gap-2 border-t border-line px-4 py-3 text-sm font-semibold md:hidden">
+          <NuxtLink to="/developers" class="rounded-lg px-2.5 py-2 text-ink hover:bg-mist">Developers</NuxtLink>
           <NuxtLink to="/api" class="rounded-lg px-2.5 py-2 text-ink hover:bg-mist">Gateway API</NuxtLink>
           <NuxtLink to="/" class="rounded-lg px-2.5 py-2 text-ink hover:bg-mist"><span aria-hidden="true">←</span> Zur Website</NuxtLink>
         </div>

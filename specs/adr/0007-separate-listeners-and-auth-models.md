@@ -1,6 +1,7 @@
 ---
 id: ADR-0007
 title: Separate listeners and auth models per API purpose
+scope: gateway
 status: accepted
 date: 2026-12-09
 supersedes: ""

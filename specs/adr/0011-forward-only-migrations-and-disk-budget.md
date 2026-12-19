@@ -1,6 +1,7 @@
 ---
 id: ADR-0011
 title: Forward-only schild.db migrations with backup and bounded operational disk budget
+scope: gateway
 status: accepted
 date: 2026-11-10
 supersedes: ""
