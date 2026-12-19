@@ -6,14 +6,15 @@ Rules for AI coding agents and human contributors working in this repository. Fo
 
 | Path | Content |
 | --- | --- |
-| `site/` | Nuxt website, renders `docs/gateway`, `docs/concept`, `docs/brand`, `docs/stories` under `/doku` |
-| `docs/` | Gateway docs, concept, brand, personas (German, public) |
+| `site/` | Nuxt static site: renders `docs/` under `/doku` (German) and `specs/` + `docs/adr/` under `/specs` (English, `noindex`) |
+| `specs/` | Active engineering feature specifications (`SPEC-NNNN`, English Markdown, spec-first PRs) |
+| `docs/` | German public docs (`gateway/`, `concept/`, `brand/`, `stories/`), English ADRs (`adr/`), ops (`ops/`), read-only archive (`archive/`) |
 | `gateway/` | Schild Gateway: Go module of `schild` (and `schild-agent`) |
 | `lab/` | Schild Lab: `schild-lab` (planned part, runs in the test lab only) |
 | `relay/` | Relay: `schild-relay` (planned part, runs in the test lab only) |
 | `dashboard/` | Gateway and lab dashboards (Vue, pnpm workspace), embedded into the binaries by `make ui` |
-| `contract/`, `contracts/` | Go library of the contracts; schemas, golden vectors, OpenAPI, `DECISIONS.md` |
-| `tests/` | System-level tests: `testlab/`, `adversaries/`, `specs/` (specs MVP-01 ...), `results/` (measurements). Unit tests stay next to the code |
+| `contract/`, `contracts/` | Go library of the contracts; schemas, golden vectors, OpenAPI |
+| `tests/` | System-level tests: `testlab/`, `adversaries/`, `results/` (measurements). Unit tests stay next to the code |
 | `skills/` | Agent skills (e.g. `schild-rules`, `humanizer` for German copy) |
 | `.github/` | Issue forms, workflows, repository settings as files |
 
@@ -23,15 +24,16 @@ Rules for AI coding agents and human contributors working in this repository. Fo
 2. **No push, no deploy, no publishing without an explicit go from the maintainer.** Commit locally. Every push needs its own go. A push to `main` deploys the website.
 3. **Nothing private goes into files, commits, PRs, issues or logs:** no names of private persons, contacts, finances, internal hosts, embargoed vulnerability details. A folder `docs/internal/` in your checkout is private notes and never part of this repo: read its `CLAUDE.md` first and copy nothing from it. The pre-commit leak guard (see below) is a net, not a permission.
 4. **No secrets** (keys, tokens, passwords) in the repo. Test keys are marked TEST ONLY and refused in production (preflight).
-5. Code, identifiers, comments and payloads in **English**. This includes everything a user types or a machine reads: binaries, commands, subcommands, flags, config keys and values, API paths, service and file names. The only German word allowed there is the brand **schild** (`schild`, `schild-agent`, `schild-dashboard`, …). UI and website copy in **German, du-form**, calm, no fear marketing.
+5. Code, identifiers, comments, payloads, engineering specs (`specs/`), and ADRs (`docs/adr/`) in **English**. This includes everything a user types or a machine reads: binaries, commands, subcommands, flags, config keys and values, API paths, service and file names. The only German word allowed there is the brand **schild** (`schild`, `schild-agent`, `schild-dashboard`, …). UI, website, and user docs (`docs/gateway/`, `docs/concept/`, `docs/brand/`, `docs/stories/`) in **German, du-form**, calm, no fear marketing.
 6. Before writing or editing public copy, apply [skills/humanizer](skills/humanizer/SCHILD.md) (no AI writing patterns). Wording: "Grundschutz aktiv", "pseudonym" (never "anonym"), never unqualified "geschützt" or "sicher"; personas are made up and never presented as real customers or testimonials; always "TECH-Coach" (never "Tech-Coach").
 7. No unconfirmed partners, logos or claims. No real people from feedback on the website.
-8. Contracts first; builders don't measure their own work; humans decide on kill criteria ([DEVELOPMENT.md](DEVELOPMENT.md#rules-for-agents)).
+8. Spec-driven & contracts first ([specs/README.md](specs/README.md), [docs/adr/0000-baseline-invariants.md](docs/adr/0000-baseline-invariants.md)): Tier 2/3 changes start with an agreed English spec PR; builders don't measure their own work; humans decide on security and kill criteria ([DEVELOPMENT.md](DEVELOPMENT.md#rules-for-agents)).
 9. Released images and binaries come from the CI pipeline ([docs/ops/release.md](docs/ops/release.md)), never from a local build. A local build is a test image for the architecture of your machine.
 
 ## Commands
 
 ```bash
+python3 scripts/check-specs.py  # validate specs/*.md and docs/adr/*.md frontmatter & structure
 make contracts-test             # Go and Python agree on every contract vector
 make test                       # all Go modules and contract tests
 cd dashboard && pnpm check      # dashboards: typecheck, lint, tests, build

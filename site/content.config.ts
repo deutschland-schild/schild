@@ -2,8 +2,10 @@ import { defineCollection, defineContentConfig, z } from '@nuxt/content'
 import { fileURLToPath } from 'node:url'
 import { COLLECTIONS, UNPUBLISHED_CONCEPT } from './app/utils/hub'
 
-// The site renders the Markdown in ../docs directly, docs/ stays the single source of truth.
-// Documentation hub (/doku): gateway docs, concept, brand, personas & user stories. docs/internal/ is a separate private repo and is never built.
+// The site renders Markdown directly from ../docs and ../specs so the repository stays the single source of truth.
+// Documentation hub (/doku): gateway docs, concept, brand, personas & user stories (German).
+// Engineering hub (/specs): feature specifications and ADRs (English, static, noindex).
+// docs/internal/ is a separate private repo and is never built.
 const chapterSchema = z.object({
   // Brand docs have no frontmatter; their navigation data comes from BRAND_META in app/utils/hub.ts.
   short: z.string().optional(),
@@ -11,6 +13,27 @@ const chapterSchema = z.object({
   // Personas only: who is speaking and one quote in their voice (shown on the landing page and the persona page).
   role: z.string().optional(),
   quote: z.string().optional(),
+})
+
+const specSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.enum(['draft', 'accepted', 'implemented', 'superseded']),
+  tier: z.union([z.literal(2), z.literal(3)]),
+  area: z.enum(['gateway', 'cluster', 'lab', 'dashboard', 'contracts', 'process']),
+  issue: z.string().optional(),
+  pr: z.string().optional(),
+  updated: z.union([z.string(), z.date()]).optional(),
+  summary: z.string().optional(),
+})
+
+const adrSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.enum(['accepted', 'superseded']),
+  date: z.union([z.string(), z.date()]).optional(),
+  supersedes: z.string().optional(),
+  summary: z.string().optional(),
 })
 
 const src = (dir: string) => fileURLToPath(new URL(`../${dir}`, import.meta.url))
@@ -57,6 +80,26 @@ export default defineContentConfig({
         prefix: COLLECTIONS.stories.base,
       },
       schema: chapterSchema,
+    }),
+    specs: defineCollection({
+      type: 'page',
+      source: {
+        cwd: src('specs'),
+        include: '*.md',
+        exclude: ['README.md', '_template.md'],
+        prefix: '/specs',
+      },
+      schema: specSchema,
+    }),
+    adr: defineCollection({
+      type: 'page',
+      source: {
+        cwd: src('docs/adr'),
+        include: '*.md',
+        exclude: ['README.md', '_template.md'],
+        prefix: '/specs/adr',
+      },
+      schema: adrSchema,
     }),
   },
 })

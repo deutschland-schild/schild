@@ -1,20 +1,35 @@
-name: Idee vorschlagen
-description: Eine neue Funktion oder eine Änderung am Verhalten
+name: Feature / Spec Proposal
+description: Propose a new feature or behavior change (starts the spec-driven workflow)
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Non-trivial features start with a short English spec PR in `specs/` (`specs/_template.md`) before implementation. Use this issue to align on the problem first.
   - type: textarea
     id: problem
     attributes:
-      label: Welches Problem löst das?
+      label: What problem does this solve?
+      placeholder: Describe the user or operator problem and link any relevant persona story (US-*).
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Dein Vorschlag
+      label: Proposed direction
+      placeholder: High-level behavior, affected components (gateway, cluster, dashboard, contracts), and non-goals.
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Expected risk tier
+      options:
+        - "Tier 2 – Feature, API/config change, or UI workflow (Spec PR first)"
+        - "Tier 3 – Security, crypto, wire format, hot path, or cluster sync (Spec PR + ADR + independent review)"
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternativen und Risiken
+      label: Alternatives, risks, and open questions

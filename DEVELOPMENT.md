@@ -72,47 +72,19 @@ Operating the gateway (German): [docs/gateway/00-installieren.md](docs/gateway/0
 
 Editing copy in the browser (only under `npm run dev`): Alt+click (Mac: Option+click) on a text makes that text node editable, Enter saves, Esc cancels. The change is written to the source file the text comes from (`site/app/**/*.vue|ts` or the published Markdown in `docs/concept`, `docs/brand`, `docs/stories`). It only saves when the text occurs exactly once; markup, attributes and texts assembled at run time have to be changed in the editor. The module `site/modules/inline-edit` registers nothing outside `nuxt dev`, accepts only local POST requests and never writes outside `site/app` and those three docs folders. Switch it off with `INLINE_EDIT=0 npm run dev`.
 
-## Specs
+## Specs & Architecture Decisions
 
-| Spec | Component | Ships in the prototype | Hypotheses |
-| --- | --- | --- | --- |
-| [MVP-01](tests/specs/MVP-01-contracts.yaml) | Contracts and test vectors | yes | all |
-| [MVP-02](tests/specs/MVP-02-client.yaml) | `schild run`: proxy, WAF, local events (signals and rule updates: lab later, D72) | yes | M1 |
-| [MVP-03](tests/specs/MVP-03-lab-core.yaml) | Lab core: ingest, queue, scoring, signed feed | yes (test lab only, D72) | M3, M6 |
-| [MVP-04](tests/specs/MVP-04-relay.yaml) | Relay: SSE stream, rule bundles, withdrawals | yes (test lab only, D72) | M5, M7 |
-| [MVP-05](tests/specs/MVP-05-testlab.yaml) | Test lab: sites, label stripper, ground truth, evaluator, sniffer | test only | measures all |
-| [MVP-06](tests/specs/MVP-06-traffic.yaml) | Legit traffic, attack suites, botnet simulation, replay | test only | M1, M3, D2 baseline |
-| [MVP-07](tests/specs/MVP-07-adversaries.yaml) | Malicious lab, Sybil clients, poisoned rules, SecLang fuzzer, red team | test only | M3, M4, M5 |
-| [MVP-08](tests/specs/MVP-08-geo-dataset.yaml) | Open geo dataset (country, ASN, net class; CC0), compared with DB-IP Lite in stage 3 | no (planned) | M2, D2 |
-| [MVP-09](tests/specs/MVP-09-client-dashboard.yaml) | Gateway dashboard (embedded in `schild`) | yes | M2, D1, D3 |
-| [MVP-10](tests/specs/MVP-10-lab-dashboard.yaml) | Lab dashboard (embedded in `schild-lab`) | yes (test lab only, D72) | M3, M5, M6 |
-| [MVP-11](tests/specs/MVP-11-server-check-agent.yaml) | Server check and agent (`schild check`, `schild-agent`; contracts v0.3) | yes | D3 |
-| [MVP-12](tests/specs/MVP-12-human-score.yaml) | Browser check and Under Attack (stage 1, `v1_cut`); human_score stage 0 | partly (stage 1 ships since 0.1.0-alpha.1, off by default; stage 0 not built) | D1, D3, M1, M2 |
-| [MVP-13](tests/specs/MVP-13-schild-dashboard.yaml) | Schild Dashboard for many gateways (D32, D107: one operator, many gateways) | draft, recorded only | D3 |
-| [MVP-14](tests/specs/MVP-14-access-lock.yaml) | Access lock: password-protect paths or internal-only (step 2: personal access, agent API) | partly (step 1 ships, D56/D58) | D3 |
-| [MVP-15](tests/specs/MVP-15-network-blocking.yaml) | Network blocking: host-wide nftables bans, built-in local sources | partly (step 1: web-port nftables via `schild firewall run`, D87) | D3 |
-| [MVP-16](tests/specs/MVP-16-multi-site.yaml) | Several websites per gateway | partly (websites come from the Caddyfile in ingress mode, D36/D79; the `sites` config model is not contracted) | D3 |
-| [MVP-17](tests/specs/MVP-17-behaviour-and-rate-limits.yaml) | Behaviour across requests and rate limits in `schild run` (contracts v0.4) | yes (not measured) | D1, D3 |
-| [MVP-18](tests/specs/MVP-18-distributed-attacks.yaml) | Distributed attacks: waves by target, fingerprint and request shape (D30) | yes (not measured) | D1, D3 |
-| [MVP-19](tests/specs/MVP-19-standalone-ingress.yaml) | Standalone ingress: Caddyfile, TLS/ACME, directive `schild` | yes (default way in since 0.1.0-alpha.1, D79) | D1, D3 |
-| [MVP-20](tests/specs/MVP-20-dashboard-sync-and-agent-api.yaml) | Central Schild Dashboard for own projects (decided D32; the read-only agent API ships with MVP-21) | draft, recorded only | D3 |
-| [MVP-21](tests/specs/MVP-21-traffic-and-server-monitoring.yaml) | Traffic and server monitoring in the gateway dashboard (contracts v0.4, D33) | yes (not measured) | M2, D1, D3 |
-| [MVP-22](tests/specs/MVP-22-requests-and-bots.yaml) | Requests and bots: 48 h request ring, incident context, bot overview, geo BYOK (D35) | yes (not measured) | M2, D1, D3 |
-| [MVP-23](tests/specs/MVP-23-waiting-room.yaml) | Waiting room: calm waiting page (step 1) and fair queue (step 2) | partly (step 1 ships, D37; queue not built) | M2, D1 |
-| [MVP-24](tests/specs/MVP-24-app-logs-and-exceptions.yaml) | App logs and exception tracking | draft, recorded only | M2, D1 |
-| [MVP-25](tests/specs/MVP-25-path-policies.yaml) | Path policies: timeouts and per-path caps | draft, recorded only | M2, D1 |
-| [MVP-26](tests/specs/MVP-26-crowdsec-hub-rules.yaml) | CrowdSec Hub rules as a rule source (D39, D73) | yes (not measured) | M2, D1 |
-| [MVP-27](tests/specs/MVP-27-ha-group.yaml) | Group: gateways share state node to node (D105) | yes (0.1.0-alpha.6) | D3 |
-| [MVP-28](tests/specs/MVP-28-agent-firewall.yaml) | Agent firewall: rules, sample test, narrow exceptions (D54, D55) | yes (not measured) | D3 |
-| [MVP-29](tests/specs/MVP-29-crawler-control.yaml) | Crawler control per website (D57) | yes (not measured) | D1, D3 |
-| [MVP-30](tests/specs/MVP-30-dashboard-inbox.yaml) | Start page with inbox and sidebar tree (D62) | draft, mock only | D1, D3 |
-| [MVP-31](tests/specs/MVP-31-debian-packages.yaml) | Debian/Ubuntu packages and signed apt repository | yes (0.1.0-alpha.3) | D3 |
-| [MVP-34](tests/specs/MVP-34-website-scope.yaml) | Settings per website (D107, D110) | partly (rule repository state per website, 0.1.0-alpha.8) | D1, D3 |
-| [MVP-35](tests/specs/MVP-35-integration-api.yaml) | Integration API for hoster and agency portals (D107) | partly (0.1.0-alpha.10: integration API, portal keys and hoster controls; measurement open) | D3 |
-| [MVP-36](tests/specs/MVP-36-audit-log.yaml) | Audit log (D108) | yes (0.1.0-alpha.8; not measured) | D1 |
-| [MVP-37](tests/specs/MVP-37-caddy-modules.yaml) | Caddy modules by allowlist, first `dns.providers.hetzner` | partly (module ships since 0.1.0-alpha.7; no order at real Hetzner yet) | none |
-| [MVP-38](tests/specs/MVP-38-cluster-servers.yaml) | Cluster gateways as servers in the dashboard (D111) | yes (0.1.0-alpha.8; not measured) | D1 |
-| [MVP-39](tests/specs/MVP-39-cluster-cloud-lab.yaml) | Cluster on cloud servers: up to sixteen gateways behind a hoster's load balancer, built, measured and removed by one command | test only (setup built; measured twice with eight gateways, 2026-12-04; further scenarios open) | D3 |
+All active feature specifications and architectural decisions live in English Markdown and are rendered statically under `/specs` (not indexed by search engines; automatic Netlify Deploy Previews on spec PRs):
+
+- **[specs/](specs/README.md):** Feature specifications (`SPEC-NNNN`) following our three-tier spec-driven PR workflow (`draft → accepted → implemented`). Start from [`specs/_template.md`](specs/_template.md).
+- **[docs/adr/](docs/adr/README.md):** Architecture Decision Records (`ADR-NNNN`), one file per lasting constraint. Read **[ADR-0000: Baseline architectural invariants](docs/adr/0000-baseline-invariants.md)** first.
+- **[docs/archive/](docs/archive/mvp-specs/README.md):** Read-only archive of legacy `MVP-01..39` YAML specs and `decisions-legacy.md` (`D01`–`D115`, kept for historical lookup of `Dxx` / `MVP-xx` references in code).
+
+Validate specs and ADRs locally with:
+
+```sh
+python3 scripts/check-specs.py
+```
 
 ## Layout
 
@@ -122,8 +94,8 @@ go.work                Go workspace: contract gateway lab relay tests/adversarie
 gateway/               Schild Gateway: schild (and schild-agent), MVP-02/09/11 and later specs
 lab/  relay/           Schild Lab and Relay (MVP-03/04, planned parts, test lab only)
 dashboard/             pnpm workspace with both dashboards (MVP-09/10), embedded by make ui (the schild image builds its own)
-contracts/             stage 1: schemas, docs, golden vectors, test keys, OpenAPI
-  DECISIONS.md         every decision of the contracts (E2, E3, E5, E6 details, D1 ...)
+specs/                 English feature specifications (SPEC-NNNN), rendered statically under /specs
+contracts/             schemas, docs, golden vectors, test keys, OpenAPI
   conventions.md       ownership, images, ports, env vars, subnets, results, UI embedding
   envelope.md auth.md signal.md seclang-subset.md stream.md cosign.md
   *.schema.json        envelope, signal, feedback, ack, submission, checkpoint,
@@ -136,10 +108,11 @@ contracts/             stage 1: schemas, docs, golden vectors, test keys, OpenAP
 contract/              Go module: types, schema validation, DSSE, verifiers,
                        SecLang subset, stream, events, config, auth, transport
 tests/                 system-level tests (unit tests stay next to the code)
-  testlab/             test lab (MVP-05/06): compose stacks, evaluator, traffic
-  adversaries/         red team (MVP-07)
-  specs/               one YAML spec per component (MVP-01 ...)
-  results/             <spec>.json and reports written by measurements
+  testlab/             test lab: compose stacks, evaluator, traffic
+  adversaries/         red team suite
+  results/             measurement outputs
+docs/adr/              Architecture Decision Records (ADR-0000 baseline + new ADRs)
+docs/archive/          read-only legacy MVP-01..39 specs and D01–D115 decisions
 docs/ops/              runbooks (German), ops log format, systemd units
 ```
 
@@ -147,14 +120,10 @@ Commands: `make contracts-test` (stage 1 gate), `make test` (short mode), `make 
 
 ## Rules for agents
 
-1. Contracts first. No component code before MVP-01 is frozen. Contract changes only via the initiator, with a new version.
-2. Builders never write the measurement they are judged by. MVP-05/06/07 are built by different agents than MVP-02/03/04.
-3. Red team last: gets running containers and contracts only.
-4. Every measurement runs with one command, a fixed seed and pinned images; results go to `tests/results/<spec>.json` in the format from `contracts/results.schema.json`.
-5. Humans decide whether a kill criterion is hit and what follows.
-6. Code, identifiers, comments and payloads in English.
-7. Attack tools only against own containers on internal Docker networks without a route to the outside.
-
-## Spec format
-
-Each spec is a YAML file with: `id`, `title`, `ships`, `hypotheses`, `refs` (IDs from the concept docs), `depends_on`, `contracts` (in/out), `must` (requirements), `measure` (done by the evaluator, not the builder), `kill_if`, `done` (one reproducible command), `out_of_scope`.
+1. **Spec-driven & contracts first:** Tier 2/3 changes start with an agreed English spec in `specs/` (`specs/README.md`) and update `contracts/` before component code.
+2. **Respect baseline invariants:** Check [`docs/adr/0000-baseline-invariants.md`](docs/adr/0000-baseline-invariants.md) and newer ADRs in `docs/adr/` before proposing architectural changes.
+3. **Independent verification:** Builders do not measure their own work. Keep evaluators apart from the code they judge, and run a peer or fresh-context adversarial review on Tier 3 changes.
+4. **Reproducible measurements:** Every system measurement runs with one command, a fixed seed, and pinned images.
+5. **Humans decide:** Humans make final calls on security boundaries, kill criteria, and releases.
+6. **Language:** Code, identifiers, comments, payloads, `specs/`, and `docs/adr/` in English; user UI and `docs/gateway/` in German (du-form).
+7. **Safe attack testing:** Attack tools run only against own containers on internal Docker networks without a route to the outside.
