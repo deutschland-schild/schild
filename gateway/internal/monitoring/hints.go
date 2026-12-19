@@ -101,90 +101,124 @@ func (m *Monitor) tenSum(since int64) (c [nCounters]int64, up [cm.HistogramBucke
 // evaluate runs every 10 s (mu held).
 func (st *hintState) evaluate(m *Monitor, now time.Time) {
 	sec := now.Unix()
-	s := m.last.Load()
-	if s != nil && now.Sub(s.at) < 30*time.Second {
-		sn := &s.snap
-		if c := sn.CPU; c != nil {
-			st.set(now, c.Usage >= 0.9, hintHold, cm.HintCPUHigh, "warning", "", c.Usage, 0.9)
-			if c.Load5 != nil {
-				st.set(now, *c.Load5 > 2*float64(c.Cores), 0, cm.HintLoadHigh, "notice", "", *c.Load5, 2*float64(c.Cores))
-			}
-		}
-		if ct := sn.Container; ct != nil {
-			st.set(now, ct.CPUThrottled >= 0.1, hintHold, cm.HintCPUThrottled, "notice", "", ct.CPUThrottled, 0.1)
-		}
-		if mem := sn.Memory; mem != nil && mem.TotalBytes > 0 {
-			free := float64(mem.AvailableBytes) / float64(mem.TotalBytes)
-			st.set(now, free < 0.1, 0, cm.HintMemoryLow, "warning", "", free, 0.1)
-			if mem.OOMKills24h != nil {
-				st.set(now, *mem.OOMKills24h > 0, 0, cm.HintOOMKill, "warning", "", float64(*mem.OOMKills24h), 1)
-			}
-		}
-		if s.swapIn >= 0 {
-			st.set(now, s.swapIn > 1<<20, hintHold, cm.HintSwapActive, "notice", "", s.swapIn, 1<<20)
-		}
-		for _, mt := range sn.Mounts {
-			r := mt.UsedRatio
-			if mt.InodesTotal > 0 {
-				r = max(r, float64(mt.InodesUsed)/float64(mt.InodesTotal))
-			}
-			level := "notice"
-			if r >= 0.95 {
-				level = "warning"
-			}
-			st.set(now, r >= 0.9, 0, cm.HintDiskFullSoon, level, mt.Mount, r, 0.9)
-			if mt.Busy != nil && mt.Device != "" {
-				st.set(now, *mt.Busy >= 0.9, hintHold, cm.HintDiskIOBusy, "notice", mt.Device, *mt.Busy, 0.9)
-			}
-		}
-		for _, i := range sn.Interfaces {
-			pk := i.RxPacketsPerS + i.TxPacketsPerS
-			bad := i.ErrorsPerS + i.DropsPerS
-			r := 0.0
-			if pk > 0 {
-				r = bad / pk
-			}
-			st.set(now, pk > 0 && r >= 0.001, hintHold, cm.HintNetErrors, "notice", i.Name, r, 0.001)
-		}
-		if c := sn.Conntrack; c != nil && c.Max > 0 {
-			r := float64(c.Count) / float64(c.Max)
-			st.set(now, r >= 0.8, 0, cm.HintConntrackHigh, "warning", "", r, 0.8)
-		}
-		fd := 0.0
-		if p := sn.Process; p.OpenFilesLimit > 0 {
-			fd = float64(p.OpenFiles) / float64(p.OpenFilesLimit)
-		}
-		if fl := sn.Files; fl != nil && fl.Max > 0 {
-			fd = max(fd, float64(fl.Open)/float64(fl.Max))
-		}
-		st.set(now, fd >= 0.8, 0, cm.HintFDHigh, "warning", "", fd, 0.8)
-		if t := sn.TCP; t != nil && t.ListenDropsPerS != nil {
-			st.set(now, *t.ListenDropsPerS > 0, 0, cm.HintListenDrops, "notice", "", *t.ListenDropsPerS, 0)
-		}
-		if si := sn.Schild; si.StoreMaxBytes > 0 {
-			r := float64(si.StoreBytes) / float64(si.StoreMaxBytes)
-			st.set(now, r >= 0.9, 0, cm.HintStoreNearCap, "notice", "", r, 0.9)
-			// D38: the size cap stopped above the cap (every value class
-			// at its floor); value = used bytes, threshold = the cap.
-			st.set(now, si.StoreCapUnreachable, 0, cm.HintStoreCapUnreachable, "warning", "", float64(si.StoreBytes), float64(si.StoreMaxBytes))
-		}
-		st.set(now, sn.Schild.EventsDropped1h > 0, 0, cm.HintEventsDropped, "notice", "", float64(sn.Schild.EventsDropped1h), 1)
+	if s := m.last.Load(); s != nil && now.Sub(s.at) < 30*time.Second {
+		st.hostHints(s, now)
 	}
 	// Traffic over the last 5 min and the hour before. With websites (D36)
 	// the website-scoped codes are computed per website (siteHints).
-	c5, up5, n5 := m.tenSum(sec - 300)
-	if n5 > 0 {
-		if m.view() == nil {
-			cH, _, nH := m.tenSum(sec - 3600)
-			trafficHints(st, now, c5, &up5, n5, cH, nH)
-		}
-		st.set(now, c5[cFCBusy] > 0, 0, cm.HintWAFSaturated, "warning", "", float64(c5[cFCBusy]), 1)
-	}
+	st.trafficWindow(m, sec, now)
 	st.diskHints(m, now)
 	st.auditHints(m, now)
 	m.siteHints(now)
 	d := m.degraded.Load()
 	st.set(now, d > 0 && sec-d <= 600, 0, cm.HintMonitoringDegraded, "info", "", 1, 0)
+}
+
+// hostHints sets the host hints from one recent sample: CPU, throttling,
+// memory, swap, mounts, interfaces, conntrack, open files, listen drops,
+// store size and dropped events.
+func (st *hintState) hostHints(s *sample, now time.Time) {
+	sn := &s.snap
+	if c := sn.CPU; c != nil {
+		st.set(now, c.Usage >= 0.9, hintHold, cm.HintCPUHigh, "warning", "", c.Usage, 0.9)
+		if c.Load5 != nil {
+			st.set(now, *c.Load5 > 2*float64(c.Cores), 0, cm.HintLoadHigh, "notice", "", *c.Load5, 2*float64(c.Cores))
+		}
+	}
+	if ct := sn.Container; ct != nil {
+		st.set(now, ct.CPUThrottled >= 0.1, hintHold, cm.HintCPUThrottled, "notice", "", ct.CPUThrottled, 0.1)
+	}
+	if mem := sn.Memory; mem != nil && mem.TotalBytes > 0 {
+		free := float64(mem.AvailableBytes) / float64(mem.TotalBytes)
+		st.set(now, free < 0.1, 0, cm.HintMemoryLow, "warning", "", free, 0.1)
+		if mem.OOMKills24h != nil {
+			st.set(now, *mem.OOMKills24h > 0, 0, cm.HintOOMKill, "warning", "", float64(*mem.OOMKills24h), 1)
+		}
+	}
+	if s.swapIn >= 0 {
+		st.set(now, s.swapIn > 1<<20, hintHold, cm.HintSwapActive, "notice", "", s.swapIn, 1<<20)
+	}
+	st.mountHints(sn.Mounts, now)
+	st.interfaceHints(sn.Interfaces, now)
+	if c := sn.Conntrack; c != nil && c.Max > 0 {
+		r := float64(c.Count) / float64(c.Max)
+		st.set(now, r >= 0.8, 0, cm.HintConntrackHigh, "warning", "", r, 0.8)
+	}
+	fd := fdRatio(sn.Process, sn.Files)
+	st.set(now, fd >= 0.8, 0, cm.HintFDHigh, "warning", "", fd, 0.8)
+	if t := sn.TCP; t != nil && t.ListenDropsPerS != nil {
+		st.set(now, *t.ListenDropsPerS > 0, 0, cm.HintListenDrops, "notice", "", *t.ListenDropsPerS, 0)
+	}
+	if si := sn.Schild; si.StoreMaxBytes > 0 {
+		r := float64(si.StoreBytes) / float64(si.StoreMaxBytes)
+		st.set(now, r >= 0.9, 0, cm.HintStoreNearCap, "notice", "", r, 0.9)
+		// D38: the size cap stopped above the cap (every value class
+		// at its floor); value = used bytes, threshold = the cap.
+		st.set(now, si.StoreCapUnreachable, 0, cm.HintStoreCapUnreachable, "warning", "", float64(si.StoreBytes), float64(si.StoreMaxBytes))
+	}
+	st.set(now, sn.Schild.EventsDropped1h > 0, 0, cm.HintEventsDropped, "notice", "", float64(sn.Schild.EventsDropped1h), 1)
+}
+
+// mountHints sets the fill hints of every mount: disk_full_soon with the
+// worse of space and inode use, and disk_io_busy when the device is busy.
+func (st *hintState) mountHints(mounts []MountSnapshot, now time.Time) {
+	for _, mt := range mounts {
+		r := mt.UsedRatio
+		if mt.InodesTotal > 0 {
+			r = max(r, float64(mt.InodesUsed)/float64(mt.InodesTotal))
+		}
+		level := "notice"
+		if r >= 0.95 {
+			level = "warning"
+		}
+		st.set(now, r >= 0.9, 0, cm.HintDiskFullSoon, level, mt.Mount, r, 0.9)
+		if mt.Busy != nil && mt.Device != "" {
+			st.set(now, *mt.Busy >= 0.9, hintHold, cm.HintDiskIOBusy, "notice", mt.Device, *mt.Busy, 0.9)
+		}
+	}
+}
+
+// interfaceHints sets net_errors of every interface from its error and
+// drop share of the packets moved.
+func (st *hintState) interfaceHints(ifaces []InterfaceSnapshot, now time.Time) {
+	for _, i := range ifaces {
+		pk := i.RxPacketsPerS + i.TxPacketsPerS
+		bad := i.ErrorsPerS + i.DropsPerS
+		r := 0.0
+		if pk > 0 {
+			r = bad / pk
+		}
+		st.set(now, pk > 0 && r >= 0.001, hintHold, cm.HintNetErrors, "notice", i.Name, r, 0.001)
+	}
+}
+
+// fdRatio is the worse of the open files of the process relative to its
+// limit and the system-wide open files relative to their maximum (0 when
+// both limits are unknown).
+func fdRatio(p ProcessSnapshot, fl *Files) float64 {
+	fd := 0.0
+	if p.OpenFilesLimit > 0 {
+		fd = float64(p.OpenFiles) / float64(p.OpenFilesLimit)
+	}
+	if fl != nil && fl.Max > 0 {
+		fd = max(fd, float64(fl.Open)/float64(fl.Max))
+	}
+	return fd
+}
+
+// trafficWindow sets the traffic hints from the counters of the last
+// 5 min: trafficHints (without websites) and waf_saturated. Both clear
+// when no 10 s step was counted (nothing in the window is known).
+func (st *hintState) trafficWindow(m *Monitor, sec int64, now time.Time) {
+	c5, up5, n5 := m.tenSum(sec - 300)
+	if n5 == 0 {
+		return
+	}
+	if m.view() == nil {
+		cH, _, nH := m.tenSum(sec - 3600)
+		trafficHints(st, now, c5, &up5, n5, cH, nH)
+	}
+	st.set(now, c5[cFCBusy] > 0, 0, cm.HintWAFSaturated, "warning", "", float64(c5[cFCBusy]), 1)
 }
 
 // trafficHints sets the website-scoped hints (cm.SiteHintCodes) from the
