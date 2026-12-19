@@ -228,11 +228,12 @@ func TestCodeQualityRatchet(t *testing.T) {
 	// after the integrated Wave 3 refactor branches: AP-10, AP-14, then after
 	// the integrated Wave 5 refactor branches: AP-15..AP-28, then after the
 	// integrated Wave 6 refactor branches: AP-29..AP-32, AP-34, then after the
-	// integrated Wave 7 refactor branches: AP-33, AP-35..AP-41).
+	// integrated Wave 7 refactor branches: AP-33, AP-35..AP-41, then after the
+	// integrated Wave 8 refactor branches: AP-42..AP-46).
 	const (
 		maxLargeFiles     = 0
 		maxLargeFuncs     = 0
-		maxHighComplexity = 25
+		maxHighComplexity = 20
 	)
 	if snap.LargeFiles > maxLargeFiles {
 		t.Errorf("large files (>700 LOC): got %d, ratchet max %d", snap.LargeFiles, maxLargeFiles)
