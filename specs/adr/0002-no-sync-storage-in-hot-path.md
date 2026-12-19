@@ -1,6 +1,7 @@
 ---
 id: ADR-0002
 title: Zero synchronous storage in the request hot path
+scope: gateway
 status: accepted
 date: 2026-10-26
 supersedes: ""

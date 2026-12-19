@@ -1,6 +1,6 @@
 # Envelope: DSSE with Ed25519 (contracts v0)
 
-Every signed Schild message is a [DSSE v1](https://github.com/secure-systems-lab/dsse) envelope. Schema: [envelope.schema.json](envelope.schema.json). Go: `contract/dsse`, verification: `contract/verify`. Decision: [ADRs](../specs/adr/README.md) D01.
+Every signed Schild message is a [DSSE v1](https://github.com/secure-systems-lab/dsse) envelope. Schema: [envelope.schema.json](envelope.schema.json). Go: `contract/dsse`, verification: `contract/verify`. Architecture decision: [ADR-0016](../specs/adr/0016-federated-trust-chain-and-untrusted-relays.md).
 
 ```json
 {

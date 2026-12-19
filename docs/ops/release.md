@@ -16,7 +16,7 @@ Repository `deutschland-schild/schild` (the workflow refuses to run under any ot
 2. Do the items under "Set by hand" in SETTINGS.md, above all **immutable releases**.
 3. Organization → Settings → Actions → General: workflow permissions stay read-only (the jobs ask for what they need). Organization → Settings → Packages: allow public container packages.
 4. Runners: the arm64 build needs the hosted runner `ubuntu-24.04-arm` (free for public repositories). The repository has to be public before the first tag.
-5. Netlify: connect the site to the new repository (base `site`, see `netlify.toml`). A push to `main` deploys the website when it changes `site/`, `docs/`, the agent API document or `netlify.toml` (`site/scripts/netlify-ignore.sh`), so the site should name a version only once its release exists. Switch Deploy Previews off in Netlify: the CI job `website` builds the site for every pull request.
+5. Netlify: connect the site to the new repository (base `site`, see `netlify.toml`). A push to `main` deploys the website when it changes `site/`, `docs/`, `specs/`, `contracts/*.md`, the bundled OpenAPI documents, or `netlify.toml` (`site/scripts/netlify-ignore.sh`), so the site should name a version only once its release exists. Deploy Previews render spec and site PRs under Netlify preview URLs (`noindex` by default); the CI job `website` also validates the build for every pull request.
 6. Push `main` and wait for a green CI run; the required checks only exist after their first run.
 
 After the first release (the package does not exist earlier):

@@ -10,12 +10,11 @@ import {
   type SpecArea,
 } from '~/utils/specs'
 
-definePageMeta({ layout: 'specs' })
+definePageMeta({ layout: 'developers' })
 
 useHead({
   htmlAttrs: { lang: 'en' },
-  title: 'RFCs – Specs – Deutschland-Schild',
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
+  title: 'RFCs – Developers – Deutschland-Schild',
 })
 useSeoMeta({
   description: 'Request for Comments (RFC) change proposals reviewed before implementation in Schild.',
@@ -37,7 +36,7 @@ const filtered = computed(() => (rfcs.value ?? []).filter((r) => {
 <template>
   <div class="max-w-5xl py-8 lg:py-12">
     <nav class="flex items-center gap-x-2 text-sm text-slate" aria-label="Breadcrumb">
-      <NuxtLink to="/specs" class="hover:text-ink">Engineering Specs</NuxtLink>
+      <NuxtLink to="/developers" class="hover:text-ink">Developers</NuxtLink>
       <span aria-hidden="true">/</span>
       <span class="text-ink">RFCs</span>
     </nav>
@@ -46,7 +45,7 @@ const filtered = computed(() => (rfcs.value ?? []).filter((r) => {
     <p class="mt-4 max-w-[70ch] leading-relaxed text-slate">
       Every Tier 2 or Tier 3 change starts as a focused RFC in <code class="code">specs/rfcs/</code>.
       The team aligns on scope, contracts, and acceptance criteria (<code class="code">AC-*</code>) before implementation begins.
-      Once shipped, the resulting behaviour lives permanently in <NuxtLink to="/specs/features" class="font-semibold text-link hover:underline">Feature Specs</NuxtLink>.
+      Once shipped, the resulting behaviour lives permanently in <NuxtLink to="/developers/features" class="font-semibold text-link hover:underline">Feature Specs</NuxtLink>.
     </p>
 
     <div class="mt-6 flex flex-wrap gap-3">

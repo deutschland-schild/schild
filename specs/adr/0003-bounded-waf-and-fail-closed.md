@@ -1,6 +1,7 @@
 ---
 id: ADR-0003
 title: Bounded WAF work, pre-TLS connection limits, and fail-closed 503
+scope: gateway
 status: accepted
 date: 2026-10-30
 supersedes: ""

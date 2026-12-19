@@ -1,6 +1,6 @@
 # Storage bounds (contracts v0.5, D38)
 
-What the gateway guarantees about the disk it uses, and what operators and agents see when a bound is reached. Decided by the initiator on 2026-10-29 from the audit the storage-bounds audit (2026-10-29) (all eight fixes approved), recorded in [ADRs](../specs/adr/README.md) D38. Go: `contract/storage`; vectors `storage-bounds` (input [storage-bounds.schema.json](storage-bounds.schema.json)), cross-checked by `tools/crosscheck.py`. Every rule is integer arithmetic so both implementations agree byte for byte.
+What the gateway guarantees about the disk it uses, and what operators and agents see when a bound is reached ([ADR-0011](../specs/adr/0011-forward-only-migrations-and-disk-budget.md)). Go: `contract/storage`; vectors `storage-bounds` (input [storage-bounds.schema.json](storage-bounds.schema.json)), cross-checked by `tools/crosscheck.py`. Every rule is integer arithmetic so both implementations agree byte for byte.
 
 ## 1. Size cap of schild.db
 

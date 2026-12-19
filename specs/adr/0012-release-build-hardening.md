@@ -1,6 +1,7 @@
 ---
 id: ADR-0012
 title: Release build hardening and CI-only published artifacts
+scope: cross-cutting
 status: accepted
 date: 2026-11-10
 supersedes: ""

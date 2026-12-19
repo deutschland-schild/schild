@@ -1,6 +1,7 @@
 ---
 id: ADR-NNNN
 title: Short decision title
+scope: gateway # cross-cutting | gateway | lab | relay | dashboard
 status: accepted
 date: YYYY-MM-DD
 supersedes: ""

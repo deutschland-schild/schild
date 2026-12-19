@@ -15,7 +15,11 @@
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
     Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
-# Engineering specs and ADRs: public for contributors and PR previews, kept out of search indexes so /doku ranks for users.
+# Keep Netlify Deploy Previews out of search indexes; production /developers is indexed alongside /doku.
+[context.deploy-preview]
+  [context.deploy-preview.environment]
+    NETLIFY_PREVIEW = "true"
+
 [[headers]]
   for = "/specs"
   [headers.values]
@@ -25,6 +29,17 @@
   for = "/specs/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# Former /specs URL moved to /developers.
+[[redirects]]
+  from = "/specs"
+  to = "/developers"
+  status = 301
+
+[[redirects]]
+  from = "/specs/*"
+  to = "/developers/:splat"
+  status = 301
 
 # Concept 23 was renamed on 2026-11-05; the old URL keeps working.
 [[redirects]]

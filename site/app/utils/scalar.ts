@@ -1,7 +1,24 @@
 // Scalar configuration for the API reference at /api. Scalar is bundled from npm (no CDN): no telemetry, no Scalar
 // fonts, no agent or MCP features, light mode only, themed with the brand tokens (docs/brand/tokens.css).
-// No "Test Request": the agent API listens on loopback and refuses requests with an Origin header.
+// No "Test Request": both gateway APIs listen on loopback/private interfaces and refuse requests with an Origin header.
 export const API_SPEC_URL = '/api/gateway-agent.openapi.json'
+
+export const API_SPECS = [
+  {
+    id: 'agent',
+    label: 'Gateway Agent API',
+    subtitle: 'Loopback automation & coding agents (127.0.0.1:8789)',
+    url: '/api/gateway-agent.openapi.json',
+  },
+  {
+    id: 'integration',
+    label: 'Portal Integration API',
+    subtitle: 'Hoster & agency customer portals (127.0.0.1:8790)',
+    url: '/api/integration.openapi.json',
+  },
+] as const
+
+export type ApiSpecId = (typeof API_SPECS)[number]['id']
 
 const SCALAR_CUSTOM_CSS = `
 .light-mode {
@@ -28,9 +45,9 @@ const SCALAR_CUSTOM_CSS = `
 }
 `
 
-export function scalarConfiguration() {
+export function scalarConfiguration(url: string = API_SPEC_URL) {
   return {
-    url: API_SPEC_URL,
+    url,
     theme: 'none' as const,
     customCss: SCALAR_CUSTOM_CSS,
     layout: 'modern' as const,

@@ -5,9 +5,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import { hubHref, LEGACY_BRAND } from './app/utils/hub'
-import { specHref } from './app/utils/specs'
+import { specHref, type DevCollection } from './app/utils/specs'
 import { diagramHash, diagramsStamp, diagramSvg } from './scripts/mermaid-svgs.mjs'
 import { SITE_URL } from './app/utils/site'
+
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url))
+const repoFileExists = (relPath: string) => existsSync(join(REPO_ROOT, relPath))
 
 // Status markers (FIXIERT, ENTWURF, …) are for the agents working on docs/. The rendered docs keep them out of the
 // way: status lines are dropped, "Als Nächstes" todo sections move into a collapsed block at the end of the page, marker
@@ -188,7 +191,7 @@ function transformDoc(children: any[], collection: string, heading = false, keep
   })
 }
 
-function transformSpecDoc(children: any[], collection: 'features' | 'adr' | 'rfcs'): any[] {
+function transformSpecDoc(children: any[], collection: DevCollection): any[] {
   return children.map((node) => {
     if (!Array.isArray(node)) return node
     const [tag, props, ...rest] = node
@@ -206,7 +209,7 @@ function transformSpecDoc(children: any[], collection: 'features' | 'adr' | 'rfc
       return node
     }
     if (tag === 'a' && typeof props?.href === 'string') {
-      props.href = specHref(props.href, collection)
+      props.href = specHref(props.href, collection, repoFileExists)
     }
     if (tag === 'table' && props) props['data-min-rem'] = tableMinRem(rest)
     return [tag, props, ...transformSpecDoc(rest, collection)]
@@ -245,13 +248,18 @@ export default defineNuxtConfig({
       const body = ctx.content?.body
       if (body?.type !== 'minimark') return
       const collection = ctx.collection?.name ?? 'concept'
-      if (collection === 'features' || collection === 'adr' || collection === 'rfcs') {
-        // Nuxt Content v3 overwrites `id` with its internal document id; preserve the frontmatter `id` (e.g. FEAT-01, ADR-0001, RFC-0001) in `code`.
-        const fmId = typeof ctx.file?.body === 'string'
-          ? ctx.file.body.match(/^---\r?\n[\s\S]*?^id:\s*["']?([^\r\n"']+)["']?/m)?.[1]?.trim()
-          : undefined
-        const num = String(ctx.content?.path ?? '').match(/\/(\d{4})-/)?.[1]
-        ctx.content.code = fmId || (num ? `${collection === 'adr' ? 'ADR' : 'RFC'}-${num}` : '')
+      if (collection === 'features' || collection === 'contracts' || collection === 'adr' || collection === 'rfcs' || collection === 'roadmap') {
+        if (collection === 'contracts') {
+          ctx.content.slug = String(ctx.content?.path ?? '').split('/').pop() ?? ''
+        }
+        else if (collection !== 'roadmap') {
+          // Nuxt Content v3 overwrites `id` with its internal document id; preserve the frontmatter `id` (e.g. FEAT-01, ADR-0001, RFC-0001) in `code`.
+          const fmId = typeof ctx.file?.body === 'string'
+            ? ctx.file.body.match(/^---\r?\n[\s\S]*?^id:\s*["']?([^\r\n"']+)["']?/m)?.[1]?.trim()
+            : undefined
+          const num = String(ctx.content?.path ?? '').match(/\/(\d{4})-/)?.[1]
+          ctx.content.code = fmId || (num ? `${collection === 'adr' ? 'ADR' : 'RFC'}-${num}` : '')
+        }
         body.value = transformSpecDoc(body.value, collection)
         return
       }
@@ -274,7 +282,7 @@ export default defineNuxtConfig({
     publicAssets: [{ dir: fileURLToPath(new URL('../docs/brand/assets', import.meta.url)), baseURL: '/doku/marke/assets', maxAge: 0 }],
     prerender: {
       crawlLinks: true,
-      routes: ['/', '/doku', '/specs', '/specs/features', '/specs/adr', '/specs/rfcs', '/api', '/api/gateway-agent.openapi.json', '/architektur', '/doku-search.json', ...LEGACY_ROUTES],
+      routes: ['/', '/doku', '/developers', '/developers/roadmap', '/developers/features', '/developers/contracts', '/developers/adr', '/developers/rfcs', '/api', '/api/gateway-agent.openapi.json', '/api/integration.openapi.json', '/architektur', '/doku-search.json', '/developers-search.json', ...LEGACY_ROUTES],
     },
   },
   app: {

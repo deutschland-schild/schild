@@ -1,6 +1,7 @@
 ---
 id: ADR-0006
 title: Content-addressed rule exceptions with node-local rule numbers
+scope: gateway
 status: accepted
 date: 2026-12-14
 supersedes: ""

@@ -2,9 +2,9 @@ import { defineCollection, defineContentConfig, z } from '@nuxt/content'
 import { fileURLToPath } from 'node:url'
 import { COLLECTIONS, UNPUBLISHED_CONCEPT } from './app/utils/hub'
 
-// The site renders Markdown directly from ../docs and ../specs so the repository stays the single source of truth.
+// The site renders Markdown directly from ../docs, ../specs, and ../contracts so the repository stays the single source of truth.
 // Documentation hub (/doku): gateway docs, concept, brand, personas & user stories (German).
-// Engineering hub (/specs): Feature Specs, ADRs, and RFCs (English, static, noindex).
+// Developers hub (/developers): Feature Specs, Contract Specs, ADRs, and RFCs (English, static, noindex).
 // docs/internal/ is a separate private repo and is never built.
 const chapterSchema = z.object({
   // Brand docs have no frontmatter; their navigation data comes from BRAND_META in app/utils/hub.ts.
@@ -25,9 +25,22 @@ const featureSchema = z.object({
   summary: z.string().optional(),
 })
 
+const contractSchema = z.object({
+  slug: z.string().optional(),
+  title: z.string().optional(),
+  summary: z.string().optional(),
+})
+
+const roadmapSchema = z.object({
+  title: z.string(),
+  updated: z.union([z.string(), z.date()]).optional(),
+  summary: z.string().optional(),
+})
+
 const adrSchema = z.object({
   code: z.string().optional(),
   title: z.string(),
+  scope: z.enum(['cross-cutting', 'gateway', 'lab', 'relay', 'dashboard']),
   status: z.enum(['accepted', 'superseded']),
   date: z.union([z.string(), z.date()]).optional(),
   supersedes: z.string().optional(),
@@ -97,9 +110,19 @@ export default defineContentConfig({
         cwd: src('specs/features'),
         include: '*.md',
         exclude: ['README.md', '_template.md'],
-        prefix: '/specs/features',
+        prefix: '/developers/features',
       },
       schema: featureSchema,
+    }),
+    contracts: defineCollection({
+      type: 'page',
+      source: {
+        cwd: src('contracts'),
+        include: '*.md',
+        exclude: ['README.md'],
+        prefix: '/developers/contracts',
+      },
+      schema: contractSchema,
     }),
     adr: defineCollection({
       type: 'page',
@@ -107,7 +130,7 @@ export default defineContentConfig({
         cwd: src('specs/adr'),
         include: '*.md',
         exclude: ['README.md', '_template.md'],
-        prefix: '/specs/adr',
+        prefix: '/developers/adr',
       },
       schema: adrSchema,
     }),
@@ -117,9 +140,18 @@ export default defineContentConfig({
         cwd: src('specs/rfcs'),
         include: '*.md',
         exclude: ['README.md', '_template.md'],
-        prefix: '/specs/rfcs',
+        prefix: '/developers/rfcs',
       },
       schema: rfcSchema,
+    }),
+    roadmap: defineCollection({
+      type: 'page',
+      source: {
+        cwd: src('specs'),
+        include: 'ROADMAP.md',
+        prefix: '/developers',
+      },
+      schema: roadmapSchema,
     }),
   },
 })

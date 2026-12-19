@@ -2,11 +2,11 @@
 import { sourceUrl } from '~/utils/release'
 import { formatSpecDate, githubRefUrl, SPEC_AREA_LABEL, specSourceFile } from '~/utils/specs'
 
-definePageMeta({ layout: 'specs' })
+definePageMeta({ layout: 'developers' })
 
 const route = useRoute()
 const slug = String(route.params.slug).replace(/\/+$/, '').toLowerCase()
-const path = `/specs/rfcs/${slug}`
+const path = `/developers/rfcs/${slug}`
 
 const { data: page } = await useAsyncData(`rfc-${path}`, () =>
   queryCollection('rfcs').path(path).first())
@@ -15,8 +15,7 @@ if (!page.value) throw createError({ statusCode: 404, statusMessage: 'RFC not fo
 
 useHead({
   htmlAttrs: { lang: 'en' },
-  title: () => `${page.value?.code}: ${page.value?.title} – RFCs – Deutschland-Schild`,
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
+  title: () => `${page.value?.code}: ${page.value?.title} – RFCs – Developers – Deutschland-Schild`,
 })
 useSeoMeta({
   description: () => page.value?.summary ?? page.value?.description,
@@ -41,9 +40,9 @@ onMounted(() => {
   <div v-if="page" class="flex gap-10 py-8 lg:py-10">
     <article class="min-w-0 flex-1">
       <nav class="flex flex-wrap items-center gap-x-2 text-sm text-slate" aria-label="Breadcrumb">
-        <NuxtLink to="/specs" class="hover:text-ink">Engineering Specs</NuxtLink>
+        <NuxtLink to="/developers" class="hover:text-ink">Developers</NuxtLink>
         <span aria-hidden="true">/</span>
-        <NuxtLink to="/specs/rfcs" class="hover:text-ink">RFCs</NuxtLink>
+        <NuxtLink to="/developers/rfcs" class="hover:text-ink">RFCs</NuxtLink>
         <span aria-hidden="true">/</span>
         <span class="font-mono text-ink">{{ page.code }}</span>
       </nav>
@@ -62,7 +61,7 @@ onMounted(() => {
       <ContentRenderer :value="page" class="doku-prose prose prose-slate mt-6 max-w-none" />
 
       <div class="mt-12 border-t border-line pt-6 text-sm text-slate">
-        <NuxtLink to="/specs/rfcs" class="font-semibold text-link hover:underline">← All RFCs</NuxtLink>
+        <NuxtLink to="/developers/rfcs" class="font-semibold text-link hover:underline">← All RFCs</NuxtLink>
       </div>
     </article>
 
