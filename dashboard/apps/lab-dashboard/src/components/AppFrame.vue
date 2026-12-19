@@ -5,7 +5,7 @@ import { Button, StatusPill, toast } from '@schild/ui'
 import { Keyboard, LogOut, Pause, Undo2 } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { apiUrl } from '@/api/client'
 import { useHealth, useProposals, useWithdrawals } from '@/api/queries'
 import { useLogout, useSession } from '@/composables/useSession'
@@ -16,7 +16,9 @@ import LiveControl from './LiveControl.vue'
 import ShortcutsDialog from './ShortcutsDialog.vue'
 
 const isMock = import.meta.env.VITE_MOCK === 'true'
+const route = useRoute()
 const router = useRouter()
+const isFleetRoute = computed(() => route.path.startsWith('/fleet'))
 const qc = useQueryClient()
 const { session, user } = useSession()
 const logout = useLogout()
@@ -46,13 +48,13 @@ const commands = computed<CommandEntry[]>(() => [
   { id: 'logout', label: 'Abmelden', group: 'Aktionen', icon: LogOut, run: () => logout.mutate() },
   // Opens only the page; withdrawing needs the dialog there.
   { id: 'withdrawals', label: 'Netzregeln zurückziehen', group: 'Aktionen', icon: Undo2, keywords: ['rückzug', 'rückzüge', 'alle netzregeln zurückziehen', 'mitzeichnen', 'withdraw'], to: '/published/withdrawals' },
-  ...review.items.value.map(p => ({ id: `proposal:${p.id}`, label: `Vorschlag prüfen: ${p.rule_id}`, group: 'Vorschläge in Prüfung', keywords: [p.id, p.target.software], to: `/proposals/${p.id}` })),
+  ...review.items.value.map(p => ({ id: `proposal:${p.id}`, label: `Netzregel-Vorschlag prüfen: ${p.rule_id}`, group: 'Netzregel-Vorschläge in Prüfung', keywords: [p.id, p.target.software], to: `/proposals/${p.id}` })),
 ])
 
 const NAV_KEYS: [string, string, string][] = [
   ['g o', '/', 'Überblick'],
   ['g s', '/signals', 'Signale & Muster'],
-  ['g v', '/proposals', 'Vorschläge'],
+  ['g v', '/proposals', 'Netzregel-Vorschläge'],
   ['g b', '/published', 'Veröffentlicht'],
   ['g r', '/relays', 'Relays & Peers'],
   ['g c', '/clients', 'Clients & Bürgen'],
@@ -83,6 +85,9 @@ function doLogout() {
       </template>
     </template>
     <template #status>
+      <StatusPill :tone="isFleetRoute ? 'signal' : 'info'" size="sm" class="hidden sm:inline-flex">
+        {{ isFleetRoute ? 'Eigenes Netz · privat' : 'Verbund · ohne IPs' }}
+      </StatusPill>
       <StatusPill v-if="isMock" tone="info" size="sm" class="hidden sm:inline-flex">
         Testdaten
       </StatusPill>
