@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
@@ -103,72 +103,52 @@ func (a *App) startWarm(ctx context.Context) {
 	})
 }
 
-// warmStart is the handover at the start of a node.
-func (a *App) warmStart(ctx context.Context) {
-	if a.warmDone.Load() {
-		return
+// warmPause waits d or, if that is later, until ctx is done; false says the
+// wait was cut short.
+func warmPause(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(d):
+		return true
 	}
+}
+
+// warmReady waits for the moment a member can be asked; false says there is
+// nobody to ask and readiness has its own rule for it.
+//
+// Whom to ask is known when the node is in step. A node that reaches
+// nobody has nobody to ask: readiness has its own rule for it.
+func (a *App) warmReady(ctx context.Context) bool {
 	node := a.Cluster
-	pause := func(d time.Duration) bool {
-		select {
-		case <-ctx.Done():
-			return false
-		case <-time.After(d):
-			return true
-		}
-	}
-	// Whom to ask is known when the node is in step. A node that reaches
-	// nobody has nobody to ask: readiness has its own rule for it.
 	waited := time.Duration(0)
 	for !node.Synced() || len(node.Reachable()) == 0 {
 		if node.Removed() || node.Alone() || (node.Synced() && waited >= warmWait()) {
 			a.warmDone.Store(true)
-			return
+			return false
 		}
-		if !pause(50 * time.Millisecond) {
-			return
+		if !warmPause(ctx, 50*time.Millisecond) {
+			return false
 		}
 		if node.Synced() {
 			waited += 50 * time.Millisecond
 		}
 	}
-	tries, unknown := 0, 0
-	for tries < warmTries {
-		peers := node.Reachable()
-		if len(peers) == 0 {
-			break
-		}
-		peer := peers[(tries+unknown)%len(peers)]
-		err := a.takeWarm(ctx, peer, false)
-		if err == nil {
-			a.warmDone.Store(true)
-			a.log.Info("cluster: took the running counts of the group", "from", node.PeerName(peer))
-			if pause(warmAgain) {
-				if err := a.takeWarm(ctx, peer, true); err != nil {
-					a.log.Warn("cluster: the second look at the running counts of the group failed; the node counts on with what it took", "from", node.PeerName(peer), "err", err)
-				}
-			}
-			return
-		}
-		if ctx.Err() != nil {
-			return
-		}
-		if errors.Is(err, errWarmUnknown) {
-			// A member of an older build during an update: ask the others,
-			// and when none knows the question there is nothing to take.
-			if unknown++; unknown >= len(peers) {
-				a.warmDone.Store(true)
-				a.log.Info("cluster: no member this node reaches hands over running counts (an older build); the node starts counting at zero")
-				return
-			}
-			continue
-		}
-		tries++
-		a.log.Warn("cluster: the running counts of the group were not taken", "from", node.PeerName(peer), "try", tries, "err", err)
-		if !pause(250 * time.Millisecond) {
-			return
-		}
+	return true
+}
+
+// warmStart is the handover at the start of a node.
+func (a *App) warmStart(ctx context.Context) {
+	if a.warmDone.Load() {
+		return
 	}
+	if !a.warmReady(ctx) {
+		return
+	}
+	if a.warmTake(ctx) {
+		return
+	}
+	node := a.Cluster
 	// Not for ever out of traffic: the node serves and counts from here.
 	a.warmFailed.Store(true)
 	a.warmDone.Store(true)
@@ -178,7 +158,7 @@ func (a *App) warmStart(ctx context.Context) {
 	// ends once a later pass succeeds without double-counting recent traffic.
 	retry, unknown := 0, 0
 	for a.warmFailed.Load() && !node.Removed() {
-		if !pause(warmRetry()) {
+		if !warmPause(ctx, warmRetry()) {
 			return
 		}
 		peers := node.Reachable()
@@ -206,6 +186,51 @@ func (a *App) warmStart(ctx context.Context) {
 		retry++
 		ratelog.Warn(a.log, "cluster: the running counts of the group were not taken on a later pass either; the node tries again", "from", node.PeerName(peer), "err", err)
 	}
+}
+
+// warmTake asks the members until a pass takes the counts, on a later try
+// and on another member after a member that does not know the question.
+// False says no pass succeeded: the node serves and counts from zero.
+func (a *App) warmTake(ctx context.Context) bool {
+	node := a.Cluster
+	tries, unknown := 0, 0
+	for tries < warmTries {
+		peers := node.Reachable()
+		if len(peers) == 0 {
+			return false
+		}
+		peer := peers[(tries+unknown)%len(peers)]
+		err := a.takeWarm(ctx, peer, false)
+		if err == nil {
+			a.warmDone.Store(true)
+			a.log.Info("cluster: took the running counts of the group", "from", node.PeerName(peer))
+			if warmPause(ctx, warmAgain) {
+				if err := a.takeWarm(ctx, peer, true); err != nil {
+					a.log.Warn("cluster: the second look at the running counts of the group failed; the node counts on with what it took", "from", node.PeerName(peer), "err", err)
+				}
+			}
+			return true
+		}
+		if ctx.Err() != nil {
+			return true
+		}
+		if errors.Is(err, errWarmUnknown) {
+			// A member of an older build during an update: ask the others,
+			// and when none knows the question there is nothing to take.
+			if unknown++; unknown >= len(peers) {
+				a.warmDone.Store(true)
+				a.log.Info("cluster: no member this node reaches hands over running counts (an older build); the node starts counting at zero")
+				return true
+			}
+			continue
+		}
+		tries++
+		a.log.Warn("cluster: the running counts of the group were not taken", "from", node.PeerName(peer), "try", tries, "err", err)
+		if !warmPause(ctx, 250*time.Millisecond) {
+			return true
+		}
+	}
+	return false
 }
 
 // takeWarm asks one member for its running state and takes every page.
