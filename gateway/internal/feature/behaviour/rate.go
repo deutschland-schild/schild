@@ -174,6 +174,69 @@ type limitHit struct {
 	observe bool
 }
 
+// limitTake is the outcome of taking one token of a limit for a client: took
+// reports whether the request took a token, exceeded whether the bucket was
+// empty and how many over-limit requests of the last minute are emitted.
+type limitTake struct {
+	took     bool
+	exceeded bool
+	retry    time.Duration
+	emit     int
+}
+
+// takeLimit takes one token from the bucket of l for key at now. The bucket
+// fills up to the burst; over-limit requests count towards the limit's
+// once-a-minute event.
+func (e *Engine) takeLimit(l *Limit, key Key, now int64) limitTake {
+	var t limitTake
+	e.buckets.with(bucketKey{key, l.idx}, true, func(b *bucket) {
+		if b.last == 0 {
+			b.tokens, b.last = float64(l.Burst), now
+		}
+		// Wall-clock time: a clock that steps back adds nothing, it never
+		// takes tokens away.
+		b.tokens = min(float64(l.Burst), b.tokens+float64(max(now-b.last, 0))/1e9*l.rate)
+		b.last = now
+		if b.tokens >= 1 {
+			b.tokens--
+			t.took = true
+			return
+		}
+		t.exceeded = true
+		t.retry = time.Duration((1 - b.tokens) / l.rate * 1e9)
+		b.over++
+		if now-b.lastEvent >= int64(time.Minute) {
+			t.emit, b.over, b.lastEvent = b.over, 0, now
+		}
+	})
+	return t
+}
+
+// limitExempt returns why a request over the limit is exempt from it
+// ("" when it is not): allowlisted or trusted proxy, released, or a shared
+// net class.
+func (e *Engine) limitExempt(r *Request, id string) string {
+	switch {
+	case r.Allowlisted || r.TrustedProxy:
+		return ReasonAllowlisted
+	case r.except("ratelimit") || r.except("ratelimit:"+id):
+		return ReasonReleased
+	case SharedNetClass(r.Client.Geo.NetClass):
+		return ReasonNetClass
+	}
+	return ""
+}
+
+// limitAction decides how a limit that the client exceeded acts: blocking
+// only when the limit blocks, the check enforces it, the request is not
+// exempt and the gateway does not observe; anything else is an observation.
+func limitAction(l *Limit, enforce, observe bool, exempt string) (action string, blocked bool) {
+	if l.Mode == config.BehaviourBlock && enforce && exempt == "" && !observe {
+		return ActionBlock, true
+	}
+	return ActionObserve, false
+}
+
 // observeLimits takes one token from every matching limit. enforce=false
 // (allowlisted or no key) only counts.
 func (e *Engine) observeLimits(r *Request, key Key, bits int, enforce bool) Verdict {
@@ -192,61 +255,30 @@ func (e *Engine) observeLimits(r *Request, key Key, bits int, enforce bool) Verd
 			continue
 		}
 		e.stats.add(l.statMatched, r.Time, 1)
-		var exceeded, took bool
-		var retry time.Duration
-		var emitCount int
-		e.buckets.with(bucketKey{key, l.idx}, true, func(b *bucket) {
-			if b.last == 0 {
-				b.tokens, b.last = float64(l.Burst), now
-			}
-			// Wall-clock time: a clock that steps back adds nothing, it never
-			// takes tokens away.
-			b.tokens = min(float64(l.Burst), b.tokens+float64(max(now-b.last, 0))/1e9*l.rate)
-			b.last = now
-			if b.tokens >= 1 {
-				b.tokens--
-				took = true
-				return
-			}
-			exceeded = true
-			retry = time.Duration((1 - b.tokens) / l.rate * 1e9)
-			b.over++
-			if now-b.lastEvent >= int64(time.Minute) {
-				emitCount, b.over, b.lastEvent = b.over, 0, now
-			}
-		})
+		t := e.takeLimit(l, key, now)
 		// The other nodes of a group are told the requests that took a
 		// token, as this node counts them: a refused request takes none.
-		if took {
+		if t.took {
 			if sh := e.share.Load(); sh != nil {
 				sh.limit(key, l.ID)
 			}
 		}
-		if !exceeded {
+		if !t.exceeded {
 			continue
 		}
 		e.stats.add("rl:"+l.ID, r.Time, 1)
 		e.stats.addDistinct("rlc:"+l.ID, r.Time, hashKey(key))
-		exempt := ""
-		switch {
-		case r.Allowlisted || r.TrustedProxy:
-			exempt = ReasonAllowlisted
-		case r.except("ratelimit") || r.except("ratelimit:"+l.ID):
-			exempt = ReasonReleased
-		case SharedNetClass(r.Client.Geo.NetClass):
-			exempt = ReasonNetClass
-		}
-		action := ActionObserve
-		if l.Mode == config.BehaviourBlock && enforce && exempt == "" && !c.observe {
-			action = ActionBlock
-			if !v.RateLimited || retry > v.RetryAfter {
-				v = Verdict{RateLimited: true, LimitID: l.ID, RetryAfter: retry}
+		exempt := e.limitExempt(r, l.ID)
+		action, blocked := limitAction(l, enforce, c.observe, exempt)
+		if blocked {
+			if !v.RateLimited || t.retry > v.RetryAfter {
+				v = Verdict{RateLimited: true, LimitID: l.ID, RetryAfter: t.retry}
 			}
 		} else {
 			observed = true
 		}
-		if emitCount > 0 {
-			hits = append(hits, limitHit{l: l, count: emitCount, action: action, reason: exempt, retry: retry, observe: c.observe})
+		if t.emit > 0 {
+			hits = append(hits, limitHit{l: l, count: t.emit, action: action, reason: exempt, retry: t.retry, observe: c.observe})
 		}
 	}
 	for _, h := range hits {
