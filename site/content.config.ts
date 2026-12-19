@@ -4,7 +4,7 @@ import { COLLECTIONS, UNPUBLISHED_CONCEPT } from './app/utils/hub'
 
 // The site renders Markdown directly from ../docs and ../specs so the repository stays the single source of truth.
 // Documentation hub (/doku): gateway docs, concept, brand, personas & user stories (German).
-// Engineering hub (/specs): feature specifications and ADRs (English, static, noindex).
+// Engineering hub (/specs): Feature Specs, ADRs, and RFCs (English, static, noindex).
 // docs/internal/ is a separate private repo and is never built.
 const chapterSchema = z.object({
   // Brand docs have no frontmatter; their navigation data comes from BRAND_META in app/utils/hub.ts.
@@ -15,15 +15,12 @@ const chapterSchema = z.object({
   quote: z.string().optional(),
 })
 
-const specSchema = z.object({
-  // Nuxt Content v3 reserves `id` for its internal collection path; `code` holds the frontmatter `id` (e.g. SPEC-0001).
+// Nuxt Content v3 reserves `id` for its internal collection path; `code` holds the frontmatter `id` (FEAT-01, ADR-0001, RFC-0001).
+const featureSchema = z.object({
   code: z.string().optional(),
   title: z.string(),
-  status: z.enum(['draft', 'accepted', 'implemented', 'superseded']),
-  tier: z.union([z.literal(2), z.literal(3)]),
-  area: z.enum(['gateway', 'cluster', 'lab', 'dashboard', 'contracts', 'process']),
-  issue: z.string().optional(),
-  pr: z.string().optional(),
+  domain: z.enum(['core', 'protection', 'platform']),
+  status: z.enum(['live', 'partial', 'prototype']),
   updated: z.union([z.string(), z.date()]).optional(),
   summary: z.string().optional(),
 })
@@ -34,6 +31,18 @@ const adrSchema = z.object({
   status: z.enum(['accepted', 'superseded']),
   date: z.union([z.string(), z.date()]).optional(),
   supersedes: z.string().optional(),
+  summary: z.string().optional(),
+})
+
+const rfcSchema = z.object({
+  code: z.string().optional(),
+  title: z.string(),
+  status: z.enum(['draft', 'accepted', 'implemented', 'superseded']),
+  tier: z.union([z.literal(2), z.literal(3)]),
+  area: z.enum(['gateway', 'cluster', 'lab', 'dashboard', 'contracts', 'process']),
+  issue: z.string().optional(),
+  pr: z.string().optional(),
+  updated: z.union([z.string(), z.date()]).optional(),
   summary: z.string().optional(),
 })
 
@@ -82,25 +91,35 @@ export default defineContentConfig({
       },
       schema: chapterSchema,
     }),
-    specs: defineCollection({
+    features: defineCollection({
       type: 'page',
       source: {
-        cwd: src('specs'),
+        cwd: src('specs/features'),
         include: '*.md',
         exclude: ['README.md', '_template.md'],
-        prefix: '/specs',
+        prefix: '/specs/features',
       },
-      schema: specSchema,
+      schema: featureSchema,
     }),
     adr: defineCollection({
       type: 'page',
       source: {
-        cwd: src('docs/adr'),
+        cwd: src('specs/adr'),
         include: '*.md',
         exclude: ['README.md', '_template.md'],
         prefix: '/specs/adr',
       },
       schema: adrSchema,
+    }),
+    rfcs: defineCollection({
+      type: 'page',
+      source: {
+        cwd: src('specs/rfcs'),
+        include: '*.md',
+        exclude: ['README.md', '_template.md'],
+        prefix: '/specs/rfcs',
+      },
+      schema: rfcSchema,
     }),
   },
 })

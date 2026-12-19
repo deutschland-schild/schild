@@ -27,13 +27,13 @@ const { data: adrs } = await useAsyncData('adr-index', () =>
 
     <h1 class="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Architecture Decision Records</h1>
     <p class="mt-4 max-w-[70ch] leading-relaxed text-slate">
-      One concise Markdown file per enduring architectural constraint in <code class="code">docs/adr/</code>.
-      Start with <NuxtLink to="/specs/adr/0000-baseline-invariants" class="font-semibold text-link hover:underline">ADR-0000</NuxtLink> for the invariants carried forward from the v0–v0.6 phase.
+      One concise Markdown file per enduring architectural constraint in <code class="code">specs/adr/</code>.
+      ADRs are immutable once accepted — to reverse or narrow a constraint, open a Tier 3 RFC and a new ADR that supersedes it.
     </p>
 
     <div class="mt-6 flex flex-wrap gap-3">
-      <a :href="sourceUrl('docs/adr/_template.md')" target="_blank" rel="noopener" class="btn-primary !px-4 !py-2.5 !text-sm">ADR template on GitHub</a>
-      <a :href="sourceUrl('docs/archive/decisions-legacy.md')" target="_blank" rel="noopener" class="btn-ghost !px-4 !py-2.5 !text-sm">Legacy D01–D115 archive</a>
+      <a :href="sourceUrl('specs/adr/_template.md')" target="_blank" rel="noopener" class="btn-primary !px-4 !py-2.5 !text-sm">ADR template on GitHub</a>
+      <NuxtLink to="/specs/features" class="btn-ghost !px-4 !py-2.5 !text-sm">Browse Feature Specs</NuxtLink>
     </div>
 
     <ul class="mt-10 grid gap-3 md:grid-cols-2">

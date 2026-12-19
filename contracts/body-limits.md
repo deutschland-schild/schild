@@ -1,6 +1,6 @@
 # Request body limits (contracts v0.5, D41, D44, D45, D46)
 
-How much of the gateway's memory, disk and connections request bodies may hold while they are read, and what a client sees when a limit is reached. Decided by the initiator on 2026-10-30, recorded in [DECISIONS](DECISIONS.md) D41. These limits are a condition for the first live test.
+How much of the gateway's memory, disk and connections request bodies may hold while they are read, and what a client sees when a limit is reached. Decided by the initiator on 2026-10-30, recorded in [ADRs](../specs/adr/README.md) D41. These limits are a condition for the first live test.
 
 Go: `contract/bodylimit`. Vectors: `body-limits` (input [body-limits.schema.json](body-limits.schema.json)), appended to `waiting-page`, `storage-bounds` and `config-schild`, cross-checked by `tools/crosscheck.py`.
 

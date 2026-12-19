@@ -1,37 +1,37 @@
-# Engineering Specifications
+# Engineering Specifications (`specs/`)
 
-This directory is the single entry point for new feature specifications in Schild. Every file here is written in **English Markdown** and rendered statically under `/specs` (including automatic Netlify Deploy Previews on spec PRs).
+This directory is the single engineering source of truth for Schild, written in **English Markdown** and rendered statically under `/specs` (with automatic Netlify Deploy Previews on spec PRs).
 
-## Why spec-driven?
+## Three clear pillars (zero overlap)
 
-1. **Align before coding.** Reviewing 150 lines of specification + OpenAPI/schema diffs is 10x faster and more enjoyable than reviewing 3,000 lines of surprise code.
-2. **Great context for humans and AI.** An `accepted` spec + `contracts/` gives both human contributors and coding agents an unambiguous target with concrete acceptance criteria (`AC-*`).
-3. **Zero drift.** Contracts (`contracts/`) stay machine-checked (`make contracts-test`), user documentation (`docs/gateway/`) stays in sync with shipped behavior, and specs record the exact contract between intent and tests.
+| Pillar | Directory | Question it answers | Lifecycle |
+| --- | --- | --- | --- |
+| **Feature Specs** *(Living Specs)* | [`specs/features/`](features/README.md) | **What does each feature do today?** (behavior, config, APIs, `AC-*`, code map, known gaps) | Living: 1 file per domain, updated in the same PR whenever shipped behavior changes |
+| **ADRs** *(Architecture Decisions)* | [`specs/adr/`](adr/README.md) | **Why did we choose this lasting technical constraint?** | Immutable: 1 file per decision (`accepted` → `superseded` when replaced) |
+| **RFCs** *(Change Proposals)* | [`specs/rfcs/`](rfcs/README.md) | **What are we building next and how?** | Temporary: `draft` → `accepted` (PR 1) → `implemented` (PR 2 merges outcome into Feature Spec) |
 
-## Three risk tiers (no bureaucracy for small fixes)
+Executable wire/API/config contracts live in [`contracts/`](../contracts/README.md) (`make contracts-test`). Shipped German user documentation lives in [`docs/gateway/`](../docs/gateway/README.md) (`/doku`).
 
-| Tier | Applies to | Workflow |
-| --- | --- | --- |
-| **Tier 1** | Bug fixes, doc typos, behavior-preserving refactors | **Direct PR** with a regression test. No spec required. |
-| **Tier 2** | New features, API/config/CLI changes, UI workflows | **PR A (Spec):** `specs/NNNN-<slug>.md` (`status: draft` → `accepted`) + contract/UI mock if applicable. **PR B (Impl):** code + `AC-*` tests + `docs/gateway/` update + spec `status: implemented`. |
-| **Tier 3** | Wire formats, crypto, auth, trust boundaries, hot path, cluster sync | Like Tier 2, plus an **ADR** in `docs/adr/`, a **Threat Model** section, and an **independent review / negative-test pass** (peer reviewer or fresh-context adversarial review). |
+## Standard Operating Procedure (Humans + AI)
 
-## Lifecycle
+### Tier 1 — Bug fixes, typos, behavior-preserving refactors
+- **Direct PR** with a regression test (fails without fix, passes with fix). No RFC or ADR needed. Update the affected Feature Spec only if documented behavior was clarified.
 
-```text
-draft  ──(Spec PR approved & merged)──▶  accepted  ──(Impl PR merged)──▶  implemented
-                                             │
-                                             └──(replaced later)──▶  superseded
+### Tier 2 — New features, API/config/CLI changes, UI workflows (2 PRs)
+1. **PR 1 (RFC):** Open a PR adding `specs/rfcs/NNNN-<slug>.md` (`status: draft`) with concrete acceptance criteria (`AC-1`, `AC-2`, …) and non-goals. Review design, UX, and edge cases on GitHub + Netlify Deploy Preview before writing code. Merge with `status: accepted`.
+2. **PR 2 (Implementation):**
+   - Update `contracts/` + golden vectors first (`make contracts-sync && make contracts-test`).
+   - Implement code + automated tests covering every `AC-*` from the RFC.
+   - Update the affected living spec in `specs/features/` and German user docs in `docs/gateway/` (if user-visible) **in the same PR**.
+   - Mark the RFC `status: implemented` (+ PR link).
+
+### Tier 3 — Security, crypto, wire formats, hot path, cluster sync
+- Same as Tier 2, plus an **ADR** in `specs/adr/`, a **Threat Model** section in the RFC, and an **independent review / negative-test pass** (peer reviewer or fresh-context adversarial review seeing only Spec + Contracts + Diff).
+
+## Validation
+
+```bash
+python3 scripts/check-specs.py
 ```
 
-- File naming: `NNNN-short-kebab-slug.md` (e.g. `0002-per-website-rate-limits.md`). IDs are never reused.
-- Start from [`_template.md`](_template.md).
-- Run `python3 scripts/check-specs.py` locally (also enforced by CI) to validate frontmatter and required sections.
-- Every acceptance criterion (`AC-1`, `AC-2`, …) must map to at least one automated test.
-
-## Related directories
-
-- **Architectural invariants & ADRs:** [`docs/adr/`](../docs/adr/README.md) (start with [`0000-baseline-invariants.md`](../docs/adr/0000-baseline-invariants.md))
-- **Executable contracts:** [`contracts/`](../contracts/README.md) + [`contract/`](../contract/)
-- **German user documentation (shipped features only):** [`docs/gateway/`](../docs/gateway/README.md)
-- **Archived legacy MVP specs & D01–D115 decisions:** [`docs/archive/`](../docs/archive/mvp-specs/README.md)
+Enforced in CI on every pull request.

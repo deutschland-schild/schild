@@ -7,7 +7,7 @@ description: "Die Integration-API des Schild Gateways für Portale von Hostern u
 
 **Status:** Alpha · Stand 19.12.2026 · technische Quelle: [contracts/api/integration.openapi.yaml](../../contracts/api/integration.openapi.yaml)
 
-**Gebaut, noch nicht unabhängig gemessen.** Die Tests des Gateways prüfen die Trennung zwischen zwei Websites mit jeder Operation. Die Messung durch einen Agenten, der die API nicht gebaut hat, steht noch aus ([MVP-35](../../docs/archive/mvp-specs/MVP-35-integration-api.yaml)).
+**Gebaut, noch nicht unabhängig gemessen.** Die Tests des Gateways prüfen die Trennung zwischen zwei Websites mit jeder Operation. Die technische Spezifikation steht in `specs/features/integration-api.md` (FEAT-14).
 
 **Kurz:**
 

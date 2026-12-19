@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Validate frontmatter, IDs, and required sections for specs/*.md and docs/adr/*.md.
+"""Validate frontmatter, IDs, and required sections across:
+- specs/features/*.md (Living Feature Specs: FEAT-NN)
+- specs/adr/*.md      (Architecture Decision Records: ADR-NNNN)
+- specs/rfcs/*.md     (Change Proposals / RFCs: RFC-NNNN)
 
-Uses the Python standard library only so it runs anywhere without extra dependencies.
+Uses the Python standard library only.
 """
 
 from __future__ import annotations
@@ -11,17 +14,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SKIP_NAMES = {"README.md", "_template.md"}
 
-SPEC_STATUSES = {"draft", "accepted", "implemented", "superseded"}
-SPEC_TIERS = {"2", "3"}
-SPEC_AREAS = {"gateway", "cluster", "lab", "dashboard", "contracts", "process"}
-SPEC_HEADINGS = [
-    "## 1. Problem & Goal",
-    "## 2. Scope & Non-Goals",
-    "## 3. Behavior & Interfaces",
-    "## 4. Acceptance Criteria",
-    "## 5. Security, Privacy & Operations",
-    "## 6. Verification & Documentation",
+FEATURE_DOMAINS = {"core", "protection", "platform"}
+FEATURE_STATUSES = {"live", "partial", "prototype"}
+FEATURE_HEADINGS = [
+    "## 1. Purpose & Scope",
+    "## 2. Behavior & Rules",
+    "## 3. Interfaces & Configuration",
+    "## 4. Invariants & Acceptance Criteria",
+    "## 5. Known Gaps & Non-Goals",
+    "## 6. Code & Verification Map",
 ]
 
 ADR_STATUSES = {"accepted", "superseded"}
@@ -31,7 +34,17 @@ ADR_HEADINGS = [
     "## Consequences",
 ]
 
-SKIP_NAMES = {"README.md", "_template.md"}
+RFC_STATUSES = {"draft", "accepted", "implemented", "superseded"}
+RFC_TIERS = {"2", "3"}
+RFC_AREAS = {"gateway", "cluster", "lab", "dashboard", "contracts", "process"}
+RFC_HEADINGS = [
+    "## 1. Problem & Goal",
+    "## 2. Scope & Non-Goals",
+    "## 3. Proposed Behavior & Interfaces",
+    "## 4. Acceptance Criteria",
+    "## 5. Security, Privacy & Operations",
+    "## 6. Verification & Documentation Plan",
+]
 
 
 def parse_frontmatter(path: Path) -> tuple[dict[str, str] | None, str, list[str]]:
@@ -60,36 +73,33 @@ def parse_frontmatter(path: Path) -> tuple[dict[str, str] | None, str, list[str]
     return meta, body, errors
 
 
-def check_specs() -> list[str]:
+def check_features() -> tuple[int, list[str]]:
     errors: list[str] = []
-    specs_dir = ROOT / "specs"
-    if not specs_dir.is_dir():
-        return ["specs/: directory missing"]
+    d = ROOT / "specs" / "features"
+    if not d.is_dir():
+        return 0, ["specs/features/: directory missing"]
     seen_ids: dict[str, Path] = {}
-    files = sorted(p for p in specs_dir.glob("*.md") if p.name not in SKIP_NAMES)
+    files = sorted(p for p in d.glob("*.md") if p.name not in SKIP_NAMES)
     if not files:
-        return ["specs/: expected at least one specification file"]
+        return 0, ["specs/features/: expected at least one feature spec"]
 
     for path in files:
         rel = path.relative_to(ROOT)
-        m = re.match(r"^(\d{4})-[a-z0-9-]+\.md$", path.name)
-        if not m:
-            errors.append(f"{rel}: filename must match NNNN-short-kebab-slug.md")
+        if not re.match(r"^[a-z0-9-]+\.md$", path.name):
+            errors.append(f"{rel}: filename must be lowercase kebab-case (.md)")
             continue
-        num = m.group(1)
         meta, body, fm_errors = parse_frontmatter(path)
         errors.extend(fm_errors)
         if meta is None:
             continue
 
-        expected_id = f"SPEC-{num}"
-        spec_id = meta.get("id", "")
-        if spec_id != expected_id:
-            errors.append(f"{rel}: id {spec_id!r} must match filename ({expected_id!r})")
-        if spec_id in seen_ids:
-            errors.append(f"{rel}: duplicate id {spec_id!r} (already in {seen_ids[spec_id].relative_to(ROOT)})")
+        fid = meta.get("id", "")
+        if not re.match(r"^FEAT-\d{2,}$", fid):
+            errors.append(f"{rel}: id {fid!r} must match FEAT-NN")
+        elif fid in seen_ids:
+            errors.append(f"{rel}: duplicate id {fid!r} (already in {seen_ids[fid].relative_to(ROOT)})")
         else:
-            seen_ids[spec_id] = path
+            seen_ids[fid] = path
 
         for req in ("title", "updated", "summary"):
             if not meta.get(req):
@@ -98,37 +108,31 @@ def check_specs() -> list[str]:
         if meta.get("updated") and not re.match(r"^\d{4}-\d{2}-\d{2}$", meta["updated"]):
             errors.append(f"{rel}: updated {meta['updated']!r} must use YYYY-MM-DD")
 
-        status = meta.get("status", "")
-        if status not in SPEC_STATUSES:
-            errors.append(f"{rel}: status {status!r} must be one of {sorted(SPEC_STATUSES)}")
+        if meta.get("domain", "") not in FEATURE_DOMAINS:
+            errors.append(f"{rel}: domain {meta.get('domain')!r} must be one of {sorted(FEATURE_DOMAINS)}")
 
-        tier = meta.get("tier", "")
-        if tier not in SPEC_TIERS:
-            errors.append(f"{rel}: tier {tier!r} must be one of {sorted(SPEC_TIERS)}")
+        if meta.get("status", "") not in FEATURE_STATUSES:
+            errors.append(f"{rel}: status {meta.get('status')!r} must be one of {sorted(FEATURE_STATUSES)}")
 
-        area = meta.get("area", "")
-        if area not in SPEC_AREAS:
-            errors.append(f"{rel}: area {area!r} must be one of {sorted(SPEC_AREAS)}")
-
-        for heading in SPEC_HEADINGS:
+        for heading in FEATURE_HEADINGS:
             if heading not in body:
                 errors.append(f"{rel}: missing required section {heading!r}")
 
         if not re.search(r"\*\*AC-1[:*]", body):
-            errors.append(f"{rel}: Acceptance Criteria must contain at least one '**AC-1:**' item")
+            errors.append(f"{rel}: Invariants & Acceptance Criteria must contain at least '**AC-1:**'")
 
-    return errors
+    return len(files), errors
 
 
-def check_adrs() -> list[str]:
+def check_adrs() -> tuple[int, list[str]]:
     errors: list[str] = []
-    adr_dir = ROOT / "docs" / "adr"
-    if not adr_dir.is_dir():
-        return ["docs/adr/: directory missing"]
+    d = ROOT / "specs" / "adr"
+    if not d.is_dir():
+        return 0, ["specs/adr/: directory missing"]
     seen_ids: dict[str, Path] = {}
-    files = sorted(p for p in adr_dir.glob("*.md") if p.name not in SKIP_NAMES)
+    files = sorted(p for p in d.glob("*.md") if p.name not in SKIP_NAMES)
     if not files:
-        return ["docs/adr/: expected at least one ADR file"]
+        return 0, ["specs/adr/: expected at least one ADR file"]
 
     for path in files:
         rel = path.relative_to(ROOT)
@@ -143,13 +147,13 @@ def check_adrs() -> list[str]:
             continue
 
         expected_id = f"ADR-{num}"
-        adr_id = meta.get("id", "")
-        if adr_id != expected_id:
-            errors.append(f"{rel}: id {adr_id!r} must match filename ({expected_id!r})")
-        if adr_id in seen_ids:
-            errors.append(f"{rel}: duplicate id {adr_id!r} (already in {seen_ids[adr_id].relative_to(ROOT)})")
+        aid = meta.get("id", "")
+        if aid != expected_id:
+            errors.append(f"{rel}: id {aid!r} must match filename ({expected_id!r})")
+        elif aid in seen_ids:
+            errors.append(f"{rel}: duplicate id {aid!r} (already in {seen_ids[aid].relative_to(ROOT)})")
         else:
-            seen_ids[adr_id] = path
+            seen_ids[aid] = path
 
         for req in ("title", "date", "summary"):
             if not meta.get(req):
@@ -158,26 +162,83 @@ def check_adrs() -> list[str]:
         if meta.get("date") and not re.match(r"^\d{4}-\d{2}-\d{2}$", meta["date"]):
             errors.append(f"{rel}: date {meta['date']!r} must use YYYY-MM-DD")
 
-        status = meta.get("status", "")
-        if status not in ADR_STATUSES:
-            errors.append(f"{rel}: status {status!r} must be one of {sorted(ADR_STATUSES)}")
+        if meta.get("status", "") not in ADR_STATUSES:
+            errors.append(f"{rel}: status {meta.get('status')!r} must be one of {sorted(ADR_STATUSES)}")
 
         for heading in ADR_HEADINGS:
             if heading not in body:
                 errors.append(f"{rel}: missing required section {heading!r}")
 
-    return errors
+    return len(files), errors
+
+
+def check_rfcs() -> tuple[int, list[str]]:
+    errors: list[str] = []
+    d = ROOT / "specs" / "rfcs"
+    if not d.is_dir():
+        return 0, ["specs/rfcs/: directory missing"]
+    seen_ids: dict[str, Path] = {}
+    files = sorted(p for p in d.glob("*.md") if p.name not in SKIP_NAMES)
+    if not files:
+        return 0, ["specs/rfcs/: expected at least one RFC file"]
+
+    for path in files:
+        rel = path.relative_to(ROOT)
+        m = re.match(r"^(\d{4})-[a-z0-9-]+\.md$", path.name)
+        if not m:
+            errors.append(f"{rel}: filename must match NNNN-short-kebab-slug.md")
+            continue
+        num = m.group(1)
+        meta, body, fm_errors = parse_frontmatter(path)
+        errors.extend(fm_errors)
+        if meta is None:
+            continue
+
+        expected_id = f"RFC-{num}"
+        rid = meta.get("id", "")
+        if rid != expected_id:
+            errors.append(f"{rel}: id {rid!r} must match filename ({expected_id!r})")
+        elif rid in seen_ids:
+            errors.append(f"{rel}: duplicate id {rid!r} (already in {seen_ids[rid].relative_to(ROOT)})")
+        else:
+            seen_ids[rid] = path
+
+        for req in ("title", "updated", "summary"):
+            if not meta.get(req):
+                errors.append(f"{rel}: missing required frontmatter field {req!r}")
+
+        if meta.get("updated") and not re.match(r"^\d{4}-\d{2}-\d{2}$", meta["updated"]):
+            errors.append(f"{rel}: updated {meta['updated']!r} must use YYYY-MM-DD")
+
+        if meta.get("status", "") not in RFC_STATUSES:
+            errors.append(f"{rel}: status {meta.get('status')!r} must be one of {sorted(RFC_STATUSES)}")
+
+        if meta.get("tier", "") not in RFC_TIERS:
+            errors.append(f"{rel}: tier {meta.get('tier')!r} must be one of {sorted(RFC_TIERS)}")
+
+        if meta.get("area", "") not in RFC_AREAS:
+            errors.append(f"{rel}: area {meta.get('area')!r} must be one of {sorted(RFC_AREAS)}")
+
+        for heading in RFC_HEADINGS:
+            if heading not in body:
+                errors.append(f"{rel}: missing required section {heading!r}")
+
+        if not re.search(r"\*\*AC-1[:*]", body):
+            errors.append(f"{rel}: Acceptance Criteria must contain at least '**AC-1:**'")
+
+    return len(files), errors
 
 
 def main() -> int:
-    errors = check_specs() + check_adrs()
+    n_feat, err_feat = check_features()
+    n_adr, err_adr = check_adrs()
+    n_rfc, err_rfc = check_rfcs()
+    errors = err_feat + err_adr + err_rfc
     if errors:
         for err in errors:
             print(f"ERROR: {err}", file=sys.stderr)
         return 1
-    spec_count = len([p for p in (ROOT / "specs").glob("*.md") if p.name not in SKIP_NAMES])
-    adr_count = len([p for p in (ROOT / "docs" / "adr").glob("*.md") if p.name not in SKIP_NAMES])
-    print(f"check-specs: ok ({spec_count} specs, {adr_count} ADRs)")
+    print(f"check-specs: ok ({n_feat} features, {n_adr} ADRs, {n_rfc} RFCs)")
     return 0
 
 

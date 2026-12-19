@@ -23,7 +23,7 @@ description: "Welche Daten Schild wo verarbeitet, wer verantwortlich ist, wie la
 ## 1. Grundsätze
 
 1. **Lokal zuerst.** Geprüft, protokolliert und entschieden wird auf dem Webserver. Das Netz liefert Regeln, keine Urteile über Personen.
-2. **Was rausgeht, steht auf einer Positivliste.** Das Signal-Schema zählt die erlaubten Felder abschließend auf, alles andere verwirft das Gateway selbst ([`docs/archive/mvp-specs/MVP-01`](../../docs/archive/mvp-specs/MVP-01-contracts.yaml)).
+2. **Was rausgeht, steht auf einer Positivliste.** Das Signal-Schema zählt die erlaubten Felder abschließend auf, alles andere verwirft das Gateway selbst (`MVP-01`).
 3. **Keine Besucher-IPs im Netz**, weder gekürzt noch gehasht noch als Pseudonym (E4, ENTSCHIEDEN 26.10.2026).
 4. **Ehrlich benennen.** Auch Land, ASN und Browser-Familie sind zusammen pseudonym. Wir schreiben „pseudonym“ oder „keine IP-Adressen“, nie „anonym“, und „DSGVO-konform“ nicht ohne Prüfung.
 5. **Der Betreiber sieht, was gesendet wird.** Jedes ausgehende Signal steht im lokalen Protokoll und im Dashboard.

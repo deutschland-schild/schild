@@ -46,7 +46,7 @@ make testlab-down PROFILE=t1
 - `BUILDX_BUILDER=desktop-linux`: the images must land in the local image store. If your default buildx builder is the `docker` driver, leave it out. `make images` and `make gateway-image` build `schild:dev` as a dev build (test keys and the test profile allowed, label `de.deutschland-schild.build` starting with `dev`, never published) with the TEST ONLY geo fixture (no download); `GATEWAY_GEO=dbip` downloads DB-IP Lite, `TAGS=release` makes a local release build. The gateway image builds its dashboard in a Node stage, so it needs no `make ui`. Published images and tarballs come from [.github/workflows/release.yml](.github/workflows/release.yml) only ([docs/ops/release.md](docs/ops/release.md)).
 - Dashboards while a stack is up (t0): gateway `http://127.0.0.1:18788` (user admin), labs `http://127.0.0.1:18789`, `:18790`, `:18791` (users `carol`, `alice`, `bob`). t1: gateways `:28788`, `:28798`, labs `:28789` to `:28792`. TEST ONLY password: `$SMOKE_PASSWORD`, default `schild-testlab-passwort`; the gateway's first password is set by `make smoke` with the one-time setup code from the schild log.
 - Preflight (D24): `schild`, `schild-lab` and `schild-relay` refuse to start with test keys, key ids starting with `test` or the test lab CA. The test lab compose files, `lab/dev`, the UI dev scripts and `make gateway-run` set `SCHILD_ALLOW_TEST_KEYS=1`; anything you start by hand against the TEST ONLY keys needs it too. Never set it in production. `schild preflight`, `schild-lab preflight` and `schild-relay preflight` only print the check.
-- Server check and agents (MVP-11): `schild check` runs on the gateway host, the separate binary `schild-agent enrol|init|run` on app VMs (no proxy, WAF or dashboard; not part of the first gateway version, D60b: the gateway refuses `host_check.agents`, the image carries it only with `AGENT=1`, `make gateway-agent` builds it alone); contract [contracts/host-check.md](contracts/host-check.md), commands and rights [gateway/README.md](gateway/README.md), systemd units [docs/ops/systemd/](docs/ops/systemd/), runbook section 17. Agent results of the t1 smoke: `tests/results/runs/smoke-t1/agents.json`; read-only proof: `tests/results/runs/readonly-proof/`; summary [tests/results/MVP-11.json](tests/results/MVP-11.json).
+- Server check and agents ([FEAT-16](specs/features/audit-log-and-server-check.md)): `schild check` runs on the gateway host, the separate binary `schild-agent enrol|init|run` on app VMs (no proxy, WAF or dashboard; not part of the first gateway version: the gateway refuses `host_check.agents`, the image carries it only with `AGENT=1`, `make gateway-agent` builds it alone); contract [contracts/host-check.md](contracts/host-check.md), commands and rights [gateway/README.md](gateway/README.md), systemd units [docs/ops/systemd/](docs/ops/systemd/). Agent results of the t1 smoke: `tests/results/runs/smoke-t1/agents.json`; read-only proof: `tests/results/runs/readonly-proof/`.
 - Ops tools: `schild logcheck` (access logs against the hard limits before installing). The lab and relay keep their own tools (`schild-lab export d2`, `schild-lab keygen`, `schild-relay keygen`).
 - Reports: `tests/results/runs/smoke-<profile>/smoke.json` (every step with evidence and timings), `eval/MVP-05.json` (evaluator on the gateways' NDJSON event exports and ground truth), `browser/` (screenshots, `browser-check.json`). `tests/results/runs/` is gitignored.
 - What `make smoke` checks and how the stacks are wired: [tests/testlab/README.md](tests/testlab/README.md). Co-signing protocol, peer requests and the RFC 6962 log root: [contracts/cosign.md](contracts/cosign.md).
@@ -55,7 +55,7 @@ make testlab-down PROFILE=t1
 
 The prototype was built in stages: interfaces first, then every component as a Docker image, validated locally in the Schild test lab, then the same images live on the initiator's own projects in observe mode.
 
-Status: stage 1 contracts frozen as `v0` and extended by the backwards-compatible addenda `v0.1`, `v0.2`, `v0.3` (server check and agent, MVP-11), `v0.4` (behaviour across requests and rate limits, MVP-17 and MVP-18), `v0.5` (request ring, bots, geo, websites, waiting page, body limits, access gate, crawler policy; MVP-22, D33 to D57) and `v0.6` (rule repositories, D72 and D73) ([contracts/CHANGELOG.md](contracts/CHANGELOG.md)). Stage 2: the images `schild`, `schild-lab`, `schild-relay` and the test lab are built; the whole loop (traffic, local events, signals, labs, proposal, human approval, co-signed bundle, relays, clients, emergency stop) ran end to end in the test lab profiles t0 and t1. Since D72 (2026-11-06, [contracts/DECISIONS.md](contracts/DECISIONS.md)) the first gateway version has no network features: it sends no signals, takes no rule bundles or withdrawals and talks to no lab or relay. `make smoke` now proves the gateway on its own and reports the lab chain as skipped (lab later); labs and relays still run in the stacks for their own checks. The hypotheses M1–M7 were measured in stage 2 ([tests/results/REPORT.md](tests/results/REPORT.md)); after the stage-3 preparation (Go 1.25 / Coraza 3.8, contracts v0.2, preflight, keygen, D1–D3 tools; REPORT addendum) M1 and M2 are re-measured on clean pinned images before stage 3.
+Status: stage 1 contracts frozen as `v0` and extended by backwards-compatible addenda `v0.1`–`v0.6` (co-signing, server check & agent, behaviour & rate limits, request ring/bots/geo/websites/waiting page/body limits/access lock/crawler policy, rule repositories). Stage 2: the images `schild`, `schild-lab`, `schild-relay` and the test lab are built; the whole loop (traffic, local events, signals, labs, proposal, human approval, co-signed bundle, relays, clients, emergency stop) ran end to end in the test lab profiles t0 and t1. Per [ADR-0004](specs/adr/0004-unified-rule-repositories.md), the standalone gateway release has no federated network features enabled: it sends no signals, takes no rule bundles or withdrawals and talks to no lab or relay ([FEAT-17](specs/features/federated-network-prototype.md)). `make smoke` proves the gateway on its own and reports the lab chain as skipped; labs and relays still run in the stacks for their own checks.
 
 | Stage | Output | Gate |
 | --- | --- | --- |
@@ -74,13 +74,13 @@ Editing copy in the browser (only under `npm run dev`): Alt+click (Mac: Option+c
 
 ## Specs & Architecture Decisions
 
-All active feature specifications and architectural decisions live in English Markdown and are rendered statically under `/specs` (not indexed by search engines; automatic Netlify Deploy Previews on spec PRs):
+All engineering specifications live in English Markdown under `specs/` and are rendered statically under `/specs` (not indexed by search engines; automatic Netlify Deploy Previews on spec PRs):
 
-- **[specs/](specs/README.md):** Feature specifications (`SPEC-NNNN`) following our three-tier spec-driven PR workflow (`draft → accepted → implemented`). Start from [`specs/_template.md`](specs/_template.md).
-- **[docs/adr/](docs/adr/README.md):** Architecture Decision Records (`ADR-NNNN`), one file per lasting constraint. Read **[ADR-0000: Baseline architectural invariants](docs/adr/0000-baseline-invariants.md)** first.
-- **[docs/archive/](docs/archive/mvp-specs/README.md):** Read-only archive of legacy `MVP-01..39` YAML specs and `decisions-legacy.md` (`D01`–`D115`, kept for historical lookup of `Dxx` / `MVP-xx` references in code).
+- **[specs/features/](specs/features/README.md):** Code-verified living Feature Specs (`FEAT-01`–`FEAT-17`) describing shipped capabilities on `main`. Updated in the same PR whenever behavior changes.
+- **[specs/adr/](specs/adr/README.md):** Architecture Decision Records (`ADR-0001`–`ADR-0012`), one file per enduring architectural constraint.
+- **[specs/rfcs/](specs/rfcs/README.md):** Spec-first change proposals (`RFC-NNNN`) following our three-tier workflow (`draft → accepted → implemented`). Start from [`specs/rfcs/_template.md`](specs/rfcs/_template.md).
 
-Validate specs and ADRs locally with:
+Validate all three collections locally with:
 
 ```sh
 python3 scripts/check-specs.py
@@ -94,7 +94,10 @@ go.work                Go workspace: contract gateway lab relay tests/adversarie
 gateway/               Schild Gateway: schild (and schild-agent), MVP-02/09/11 and later specs
 lab/  relay/           Schild Lab and Relay (MVP-03/04, planned parts, test lab only)
 dashboard/             pnpm workspace with both dashboards (MVP-09/10), embedded by make ui (the schild image builds its own)
-specs/                 English feature specifications (SPEC-NNNN), rendered statically under /specs
+specs/                 English engineering specs, rendered statically under /specs
+  features/            code-verified living Feature Specs (FEAT-01..FEAT-17)
+  adr/                 Architecture Decision Records (ADR-0001..ADR-0012)
+  rfcs/                spec-first change proposals (RFC-0001..)
 contracts/             schemas, docs, golden vectors, test keys, OpenAPI
   conventions.md       ownership, images, ports, env vars, subnets, results, UI embedding
   envelope.md auth.md signal.md seclang-subset.md stream.md cosign.md
@@ -110,9 +113,7 @@ contract/              Go module: types, schema validation, DSSE, verifiers,
 tests/                 system-level tests (unit tests stay next to the code)
   testlab/             test lab: compose stacks, evaluator, traffic
   adversaries/         red team suite
-  results/             measurement outputs
-docs/adr/              Architecture Decision Records (ADR-0000 baseline + new ADRs)
-docs/archive/          read-only legacy MVP-01..39 specs and D01–D115 decisions
+  results/             local gitignored measurement run outputs (runs/)
 docs/ops/              runbooks (German), ops log format, systemd units
 ```
 
@@ -120,10 +121,10 @@ Commands: `make contracts-test` (stage 1 gate), `make test` (short mode), `make 
 
 ## Rules for agents
 
-1. **Spec-driven & contracts first:** Tier 2/3 changes start with an agreed English spec in `specs/` (`specs/README.md`) and update `contracts/` before component code.
-2. **Respect baseline invariants:** Check [`docs/adr/0000-baseline-invariants.md`](docs/adr/0000-baseline-invariants.md) and newer ADRs in `docs/adr/` before proposing architectural changes.
+1. **Spec-driven & contracts first:** Tier 2/3 changes start with an agreed English RFC in `specs/rfcs/` ([specs/README.md](specs/README.md)) and update `contracts/` before component code. PRs changing shipped behaviour update the matching `specs/features/*.md` in the same PR.
+2. **Respect architectural constraints:** Check [`specs/adr/`](specs/adr/README.md) before proposing architectural changes.
 3. **Independent verification:** Builders do not measure their own work. Keep evaluators apart from the code they judge, and run a peer or fresh-context adversarial review on Tier 3 changes.
 4. **Reproducible measurements:** Every system measurement runs with one command, a fixed seed, and pinned images.
 5. **Humans decide:** Humans make final calls on security boundaries, kill criteria, and releases.
-6. **Language:** Code, identifiers, comments, payloads, `specs/`, and `docs/adr/` in English; user UI and `docs/gateway/` in German (du-form).
+6. **Language:** Code, identifiers, comments, payloads, and `specs/` (`features/`, `adr/`, `rfcs/`) in English; user UI and `docs/gateway/` in German (du-form).
 7. **Safe attack testing:** Attack tools run only against own containers on internal Docker networks without a route to the outside.

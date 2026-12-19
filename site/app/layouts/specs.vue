@@ -1,18 +1,34 @@
 <script setup lang="ts">
 import { REPO_URL } from '~/utils/release'
+import { FEATURE_DOMAIN_SHORT, FEATURE_DOMAINS, type FeatureDomain } from '~/utils/specs'
 
-// Static English engineering layout for /specs and /specs/adr.
+// Static English engineering layout for /specs/{features,adr,rfcs}.
 const navOpen = useState('specs-nav-open', () => false)
 const route = useRoute()
 watch(() => route.fullPath, () => (navOpen.value = false))
 onKeyStroke('Escape', () => (navOpen.value = false))
 
 const { data: navData } = await useAsyncData('specs-nav', async () => {
-  const [specs, adrs] = await Promise.all([
-    queryCollection('specs').select('code', 'title', 'status', 'path').order('code', 'ASC').all(),
+  const [features, adrs, rfcs] = await Promise.all([
+    queryCollection('features').select('code', 'title', 'domain', 'status', 'path').order('code', 'ASC').all(),
     queryCollection('adr').select('code', 'title', 'status', 'path').order('code', 'ASC').all(),
+    queryCollection('rfcs').select('code', 'title', 'status', 'path').order('code', 'ASC').all(),
   ])
-  return { specs, adrs }
+  return { features, adrs, rfcs }
+})
+
+const featuresByDomain = computed(() => {
+  const grouped: Record<FeatureDomain, typeof navData.value.features> = {
+    core: [],
+    protection: [],
+    platform: [],
+  }
+  for (const f of navData.value?.features ?? []) {
+    grouped[f.domain as FeatureDomain]?.push(f)
+  }
+  return FEATURE_DOMAINS
+    .map(domain => ({ domain, label: FEATURE_DOMAIN_SHORT[domain], items: grouped[domain] }))
+    .filter(g => g.items.length > 0)
 })
 
 const header = ref<HTMLElement>()
@@ -26,7 +42,9 @@ onBeforeUnmount(() => {
   document.documentElement.style.scrollPaddingTop = ''
 })
 
-const isActive = (path: string) => route.path.replace(/\/$/, '') === path
+const normPath = (p: string) => p.replace(/\/$/, '') || '/'
+const isActive = (path: string) => normPath(route.path) === normPath(path)
+const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
 </script>
 
 <template>
@@ -50,11 +68,14 @@ const isActive = (path: string) => route.path.replace(/\/$/, '') === path
           <span class="h-4 w-px bg-line max-sm:hidden" aria-hidden="true" />
           <span class="truncate text-sm font-semibold text-slate">Engineering Specs</span>
         </NuxtLink>
-        <nav class="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-2 max-sm:-mr-2" aria-label="Engineering links">
-          <NuxtLink to="/specs" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isActive('/specs') }">Specs</NuxtLink>
-          <NuxtLink to="/specs/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': route.path.startsWith('/specs/adr') }">ADRs</NuxtLink>
-          <NuxtLink to="/api" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden">API</NuxtLink>
-          <NuxtLink to="/doku" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden">Docs (DE)</NuxtLink>
+        <nav class="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5 max-sm:-mr-2" aria-label="Engineering links">
+          <NuxtLink to="/specs" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden" :class="{ 'bg-mist': isActive('/specs') }">Overview</NuxtLink>
+          <NuxtLink to="/specs/features" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/specs/features') }">Features</NuxtLink>
+          <NuxtLink to="/specs/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/specs/adr') }">ADRs</NuxtLink>
+          <NuxtLink to="/specs/rfcs" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/specs/rfcs') }">RFCs</NuxtLink>
+          <span class="mx-1 h-4 w-px bg-line max-md:hidden" aria-hidden="true" />
+          <NuxtLink to="/api" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-md:hidden">API</NuxtLink>
+          <NuxtLink to="/doku" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-lg:hidden">Docs (DE)</NuxtLink>
           <a :href="REPO_URL" target="_blank" rel="noopener" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-sm:hidden">GitHub ↗</a>
         </nav>
       </div>
@@ -74,36 +95,60 @@ const isActive = (path: string) => route.path.replace(/\/$/, '') === path
           </div>
 
           <div class="mt-6">
-            <p class="px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">Feature Specs</p>
-            <ul class="mt-2 space-y-1">
-              <li v-for="s in navData?.specs ?? []" :key="s.path">
-                <NuxtLink
-                  :to="s.path"
-                  class="block rounded-md px-2.5 py-2 leading-snug transition"
-                  :class="isActive(s.path) ? 'bg-mist font-semibold text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
-                  :aria-current="isActive(s.path) ? 'page' : undefined"
-                >
-                  <span class="spec-id">{{ s.code }}</span>
-                  <span class="mt-1 block text-xs leading-snug">{{ s.title }}</span>
-                </NuxtLink>
-              </li>
-            </ul>
+            <NuxtLink to="/specs/features" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
+              Feature Specs ({{ navData?.features.length ?? 0 }})
+            </NuxtLink>
+            <div v-for="group in featuresByDomain" :key="group.domain" class="mt-3">
+              <p class="px-2.5 text-[11px] font-semibold tracking-wide text-slate/80 uppercase">{{ group.label }}</p>
+              <ul class="mt-1 space-y-0.5">
+                <li v-for="f in group.items" :key="f.path">
+                  <NuxtLink
+                    :to="f.path"
+                    class="block rounded-md px-2.5 py-1.5 leading-snug transition"
+                    :class="isActive(f.path) ? 'bg-mist font-semibold text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
+                    :aria-current="isActive(f.path) ? 'page' : undefined"
+                  >
+                    <span class="spec-id">{{ f.code }}</span>
+                    <span class="mt-1 block text-xs leading-snug">{{ f.title }}</span>
+                  </NuxtLink>
+                </li>
+              </ul>
+            </div>
           </div>
 
-          <div class="mt-6">
+          <div class="mt-6 border-t border-line pt-5">
             <NuxtLink to="/specs/adr" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
-              Architecture Decisions (ADRs)
+              ADRs ({{ navData?.adrs.length ?? 0 }})
             </NuxtLink>
-            <ul class="mt-2 space-y-1">
+            <ul class="mt-2 space-y-0.5">
               <li v-for="a in navData?.adrs ?? []" :key="a.path">
                 <NuxtLink
                   :to="a.path"
-                  class="block rounded-md px-2.5 py-2 leading-snug transition"
+                  class="block rounded-md px-2.5 py-1.5 leading-snug transition"
                   :class="isActive(a.path) ? 'bg-mist font-semibold text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
                   :aria-current="isActive(a.path) ? 'page' : undefined"
                 >
                   <span class="spec-id">{{ a.code }}</span>
                   <span class="mt-1 block text-xs leading-snug">{{ a.title }}</span>
+                </NuxtLink>
+              </li>
+            </ul>
+          </div>
+
+          <div class="mt-6 border-t border-line pt-5">
+            <NuxtLink to="/specs/rfcs" class="block px-2.5 text-xs font-semibold tracking-wide text-slate uppercase hover:text-ink">
+              RFCs ({{ navData?.rfcs.length ?? 0 }})
+            </NuxtLink>
+            <ul class="mt-2 space-y-0.5">
+              <li v-for="r in navData?.rfcs ?? []" :key="r.path">
+                <NuxtLink
+                  :to="r.path"
+                  class="block rounded-md px-2.5 py-1.5 leading-snug transition"
+                  :class="isActive(r.path) ? 'bg-mist font-semibold text-ink' : 'text-slate hover:bg-mist hover:text-ink'"
+                  :aria-current="isActive(r.path) ? 'page' : undefined"
+                >
+                  <span class="spec-id">{{ r.code }}</span>
+                  <span class="mt-1 block text-xs leading-snug">{{ r.title }}</span>
                 </NuxtLink>
               </li>
             </ul>
@@ -131,21 +176,42 @@ const isActive = (path: string) => route.path.replace(/\/$/, '') === path
             <button class="rounded-lg p-1.5 text-slate hover:bg-mist hover:text-ink" aria-label="Close navigation" @click="navOpen = false">✕</button>
           </div>
           <NuxtLink to="/specs" class="mt-4 rounded-md px-2.5 py-1.5 font-semibold" :class="isActive('/specs') ? 'bg-mist text-ink' : 'text-slate'">Overview</NuxtLink>
-          <p class="mt-5 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">Feature Specs</p>
-          <ul class="mt-1.5 space-y-1">
-            <li v-for="s in navData?.specs ?? []" :key="s.path">
-              <NuxtLink :to="s.path" class="block rounded-md px-2.5 py-2" :class="isActive(s.path) ? 'bg-mist font-semibold text-ink' : 'text-slate'">
-                <span class="spec-id">{{ s.code }}</span>
-                <span class="mt-1 block text-xs leading-snug">{{ s.title }}</span>
+
+          <NuxtLink to="/specs/features" class="mt-5 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
+            Feature Specs ({{ navData?.features.length ?? 0 }})
+          </NuxtLink>
+          <div v-for="group in featuresByDomain" :key="group.domain" class="mt-2.5">
+            <p class="px-2.5 text-[11px] font-semibold tracking-wide text-slate/80 uppercase">{{ group.label }}</p>
+            <ul class="mt-1 space-y-0.5">
+              <li v-for="f in group.items" :key="f.path">
+                <NuxtLink :to="f.path" class="block rounded-md px-2.5 py-1.5" :class="isActive(f.path) ? 'bg-mist font-semibold text-ink' : 'text-slate'">
+                  <span class="spec-id">{{ f.code }}</span>
+                  <span class="mt-1 block text-xs leading-snug">{{ f.title }}</span>
+                </NuxtLink>
+              </li>
+            </ul>
+          </div>
+
+          <NuxtLink to="/specs/adr" class="mt-5 border-t border-line pt-4 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
+            ADRs ({{ navData?.adrs.length ?? 0 }})
+          </NuxtLink>
+          <ul class="mt-1.5 space-y-0.5">
+            <li v-for="a in navData?.adrs ?? []" :key="a.path">
+              <NuxtLink :to="a.path" class="block rounded-md px-2.5 py-1.5" :class="isActive(a.path) ? 'bg-mist font-semibold text-ink' : 'text-slate'">
+                <span class="spec-id">{{ a.code }}</span>
+                <span class="mt-1 block text-xs leading-snug">{{ a.title }}</span>
               </NuxtLink>
             </li>
           </ul>
-          <p class="mt-5 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">ADRs</p>
-          <ul class="mt-1.5 space-y-1">
-            <li v-for="a in navData?.adrs ?? []" :key="a.path">
-              <NuxtLink :to="a.path" class="block rounded-md px-2.5 py-2" :class="isActive(a.path) ? 'bg-mist font-semibold text-ink' : 'text-slate'">
-                <span class="spec-id">{{ a.code }}</span>
-                <span class="mt-1 block text-xs leading-snug">{{ a.title }}</span>
+
+          <NuxtLink to="/specs/rfcs" class="mt-5 border-t border-line pt-4 px-2.5 text-xs font-semibold tracking-wide text-slate uppercase">
+            RFCs ({{ navData?.rfcs.length ?? 0 }})
+          </NuxtLink>
+          <ul class="mt-1.5 space-y-0.5">
+            <li v-for="r in navData?.rfcs ?? []" :key="r.path">
+              <NuxtLink :to="r.path" class="block rounded-md px-2.5 py-1.5" :class="isActive(r.path) ? 'bg-mist font-semibold text-ink' : 'text-slate'">
+                <span class="spec-id">{{ r.code }}</span>
+                <span class="mt-1 block text-xs leading-snug">{{ r.title }}</span>
               </NuxtLink>
             </li>
           </ul>
@@ -155,7 +221,7 @@ const isActive = (path: string) => route.path.replace(/\/$/, '') === path
 
     <footer class="border-t border-line bg-paper py-6 text-xs text-slate">
       <div class="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <p>Rendered statically from <code class="code">specs/</code> and <code class="code">docs/adr/</code> in Git (not indexed by search engines).</p>
+        <p>Rendered statically from <code class="code">specs/{features,adr,rfcs}</code> in Git (not indexed by search engines).</p>
         <p class="flex items-center gap-4">
           <NuxtLink to="/doku" class="hover:text-ink hover:underline">User Docs (DE)</NuxtLink>
           <NuxtLink to="/api" class="hover:text-ink hover:underline">API</NuxtLink>

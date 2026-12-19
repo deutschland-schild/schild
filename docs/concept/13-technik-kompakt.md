@@ -115,7 +115,7 @@ JWT ist ein Bearer-Token mit meist verkettbarer Kennung und bekannten Fallstrick
 | **Lab ↔ Lab** | mTLS plus HTTP Message Signatures ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421)) | bekannte Betreiber, nicht wiederholbar |
 | **Egress** (Plugin signiert ausgehenden Request) | RFC 9421, optional DPoP-ähnlich | an genau diesen Request gebunden |
 | **Dashboard-Login, Betreiber-API** | OIDC; kurzlebige JWT mit festem Algorithmus sind hier **in Ordnung** | klassischer Login-Fall |
-| **Freigabe-Cookie** nach der Prüfseite | kurzes HMAC-Cookie **ohne Kennung** (`__Host-schild_clr`, Art, Ablauf, MAC; gebunden an Host, IP-Präfix und User-Agent), Schlüssel nur lokal ([`docs/archive/mvp-specs/MVP-12`](../../docs/archive/mvp-specs/MVP-12-human-score.yaml), ENTWURF) | höchstens 60 Minuten, kein Zufallswert, der Besuche verketten könnte |
+| **Freigabe-Cookie** nach der Prüfseite | kurzes HMAC-Cookie **ohne Kennung** (`__Host-schild_clr`, Art, Ablauf, MAC; gebunden an Host, IP-Präfix und User-Agent), Schlüssel nur lokal ([FEAT-08](../../specs/features/browser-check.md), ENTWURF) | höchstens 60 Minuten, kein Zufallswert, der Besuche verketten könnte |
 | **Entsperr-Antrag** | signierte Vorfall-ID in der Sperrseite, Antwort nach RFC 9457 | kein Login, nicht fälschbar, nicht über Domains wiederverwendbar |
 
 ## Fremde Quellen und IP-Metadaten (ENTWURF)
@@ -214,7 +214,7 @@ sites:
 - **Keine Wirkung über Websites hinweg:** Eine Ausnahme oder ein Passwortschutz für die eine Website gilt nie für eine andere.
 - **Dashboard:** oben „Alle Websites“ oder eine einzelne, auf der Übersicht eine Karte pro Website mit ihren Alias-Domains; Ereignisse, Vorfälle, Freigaben und Regeln lassen sich nach Website filtern. Wer nur eine Website hat, sieht davon nichts.
 - **Datenschutz:** Domain und Website stehen nur im lokalen Protokoll. Signale enthalten weiterhin weder Host noch Domain; Labs sehen nicht, welche Websites auf einem Gateway laufen.
-- Mehrere Gateways in einem Dashboard (Agenturen, Hoster) und Multi-Site-Konzepte liegen archiviert unter [`docs/archive/mvp-specs/`](../../docs/archive/mvp-specs/README.md). Im Alpha-Gateway werden Websites im Ingress-Modus direkt aus dem Caddyfile abgeleitet ([Gateway-Betrieb](../gateway/02-betrieb.md)).
+- Mehrere Gateways in einem Dashboard (Agenturen, Hoster) und Multi-Site-Konzepte liegen archiviert unter [Feature Specs](../../specs/features/README.md). Im Alpha-Gateway werden Websites im Ingress-Modus direkt aus dem Caddyfile abgeleitet ([Gateway-Betrieb](../gateway/02-betrieb.md)).
 
 ## Installation und Pakete (ENTWURF)
 
@@ -312,7 +312,7 @@ host_check:
 
 ## Formulare und Passwortschutz (ENTWURF)
 
-**Formulare schützen (Turnstile-Ersatz ohne Drittanbieter).** Für ausgewählte `POST`-Routen prüft der Proxy ein Prüf-Token vor der Anwendung. Das Skript-Tag bindet der Betreiber **selbst** ein; Schild fügt nichts in Seiten ein. Das Skript löst bei der ersten Interaktion oder beim Absenden eine gedeckelte Rechenaufgabe (Proof-of-Work) und hängt das Ergebnis als verstecktes Feld an. Fehlt es, protokolliert Schild oder zeigt bei eingeschalteter Prüfung im Browser die Prüfseite (Schaltfläche ohne JavaScript). **Allein deshalb gesperrt wird nie.** Ein zufälliges Pfad-Präfix pro Installation (z. B. `/_s-k3x9q2mf/`) verhindert, dass eine Filterlisten-Zeile alle Schild-Websites trifft ([`docs/archive/mvp-specs/MVP-12`](../../docs/archive/mvp-specs/MVP-12-human-score.yaml)). Bausteine prüfen: [ALTCHA](https://altcha.org/) (MIT), Anubis. Proof-of-Work ist eine Kostenbremse, keine Bot-Erkennung ([Forschung](17-forschung-waf-und-ki-angriffe.md)). Rechtlich ZU PRÜFEN: Schon die Rechenaufgabe ist sehr wahrscheinlich ein Zugriff auf das Endgerät nach § 25 TDDDG, einwilligungsfrei nur als „unbedingt erforderlich“ ([Datenschutzkonzept, Abschnitt 10](24-datenschutz.md), Fragen 1 und 2).
+**Formulare schützen (Turnstile-Ersatz ohne Drittanbieter).** Für ausgewählte `POST`-Routen prüft der Proxy ein Prüf-Token vor der Anwendung. Das Skript-Tag bindet der Betreiber **selbst** ein; Schild fügt nichts in Seiten ein. Das Skript löst bei der ersten Interaktion oder beim Absenden eine gedeckelte Rechenaufgabe (Proof-of-Work) und hängt das Ergebnis als verstecktes Feld an. Fehlt es, protokolliert Schild oder zeigt bei eingeschalteter Prüfung im Browser die Prüfseite (Schaltfläche ohne JavaScript). **Allein deshalb gesperrt wird nie.** Ein zufälliges Pfad-Präfix pro Installation (z. B. `/_s-k3x9q2mf/`) verhindert, dass eine Filterlisten-Zeile alle Schild-Websites trifft ([FEAT-08](../../specs/features/browser-check.md)). Bausteine prüfen: [ALTCHA](https://altcha.org/) (MIT), Anubis. Proof-of-Work ist eine Kostenbremse, keine Bot-Erkennung ([Forschung](17-forschung-waf-und-ki-angriffe.md)). Rechtlich ZU PRÜFEN: Schon die Rechenaufgabe ist sehr wahrscheinlich ein Zugriff auf das Endgerät nach § 25 TDDDG, einwilligungsfrei nur als „unbedingt erforderlich“ ([Datenschutzkonzept, Abschnitt 10](24-datenschutz.md), Fragen 1 und 2).
 
 ```yaml
 human:
@@ -337,7 +337,7 @@ protect:
 
 - Nur ein **Argon2id-Hash**; Sitzungs-Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, signiert. Rate-Limit pro IP und Pfad, kurze Sperre nach Fehlern; eigene IPs ohne Passwort (`allowlist_bypass`).
 - Presets liefern Ausnahmen mit: Vor `/wp-admin/*` bleibt `/wp-admin/admin-ajax.php` frei (`except`).
-- Echte Benutzerkonten später über OIDC oder Passkeys (OFFEN, frühere Skizze: [`docs/archive/mvp-specs/MVP-14`](../../docs/archive/mvp-specs/MVP-14-access-lock.yaml)).
+- Echte Benutzerkonten später über OIDC oder Passkeys (OFFEN, frühere Skizze: [FEAT-09](../../specs/features/access-lock-and-maintenance.md)).
 - Eine Regelliste für URL-Bereiche, die diesen Abschnitt aufnehmen könnte: [Zugriffsregeln](25-zugriffsregeln.md) (ENTWURF).
 
 ## Admin-Zugang, Dashboard-Sicherheit und VPN (ENTWURF)
@@ -399,7 +399,7 @@ bots:
 ```
 
 - **Ab Werk:** `geo.mode: off`; Bots `allow`, nur `unverified: challenge`.
-- **Solange die Prüfung im Browser aus ist (ab Werk)**, wirkt jede Aktion `challenge` wie Beobachten, aus welcher Regel sie auch kommt: zählen, protokollieren, **niemand wird allein deshalb gesperrt**. Das Dashboard zeigt, wie viele Anfragen geprüft worden wären (ENTWURF, [`docs/archive/mvp-specs/MVP-12`](../../docs/archive/mvp-specs/MVP-12-human-score.yaml)).
+- **Solange die Prüfung im Browser aus ist (ab Werk)**, wirkt jede Aktion `challenge` wie Beobachten, aus welcher Regel sie auch kommt: zählen, protokollieren, **niemand wird allein deshalb gesperrt**. Das Dashboard zeigt, wie viele Anfragen geprüft worden wären (ENTWURF, [FEAT-08](../../specs/features/browser-check.md)).
 - **Bot-Bestätigung** über veröffentlichte IP-Bereiche, Reverse- und Forward-DNS und Web Bot Auth (IETF-Entwurf, ZU PRÜFEN); der User-Agent allein bestätigt nie. Die Bereiche der Crawler lädt das Gateway selbst beim Herausgeber; ausgenommen wird ein Bot erst nach der eigenen Prüfung, und nur von der Bot- und IP-Bewertung, nie von WAF-Regeln (G6).
 - **Länder:** Angriffe kommen auch über gekaperte Geräte im Inland, und Länderregeln treffen Reisende und VPN-Nutzer. Deshalb Standard `challenge`, Geltung `admin`, vorher Probelauf. Länderregeln mindern Lärm, schützen aber nicht.
 

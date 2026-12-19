@@ -188,7 +188,7 @@ function transformDoc(children: any[], collection: string, heading = false, keep
   })
 }
 
-function transformSpecDoc(children: any[], collection: 'specs' | 'adr'): any[] {
+function transformSpecDoc(children: any[], collection: 'features' | 'adr' | 'rfcs'): any[] {
   return children.map((node) => {
     if (!Array.isArray(node)) return node
     const [tag, props, ...rest] = node
@@ -245,13 +245,13 @@ export default defineNuxtConfig({
       const body = ctx.content?.body
       if (body?.type !== 'minimark') return
       const collection = ctx.collection?.name ?? 'concept'
-      if (collection === 'specs' || collection === 'adr') {
-        // Nuxt Content v3 overwrites `id` with its internal document id; preserve the frontmatter `id` (e.g. SPEC-0001) in `code`.
+      if (collection === 'features' || collection === 'adr' || collection === 'rfcs') {
+        // Nuxt Content v3 overwrites `id` with its internal document id; preserve the frontmatter `id` (e.g. FEAT-01, ADR-0001, RFC-0001) in `code`.
         const fmId = typeof ctx.file?.body === 'string'
           ? ctx.file.body.match(/^---\r?\n[\s\S]*?^id:\s*["']?([^\r\n"']+)["']?/m)?.[1]?.trim()
           : undefined
         const num = String(ctx.content?.path ?? '').match(/\/(\d{4})-/)?.[1]
-        ctx.content.code = fmId || (num ? `${collection === 'adr' ? 'ADR' : 'SPEC'}-${num}` : '')
+        ctx.content.code = fmId || (num ? `${collection === 'adr' ? 'ADR' : 'RFC'}-${num}` : '')
         body.value = transformSpecDoc(body.value, collection)
         return
       }
@@ -274,7 +274,7 @@ export default defineNuxtConfig({
     publicAssets: [{ dir: fileURLToPath(new URL('../docs/brand/assets', import.meta.url)), baseURL: '/doku/marke/assets', maxAge: 0 }],
     prerender: {
       crawlLinks: true,
-      routes: ['/', '/doku', '/specs', '/specs/adr', '/api', '/api/gateway-agent.openapi.json', '/architektur', '/doku-search.json', ...LEGACY_ROUTES],
+      routes: ['/', '/doku', '/specs', '/specs/features', '/specs/adr', '/specs/rfcs', '/api', '/api/gateway-agent.openapi.json', '/architektur', '/doku-search.json', ...LEGACY_ROUTES],
     },
   },
   app: {

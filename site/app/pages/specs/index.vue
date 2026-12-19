@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { sourceUrl } from '~/utils/release'
-import { formatSpecDate, SPEC_AREA_LABEL, SPEC_AREAS, SPEC_STATUS_LABEL, SPEC_STATUSES, type SpecArea, type SpecStatus } from '~/utils/specs'
+import {
+  FEATURE_DOMAIN_LABEL,
+  FEATURE_DOMAINS,
+  formatSpecDate,
+  type FeatureDomain,
+} from '~/utils/specs'
 
 definePageMeta({ layout: 'specs' })
 
@@ -10,154 +15,160 @@ useHead({
   meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
-  description: 'English engineering specifications and Architecture Decision Records (ADRs) for Schild, rendered statically from Git.',
+  description: 'Living Feature Specs, Architecture Decision Records (ADRs), and RFCs for Schild, rendered statically from Git.',
 })
 
-const { data } = await useAsyncData('specs-index', async () => {
-  const [specs, adrs] = await Promise.all([
-    queryCollection('specs').order('code', 'ASC').all(),
+const { data } = await useAsyncData('specs-overview', async () => {
+  const [features, adrs, rfcs] = await Promise.all([
+    queryCollection('features').order('code', 'ASC').all(),
     queryCollection('adr').order('code', 'ASC').all(),
+    queryCollection('rfcs').order('code', 'ASC').all(),
   ])
-  return { specs, adrs }
+  return { features, adrs, rfcs }
 })
 
-const selectedStatus = ref<SpecStatus | 'all'>('all')
-const selectedArea = ref<SpecArea | 'all'>('all')
-
-const filteredSpecs = computed(() => (data.value?.specs ?? []).filter((s) => {
-  if (selectedStatus.value !== 'all' && s.status !== selectedStatus.value) return false
-  if (selectedArea.value !== 'all' && s.area !== selectedArea.value) return false
-  return true
-}))
+const featuresByDomain = computed(() => {
+  const grouped: Record<FeatureDomain, typeof data.value.features> = {
+    core: [],
+    protection: [],
+    platform: [],
+  }
+  for (const f of data.value?.features ?? []) {
+    grouped[f.domain as FeatureDomain]?.push(f)
+  }
+  return FEATURE_DOMAINS.map(domain => ({
+    domain,
+    label: FEATURE_DOMAIN_LABEL[domain],
+    items: grouped[domain],
+  }))
+})
 </script>
 
 <template>
   <div class="max-w-5xl py-8 lg:py-12">
     <p class="kicker">Engineering · Spec-Driven Development</p>
-    <h1 class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Specifications &amp; Architecture Decisions</h1>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Schild Engineering Specifications</h1>
     <p class="mt-4 max-w-[70ch] leading-relaxed text-slate">
-      Every non-trivial change starts with a concise English spec PR in <code class="code">specs/</code>, reviewed and agreed before implementation begins.
-      Executable interfaces live in <code class="code">contracts/</code>; shipped user documentation lives in German under <NuxtLink to="/doku" class="font-semibold text-link hover:underline">/doku</NuxtLink>.
+      One clean source of truth for human developers and AI coding agents. Living Feature Specs document shipped reality on <code class="code">main</code>,
+      ADRs lock enduring architectural constraints, and RFCs govern new changes before code is written.
+      Machine-verified schemas live in <code class="code">contracts/</code>; German operator documentation lives under
+      <NuxtLink to="/doku" class="font-semibold text-link hover:underline">/doku</NuxtLink>.
     </p>
 
-    <div class="mt-6 flex flex-wrap gap-3">
-      <a :href="sourceUrl('specs/_template.md')" target="_blank" rel="noopener" class="btn-primary !px-4 !py-2.5 !text-sm">Spec template on GitHub</a>
-      <NuxtLink to="/specs/adr/0000-baseline-invariants" class="btn-ghost !px-4 !py-2.5 !text-sm">Baseline invariants (ADR-0000)</NuxtLink>
-      <NuxtLink to="/api" class="btn-ghost !px-4 !py-2.5 !text-sm">OpenAPI reference</NuxtLink>
+    <div class="mt-8 grid gap-4 sm:grid-cols-3" aria-label="Three engineering pillars">
+      <NuxtLink to="/specs/features" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-xs font-semibold text-slate uppercase">Pillar 1 · Reality</span>
+          <span class="rounded-full bg-mist px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">{{ data?.features.length ?? 0 }}</span>
+        </div>
+        <h2 class="mt-2.5 text-lg font-bold tracking-tight text-ink group-hover:underline">Feature Specs</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-slate">
+          Code-verified living specifications for every shipped capability (<code class="code">FEAT-01</code>–<code class="code">FEAT-17</code>). Updated in the same PR whenever behavior changes.
+        </p>
+        <span class="mt-auto pt-4 text-xs font-semibold text-link">Browse features →</span>
+      </NuxtLink>
+
+      <NuxtLink to="/specs/adr" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-xs font-semibold text-slate uppercase">Pillar 2 · Constraints</span>
+          <span class="rounded-full bg-mist px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">{{ data?.adrs.length ?? 0 }}</span>
+        </div>
+        <h2 class="mt-2.5 text-lg font-bold tracking-tight text-ink group-hover:underline">ADRs</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-slate">
+          Enduring architectural decisions (<code class="code">ADR-0001</code>–<code class="code">ADR-0012</code>) explaining why the system is built this way. Immutable; changed only by superseding.
+        </p>
+        <span class="mt-auto pt-4 text-xs font-semibold text-link">Read all ADRs →</span>
+      </NuxtLink>
+
+      <NuxtLink to="/specs/rfcs" class="group flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-ink">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-xs font-semibold text-slate uppercase">Pillar 3 · Changes</span>
+          <span class="rounded-full bg-mist px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">{{ data?.rfcs.length ?? 0 }}</span>
+        </div>
+        <h2 class="mt-2.5 text-lg font-bold tracking-tight text-ink group-hover:underline">RFCs</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-slate">
+          Spec-first change proposals reviewed and accepted before implementation begins. Once merged, resulting behavior moves into a Feature Spec.
+        </p>
+        <span class="mt-auto pt-4 text-xs font-semibold text-link">View RFCs →</span>
+      </NuxtLink>
     </div>
 
-    <section class="mt-10 grid gap-3 sm:grid-cols-3" aria-label="Workflow tiers">
-      <div class="rounded-xl border border-line bg-paper p-4">
-        <p class="font-mono text-xs font-semibold text-slate uppercase">Tier 1 · Direct PR</p>
-        <p class="mt-1 text-sm font-semibold text-ink">Bug fixes &amp; refactors</p>
-        <p class="mt-1 text-xs leading-relaxed text-slate">No spec required. Ship with a regression test that fails without the fix.</p>
+    <section class="mt-10 rounded-xl border border-line bg-paper p-5 sm:p-6" aria-labelledby="workflow-heading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="font-mono text-xs font-semibold text-slate uppercase">Standard Operating Procedure</p>
+          <h2 id="workflow-heading" class="mt-0.5 text-lg font-bold tracking-tight text-ink">How every change flows from idea to main</h2>
+        </div>
+        <a :href="sourceUrl('specs/README.md')" target="_blank" rel="noopener" class="text-xs font-semibold text-link hover:underline">Full guide on GitHub ↗</a>
       </div>
-      <div class="rounded-xl border border-line bg-paper p-4">
-        <p class="font-mono text-xs font-semibold text-slate uppercase">Tier 2 · Spec-First PR</p>
-        <p class="mt-1 text-sm font-semibold text-ink">Features, APIs &amp; UI flows</p>
-        <p class="mt-1 text-xs leading-relaxed text-slate">Merge spec PR (<code class="code">draft → accepted</code>) first, then implement with <code class="code">AC-*</code> tests and user docs.</p>
-      </div>
-      <div class="rounded-xl border border-line bg-paper p-4">
-        <p class="font-mono text-xs font-semibold text-slate uppercase">Tier 3 · Spec + ADR</p>
-        <p class="mt-1 text-sm font-semibold text-ink">Security, crypto &amp; hot path</p>
-        <p class="mt-1 text-xs leading-relaxed text-slate">Adds an ADR, threat model, and an independent peer or fresh-context adversarial review.</p>
+
+      <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="rounded-lg border border-line bg-white p-4">
+          <p class="font-mono text-xs font-semibold text-slate uppercase">Tier 1 · Direct PR</p>
+          <p class="mt-1 text-sm font-semibold text-ink">Bug fixes &amp; refactors</p>
+          <p class="mt-1 text-xs leading-relaxed text-slate">No RFC needed. Add a regression test that fails without the fix and update the Feature Spec if behavior changed.</p>
+        </div>
+        <div class="rounded-lg border border-line bg-white p-4">
+          <p class="font-mono text-xs font-semibold text-slate uppercase">Tier 2 · RFC-First PR</p>
+          <p class="mt-1 text-sm font-semibold text-ink">Features, APIs &amp; UI flows</p>
+          <p class="mt-1 text-xs leading-relaxed text-slate">Merge RFC (<code class="code">draft → accepted</code>) first. Implement with <code class="code">AC-*</code> tests, update the Feature Spec &amp; German docs, mark RFC <code class="code">implemented</code>.</p>
+        </div>
+        <div class="rounded-lg border border-line bg-white p-4">
+          <p class="font-mono text-xs font-semibold text-slate uppercase">Tier 3 · RFC + ADR</p>
+          <p class="mt-1 text-sm font-semibold text-ink">Security, crypto &amp; hot path</p>
+          <p class="mt-1 text-xs leading-relaxed text-slate">Adds a new or superseding ADR, explicit threat model, and an independent peer or fresh-context adversarial review.</p>
+        </div>
       </div>
     </section>
 
-    <section class="mt-12 border-t border-line pt-8" aria-labelledby="specs-heading">
+    <section class="mt-12 border-t border-line pt-8" aria-labelledby="features-heading">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 id="specs-heading" class="text-2xl font-bold tracking-tight">Feature Specifications</h2>
-          <p class="mt-1 text-sm text-slate">Filter by lifecycle status or system area.</p>
+          <h2 id="features-heading" class="text-2xl font-bold tracking-tight">Living Feature Specs by Domain</h2>
+          <p class="mt-1 text-sm text-slate">Every capability currently implemented in the repository, verified directly against code and contracts.</p>
         </div>
-        <a :href="sourceUrl('specs/README.md')" target="_blank" rel="noopener" class="text-sm font-semibold text-link hover:underline">Workflow guide →</a>
+        <NuxtLink to="/specs/features" class="text-sm font-semibold text-link hover:underline">Filter &amp; search all features →</NuxtLink>
       </div>
 
-      <div class="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by status">
-        <button
-          class="rounded-full px-3 py-1 text-xs font-semibold transition"
-          :class="selectedStatus === 'all' ? 'bg-ink text-white' : 'bg-mist text-slate hover:text-ink'"
-          @click="selectedStatus = 'all'"
-        >
-          All statuses
-        </button>
-        <button
-          v-for="st in SPEC_STATUSES"
-          :key="st"
-          class="rounded-full px-3 py-1 text-xs font-semibold transition"
-          :class="selectedStatus === st ? 'bg-ink text-white' : 'bg-mist text-slate hover:text-ink'"
-          @click="selectedStatus = st"
-        >
-          {{ SPEC_STATUS_LABEL[st] }}
-        </button>
+      <div v-for="group in featuresByDomain" :key="group.domain" class="mt-8">
+        <h3 class="text-sm font-bold tracking-wide text-slate uppercase">{{ group.label }}</h3>
+        <ul class="mt-3 grid gap-3 md:grid-cols-2">
+          <li v-for="f in group.items" :key="f.path">
+            <NuxtLink :to="f.path" class="group flex h-full flex-col rounded-xl border border-line p-4 transition hover:border-ink">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="spec-id">{{ f.code }}</span>
+                <SpecStatusBadge :status="f.status" />
+              </div>
+              <span class="mt-2.5 block text-sm font-semibold text-ink group-hover:underline">{{ f.title }}</span>
+              <span v-if="f.summary" class="mt-1 block text-xs leading-relaxed text-slate">{{ f.summary }}</span>
+            </NuxtLink>
+          </li>
+        </ul>
       </div>
-
-      <div class="mt-2.5 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by area">
-        <button
-          class="rounded-md border px-2.5 py-1 text-xs font-medium transition"
-          :class="selectedArea === 'all' ? 'border-ink bg-paper font-semibold text-ink' : 'border-line text-slate hover:border-ink hover:text-ink'"
-          @click="selectedArea = 'all'"
-        >
-          All areas
-        </button>
-        <button
-          v-for="area in SPEC_AREAS"
-          :key="area"
-          class="rounded-md border px-2.5 py-1 text-xs font-medium transition"
-          :class="selectedArea === area ? 'border-ink bg-paper font-semibold text-ink' : 'border-line text-slate hover:border-ink hover:text-ink'"
-          @click="selectedArea = area"
-        >
-          {{ SPEC_AREA_LABEL[area] }}
-        </button>
-      </div>
-
-      <ul v-if="filteredSpecs.length" class="mt-6 grid gap-3 md:grid-cols-2">
-        <li v-for="s in filteredSpecs" :key="s.path">
-          <NuxtLink :to="s.path" class="group flex h-full flex-col rounded-xl border border-line p-5 transition hover:border-ink">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="spec-id">{{ s.code }}</span>
-              <SpecStatusBadge :status="s.status" />
-              <span class="rounded bg-mist px-1.5 py-0.5 font-mono text-[11px] text-slate">Tier {{ s.tier }}</span>
-              <span class="rounded bg-paper px-1.5 py-0.5 text-[11px] font-medium text-slate ring-1 ring-line">{{ SPEC_AREA_LABEL[s.area] }}</span>
-            </div>
-            <span class="mt-3 block text-base font-semibold text-ink group-hover:underline">{{ s.title }}</span>
-            <span v-if="s.summary" class="mt-1.5 block text-sm leading-relaxed text-slate">{{ s.summary }}</span>
-            <span v-if="s.updated" class="mt-auto pt-3 font-mono text-xs text-slate">Updated {{ formatSpecDate(s.updated) }}</span>
-          </NuxtLink>
-        </li>
-      </ul>
-      <p v-else class="mt-6 rounded-xl border border-line bg-paper p-6 text-sm text-slate">
-        No specifications match the selected filter.
-      </p>
     </section>
 
     <section class="mt-14 border-t border-line pt-8" aria-labelledby="adr-heading">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 id="adr-heading" class="text-2xl font-bold tracking-tight">Architecture Decision Records (ADRs)</h2>
-          <p class="mt-1 text-sm text-slate">One concise file per enduring architectural constraint.</p>
+          <h2 id="adr-heading" class="text-2xl font-bold tracking-tight">Architecture Decision Records</h2>
+          <p class="mt-1 text-sm text-slate">Twelve foundational constraints covering contracts, hot-path latency, WAF safety, auth boundaries, cluster, storage, and releases.</p>
         </div>
-        <NuxtLink to="/specs/adr" class="text-sm font-semibold text-link hover:underline">All ADRs →</NuxtLink>
+        <NuxtLink to="/specs/adr" class="text-sm font-semibold text-link hover:underline">All {{ data?.adrs.length ?? 0 }} ADRs →</NuxtLink>
       </div>
 
       <ul class="mt-5 grid gap-3 md:grid-cols-2">
-        <li v-for="a in data?.adrs ?? []" :key="a.path">
-          <NuxtLink :to="a.path" class="group flex h-full flex-col rounded-xl border border-line p-5 transition hover:border-ink">
+        <li v-for="a in (data?.adrs ?? []).slice(0, 6)" :key="a.path">
+          <NuxtLink :to="a.path" class="group flex h-full flex-col rounded-xl border border-line p-4 transition hover:border-ink">
             <div class="flex flex-wrap items-center gap-2">
               <span class="spec-id">{{ a.code }}</span>
               <SpecStatusBadge :status="a.status" />
               <span v-if="a.date" class="font-mono text-xs text-slate">{{ formatSpecDate(a.date) }}</span>
             </div>
-            <span class="mt-3 block text-base font-semibold text-ink group-hover:underline">{{ a.title }}</span>
-            <span v-if="a.summary" class="mt-1.5 block text-sm leading-relaxed text-slate">{{ a.summary }}</span>
+            <span class="mt-2.5 block text-sm font-semibold text-ink group-hover:underline">{{ a.title }}</span>
+            <span v-if="a.summary" class="mt-1 block text-xs leading-relaxed text-slate">{{ a.summary }}</span>
           </NuxtLink>
         </li>
       </ul>
     </section>
-
-    <p class="mt-12 border-t border-line pt-6 text-xs leading-relaxed text-slate">
-      Looking for historical prototype specs (<code class="code">MVP-01..39</code>) or legacy <code class="code">D01..D115</code> decisions? They live read-only in Git under
-      <a :href="sourceUrl('docs/archive/mvp-specs/README.md')" target="_blank" rel="noopener" class="font-semibold text-link hover:underline">docs/archive/</a>.
-    </p>
   </div>
 </template>

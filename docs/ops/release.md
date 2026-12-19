@@ -38,7 +38,7 @@ The tags `v0.1.0-alpha.1` to `v0.1.0-alpha.3` are annotated and not signed, and 
 
 ## Once, for the apt repository
 
-The spec is [MVP-31](../../docs/archive/mvp-specs/MVP-31-debian-packages.yaml). The repository is rebuilt from the packages of the releases on every release run, so nothing here holds state except the key.
+The Debian APT repository layout and release build invariants are documented in [ADR-0012](../../specs/adr/0012-release-build-hardening.md). The repository is rebuilt from the packages of the releases on every release run, so nothing here holds state except the key.
 
 1. **The signing key.** On a machine that is not a server, create a primary key that only certifies and a signing subkey with an expiry of at most two years. The primary key stays offline. Nothing of the secret key ever enters this repository.
 

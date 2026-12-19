@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Non-trivial features start with a short English spec PR in `specs/` (`specs/_template.md`) before implementation. Use this issue to align on the problem first.
+        Non-trivial features start with a short English RFC PR in `specs/rfcs/` (`specs/rfcs/_template.md`) before implementation. Use this issue to align on the problem first.
   - type: textarea
     id: problem
     attributes:

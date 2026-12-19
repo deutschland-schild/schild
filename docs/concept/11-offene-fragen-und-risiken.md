@@ -46,7 +46,7 @@ Begründung und Folgen stehen im jeweiligen Fachdokument.
 | SecLang-Teilmenge für Fernregeln | OFFEN | Allowlist + Validator + Fuzzing |
 | Rollen nach DSGVO (Art. 26 vs. 28) zwischen Betreibern, Labs, Dashboard | OFFEN | Rechtsgutachten + DSFA vor Pilot |
 | § 202c StGB und CVD-Policy für Lab-Forschung | OFFEN | Gutachten, Policy nach ISO/IEC 29147 |
-| Abgleich mit CrowdSec/BunkerWeb: Schild soll die offenen CrowdSec-Funktionen selbst abdecken (28.10.2026) | OFFEN | Gebaut (28.10.2026, Unit- und Integrationstests, Messungen im Testlabor stehen aus): Verhalten über mehrere Anfragen und Ratenbegrenzung ([`MVP-17`](../../docs/archive/mvp-specs/MVP-17-behaviour-and-rate-limits.yaml)), verteilte Angriffe ([`MVP-18`](../../docs/archive/mvp-specs/MVP-18-distributed-attacks.yaml)). Offen: enge Ausnahmen per Klick, Regel-Inhalte über Hub-Regeln |
+| Abgleich mit CrowdSec/BunkerWeb: Schild soll die offenen CrowdSec-Funktionen selbst abdecken (28.10.2026) | OFFEN | Gebaut (28.10.2026, Unit- und Integrationstests, Messungen im Testlabor stehen aus): Verhalten über mehrere Anfragen und Ratenbegrenzung ([FEAT-05](../../specs/features/behaviour-and-rate-limits.md)), verteilte Angriffe ([FEAT-06](../../specs/features/distributed-waves.md)). Offen: enge Ausnahmen per Klick, Regel-Inhalte über Hub-Regeln |
 | Name „Deutschland-Schild“ und „Cyber-Grundschutz“ klingen staatlich / kollidieren mit BSI-IT-Grundschutz | OFFEN | Entscheidung zum Namen |
 
 ## Aus Manipulation & Poisoning ([Manipulation und Poisoning](18-manipulation-und-poisoning.md))

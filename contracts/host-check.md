@@ -1,6 +1,6 @@
 # Server check and agent (contracts v0.3, MVP-11)
 
-Contract for `schild check` (read-only host findings) and `schild-agent` (the same checks on every app VM behind one gateway; until 2026-10-27 the subcommand `schild agent`, now a separate binary without proxy, WAF or dashboard; nothing on the wire changed), decided in [DECISIONS](DECISIONS.md) D25, specified in [specs/MVP-11](../docs/archive/mvp-specs/MVP-11-server-check-agent.yaml). Background (German): concept 13, sections "Server-Check" and "Mehrere Server hinter einem Gateway", and concept 24 (Datenschutz).
+Contract for `schild check` (read-only host findings) and `schild-agent` (the same checks on every app VM behind one gateway; until 2026-10-27 the subcommand `schild agent`, now a separate binary without proxy, WAF or dashboard; nothing on the wire changed), decided in [ADRs](../specs/adr/README.md) D25, specified in [FEAT-16](../specs/features/audit-log-and-server-check.md). Background (German): concept 13, sections "Server-Check" and "Mehrere Server hinter einem Gateway", and concept 24 (Datenschutz).
 
 | Contract | Schema | Go | Vectors |
 | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ Stable ids the first implementation uses (new ids may be added, an id never chan
 | ssh | `ssh.password_authentication`, `ssh.permit_root_login`, `ssh.port`, `ssh.failed_logins` |
 | tls | `tls.certificate_expiry` (subject = site), gateway only |
 | software | `software.runtime_eol` (subject = runtime), `software.app_outdated` (subject = app), `software.server_eol`, `software.database_eol` |
-| logs (v0.5, D38) | `logs.docker_unbounded`, `logs.journald_size`, `logs.logrotate_missing`, `logs.logrotate_stale`, `logs.logrotate_config` (subject = config file or log path), `logs.large_file` (subject = path); detection, rights, false-positive rules, severities and texts in [specs/MVP-11](../docs/archive/mvp-specs/MVP-11-server-check-agent.yaml) (addendum Log-Hygiene). Evidence (v0.5): `size_bytes` (from st_blocks), `growth_bytes_per_day` (against the previous kept report), `fs_percent`, `mount`; sources `docker_daemon`, `docker_container`, `journald_conf`, `logrotate_conf`, `logrotate_status`, `stat`, `caddyfile` |
+| logs (v0.5, D38) | `logs.docker_unbounded`, `logs.journald_size`, `logs.logrotate_missing`, `logs.logrotate_stale`, `logs.logrotate_config` (subject = config file or log path), `logs.large_file` (subject = path); detection, rights, false-positive rules, severities and texts in [FEAT-16](../specs/features/audit-log-and-server-check.md) (addendum Log-Hygiene). Evidence (v0.5): `size_bytes` (from st_blocks), `growth_bytes_per_day` (against the previous kept report), `fs_percent`, `mount`; sources `docker_daemon`, `docker_container`, `journald_conf`, `logrotate_conf`, `logrotate_status`, `stat`, `caddyfile` |
 
 ## 3. Agent delivery (signed envelope)
 

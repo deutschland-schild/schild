@@ -10,7 +10,7 @@ Each agent writes only in its own directories. Requests for changes elsewhere go
 | --- | --- | --- |
 | `Makefile`, `go.work`, `DEVELOPMENT.md` | contracts agent | MVP-01 |
 | `contracts/`, `contract/` (Go module) | contracts agent | MVP-01 |
-| `tests/specs/` | initiator; `MVP-08`, `MVP-09`, `MVP-10` drafted by the contracts agent | all |
+| `specs/` | contributors & maintainers (`features/`, `adr/`, `rfcs/`) | all |
 | `gateway/` | gateway agent (`schild run`, gateway dashboard API) | MVP-02, MVP-09 (server side) |
 | `lab/` | lab agent (lab core, lab dashboard API) | MVP-03, MVP-10 (server side) |
 | `relay/` | relay agent | MVP-04 |
@@ -46,7 +46,7 @@ Builders never write the measurement they are judged by: MVP-05/06/07 are built 
   ENTRYPOINT ["/usr/local/bin/schild"]
   ```
 
-- Build tag `release`: refuses test keys and the test profile (E5, see [DECISIONS](DECISIONS.md) D05). The prototype images for stage 2 and 3 are built **without** it (stage 3 needs the test profile); alpha builds use `-tags release`.
+- Build tag `release`: refuses test keys and the test profile (E5, see [ADRs](../specs/adr/README.md) D05). The prototype images for stage 2 and 3 are built **without** it (stage 3 needs the test profile); alpha builds use `-tags release`.
 
 ## 3. Images
 

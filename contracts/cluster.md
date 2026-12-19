@@ -1,6 +1,6 @@
 # Group of gateways (D105, D109, MVP-27)
 
-How several gateways of one operator share their state from node to node: no store beside them, no majority, so two nodes are a group. Direction given by the initiator on 2026-11-21, recorded in [DECISIONS](DECISIONS.md) D105; the whole plan is [MVP-27](../docs/archive/mvp-specs/MVP-27-ha-group.yaml).
+How several gateways of one operator share their state from node to node: no store beside them, no majority, so two nodes are a group. Direction given by the initiator on 2026-11-21, recorded in [ADRs](../specs/adr/README.md) D105; the whole plan is [FEAT-15](../specs/features/cluster.md).
 
 Go: `contract/cluster`. Vectors: `cluster-record` (input [cluster-record.schema.json](cluster-record.schema.json)): whether a node takes a record, why not, and whether it replaces the record held (sections 3 to 5), cross-checked by `tools/crosscheck.py`. The mesh calls (sections 7 to 11) have no vectors; the gateway's tests cover them. The group ships with 0.1.0-alpha.6; like the whole project it is an alpha.
 
@@ -428,9 +428,9 @@ Every gateway keeps the newest local server-check report of every other gateway 
 
 ## 15. Not built yet
 
-The designs of the two larger parts, with the decisions they need, are at the end of [MVP-27](../docs/archive/mvp-specs/MVP-27-ha-group.yaml) (`design_metrics_across_nodes`, built as section 9a; `design_data_copies_and_queries`, set aside).
+The designs of the two larger parts, with the decisions they need, are at the end of [FEAT-15](../specs/features/cluster.md) (`design_metrics_across_nodes`, built as section 9a; `design_data_copies_and_queries`, set aside).
 
-Of [MVP-27](../docs/archive/mvp-specs/MVP-27-ha-group.yaml): where each block holds (node firewall, gate) in the dashboard, a copy on some nodes instead of all and queries from node to node (for groups too large to keep everything everywhere), the live second and the gate's counters of 24 h across nodes (section 9a names what stays per node), the versions of rule sets, bot ranges and the geo database in the config hint, events and dashboard operations of the group (the filter "Server" on the lists of events and requests, hints `cluster_peers_unreachable` and `cluster_config_drift` on the overview).
+Of [FEAT-15](../specs/features/cluster.md): where each block holds (node firewall, gate) in the dashboard, a copy on some nodes instead of all and queries from node to node (for groups too large to keep everything everywhere), the live second and the gate's counters of 24 h across nodes (section 9a names what stays per node), the versions of rule sets, bot ranges and the geo database in the config hint, events and dashboard operations of the group (the filter "Server" on the lists of events and requests, hints `cluster_peers_unreachable` and `cluster_config_drift` on the overview).
 
 ## 16. No blocks shared with 0.1.0-alpha.6 (D109)
 

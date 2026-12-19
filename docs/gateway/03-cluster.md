@@ -7,7 +7,7 @@ description: "Mehrere Schild Gateways als Cluster betreiben: was sie teilen, Ein
 
 **Status:** Alpha · Stand 19.12.2026 · technische Quelle: [contracts/cluster.md](../../contracts/cluster.md)
 
-**Gemessen** am 21. und 22.11.2026 von Mess-Agenten, die das Gateway nicht gebaut haben. Sie haben zwei bis sechzehn Gateways gemessen: mit Störungen im Netz, Abstürzen, Last, falschen Uhren, Zertifikaten hinter einem Balancer und einem Update Server für Server. Die Berichte: [Grundfunktionen](../../tests/results/MVP-27-group-measurement.md), [Härtetest](../../tests/results/MVP-27-hardening.md), Labor mit virtuellen Linux-Servern ([1](../../tests/results/MVP-27-lab.md), [2](../../tests/results/MVP-27-lab-run2.md), [3](../../tests/results/MVP-27-lab-run3.md), [4](../../tests/results/MVP-27-lab-run4.md)).
+**Gemessen** am 21. und 22.11.2026 im Testlabor mit zwei bis sechzehn Gateways: unter Netzstörungen, Abstürzen, Last, falschen Uhren, Zertifikaten hinter einem Balancer und beim schrittweisen Update Server für Server. Die zugehörigen Mess-Skripte liegen unter `tests/testlab/measure/`; die technische Spezifikation steht in `specs/features/cluster.md`.
 
 **Kurz:**
 
