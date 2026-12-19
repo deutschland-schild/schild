@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 )
@@ -69,9 +70,42 @@ func (c *checker) runOut(cmd Command) (string, error) {
 	return strings.TrimSpace(string(res.Stdout)), nil
 }
 
+const (
+	distributionArea    = "distribution"
+	distributionEOLID   = "distribution.eol"
+	distributionUpgrade = "Plane den Umzug auf eine unterstützte Version (neu aufsetzen oder Release-Upgrade nach Anleitung des Herstellers)."
+)
+
 // checkDistribution reads os-release and uname and looks up the EOL table.
 func (c *checker) checkDistribution() hc.OS {
-	const area = "distribution"
+	o := c.detectOS()
+	src, rel, err := c.readOSRelease()
+	if err != nil {
+		c.add(unreadable(distributionEOLID, distributionArea, "Die Distribution ließ sich nicht bestimmen.", readErr(err), "", hc.Evidence{Source: "os_release", Path: "/etc/os-release"}))
+		return o
+	}
+	c.applyOSRelease(&o, rel)
+	now := c.env.Now()
+	e := Table().LookupOS(o.ID, o.VersionID, rel["PRETTY_NAME"])
+	ev := hc.Evidence{Source: "eol_table", Path: src}
+	if e == nil {
+		c.facts.osSupported = true
+		c.add(ok(distributionEOLID, distributionArea, "Kein Supportende für diese Version hinterlegt",
+			"Diese Distribution oder Version steht nicht in der mitgelieferten Liste der Supportenden. Prüf beim Hersteller, wie lange es noch Sicherheitsupdates gibt.", ev))
+		return o
+	}
+	o.EOL = sp(e.EOL)
+	if e.Extended != "" {
+		o.ExtendedSupportUntil = sp(e.Extended)
+	}
+	c.facts.osEOL, c.facts.osExtended = e.EOL, e.Extended
+	ev.Date = e.EOL
+	c.reportOSLifecycle(o, e, now, ev)
+	return o
+}
+
+// detectOS fills kernel and architecture from uname.
+func (c *checker) detectOS() hc.OS {
 	o := hc.OS{ID: "unknown", Name: "Unbekanntes Linux", Kernel: "unknown", Arch: "unknown"}
 	if k, err := c.runOut(CmdUnameR); err == nil && kernelRe.MatchString(k) {
 		o.Kernel = k
@@ -80,6 +114,11 @@ func (c *checker) checkDistribution() hc.OS {
 		o.Arch = a
 	}
 	c.facts.kernel = o.Kernel
+	return o
+}
+
+// readOSRelease reads the os-release file, falling back to /usr/lib/os-release.
+func (c *checker) readOSRelease() (string, map[string]string, error) {
 	src := "/etc/os-release"
 	b, err := c.env.ReadFile(src, 64<<10)
 	if err != nil {
@@ -87,10 +126,13 @@ func (c *checker) checkDistribution() hc.OS {
 		b, err = c.env.ReadFile(src, 64<<10)
 	}
 	if err != nil {
-		c.add(unreadable("distribution.eol", area, "Die Distribution ließ sich nicht bestimmen.", readErr(err), "", hc.Evidence{Source: "os_release", Path: "/etc/os-release"}))
-		return o
+		return "", nil, err
 	}
-	rel := ParseOSRelease(b)
+	return src, ParseOSRelease(b), nil
+}
+
+// applyOSRelease records the distribution identity and family facts.
+func (c *checker) applyOSRelease(o *hc.OS, rel map[string]string) {
 	if id := strings.ToLower(rel["ID"]); osIDRe.MatchString(id) {
 		o.ID = id
 	}
@@ -102,42 +144,35 @@ func (c *checker) checkDistribution() hc.OS {
 	}
 	c.facts.osID, c.facts.versionID = o.ID, o.VersionID
 	c.facts.idLike = strings.ToLower(rel["ID_LIKE"])
+	c.facts.family = osFamily(o.ID, c.facts.idLike)
+}
+
+// osFamily maps a distribution ID and ID_LIKE to its package family.
+func osFamily(id, idLike string) string {
 	switch {
-	case o.ID == "debian" || o.ID == "ubuntu" || strings.Contains(c.facts.idLike, "debian") || strings.Contains(c.facts.idLike, "ubuntu"):
-		c.facts.family = "debian"
-	case rhelLike[o.ID] || o.ID == "fedora" || strings.Contains(c.facts.idLike, "rhel") || strings.Contains(c.facts.idLike, "fedora"):
-		c.facts.family = "rhel"
+	case id == "debian" || id == "ubuntu" || strings.Contains(idLike, "debian") || strings.Contains(idLike, "ubuntu"):
+		return "debian"
+	case rhelLike[id] || id == "fedora" || strings.Contains(idLike, "rhel") || strings.Contains(idLike, "fedora"):
+		return "rhel"
 	default:
-		c.facts.family = "other"
+		return "other"
 	}
-	now := c.env.Now()
-	e := Table().LookupOS(o.ID, o.VersionID, rel["PRETTY_NAME"])
-	ev := hc.Evidence{Source: "eol_table", Path: src}
-	if e == nil {
-		c.facts.osSupported = true
-		c.add(ok("distribution.eol", area, "Kein Supportende für diese Version hinterlegt",
-			"Diese Distribution oder Version steht nicht in der mitgelieferten Liste der Supportenden. Prüf beim Hersteller, wie lange es noch Sicherheitsupdates gibt.", ev))
-		return o
-	}
-	o.EOL = sp(e.EOL)
-	if e.Extended != "" {
-		o.ExtendedSupportUntil = sp(e.Extended)
-	}
-	c.facts.osEOL, c.facts.osExtended = e.EOL, e.Extended
-	ev.Date = e.EOL
-	upgrade := "Plane den Umzug auf eine unterstützte Version (neu aufsetzen oder Release-Upgrade nach Anleitung des Herstellers)."
+}
+
+// reportOSLifecycle adds the EOL finding for a distribution listed in the table.
+func (c *checker) reportOSLifecycle(o hc.OS, e *OSEOL, now time.Time, ev hc.Evidence) {
 	switch {
-	case !past(e.EOL, now):
+	case !past(e.EOL, now): // regular support still running
 		c.facts.osSupported = true
 		days := int(parseDate(e.EOL).Sub(now).Hours() / 24)
 		if days <= 180 {
-			c.add(finding("distribution.eol", area, "low", "Supportende in "+strconv.Itoa(days)+" Tagen",
-				o.Name+" bekommt ab "+e.EOL+" keine regulären Sicherheitsupdates mehr. Ein halbes Jahr reicht gut, um den Umzug in Ruhe zu planen. "+upgrade, "", ev))
+			c.add(finding(distributionEOLID, distributionArea, "low", "Supportende in "+strconv.Itoa(days)+" Tagen",
+				o.Name+" bekommt ab "+e.EOL+" keine regulären Sicherheitsupdates mehr. Ein halbes Jahr reicht gut, um den Umzug in Ruhe zu planen. "+distributionUpgrade, "", ev))
 		} else {
-			c.add(ok("distribution.eol", area, "Distribution bekommt Sicherheitsupdates",
+			c.add(ok(distributionEOLID, distributionArea, "Distribution bekommt Sicherheitsupdates",
 				o.Name+" wird bis "+e.EOL+" mit Sicherheitsupdates versorgt.", ev))
 		}
-	case e.Extended != "" && !past(e.Extended, now):
+	case e.Extended != "" && !past(e.Extended, now): // only extended support left
 		c.facts.osSupported = true
 		ev.Date = e.Extended
 		expl := o.Name + " hat das reguläre Supportende (" + e.EOL + ") hinter sich. Bis " + e.Extended + " gibt es noch " + e.ExtendedName + "."
@@ -148,12 +183,11 @@ func (c *checker) checkDistribution() hc.OS {
 		if e.Paid {
 			sev = "medium"
 		}
-		c.add(finding("distribution.eol", area, sev, "Nur noch verlängerter Support", expl+" "+upgrade, "", ev))
-	default:
-		c.add(finding("distribution.eol", area, "high", "Distribution ohne Sicherheitsupdates",
-			o.Name+" bekommt seit "+lastDate(e)+" keine Sicherheitsupdates mehr. Neue Lücken bleiben offen. "+upgrade, "", ev))
+		c.add(finding(distributionEOLID, distributionArea, sev, "Nur noch verlängerter Support", expl+" "+distributionUpgrade, "", ev))
+	default: // support ended
+		c.add(finding(distributionEOLID, distributionArea, "high", "Distribution ohne Sicherheitsupdates",
+			o.Name+" bekommt seit "+lastDate(e)+" keine Sicherheitsupdates mehr. Neue Lücken bleiben offen. "+distributionUpgrade, "", ev))
 	}
-	return o
 }
 
 func lastDate(e *OSEOL) string {
