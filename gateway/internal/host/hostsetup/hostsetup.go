@@ -131,7 +131,7 @@ func (in *Installer) Plan(o Options) (*Plan, error) {
 		return nil, err
 	}
 	p := &Plan{Mode: o.Mode, GID: o.GID}
-	if err := in.resolveModeAndGID(p); err != nil {
+	if err := in.resolveModeAndGID(p, o.Mode); err != nil {
 		return nil, err
 	}
 	if p.GID < 1 || p.GID > 1<<31-1 {
@@ -162,8 +162,9 @@ func validateArgs(o Options) error {
 }
 
 // resolveModeAndGID fills in the mode of `auto` and the default group id of
-// the resolved mode. The mode in the error is the one the caller asked for.
-func (in *Installer) resolveModeAndGID(p *Plan) error {
+// the resolved mode. The mode in the error is the one the caller asked for
+// (requested), not the resolved p.Mode.
+func (in *Installer) resolveModeAndGID(p *Plan, requested string) error {
 	if p.Mode == "" || p.Mode == ModeAuto {
 		p.Mode = in.detectMode()
 	}
@@ -182,7 +183,7 @@ func (in *Installer) resolveModeAndGID(p *Plan) error {
 		}
 	default:
 		// The caller asked for this mode; p.Mode was resolved above.
-		return fmt.Errorf("-mode %s: auto, container or service", p.Mode)
+		return fmt.Errorf("-mode %s: auto, container or service", requested)
 	}
 	return nil
 }

@@ -122,6 +122,7 @@ func (s *state) forgetShared() error {
 	return tx.Commit()
 }
 
+// Stale reports whether this node had not been in step with its group for
 // longer than EntryTombstoneKeep when it started.
 func (n *Node) Stale() bool { return n.stale.Load() }
 

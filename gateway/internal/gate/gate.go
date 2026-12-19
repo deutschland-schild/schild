@@ -180,7 +180,7 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 	if st != nil {
 		defer g.leaveUnfinished(ri, r)
 	}
-	if g.guardStop(w, r, ri, set) {
+	if g.guardStop(w, r, ri) {
 		return
 	}
 	// Comes before any WAF work and before the allowlist level that skips it:
@@ -194,7 +194,10 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 	}
 	var ev requestEval
 	// Closing removes the temp files of the body, so its held bytes end here,
-	// also when a background goroutine closes after a timeout.
+	// also when a background goroutine closes after a timeout. Ownership of
+	// ev passes to the timed WAF phases (wafPhases) and to handover, which
+	// close the transaction themselves and set owned false; this defer only
+	// closes a phase that did not take ownership.
 	defer func() {
 		if ev.owned {
 			_ = ev.tx.Close()
@@ -217,7 +220,7 @@ func (g *Gate) allowBypass(r *http.Request, ri *reqInfo, next http.Handler) bool
 		return false
 	}
 	ri.decision = decide.Output{Outcome: decide.Passed}
-	g.forward(nil, r, next, ri)
+	g.forward(r, next, ri)
 	return true
 }
 
@@ -271,7 +274,7 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 // access lock, the browser verification endpoints, named crawlers, the
 // website-scoped manual block, the behaviour scenarios and browser
 // verification. It reports whether the request was answered here.
-func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo, set *Settings) bool {
+func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
 	// The access lock comes before everything that could pass a request on
 	// (D56): nothing of a locked website reaches the app without a way in.
 	if g.Access != nil && g.accessStop(w, r, ri) {
@@ -521,7 +524,7 @@ func (g *Gate) handover(w http.ResponseWriter, r *http.Request, next http.Handle
 		wb.remove()
 		ev.guard.release()
 	}()
-	g.forward(w, r, next, ri)
+	g.forward(r, next, ri)
 }
 
 func (g *Gate) health(w http.ResponseWriter, r *http.Request) {

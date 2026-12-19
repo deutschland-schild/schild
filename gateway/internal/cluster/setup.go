@@ -198,7 +198,10 @@ func ReadStatus(dir string, now func() time.Time) (*Status, error) {
 	}
 	_ = s.db.QueryRow(`SELECT count(*) FROM replaced`).Scan(&st.Replaced)
 	st.ClockOut = statusClockOut(s)
-	return st, statusSeen(s, st, view, fromFile)
+	if err := statusSeen(s, st, view, fromFile); err != nil {
+		return nil, err
+	}
+	return st, nil
 }
 
 // statusRow is the contact of a member as the last view of the running node

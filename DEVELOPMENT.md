@@ -68,7 +68,7 @@ Operating the gateway (German): [docs/gateway/00-installieren.md](docs/gateway/0
 
 ## Website
 
-`site/` is a Nuxt site, generated statically (`cd site && npm run generate`, output in `site/.output/public`). Netlify builds it on every push to `main` (`netlify.toml`): **a push to `main` is live.** With Docker instead of a local Node: `docker compose up -d` in the repository root serves the dev site on http://localhost:3000. The release shown on the site (version, date, repository URLs) lives in one file, `site/app/utils/release.ts`.
+`site/` is a Nuxt site, generated statically (`cd site && npm run generate`, output in `site/.output/public`). Netlify builds it on every push to `main` (`netlify.toml`): **a push to `main` is live.** With Docker instead of a local Node: `docker compose --profile site up -d` in the repository root serves the dev site on http://localhost:3000. The release shown on the site (version, date, repository URLs) lives in one file, `site/app/utils/release.ts`.
 
 Editing copy in the browser (only under `npm run dev`): Alt+click (Mac: Option+click) on a text makes that text node editable, Enter saves, Esc cancels. The change is written to the source file the text comes from (`site/app/**/*.vue|ts` or the published Markdown in `docs/concept`, `docs/brand`, `docs/stories`). It only saves when the text occurs exactly once; markup, attributes and texts assembled at run time have to be changed in the editor. The module `site/modules/inline-edit` registers nothing outside `nuxt dev`, accepts only local POST requests and never writes outside `site/app` and those three docs folders. Switch it off with `INLINE_EDIT=0 npm run dev`.
 

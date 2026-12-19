@@ -10,7 +10,7 @@
   },
   "workspaceFolder": "/workspaces/schild",
   "forwardPorts": [3000, 8080, 8788, 9101],
-  "postCreateCommand": "git config core.hooksPath .githooks && (cd site && npm ci --no-audit --no-fund) && (cd dashboard && if ! command -v pnpm >/dev/null 2>&1; then npm install -g pnpm; fi && pnpm install --frozen-lockfile)",
+  "postCreateCommand": "git config core.hooksPath .githooks && (cd site && npm ci --no-audit --no-fund) && (cd dashboard && if ! command -v pnpm >/dev/null 2>&1; then npm install -g pnpm@12.16.1; fi && pnpm install --frozen-lockfile)",
   "customizations": {
     "vscode": {
       "extensions": [

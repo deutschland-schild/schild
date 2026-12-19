@@ -123,7 +123,7 @@ func (m NodeView) kpisRings(site string, from, to time.Time, filters []string, n
 	}
 	out.Requests, out.Stopped, out.WouldBlock = val(float64(win.agg.tc.Requests), true), val(float64(win.agg.tc.Stopped), true), val(float64(win.agg.tc.WouldBlock), true)
 	if len(fs) == 1 {
-		return kpiFilteredSet(out, sel, fs[0], val), nil
+		return kpiFilteredSet(out, sel, fs[0]), nil
 	}
 	kpiWholeSet(&out, &win.agg, partial, gap, val)
 	return out, nil
@@ -230,7 +230,7 @@ func exactOf(sel siteSel, f Filter) bool {
 // and would_block come from the top lists, the other KPIs need the request
 // ring (unavailable filter_needs_requests). Under status_class, stopped is
 // an estimate and would_block is unknown (StatusStoppedExact).
-func kpiFilteredSet(out websites.KpiSet, sel siteSel, f Filter, val func(float64, bool) websites.KpiValue) websites.KpiSet {
+func kpiFilteredSet(out websites.KpiSet, sel siteSel, f Filter) websites.KpiSet {
 	exact := exactOf(sel, f)
 	out.Requests.Exact, out.Stopped.Exact, out.WouldBlock.Exact = exact, exact, exact
 	need := websites.KpiValue{Unavailable: "filter_needs_requests"}

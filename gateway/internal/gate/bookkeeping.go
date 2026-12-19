@@ -27,7 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-func (g *Gate) forward(_ http.ResponseWriter, r *http.Request, next http.Handler, ri *reqInfo) {
+func (g *Gate) forward(r *http.Request, next http.Handler, ri *reqInfo) {
 	sw := &ri.sw
 	dropTunnelUpgrades(r.Header)
 	t0 := time.Now()

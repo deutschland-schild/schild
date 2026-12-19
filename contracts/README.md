@@ -13,7 +13,7 @@ Everything that flows between Schild components, fixed before any component is b
 
 **v0.3** (D25, MVP-11): server check and agent - host report `schild.host_report/0.1`, signed agent delivery (kind `agent-report`), enrolment, revocation, gateway ack, `host_check` in `schild.yaml` and the hosts/agents operations of the client dashboard API ([host-check.md](host-check.md)).
 
-**v0.4** (D29, MVP-17; D30, MVP-18; D31, MVP-19; D33, MVP-21, all 2026-10-29), not backwards compatible with v0.3:
+**v0.4** (D29, MVP-17; D30, MVP-18; D31, MVP-19; D33, MVP-21, all 2026-10-29), an addendum, backwards compatible with v0.3 (every earlier vector is unchanged; the generator appends):
 
 - Behaviour across requests and rate limits, extended by distributed attacks (`behaviour.distributed`, events `schild.distributed.detected.v1` and `.ended.v1`, wave operations): MVP-17 `behaviour` in `schild.yaml` (five fixed scenarios with mode `off` | `observe` | `challenge` | `block` and optional thresholds, preset limits, own rate limits), the local events `schild.behaviour.triggered.v1` and `schild.ratelimit.exceeded.v1`, and the behaviour operations of the client dashboard API. Local only; signals are unchanged.
 - MVP-19 (D31): `network.enabled: false` in `schild.yaml` (gateway without labs, relays and keys; network fields rejected), `ingress.caddyfile`, `ingress.storage` and `ingress.unprotected_sites` (schild as ingress with the operator's Caddyfile, exclusive with `upstream` and `listen.proxy`), and `network` (`off` | `connected` | `degraded`) in the client dashboard API.
@@ -22,7 +22,7 @@ Everything that flows between Schild components, fixed before any component is b
 
 **v0.5** (D35, MVP-22, backwards compatible): the request ring without IP addresses (`monitoring.requests`), bots (`bots`, [bot-catalogue.schema.json](bot-catalogue.schema.json), matching and verification in `contract/bots`), geo enrichment with the operator's own IPinfo or MaxMind key (`geo.provider`, field mapping in `contract/geo`), the `requests` operations of the client dashboard and agent APIs (`contract/requests`), and result vectors (`bot-match`, `geo-map`) that compare the classifier output of Go and Python.
 
-**v0.6** (2026-11-06, D72 and D73, not backwards compatible with v0.5 for the gateway): rule repositories with own status and effect per rule (`rules` in `schild.yaml`, [rule-effect.schema.json](rule-effect.schema.json)), and the first gateway version without labs features — no signals, bundles, withdrawals or relays; the lab and relay contracts do not change ([CHANGELOG.md](CHANGELOG.md)).
+**v0.6** (2026-11-06, D72 and D73, not backwards compatible with v0.5 for the gateway): rule repositories with own status and effect per rule (`rules` in `schild.yaml`, [rule-effect.schema.json](rule-effect.schema.json)), and the first gateway version without labs features — no signals, bundles, withdrawals or relays; the lab and relay contracts do not change. Later changes within v0.6 (D75 to D115) are not backwards compatible in part for API clients and the group ([CHANGELOG.md](CHANGELOG.md)).
 
 </details>
 

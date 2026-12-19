@@ -37,6 +37,7 @@ func (a *App) logIngressOutcome(res IngressReload, err error, l ingressLog) {
 	switch {
 	case IngressCode(err) == IngressNotStored:
 		a.log.Error("ingress: the Caddyfile runs and is not stored, a start reads the one before", "caddyfile", l.caddyfile, "sent", l.sent, "err", err)
+		return
 	case err != nil:
 		a.log.Error("ingress: the Caddyfile was not reloaded, the running one stays", "caddyfile", l.caddyfile, "sent", l.sent, "code", IngressCode(err), "err", err)
 		return

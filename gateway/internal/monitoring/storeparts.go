@@ -203,7 +203,7 @@ func (s *ringStore) read(r cm.Ring, from, to time.Time, parts readParts, fn func
 	if err := rd.readSiteTotals(); err != nil {
 		return err
 	}
-	if err := rd.readSites(gatewayTop); err != nil {
+	if err := rd.readSites(); err != nil {
 		return err
 	}
 	if gatewayTop {
@@ -275,7 +275,7 @@ func (rd *storeRead) readSiteTotals() error {
 
 // readSites adds the websites of every bucket (their cores and, with a
 // website selection, their lists), in their order in the bucket.
-func (rd *storeRead) readSites(gatewayTop bool) error {
+func (rd *storeRead) readSites() error {
 	parts := rd.parts
 	needSites := !parts.siteTotals && (parts.core == coreAll || parts.core == coreSites)
 	if !needSites || parts.only == "-" {

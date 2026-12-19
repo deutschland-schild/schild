@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"sync"
 	"time"
@@ -160,7 +161,11 @@ func (h *hostCheckReplicator) pull(ctx context.Context, from, digest, hostname s
 	}
 	raw, err := readPeerHostCheck(gz)
 	if err != nil {
-		ratelog.Warn(h.a.log, err.Error(), "from", h.node.PeerName(from), "err", err)
+		msg := errHostCheckOversized.Error()
+		if errors.Is(err, errHostCheckGzip) {
+			msg = errHostCheckGzip.Error()
+		}
+		ratelog.Warn(h.a.log, msg, "from", h.node.PeerName(from), "err", err)
 		return
 	}
 	name := h.node.PeerName(from)
@@ -173,15 +178,20 @@ func (h *hostCheckReplicator) pull(ctx context.Context, from, digest, hostname s
 	}
 }
 
-// readPeerHostCheck unpacks a gzipped peer report and bounds its size.
+// readPeerHostCheck unpacks a gzipped peer report and bounds its size. The
+// error names the fault of the report; the underlying cause of gzip.NewReader
+// or io.ReadAll stays with it for the log.
 func readPeerHostCheck(gz []byte) ([]byte, error) {
 	gr, err := gzip.NewReader(bytes.NewReader(gz))
 	if err != nil {
-		return nil, errHostCheckGzip
+		return nil, fmt.Errorf("%w: %w", errHostCheckGzip, err)
 	}
 	raw, err := io.ReadAll(io.LimitReader(gr, contract.MaxHostReportBytes+1))
 	_ = gr.Close()
-	if err != nil || len(raw) > contract.MaxHostReportBytes {
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errHostCheckOversized, err)
+	}
+	if len(raw) > contract.MaxHostReportBytes {
 		return nil, errHostCheckOversized
 	}
 	return raw, nil

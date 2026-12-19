@@ -50,7 +50,7 @@ GATEWAY_GO_TEST = { $(call APP_SPLITTEST,$(1)) -only parallel & apppid=$$!; \
 # windows, so it only runs in gateway-test. The packages come from `go list`, so new internal packages
 # are picked up automatically.
 gateway-unit: ## fast unit tests: go test -short on ./internal/... except internal/app (< 15 s)
-	cd gateway && $(GO) test -short -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) $$($(GO) list ./internal/... | grep -v '/internal/app$$')
+	cd gateway && $(GO) test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) $$($(GO) list ./internal/... | grep -v '/internal/app$$')
 
 gateway-test: ## go vet (dev and release tags) + the full gateway test suite
 	cd gateway && $(GO) vet ./... && $(GO) vet -tags release ./... && $(call GATEWAY_GO_TEST,$(GO_TEST_FLAGS)) && $(GO) test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) -tags release ./internal/app

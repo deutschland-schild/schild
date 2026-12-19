@@ -202,26 +202,35 @@ func (r *Ring) segFor(t int64, now time.Time) *segWriter {
 		r.rotate(true)
 	}
 	if r.seg == nil {
-		s := r.openSeg(kindSeg, slot, r.level, r.lastSegStart)
-		if s == nil {
+		if r.seg = r.openSeg(kindSeg, slot, r.level); r.seg == nil {
 			return nil
 		}
-		r.seg, r.lastSegStart = s, s.info.start
 	}
 	return r.seg
 }
 
-// openSeg creates a segment for the 10 min slot, or the next millisecond
-// after last when that slot was already cut early; the new segment and its
-// start are indexed. A nil result means the segment could not be opened.
-func (r *Ring) openSeg(kind byte, slot int64, level uint8, last int64) *segWriter {
+// openSeg creates a segment for the 10 min slot, or the next millisecond when
+// the slot was already cut early; the new segment and its start are indexed.
+// The watermark advances before the attempt, so a failure moves the next
+// try on by one millisecond instead of retrying the same path. A nil result
+// means the segment could not be opened.
+func (r *Ring) openSeg(kind byte, slot int64, level uint8) *segWriter {
 	start := slot
-	if start <= last {
-		start = last + 1 // a segment cut early: the next one of the same 10 min
+	last := &r.lastSegStart
+	if kind == kindPin {
+		last = &r.lastPinStart
 	}
+	if start <= *last {
+		start = *last + 1 // a segment cut early: the next one of the same 10 min
+	}
+	*last = start
 	s, err := createSeg(r.dir, kind, level, start)
 	if err != nil {
-		r.logs.Warn(r.cfg.Log, "request ring: cannot open a segment", "err", err)
+		msg := "request ring: cannot open a segment"
+		if kind == kindPin {
+			msg = "request ring: cannot open a pinned segment"
+		}
+		r.logs.Warn(r.cfg.Log, msg, "err", err)
 		return nil
 	}
 	r.addFile(s.info)

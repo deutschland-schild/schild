@@ -85,7 +85,7 @@ HELP_FILES := Makefile $(sort $(wildcard */component.mk tests/*/component.mk))
 # -v h=... . In the programs `h h` is the two-hash marker and `$$0` is awk's
 # $0, because `$$` survives make as `$`.
 HELP_HASH := $(shell printf '\043')
-HELP_AWK_TARGETS = FILENAME != file { file = FILENAME; header = 0 } $$0 ~ "^" h h " " { if (!header) { print ""; print file; header = 1 } print "  " substr($$0, 4); next } $$0 ~ "^[A-Za-z0-9][A-Za-z0-9_.-]*( [A-Za-z0-9_.-]+)* *:[^=].*" h h " " { split($$0, p, h h " "); split(p[1], r, ":"); n = r[1]; sub(/ +$$/, "", n); if (!header) { print ""; print file; header = 1 } if (length(n) <= 22) print "  " sprintf("%-24s", n) p[2]; else { print "  " n; print "  " sprintf("%-24s", "") p[2] } }
+HELP_AWK_TARGETS = BEGIN { file = "" } FILENAME != file { file = FILENAME; header = 0 } $$0 ~ "^" h h " " { if (!header) { print ""; print file; header = 1 } print "  " substr($$0, 4); next } $$0 ~ "^[A-Za-z0-9][A-Za-z0-9_.-]*( [A-Za-z0-9_.-]+)* *:[^=].*" h h " " { split($$0, p, h h " "); split(p[1], r, ":"); n = r[1]; sub(/ +$$/, "", n); if (!header) { print ""; print file; header = 1 } if (length(n) <= 22) print "  " sprintf("%-24s", n) p[2]; else { print "  " n; print "  " sprintf("%-24s", "") p[2] } }
 HELP_AWK_VARS = $$0 ~ "^[A-Za-z0-9][A-Za-z0-9_.-]* *\\?=.*" h h " " { split($$0, p, h h " "); split(p[1], d, "?"); print "  " sprintf("%-24s", d[1]) p[2] }
 
 .PHONY: help

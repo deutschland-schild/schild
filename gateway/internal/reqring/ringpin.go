@@ -82,11 +82,9 @@ func (r *Ring) pinSeg(nowMs int64) *segWriter {
 		r.pin = nil
 	}
 	if r.pin == nil {
-		s := r.openSeg(kindPin, slot, 0, r.lastPinStart)
-		if s == nil {
+		if r.pin = r.openSeg(kindPin, slot, 0); r.pin == nil {
 			return nil
 		}
-		r.pin, r.lastPinStart = s, s.info.start
 	}
 	return r.pin
 }

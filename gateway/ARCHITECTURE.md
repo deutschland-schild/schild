@@ -119,10 +119,9 @@ Caddy modules with Caddy itself, never gateway components.
 cyclomatic complexity, internal fan-out) and ratchets it:
 
 - **`TestCodeQualityRatchet`** — strict limits for `internal/verdict`
-  (complexity ≤ 15, function length ≤ 80 lines) and global budgets of
-  0 files over 700 lines, 0 functions over 150 lines and at most 45 functions
-  with cyclomatic complexity above 25. Tighten these numbers as legacy
-  hotspots are refactored; never raise them.
+  (complexity ≤ 15, function length ≤ 80 lines) and global budgets locked at
+  `0 / 0 / 0`: 0 files over 700 lines, 0 functions over 150 lines and 0
+  functions with cyclomatic complexity above 25. Never raise them.
 - **`TestCodeQualityReport`** prints the scorecard for reviewers
   (`go test -v -run TestCodeQualityReport .`).
 

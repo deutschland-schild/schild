@@ -95,16 +95,12 @@ func withUnlistedRules(items []cm.TopEntry, st *reqring.AlertStats) []cm.TopEntr
 	for _, e := range items {
 		listed[e.Key] = true
 	}
-	added := false
 	for id, rs := range st.Rules {
 		if !listed[id] {
 			items = append(items, cm.TopEntry{Key: id, Requests: round(rs.Detections), Stopped: round(rs.Blocked), WouldBlock: round(rs.WouldBlock)})
-			added = true
 		}
 	}
-	if added {
-		sort.SliceStable(items, func(i, j int) bool { return items[i].Requests > items[j].Requests })
-	}
+	sort.SliceStable(items, func(i, j int) bool { return items[i].Requests > items[j].Requests })
 	return items
 }
 
