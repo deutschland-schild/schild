@@ -5,7 +5,7 @@ description: "Was das Schild Gateway heute kann und wie es selbst abgesichert is
 
 # Schild Gateway: alle Funktionen
 
-**Status:** Alpha · Stand 21.11.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
+**Status:** Alpha · Stand 19.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
 
 **Kurz:**
 
@@ -19,7 +19,7 @@ description: "Was das Schild Gateway heute kann und wie es selbst abgesichert is
 Schild Gateway ist ein Reverse-Proxy mit Web Application Firewall (WAF). Ein Reverse-Proxy nimmt Anfragen an und reicht sie an deine Anwendung weiter. Die WAF ist der Filter darin: Sie prüft jede Anfrage auf Angriffsversuche. Das Gateway ist ein einziges statisches Binary für Linux (amd64 und arm64), quelloffen und kostenlos. Darin stecken:
 
 - **Caddy** als Webserver und Reverse-Proxy,
-- **Coraza** als WAF mit dem **OWASP Core Rule Set** (CRS 4.30),
+- **Coraza** als WAF mit dem **OWASP Core Rule Set** (CRS 4.31),
 - eine lokale Datenbank (SQLite) für Ereignisse, Vorfälle und Einstellungen,
 - das **Gateway-Dashboard** und der **Server-Check**.
 
@@ -36,7 +36,7 @@ Jede Entscheidung fällt auf deinem Server. Schild holt nur öffentliche Regeln 
 
 Ein Programm, das vor deiner Website steht, muss selbst wenig Angriffsfläche bieten. Diese Punkte kannst du am Code und an einem laufenden Gateway nachprüfen:
 
-- **Dashboard nur auf dem Server selbst.** Es hört ab Werk auf `127.0.0.1:8788`, die Metriken auf `127.0.0.1:9101`. Von außen kommst du per SSH-Tunnel oder VPN hinein.
+- **Dashboard nur auf dem Server selbst.** Es hört ab Werk auf `127.0.0.1:8788`, die Metriken auf `127.0.0.1:9101`. Von außen kommst du per SSH-Tunnel oder VPN hinein; eine private Netzadresse akzeptiert Schild nur mit TLS (`dashboard.tls`, siehe [Betrieb](02-betrieb.md)).
 - **Kein Standardpasswort.** Das erste Passwort setzt du mit einem Einmal-Code aus dem Log. Nach fünf falschen Versuchen ist eine Viertelstunde Pause.
 - **Ohne Root.** Im Docker-Image läuft Schild als Benutzer ohne Root-Rechte. Die mitgelieferte Compose-Datei macht das Dateisystem schreibgeschützt und nimmt dem Container alle Sonderrechte. Die systemd-Unit lässt Schild als Benutzer `schild` laufen, der nur in `/var/lib/schild` schreiben darf.
 - **Im Zweifel 503.** Dauert die Prüfung zu lange oder bricht sie ab, antwortet Schild mit 503 und lässt nichts ungeprüft durch.
@@ -70,7 +70,7 @@ Die Web Application Firewall (Coraza) prüft mit Regeln aus drei Regel-Repositor
 
 | Repository | Inhalt | Herkunft | Ab Werk |
 | --- | --- | --- | --- |
-| **OWASP Core Rule Set** (`crs`) | allgemeine Regeln gegen typische Angriffsversuche | im Programm eingebaut (CRS 4.30) | Sperren |
+| **OWASP Core Rule Set** (`crs`) | allgemeine Regeln gegen typische Angriffsversuche | im Programm eingebaut (CRS 4.31) | Sperren |
 | **CrowdSec Hub** (`crowdsec`) | virtuelle Patches gegen bekannte Lücken | Grundstand im Programm, dazu Updates aus dem öffentlichen Hub | Erkennen |
 | **Eigene Regeln** (`local`) | selbst geschriebene Regeln | deine Dateien auf dem Server | Sperren |
 
@@ -98,7 +98,7 @@ Die öffentlichen virtuellen Patches aus dem CrowdSec Hub sind rund 200 Regeln g
 
 Eigene Regeln legst du als `*.conf` in SecLang (der Regelsprache von ModSecurity und Coraza) im Verzeichnis `rules.local.dir` ab (Standard: `/etc/schild/rules.d`). `schild rules sync local` oder ein `SIGHUP` an den Prozess lädt sie ohne Neustart neu. Lässt sich eine Datei nicht laden, bleiben die bisherigen Regeln aktiv und der Befehl nennt den Fehler. Die Nummernbereiche der anderen Repositories sind für eigene Regeln gesperrt.
 
-Zwei Einstellungen steuert Schild selbst; eigene Regeln können sie nicht überschreiben: ob ein Repository nur erkennt oder sperrt (über den jeweiligen Schalter) und wie viel vom Request-Body gelesen wird (`limits` in `schild.yaml`). `SecRuleEngine`, `SecRequestBodyAccess`, die `SecRequestBodyLimit`-Direktiven sowie `ctl:ruleEngine`, `ctl:requestBodyAccess` und `ctl:requestBodyLimit` lehnt Schild deshalb ab. Dasselbe gilt für `Include`, weil Schild jede Regel einzeln prüft und alle eigenen Regeln im Regelverzeichnis liegen müssen. Soll ein Pfad vom Core Rule Set ausgenommen sein (etwa ein Webhook), geht das über `ctl:ruleRemoveByTag=OWASP_CRS`:
+Zwei Einstellungen steuert Schild selbst; eigene Regeln können sie nicht überschreiben: ob ein Repository nur erkennt oder sperrt (über den jeweiligen Schalter) und wie viel vom Request-Body gelesen wird (`waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes` und `waf.body` in `schild.yaml`). `SecRuleEngine`, `SecRequestBodyAccess`, die `SecRequestBodyLimit`-Direktiven sowie `ctl:ruleEngine`, `ctl:requestBodyAccess` und `ctl:requestBodyLimit` lehnt Schild deshalb ab. Dasselbe gilt für `Include`, weil Schild jede Regel einzeln prüft und alle eigenen Regeln im Regelverzeichnis liegen müssen. Soll ein Pfad vom Core Rule Set ausgenommen sein (etwa ein Webhook), geht das über `ctl:ruleRemoveByTag=OWASP_CRS`:
 
 ```
 SecRule REQUEST_URI "@beginsWith /webhook" "id:1001,phase:1,pass,nolog,ctl:ruleRemoveByTag=OWASP_CRS"
@@ -268,7 +268,7 @@ Ist Schild kurz voll ausgelastet, sehen Besucher:innen statt einer Fehlerseite e
 
 ## Dashboard
 
-Das Dashboard ist im Programm eingebaut und nie öffentlich erreichbar: Es lauscht nur auf dem Server selbst (`127.0.0.1:8788`). Du kommst per SSH-Tunnel oder VPN hinein. Das erste Passwort setzt du mit einem Einmal-Code aus dem Log.
+Das Dashboard ist im Programm eingebaut und nie öffentlich erreichbar: Es lauscht ab Werk nur auf dem Server selbst (`127.0.0.1:8788`), optional mit TLS (`dashboard.tls`) auf einer privaten VPN-Adresse. Du kommst per SSH-Tunnel oder VPN hinein. Das erste Passwort setzt du mit einem Einmal-Code aus dem Log.
 
 ![Schild Dashboard, Alle Websites: Grundschutz aktiv, Karten für vier Websites mit Anfragen pro Sekunde, gestopptem Anteil und Antwortzeit, darunter Alarme auf mehreren Websites. Testdaten.](../../site/public/img/dashboards/gateway-website-1600.webp)
 
@@ -281,6 +281,7 @@ Links im Menü wählst du oben den Server, eine Website oder „Alle Websites“
 | Website › Ereignisse | jede gestoppte oder erkannte Anfrage mit Vorfallnummer, Kontext und Hinweisen auf mögliche Fehlalarme |
 | Website › Zugriffsschutz, KI-Crawler | siehe oben |
 | Server › Überblick, Auslastung, Server-Check | was der Server gerade tut: CPU, Arbeitsspeicher, Festplatte, Netzwerk, dazu die Befunde des Server-Checks |
+| Cluster › Übersicht, Server-Checks | im Cluster: Zustand aller Gateways und offene Server-Check-Befunde über den gesamten Verbund |
 | Regeln | die drei Regel-Repositories mit ihrem Schalter, jede Regel mit Zustand; darunter „Eigene & Ausnahmen“ (Ausnahmen anlegen und entfernen, Vorschläge für eng begrenzte Ausnahmen) und „Szenarien und Limits“ (mit Probelauf für Limits) |
 | Sperren | jede gerade gesperrte Adresse mit Grund, Dauer und ob die Firewall sie hält; Adressen von Hand sperren (1 Stunde, 24 Stunden oder 7 Tage); die gestoppten Anfragen aller Websites mit Vorfallnummer; der Verlauf der Szenarien und Limits |
 | Eigene IPs | Adressen, die Schild nie sperrt, anlegen und entfernen |
@@ -335,8 +336,9 @@ So kann ein Auftrag klingen:
 - **Eine Adresse sperren.** Für eine begrenzte Zeit und mit Begründung: höchstens 24 Stunden, Adressen aus Rechenzentren höchstens 7 Tage. Aufheben kann er die Sperre auch.
 - **Crawler steuern.** KI-Crawler und andere Bots je Website erlauben oder sperren, siehe [Bots und KI-Crawler](#bots-und-ki-crawler).
 - **Regeln schalten.** Ein [Regel-Repository](#regeln) auf Aus, Erkennen oder Sperren stellen und einzelne Regeln ausschalten.
+- **Portal-Rechte verwalten.** Rechte von Portal-Schlüsseln pro Website und `data_from` pflegen (`portal:write`, siehe [Integration-API](04-integration-api.md)).
 
-Lesen und testen darf jedes Token. Jede der vier schreibenden Aufgaben braucht eine eigene Berechtigung, die du beim Anlegen des Tokens vergibst. Ein Token hat genau eine davon.
+Lesen und testen darf jedes Token. Jede der fünf schreibenden Aufgaben braucht eine eigene Berechtigung, die du beim Anlegen des Tokens vergibst. Ein Token hat genau eine davon.
 
 ### Wie sie abgesichert ist
 

@@ -5,7 +5,7 @@ description: "Mehrere Schild Gateways als Cluster betreiben: was sie teilen, Ein
 
 # Mehrere Gateways als Cluster betreiben
 
-**Status:** Alpha · Stand 23.11.2026 · technische Quelle: [contracts/cluster.md](../../contracts/cluster.md)
+**Status:** Alpha · Stand 19.12.2026 · technische Quelle: [contracts/cluster.md](../../contracts/cluster.md)
 
 **Gemessen** am 21. und 22.11.2026 von Mess-Agenten, die das Gateway nicht gebaut haben. Sie haben zwei bis sechzehn Gateways gemessen: mit Störungen im Netz, Abstürzen, Last, falschen Uhren, Zertifikaten hinter einem Balancer und einem Update Server für Server. Die Berichte: [Grundfunktionen](../../tests/results/MVP-27-group-measurement.md), [Härtetest](../../tests/results/MVP-27-hardening.md), Labor mit virtuellen Linux-Servern ([1](../../tests/results/MVP-27-lab.md), [2](../../tests/results/MVP-27-lab-run2.md), [3](../../tests/results/MVP-27-lab-run3.md), [4](../../tests/results/MVP-27-lab-run4.md)).
 
@@ -29,6 +29,7 @@ Ohne Cluster arbeitet jedes Gateway für sich. Eine Sperre gilt dann nur auf ein
 | --- | --- |
 | Gesperrte Adressen | Eine Sperre aus einem Szenario, aus dem Dashboard oder von einem Agenten gilt nach etwa einer Sekunde auf jedem Server. Jede Sperre hat ihre Vorfallnummer. Sperren zwei Server dieselbe Adresse im selben Moment, sind das zwei Sperren mit zwei Nummern. „Freigeben“ im Dashboard hebt alle Sperren dieser Adresse auf, auf jedem Server. Das gilt auch auf einem Server, den die Sperre beim Klick noch nicht erreicht hat. Ein Agent hebt über die Agent-API genau die Sperre auf, deren Vorfallnummer er nennt. |
 | Einstellungen | Alles, was du im Dashboard oder über die Agent-API einstellst, gilt auf jedem Server: Schalter der Regelquellen, Schwellen, Limits, Crawler-Regeln, Zugriffssperre, Browser-Prüfung, Ausnahmen. Das gilt auch für Einstellungen künftiger Funktionen. Diese Funktionen müssen dafür nichts tun. |
+| Deklarative Routen | Über `/api/v0/routes` angelegte Website-Routen werden ebenfalls als signierte Cluster-Records (`routes`) auf alle Server verteilt und ohne Neustart geladen. |
 | Eigene Adressen und Freigaben | Die Liste eigener Adressen und freigegebene Absender gelten überall. Die eigene Liste eines Servers aus seiner `schild.yaml` gewinnt immer gegen eine Sperre aus dem Cluster. |
 | Logins | Ein Passwort und eine Anmeldung gelten für das Dashboard jedes Servers. Agent-Tokens gelten auf allen Servern. |
 | Besucher:innen | Wer die Browser-Prüfung bestanden oder sich an der Zugriffssperre angemeldet hat, bleibt das auf dem nächsten Server. |
@@ -138,7 +139,7 @@ Erreicht ein Server zehn Sekunden lang keinen anderen Server, bedient er mit dem
 
 ```yaml
 listen:
-  health: "10.0.0.2:8789"     # die private Adresse dieses Servers
+  health: "10.0.0.2:8081"     # die private Adresse dieses Servers (eigener Port, nicht 8789 der Agent-API)
 ```
 
 `GET /readyz` und `GET /health` antworten mit 200, wenn der Server bereit ist, sonst mit 503. `GET /healthz` antwortet mit 200, solange der Prozess läuft. Jeder andere Pfad antwortet mit 404. Der Port prüft nicht, ob der Server schon ein Zertifikat hat. Lege ihn in das private Netz. Mit ihm kannst du auch für Port 80 einer TLS-Website die Bereitschaft prüfen.

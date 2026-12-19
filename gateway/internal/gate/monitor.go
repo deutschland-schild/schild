@@ -81,6 +81,8 @@ func classOf(ri *reqInfo) monitoring.Class {
 			return monitoring.RateLimited
 		case strings.HasPrefix(src, "distributed:shape"):
 			return monitoring.BlockedWAF // MVP-18 shape_block counts with the WAF (contract)
+		case strings.HasPrefix(src, humanCheckSource+":"):
+			return monitoring.Challenged
 		}
 		return monitoring.BlockedBehaviour
 	}

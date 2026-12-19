@@ -63,18 +63,19 @@ export function specHref(raw: string, collection: 'specs' | 'adr'): string {
     else resolved.push(part)
   }
   const rel = resolved.join('/')
+  const noExt = rel.replace(/\.md$/, '')
 
-  if (rel.startsWith('specs/') && rel.endsWith('.md')) {
-    const slug = rel.slice('specs/'.length, -3)
-    if (slug !== 'README' && slug !== '_template') return `/specs/${slug}${anchor}`
+  if (noExt.startsWith('specs/') && !noExt.includes('/', 'specs/'.length)) {
+    const slug = noExt.slice('specs/'.length)
+    if (slug && slug !== 'README' && slug !== '_template') return `/specs/${slug}${anchor}`
   }
-  if (rel.startsWith('docs/adr/') && rel.endsWith('.md')) {
-    const slug = rel.slice('docs/adr/'.length, -3)
-    if (slug !== 'README' && slug !== '_template') return `/specs/adr/${slug}${anchor}`
+  if (noExt.startsWith('docs/adr/') && !noExt.includes('/', 'docs/adr/'.length)) {
+    const slug = noExt.slice('docs/adr/'.length)
+    if (slug && slug !== 'README' && slug !== '_template') return `/specs/adr/${slug}${anchor}`
   }
-  if (rel.startsWith('docs/gateway/') && rel.endsWith('.md')) {
-    const slug = rel.slice('docs/gateway/'.length, -3)
-    if (slug !== 'README') return `/doku/gateway/${slug}${anchor}`
+  if (noExt.startsWith('docs/gateway/') && !noExt.includes('/', 'docs/gateway/'.length)) {
+    const slug = noExt.slice('docs/gateway/'.length)
+    if (slug && slug !== 'README') return `/doku/gateway/${slug}${anchor}`
   }
   return `${REPO_URL}/blob/main/${rel}${anchor}`
 }

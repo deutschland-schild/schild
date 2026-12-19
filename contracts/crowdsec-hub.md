@@ -11,7 +11,7 @@ One state for the whole repository, in `schild.yaml` as `rules.crowdsec.state`, 
 | State | UI | Rules | Fetch | A match |
 | --- | --- | --- | --- | --- |
 | `off` | aus | none | none | - |
-| `detect` (default) | Erkannt | run | yes | the request passes, outcome `logged` |
+| `detect` (default) | Erkannt | run | yes | the request passes, outcome `would_block` (`would_block_reason: source_detect`, D90) |
 | `block` | sperren | run | yes | blocks as section 8 says: rules of the image snapshot at once, rules received from the hub after `settling_s` |
 
 **Change:** `PATCH /rule-repositories/crowdsec` in the dashboard (`updateRuleRepository`, session and CSRF header, no password on any transition) and in the agent API (`updateAgentRuleRepository`, scope `rules:write`), body `state` or `reset_state`. Written to the settings overlay, which wins over `schild.yaml` until `reset_state`; `state_source` (`default`, `config`, `dashboard`, `agent`) and with `agent` `state_set_by` say who set it. Who set it lives in the store row `rules_state_by_v1`, one entry per repository. Every change of the effective state writes `schild.rule.repository_switched.v1` and the annotation `rule_repository_changed`. Op `switch` of `rule-effect` fixes `changed` and `rebuild`.

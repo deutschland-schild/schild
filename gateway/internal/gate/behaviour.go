@@ -41,7 +41,9 @@ func (g *Gate) behaviourRequest(r *http.Request, ri *reqInfo) *behaviour.Request
 		}
 	}
 	br := &behaviour.Request{
-		Time: ri.start, IP: ip, Allowlisted: ri.allow != "", TrustedProxy: trustedProxy, BotImpersonator: impersonator,
+		Time: ri.start, IP: ip,
+		Allowlisted: ri.allow != "" && !ri.allowWebsite, WebsiteAllowlisted: ri.allow != "" && ri.allowWebsite,
+		TrustedProxy: trustedProxy, BotImpersonator: impersonator,
 		Client: events.Client{IP: ip.String(), Attribution: ri.client.Attribution, Allowlisted: ri.allow != "",
 			Geo: events.Geo{Country: ri.geo.Country, City: trim(ri.geo.City, 128), ASN: ri.geo.ASN, ASOrg: trim(ri.geo.ASOrg, 256), NetClass: ri.geo.NetClass}},
 		Method: method, Host: r.Host, Path: r.URL.Path, RawQuery: r.URL.RawQuery, UserAgent: ua,

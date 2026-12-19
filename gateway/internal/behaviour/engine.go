@@ -145,6 +145,11 @@ type Request struct {
 	Client      events.Client // full IP and geo (local only)
 	IP          netip.Addr
 	Allowlisted bool
+	// WebsiteAllowlisted marks an address matched by a website-scoped own IP
+	// (contracts/website-scope.md). It exempts from automatic blocks, rate
+	// limits, and website blocks, but operator/agent manual blocks still take
+	// precedence over it.
+	WebsiteAllowlisted bool
 	// TrustedProxy marks a client address that is itself a configured trusted
 	// proxy (e.g. after attribution fell back to the TCP peer): never blocked
 	// or rate-limited, so a malformed forwarding header cannot lock out every
@@ -619,6 +624,9 @@ func (e *Engine) Check(r *Request) Verdict {
 		if b == nil || b.until <= now {
 			return
 		}
+		if r.WebsiteAllowlisted && !IsManualScenario(b.scenario) {
+			return
+		}
 		if r.except("behaviour") || r.except(BlockSource(b.scenario)) {
 			return
 		}
@@ -628,13 +636,16 @@ func (e *Engine) Check(r *Request) Verdict {
 		// A kept block over 24 h whose table entry was evicted.
 		if lb, ok := e.longCheck(key, now); ok {
 			sc := strings.TrimPrefix(lb.ab.Source, "behaviour:")
-			if !r.except("behaviour") && !r.except(BlockSource(sc)) {
+			if (!r.WebsiteAllowlisted || IsManualScenario(sc)) && !r.except("behaviour") && !r.except(BlockSource(sc)) {
 				v = Verdict{Block: true, Scenario: sc, Until: time.Unix(0, lb.until), Incident: lb.ab.Incident}
 			}
 		}
 	}
 	if v.Block {
 		return v
+	}
+	if r.WebsiteAllowlisted {
+		return Verdict{WouldRateLimit: e.observeLimits(r, key, bits, false).WouldRateLimit}
 	}
 	if dv := e.checkDistributed(e.cfg.Load(), r); dv.RateLimited {
 		return dv
@@ -1136,7 +1147,7 @@ func (e *Engine) fire(r *Request, c *compiled, key Key, bits int, t trigger) {
 	}
 	exempt := t.exempt
 	switch {
-	case r.Allowlisted || r.TrustedProxy:
+	case r.Allowlisted || r.WebsiteAllowlisted || r.TrustedProxy:
 		exempt = ReasonAllowlisted
 	case r.except("behaviour") || r.except("behaviour:"+t.scenario):
 		exempt = ReasonReleased

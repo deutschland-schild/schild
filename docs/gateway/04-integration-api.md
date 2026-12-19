@@ -5,9 +5,9 @@ description: "Die Integration-API des Schild Gateways für Portale von Hostern u
 
 # Integration-API für Portale
 
-**Status:** Alpha · Stand 30.11.2026 · technische Quelle: [contracts/api/integration.openapi.yaml](../../contracts/api/integration.openapi.yaml)
+**Status:** Alpha · Stand 19.12.2026 · technische Quelle: [contracts/api/integration.openapi.yaml](../../contracts/api/integration.openapi.yaml)
 
-**Gebaut, noch nicht unabhängig gemessen.** Die Tests des Gateways prüfen die Trennung zwischen zwei Websites mit jeder Operation. Die Messung durch einen Agenten, der die API nicht gebaut hat, steht noch aus ([MVP-35](../../tests/specs/MVP-35-integration-api.yaml)).
+**Gebaut, noch nicht unabhängig gemessen.** Die Tests des Gateways prüfen die Trennung zwischen zwei Websites mit jeder Operation. Die Messung durch einen Agenten, der die API nicht gebaut hat, steht noch aus ([MVP-35](../../docs/archive/mvp-specs/MVP-35-integration-api.yaml)).
 
 **Kurz:**
 
@@ -293,7 +293,7 @@ Eine ID einer anderen Website beantwortet das Gateway genau wie eine unbekannte 
 | Anfrage, Antwort, Seite | 4 KiB, 1 MiB, 200 Einträge | fest |
 | Portal-Schlüssel pro Gateway | 64 | fest |
 
-Das Gateway führt eigene Zahlen für höchstens 32 Websites. Jede weitere Website zählt in einen gemeinsamen Topf. Für sie liefert die API Ereignisse und Ausnahmen. Der Bericht bleibt für sie leer.
+Das Gateway führt ab Werk eigene Zahlen für 32 Websites (`monitoring.websites.max_tracked`, einstellbar bis `4096`). Jede weitere Website zählt in einen gemeinsamen Topf. Für sie liefert die API Ereignisse und Ausnahmen; der Bericht bleibt für sie leer.
 
 Die ganze API mit allen Feldern, Einheiten und Beispielen liefert das Gateway selbst:
 

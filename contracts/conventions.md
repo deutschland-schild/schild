@@ -26,11 +26,11 @@ Builders never write the measurement they are judged by: MVP-05/06/07 are built 
 
 - One workspace: `go.work` uses `contract gateway lab relay tests/adversaries tests/testlab`.
 - Module paths: `github.com/deutschland-schild/schild/<name>` (`contract`, `gateway`, `lab`, `relay`, `adversaries`, `testlab`). Components import `github.com/deutschland-schild/schild/contract/...`; inside the workspace this resolves to `./contract`. **No `replace` directives in component `go.mod` files.**
-- Go 1.27 (`go.work` pins `toolchain go1.27.4`; D24 chose 1.25), `CGO_ENABLED=0`, pure-Go dependencies only (e.g. `modernc.org/sqlite`, not `mattn/go-sqlite3`). Record every new dependency and its licence in your report.
+- Go 1.27 (`go.work` pins `toolchain go1.27.5`), `CGO_ENABLED=0`, pure-Go dependencies only (e.g. `modernc.org/sqlite`, not `mattn/go-sqlite3`). Record every new dependency and its licence in your report.
 - Docker builds use the repository root as build context (each Dockerfile has its own `<Dockerfile>.dockerignore` that admits only what it needs) and copy `go.work`, `go.work.sum` (if present), `contract/` and the component, plus the `go.mod` files of all other workspace modules (they are tiny). Example:
 
   ```dockerfile
-  FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+  FROM golang:1.27.5-alpine@sha256:116c17d8a81c4569e5082e1d526e989b44a9f4506a29a58511cc11f8953bb2a7 AS build
   WORKDIR /src
   COPY go.work ./
   COPY contract/ contract/
@@ -59,16 +59,18 @@ Builders never write the measurement they are judged by: MVP-05/06/07 are built 
 | `schild-traffic-<name>` | `tests/testlab/traffic/...` | legit traffic, attack suites, botnet, replay |
 | `schild-adversary-<name>` | `tests/adversaries/...` | malicious lab, Sybil clients, poisoned bundles, SecLang fuzzer |
 
-Tag `:dev` locally; every measurement records image digests in `tests/results/<spec>.json`. Base images: `golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280` for building (shared by all, saves disk; pinned by digest, D24), `gcr.io/distroless/static-debian13:nonroot` for running. Disk is tight: no large datasets in images, no `docker system prune` of anything you did not create.
+Tag `:dev` locally; every measurement records image digests in `tests/results/<spec>.json`. Base images: `golang:1.27.5-alpine` (pinned by digest in each Dockerfile, D24), `gcr.io/distroless/static-debian13:nonroot` for running. Disk is tight: no large datasets in images, no `docker system prune` of anything you did not create.
 
 ## 4. Ports (inside containers)
 
 | Component | Port | Purpose |
 | --- | --- | --- |
 | `schild` | 8080 | reverse proxy (HTTP; TLS terminates in front or via Caddy config) |
-| `schild` | 8788 | client dashboard + `/api/v0` (localhost or login only) |
+| `schild` | 8081 | optional `listen.health` dedicated readiness listener (HTTP + PROXY protocol v1/v2, D112) |
+| `schild` | 8788 | client dashboard + `/api/v0` (loopback by default, or private/VPN with `dashboard.tls`, D114) |
+| `schild` | 8789 | agent API `/agent/v0` (`agent_api.listen`, loopback by default, D103) |
+| `schild` | 8790 | integration API `/integration/v0` (`integration_api.listen`, default when enabled) or `cluster.listen` / `host_check.agents.listen` (explicitly configured; never share one port between active listeners) |
 | `schild` | 9101 | Prometheus `/metrics` |
-| `schild` | 8790 | v0.3, only with `host_check.agents.enabled` and an explicit `host_check.agents.listen` (no default): agent listener `POST /v0/agent/report`, `POST /v0/agent/enrol` (TLS, [host-check.md](host-check.md)); reachable from the app VMs only |
 | `schild-lab` | 7443 | ingest `POST /v0/submit` (TLS) |
 | `schild-lab` | 7444 | lab feed for relays: `GET /v0/stream`, `/v0/bundles/...`, `/v0/checkpoint`, `/v0/log`; for peers: `GET /v0/collecting` (signed peer requests), `POST /v0/signatures` (TLS, [cosign.md](cosign.md)) |
 | `schild-lab` | 8789 | lab dashboard + `/api/v0` |

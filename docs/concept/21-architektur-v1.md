@@ -290,7 +290,7 @@ message FederationMessage {
 ## 6. Request- und Session-Bewertung
 
 - **Request Analyzer:** WAF-Regeln, Pfad- und Methodenklassen, Status, grobe TLS-/HTTP-Merkmale. **Session Tracker:** Rate, Pfadfolgen, Fehlerraten, WAF-Treffer, Verfall.
-- **human_score (Stufe 0, immer):** aus Headern und Anfragerhythmus, nur im Arbeitsspeicher, nie gesendet ([Datenschutzkonzept, Abschnitt 10](24-datenschutz.md)). **Prüfung im Browser (Stufe 1, ab Werk aus):** sichtbare Zwischenseite, Freigabe-Cookie ohne Kennung ([`tests/specs/MVP-12`](../../tests/specs/MVP-12-human-score.yaml)).
+- **human_score (Stufe 0, immer):** aus Headern und Anfragerhythmus, nur im Arbeitsspeicher, nie gesendet ([Datenschutzkonzept, Abschnitt 10](24-datenschutz.md)). **Prüfung im Browser (Stufe 1, ab Werk aus):** sichtbare Zwischenseite, Freigabe-Cookie ohne Kennung ([`docs/archive/mvp-specs/MVP-12`](../../docs/archive/mvp-specs/MVP-12-human-score.yaml)).
 
 ### 6.1 Modi je Website
 

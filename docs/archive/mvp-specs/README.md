@@ -18,7 +18,7 @@ All new feature specifications live as English Markdown files in [`specs/`](../.
 | MVP-08 | [MVP-08-geo-dataset.yaml](MVP-08-geo-dataset.yaml) | `planned` | Not built; alpha ships DB-IP Lite. |
 | MVP-09 | [MVP-09-client-dashboard.yaml](MVP-09-client-dashboard.yaml) | `implemented` | Embedded Vue dashboard (`dashboard/apps/client-dashboard`). |
 | MVP-10 | [MVP-10-lab-dashboard.yaml](MVP-10-lab-dashboard.yaml) | `prototype` | Test lab only (`dashboard/apps/lab-dashboard`). |
-| MVP-11 | [MVP-11-server-check-agent.yaml](MVP-11-server-check-agent.yaml) | `implemented` | `schild check` shipped; `schild-agent` deferred for v1 gateway (D60b). |
+| MVP-11 | [MVP-11-server-check-agent.yaml](MVP-11-server-check-agent.yaml) | `partial` | `schild check` on gateway host shipped; `schild-agent` for app VMs refused in release builds (D60b). |
 | MVP-12 | [MVP-12-human-score.yaml](MVP-12-human-score.yaml) | `partial` | Stage 1 browser check / Under Attack shipped (`0.1.0-alpha.1`); stage 0 not built. |
 | MVP-13 | [MVP-13-schild-dashboard.yaml](MVP-13-schild-dashboard.yaml) | `superseded` | Multi-gateway direction revised; new work starts from a fresh `SPEC-*`. |
 | MVP-14 | [MVP-14-access-lock.yaml](MVP-14-access-lock.yaml) | `partial` | Step 1 (`schild lock`, password/IP/maintenance) shipped (`0.1.0-alpha.1`). |
@@ -27,9 +27,9 @@ All new feature specifications live as English Markdown files in [`specs/`](../.
 | MVP-17 | [MVP-17-behaviour-and-rate-limits.yaml](MVP-17-behaviour-and-rate-limits.yaml) | `implemented` | Shipped since `0.1.0-alpha.1`. |
 | MVP-18 | [MVP-18-distributed-attacks.yaml](MVP-18-distributed-attacks.yaml) | `implemented` | Shipped since `0.1.0-alpha.1` (wave detectors). |
 | MVP-19 | [MVP-19-standalone-ingress.yaml](MVP-19-standalone-ingress.yaml) | `implemented` | Default gateway ingress mode (`0.1.0-alpha.1`). |
-| MVP-20 | [MVP-20-dashboard-sync-and-agent-api.yaml](MVP-20-dashboard-sync-and-agent-api.yaml) | `superseded` | Agent API + export shipped; central dashboard design moved to a fresh `SPEC-*`. |
+| MVP-20 | [MVP-20-dashboard-sync-and-agent-api.yaml](MVP-20-dashboard-sync-and-agent-api.yaml) | `superseded` | Only `export:read` on `/agent/v0/monitoring/buckets` exists; central dashboard & export/actions APIs moved to a fresh `SPEC-*`. |
 | MVP-21 | [MVP-21-traffic-and-server-monitoring.yaml](MVP-21-traffic-and-server-monitoring.yaml) | `implemented` | Shipped since `0.1.0-alpha.1`. |
-| MVP-22 | [MVP-22-requests-and-bots.yaml](MVP-22-requests-and-bots.yaml) | `implemented` | Shipped since `0.1.0-alpha.1`. |
+| MVP-22 | [MVP-22-requests-and-bots.yaml](MVP-22-requests-and-bots.yaml) | `implemented` | Shipped since `0.1.0-alpha.1` (request ring stores raw IP/UA up to 14 d per D49/D50/D66; `robots.txt` fetch disabled in ingress mode). |
 | MVP-23 | [MVP-23-waiting-room.yaml](MVP-23-waiting-room.yaml) | `partial` | Step 1 waiting page under load shipped (`0.1.0-alpha.1`); step 2 queue not built. |
 | MVP-24 | [MVP-24-app-logs-and-exceptions.yaml](MVP-24-app-logs-and-exceptions.yaml) | `planned` | Draft only, not built. |
 | MVP-25 | [MVP-25-path-policies.yaml](MVP-25-path-policies.yaml) | `planned` | Draft only, not built. |
@@ -39,11 +39,11 @@ All new feature specifications live as English Markdown files in [`specs/`](../.
 | MVP-29 | [MVP-29-crawler-control.yaml](MVP-29-crawler-control.yaml) | `implemented` | Shipped since `0.1.0-alpha.1`. |
 | MVP-30 | [MVP-30-dashboard-inbox.yaml](MVP-30-dashboard-inbox.yaml) | `partial` | Rule exception writes shipped; full inbox/sidebar redesign not built. |
 | MVP-31 | [MVP-31-debian-packages.yaml](MVP-31-debian-packages.yaml) | `implemented` | Shipped since `0.1.0-alpha.3`. |
-| MVP-34 | [MVP-34-website-scope.yaml](MVP-34-website-scope.yaml) | `partial` | Per-website rule repository state shipped (`0.1.0-alpha.8`); remaining settings open for a new `SPEC-*`. |
-| MVP-35 | [MVP-35-integration-api.yaml](MVP-35-integration-api.yaml) | `implemented` | Shipped since `0.1.0-alpha.10` (`docs/gateway/04-integration-api.md`). |
+| MVP-34 | [MVP-34-website-scope.yaml](MVP-34-website-scope.yaml) | `partial` | Per-website rule repository state (`schild.yaml`) plus website own IPs & manual blocks (Integration API) shipped; remaining settings & dashboard UI open for a new `SPEC-*`. |
+| MVP-35 | [MVP-35-integration-api.yaml](MVP-35-integration-api.yaml) | `partial` | Core sessions, traffic/events, exceptions, allowlist, blocks, access, maintenance shipped (`0.1.0-alpha.10`); `/history`, `/settings/{path}`, `/crawlers`, `/human-check`, `website:read` tokens unbuilt. |
 | MVP-36 | [MVP-36-audit-log.yaml](MVP-36-audit-log.yaml) | `implemented` | Shipped since `0.1.0-alpha.8` (`contracts/audit.md`). |
 | MVP-37 | [MVP-37-caddy-modules.yaml](MVP-37-caddy-modules.yaml) | `implemented` | Hetzner DNS module compiled in (`0.1.0-alpha.7`). |
 | MVP-38 | [MVP-38-cluster-servers.yaml](MVP-38-cluster-servers.yaml) | `implemented` | Shipped since `0.1.0-alpha.8`. |
-| MVP-39 | [MVP-39-cluster-cloud-lab.yaml](MVP-39-cluster-cloud-lab.yaml) | `implemented` | Cloud load-test harness in `tests/testlab/measure/cluster-cloud/`. |
+| MVP-39 | [MVP-39-cluster-cloud-lab.yaml](MVP-39-cluster-cloud-lab.yaml) | `partial` | Cloud load-test harness in `tests/testlab/measure/cluster-cloud/`; scenarios `c1`–`c4`, `c7`, `c11`–`c17`, `c20` implemented (`c5`, `c6`, `c8`–`c10` open). |
 
 > Note: `MVP-32` and `MVP-33` were never committed on `main`.

@@ -300,7 +300,8 @@ type reqInfo struct {
 	requestID string // X-Request-Id of a trusted proxy, else the event id
 	client    clientip.Result
 	geo       geo.Info
-	allow     string
+	allow        string
+	allowWebsite bool
 	analysis  *waf.Analysis
 	wafTime   time.Duration
 	limit     *waf.LimitError
@@ -433,7 +434,7 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		ri.geo = geo.Unknown
 	}
 	if g.Allow != nil {
-		ri.allow, _, _ = g.Allow.MatchFor(ri.client.IP, g.reqSite(r, ri), ri.start)
+		ri.allow, _, ri.allowWebsite = g.Allow.MatchFor(ri.client.IP, g.reqSite(r, ri), ri.start)
 	}
 	// The access lock comes before everything that could pass a request on
 	// (D56): nothing of a locked website reaches the app without a way in.

@@ -12,7 +12,7 @@ description: "Eine Regelliste je Website: URL-Bereiche sperren, nur für eigene 
 
 ## Problem
 
-`/admin` soll für die Welt zu sein und für das Büro offen, auch wenn das Büro eine wechselnde Adresse hat. Das geht heute nur mit festen IPs im Caddyfile. Dafür brauchst du ein Deployment, und der DynDNS-Name zuhause passt dort nicht hinein. Die Allowlist löst DynDNS-Namen zwar auf, sie nimmt Adressen aber von Sperren aus und kennt keine Pfade. Der Entwurf [`protect`](13-technik-kompakt.md#formulare-und-passwortschutz-entwurf) und [MVP-14](../../tests/specs/MVP-14-access-lock.yaml) kennen Pfade, nur als Passwortschutz und ohne Reihenfolge.
+`/admin` soll für die Welt zu sein und für das Büro offen, auch wenn das Büro eine wechselnde Adresse hat. Das geht heute nur mit festen IPs im Caddyfile. Dafür brauchst du ein Deployment, und der DynDNS-Name zuhause passt dort nicht hinein. Die Allowlist löst DynDNS-Namen zwar auf, sie nimmt Adressen aber von Sperren aus und kennt keine Pfade. Der Entwurf [`protect`](13-technik-kompakt.md#formulare-und-passwortschutz-entwurf) und [MVP-14](../../docs/archive/mvp-specs/MVP-14-access-lock.yaml) kennen Pfade, nur als Passwortschutz und ohne Reihenfolge.
 
 **Hypothese:** Eine einzige Liste deckt Sperren, Freigaben, später Login und Notfall-Sperre ab. Wer eine Regel in Cloudflare angelegt hat, findet sich sofort zurecht.
 

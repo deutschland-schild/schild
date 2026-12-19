@@ -22,10 +22,16 @@ const DashboardSource = "dashboard"
 
 // BlockSource is the decision source of a block with this scenario field.
 func BlockSource(scenario string) string {
-	if strings.HasPrefix(scenario, AgentSource) || scenario == DashboardSource {
+	if IsManualScenario(scenario) {
 		return scenario
 	}
 	return "behaviour:" + scenario
+}
+
+// IsManualScenario reports whether scenario names an operator manual block
+// (D88) or an agent block (D42), rather than an automatic behaviour scenario.
+func IsManualScenario(scenario string) bool {
+	return strings.HasPrefix(scenario, AgentSource) || scenario == DashboardSource
 }
 
 // IsBlockSource reports whether a decision source of an incident names a
