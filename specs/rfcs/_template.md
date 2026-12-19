@@ -25,7 +25,7 @@ Describe the concrete user or operator problem this change solves and why now (3
 
 - **Affected Feature Spec(s):** `specs/features/...`
 - **Contracts / Schemas / OpenAPI:** `contracts/...`
-- **CLI / Config / UI:** ...
+- **CLI / Config / UI:** ... (for UI proposals, link the mock-mode preview route, e.g. `/preview/?scenario=default#/...`)
 
 ## 4. Acceptance Criteria
 

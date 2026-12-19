@@ -2,8 +2,13 @@
   base = "site"
   command = "npm run generate"
   publish = ".output/public"  # fully static (nitro preset "static" in nuxt.config.ts)
-  # Build only when the website changed (site/, docs/, the agent API document, this file); runs in the base directory.
+  # Build only when the website changed (site/, docs/, specs/, agent API, this file); runs in the base directory.
   ignore = "bash ./scripts/netlify-ignore.sh"
+
+# PR Deploy Previews also bundle the static mock client dashboard under /preview/ so reviewers can click
+# through UX prototypes alongside rendered /specs RFCs. Production (`main`) never ships /preview/.
+[context.deploy-preview]
+  command = "bash ./scripts/netlify-deploy-preview.sh"
 
 # Security headers. The site loads nothing from other hosts: fonts, scripts and images are bundled.
 [[headers]]
@@ -25,6 +30,28 @@
   for = "/specs/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# Interactive dashboard UX prototype preview (Deploy Previews only): never indexed, root SW scope for MSW /api/v0 mocks.
+[[headers]]
+  for = "/preview"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/preview/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/preview/mockServiceWorker.js"
+  [headers.values]
+    Service-Worker-Allowed = "/"
+    Cache-Control = "no-cache"
+
+[[redirects]]
+  from = "/preview"
+  to = "/preview/"
+  status = 301
 
 # Concept 23 was renamed on 2026-11-05; the old URL keeps working.
 [[redirects]]
