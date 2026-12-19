@@ -6,7 +6,6 @@ definePageMeta({ layout: 'developers' })
 useHead({
   htmlAttrs: { lang: 'en' },
   title: 'Contracts – Developers – Deutschland-Schild',
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
   description: 'Executable wire, rule, storage, cluster, and safety contract specifications in Schild, cross-checked in Go and Python.',
@@ -32,7 +31,7 @@ const { data: contracts } = await useAsyncData('contracts-index', () =>
     <div class="mt-6 flex flex-wrap gap-3">
       <a :href="sourceUrl('contracts/README.md')" target="_blank" rel="noopener" class="btn-primary !px-4 !py-2.5 !text-sm">contracts/README.md on GitHub</a>
       <NuxtLink to="/api" class="btn-ghost !px-4 !py-2.5 !text-sm">Gateway Agent OpenAPI</NuxtLink>
-      <a :href="sourceUrl('contracts/api/integration.openapi.yaml')" target="_blank" rel="noopener" class="btn-ghost !px-4 !py-2.5 !text-sm">Portal Integration OpenAPI ↗</a>
+      <NuxtLink to="/api?spec=integration" class="btn-ghost !px-4 !py-2.5 !text-sm">Portal Integration OpenAPI</NuxtLink>
       <a :href="sourceUrl('contracts/api/client-dashboard.openapi.yaml')" target="_blank" rel="noopener" class="btn-ghost !px-4 !py-2.5 !text-sm">Client Dashboard OpenAPI ↗</a>
     </div>
 

@@ -7,7 +7,6 @@ definePageMeta({ layout: 'developers' })
 useHead({
   htmlAttrs: { lang: 'en' },
   title: 'Architecture Decision Records – Developers – Deutschland-Schild',
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
   description: 'Architecture Decision Records (ADRs) documenting enduring technical constraints across Schild components.',

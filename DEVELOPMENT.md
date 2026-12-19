@@ -13,6 +13,19 @@ cd site && npm install && npm run dev   # website on http://localhost:3000 (npm,
 
 Installing a released gateway is described for users in [docs/gateway/00-installieren.md](docs/gateway/00-installieren.md) (German). Acceptance criteria and test scenarios (German): [docs/concept/23-verifikation.md](docs/concept/23-verifikation.md), [docs/concept/14-testkonzept.md](docs/concept/14-testkonzept.md). How the prototype got here: [History](#history-stages-of-the-prototype).
 
+## First PR in 5 minutes (no Docker required)
+
+Most bug fixes and feature changes only need Go (or pnpm for the dashboard) — no Docker testlab:
+
+```sh
+cd gateway && go test ./internal/bots/...   # fast single-package Go test (~1s)
+make contracts-test                         # verify 2,520+ Go <-> Python contract vectors
+cd dashboard && pnpm check                  # dashboard typecheck, lint, unit tests, build
+python3 scripts/check-specs.py              # validate specs/ frontmatter & structure
+```
+
+Where code lives: `gateway/internal/{app,gate,rules,behaviour,bots,humancheck,cluster,agentapi,integration,audit,store,webui}` (gateway runtime & APIs), `contract/` + `contracts/` (shared schemas, vectors, OpenAPI), `dashboard/` (Vue UIs embedded into the binary), `site/` (Nuxt website & `/developers` portal), `specs/` (features, ADRs, RFCs, roadmap).
+
 ## Quickstart (local, Docker)
 
 Needs Go 1.27 (`go.work` names `toolchain go1.27.5`; an older local `go` downloads it automatically unless `GOTOOLCHAIN=local` is set), Node >= 22 with pnpm 12, Docker and Python 3 with `jsonschema` (else `make contracts-test` creates `.venv`). Everything runs on internal Docker networks; only the gateway publishes the dashboards on `127.0.0.1`.

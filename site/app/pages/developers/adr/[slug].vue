@@ -16,7 +16,6 @@ if (!page.value) throw createError({ statusCode: 404, statusMessage: 'ADR not fo
 useHead({
   htmlAttrs: { lang: 'en' },
   title: () => `${page.value?.code}: ${page.value?.title} – ADRs – Developers – Deutschland-Schild`,
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
   description: () => page.value?.summary ?? page.value?.description,

@@ -12,7 +12,6 @@ if (!page.value) throw createError({ statusCode: 404, statusMessage: 'Roadmap no
 useHead({
   htmlAttrs: { lang: 'en' },
   title: 'Roadmap – Developers – Deutschland-Schild',
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
   description: () => page.value?.summary ?? 'Target product and engineering roadmap for Schild across Now, Next, and Later.',

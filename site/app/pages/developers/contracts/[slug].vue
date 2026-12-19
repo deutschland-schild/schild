@@ -16,7 +16,6 @@ if (!page.value) throw createError({ statusCode: 404, statusMessage: 'Contract s
 useHead({
   htmlAttrs: { lang: 'en' },
   title: () => `${page.value?.title ?? slug} – Contracts – Developers – Deutschland-Schild`,
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
   description: () => page.value?.description,

@@ -16,7 +16,6 @@ definePageMeta({ layout: 'developers' })
 useHead({
   htmlAttrs: { lang: 'en' },
   title: 'Feature Specs – Developers – Deutschland-Schild',
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
   description: 'Code-verified living feature specifications for every capability in Schild.',

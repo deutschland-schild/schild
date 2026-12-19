@@ -4,9 +4,8 @@ System-level tests of Deutschland-Schild. Unit tests stay next to the code they 
 
 | Path | Content |
 | --- | --- |
-| [`testlab/`](testlab/README.md) | Test lab (MVP-05, MVP-06): compose stacks t0/t1, evaluator, label stripper, traffic generators |
-| `adversaries/` | Red team (MVP-07): malicious lab, Sybil clients, poisoned bundles, SecLang fuzzer |
-| `specs/` | One YAML spec per component with requirements, measurement and kill criteria (MVP-01 ...) |
-| `results/` | Measurements and reports (`<spec>.json`, `REPORT.md`); raw runs in `results/runs/` (gitignored) |
+| [`testlab/`](testlab/README.md) | Test lab: compose stacks t0/t1, evaluator, label stripper, traffic generators |
+| `adversaries/` | Red team: malicious lab, Sybil clients, poisoned bundles, SecLang fuzzer |
+| `results/` | Local measurement runs (`results/runs/`, gitignored) |
 
-Builders never write the measurement they are judged by ([DEVELOPMENT.md](../DEVELOPMENT.md#rules-for-agents), rule 2). Commands: `make test`, `make testlab-up PROFILE=t0|t1`, `make smoke`, `make eval SPEC=MVP-0x` (see [DEVELOPMENT.md](../DEVELOPMENT.md)).
+Engineering specs live in [`specs/`](../specs/README.md) (features, ADRs, RFCs, roadmap) and executable contracts in [`contracts/`](../contracts/README.md). Builders never write the measurement they are judged by ([DEVELOPMENT.md](../DEVELOPMENT.md#rules-for-agents), rule 2). Commands: `make test`, `make testlab-up PROFILE=t0|t1`, `make smoke` (see [DEVELOPMENT.md](../DEVELOPMENT.md)).

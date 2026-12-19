@@ -282,7 +282,7 @@ export default defineNuxtConfig({
     publicAssets: [{ dir: fileURLToPath(new URL('../docs/brand/assets', import.meta.url)), baseURL: '/doku/marke/assets', maxAge: 0 }],
     prerender: {
       crawlLinks: true,
-      routes: ['/', '/doku', '/developers', '/developers/roadmap', '/developers/features', '/developers/contracts', '/developers/adr', '/developers/rfcs', '/api', '/api/gateway-agent.openapi.json', '/architektur', '/doku-search.json', ...LEGACY_ROUTES],
+      routes: ['/', '/doku', '/developers', '/developers/roadmap', '/developers/features', '/developers/contracts', '/developers/adr', '/developers/rfcs', '/api', '/api/gateway-agent.openapi.json', '/api/integration.openapi.json', '/architektur', '/doku-search.json', '/developers-search.json', ...LEGACY_ROUTES],
     },
   },
   app: {

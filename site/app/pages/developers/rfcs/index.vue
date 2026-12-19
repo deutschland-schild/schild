@@ -15,7 +15,6 @@ definePageMeta({ layout: 'developers' })
 useHead({
   htmlAttrs: { lang: 'en' },
   title: 'RFCs – Developers – Deutschland-Schild',
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 useSeoMeta({
   description: 'Request for Comments (RFC) change proposals reviewed before implementation in Schild.',

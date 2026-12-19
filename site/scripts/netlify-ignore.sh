@@ -14,7 +14,7 @@ if [ -z "$from" ] || [ "$from" = "$to" ] || ! git cat-file -e "$from^{commit}" 2
   echo "netlify-ignore: no earlier deployed commit to compare with, building"
   exit 1
 fi
-if git diff --quiet "$from" "$to" -- site docs specs 'contracts/*.md' contract/agentapi/openapi.json netlify.toml; then
+if git diff --quiet "$from" "$to" -- site docs specs 'contracts/*.md' contract/agentapi/openapi.json contract/integration/openapi.json netlify.toml; then
   echo "netlify-ignore: nothing of the website changed between $from and $to, skipping the build"
   exit 0
 fi
