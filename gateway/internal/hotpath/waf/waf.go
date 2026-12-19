@@ -1,5 +1,5 @@
 // Package waf builds Coraza WAF instances from the rules of the three rule
-// repositories (D73): the OWASP CRS (embedded via coraza-coreruleset), the
+// repositories (ADR-0004): the OWASP CRS (embedded via coraza-coreruleset), the
 // operator's local rules and the CrowdSec Hub rules, and analyses the matches
 // of a transaction. Which rules go in is internal/ruleset's business.
 //
@@ -38,8 +38,8 @@ const (
 	InternalArgsLimitGet   = 200004 // ARGUMENTS_LIMIT_REACHED in phase 1 (query, path)
 	InternalArgsLimitPost  = 200005 // ARGUMENTS_LIMIT_REACHED in phase 2 (urlencoded or JSON body)
 	InternalURIParseError  = 200009 // URI_PARSE_ERROR
-	InternalLivewire       = 200010 // built-in Livewire exception (D52)
-	// NetworkMin..NetworkMax stays reserved for the Schild network (D72):
+	InternalLivewire       = 200010 // built-in Livewire exception (FEAT-02)
+	// NetworkMin..NetworkMax stays reserved for the Schild network (FEAT-17):
 	// no rule of this gateway may use it.
 	NetworkMin = 7700000
 	NetworkMax = 7799999
@@ -54,7 +54,7 @@ const (
 )
 
 // HubRule is one CrowdSec Hub rule of repository crowdsec loaded into the WAF
-// (D39). It is the same for every AND-group: group g has the SecRule id
+// (FEAT-02). It is the same for every AND-group: group g has the SecRule id
 // BaseID+g.
 type HubRule struct {
 	Name    string
@@ -77,10 +77,10 @@ type Config struct {
 	BodyLimit        int64 // hard limit, enforced by the gate; Coraza gets limit+1
 	ArgsLimit        int
 	LocalRules       string // operator SecLang (not restricted to the subset)
-	Exceptions       string // rule exceptions set by agents (D54), SecLang we rendered
-	Livewire         bool   // built-in exception for /livewire/update (D52)
+	Exceptions       string // rule exceptions set by agents (ADR-0006), SecLang we rendered
+	Livewire         bool   // built-in exception for /livewire/update (FEAT-02)
 	Hub              []HubRule
-	// CRSRemove and LocalRemove are disabled rules of crs and local (D73):
+	// CRSRemove and LocalRemove are disabled rules of crs and local (ADR-0004):
 	// SecRuleRemoveById after the rules of their repository.
 	CRSRemove   []int
 	LocalRemove []int
@@ -98,7 +98,7 @@ func removeLine(ids []int) string {
 	return "SecRuleRemoveById " + strings.Join(s, " ") + "\n"
 }
 
-// livewireException is the rule of D52. The snapshot is signed by the
+// livewireException is the rule of FEAT-02. The snapshot is signed by the
 // application and holds its state, which a client cannot change without the
 // APP_KEY, so CRS skips it. Updates and calls are what a client really sends:
 // they keep every rule, a text field needs a local exception for its domain.
@@ -134,7 +134,7 @@ func Directives(cfg Config) string {
 	if args <= 0 {
 		args = 1000
 	}
-	// The body limit of Coraza stays above the gate limit (D41): the gate ends
+	// The body limit of Coraza stays above the gate limit (ADR-0003): the gate ends
 	// a body at limit+1 bytes with an error, and Coraza's io.CopyN only returns
 	// that error while it still wants more bytes. At limit+1 the copy looks
 	// finished, and Coraza runs phase 2 itself on the partial body, without a
@@ -323,8 +323,8 @@ type LocalRuleKind struct {
 	// SecAction (it matches every request), or a rule whose only effect is
 	// setvar on variables other than an anomaly score (CRS exclusion
 	// switches). Such a rule is no finding: it never counts as a WAF hit for
-	// waf_repeat or a request shape (MVP-19 measurement, finding 3b). nolog
-	// says nothing either way (MVP-19 re-measurement): a rule with deny,
+	// waf_repeat or a request shape. nolog
+	// says nothing either way: a rule with deny,
 	// block or drop is a detection with or without nolog, and so is a pass
 	// rule that raises an anomaly score or only logs.
 	Exception bool

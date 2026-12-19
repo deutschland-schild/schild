@@ -49,7 +49,7 @@ func TestIncidentAggregateHits(t *testing.T) {
 // Open creates a new or empty file with the schema and its version and
 // opens it again; a database with tables of a pre-release build (no schema
 // version) is refused with the path in the error and left unchanged. The
-// upgrades between releases are in migrate_test.go (D75).
+// upgrades between releases are in migrate_test.go (ADR-0011).
 func TestSchemaVersion(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "schild.db")
 	s, err := Open(path)

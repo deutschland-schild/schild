@@ -124,7 +124,7 @@ func TestTakeExceptionsV2IsTheSameOnEveryGateway(t *testing.T) {
 	}
 	var grants []contractapi.ExceptionGrant
 	_ = json.Unmarshal([]byte(g1), &grants)
-	// The rule both held keeps the older one, set by an agent before D84.
+	// The rule both held keeps the older one, set by an agent before ADR-0006.
 	if len(grants) != 2 || grants[0].Rule != "941100" || grants[0].Reason != "early" || grants[0].SetBy != contractapi.SetByAgent || grants[1].Reason != "late" {
 		t.Fatalf("the grants are %s", g1)
 	}

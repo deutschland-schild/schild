@@ -29,18 +29,18 @@ type Metrics struct {
 	RuleSwaps           prometheus.Counter
 	RuleSwapSeconds     prometheus.Histogram
 	BaselineProtection  prometheus.Gauge
-	// Request bodies (D41, contracts/body-limits.md section 6).
+	// Request bodies (ADR-0003, contracts/body-limits.md section 6).
 	BodiesInFlight    prometheus.Gauge
 	BodyBytesInFlight prometheus.Gauge
 	BodiesWaiting     prometheus.Gauge
 	RequestsWaiting   prometheus.Gauge
 	MemoryPressure    prometheus.Gauge
-	// D46
+	// ADR-0003
 	ConnectionsOpen   prometheus.Gauge
 	ConnsRefused      *prometheus.CounterVec
 	ConnsEvicted      *prometheus.CounterVec
 	LocalRulesReloads *prometheus.CounterVec
-	// AccessLogins counts logins of the access lock by result (D56).
+	// AccessLogins counts logins of the access lock by result (FEAT-09).
 	AccessLogins       *prometheus.CounterVec
 	BodyWaitingBytes   prometheus.Gauge
 	BodySpoolBytes     prometheus.Gauge

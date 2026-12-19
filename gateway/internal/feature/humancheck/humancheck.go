@@ -1,5 +1,5 @@
 // Package humancheck enforces per-website browser verification ("Kurze Prüfung")
-// and Under Attack mode in the gateway (MVP-12 v1_cut, contracts/human-check.md).
+// and Under Attack mode in the gateway (ADR-0017 v1_cut, contracts/human-check.md).
 //
 // Everything runs locally in schild: no third-party service, no fingerprinting,
 // no persistent visitor identifier, no per-visitor storage. State (keys,

@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// Crawler control (D57, MVP-29): the crawler policy of each website, set
+// Crawler control (FEAT-07): the crawler policy of each website, set
 // from the dashboard or the agent API, kept in schild.db and compiled into
 // the gate.
 

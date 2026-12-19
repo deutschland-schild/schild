@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// MVP-26 finding 6: an incident folds a whole /64, so its unblock frees the /64.
+// FEAT-02 finding 6: an incident folds a whole /64, so its unblock frees the /64.
 func TestExceptionCoversTheIPv6Client(t *testing.T) {
 	e := NewExceptions()
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)

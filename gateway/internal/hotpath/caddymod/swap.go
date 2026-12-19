@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Helpers for taking over an existing Caddy (`schild init -caddyfile`, D79).
+// Helpers for taking over an existing Caddy (`schild init -caddyfile`, FEAT-01).
 // They read the adapted JSON, as the directive check does.
 
 // FileStorageRoot is the root of a `storage file_system` option of the
@@ -54,7 +54,7 @@ func LogFiles(cfgJSON []byte) []string {
 
 // HTTP3Open reports whether a server on port 443 leaves HTTP/3 on: Caddy
 // serves it unless `servers { protocols h1 h2 }` says otherwise. HTTP/3
-// ignores the read_body timeout (D41), so the docs keep it off.
+// ignores the read_body timeout (ADR-0003), so the docs keep it off.
 func HTTP3Open(cfgJSON []byte) bool {
 	var c struct {
 		Apps struct {

@@ -14,11 +14,11 @@ import (
 
 // HostAgentsEnv switches app servers with schild-agent back on (TEST ONLY:
 // the test lab and tests). They are not part of the first gateway version
-// (D60b). Release builds never honour it (D77), like the other test hooks.
+// (ADR-0012). Release builds never honour it (ADR-0012), like the other test hooks.
 const HostAgentsEnv = "SCHILD_HOST_AGENTS"
 
 // CheckHostAgents refuses host_check.agents in the first gateway version
-// (D60b): no agent listener, no enrolment, no agent keys. The server check of
+// (ADR-0012): no agent listener, no enrolment, no agent keys. The server check of
 // the gateway itself stays.
 func CheckHostAgents(cfg *config.Site, getenv func(string) string) error {
 	return checkHostAgents(cfg, getenv, keys.Release)
@@ -40,7 +40,7 @@ func checkHostAgents(cfg *config.Site, getenv func(string) string, release bool)
 	return nil
 }
 
-// newHosts sets up the server check and agents (MVP-11) when host_check is
+// newHosts sets up the server check and agents (FEAT-16) when host_check is
 // configured. A failure here never stops schild: request handling and the
 // baseline protection do not depend on it, the Server section just stays empty.
 func (a *App) newHosts(ctx context.Context, cfg *config.Site) *hosts.Gateway {

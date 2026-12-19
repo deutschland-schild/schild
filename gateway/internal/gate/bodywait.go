@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
 )
 
-// A checked body waits for the backend outside its transaction (D44,
+// A checked body waits for the backend outside its transaction (ADR-0003,
 // contracts/body-limits.md section 2). The transaction keeps every transformed
 // value of the evaluation and, for text, the whole body as a string, so it is
 // closed first, at any size. Up to bodylimit.WaitingMemoryBodyBytes the body

@@ -6,9 +6,9 @@ import (
 )
 
 // dropTunnelUpgrades removes every protocol upgrade but WebSocket from a
-// request on its way to the backend (D43). A backend that answers 101 opens a
+// request on its way to the backend (FEAT-02). A backend that answers 101 opens a
 // tunnel, and schild sees none of the bytes in it: `Upgrade: h2c` would carry
-// whole requests past the rules (MVP-26 measurement, finding 4). The request
+// whole requests past the rules. The request
 // itself goes on: an upgrade is an offer, and the backend answers without it.
 // WebSocket stays, because Livewire and Reverb need it; its handshake went
 // through the rules like any request, its frames are not inspected.

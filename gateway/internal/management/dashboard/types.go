@@ -69,7 +69,7 @@ type Overview struct {
 	GeoDB       *GeoDB        `json:"geo_db,omitempty"`
 	Version     string        `json:"version,omitempty"`
 	Series24h   *Series24h    `json:"series_24h,omitempty"`
-	// Servers is the v0.3 Server card (MVP-11); nil until host_check is
+	// Servers is the v0.3 Server card (FEAT-16); nil until host_check is
 	// configured and implemented.
 	Servers *ServersSummary `json:"servers,omitempty"`
 }
@@ -120,7 +120,7 @@ type Counters struct {
 	WouldBlock    int64    `json:"would_block"`
 	Incidents     int64    `json:"incidents"`
 	P95OverheadMS *float64 `json:"p95_overhead_ms,omitempty"`
-	// Partial and Since (v0.5, D36 open items): the counters do not cover
+	// Partial and Since: the counters do not cover
 	// the full 24 h, and the start of the counted window when later than
 	// generated_at - 24 h.
 	Partial bool   `json:"partial,omitempty"`
@@ -173,7 +173,7 @@ type EventSummary struct {
 	Incident  string   `json:"incident,omitempty"`
 	SessionID string   `json:"session_id,omitempty"`
 	Site      string   `json:"site,omitempty"`
-	// WouldBlockReason (v0.5, D36 open items): why a would_block request
+	// WouldBlockReason: why a would_block request
 	// was passed; only with outcome would_block.
 	WouldBlockReason string `json:"would_block_reason,omitempty"`
 	Summary          string `json:"summary,omitempty"`
@@ -201,17 +201,17 @@ type Incident struct {
 	Reason         string       `json:"reason,omitempty"`
 	UnblockedAt    *string      `json:"unblocked_at"`
 	AllowlistEntry *string      `json:"allowlist_entry"`
-	// v0.5 (D36): the website of the blocked request and the websites the
+	// v0.5 (FEAT-04): the website of the blocked request and the websites the
 	// client touched; the block itself is gateway-wide.
 	Site          string                  `json:"site,omitempty"`
 	SitesAffected *websites.SitesAffected `json:"sites_affected,omitempty"`
-	// Count, FirstSeen and LastSeen (v0.5, D38): the blocked requests of an
+	// Count, FirstSeen and LastSeen (v0.5, ADR-0011): the blocked requests of an
 	// aggregated incident (per client, rule key and UTC minute); Request is
 	// the first of them.
 	Count     int64  `json:"count,omitempty"`
 	FirstSeen string `json:"first_seen,omitempty"`
 	LastSeen  string `json:"last_seen,omitempty"`
-	// Block (D36 amendment 2026-10-29) is the timed block behind a
+	// Block (FEAT-04 amendment 2026-10-29) is the timed block behind a
 	// behaviour incident: how long and why. nil for a single request the
 	// WAF blocked.
 	Block *BehaviourBlock `json:"block,omitempty"`
@@ -225,7 +225,7 @@ type UnblockRequest struct {
 	Note          string `json:"note"`
 }
 
-// The rule repositories and their rules (D73): the types of internal/ruleset,
+// The rule repositories and their rules (ADR-0004): the types of internal/ruleset,
 // served unchanged by both APIs.
 type (
 	RuleRepository     = ruleset.RepositoryView
@@ -324,7 +324,7 @@ type PrivacyRequest struct {
 }
 
 // PrivacyExport is the export.
-// IncidentExport is the download of one incident (D51).
+// IncidentExport is the download of one incident (FEAT-12, FEAT-11).
 type IncidentExport struct {
 	Incident   Incident          `json:"incident"`
 	ExportedAt string            `json:"exported_at"`
@@ -338,7 +338,7 @@ type PrivacyExport struct {
 	ExportedAt string            `json:"exported_at"`
 	Events     []json.RawMessage `json:"events"`
 	Requests   []cr.Record       `json:"requests,omitempty"`
-	// Audit are the audit entries that name the address (MVP-36): they
+	// Audit are the audit entries that name the address (FEAT-16): they
 	// stay in the log until audit.keep_days.
 	Audit []map[string]any `json:"audit,omitempty"`
 	// AuditTruncated: more than the 500 newest entries name the address.

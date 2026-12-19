@@ -54,7 +54,7 @@ type ExceptionDeps struct {
 // Exception is a rule exception of the website: a rule that no longer looks
 // at one named value on one path.
 type Exception struct {
-	// Key is the id of the exception (D115).
+	// Key is the id of the exception (ADR-0006).
 	Key        string   `json:"id"`
 	Path       string   `json:"path"`
 	Target     string   `json:"target"`

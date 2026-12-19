@@ -37,7 +37,7 @@ type Index struct {
 	UA       string
 	Summary  string
 	// Site is the website id; empty: resolved from Host by Log.Sites
-	// (v0.5, D36).
+	// (v0.5, FEAT-04).
 	Site string
 }
 
@@ -56,21 +56,21 @@ type Log struct {
 	// Mirror, when set, receives every written event as one NDJSON line
 	// after it is stored (test lab evaluation, see NDJSONMirror).
 	Mirror Mirror
-	// dropped counts events dropped since start (MVP-21 schild internals).
+	// dropped counts events dropped since start (schild internals).
 	dropped  atomic.Int64
 	lastDrop atomic.Int64 // unix nanos of the last drop
-	// Sites resolves the website of an event from its Host (v0.5, D36).
+	// Sites resolves the website of an event from its Host (v0.5, FEAT-04).
 	Sites *sites.Registry
 }
 
-// Queue returns the writer queue fill (MVP-21 schild internals).
+// Queue returns the writer queue fill (schild internals).
 func (l *Log) Queue() (used, capacity int) { return len(l.ch), cap(l.ch) }
 
 // Dropped returns the number of events dropped since start.
 func (l *Log) Dropped() int64 { return l.dropped.Load() }
 
 // LastDropped returns when an event was last dropped (zero: never since
-// start); Overview.counters_24h.partial (D36 open items).
+// start); Overview.counters_24h.partial.
 func (l *Log) LastDropped() time.Time {
 	if n := l.lastDrop.Load(); n != 0 {
 		return time.Unix(0, n)
@@ -125,7 +125,7 @@ func (l *Log) EmitWithID(id, typ string, t time.Time, data any, idx Index) strin
 		ratelog.Error(l.log, "marshal event", "err", err)
 		return ev.ID
 	}
-	// The sampled flag sets the value class of the size cap (D38).
+	// The sampled flag sets the value class of the size cap (ADR-0011).
 	switch d := data.(type) {
 	case events.Request:
 		row.Sampled = d.Sampled
@@ -145,7 +145,7 @@ func (l *Log) EmitWithID(id, typ string, t time.Time, data any, idx Index) strin
 	return ev.ID
 }
 
-// Ingest stores events another node of the group wrote (MVP-27) and shows
+// Ingest stores events another node of the group wrote (ADR-0010) and shows
 // them to the live subscribers. An event this node holds already is left as
 // it is. The Mirror does not get them: it is this node's own record.
 func (l *Log) Ingest(ctx context.Context, rows []*store.EventRow) error {
@@ -285,7 +285,7 @@ func (b *Bus) Notify() {
 	}
 }
 
-// RequestData is the data of a request event with checked_paths (D33
+// RequestData is the data of a request event with checked_paths (FEAT-11, FEAT-13
 // amendment 2026-10-29: a request schild evaluated more than once lists
 // the paths it inspected, 2..4 items). events.Request does not carry the
 // field yet.

@@ -11,14 +11,14 @@ import (
 // accessSource names the access lock in the sources of a decision.
 const accessSource = "access"
 
-// accessStop applies the access lock of the request's website (D56) and
+// accessStop applies the access lock of the request's website (FEAT-09) and
 // reports whether it answered the request: the login form at
 // accesslock.LoginPath, or the maintenance, login or "Kein Zugriff" page.
 // Like a rate limit the answer is no incident and its event is sampled. A
 // request that passes loses the session cookie before the WAF and the app.
 func (g *Gate) accessStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
 	website := g.reqSite(r, ri)
-	// Maintenance mode first (D98): it closes the whole website, the login
+	// Maintenance mode first (FEAT-09): it closes the whole website, the login
 	// form included, for everyone outside the own networks.
 	if v, stopped := g.Access.CheckMaintenance(r, website, ri.client.IP, ri.allow != ""); stopped {
 		ri.stopped = true

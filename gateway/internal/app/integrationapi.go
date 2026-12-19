@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
 )
 
-// integrationListener is the listener of the integration API (MVP-35).
+// integrationListener is the listener of the integration API (ADR-0009).
 type integrationListener struct {
 	mu  sync.Mutex
 	srv *http.Server
@@ -147,7 +147,7 @@ func (a *App) stopIntegrationAPI() {
 
 // wrapTLSListener loads a certificate/key pair once at startup and wraps ln
 // with TLS 1.3 (Go's default TLS 1.3 cipher suites and curves). Closes ln on
-// error. Shared by the integration API and dashboard listeners (D107, D114).
+// error. Shared by the integration API and dashboard listeners (ADR-0009, ADR-0007).
 func wrapTLSListener(ln net.Listener, certFile, keyFile string) (net.Listener, error) {
 	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {

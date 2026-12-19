@@ -40,7 +40,7 @@ func TestAccessProtectionDashboard(t *testing.T) {
 	}
 	validate(t, "AccessProtectionState", body)
 
-	// Invalid: an end (D58: on or off).
+	// Invalid: an end (FEAT-09: on or off).
 	code, body = h.API("PUT", path, map[string]any{"scope": "site", "password": "korrekt-pferd", "own_networks": false, "until": "2026-11-04T12:00:00Z"})
 	if code != 400 || !strings.Contains(string(body), `"pointer":"/until"`) {
 		t.Fatalf("end: %d %s", code, body)
@@ -74,7 +74,7 @@ func TestAccessProtectionDashboard(t *testing.T) {
 	if n := h.Hits.Load() - before; n != 0 {
 		t.Fatalf("%d requests reached the app", n)
 	}
-	// D58: password and own networks: the allowlisted test admin still
+	// FEAT-09: password and own networks: the allowlisted test admin still
 	// needs the password.
 	if r := h.Visit("GET", "/", "192.0.2.10", "", ""); r.StatusCode != 503 {
 		t.Fatalf("own network without session: %d", r.StatusCode)
@@ -141,7 +141,7 @@ func TestAccessProtectionRestart(t *testing.T) {
 	}
 }
 
-// D98: the maintenance mode is a switch of its own. It closes the whole
+// FEAT-09: the maintenance mode is a switch of its own. It closes the whole
 // website for everyone outside the own networks, also with a protection of
 // single paths in force, and leaves that protection as it is.
 func TestMaintenanceMode(t *testing.T) {
@@ -211,7 +211,7 @@ func TestMaintenanceMode(t *testing.T) {
 		t.Fatalf("the protection is gone with the maintenance mode: %d", r.StatusCode)
 	}
 
-	// What the switch stored as a protection before D98 becomes the
+	// What the switch stored as a protection before FEAT-09 becomes the
 	// maintenance mode at the next start.
 	if code, body = h2.API("PUT", accessPath, map[string]any{"scope": "site", "own_networks": true, "remove_password": true, "message": "Gleich wieder da."}); code != 200 {
 		t.Fatalf("old shape: %d %s", code, body)

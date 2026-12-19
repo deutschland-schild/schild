@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 )
 
-// Log outputs with roll_disabled (D38, contracts/storage-bounds.md
+// Log outputs with roll_disabled (ADR-0011, contracts/storage-bounds.md
 // section 6). Caddy's `output file <path> { roll_disabled }` leaves the
 // rotation to logrotate. The embedded Caddy never reopens the file, so a
 // rule that moves it (the logrotate default "create") makes Caddy write

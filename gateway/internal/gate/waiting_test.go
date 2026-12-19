@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// D37 (MVP-23 step 1): the waiting-page vectors through the real gate. Each
+// FEAT-03 (FEAT-03 step 1): the waiting-page vectors through the real gate. Each
 // valid vector's request is built with its headers, method and host and
 // sent to a gate that is overloaded in the vector's way: every evaluation
 // slot held (waf_busy), every evaluation over its budget (waf_timeout), no
@@ -196,13 +196,13 @@ func checkAnswer(t *testing.T, in wpInput, want waitingpage.Result, w *httptest.
 	if w.Code != http.StatusServiceUnavailable || h.Get("Cache-Control") != "no-store" {
 		t.Fatalf("status %d, Cache-Control %q", w.Code, h.Get("Cache-Control"))
 	}
-	// D37 amendment: the marker exactly on waiting page and problem.
+	// FEAT-03 amendment: the marker exactly on waiting page and problem.
 	if got := h.Values(waitingpage.MarkerHeader); want.Marker != (len(got) == 1 && got[0] == waitingpage.MarkerValue) || (!want.Marker && len(got) != 0) {
 		t.Fatalf("marker %v, want %v", got, want.Marker)
 	}
 	switch want.Answer {
 	case waitingpage.AnswerUnchanged:
-		// body_busy writes no incident (D41), so it shows no number either.
+		// body_busy writes no incident (ADR-0003), so it shows no number either.
 		if h.Get("Retry-After") != "5" || (h.Get("X-Schild-Incident") == "") != (in.Reason == waitingpage.ReasonBodyBusy) || h.Get("Content-Language") != "" {
 			t.Fatalf("unchanged: %v", h)
 		}
@@ -269,7 +269,7 @@ func checkAnswer(t *testing.T, in wpInput, want waitingpage.Result, w *httptest.
 	}
 }
 
-// D37 amendment: a Schild-Waiting header from the backend never reaches the
+// FEAT-03 amendment: a Schild-Waiting header from the backend never reaches the
 // client, whether the backend sets the status, only writes, or flushes
 // first; a schild that re-checks the request further down the chain keeps
 // the marker of its own waiting page.

@@ -52,7 +52,7 @@ func (a *App) auditConfigApplied(ctx context.Context, cfg *config.Site) {
 // config the Caddyfile gives, with the files it imports: a comment says
 // nothing, a changed import does. Without an operation in by it is the start
 // (config:caddyfile); a reload hands over its command and the host account
-// (D106).
+// (FEAT-01).
 func (a *App) auditCaddyConfig(ctx context.Context, cfgJSON []byte, by auditlog.Origin) error {
 	if by.Operation == "" {
 		by.Actor = auditlog.Config()

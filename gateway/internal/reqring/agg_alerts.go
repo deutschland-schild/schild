@@ -241,8 +241,8 @@ type BotStats struct {
 	LastSeen           int64
 	Verif              [5]float64 // by Entry.Verif
 	Disallowed         float64
-	Blocked            float64 // D57: blocked_crawler
-	WouldBlock         float64 // D57: would_block of the crawler policy alone
+	Blocked            float64 // FEAT-07: blocked_crawler
+	WouldBlock         float64 // FEAT-07: would_block of the crawler policy alone
 	RobotsRead         int64   // last request to /robots.txt (ms; 0 none)
 	Category           uint8
 }

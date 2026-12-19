@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/agent"
 )
 
-// Fingerprints (MVP-18). A fingerprint is a property of the client stack
+// Fingerprints (FEAT-06). A fingerprint is a property of the client stack
 // that stays when IP and user agent rotate. Only JA4 (BSD-3-Clause, FoxIO),
 // never JA4+ (FoxIO licence). Outside schild a fingerprint is only a local
 // id: a keyed hash with the per-process key, never stored beyond a window.

@@ -1,5 +1,5 @@
 // Command schild-agent is the Schild Agent for internal VMs behind a Schild
-// Gateway (MVP-11): the read-only server check and the agent that delivers
+// Gateway (FEAT-16): the read-only server check and the agent that delivers
 // signed reports to the gateway. Nothing else: no proxy, no WAF, no
 // dashboard, no listener (main_test.go checks the dependencies).
 //

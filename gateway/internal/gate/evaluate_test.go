@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// MVP-19 measurement, finding 1, at small scale: the WAF work of the gate is
+// ADR-0014 measurement, finding 1, at small scale: the WAF work of the gate is
 // bounded. All tests hold evaluations with hooks that block on channels, so
 // nothing depends on how fast the machine is; the only timers are the queue
 // wait and the budget, and every assertion waits for an explicit signal.
@@ -113,7 +113,7 @@ func TestEvalSaturatedAnswers503AtOnce(t *testing.T) {
 		s.EvalTimeout = time.Minute // the budget is not what stops these
 		e.g.SetSettings(s)
 		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 2, QueueWait: 20 * time.Millisecond})
-		e.g.SetWaitingPage(false) // the answer before D37 (block page with incident); waiting_test.go covers D37
+		e.g.SetWaitingPage(false) // the answer before FEAT-03 (block page with incident); waiting_test.go covers FEAT-03
 		h := newHolder("headers")
 		e.g.TestHook = h.hook
 
@@ -230,7 +230,7 @@ func TestEvalLargeBodyFloodKeepsOrdinaryRequestsAnswered(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
 		s := e.g.Settings()
 		s.EvalTimeout = time.Minute
-		s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1000, 1000 // this flood is about the slots, not D41
+		s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1000, 1000 // this flood is about the slots, not ADR-0003
 		e.g.SetSettings(s)
 		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, HeavyBody: 4 << 10, QueueWait: 20 * time.Millisecond})
 		h := newHolder("body")
@@ -344,7 +344,7 @@ func TestDefaultEvalLimits(t *testing.T) {
 	}
 }
 
-// Reserved evaluation slots (D31 amendment 2026-10-29): whatever MaxHeavy
+// Reserved evaluation slots (ADR-0014 amendment 2026-10-29): whatever MaxHeavy
 // asks for, expensive evaluations get at most config.ExpensiveEvalSlots(n)
 // of n slots, and under a flood of expensive evaluations the reserved
 // slots still admit cheap ones.

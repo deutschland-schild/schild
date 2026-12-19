@@ -170,7 +170,7 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		return
 	}
 	// Comes before any WAF work and before the allowlist level that skips it:
-	// the memory of a waiting request does not depend on who sent it (D45).
+	// the memory of a waiting request does not depend on who sent it (ADR-0003).
 	if !g.admitRequest(w, r, ri, set) {
 		return
 	}
@@ -262,7 +262,7 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 // verification. It reports whether the request was answered here.
 func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
 	// The access lock comes before everything that could pass a request on
-	// (D56): nothing of a locked website reaches the app without a way in.
+	// (FEAT-09): nothing of a locked website reaches the app without a way in.
 	if g.Access != nil && g.accessStop(w, r, ri) {
 		return true
 	}
@@ -270,11 +270,11 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 	if g.HumanCheck != nil && g.humanCheckEndpoint(w, r, ri) {
 		return true
 	}
-	// Crawlers that name themselves, before any work for them (D57).
+	// Crawlers that name themselves, before any work for them (FEAT-07).
 	if g.Crawlers != nil && g.crawlerStop(w, r, ri) {
 		return true
 	}
-	// Manual block scoped to this website (MVP-34 §6-7, MVP-35). Own IPs of
+	// Manual block scoped to this website (FEAT-04 §6-7, ADR-0009). Own IPs of
 	// the operator or of this website (ri.allow != "") take precedence.
 	if g.SiteBlocks != nil && ri.allow == "" && ri.client.IP.IsValid() {
 		if blk, ok := g.SiteBlocks.Match(g.reqSite(r, ri), ri.client.IP, ri.start); ok {
@@ -292,7 +292,7 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 		}
 		ri.wouldRL = bv.WouldRateLimit
 	}
-	// Browser verification ("Kurze Prüfung") and Under Attack (MVP-12 v1_cut).
+	// Browser verification ("Kurze Prüfung") and Under Attack (ADR-0017 v1_cut).
 	if g.HumanCheck != nil && g.humanCheckStop(w, r, ri, bv) {
 		return true
 	}
@@ -314,7 +314,7 @@ func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, ri *reqInfo, set
 	}
 	if waf.HasBody(r) {
 		// Admission comes before any WAF work, so a refused client costs no
-		// transaction (D41). The count ends with the read, at the latest here.
+		// transaction (ADR-0003). The count ends with the read, at the latest here.
 		if !g.admitBody(w, r, ri, set) {
 			return false
 		}
@@ -362,7 +362,7 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 		return false
 	}
 	// The body is read outside the evaluation budget and without a slot, but
-	// under the admission and held bytes of D41, within the hard size limit:
+	// under the admission and held bytes of ADR-0003, within the hard size limit:
 	// an over-limit body is rejected while it streams in (declared sizes
 	// already in Precheck), before phase 2 ever runs. How long the read lasts
 	// is bounded by the server: read_body in the Caddyfile of ingress mode,
@@ -410,7 +410,7 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 	return true
 }
 
-// readBody reads the request body through the D41 guard, within the hard
+// readBody reads the request body through the ADR-0003 guard, within the hard
 // size limit and under the admission. It returns the BodyInfo of phase 2, or
 // the reason the body was refused (the answer is written here).
 func (g *Gate) readBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, tx types.Transaction, set *Settings, ev *requestEval) (waf.BodyInfo, error) {
@@ -454,7 +454,7 @@ func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo
 	if ri.breq == nil {
 		return true
 	}
-	// MVP-18 shape_block: a malicious request shape seen from many
+	// FEAT-06 shape_block: a malicious request shape seen from many
 	// senders is stopped for any sender while its wave runs.
 	if rules := wafRuleIDs(ri); len(rules) > 0 && ri.allow == "" {
 		ri.shapeRules = sortedUnique(rules)
@@ -468,7 +468,7 @@ func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo
 	if fields := g.Behaviour.ResolveLogin(ri.breq, form); len(fields) > 0 {
 		ri.userHash, ri.hasUser = loginUserHash(r, ev.tx, fields)
 		if ri.hasUser && ri.allow == "" {
-			// MVP-18 account_slowdown: an attacked account waits, never locks.
+			// FEAT-06 account_slowdown: an attacked account waits, never locks.
 			if v := g.Behaviour.AccountWait(ri.breq, ri.userHash); v.RateLimited {
 				g.behaviourStop(w, r, ri, v)
 				return false
@@ -480,13 +480,13 @@ func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo
 
 // handover gives the body to the backend, closes the transaction before the
 // backend answers and forwards the request. The body leaves the transaction
-// first and stays counted until the request ended (D44).
+// first and stays counted until the request ended (ADR-0003).
 func (g *Gate) handover(w http.ResponseWriter, r *http.Request, next http.Handler, ri *reqInfo, ev *requestEval) {
 	// The transaction holds every transformed argument value of the
 	// evaluation (Coraza's per-phase cache, tens of MiB for a request with
 	// many arguments) and a text body as a string. Close it before the backend
 	// answers, so a slow backend does not keep that memory alive. The body
-	// leaves it first and stays counted until the request ended (D44).
+	// leaves it first and stays counted until the request ended (ADR-0003).
 	var wb *waitingBody
 	if ev.body != nil {
 		var err error

@@ -152,7 +152,7 @@ func (nonEmpty) Close() error             { return nil }
 
 // precheck runs the gate's Precheck without a Content-Type (not every log
 // format has one), so a body has no class here and only the whole body
-// limit applies: the raw body limit of D41 is not checked.
+// limit applies: the raw body limit of ADR-0003 is not checked.
 func precheck(lim Limits, cl int64, ce string, query string) string {
 	r := &http.Request{Header: http.Header{}, URL: &url.URL{RawQuery: query}, ContentLength: cl}
 	if cl != 0 {

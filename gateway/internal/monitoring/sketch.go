@@ -20,10 +20,10 @@ type topEntry struct {
 	req, stopped, would, det, err int64
 }
 
-// MaxTopKeyBytes bounds a key and a label of a top list (D36 fix round 1,
+// MaxTopKeyBytes bounds a key and a label of a top list (FEAT-04 fix round 1,
 // finding B.4.6): a longer one keeps its first bytes (cut at a UTF-8
 // boundary) and ends with TruncMarker, at most MaxTopKeyBytes in all. The
-// contract allows keys up to 512 bytes; 64 (128 until D36 fix round 2:
+// contract allows keys up to 512 bytes; 64 (128 until FEAT-04 fix round 2:
 // with 32 websites metrics.db reached 1.4 times its documented size)
 // keeps the worst case of
 // metrics.db (random long paths, referrers, AS names) near the realistic
@@ -60,7 +60,7 @@ func appendTrunc(dst []byte, s string) []byte {
 // replaces the entry with the smallest count. floor is an upper bound of the
 // true count of any key that is not in the table; a new key starts at floor
 // and carries it as overcount (err). So every entry satisfies
-// req - err <= true count <= req, also across merges (MVP-21 measurement
+// req - err <= true count <= req, also across merges (FEAT-11 measurement
 // finding 3b). Not safe for concurrent use.
 type topTable struct {
 	cap     int

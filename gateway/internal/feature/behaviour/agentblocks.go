@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
-// Blocks set through the agent API (D42). They live in the same table as the
+// Blocks set through the agent API (FEAT-13). They live in the same table as the
 // blocks of the scenarios, so every request meets them in Check, but they stand
 // outside the ladder: an agent chooses the duration, and neither setting nor
 // lifting one moves the counters or the ladder of a client.
@@ -17,7 +17,7 @@ import (
 // block keeps the source in the scenario field of its state.
 const AgentSource = "agent:"
 
-// DashboardSource is the source of a block the operator set by hand (D88).
+// DashboardSource is the source of a block the operator set by hand (FEAT-10).
 const DashboardSource = "dashboard"
 
 // BlockSource is the decision source of a block with this scenario field.
@@ -29,7 +29,7 @@ func BlockSource(scenario string) string {
 }
 
 // IsManualScenario reports whether scenario names an operator manual block
-// (D88) or an agent block (D42), rather than an automatic behaviour scenario.
+// (FEAT-10) or an agent block (FEAT-13), rather than an automatic behaviour scenario.
 func IsManualScenario(scenario string) bool {
 	return strings.HasPrefix(scenario, AgentSource) || scenario == DashboardSource
 }
@@ -43,7 +43,7 @@ func IsBlockSource(source string) bool {
 }
 
 // AgentBlock is what an agent asks for, after every check. Source set to
-// DashboardSource is a block the operator set by hand (D88), without a token.
+// DashboardSource is a block the operator set by hand (FEAT-10), without a token.
 type AgentBlock struct {
 	IP       netip.Addr
 	TokenID  string
@@ -92,7 +92,7 @@ func (e *Engine) SetAgentBlock(a AgentBlock) (info BlockInfo, created bool) {
 }
 
 // ladderLevel is the step of the ladder this client stands on: an agent block
-// and a block by hand (D88) show level 1 and keep the step they replaced.
+// and a block by hand (FEAT-10) show level 1 and keep the step they replaced.
 func (b *blockState) ladderLevel() int {
 	if strings.HasPrefix(b.scenario, AgentSource) || b.scenario == DashboardSource {
 		return b.ladder
@@ -199,7 +199,7 @@ func (e *Engine) AgentBlocks() int {
 
 // validKept reports whether the duration of a kept row fits its source: the
 // step of the ladder, for an agent block anything up to the cap of the net
-// class, for a block by hand (D88) up to 7 days, at level 1.
+// class, for a block by hand (FEAT-10) up to 7 days, at level 1.
 func validKept(ab events.ActiveBlock) bool {
 	if ab.Source == DashboardSource {
 		return ab.Level == 1 && ab.DurationS <= events.MaxBlockHostingS

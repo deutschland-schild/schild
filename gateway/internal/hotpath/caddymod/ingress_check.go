@@ -76,7 +76,7 @@ type walker struct {
 // routes walks rs in order and reports whether an unconditional schild
 // handler guards everything after it at this level.
 //
-// Conservative by design (MVP-19 measurement, finding 2): a route runs
+// Conservative by design: a route runs
 // unconditionally only without matchers and as the first route of its group
 // (handle blocks are mutually exclusive: a later handle without a matcher
 // runs only when no earlier one matched). Route lists nested anywhere inside
@@ -294,7 +294,7 @@ func HostListed(host string, list []string) bool {
 // must do so behind the schild handler, unless all its hosts are in
 // unprotected; file_server without schild is a warning. No request rewrite
 // may run before the schild handler that first inspects the request
-// (contract/ingress, rule rewrite_before_schild, D31 amendment), in listed
+// (contract/ingress, rule rewrite_before_schild, ADR-0014 amendment), in listed
 // sites too. The check reads the
 // adapted JSON, never the Caddyfile text, so imports, snippets and named
 // routes count as Caddy sees them.
@@ -347,7 +347,7 @@ func checkServer(out *Check, name string, srv *jsonServer, unprotected []string,
 		// own matchers for an error of any site on this server, also of a
 		// site without schild (a file_server 404, basic_auth 401, error).
 		// So an error route that reaches a backend counts as protected
-		// only when schild runs inside it (MVP-19 re-measurement,
+		// only when schild runs inside it (ADR-0014 re-measurement,
 		// finding 1), whatever site it is attached to.
 		for _, r := range srv.Errors.Routes {
 			hosts := routeHosts(r)

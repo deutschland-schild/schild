@@ -74,7 +74,7 @@ type Harness struct {
 	Hits    atomic.Int64
 	// Addresses in listener mode.
 	ProxyAddr, DashAddr, MetricsAddr string
-	// AgentAddr is the listener of the agent API with Listeners (D103: on
+	// AgentAddr is the listener of the agent API with Listeners (FEAT-13, ADR-0007: on
 	// by default, so every harness needs a port of its own).
 	AgentAddr string
 	// IngressAddr is 127.0.0.1:{port} of Options.Caddyfile.
@@ -90,7 +90,7 @@ type Harness struct {
 // Options tune the harness.
 type Options struct {
 	// Mode observe runs the test profile, the one way left to block nothing
-	// (D89); "" and autoblock are every other gateway.
+	// (ADR-0004); "" and autoblock are every other gateway.
 	Mode    string
 	Profile string // "" or test
 	Extra   string // appended YAML
@@ -103,12 +103,12 @@ type Options struct {
 	// metrics) on free ports instead of in-process handlers.
 	Listeners bool
 	// SentCaddyfile is a Caddyfile in the data directory before the start,
-	// as `schild ingress load` leaves it (D106); {port} and {backend} as in
+	// as `schild ingress load` leaves it (FEAT-01); {port} and {backend} as in
 	// Caddyfile.
 	SentCaddyfile string
 	// Dir reuses a directory (restart tests).
 	Dir string
-	// Caddyfile switches to ingress mode (MVP-19): the text is written to
+	// Caddyfile switches to ingress mode (ADR-0014): the text is written to
 	// <dir>/Caddyfile with {backend} replaced by the backend's host:port and
 	// {port} by a free port (Harness.IngressAddr); listen.proxy and upstream
 	// are left out.

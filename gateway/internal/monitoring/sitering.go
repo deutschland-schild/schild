@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
-// v0.5 (D36): the per-website state in memory - the last hour of 10 s
+// v0.5 (FEAT-04): the per-website state in memory - the last hour of 10 s
 // counters (website hints, status over 5 minutes), the last 5 minutes of
 // histograms and client sketches (TrafficNow of a website, realtime), the
 // day-long client sketches (unique_day) and the website hints. A slot is

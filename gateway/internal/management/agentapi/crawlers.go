@@ -13,7 +13,7 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 )
 
-// CrawlerDeps are crawler control (D57, MVP-29), implemented by the app.
+// CrawlerDeps are crawler control (FEAT-07), implemented by the app.
 // Set answers ErrUnknownWebsite for an unknown website and a
 // *cc.FieldError for a refused change (Field "website": not every request
 // of the website runs through schild).

@@ -6,24 +6,24 @@
 //
 //	schild init     [-config FILE] [-caddyfile FILE | -upstream URL] [-node-name NAME] [-force]   (starter schild.yaml)
 //	schild run      [-config /etc/schild/schild.yaml] [-check]
-//	schild preflight [-config ...]   (D24 test key check, prints and exits)
-//	schild ingress validate [-config ...] [-adapt-only]   (MVP-19 Caddyfile check)
+//	schild preflight [-config ...]   (ADR-0012 test key check, prints and exits)
+//	schild ingress validate [-config ...] [-adapt-only]   (ADR-0014 Caddyfile check)
 //	schild allow    <ip|cidr|host> [-ttl 7d] [-label "..."] [-level no_block|bypass_waf]
 //	schild allow    --mine [-ttl 7d]   (address of the current SSH session)
 //	schild allow    list | rm <id>
-//	schild token    add|list|revoke|log   (agent API tokens, MVP-21)
-//	schild portal   add|list|revoke|website|prune   (portal keys of the integration API, MVP-35)
+//	schild token    add|list|revoke|log   (agent API tokens, FEAT-11)
+//	schild portal   add|list|revoke|website|prune   (portal keys of the integration API, ADR-0009)
 //	schild status   [-config ...]
-//	schild dashboard setup-code | reset-password [-config ...] [-data DIR]   (host only, MVP-09 addendum)
+//	schild dashboard setup-code | reset-password [-config ...] [-data DIR]   (host only, FEAT-12 addendum)
 //	schild rules    sync local|crowdsec | reset crowdsec [-config ...] [-data DIR]   (host only)
-//	schild lock     on|off|status WEBSITE ...   (host only, D56)
-//	schild audit    [--website ID] [--token ID] [--action A] [--since 7d] [--json] | check   (audit log, MVP-36)
+//	schild lock     on|off|status WEBSITE ...   (host only, FEAT-09)
+//	schild audit    [--website ID] [--token ID] [--action A] [--since 7d] [--json] | check   (audit log, FEAT-16)
 //	schild version
 //	schild front    -listen :80 -schild http://127.0.0.1:8080 -app http://127.0.0.1:8081
 //	schild geo-fixture -out geo.mmdb   (TEST ONLY database of documentation ranges)
-//	schild health | logcheck ...   (container health check, D23 log check)
-//	schild check    [-dir DIR] ...   (read-only server check of this host, MVP-11)
-//	schild check install | uninstall   (D100: the check's systemd units, from this binary)
+//	schild health | logcheck ...   (container health check, FEAT-03 log check)
+//	schild check    [-dir DIR] ...   (read-only server check of this host, FEAT-16)
+//	schild check install | uninstall   (FEAT-16: the check's systemd units, from this binary)
 //
 // `schild help` prints the full usage with flags and exit codes. Multipath
 // TCP stays off for every listener (multipath_test.go).
@@ -233,7 +233,7 @@ func main() {
 	case "logcheck":
 		err = cmdLogcheck(os.Args[2:])
 	case "check":
-		// D100: install and uninstall set up the check's systemd units; the
+		// FEAT-16: install and uninstall set up the check's systemd units; the
 		// check itself stays read only.
 		if len(os.Args) > 2 && (os.Args[2] == "install" || os.Args[2] == "uninstall") {
 			os.Exit(hostsetup.Main(os.Args[2], os.Args[3:], buildinfo.Version))
@@ -273,7 +273,7 @@ func cmdRun(args []string) error {
 	if err != nil {
 		return err
 	}
-	// D60b: before anything else, so `schild preflight` says it too.
+	// ADR-0012: before anything else, so `schild preflight` says it too.
 	if err := app.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return err
 	}
@@ -338,7 +338,7 @@ func cmdRun(args []string) error {
 }
 
 // printStoredSettings is the preflight line about settings the dashboard
-// stored that no longer fit schild.yaml (D78). It only reads, and only a
+// stored that no longer fit schild.yaml (FEAT-12). It only reads, and only a
 // store that exists and has this build's schema.
 func printStoredSettings(dataDir string, base map[string]any) {
 	db := filepath.Join(dataDir, "schild.db")
@@ -403,7 +403,7 @@ func cmdAllow(args []string) error {
 		return errors.New("allow: IP, CIDR, host, --mine, list or rm ID")
 	}
 	// Flags anywhere: schild allow --mine -ttl 30d, schild allow 203.0.113.7
-	// -ttl 24h, schild allow rm ID -config FILE (D36 fix round 2: -config
+	// -ttl 24h, schild allow rm ID -config FILE (FEAT-04 fix round 2: -config
 	// after the ID was ignored and /etc/schild/schild.yaml opened).
 	pos := parseInterleaved(fs, args)
 	target := ""
@@ -699,7 +699,7 @@ func cmdFront(args []string) error {
 		defer cancel()
 		_ = srv.Shutdown(sctx)
 	}()
-	go ratelog.Default.Run(ctx) // tail of rate-limited warnings (D38 section 5)
+	go ratelog.Default.Run(ctx) // tail of rate-limited warnings (ADR-0011 section 5)
 	log.Info("front proxy running", "listen", *listen, "schild", *schild, "app", *appURL)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
@@ -747,7 +747,7 @@ func sshClientIP(getenv func(string) string) (string, error) {
 		"docker exec -e SSH_CONNECTION=\"$SSH_CONNECTION\" ..., or give the address: schild allow 203.0.113.7")
 }
 
-// checkIngress is the preflight part of ingress mode (MVP-19): the Caddyfile
+// checkIngress is the preflight part of ingress mode (ADR-0014): the Caddyfile
 // exists, adapts with the stock adapter and every site that reaches a
 // backend uses the schild directive. print writes the result (schild
 // preflight); otherwise only the error is returned.
@@ -830,7 +830,7 @@ func fprintIngressReport(w io.Writer, cfg *config.Site, ing *caddymod.Ingress, e
 }
 
 // fprintLogrotate prints the suggested logrotate rule (copytruncate) for
-// every log file the Caddyfile writes with roll_disabled (D38). A
+// every log file the Caddyfile writes with roll_disabled (ADR-0011). A
 // suggestion next to the log_roll_disabled warning; it never changes the
 // result.
 func fprintLogrotate(w io.Writer, paths []string) {
@@ -984,7 +984,7 @@ func (e reportedError) Unwrap() error { return e.error }
 // budgetCheck is replaced in tests.
 var budgetCheck = diskbudget.Check
 
-// checkBudget is the disk budget of D38 (contracts/storage-bounds.md
+// checkBudget is the disk budget of ADR-0011 (contracts/storage-bounds.md
 // section 2): the bounds schild keeps on storage.path must fit the file
 // system, else `schild preflight` and `schild run` refuse (contract code
 // config, /retention/max_size_mb). print writes the figures.
@@ -1017,7 +1017,7 @@ func checkBudget(cfg *config.Site, dataDir string, print bool) error {
 }
 
 // localChecks are the notes of `schild preflight` beyond the key check:
-// data dir, geo database and listen addresses (MVP-19).
+// data dir, geo database and listen addresses (ADR-0014).
 func localChecks(cfg *config.Site, dataDir string) []string {
 	var out []string
 	if fi, err := os.Stat(dataDir); err != nil || !fi.IsDir() {
@@ -1059,7 +1059,7 @@ func localChecks(cfg *config.Site, dataDir string) []string {
 }
 
 // printSentInForce says which Caddyfile a check looked at when it is not the
-// file of schild.yaml (schild ingress load, D106).
+// file of schild.yaml (schild ingress load, FEAT-01).
 func printSentInForce(cfg *config.Site, dataDir string) {
 	if sent, _ := app.SentCaddyfile(dataDir); sent != nil {
 		fmt.Printf("  NOTE      the Caddyfile sent with schild ingress load is in force and checked here (%s), not %s; schild ingress reload -file goes back to the file\n", app.SentCaddyfilePath(dataDir), cfg.Ingress.Caddyfile)

@@ -6,7 +6,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 )
 
-// The access lock (D56, D98) is reached through these consumer-side DTOs:
+// The access lock (FEAT-09) is reached through these consumer-side DTOs:
 // internal/app converts the gateway's access lock entries here, so the
 // dashboard does not import internal/feature/accesslock.
 
@@ -17,7 +17,7 @@ type AccessEntry struct {
 	Actor      string
 }
 
-// AccessMaintenance is the maintenance mode of one website (D98).
+// AccessMaintenance is the maintenance mode of one website (FEAT-09).
 type AccessMaintenance struct {
 	Message   string
 	UpdatedAt time.Time

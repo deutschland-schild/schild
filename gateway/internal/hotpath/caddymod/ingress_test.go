@@ -685,7 +685,7 @@ func TestPanicRecovered(t *testing.T) {
 			t.Fatalf("panic: %+v", r)
 		}
 	}
-	// D37: the reason panic keeps the block page (vector 028), also for a
+	// FEAT-03: the reason panic keeps the block page (vector 028), also for a
 	// browser navigation that would get the waiting page under overload.
 	nav := map[string]string{"Accept": "text/html,application/xhtml+xml,*/*;q=0.8", "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate"}
 	if r := fetch(t, c, url, host, nav); r.status != 503 || r.header.Get("Retry-After") != "5" || r.header.Get("Content-Language") != "" ||
@@ -824,7 +824,7 @@ func TestCaddyVersion(t *testing.T) {
 	}
 }
 
-// MVP-19 re-measurement, finding 1, at runtime: handle_errors is server-wide.
+// ADR-0014 re-measurement, finding 1, at runtime: handle_errors is server-wide.
 // With schild inside handle_errors, an error of a site without schild (a
 // file_server 404 of a static site) is inspected before the error route
 // proxies it, and a request the site's schild already passed is not
@@ -906,7 +906,7 @@ http://b.example.test:%[1]s {
 	}
 }
 
-// TestIngressRequestBodyLimit413 (MVP-19 measurement 3, M16, finding 4): a
+// TestIngressRequestBodyLimit413: a
 // body over Caddy's request_body max_size is answered 413 as by stock
 // Caddy, not 400 body_read_error; a body within the limit is forwarded.
 func TestIngressRequestBodyLimit413(t *testing.T) {

@@ -1,5 +1,5 @@
 // Package crawlers applies the crawler policy of each website in the gate
-// (D57, MVP-29). The rules are contract/crawlers; this package compiles a
+// (FEAT-07). The rules are contract/crawlers; this package compiles a
 // policy into a table of one byte per catalogue bot id plus the
 // impersonator switch, so the request path reads one pointer, one map entry
 // and one byte, takes no lock and allocates nothing. It also counts per

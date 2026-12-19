@@ -53,7 +53,7 @@ func (r *runningIngress) started(ing *caddymod.Ingress, text []byte, then func()
 }
 
 // SentCaddyfilePath is where the gateway keeps the Caddyfile that `schild
-// ingress load` sent (D106). While the file is there, it is the Caddyfile in
+// ingress load` sent (FEAT-01). While the file is there, it is the Caddyfile in
 // force: a start and a reload read it in place of ingress.caddyfile, which
 // schild never writes.
 func SentCaddyfilePath(dataDir string) string {
@@ -161,7 +161,7 @@ type IngressReload struct {
 }
 
 // ReloadIngress reads the Caddyfile again and puts it in force without a
-// restart (D106). Everything a start checks is checked before anything
+// restart (FEAT-01). Everything a start checks is checked before anything
 // changes; on an error the running Caddyfile stays. Requests that run end
 // with the Caddyfile they started with. The gate, its counters and the state
 // of a group do not notice.
@@ -225,7 +225,7 @@ func sendable(text []byte) error {
 const MaxCaddyfile = 8 << 20
 
 // LoadIngress puts text in force as the Caddyfile of this gateway and keeps
-// it in the data directory (`schild ingress load`, D106). It is ReloadIngress
+// it in the data directory (`schild ingress load`, FEAT-01). It is ReloadIngress
 // for a text that comes with the request: the same checks and refusals.
 // ingress.caddyfile is not written. From now on a start and a reload read
 // the sent text, until ReloadIngressFile. Files the text imports are read on

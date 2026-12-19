@@ -190,7 +190,7 @@ func Path(p string) string {
 
 // UserAgent keeps the user agent as sent, cut to 1024 bytes. It names
 // software, not a person: an app name with a build number is no token and the
-// contact address of a crawler is public (D85).
+// contact address of a crawler is public (FEAT-11).
 func UserAgent(ua string) string {
 	if len(ua) > 1024 {
 		ua = ua[:1024]

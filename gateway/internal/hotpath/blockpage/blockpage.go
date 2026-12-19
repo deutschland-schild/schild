@@ -21,7 +21,7 @@ const (
 	KindTooLarge = "too_large"
 	KindInvalid  = "invalid"
 	KindTimeout  = "timeout"
-	// v0.4 (MVP-17)
+	// v0.4 (FEAT-05)
 	KindPaused      = "paused"       // behaviour block of the client key, ends by itself
 	KindRateLimited = "rate_limited" // 429 over a rate limit
 )
@@ -145,7 +145,7 @@ func Write(w http.ResponseWriter, r *http.Request, status int, incident string, 
 
 // WritePaused answers a request of a client key that a behaviour scenario
 // blocked until `until` (403, Retry-After, incident number for the unblock
-// request). MVP-17.
+// request). FEAT-05.
 func WritePaused(w http.ResponseWriter, r *http.Request, incident string, until, now time.Time) {
 	retry := int(until.Sub(now).Round(time.Second) / time.Second)
 	write(w, r, http.StatusForbidden, KindPaused, incident, max(retry, 1), until, now)
@@ -153,12 +153,12 @@ func WritePaused(w http.ResponseWriter, r *http.Request, incident string, until,
 
 // WriteRateLimited answers 429 with Retry-After: the calm page for browsers,
 // RFC 9457 problem details (code rate_limited) for API clients. No incident:
-// the limit ends by itself within seconds. MVP-17.
+// the limit ends by itself within seconds. FEAT-05.
 func WriteRateLimited(w http.ResponseWriter, r *http.Request, retryAfter int, now time.Time) {
 	write(w, r, http.StatusTooManyRequests, KindRateLimited, "", max(retryAfter, 1), time.Time{}, now)
 }
 
-// WriteBodyShare answers a client over its share of bodies being read (D41):
+// WriteBodyShare answers a client over its share of bodies being read (ADR-0003):
 // 429 with Retry-After, the calm page of rate limits for a document
 // navigation, problem details with code for everything else. No incident.
 func WriteBodyShare(w http.ResponseWriter, r *http.Request, document bool, code string, retryAfter int, now time.Time) {
@@ -174,8 +174,8 @@ func WriteBodyShare(w http.ResponseWriter, r *http.Request, document bool, code 
 }
 
 // WriteProblem sends 503 problem details whatever the client's Accept says:
-// the D37 answer to an overloaded request that is no document navigation
-// (contracts/waiting-page.md section 4). Code and type are waiting (D37
+// the FEAT-03 (waiting page) answer to an overloaded request that is no document navigation
+// (contracts/waiting-page.md section 4). Code and type are waiting (FEAT-03
 // amendment, before: timeout), title and detail stay those of the 503
 // problem; Retry-After and retry_after are retry, and the response carries
 // the marker Schild-Waiting: 1. body false (HEAD) sends the headers only.

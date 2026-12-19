@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// RunningBlock is one address block that runs (D87): the list of the
+// RunningBlock is one address block that runs (FEAT-10): the list of the
 // dashboard and the handoff to the host's firewall.
 type RunningBlock struct {
 	Key Key

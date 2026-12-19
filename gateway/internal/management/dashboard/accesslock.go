@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 )
 
-// AccessProtection is the access lock of a website in the API (D56).
+// AccessProtection is the access lock of a website in the API (FEAT-09).
 type AccessProtection struct {
 	Scope       string   `json:"scope"`
 	Paths       []string `json:"paths,omitempty"`
@@ -21,7 +21,7 @@ type AccessProtection struct {
 	Actor       string   `json:"actor"`
 }
 
-// MaintenanceMode is the maintenance mode of a website in the API (D98).
+// MaintenanceMode is the maintenance mode of a website in the API (FEAT-09).
 type MaintenanceMode struct {
 	On        bool   `json:"on"`
 	Message   string `json:"message"`
@@ -60,7 +60,7 @@ type AccessFuncs struct {
 	Entry  func(website string) *AccessEntry
 	Set    func(ctx context.Context, website string, in AccessProtectionInput, user string) (*AccessEntry, error)
 	Remove func(ctx context.Context, website, user string) error
-	// Maintenance and SetMaintenance: the maintenance mode (D98); nil on a
+	// Maintenance and SetMaintenance: the maintenance mode (FEAT-09); nil on a
 	// gateway without it.
 	Maintenance    func(website string) *AccessMaintenance
 	SetMaintenance func(ctx context.Context, website string, on bool, message, user string) (*AccessMaintenance, error)
@@ -105,7 +105,7 @@ func (s *Server) getAccessProtection(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.accessState(ws.ID, s.Access.Entry(ws.ID)))
 }
 
-// setMaintenance switches the maintenance mode of a website (D98).
+// setMaintenance switches the maintenance mode of a website (FEAT-09).
 func (s *Server) setMaintenance(w http.ResponseWriter, r *http.Request) {
 	ws, ok := s.website(w, r)
 	if !ok || s.accessOff(w) {

@@ -15,7 +15,7 @@ import (
 // (unblock in the dashboard). A client is an IPv4 address or an IPv6 /64, as
 // for incidents and blocks: an incident folds the requests of a whole /64, so
 // its unblock frees that /64, not the one address of its first request
-// (D43). Local only.
+// (FEAT-02). Local only.
 type Exceptions struct {
 	mu sync.RWMutex
 	m  map[netip.Addr][]exception
@@ -65,7 +65,7 @@ func (e *Exceptions) Load(xs []store.Exception) {
 }
 
 // Running reports whether any exception of ip runs at now: the operator
-// released this client (D42, G6).
+// released this client (FEAT-13, G6).
 func (e *Exceptions) Running(ip netip.Addr, now time.Time) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()

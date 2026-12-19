@@ -1,7 +1,7 @@
 //go:build !release
 
 // Package audittest checks audit entries as a reader of the log sees them
-// (MVP-36, contracts/audit.md): the tests of the dashboard API and of the
+// (FEAT-16, contracts/audit.md): the tests of the dashboard API and of the
 // agent API share it. It reads the catalogue of actions and decides nothing
 // the contract does not say. TEST ONLY.
 package audittest

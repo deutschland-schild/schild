@@ -9,7 +9,7 @@ import (
 )
 
 // Parsing of logrotate configuration and of the output files of schild's
-// Caddyfile (area logs, D38). Only rules are kept (log paths and the
+// Caddyfile (area logs, ADR-0011). Only rules are kept (log paths and the
 // directives the checks need: copytruncate, su); scripts are skipped and no
 // text of a config file ever reaches a report.
 

@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// The audit log in schild.db (contracts/audit.md section 4, MVP-36). An
+// The audit log in schild.db (contracts/audit.md section 4, FEAT-16). An
 // entry is written into audit_outbox in the transaction of its change; the
 // running gateway moves it to audit.db afterwards (internal/auditlog).
 // audit_state holds the name of the log and the numbers of its entries,

@@ -10,9 +10,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
 )
 
-// MVP-22 (D35): the bot catalogue and verification engine and the
+// FEAT-07, FEAT-11: the bot catalogue and verification engine and the
 // robots.txt observation. Everything works offline; the engine fetches
-// ranges with bots.ranges_fetch (on by default, D67: only the operators'
+// ranges with bots.ranges_fetch (on by default, FEAT-07: only the operators'
 // lists, no client data) and asks the resolver only with
 // bots.verify.fcrdns (off by default).
 

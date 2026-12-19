@@ -10,7 +10,7 @@ import (
 )
 
 // ownersKey is the store row of who set the state of each rule repository in
-// the settings overlay (D73): repository -> owner. It goes with the overlay.
+// the settings overlay (ADR-0004): repository -> owner. It goes with the overlay.
 const ownersKey = "rules_state_by_v1"
 
 func ruleStateOf(m map[string]any, repository string) string {
@@ -128,7 +128,7 @@ func (a *App) CRSSettings() ruleset.CRSSettings {
 }
 
 // SetCRSSettings replaces the overlay values of rules.crs set in the
-// dashboard (D101, ruleset.Settings): a zero drops the value, so schild.yaml
+// dashboard (FEAT-02, ruleset.Settings): a zero drops the value, so schild.yaml
 // or the built-in default holds again. The result is validated like
 // schild.yaml and effective at once; the repository state in the overlay
 // stays.

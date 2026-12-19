@@ -11,10 +11,10 @@ import (
 	"testing"
 )
 
-// The SecLang subset (contracts/seclang-subset.md, DECISIONS D21) rejects
+// The SecLang subset (contracts/seclang-subset.md, ADR-0005) rejects
 // several rules because of how Coraza parses and evaluates them. These tests
 // pin those semantics for the Coraza version the client ships, so that a
-// Coraza upgrade that changes them fails here (re-verified for v3.8.1, D24).
+// Coraza upgrade that changes them fails here (re-verified for v3.8.1, ADR-0012).
 
 var vecID = regexp.MustCompile(`id:(\d+)`)
 
@@ -58,7 +58,7 @@ func fires(t *testing.T, inst *Instance, r *http.Request) bool {
 }
 
 // asLocal moves a rule of the reserved network range (7700000..7799999) to
-// the local range 1700000..1799999: the gateway loads no network rules (D72),
+// the local range 1700000..1799999: the gateway loads no network rules (FEAT-17),
 // the semantics pinned here are the same for any rule id.
 func asLocal(text string) string {
 	return networkID.ReplaceAllString(text, "${1}17$2")

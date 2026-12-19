@@ -23,7 +23,7 @@ import (
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
-// BYOK download (MVP-22, D35, D38). With geo.provider ipinfo or maxmind the
+// BYOK download (FEAT-11, ADR-0011). With geo.provider ipinfo or maxmind the
 // gateway downloads the provider's MMDB with the operator's own token from
 // the provider's fixed host, checks size, format and sample lookups through
 // the contract mapping and swaps it in atomically. No visitor address is
@@ -192,7 +192,7 @@ func (u *Updater) firstDelay(now time.Time) time.Duration {
 	return max(oldest.Add(u.refresh()).Sub(now), 0)
 }
 
-// CleanTemps removes download temp files (stale from a crash, D38).
+// CleanTemps removes download temp files (stale from a crash, ADR-0011).
 func (u *Updater) CleanTemps() {
 	ents, err := os.ReadDir(u.Dir)
 	if err != nil {
@@ -206,7 +206,7 @@ func (u *Updater) CleanTemps() {
 }
 
 // removeStale deletes databases of this directory that are no longer
-// configured, so only the current files stay (D38).
+// configured, so only the current files stay (ADR-0011).
 func (u *Updater) removeStale() {
 	keep := map[string]bool{}
 	for _, n := range u.Databases {

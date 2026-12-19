@@ -22,7 +22,7 @@ import (
 //
 // The JSON of layout 1 cost 0.13 ms (core) to 0.6 ms (with top lists) per
 // bucket to decode: 1000 points took 0.6-1.0 s, a 14-day breakdown 2 s
-// (MVP-21 measurement finding 7). The wire format (MetricBucket JSON) does
+// The wire format (MetricBucket JSON) does
 // not change; TestCodecCoversEveryField fails when the contract adds a field
 // this codec does not know yet.
 //
@@ -31,7 +31,7 @@ import (
 // decompresses only its dimension. The gap_kind of a bucket is one byte
 // after partial (0 none, 1 restart, 2 lost).
 //
-// Only blobs of codecVersion and topVersion are read (D74: no older
+// Only blobs of codecVersion and topVersion are read (FEAT-12: no older
 // formats); any other blob reads as errCodec and its bucket is skipped.
 // A change of the encoding raises the version.
 

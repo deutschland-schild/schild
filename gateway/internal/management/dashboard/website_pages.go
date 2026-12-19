@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// v0.5 (D36): the read-only pages of a website besides the list and the
+// v0.5 (FEAT-04): the read-only pages of a website besides the list and the
 // alert feed - annotations (metrics timeline), the incident list and the
 // agent API call log.
 
@@ -41,7 +41,7 @@ func (s *Server) listAnnotations(w http.ResponseWriter, r *http.Request) {
 	items := s.websiteAnnotations(ctx, ws.ID, from, to, now)
 	// Incidents of this website (index incidents(site, time)), counted in
 	// bins so that a dense attack becomes a few markers instead of pushing
-	// every other marker out (D36 fix round 1, finding B.4.4 b).
+	// every other marker out.
 	bin := max(to.Sub(from)/annIncidentBudget, time.Second)
 	if bins, err := s.St.IncidentBins(ctx, ws.ID, from, to, bin); err == nil {
 		items = append(items, incidentAnnotations(bins)...)
@@ -108,7 +108,7 @@ func (s *Server) waveAnnotations(ctx context.Context, site string, from, to time
 }
 
 // blockAnnotations are long blocks of data-centre addresses (gateway-wide,
-// D29 amendment).
+// FEAT-05 amendment).
 func (s *Server) blockAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
 	if rows, err := s.St.ListBlocks(ctx); err == nil {
@@ -118,7 +118,7 @@ func (s *Server) blockAnnotations(ctx context.Context, from, to time.Time) []web
 				continue
 			}
 			items = append(items, websites.Annotation{T: b.Since, Until: b.Until, Kind: websites.AnnBlockLong, Ref: b.Incident, NetClass: b.NetClass, DurationS: int64(b.DurationS),
-				Count: int64(max(b.Level, 1))}) // the ladder step (D36 open items)
+				Count: int64(max(b.Level, 1))}) // the ladder step
 		}
 	}
 	return items
@@ -140,7 +140,7 @@ func (s *Server) configAnnotations(ctx context.Context, from, to time.Time) []we
 }
 
 // ruleRepositoryAnnotations are changes of the state of a rule repository
-// (gateway-wide, D73).
+// (gateway-wide, ADR-0004).
 func (s *Server) ruleRepositoryAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
 	rows, _, err := s.St.ListEvents(ctx, store.EventFilter{Type: events.RuleRepositorySwitched, From: from, To: to}, 0, 50)
@@ -162,7 +162,7 @@ func (s *Server) ruleRepositoryAnnotations(ctx context.Context, from, to time.Ti
 }
 
 // agentBlockAnnotations are blocks set or lifted by an agent (gateway-wide,
-// D42).
+// FEAT-13).
 func (s *Server) agentBlockAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
 	rows, _, err := s.St.ListEvents(ctx, store.EventFilter{Types: []string{events.BlockSet, events.BlockLifted}, From: from, To: to}, 0, 50)
@@ -208,7 +208,7 @@ func (s *Server) monitorAnnotations(from, to, now time.Time) []websites.Annotati
 var annRefRe = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
 
 // incidentAnnotations turns incident bins into markers (contracts v0.5,
-// D36 fix round 1): a single incident is a marker at its time with its
+// FEAT-04 fix round 1): a single incident is a marker at its time with its
 // number; several are one grouped marker with t = bin start, until = bin
 // end, count = incidents in the bin and ref = the newest of them.
 func incidentAnnotations(bins []store.IncidentBin) []websites.Annotation {
@@ -231,7 +231,7 @@ const annIncidentBudget = 60
 
 // annReserve is the capacity each kind keeps within MaxAnnotations: waves,
 // restarts, configuration and mode changes and gaps are never pushed out
-// by incidents (D36 fix round 1, finding B.4.4 b). Capacity a kind does
+// by incidents. Capacity a kind does
 // not use goes to the others, incidents first.
 var annReserve = []struct {
 	kinds []string

@@ -64,7 +64,7 @@ func (s *Store) planOf(t testing.TB, q string, args []any) string {
 	return strings.Join(out, "; ")
 }
 
-// TestAlertFiltersUseAlertIndexes (D36 fix round 1, finding B.4.4 c): every
+// TestAlertFiltersUseAlertIndexes: every
 // filter of listAlerts reads an index that holds the alert events only, in
 // time order, and returns what a scan would.
 func TestAlertFiltersUseAlertIndexes(t *testing.T) {

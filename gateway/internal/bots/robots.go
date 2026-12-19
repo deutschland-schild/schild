@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 )
 
-// Robots observes the robots.txt of each website (spec MVP-22 bots
+// Robots observes the robots.txt of each website (FEAT-07 bots
 // robots_txt; observation only, never enforced). Once an hour it reads
 // /robots.txt of every website from the website's own upstream through a
 // FetchFunc, never through the gateway's listener, so the fetch is not

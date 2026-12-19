@@ -17,8 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 )
 
-// TestSiteBlocksRealWorld runs the Caddyfiles of the MVP-21/D36 measurement
-// (results/MVP-21-D36-messung/d36/derive/cases, the real-world set r01-r18;
+// TestSiteBlocksRealWorld runs the Caddyfiles of the FEAT-11/FEAT-04 measurement
+// (results/FEAT-11-FEAT-04-messung/d36/derive/cases, the real-world set r01-r18;
 // r15 is refused by Caddy itself): the blocks the gateway derives must be
 // the blocks of the measurement's independent reading, and the websites
 // must be the same.
@@ -130,7 +130,7 @@ http://mixed.example.org {
 http://[2001:db8::1] {
 	redir https://[2001:db8::1]:8443{uri}
 }`, nil, []string{"ipv6-2001-db8--1/protected"}},
-		// D36 fix round 2 (re-measurement B 3.1, n06c/n15): schild in every
+		// FEAT-04 fix round 2 (re-measurement B 3.1, n06c/n15): schild in every
 		// handle branch instead of at the top; the validator accepts it.
 		{"schild in every handle branch", `
 full.example.org {
@@ -267,7 +267,7 @@ www.verein.example {
 }
 
 // FuzzResolveFollowsCaddy: a Host that Caddy's host matcher routes to the
-// site address of a website resolves to that website (D69). The seeds are
+// site address of a website resolves to that website (FEAT-04). The seeds are
 // the spellings of the security audit of 2026-11-05.
 func FuzzResolveFollowsCaddy(f *testing.F) {
 	addrs := []string{"secret.example.org", "*.kunden.example.org", "[2001:db8::1]", "192.0.2.10"}
@@ -307,7 +307,7 @@ func FuzzResolveFollowsCaddy(f *testing.F) {
 
 // TestBindWebsites: every schild handler of a site block carries the website
 // of that block, also under handle_errors; a host-less block and a named
-// route keep reading the Host (D69).
+// route keep reading the Host (FEAT-04).
 func TestBindWebsites(t *testing.T) {
 	dir := t.TempDir()
 	cf := filepath.Join(dir, "Caddyfile")
@@ -421,7 +421,7 @@ http://shared.example.org {
 
 // TestFrontCaddyfileAdapts: the Caddy front template of deploy/ is a valid
 // Caddyfile for the pinned Caddy, and its 502 handler refuses to fail open
-// while the lock file is missing (D71).
+// while the lock file is missing (FEAT-09, FEAT-01).
 func TestFrontCaddyfileAdapts(t *testing.T) {
 	raw, _, err := ReadCaddyfile("../../../deploy/Caddyfile.front")
 	if err != nil {

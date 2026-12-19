@@ -12,8 +12,7 @@ import (
 // The HyperLogLog sketch alone cannot hold a threshold of 10: with 64
 // registers it estimates 9.7 for nine items that fall into nine registers,
 // and the engine rounded that to 10. This pins the reason for the change in
-// userSketch (cluster measurement MVP-39, run 2: clients were blocked for
-// credential stuffing after 9 user names).
+// userSketch (clients were blocked for credential stuffing after 9 user names).
 func TestHLLAloneCountsNineAsTen(t *testing.T) {
 	h := newHLL(6)
 	for i := range uint64(9) {

@@ -25,7 +25,7 @@ import (
 )
 
 // Store rows next to crowdsec.StoreKey. The row of the dashboard's disabled
-// rules (D39) is gone: decisions live in the rule_decisions table (D73).
+// rules (FEAT-02) is gone: decisions live in the rule_decisions table (ADR-0004).
 const statusKey = "crowdsec_hub_status_v1"
 
 // maxListItems is the cap of the event and API schemas.
@@ -158,7 +158,7 @@ type loaded struct {
 // storedRow is the row crowdsec.StoreKey: the set with the ETag beside it.
 // IndexSkipped lists what cannot be part of a set (a digest that does not fit,
 // a deprecated version), so a restart still shows it. CostChecked says the set
-// passed the measured cost check (D43); a row without it does not load.
+// passed the measured cost check (FEAT-02); a row without it does not load.
 type storedRow struct {
 	Set          json.RawMessage        `json:"set"`
 	ETag         string                 `json:"etag,omitempty"`
@@ -455,7 +455,7 @@ func (s *Source) disable() error {
 	return nil
 }
 
-// Reset goes back to the image snapshot (D43): it drops the stored set and
+// Reset goes back to the image snapshot (FEAT-02): it drops the stored set and
 // runs the snapshot, without a restart. The state of the switch stays. In state
 // off only the stored set goes: nothing runs that could be replaced. Without a
 // snapshot nothing changes. The operator's way back when a stored set is the

@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// behaviourRequest builds the MVP-17 view of a request (local only).
+// behaviourRequest builds the behaviour view (FEAT-05) of a request (local only).
 func (g *Gate) behaviourRequest(r *http.Request, ri *reqInfo) *behaviour.Request {
 	ip := ri.client.IP.Unmap()
 	set := g.settings.Load()
@@ -53,7 +53,7 @@ func (g *Gate) behaviourRequest(r *http.Request, ri *reqInfo) *behaviour.Request
 	return br
 }
 
-// fingerprint fills the MVP-18 fields: JA4 only from the configured header
+// fingerprint fills the FEAT-06 (distributed waves) fields: JA4 only from the configured header
 // of a trusted TLS terminator (concept 24 section 10), else the low-entropy
 // header set; stage-0 inconsistency; the names of the cookies sent.
 func (g *Gate) fingerprint(r *http.Request, ri *reqInfo, br *behaviour.Request) {
@@ -77,7 +77,7 @@ func (g *Gate) fingerprint(r *http.Request, ri *reqInfo, br *behaviour.Request) 
 	}
 }
 
-// shapeStop answers a request whose shape is blocked by a running MVP-18
+// shapeStop answers a request whose shape is blocked by a running FEAT-06
 // shape_block (403, block page with the wave's incident number).
 func (g *Gate) shapeStop(w http.ResponseWriter, r *http.Request, ri *reqInfo, incident string) {
 	ri.stopped = true
@@ -90,7 +90,7 @@ func (g *Gate) shapeStop(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 }
 
 // siteBlockStop answers a request blocked by a website-scoped manual block
-// (MVP-34 §7, MVP-35): 403 block page, scoped to this website only.
+// (FEAT-04 §7, ADR-0009): 403 block page, scoped to this website only.
 func (g *Gate) siteBlockStop(w http.ResponseWriter, r *http.Request, ri *reqInfo, blk *behaviour.WebsiteBlock) {
 	ri.stopped = true
 	ri.status = http.StatusForbidden
@@ -160,10 +160,10 @@ func cookieNames(h http.Header) []string {
 // wafRuleIDs are the rules with blocking intent of this request for
 // waf_repeat: CRS rules that added anomaly points and local rules; a CrowdSec
 // Hub rule only when it really blocked
-// (crowdsec.Effect.CountsAsHit, D39), so a rule in Erkannt can never lead to a
+// (crowdsec.Effect.CountsAsHit, FEAT-02), so a rule in Erkannt can never lead to a
 // block indirectly. CRS scoring rules (949xxx, 959xxx, 980xxx),
 // schild's internal limit rules and local exceptions (ctl:, allow or nolog
-// rules such as the runbook's Livewire and login exceptions; MVP-19
+// rules such as the runbook's Livewire and login exceptions; ADR-0014
 // measurement, finding 3b) do not count.
 func wafRuleIDs(ri *reqInfo) []int {
 	a := ri.analysis
@@ -222,7 +222,7 @@ func loginForm(r *http.Request, tx types.Transaction) behaviour.Form {
 // loginUserHash reads the user name of a login attempt from the body the
 // WAF already buffered and returns its keyed hash. Only the named fields
 // are looked at (never the password field); the name is dropped right away
-// and neither it nor the hash is stored (MVP-17, concept 24).
+// and neither it nor the hash is stored (FEAT-05, concept 24).
 func loginUserHash(r *http.Request, tx types.Transaction, fields []string) (uint64, bool) {
 	rd, err := tx.RequestBodyReader()
 	if err != nil || rd == nil {

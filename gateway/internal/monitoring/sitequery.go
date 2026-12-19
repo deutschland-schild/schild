@@ -12,7 +12,7 @@ import (
 )
 
 // ErrFilterUnavailable: the filter combination needs the request ring
-// (MVP-22), which this gateway does not keep (409 filter_unavailable, D36).
+// (FEAT-11), which this gateway does not keep (409 filter_unavailable, FEAT-04).
 var ErrFilterUnavailable = errors.New("filter unavailable")
 
 // siteSel is a resolved site filter.
@@ -23,7 +23,7 @@ type siteSel struct {
 	none  bool // a website without numbers here (unprotected, untracked)
 }
 
-// selectSite resolves the site parameter (D36): "" is the whole gateway; a
+// selectSite resolves the site parameter (FEAT-04): "" is the whole gateway; a
 // website id of this gateway its slot; a gateway with one protected
 // website answers it from the whole traffic. Unknown ids: ErrUnknownSite.
 func (m *Monitor) selectSite(site string) (siteSel, error) {
@@ -102,7 +102,7 @@ func emptyHist() cm.LatencyHistogram {
 	return cm.LatencyHistogram{Scheme: cm.HistogramScheme, Counts: map[string]int64{}}
 }
 
-// Filter is one parsed `dimension:value` (D36 click to filter).
+// Filter is one parsed `dimension:value` (FEAT-04 click to filter).
 type Filter struct {
 	Dim, Value string
 }
@@ -149,7 +149,7 @@ func ParseFilters(raw []string) ([]Filter, error) {
 }
 
 // ringOnly reports whether a filter needs the request ring whatever the
-// number of filters (D64: ip, user_agent).
+// number of filters (FEAT-11: ip, user_agent).
 func ringOnly(fs []Filter) bool {
 	for _, f := range fs {
 		for _, d := range cm.RingFilterDimensions {
@@ -189,7 +189,7 @@ func filterEntry(top *cm.BucketTop, t *cm.TrafficCounters, f Filter) (cm.TopEntr
 // schild's answer. Every stop (WAF and behaviour blocks 403, rate limits
 // 429, request limits 400/413/431) answers a 4xx. fail_closed (503) is
 // never counted in stopped (countRequest), so it neither adds to 5xx nor
-// comes off 4xx (D36 fix round 2, re-measurement B 3.3 a: 342 fail_closed
+// comes off 4xx (FEAT-04 fix round 2, re-measurement B 3.3 a: 342 fail_closed
 // gave 4xx 211 and 5xx 342 for a truth of 511 and 0). The counters do not
 // keep the status per stop, so the split stays marked as an estimate
 // (StatusStoppedExact).

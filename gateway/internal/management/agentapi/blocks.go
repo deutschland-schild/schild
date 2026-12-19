@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// Single blocks through the agent API (D42). An agent names an event, an
+// Single blocks through the agent API (FEAT-13). An agent names an event, an
 // incident or a client pseudonym; the address comes from what the gateway
 // recorded, and neither the request nor the answer carries one. The decisions
 // are contract: contractapi.CheckBlock and CheckLift. A block is in the engine

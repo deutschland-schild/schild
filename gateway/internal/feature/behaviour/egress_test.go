@@ -10,7 +10,7 @@ import (
 )
 
 // Nothing in this package can send anything: no network client, no
-// transport (MVP-17 must: everything local).
+// transport (FEAT-05 must: everything local).
 func TestNoEgressImports(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	forbidden := []string{"net/http", "net/rpc", "net/smtp", "crypto/tls", "/transport", "/rules", "/hosts"}

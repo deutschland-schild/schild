@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 )
 
-// An exception of an agent (D54) ends at its website, page and field, is no finding
+// An exception of an agent (ADR-0006) ends at its website, page and field, is no finding
 // and leaves the other rules on.
 func TestAgentExceptionIsNarrow(t *testing.T) {
 	rule, err := websites.RuleExceptionRule(websites.RuleExceptionInput{Hosts: []string{"app.example"}, Path: "/livewire/update",
@@ -47,7 +47,7 @@ func TestAgentExceptionIDClash(t *testing.T) {
 	}
 }
 
-// An exception for a crowdsec rule (D73) takes the target off every group of
+// An exception for a crowdsec rule (ADR-0004) takes the target off every group of
 // the hub rule with one id range in ctl:ruleRemoveTargetById, also when the
 // field sits in a chained line, and only on its website.
 func TestAgentExceptionCrowdsecRange(t *testing.T) {

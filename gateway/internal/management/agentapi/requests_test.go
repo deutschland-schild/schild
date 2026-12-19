@@ -12,7 +12,7 @@ import (
 )
 
 // TestAgentRequests: queryRequests, getRequestContext and getBotOverview
-// for agents (v0.5, MVP-22): p1- pseudonyms instead of visitor keys, the
+// for agents (v0.5, FEAT-11): p1- pseudonyms instead of visitor keys, the
 // client address as the ring holds it, the ip filter and the agent bounds.
 func TestAgentRequests(t *testing.T) {
 	a := newAgent(t, "")

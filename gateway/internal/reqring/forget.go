@@ -12,7 +12,7 @@ import (
 )
 
 // ByIP returns the records of an address over the whole ring and the pinned
-// context, newest first (privacy/export, D49, D51).
+// context, newest first (FEAT-11, FEAT-12).
 func (r *Ring) ByIP(ctx context.Context, ip netip.Addr, limit int, now time.Time) ([]cr.Record, error) {
 	f := AnyFilter()
 	f.IP = ip.Unmap().WithZone("")
@@ -55,7 +55,7 @@ func (r *Ring) ByIP(ctx context.Context, ip netip.Addr, limit int, now time.Time
 }
 
 // pinnedMatching reads the pinned context segments. They hold more than a
-// query sees: sampled requests and anything older than keep_hours (D51).
+// query sees: sampled requests and anything older than keep_hours (FEAT-12, FEAT-11).
 func (r *Ring) pinnedMatching(ctx context.Context, f *Filter) ([]cr.Record, error) {
 	if err := r.wait(ctx); err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (r *Ring) pinnedMatching(ctx context.Context, f *Filter) ([]cr.Record, erro
 }
 
 // ForgetIP overwrites an address and its user agents in every segment and empties
-// the memory ring (privacy/delete, D49, D50). The records stay with their visitor key. It returns how
+// the memory ring (privacy/delete, FEAT-11). The records stay with their visitor key. It returns how
 // many it changed. Open segments are closed first, so only closed files change,
 // and a query reads the old or the new file, never a mix.
 func (r *Ring) ForgetIP(ctx context.Context, ip netip.Addr) (int, error) {

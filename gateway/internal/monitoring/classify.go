@@ -84,13 +84,13 @@ type uaInfo struct {
 const uaScan = bots.MaxUABytes
 
 // UAClass returns the contract UAClass of a user agent (the classification
-// of the monitoring counters; listEvents ua_class, D36 amendment). Without
+// of the monitoring counters; listEvents ua_class, FEAT-04 amendment). Without
 // the client address it cannot verify a bot, so a catalogue bot is
 // bot_unverified here.
 func UAClass(ua string) string { return cm.UAClasses[classifyUA(ua).class] }
 
 // Methods are the methods of the method breakdown; every other method is
-// OTHER (listEvents method, D36 amendment).
+// OTHER (listEvents method, FEAT-04 amendment).
 func Methods() []string { return append([]string(nil), methods[:len(methods)-1]...) }
 
 // NetClasses are the net classes of the net_class breakdown.
@@ -308,7 +308,7 @@ func statusIndex(code int) int {
 // constant whenever ref is lower case (no allocation).
 //
 // own holds the websites of this gateway (nil: none): a Referer from a host
-// of any of them is _intern too (D36 amendment 2026-10-29,
+// of any of them is _intern too (FEAT-04 amendment 2026-10-29,
 // websites.Set.OwnHost), also an IP literal website.
 func referrerKey(ref, host string, registrable func(string) string, own *sites.Registry) (key, label string) {
 	if ref == "" {

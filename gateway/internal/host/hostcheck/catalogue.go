@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// The gateway's own catalogue of findings (MVP-11 review, finding 7).
+// The gateway's own catalogue of findings.
 //
 // A report from an agent is signed by an enrolled key, but its free text
 // (title, explanation, fix_command) is whatever that agent's binary wrote: a
@@ -47,7 +47,7 @@ var Catalogue = map[string]CatalogueEntry{
 	"software.server_eol":          {"Server-Software ohne Pflege", "Der Check vergleicht erkannte Server-Software (nginx, Apache, Tomcat) mit der mitgelieferten Liste der Supportenden."},
 	"software.database_eol":        {"Datenbank ohne Pflege", "Der Check vergleicht erkannte Datenbanken mit der mitgelieferten Liste der Supportenden."},
 	"software.app_outdated":        {"Anwendung", "Der Check liest die Version erkannter Anwendungen (WordPress, TYPO3, Laravel, Nextcloud) unter den angegebenen Pfaden."},
-	// Area logs (v0.5, D38): texts of the MVP-11 addendum "Log-Hygiene".
+	// Area logs (v0.5, ADR-0011): texts of the FEAT-16 addendum "Log-Hygiene".
 	"logs.docker_unbounded":  {"Container-Logs ohne Obergrenze", "Der Check liest die Log-Einstellungen von Docker und jedem Container und die Größe der Logdateien. Mit einer Grenze behält Docker nur die letzten Dateien. Die Grenze gilt nur für neu gestartete Container, deploye danach also neu."},
 	"logs.journald_size":     {"Größe des Journals", "Der Check vergleicht die Größe von /var/log/journal mit der Platte und liest die Grenzen in journald.conf. Eine feste Obergrenze hält das Journal kleiner."},
 	"logs.logrotate_missing": {"logrotate läuft täglich", "Der Check prüft, ob logrotate installiert ist und über den Timer oder cron regelmäßig läuft. Sonst werden Logdateien unter /var/log nicht gekürzt."},

@@ -66,7 +66,7 @@ func writeTestDashboardCert(t *testing.T, dir string) (certPath, keyPath string,
 	return certPath, keyPath, pool
 }
 
-// TestDashboardTLS verifies D114 on a real listener: HTTPS (TLS 1.3, key
+// TestDashboardTLS verifies ADR-0007 on a real listener: HTTPS (TLS 1.3, key
 // exchange X25519MLKEM768) answers, plain HTTP on the same port fails, TLS
 // 1.2 is refused, the session cookie carries Secure + HttpOnly +
 // SameSite=Strict, and dashboard.allowed_hosts still refuses a foreign Host
@@ -162,7 +162,7 @@ func TestDashboardTLS(t *testing.T) {
 		t.Errorf("session cookie SameSite = %v, want Strict", sessionCookie.SameSite)
 	}
 
-	// 5. Host check over TLS (D76): foreign Host gets 403, allowed Host gets 200.
+	// 5. Host check over TLS (FEAT-12): foreign Host gets 403, allowed Host gets 200.
 	foreignReq, _ := http.NewRequest("GET", "https://"+h.DashAddr+"/api/v0/auth/session", nil)
 	foreignReq.Host = "evil.example"
 	fResp, err := tlsClient.Do(foreignReq)

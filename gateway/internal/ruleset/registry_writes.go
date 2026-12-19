@@ -86,7 +86,7 @@ func validState(state string) bool {
 }
 
 // SetCRSSettings sets the paranoia level and the blocking threshold of the
-// CRS from the dashboard (D101). The values replace what was set before, a
+// CRS from the dashboard (FEAT-02). The values replace what was set before, a
 // zero falls back to schild.yaml or the built-in default. A change builds the
 // WAF again next to the running one; a build that fails leaves the running
 // rules until the next change, as for a state.
@@ -117,7 +117,7 @@ func (r *Registry) SetCRSSettings(ctx context.Context, id string, s CRSSettings)
 	return r.view(x, r.o.Mode(), r.now()), nil
 }
 
-// Reload takes what another node of the group changed (MVP-27): the
+// Reload takes what another node of the group changed (ADR-0010): the
 // disabled rules from the store and the states and CRS settings of the
 // configuration, and builds the rules again. A build that fails leaves the
 // running rules.
@@ -142,7 +142,7 @@ func (r *Registry) Reload(ctx context.Context) error {
 }
 
 // replaceDecisions takes the disabled rules of the store and drops every
-// decision it does not hold any more (D89: only disabled, approvals stored
+// decision it does not hold any more (ADR-0004: only disabled, approvals stored
 // before mean nothing).
 func (r *Registry) replaceDecisions(ds []store.RuleDecision) {
 	r.mu.Lock()

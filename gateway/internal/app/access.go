@@ -32,7 +32,7 @@ const (
 // ErrAccessWebsite: the website is unknown here.
 var ErrAccessWebsite = errors.New("unknown website")
 
-// AccessChange is one change of the access lock of a website (D56).
+// AccessChange is one change of the access lock of a website (FEAT-09).
 type AccessChange struct {
 	Protection access.Protection
 	// Password: a new shared password; nil keeps the stored one.
@@ -59,7 +59,7 @@ func (a *App) newAccess(ctx context.Context) error {
 		if st.Entries == nil {
 			st.Entries = map[string]*accesslock.Entry{}
 		}
-		// D98: what the maintenance switch stored as a protection before is
+		// FEAT-09: what the maintenance switch stored as a protection before is
 		// the maintenance mode now. Same effect, and the website is free for a
 		// protection of its own.
 		moved := false
@@ -179,7 +179,7 @@ func (a *App) MaintenanceOf(website string) *accesslock.Maintenance {
 }
 
 // SetMaintenance switches the maintenance mode of a website on (or changes
-// its text) or off (D98). It is in force before it returns and leaves the
+// its text) or off (FEAT-09). It is in force before it returns and leaves the
 // protection of the website as it is. A validation error is an
 // *access.FieldError.
 func (a *App) SetMaintenance(ctx context.Context, website string, on bool, message, actor, user string) (*accesslock.Maintenance, error) {
@@ -364,7 +364,7 @@ func (a *App) accessControl(ctx context.Context, req control.Request) control.Re
 		if err != nil {
 			return control.Response{Error: err.Error()}
 		}
-		// The way back in from the host ends the maintenance mode too (D98):
+		// The way back in from the host ends the maintenance mode too (FEAT-09):
 		// whoever is locked out must not need to know which of the two it was.
 		if a.Access.MaintenanceOf(req.Website) != nil {
 			if _, err := a.SetMaintenance(ctx, req.Website, false, "", AccessByCLI, req.HostUser); err != nil {

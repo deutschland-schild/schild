@@ -121,52 +121,52 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"listAllowlist": {"AllowlistPage", dashboard.AllowlistPage{}}, "getMyIP": {"MyIP", dashboard.MyIP{}},
 		"getSettings": {"Settings", dashboard.Settings{}}, "getSession": {"Session", dashboard.Session{}}, "privacySearch": {"PrivacySummary", dashboard.PrivacySummary{}},
 		"privacyDelete": {"PrivacyDeleteResult", dashboard.PrivacyDeleteResult{}},
-		// v0.3 (MVP-11): types of the hosts package, served unchanged.
+		// v0.3 (FEAT-16): types of the hosts package, served unchanged.
 		"listHosts": {"HostPage", hosts.HostPage{}}, "getHost": {"HostDetail", hosts.HostDetail{}}, "acceptHostFinding": {"HostDetail", hosts.HostDetail{}}, "reopenHostFinding": {"HostDetail", hosts.HostDetail{}},
 		"runLocalCheck": {"LocalCheckRun", hosts.LocalCheckRun{}},
 		"listAgents":    {"AgentPage", hosts.AgentPage{}}, "createEnrolment": {"Enrolment", hosts.Enrolment{}}, "confirmAgent": {"Agent", hosts.Agent{}},
 		"revokeAgent": {"Agent", hosts.Agent{}},
-		// v0.4 (MVP-17)
+		// v0.4 (FEAT-05)
 		"listBehaviourHits": {"BehaviourHitPage", dashboard.BehaviourHitPage{}}, "getBehaviourHit": {"BehaviourHitDetail", dashboard.BehaviourHitDetail{}},
 		"getBehaviourSettings": {"BehaviourSettings", dashboard.BehaviourSettings{}}, "listRateLimits": {"RateLimitPage", dashboard.RateLimitPage{}},
 		"createRateLimit": {"RateLimit", dashboard.RateLimit{}}, "dryRunRateLimit": {"RateLimitDryRun", dashboard.RateLimitDryRun{}},
 		"releaseClient": {"ReleaseResult", dashboard.ReleaseResult{}},
 		"listWaves":     {"WavePage", dashboard.WavePage{}}, "getWave": {"WaveDetail", dashboard.WaveDetail{}}, "endWave": {"Wave", dashboard.Wave{}},
 		"getDistributedSettings": {"DistributedSettings", dashboard.DistributedSettings{}},
-		// v0.5 (D36): website-first dashboard; contract types served unchanged
+		// v0.5 (FEAT-04): website-first dashboard; contract types served unchanged
 		// except incidents and the agent call log.
 		"listWebsites": {"WebsiteList", websites.List{}}, "getWebsite": {"WebsiteDetail", websites.Detail{}},
 		"getWebsiteKpis": {"WebsiteKpis", websites.Kpis{}}, "getWebsiteRealtime": {"WebsiteRealtime", websites.Realtime{}},
 		"listAnnotations": {"AnnotationList", websites.AnnotationList{}}, "listAlerts": {"AlertFeed", websites.AlertFeed{}},
 		"listIncidents": {"IncidentPage", dashboard.IncidentPage{}}, "listAgentCalls": {"AgentCallLog", dashboard.AgentCallLog{}},
 		"getAgentAPI": {"AgentAPIState", dashboard.AgentAPIState{}}, "setAgentAPI": {"AgentAPIState", dashboard.AgentAPIState{}},
-		// v0.5 D36 fix round 1: served by the monitoring package.
+		// v0.5 FEAT-04 fix round 1: served by the monitoring package.
 		"getTrafficBreakdown": {"TrafficBreakdown", monitoring.TrafficBreakdown{}},
-		// v0.5 (D39, MVP-26)
-		// D73: rule repositories and rules.
+		// v0.5 (FEAT-02)
+		// ADR-0004: rule repositories and rules.
 		"listRuleRepositories": {"RuleRepositoryList", dashboard.RuleRepositoryList{}}, "getRuleRepository": {"RuleRepository", dashboard.RuleRepository{}},
 		"updateRuleRepositorySettings": {"RuleRepository", dashboard.RuleRepository{}},
 		"updateRuleRepository":         {"RuleRepository", dashboard.RuleRepository{}}, "syncRuleRepository": {"RuleRepository", dashboard.RuleRepository{}},
 		"resetRuleRepository": {"RuleRepository", dashboard.RuleRepository{}}, "updateRule": {"RuleDetail", dashboard.RuleDetail{}},
 
-		// D83: the exceptions of the agent API, read only.
+		// FEAT-02: the exceptions of the agent API, read only.
 		"listRuleExceptions":  {"RuleExceptionList", agentapi.ExceptionList{}},
 		"createRuleException": {"RuleException", agentapi.RuleException{}}, "removeRuleException": {"RuleExceptionList", agentapi.ExceptionList{}},
 		"removeRuleExceptionRule": {"RuleExceptionList", agentapi.ExceptionList{}},
-		// D87: the address blocks that run.
+		// FEAT-10: the address blocks that run.
 		"listBlocks": {"BlockList", dashboard.BlockList{}},
-		// D105: the group of gateways.
+		// ADR-0010: the group of gateways.
 		"getGroupStatus": {"GroupStatus", dashboard.GroupStatus{}},
 		"createBlock":    {"RunningBlock", dashboard.RunningBlock{}},
-		// D56 (MVP-14 step 1)
+		// FEAT-09 (FEAT-09 step 1)
 		"getAccessProtection": {"AccessProtectionState", dashboard.AccessProtectionState{}}, "setAccessProtection": {"AccessProtectionState", dashboard.AccessProtectionState{}},
-		// D98
+		// FEAT-09
 		"setMaintenance": {"AccessProtectionState", dashboard.AccessProtectionState{}},
-		// D57 (MVP-29)
+		// FEAT-07 (FEAT-07)
 		"getCrawlerPolicy": {"CrawlerPolicyState", crawlers.State{}}, "setCrawlerPolicy": {"CrawlerPolicyState", crawlers.State{}},
-		// MVP-36: the audit log.
+		// FEAT-16: the audit log.
 		"listAudit": {"AuditPage", dashboard.AuditPage{}},
-		// MVP-12 v1_cut: browser check ("Kurze Prüfung") and Under Attack.
+		// ADR-0017 v1_cut: browser check ("Kurze Prüfung") and Under Attack.
 		"getHumanCheck":    {"HumanCheckState", dashboard.HumanCheckState{}},
 		"setHumanCheck":    {"HumanCheckState", dashboard.HumanCheckState{}},
 		"removeHumanCheck": {"HumanCheckState", dashboard.HumanCheckState{}},
@@ -274,7 +274,7 @@ func TestAuthAndSecurity(t *testing.T) {
 		t.Fatalf("%+v", sess)
 	}
 	expect(t, h, "GET", "/overview", nil, 401, "Problem")
-	// The first password always needs the setup code (D40), also from
+	// The first password always needs the setup code (FEAT-01), also from
 	// loopback, which this test client is.
 	req, _ := http.NewRequest("POST", h.Dash.URL+"/api/v0/auth/setup", strings.NewReader(`{"password":"korrekt-pferd-batterie"}`))
 	resp, _ := http.DefaultClient.Do(req)
@@ -418,7 +418,7 @@ func TestAPIContract(t *testing.T) {
 		t.Fatalf("%+v", inc)
 	}
 	expect(t, h, "GET", "/incidents/AAAA-AAAA", nil, 404, "Problem")
-	// D38: two blocks of one client, rule and minute are one incident with
+	// ADR-0011: two blocks of one client, rule and minute are one incident with
 	// count 2 (a pair straddling a minute boundary is retried once).
 	for try := 0; ; try++ {
 		sqli := "/?id=1%27%20OR%20%271%27%3D%271%27--"
@@ -473,7 +473,7 @@ func TestAPIContract(t *testing.T) {
 	expect(t, h, "GET", "/rule-repositories", nil, 200, "RuleRepositoryList")
 	expect(t, h, "GET", "/rule-repositories/crs", nil, 200, "RuleRepository")
 
-	// D89: there is no mode to set; a password field is unknown too.
+	// ADR-0004: there is no mode to set; a password field is unknown too.
 	expect(t, h, "PATCH", "/settings", map[string]any{"mode": "autoblock"}, 400, "Problem")
 	expect(t, h, "PATCH", "/settings", map[string]any{"confirm": map[string]string{"password": h.Password}}, 400, "Problem")
 
@@ -597,7 +597,7 @@ func TestEventStream(t *testing.T) {
 	t.Fatal("no replay")
 }
 
-// D89: the test profile observes on its own, whatever schild.yaml says.
+// ADR-0004: the test profile observes on its own, whatever schild.yaml says.
 func TestTestProfileStaysObserve(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock", Profile: "test"})
 	h.Login()

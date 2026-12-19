@@ -10,7 +10,7 @@ import (
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
-// Records of a downloaded database (MVP-22, D35). The hot path decodes into
+// Records of a downloaded database (FEAT-11). The hot path decodes into
 // these typed structs instead of map[string]any and normalises them with the
 // same rules as contract geo.Map; every field Map reads is here, pointers
 // mark presence where Map distinguishes absent from empty (plain strings

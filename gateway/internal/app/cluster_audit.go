@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
-// The audit log in a group (MVP-36, contracts/audit.md section 9): every
+// The audit log in a group (FEAT-16, contracts/audit.md section 9): every
 // node holds the entries of every node, in its own audit.db. It is shared
 // like the events, by asking (cluster_data.go), with one difference: a node
 // hands on every entry it holds, also those of other nodes. So a node that

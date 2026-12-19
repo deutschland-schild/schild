@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Schema versions of schild.db (D75).
+// Schema versions of schild.db (ADR-0011).
 //
 // baselineVersion is the schema of the first public release
 // (0.1.0-alpha.1): baseSchema and the other *Schema constants, created at

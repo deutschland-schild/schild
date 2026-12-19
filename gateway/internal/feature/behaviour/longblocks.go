@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
-// D29 amendment (2026-10-29): blocks over PersistOver (7 days for
+// FEAT-05 amendment (2026-10-29): blocks over PersistOver (7 days for
 // data-centre addresses that come back) are kept in schild.db through
 // Sink.Persist and restored at start (RestoreBlocks). They also live in a
 // small map of their own, so a flood of distinct addresses that evicts
@@ -35,7 +35,7 @@ type longBlocks struct {
 
 // MaxLongBlocks bounds the kept blocks; at the cap the one ending first is
 // replaced (it still ends by itself in the block table) and its row in
-// schild.db is deleted (D38: Sink.Unpersist).
+// schild.db is deleted (ADR-0011: Sink.Unpersist).
 const MaxLongBlocks = 65536
 
 // put stores lb and returns the key it evicted at the cap (ok false: none).
@@ -171,7 +171,7 @@ func (e *Engine) RestoreBlocks(rows []events.ActiveBlock, skip func(netip.Addr) 
 		until, err := time.Parse(time.RFC3339, ab.Until)
 		since, err2 := time.Parse(time.RFC3339, ab.Since)
 		// The duration must be the ladder step of the row's net class and
-		// level (a residential row of 7 days is refused, D36 measurement C).
+		// level.
 		if !ok || err != nil || err2 != nil || until.UnixNano() <= now || ab.DurationS <= events.PersistOverS ||
 			ab.DurationS > events.MaxBlockHostingS || !validKept(ab) ||
 			until.Sub(since) > MaxBlock || (skip != nil && skip(key.Addr())) {

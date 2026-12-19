@@ -8,8 +8,8 @@ import (
 
 // Worst-case stored bucket sizes (bytes: the ring row plus its part rows
 // with 16 bytes and the owner per part for the row header) of the three
-// rings for the gateway and per tracked website. Measured (D36 fix round
-// 2) with the adversarial input of the D36 re-measurement (B 3.4,
+// rings for the gateway and per tracked website. Measured (FEAT-04 fix round
+// 2) with the adversarial input of the FEAT-04 re-measurement (B 3.4,
 // testlab/measure/monitoring/d36n): three 64-character path segments the path template
 // keeps, 63-character referrer labels, random AS names, every list full,
 // and a host with 17 mounts, 17 devices and 16 interfaces with long names

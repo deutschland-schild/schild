@@ -1,4 +1,4 @@
-// Package nftfw is `schild firewall run` (D87, the first step of MVP-15): a
+// Package nftfw is `schild firewall run` (FEAT-10): a
 // small process with CAP_NET_ADMIN, the same image or binary as the gateway,
 // that asks the gateway's agent API for the blocks that run
 // (syncAgentFirewall, a long poll with a token of scope firewall:sync) and

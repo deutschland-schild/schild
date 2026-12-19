@@ -284,7 +284,7 @@ func (s *Source) shrinkBase(pin string) int {
 	return 0
 }
 
-// checkCost measures a candidate before it goes live (D43): in the background
+// checkCost measures a candidate before it goes live (FEAT-02): in the background
 // of an update, one request at a time, on instances of its own. Returns a
 // refusal code. A failure of the measurement itself refuses too: a set nobody
 // measured does not go live.

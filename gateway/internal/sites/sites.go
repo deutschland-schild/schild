@@ -1,4 +1,4 @@
-// Package sites is the website model of the gateway (contracts v0.5, D36):
+// Package sites is the website model of the gateway (contracts v0.5, FEAT-04):
 // the websites derived from the Caddyfile site blocks (ingress mode) or
 // upstream.site_hosts (proxy mode) by contract/websites, and the mapping of
 // a request Host to its website and to its monitoring slot (the first 32
@@ -147,7 +147,7 @@ func NewViewAfter(prev *View, in websites.Input) *View {
 }
 
 // deriveWithoutBroken derives the websites of the blocks that derive on
-// their own (D36 fix round 2): a block that alone is an error (an address
+// their own: a block that alone is an error (an address
 // that does not parse, a backend without schild that is not listed) is
 // dropped, the other websites stay. Nil when no block is left or the rest
 // still fails; the caller then falls back to the one website "default".
@@ -188,7 +188,7 @@ func (v *View) Resolve(host string) (id string, slot int) {
 }
 
 // OwnHost reports whether host (a Referer host, optional port) is a host of
-// any website of this gateway (websites.Set.OwnHost, D36 amendment: the
+// any website of this gateway (websites.Set.OwnHost, FEAT-04 amendment: the
 // referrer key _intern). Cached like Resolve: a hit does not allocate.
 func (v *View) OwnHost(host string) bool {
 	return v.own.get(host, func(h string) int32 {

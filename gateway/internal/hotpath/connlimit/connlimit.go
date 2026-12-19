@@ -1,4 +1,4 @@
-// Package connlimit bounds the open connections of the ingress (D46,
+// Package connlimit bounds the open connections of the ingress (ADR-0003,
 // contracts/body-limits.md section 2c). It wraps Caddy's listeners below TLS, so a
 // refused connection costs an accept and a close, no handshake and no goroutine.
 // The decision is bodylimit.AdmitConnection.

@@ -11,7 +11,7 @@ import (
 )
 
 // millionStore builds a store with n events over 7 days (half of them in
-// the last 24 h, as in the D36 re-measurement's bulk store): five websites,
+// the last 24 h, as in the FEAT-04 re-measurement's bulk store): five websites,
 // few client addresses with many events each, a frequent path prefix
 // /search next to /p/N, about 10 % alert events, and incidents of the same
 // addresses, one every 12 s over 7 days.
@@ -92,7 +92,7 @@ func p95(t testing.TB, name string, runs int, f func()) time.Duration {
 	return p
 }
 
-// TestWebsiteReadsMillion (D36 fix round 2, re-measurement B 3.3 c):
+// TestWebsiteReadsMillion:
 // listAlerts with a frequent path prefix and listIncidents over 7 days
 // (with the sites_affected lookup of every listed incident) stay under
 // 100 ms with a million events. SCHILD_BENCH_MILLION=1 (builds the store

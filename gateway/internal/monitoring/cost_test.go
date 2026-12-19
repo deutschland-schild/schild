@@ -17,8 +17,8 @@ import (
 // referenceClassifyUA classifies with the contract's reference matcher
 // (contract/bots Catalogue.Match over the shipped catalogue, every token
 // searched with strings.Contains) and the generic checks one by one; the
-// single-pass matcher and the cache must give the same answer (MVP-21
-// measurement finding 5, MVP-22 catalogue).
+// single-pass matcher and the cache must give the same answer (FEAT-11
+// measurement finding 5, FEAT-11 catalogue).
 func referenceClassifyUA(ua string) uaInfo {
 	if ua == "" {
 		return uaInfo{uaNone, brNone, osNone, devUnknown, botLikelyAutomated, 0}
@@ -70,7 +70,7 @@ func referenceClassifyUA(ua string) uaInfo {
 }
 
 // standInTokens is the stand-in token list classify.go used before the
-// MVP-22 catalogue (lower case, by category). Every token still names a
+// FEAT-11 catalogue (lower case, by category). Every token still names a
 // catalogue entry or an automation token; the categories that changed
 // are listed in categoryChanges.
 var standInTokens = map[int][]string{

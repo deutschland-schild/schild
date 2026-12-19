@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 )
 
-// v0.5 (D36 addendum "Plausible"): the reads behind the website overview -
+// v0.5 (FEAT-04 addendum "Plausible"): the reads behind the website overview -
 // counters of a range (getWebsite traffic_24h), the KPI row
 // (getWebsiteKpis), Echtzeit (getWebsiteRealtime), restarts and gaps
 // (listAnnotations). Primary key range reads of the rings; nothing here
@@ -21,7 +21,7 @@ func (m NodeView) Totals(site string, from, to, now time.Time) (*cm.TrafficCount
 	return tc, err
 }
 
-// Coverage says whether Totals counted the whole range (D36 open items
+// Coverage says whether Totals counted the whole range (FEAT-04 open items
 // 2026-10-29, WebsiteDetail.traffic_24h_partial and _since).
 type Coverage struct {
 	// Partial: the counters miss a part of the range - a schild start, a
@@ -92,7 +92,7 @@ func noDataKpiSet() websites.KpiSet {
 // ring (readFilled). One filter answers requests,
 // stopped and would_block from the per-website top lists; the other KPIs
 // then need the request ring (unavailable filter_needs_requests). Two or
-// more filters, or an ip or user_agent filter (D64): ErrFilterUnavailable.
+// more filters, or an ip or user_agent filter (FEAT-11): ErrFilterUnavailable.
 func (m NodeView) kpisRings(site string, from, to time.Time, filters []string, now time.Time) (websites.KpiSet, error) {
 	sel, err := m.selectSite(site)
 	if err != nil {
@@ -116,7 +116,7 @@ func (m NodeView) kpisRings(site string, from, to time.Time, filters []string, n
 	}
 	// A range with a partial or missing bucket (a restart, a skipped write)
 	// is partial: the counters then miss the seconds schild was down. Exact
-	// only says counted vs estimate (contracts v0.5, D36 fix round 1).
+	// only says counted vs estimate.
 	partial, gap := m.incomplete(&cov, win.end), m.gapKind(&cov, win.end)
 	val := func(v float64, exact bool) websites.KpiValue {
 		return websites.KpiValue{Value: &v, Exact: exact, Partial: partial, GapKind: gap}

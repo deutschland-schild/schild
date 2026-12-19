@@ -12,7 +12,7 @@ import (
 // when it is behind, it holds nothing the others write. Every gateway knows
 // how far the clock of each member it reaches is off its own
 // (cluster_status.go). When a node can know that it is the odd one, it
-// takes itself out of traffic until its clock is right (MVP-27, D105).
+// takes itself out of traffic until its clock is right (ADR-0010).
 //
 // It can know when most of the gateways in its view agree with each other
 // and differ from it by a minute or more: the largest group of gateways in

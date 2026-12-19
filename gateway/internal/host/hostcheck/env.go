@@ -1,10 +1,10 @@
-// Package hostcheck implements the read-only server check of MVP-11
+// Package hostcheck implements the read-only server check of FEAT-16
 // (contracts/host-check.md): `schild check` on the gateway and the same checks
 // in `schild-agent` on every app VM. Every check is a pure function over an
 // Env (files and a fixed set of read-only commands), so the unit tests run
 // on fixture trees of real distributions.
 //
-// Rules the code keeps (kill criterion of MVP-11):
+// Rules the code keeps (kill criterion of FEAT-16):
 //   - read only: no command that changes the system, never `apt update`,
 //     `dnf makecache` or an install; the only commands are the fixed argv
 //     lists in commands below (Env implementations refuse anything else);

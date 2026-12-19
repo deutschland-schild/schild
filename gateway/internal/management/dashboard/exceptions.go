@@ -28,7 +28,7 @@ var exceptionRefusals = map[string]string{
 }
 
 // listRuleExceptions shows the exceptions in force, set here or through the
-// agent API (D83).
+// agent API (FEAT-02).
 func (s *Server) listRuleExceptions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.exceptionList(r))
 }
@@ -97,7 +97,7 @@ func (s *Server) refuseException(w http.ResponseWriter, err error) {
 	problem(w, ref.Status, ref.Code, detail, nil)
 }
 
-// createRuleException sets an exception as the agent API does (D84), without a token.
+// createRuleException sets an exception as the agent API does (ADR-0006), without a token.
 func (s *Server) createRuleException(w http.ResponseWriter, r *http.Request) {
 	var req contractapi.ExceptionRequest
 	if !decode(w, r, &req) {
@@ -143,7 +143,7 @@ func (s *Server) removeRuleException(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.exceptionList(r))
 }
 
-// removeRuleExceptionRule takes one rule out of an exception (D86); the
+// removeRuleExceptionRule takes one rule out of an exception (ADR-0006); the
 // exception stays for its other rules.
 func (s *Server) removeRuleExceptionRule(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("id")

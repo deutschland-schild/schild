@@ -203,11 +203,11 @@ type Filter struct {
 	Verif       int // -1 any, else 1..4
 	Visitor     *[8]byte
 	IP          netip.Addr // invalid: any
-	UserAgent   string     // lower case; part of the value (D50)
+	UserAgent   string     // lower case; part of the value (FEAT-11)
 }
 
 // rawMatchesTemplate reports whether a real (redacted) path has the path
-// template tpl (D63: the top lists show templates, the records real paths).
+// template tpl (FEAT-11: the top lists show templates, the records real paths).
 // The segment count is compared first, so most records skip the templating.
 func rawMatchesTemplate(path, tpl string) bool {
 	return strings.Count(path, "/") == strings.Count(tpl, "/") && pathtpl.Template(path) == tpl

@@ -32,7 +32,7 @@ func waitIngressReady(h *apptest.Harness) {
 	})
 }
 
-// The host command reloads the Caddyfile of the running gateway (D106), and
+// The host command reloads the Caddyfile of the running gateway (FEAT-01), and
 // says why when the gateway refuses.
 func TestIngressReloadRunningGateway(t *testing.T) {
 	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
@@ -216,7 +216,7 @@ func TestIngressLoadJSON(t *testing.T) {
 }
 
 // With -json among the arguments a usage error prints one object, wherever
-// the flag stands and whatever else is wrong (D106).
+// the flag stands and whatever else is wrong (FEAT-01).
 func TestIngressFlagErrors(t *testing.T) {
 	for args, want := range map[string]bool{
 		"-json -bogus x":      true,

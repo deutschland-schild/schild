@@ -81,7 +81,7 @@ func flood(t *testing.T, s *Store, capMB, total int, mk func(i int, at time.Time
 	return peak, peakWAL, s.pageBytes(ctx) + s.WALBytes(), batch
 }
 
-// D38: a flood that writes 3 x the cap within 10 minutes ends at most 10 %
+// ADR-0011: a flood that writes 3 x the cap within 10 minutes ends at most 10 %
 // above the cap (plus one write batch).
 func TestCapFloodBounded(t *testing.T) {
 	if testing.Short() {
@@ -109,7 +109,7 @@ func TestCapFloodBounded(t *testing.T) {
 	}
 }
 
-// D38: a flood of incidents never leaves 0 events: every event class keeps
+// ADR-0011: a flood of incidents never leaves 0 events: every event class keeps
 // its newest FloorRows rows.
 func TestCapIncidentFloodKeepsEvents(t *testing.T) {
 	if testing.Short() {
@@ -144,7 +144,7 @@ func TestCapIncidentFloodKeepsEvents(t *testing.T) {
 	}
 }
 
-// D38: a flood of passed requests keeps a rule change (class record).
+// ADR-0011: a flood of passed requests keeps a rule change (class record).
 func TestCapPassedFloodKeepsRuleChange(t *testing.T) {
 	if testing.Short() {
 		t.Skip("writes 30 MB")
@@ -226,7 +226,7 @@ func TestCapOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Overview.counters_24h.partial reads this mark (D36 open items).
+	// Overview.counters_24h.partial reads this mark.
 	if s.LastCapDeleted().IsZero() {
 		t.Fatal("a pass that deleted rows did not record it")
 	}
@@ -299,7 +299,7 @@ func TestCapScheduler(t *testing.T) {
 	}
 }
 
-// D38 section 4: every pass deletes ended kept blocks and allowlist entries
+// ADR-0011 section 4: every pass deletes ended kept blocks and allowlist entries
 // past their expiry.
 func TestRetentionPrunesBoundedTables(t *testing.T) {
 	s := open(t)
@@ -336,7 +336,7 @@ func TestRetentionPrunesBoundedTables(t *testing.T) {
 	}
 }
 
-// D38: schild.db limits its WAL to 64 MiB, and the used bytes count the
+// ADR-0011: schild.db limits its WAL to 64 MiB, and the used bytes count the
 // WAL.
 func TestJournalSizeLimitAndWAL(t *testing.T) {
 	s := open(t)

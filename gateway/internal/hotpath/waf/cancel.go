@@ -22,8 +22,7 @@ var ErrCancelled = errors.New("waf: evaluation cancelled")
 // Cancel stops one transaction's rule evaluation at the next rule or the next
 // argument a rule looks at. Coraza has no cancellation of its own and keeps
 // evaluating every rule of a phase; without this an evaluation that ran out
-// of its time budget kept burning CPU and memory in the background
-// (MVP-19 measurement, finding 1).
+// of its time budget kept burning CPU and memory in the background.
 //
 // Mechanism: Coraza asks the transaction's debug logger for a Debug event
 // before every phase, every rule, every variable and every argument it

@@ -60,7 +60,7 @@ func (h *hll) estimate() float64 {
 
 // Kpis answers the KPI row of a website from the ring (filters the
 // monitoring rings cannot combine). Visitors: distinct visitor keys of
-// browser requests schild forwarded, per UTC day, summed (D36; always a
+// browser requests schild forwarded, per UTC day, summed (FEAT-04; always a
 // Näherungswert).
 func (r *Ring) Kpis(ctx context.Context, site string, from, to time.Time, fs []DimFilter) (websites.KpiSet, error) {
 	if err := r.wait(ctx); err != nil {
@@ -200,7 +200,7 @@ func (a *bdAcc) add(x *Rec, w float64) {
 const maxBdKeys = 1 << 14
 
 // maxUAKey bounds a user_agent key (TopEntry.key, FilterExpr value): a cut
-// key is a part of the User-Agent, so its filter still matches (D65).
+// key is a part of the User-Agent, so its filter still matches (FEAT-11).
 const maxUAKey = 512
 
 // bdEntry is one cached breakdown scan: every dimension under one filter
@@ -209,7 +209,7 @@ type bdEntry struct {
 	key  string
 	at   time.Time
 	dims map[string]map[string]*bdAcc
-	ips  map[netip.Addr]*bdAcc // by=ip (D65), keyed by address to spare a string per record
+	ips  map[netip.Addr]*bdAcc // by=ip (FEAT-11), keyed by address to spare a string per record
 	tot  [2]bdAcc              // all, rule (detections)
 	info scanInfo
 	from int64

@@ -7,7 +7,7 @@ import (
 )
 
 // What a group of gateways reads and writes of events and incidents
-// (MVP-27, D105): every node keeps the events of every node, so each
+// (ADR-0010): every node keeps the events of every node, so each
 // dashboard shows the group, also what a node wrote that is gone.
 
 // sourceOf reads the CloudEvents source of a stored event.
@@ -121,7 +121,7 @@ func (s *Store) MergeIncident(ctx context.Context, in *Incident) error {
 }
 
 // A group of gateways pulls events and incidents from a member only when
-// the member wrote some of its own (MVP-27). OwnGen is the sign for it: a
+// the member wrote some of its own (ADR-0010). OwnGen is the sign for it: a
 // number that grows with every write of an event or an incident that did
 // not come from another node. It says that something changed, not what; it
 // starts at 0 with every start.

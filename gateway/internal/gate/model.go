@@ -39,10 +39,10 @@ import (
 type Settings struct {
 	Mode   string
 	Limits waf.Limits
-	// Body are the body limits of D41 (bodylimit). Unset values take the
+	// Body are the body limits of ADR-0003 (bodylimit). Unset values take the
 	// defaults, MaxInFlight bodylimit.FallbackInFlight.
 	Body bodylimit.Limits
-	// Requests are the limits of waiting requests of D45. Unset values take the
+	// Requests are the limits of waiting requests of ADR-0003. Unset values take the
 	// defaults, Max bodylimit.FallbackWaitingRequests.
 	Requests    bodylimit.RequestLimits
 	EvalTimeout time.Duration
@@ -65,14 +65,14 @@ func NewCounters() *Counters {
 	return &Counters{Hits: stats.NewHits()}
 }
 
-// RuleEffects says what a matched rule does right now (contract/rules, D73):
+// RuleEffects says what a matched rule does right now (contract/rules, ADR-0004):
 // the one per-request lookup of every repository. For crs and local id is
 // any rule of the repository, for crowdsec the base id.
 type RuleEffects interface {
 	Effect(website, repository string, id int, mode string, now time.Time) rules.Rule
 }
 
-// Gate is the request handler. Guarantees (MVP-02): a request that could not
+// Gate is the request handler. Guarantees (ADR-0003): a request that could not
 // be inspected never reaches the backend (limits reject it, an eval_timeout_ms
 // overrun is answered 503 and cancelled); WAF work is bounded by a fixed
 // number of evaluation slots (EvalLimits) and no slot within a short wait is
@@ -81,7 +81,7 @@ type RuleEffects interface {
 type Gate struct {
 	// InService, when set, also has to hold for ReadyPath to answer 200:
 	// a node of a group is out of service until its first sync and while
-	// it drains (MVP-27). Set before the gate serves.
+	// it drains (ADR-0010). Set before the gate serves.
 	InService func() bool
 	// Leaving, when set, reports that this node left traffic and stops
 	// soon (the drain delay of a node of a group). Every answer then asks
@@ -91,7 +91,7 @@ type Gate struct {
 	// On HTTP/2 the server turns the header into a GOAWAY.
 	Leaving    func() bool
 	Engine     *waf.Engine
-	Rules      RuleEffects // the rule repositories (D73); nil: every repository blocks, a crowdsec match only logs
+	Rules      RuleEffects // the rule repositories (ADR-0004); nil: every repository blocks, a crowdsec match only logs
 	SiteBlocks *behaviour.WebsiteBlockList
 	Allow      *allowlist.List
 	Geo        *geo.DB
@@ -99,7 +99,7 @@ type Gate struct {
 	Counters   *Counters
 	Metrics    *metrics.Metrics
 	Exceptions *Exceptions
-	// Proxies notices a proxy in front that is not trusted (D91).
+	// Proxies notices a proxy in front that is not trusted (FEAT-01).
 	Proxies clientip.Watch
 	Log     *slog.Logger
 	Now     func() time.Time
@@ -107,23 +107,23 @@ type Gate struct {
 	TestHook func(phase string)
 	// Summary counts every request into hourly summaries without IPs.
 	Summary func(outcome, country string, t time.Time)
-	// Behaviour is MVP-17 (scenarios over several requests, rate limits);
+	// Behaviour is FEAT-05 (scenarios over several requests, rate limits);
 	// nil disables it. Local only.
 	Behaviour *behaviour.Engine
-	// Monitor counts every finished request (MVP-21); nil disables it.
+	// Monitor counts every finished request (FEAT-11); nil disables it.
 	Monitor *monitoring.Monitor
-	// Sites resolves the website of an incident (v0.5, D36) and the
-	// website name of the waiting page (D37).
+	// Sites resolves the website of an incident (v0.5, FEAT-04) and the
+	// website name of the waiting page (FEAT-03).
 	Sites *sites.Registry
-	// Access is the access lock (D56, MVP-14 step 1); nil disables it.
+	// Access is the access lock (FEAT-09 step 1); nil disables it.
 	Access *accesslock.Lock
-	// HumanCheck is browser verification and Under Attack (MVP-12 v1_cut); nil disables it.
+	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut); nil disables it.
 	HumanCheck *humancheck.Gate
-	// Crawlers is the crawler policy of the websites (D57, MVP-29); nil
+	// Crawlers is the crawler policy of the websites (FEAT-07); nil
 	// disables it.
 	Crawlers *crawlers.Control
 
-	// waitingOff is waiting_page.enabled false (D37; the default is on).
+	// waitingOff is waiting_page.enabled false (FEAT-03; the default is on).
 	waitingOff atomic.Bool
 	// siteID and jitter override the website lookup and the Retry-After
 	// draw of the waiting page decision (tests only).
@@ -133,8 +133,8 @@ type Gate struct {
 	settings   atomic.Pointer[Settings]
 	incidents  chan *store.Incident
 	flushes    chan chan struct{} // FlushIncidents requests
-	agg        *aggregator        // D38 incident aggregation
-	drops      ratelog.Limiter    // "incident queue full" (D38 section 5)
+	agg        *aggregator        // ADR-0011 incident aggregation
+	drops      ratelog.Limiter    // "incident queue full" (ADR-0011 section 5)
 	storeErrs  ratelog.Limiter    // "store incident"
 	hitErrs    ratelog.Limiter    // "store incident hits"
 	evals      atomic.Pointer[evalPool]
@@ -167,41 +167,41 @@ type reqInfo struct {
 	sampled   bool
 	params    []string
 	evaluated bool
-	// MVP-17
+	// FEAT-05
 	breq      *behaviour.Request
 	stopped   bool // answered by a behaviour block or a rate limit
 	forwarded bool
 	resp      behaviour.Response
 	userHash  uint64
 	hasUser   bool
-	// MVP-18
+	// FEAT-06
 	shape      string
 	shapeRules []int
-	// MVP-21 monitoring: the response writer and body counter live in the
+	// Monitoring (FEAT-11): the response writer and body counter live in the
 	// request info, so counting adds no allocation.
 	sw          statusWriter
 	body        countingBody
 	upstreamDur time.Duration
 	notReady    bool
 	wouldRL     bool // an exceeded rate limit was only observed
-	// waiting: answered with the waiting page (D37): no incident, and its
+	// waiting: answered with the waiting page (FEAT-03): no incident, and its
 	// event is sampled like an unremarkable request.
 	waiting bool
 	// closeNow: a refused body under memory pressure ends its connection with
-	// the answer (closeRefused, D45).
+	// the answer (closeRefused, ADR-0003).
 	closeNow bool
-	// quiet: refused by the body limits (D41): no incident, and its event is
+	// quiet: refused by the body limits (ADR-0003): no incident, and its event is
 	// sampled like an unremarkable request.
 	quiet bool
-	// admission counts this request's body while it is read (D41).
+	// admission counts this request's body while it is read (ADR-0003).
 	admission *admission
-	// waitAdmission counts this request until it ended (D45).
+	// waitAdmission counts this request until it ended (ADR-0003).
 	waitAdmission *requestAdmission
-	// D38: joined is a WAF or limit block that joined the open incident of
+	// ADR-0011: joined is a WAF or limit block that joined the open incident of
 	// its aggregate key (no row of its own).
 	joined bool
 	aggKey aggKey
-	// D33 amendment: the request's re-check state (Caddy adapter; nil in
+	// FEAT-11, FEAT-13 amendment: the request's re-check state (Caddy adapter; nil in
 	// proxy mode), this evaluation's place in it and whether it left it;
 	// the request as inspected; rechecked and checkedPaths of the combined
 	// record (combine).
@@ -215,7 +215,7 @@ type reqInfo struct {
 	// be written after the response, see Recheck).
 	end   time.Time
 	timed bool
-	// D57 crawler control: crawlerNone, crawlerWould or crawlerBlocked,
+	// FEAT-07 crawler control: crawlerNone, crawlerWould or crawlerBlocked,
 	// the rule that hit, the reason of a would_block, and whether the
 	// outcome would_block is the crawler rule's alone (crawlerOutcome).
 	crawler       uint8
@@ -257,7 +257,7 @@ type statusWriter struct {
 	// response headers lose a Schild-Waiting marker (stripMarker) unless
 	// own is set.
 	forwarding bool
-	// own: a schild handler further down the chain (a re-check, D33) wrote
+	// own: a schild handler further down the chain (a re-check, FEAT-11, FEAT-13) wrote
 	// its own waiting answer through this writer (markOwn).
 	own bool
 }
@@ -302,7 +302,7 @@ func (s *statusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // NoteStatus records the status that an outer handler will write for this
-// response (Caddy's error handling, MVP-19 ingress mode) when the next
+// response (Caddy's error handling, ADR-0014 ingress mode) when the next
 // handler returned an error without writing. w is the writer the gate passed
 // to the next handler; other writers are ignored.
 func NoteStatus(w http.ResponseWriter, code int) {
@@ -312,7 +312,7 @@ func NoteStatus(w http.ResponseWriter, code int) {
 }
 
 // NoteUpstream records that the proxy got no response (status 502 or any
-// other handler error) or none in time (504) for this request (MVP-21
+// other handler error) or none in time (504) for this request (FEAT-11
 // upstream_errors, upstream_timeouts). A 5xx the app itself sends is not an
 // upstream error. w is the writer the gate passed to the next handler.
 func NoteUpstream(w http.ResponseWriter, status int) {

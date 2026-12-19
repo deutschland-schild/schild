@@ -15,9 +15,9 @@ import (
 
 // EvalLimits bound the WAF work of the gate in every mode (ingress and proxy).
 //
-// MVP-19 measurement, finding 1: an evaluation that ran out of its budget kept
+// ADR-0014 measurement, finding 1: an evaluation that ran out of its budget kept
 // running in the background, and nothing bounded how many evaluations ran at
-// once. MVP-19 re-measurement, findings 2 and 3: requests just under the old
+// once. ADR-0014 re-measurement, findings 2 and 3: requests just under the old
 // 128 KiB "large body" line or with many arguments were as expensive and
 // pushed ordinary requests out, and many-argument GETs exhausted the memory.
 // Now:
@@ -99,7 +99,7 @@ func (l EvalLimits) norm() EvalLimits {
 	if l.MaxConcurrent <= 0 {
 		l.MaxConcurrent = max(2, runtime.GOMAXPROCS(0))
 	}
-	// Reserved slots (D31 amendment 2026-10-29, contract/config
+	// Reserved slots (ADR-0014 amendment 2026-10-29, contract/config
 	// ExpensiveEvalSlots): expensive evaluations never use more than
 	// ExpensiveEvalSlots(MaxConcurrent), whatever MaxHeavy asks for (also
 	// through an environment override); the other slots stay free for cheap

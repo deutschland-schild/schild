@@ -56,7 +56,7 @@ type Options struct {
 	Hits       func(now time.Time) (map[string]int64, int64)
 	CRSVersion string
 	// Websites are the ids of the websites schild serves, for the states a
-	// website sets of its own (D110); nil: none is listed.
+	// website sets of its own (FEAT-02, FEAT-04); nil: none is listed.
 	Websites func() []string
 	// OnLocal is called with the text of rules.d after a sync changed it.
 	OnLocal func(text string)
@@ -102,7 +102,7 @@ func New(ctx context.Context, o Options) (*Registry, error) {
 		return nil, fmt.Errorf("rule decisions: %w", err)
 	}
 	for _, d := range ds {
-		if d.Kind == store.DecisionDisabled { // D89: approvals stored before mean nothing
+		if d.Kind == store.DecisionDisabled { // ADR-0004: approvals stored before mean nothing
 			r.setDecision(d)
 		}
 	}
@@ -283,7 +283,7 @@ func (r *Registry) facts(repository string, e Entry) rules.Input {
 //
 // website is the website of the request, "" without one: the state of the
 // repository is the one the website sets in schild.yaml, else the one of the
-// gateway (D110, contracts/website-scope.md sections 3 and 4).
+// gateway (FEAT-02, FEAT-04, contracts/website-scope.md sections 3 and 4).
 func (r *Registry) Effect(website, repository string, id int, mode string, now time.Time) rules.Rule {
 	var in rules.Input
 	switch repository {

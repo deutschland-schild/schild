@@ -133,7 +133,7 @@ func TestEmbeddedCaddy(t *testing.T) {
 // BenchmarkCaddyPath compares the full HTTP path through the embedded Caddy
 // with and without the schild handler (CRS, autoblock) over loopback: the
 // difference is schild's overhead per request (B01-style; the real B01
-// measurement at 50..2000 rps runs in the test lab, MVP-05).
+// measurement at 50..2000 rps runs in the test lab).
 func BenchmarkCaddyPath(b *testing.B) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok") }))
 	defer backend.Close()

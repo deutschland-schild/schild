@@ -28,7 +28,7 @@ import (
 )
 
 // The rules of the blocks of a group that a review of the first build of
-// D109 found broken: a client the node holds a block of is blocked on it, a
+// ADR-0010 found broken: a client the node holds a block of is blocked on it, a
 // node writes only what it decided, and no release goes without its lift.
 
 // A block the node holds and does not run starts when the block that ran

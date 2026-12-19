@@ -36,7 +36,7 @@ http://c.example:{port} {
 }
 `
 
-// D110 (MVP-34, contracts/website-scope.md sections 3 and 4): the state of
+// FEAT-02, FEAT-04 (FEAT-04, contracts/website-scope.md sections 3 and 4): the state of
 // a rule repository set for one website in schild.yaml holds on that
 // website, on every host of it, and changes no decision on another. A
 // website without a state has the one of the gateway.

@@ -6,7 +6,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
 )
 
-// BotInfo is the bot classification of one request (MVP-22, D35), as
+// BotInfo is the bot classification of one request (FEAT-07), as
 // record computes it for the counters and the request ring.
 type BotInfo struct {
 	// ID is the catalogue entry (bots.Engine.Bot), 0 for none.
@@ -47,7 +47,7 @@ func (m *Monitor) ClassifyBot(ua string, client netip.Addr) BotInfo {
 }
 
 // BotID returns the catalogue entry a User-Agent names (0: none) from the
-// monitor's UA cache (D57: the gate asks before the request goes on; the
+// monitor's UA cache (FEAT-07: the gate asks before the request goes on; the
 // record afterwards hits the same cache slot). It does not allocate.
 func (m *Monitor) BotID(ua string) uint16 {
 	if m == nil {

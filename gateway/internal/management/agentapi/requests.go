@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )
 
-// v0.5 (MVP-22, D35): queryRequests, getRequestContext and getBotOverview
+// v0.5 (FEAT-11, FEAT-07): queryRequests, getRequestContext and getBotOverview
 // for agents. Visitor keys are re-keyed as p1- pseudonyms with the
 // gateway-local key; host, path and referrer are untrusted text
 // (Sanitize'd). The client address is the one the ring holds.

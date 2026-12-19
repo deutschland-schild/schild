@@ -38,7 +38,7 @@ func (s *Server) incidentView(ctx context.Context, in *store.Incident) Incident 
 }
 
 // incidentAggregate is count, first_seen and last_seen of an incident
-// (D38); a row without them is one request at its time.
+// (ADR-0011); a row without them is one request at its time.
 func incidentAggregate(in *store.Incident) (int64, string, string) {
 	n, first, last := in.Count, in.FirstSeen, in.LastSeen
 	if n < 1 {
@@ -54,7 +54,7 @@ func incidentAggregate(in *store.Incident) (int64, string, string) {
 }
 
 // behaviourRequest fills the request of a behaviour incident from the
-// event (D36 measurement D.4: the incident page had no address, host or
+// event (FEAT-04 measurement D.4: the incident page had no address, host or
 // origin for a behaviour block): the client address of the incident, the
 // host and route the scenario counted, the client's origin.
 func behaviourRequest(r *EventSummary, e *store.EventRow, ip string) {
@@ -76,12 +76,12 @@ func behaviourRequest(r *EventSummary, e *store.EventRow, ip string) {
 }
 
 // blockEnd sets the real end of a block that ended before its planned end
-// (D36 fix round 2, re-measurement C): unblocked by the operator, it ended
-// at unblocked_at; a block that does not run any more (a 15 min block is
+// (unblocked by the operator, it ended at unblocked_at; a block that does
+// not run any more (a 15 min block is
 // not kept over a restart) ended at the start of this process at the
 // latest. A block that still runs keeps its end. The earliest of these
 // wins: unblocking a block that already ended with a restart does not move
-// its end to the click (evening measurement 2026-10-29 4.4, D29 rest).
+// its end to the click.
 func (s *Server) blockEnd(b *BehaviourBlock, in *store.Incident) {
 	until, err := time.Parse(time.RFC3339, b.Until)
 	if err != nil {
@@ -164,8 +164,8 @@ func incidentBlock(e *store.EventRow, incident string) *BehaviourBlock {
 	return b
 }
 
-// agentBlock returns the block an agent set (D42), or the operator by hand
-// (D88, source dashboard, no token), from its event.
+// agentBlock returns the block an agent set (FEAT-13), or the operator by hand
+// (FEAT-10, source dashboard, no token), from its event.
 func agentBlock(e *store.EventRow, incident string) *BehaviourBlock {
 	var body struct {
 		Data events.AgentBlockSet `json:"data"`
@@ -223,10 +223,10 @@ func (s *Server) getIncident(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// incidentExportEvents bounds the events in a download (D51).
+// incidentExportEvents bounds the events in a download (FEAT-12, FEAT-11).
 const incidentExportEvents = 1000
 
-// exportIncident answers the download of one incident (D51). The file leaves
+// exportIncident answers the download of one incident (FEAT-12, FEAT-11). The file leaves
 // retention and privacy/delete, so every download is recorded.
 func (s *Server) exportIncident(w http.ResponseWriter, r *http.Request) {
 	in := s.loadIncident(w, r)

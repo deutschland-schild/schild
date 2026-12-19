@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Rule decisions (D73): one table for every rule repository. A rule is
+// Rule decisions (ADR-0004): one table for every rule repository. A rule is
 // disabled by a person or an agent (kind disabled, no version), or one
 // version of an update is approved or rejected (one record per rule: the
 // latest replaces the other). Rules disabled in schild.yaml are not stored.

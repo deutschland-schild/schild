@@ -1,4 +1,4 @@
-// Package memlimit sets the Go memory limit of `schild run` (MVP-19
+// Package memlimit sets the Go memory limit of `schild run` (ADR-0014
 // re-measurement, finding 2). Without a limit the Go runtime lets the heap
 // grow to twice the live data before collecting; under a flood of expensive
 // evaluations that went past a 4 GiB container limit and the kernel killed
@@ -23,7 +23,7 @@ import (
 const Share = 0.8
 
 // Headroom is the memory always left between the Go memory limit and the
-// container or machine memory (MVP-19 measurement 3, finding 2: the heap
+// container or machine memory (ADR-0014 measurement 3, finding 2: the heap
 // sits at the Go limit after a flood, and 20 % of 1 GiB left only about
 // 0.2 GiB for stacks, Caddy buffers and the rest of the process).
 const Headroom = 256 << 20
@@ -68,14 +68,14 @@ type Result struct {
 	Source string
 	// Total is the memory the limit was derived from. With SourceEnv it is the
 	// limit of the cgroup, 0 without one: the kernel kills on that limit, whatever
-	// the operator told the Go runtime (D46).
+	// the operator told the Go runtime (ADR-0003).
 	Total int64
 	// Rule is how the limit follows from Total (RuleShare, RuleHeadroom,
 	// RuleFloor; empty for SourceEnv and SourceNone).
 	Rule string
 }
 
-// Brake reports whether the memory pressure of D45 can run: it needs the limit of
+// Brake reports whether the memory pressure of ADR-0003 can run: it needs the limit of
 // a cgroup, because that is where the kernel kills.
 func (r Result) Brake() bool {
 	return r.Source == SourceCgroup || (r.Source == SourceEnv && r.Total > 0)
@@ -149,7 +149,7 @@ type Stat = bodylimit.MemoryStat
 // dirty pages to the container, and the Go runtime knows nothing of them: full
 // buffers on a thousand connections and the temp files of their bodies took more
 // than the headroom, while the collector saw no reason to run, and the container
-// was killed (D44, D45).
+// was killed (ADR-0003).
 func WithoutOutside(limit, outside int64) int64 { return max(limit-outside, limit/2) }
 
 // readStat reads the lines of Stat from a memory.stat file.
@@ -201,7 +201,7 @@ const followStep = 8 << 20
 
 // Follower sets the Go limit for what the kernel holds now and reports it. An
 // operator's GOMEMLIMIT is the ceiling of that move, as the derived limit is, so
-// it no longer switches the brake off (D46). A limit from the machine has no cgroup
+// it no longer switches the brake off (ADR-0003). A limit from the machine has no cgroup
 // to read.
 type Follower struct {
 	Result Result

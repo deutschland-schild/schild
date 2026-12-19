@@ -1,4 +1,4 @@
-// Package portalkeys keeps the portal keys of the integration API (MVP-35)
+// Package portalkeys keeps the portal keys of the integration API (ADR-0009)
 // and the sessions a portal ended before their time. Both are lists in the
 // key-value store of schild.db: a group of gateways shares them entry by
 // entry like every runtime setting, so a key made, changed or revoked on

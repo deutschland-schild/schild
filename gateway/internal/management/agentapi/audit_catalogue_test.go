@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/audit"
 )
 
-// MVP-36 (contracts/audit.md section 2): every write of the agent API is
+// FEAT-16 (contracts/audit.md section 2): every write of the agent API is
 // in an action of the audit log or in not_audited with its reason, and the
 // catalogue names no agent operation that is no write of this API. The
 // request test is a POST that changes nothing; it is listed too.

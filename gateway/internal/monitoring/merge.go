@@ -9,7 +9,7 @@ import (
 
 // mergeBucket adds src into dst: two parts of the same bucket written by
 // two processes (the part flushed at a graceful shutdown and the part the
-// next process collected after its start, D36 fix round 1). Counters and
+// next process collected after its start, FEAT-04 fix round 1). Counters and
 // histograms add up exactly; estimates of distinct clients add up (an
 // upper bound: a client seen by both parts counts twice), unique_day takes
 // the larger value; gauges average their averages; top lists merge as
@@ -79,7 +79,7 @@ func worseGap(a, b string) string {
 }
 
 // siteEstimated: the per-website lists of path, asn, country, referrer and
-// rule are space-saving (D36), the small enums exact.
+// rule are space-saving (FEAT-04), the small enums exact.
 var siteEstimated = map[string]bool{"path": true, "asn": true, "country": true, "referrer": true, "rule": true}
 
 func mergeLatency(dst, src *cm.BucketLatency) {
@@ -196,7 +196,7 @@ func mergeEntries(a, b []cm.TopEntry, k int, estimated bool) []cm.TopEntry {
 }
 
 // coverage tracks the buckets one read saw, so a range that misses a part
-// is never called exact (D36 fix round 1, finding D.1).
+// is never called exact.
 type coverage struct {
 	step         time.Duration
 	first, last  time.Time

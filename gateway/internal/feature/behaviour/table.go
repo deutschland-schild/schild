@@ -13,7 +13,7 @@ type table[K comparable, V any] struct {
 	per    int
 	hash   func(K) uint64
 	// evictFirst, when set, returns a predicate for entries that a full
-	// shard evicts before any other (D38: ended blocks before running
+	// shard evicts before any other (ADR-0011: ended blocks before running
 	// ones); it is called once per eviction. Without a matching entry the
 	// eviction stays random.
 	evictFirst func() func(*V) bool

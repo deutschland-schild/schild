@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 )
 
-// D38: a size-cap pass that cannot reach the cap raises
+// ADR-0011: a size-cap pass that cannot reach the cap raises
 // store_cap_unreachable (warning, value = used bytes, threshold = the cap);
 // it clears with the condition.
 func TestHintStoreCapUnreachable(t *testing.T) {
@@ -56,7 +56,7 @@ func TestHintStoreCapUnreachable(t *testing.T) {
 	}
 }
 
-// D38: metrics.db limits its WAL to 64 MiB.
+// ADR-0011: metrics.db limits its WAL to 64 MiB.
 func TestMetricsJournalSizeLimit(t *testing.T) {
 	s, err := openRingStore(filepath.Join(t.TempDir(), "metrics.db"), nil)
 	if err != nil {

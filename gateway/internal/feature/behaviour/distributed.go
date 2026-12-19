@@ -1,7 +1,7 @@
 package behaviour
 
-// MVP-18: distributed attacks through residential proxies. Senders rotate
-// IP and user agent, so per-sender counters (MVP-17) never fill up. These
+// FEAT-06: distributed attacks through residential proxies. Senders rotate
+// IP and user agent, so per-sender counters (FEAT-05) never fill up. These
 // detectors count by target (route, account), by request shape and by
 // client fingerprint, and respond per route or per account, time-boxed,
 // never by address. Everything is in memory and bounded; wave events carry

@@ -379,7 +379,7 @@ func (c listCodec) join(blob []byte, set map[string][]byte, del []string) ([]byt
 	return json.Marshal(out)
 }
 
-// ---- the grants of the rule exceptions (D115): a JSON list of grants, one
+// ---- the grants of the rule exceptions (ADR-0006): a JSON list of grants, one
 // entry per grant. Its key is the key of the exception and the rule
 // (contractapi.GrantEntryKey), so the rules of one exception are entries of
 // their own: two gateways that set different rules for one value both keep

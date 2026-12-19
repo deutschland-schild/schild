@@ -18,7 +18,7 @@ import (
 )
 
 // TestCheckKeepsPreviousReport: the agent hands its previous report to the
-// next check, so logs.large_file reports growth per day (D38).
+// next check, so logs.large_file reports growth per day (ADR-0011).
 func TestCheckKeepsPreviousReport(t *testing.T) {
 	env := func(size int64, at time.Time) *hostcheck.FixtureEnv {
 		d := t.TempDir()

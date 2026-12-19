@@ -21,8 +21,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// newAgentAPI returns the agent API (MVP-21, D33). Its own listener starts
-// in Run when the switch is on (D103).
+// newAgentAPI returns the agent API (FEAT-11, FEAT-13). Its own listener starts
+// in Run when the switch is on (FEAT-13, ADR-0007).
 func (a *App) newAgentAPI() *agentapi.Server {
 	blocks := &agentapi.BlockDeps{Engine: agentapiBlockEngine{e: a.Behaviour}, Mode: func() string { return a.Gate.Settings().Mode }, Own: a.ownAddress,
 		Released: func(ip netip.Addr) bool { return a.Gate.Exceptions.Running(ip, time.Now()) },
@@ -70,7 +70,7 @@ func (a *App) newAgentAPI() *agentapi.Server {
 }
 
 // ownAddress: an agent never blocks the allowlist, this host or a trusted
-// proxy: blocking a proxy would block everyone behind it (D42).
+// proxy: blocking a proxy would block everyone behind it (FEAT-13).
 func (a *App) ownAddress(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	if !ip.IsValid() {

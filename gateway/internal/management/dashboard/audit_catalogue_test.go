@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/audit"
 )
 
-// MVP-36 (contracts/audit.md section 2): the list of actions is compared
+// FEAT-16 (contracts/audit.md section 2): the list of actions is compared
 // with the routes the dashboard registers, not with the API document alone.
 // Every route with POST, PUT, PATCH or DELETE names its operation with s.op,
 // and every such operation is in an action or in not_audited with its

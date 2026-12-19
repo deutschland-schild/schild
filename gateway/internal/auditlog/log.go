@@ -1,4 +1,4 @@
-// Package auditlog is the audit log of a gateway (MVP-36, contracts/audit.md):
+// Package auditlog is the audit log of a gateway (FEAT-16, contracts/audit.md):
 // who changed what, when, through which way, and what it was before.
 //
 // An entry is written into the outbox of schild.db in the transaction of its

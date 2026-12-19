@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// fileFacts are the stat fields the logs checks use (area logs, D38).
+// fileFacts are the stat fields the logs checks use (area logs, ADR-0011).
 type fileFacts struct {
 	Alloc    int64 // bytes allocated (st_blocks * 512)
 	UID, GID uint32

@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
 )
 
-// MVP-17 end to end through the gate, the app and the dashboard API:
+// FEAT-05 end to end through the gate, the app and the dashboard API:
 // login brute force is blocked with the calm page and expires, CGNAT is
 // never blocked, rate limits answer 429 with problem details, releases work,
 // and nothing of it reaches a lab.
@@ -31,7 +31,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
     - {id: search, label: Suche, route: /search, methods: [GET], limit: 2, per: 1m, mode: block}
 `})
 	h.Login()
-	// Scenarios act only after the learning period (MVP-19 measurement).
+	// Scenarios act only after the learning period.
 	if err := h.App.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
@@ -128,13 +128,12 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	if p := decode[dashboard.BehaviourHitPage](t, b); len(p.Items) != 1 {
 		t.Fatalf("active filter: %s", b)
 	}
-	// The incident of a behaviour block names the address and the block
-	// (D36 measurement D.4: empty address, no host).
+	// The incident of a behaviour block names the address and the block.
 	b = expect(t, h, "GET", "/incidents/"+incident, nil, 200, "Incident")
 	if inc := decode[dashboard.Incident](t, b); inc.Request.IP != attacker || inc.Block == nil || inc.Block.DurationS != 900 || inc.Request.Incident != incident {
 		t.Fatalf("behaviour incident: %s", b)
 	}
-	// D51: the incident as a download, and the download on record.
+	// FEAT-12, FEAT-11: the incident as a download, and the download on record.
 	b = expect(t, h, "POST", "/incidents/"+incident+"/export", nil, 200, "IncidentExport")
 	if x := decode[dashboard.IncidentExport](t, b); x.Incident.Incident != incident || len(x.Events) == 0 || x.Truncated || x.ExportedAt == "" {
 		t.Fatalf("export: %s", b)
@@ -155,7 +154,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 		t.Fatalf("detail: %s", b)
 	}
 	// The incident is the block page's number: the existing unblock path works.
-	// It carries the block (D36 amendment): how long and why.
+	// It carries the block (FEAT-04 amendment): how long and why.
 	inc := decode[dashboard.Incident](t, expect(t, h, "GET", "/incidents/"+incident, nil, 200, "Incident"))
 	if b := inc.Block; b == nil || b.Source != "behaviour:login_bruteforce" || b.Level != 1 || b.DurationS != 900 || b.Persisted ||
 		b.Incident != incident || b.Until == "" || b.EndedAt != "" {
@@ -181,7 +180,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 		t.Fatalf("patch not applied: %s", b)
 	}
 
-	// Preset limits are switched one by one (D95): schild.yaml sets observe for
+	// Preset limits are switched one by one (FEAT-05): schild.yaml sets observe for
 	// all, the dashboard moves single ones and names what is recommended.
 	limitModes := func() map[string]dashboard.RateLimit {
 		t.Helper()
@@ -202,7 +201,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 		expect(t, h, "PATCH", "/behaviour/settings", map[string]any{"preset_limit_modes": bad}, 400, "")
 	}
 
-	// Thresholds (D93): set in the dashboard, effective at once, a field left
+	// Thresholds (FEAT-05): set in the dashboard, effective at once, a field left
 	// out and an empty object fall back to the default.
 	probing := func(b []byte) dashboard.ScenarioSetting {
 		t.Helper()

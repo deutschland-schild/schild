@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// D38: an unreachable cap sets the hint flag and logs at most one warning
+// ADR-0011: an unreachable cap sets the hint flag and logs at most one warning
 // per hour; a pass that reaches the cap clears the flag.
 func TestNoteCapWarnsOncePerHour(t *testing.T) {
 	Parallel(t)

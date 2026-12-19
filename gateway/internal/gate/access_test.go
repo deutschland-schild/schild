@@ -67,7 +67,7 @@ func TestAccessPathTricks(t *testing.T) {
 	e, _ := lockEnv(t, access.Protection{Scope: access.ScopePaths, Paths: []string{"/wp-admin/*", "/wp-login.php"}, Password: true})
 	for _, p := range []string{"/wp-admin", "/WP-ADMIN/", "//wp-admin//x", "/blog/../wp-admin/", "/blog/%2e%2e/wp-admin", "/wp-admin%2fx",
 		"/wp-%61dmin/", "/blog/%252e%252e/wp-admin", "/wp-admin;x/y", "/blog/..;/wp-admin", "/wp-login.php.", "/wp-login.php%20", "/wp-login.php%00.jpg",
-		// Path info (D70): PHP runs /wp-login.php for these.
+		// Path info (FEAT-09): PHP runs /wp-login.php for these.
 		"/wp-login.php/x", "/wp-login.php%2fx", "/WP-LOGIN.PHP/x", "/wp-login.php;/x", "/wp-login.php/x?action=login"} {
 		if r := e.do(t, "GET", p, "", "", nil); r.StatusCode != 403 {
 			t.Errorf("%s: %d", p, r.StatusCode)
@@ -174,7 +174,7 @@ func TestAccessAddressesAndOwnNetworks(t *testing.T) {
 	}
 }
 
-// D58: password and addresses together. Only the listed network may log
+// FEAT-09: password and addresses together. Only the listed network may log
 // in, and a session from elsewhere does not open the path.
 func TestAccessPasswordAndAddress(t *testing.T) {
 	e, _ := lockEnv(t, access.Protection{Scope: access.ScopePaths, Paths: []string{"/wp-admin/*"}, Password: true, Addresses: []string{"203.0.113.0/24"}})

@@ -53,7 +53,7 @@ func TestIngressValidate(t *testing.T) {
 	if err := cmdIngress([]string{"validate", "-config", bad}); err == nil || !strings.Contains(err.Error(), "without schild") {
 		t.Fatalf("unprotected site: %v", err)
 	}
-	// D31 amendment: a rewrite before schild is refused with the contract
+	// ADR-0014 amendment: a rewrite before schild is refused with the contract
 	// message, one REFUSE line per finding.
 	hidden := writeStandalone(t, "http://shop.example.de:18080 {\n\troute {\n\t\trewrite * /hidden?\n\t\tschild\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\n")
 	var err error
@@ -111,7 +111,7 @@ func TestDeployExample(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The only warning: the access log uses roll_disabled, so the host's
-	// logrotate rule needs copytruncate (D38 section 6).
+	// logrotate rule needs copytruncate (ADR-0011 section 6).
 	if len(ing.Check.Warnings) != 1 || !strings.HasPrefix(ing.Check.Warnings[0], "log_roll_disabled: output file /var/log/caddy/access.log ") || len(ing.Check.Sites) != 3 {
 		t.Fatalf("deploy example: %+v", ing.Check)
 	}
@@ -135,7 +135,7 @@ func captureStdout(t *testing.T, f func()) string {
 	return string(<-done)
 }
 
-// TestIngressValidateLogRollDisabled (D38 section 6): roll_disabled is a
+// TestIngressValidateLogRollDisabled (ADR-0011 section 6): roll_disabled is a
 // warning with the contract message and a copytruncate logrotate rule,
 // never an error (the result and the exit code stay PASS).
 func TestIngressValidateLogRollDisabled(t *testing.T) {

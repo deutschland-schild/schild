@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// Id ranges of the repositories (D73). local takes everything else.
+// Id ranges of the repositories (ADR-0004). local takes everything else.
 const (
 	crsMin, crsMax         = 900000, 999999
 	builtinMin, builtinMax = 200000, 200099 // the engine's own rules, part of crs
@@ -69,7 +69,7 @@ func CheckRanges(cfg waf.Config) error {
 // Composer owns the running WAF configuration of every repository. Every
 // change builds a new instance outside the lock and swaps it atomically; a
 // build that fails changes nothing, and a build that another change overtook
-// starts again with that change, so no swap undoes another (D46). Requests
+// starts again with that change, so no swap undoes another (ADR-0003). Requests
 // in flight keep the instance they started with (B07).
 type Composer struct {
 	mu     sync.Mutex
@@ -117,7 +117,7 @@ func build(cfg waf.Config) (*waf.Instance, error) {
 }
 
 // Start builds the first WAF instance. A start never fails because of the
-// crowdsec rules (D39): without them the gateway runs with CRS and local
+// crowdsec rules (FEAT-02): without them the gateway runs with CRS and local
 // rules (baseline protection). Local rules that do not build stop the start.
 func (c *Composer) Start() error {
 	c.mu.Lock()
@@ -182,7 +182,7 @@ func (c *Composer) Rebuild(change func(*waf.Config)) (*waf.Instance, error) {
 }
 
 // SetExceptions builds an instance with new agent exceptions and swaps it in
-// (D54). A build that fails changes nothing.
+// (ADR-0006). A build that fails changes nothing.
 func (c *Composer) SetExceptions(text string) (*waf.Instance, error) {
 	return c.Rebuild(func(cfg *waf.Config) { cfg.Exceptions = text })
 }

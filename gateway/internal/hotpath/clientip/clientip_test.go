@@ -90,7 +90,7 @@ func TestTooBroad(t *testing.T) {
 	}
 }
 
-// A too broad list never believes a forwarding header (D40): the spoofed
+// A too broad list never believes a forwarding header (FEAT-01): the spoofed
 // address of a victim must not reach the gate, also not from a peer in the
 // narrow part of the list.
 func TestTooBroadIgnoresForwardingHeaders(t *testing.T) {
@@ -126,7 +126,7 @@ func TestTruncateAndRange(t *testing.T) {
 	}
 }
 
-// D91: a forwarding header from a private peer outside the list is ignored
+// FEAT-01: a forwarding header from a private peer outside the list is ignored
 // and flagged, from a public peer or a trusted one it is not flagged.
 func TestIgnoredForwardFromPrivatePeer(t *testing.T) {
 	r, _ := New([]string{"127.0.0.1/32"}, nil)

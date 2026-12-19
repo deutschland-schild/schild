@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )
 
-// newMonitor opens the MVP-21 monitoring (metrics.db next to schild.db); nil
+// newMonitor opens the monitoring (FEAT-11; metrics.db next to schild.db); nil
 // with monitoring.enabled false or when metrics.db cannot be opened (request
 // handling never depends on it).
 func (a *App) newMonitor(cfg *config.Site) *monitoring.Monitor {
@@ -69,7 +69,7 @@ func (a *App) newMonitor(cfg *config.Site) *monitoring.Monitor {
 	return m
 }
 
-// newRequestRing opens the MVP-22 request ring below storage.path (nil with
+// newRequestRing opens the request ring (FEAT-11) below storage.path (nil with
 // monitoring.requests off or when the directory cannot be used; request
 // handling never depends on it).
 func (a *App) newRequestRing(cfg *config.Site) *reqring.Ring {
@@ -78,11 +78,11 @@ func (a *App) newRequestRing(cfg *config.Site) *reqring.Ring {
 		return nil
 	}
 	rq := cfg.Monitoring.Requests
-	// The ring holds addresses (D49): raw_ip_days bounds it like the events.
+	// The ring holds addresses (FEAT-11): raw_ip_days bounds it like the events.
 	keep := min(rq.KeepHours, cfg.Retention.RawIPDays*24)
 	r, err := reqring.New(reqring.Config{StoragePath: a.dataDir, KeepHours: keep, PinKeepHours: min(cfg.Retention.EventsDays, cfg.Retention.RawIPDays) * 24, MaxBytes: int64(rq.MaxSizeMB) << 20, Log: a.log,
 		Robots: a.botDir.robotsDisallowed,
-		// D63: every record keeps the real (redacted) path.
+		// FEAT-11: every record keeps the real (redacted) path.
 		RawPath: func(string) bool { return true }})
 	if err != nil {
 		a.log.Error("request ring not started (request handling is not affected)", "err", err)
@@ -92,7 +92,7 @@ func (a *App) newRequestRing(cfg *config.Site) *reqring.Ring {
 	return r
 }
 
-// hostOS returns the OS of the latest local MVP-11 host report (cached for
+// hostOS returns the OS of the latest local FEAT-16 host report (cached for
 // ten minutes); nil without host_check or a report.
 func (a *App) hostOS() func() *monitoring.HostOS {
 	var mu sync.Mutex

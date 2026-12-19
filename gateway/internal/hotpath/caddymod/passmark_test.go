@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/ingress"
 )
 
-// TestIngressPassMarkBoundToURI (MVP-19 fix round 3, measurement 3 finding
+// TestIngressPassMarkBoundToURI (ADR-0014 fix round 3, measurement 3 finding
 // 1): Caddy runs handle_errors with the original method and URI. When a
 // route rewrote the URI before the site's schild, the "already checked"
 // marker must not skip the inspection of the restored URI in handle_errors.
@@ -66,7 +66,7 @@ http://a.example.test:%[1]s {
 }`, []probe{
 			{path: "/app/?" + attack, host: "a", status: 403},
 			// A clean request is inspected twice (two different URIs) and
-			// served; it counts once (D33 amendment, monitoring.Recheck).
+			// served; it counts once (FEAT-11, FEAT-13 amendment, monitoring.Recheck).
 			{path: "/app/?q=hello", host: "a", status: 200, hits: 1, evals: 1},
 		}},
 		{"M25 rewrite to the path only, file_server 404", `
@@ -199,7 +199,7 @@ http://a.example.test:%[1]s {
 				t.Fatal(err)
 			}
 			defer Stop()
-			// A rewrite before schild is refused since the D31 amendment
+			// A rewrite before schild is refused since the ADR-0014 amendment
 			// (rule rewrite_before_schild); the marker binding stays the
 			// second line, so the refused config is loaded anyway.
 			if len(ing.Check.Errors) > 0 != refused[tc.name] {

@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// D80, the net behind the refusal at build: with a WAF whose engine or body
+// ADR-0004, the net behind the refusal at build: with a WAF whose engine or body
 // access is off the client gets 503 and the backend sees nothing, instead of
 // a request with an empty body.
 func TestNoRequestWithAnEmptyBodyReachesTheBackend(t *testing.T) {

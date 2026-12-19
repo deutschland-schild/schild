@@ -8,7 +8,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 )
 
-// TestRestartKeepsBucketInProgress (D36 fix round 1, finding D.1): a
+// TestRestartKeepsBucketInProgress: a
 // graceful shutdown in the middle of a 10 min bucket writes its part
 // (partial), the next process merges its own part into the same bucket,
 // and the KPIs over a range with that bucket or a gap are never exact.
@@ -84,7 +84,7 @@ func TestRestartKeepsBucketInProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A restart makes the window partial; exact stays "counted" (contracts
-	// v0.5, D36 fix round 1: partial next to exact).
+	// v0.5, FEAT-04 fix round 1: partial next to exact).
 	if *k.Requests.Value != float64((full+before+after)*6) || !k.Requests.Partial || !k.Stopped.Partial || !k.Requests.Exact || !k.Stopped.Exact ||
 		k.Requests.GapKind != cm.GapRestart {
 		t.Fatalf("kpis over the restart: %v %+v", *k.Requests.Value, k.Requests)
@@ -96,7 +96,7 @@ func TestRestartKeepsBucketInProgress(t *testing.T) {
 	if !k.Requests.Exact || k.Requests.Partial || k.Requests.GapKind != "" {
 		t.Fatal("kpis over a complete range must be exact and not partial")
 	}
-	// Totals coverage (traffic_24h_partial and _since, D36 open items).
+	// Totals coverage.
 	now2 := base.Add(1200 * time.Second)
 	if _, cov, err := m2.TotalsCovered("shop.example.org", base, base.Add(600*time.Second), now2); err != nil || cov.Partial || !cov.Since.IsZero() {
 		t.Fatalf("complete range: %v %+v", err, cov)
@@ -153,7 +153,7 @@ func TestRestartKeepsBucketInProgress(t *testing.T) {
 	}
 }
 
-// TestHardKillKpisFromMinutes (D36 fix round 2, re-measurement A 2.2 and
+// TestHardKillKpisFromMinutes (FEAT-04 fix round 2, re-measurement A 2.2 and
 // D): a hard kill loses the 10 min bucket in progress up to the kill; the
 // KPIs and totals read that bucket from the 1 min ring, so only the minute
 // of the kill is missing, and the range stays partial.
@@ -310,7 +310,7 @@ func TestHardKillBreakdownSeriesFromMinutes(t *testing.T) {
 	}
 }
 
-// TestMinuteCheckpoint (contracts v0.5, D33/D36 amendment 2026-10-29):
+// TestMinuteCheckpoint (contracts v0.5, FEAT-11, FEAT-13/FEAT-04 amendment 2026-10-29):
 // the running 10 min bucket is written every minute with its websites and
 // their top lists (partial, gap_kind lost) and hidden from reads while it
 // is collected; after a hard kill the checkpoint stays, so at most the

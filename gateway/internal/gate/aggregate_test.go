@@ -58,7 +58,7 @@ func TestAggregatePendingBounded(t *testing.T) {
 }
 
 // The streaming aggregator of the gate gives the results of the
-// storage-bounds incident_aggregate vectors (D38): the numbers on the block
+// storage-bounds incident_aggregate vectors (ADR-0011): the numbers on the block
 // pages and the rows after folding the pending hits.
 func TestIncidentAggregateVectors(t *testing.T) {
 	files, _ := filepath.Glob("../../../contracts/vectors/storage-bounds/valid/*.json")

@@ -37,7 +37,7 @@ func visitHost(t *testing.T, h *apptest.Harness, host, path, ip string) int {
 	return resp.StatusCode
 }
 
-// TestWebsites: the website-first operations (v0.5, D36) on a gateway with
+// TestWebsites: the website-first operations (v0.5, FEAT-04) on a gateway with
 // two protected websites and one unprotected one.
 func TestWebsites(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
@@ -69,7 +69,7 @@ func TestWebsites(t *testing.T) {
 	if d.Incidents24h != 1 || d.Website.ID != "shop.example" {
 		t.Fatalf("detail: %+v", d)
 	}
-	// A schild started just now counts from its start (D36 open items).
+	// A schild started just now counts from its start.
 	if d.Traffic24h == nil || !d.Traffic24hPartial || d.Traffic24hSince == "" {
 		t.Fatalf("traffic_24h of a fresh start: %+v partial %v since %q", d.Traffic24h, d.Traffic24hPartial, d.Traffic24hSince)
 	}
@@ -111,8 +111,8 @@ func TestWebsites(t *testing.T) {
 	rng := "from=" + url.QueryEscape(now.Add(-time.Hour).Format(time.RFC3339)) + "&to=" + url.QueryEscape(now.Add(time.Minute).Format(time.RFC3339))
 	expect(t, h, "GET", "/websites/shop.example/kpis?"+rng, nil, 200, "WebsiteKpis")
 	expect(t, h, "GET", "/websites/shop.example/kpis?"+rng+"&filter=country:DE", nil, 200, "WebsiteKpis")
-	// MVP-22: two filters come from the request ring within its window
-	// (D66: up to 30 days here), older ranges stay 409 filter_unavailable.
+	// FEAT-11: two filters come from the request ring within its window
+	// (FEAT-11: up to 30 days here), older ranges stay 409 filter_unavailable.
 	k2 := decode[websites.Kpis](t, expect(t, h, "GET", "/websites/shop.example/kpis?"+rng+"&filter=country:DE&filter=path:/a", nil, 200, "WebsiteKpis"))
 	if k2.Source != "requests" {
 		t.Fatalf("kpis source %q", k2.Source)
@@ -141,7 +141,7 @@ func TestWebsites(t *testing.T) {
 		t.Fatalf("verein alerts: %+v", f.Items)
 	}
 	expect(t, h, "GET", "/websites/shop.example/alerts?filter=country:XX", nil, 200, "AlertFeed")
-	// MVP-22: the request ring answers (requests_off only with it off,
+	// FEAT-11: the request ring answers (requests_off only with it off,
 	// TestRequestsOff).
 	expect(t, h, "GET", "/requests?"+rng, nil, 200, "RequestPage")
 	expect(t, h, "GET", "/requests/alerts/hints?site=shop.example", nil, 200, "FalsePositiveHintList")
@@ -151,7 +151,7 @@ func TestWebsites(t *testing.T) {
 	expect(t, h, "GET", "/monitoring/series?metric=traffic.requests&site=shop.example&"+rng, nil, 200, "SeriesResult")
 	expect(t, h, "GET", "/monitoring/traffic/breakdown?by=path&site=shop.example&"+rng, nil, 200, "TrafficBreakdown")
 	cl := decode[dashboard.AgentCallLog](t, expect(t, h, "GET", "/agent-api/calls", nil, 200, "AgentCallLog"))
-	// D103: the agent API is on by default.
+	// FEAT-13, ADR-0007: the agent API is on by default.
 	if !cl.Enabled || len(cl.Tokens) != 0 {
 		t.Fatalf("call log: %+v", cl)
 	}
@@ -159,7 +159,7 @@ func TestWebsites(t *testing.T) {
 
 // TestWouldBlockReason: a request the gateway in mode observe passes
 // carries would_block_reason gateway_observe on its event (EventSummary)
-// and its alert; other events carry none (D36 open items).
+// and its alert; other events carry none.
 func TestWouldBlockReason(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe"})
 	h.Login()
@@ -195,7 +195,7 @@ func TestWouldBlockReason(t *testing.T) {
 }
 
 // TestBlockLongCount: a block_long annotation carries the ladder step as
-// count (D36 open items: "wiederholt" = count >= 2).
+// count.
 func TestBlockLongCount(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
@@ -230,7 +230,7 @@ func mustJSON(v any) []byte {
 }
 
 // TestEventBreakdownFilters: listEvents net_class, method (OTHER) and
-// ua_class (D36 amendment), the filters a breakdown row links to.
+// ua_class (FEAT-04 amendment), the filters a breakdown row links to.
 func TestEventBreakdownFilters(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()

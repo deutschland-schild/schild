@@ -16,7 +16,7 @@ import (
 )
 
 // TestKeptBlocksRestartDeleteAllowlist: a 7-day block of a data-centre
-// address survives a restart (D29 amendment); an Art. 17 deletion and the
+// address survives a restart (FEAT-05 amendment); an Art. 17 deletion and the
 // allowlist always win over it.
 func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	app.Parallel(t)
@@ -38,7 +38,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	wrong := row("203.0.113.53", now.Add(6*24*time.Hour))
 	wrong.NetClass = "residential"
 	// A residential address (geo: 198.51.100.0/24) stored as hosting: the
-	// stored net class is not trusted (D36 fix round 2), the row is dropped.
+	// stored net class is not trusted, the row is dropped.
 	lied := row("198.51.100.60", now.Add(6*24*time.Hour))
 	for _, b := range []events.ActiveBlock{row("203.0.113.50", now.Add(6*24*time.Hour)), row("203.0.113.51", now.Add(-time.Minute)), row("203.0.113.52", now.Add(time.Hour)), wrong, lied} {
 		if err := st.PutBlock(context.Background(), b); err != nil {
@@ -71,7 +71,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	if len(rows) != 2 {
 		t.Fatalf("ended or wrong rows not deleted at start: %+v", rows)
 	}
-	// The restored block is active in the hit list (D36 measurement C).
+	// The restored block is active in the hit list.
 	code, b := h2.API("GET", "/behaviour/hits?active=true", nil)
 	var page struct {
 		Items []struct {
@@ -106,7 +106,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	}
 }
 
-// TestBlockEndAfterRestartAndRelease (D36 fix round 2, re-measurement C):
+// TestBlockEndAfterRestartAndRelease:
 // a 15 min block that ended with the restart no longer shows a future end,
 // and a kept block the operator ends (allowlist) marks its incident
 // unblocked, so the UI no longer says "Gesperrt".

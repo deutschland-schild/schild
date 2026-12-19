@@ -8,7 +8,7 @@ import (
 
 // The keyed hashes of this package use the per-process random seed of
 // hash/maphash: the same string hashes the same only inside one process. In
-// a group of gateways (MVP-27) the nodes merge sketches and compare hashes
+// a group of gateways (ADR-0010) the nodes merge sketches and compare hashes
 // of user names, so they need the same keyed hash: SipHash-2-4 (Aumasson,
 // Bernstein 2012) under a key every node of the group holds and nobody
 // else. Like the seed, the key keeps a client from choosing inputs that

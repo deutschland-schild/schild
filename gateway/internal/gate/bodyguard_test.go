@@ -206,7 +206,7 @@ func TestBodyNetworkShare(t *testing.T) {
 	}
 }
 
-// A shared address never gets a 429 (D29), and four times the place.
+// A shared address never gets a 429 (FEAT-05), and four times the place.
 func TestBodySharedAddress(t *testing.T) {
 	e, h := bodyEnv(t, decide.ModeObserve)
 	m, err := monitoring.New(monitoring.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
@@ -306,7 +306,7 @@ func TestBodyLimitsAndAllowlist(t *testing.T) {
 }
 
 // Held bytes stay until the request ended, after the read ended. A multipart
-// body counts once by then: its second copy went with the transaction (D44).
+// body counts once by then: its second copy went with the transaction (ADR-0003).
 func TestBodyHeldBytesUntilRequestEnds(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
 	e.g.Metrics = metrics.New()
@@ -409,7 +409,7 @@ func TestBodyCrossingHeldBytes(t *testing.T) {
 	}
 }
 
-// A request holds one admission however often it is evaluated (D33): the
+// A request holds one admission however often it is evaluated (FEAT-11, FEAT-13): the
 // second evaluation of an admitted body passes a full gateway.
 func TestBodyOneAdmissionPerRequest(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)

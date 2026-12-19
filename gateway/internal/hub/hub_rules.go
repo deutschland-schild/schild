@@ -172,7 +172,7 @@ func patterns(r *crowdsec.SetRule) []string {
 
 // screen applies what CheckIndex cannot know: the cost of every regex. Local
 // rules cannot take a crowdsec id: the composer keeps every repository in its
-// own range (D73).
+// own range (ADR-0004).
 func (s *Source) screen(rules []crowdsec.SetRule, skipped []crowdsec.SkippedRule) ([]crowdsec.SetRule, []crowdsec.SkippedRule) {
 	kept := rules[:0:0]
 next:

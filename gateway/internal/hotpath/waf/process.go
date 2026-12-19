@@ -34,7 +34,7 @@ var (
 	ErrTimeout         = &LimitError{Status: http.StatusServiceUnavailable, Code: "waf_timeout"}
 	// ErrBusy: every evaluation slot was taken for longer than the queue wait.
 	ErrBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: "waf_busy"}
-	// Request shape limits checked before any rule (MVP-19 re-measurement,
+	// Request shape limits checked before any rule (ADR-0014 re-measurement,
 	// finding 2): every argument, header and cookie costs evaluation memory
 	// and CPU in Coraza, so their number and size are bounded up front.
 	ErrQueryTooLong    = &LimitError{Status: http.StatusBadRequest, Code: "query_too_long"}
@@ -42,25 +42,25 @@ var (
 	ErrTooManyHeaders  = &LimitError{Status: http.StatusBadRequest, Code: "too_many_headers"}
 	ErrHeadersTooLarge = &LimitError{Status: http.StatusBadRequest, Code: "headers_too_large"}
 	ErrTooManyCookies  = &LimitError{Status: http.StatusBadRequest, Code: "too_many_cookies"}
-	// Body limits (D41, contracts/body-limits.md). They act in every mode and
+	// Body limits (ADR-0003, contracts/body-limits.md). They act in every mode and
 	// write no incident. ErrBodyShare is a client over its share, ErrBodyShareBusy
-	// the same on a shared address, which never gets a 429 (D29).
+	// the same on a shared address, which never gets a 429 (FEAT-05).
 	ErrBodyShare     = &LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeClientShare}
 	ErrBodyShareBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeClientShare}
 	ErrBodyBusy      = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeBusy}
 	// ErrBodyWaitShare: a client or network holds its share of memory in bodies
-	// waiting for the backend (D44), ErrBodyWaitShareBusy the same on a shared
+	// waiting for the backend (ADR-0003), ErrBodyWaitShareBusy the same on a shared
 	// address.
 	ErrBodyWaitShare     = &LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeWaitingShare}
 	ErrBodyWaitShareBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeWaitingShare}
 	// ErrRequestShare: a client or network holds its share of the requests
-	// waiting for the backend (D45), ErrRequestShareBusy the same on a shared
+	// waiting for the backend (ADR-0003), ErrRequestShareBusy the same on a shared
 	// address, ErrRequestBusy the whole gateway. No incident, in every mode.
 	ErrRequestShare     = &LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeRequestShare}
 	ErrRequestShareBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeRequestShare}
 	ErrRequestBusy      = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeRequestBusy}
 	// ErrClientGone: the client left, or stalled until a read timeout of the
-	// server, while its body was read (D45). The status is what the request is
+	// server, while its body was read (ADR-0003). The status is what the request is
 	// recorded with; a client that only stalled gets to read it.
 	ErrClientGone = &LimitError{Status: http.StatusBadRequest, Code: bodylimit.CodeClientGone}
 )
@@ -76,7 +76,7 @@ func (e *LimitError) Error() string { return "waf: " + e.Code }
 // Limits are the hard parse limits.
 type Limits struct {
 	Body int64
-	// Raw bounds a body of no known text or multipart type (D41), at most Body.
+	// Raw bounds a body of no known text or multipart type (ADR-0003), at most Body.
 	Raw       int64
 	Args      int
 	JSONDepth int
@@ -321,7 +321,7 @@ func (l *limitedReader) Read(p []byte) (int, error) {
 	if err != nil && errors.As(err, &mbe) {
 		// A body limit in front of schild (Caddy's request_body max_size
 		// wraps the body in http.MaxBytesReader): 413 as in stock Caddy,
-		// not a read error (MVP-19 measurement 3, finding 4).
+		// not a read error.
 		l.over, l.front = true, true
 		return n, ErrBodyTooLarge
 	}
@@ -344,7 +344,7 @@ type BodyInfo struct {
 	Args int
 	// Files: a body of the class multipart (file content is cheap to inspect;
 	// the CRS looks at names and headers of the parts, not at the content). Any
-	// other body is text for the rules, whatever its header says (D44).
+	// other body is text for the rules, whatever its header says (ADR-0003).
 	Files bool
 	// Text: the bytes of a multipart body the rules read as text, its parts
 	// without a file name.

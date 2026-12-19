@@ -23,7 +23,7 @@ func TestParseInterleaved(t *testing.T) {
 	}
 }
 
-// TestAllowRmHonoursConfig (D36 fix round 2, re-measurement C): flags after
+// TestAllowRmHonoursConfig: flags after
 // the ID of `schild allow rm ID` count; -config was ignored there and
 // /etc/schild/schild.yaml opened instead.
 func TestAllowRmHonoursConfig(t *testing.T) {

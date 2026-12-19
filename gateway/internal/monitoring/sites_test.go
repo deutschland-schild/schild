@@ -88,7 +88,7 @@ func TestMonitorPerWebsite(t *testing.T) {
 
 	// Every bucket lists both websites with traffic; the 10 min buckets
 	// carry their top lists and day estimates. Day visitors of shop are 2:
-	// the client whose only request the WAF blocked is no visitor (D36
+	// the client whose only request the WAF blocked is no visitor (FEAT-04
 	// amendment). The number is an estimate of a sketch with 1024
 	// registers, and the hash of a client has a key of the process: in one
 	// run of about a thousand both visitors fall into one register and
@@ -171,8 +171,8 @@ func TestMonitorPerWebsite(t *testing.T) {
 	for _, c := range []url.Values{
 		with("metric", "traffic.requests", "filter", "path:/a", "filter", "country:DE"),
 		with("metric", "traffic.latency_total:p95", "filter", "country:DE"),
-		with("metric", "traffic.requests", "filter", "ip:192.0.2.10"),      // D64: the request ring only
-		with("metric", "traffic.requests", "filter", "user_agent:bingbot"), // D64
+		with("metric", "traffic.requests", "filter", "ip:192.0.2.10"),      // FEAT-11: the request ring only
+		with("metric", "traffic.requests", "filter", "user_agent:bingbot"), // FEAT-11
 	} {
 		if code, b := get("/api/v0/monitoring/series", c); code != 409 {
 			t.Errorf("%v: %d %s", c, code, b)
@@ -200,7 +200,7 @@ func TestMonitorPerWebsite(t *testing.T) {
 	if code, _ := get("/api/v0/monitoring/traffic/breakdown", with("by", "path", "filter", "country:DE")); code != 409 {
 		t.Errorf("breakdown under a filter: %d", code)
 	}
-	for _, by := range []string{"ip", "user_agent"} { // D65: the request ring only
+	for _, by := range []string{"ip", "user_agent"} { // FEAT-11: the request ring only
 		if code, _ := get("/api/v0/monitoring/traffic/breakdown", with("by", by)); code != 409 {
 			t.Errorf("by %s without the ring: %d", by, code)
 		}
@@ -289,7 +289,7 @@ func TestSeriesMergesAndMarksPartial(t *testing.T) {
 	}
 }
 
-// TestStoppedOfClassFailClosed (D36 fix round 2, re-measurement B 3.3 a):
+// TestStoppedOfClassFailClosed:
 // fail_closed is never part of stopped, so it changes neither class.
 func TestStoppedOfClassFailClosed(t *testing.T) {
 	tc := &cm.TrafficCounters{Requests: 1200, Stopped: 511, FailClosed: 342}

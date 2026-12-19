@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// The local exceptions of the MVP-19 measurement (runbook pattern 9.4) and
+// The local exceptions of the ADR-0014 measurement (runbook pattern 9.4) and
 // the runbook's chained form. They are matched (nolog rules are still
 // recorded by Coraza) but they are exceptions, not findings.
 const measurementExceptions = `SecRule REQUEST_FILENAME "@streq /livewire/update" "id:1000101,phase:1,pass,nolog,t:none,ctl:ruleRemoveTargetById=941100;ARGS:json.components.0.snapshot,ctl:ruleRemoveTargetById=941160;ARGS:json.components.0.snapshot,ctl:ruleRemoveTargetById=942270;ARGS:json.components.0.snapshot,ctl:ruleRemoveTargetById=941100;ARGS:json.components.0.updates.body,ctl:ruleRemoveTargetById=941160;ARGS:json.components.0.updates.body"
@@ -51,7 +51,7 @@ func ids(a *waf.Analysis) map[int]bool {
 	return out
 }
 
-// MVP-19 measurement, finding 3b: a Livewire request and a login that hit
+// ADR-0014 measurement, finding 3b: a Livewire request and a login that hit
 // only the operator's exceptions must not count towards waf_repeat; real
 // findings (CRS points, local detection and blocking rules) still do.
 func TestLocalExceptionsAreNoWAFHits(t *testing.T) {
@@ -84,7 +84,7 @@ func TestLocalExceptionsAreNoWAFHits(t *testing.T) {
 	if !got[1000200] || !got[1000201] || got[1000102] || got[1000103] {
 		t.Fatalf("findings: %v", got)
 	}
-	// Detections with nolog are findings too (MVP-19 re-measurement).
+	// Detections with nolog are findings too.
 	a = analyseWith(t, inst, "/login", "probe=quietattack+quietblock&password=x")
 	got = map[int]bool{}
 	for _, id := range wafRuleIDs(&reqInfo{analysis: a}) {

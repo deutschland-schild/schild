@@ -58,7 +58,7 @@ func isTunnelStub(name string) bool { return tunnelStubs[name] }
 // tunnel stubs) is checked in /sys/class/net: a veth, macvlan or ipvlan end
 // inside a container links to a device elsewhere (iflink != ifindex), a
 // physical or virtual NIC of the host links to itself. Without sysfs a
-// single remaining interface means own; anything else is unknown (MVP-21
+// single remaining interface means own; anything else is unknown (FEAT-11
 // measurement finding 8: tunnel stubs were counted as host interfaces).
 func (s *sampler) netNamespace() string {
 	var rest []string
@@ -196,9 +196,9 @@ var tcpStates = map[string]int{"01": 0, "02": 1, "03": 2, "04": 3, "05": 3, "06"
 
 // procTCPMax: above this many sockets (sockstat) the per-state scan of
 // /proc/net/tcp{,6} is skipped. The kernel formats every line, about
-// 1.7-2.5 µs per socket: 50000 lines took 56-61 ms (MVP-21 measurement
+// 1.7-2.5 µs per socket: 50000 lines took 56-61 ms (FEAT-11 measurement
 // finding 6), 19800 lines 34-50 ms, about 0.35 % of a core at one sample
-// per 10 s (D36 measurement A.3.6). Background load must stay under 0.2 %
+// per 10 s. Background load must stay under 0.2 %
 // of a core (20 ms per 10 s); 5000 sockets keep the scan near 10 ms even
 // at the slow end.
 const procTCPMax = 5000
@@ -349,7 +349,7 @@ func (s *sampler) tcp(out *sample, dt float64, unav func(string, string)) {
 	}
 	t.Established, t.SynSent, t.SynRecv, t.FinWait, t.TimeWait, t.CloseWait, t.LastAck, t.Closing = counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6], counts[7]
 	if scanned {
-		// D36 amendment: sockstat has no listen count; null, never 0.
+		// FEAT-04 amendment: sockstat has no listen count; null, never 0.
 		t.Listen = ptr(counts[8])
 	}
 	drops, retrans := s.netstatValue("proc/net/netstat", "TcpExt:", "ListenDrops"), s.netstatValue("proc/net/snmp", "Tcp:", "RetransSegs")
@@ -403,7 +403,7 @@ func (s *sampler) conntrackFiles(out *sample, unav func(string, string)) {
 	switch {
 	case out.snap.Environment.Container && out.snap.Environment.NetNamespace == "own":
 		// The count of an own namespace is not the server's table (spec
-		// MVP-21 containers): say so instead of showing 0 of the global max.
+		// FEAT-11 containers): say so instead of showing 0 of the global max.
 		unav("conntrack", "container_hidden")
 	case err1 == nil && err2 == nil:
 		c := &Conntrack{Count: int64(f64(strings.TrimSpace(string(cb)))), Max: int64(f64(strings.TrimSpace(string(mb))))}

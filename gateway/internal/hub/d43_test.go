@@ -34,7 +34,7 @@ func ruleNames(n int) []string {
 	return out
 }
 
-// bigAlternation is one regex of the hostile shape of the MVP-26 measurement
+// bigAlternation is one regex of the hostile shape of the FEAT-02 measurement
 // (testlab/measure/crowdsec-hub/hub/mkindex.py): about 960 characters, far below the program
 // bound of one regex.
 func bigAlternation(rng *rand.Rand, i int) string {
@@ -82,7 +82,7 @@ func shippedRules(t *testing.T) (raw []byte, rules map[string]string) {
 	return raw, rules
 }
 
-// D43, finding 1: a hostile set inside every static bound is refused by the
+// FEAT-02, finding 1: a hostile set inside every static bound is refused by the
 // measured check, with the real measurement on the real snapshot. The hostile
 // rules read the URI in one run and every argument in the other, as the two
 // sets of the measurement did.
@@ -126,7 +126,7 @@ func TestHostileSetIsRefusedByItsMeasuredCost(t *testing.T) {
 	}
 }
 
-// D43, finding 1: the static bounds alone stop the shape as measured, 995
+// FEAT-02, finding 1: the static bounds alone stop the shape as measured, 995
 // rules of six groups, before anything compiles.
 func TestStaticBoundsStopTheMeasuredShape(t *testing.T) {
 	names := ruleNames(995)
@@ -146,7 +146,7 @@ func TestStaticBoundsStopTheMeasuredShape(t *testing.T) {
 	}
 }
 
-// D43, finding 1: a normal update passes the real measurement on a machine
+// FEAT-02, finding 1: a normal update passes the real measurement on a machine
 // with every core busy: the sample is relative.
 func TestNormalSetPassesOnABusyMachine(t *testing.T) {
 	image, shipped := shippedRules(t)
@@ -251,7 +251,7 @@ func bigSetDB(t *testing.T, n int) string {
 	return e.path
 }
 
-// D43, finding 2: the path of the report. A set that ran too large never
+// FEAT-02, finding 2: the path of the report. A set that ran too large never
 // blocks a normal index: not after an update, not after off and on, not after
 // a restart.
 func TestShrinkDoesNotBlockTheWayBack(t *testing.T) {
@@ -321,7 +321,7 @@ func (e *env) setState(t *testing.T, state string) {
 	}
 }
 
-// D43, finding 2: a pin wins over shrink. The operator named the commit.
+// FEAT-02, finding 2: a pin wins over shrink. The operator named the commit.
 func TestPinWinsOverShrink(t *testing.T) {
 	pin := strings.Repeat("b", 40)
 	e := newEnv(t, setup{auto: false, pin: pin, path: bigSetDB(t, 40), cost: noCost})
@@ -332,7 +332,7 @@ func TestPinWinsOverShrink(t *testing.T) {
 	}
 }
 
-// D43, finding 2: the operator's way back works with updates off, without the
+// FEAT-02, finding 2: the operator's way back works with updates off, without the
 // network and across a restart, and is on the record.
 func TestResetGoesBackToTheImage(t *testing.T) {
 	e := newEnv(t, setup{auto: false, path: bigSetDB(t, 40), cost: noCost})
@@ -409,7 +409,7 @@ func editStoredRow(t *testing.T, path string, f func(row map[string]any)) {
 	}
 }
 
-// D43: a row from before the cost check does not load, so an upgrade heals a
+// FEAT-02: a row from before the cost check does not load, so an upgrade heals a
 // gateway that holds a hostile set.
 func TestStoredSetWithoutCostCheckFallsBackToTheImage(t *testing.T) {
 	path := storedDB(t)
@@ -420,7 +420,7 @@ func TestStoredSetWithoutCostCheckFallsBackToTheImage(t *testing.T) {
 	}
 }
 
-// D43: a stored set above the bounds of this contract does not load.
+// FEAT-02: a stored set above the bounds of this contract does not load.
 func TestStoredSetAboveTheBoundsFallsBackToTheImage(t *testing.T) {
 	e := newEnv(t, setup{auto: true, cost: noCost})
 	e.serve(index(ruleNames(crowdsec.MaxRules)...))

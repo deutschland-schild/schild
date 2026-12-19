@@ -78,7 +78,7 @@ func validateBreakdown(by string, from, to time.Time) (bool, error) {
 func (m NodeView) breakdownRange(sel siteSel, from, to, now time.Time) (breakdownWindow, error) {
 	ring := m.rings[1]
 	if from.Before(ring.Oldest(now)) || int(to.Sub(from)/ring.Step) > cm.MaxPoints || !sel.whole {
-		// Per-website top lists live in the 10 min ring only (D36).
+		// Per-website top lists live in the 10 min ring only (FEAT-04).
 		ring = m.rings[2]
 	}
 	if int(to.Sub(from)/ring.Step) > MaxBreakdownBuckets {

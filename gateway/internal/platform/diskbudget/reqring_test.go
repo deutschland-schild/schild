@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )
 
-// The MVP-22 request ring segments count as used bytes of the budget.
+// The request ring (FEAT-11) segments count as used bytes of the budget.
 func TestUsedBytesCountsRequestRing(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, reqring.Dir), 0o700); err != nil {

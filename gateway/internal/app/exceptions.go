@@ -29,8 +29,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// Rule exceptions agents, the operator and portals set (D54, D73, D84,
-// D115). They live in schild.db, next to the operator's rules.d, and never
+// Rule exceptions agents, the operator and portals set (ADR-0006, ADR-0004, ADR-0006,
+// ADR-0006). They live in schild.db, next to the operator's rules.d, and never
 // in a file of it.
 //
 // An exception is known by its key: the hash of the website, path, target
@@ -129,7 +129,7 @@ func (n exceptionNumbers) numbered(grants []contractapi.ExceptionGrant) ([]contr
 }
 
 // exceptionTargets are the SecRule ids an exception takes the target off: a
-// CRS rule, or every group of a crowdsec rule as an id range (D73).
+// CRS rule, or every group of a crowdsec rule as an id range (ADR-0004).
 func exceptionTargets(x contractapi.RuleException) []string {
 	if x.Repository != rules.RepoCrowdsec {
 		return x.Rules
@@ -208,7 +208,7 @@ func takeExceptionsV2(raw []byte, grants []contractapi.ExceptionGrant, nums exce
 	for _, x := range old {
 		key := contractapi.ExceptionKey(x.Website, x.Path, x.Target, x.Repository)
 		if x.SetBy == "" {
-			x.SetBy = contractapi.SetByAgent // stored before D84: only agents set exceptions
+			x.SetBy = contractapi.SetByAgent // stored before ADR-0006: only agents set exceptions
 		}
 		for _, rule := range x.Rules {
 			g := contractapi.ExceptionGrant{Key: key, Rule: rule, Website: x.Website, Hosts: x.Hosts, Path: x.Path, Target: x.Target, Repository: x.Repository,
@@ -352,7 +352,7 @@ func (a *App) putExceptionNumbers(ctx context.Context, n exceptionNumbers) error
 
 // keepExceptionNumbers stores the numbers in force again after a change of
 // the grants was refused: the numbers go to the store before the grants, and
-// an exception that stands keeps its number over a restart (D115). It runs
+// an exception that stands keeps its number over a restart (ADR-0006). It runs
 // under exceptionsMu.
 func (a *App) keepExceptionNumbers(ctx context.Context, wrote bool) {
 	if !wrote {
@@ -446,7 +446,7 @@ func exceptionEntry(action string, key, website, reason string, before, after co
 }
 
 // exceptionActor names who writes: an agent with its token, or the operator in
-// the dashboard, which has none (D84).
+// the dashboard, which has none (ADR-0006).
 func exceptionActor(tokenID string) string {
 	if tokenID == "" {
 		return contractapi.SetByDashboard
@@ -459,7 +459,7 @@ func (a *App) createRuleException(ctx context.Context, req contractapi.Exception
 }
 
 // createRuleExceptionBy sets an exception for an actor: agent with its
-// token, dashboard without, or integration (MVP-35) with the portal key. A
+// token, dashboard without, or integration (ADR-0009) with the portal key. A
 // portal sets at most integration.MaxExceptionsPerWebsite per website.
 //
 // The request names a value (website, path, target, repository) and rules.
@@ -563,7 +563,7 @@ func (a *App) portalException(x contractapi.RuleException) contractapi.RuleExcep
 	return x
 }
 
-// removeRuleException removes an exception, or with rules (D86) takes only
+// removeRuleException removes an exception, or with rules (ADR-0006) takes only
 // those out: the exception stands with the others, under its key. Taking
 // out every rule removes it. False for an unknown key or a rule the
 // exception does not hold.
@@ -583,7 +583,7 @@ func (a *App) removeRuleException(ctx context.Context, key string, rules []strin
 		reason, exceptionActor(tokenID), tokenID, label)
 }
 
-// removePortalException removes what the integration API (MVP-35) set of an
+// removePortalException removes what the integration API (ADR-0009) set of an
 // exception of one website: the rules set through it. Rules an agent or
 // the operator set for the same value stay, and the exception stands with
 // them. found is false for an unknown key and for an exception of another

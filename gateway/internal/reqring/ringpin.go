@@ -102,7 +102,7 @@ func (r *Ring) pinRec(rec *Rec) {
 // ---------------------------------------------------------------- served log
 
 // teeBuf is the served log: the requests this node served itself, each with
-// a sequence number, for the other nodes of a group (MVP-27). They ask for
+// a sequence number, for the other nodes of a group (ADR-0010). They ask for
 // what came after their cursor (Served), so a node that was away catches up
 // from where it stopped, as far back as the log reaches.
 //
@@ -221,7 +221,7 @@ func (r *Ring) Stats() Stats {
 // Dropped is the number of records lost to a full writer channel.
 func (r *Ring) Dropped() int64 { return r.dropped.Load() }
 
-// UsedBytes sums the files of a ring directory (disk budget, D38).
+// UsedBytes sums the files of a ring directory (disk budget, ADR-0011).
 func UsedBytes(storagePath string) int64 {
 	ents, err := os.ReadDir(filepath.Join(storagePath, Dir))
 	if err != nil {

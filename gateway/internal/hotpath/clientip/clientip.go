@@ -22,7 +22,7 @@ const (
 type Resolver struct {
 	trusted []netip.Prefix
 	headers []string
-	broad   []string // ranges too broad to believe (G5, D40)
+	broad   []string // ranges too broad to believe (G5, FEAT-01)
 }
 
 // DefaultHeaders is used when the peer is trusted and no header is configured
@@ -96,7 +96,7 @@ type Result struct {
 	Attribution string
 	Peer        netip.Addr
 	// Ignored: the peer is a private or loopback address that is not a
-	// trusted proxy, and the request carries a forwarding header (D91, see
+	// trusted proxy, and the request carries a forwarding header (FEAT-01, see
 	// Watch). Not set while the list is too broad, which has its own hint.
 	Ignored bool
 }

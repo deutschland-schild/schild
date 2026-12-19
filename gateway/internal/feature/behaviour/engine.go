@@ -1,4 +1,4 @@
-// Package behaviour implements MVP-17: fixed scenarios over several requests
+// Package behaviour implements FEAT-05: fixed scenarios over several requests
 // (login_bruteforce, credential_stuffing, path_probing, aggressive_crawl,
 // waf_repeat) and per-route token-bucket rate limits, decided locally at
 // HTTP level.
@@ -18,7 +18,7 @@
 //   - net_class cgnat, mobile and tor are never blocked,
 //     allowlisted and released senders never; every block expires, the
 //     longest after 24 h, or 7 days for data-centre addresses (net_class
-//     hosting) that come back (D29 amendment). Blocks over 24 h are handed
+//     hosting) that come back (FEAT-05 amendment). Blocks over 24 h are handed
 //     to Sink.Persist so a restart does not end them early.
 //
 // Default thresholds are adapted from CrowdSec hub scenarios (MIT,
@@ -56,7 +56,7 @@ const (
 // files); aggressive_crawl 120 non-static GET/HEAD in 1 min, i.e. 2 per
 // second (CrowdSec http-crawl-non_statics: capacity 40, leak 0.5 s) and 10
 // times the site's own per-client baseline; waf_repeat 2 distinct rules in
-// 1 min (MVP-15); credential_stuffing 10 distinct user names in 10 min.
+// 1 min (FEAT-10); credential_stuffing 10 distinct user names in 10 min.
 var Defaults = map[string]config.Thresholds{
 	config.ScenarioLoginBruteforce:    {Count: 5, WindowS: 60, SlowCount: 30, SlowWindowS: 3600},
 	config.ScenarioCredentialStuffing: {Count: 10, WindowS: 600},
@@ -158,7 +158,7 @@ type Request struct {
 	Path            string
 	RawQuery        string
 	UserAgent       string
-	// MVP-18: client stack fingerprint (local id), whether it is a strong
+	// FEAT-06: client stack fingerprint (local id), whether it is a strong
 	// one (JA4 from a trusted terminator), stage-0 inconsistency and the
 	// names (never values) of the cookies the request sends.
 	Fingerprint  string
@@ -190,7 +190,7 @@ type Outcome struct {
 	// (CRS with points, local rules, CrowdSec Hub rules that blocked).
 	WAFRules []int
 	// Shape is the request_sig of a request with blocking-intent WAF
-	// matches and ShapeRules its rules (MVP-18 shape_wave).
+	// matches and ShapeRules its rules (FEAT-06 shape_wave).
 	Shape      string
 	ShapeRules []int
 }
@@ -206,11 +206,11 @@ type Verdict struct {
 	RateLimited bool
 	LimitID     string
 	RetryAfter  time.Duration
-	// WaveID names the MVP-18 wave whose route_tighten answered.
+	// WaveID names the wave (FEAT-06) whose route_tighten answered.
 	WaveID string
 	// WouldRateLimit: a rate limit of the route was exceeded but not
 	// enforced (mode observe, gateway observe, learning or an exemption);
-	// the request goes on and counts as would_rate_limit (MVP-21).
+	// the request goes on and counts as would_rate_limit (FEAT-11).
 	WouldRateLimit bool
 }
 
@@ -218,7 +218,7 @@ type Verdict struct {
 type Sink struct {
 	Emit     func(id, typ string, t time.Time, data any, idx eventlog.Index)
 	Incident func(*store.Incident)
-	// Persist keeps a block over PersistOver (schild.db, D29 amendment);
+	// Persist keeps a block over PersistOver (schild.db, FEAT-05 amendment);
 	// Unpersist removes the kept block of a client key (released, deleted
 	// under Art. 17, allowlisted). Both must not block the caller.
 	Persist   func(events.ActiveBlock)
@@ -228,7 +228,7 @@ type Sink struct {
 	PersistTaken func(events.ActiveBlock)
 	// Ended reports the incident of a block the operator ended early
 	// (Release, DropBlocks: dashboard release, allowlist, schild allow), so
-	// the incident is stored as unblocked (D36 fix round 2: released
+	// the incident is stored as unblocked (FEAT-04 fix round 2: released
 	// behaviour incidents still said "Gesperrt"). Must not block.
 	Ended func(incident string, at time.Time)
 }
@@ -242,7 +242,7 @@ type Config struct {
 	// profile). Then nothing is blocked or limited; scenarios and limits
 	// only count what they would have done.
 	GatewayObserve bool
-	// InstalledAt is the first start of the data directory (MVP-18
+	// InstalledAt is the first start of the data directory (FEAT-06
 	// learning period); zero means unknown and keeps learning.
 	InstalledAt time.Time
 }
@@ -294,7 +294,7 @@ func New(cfg Config) *Engine {
 		stats:    newStatsRing(),
 		d:        newDist(),
 	}
-	// D38: a full block table evicts ended blocks (kept for the escalation
+	// ADR-0011: a full block table evicts ended blocks (kept for the escalation
 	// memory) before running ones.
 	e.blocks.evictFirst = func() func(*blockState) bool {
 		now := e.now().UnixNano()
@@ -333,7 +333,7 @@ func (e *Engine) SetConfig(cfg Config) {
 	}
 	for _, p := range PresetLimits(presets) {
 		l := &Limit{RateLimit: p.RateLimit, Source: "preset", Preset: p.Preset, Query: p.Query, Recommended: p.Recommended}
-		// D95: its own entry, else the one mode for all, else its recommendation.
+		// FEAT-05: its own entry, else the one mode for all, else its recommendation.
 		l.Mode = p.Recommended
 		if b.PresetLimits != "" {
 			l.Mode = b.PresetLimits
