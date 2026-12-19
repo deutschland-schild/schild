@@ -71,7 +71,12 @@ type RuleEffects interface {
 	Effect(website, repository string, id int, mode string, now time.Time) rules.Rule
 }
 
-// Gate is the request handler.
+// Gate is the request handler. Guarantees (MVP-02): a request that could not
+// be inspected never reaches the backend (limits reject it, an eval_timeout_ms
+// overrun is answered 503 and cancelled); WAF work is bounded by a fixed
+// number of evaluation slots (EvalLimits) and no slot within a short wait is
+// a 503; storage is never in the request path; the WAF instance is read once
+// per request, so a rule swap never affects a request in flight.
 type Gate struct {
 	// InService, when set, also has to hold for ReadyPath to answer 200:
 	// a node of a group is out of service until its first sync and while

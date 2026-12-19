@@ -1,0 +1,10 @@
+// Package hub runs the public CrowdSec Hub rules of the rule repository
+// crowdsec (D39, D73, contracts/crowdsec-hub.md): which set loads, the hourly
+// update, the reset to the image snapshot and the per-rule facts the effect
+// needs (origin, settling, decisions).
+//
+// No account, no Central API, no IP lists, nothing is sent to CrowdSec: one
+// public file is fetched. Nothing here runs on a request path except Lookup,
+// an atomic read. A failed, slow or hostile update never touches the running
+// rules, and a start never fails because of this source.
+package hub

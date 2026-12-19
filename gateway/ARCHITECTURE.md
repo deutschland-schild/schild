@@ -2,7 +2,8 @@
 
 How `gateway/internal/` is put together, why the boundaries are where they
 are, and what the automated checks enforce. For the rules behind it, see
-[CODING_GUIDELINES.md](CODING_GUIDELINES.md).
+[CODING_GUIDELINES.md](CODING_GUIDELINES.md). For the day-to-day module map
+and fast feedback loop, start at [AGENTS.md](AGENTS.md).
 
 ## 1. The five layers
 

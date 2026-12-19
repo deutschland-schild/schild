@@ -1,17 +1,3 @@
-// Package gate is the request path of `schild run`: client attribution,
-// allowlist, hard limits, the timed WAF phases, the decision, the block page
-// and the local bookkeeping (events, counters, incidents).
-//
-// Guarantees (MVP-02):
-//   - A request that could not be inspected never reaches the backend: body
-//     and parse limits are rejected, and a WAF evaluation that exceeds
-//     eval_timeout_ms is answered with 503 (never passed) and cancelled.
-//   - WAF work is bounded: a fixed number of evaluation slots (EvalLimits);
-//     without a free slot within a short wait the answer is 503.
-//   - Storage is never in the request path: events and incidents are handed
-//     to background goroutines with non-blocking sends.
-//   - The WAF instance is read once per request (atomic pointer), so a rule
-//     swap never affects a request in flight.
 package gate
 
 import (
