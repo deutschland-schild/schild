@@ -51,4 +51,4 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 - **Implementation:** `gateway/internal/caddymod/`, `gateway/internal/clientip/`, `gateway/internal/failopen/`, `gateway/internal/ingressfile/`, `gateway/internal/app/ingressreload.go`, `gateway/cmd/schild/`
 - **Contracts:** `contract/ingress/`, `contracts/vectors/ingress-order/`
 - **Tests:** `gateway/internal/caddymod/*_test.go`, `gateway/internal/failopen/*_test.go`, `gateway/internal/app/ingressreload_test.go`
-- **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md)
+- **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0014`](../adr/0014-embedded-caddy-ingress-runtime.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md)

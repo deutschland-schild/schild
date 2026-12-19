@@ -16,6 +16,7 @@ useHead({
 })
 useSeoMeta({
   description: () => page.value?.summary ?? 'Target product and engineering roadmap for Schild across Now, Next, and Later.',
+  ogLocale: 'en_US',
 })
 
 const toc = computed(() => page.value?.body?.toc?.links ?? [])
@@ -42,7 +43,7 @@ onMounted(() => {
 
       <div class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-xs">
         <span class="spec-id">ROADMAP</span>
-        <span class="rounded bg-white px-2 py-0.5 font-medium text-slate ring-1 ring-line">Target State (Soll)</span>
+        <span class="rounded bg-white px-2 py-0.5 font-medium text-slate ring-1 ring-line">Target State</span>
         <span v-if="page.updated" class="font-mono text-slate">Updated {{ formatSpecDate(page.updated) }}</span>
         <a :href="`${REPO_URL}/issues`" target="_blank" rel="noopener" class="font-semibold text-link hover:underline">GitHub Issues ↗</a>
         <a v-if="file" :href="sourceUrl(file)" target="_blank" rel="noopener" class="ml-auto font-semibold text-link hover:underline">Edit on GitHub ↗</a>

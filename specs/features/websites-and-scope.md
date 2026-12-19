@@ -21,7 +21,7 @@ Organizes observability, access protection, crawler policies, browser verificati
   - Exact host matches beat wildcards; requests whose `Host` matches no website fall back to gateway-only scope.
 - **Decision precedence per request (`contracts/website-scope.md`):**
   1. **Operator own IPs** (gateway-scoped allowlist, `bypass_waf` or `no_block`)
-  2. **Gateway manual blocks** (operator dashboard `D88` or agent `D42` blocks)
+  2. **Gateway manual blocks** (operator dashboard or agent blocks)
   3. **Website own IPs** (website-scoped allowlist, capped at `no_block`, max 50 via Integration API)
   4. **Website manual blocks** (`website_blocks_v1`, scoped to this website only, never reaches host nftables)
   5. **Automatic blocks, scenarios, and rate limits** (`internal/behaviour`)

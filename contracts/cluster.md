@@ -1,6 +1,6 @@
 # Group of gateways (D105, D109, MVP-27)
 
-How several gateways of one operator share their state from node to node: no store beside them, no majority, so two nodes are a group. Direction given by the initiator on 2026-11-21, recorded in [ADRs](../specs/adr/README.md) D105; the whole plan is [FEAT-15](../specs/features/cluster.md).
+How several gateways of one operator share their state from node to node: no store beside them, no majority, so two nodes are a group ([ADR-0010](../specs/adr/0010-storeless-p2p-cluster.md), [FEAT-15](../specs/features/cluster.md)).
 
 Go: `contract/cluster`. Vectors: `cluster-record` (input [cluster-record.schema.json](cluster-record.schema.json)): whether a node takes a record, why not, and whether it replaces the record held (sections 3 to 5), cross-checked by `tools/crosscheck.py`. The mesh calls (sections 7 to 11) have no vectors; the gateway's tests cover them. The group ships with 0.1.0-alpha.6; like the whole project it is an alpha.
 

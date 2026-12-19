@@ -1,14 +1,14 @@
 ---
 title: Schild Product & Engineering Roadmap
 updated: 2026-12-19
-summary: High-level target ("Soll") feature overview across Now (Gateway Beta), Next (Internal Lab & Fleet v1), and Later (Federated Network v2), linking planned capabilities to RFCs, PRs, and Living Feature Specs.
+summary: High-level target-state roadmap across Now (Gateway Beta), Next (Internal Lab & Fleet v1), and Later (Federated Network v2), linking planned capabilities to RFCs, PRs, and Living Feature Specs.
 ---
 
 # Schild Product & Engineering Roadmap
 
-This page is the single high-level **"Soll" (target state)** overview for Schild.
+This page is the single high-level **target-state** overview for Schild.
 
-- **Shipped reality ("Ist")** lives in [Feature Specs](features/README.md) (`FEAT-01`–`FEAT-17`) and [Contracts](../contracts/README.md).
+- **Shipped reality** lives in [Feature Specs](features/README.md) (`FEAT-01`–`FEAT-17`) and [Contracts](../contracts/README.md).
 - **Detailed ideas & bug triage** live in [GitHub Issues](https://github.com/deutschland-schild/schild/issues).
 - **Approved implementation blueprints** live in [RFCs](rfcs/README.md) (`draft → accepted → implemented`).
 
@@ -16,8 +16,8 @@ This page is the single high-level **"Soll" (target state)** overview for Schild
 
 1. **Idea / Need:** Open a GitHub Issue (`Feature / Spec Proposal`).
 2. **Prioritized:** Add the item to **Now / Next / Later** on this Roadmap.
-3. **Spec-First:** Open an RFC PR (`specs/rfcs/NNNN-*.md`, `draft → accepted`) + optional UX prototype (`/preview/` or `/preview/lab/`).
-4. **Shipped:** Implement with `AC-*` tests, update the matching `specs/features/*.md` (`Ist = Soll`), mark the RFC `implemented`, and move the item off the open Roadmap.
+3. **Spec-First:** Open an RFC PR (`specs/rfcs/NNNN-*.md`, `draft → accepted`) — for UI work, include mock-mode views/fixtures in `dashboard/` for interactive review.
+4. **Shipped:** Implement with `AC-*` tests, update the matching `specs/features/*.md`, mark the RFC `implemented`, and remove the item from the open Roadmap.
 
 ## Now — Standalone Gateway Hardening (Alpha → Beta)
 
@@ -28,7 +28,7 @@ Focus: rock-solid single-server and cluster gateway operations, clean internal a
 | Gateway internal architecture modularization (`internal/app` untangling & hot-path boundaries) | In Progress (PR) | [PR #149](https://github.com/deutschland-schild/schild/pull/149), [PR #155](https://github.com/deutschland-schild/schild/pull/155) | [`ADR-0002`](adr/0002-no-sync-storage-in-hot-path.md), [`FEAT-01`](features/ingress-and-proxy.md) |
 | Live SSE event stream, active blocks list & filters on Agent API | In Progress (PR) | [PR #144](https://github.com/deutschland-schild/schild/pull/144) | [`FEAT-13`](features/agent-api.md) |
 | OTLP/HTTP & NATS event/request export | In Progress (PR) | [PR #145](https://github.com/deutschland-schild/schild/pull/145) | [`FEAT-11`](features/monitoring-and-request-ring.md) |
-| Dynamic UX prototype previews (`/preview/` & `/preview/lab/`) in PR Deploy Previews | Ready for PR | Branch `feat/pr-dashboard-preview` | [`RFC-0001`](rfcs/0001-spec-driven-workflow.md) |
+| Automated interactive UX prototype previews on PR Deploy Previews | Planned | Needs PR | [`RFC-0001`](rfcs/0001-spec-driven-workflow.md) |
 | Complete per-website settings & `behaviour.block_scope` (v2 cluster records) | Planned | Needs RFC | [`FEAT-04`](features/websites-and-scope.md), [`contracts/website-scope.md`](../contracts/website-scope.md) |
 | Ordered path-based access rules per website (allow/deny/password with DynDNS/CIDR) | Planned | Needs RFC | [`FEAT-09`](features/access-lock-and-maintenance.md) |
 | Independent black-box measurements of Integration API & Audit Log | Planned | `tests/testlab/` | [`FEAT-14`](features/integration-api.md), [`FEAT-16`](features/audit-log-and-server-check.md) |

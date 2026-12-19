@@ -4,6 +4,7 @@ title: Embedded Caddy v2 Ingress Runtime and Pre-Rewrite Directive Ordering
 scope: gateway
 status: accepted
 date: 2026-10-28
+supersedes: ""
 summary: Embeds Caddy v2 inside schild as the default TLS/ACME ingress and enforces ordering the schild handler before redir so every backend route is inspected before rewrites.
 ---
 
@@ -20,15 +21,16 @@ Small and medium German operators need a single-command web firewall that termin
 3. **Mandatory pre-`redir` ordering (`contracts/ingress-order.md`):** `http.handlers.schild` is registered strictly **before `redir`**, so Schild inspects the original client request before `rewrite`, `try_files`, `basic_auth`, `reverse_proxy`, or `php_fastcgi`.
 4. **Fail-closed Caddyfile validation (`contract/ingress`):** `schild run`, `schild preflight`, and `schild ingress validate` refuse any site block reaching a backend (`reverse_proxy`, `php_fastcgi`, `handle_errors`, named routes) without an unconditional `schild` directive unless explicitly listed in `ingress.unprotected_sites`.
 
-## Alternatives Considered
-
-- **Custom Go `net/http` TLS/ACME server:** Reimplements battle-tested HTTP/2, HTTP/3, OCSP stapling, ACME storage locking, and Caddyfile ergonomics from scratch.
-- **Sidecar nginx/Envoy container:** Forces multi-container orchestration and breaks the single-binary Debian/systemd installation experience for small operators.
-
 ## Consequences
 
 - **Positive:** One-command TLS + firewall deployment, zero-downtime config reloads (`schild ingress reload` / `load`), identical protection in ingress and proxy modes, and guaranteed inspection before any URL rewrite.
 - **Trade-offs:** Larger gateway binary size due to embedded Caddy modules, and Caddyfile validation must reject pre-`schild` rewrites explicitly.
+- **Enforcement:** Verified by `contract/ingress` + `contracts/vectors/ingress-order/` (`make contracts-test`) and `gateway/internal/caddymod/*_test.go`.
+
+## Alternatives Considered
+
+- **Custom Go `net/http` TLS/ACME server:** Reimplements battle-tested HTTP/2, HTTP/3, OCSP stapling, ACME storage locking, and Caddyfile ergonomics from scratch.
+- **Sidecar nginx/Envoy container:** Forces multi-container orchestration and breaks the single-binary Debian/systemd installation experience for small operators.
 
 ## Related
 

@@ -2,7 +2,7 @@
 
 This directory is the single engineering source of truth for Schild, written in **English Markdown** and rendered statically under `/developers` (alongside `contracts/*.md` at `/developers/contracts`, with automatic Netlify Deploy Previews on spec PRs).
 
-## Three clear pillars (zero overlap)
+## Engineering views (zero overlap)
 
 | Pillar | Directory | Question it answers | Lifecycle |
 | --- | --- | --- | --- |

@@ -12,6 +12,8 @@ summary: Replaces legacy MVP YAML files, DECISIONS.md, and committed measurement
 
 # RFC-0001: Three-pillar engineering specs (Features, ADRs, RFCs) & static /specs portal
 
+> **Note:** After implementation in PR #154, the static portal URL was renamed from `/specs` to `/developers` (with `301` redirects from `/specs/*` and added rendering for `contracts/*.md` and `specs/ROADMAP.md`). The Git layout `specs/{features,adr,rfcs}` remains unchanged.
+
 ## 1. Problem & Goal
 
 During rapid initial prototyping, engineering intent accumulated across 37 chronological `tests/specs/MVP-*.yaml` files (mostly stuck in `ENTWURF`), a 344 KB monolithic `contracts/DECISIONS.md` (with flipped ordering), a 148 KB `contracts/CHANGELOG.md`, and 4.7 MB of committed measurement dumps in `tests/results/`. New human developers and AI agents could not tell which documents reflected shipped code.

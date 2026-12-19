@@ -3,6 +3,8 @@ import { REPO_URL } from '~/utils/release'
 import { FEATURE_DOMAIN_SHORT, FEATURE_DOMAINS, type FeatureDomain } from '~/utils/specs'
 
 // Static English engineering layout for /developers/{features,contracts,adr,rfcs}.
+useHead({ htmlAttrs: { lang: 'en' } })
+useSeoMeta({ ogLocale: 'en_US' })
 const navOpen = useState('dev-nav-open', () => false)
 const route = useRoute()
 watch(() => route.fullPath, () => (navOpen.value = false))
@@ -255,6 +257,12 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
               </NuxtLink>
             </li>
           </ul>
+
+          <div class="mt-6 border-t border-line pt-4 px-2.5 text-xs text-slate space-y-1.5">
+            <p><NuxtLink to="/api" class="hover:text-ink hover:underline">Gateway Agent OpenAPI →</NuxtLink></p>
+            <p><NuxtLink to="/doku" class="hover:text-ink hover:underline">User Docs (German) →</NuxtLink></p>
+            <p><a :href="REPO_URL" target="_blank" rel="noopener" class="hover:text-ink hover:underline">GitHub Repository ↗</a></p>
+          </div>
         </nav>
       </div>
     </Teleport>

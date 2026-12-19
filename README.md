@@ -7,7 +7,7 @@
 
 **Schild Gateway ist eine kostenlose, quelloffene Firewall für deine Website.** Es läuft auf deinem eigenen Server vor deiner Anwendung, prüft jede Anfrage und zeigt dir in einem Dashboard, was los ist. Anders als bei einem vorgeschalteten Cloud-Dienst läuft dein Traffic nicht über fremde Server: Deine Daten bleiben bei dir.
 
-*In English: Schild Gateway is a free, open-source web application firewall with a dashboard. It runs on your own server in front of your application. The documentation is in German.*
+*In English: Schild Gateway is a free, open-source web application firewall with an embedded dashboard. It runs on your own server in front of your application with zero outbound telemetry. Operator docs are in German (`/doku`); **engineering specs, contracts, ADRs, RFCs, and roadmap are in English** at [deutschland-schild.de/developers](https://deutschland-schild.de/developers) ([`specs/`](specs/README.md), [`specs/ROADMAP.md`](specs/ROADMAP.md), [`DEVELOPMENT.md`](DEVELOPMENT.md)).*
 
 [![Schild Dashboard, Übersicht „Alle Websites“ mit Testdaten](site/public/img/dashboards/gateway-website-1600.webp)](https://deutschland-schild.de)
 
@@ -90,13 +90,14 @@ Code, Dokumentation, Konzept, Marke und Website liegen hier zusammen und werden 
 | [`docs/brand/`](docs/brand/README.md) | Marke, Sprache und Gestaltung in einem Dokument, Design Tokens (gerendert unter `/doku/marke`) |
 | [`docs/stories/`](docs/stories/README.md) | Personas und User Stories (gerendert unter `/doku/personas`) |
 | [`docs/AGENTS.md`](docs/AGENTS.md) | Regeln für Menschen und KI-Agenten, die hier arbeiten – inkl. Aufbau von `/doku` |
-| [`site/`](site/) | Website (Nuxt, statisch generiert) – Landingpage und die Dokumentation unter `/doku` |
+| [`specs/`](specs/README.md) | Engineering specs (English, rendered under `/developers`): [`ROADMAP.md`](specs/ROADMAP.md), [`features/`](specs/features/README.md), [`adr/`](specs/adr/README.md), [`rfcs/`](specs/rfcs/README.md) |
+| [`site/`](site/) | Website (Nuxt, statisch generiert) – Landingpage, Doku unter `/doku` und Developers Hub unter `/developers` |
 | [`gateway/`](gateway/README.md) | Schild Gateway: das Programm `schild` (Go) |
 | [`lab/`](lab/README.md), [`relay/`](relay/README.md) | Schild Lab und Relay, geplant, bisher nur im Testlabor |
 | [`dashboard/`](dashboard/README.md) | Dashboards von Gateway und Lab (Vue), werden ins Programm eingebaut |
-| [`contracts/`](contracts/README.md), [`contract/`](contract/) | Verträge zwischen den Bausteinen: Schemas, Testvektoren, Entscheidungen; Go-Bibliothek dazu |
-| [`tests/`](tests/README.md) | Systemtests: Testlabor, Angriffs-Suite, Specs, Messergebnisse. Unit-Tests liegen beim Code |
-| [`DEVELOPMENT.md`](DEVELOPMENT.md) | Bauen und Testen, Aufbau, Regeln für Agenten |
+| [`contracts/`](contracts/README.md), [`contract/`](contract/) | Verträge zwischen den Bausteinen: Schemas, Testvektoren, OpenAPI, Go-Bibliothek (gerendert unter `/developers/contracts`) |
+| [`tests/`](tests/README.md) | Systemtests: Testlabor, Angriffs-Suite, lokale Messläufe. Unit-Tests liegen beim Code |
+| [`DEVELOPMENT.md`](DEVELOPMENT.md) | Bauen und Testen, Aufbau, Regeln für Menschen und KI-Agenten ([`AGENTS.md`](AGENTS.md)) |
 
 Die Website rendert die Markdown-Dateien aus `docs/` unter `/doku`, ohne Kopien. Diskutiert wird per Issue oder Pull Request auf die jeweilige Datei.
 

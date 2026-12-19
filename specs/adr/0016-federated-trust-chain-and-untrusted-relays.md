@@ -4,6 +4,7 @@ title: Federated Cryptographic Trust Chain (DSSE/Ed25519, k-of-n Co-Signing, Unt
 scope: lab
 status: accepted
 date: 2026-10-26
+supersedes: ""
 summary: Secures federated rule distribution with DSSE v1 Ed25519 envelopes, k-of-n distinct-operator co-signing (floor 2), untrusted SSE relays, freshness checkpoints, and RFC 6962 log roots.
 ---
 
@@ -21,15 +22,16 @@ In Schild's federated network design (`lab/` and `relay/`), a compromised single
 4. **Transparency & co-signing (`contracts/cosign.md`):** Labs co-sign proposals over peer-authenticated requests and publish RFC 6962 Merkle tree log roots (`contract/logtree`) so any split-view or silent rule injection is publicly auditable.
 5. **Local trust roots only:** Trust keys and operator thresholds are configured locally on each gateway and can never be modified remotely via a fleet server or relay.
 
-## Alternatives Considered
-
-- **Single central signing authority (TLS-only trust):** Creates a single point of compromise and governance capture incompatible with Schild's non-partisan, multi-operator mission.
-- **Trusted relays holding signing keys:** Expands the blast radius of every public edge relay into a full rule-signing compromise.
-
 ## Consequences
 
 - **Positive:** Survives compromise of any single Lab operator or any number of Relays; every cryptographic check is dual-verified in Go and Python ([ADR-0001](0001-contracts-first-dual-crosscheck.md)) and attacked continuously by `tests/adversaries/`.
 - **Trade-offs:** Higher operational coordination for federated releases — which is why standalone gateways ship without federated features ([ADR-0004](0004-unified-rule-repositories.md)) until the Lab network matures.
+- **Enforcement:** Verified by `make contracts-test` (`contract/dsse`, `contract/verify`, `contract/logtree`) and `make adversaries-test`.
+
+## Alternatives Considered
+
+- **Single central signing authority (TLS-only trust):** Creates a single point of compromise and governance capture incompatible with Schild's non-partisan, multi-operator mission.
+- **Trusted relays holding signing keys:** Expands the blast radius of every public edge relay into a full rule-signing compromise.
 
 ## Related
 

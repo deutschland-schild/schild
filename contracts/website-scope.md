@@ -1,12 +1,12 @@
 # Website scope (D110, MVP-34)
 
-Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Partially built.** The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Built and served by the gateway: (1) `x-scope` in `config-schild`, vector set `website-scope`, and `contract/websites`; (2) `websites.<website id>.rules.<repository>.state` in `schild.yaml`; (3) website-scoped own IPs (`website_allowlist_v1`) and website-scoped manual blocks (`website_blocks_v1`), replicated across cluster nodes as v1 `settings` records and exposed via the integration API. General per-website settings, `behaviour.block_scope`, and v2 cluster records are not built yet. Legacy spec: [FEAT-04](../specs/features/websites-and-scope.md).
+Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Partially built.** The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Built and served by the gateway: (1) `x-scope` in `config-schild`, vector set `website-scope`, and `contract/websites`; (2) `websites.<website id>.rules.<repository>.state` in `schild.yaml`; (3) website-scoped own IPs (`website_allowlist_v1`) and website-scoped manual blocks (`website_blocks_v1`), replicated across cluster nodes as v1 `settings` records and exposed via the integration API. General per-website settings, `behaviour.block_scope`, and v2 cluster records are not built yet. Feature spec: [FEAT-04](../specs/features/websites-and-scope.md).
 
 **A setting, entry or block of one website never changes a decision on another website.** A gateway on which no website has a setting of its own decides as it does today.
 
 ## 1. Website
 
-A website is what [`contract/websites`](../contract/websites) derives at every load of the configuration: an id and its hosts. A request belongs to the website its `Host` resolves to (`Resolve`).
+A website is what [`contract/websites`](../contract/websites/) derives at every load of the configuration: an id and its hosts. A request belongs to the website its `Host` resolves to (`Resolve`).
 
 - Every derived website has a scope of its own, also `default` and `_any`, and also a website that the monitoring does not track. The 32 tracked websites (`MaxTracked`) are a bound of the charts and never of this contract. `_other` is a sum of the monitoring and no website.
 - A request whose host resolves to no website has gateway settings only, and matches entries of the operator only.

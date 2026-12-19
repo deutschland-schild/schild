@@ -96,13 +96,17 @@ export function specHref(raw: string, collection: DevCollection, fileExists?: (r
   const rel = resolved.join('/')
   const noExt = rel.replace(/\.md$/, '')
 
+  if (noExt === 'specs/ROADMAP') return `/developers/roadmap${anchor}`
+  if (noExt === 'specs/README') return `/developers${anchor}`
   for (const col of ['features', 'adr', 'rfcs'] as const) {
     const prefix = `specs/${col}/`
+    if (noExt === `${prefix}README`) return `/developers/${col}${anchor}`
     if (noExt.startsWith(prefix) && !noExt.includes('/', prefix.length)) {
       const slug = noExt.slice(prefix.length)
-      if (slug && slug !== 'README' && slug !== '_template') return `/developers/${col}/${slug}${anchor}`
+      if (slug && slug !== '_template') return `/developers/${col}/${slug}${anchor}`
     }
   }
+  if (noExt === 'contracts/README') return `/developers/contracts${anchor}`
   if (!trailingSlash && noExt.startsWith('contracts/') && !noExt.includes('/', 'contracts/'.length)) {
     const slug = noExt.slice('contracts/'.length)
     // Route top-level contract Markdown specs directly into /developers/contracts/<slug>.

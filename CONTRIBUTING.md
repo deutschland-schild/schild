@@ -25,11 +25,12 @@ By taking part you accept the [Code of Conduct](CODE_OF_CONDUCT.md). Report vuln
 You need Go (see `go.work`), Node.js, pnpm, Python 3 and GNU make.
 
 ```bash
-make contracts-test        # Go and Python agree on every contract vector
-make test                  # all Go modules and contract tests
+python3 scripts/check-specs.py  # validate specs/{features,adr,rfcs}/*.md frontmatter & structure
+make contracts-test             # Go and Python agree on every contract vector
+make test                       # all Go modules and contract tests
 cd dashboard && pnpm install && pnpm check   # dashboards
 
-cd ../site && npm ci && npm run generate   # website
+cd ../site && npm ci && npm run generate   # website & /developers hub
 ```
 
 The hooks in `.githooks` run a leak check before each commit:
