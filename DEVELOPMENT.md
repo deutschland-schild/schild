@@ -74,7 +74,7 @@ Editing copy in the browser (only under `npm run dev`): Alt+click (Mac: Option+c
 
 ## Specs & Architecture Decisions
 
-All engineering specifications live in English Markdown under `specs/` and are rendered statically under `/specs` (not indexed by search engines; automatic Netlify Deploy Previews on spec PRs):
+All engineering specifications live in English Markdown under `specs/` and are rendered statically under `/specs` (not indexed by search engines; automatic Netlify Deploy Previews on spec and dashboard PRs, including live clickable UX previews at `/preview/` and `/preview/lab/`):
 
 - **[specs/features/](specs/features/README.md):** Code-verified living Feature Specs (`FEAT-01`–`FEAT-17`) describing shipped capabilities on `main`. Updated in the same PR whenever behavior changes.
 - **[specs/adr/](specs/adr/README.md):** Architecture Decision Records (`ADR-0001`–`ADR-0012`), one file per enduring architectural constraint.

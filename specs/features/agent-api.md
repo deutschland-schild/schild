@@ -20,6 +20,7 @@ Allows developer coding agents and host automation tools to work with the gatewa
   - `agent:read` (default): all `GET` reads + `POST /agent/v0/rules/test` (dry-run sample request against live rules with zero forwarding/counting/storage).
   - `exceptions:write`: + `createAgentException`, `removeAgentException` (content-addressed 64-hex IDs, narrow path+target+repository).
   - `blocks:write`: + `createAgentBlock`, `liftAgentBlock` (budgets: `block_writes_per_hour` = 600, `max_agent_blocks` = 2,000).
+  - `fleet:blocks`: everything `blocks:write` may, plus cross-gateway IP blocks (`target.address`) with mandatory TTL and loop-prevention metadata (`origin_gateway`, `group_id`) issued by the operator's `schild-lab` Fleet Zone ([`ADR-0013`](../adr/0013-two-zone-lab-and-fleet-server.md)).
   - `rules:write`: + switch/sync/reset rule repositories & disable single rules.
   - `crawlers:write`: + `setAgentCrawlers`.
   - `portal:write`: + manage Integration API portal key per-website capabilities and `data_from`.
@@ -50,4 +51,4 @@ Allows developer coding agents and host automation tools to work with the gatewa
 - **Implementation:** `gateway/internal/agentapi/`, `gateway/cmd/schild/token.go`, `gateway/internal/app/agentswitch.go`
 - **Contracts:** `contract/agentapi/`, `contracts/api/gateway-agent.openapi.yaml`
 - **Tests:** `gateway/internal/agentapi/*_test.go`, `contract/agentapi/*_test.go`
-- **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)
+- **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0013`](../adr/0013-two-zone-lab-and-fleet-server.md)

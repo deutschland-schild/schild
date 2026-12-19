@@ -290,17 +290,21 @@ func RunBlockVector(raw []byte) (any, error) {
 // Wire types of the block writes (gateway-agent.openapi.yaml).
 
 // BlockTargetName is the body field that names a target: exactly one of them.
+// Address is accepted only with ScopeFleetBlocks (MVP-40, D116).
 type BlockTargetName struct {
 	EventID         string `json:"event_id,omitempty"`
 	Incident        string `json:"incident,omitempty"`
 	ClientPseudonym string `json:"client_pseudonym,omitempty"`
+	Address         string `json:"address,omitempty"`
 }
 
 // BlockRequest is the body of createAgentBlock.
 type BlockRequest struct {
-	Target    BlockTargetName `json:"target"`
-	DurationS int             `json:"duration_s"`
-	Reason    string          `json:"reason"`
+	Target        BlockTargetName `json:"target"`
+	DurationS     int             `json:"duration_s"`
+	Reason        string          `json:"reason"`
+	OriginGateway string          `json:"origin_gateway,omitempty"`
+	GroupID       string          `json:"group_id,omitempty"`
 }
 
 // LiftRequest is the body of liftAgentBlock.

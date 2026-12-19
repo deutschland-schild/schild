@@ -1571,6 +1571,11 @@ func (a *App) syncRoutes() {
 			}
 			if changed {
 				a.routes.fileStale = true
+				// If syncRoutes saw a new record before takeRoute ran,
+				// putRouteRecordLocked in takeRoute will report no change.
+				// Schedule the debounced load here so the timer is pushed
+				// out (and not skipped or left firing early).
+				a.scheduleLoadLocked()
 			}
 		}
 		if inStep && a.routes.inStepSeen {

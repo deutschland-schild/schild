@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -250,12 +251,46 @@ func (s *Server) findTarget(ctx context.Context, n contractapi.BlockTargetName) 
 
 func oneTarget(n contractapi.BlockTargetName) bool {
 	c := 0
-	for _, v := range []string{n.EventID, n.Incident, n.ClientPseudonym} {
+	for _, v := range []string{n.EventID, n.Incident, n.ClientPseudonym, n.Address} {
 		if v != "" {
 			c++
 		}
 	}
 	return c == 1
+}
+
+// resolveFleetAddress builds evidence for a cross-gateway fleet block (MVP-40,
+// D116). All CheckBlock guardrails (allowlist, private/shared ranges, caps)
+// still apply on this gateway.
+func (s *Server) resolveFleetAddress(raw string) (*evidence, bool) {
+	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil {
+		return nil, false
+	}
+	ip := addr.Unmap()
+	d := s.Blocks
+	nc := d.NetClass(ip)
+	e := &evidence{
+		kind: "address",
+		ip:   ip,
+		client: events.Client{
+			IP:          ip.String(),
+			Attribution: "trusted_proxy",
+			Geo:         events.Geo{NetClass: nc},
+		},
+		target: contractapi.BlockTarget{
+			Exists:      true,
+			Address:     ip.String(),
+			Attribution: "trusted_proxy",
+			NetClass:    nc,
+			Own:         d.Own(ip),
+			Released:    d.Released(ip),
+		},
+	}
+	if _, ok := d.Engine.ActiveBlock(ip); ok {
+		e.target.Running = true
+	}
+	return e, true
 }
 
 func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
@@ -280,10 +315,25 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 		Problem(w, http.StatusBadRequest, "invalid", "Name exactly one target. The reason has at most 300 characters and no control characters.")
 		return
 	}
-	ev, err := s.findTarget(r.Context(), req.Target)
-	if err != nil {
-		Problem(w, http.StatusInternalServerError, "internal", "The target could not be read.")
-		return
+	var ev *evidence
+	if req.Target.Address != "" {
+		if ci.token.Scope != contractapi.ScopeFleetBlocks {
+			Problem(w, http.StatusForbidden, contractapi.CodeScopeRequired, "Direct IP blocks require scope fleet:blocks.")
+			return
+		}
+		var ok bool
+		ev, ok = s.resolveFleetAddress(req.Target.Address)
+		if !ok {
+			Problem(w, http.StatusBadRequest, "invalid", "target.address must be a valid IPv4 or IPv6 address.")
+			return
+		}
+	} else {
+		var err error
+		ev, err = s.findTarget(r.Context(), req.Target)
+		if err != nil {
+			Problem(w, http.StatusInternalServerError, "internal", "The target could not be read.")
+			return
+		}
 	}
 	d, c, tok := s.Blocks, s.cfg().AgentAPI, ci.token
 	now := s.now()
@@ -317,6 +367,9 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	id := msg.NewID()
 	data := events.AgentBlockSet{Effect: *v.Effect, Client: ev.client, KeyBits: keyBits(ev.ip), DurationS: req.DurationS, TargetKind: ev.kind, EvidenceEventID: ev.eventID,
 		TokenID: tok.ID, TokenLabel: tok.Label, Reason: reason}
+	if req.Target.Address != "" {
+		data.Actor = "fleet"
+	}
 	if v.Changed {
 		res.Incident = d.Engine.NewIncident()
 		bi, created := d.Engine.SetAgentBlock(behaviour.AgentBlock{IP: ev.ip, TokenID: tok.ID, NetClass: res.NetClass, Duration: dur, Incident: res.Incident, EventID: id, Time: now})

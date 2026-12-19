@@ -5,6 +5,7 @@ import { FEATURE_DOMAIN_SHORT, FEATURE_DOMAINS, type FeatureDomain } from '~/uti
 // Static English engineering layout for /specs/{features,adr,rfcs}.
 const navOpen = useState('specs-nav-open', () => false)
 const route = useRoute()
+const { public: { dashboardPreview } } = useRuntimeConfig()
 watch(() => route.fullPath, () => (navOpen.value = false))
 onKeyStroke('Escape', () => (navOpen.value = false))
 
@@ -73,6 +74,24 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
           <NuxtLink to="/specs/features" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/specs/features') }">Features</NuxtLink>
           <NuxtLink to="/specs/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/specs/adr') }">ADRs</NuxtLink>
           <NuxtLink to="/specs/rfcs" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/specs/rfcs') }">RFCs</NuxtLink>
+          <a
+            v-if="dashboardPreview"
+            href="/preview/"
+            target="_blank"
+            rel="noopener"
+            class="rounded-lg bg-signal-tint px-2.5 py-1.5 text-sm font-semibold text-signal-deep hover:opacity-90 max-sm:hidden"
+          >
+            Gateway UX ↗
+          </a>
+          <a
+            v-if="dashboardPreview"
+            href="/preview/lab/"
+            target="_blank"
+            rel="noopener"
+            class="rounded-lg bg-signal-tint px-2.5 py-1.5 text-sm font-semibold text-signal-deep hover:opacity-90"
+          >
+            Lab UX ↗
+          </a>
           <span class="mx-1 h-4 w-px bg-line max-md:hidden" aria-hidden="true" />
           <NuxtLink to="/api" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-md:hidden">API</NuxtLink>
           <NuxtLink to="/doku" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-lg:hidden">Docs (DE)</NuxtLink>
@@ -155,6 +174,8 @@ const isSection = (prefix: string) => normPath(route.path).startsWith(prefix)
           </div>
 
           <div class="mt-8 border-t border-line pt-4 px-2.5 text-xs text-slate space-y-1.5">
+            <p v-if="dashboardPreview"><a href="/preview/" target="_blank" rel="noopener" class="font-semibold text-signal-deep hover:underline">Gateway UX Preview ↗</a></p>
+            <p v-if="dashboardPreview"><a href="/preview/lab/" target="_blank" rel="noopener" class="font-semibold text-signal-deep hover:underline">Lab Fleet UX Preview ↗</a></p>
             <p><NuxtLink to="/api" class="hover:text-ink hover:underline">Gateway Agent OpenAPI →</NuxtLink></p>
             <p><NuxtLink to="/doku" class="hover:text-ink hover:underline">User Docs (German) →</NuxtLink></p>
           </div>

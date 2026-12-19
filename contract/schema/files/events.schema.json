@@ -652,10 +652,14 @@
           "else": { "properties": { "until": false, "incident": false, "persisted": false } } },
         { "if": { "properties": { "actor": { "const": "dashboard" } }, "required": ["actor"] },
           "then": { "properties": { "token_id": false, "token_label": false, "evidence_event_id": false, "target_kind": { "const": "address" } } },
-          "else": { "required": ["evidence_event_id", "token_id", "token_label"], "properties": { "target_kind": { "enum": ["event", "incident", "pseudonym"] } } } }
+          "else": {
+            "if": { "properties": { "actor": { "const": "fleet" } }, "required": ["actor"] },
+            "then": { "required": ["token_id", "token_label"], "properties": { "evidence_event_id": false, "target_kind": { "const": "address" } } },
+            "else": { "required": ["evidence_event_id", "token_id", "token_label"], "properties": { "target_kind": { "enum": ["event", "incident", "pseudonym"] } } }
+          } }
       ],
       "properties": {
-        "actor": { "type": "string", "enum": ["dashboard", "agent"] },
+        "actor": { "type": "string", "enum": ["dashboard", "agent", "fleet"] },
         "effect": { "type": "string", "enum": ["block", "would_block"] },
         "client": { "$ref": "#/$defs/client" },
         "key_bits": { "type": "integer", "enum": [32, 64] },

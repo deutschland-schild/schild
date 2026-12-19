@@ -36,6 +36,9 @@ const (
 	// ScopeBlocksWrite: everything agent:read may, plus creating and lifting
 	// single blocks.
 	ScopeBlocksWrite = "blocks:write"
+	// ScopeFleetBlocks: everything blocks:write may, plus cross-gateway IP
+	// blocks issued by the operator's schild-lab Fleet Zone (MVP-40, D116).
+	ScopeFleetBlocks = "fleet:blocks"
 	// ScopeExceptionsWrite: everything agent:read may, plus setting and
 	// removing rule exceptions.
 	ScopeExceptionsWrite = "exceptions:write"
@@ -53,7 +56,7 @@ const (
 
 // Scopes lists every scope a token may carry, in the order of help texts and
 // the API enum. Every write scope needs a label.
-var Scopes = []string{ScopeAgentRead, ScopeExportRead, ScopeRulesWrite, ScopeBlocksWrite, ScopeExceptionsWrite, ScopeCrawlersWrite, ScopePortalWrite, ScopeFirewallSync}
+var Scopes = []string{ScopeAgentRead, ScopeExportRead, ScopeRulesWrite, ScopeBlocksWrite, ScopeFleetBlocks, ScopeExceptionsWrite, ScopeCrawlersWrite, ScopePortalWrite, ScopeFirewallSync}
 
 // ScopeHelp says in a few words what each scope of Scopes may do, for the
 // help of `schild token`.
@@ -62,6 +65,7 @@ var ScopeHelp = map[string]string{
 	ScopeExportRead:      "the central dashboard's export only",
 	ScopeRulesWrite:      "also rule repositories (state, sync, reset) and disabling single rules",
 	ScopeBlocksWrite:     "also setting and lifting single blocks",
+	ScopeFleetBlocks:     "also setting cross-gateway fleet blocks by IP (schild-lab)",
 	ScopeExceptionsWrite: "also setting and removing rule exceptions",
 	ScopeCrawlersWrite:   "also changing the crawler policy of a website",
 	ScopePortalWrite:     "also listing portal keys and setting per-website rights and data_from",
@@ -115,7 +119,13 @@ var WriteOperations = map[string]string{
 // AllowsWrite reports whether a token with scope may run a write operation.
 func AllowsWrite(scope, operation string) bool {
 	need, ok := WriteOperations[operation]
-	return ok && scope == need
+	if !ok {
+		return false
+	}
+	if scope == ScopeFleetBlocks && (operation == OpCreateBlock || operation == OpLiftBlock) {
+		return true
+	}
+	return scope == need
 }
 
 // CanRead reports whether a token with scope may run the read operations.
@@ -128,7 +138,7 @@ func CanRead(scope string) bool {
 // scope does, the label names the token in the history.
 func NeedsLabel(scope string) bool {
 	switch scope {
-	case ScopeRulesWrite, ScopeBlocksWrite, ScopeExceptionsWrite, ScopeCrawlersWrite, ScopePortalWrite:
+	case ScopeRulesWrite, ScopeBlocksWrite, ScopeFleetBlocks, ScopeExceptionsWrite, ScopeCrawlersWrite, ScopePortalWrite:
 		return true
 	}
 	return false
