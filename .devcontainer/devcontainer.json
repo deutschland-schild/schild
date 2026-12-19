@@ -1,12 +1,25 @@
 {
+  // Go development: Go 1.27 (go.work) and the golang.go extension, and the tools the workspace expects
+  // (Python 3 + jsonschema for make contracts-test, Node for the website and the dashboards, git for the hooks).
+  // The website container of compose.yaml (service "site") is NOT the devcontainer: it only belongs to the
+  // Compose profile `site`; `docker compose up site` serves the dev website on http://localhost:3000.
   "name": "deutschland-schild",
-  "dockerComposeFile": "../compose.yaml",
-  "service": "site",
-  "workspaceFolder": "/app",
-  "forwardPorts": [3000],
+  "image": "mcr.microsoft.com/devcontainers/go:1-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": {}
+  },
+  "workspaceFolder": "/workspaces/schild",
+  "forwardPorts": [3000, 8080, 8788, 9101],
+  "postCreateCommand": "git config core.hooksPath .githooks && (cd site && npm ci --no-audit --no-fund) && (cd dashboard && if ! command -v pnpm >/dev/null 2>&1; then npm install -g pnpm; fi && pnpm install --frozen-lockfile)",
   "customizations": {
     "vscode": {
-      "extensions": ["Vue.volar", "bradlc.vscode-tailwindcss", "nuxtr.nuxt-vscode-extentions"]
+      "extensions": [
+        "golang.go",
+        "Vue.volar",
+        "editorconfig.editorconfig",
+        "bradlc.vscode-tailwindcss",
+        "nuxtr.nuxt-vscode-extentions"
+      ]
     }
   }
 }
