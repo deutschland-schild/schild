@@ -15,8 +15,8 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
@@ -299,54 +299,76 @@ func (g *groupFiles) take(rec *contract.Record) {
 	p := filepath.Join(g.root, filepath.FromSlash(rec.ID))
 	dir := isDirUnit(rec.ID)
 	if rec.Deleted {
-		if dir {
-			if entries, err := os.ReadDir(p); err == nil {
-				for _, e := range entries {
-					if storageFile(e) {
-						_ = os.Remove(filepath.Join(p, e.Name()))
-					}
-				}
-				_ = os.Remove(p) // only when nothing else lies there
-			}
-		} else {
-			_ = os.Remove(p)
-		}
+		g.removeTaken(p, dir)
 		return
 	}
-	files := map[string][]byte{}
-	for name, c := range f.Files {
-		b, err := base64.StdEncoding.DecodeString(c)
-		if err != nil {
-			return
+	g.writeTaken(rec.ID, p, dir, f)
+}
+
+// removeTaken takes a tombstone of another node out of the storage: the files
+// of a unit that this node holds, then the directory itself when nothing else
+// lies there.
+func (g *groupFiles) removeTaken(p string, dir bool) {
+	if !dir {
+		_ = os.Remove(p)
+		return
+	}
+	entries, err := os.ReadDir(p)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if storageFile(e) {
+			_ = os.Remove(filepath.Join(p, e.Name()))
 		}
-		files[name] = b
+	}
+	_ = os.Remove(p) // only when nothing else lies there
+}
+
+// writeTaken writes the files of a record another node handed over into the
+// storage. It ignores the record when a file lies where a directory belongs
+// (or the other way round), and when a certificate does not fit its key. A
+// directory gets the key before the certificate, as an order writes them, and
+// keeps no file the record does not name.
+func (g *groupFiles) writeTaken(id, p string, dir bool, f *contract.Files) {
+	files, ok := decodeFileBodies(f)
+	if !ok {
+		return
 	}
 	if _, single := files[""]; single == dir {
 		return // a file where a directory belongs, or the other way round
 	}
-	if !whole(rec.ID, files) {
-		ratelog.Warn(g.a.log, "cluster: a certificate of another node does not fit its key, it is not written", "path", rec.ID, "from", f.Node)
+	if !whole(id, files) {
+		ratelog.Warn(g.a.log, "cluster: a certificate of another node does not fit its key, it is not written", "path", id, "from", f.Node)
 		return
-	}
-	write := func(file string, b []byte) error {
-		if cur, err := os.ReadFile(file); err == nil && bytes.Equal(cur, b) {
-			return nil
-		}
-		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
-			return err
-		}
-		tmp := file + ".tmp"
-		if err := os.WriteFile(tmp, b, 0o600); err != nil {
-			return err
-		}
-		return os.Rename(tmp, file)
 	}
 	if !dir {
-		if err := write(p, files[""]); err != nil {
-			ratelog.Error(g.a.log, "cluster: file of another node not written to the certificate storage", "path", rec.ID, "err", err)
+		if err := writeStorageFile(p, files[""]); err != nil {
+			ratelog.Error(g.a.log, "cluster: file of another node not written to the certificate storage", "path", id, "err", err)
 		}
 		return
 	}
+	g.writeTakenDir(id, p, files)
+}
+
+// decodeFileBodies decodes the base64 bodies a record of another node handed
+// over; false when one of them is no base64.
+func decodeFileBodies(f *contract.Files) (map[string][]byte, bool) {
+	files := map[string][]byte{}
+	for name, c := range f.Files {
+		b, err := base64.StdEncoding.DecodeString(c)
+		if err != nil {
+			return nil, false
+		}
+		files[name] = b
+	}
+	return files, true
+}
+
+// writeTakenDir writes the files of a directory unit the way taking them
+// from another node does, and removes the files of the storage the record no
+// longer names.
+func (g *groupFiles) writeTakenDir(id, p string, files map[string][]byte) {
 	// The key before the certificate, as an order writes them.
 	names := make([]string, 0, len(files))
 	for name := range files {
@@ -357,18 +379,37 @@ func (g *groupFiles) take(rec *contract.Record) {
 		}
 	}
 	for _, name := range names {
-		if err := write(filepath.Join(p, name), files[name]); err != nil {
-			ratelog.Error(g.a.log, "cluster: file of another node not written to the certificate storage", "path", rec.ID+"/"+name, "err", err)
+		if err := writeStorageFile(filepath.Join(p, name), files[name]); err != nil {
+			ratelog.Error(g.a.log, "cluster: file of another node not written to the certificate storage", "path", id+"/"+name, "err", err)
 			return
 		}
 	}
-	if entries, err := os.ReadDir(p); err == nil {
-		for _, e := range entries {
-			if _, ok := files[e.Name()]; !ok && storageFile(e) {
-				_ = os.Remove(filepath.Join(p, e.Name()))
-			}
+	entries, err := os.ReadDir(p)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if _, ok := files[e.Name()]; !ok && storageFile(e) {
+			_ = os.Remove(filepath.Join(p, e.Name()))
 		}
 	}
+}
+
+// writeStorageFile writes one file of the certificate storage: unchanged
+// content is left where it lies, everything else goes to a temporary file
+// first and is moved into place, so no reader sees half a file.
+func writeStorageFile(file string, b []byte) error {
+	if cur, err := os.ReadFile(file); err == nil && bytes.Equal(cur, b) {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		return err
+	}
+	tmp := file + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, file)
 }
 
 // seed hands the group what the storage of this node holds and the group
