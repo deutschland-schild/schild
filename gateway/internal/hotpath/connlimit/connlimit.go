@@ -138,6 +138,7 @@ func (l *Limiter) admit(c net.Conn, proxied bool) *Conn {
 	if known && !proxy {
 		clientKey, netKey = prefixOf(peer, 32, 64), prefixOf(peer, 24, 48)
 	}
+	perPeer := known && !proxy
 
 	l.mu.Lock()
 	cl, nw := l.clients[clientKey], l.networks[netKey]
@@ -151,16 +152,8 @@ func (l *Limiter) admit(c net.Conn, proxied bool) *Conn {
 	d := bodylimit.AdmitConnection(l.o.Limits, st, netClass, known, proxy)
 	var victim *Conn
 	if d.Refused != nil {
-		scope := *d.Refused
-		if victim = l.pick(scope, cl, nw, now); victim != nil {
-			switch scope {
-			case bodylimit.ScopeClient:
-				st.ClientIdle = true
-			case bodylimit.ScopeNetwork:
-				st.NetworkIdle = true
-			default:
-				st.OpenIdle = true
-			}
+		if victim = l.pick(*d.Refused, cl, nw, now); victim != nil {
+			markIdle(&st, *d.Refused)
 			d = bodylimit.AdmitConnection(l.o.Limits, st, netClass, known, proxy)
 			l.remove(victim)
 			cl, nw = l.clients[clientKey], l.networks[netKey] // the victim may have emptied them
@@ -168,32 +161,64 @@ func (l *Limiter) admit(c net.Conn, proxied bool) *Conn {
 	}
 	if !d.Admitted {
 		l.mu.Unlock()
-		if l.o.Refused != nil {
-			l.o.Refused(*d.Refused)
-		}
-		if l.o.Log != nil {
-			l.warnings.Warn(l.o.Log, "connection limit reached, connection closed; behind a proxy check ingress.trusted_proxies", "scope", *d.Refused)
-		}
+		l.refuse(*d.Refused)
 		return nil
 	}
-	if known && !proxy {
-		if cl == nil {
-			cl = &group{}
-			l.clients[clientKey] = cl
-		}
-		if nw == nil {
-			nw = &group{}
-			l.networks[netKey] = nw
-		}
-		lc.client, lc.network = cl, nw
-		lc.clientKey, lc.netKey = clientKey, netKey
-		cl.n++
-		nw.n++
-		cl.ring.push(lc, ringClient)
-		nw.ring.push(lc, ringNetwork)
+	if perPeer {
+		l.joinGroup(cl, nw, lc, clientKey, netKey)
 	}
 	l.all.push(lc, ringAll)
 	l.mu.Unlock()
+	l.opened(victim, d.Evict)
+	return lc
+}
+
+// markIdle tells AdmitConnection that its full scope has an idle connection to
+// take the place of the newcomer. Caller holds l.mu.
+func markIdle(st *bodylimit.ConnState, scope string) {
+	switch scope {
+	case bodylimit.ScopeClient:
+		st.ClientIdle = true
+	case bodylimit.ScopeNetwork:
+		st.NetworkIdle = true
+	default:
+		st.OpenIdle = true
+	}
+}
+
+// joinGroup puts lc into the client group cl and the network group nw, making a
+// group that does not exist yet, and counts lc there. Caller holds l.mu.
+func (l *Limiter) joinGroup(cl, nw *group, lc *Conn, clientKey, netKey netip.Prefix) {
+	if cl == nil {
+		cl = &group{}
+		l.clients[clientKey] = cl
+	}
+	if nw == nil {
+		nw = &group{}
+		l.networks[netKey] = nw
+	}
+	lc.client, lc.network = cl, nw
+	lc.clientKey, lc.netKey = clientKey, netKey
+	cl.n++
+	nw.n++
+	cl.ring.push(lc, ringClient)
+	nw.ring.push(lc, ringNetwork)
+}
+
+// refuse reports a connection that lost its place. Caller holds no lock: the
+// counters must not run under l.mu.
+func (l *Limiter) refuse(scope string) {
+	if l.o.Refused != nil {
+		l.o.Refused(scope)
+	}
+	if l.o.Log != nil {
+		l.warnings.Warn(l.o.Log, "connection limit reached, connection closed; behind a proxy check ingress.trusted_proxies", "scope", scope)
+	}
+}
+
+// opened counts a new connection, and closes the victim it took the place of.
+// Caller holds no lock: Close takes it.
+func (l *Limiter) opened(victim *Conn, evict *string) {
 	if l.o.Open != nil {
 		l.o.Open(1)
 	}
@@ -203,10 +228,9 @@ func (l *Limiter) admit(c net.Conn, proxied bool) *Conn {
 			l.o.Open(-1)
 		}
 		if l.o.Evicted != nil {
-			l.o.Evicted(*d.Evict)
+			l.o.Evicted(*evict)
 		}
 	}
-	return lc
 }
 
 // pick finds the oldest idle connection of a full scope and claims it, or returns
