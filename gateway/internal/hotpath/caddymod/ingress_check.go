@@ -39,9 +39,12 @@ type route struct {
 }
 
 type handler struct {
-	Handler   string  `json:"handler"`
-	Routes    []route `json:"routes"`
-	Name      string  `json:"name"`
+	Handler string  `json:"handler"`
+	Routes  []route `json:"routes"`
+	Name    string  `json:"name"`
+	// Config is the `config` option of the schild directive: for a Caddy
+	// built with gateway/caddyplugin only, refused by the ingress check.
+	Config    string `json:"config"`
 	Upstreams []struct {
 		Dial string `json:"dial"`
 	} `json:"upstreams"`
@@ -71,6 +74,10 @@ type walker struct {
 	// slashStar: schild only under the path matcher /*, which is not
 	// unconditional (the request target * of OPTIONS * does not match).
 	slashStar bool
+	// pluginConfig: a schild handler carries the config option of the
+	// Caddy plugin, which names the schild.yaml of a `schild run` process
+	// instead of the one it loaded (see checkServer).
+	pluginConfig bool
 }
 
 // routes walks rs in order and reports whether an unconditional schild
@@ -125,6 +132,9 @@ func (w *walker) walkHandler(h handler, p, conditional bool, match []map[string]
 	switch h.Handler {
 	case "schild":
 		w.schild = true
+		if h.Config != "" {
+			w.pluginConfig = true
+		}
 		if conditional && onlySlashStar(match) {
 			w.slashStar = true
 		}
@@ -339,6 +349,7 @@ func checkServer(out *Check, name string, srv *jsonServer, unprotected []string,
 		if w.slashStar && !g {
 			sc.Reason = "`schild /*` does not count as unconditional: Caddy's path matcher /* does not match the request target * (OPTIONS *), so such a request skips schild; write `schild` without a matcher"
 		}
+		refusePluginConfig(out, name, r, w)
 		out.add(sc, unprotected, used)
 	}
 	if srv.Errors != nil {
@@ -354,6 +365,7 @@ func checkServer(out *Check, name string, srv *jsonServer, unprotected []string,
 			w := &walker{named: srv.NamedRoutes}
 			w.routes([]route{siteRoute(r)}, false)
 			if len(w.backends) == 0 {
+				refusePluginConfig(out, name, r, w)
 				continue
 			}
 			sc := SiteCheck{Server: name, Hosts: hosts, Backends: w.backends, Errors: true}
@@ -364,6 +376,17 @@ func checkServer(out *Check, name string, srv *jsonServer, unprotected []string,
 			out.add(sc, unprotected, used)
 		}
 	}
+}
+
+// refusePluginConfig records the error of a schild handler that carries the
+// `config` option of the Caddy plugin: under `schild run` the configuration
+// is the schild.yaml that started the process, there is no second one.
+func refusePluginConfig(out *Check, server string, r route, w *walker) {
+	if !w.pluginConfig {
+		return
+	}
+	hosts := routeHosts(r)
+	out.Errors = append(out.Errors, fmt.Sprintf("site %s: the schild option `config` is for a Caddy built with github.com/deutschland-schild/schild/gateway/caddyplugin; under `schild run` the configuration is the schild.yaml that started the process", SiteCheck{Server: server, Hosts: hosts}.Name()))
 }
 
 // warnUnusedUnprotected warns per entry of ingress.unprotected_sites that

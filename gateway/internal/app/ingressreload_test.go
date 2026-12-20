@@ -23,6 +23,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
+
+	// Register Hetzner DNS for ingress reload tests that adapt `acme_dns hetzner`;
+	// the production binary registers it in cmd/schild so xcaddy builds stay free
+	// of third-party DNS provider collisions.
+	_ "github.com/caddy-dns/hetzner/v2"
 )
 
 // reloadBench is a gateway in ingress mode whose Caddyfile the test writes.

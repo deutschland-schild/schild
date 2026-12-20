@@ -12,7 +12,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -70,6 +69,11 @@ type Options struct {
 	// BotsNow is the clock of the bot engine: the age of the range
 	// snapshots (tests; nil: time.Now).
 	BotsNow func() time.Time
+	// configBytes is schild.yaml content already read from disk (Session,
+	// Caddy plugin). When set, LoadConfig uses it instead of reading
+	// ConfigPath again, so the instance runs exactly the bytes whose digest
+	// identified it (no second read, no time-of-check / time-of-use gap).
+	configBytes []byte
 }
 
 // App is one running schild.
@@ -316,33 +320,6 @@ func DataDir(cfg *config.Site, override string) string {
 	return cfg.Storage.Path
 }
 
-// LoadConfig loads schild.yaml and returns the parsed config and its JSON map.
-func LoadConfig(path string) (*config.Site, map[string]any, error) {
-	if path == "" {
-		path = os.Getenv(config.SitePathEnv)
-	}
-	if path == "" {
-		path = config.SitePathDefault
-	}
-	cfg, err := config.LoadSite(path)
-	if err != nil {
-		return nil, nil, err
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, nil, err
-	}
-	j, err := config.YAMLToJSON(b)
-	if err != nil {
-		return nil, nil, err
-	}
-	var m map[string]any
-	if err := json.Unmarshal(j, &m); err != nil {
-		return nil, nil, err
-	}
-	return cfg, m, nil
-}
-
 // New builds the app without starting listeners or loops. The phase helpers
 // in init.go run in order: store and configuration, shared services, the
 // protection engines, the rule repositories, the management servers, then the
@@ -352,7 +329,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	cfg, base, err := LoadConfig(opts.ConfigPath)
+	cfg, base, err := loadConfig(opts.ConfigPath, opts.configBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -620,7 +597,7 @@ func (a *App) Run(ctx context.Context) error {
 			servers = append(servers, ds)
 			go func() { errc <- listenDashboard(ds, cfg.Dashboard.TLS, a.log) }()
 		}
-		a.startAgentListener(&servers)
+		a.startAgentListener(func(srv *http.Server) { servers = append(servers, srv) })
 		a.startAgentAPI(inner)
 		a.startIntegrationAPI()
 		// A start that is refused here (another gate bound, a Caddyfile
