@@ -11,10 +11,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )
 
-// MVP-22: filters the rings cannot combine (two or more filters, a
+// FEAT-11: filters the rings cannot combine (two or more filters, a
 // breakdown under a filter, visitors or latency under a filter) come from
 // the request ring within its window (keep_hours, at most 48 h); outside
-// it they stay 409 filter_unavailable (D36).
+// it they stay 409 filter_unavailable (FEAT-04).
 
 // ringTimeout bounds one aggregate over the request ring.
 const ringTimeout = 30 * time.Second
@@ -99,7 +99,7 @@ func (m NodeView) Kpis(site string, from, to time.Time, filters []string, now ti
 		}
 		return base, nil
 	}
-	// Without a filter only the visitors come from the ring (D36: within
+	// Without a filter only the visitors come from the ring (FEAT-04: within
 	// 48 h distinct visitor keys per day), when it covers the whole range.
 	if !rk.Visitors.Partial && rk.Visitors.Value != nil {
 		base.Visitors = rk.Visitors

@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 )
 
-// D60b: app servers with schild-agent are not part of the first gateway
+// ADR-0012: app servers with schild-agent are not part of the first gateway
 // version; the server check of the gateway itself stays.
 func TestCheckHostAgents(t *testing.T) {
 	Parallel(t)
@@ -26,7 +26,7 @@ func TestCheckHostAgents(t *testing.T) {
 		{"agents on", &config.HostCheck{Agents: config.AgentConfig{Enabled: &on}}, "", false, false},
 		{"agent keys", &config.HostCheck{Agents: config.AgentConfig{Enabled: &off, Keys: []config.AgentKey{{KeyID: "a"}}}}, "", false, false},
 		{"test switch", &config.HostCheck{Agents: config.AgentConfig{Enabled: &on}}, "1", false, true},
-		// D77: release builds ignore the test switch.
+		// ADR-0012: release builds ignore the test switch.
 		{"test switch in a release build", &config.HostCheck{Agents: config.AgentConfig{Enabled: &on}}, "1", true, false},
 		{"agent keys with the switch in a release build", &config.HostCheck{Agents: config.AgentConfig{Enabled: &off, Keys: []config.AgentKey{{KeyID: "a"}}}}, "1", true, false},
 		{"server check only in a release build", &config.HostCheck{Agents: config.AgentConfig{Enabled: &off}}, "1", true, true},

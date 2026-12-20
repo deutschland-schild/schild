@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
 )
 
-// The limit of open connections (D46) sits in a listener wrapper before TLS, on
+// The limit of open connections (ADR-0003) sits in a listener wrapper before TLS, on
 // every server of the config, so a refused connection costs no handshake.
 
 // connWrapperName is the wrapper of ConnWrapper in a Caddy config. The operator
@@ -110,7 +110,7 @@ func (w *ConnWrapper) Provision(ctx caddy.Context) error {
 	return nil
 }
 
-// limitStreams sets the HTTP/2 streams per connection of a server (D60). Caddy
+// limitStreams sets the HTTP/2 streams per connection of a server (ADR-0003). Caddy
 // builds its http.Server after Provision and has no option for it, so the first
 // connection sets it, before the server reads it for that connection. Every
 // accept loop of the server passes the Once, so no connection reads it earlier.
@@ -147,7 +147,7 @@ const requestSeenName = "schild_request_seen"
 
 // RequestSeen is the Caddy module http.handlers.schild_request_seen: it tells the
 // limiter that a request reached the routes of its connection, so the connection
-// may keep its place (D46).
+// may keep its place (ADR-0003).
 type RequestSeen struct{}
 
 // CaddyModule implements caddy.Module.

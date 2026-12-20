@@ -11,8 +11,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/platform/pathtpl"
 )
 
-// Aggregates over the ring (D36: two or more filters, a breakdown under a
-// filter, visitors or latency under a filter within 48 h; MVP-22 alert
+// Aggregates over the ring (FEAT-04: two or more filters, a breakdown under a
+// filter, visitors or latency under a filter within 48 h; FEAT-11 alert
 // statistics). One scan at a time (the query lock); at most MaxAggRecords
 // records are read, a larger range reads every n-th segment and scales
 // (Näherungswert). Records of a sampled segment count 2^level times.
@@ -72,7 +72,7 @@ func (r *Ring) aggScan(ctx context.Context, from, to int64, fn func(x *Rec, w fl
 
 // ---------------------------------------------------------------- dimension filters
 
-// DimFilter is one `dimension:value` of the click-to-filter (D36).
+// DimFilter is one `dimension:value` of the click-to-filter (FEAT-04).
 type DimFilter struct{ Dim, Value string }
 
 // keyer derives breakdown keys of records; it caches path templates of
@@ -202,7 +202,7 @@ func (k *keyer) matchFilter(f DimFilter, x *Rec) bool {
 		return matchRule(f.Value, x)
 	}
 	switch f.Dim {
-	case "ip": // D64
+	case "ip": // FEAT-11
 		a, ok := k.addr[f.Value]
 		if !ok {
 			a, _ = netip.ParseAddr(f.Value)
@@ -212,7 +212,7 @@ func (k *keyer) matchFilter(f DimFilter, x *Rec) bool {
 			return false
 		}
 		return true
-	case "user_agent": // D64; lower case, a part of the value like D50
+	case "user_agent": // FEAT-11; lower case, a part of the value
 		if !strings.Contains(strings.ToLower(x.UA), f.Value) {
 			return false
 		}

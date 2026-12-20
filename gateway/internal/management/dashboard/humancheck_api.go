@@ -6,7 +6,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 )
 
-// The browser verification (MVP-12) is reached through these consumer-side
+// The browser verification (ADR-0017) is reached through these consumer-side
 // DTOs: internal/app converts the gateway's human check state here, so the
 // dashboard does not import internal/feature/humancheck.
 

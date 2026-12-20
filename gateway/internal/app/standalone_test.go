@@ -22,7 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// TestLocalDecisions: the gateway decides alone (D72: no labs, relays or
+// TestLocalDecisions: the gateway decides alone (FEAT-17: no labs, relays or
 // network rules): a clean request passes, an attack attempt is blocked by
 // the CRS in autoblock and never reaches the backend.
 func TestLocalDecisions(t *testing.T) {
@@ -101,7 +101,7 @@ func TestStandaloneIngressRun(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].IP != "127.0.0.1" || !strings.HasPrefix(rows[0].Host, "www.shop.example") {
 		t.Fatalf("blocked event: %v %+v", err, rows)
 	}
-	// v0.5 (D36): the websites come from the Caddyfile site blocks; the
+	// v0.5 (FEAT-04): the websites come from the Caddyfile site blocks; the
 	// event of www.shop.example belongs to the website shop.example.
 	v := h.App.Sites.View()
 	if v.Err != nil || v.Source != "caddyfile" || len(v.Websites()) != 2 || v.Websites()[0].ID != "shop.example" || v.Websites()[1].ID != "api.example" ||
@@ -137,7 +137,7 @@ func TestIngressRefusesUnprotectedSite(t *testing.T) {
 }
 
 // TestIngressAccessLockHostSpellings: in ingress mode an access lock holds
-// for every Host spelling Caddy routes to the locked site block (D69): a
+// for every Host spelling Caddy routes to the locked site block (FEAT-04): a
 // port that is no port, brackets around a name, case, odd wildcard labels.
 // Security audit 2026-11-05: these spellings resolved to no website, so the
 // lock let them through to the app.

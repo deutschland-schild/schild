@@ -12,7 +12,7 @@ import (
 	coreruleset "github.com/corazawaf/coraza-coreruleset/crs/v4"
 )
 
-// CRSRule is one detection rule of the embedded CRS, for the rule list (D48).
+// CRSRule is one detection rule of the embedded CRS, for the rule list (FEAT-02).
 type CRSRule struct {
 	ID       int
 	Msg      string

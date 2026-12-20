@@ -27,7 +27,7 @@ type RetentionResult struct {
 	DeletedSize  int
 	SummariesOld int
 	// KeptBlocks, Allow: ended kept blocks and expired allowlist entries
-	// deleted (D38).
+	// deleted (ADR-0011).
 	KeptBlocks int
 	Allow      int
 	// Cap is the size-cap pass (nil with max_size_mb 0).
@@ -39,7 +39,7 @@ type TruncateFunc func(body []byte, short string) []byte
 
 // ApplyRetention truncates raw IPs, deletes old events, incidents and
 // summaries, ended kept blocks and expired allowlist rows, and runs one
-// size-cap pass (D38).
+// size-cap pass (ADR-0011).
 func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, trunc TruncateFunc) (*RetentionResult, error) {
 	res := &RetentionResult{}
 	ipCut := ms(now.Add(-time.Duration(r.RawIPDays) * 24 * time.Hour))
@@ -105,7 +105,7 @@ func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, 
 	} else {
 		return res, err
 	}
-	// D38: kept behaviour blocks that ended and allowlist entries past their
+	// ADR-0011: kept behaviour blocks that ended and allowlist entries past their
 	// expiry.
 	if x, err := s.q(ctx).ExecContext(ctx, "DELETE FROM kept_blocks WHERE until_ms < ?", ms(now)); err == nil {
 		n, _ := x.RowsAffected()
@@ -118,7 +118,7 @@ func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, 
 	if err != nil {
 		return res, err
 	}
-	// Size cap (D38, capacity.go).
+	// Size cap (ADR-0011, capacity.go).
 	if r.MaxSizeMB > 0 {
 		c, err := s.SizeCap(ctx, r.MaxSizeMB)
 		res.Cap = c

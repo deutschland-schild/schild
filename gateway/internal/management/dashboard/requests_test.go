@@ -25,7 +25,7 @@ func rangeQ(from, to time.Time) string {
 	return "from=" + url.QueryEscape(from.UTC().Format(time.RFC3339)) + "&to=" + url.QueryEscape(to.UTC().Format(time.RFC3339))
 }
 
-// TestRequestsTag: the MVP-22 operations end to end in observe mode. Five
+// TestRequestsTag: the FEAT-11 (request ring) operations end to end in observe mode. Five
 // normal visitors browse and send a contact form whose field trips a CRS
 // rule (a seeded false positive); a scanner sends only attacks. The hint
 // flags the form rule on /kontakt with a narrow, website-scoped exception,
@@ -74,7 +74,7 @@ func TestRequestsTag(t *testing.T) {
 		t.Fatalf("no form alert: %+v", wb.Items)
 	}
 	expect(t, h, "GET", "/requests?"+rangeQ(now.Add(-7*time.Hour), now), nil, 400, "Problem")
-	// D49: one address, over the whole ring, also from before its start.
+	// FEAT-11: one address, over the whole ring, also from before its start.
 	if all.Items[0].IP == "" {
 		t.Fatal("a record without its address")
 	}
@@ -223,7 +223,7 @@ func TestSpoofedBotNeverVerified(t *testing.T) {
 			}
 		}
 	}
-	if !found || !o.Verification.Ranges || o.Verification.FCrDNS || !o.Verification.RangesFetch || len(o.Ranges) == 0 { // fetch on by default (D67)
+	if !found || !o.Verification.Ranges || o.Verification.FCrDNS || !o.Verification.RangesFetch || len(o.Ranges) == 0 { // fetch on by default (FEAT-07)
 		t.Fatalf("overview: %+v", o)
 	}
 	bd := decode[monitoring.TrafficBreakdown](t, expect(t, h, "GET", "/monitoring/traffic/breakdown?by=bot_category&"+rng, nil, 200, "TrafficBreakdown"))

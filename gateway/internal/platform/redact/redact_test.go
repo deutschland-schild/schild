@@ -45,7 +45,7 @@ func TestTextAndPath(t *testing.T) {
 	if got := UserAgent("Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0"); strings.Contains(got, Marker) {
 		t.Fatalf("plain UA redacted: %s", got)
 	}
-	// Long names made of words and numbers are no tokens (D85).
+	// Long names made of words and numbers are no tokens (FEAT-11).
 	for _, p := range []string{
 		"/blog/my-very-long-post-title-about-something-2024-edition",
 		"/media/IMG_20240101_123456789_HDR_edited_final.jpg",
@@ -65,7 +65,7 @@ func TestTextAndPath(t *testing.T) {
 	}
 }
 
-// The User-Agent is stored as sent (D85): an app name with a build number is
+// The User-Agent is stored as sent (FEAT-11): an app name with a build number is
 // no token, the contact address of a crawler is public.
 func TestUserAgent(t *testing.T) {
 	for _, ua := range []string{

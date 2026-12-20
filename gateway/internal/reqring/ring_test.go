@@ -458,7 +458,7 @@ func TestPinnedContextSameMillisecond(t *testing.T) {
 	}
 }
 
-// TestPinnedContextOutlivesTheRing: D51, the context of an incident stays
+// TestPinnedContextOutlivesTheRing: FEAT-12, FEAT-11, the context of an incident stays
 // after keep_hours, the ordinary segments do not, and privacy/export still
 // finds it. PinKeepHours ends it.
 func TestPinnedContextOutlivesTheRing(t *testing.T) {
@@ -645,7 +645,7 @@ func TestCutPathAndHost(t *testing.T) {
 	}
 }
 
-// TestLongKeepWindow (D66): 14 days of segments, the sample budget stays a
+// TestLongKeepWindow (FEAT-11): 14 days of segments, the sample budget stays a
 // 48 h share of the cap, and a page names the window and the oldest kept
 // segment.
 func TestLongKeepWindow(t *testing.T) {

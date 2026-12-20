@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// D43, D73: schild rules reset crowdsec; with schild running, the host command goes through the control path
+// FEAT-02, ADR-0004: schild rules reset crowdsec; with schild running, the host command goes through the control path
 // and the image's rules run at once.
 func TestCrowdsecResetRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
@@ -48,7 +48,7 @@ func TestCrowdsecResetRunningGateway(t *testing.T) {
 	}
 }
 
-// D43: with schild stopped, the command drops the row itself.
+// FEAT-02: with schild stopped, the command drops the row itself.
 func TestCrowdsecResetStopped(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
 	data := filepath.Dir(h.App.Store.Path())

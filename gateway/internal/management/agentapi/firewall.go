@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/firewall"
 )
 
-// FirewallDeps is the handoff of the blocks to the host's firewall (D87).
+// FirewallDeps is the handoff of the blocks to the host's firewall (FEAT-10).
 type FirewallDeps struct {
 	// Blocks returns every block that runs now, as the firewall gets it.
 	Blocks func() []firewall.Block

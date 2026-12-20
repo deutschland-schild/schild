@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
-// D38: a full shard evicts entries the evictFirst predicate matches before
+// ADR-0011: a full shard evicts entries the evictFirst predicate matches before
 // any other.
 func TestTableEvictsPreferredFirst(t *testing.T) {
 	for round := 0; round < 50; round++ {
@@ -88,7 +88,7 @@ func TestEngineEvictsEndedBlocksFirst(t *testing.T) {
 	}
 }
 
-// D38: a kept block evicted from the long map at its cap is deleted from
+// ADR-0011: a kept block evicted from the long map at its cap is deleted from
 // schild.db too (Sink.Unpersist).
 func TestLongBlockEvictionUnpersists(t *testing.T) {
 	e, _, c := newEngine(modes(nil))

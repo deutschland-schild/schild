@@ -160,7 +160,7 @@ func writeFile(t *testing.T, root, p, c string) {
 }
 
 // With many sockets the sampler takes the totals of sockstat and never
-// reads /proc/net/tcp (MVP-21 measurement finding 6: 50000 sockets took
+// reads /proc/net/tcp (FEAT-11 measurement finding 6: 50000 sockets took
 // 56-61 ms per sample, over the 50 ms budget).
 func TestSamplerTCPManySocketsUsesSockstat(t *testing.T) {
 	root := fixtureRoot(t)
@@ -174,7 +174,7 @@ func TestSamplerTCPManySocketsUsesSockstat(t *testing.T) {
 	if tcp == nil || tcp.Source != "sockstat" || tcp.Listen != nil || tcp.Established != 50005 || tcp.TimeWait != 200 || tcp.InUse == nil || *tcp.InUse != 50005 || *tcp.Orphan != 3 {
 		t.Fatalf("tcp %+v", tcp)
 	}
-	// listen null = unknown (D36 amendment), valid on the wire.
+	// listen null = unknown (FEAT-04 amendment), valid on the wire.
 	if b, _ := json.Marshal(tcp); !strings.Contains(string(b), `"listen":null`) {
 		t.Fatalf("listen not null: %s", b)
 	} else {
@@ -191,7 +191,7 @@ func TestSamplerTCPManySocketsUsesSockstat(t *testing.T) {
 }
 
 // Just under the old switch (19800 sockets) the scan cost about 0.35 % of
-// a core (D36 measurement A.3.6): the sampler now takes sockstat above
+// a core: the sampler now takes sockstat above
 // procTCPMax and whenever the measured cost per socket predicts more than
 // procTCPBudget, so the scan stays under 0.2 % of a core at every count.
 func TestSamplerTCPScanBounded(t *testing.T) {
@@ -228,7 +228,7 @@ func TestTCPStateField(t *testing.T) {
 
 // A container on its own bridge network: lo, eth0 (a veth end whose peer is
 // on the host) and the tunnel stubs a loaded module creates in every
-// namespace. Before, more than two interfaces counted as host (MVP-21
+// namespace. Before, more than two interfaces counted as host (FEAT-11
 // measurement finding 8).
 func TestSamplerNetNamespace(t *testing.T) {
 	dev := func(names ...string) string {

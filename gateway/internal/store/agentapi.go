@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// v0.4 (MVP-21, D33): tokens and call log of the read-only agent API, the
+// v0.4 (FEAT-11, FEAT-13): tokens and call log of the read-only agent API, the
 // gateway-local pseudonym key, and the bounded time-range reads it serves.
 
 const agentSchema = `
@@ -37,7 +37,7 @@ CREATE INDEX agent_calls_time ON agent_calls(time_ms);
 // AgentCallsMax bounds the call log on its own: it is a ring of the newest
 // rows, whatever log_days says. Refused calls are one row per token and
 // minute, so a flood of 429s cannot fill it, and the size cap of the
-// retention trims the call log before it deletes a single event (MVP-21
+// retention trims the call log before it deletes a single event (FEAT-11
 // measurement: 240 000 refused calls wrote 240 000 rows and the size cap
 // then deleted every event).
 const AgentCallsMax = 50000

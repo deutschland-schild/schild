@@ -407,7 +407,7 @@ type errString string
 func (e errString) Error() string { return string(e) }
 
 // TestTempFilesCleaned: stale temp files from a crash go at start, and
-// databases no longer configured go after the next swap (D38).
+// databases no longer configured go after the next swap (ADR-0011).
 func TestTempFilesCleaned(t *testing.T) {
 	h := newHarness(t, cgeo.IPInfo, []string{"ipinfo_lite"})
 	if err := os.MkdirAll(h.u.Dir, 0o755); err != nil {

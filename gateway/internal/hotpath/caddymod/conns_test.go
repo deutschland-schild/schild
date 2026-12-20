@@ -472,7 +472,7 @@ func TestRefusedStreamKeepsNoPlace(t *testing.T) {
 	}
 }
 
-// The server allows H2MaxStreams streams per HTTP/2 connection, not Go's 250 (D60).
+// The server allows H2MaxStreams streams per HTTP/2 connection, not Go's 250 (ADR-0003).
 func TestH2StreamsPerConnection(t *testing.T) {
 	addr := freePort(t)
 	liveConns(t, bodylimit.ConnLimits{MaxPerClient: 8, MaxPerNetwork: 8, Max: 8}, fmt.Sprintf(
@@ -539,7 +539,7 @@ func waitIdle(t *testing.T, _ *http.Transport, clk *clock, addr string) {
 }
 
 // Neither a proxied answer, an answer of Caddy, an error nor a redirect names the
-// server (D47). The backend's own Server goes too.
+// server (FEAT-01). The backend's own Server goes too.
 func TestServerHeadersHidden(t *testing.T) {
 	back := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Server", "backend/1.2.3")

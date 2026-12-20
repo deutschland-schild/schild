@@ -5,7 +5,7 @@
 // Security: login with an argon2id password (first password needs the
 // one-time setup code from the server log, also from localhost),
 // session cookie HttpOnly + SameSite=Strict (+ Secure whenever the browser
-// came over HTTPS, D76), X-CSRF-Token on every change, Origin check, Host
+// came over HTTPS, FEAT-12), X-CSRF-Token on every change, Origin check, Host
 // check against DNS rebinding (dashboard.allowed_hosts), login rate limit,
 // strict CSP, no third-party requests. Full visitor IPs are shown here (E7);
 // nothing in this API is ever sent anywhere.
@@ -54,7 +54,7 @@ type Server struct {
 	// SetupCode is the first-run code printed to the server log; a reset
 	// on the host (ResetAccess, LoadPendingSetup) replaces it by a hash.
 	SetupCode string
-	// Listen is listen.dashboard; its host passes the Host check (D76).
+	// Listen is listen.dashboard; its host passes the Host check (FEAT-12).
 	Listen     string
 	Version    string
 	CRSVersion string
@@ -65,37 +65,37 @@ type Server struct {
 	// ScriptHashes are CSP hashes of inline scripts in the UI's index.html.
 	ScriptHashes []string
 	// ProxiesTooBroad: ingress.trusted_proxies is too broad, forwarding
-	// headers are ignored (trusted_proxies_too_broad, D40).
+	// headers are ignored (trusted_proxies_too_broad, FEAT-01).
 	ProxiesTooBroad bool
 	// ProxyMissing: a proxy in front is not trusted (trusted_proxies_missing,
-	// D91); nil never.
+	// FEAT-01); nil never.
 	ProxyMissing func(time.Time) bool
 	// SettingsDropped: settings stored by the dashboard did not fit
 	// schild.yaml at start and are not applied (dashboard_settings_dropped,
-	// D78); nil is false.
+	// FEAT-12); nil is false.
 	SettingsDropped func() bool
-	// Hosts is the v0.3 server check and agents (MVP-11); nil without
+	// Hosts is the v0.3 server check and agents (FEAT-16); nil without
 	// host_check in schild.yaml (the Server section is then empty).
 	Hosts *hosts.Gateway
-	// Repos are the rule repositories (D73), the same service as the agent
+	// Repos are the rule repositories (ADR-0004), the same service as the agent
 	// API's; nil answers 404.
 	Repos *ruleset.Registry
-	// Access is the access lock of the websites (D56).
+	// Access is the access lock of the websites (FEAT-09).
 	Access AccessFuncs
 	// Routes is the declarative cluster route API (ClassRoutes).
 	Routes RouteFuncs
-	// HumanCheck is browser verification and Under Attack (MVP-12 v1_cut).
+	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut).
 	HumanCheck HumanCheckFuncs
-	// Exceptions lists the rule exceptions in force (D83); nil: none.
+	// Exceptions lists the rule exceptions in force (FEAT-02); nil: none.
 	Exceptions func(ctx context.Context) []contractapi.RuleException
 	// CreateException and RemoveException set and remove one in the dashboard
-	// (D84); a refusal is an *ExceptionRefused. nil: not available.
+	// (ADR-0006); a refusal is an *ExceptionRefused. nil: not available.
 	CreateException func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error)
-	// RemoveException with rules takes only those out (D86).
+	// RemoveException with rules takes only those out (ADR-0006).
 	RemoveException func(ctx context.Context, key string, rules []string) (bool, error)
-	// Crawlers is crawler control of the websites (D57).
+	// Crawlers is crawler control of the websites (FEAT-07).
 	Crawlers CrawlerFuncs
-	// Behaviour is MVP-17 (v0.4); nil disables the behaviour operations.
+	// Behaviour is FEAT-05 (v0.4); nil disables the behaviour operations.
 	Behaviour BehaviourAPI
 	// BehaviourDefaults are the built-in defaults of the scenarios and
 	// detectors, wired by internal/app.
@@ -125,7 +125,7 @@ type Server struct {
 	// a single gateway.
 	BlockHeld func(incident string) bool
 	// Erased is told an address this node erased (Art. 17), so a group of
-	// gateways erases it on every node (MVP-27); nil without a group. It
+	// gateways erases it on every node (ADR-0010); nil without a group. It
 	// answers with the nodes the erasure reached, within the deadline of ctx
 	// and its own.
 	Erased func(ctx context.Context, ip netip.Addr, keepIncidents bool) *ErasureNodes
@@ -142,14 +142,14 @@ type Server struct {
 	// BlockNode names the node of the group that decided a block; nil
 	// without a group.
 	BlockNode func(key BehaviourKey, incident string) (name string, self, ok bool)
-	// AgentAPI and SetAgentAPI are the switch of the agent API (D103). nil:
+	// AgentAPI and SetAgentAPI are the switch of the agent API (FEAT-13, ADR-0007). nil:
 	// schild.yaml decides and nothing can be switched (tests, no listeners).
 	AgentAPI    func(ctx context.Context) AgentAPIState
 	SetAgentAPI func(ctx context.Context, enabled *bool, user string) (AgentAPIState, error)
 	// FirewallState is what `schild firewall run` said in its last call
-	// (D87); nil or ok false: no firewall has called.
+	// (FEAT-10); nil or ok false: no firewall has called.
 	FirewallState func() (firewall.Report, bool)
-	// OwnAddress and GeoOf serve createBlock (D88): an own address is never
+	// OwnAddress and GeoOf serve createBlock (FEAT-10): an own address is never
 	// blocked, the net class of a shared one needs a confirmation.
 	OwnAddress     func(ip netip.Addr) bool
 	GeoOf          func(ip netip.Addr) events.Geo
@@ -160,19 +160,19 @@ type Server struct {
 	SetDashboardLimits func(ctx context.Context, limits []config.RateLimit) (*config.Site, error)
 	DashboardLimits    func() []config.RateLimit
 	InstalledAt        func(ctx context.Context) time.Time
-	// ApplyDistributed switches MVP-18 detectors (settings overlay).
+	// ApplyDistributed switches FEAT-06 detectors (settings overlay).
 	ApplyDistributed func(ctx context.Context, detectors map[string]string, thresholds map[string]config.DetectorThresholds) (*config.Site, error)
-	// Monitor is MVP-21 (v0.4 tag monitoring); nil answers 409 monitoring_off.
+	// Monitor is FEAT-11 (v0.4 tag monitoring); nil answers 409 monitoring_off.
 	Monitor *monitoring.Monitor
-	// Requests is the MVP-22 request ring (nil: off, 409 requests_off).
+	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
 	Requests *reqring.Ring
-	// Bots is the MVP-22 bot catalogue and verification (nil: none).
+	// Bots is the bot catalogue and verification (FEAT-07, FEAT-11); nil: none.
 	Bots reqring.BotDirectory
 	// fp caches the possible false positives per website (AlertItem).
 	fp fpCache
-	// Sites are the websites of this gateway (v0.5, D36).
+	// Sites are the websites of this gateway (v0.5, FEAT-04).
 	Sites *sites.Registry
-	// Audit is the audit log (MVP-36): every writing operation notes its
+	// Audit is the audit log (FEAT-16): every writing operation notes its
 	// entry in the transaction of its change. Nil in tests of a part: the
 	// change happens without an entry.
 	Audit *auditlog.Log

@@ -25,7 +25,7 @@ func checkBound(t *testing.T, what string, e cm.TopEntry, truth int64) {
 }
 
 // Space-saving tables keep their bound through shard merges, also when the
-// merged tables were full (MVP-21 measurement finding 3b).
+// merged tables were full.
 func TestTopTableBoundAcrossMerges(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	z := rand.NewZipf(rng, 1.1, 1, 4999)
@@ -119,7 +119,7 @@ func TestBreakdownBoundAcrossBuckets(t *testing.T) {
 }
 
 // Memory stays flat with millions of distinct long paths, user agents and
-// referrers (MVP-21 measurement finding 4: raw paths as cache keys reached
+// referrers (FEAT-11 measurement finding 4: raw paths as cache keys reached
 // 1.2 GB and an OOM kill).
 func TestMemoryFlatWithDistinctLongInputs(t *testing.T) {
 	n := 1_000_000
@@ -181,7 +181,7 @@ func TestMemoryFlatWithDistinctLongInputs(t *testing.T) {
 }
 
 // The first bucket after a start covers only the time since the start; its
-// rate divides by that span, not by the full step (MVP-21 measurement
+// rate divides by that span, not by the full step (FEAT-11 measurement
 // finding 9).
 func TestPartialBucketRateUsesCoveredSpan(t *testing.T) {
 	minute := time.Now().UTC().Truncate(time.Hour).Add(-2 * time.Hour)

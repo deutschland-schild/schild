@@ -153,7 +153,7 @@ func (a *App) registerDefaultComponents() {
 	}))
 	a.registerComponent(newLoopComponent("body-spool", a.spoolLoop))
 	a.registerComponent(newLoopComponent("memory", a.watchMemory))
-	// Reports the suppressed tail of rate-limited warnings (D38 section 5).
+	// Reports the suppressed tail of rate-limited warnings (ADR-0011 section 5).
 	a.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
 	a.registerComponent(newLoopComponent("crowdsec", a.Repos.Run))
 	a.registerComponent(newLoopComponent("allowlist-reload", func(ctx context.Context) {

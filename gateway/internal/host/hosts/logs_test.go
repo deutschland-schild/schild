@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/testkeys"
 )
 
-// TestIngestFixConfig (v0.5, D38): an agent report whose logs findings
+// TestIngestFixConfig (v0.5, ADR-0011): an agent report whose logs findings
 // carry a fix_config rendered from the gateway templates is accepted and
 // stored as sent; any other fix_config (another template, an added line, a
 // path outside the roots) is rejected with schema and nothing is stored.

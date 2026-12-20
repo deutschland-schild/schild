@@ -1,5 +1,5 @@
 // Package control is the local control path of a running schild gateway
-// (MVP-09 addendum, D38): a unix socket under the data directory that only
+// (FEAT-12 addendum, ADR-0011): a unix socket under the data directory that only
 // the owner of the gateway process (and root) can reach, plus an exclusive
 // lock file that tells host commands whether a gateway uses the data
 // directory right now.
@@ -11,9 +11,9 @@
 // The control path is never reachable over the network, the dashboard or the
 // agent API. Its operations are the dashboard access reset of
 // `schild dashboard reset-password`, the sync and reset of a rule repository
-// of `schild rules sync` and `schild rules reset` (D43, D46, D73) and the
-// access lock of `schild lock` (D56). `schild ingress reload` and `schild
-// ingress load` (D106) change the Caddyfile that runs.
+// of `schild rules sync` and `schild rules reset` (FEAT-02, ADR-0003, ADR-0004) and the
+// access lock of `schild lock` (FEAT-09). `schild ingress reload` and `schild
+// ingress load` (FEAT-01) change the Caddyfile that runs.
 package control
 
 import (
@@ -36,7 +36,7 @@ import (
 const OpResetDashboard = "dashboard_reset_password"
 
 // OpDrain takes a node of a group out of traffic and stops it (`schild
-// cluster drain`, MVP-27): the readiness answer turns to 503 at once, the
+// cluster drain`, ADR-0010): the readiness answer turns to 503 at once, the
 // gateway stops after cluster.drain.delay_s like on SIGTERM.
 const OpDrain = "cluster_drain"
 
@@ -52,11 +52,11 @@ const OpRulesSync = "rules_sync"
 const OpRulesReset = "rules_reset"
 
 // OpIngressReload loads the Caddyfile again and swaps the running one
-// without a restart (`schild ingress reload`, D106).
+// without a restart (`schild ingress reload`, FEAT-01).
 const OpIngressReload = "ingress_reload"
 
 // OpIngressLoad is OpIngressReload for a Caddyfile that comes with the
-// request (`schild ingress load`, D106): the gateway checks it, keeps it in
+// request (`schild ingress load`, FEAT-01): the gateway checks it, keeps it in
 // its data directory and swaps the running one.
 const OpIngressLoad = "ingress_load"
 
@@ -85,7 +85,7 @@ func IngressOp(op string) (ingress, load, check bool) {
 }
 
 // OpAccessSet, OpAccessRemove and OpAccessList are `schild lock on`, `off`
-// and `status` (D56): the access lock of a website, also when the
+// and `status` (FEAT-09): the access lock of a website, also when the
 // dashboard is not reachable.
 const (
 	OpAccessSet    = "access_set"
@@ -114,7 +114,7 @@ type AccessInfo struct {
 	Password    bool     `json:"password"`
 	Addresses   []string `json:"addresses,omitempty"`
 	OwnNetworks bool     `json:"own_networks"`
-	// Maintenance: this line is the maintenance mode of the website (D98),
+	// Maintenance: this line is the maintenance mode of the website (FEAT-09),
 	// not a protection.
 	Maintenance bool `json:"maintenance,omitempty"`
 }
@@ -134,10 +134,10 @@ type Request struct {
 	// writes for the operation (contracts/audit.md section 4). A hint, not a
 	// proof: whoever reaches the socket may name any account.
 	HostUser string `json:"host_user,omitempty"`
-	// Website and Access: the access lock operations (D56).
+	// Website and Access: the access lock operations (FEAT-09).
 	Website string     `json:"website,omitempty"`
 	Access  *AccessSet `json:"access,omitempty"`
-	// Repository: the rule operations (D73).
+	// Repository: the rule operations (ADR-0004).
 	Repository string `json:"repository,omitempty"`
 	// Force: ingress_reload loads a Caddyfile that did not change, for what
 	// it names besides itself (certificate files).
@@ -173,7 +173,7 @@ type Response struct {
 	Code    string `json:"code,omitempty"`
 	Checked bool   `json:"checked,omitempty"`
 	SHA256  string `json:"sha256,omitempty"`
-	// Access: the protections in force after an access operation (D56).
+	// Access: the protections in force after an access operation (FEAT-09).
 	Access []AccessInfo `json:"access,omitempty"`
 	// Removed: access_remove ended a protection.
 	Removed bool `json:"removed,omitempty"`

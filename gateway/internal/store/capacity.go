@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 )
 
-// Size cap of schild.db (contracts v0.5, D38, storage-bounds.md section 1).
+// Size cap of schild.db (contracts v0.5, ADR-0011, storage-bounds.md section 1).
 //
 // Every event row carries its value class (column cls, the position of
 // storage.ClassOfEvent in storage.DeletionOrder), so a pass walks the

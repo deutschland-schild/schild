@@ -154,7 +154,7 @@ type eventBody struct {
 		Sampled    bool            `json:"sampled"`
 		DurationMS *float64        `json:"duration_ms"`
 		WAFMS      *float64        `json:"waf_ms"`
-		// WouldBlockReason (v0.5, D36 open items), request events only.
+		// WouldBlockReason, request events only.
 		WouldBlockReason string `json:"would_block_reason"`
 	} `json:"data"`
 }
@@ -400,7 +400,7 @@ func (s *Server) incident(ctx context.Context, in *store.Incident) contractapi.I
 		out.UnblockedAt = &u
 	}
 	out.Site = in.Site
-	// D38: aggregated incidents (count of blocked requests, first and last).
+	// ADR-0011: aggregated incidents (count of blocked requests, first and last).
 	out.Count, out.FirstSeen, out.LastSeen = max(in.Count, 1), ts(in.Time), ts(in.Time)
 	if !in.FirstSeen.IsZero() {
 		out.FirstSeen = ts(in.FirstSeen)

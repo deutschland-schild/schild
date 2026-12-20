@@ -10,7 +10,7 @@ import (
 // TestSessionCookieOverPlainHTTP: a browser that reached the dashboard over
 // plain HTTP on a VPN or LAN address must get a cookie it keeps. A Secure
 // cookie set over plain HTTP is dropped by every browser, so the login would
-// succeed and the next request would be logged out again (D76).
+// succeed and the next request would be logged out again (FEAT-12).
 func TestSessionCookieOverPlainHTTP(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -57,7 +57,7 @@ func TestSessionCookieOverPlainHTTP(t *testing.T) {
 // has the session attributes; the clear cookie has an empty value and MaxAge
 // -1 and the same Secure decision as the set cookie (a browser would not
 // clear a Secure cookie over plain HTTP otherwise). Secure stays conditional
-// by D76: on loopback and over plain HTTP the cookie is not Secure, or the
+// by FEAT-12: on loopback and over plain HTTP the cookie is not Secure, or the
 // browser drops it.
 func TestSessionCookie(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8788/api/v0/auth/login", nil)

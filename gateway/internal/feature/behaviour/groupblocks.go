@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
-// ApplyBlock starts a block from a record of the group (MVP-27, D105): the
+// ApplyBlock starts a block from a record of the group (ADR-0010): the
 // same client key, source, step, incident and end, so the block page shows
 // the incident number of the node that decided, and the block ends on every
 // node at the same second. Nothing is counted and no event or incident is
@@ -106,7 +106,7 @@ const incidentDraws = 8
 
 // NewIncident draws the incident number of a new block. On a node of a
 // group a number the node knows already is drawn again: in the group the
-// number is the identity of the block (D109).
+// number is the identity of the block (ADR-0010).
 func (e *Engine) NewIncident() string {
 	draw := events.NewIncident
 	if f := e.draw.Load(); f != nil {

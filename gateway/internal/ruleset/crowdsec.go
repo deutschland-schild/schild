@@ -55,5 +55,5 @@ func (c *crowdsecRepo) Sync(ctx context.Context) (SyncResult, error) {
 	return SyncResult{Rules: len(c.src.Rules())}, nil
 }
 
-// Reset goes back to the image snapshot (D43).
+// Reset goes back to the image snapshot (FEAT-02).
 func (c *crowdsecRepo) Reset(ctx context.Context) error { return c.src.Reset(ctx) }

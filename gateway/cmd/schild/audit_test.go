@@ -182,7 +182,7 @@ func serveControl(t *testing.T, h *apptest.Harness) (data string, stop func()) {
 	return data, stop
 }
 
-// MVP-36: the commands that open the store themselves write their entry in
+// FEAT-16: the commands that open the store themselves write their entry in
 // the transaction of their change, next to a running gateway and while it
 // is stopped; a command that fails leaves none.
 func TestAuditStoreCommands(t *testing.T) {
@@ -285,7 +285,7 @@ func TestAuditStoreCommands(t *testing.T) {
 	}
 }
 
-// MVP-36: `schild dashboard reset-password` and `setup-code`. The entry
+// FEAT-16: `schild dashboard reset-password` and `setup-code`. The entry
 // never holds the code or its hash.
 func TestAuditDashboardCommands(t *testing.T) {
 	dir := shortDir(t)
@@ -361,7 +361,7 @@ func TestAuditDashboardCommands(t *testing.T) {
 	})
 }
 
-// MVP-36: `schild lock on` and `off` hand the host account over; the
+// FEAT-16: `schild lock on` and `off` hand the host account over; the
 // gateway writes the entry in the transaction of the change.
 func TestAuditLockCommands(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
@@ -406,7 +406,7 @@ func TestAuditLockCommands(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	// D98: lock off is the way back in from the host, so it ends a
+	// FEAT-09: lock off is the way back in from the host, so it ends a
 	// maintenance mode too, and says so in the log.
 	if _, err := h.App.SetMaintenance(ctx, "default", true, "", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
@@ -421,7 +421,7 @@ func TestAuditLockCommands(t *testing.T) {
 	}
 }
 
-// MVP-36: `schild rules sync` and `reset`. What runs is no part of
+// FEAT-16: `schild rules sync` and `reset`. What runs is no part of
 // schild.db, so the gateway writes the entry before it answers.
 func TestAuditRulesCommands(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
@@ -515,7 +515,7 @@ func TestAuditRulesCommands(t *testing.T) {
 	})
 }
 
-// MVP-36: `schild cluster remove` changes the roster, which is no part of
+// FEAT-16: `schild cluster remove` changes the roster, which is no part of
 // schild.db: its entry is written before the command reports.
 func TestAuditClusterRemove(t *testing.T) {
 	t.Setenv("SUDO_USER", "deploy")
@@ -568,7 +568,7 @@ func TestAuditClusterRemove(t *testing.T) {
 	})
 }
 
-// MVP-36: `schild cluster drain` goes through the control path; the node
+// FEAT-16: `schild cluster drain` goes through the control path; the node
 // writes the entry before it leaves traffic. A gateway that is no node of a
 // group refuses and writes none.
 func TestAuditClusterDrain(t *testing.T) {
@@ -602,7 +602,7 @@ func TestAuditClusterDrain(t *testing.T) {
 	}
 }
 
-// MVP-36, D106: a reload that puts another Caddyfile in force has its
+// FEAT-16, FEAT-01: a reload that puts another Caddyfile in force has its
 // entry with the host account, a reload of the same text and a refused one
 // have none.
 func TestAuditIngressReload(t *testing.T) {
@@ -755,7 +755,7 @@ func TestAuditCatalogueNamesTheCommands(t *testing.T) {
 	}
 }
 
-// MVP-36: `schild audit` lists the entries with each filter, for a person
+// FEAT-16: `schild audit` lists the entries with each filter, for a person
 // and as JSON lines, and prints text from outside escaped.
 func TestAuditList(t *testing.T) {
 	t.Setenv("SUDO_USER", "deploy")
@@ -929,7 +929,7 @@ func TestAuditVisible(t *testing.T) {
 	}
 }
 
-// MVP-36: `schild audit check` names a hole made by deleting a row from
+// FEAT-16: `schild audit check` names a hole made by deleting a row from
 // audit.db and exits non-zero.
 func TestAuditCheck(t *testing.T) {
 	t.Setenv("SUDO_USER", "deploy")

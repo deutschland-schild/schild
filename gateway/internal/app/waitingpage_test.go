@@ -173,7 +173,7 @@ func TestWaitingPageEndToEnd(t *testing.T) {
 }
 
 // TestWaitingPageDisabled: waiting_page.enabled false keeps the answer from
-// before D37 (the block page with an incident number, Retry-After 5).
+// before FEAT-03 (the block page with an incident number, Retry-After 5).
 func TestWaitingPageDisabled(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: ingressCaddyfile, Extra: "waiting_page:\n  enabled: false\n"})
 	if h.App.Gate.WaitingPage() {

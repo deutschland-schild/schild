@@ -53,7 +53,7 @@ func syncFirewall(t *testing.T, h *apptest.Harness, tok string, req firewall.Syn
 
 const agentOn = "agent_api:\n  enabled: true\n  requests_per_minute: 600\n"
 
-// D87: every block that runs is in the list and in the answer for the
+// FEAT-10: every block that runs is in the list and in the answer for the
 // firewall; the list says what the firewall applied.
 func TestBlocksListAndFirewallSync(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock", Extra: agentOn})
@@ -124,7 +124,7 @@ func TestFirewallScopeIsNarrow(t *testing.T) {
 	}
 }
 
-// Unblocking in the dashboard ends the block for good (D87): it leaves the
+// Unblocking in the dashboard ends the block for good (FEAT-10): it leaves the
 // list and the next answer to the firewall, at once.
 func TestUnblockTakesTheBlockOutOfTheFirewall(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "review", Extra: agentOn + "behaviour:\n  presets: [wordpress]\n  scenarios:\n    login_bruteforce: {mode: block}\n"})
@@ -176,7 +176,7 @@ func TestUnblockTakesTheBlockOutOfTheFirewall(t *testing.T) {
 	}
 }
 
-// D88: an address blocked by hand in the dashboard is blocked over HTTP,
+// FEAT-10: an address blocked by hand in the dashboard is blocked over HTTP,
 // listed, handed to the firewall and recorded; own, private and shared
 // addresses are refused, and the unblock frees it again.
 func TestBlockByHand(t *testing.T) {
@@ -273,7 +273,7 @@ func TestBlockByHand(t *testing.T) {
 	}
 }
 
-// A gateway in the test profile blocks nobody, by hand neither (D89).
+// A gateway in the test profile blocks nobody, by hand neither (ADR-0004).
 func TestBlockByHandObserves(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe"})
 	h.Login()

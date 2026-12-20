@@ -1,5 +1,5 @@
-// Package bots is the gateway side of the MVP-22 bot catalogue (contracts
-// v0.5, D35, contract/bots): the catalogue shipped in the binary, a
+// Package bots is the gateway side of the bot catalogue (contracts v0.5,
+// FEAT-07, FEAT-11, contract/bots): the catalogue shipped in the binary, a
 // request-path matcher and address verification with exactly the contract
 // semantics, the optional FCrDNS cache and range fetch, and the robots.txt
 // observation.

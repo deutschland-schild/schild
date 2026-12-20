@@ -4,7 +4,7 @@
 //
 //   - Proxy mode (listen.proxy + upstream): BuildConfig renders one route,
 //     schild before reverse_proxy, TLS terminates in front of schild.
-//   - Ingress mode (ingress.caddyfile, MVP-19, D31): the operator's Caddyfile
+//   - Ingress mode (ingress.caddyfile, ADR-0014): the operator's Caddyfile
 //     is adapted with Caddy's stock Caddyfile adapter and every site block
 //     uses the Caddyfile directive `schild` (ingress.go, directive.go). Caddy
 //     does TLS and ACME as stock Caddy of the pinned version.
@@ -108,7 +108,7 @@ type Handler struct {
 	// back to Caddy so that handle_errors works as in stock Caddy.
 	WriteErrors bool `json:"write_errors,omitempty"`
 
-	// Website is the website of the site block this handler is in (D69),
+	// Website is the website of the site block this handler is in (FEAT-04),
 	// set by BindWebsites when schild loads an ingress config, never from
 	// the Caddyfile. Empty: the gate reads the website from the Host.
 	Website string `json:"website,omitempty"`
@@ -132,7 +132,7 @@ func (h *Handler) Provision(caddy.Context) error {
 
 // ServeHTTP implements caddyhttp.MiddlewareHandler. A panic anywhere below
 // (gate or later handlers) answers this one request with 503 and never stops
-// the server (MVP-19); http.ErrAbortHandler keeps its meaning.
+// the server (ADR-0014); http.ErrAbortHandler keeps its meaning.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) (err error) {
 	if m, _ := caddyhttp.GetVar(r.Context(), passedVar).(*passMark); m != nil && m.matches(r) {
 		// schild already inspected and passed this very request, as it
@@ -143,11 +143,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 	}
 	// What the gate inspects: Caddy runs handle_errors with the original
 	// method and URI, which may differ from what a route rewrote before the
-	// site's schild (MVP-19 measurement 3, finding 1). The marker only
+	// site's schild. The marker only
 	// skips a second evaluation of the same method and URI.
 	mark := markOf(r)
 	// One re-check state per request, shared by every schild evaluation of
-	// it, so a request schild inspects twice counts once (D33 amendment).
+	// it, so a request schild inspects twice counts once (FEAT-11, FEAT-13 amendment).
 	st, _ := caddyhttp.GetVar(r.Context(), recheckVar).(*gate.Recheck)
 	if st == nil {
 		st = gate.NewRecheck()
@@ -193,7 +193,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			status = http.StatusBadGateway
 		}
 		if status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout {
-			// The proxy got no (timely) answer from the app (MVP-21).
+			// The proxy got no (timely) answer from the app (FEAT-11).
 			gate.NoteUpstream(w2, status)
 		}
 		if h.WriteErrors {
@@ -218,7 +218,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 const recheckVar = "schild.recheck"
 
 // passedVar is the Caddy request variable that marks a request schild has
-// inspected and passed (handle_errors with schild inside, MVP-19 fix round 2).
+// inspected and passed.
 // Its value has an unexported type, so no config (vars, map) can forge it;
 // vars and map only ever store strings or other plain values. Since fix
 // round 3 the mark carries what was inspected (method, request URI, path
@@ -297,7 +297,7 @@ type Options struct {
 	// WithoutGate leaves the schild handler out (baseline benchmarks only).
 	WithoutGate bool
 	// Grace bounds how long a stop waits for running requests (a node of a
-	// group, MVP-27); 0: as Caddy does by default.
+	// group, ADR-0010); 0: as Caddy does by default.
 	Grace time.Duration
 }
 

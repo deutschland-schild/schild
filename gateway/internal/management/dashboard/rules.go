@@ -14,7 +14,7 @@ import (
 
 // ---------------------------------------------------------------- rules
 
-// The rule repositories and their rules (D73): the same service as the agent
+// The rule repositories and their rules (ADR-0004): the same service as the agent
 // API, with session and CSRF token, no password on any change.
 
 func (s *Server) reposOff(w http.ResponseWriter) bool {
@@ -88,7 +88,7 @@ func (s *Server) updateRuleRepository(w http.ResponseWriter, r *http.Request) {
 }
 
 // updateRuleRepositorySettings sets the paranoia level and the blocking
-// threshold of the CRS (D101).
+// threshold of the CRS (FEAT-02).
 func (s *Server) updateRuleRepositorySettings(w http.ResponseWriter, r *http.Request) {
 	var p ruleset.SettingsPatch
 	if !decode(w, r, &p) || s.reposOff(w) {

@@ -12,7 +12,7 @@ import (
 )
 
 // TestStorageBudgetChecked: the running gateway checks the disk budget at
-// start (D38) with the metrics.db bound of its websites.
+// start (ADR-0011) with the metrics.db bound of its websites.
 func TestStorageBudgetChecked(t *testing.T) {
 	app.Parallel(t)
 	h := apptest.New(t, apptest.Options{})

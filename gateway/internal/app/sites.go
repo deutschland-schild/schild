@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// websitesView derives the websites of cfg (v0.5, D36): the Caddyfile site
+// websitesView derives the websites of cfg (v0.5, FEAT-04): the Caddyfile site
 // blocks in ingress mode, upstream.site_hosts in proxy mode. A Caddyfile
 // that cannot be read gives the one website "default" (the start fails on
 // it anyway, see startCaddy).
@@ -37,7 +37,7 @@ func (a *App) websitesView(cfg *config.Site) *sites.View {
 }
 
 // websiteSettingsLeft lists the ids under websites of schild.yaml that no
-// website of the view has, sorted (D110, contracts/website-scope.md section
+// website of the view has, sorted (FEAT-02, FEAT-04, contracts/website-scope.md section
 // 3: a warning at the start and at every load, never an error). A website
 // that is only in ingress.unprotected_sites counts as none: schild sees no
 // request of it.

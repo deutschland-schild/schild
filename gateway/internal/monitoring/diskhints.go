@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 )
 
-// Disk hints of D38 (contracts/storage-bounds.md sections 2 and 7):
+// Disk hints of ADR-0011 (contracts/storage-bounds.md sections 2 and 7):
 // storage_budget, decided by the app (it knows the configuration) and handed
 // in with SetStorageBudget, and disk_fill_projection, computed here from the
 // existing 10 min ring of server.disk_used (no new sampling).
@@ -45,7 +45,7 @@ func RingsFor(k config.MonitoringKeep) []cm.Ring {
 	return cm.Rings(k.TenSecondsHours, k.MinuteHours, k.TenMinuteDays)
 }
 
-// diskState holds the inputs of the D38 disk hints.
+// diskState holds the inputs of the ADR-0011 disk hints.
 type diskState struct {
 	budget atomic.Pointer[StorageBudget]
 	proj   atomic.Pointer[map[string]storage.ProjectionResult]

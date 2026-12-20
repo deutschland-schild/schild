@@ -66,7 +66,7 @@ func TestRunWithListeners(t *testing.T) {
 		t.Fatal("dashboard healthz")
 	}
 	// The dashboard answers under its own address, not under the website's
-	// name (D76: Host check against DNS rebinding).
+	// name (FEAT-12: Host check against DNS rebinding).
 	if code, body := get(t, "http://"+h.DashAddr+"/api/v0/auth/session", map[string]string{"Host": h.DashAddr}); code != 200 || !strings.Contains(body, `"first_run":true`) {
 		t.Fatalf("dashboard session: %d %s", code, body)
 	}

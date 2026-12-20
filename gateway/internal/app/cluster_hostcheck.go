@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
-// Peer server-check replication across the cluster (MVP-38, D111, contracts/cluster.md 14a).
+// Peer server-check replication across the cluster (FEAT-15, FEAT-16, contracts/cluster.md 14a).
 // Each gateway announces the SHA-256 digest of its newest local host-check report
 // on POST /mesh/v0/tell (kind host_check) and serves the gzipped report on
 // POST /mesh/v0/ask (kind host_check). Peers pull only when the digest changed,

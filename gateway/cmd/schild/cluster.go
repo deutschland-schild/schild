@@ -36,7 +36,7 @@ node, deployed like the rest of schild.yaml (Ansible, for example). A node lets 
 the group when schild starts.`
 
 // cmdCluster sets up and shows the group of this gateway on the host
-// (MVP-27, D105). Like tokens, membership is never changed through the
+// (ADR-0010). Like tokens, membership is never changed through the
 // dashboard or an API.
 func cmdCluster(args []string) error {
 	return runCluster(args, os.Stdout, time.Now)
@@ -178,7 +178,7 @@ func printClusterStatus(out io.Writer, st *cluster.Status, cfg *config.Site, now
 			fmt.Fprintf(out, "Clock: %s is %s %s this node. The later change wins in a group and a record more than 60 s ahead is put off: set the clocks right (NTP).\n", m.Member.Name, d.Round(time.Second), word)
 		}
 	}
-	// The class "blocks" of the first version is retired (D109): a block is
+	// The class "blocks" of the first version is retired (ADR-0010): a block is
 	// a record of the class incident_blocks and ends by a lift or by its
 	// time. Which run is known to the running node, which writes the count.
 	if running && st.Blocks >= 0 {

@@ -13,7 +13,7 @@ import (
 )
 
 // SetWaitingPage switches the waiting page (schild.yaml
-// waiting_page.enabled, D37; on by default).
+// waiting_page.enabled, FEAT-03; on by default).
 func (g *Gate) SetWaitingPage(on bool) { g.waitingOff.Store(!on) }
 
 // WaitingPage reports whether the waiting page is on.
@@ -21,7 +21,7 @@ func (g *Gate) WaitingPage() bool { return !g.waitingOff.Load() }
 
 // overloadReason is the fail-closed reason of a refused request that may
 // get the waiting page (waf_busy, waf_timeout, body_busy, also for the request
-// limits of D45), "" otherwise (not_ready,
+// limits of ADR-0003), "" otherwise (not_ready,
 // every other limit, a WAF block).
 func overloadReason(ri *reqInfo) string {
 	switch {
@@ -37,10 +37,10 @@ func overloadReason(ri *reqInfo) string {
 }
 
 // overload answers a request refused because schild is overloaded while the
-// waiting page is on (D37, contracts/waiting-page.md): the waiting page for
+// waiting page is on (FEAT-03, contracts/waiting-page.md): the waiting page for
 // a document navigation, 503 problem details for everything else, both with
 // a jittered Retry-After. It reports false when the request is not such a
-// case (the caller answers as before D37).
+// case (the caller answers as before FEAT-03).
 //
 // This runs exactly when the gateway is overloaded, so it does no WAF work,
 // no database write and no per-request lookup beyond the cached website of
@@ -87,7 +87,7 @@ func (g *Gate) overload(w http.ResponseWriter, r *http.Request, ri *reqInfo) boo
 
 // stripMarker removes a Schild-Waiting header from a response the backend
 // (the next handler) is sending, so an app cannot fake the waiting page
-// marker (D37 amendment, contracts/waiting-page.md section 4). schild's own
+// marker (FEAT-03 amendment, contracts/waiting-page.md section 4). schild's own
 // answers keep it: they are written before forwarding, or marked own by
 // markOwn when a re-checking schild further down the chain writes them.
 func (s *statusWriter) stripMarker() {
@@ -99,7 +99,7 @@ func (s *statusWriter) stripMarker() {
 
 // markOwn marks every gate writer around w (the chain of Unwrap) as carrying
 // schild's own answer: a schild that re-checks the request further down a
-// Caddy route (D33) writes its waiting page through the writer of the
+// Caddy route (FEAT-11, FEAT-13) writes its waiting page through the writer of the
 // first, which must not strip that marker.
 func markOwn(w http.ResponseWriter) {
 	for w != nil {
@@ -114,7 +114,7 @@ func markOwn(w http.ResponseWriter) {
 	}
 }
 
-// websiteOf is the D36 website id of a host ("" for none).
+// websiteOf is the website id (FEAT-04) of a host ("" for none).
 func (g *Gate) websiteOf(host string) string {
 	if g.siteID != nil {
 		return g.siteID(host)

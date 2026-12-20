@@ -38,7 +38,7 @@ func newSeriesReadPlan(plan cm.SeriesPlan, now time.Time) seriesReadPlan {
 	return pl
 }
 
-// Series answers queryMetricSeries. v0.5 (D36): resolution auto over the
+// Series answers queryMetricSeries. v0.5 (FEAT-04): resolution auto over the
 // coarsest ring merges buckets per point (cm.Plan, buckets_per_point), a
 // rate divides by the seconds a point really covers, partial marks
 // incomplete points, site selects one website and one filter is answered
@@ -49,7 +49,7 @@ func (m NodeView) Series(q SeriesQuery, now time.Time) (cm.SeriesResult, error) 
 		return cm.SeriesResult{}, err
 	}
 	if seriesNeedsRing(filters, qs) {
-		// MVP-22: the request ring answers within its window.
+		// FEAT-11: the request ring answers within its window.
 		return m.seriesRing(q, sel, filters, qs, now)
 	}
 	rings := m.rings
@@ -286,7 +286,7 @@ series:
 }
 
 // bucketSpan is the seconds a bucket covers: a partial bucket after a
-// process start only the span from that start to its end (MVP-21
+// process start only the span from that start to its end (FEAT-11
 // measurement finding 9).
 func bucketSpan(t time.Time, step time.Duration, partial bool, starts []time.Time) float64 {
 	span := step.Seconds()

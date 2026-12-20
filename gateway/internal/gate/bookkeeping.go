@@ -102,7 +102,7 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 	set := g.settings.Load()
 	outcome := ri.decision.Outcome
 	if ri.limit == waf.ErrClientGone {
-		// Nobody blocked this request: the client left or stalled (D46).
+		// Nobody blocked this request: the client left or stalled (ADR-0003).
 		outcome = bodylimit.OutcomeClientGone
 	}
 	g.countOutcome(ri, outcome, now)
@@ -110,7 +110,7 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 		g.Summary(outcome, ri.geo.Country, now)
 	}
 	// Whether an event is written is decided here, before the monitor
-	// records the request, so the MVP-22 request ring can carry the event
+	// records the request, so the request ring (FEAT-11) can carry the event
 	// id. Requests stopped by a running behaviour block or a rate limit are
 	// sampled like unremarkable ones: the hit itself is its own event, and a
 	// flood from a blocked address must not flood the event store.
@@ -169,10 +169,10 @@ func (g *Gate) eventEmitted(ri *reqInfo, outcome string, now time.Time, set *Set
 		return false
 	}
 	a := ri.analysis
-	// A would_block of the crawler policy alone is sampled too (D57):
+	// A would_block of the crawler policy alone is sampled too (FEAT-07):
 	// a crawler must not fill the event store.
 	interesting := !ri.stopped && !ri.waiting && !ri.quiet && (outcome != decide.Passed && !ri.crawlerOnly || ri.allow != "" || (a != nil && len(a.Matches) > 0))
-	// A client that left leaves no event at all (D41).
+	// A client that left leaves no event at all (ADR-0003).
 	emitted := ri.limit != waf.ErrClientGone && (interesting || g.sample(now, set))
 	ri.sampled = emitted && !interesting
 	return emitted
@@ -214,7 +214,7 @@ func (g *Gate) sample(now time.Time, set *Settings) bool {
 	return mrand.Float64() < set.SampleRate
 }
 
-// QueueIncident stores an incident in the background (MVP-17 behaviour
+// QueueIncident stores an incident in the background (FEAT-05 behaviour
 // blocks create one incident per block, not per request). Never blocks.
 func (g *Gate) QueueIncident(in *store.Incident) {
 	select {
@@ -259,8 +259,8 @@ func (g *Gate) writeIncident(ri *reqInfo, ruleIDs []string, host string) {
 const msgIncidentQueueFull = "incident queue full, incidents not stored"
 
 // dropIncident counts an incident that was not stored and logs it at most
-// once per ratelog.Interval with the number suppressed (D36 fix round 2,
-// re-measurement C: a flood wrote 589,781 lines, 89 MB in 3 min; D38
+// once per ratelog.Interval with the number suppressed (FEAT-04 fix round 2,
+// re-measurement C: a flood wrote 589,781 lines, 89 MB in 3 min; ADR-0011
 // section 5). Lock-free and allocation-free when suppressed.
 func (g *Gate) dropIncident(incident string) {
 	if n, ok := g.drops.Allow(g.Now()); ok && g.Log != nil {

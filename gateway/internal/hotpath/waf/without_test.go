@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// D110: a website that has a repository off reads a request as a gateway
+// FEAT-02, FEAT-04: a website that has a repository off reads a request as a gateway
 // that has not loaded its rules.
 func TestAnalysisWithoutARepository(t *testing.T) {
 	analysis := func() *Analysis {

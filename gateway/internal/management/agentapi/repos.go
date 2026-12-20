@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
 )
 
-// The rule repositories and their rules (D73): the same service and shapes
+// The rule repositories and their rules (ADR-0004): the same service and shapes
 // as the dashboard's, with bearer tokens instead of a session. Every write
 // checks its scope itself, so a refusal is in the call log.
 

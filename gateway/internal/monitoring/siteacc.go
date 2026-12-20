@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
-// v0.5 (D36): per-website counters, latency histograms, client estimates
+// v0.5 (FEAT-04): per-website counters, latency histograms, client estimates
 // and (10 min ring) top lists. Slot i of an accumulator is the website in
 // slot i of the sites view (the first 32 tracked websites; sites.OtherSlot
 // sums the rest). A slot is allocated the first time it counts and then
@@ -17,7 +17,7 @@ import (
 type siteAcc struct {
 	c      [nCounters]int64
 	hist   [nHist][cm.HistogramBuckets]int64
-	unique hll // visitors (D36 amendment)
+	unique hll // visitors (FEAT-04 amendment)
 	fresh  hll
 	bots   hll      // bot clients
 	top    *siteTop // per-shard and 10 min accumulators only
@@ -134,7 +134,7 @@ func (a *accum) siteSlot(i int) *siteAcc {
 }
 
 // siteBuckets returns the wire traffic of every slot with requests
-// (MetricBucket.sites, D36); day are the day-long estimates per slot.
+// (MetricBucket.sites, FEAT-04); day are the day-long estimates per slot.
 func (a *accum) siteBuckets(v *sites.View, day []hll) []cm.SiteTraffic {
 	out := []cm.SiteTraffic{}
 	if v == nil {

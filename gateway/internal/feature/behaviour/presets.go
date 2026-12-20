@@ -323,12 +323,12 @@ type presetLimit struct {
 	Label  string
 	config.RateLimit
 	Query string // required query parameter "k" or "k=v" (presets only)
-	// Recommended is the mode of the limit when schild.yaml sets none (D95).
+	// Recommended is the mode of the limit when schild.yaml sets none (FEAT-05).
 	Recommended string
 }
 
 // presetKinds: what a preset limit is for, its label when several presets
-// share the route, and its recommended mode (D95). Login, password reset and
+// share the route, and its recommended mode (FEAT-05). Login, password reset and
 // xmlrpc limit ab Werk: a person never reaches them. Search, contact forms and
 // API writes observe: a shop search or an app that writes through its API on
 // purpose gets there, the numbers show it first.
@@ -384,7 +384,7 @@ var presetLimits = []presetLimit{
 
 // PresetLimits returns the preset limits of the enabled presets. A route
 // that several enabled presets share (/login, /api/**) is listed once and
-// belongs to none of them (D95): preset generic, the label of its kind, id
+// belongs to none of them (FEAT-05): preset generic, the label of its kind, id
 // preset-generic-<kind>. Named after the first of them, the write limit of
 // every /api/** was "Joomla" on any website.
 func PresetLimits(presets []string) []presetLimit {
@@ -449,7 +449,7 @@ func IsProbePath(p string) bool {
 }
 
 // searchBotRe matches user agents of large search engines. Without the
-// FCrDNS / Web Bot Auth verification of MVP-12 they are unverified: counted
+// FCrDNS / Web Bot Auth verification of ADR-0017 they are unverified: counted
 // by aggressive_crawl, never acted on (a forged one still meets the WAF and
 // every other scenario).
 var searchBotRe = regexp.MustCompile(`(?i)googlebot|bingbot|duckduckbot|yandex(bot)?|baiduspider|applebot|slurp|qwantify|ecosia|seznambot|petalbot`)

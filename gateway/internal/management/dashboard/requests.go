@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )
 
-// v0.5 (MVP-22, D35): the tag `requests` - single requests of the request
+// v0.5 (FEAT-11, FEAT-07): the tag `requests` - single requests of the request
 // ring, Kontext around an event, the bot overview and the alert statistics
 // per rule and page with "möglicher Fehlalarm" hints.
 
@@ -135,7 +135,7 @@ func (s *Server) queryRequests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	qp := reqring.QueryParams{From: from, To: to, Filter: f, Cursor: cur, Limit: limit}
-	if f.IP.IsValid() || f.UserAgent != "" { // D49, D50: one client, over the whole ring
+	if f.IP.IsValid() || f.UserAgent != "" { // FEAT-11: one client, over the whole ring
 		qp.MaxWindow = (cr.MaxKeepHours + 1) * time.Hour
 		if lo, _ := s.Requests.Window(s.now()); qp.From.Before(lo) && lo.Before(qp.To) {
 			qp.From = lo
@@ -274,7 +274,7 @@ func (s *Server) listFalsePositiveHints(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, 200, cr.FalsePositiveHintList{From: ts(from), To: ts(to), Items: hints})
 }
 
-// FalsePositiveHints is listFalsePositiveHints for the agent API (D54).
+// FalsePositiveHints is listFalsePositiveHints for the agent API (ADR-0006).
 func (s *Server) FalsePositiveHints(ctx context.Context, site string, from, to time.Time) (cr.FalsePositiveHintList, error) {
 	st, err := s.Requests.Alerts(ctx, site, from, to)
 	if err != nil {

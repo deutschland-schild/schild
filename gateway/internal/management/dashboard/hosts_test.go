@@ -34,7 +34,7 @@ func TestServerSection(t *testing.T) {
 	if keys.Release {
 		t.Skip("app servers with schild-agent need the test switch " + app.HostAgentsEnv + ", which release builds ignore (D77)")
 	}
-	t.Setenv(app.HostAgentsEnv, "1") // agents are not part of the first version (D60b)
+	t.Setenv(app.HostAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
 	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + reports + "\n  agents:\n    enabled: true\n    listen: \"0.0.0.0:8790\"\n"})
 	if h.App.Hosts == nil {
 		t.Fatal("hosts not set up")
@@ -132,7 +132,7 @@ func TestServerSection(t *testing.T) {
 }
 
 // TestServerSectionBeforeTheFirstReport: host_check is in every starter
-// config (D100), the check on the host may not be set up yet. The Server
+// config (FEAT-16), the check on the host may not be set up yet. The Server
 // page lists this server without a report, so it can say how to set the
 // check up; the overview shows no card that would read "keine offenen
 // Befunde" for a check that never ran.
@@ -169,7 +169,7 @@ func TestServerSectionOff(t *testing.T) {
 	expect(t, h, "POST", "/agents/enrolments", map[string]any{}, 404, "Problem")
 }
 
-// TestAcceptedFindings (D102): an open finding is marked as accepted, no
+// TestAcceptedFindings (FEAT-16): an open finding is marked as accepted, no
 // longer counts as open, stays listed, survives the next report, and is open
 // again when it is reopened or comes back with a higher severity.
 func TestAcceptedFindings(t *testing.T) {

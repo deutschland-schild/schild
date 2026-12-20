@@ -11,7 +11,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 )
 
-// DefaultSite is the one implicit site of a gateway without MVP-16 sites.
+// DefaultSite is the one implicit site of a gateway without website records (FEAT-04).
 const DefaultSite = "default"
 
 // ErrUnknownSite: the site filter names no site of this gateway.
@@ -169,7 +169,7 @@ type SeriesQuery struct {
 	Resolution string
 	Site       string
 	Object     string
-	// Filters are `dimension:value` (D36; one is answered from top lists).
+	// Filters are `dimension:value` (FEAT-04; one is answered from top lists).
 	Filters []string
 }
 
@@ -358,7 +358,7 @@ func (m NodeView) Breakdown(by string, from, to time.Time, site string, filters 
 	}
 	if len(fs) > 0 || ringDim {
 		// Two dimensions at once, and addresses and User-Agents at all
-		// (D65), come from the request ring (MVP-22) within its window,
+		// (FEAT-11), come from the request ring within its window,
 		// else 409 filter_unavailable.
 		return m.breakdownRing(by, from, to, site, sel, fs, top, now)
 	}

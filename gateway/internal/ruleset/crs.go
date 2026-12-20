@@ -18,7 +18,7 @@ type crsRepo struct {
 
 func (c *crsRepo) ID() string { return rules.RepoCRS }
 
-// Rules lists the detection rules up to the paranoia level (D48): flow
+// Rules lists the detection rules up to the paranoia level (FEAT-02): flow
 // control, the setup check and the correlation report are no findings.
 func (c *crsRepo) Rules() []Entry {
 	pl := c.reg.cfg().Rules.CRS.ParanoiaLevel

@@ -72,7 +72,7 @@ func TestLimiterFlush(t *testing.T) {
 	}
 }
 
-// TestLogVolumeBounded (D38 section 5): 100k triggers of each of five
+// TestLogVolumeBounded (ADR-0011 section 5): 100k triggers of each of five
 // messages over ten minutes write at most first line + one per minute per
 // message, and no occurrence goes unreported.
 func TestLogVolumeBounded(t *testing.T) {

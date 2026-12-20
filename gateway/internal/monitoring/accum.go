@@ -36,10 +36,10 @@ const (
 	cUpstreamTimeouts
 	cBytesIn
 	cBytesOut
-	cWaitingPage    // D37 overlay of cFCBusy, cFCTimeout and cFCBodyBusy
-	cRechecked      // D33 amendment overlay of cRequests
-	cFCBodyBusy     // D41
-	cBlockedCrawler // D57
+	cWaitingPage    // FEAT-03 overlay of cFCBusy, cFCTimeout and cFCBodyBusy
+	cRechecked      // FEAT-11, FEAT-13 amendment overlay of cRequests
+	cFCBodyBusy     // ADR-0003
+	cBlockedCrawler // FEAT-07
 	nCounters
 )
 
@@ -74,14 +74,14 @@ type accum struct {
 	c    [nCounters]int64
 	hist [nHist][cm.HistogramBuckets]int64
 	dims dims
-	// unique and fresh count visitors (D36 amendment), bots the bot clients.
+	// unique and fresh count visitors (FEAT-04 amendment), bots the bot clients.
 	unique hll
 	fresh  hll
 	bots   hll
 	// asnOrg remembers the AS organisation of top ASNs.
 	path, asn, ref, rule *topTable
 	withTop              bool
-	// sites are the per-website parts (D36); siteTop keeps their top lists.
+	// sites are the per-website parts (FEAT-04); siteTop keeps their top lists.
 	sites            []*siteAcc
 	siteTop          bool
 	siteTopK         int

@@ -1,4 +1,4 @@
-// Package hostagent is the agent of `schild-agent` (MVP-11, contracts/host-check.md
+// Package hostagent is the agent of `schild-agent` (FEAT-16, contracts/host-check.md
 // sections 3, 5 and 6): it runs the read-only host checks on an app VM,
 // signs the report with its own Ed25519 key and pushes it to the gateway
 // schild over TLS with a pinned certificate.

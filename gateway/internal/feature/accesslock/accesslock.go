@@ -1,4 +1,4 @@
-// Package accesslock enforces the access lock of a website (D56, MVP-14
+// Package accesslock enforces the access lock of a website (FEAT-09
 // step 1) in the gate: who passes is contract/access.Decide; this package
 // holds the protections in force, answers locked requests with the
 // maintenance, login or "Kein Zugriff" page, and serves the login form at
@@ -36,7 +36,7 @@ type Entry struct {
 	User      string    `json:"user,omitempty"`
 }
 
-// Maintenance is the maintenance mode of one website (D98): the whole
+// Maintenance is the maintenance mode of one website (FEAT-09): the whole
 // website closed, the own networks of the allowlist as the only way in. It
 // is a switch of its own next to the protection of the website: with both
 // set, a visitor from an own network passes the maintenance mode and then
@@ -55,7 +55,7 @@ func (m *Maintenance) Protection(website string) access.Protection {
 }
 
 // IsMaintenance reports whether p is what the maintenance switch stored as a
-// protection before D98: the whole website, no password, no addresses, no
+// protection before FEAT-09: the whole website, no password, no addresses, no
 // except path, own networks.
 func IsMaintenance(p access.Protection) bool {
 	return p.Scope == access.ScopeSite && !p.Password && len(p.Addresses) == 0 && len(p.Except) == 0 && p.OwnNetworks
@@ -122,7 +122,7 @@ type Lock struct {
 	OnResult  func(result string)
 }
 
-// Login limits (D56).
+// Login limits (FEAT-09).
 const (
 	hashSlots   = 2
 	defHashWait = 2 * time.Second
@@ -161,7 +161,7 @@ func (l *Lock) MaintenanceOf(website string) *Maintenance {
 	return l.cur.Load().Maintenance[website]
 }
 
-// CheckMaintenance decides r against the maintenance mode of website (D98).
+// CheckMaintenance decides r against the maintenance mode of website (FEAT-09).
 // stopped is true when the website is in maintenance and the client is not
 // from an own network: the verdict is the maintenance page. It comes before
 // the login form and the protection of the website.

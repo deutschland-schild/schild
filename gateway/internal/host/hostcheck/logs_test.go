@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 )
 
-// Tests of area logs (MVP-11 addendum "Log-Hygiene", D38). Every test runs
+// Tests of area logs (FEAT-16 addendum "Log-Hygiene", ADR-0011). Every test runs
 // on a fixture root built in a temp directory; nothing touches the real
 // host. Sizes, owners, modes and mtimes come from the fixture's "stat"
 // overrides (a fixture cannot hold a 5 GiB file or root-owned files).

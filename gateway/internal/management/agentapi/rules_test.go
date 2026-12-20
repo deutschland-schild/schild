@@ -52,7 +52,7 @@ func answer(a *apptestAgent, r *http.Response) string {
 	return out + ")"
 }
 
-// TestAgentFindsExceptionBeforeLive is the case of D55: an agent that knows the
+// TestAgentFindsExceptionBeforeLive is the case of FEAT-13: an agent that knows the
 // code reads the rules, tests a sample, sets the suggested exception and tests
 // again, before a visitor ever sends such a request. A read token may test.
 func TestAgentFindsExceptionBeforeLive(t *testing.T) {
@@ -131,7 +131,7 @@ func TestAgentRequestTestRefusals(t *testing.T) {
 	}
 }
 
-// D110: the test answers for the website it names. A website that only
+// FEAT-02, FEAT-04: the test answers for the website it names. A website that only
 // detects with the CRS passes the sample; a website with the state of the
 // gateway is blocked.
 func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
@@ -146,7 +146,7 @@ func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 	}
 }
 
-// D110: a website that has a repository off reads a sample as if those rules
+// FEAT-02, FEAT-04: a website that has a repository off reads a sample as if those rules
 // were not loaded: no anomaly points, no matches and no exception suggestions.
 func TestAgentTestDropsMatchesOfAnOffRepository(t *testing.T) {
 	a := blockAgent(t, "autoblock", "websites:\n  shop.example:\n    rules:\n      crs: { state: off }\n")

@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// Incident aggregation (v0.5, D38, contracts/storage-bounds.md section 3):
+// Incident aggregation (v0.5, ADR-0011, contracts/storage-bounds.md section 3):
 // WAF and request-limit blocks of one client key (IPv4 address, IPv6 /64),
 // one rule key (storage.RuleKey) and one UTC minute share one incident. The
 // first blocked request of a key draws the number and creates the row;
@@ -167,7 +167,7 @@ func blockRuleIDs(a *waf.Analysis) (ids []string) {
 }
 
 // drawIncident sets the incident number of a request blocked by the WAF or
-// a request limit (D38 aggregation). Without a client address the request
+// a request limit (ADR-0011 aggregation). Without a client address the request
 // gets its own incident.
 func (g *Gate) drawIncident(ri *reqInfo) {
 	ck := clientKey(ri.client.IP)

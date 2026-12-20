@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// TestIncidentQueueFullRateLimited (D36 fix round 2, re-measurement C; D38
+// TestIncidentQueueFullRateLimited (FEAT-04 fix round 2, re-measurement C; ADR-0011
 // section 5): a flood of full-queue drops writes one line per minute with
 // the count, not one line per incident, and a suppressed drop does not
 // allocate.

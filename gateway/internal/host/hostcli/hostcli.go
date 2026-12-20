@@ -1,4 +1,4 @@
-// Package hostcli is the command line of the server check (MVP-11) shared by
+// Package hostcli is the command line of the server check (FEAT-16) shared by
 // both binaries: `schild check` on the gateway host and the whole
 // `schild-agent` binary on app VMs (check, enrol, init, run, once, status).
 //
@@ -94,7 +94,7 @@ func Check(prog string, args []string) int {
 			return ExitCheckError
 		}
 		// The Caddyfile in force: one sent with schild ingress load is in
-		// the data directory (D106).
+		// the data directory (FEAT-01).
 		data := os.Getenv("SCHILD_DATA_DIR")
 		if data == "" {
 			data = cfg.Storage.Path

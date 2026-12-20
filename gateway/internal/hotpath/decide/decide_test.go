@@ -24,7 +24,7 @@ func crs(mode string) []Hit {
 }
 
 // TestWouldBlockReason: the reason is set exactly with outcome would_block,
-// and the first in precedence order wins when several apply (D36 open items).
+// and the first in precedence order wins when several apply.
 func TestWouldBlockReason(t *testing.T) {
 	siteObserve := []Hit{{Source: "crowdsec:60000000", Action: rules.ActionWouldBlock, WouldBlockReason: ReasonSiteObserve}}
 	cases := []struct {

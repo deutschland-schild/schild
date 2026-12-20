@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// MVP-19 re-measurement, findings 2-4, at small scale. Evaluations are held
+// ADR-0014 re-measurement, findings 2-4, at small scale. Evaluations are held
 // with hooks that block on channels; no assertion depends on machine speed.
 
 // sendFrom is send with a visitor address (X-Forwarded-For from the trusted
@@ -340,7 +340,7 @@ func TestIPv6NetShare(t *testing.T) {
 	}
 }
 
-// D43, MVP-26 finding 3: the /48 cap binds with the limits the gateway really
+// FEAT-02 finding 3: the /48 cap binds with the limits the gateway really
 // derives from its slot count, where one /48 used to fill every expensive
 // slot, and leaves the other half to everybody else. No PerClient by hand.
 func TestIPv6NetShareBindsAtRealSlotCounts(t *testing.T) {
@@ -384,7 +384,7 @@ func TestIPv6NetShareBindsAtRealSlotCounts(t *testing.T) {
 	}
 }
 
-// D43: the exemption stays observable: a carrier's /48 is not capped, one
+// FEAT-02: the exemption stays observable: a carrier's /48 is not capped, one
 // mobile address has its own share and many of them fill the expensive slots.
 func TestIPv6NetShareExemptsShared(t *testing.T) {
 	lim := EvalLimits{MaxConcurrent: 12, QueueWait: time.Millisecond}.norm()
@@ -405,7 +405,7 @@ func TestIPv6NetShareExemptsShared(t *testing.T) {
 	}
 }
 
-// D43: an honest network: several normal clients in one /48 are not hit. Cheap
+// FEAT-02: an honest network: several normal clients in one /48 are not hit. Cheap
 // requests never touch the share, however many at once, and expensive ones
 // that do not overlap never meet it.
 func TestIPv6NetShareLeavesAnHonestNetworkAlone(t *testing.T) {
@@ -614,7 +614,7 @@ func TestManyArgsFloodMemoryBound(t *testing.T) {
 	})
 }
 
-// MVP-19 re-measurement, finding 4: a text body gets an allowance on top of
+// ADR-0014 re-measurement, finding 4: a text body gets an allowance on top of
 // eval_timeout, so a large harmless form is inspected instead of answered
 // 503 every time; capped at MaxBudget.
 func TestBodyBudget(t *testing.T) {

@@ -12,12 +12,12 @@ import (
 var ErrUnknownWebsite = errors.New("sites: unknown website")
 
 // Exception returns the narrow local exception for a possible false
-// positive of rule on path (and target) of one website (v0.5, D36): the
+// positive of rule on path (and target) of one website (v0.5, FEAT-04): the
 // SecLang snippet starts a chain with a Host condition of the website's
 // hosts (scope website), so it never relaxes another app on this gateway;
 // a website without hosts (default, _any) gets a gateway-wide snippet
 // (scope gateway). id is a fresh local rule id. Schild never applies it
-// (D32): the operator copies it into rules.d.
+// (FEAT-02): the operator copies it into rules.d.
 func (v *View) Exception(siteID, ruleID, path, target string, id int64) (requests.Exception, error) {
 	w, ok := v.Website(siteID)
 	if !ok {

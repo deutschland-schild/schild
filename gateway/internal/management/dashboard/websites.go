@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
-// v0.5 (D36): the website-first dashboard - listWebsites, getWebsite, the
+// v0.5 (FEAT-04): the website-first dashboard - listWebsites, getWebsite, the
 // website overview (KPIs, Echtzeit, annotations, Letzte Alarme). The
 // annotations, incident list and agent API call log live in
 // website_pages.go, the alert feed and its would-block reasons in
@@ -34,7 +34,7 @@ func (s *Server) websiteRoutes(a func(string, http.HandlerFunc)) {
 	s.accessRoutes(a)
 	s.humanCheckRoutes(a)
 	s.crawlerRoutes(a)
-	// The request ring (MVP-22); without it every operation answers 409
+	// The request ring (FEAT-11); without it every operation answers 409
 	// requests_off, so the UI can tell "not here" from "not found".
 	s.requestRoutes(a)
 }
@@ -79,7 +79,7 @@ func (s *Server) website(w http.ResponseWriter, r *http.Request) (websites.Websi
 
 // SitesAffected lists the websites the client of ip touched in the 24 h
 // up to t (the incident's or event's own time, inclusive), the event's own
-// website first. Nothing after t counts (D36 fix round 1, finding B.4.4 d:
+// website first. Nothing after t counts (FEAT-04 fix round 1, finding B.4.4 d:
 // the window reached one minute past t, so the first incident of a scan
 // named websites attacked only afterwards).
 func (s *Server) SitesAffected(ctx context.Context, ip, own string, t time.Time) *websites.SitesAffected {
@@ -153,7 +153,7 @@ func (s *Server) serverState(now time.Time) (websites.Server, websites.ServerHea
 // baselineOf is the baseline protection of the reasons of the overview: off
 // without the WAF, degraded with any other reason, else active. withoutCRS
 // leaves the state of the CRS of the gateway out: for a website that sets
-// its own (D110).
+// its own (FEAT-02, FEAT-04).
 func baselineOf(codes []string, withoutCRS bool) string {
 	gs := "active"
 	for _, c := range codes {
@@ -169,7 +169,7 @@ func baselineOf(codes []string, withoutCRS bool) string {
 }
 
 // ownCRSState is the state a website sets itself for the CRS in schild.yaml,
-// when it is in force (D110, contracts/website-scope.md section 4): "" for
+// when it is in force (FEAT-02, FEAT-04, contracts/website-scope.md section 4): "" for
 // none, and "" while the gateway has the CRS off, which no website brings
 // back.
 func (s *Server) ownCRSState(website string) string {

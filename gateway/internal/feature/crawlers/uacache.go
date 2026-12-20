@@ -11,7 +11,7 @@ import (
 // table keyed by a keyed hash of the first 512 bytes, like the monitor's
 // UA cache: lock-free, one atomic word per slot holding a 40-bit tag of the
 // hash, a valid bit and the bot id. A race only costs a new match. Used by
-// the gate when monitoring is off (D57, measurement 1, finding 2).
+// the gate when monitoring is off.
 type uaCache struct {
 	seed  maphash.Seed
 	eng   *bots.Engine

@@ -4,7 +4,7 @@
 // Each rule repository that would act on the request (CRS by anomaly score,
 // local rules, every matched crowdsec rule) comes in as one Hit with the
 // action contract/rules gave it for the gateway mode, the repository state,
-// the rule's status, the allowlist and the client's exceptions (D73). The
+// the rule's status, the allowlist and the client's exceptions (ADR-0004). The
 // decision only merges them: one block blocks, else one would_block logs
 // what would be blocked, else the request passes.
 //
@@ -18,14 +18,14 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 )
 
-// The two values of Settings.Mode (D89: no protection mode to set): observe is
+// The two values of Settings.Mode (ADR-0004: no protection mode to set): observe is
 // the dry run of the test profile, autoblock every other gateway.
 const (
 	ModeObserve   = "observe"
 	ModeAutoblock = "autoblock"
 )
 
-// Outcomes (events.schema.json; challenged only in events before D92, schild
+// Outcomes (events.schema.json; challenged only in events before FEAT-05, schild
 // has no browser check).
 const (
 	Passed     = "passed"
@@ -34,15 +34,15 @@ const (
 	WouldBlock = "would_block"
 )
 
-// Why a would_block request was passed (events.WouldBlockReasons, v0.5 D36
+// Why a would_block request was passed (events.WouldBlockReasons, v0.5 FEAT-04
 // open items), in precedence order: when several apply the first wins.
 const (
 	ReasonGatewayObserve  = "gateway_observe"
 	ReasonSiteObserve     = "site_observe"
 	ReasonLearning        = "learning"
 	ReasonScenarioObserve = "scenario_observe"
-	ReasonSourceDetect    = "source_detect" // D90: the rule source is on detect
-	ReasonSettling        = "settling"      // D90: a CrowdSec update still settles
+	ReasonSourceDetect    = "source_detect" // ADR-0004: the rule source is on detect
+	ReasonSettling        = "settling"      // ADR-0004: a CrowdSec update still settles
 	ReasonAllowlist       = "allowlist"
 	ReasonSharedAddress   = "shared_address"
 )

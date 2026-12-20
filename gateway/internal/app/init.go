@@ -56,7 +56,7 @@ func (a *App) openStore(ctx context.Context, cfg *config.Site) (*config.Site, er
 	if err != nil {
 		return nil, fmt.Errorf("open store in %s: %w", a.dataDir, err)
 	}
-	// Rate limits created in the dashboard (MVP-17).
+	// Rate limits created in the dashboard (FEAT-05).
 	if raw, err := a.Store.Get(ctx, dashLimitsKey); err == nil {
 		var ls []config.RateLimit
 		if json.Unmarshal(raw, &ls) == nil {
@@ -166,7 +166,7 @@ func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	if err := a.newHumanCheck(ctx); err != nil {
 		return err
 	}
-	a.Gate.SetWaitingPage(cfg.WaitingPage.On()) // D37
+	a.Gate.SetWaitingPage(cfg.WaitingPage.On()) // FEAT-03
 	return a.newBehaviour(ctx)
 }
 
@@ -180,7 +180,7 @@ func (a *App) newGateEnv(cfg *config.Site) (*clientip.Resolver, error) {
 		return nil, err
 	}
 	if broad := resolver.TooBroad(); len(broad) > 0 {
-		// G5, D40: a too broad trusted proxy list would let anybody pick the
+		// G5, FEAT-01: a too broad trusted proxy list would let anybody pick the
 		// client address, so forwarding headers are ignored and every client
 		// counts as its TCP peer until it is fixed.
 		a.proxiesTooBroad = true
@@ -233,7 +233,7 @@ func (a *App) applyEvalLimits(cfg *config.Site, mem memlimit.Result) error {
 	return nil
 }
 
-// newBehaviour builds the behaviour engine (MVP-17, local only), the
+// newBehaviour builds the behaviour engine (FEAT-05, local only), the
 // website block list and the allowlist, and attaches them to the gate.
 func (a *App) newBehaviour(ctx context.Context) error {
 	a.Behaviour = behaviour.New(a.behaviourConfig(a.Config()))
@@ -310,14 +310,14 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	a.Monitor = a.newMonitor(cfg)
 	a.Gate.Monitor = a.Monitor
 	a.Dashboard.Monitor = a.Monitor
-	// D57: after the monitor, so the policies use its bot engine.
+	// FEAT-07: after the monitor, so the policies use its bot engine.
 	if err := a.newCrawlers(ctx); err != nil {
 		return err
 	}
 	a.wireDashboardSources()
 	a.AgentAPI = a.newAgentAPI()
 	a.IntegrationAPI = a.newIntegrationAPI()
-	// D87: what `schild firewall run` said in its last call.
+	// FEAT-10: what `schild firewall run` said in its last call.
 	a.Dashboard.FirewallState = a.AgentAPI.Firewall.State
 	a.loadAgentSwitch(ctx)
 	a.OnSharedKey(agentAPIStoreKey, a.followAgentSwitch)

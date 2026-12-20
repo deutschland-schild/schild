@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// v0.5 (D36): the alert feed of one website and the reason of a hit that
+// v0.5 (FEAT-04): the alert feed of one website and the reason of a hit that
 // was only observed (would_block / would_rate_limit).
 
 // ---------------------------------------------------------------- alerts
@@ -67,7 +67,7 @@ func (s *Server) parseAlertQuery(w http.ResponseWriter, r *http.Request) (alertQ
 
 // applyAlertFilter puts the filter dimension into the store filter; none is
 // true when nothing can match (bot categories are not part of local events
-// yet, MVP-22: nothing matches, nothing to read).
+// yet, FEAT-11: nothing matches, nothing to read).
 func applyAlertFilter(w http.ResponseWriter, f *monitoring.Filter, af *store.AlertFilter) (none bool, ok bool) {
 	if f == nil {
 		return false, true
@@ -125,7 +125,7 @@ func (s *Server) listAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 	key := s.pseudonymKey(ctx)
 	rc := s.reasonContext()
-	fps := s.possibleFalsePositives(ws.ID) // D36 amendment (c), from the request ring
+	fps := s.possibleFalsePositives(ws.ID) // FEAT-04 amendment (c), from the request ring
 	for _, e := range rows {
 		if len(out.Items) == aq.limit {
 			break
@@ -159,7 +159,7 @@ type alertBody struct {
 		Reason      string `json:"reason"`
 		Route       string `json:"route"`
 		Incident    string `json:"incident"`
-		// WouldBlockReason of a request event (v0.5, D36 open items).
+		// WouldBlockReason of a request event.
 		WouldBlockReason string `json:"would_block_reason"`
 	} `json:"data"`
 }
@@ -191,7 +191,7 @@ func (s *Server) reasonContext() reasonCtx {
 // observe when the gateway observes, so gateway_observe is the current
 // gateway mode; learning is the stored reason or the learning period at
 // the event's time; else the scenario observes (mode observe, or the old
-// mode challenge of events before D92). An exempt client never has would_action
+// mode challenge of events before FEAT-05). An exempt client never has would_action
 // block; allowlist and shared_address are mapped for completeness.
 func behaviourWouldReason(t time.Time, mode, reason string, rc reasonCtx) string {
 	var rs []string

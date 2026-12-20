@@ -8,10 +8,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/firewall"
 )
 
-// firewallBlocks are the blocks that run, for `schild firewall run` (D87):
+// firewallBlocks are the blocks that run, for `schild firewall run` (FEAT-10):
 // every client key with its end, sorted by client. Keys that share an address
 // with the allowlist, a trusted proxy or this host are left out: the firewall
-// drops before schild is asked, so there the allowlist could not win (D42).
+// drops before schild is asked, so there the allowlist could not win (FEAT-13).
 // Above firewall.MaxBlocks the ones ending last are left out (they still run
 // in schild); among blocks with the same end the client decides, so the cut
 // and with it the revision are the same at every call.

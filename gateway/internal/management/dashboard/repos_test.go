@@ -209,7 +209,7 @@ func TestCrowdsecRulesAndDisabling(t *testing.T) {
 	}
 	ruleOf(t, h, "PATCH", "/rules/crowdsec/"+id, map[string]any{"confirm": map[string]any{"password": h.Password}}, 400)
 	ruleOf(t, h, "PATCH", "/rules/crowdsec/1", map[string]any{"disabled": true}, 404)
-	ruleOf(t, h, "POST", "/rules/crowdsec/"+id+"/approve", map[string]any{}, 404) // D89: no approvals
+	ruleOf(t, h, "POST", "/rules/crowdsec/"+id+"/approve", map[string]any{}, 404) // ADR-0004: no approvals
 	h.Flush()
 	code, body = h.API("GET", "/events?type=schild.rule.disabled.v1", nil)
 	if code != 200 || !strings.Contains(string(body), "schild.rule.disabled.v1") {
@@ -217,7 +217,7 @@ func TestCrowdsecRulesAndDisabling(t *testing.T) {
 	}
 }
 
-// D89: an old mode review in schild.yaml means nothing; the rules of the
+// ADR-0004: an old mode review in schild.yaml means nothing; the rules of the
 // image block as soon as the repository does.
 func TestOldReviewModeIsIgnored(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Extra: "mode: review\n"})
@@ -304,7 +304,7 @@ func TestRepositorySwitchHistory(t *testing.T) {
 	}
 }
 
-// Back to the image (D43): session and CSRF, no password, nothing but the
+// Back to the image (FEAT-02): session and CSRF, no password, nothing but the
 // stored set changes.
 func TestCrowdsecResetToTheImage(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
@@ -330,7 +330,7 @@ func TestCrowdsecResetToTheImage(t *testing.T) {
 }
 
 // Local rules: a sync loads rules.d, a disabled rule leaves the WAF, the
-// repository in detect never blocks (D73).
+// repository in detect never blocks (ADR-0004).
 func TestLocalRepository(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
@@ -355,7 +355,7 @@ func TestLocalRepository(t *testing.T) {
 	if d.Msg != "stop here" || d.File != "10-stop.conf" || d.Origin != rules.OriginOperator || !strings.Contains(d.SecLang, "/stop-here") {
 		t.Fatalf("%+v", d)
 	}
-	// A CRS rule shows the text of the embedded file (D82).
+	// A CRS rule shows the text of the embedded file (FEAT-02).
 	c := ruleOf(t, h, "GET", "/rules/crs/942100", nil, 200)
 	if !strings.HasPrefix(c.File, "REQUEST-942-") || !strings.HasPrefix(c.SecLang, "SecRule ") || !strings.Contains(c.SecLang, "id:942100,") {
 		t.Fatalf("crs rule: file %q, text %q", c.File, c.SecLang)
@@ -378,7 +378,7 @@ func TestLocalRepository(t *testing.T) {
 	}
 }
 
-// D101: paranoia level and blocking threshold of the CRS are set in the
+// FEAT-02: paranoia level and blocking threshold of the CRS are set in the
 // dashboard, effective without a restart, and an empty body gives them back
 // to schild.yaml.
 func TestCRSSettings(t *testing.T) {

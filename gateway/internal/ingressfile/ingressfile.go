@@ -1,6 +1,6 @@
 // Package ingressfile says which Caddyfile of an ingress gateway is in
 // force: the one `schild ingress load` sent, kept in the data directory,
-// or the file of schild.yaml (D106). It is a package of its own so that the
+// or the file of schild.yaml (FEAT-01). It is a package of its own so that the
 // gateway, the server check and the commands agree without importing each
 // other.
 package ingressfile

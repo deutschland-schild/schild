@@ -10,7 +10,7 @@ import (
 // readFilled reads the 10 min ring over [start, end] for the KPIs and
 // totals. A finished 10 min bucket that is partial or missing while its
 // minutes are still in the 1 min ring (48 h by default) is read from the
-// 1 min ring instead (D36 fix round 2, re-measurement A 2.2 and D: after a
+// 1 min ring instead (FEAT-04 fix round 2, re-measurement A 2.2 and D: after a
 // hard kill the 10 min bucket in progress lost every request before the
 // kill, -34 % "Angriffe gestoppt" over 6 h, while the 1 min ring lost at
 // most the last minute). fine false reads the 10 min ring only (the 1 min

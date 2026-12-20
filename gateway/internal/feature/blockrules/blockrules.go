@@ -1,6 +1,6 @@
 // Package blockrules implements the pure domain rules for cluster-wide
 // incident blocks, lifts, releases, and erasures (contracts/cluster.md
-// section 5, D109).
+// section 5, ADR-0010).
 //
 // It has no database, HTTP, or cluster-transport dependencies. All time
 // lookups flow through an injectable clock so every rule can be verified

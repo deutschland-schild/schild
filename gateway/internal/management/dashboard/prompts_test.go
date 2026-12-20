@@ -10,13 +10,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
-// No write of this API asks for the password again (D74): no write takes a
+// No write of this API asks for the password again (FEAT-12): no write takes a
 // confirm field, the decoder refuses it as unknown.
 func TestNoPasswordPrompt(t *testing.T) {
 	if keys.Release {
 		t.Skip("app servers with schild-agent need the test switch " + app.HostAgentsEnv + ", which release builds ignore (D77)")
 	}
-	t.Setenv(app.HostAgentsEnv, "1") // agents are not part of the first version (D60b)
+	t.Setenv(app.HostAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
 	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + t.TempDir() + "\n  agents:\n    enabled: true\n    listen: \"0.0.0.0:0\"\n"})
 	h.Login()
 	confirm := map[string]string{"password": h.Password}

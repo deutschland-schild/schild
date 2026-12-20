@@ -24,7 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// The blocks of a group by incident (contracts/cluster.md section 5, D109): one record per block, a lift as a record of its own.
+// The blocks of a group by incident (contracts/cluster.md section 5, ADR-0010): one record per block, a lift as a record of its own.
 
 // recordIDs are the ids of the records of a class a node holds, sorted.
 func recordIDs(t *testing.T, g *groupNode, class string) []string {

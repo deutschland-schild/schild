@@ -27,7 +27,7 @@ func setLocal(text string) func(*waf.Config) { return func(cfg *waf.Config) { cf
 
 var hubRules = []waf.HubRule{{Name: "x/y", Version: "1", BaseID: 60000000, Groups: []string{`SecRule REQUEST_URI "@beginsWith /hub" "id:60000000,phase:1,pass,log"`}}}
 
-// A crowdsec set that does not build is left out at the start (D39).
+// A crowdsec set that does not build is left out at the start (FEAT-02).
 func TestStartWithoutABrokenHub(t *testing.T) {
 	engine := &waf.Engine{}
 	c := NewComposer(engine, waf.Config{}, quiet, nil)
@@ -44,7 +44,7 @@ func TestStartWithoutABrokenHub(t *testing.T) {
 const localBlock = `SecRule REQUEST_URI "@beginsWith /stop" "id:1000001,phase:1,deny,status:403,log"`
 
 // A swap of another repository between build and commit must not be undone:
-// the build runs again with what that swap brought (D46).
+// the build runs again with what that swap brought (ADR-0003).
 func TestRebuildAfterAnotherSwap(t *testing.T) {
 	c, engine := newComposer(t)
 	b := c.HubBuilder()
@@ -97,7 +97,7 @@ func TestHubAfterRebuild(t *testing.T) {
 	}
 }
 
-// Every repository keeps to its id range (D73): a local rule in the range of
+// Every repository keeps to its id range (ADR-0004): a local rule in the range of
 // crs, crowdsec, agent exceptions or the network is refused and changes
 // nothing.
 func TestLocalRuleIDRanges(t *testing.T) {

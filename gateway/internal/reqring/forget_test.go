@@ -28,7 +28,7 @@ func ipRequests(t *testing.T, r *Ring, now time.Time, ip string) int {
 	return len(p.Items)
 }
 
-// The User-Agent is kept as sent (D85), without control characters.
+// The User-Agent is kept as sent (FEAT-11), without control characters.
 func TestUserAgentFilterAsSent(t *testing.T) {
 	r, c := newTestRing(t, Config{})
 	for _, ua := range []string{"Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)", "curl/8.0", "x\tmail me@example.org"} {
@@ -140,7 +140,7 @@ func TestForgetIP(t *testing.T) {
 	}
 }
 
-// TestPathFilterMatchesRealPaths: D63, records keep real paths, the top lists
+// TestPathFilterMatchesRealPaths: FEAT-11, records keep real paths, the top lists
 // show templates, and a template from a top list finds its real paths.
 func TestPathFilterMatchesRealPaths(t *testing.T) {
 	r, c := newTestRing(t, Config{RawPath: func(string) bool { return true }})

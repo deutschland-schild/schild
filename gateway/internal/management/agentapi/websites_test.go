@@ -13,7 +13,7 @@ import (
 )
 
 // TestAgentWebsites: listWebsites and getWebsite answer like the client
-// dashboard and the site filter works on events and incidents (v0.5, D36).
+// dashboard and the site filter works on events and incidents (v0.5, FEAT-04).
 func TestAgentWebsites(t *testing.T) {
 	a := newAgent(t, "")
 	a.h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example", "www.shop.example"}}))

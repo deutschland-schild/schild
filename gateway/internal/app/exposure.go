@@ -23,12 +23,12 @@ func Loopback(addr string) bool {
 }
 
 // DashboardExposedMsg says what a plain-HTTP dashboard outside loopback means.
-// Actions there ask for no further password (D40), so the session and the way
+// Actions there ask for no further password (FEAT-01), so the session and the way
 // to the port are all that stands in front of them.
 const DashboardExposedMsg = "the dashboard is not on loopback: everybody who reaches this port can try to log in, and a logged-in session can use every action without a further password. Set listen.dashboard to 127.0.0.1 and reach it with ssh -L, or restrict the port to a VPN"
 
 // DashboardExposedTLSMsg is the startup warning when a non-loopback dashboard
-// serves TLS (D114): transport is encrypted, but anyone reaching the port can
+// serves TLS (ADR-0007): transport is encrypted, but anyone reaching the port can
 // still attempt a login, so the port should stay restricted to a VPN.
 const DashboardExposedTLSMsg = "the dashboard is not on loopback (TLS active): everybody who reaches this port can try to log in, and a logged-in session can use every action without a further password. Restrict the port to a VPN"
 

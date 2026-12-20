@@ -21,7 +21,7 @@ import (
 
 // HTTP guards and response helpers of the dashboard API: the strict JSON
 // body decoder, the problem/JSON writers, the Host check against DNS
-// rebinding (D76), the Origin check of every change and the session/CSRF
+// rebinding (FEAT-12), the Origin check of every change and the session/CSRF
 // middleware. Handler in server.go wires them.
 
 // ---------------------------------------------------------------- helpers
@@ -125,7 +125,7 @@ func randHex(n int) string {
 
 // ---------------------------------------------------------------- guards
 
-// secureCookie decides the Secure attribute of the session cookie (D76).
+// secureCookie decides the Secure attribute of the session cookie (FEAT-12).
 //
 // Secure whenever the browser reached the dashboard over HTTPS: TLS on this
 // connection, a proxy that says so, or an https Origin. Not Secure on
@@ -167,7 +167,7 @@ func loopbackHost(hostport string) bool {
 // AllowedHostsKey is the config key named by the answer to a refused Host.
 const AllowedHostsKey = "dashboard.allowed_hosts"
 
-// hostAllowed is the Host check of the dashboard (D76). It stops DNS
+// hostAllowed is the Host check of the dashboard (FEAT-12). It stops DNS
 // rebinding: a page on a foreign name that resolves to the dashboard's
 // address would otherwise be the same origin for the browser. Allowed are
 // localhost, every IP address (an address cannot be rebound: the browser's

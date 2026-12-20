@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// RuleDeps are the request test (D55), implemented by the app.
+// RuleDeps are the request test (FEAT-13), implemented by the app.
 type RuleDeps struct {
 	// Hosts of a website; false for an unknown id.
 	Hosts func(website string) ([]string, bool)
@@ -24,7 +24,7 @@ type RuleDeps struct {
 	WAF  func() *waf.Instance
 	Mode func() string
 	// Effect is what a rule of a repository does now on a website, "" for
-	// the gateway (contract/rules, D110); nil: crs and local block, crowdsec
+	// the gateway (contract/rules, FEAT-02, FEAT-04); nil: crs and local block, crowdsec
 	// only detects.
 	Effect func(website, repository string, id int) rules.Rule
 }
@@ -109,7 +109,7 @@ func (s *Server) testRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The test answers for the website it names: a repository has the
-	// state that website sets (D110).
+	// state that website sets (FEAT-02, FEAT-04).
 	var effect func(string, int) rules.Rule
 	if s.Rules.Effect != nil {
 		effect = func(repository string, id int) rules.Rule { return s.Rules.Effect(req.Website, repository, id) }
@@ -153,7 +153,7 @@ func acts(effect func(string, int) rules.Rule, repository string, id int) bool {
 	return e == rules.EffectBlock || e == rules.EffectWouldBlock
 }
 
-// off reports whether a rule's repository is off on the tested website (D110).
+// off reports whether a rule's repository is off on the tested website (FEAT-02, FEAT-04).
 func off(effect func(string, int) rules.Rule, repository string, id int) bool {
 	return effect != nil && effect(repository, id).Effect == rules.EffectOff
 }
@@ -163,7 +163,7 @@ func off(effect func(string, int) rules.Rule, repository string, id int) bool {
 // and repository.
 func testResult(req contractapi.TestRequest, mode string, a *waf.Analysis, hits []waf.ProbeHit, effect func(string, int) rules.Rule) contractapi.TestResult {
 	// A repository off on this website reads as if its rules were not loaded
-	// (D110, contracts/website-scope.md section 4), as in gate.applyRules.
+	// (FEAT-02, FEAT-04, contracts/website-scope.md section 4), as in gate.applyRules.
 	a.Without(off(effect, rules.RepoCRS, 0), off(effect, rules.RepoLocal, 0))
 	res := contractapi.TestResult{Website: req.Website, Anomaly: a.CRSAnomaly, AnomalyThreshold: a.Threshold,
 		WouldBlock: a.CRSBlock && acts(effect, rules.RepoCRS, 0) || a.LocalBlock && acts(effect, rules.RepoLocal, 0),

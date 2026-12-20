@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// D29 amendment (2026-10-29): behaviour blocks over 24 h are kept in
+// FEAT-05 amendment (2026-10-29): behaviour blocks over 24 h are kept in
 // schild.db and restored at start. One writer goroutine keeps the order of
 // puts and deletes; the engine never waits for the disk.
 
@@ -34,7 +34,7 @@ type blockOp struct {
 // the App and its engines are no longer pinned by the writer goroutine (a
 // test harness that runs a dozen apps in one process otherwise keeps every
 // App alive, and the container's held memory meets the memory pressure brake
-// of D45).
+// of ADR-0003).
 func (a *App) startBlockWriter(ctx context.Context) {
 	a.blockOps = make(chan blockOp, 4096)
 	a.blockWriterDone = make(chan struct{})
@@ -135,7 +135,7 @@ func (a *App) restoreBlocks(ctx context.Context) {
 	now := time.Now()
 	// The net class of a row sets its ladder (7 days only for hosting); it
 	// is not trusted as stored but derived again from the geo data. A row
-	// whose class no longer matches is dropped (D36 fix round 2,
+	// whose class no longer matches is dropped (FEAT-04 fix round 2,
 	// re-measurement C: a residential address stored as hosting came back).
 	keep := rows[:0:0]
 	var drop []string

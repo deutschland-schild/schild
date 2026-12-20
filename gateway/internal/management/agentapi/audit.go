@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// The audit log in the agent API (MVP-36, contracts/audit.md). A write
+// The audit log in the agent API (FEAT-16, contracts/audit.md). A write
 // carries the origin of its change in its context (the token, the address,
 // the operation); the code that stores the change notes the entry there. A
 // call that was refused is counted (contracts/audit.md section 5). A token

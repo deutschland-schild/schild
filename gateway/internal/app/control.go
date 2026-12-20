@@ -14,12 +14,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// Control answers requests on the local control path (MVP-09 addendum,
-// D38). The setup code goes back to the host command only; it is not
+// Control answers requests on the local control path (FEAT-12 addendum,
+// ADR-0011). The setup code goes back to the host command only; it is not
 // logged.
 //
 // Every operation that changes something leaves an audit entry with the
-// host account the command handed over as its actor (MVP-36,
+// host account the command handed over as its actor (FEAT-16,
 // contracts/audit.md section 4). A change in schild.db and its entry are one
 // transaction; a change outside of it (the rules that run, the drain) has
 // its entry written before the answer.

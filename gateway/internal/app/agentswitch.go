@@ -17,7 +17,7 @@ import (
 )
 
 // agentAPIStoreKey holds the switch of the agent API set in the dashboard
-// (D103). No row: schild.yaml decides.
+// (FEAT-13, ADR-0007). No row: schild.yaml decides.
 const agentAPIStoreKey = "agent_api_v1"
 
 // agentAPIOverlay is the stored switch.
@@ -28,7 +28,7 @@ type agentAPIOverlay struct {
 }
 
 // agentSwitch is the listener of the agent API and the switch that opens
-// and closes it without a restart (D103).
+// and closes it without a restart (FEAT-13, ADR-0007).
 type agentSwitch struct {
 	mu      sync.Mutex
 	overlay *agentAPIOverlay
@@ -53,7 +53,7 @@ func (a *App) loadAgentSwitch(ctx context.Context) {
 }
 
 // followAgentSwitch brings the switch into force after another node of a
-// group changed it (D105: what is set in a dashboard holds on every node):
+// group changed it (ADR-0010: what is set in a dashboard holds on every node):
 // the value is in the store already, the listener of this node follows. An
 // empty value gives the switch back to schild.yaml. enabled false in this
 // node's schild.yaml stays final, as for its own dashboard.

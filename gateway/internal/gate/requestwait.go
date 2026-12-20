@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// Requests waiting for the backend (D45, contracts/body-limits.md section 2a).
+// Requests waiting for the backend (ADR-0003, contracts/body-limits.md section 2a).
 // A running request costs about 100 KiB whether it has a body or not: four
 // goroutines and the buffers of two connections. Every request counts from its
 // admission until it ended, in every mode, also one the allowlist lets past the
@@ -90,7 +90,7 @@ func (ri *reqInfo) endRequest() {
 
 // admitRequest takes the place of a request, or answers it and returns false.
 // While an evaluation further up the chain holds the place, a nested one needs
-// none: one request counts once (D33). An evaluation that follows the first one
+// none: one request counts once (FEAT-11, FEAT-13). An evaluation that follows the first one
 // (handle_errors) takes a new place, the first one has given it back.
 func (g *Gate) admitRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo, set *Settings) bool {
 	if ri.recheck.requestHeld() {
@@ -159,7 +159,7 @@ func refusalOf(status int, code string) *waf.LimitError {
 // closeRefused sends the answer and closes the connection of a refused body at
 // once. The server would half-close it and wait 500 ms for the client to read:
 // a sender that goes on sending fills the receive buffer of a socket nobody reads,
-// and at a thousand refusals per second these sockets took 450 MiB (D45). The
+// and at a thousand refusals per second these sockets took 450 MiB (ADR-0003). The
 // client may lose the answer to a reset: under pressure that is the better deal.
 func closeRefused(s *statusWriter) {
 	rc := http.NewResponseController(s.ResponseWriter)

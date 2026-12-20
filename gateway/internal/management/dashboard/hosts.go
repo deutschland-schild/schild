@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
-// Server section of the dashboard (contracts v0.3, MVP-11). Host reports
+// Server section of the dashboard (contracts v0.3, FEAT-16). Host reports
 // are shown here only; they never go into signals, feedback or anything
 // else that leaves the server.
 
@@ -87,7 +87,7 @@ func (s *Server) serversSummary(ctx context.Context) *ServersSummary {
 		}
 		return nil
 	}
-	// host_check is in every starter config (D100); until the check is set
+	// host_check is in every starter config (FEAT-16); until the check is set
 	// up on the host there is nothing to sum up.
 	if !sum.Reported && sum.Silent == 0 && (sum.PendingAgents == nil || *sum.PendingAgents == 0) {
 		return nil

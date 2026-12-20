@@ -257,7 +257,7 @@ func TestListenerConnectionCaps(t *testing.T) {
 
 // TestListenerEvictsWaitingAtCap: at the global cap a new connection
 // replaces the oldest one still waiting for its headers (distributed
-// slowloris, MVP-11 re-measure observation 2); a connection whose request
+// slowloris, FEAT-16 re-measure observation 2); a connection whose request
 // is being served is never evicted, and fresh waiting connections (younger
 // than evictMinAge) are not either.
 func TestListenerEvictsWaitingAtCap(t *testing.T) {

@@ -1,5 +1,5 @@
 // Package rangesrc lists and fetches the address ranges bot operators publish
-// (MVP-22). It is used by the build-time catalogue generator (bots/gen) and
+// (FEAT-11). It is used by the build-time catalogue generator (bots/gen) and
 // by the optional runtime fetch (bots.ranges_fetch); it has no embedded
 // data, so the generator builds without a catalogue.
 package rangesrc

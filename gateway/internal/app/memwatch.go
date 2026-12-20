@@ -19,10 +19,10 @@ const (
 )
 
 // watchMemory follows the account of the kernel: it moves the Go limit and sets
-// the level of bodylimit.Pressure for the admissions (D45). Under pressure the Go
+// the level of bodylimit.Pressure for the admissions (ADR-0003). Under pressure the Go
 // heap is given back at once: after a burst most of it is free but not returned,
 // the kernel counts it as used, and the level would never fall again. Without a
-// brake the gauge says so (D46): 0 would look like calm.
+// brake the gauge says so (ADR-0003): 0 would look like calm.
 func (a *App) watchMemory(ctx context.Context) {
 	f := memlimit.Follower{Result: a.mem}
 	var freed time.Time

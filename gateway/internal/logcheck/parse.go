@@ -1,5 +1,5 @@
 // Package logcheck reads web server access logs and reports, per site, the
-// requests that schild's hard limits would reject even in observe mode (D23):
+// requests that schild's hard limits would reject even in observe mode (FEAT-03):
 // bodies above the body limit (413), compressed request bodies (415), more
 // than 1000 query arguments (400), and very long single parameters or large
 // urlencoded forms that risk the WAF evaluation timeout (503).
@@ -15,7 +15,7 @@
 //
 // The 413, 415 and 400 decisions call the client's own waf.Precheck for
 // the body limit, compressed bodies and the argument count. Not checked
-// (yet): the raw body limit of non-form bodies (D41, raw_body_too_large)
+// (yet): the raw body limit of non-form bodies (ADR-0003, raw_body_too_large)
 // and the query length (query_too_long), which the gate rejects too.
 // Arguments in request bodies, JSON depth and JSON validity are not visible
 // in access logs.

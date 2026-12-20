@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
-// The group in the dashboard (MVP-27, D105): the mode this gateway runs in,
+// The group in the dashboard (ADR-0010): the mode this gateway runs in,
 // the members as this node sees them, and a hint when the configuration of
 // the nodes differs. Everything is read from this node; the answer to the
 // dashboard asks no other node.

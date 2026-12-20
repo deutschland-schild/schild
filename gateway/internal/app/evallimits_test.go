@@ -46,7 +46,7 @@ func TestEvalLimitsFromConfig(t *testing.T) {
 	if err != nil || l.MaxConcurrent != 8 || l.QueueWait != 40*time.Millisecond {
 		t.Fatalf("env wins for the wait only: %+v %v", l, err)
 	}
-	// Reserved slots (D31 amendment 2026-10-29): the override sets the slot
+	// Reserved slots (ADR-0014 amendment 2026-10-29): the override sets the slot
 	// count only; expensive evaluations stay at config.ExpensiveEvalSlots of
 	// it, and an override of 1 counts as MinEvalSlots.
 	for _, v := range []string{"1", "2", "3", "4", "9", "64", "1024"} {
@@ -68,7 +68,7 @@ func TestEvalLimitsFromConfig(t *testing.T) {
 	}
 }
 
-// D77: release builds do not read the test lab's variables, also not a
+// ADR-0012: release builds do not read the test lab's variables, also not a
 // broken value.
 func TestEvalLimitsReleaseIgnoresEnv(t *testing.T) {
 	Parallel(t)

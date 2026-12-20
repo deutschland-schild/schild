@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// TestSitesAffectedOwnWindow (D36 fix round 1, finding B.4.4 d): an
+// TestSitesAffectedOwnWindow: an
 // incident names the websites its client touched up to the incident, not
 // the ones it attacked afterwards.
 func TestSitesAffectedOwnWindow(t *testing.T) {
@@ -39,7 +39,7 @@ func TestSitesAffectedOwnWindow(t *testing.T) {
 	}
 }
 
-// TestAnnotationBudget (D36 fix round 1, finding B.4.4 b): an attack with
+// TestAnnotationBudget: an attack with
 // many incidents never pushes restarts, configuration changes, gaps and
 // waves out of the 200 markers; dense incidents become a few markers that
 // count them.

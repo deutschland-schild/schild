@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
-// The behaviour engine of the gateway (MVP-17, MVP-18) is reached through
+// The behaviour engine of the gateway (FEAT-05, FEAT-06) is reached through
 // this consumer-side interface: the dashboard names the behaviour it reads
 // and asks for, not the implementation type. internal/app wires the engine
 // (concrete implementation) into the dashboard; the interface keeps the
@@ -41,7 +41,7 @@ type BehaviourAPI interface {
 	Counts24h(scenario string) (hits, would int)
 	ActiveBlocks() map[string]int
 
-	// Distributed detectors (MVP-18).
+	// Distributed detectors (FEAT-06).
 	WaveByID(id string) (BehaviourWave, bool)
 	EndWave(id string) (w BehaviourWave, ok, active bool)
 	DistributedMode(id string) (mode, effective string)
@@ -91,7 +91,7 @@ type BehaviourAgentBlock struct {
 	Time     time.Time
 }
 
-// RunningBlock is one address block that runs (D87).
+// RunningBlock is one address block that runs (FEAT-10).
 type BehaviourRunningBlock struct {
 	Key BehaviourKey
 	BehaviourBlockInfo
@@ -109,7 +109,7 @@ type BehaviourLimit struct {
 	Recommended string
 }
 
-// Wave is one distributed attack wave (MVP-18).
+// Wave is one distributed attack wave (FEAT-06).
 type BehaviourWave struct {
 	ID, Detector, Host, Route, Response string
 	Mode, Action, Reason                string

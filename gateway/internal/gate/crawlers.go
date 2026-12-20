@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 )
 
-// Crawler control (D57, MVP-29): the crawler policy of the request's
+// Crawler control (FEAT-07): the crawler policy of the request's
 // website. A request whose User-Agent names a crawler the policy blocks is
 // answered 403 before behaviour, admission and the WAF; in observe mode, or
 // from an allowlisted address, it goes on and is recorded as would_block.
@@ -88,7 +88,7 @@ func (g *Gate) crawlerBotID(ua string) uint16 {
 
 // reqSite is the website of the request, looked up once for the access
 // lock, crawler control and the settings of the website (in ingress mode
-// the website of the Caddy route, D69).
+// the website of the Caddy route, FEAT-04).
 func (g *Gate) reqSite(r *http.Request, ri *reqInfo) string {
 	if !ri.siteKnown {
 		ri.site, ri.siteKnown = g.websiteOf(r.Host), true
@@ -97,7 +97,7 @@ func (g *Gate) reqSite(r *http.Request, ri *reqInfo) string {
 }
 
 // crawlerOutcome turns a request a crawler rule would have blocked into
-// would_block when nothing else decided more (D57). It reports whether the
+// would_block when nothing else decided more (FEAT-07). It reports whether the
 // outcome is the crawler rule's alone: such a request is no WAF detection,
 // pins no context and is sampled like an unremarkable one.
 func crawlerOutcome(ri *reqInfo) bool {

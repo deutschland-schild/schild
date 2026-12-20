@@ -13,7 +13,7 @@ import (
 // (the test harness cancels the context app.New got) the writer returns, so
 // the App and its engines are no longer pinned by the goroutine. Without it a
 // test binary that builds a dozen apps in one process keeps every App alive
-// and the container's held memory meets the memory pressure brake of D45
+// and the container's held memory meets the memory pressure brake of ADR-0003
 // (answer 503 body_busy / request_busy on the following requests).
 func TestBlockWriterEndsWithTheAppContext(t *testing.T) {
 	dir := t.TempDir()

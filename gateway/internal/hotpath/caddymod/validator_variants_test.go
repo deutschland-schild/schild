@@ -7,25 +7,25 @@ import (
 	"testing"
 )
 
-// The Caddyfile variants of the independent MVP-19 measurement: 29 of the
-// first measurement (results/MVP-19-messung/validator/variants), 8 of the
-// re-measurement (N*, results/MVP-19-messung/nachmessung/variants) and 2 of
+// The Caddyfile variants of the independent ADR-0014 measurement: 29 of the
+// first measurement (results/ADR-0014-messung/validator/variants), 8 of the
+// re-measurement (N*, results/ADR-0014-messung/nachmessung/variants) and 2 of
 // fix round 2, copied to testdata. Each file names its
 // ingress.unprotected_sites and the expected verdict. Variants 20-23 were
 // accepted before although a request reached the backend without schild
 // (finding 2); N01, N02, N03, N06 and N23 were accepted after the first fix
 // round (re-measurement finding 1: handle_errors is server-wide).
-// Measurement 3 (results/MVP-19-messung/messung-3) adds M01-M26, the
+// Measurement 3 (results/ADR-0014-messung/messung-3) adds M01-M26, the
 // re-measurement's normal configs O01-O18 (O06, O14, O16, O18 refused since
 // fix round 2) and their one-line fixes A-*. The evening measurement of
-// 2026-10-29 (testlab/measure/ingress-load/variants) adds P01-P24. Since the D31
+// 2026-10-29 (testlab/measure/ingress-load/variants) adds P01-P24. Since the ADR-0014
 // amendment (contracts/ingress-order.md, rule rewrite_before_schild) a
 // rewrite, uri or method before schild is refused: M18, M24, M25 and P01-P04,
 // P07, P09, P12-P15, P17-P23. P05, P06, P08, P10, P11, P16 and P24 keep the
 // validator's earlier verdict (pass); the `# expect:` lines of the P files
 // are the gateway validator's verdicts, not the measurement's. The measurement
 // before the live step (2026-10-30) adds V00-V14: V01 and V14 hide a header
-// from schild and write it back, refused since D40 (header_hidden_from_schild,
+// from schild and write it back, refused since FEAT-01 (header_hidden_from_schild,
 // accepted before); the other thirteen keep the verdict of that measurement.
 func TestMeasurementVariants(t *testing.T) {
 	files, err := filepath.Glob("testdata/variants/*.caddy")

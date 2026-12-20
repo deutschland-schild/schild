@@ -22,12 +22,12 @@ type ErrExceptionRefused struct {
 
 func (e *ErrExceptionRefused) Error() string { return e.Code + ": " + e.Detail }
 
-// ExceptionDeps are the rule exception writes (D54), implemented by the app.
+// ExceptionDeps are the rule exception writes (ADR-0006), implemented by the app.
 type ExceptionDeps struct {
 	List   func(ctx context.Context) []contractapi.RuleException
 	Create func(ctx context.Context, req contractapi.ExceptionRequest, tokenID, label string) (contractapi.RuleException, error)
 	// Remove reports false for an unknown key or a rule the exception does
-	// not hold. With rules it takes only those out (D86).
+	// not hold. With rules it takes only those out (ADR-0006).
 	Remove func(ctx context.Context, key string, rules []string, reason, tokenID, label string) (bool, error)
 }
 
@@ -106,7 +106,7 @@ func (s *Server) createException(w http.ResponseWriter, r *http.Request) {
 }
 
 // noExceptionKey answers a call that names no id of an exception: a number,
-// as an exception was addressed before D115, or anything else.
+// as an exception was addressed before ADR-0006, or anything else.
 const noExceptionKey = "No exception with this id. The id of an exception is 64 hex digits (field id of listAgentExceptions), not the number of its rule (rule_number)."
 
 func (s *Server) removeException(w http.ResponseWriter, r *http.Request) {

@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// TestFirewallBlocksLeaveOutOwnAndCapByPriority verifies firewall block filtering and capping (D87).
+// TestFirewallBlocksLeaveOutOwnAndCapByPriority verifies firewall block filtering and capping (FEAT-10).
 func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	Parallel(t)
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
@@ -69,7 +69,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 		t.Fatalf("clients %v, want %v", clients, want)
 	}
 
-	// Above firewall.MaxBlocks the blocks ending last are left out (D87, the
+	// Above firewall.MaxBlocks the blocks ending last are left out (FEAT-10, the
 	// agent API says so), and two calls cut at the same place.
 	for i := 0; i < firewall.MaxBlocks+5; i++ {
 		addBlock(fmt.Sprintf("198.18.%d.%d", i/250, i%250+1), 7*24*time.Hour, "inc-long")

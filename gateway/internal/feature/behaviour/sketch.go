@@ -8,7 +8,7 @@ import (
 )
 
 // Key is the client key the counters use: the IPv4 address (/32, never
-// coarser than /24) or the IPv6 /64 (MVP-17).
+// coarser than /24) or the IPv6 /64 (FEAT-05).
 type Key = netip.Prefix
 
 // KeyOf returns the client key of addr and its prefix length.
@@ -85,7 +85,7 @@ var seed = maphash.MakeSeed()
 // with a hash under a fixed key (hash_test.go). The sketches estimate from
 // these hashes, so with a random seed an estimate right at a threshold
 // differs from run to run; a fixed key makes the package's tests
-// reproducible (MVP-19 measurement, finding 6).
+// reproducible.
 var (
 	keyedBytes  = func(b []byte) uint64 { return maphash.Bytes(seed, b) }
 	keyedString = func(s string) uint64 { return maphash.String(seed, s) }

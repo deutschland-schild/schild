@@ -1,7 +1,7 @@
 package main
 
 // schild logcheck: access logs vs. the hard limits, before schild goes in
-// front of a site (concept 23 §2, DECISIONS D23).
+// front of a site (concept 23 §2, FEAT-03).
 
 import (
 	"os"

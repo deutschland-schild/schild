@@ -10,7 +10,7 @@ import (
 )
 
 // A node of a group draws no incident number it knows already: in the group
-// the number is the identity of a block (D109).
+// the number is the identity of a block (ADR-0010).
 func TestNewIncidentDrawsAnotherThanAKnownOne(t *testing.T) {
 	e := New(Config{})
 	if id := e.NewIncident(); len(id) != 9 {

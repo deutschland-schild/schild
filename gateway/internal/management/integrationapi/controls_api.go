@@ -18,7 +18,7 @@ import (
 // ("no_block").
 const AllowlistLevelNoBlock = "no_block"
 
-// WebsiteBlock is one website-scoped manual block (D88 / portal blocks).
+// WebsiteBlock is one website-scoped manual block (FEAT-10 / portal blocks).
 type WebsiteBlock struct {
 	ID         string    `json:"id"`
 	Website    string    `json:"website"`
@@ -40,7 +40,7 @@ type AccessEntry struct {
 	Actor      string
 }
 
-// AccessMaintenance is the maintenance mode of one website (D98).
+// AccessMaintenance is the maintenance mode of one website (FEAT-09).
 type AccessMaintenance struct {
 	Message   string
 	UpdatedAt time.Time

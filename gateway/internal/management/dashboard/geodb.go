@@ -18,7 +18,7 @@ func (t NullTime) MarshalJSON() ([]byte, error) {
 }
 
 // geoDB is Overview.geo_db: "Geo-Daten: <provider>, Stand <built_at>" and,
-// with a downloading provider (MVP-22), the refresh state. Nil when the
+// with a downloading provider (FEAT-11), the refresh state. Nil when the
 // bundled database is missing and nothing downloads.
 func geoDB(s geo.Source) *GeoDB {
 	if !s.Loaded && !s.Downloads {

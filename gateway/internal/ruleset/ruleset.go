@@ -131,7 +131,7 @@ type RepositoryView struct {
 	Counts       Counts    `json:"counts"`
 	LastChangeAt *string   `json:"last_change_at,omitempty"`
 	Licence      string    `json:"licence,omitempty"`
-	// Websites that set a state of their own in schild.yaml (D110).
+	// Websites that set a state of their own in schild.yaml (FEAT-02, FEAT-04).
 	Websites []WebsiteState `json:"websites,omitempty"`
 	CRS      *CRSInfo       `json:"crs,omitempty"`
 	Crowdsec *hub.Info      `json:"crowdsec,omitempty"`
@@ -156,7 +156,7 @@ type CRSInfo struct {
 	ParanoiaLevel           int `json:"paranoia_level"`
 	InboundAnomalyThreshold int `json:"inbound_anomaly_threshold"`
 	// The values of schild.yaml or their defaults: what holds without the
-	// dashboard (D101).
+	// dashboard (FEAT-02).
 	ConfigParanoiaLevel           int    `json:"config_paranoia_level"`
 	ConfigInboundAnomalyThreshold int    `json:"config_inbound_anomaly_threshold"`
 	LivewireException             bool   `json:"livewire_exception"`
@@ -164,7 +164,7 @@ type CRSInfo struct {
 }
 
 // CRSSettings are the values of the crs repository the dashboard sets
-// (D101). Zero: not set, schild.yaml or the built-in default holds.
+// (FEAT-02). Zero: not set, schild.yaml or the built-in default holds.
 type CRSSettings struct {
 	ParanoiaLevel           int
 	InboundAnomalyThreshold int

@@ -20,7 +20,7 @@ func servedRing(t *testing.T, max, maxBytes int) *Ring {
 	return r
 }
 
-// rawPaths: records keep the real path, as on the gateway (D63).
+// rawPaths: records keep the real path, as on the gateway (FEAT-11).
 func rawPaths(string) bool { return true }
 
 func served(i int, ip string) *Entry {

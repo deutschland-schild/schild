@@ -26,7 +26,7 @@ func TestTrustedProxiesTooBroad(t *testing.T) {
 	}
 }
 
-// TestNoNetworkAPI (D72): the gateway API has no network pages, fields or
+// TestNoNetworkAPI (FEAT-17): the gateway API has no network pages, fields or
 // settings; local decisions and rules work.
 func TestNoNetworkAPI(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
@@ -45,7 +45,7 @@ func TestNoNetworkAPI(t *testing.T) {
 	if ov.Baseline.State == "off" || ov.Counters24h.Blocked != 1 {
 		t.Fatalf("baseline %s, counters %+v", ov.Baseline.State, ov.Counters24h)
 	}
-	// Just started: the counters count since the start (D36 open items).
+	// Just started: the counters count since the start.
 	if !ov.Counters24h.Partial || ov.Counters24h.Since == "" {
 		t.Fatalf("counters of a fresh start: %+v", ov.Counters24h)
 	}
@@ -74,11 +74,11 @@ func TestNoNetworkAPI(t *testing.T) {
 			t.Fatalf("%v: %d %s", patch, code, b)
 		}
 	}
-	// D89: there is no mode to set.
+	// ADR-0004: there is no mode to set.
 	expect(t, h, "PATCH", "/settings", map[string]any{"mode": "observe"}, 400, "Problem")
 }
 
-// D91: a proxy in front that is not trusted is named in the overview, not
+// FEAT-01: a proxy in front that is not trusted is named in the overview, not
 // left to show every visitor as the proxy.
 func TestTrustedProxiesMissing(t *testing.T) {
 	// The harness sends from 127.0.0.1 with X-Forwarded-For; the list trusts

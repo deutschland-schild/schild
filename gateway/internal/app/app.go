@@ -87,10 +87,10 @@ type App struct {
 	dataDir string
 
 	Store *store.Store
-	// Audit is the audit log (MVP-36): every change with who made it.
+	// Audit is the audit log (FEAT-16): every change with who made it.
 	Audit       *auditlog.Log
 	auditStream io.Writer
-	// Rule exceptions of agents (D54), exceptionsMu around changes.
+	// Rule exceptions of agents (ADR-0006), exceptionsMu around changes.
 	// grants is what the store holds, exceptions the same read as
 	// exceptions with the SecRule ids of this gateway (exceptionNums).
 	exceptionsMu  sync.Mutex
@@ -99,7 +99,7 @@ type App struct {
 	exceptionNums exceptionNumbers
 	Engine        *waf.Engine
 	// Composer builds and swaps the WAF, Repos are the rule repositories
-	// crs, crowdsec and local (D73).
+	// crs, crowdsec and local (ADR-0004).
 	Composer  *ruleset.Composer
 	Repos     *ruleset.Registry
 	Gate      *gate.Gate
@@ -108,11 +108,11 @@ type App struct {
 	Events    *eventlog.Log
 	Metrics   *metrics.Metrics
 	Dashboard *dashboard.Server
-	// Hosts is the server check and agents (MVP-11); nil without host_check.
+	// Hosts is the server check and agents (FEAT-16); nil without host_check.
 	Hosts *hosts.Gateway
 
 	// GeoUpdater downloads the geo database with the operator's own key
-	// (geo.provider ipinfo or maxmind, MVP-22); nil with dbip.
+	// (geo.provider ipinfo or maxmind, FEAT-11); nil with dbip.
 	GeoUpdater *geo.Updater
 
 	setupCode    string
@@ -129,66 +129,66 @@ type App struct {
 	allowVersion   atomic.Int64
 	allowReloadMu  sync.Mutex // one ReloadAllow at a time
 	started        time.Time
-	// dashLimits are the rate limits created in the dashboard (MVP-17); they
+	// dashLimits are the rate limits created in the dashboard (FEAT-05); they
 	// are appended to behaviour.rate_limits and validated with the file.
 	dashLimits []config.RateLimit
-	// Behaviour is MVP-17 (shared with the gate).
+	// Behaviour is FEAT-05 (shared with the gate).
 	Behaviour *behaviour.Engine
-	// SiteBlocks holds website-scoped manual blocks (MVP-34 §7, MVP-35).
+	// SiteBlocks holds website-scoped manual blocks (FEAT-04 §7, ADR-0009).
 	SiteBlocks  *behaviour.WebsiteBlockList
 	siteAllowMu sync.Mutex
 	siteBlockMu sync.Mutex
-	// Monitor is MVP-21 traffic and server monitoring; nil when off.
+	// Monitor is traffic and server monitoring (FEAT-11); nil when off.
 	Monitor *monitoring.Monitor
-	// Requests is the MVP-22 request ring; nil when off.
+	// Requests is the request ring (FEAT-11); nil when off.
 	Requests *reqring.Ring
-	// botEngine, robots and botDir: MVP-22 bot catalogue, verification and
+	// botEngine, robots and botDir: bot catalogue, verification (FEAT-07, FEAT-11) and
 	// robots.txt observation (nil with monitoring off).
 	botEngine *bots.Engine
 	robots    *bots.Robots
 	botDir    botDir
-	// AgentAPI is the agent API (MVP-21). It is always built; whether its
-	// listener is open is the switch (D103, agentSwitch).
+	// AgentAPI is the agent API (FEAT-11). It is always built; whether its
+	// listener is open is the switch (FEAT-13, ADR-0007, agentSwitch).
 	AgentAPI *agentapi.Server
-	// IntegrationAPI is the API for portal backends (MVP-35); its listener
+	// IntegrationAPI is the API for portal backends (ADR-0009); its listener
 	// starts only with integration_api.enabled.
 	IntegrationAPI *integrationapi.Server
 	integration    integrationListener
 	agent          agentSwitch
-	// blockOps feeds the writer of kept behaviour blocks (D29 amendment);
+	// blockOps feeds the writer of kept behaviour blocks (FEAT-05 amendment);
 	// blockWriterDone is closed when the writer returned (the app's context
 	// ended), so a flush after that returns instead of waiting for goroutine
 	// that is gone.
 	blockOps        chan blockOp
 	blockWriterDone chan struct{}
-	// Sites are the websites of this gateway (v0.5, D36).
+	// Sites are the websites of this gateway (v0.5, FEAT-04).
 	Sites *sites.Registry
-	// budget is the last disk budget check (D38).
+	// budget is the last disk budget check (ADR-0011).
 	budget atomic.Pointer[diskbudget.Figures]
 	// capUnreachable: the last size-cap pass could not reach the cap
-	// (hint store_cap_unreachable, D38); capWarnedAt rate-limits its log
+	// (hint store_cap_unreachable, ADR-0011); capWarnedAt rate-limits its log
 	// line to one per hour.
 	capUnreachable atomic.Bool
 	capWarnedAt    time.Time
-	// proxiesTooBroad: forwarding headers are ignored (G5, D40).
+	// proxiesTooBroad: forwarding headers are ignored (G5, FEAT-01).
 	proxiesTooBroad bool
-	// Conns bounds the open connections of the ingress (D46).
+	// Conns bounds the open connections of the ingress (ADR-0003).
 	Conns *connlimit.Limiter
-	// configHash is the config version of the agent API (D46).
+	// configHash is the config version of the agent API (ADR-0003).
 	configHash atomic.Pointer[string]
 	// loops are the background loops of goLoop; Run waits for them before it
 	// closes the stores.
 	loops sync.WaitGroup
-	// Access is the access lock (D56, MVP-14 step 1); accessMu around changes.
+	// Access is the access lock (FEAT-09 step 1); accessMu around changes.
 	Access   *accesslock.Lock
 	accessMu sync.Mutex
-	// HumanCheck is browser verification and Under Attack (MVP-12 v1_cut).
+	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut).
 	HumanCheck   *humancheck.Gate
 	humanCheckMu sync.Mutex
-	// Crawlers is crawler control (D57, MVP-29); crawlersMu around changes.
+	// Crawlers is crawler control (FEAT-07); crawlersMu around changes.
 	Crawlers   *crawlers.Control
 	crawlersMu sync.Mutex
-	// Cluster is this gateway as a node of its group (MVP-27, D105); nil
+	// Cluster is this gateway as a node of its group (ADR-0010); nil
 	// without cluster.enabled or before the node joined a group.
 	Cluster     *cluster.Node
 	groupBlocks groupBlocks
@@ -488,7 +488,7 @@ func (a *App) summariesDropped(s map[store.SummaryKey]int) {
 }
 
 // Retention applies the retention settings once: age retention, the
-// bounded tables and one size-cap pass (D38).
+// bounded tables and one size-cap pass (ADR-0011).
 func (a *App) Retention(ctx context.Context) {
 	c := a.Config().Retention
 	res, err := a.Store.ApplyRetention(ctx, time.Now().UTC(), store.Retention{RawIPDays: c.RawIPDays, EventsDays: c.EventsDays, MaxSizeMB: c.MaxSizeMB, SummariesDays: c.SummariesDays,
@@ -524,7 +524,7 @@ func (a *App) noteCap(r *store.CapResult, now time.Time) {
 
 // retentionLoop runs Retention (age retention, bounded tables, size cap)
 // at start and every 10 minutes, and a size-cap pass alone as soon as the
-// writers wrote a tenth of the cap (storage.CheckDue, D38).
+// writers wrote a tenth of the cap (storage.CheckDue, ADR-0011).
 func (a *App) retentionLoop(ctx context.Context) {
 	sched := store.NewCapScheduler(a.Store)
 	check := func() {
@@ -556,7 +556,7 @@ func (a *App) retentionLoop(ctx context.Context) {
 // Loops starts the background goroutines (no listeners).
 func (a *App) Loops(ctx context.Context) {
 	// The crowdsec rules update in the background and never block request
-	// handling (D39).
+	// handling (FEAT-02).
 	a.Repos.Hub().AroundCheck(func(ctx context.Context, check func()) {
 		a.auditRulesLoaded(ctx, rules.RepoCrowdsec, "system:hub_update", check)
 	})
@@ -635,7 +635,7 @@ func (a *App) Run(ctx context.Context) error {
 			defer caddymod.BindConns(a.Conns)()
 			if a.GroupFiles != nil {
 				// The storage module of the Caddyfile hands certificates
-				// to the group through it (MVP-27).
+				// to the group through it (ADR-0010).
 				defer caddymod.BindGroup(a.GroupFiles)()
 			}
 			startErr = a.startCaddy(cfg)

@@ -54,7 +54,7 @@ func routeInconsistencyTrigger(s *routeState, it config.DetectorThresholds, inco
 	return nil
 }
 
-// observeShape counts one request of a shape (MVP-18 shape_wave) in its
+// observeShape counts one request of a shape (FEAT-06 shape_wave) in its
 // senders sketch and fires the wave when enough senders share the shape.
 func (e *Engine) observeShape(c *compiled, r *Request, o Outcome, sender uint64, now int64, sh *sharer) {
 	if o.Shape == "" || len(o.ShapeRules) == 0 || c.dist.mode[config.DetectorShapeWave] == config.DistributedOff {

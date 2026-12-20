@@ -1,5 +1,5 @@
 // Package monitoring is the traffic and server monitoring of `schild run`
-// (MVP-21, contracts v0.4, DECISIONS D33): exact counters of every request
+// (FEAT-11, FEAT-13): exact counters of every request
 // that reaches the schild handler, host samples from /proc and /sys every
 // 10 s, three fixed rings in <storage.path>/metrics.db, health hints, and the
 // read handlers of the dashboard tag `monitoring` (also served by the agent

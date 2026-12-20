@@ -537,7 +537,7 @@ func TestDNSTokenProblems(t *testing.T) {
 	})
 }
 
-// TestDNSModules: the list of DNS modules is a decision (MVP-37); a module
+// TestDNSModules: the list of DNS modules is a decision (ADR-0014); a module
 // more or less changes this test.
 func TestDNSModules(t *testing.T) {
 	var got []string

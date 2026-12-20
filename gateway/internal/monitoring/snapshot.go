@@ -149,7 +149,7 @@ type SchildInternals struct {
 	SamplerMS          float64 `json:"sampler_ms"`
 	SamplerBudgetMS    float64 `json:"sampler_budget_ms"`
 	// StoreCapUnreachable: the last size-cap pass stopped above the cap
-	// (hint store_cap_unreachable, D38); not part of the snapshot JSON.
+	// (hint store_cap_unreachable, ADR-0011); not part of the snapshot JSON.
 	StoreCapUnreachable bool `json:"-"`
 }
 
@@ -181,10 +181,10 @@ type ServerSnapshot struct {
 }
 
 // TrafficNow is the traffic part of MonitoringNow (last 60 s and 10 s);
-// the same type as WebsiteSummary.now (v0.5, D36).
+// the same type as WebsiteSummary.now (v0.5, FEAT-04).
 type TrafficNow = cm.TrafficNow
 
-// SiteNow is one site card of MonitoringNow (MVP-16).
+// SiteNow is one site card of MonitoringNow (FEAT-04).
 type SiteNow struct {
 	Site         string   `json:"site"`
 	Label        string   `json:"label,omitempty"`

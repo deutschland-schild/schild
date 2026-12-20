@@ -1,9 +1,9 @@
 // Package ratelog rate-limits process log lines that a request or an event
-// can trigger (D38, contracts/storage-bounds.md section 5). Per message the
+// can trigger (ADR-0011, contracts/storage-bounds.md section 5). Per message the
 // first occurrence is logged at once; after that at most one line per
 // Interval, with the number of occurrences suppressed since the last line
 // appended as "(n suppressed)". A flood therefore writes a bounded number
-// of lines instead of one per request (D36 re-measurement C: 589,781
+// of lines instead of one per request (FEAT-04 re-measurement C: 589,781
 // lines, 89 MB in 3 min).
 //
 // Two forms: a Limiter per call site (lock-free, Allow does not allocate,

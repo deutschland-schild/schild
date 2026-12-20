@@ -40,7 +40,7 @@ func HashSetupCode(code string) []byte {
 	return sum[:]
 }
 
-// ResetAccess is `schild dashboard reset-password` (MVP-09 addendum, D38) on
+// ResetAccess is `schild dashboard reset-password` (FEAT-12 addendum, ADR-0011) on
 // the store: it removes every dashboard user and session, stores the hash of
 // a new one-time setup code and writes the audit event
 // schild.dashboard.access_reset.v1 in the same transaction. It returns the

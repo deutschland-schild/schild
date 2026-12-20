@@ -148,7 +148,7 @@ func (q *query) eventFilter() store.EventFilter {
 var methodRe = regexp.MustCompile(`^[A-Z]{1,16}$`)
 
 // breakdownFilters reads the listEvents filters a breakdown row links to
-// (D36 amendment 2026-10-29): net_class, method (OTHER = every method
+// (FEAT-04 amendment 2026-10-29): net_class, method (OTHER = every method
 // outside the method breakdown) and ua_class (the monitoring
 // classification of the stored user agent, request events only).
 func (q *query) breakdownFilters(f *store.EventFilter) {
@@ -415,7 +415,7 @@ func (s *Server) privacyDelete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Art. 17 also lifts a running block, kept ones included (D29
+	// Art. 17 also lifts a running block, kept ones included (FEAT-05
 	// amendment). The blocks a group holds of this client end with the
 	// erasure: their lifts are noted in the transaction that erases, and no
 	// block of the group starts between that and the end of the block here.

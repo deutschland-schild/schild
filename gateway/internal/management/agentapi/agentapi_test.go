@@ -154,7 +154,7 @@ func TestAgentAPIAuthAndBoundaries(t *testing.T) {
 		{"PATCH", "/agent/v0/monitoring/now", nil},
 		{"GET", "/api/v0/settings", nil},
 		{"GET", "/agent/v1/status", nil},
-		{"POST", "/mcp", nil}, // D61: no MCP
+		{"POST", "/mcp", nil}, // FEAT-13: no MCP
 		{"GET", "/agent/v0/status", map[string]string{"Origin": "http://evil.example"}},
 		{"GET", "/agent/v0/status", map[string]string{"Host": "evil.example:8789"}},
 		{"GET", "/agent/v0/status", map[string]string{"Host": "127.0.0.1:8788"}},
@@ -253,7 +253,7 @@ func TestAgentAPIReadsWithoutAddresses(t *testing.T) {
 	if code, b, _ := a.do("GET", "/agent/v0/events?from="+time.Now().Add(-48*time.Hour).UTC().Format(time.RFC3339)+"&to="+to, a.token, "", nil); code != 400 {
 		t.Errorf("48 h window: %d %s", code, b)
 	}
-	// MVP-22: the request ring with p1- visitor pseudonyms, at most 1 h.
+	// FEAT-11: the request ring with p1- visitor pseudonyms, at most 1 h.
 	if code, b, _ := a.do("GET", "/agent/v0/requests", a.token, "", nil); code != 400 {
 		t.Errorf("requests without a window: %d %s", code, b)
 	}
@@ -284,7 +284,7 @@ func TestAgentAPIReadsWithoutAddresses(t *testing.T) {
 }
 
 // TestAgentEventWouldBlockReason: a request passed by the gateway in mode
-// observe carries would_block_reason on its agent event (D36 open items).
+// observe carries would_block_reason on its agent event.
 func TestAgentEventWouldBlockReason(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe", Extra: "agent_api:\n  enabled: true\n"})
 	a := &agent{t: t, h: h, srv: h.App.AgentAPI.Handler(listen)}
@@ -324,8 +324,7 @@ func TestAgentAPIRateLimit(t *testing.T) {
 	if code != 429 || h.Get("Retry-After") == "" {
 		t.Fatalf("fourth request: %d retry-after %q", code, h.Get("Retry-After"))
 	}
-	// A flood of refused calls is one call log row per token and minute
-	// (MVP-21 measurement: one row per 429 let a read token fill schild.db).
+	// A flood of refused calls is one call log row per token and minute.
 	for i := 0; i < 5000; i++ {
 		if code, _, _ := a.do("GET", "/agent/v0/monitoring/catalogue", a.token, "", nil); code != 429 {
 			t.Fatalf("refused call %d: %d", i, code)
@@ -348,7 +347,7 @@ func TestAgentAPIRateLimit(t *testing.T) {
 	}
 }
 
-// TestOpenAPIDocument: the gateway serves its own description (D61), to every
+// TestOpenAPIDocument: the gateway serves its own description (FEAT-13), to every
 // token and to nobody without one.
 func TestOpenAPIDocument(t *testing.T) {
 	a := newAgent(t, "")

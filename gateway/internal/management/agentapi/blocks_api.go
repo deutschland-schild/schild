@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// The behaviour engine (MVP-17) is reached through this consumer-side
+// The behaviour engine (FEAT-05) is reached through this consumer-side
 // interface: the agent API names the block operations it needs, and
 // internal/app wires the engine (internal/feature/behaviour) in. This keeps
 // the boundary free of imports from internal/feature/*.
