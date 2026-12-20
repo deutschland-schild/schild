@@ -20,7 +20,7 @@ import (
 // conntrack, cgroup v2) and sampler_proc.go (process internals). OS
 // identity and fsStat wrap syscalls and stay with the sample loop.
 //
-// The host sampler reads /proc and /sys every 10 s (spec MVP-21 server).
+// The host sampler reads /proc and /sys every 10 s (spec FEAT-11 server monitoring).
 // Every area that cannot be read is null with an Unavailable entry; a
 // failing read never stops the sampler. Paths are relative to Root so tests
 // run against fixture trees.
@@ -39,7 +39,7 @@ type SamplerConfig struct {
 	StoragePath string
 	Started     time.Time
 	Version     string
-	// OS returns the latest local MVP-11 host report's OS (nil: uname only).
+	// OS returns the latest local FEAT-16 host report's OS (nil: uname only).
 	OS func() *HostOS
 }
 

@@ -21,7 +21,7 @@ type Limit struct {
 	Source string // preset | config | dashboard
 	Preset string
 	// Recommended is the mode a preset limit takes when none is configured
-	// (D95); empty for own limits.
+	// (FEAT-05); empty for own limits.
 	Recommended string
 	Query       string
 	PerS        int

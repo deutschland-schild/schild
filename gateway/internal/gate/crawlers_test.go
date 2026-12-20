@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// D57 (MVP-29): crawler control in the gate.
+// FEAT-07: crawler control in the gate.
 
 const (
 	uaGPTBot    = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)"

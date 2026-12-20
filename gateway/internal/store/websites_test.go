@@ -8,7 +8,7 @@ import (
 )
 
 // TestSiteReadsUseTheirIndexes: the site filters of the event list, the
-// alert feed and the incident list read an index on site (D36), never the
+// alert feed and the incident list read an index on site (FEAT-04), never the
 // whole table.
 func TestSiteReadsUseTheirIndexes(t *testing.T) {
 	s := open(t)

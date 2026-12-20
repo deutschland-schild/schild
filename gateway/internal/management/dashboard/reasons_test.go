@@ -61,7 +61,7 @@ func TestLoginFailsEvictNotFlush(t *testing.T) {
 
 // TestAlertWouldBlockReason: the reason of behaviour and rate-limit alerts
 // is derived from their event's mode and reason, the gateway mode and the
-// learning period; first wins in the contract's order (D36 open items).
+// learning period; first wins in the contract's order.
 func TestAlertWouldBlockReason(t *testing.T) {
 	t0 := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	learnUntil := t0.Add(time.Hour)

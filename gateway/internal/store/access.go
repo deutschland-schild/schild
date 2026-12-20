@@ -7,7 +7,7 @@ import (
 )
 
 // DashboardSetupKey keeps the SHA-256 of a pending one-time setup code from
-// `schild dashboard reset-password` (MVP-09 addendum, D38), so the code
+// `schild dashboard reset-password` (FEAT-12 addendum, ADR-0011), so the code
 // printed on the host still works after a restart. The code itself is never
 // stored.
 const DashboardSetupKey = "dashboard_setup_code_v1"

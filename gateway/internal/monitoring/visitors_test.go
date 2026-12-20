@@ -188,7 +188,7 @@ func ownSites(t *testing.T) *sites.Registry {
 }
 
 // TestReferrerOwnHosts: a Referer from a host of any website of this
-// gateway is _intern (D36 amendment, websites.Set.OwnHost), never through
+// gateway is _intern (FEAT-04 amendment, websites.Set.OwnHost), never through
 // the catch-all.
 func TestReferrerOwnHosts(t *testing.T) {
 	own := ownSites(t)

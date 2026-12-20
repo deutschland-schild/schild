@@ -139,7 +139,7 @@ func TestIngressReload(t *testing.T) {
 }
 
 // TestIngressReloadWarnsOfDNSToken: a DNS provider without a usable token is
-// a warning of the reload, as it is an error in the log of a start (MVP-37),
+// a warning of the reload, as it is an error in the log of a start (ADR-0014),
 // and the websites of the new Caddyfile are served.
 func TestIngressReloadWarnsOfDNSToken(t *testing.T) {
 	t.Setenv("LIBDNS_HETZNER_TOKEN", "")
@@ -971,7 +971,7 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 }
 
 // The audit entry of a reload has time of its own: a reload of many websites
-// uses up the time of the request (MVP-36, D106).
+// uses up the time of the request (FEAT-16, FEAT-01).
 func TestIngressReloadAuditAfterTheDeadline(t *testing.T) {
 	b := newReloadBench(t, block("shop.example"))
 	b.write(reloadGlobal + block("shop.example") + block("neu.example"))
@@ -1001,7 +1001,7 @@ func TestIngressReloadNotAudited(t *testing.T) {
 }
 
 // A start reads the sent Caddyfile, not the file of schild.yaml, and removes
-// what a load that did not end left behind (D106).
+// what a load that did not end left behind (FEAT-01).
 func TestIngressStartWithSentCaddyfile(t *testing.T) {
 	sent := reloadGlobal + block("shop.example") + block("sent.example")
 	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: reloadGlobal + block("shop.example") + block("file.example"), SentCaddyfile: sent})

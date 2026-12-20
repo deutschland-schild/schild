@@ -20,7 +20,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
   - Sequential per-log IDs (`<16-hex-log>-<k|a|r>-<seq>`); `schild audit check` detects manual deletions/gaps. Failed logins never log typed usernames.
   - Kept for `audit.keep_days` (default `365`, configurable up to `unlimited`); excluded from operational disk-budget eviction (raises `audit_size` hint at `1 GiB`; optional `audit.stream` NDJSON mirror).
   - Closed action catalogue (`contracts/audit-actions.json`) enforced by `TestAuditActions` against all registered API routes and CLI subcommands.
-- **Read-only host server check (`contracts/host-check.md`, `gateway/internal/hostcheck`, `gateway/internal/hosts`):**
+- **Read-only host server check (`contracts/host-check.md`, `gateway/internal/host/hostcheck`, `gateway/internal/host/hosts`):**
   - `schild check` inspects distribution EOL, kernel, pending security updates (`apt`/`dnf` read-only cache as `nobody`), open ports, IPv4/IPv6 firewall, SSH config/failures, TLS cert expiry, runtime/CMS versions (`WordPress`, `TYPO3`, `Laravel`, `Nextcloud`), and log hygiene (Docker/journald/logrotate). Never modifies host state outside its report directory (`keep_reports`, default 30).
   - `schild check install` installs systemd service/timer/path units (`"Jetzt prüfen"` trigger via `SCHILD_HOST_CHECK_TRIGGER`).
   - Operators accept findings (`POST /api/v0/hosts/{id}/findings/accept`); in a cluster, gateway reports and `host_accepted` entries sync across all nodes (`Cluster › Server-Checks`).
@@ -48,7 +48,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/auditlog/`, `gateway/internal/hostcheck/`, `gateway/internal/hosts/`, `gateway/internal/hostsetup/`, `gateway/cmd/schild/{audit,check}.go`, `gateway/deploy/release/`
+- **Implementation:** `gateway/internal/auditlog/`, `gateway/internal/host/hostcheck/`, `gateway/internal/host/hosts/`, `gateway/internal/host/hostsetup/`, `gateway/cmd/schild/{audit,check}.go`, `gateway/deploy/release/`
 - **Contracts:** `contract/audit/`, `contract/hostcheck/`, `contracts/vectors/{audit,host-report,agent-report,agent-enrolment,agent-ack}/`
-- **Tests:** `gateway/internal/auditlog/*_test.go`, `gateway/internal/hostcheck/*_test.go`, `gateway/internal/hosts/*_test.go`, `.github/workflows/ci.yml` (`image`)
+- **Tests:** `gateway/internal/auditlog/*_test.go`, `gateway/internal/host/hostcheck/*_test.go`, `gateway/internal/host/hosts/*_test.go`, `.github/workflows/ci.yml` (`image`)
 - **Related ADRs:** [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md), [`ADR-0012`](../adr/0012-release-build-hardening.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md)

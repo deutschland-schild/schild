@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// Limits on request bodies (D41, contracts/body-limits.md). They protect the
+// Limits on request bodies (ADR-0003, contracts/body-limits.md). They protect the
 // ingress, so they act in every mode. Reading a body costs a goroutine, a
 // connection, memory and disk without taking an evaluation slot, so what runs
 // at once is bounded here: per client, per network and for the whole gateway.
@@ -181,7 +181,7 @@ func (ri *reqInfo) endRead() { ri.admission.end() }
 
 // admitBody takes the admission of a request with a body, or answers it and
 // returns false. A request holds one admission however often it is evaluated
-// (D33).
+// (FEAT-11, FEAT-13).
 func (g *Gate) admitBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, set *Settings) bool {
 	if ri.recheck.bodyAdmitted() {
 		return true
@@ -232,7 +232,7 @@ func (g *Gate) drain(w http.ResponseWriter, r *http.Request, ri *reqInfo) {
 		return
 	}
 	// Under memory pressure the window is the problem: a flood of refused bodies
-	// keeps thousands of sockets open and full for it (D45). No drain, and the
+	// keeps thousands of sockets open and full for it (ADR-0003). No drain, and the
 	// connection goes with the answer (finish).
 	if g.bodies.pressure.Load() >= bodylimit.PressureBodies {
 		if r.ProtoMajor == 1 {
@@ -470,7 +470,7 @@ func (b *bodyGuard) verdict(r *http.Request, err error) *waf.LimitError {
 
 // readEnd says how reading a body failed. A read timeout of the server
 // (read_body, read_body_idle) leaves the client there, but says nothing against
-// it: a tunnel or a radio gap looks the same (E10, D45).
+// it: a tunnel or a radio gap looks the same (E10, ADR-0003).
 func readEnd(r *http.Request, err error) string {
 	var timeout net.Error
 	if errors.Is(err, os.ErrDeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout()) {

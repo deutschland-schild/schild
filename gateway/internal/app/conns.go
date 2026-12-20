@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
 )
 
-// newConnLimiter builds the limit of open connections (D46). resolver decides who
+// newConnLimiter builds the limit of open connections (ADR-0003). resolver decides who
 // is a proxy, so a list that is too broad counts every peer as a client (G5).
 func (a *App) newConnLimiter(cfg *config.Site, resolver *clientip.Resolver, requests bodylimit.RequestLimits) *connlimit.Limiter {
 	lim := bodylimit.ConnLimits{MaxPerClient: cfg.WAF.Connections.MaxPerClient, MaxPerNetwork: cfg.WAF.Connections.MaxPerNetwork,

@@ -8,7 +8,7 @@ import (
 )
 
 // The lifts a node of a group still owes its group (contracts/cluster.md,
-// class lifts; D109). A lift is noted here in the transaction of the change
+// class lifts; ADR-0010). A lift is noted here in the transaction of the change
 // that made it, and the node writes it to the group from here until that
 // succeeds, also after a restart. A row holds the incident number and the
 // time, no address.

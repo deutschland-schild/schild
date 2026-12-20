@@ -8,7 +8,7 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 )
 
-// CrawlerFuncs connect the dashboard with crawler control (D57, MVP-29).
+// CrawlerFuncs connect the dashboard with crawler control (FEAT-07).
 // Get and Set answer an error for an unknown website; Set answers a
 // *cc.FieldError for an invalid policy (Field "website": not every request
 // of the website runs through schild).

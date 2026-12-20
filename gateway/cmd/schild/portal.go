@@ -59,7 +59,7 @@ func (m *multiFlag) Set(v string) error {
 var portalWebsiteRe = regexp.MustCompile(`^(_any|(_|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.(_|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?))*)$`)
 
 // cmdPortal manages the portal keys of the integration API on the host
-// (MVP-35, D107). A key is never created or revoked through an API.
+// (ADR-0009). A key is never created or revoked through an API.
 func cmdPortal(args []string) error {
 	return runPortal(args, os.Stdout, time.Now)
 }

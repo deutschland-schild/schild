@@ -2,7 +2,7 @@
 
 package hosts
 
-// Independent review probes of the MVP-11 kill criterion "an unenrolled
+// Independent review probes of the FEAT-16 kill criterion "an unenrolled
 // agent's report is accepted" (and the enrolment code rules). Each probe
 // tries to get a report or an enrolment past the gateway that must not pass.
 //

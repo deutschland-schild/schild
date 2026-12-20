@@ -1,5 +1,5 @@
 // Package passhash hashes and checks passwords with Argon2id: the dashboard
-// login and the shared password of the access lock (D56) use the same
+// login and the shared password of the access lock (FEAT-09) use the same
 // parameters.
 package passhash
 

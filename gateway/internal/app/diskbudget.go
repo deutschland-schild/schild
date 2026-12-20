@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/platform/diskbudget"
 )
 
-// StorageBudget returns the last disk budget check (D38; nil before the
+// StorageBudget returns the last disk budget check (ADR-0011; nil before the
 // first one).
 func (a *App) StorageBudget() *diskbudget.Figures { return a.budget.Load() }
 

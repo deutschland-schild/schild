@@ -21,12 +21,12 @@ type Incident struct {
 	Sources        []string
 	UnblockedAt    time.Time
 	AllowlistEntry string
-	// Site is the website of the incident's request (v0.5, D36); Host is
+	// Site is the website of the incident's request (v0.5, FEAT-04); Host is
 	// its Host header, only used to resolve Site before the insert.
 	Site string
 	Host string
 	// Count, FirstSeen and LastSeen describe an aggregated incident (v0.5,
-	// D38): WAF and request-limit blocks of one client, rule key and UTC
+	// ADR-0011): WAF and request-limit blocks of one client, rule key and UTC
 	// minute share one row. Count 0 on insert means 1; zero times mean Time.
 	Count     int64
 	FirstSeen time.Time
@@ -73,7 +73,7 @@ func (s *Store) InsertIncident(ctx context.Context, in *Incident) error {
 	return err
 }
 
-// IncidentHits are further requests of an aggregated incident (D38): Count
+// IncidentHits are further requests of an aggregated incident (ADR-0011): Count
 // requests between FirstMS and LastMS (unix ms).
 type IncidentHits struct {
 	Incident string
@@ -124,7 +124,7 @@ func (s *Store) AddIncidentHits(ctx context.Context, hits []IncidentHits) (missi
 		return nil, err
 	}
 	// An update rewrites the row in place; it still costs WAL and page
-	// churn, so it counts towards the next size-cap pass (D38).
+	// churn, so it counts towards the next size-cap pass (ADR-0011).
 	s.written.Add(int64(len(hits)-len(missing)) * incidentHitBytes)
 	s.noteOwn(ctx)
 	return missing, nil
@@ -158,7 +158,7 @@ func (s *Store) MarkUnblocked(ctx context.Context, id string, at time.Time, allo
 
 // SetUnblockRefs adds the allowlist entry of an operator unblock to an
 // incident that the block's early end already marked unblocked (Sink.Ended
-// of the behaviour engine, D36 fix round 2). Only an empty reference is
+// of the behaviour engine, FEAT-04 fix round 2). Only an empty reference is
 // filled; ErrNotFound when it was not empty.
 func (s *Store) SetUnblockRefs(ctx context.Context, id, allowEntry string) error {
 	r, err := s.q(ctx).ExecContext(ctx, `UPDATE incidents SET allowlist_entry = ? WHERE incident = ? AND status = 'unblocked' AND allowlist_entry = ''`,
@@ -211,7 +211,7 @@ func (s *Store) ActiveExceptions(ctx context.Context, now time.Time) ([]Exceptio
 
 // AllowEntry is one allowlist entry (local only, never sent).
 // Website is empty for operator entries (gateway-wide) and names one website
-// for website-scoped own IPs (MVP-34/MVP-35, always level no_block).
+// for website-scoped own IPs (FEAT-04/ADR-0009, always level no_block).
 type AllowEntry struct {
 	ID        string
 	Website   string

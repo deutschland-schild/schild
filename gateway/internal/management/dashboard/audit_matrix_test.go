@@ -34,7 +34,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// The audit log as the dashboard API writes and serves it (MVP-36,
+// The audit log as the dashboard API writes and serves it (FEAT-16,
 // contracts/audit.md), checked by a reader of GET /audit who did not build
 // it. A failure here names a place where a `must` of the spec does not hold.
 

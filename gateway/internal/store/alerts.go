@@ -7,7 +7,7 @@ import (
 )
 
 // Indexes behind "Letzte Alarme" (listAlerts) and the wave annotations
-// (D36 fix round 1, finding B.4.4 c): with a million events a filter that
+// with a million events a filter that
 // rarely matches walked the (site, time) index of every event of the
 // website and filtered the event type afterwards (up to 978 ms). Every
 // supported filter now has an index that holds the alert events only:
@@ -53,7 +53,7 @@ func isAlert(e *EventRow) bool {
 	return false
 }
 
-// AlertFilter selects the detection events of "Letzte Alarme" (D36). At
+// AlertFilter selects the detection events of "Letzte Alarme" (FEAT-04). At
 // most one of Path, Country, ASN, Rule and NetClass is set (the API takes
 // one filter); each has its own index.
 type AlertFilter struct {
@@ -129,7 +129,7 @@ func alertQuery(f AlertFilter, max int) (string, []any) {
 		// The newest seqs first from the index alone, then the rows: a
 		// frequent path prefix matches many paths, so its rows are sorted
 		// by time; sorting the index entries and reading only the rows of
-		// the page keeps that cheap (D36 fix round 2, re-measurement B
+		// the page keeps that cheap (FEAT-04 fix round 2, re-measurement B
 		// 3.3 c: path:/search p95 1045 ms, every matching body was read).
 		q = `SELECT ` + eventCols + ` FROM events WHERE seq IN (SELECT seq FROM events INDEXED BY ` + index + ` WHERE ` + strings.Join(w, " AND ") + timeCond("time_ms") + ` AND ` + alertCond +
 			` ORDER BY time_ms DESC, seq DESC LIMIT ?) ORDER BY time_ms DESC, seq DESC`

@@ -30,10 +30,10 @@ var ErrNotFound = errors.New("store: not found")
 type Store struct {
 	db   *sql.DB
 	path string
-	// written counts the bytes the event and incident writers handed to SQLite (D38 size cap, capacity.go).
+	// written counts the bytes the event and incident writers handed to SQLite (ADR-0011 size cap, capacity.go).
 	written atomic.Int64
 	// capDeleted is when a size-cap pass last deleted rows that counters
-	// may cover (unix ns; Overview.counters_24h.partial, D36 open items).
+	// may cover.
 	capDeleted atomic.Int64
 	// ownGen counts the writes of events and incidents that did not come
 	// from another node of a group (OwnGen).
@@ -160,7 +160,7 @@ func Open(path string) (*Store, error) { return openDB(path, false, nil) }
 
 // OpenMigrate is Open for the gateway's start (`schild run`, which holds
 // the gateway lock of the data directory): a database of an older release
-// is copied to BackupPath and upgraded in one transaction (D75). log may be
+// is copied to BackupPath and upgraded in one transaction (ADR-0011). log may be
 // nil.
 func OpenMigrate(path string, log *slog.Logger) (*Store, error) { return openDB(path, true, log) }
 
@@ -217,7 +217,7 @@ func (s *Store) DB() *sql.DB { return s.db }
 // Path of the database file.
 func (s *Store) Path() string { return s.path }
 
-// SizeBytes returns the used bytes of the size cap (D38): the pages in
+// SizeBytes returns the used bytes of the size cap (ADR-0011): the pages in
 // use, (page_count - freelist_count) * page_size, plus schild.db-wal.
 func (s *Store) SizeBytes() int64 {
 	return s.pageBytes(context.Background()) + s.WALBytes()

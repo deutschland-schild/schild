@@ -18,7 +18,7 @@ func env(m map[string]string) func(string) string { return func(k string) string
 
 func pct(n int64) int64 { return int64(float64(n) * Share) }
 
-// TestOf (MVP-19 fix round 3): 80 % of the total, but always at least
+// TestOf: 80 % of the total, but always at least
 // 256 MiB headroom to it, and at least half of a tiny total.
 func TestOf(t *testing.T) {
 	const mib = int64(1) << 20
@@ -113,7 +113,7 @@ func TestReadStat(t *testing.T) {
 	}
 }
 
-// Everything the kernel holds on to counts (D46). The reclaimable part of the slab
+// Everything the kernel holds on to counts (ADR-0003). The reclaimable part of the slab
 // counts too: it is the inodes of open sockets, and it still stood at the kill.
 func TestReadStatCountsKernelMemory(t *testing.T) {
 	file := func(name string) ([]byte, error) {

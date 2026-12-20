@@ -110,7 +110,7 @@ func addPortalKey(t *testing.T, h *apptest.Harness, label string, websites []str
 
 var problemInstance = regexp.MustCompile(`"instance":"[^"]*",?`)
 
-// TestIntegrationAPIIsolation is the isolation test of MVP-35: two
+// TestIntegrationAPIIsolation is the isolation test of ADR-0009: two
 // websites, two portal keys, two sessions, and every operation of the API
 // called with the ids of the other website. A session reads and changes its
 // own website only, and an id of the other website answers exactly like an
@@ -252,7 +252,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	c1, b1 = p.do("POST", fmt.Sprintf("/exceptions/%s/remove", x.Key), sb, rm)
 	c2, b2 = p.do("POST", "/exceptions/"+contractapi.ExceptionKey("b.example", "/nothing", "ARGS:q", "crs")+"/remove", sb, rm)
 	same("removeException", c1, b1, c2, b2, 404)
-	// A number, as an exception was addressed before D115, names none.
+	// A number, as an exception was addressed before ADR-0006, names none.
 	c2, b2 = p.do("POST", "/exceptions/1999990/remove", sb, rm)
 	same("removeException by a number", c1, b1, c2, b2, 404)
 	// The exception of the operator is listed, not removable.

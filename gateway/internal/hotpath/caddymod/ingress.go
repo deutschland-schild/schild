@@ -18,7 +18,7 @@ import (
 )
 
 // IngressOptions describe the operator's Caddyfile (schild.yaml ingress,
-// MVP-19).
+// ADR-0014).
 type IngressOptions struct {
 	// Caddyfile is the absolute path of the operator's Caddyfile.
 	Caddyfile string
@@ -34,7 +34,7 @@ type IngressOptions struct {
 	// Unprotected is ingress.unprotected_sites: hosts that may reach a
 	// backend without the schild directive.
 	Unprotected []string
-	// Cluster is cluster.enabled (MVP-27): the proxy protocol then needs
+	// Cluster is cluster.enabled (ADR-0010): the proxy protocol then needs
 	// an allow list (ProxyProtocolOpen).
 	Cluster bool
 	// Grace is cluster.drain.grace_s: how long a stop waits for running
@@ -64,7 +64,7 @@ type Check struct {
 	Errors   []string    `json:"errors,omitempty"`
 	Warnings []string    `json:"warnings,omitempty"`
 	// RollDisabled are the log files written with roll_disabled (one
-	// log_roll_disabled warning each, D38); the CLI prints a logrotate rule
+	// log_roll_disabled warning each, ADR-0011); the CLI prints a logrotate rule
 	// for them.
 	RollDisabled []string `json:"-"`
 }
@@ -96,7 +96,7 @@ type SiteCheck struct {
 	// it, also when schild is not at the top but in every branch (each
 	// handle / handle_path that reaches a backend runs schild first). The
 	// validator accepts such a site, so the website derivation counts it
-	// as running schild (D36 fix round 2, finding B 3.1 handle branches).
+	// as running schild.
 	Guarded bool `json:"-"`
 	// Reason explains a refusal that is not obvious from Backends.
 	Reason string `json:"reason,omitempty"`
@@ -308,7 +308,7 @@ func refuseEarlyData(m map[string]any) {
 	}
 }
 
-// hideServerHeaders removes Server and Via from the answers of every server (D47).
+// hideServerHeaders removes Server and Via from the answers of every server (FEAT-01).
 // Caddy sets Server before any route runs, so the first handler takes it off the
 // header map at once, which also covers an answer of the error path. The second
 // acts when the answer is written: Via and the backend's Server come later.
@@ -427,7 +427,7 @@ func DefaultStorage(dataDir string) string { return filepath.Join(dataDir, "cadd
 // name: it has no allow list, or its fallback policy uses the header of
 // senders outside the list (USE, REQUIRE). Empty: no such wrapper.
 //
-// In a group this is refused (MVP-27, G5): a block follows the client
+// In a group this is refused (ADR-0010, G5): a block follows the client
 // address, and a block of the group acts on every node.
 func ProxyProtocolOpen(m map[string]any) string {
 	apps, _ := m["apps"].(map[string]any)

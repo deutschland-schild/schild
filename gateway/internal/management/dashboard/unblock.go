@@ -189,7 +189,7 @@ func (s *Server) unblockAllowEntry(in *store.Incident, req UnblockRequest, ip ne
 // record arriving in between. It is no release of the address: counters,
 // ladder and release time stay.
 //
-// D87: the timed block ends now, not only for the requests of this client
+// FEAT-10: the timed block ends now, not only for the requests of this client
 // (the exception): it leaves the list of blocks and, within a second, the
 // host's firewall.
 //

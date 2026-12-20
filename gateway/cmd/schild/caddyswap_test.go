@@ -773,7 +773,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// D89: no mode; the CRS blocks, CrowdSec detects.
+	// ADR-0004: no mode; the CRS blocks, CrowdSec detects.
 	if cfg.ModeWarning() != "" || cfg.Rules.CRS.State != "block" || cfg.Rules.Crowdsec.State != "detect" {
 		t.Fatalf("quickstart: mode %q, rules %+v", cfg.LegacyMode, cfg.Rules)
 	}

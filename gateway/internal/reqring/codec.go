@@ -22,7 +22,7 @@ type Rec struct {
 	HasEvent   bool
 	HasBot     bool
 	Disallowed bool // a bot request to a path its robots.txt group disallows
-	Crawler    bool // D57: the crawler policy alone decided the outcome
+	Crawler    bool // FEAT-07: the crawler policy alone decided the outcome
 	Method     uint8
 	Status     uint16
 	Outcome    uint8
@@ -148,7 +148,7 @@ func appendRec(b []byte, r *Rec, base int64, ids *recIDs) []byte {
 	}
 	b = append(b, r.Dur)
 	b = binary.AppendUvarint(b, uint64(r.BytesOut))
-	// The trailer: address and user agent; all zero means erased (D49, D50).
+	// The trailer: address and user agent; all zero means erased (FEAT-11).
 	switch {
 	case r.IP.Is4():
 		a := r.IP.As4()

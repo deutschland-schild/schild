@@ -1,5 +1,5 @@
 // Package failopen is a reference front proxy for the rule "fail-open only
-// on connection refused, never on timeout" (MVP-02, concept 13): requests go
+// on connection refused, never on timeout" (ADR-0003, concept 13): requests go
 // to schild; only when schild refuses the connection (process down) they go
 // straight to the application; when schild times out the answer is 503 and
 // nothing reaches the application uninspected.
@@ -34,9 +34,9 @@ type Front struct {
 	log    *slog.Logger
 	// OnBypass is called for every request sent around schild.
 	OnBypass func(r *http.Request)
-	// AccessDir is the storage path of schild (D56): while an access lock
+	// AccessDir is the storage path of schild (FEAT-09): while an access lock
 	// is in force there, a refused connection gets 503 instead of the app.
-	// A lock state the front cannot read counts as a lock (D71): no path,
+	// A lock state the front cannot read counts as a lock (FEAT-09, FEAT-01): no path,
 	// no file (schild writes it at every start) or a broken one.
 	AccessDir string
 	// NoAccessLock fails open without reading the lock state, only for
@@ -47,7 +47,7 @@ type Front struct {
 // DefaultAccessDir is schild's storage path in the image.
 const DefaultAccessDir = "/var/lib/schild"
 
-// accessLocked reports whether the front must not fail open (D56, D71).
+// accessLocked reports whether the front must not fail open (FEAT-09, FEAT-01).
 func (f *Front) accessLocked() bool {
 	if f.NoAccessLock {
 		return false
@@ -114,7 +114,7 @@ func New(schildURL, appURL string, timeout time.Duration, log *slog.Logger) (*Fr
 	f.app = httputil.NewSingleHostReverseProxy(a)
 	f.app.Transport = at
 	// The bypass answer comes from the app: it may not carry schild's
-	// waiting page marker (D37 amendment).
+	// waiting page marker (FEAT-03 amendment).
 	f.app.ModifyResponse = func(res *http.Response) error {
 		res.Header.Del(waitingpage.MarkerHeader)
 		return nil
@@ -129,7 +129,7 @@ func New(schildURL, appURL string, timeout time.Duration, log *slog.Logger) (*Fr
 		switch {
 		case IsRefused(err) && f.accessLocked():
 			// schild is down while a website or some paths need a way in:
-			// nothing may reach the app unchecked (D56).
+			// nothing may reach the app unchecked (FEAT-09).
 			ratelog.Warn(log, "schild refused the connection while an access lock is in force: 503, no fail-open")
 			w.Header().Set("Retry-After", "60")
 			pagekit.WriteSimple(w, r, http.StatusServiceUnavailable, "Wir sind gleich wieder da.", "Bitte versuch es später noch einmal.")

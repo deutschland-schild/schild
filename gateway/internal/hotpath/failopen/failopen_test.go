@@ -70,7 +70,7 @@ func TestFailOpenOnlyOnRefused(t *testing.T) {
 	}
 }
 
-// D37 amendment: on the bypass the app answers directly; its
+// FEAT-03 amendment: on the bypass the app answers directly; its
 // Schild-Waiting header is removed. schild's own marker passes.
 func TestBypassStripsWaitingMarker(t *testing.T) {
 	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -122,8 +122,8 @@ func TestClassify(t *testing.T) {
 	}
 }
 
-// D56: while an access lock is in force the front never fails open; an
-// unreadable lock file counts as a lock. D71 (security audit 2026-11-05): so
+// FEAT-09: while an access lock is in force the front never fails open; an
+// unreadable lock file counts as a lock. FEAT-09, FEAT-01 (security audit 2026-11-05): so
 // does a lock state the front cannot see, no -access-dir or no file in it,
 // as with the shipped compose files that did not mount schild's storage.
 func TestNoFailOpenWhileAccessLocked(t *testing.T) {
@@ -203,7 +203,7 @@ func TestServerTimeouts(t *testing.T) {
 	}
 }
 
-// D71 (security audit 2026-11-05): every front the repository ships reads
+// FEAT-09, FEAT-01 (security audit 2026-11-05): every front the repository ships reads
 // schild's lock state, so it never fails open past an access lock: the
 // compose files pass -access-dir and mount schild's storage read-only, the
 // nginx and Caddy templates refuse to fail open without the lock file.

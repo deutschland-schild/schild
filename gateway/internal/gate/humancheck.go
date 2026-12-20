@@ -42,7 +42,7 @@ func (g *Gate) humanCheckEndpoint(w http.ResponseWriter, r *http.Request, ri *re
 }
 
 // humanCheckStop evaluates the website's browser verification / Under Attack
-// policy (MVP-12 v1_cut) and serves the "Kurze Prüfung" interstitial when needed.
+// policy (ADR-0017 v1_cut) and serves the "Kurze Prüfung" interstitial when needed.
 // Any internal error fails open so visitors are never locked out.
 func (g *Gate) humanCheckStop(w http.ResponseWriter, r *http.Request, ri *reqInfo, bv behaviour.Verdict) bool {
 	website := g.reqSite(r, ri)

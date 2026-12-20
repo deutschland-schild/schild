@@ -1,4 +1,4 @@
-// Package waitpage serves the waiting page (contracts v0.5, D37, MVP-23
+// Package waitpage serves the waiting page (contracts v0.5, FEAT-03
 // step 1): the calm answer to a document navigation that schild refuses
 // because it is overloaded (fail-closed reasons waf_busy and waf_timeout).
 // The decision (page or problem, variant, language, Retry-After, website
@@ -152,7 +152,7 @@ func Write(w http.ResponseWriter, d waitingpage.Result, now time.Time) {
 	h["Content-Security-Policy"] = vals[6:7:7]
 	h["Retry-After"] = vals[7:8:8]
 	h["Content-Length"] = vals[8:9:9]
-	// D37 amendment: the marker (MarkerHeader is in canonical form).
+	// FEAT-03 amendment: the marker (MarkerHeader is in canonical form).
 	h[waitingpage.MarkerHeader] = vals[9:10:10]
 	w.WriteHeader(http.StatusServiceUnavailable)
 	if d.Body == nil || *d.Body {

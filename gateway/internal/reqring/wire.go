@@ -7,7 +7,7 @@ import (
 )
 
 // The compact form in which the nodes of a group hand each other the
-// requests they served (MVP-27, contracts/cluster.md section 9, encoding
+// requests they served (ADR-0010, contracts/cluster.md section 9, encoding
 // "b1"). As JSON an entry is about 600 bytes and costs a reflection walk on
 // both sides; here it is about 60 bytes and a few appends.
 //

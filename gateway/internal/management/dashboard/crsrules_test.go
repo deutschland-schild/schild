@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
-// D48: the rule list shows what runs, also without a hit, and a rule with hits first.
+// FEAT-02: the rule list shows what runs, also without a hit, and a rule with hits first.
 func TestRuleListShowsEveryRunningCRSRule(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()

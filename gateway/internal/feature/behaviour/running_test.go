@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
-// The list of D87: blocks of the table and kept ones, each once, ended ones
+// The list of FEAT-10: blocks of the table and kept ones, each once, ended ones
 // left out, newest first.
 func TestRunningBlocks(t *testing.T) {
 	e := New(Config{})

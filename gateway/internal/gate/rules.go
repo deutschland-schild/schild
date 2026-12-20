@@ -1,5 +1,5 @@
 // Rule decisions and evaluation budgets of one request: what a matched
-// repository does (D73), the estimate and budget of a phase, and the answer
+// repository does (ADR-0004), the estimate and budget of a phase, and the answer
 // of a phase that did not finish.
 
 package gate
@@ -33,7 +33,7 @@ func (g *Gate) effect(website, repository string, id int, mode string, now time.
 }
 
 // applyRules decides what every matched repository does on this request
-// (contract/rules, D73): the CRS by its anomaly score, local rules when one of
+// (contract/rules, ADR-0004): the CRS by its anomaly score, local rules when one of
 // them blocks, every crowdsec rule on its own. A crowdsec rule without effect
 // leaves the analysis: it does not count for anything. Only a match that may
 // block feeds behaviour counters (Match.Counts); a repository in detect never
@@ -51,7 +51,7 @@ func (g *Gate) applyRules(r *http.Request, ri *reqInfo, set *Settings) {
 		return x
 	}
 	// The website of the request: a repository has the state the website
-	// sets, else the one of the gateway (D110).
+	// sets, else the one of the gateway (FEAT-02, FEAT-04).
 	website := g.reqSite(r, ri)
 	crs := g.effect(website, rules.RepoCRS, 0, set.Mode, ri.start)
 	local := g.effect(website, rules.RepoLocal, 0, set.Mode, ri.start)
@@ -123,7 +123,7 @@ func netKey(ip netip.Addr) string {
 // BodyAllowance per KiB of body the rules read as text, at most MaxBudget
 // (never less than eval_timeout). CRS cost grows with the text it reads
 // (about 3 ms per KiB on the measurement machine), so with a fixed second a
-// harmless 388 KB form was answered 503 every time (MVP-19 re-measurement,
+// harmless 388 KB form was answered 503 every time (ADR-0014 re-measurement,
 // finding 4). Such bodies run on the heavy slots within the memory budget,
 // so the longer budget never takes slots from ordinary requests. A body the
 // rules cannot finish within MaxBudget is answered 503 (waf_timeout) as

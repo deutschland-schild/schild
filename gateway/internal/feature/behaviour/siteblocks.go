@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// WebsiteBlock is a manual IP/CIDR block scoped to one website only (MVP-34 §7,
-// MVP-35). It holds on that website regardless of behaviour.block_scope, never
+// WebsiteBlock is a manual IP/CIDR block scoped to one website only (FEAT-04 §7,
+// ADR-0009). It holds on that website regardless of behaviour.block_scope, never
 // reaches the host firewall, and never affects any other website.
 type WebsiteBlock struct {
 	ID         string    `json:"id"`

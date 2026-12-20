@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
-// behaviourConfig builds the MVP-17 engine configuration.
+// behaviourConfig builds the behaviour engine configuration (FEAT-05).
 func (a *App) behaviourConfig(c *config.Site) behaviour.Config {
 	dash := map[string]bool{}
 	for _, l := range a.dashLimits {
@@ -42,7 +42,7 @@ func (a *App) knownSiteHost(h string) bool {
 }
 
 // SetInstalledAt moves the first-start date (tests, migrations) and
-// re-applies the behaviour configuration (MVP-18 learning period).
+// re-applies the behaviour configuration (FEAT-06 learning period).
 func (a *App) SetInstalledAt(ctx context.Context, t time.Time) error {
 	if err := a.Store.Put(ctx, installedAtKey, []byte(t.UTC().Format(time.RFC3339))); err != nil {
 		return err
@@ -51,7 +51,7 @@ func (a *App) SetInstalledAt(ctx context.Context, t time.Time) error {
 	return nil
 }
 
-// ApplyDistributed switches MVP-18 detectors from the dashboard (settings
+// ApplyDistributed switches FEAT-06 detectors from the dashboard (settings
 // overlay, validated like schild.yaml).
 func (a *App) ApplyDistributed(ctx context.Context, detectors map[string]string, thresholds map[string]config.DetectorThresholds) (*config.Site, error) {
 	a.mu.Lock()
@@ -64,7 +64,7 @@ func (a *App) ApplyDistributed(ctx context.Context, detectors map[string]string,
 		}
 		sub(dets, id)["mode"] = mode
 	}
-	// D97: the thresholds of a detector replace what the dashboard set before.
+	// FEAT-06: the thresholds of a detector replace what the dashboard set before.
 	for id, t := range thresholds {
 		if (&config.DistributedDetectors{}).Get(id) == nil {
 			return nil, fmt.Errorf("unknown detector %q", id)
@@ -101,9 +101,9 @@ func (a *App) InstalledAt(ctx context.Context) time.Time {
 }
 
 // ApplyBehaviour changes scenario modes, scenario thresholds and the modes of
-// preset limits (by id, D95) from the dashboard (settings overlay, validated like
+// preset limits (by id, FEAT-05) from the dashboard (settings overlay, validated like
 // schild.yaml). The thresholds of a scenario replace what the dashboard set
-// before (D93): zero fields fall back to schild.yaml or the built-in default.
+// before (FEAT-05): zero fields fall back to schild.yaml or the built-in default.
 func (a *App) ApplyBehaviour(ctx context.Context, scenarios map[string]string, thresholds map[string]config.Thresholds, presetLimitModes map[string]string) (*config.Site, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

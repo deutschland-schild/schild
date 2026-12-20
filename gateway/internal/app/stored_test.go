@@ -36,7 +36,7 @@ func hasReason(t *testing.T, h *apptest.Harness, code string) bool {
 // longer fit schild.yaml are not applied at start. The gateway starts with
 // the file's values and says so: in the overview (reason
 // dashboard_settings_dropped), and to `schild status` and `schild
-// preflight` (app.DroppedSettings). Saving settings again ends it (D78).
+// preflight` (app.DroppedSettings). Saving settings again ends it (FEAT-12).
 func TestDroppedSettingsAreVisible(t *testing.T) {
 	app.Parallel(t)
 	dir := t.TempDir()
@@ -59,7 +59,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if n := app.DroppedSettings(ctx, h.App.Store, base); len(n) != 0 {
 		t.Fatalf("notes for a valid overlay: %v", n)
 	}
-	// D89: a mode an older version stored means nothing and drops nothing.
+	// ADR-0004: a mode an older version stored means nothing and drops nothing.
 	if err := h.App.Store.Put(ctx, "settings_overlay_v1", []byte(`{"mode":"learn"}`)); err != nil {
 		t.Fatal(err)
 	}

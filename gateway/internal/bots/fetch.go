@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/bots/rangesrc"
 )
 
-// Range fetch (bots.ranges_fetch, default on since D67): once a day the
+// Range fetch (bots.ranges_fetch, default on since FEAT-07): once a day the
 // engine downloads the same lists the release snapshot was made from
 // (rangesrc.Sources, each capped at rangesrc.MaxRangeBytes), checks the resulting
 // catalogue with contract/bots.Parse and swaps in the new range tables

@@ -36,7 +36,7 @@ func liveCounters(t *testing.T, m *monitoring.Monitor) cm.TrafficCounters {
 	return cm.TrafficCounters{}
 }
 
-// Observe-mode rate limits reach the monitor as would_rate_limit (MVP-21
+// Observe-mode rate limits reach the monitor as would_rate_limit (FEAT-11
 // measurement finding 2: the counter stayed 0).
 func TestMonitorCountsObservedRateLimits(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
@@ -63,7 +63,7 @@ func TestMonitorCountsObservedRateLimits(t *testing.T) {
 	}
 }
 
-// Every rule id of a detection is counted, not only the first eight (MVP-21
+// Every rule id of a detection is counted, not only the first eight (FEAT-11
 // measurement finding 3a).
 func TestRuleIDsNotCut(t *testing.T) {
 	var ms []waf.Match

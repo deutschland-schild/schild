@@ -231,7 +231,7 @@ func TestSizeCap(t *testing.T) {
 }
 
 // The agent API call log is a bounded ring, and the size cap trims it
-// before any event (MVP-21 measurement: call log rows pushed out events).
+// before any event.
 func TestAgentCallLogNeverPushesOutEvents(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
@@ -260,7 +260,7 @@ func TestAgentCallLogNeverPushesOutEvents(t *testing.T) {
 		t.Fatalf("call log has %d rows, want the ring of %d", n, AgentCallsMax)
 	}
 	// A size cap below the call log: the call log is trimmed (at most its
-	// older half per pass, never wiped, D38), the events stay.
+	// older half per pass, never wiped, ADR-0011), the events stay.
 	s.Checkpoint(ctx)
 	size := s.SizeBytes()
 	res, err := s.ApplyRetention(ctx, now, Retention{RawIPDays: 7, EventsDays: 14, MaxSizeMB: int(size>>20) - 2, SummariesDays: 90}, nil)

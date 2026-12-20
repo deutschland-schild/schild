@@ -63,7 +63,7 @@ func corazaVerdict(t *testing.T, inst *Instance, values []string, body string) (
 	return multipartParser, a.BodyError
 }
 
-// The class and the file estimate follow what Coraza really does (D44). Coraza
+// The class and the file estimate follow what Coraza really does (ADR-0003). Coraza
 // is the oracle here: when an upgrade changes its choice of parser, this fails.
 func TestMultipartClassFollowsCoraza(t *testing.T) {
 	const file = "--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\"a.txt\"\r\n\r\nhello\r\n--b--\r\n"

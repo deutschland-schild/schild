@@ -107,7 +107,7 @@ func TestBudgetHintAndOK(t *testing.T) {
 	}
 }
 
-// D38 amendment 2026-10-29: the reserve is capped at 20 GiB. On a 2 TiB
+// ADR-0011 amendment 2026-10-29: the reserve is capped at 20 GiB. On a 2 TiB
 // disk 5 % would be about 102 GiB; with 50 GiB available and a default
 // budget the hint stays off, and its threshold is 20 GiB once it is on.
 func TestBudgetReserveCappedOnLargeDisk(t *testing.T) {

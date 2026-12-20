@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// v0.4 (MVP-17): behaviour across requests and rate limits. Everything here
+// v0.4 (FEAT-05): behaviour across requests and rate limits. Everything here
 // is local: hits are local events, blocks and counters live in memory.
 
 // BehaviourHit is one scenario hit or rate-limit record.
@@ -55,7 +55,7 @@ type BehaviourHitPage struct {
 }
 
 // BehaviourBlock is a running block of a client key.
-// D29 amendment: the duration comes from the ladder of NetClass; Persisted
+// FEAT-05 amendment: the duration comes from the ladder of NetClass; Persisted
 // blocks (over 24 h) survive a restart.
 type BehaviourBlock struct {
 	Source    string `json:"source"`
@@ -68,7 +68,7 @@ type BehaviourBlock struct {
 	// EndedAt (contracts v0.5): set once the block is no longer in force
 	// (ran out, lifted, or ended by a restart); absent while it runs.
 	EndedAt string `json:"ended_at,omitempty"`
-	// SetBy and AgentReason (D42): only on a block an agent set. The reason is
+	// SetBy and AgentReason (FEAT-13): only on a block an agent set. The reason is
 	// the agent's text: render it as text.
 	SetBy       *BlockSetBy `json:"set_by,omitempty"`
 	AgentReason string      `json:"agent_reason,omitempty"`
@@ -153,7 +153,7 @@ func (m *ScenarioModes) asMap() map[string]string {
 	return out
 }
 
-// ScenarioThresholdsPatch sets the thresholds of one scenario (D93). It
+// ScenarioThresholdsPatch sets the thresholds of one scenario (FEAT-05). It
 // replaces what the dashboard set before; a field left out falls back to
 // schild.yaml or the built-in default, an empty object to all of them.
 type ScenarioThresholdsPatch struct {
@@ -244,7 +244,7 @@ func thresholdBoundsOf(id string, p *ScenarioThresholdsPatch) (config.Thresholds
 type BehaviourSettingsPatch struct {
 	Scenarios  *ScenarioModes            `json:"scenarios,omitempty"`
 	Thresholds *ScenarioThresholdPatches `json:"thresholds,omitempty"`
-	// PresetLimitModes switches preset limits by id (D95).
+	// PresetLimitModes switches preset limits by id (FEAT-05).
 	PresetLimitModes map[string]string `json:"preset_limit_modes,omitempty"`
 }
 
@@ -275,7 +275,7 @@ func (s *Server) behaviourAvailable(w http.ResponseWriter) bool {
 
 var scenarioIDs = config.ScenarioIDs
 
-// dropChallenge shows a hit of an event written before D92 without the old
+// dropChallenge shows a hit of an event written before FEAT-05 without the old
 // mode challenge: it only ever observed, there was no browser check.
 func dropChallenge(h *BehaviourHit) {
 	const challenge, unavailable = "challenge", "challenge_unavailable"
@@ -336,9 +336,9 @@ func (s *Server) hitClient(h *BehaviourHit, client *events.Client, eventID strin
 		return
 	}
 	if h.Kind == "scenario" && h.Action == BehaviourActionBlock {
-		// A block restored at start (D29 amendment, kept in
+		// A block restored at start (FEAT-05 amendment, kept in
 		// schild.db) does not know its event id; its incident
-		// number names the hit (D36 measurement C: restored
+		// number names the hit (FEAT-04 measurement C: restored
 		// blocks showed active false while still blocking).
 		if b, ok := s.Behaviour.ActiveBlock(ip); ok && (b.EventID == eventID || b.EventID == "" && b.Incident != "" && b.Incident == h.Incident) {
 			h.Active = true

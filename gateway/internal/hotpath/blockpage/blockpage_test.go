@@ -38,7 +38,7 @@ func TestProblem(t *testing.T) {
 	}
 }
 
-// D37 amendment: the waiting page's problem variant has code and type
+// FEAT-03 amendment: the waiting page's problem variant has code and type
 // waiting and the marker; the ordinary 503 problem keeps timeout and no
 // marker.
 func TestWaitingProblem(t *testing.T) {
@@ -61,7 +61,7 @@ func TestWaitingProblem(t *testing.T) {
 	}
 }
 
-// MVP-17: a behaviour block names its end and keeps the incident number; a
+// FEAT-05: a behaviour block names its end and keeps the incident number; a
 // rate limit answers 429 without an incident.
 func TestPausedAndRateLimited(t *testing.T) {
 	now := time.Date(2026, 10, 28, 9, 0, 0, 0, time.UTC)

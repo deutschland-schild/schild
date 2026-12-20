@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
-// The audit log as the agent API writes and serves it (MVP-36,
+// The audit log as the agent API writes and serves it (FEAT-16,
 // contracts/audit.md), checked by a reader who did not build it: the whole
 // log through GET /audit of the dashboard, the view of an agent through
 // GET /agent/v0/audit.

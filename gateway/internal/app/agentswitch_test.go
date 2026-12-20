@@ -40,7 +40,7 @@ func agentState(t *testing.T, h *apptest.Harness, method string, body any, want 
 // TestAgentAPISwitch: the agent API is on by default and answers 401 without
 // a token; the dashboard closes and opens its listener without a restart, the
 // value survives a restart, and a reset gives the switch back to schild.yaml
-// (D103).
+// (FEAT-13, ADR-0007).
 func TestAgentAPISwitch(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
 	h.Login()

@@ -15,7 +15,7 @@ import (
 )
 
 // The scenarios observe: this test is about the waves; a single address
-// that fails ten logins would otherwise be blocked by login_bruteforce (D92).
+// that fails ten logins would otherwise be blocked by login_bruteforce (FEAT-05).
 const distYAML = `behaviour:
   presets: [wordpress]
   scenarios:
@@ -126,7 +126,7 @@ func TestDistributedEndToEnd(t *testing.T) {
 		t.Fatal("patch not applied")
 	}
 
-	// Thresholds (D97): set in the dashboard, effective at once; a field left
+	// Thresholds (FEAT-06): set in the dashboard, effective at once; a field left
 	// out and an empty object fall back to the default; bounds are refused.
 	route := func(b []byte) dashboard.DetectorSetting {
 		t.Helper()

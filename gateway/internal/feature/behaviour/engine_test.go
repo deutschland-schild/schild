@@ -137,7 +137,7 @@ func TestDecideLadder(t *testing.T) {
 	}
 }
 
-// MVP-19 measurement, finding 3a: a scenario the operator set to block
+// ADR-0014 measurement, finding 3a: a scenario the operator set to block
 // acts only after the learning period (learning_days from the
 // first start, like the distributed detectors); before, it records what it
 // would have done.
@@ -188,7 +188,7 @@ func TestScenariosObserveDuringLearning(t *testing.T) {
 }
 
 func TestLoginBruteforceBlockExpiryAndEscalation(t *testing.T) {
-	// D29 amendment: the ladder follows the client's net class.
+	// FEAT-05 amendment: the ladder follows the client's net class.
 	for _, tc := range []struct {
 		netClass string
 		steps    []time.Duration
@@ -495,7 +495,7 @@ func TestReleaseEndsBlock(t *testing.T) {
 	}
 }
 
-// TestEndedReportsIncident (D36 fix round 2, re-measurement C): a block the
+// TestEndedReportsIncident: a block the
 // operator ends (release, allowlist) reports its incident once, so the
 // incident is stored as unblocked; nothing is reported without a block.
 func TestEndedReportsIncident(t *testing.T) {
@@ -568,8 +568,7 @@ func TestRateLimit(t *testing.T) {
 }
 
 // An exceeded rate limit that is not enforced (mode observe, allowlisted)
-// is reported in the verdict, so the gate counts it as would_rate_limit
-// (MVP-21 measurement finding 2).
+// is reported in the verdict, so the gate counts it as would_rate_limit.
 func TestObservedRateLimitInVerdict(t *testing.T) {
 	b := modes(nil)
 	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: "1m", Burst: 2, Mode: config.BehaviourObserve},
@@ -646,7 +645,7 @@ func TestPresetLimits(t *testing.T) {
 	if !limited {
 		t.Fatal("search preset not applied")
 	}
-	// Every request that falls under a limit counts, over it or not (D96):
+	// Every request that falls under a limit counts, over it or not (FEAT-05):
 	// the loop above stops checking at the first limited one, the 31st.
 	if n := e.LimitMatched24h("preset-wordpress-search"); n != 31 {
 		t.Fatalf("matched %d, want 31", n)
@@ -667,7 +666,7 @@ func TestPresetLimits(t *testing.T) {
 	}
 }
 
-// D95: left open, every preset limit takes its recommendation; its own entry
+// FEAT-05: left open, every preset limit takes its recommendation; its own entry
 // wins over the one mode for all; a route two presets share is generic.
 func TestPresetLimitModes(t *testing.T) {
 	byID := func(b config.Behaviour) map[string]*Limit {

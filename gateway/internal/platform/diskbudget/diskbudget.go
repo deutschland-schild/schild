@@ -1,4 +1,4 @@
-// Package diskbudget is the disk budget of D38 (contracts/storage-bounds.md
+// Package diskbudget is the disk budget of ADR-0011 (contracts/storage-bounds.md
 // section 2): the sum of every bound schild keeps on storage.path, compared
 // with the file system of storage.path and with what the bounded files use
 // now. `schild preflight` and `schild run` refuse to start when the budget
@@ -24,7 +24,7 @@ import (
 const Pointer = "/retention/max_size_mb"
 
 // BoundedFiles are the files below storage.path whose bounds make up the
-// budget (the event store and the metric rings with their WALs). The MVP-22
+// budget (the event store and the metric rings with their WALs). The FEAT-11
 // request ring segments (storage.path/requests, reqring.Dir) count too.
 var BoundedFiles = []string{"schild.db", "schild.db-wal", "metrics.db", "metrics.db-wal"}
 
@@ -43,7 +43,7 @@ type Figures struct {
 // Input returns the budget input of cfg without the file system figures:
 // the metrics.db bound for the configured rings and websites (0 with
 // monitoring off), the request ring cap (0 with the ring off) and the temp
-// space of bodies (D41).
+// space of bodies (ADR-0003).
 func Input(cfg *config.Site, websites int) storage.BudgetInput {
 	in := storage.BudgetInput{MaxSizeMB: int64(cfg.Retention.MaxSizeMB), BodySpoolBytes: cfg.WAF.Body.MaxInFlightBytes}
 	if cfg.Monitoring.On() {

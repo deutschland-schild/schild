@@ -26,9 +26,7 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	if got := app.GroupConfigVersion([]byte(two), "rules"); got != v {
 		t.Error("two nodes of one deployment (other name, listen, advertise, dashboard, metrics and health listeners, order of keys and peers) have different config versions")
 	}
-	// listen.health is bound to the private address of each server (cluster
-	// measurement MVP-39: with it in the version every gateway of a working
-	// cluster showed cluster_config_drift).
+	// listen.health is bound to the private address of each server.
 	h1 := "mode: autoblock\nlisten: {health: \"10.0.0.1:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
 	h2 := "mode: autoblock\nlisten: {health: \"10.0.0.2:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
 	if app.GroupConfigVersion([]byte(h1), "rules") != app.GroupConfigVersion([]byte(h2), "rules") {

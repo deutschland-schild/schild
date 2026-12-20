@@ -301,7 +301,7 @@ func TestTimeoutNeverPasses(t *testing.T) {
 				s := e.g.Settings()
 				s.EvalTimeout = 50 * time.Millisecond
 				e.g.SetSettings(s)
-				e.g.SetWaitingPage(false) // the answer before D37; waiting_test.go covers D37
+				e.g.SetWaitingPage(false) // the answer before FEAT-03; waiting_test.go covers it
 				e.g.TestHook = func(p string) {
 					if p == phase {
 						time.Sleep(300 * time.Millisecond)

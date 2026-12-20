@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 )
 
-// `schild init -caddyfile` (D79): schild runs as the admin's Caddy (it
+// `schild init -caddyfile` (FEAT-01): schild runs as the admin's Caddy (it
 // is a Caddy distribution with the WAF module). It loads the admin's Caddyfile and works on a copy of Caddy's
 // certificate storage. init writes schild.yaml and prints what the admin
 // still has to do; it never edits the Caddyfile and copies nothing itself.

@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 )
 
-// D80 at a start: with an operator rule that takes the request body away the
+// ADR-0004 at a start: with an operator rule that takes the request body away the
 // gateway does not come up, and the error names the directive.
 func TestStartRefusesRulesThatTakeTheBodyAway(t *testing.T) {
 	for _, rule := range []string{

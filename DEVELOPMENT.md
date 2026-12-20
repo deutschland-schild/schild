@@ -18,13 +18,29 @@ Installing a released gateway is described for users in [docs/gateway/00-install
 Most bug fixes and feature changes only need Go (or pnpm for the dashboard) — no Docker testlab:
 
 ```sh
-cd gateway && go test ./internal/bots/...   # fast single-package Go test (~1s)
-make contracts-test                         # verify 2,520+ Go <-> Python contract vectors
-cd dashboard && pnpm check                  # dashboard typecheck, lint, unit tests, build
-python3 scripts/check-specs.py              # validate specs/ frontmatter & structure
+make gateway-unit              # fast Go unit tests across gateway/internal/... except internal/app (< 15 s)
+cd gateway && go test .        # architecture & quality guardrails (arch_test.go + quality_test.go: 0/0/0)
+make contracts-test            # verify 2,520+ Go <-> Python contract vectors
+cd dashboard && pnpm check     # dashboard typecheck, lint, unit tests, build
+python3 scripts/check-specs.py # validate specs/ frontmatter & structure
 ```
 
-Where code lives: `gateway/internal/{app,gate,rules,behaviour,bots,humancheck,cluster,agentapi,integration,audit,store,webui}` (gateway runtime & APIs), `contract/` + `contracts/` (shared schemas, vectors, OpenAPI), `dashboard/` (Vue UIs embedded into the binary), `site/` (Nuxt website & `/developers` portal), `specs/` (features, ADRs, RFCs, roadmap).
+### Navigating `gateway/internal/`
+
+`gateway/internal/` is organized in strict layers — imports only point down, enforced automatically by [gateway/arch_test.go](gateway/arch_test.go) and [gateway/quality_test.go](gateway/quality_test.go):
+
+| Layer | Path | Responsibility |
+| --- | --- | --- |
+| Verdict core | `gateway/internal/verdict` | Request-path interfaces (`Stage`, `Observer`, `Chain`, `Request`, `Verdict`). No internal imports |
+| Hot path | `gateway/internal/hotpath/*` | Request handling (`caddymod`, `waf`, `decide`, `clientip`, `connlimit`, `geo`, `pagekit`, `blockpage`, `waitpage`, `failopen`) |
+| Features | `gateway/internal/feature/*` | Self-contained protections (`accesslock`, `allowlist`, `behaviour`, `blockrules`, `crawlers`, `humancheck`) — no cross-feature imports |
+| Request gate | `gateway/internal/gate` | Runs the `verdict.Chain` for each HTTP request |
+| Management | `gateway/internal/management/*` | Operator & agent APIs on separate listeners (`dashboard` `/api/v0`, `agentapi` `/agent/v0`, `integrationapi`) |
+| Wiring root | `gateway/internal/app` | Explicit composition (`App.New`), reload swaps, lifecycle loops, listeners |
+| Host & platform | `gateway/internal/host/*`, `gateway/internal/platform/*` | Host check, nftables, metrics, redaction, disk/memory budgets |
+| Supporting libs | `store`, `cluster`, `auditlog`, `eventlog`, `ruleset`, `hub`, `jobs`, `monitoring`, `reqring`, `sites`, `bots`, `control`, `ingressfile`, `agent`, `webui` | Storage, sync, logging, and embedded UI off the hot path |
+
+Start with [gateway/AGENTS.md](gateway/AGENTS.md) (10-second module map & invariants), [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) (design rationale), and [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) (practical coding rules).
 
 ## Quickstart (local, Docker)
 
@@ -105,9 +121,9 @@ python3 scripts/check-specs.py
 ```text
 Makefile               root targets; components add theirs in <dir>/component.mk and tests/<dir>/component.mk
 go.work                Go workspace: contract gateway lab relay tests/adversaries tests/testlab
-gateway/               Schild Gateway: schild (and schild-agent), MVP-02/09/11 and later specs
-lab/  relay/           Schild Lab and Relay (MVP-03/04, planned parts, test lab only)
-dashboard/             pnpm workspace with both dashboards (MVP-09/10), embedded by make ui (the schild image builds its own)
+gateway/               Schild Gateway: schild (and schild-agent); see gateway/AGENTS.md for the internal/ layers
+lab/  relay/           Schild Lab and Relay (planned parts, test lab only)
+dashboard/             pnpm workspace with both dashboards, embedded by make ui (the schild image builds its own)
 specs/                 English engineering specs, rendered statically under /developers
   ROADMAP.md           target-state roadmap (Now / Next / Later)
   features/            code-verified living Feature Specs (FEAT-01..FEAT-17)
@@ -133,6 +149,23 @@ docs/ops/              runbooks (German), ops log format, systemd units
 ```
 
 Commands: `make contracts-test` (stage 1 gate), `make test` (short mode), `make test-full`, `make build`, `make ui`, `make images`, `make testlab-up PROFILE=t0|t1`, `make smoke PROFILE=t0|t1`, `make testlab-down PROFILE=t0|t1`, `make eval SPEC=MVP-0x` (registered specs: MVP-01, 05, 06, 07), `make selftest`. Details: [contracts/conventions.md](contracts/conventions.md).
+
+## Documentation curation status
+
+So contributors can tell at a glance which developer docs have been verified against the current codebase vs. not yet reviewed by a human, we track manual curation status here (without adding extra frontmatter keys to `docs/`, which `site/content.config.ts` validates strictly):
+
+| Document / Area | Manually curated | Last verified | Notes |
+| --- | --- | --- | --- |
+| [AGENTS.md](AGENTS.md) | yes | 2026-12-20 | Repo-wide rules & commands |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | yes | 2026-12-20 | Onboarding, monorepo layout, post-refactoring `gateway/internal/` map |
+| [gateway/AGENTS.md](gateway/AGENTS.md) | yes | 2026-12-20 | 10-second layer map, decision table, hot-path invariants |
+| [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) | yes | 2026-12-20 | Package boundaries enforced by `arch_test.go` / `quality_test.go` |
+| [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) | partial | 2026-12-20 | Matches layered layout; open for human review |
+| [gateway/README.md](gateway/README.md) | partial | 2026-12-20 | Paths & spec IDs updated; long reference sections not line-reviewed |
+| [specs/features/](specs/features/README.md) & [specs/adr/](specs/adr/README.md) | partial | 2026-12-20 | `gateway/internal/` code paths verified against disk; prose open for review |
+| [docs/gateway/](docs/gateway/README.md) & [docs/concept/](docs/concept/README.md) | unreviewed | — | Public German `/doku` chapters; review tracked separately (see [docs/AGENTS.md](docs/AGENTS.md)) |
+
+When you review or rewrite a doc, update its row above (only mark `yes` after a human has read and verified it).
 
 ## Rules for agents
 

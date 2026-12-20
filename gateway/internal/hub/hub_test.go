@@ -161,7 +161,7 @@ type setup struct {
 func newEnv(t *testing.T, o setup) *env {
 	if keys.Release {
 		// The fake hub is reached through SCHILD_CROWDSEC_HUB_URL, which a
-		// release build ignores (D77): the test would ask the real hub.
+		// release build ignores (ADR-0012): the test would ask the real hub.
 		t.Skip("needs the test hub URL, which release builds ignore")
 	}
 	t.Helper()
@@ -750,7 +750,7 @@ func TestSwitch(t *testing.T) {
 	}
 }
 
-// Only updates settle (D73): the rules of the image snapshot are release and
+// Only updates settle (ADR-0004): the rules of the image snapshot are release and
 // act at once, a rule the hub brought later waits settling_s from changed_at
 // in mode autoblock, and an approval of its version ends that at once.
 func TestSettlingCountsFromChangedAt(t *testing.T) {
@@ -779,7 +779,7 @@ func TestSettlingCountsFromChangedAt(t *testing.T) {
 	}
 }
 
-// Disabling: the config by name, people and agents by base id (D73); the
+// Disabling: the config by name, people and agents by base id (ADR-0004); the
 // request path sees it at once after a refresh.
 func TestDisableOneRule(t *testing.T) {
 	cfgRule := "crowdsecurity/vpatch-three"
@@ -867,7 +867,7 @@ func imageAt(t *testing.T, at string) []byte {
 	return b
 }
 
-// D39 amendment: the newer set runs, whatever auto_update says. The stored set
+// FEAT-02 amendment: the newer set runs, whatever auto_update says. The stored set
 // of storedDB dates from 2026-10-30T12:00:00Z.
 func TestNewerSetWinsAtStart(t *testing.T) {
 	cases := []struct {

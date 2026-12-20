@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
-// Accepted findings (D102). An admin marks an open finding of a host as
+// Accepted findings (FEAT-16). An admin marks an open finding of a host as
 // accepted, for example a port that a firewall in front of the server
 // closes, which the check on the host cannot see. The stored report is
 // never changed: the acceptance lives in a table of its own and is applied

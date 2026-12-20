@@ -37,7 +37,7 @@ func randWord(r *rand.Rand, n int) string {
 }
 
 // worstCaseRows fills one bucket of every ring with the worst case of the
-// MVP-21/D36 measurement (B.4.6): random 500-character paths, referrers
+// FEAT-11/FEAT-04 measurement (B.4.6): random 500-character paths, referrers
 // and AS names, every list full, all countries, many rules, for n
 // websites; it returns the stored row sizes (core + top) per ring.
 func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
@@ -65,8 +65,7 @@ func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
 		}
 		for _, h := range hosts {
 			for j := 0; j < 3; j++ {
-				// Three 64-letter segments: the path template keeps them
-				// (D36 re-measurement B 3.4; one long segment became /{slug}).
+				// Three 64-letter segments: the path template keeps them.
 				p := "/" + randWord(rng, 64) + "/" + randWord(rng, 64) + "/" + randWord(rng, 64)
 				r := newReq(p, chromeUA, "https://"+randWord(rng, 63)+".example/"+randWord(rng, 430))
 				r.Host = h

@@ -21,7 +21,7 @@ import (
 )
 
 // A rule exception is known by its key, the hash of what it holds for, and
-// a group shares it as one entry per rule (D115). These tests set, change
+// a group shares it as one entry per rule (ADR-0006). These tests set, change
 // and remove exceptions on two gateways at the same moment: each gateway
 // has stored its change and handed it over before it hears of the other
 // (HoldRuleExceptionSync). No gateway picks an identity, so none of them
@@ -228,7 +228,7 @@ func TestRulesSetForOneValueAtTheSameMomentAddUp(t *testing.T) {
 	}
 }
 
-// An exception is changed by taking rules out (D86). It stands under its
+// An exception is changed by taking rules out (ADR-0006). It stands under its
 // key with the rest, with its reason and time, and keeps the number of its
 // rule on each gateway.
 func TestAnExceptionKeepsItsKeyWhenRulesAreTakenOut(t *testing.T) {

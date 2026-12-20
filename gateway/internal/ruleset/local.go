@@ -181,7 +181,7 @@ func (l *localRepo) Apply(cfg *waf.Config, state string, disabled []int) {
 
 func (l *localRepo) Reset(context.Context) error { return ErrNotSupported }
 
-// Sync loads rules.d again and swaps the WAF without a restart (D46). The new
+// Sync loads rules.d again and swaps the WAF without a restart (ADR-0003). The new
 // set is compiled in full next to the running one, with the other
 // repositories, so it can only go live when it would also pass a start.
 // Whatever goes wrong before the swap leaves the running rules in place.

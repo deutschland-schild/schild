@@ -2,8 +2,8 @@
 // bundled MaxMind-format database (DB-IP Lite country + ASN, CC BY 4.0,
 // "IP Geolocation by DB-IP", https://db-ip.com) or, with geo.provider ipinfo
 // or maxmind, from the provider database the gateway downloads with the
-// operator's own token (MVP-22, D35, download.go). Lookups are local only:
-// nothing is ever looked up at a third party (MVP-02).
+// operator's own token (FEAT-11). Lookups are local only:
+// nothing is ever looked up at a third party (ADR-0003).
 package geo
 
 import (
@@ -82,7 +82,7 @@ type DB struct {
 	cur  atomic.Pointer[dbs]
 	mu   sync.Mutex
 	path string
-	// Download providers (BYOK, MVP-22): dir holds <database>.mmdb.
+	// Download providers (BYOK, FEAT-11): dir holds <database>.mmdb.
 	provider  string
 	dir       string
 	databases []string

@@ -24,7 +24,7 @@ type Internals struct {
 	EvalSlotsUsed, EvalSlotsMax int64
 	StoreBytes, StoreMaxBytes   int64
 	// StoreCapUnreachable: the last size-cap pass stopped above the cap
-	// (hint store_cap_unreachable, D38).
+	// (hint store_cap_unreachable, ADR-0011).
 	StoreCapUnreachable bool
 }
 
@@ -38,10 +38,10 @@ type Config struct {
 	// full true adds the store sizes (every 10 s).
 	Internals func(full bool) Internals
 	Log       *slog.Logger
-	// Sites maps requests to websites (D36): per-website counters in every
+	// Sites maps requests to websites (FEAT-04): per-website counters in every
 	// ring, top lists in the 10 min ring. nil: no per-website numbers.
 	Sites *sites.Registry
-	// Requests is the MVP-22 request ring (nil: off). The recorder hands
+	// Requests is the request ring (FEAT-11); nil: off. The recorder hands
 	// every request to it; filters the rings cannot answer within its
 	// window come from it.
 	Requests *reqring.Ring
@@ -97,12 +97,12 @@ type Monitor struct {
 	dropped   []dropPoint
 	lastDrop  int64
 	ticked    bool // a second was closed (flush has something to write)
-	// disk: storage_budget and disk_fill_projection inputs (D38).
+	// disk: storage_budget and disk_fill_projection inputs (ADR-0011).
 	disk diskState
 	// audit: audit_stuck and audit_size inputs (contracts/audit.md).
 	audit auditState
 
-	// botVerify: bot verification runs (MVP-22; TrafficBreakdown.bot_verification).
+	// botVerify: bot verification runs (FEAT-11; TrafficBreakdown.bot_verification).
 	botVerify atomic.Bool
 
 	last      atomic.Pointer[sample]
@@ -212,7 +212,7 @@ func New(cfg Config, now time.Time) (*Monitor, error) {
 	return m, nil
 }
 
-// SetBotVerification records whether claimed bots are verified (MVP-22).
+// SetBotVerification records whether claimed bots are verified (FEAT-11).
 func (m *Monitor) SetBotVerification(on bool) { m.botVerify.Store(on) }
 
 // BotVerification reports whether claimed bots are verified.

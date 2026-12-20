@@ -20,7 +20,7 @@ var ErrProbeTimeout = errors.New("waf: sample evaluation timed out")
 const probeClient = "192.0.2.10"
 
 // Probe runs a sample request through phases 1 and 2 of the running rules and
-// returns what matched (D55). Nothing reaches a backend, a counter or a log:
+// returns what matched (FEAT-13). Nothing reaches a backend, a counter or a log:
 // the caller only reads the answer. A sample over the body limits returns its
 // LimitError, as a real request would get it.
 func (inst *Instance) Probe(r *http.Request, budget time.Duration) (a *Analysis, hits []ProbeHit, err error) {

@@ -246,7 +246,7 @@ func (r *Ring) addFile(fi *fileInfo) {
 }
 
 // slotBudget is the share of the cap of one 10 min segment: 48 h of
-// segments fill the cap (D66). A longer keep_hours does not make it
+// segments fill the cap (FEAT-11). A longer keep_hours does not make it
 // smaller: quiet days stay complete and the oldest go first above the cap;
 // only a wave samples, so it cannot push out the history at once.
 func (r *Ring) slotBudget() int64 {
@@ -393,8 +393,8 @@ func (r *Ring) adjustLevel() {
 }
 
 // retain deletes segments older than keep_hours, pinned context segments
-// older than PinKeepHours (D51) and, above max_size_mb, the oldest files
-// first, pinned or not (D38). An open segment that alone exceeds the cap is
+// older than PinKeepHours (FEAT-12, FEAT-11) and, above max_size_mb, the oldest files
+// first, pinned or not (ADR-0011). An open segment that alone exceeds the cap is
 // cut.
 func (r *Ring) retain(now time.Time) {
 	cutoff := now.Add(-time.Duration(r.cfg.KeepHours) * time.Hour).UnixMilli()

@@ -13,7 +13,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 )
 
-// One listening socket over every config load (D106).
+// One listening socket over every config load (FEAT-01).
 //
 // Caddy opens a second socket for the same address with SO_REUSEPORT when it
 // loads a config, and closes the first one. The kernel resets what waits in

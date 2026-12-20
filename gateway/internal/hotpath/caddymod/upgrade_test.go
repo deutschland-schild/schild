@@ -39,7 +39,7 @@ func upgradeBackend(t *testing.T) *httptest.Server {
 	return srv
 }
 
-// D41: a refused request is drained for at most 2 s, also behind the real
+// ADR-0003: a refused request is drained for at most 2 s, also behind the real
 // Caddy server, whose body reader sets its own read deadline on every read
 // (idle timeouts since Caddy 2.11.6). The client stalls after one byte; both
 // the proxy listener and an ingress server have that reader.
@@ -81,7 +81,7 @@ func TestDrainIsBoundedBehindCaddy(t *testing.T) {
 	}
 }
 
-// D43, MVP-26 finding 4: with the real Caddy reverse_proxy, `Upgrade: h2c`
+// FEAT-02 finding 4: with the real Caddy reverse_proxy, `Upgrade: h2c`
 // never opens a tunnel, and a WebSocket upgrade still does.
 func TestIngressUpgrades(t *testing.T) {
 	back := upgradeBackend(t)

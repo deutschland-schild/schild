@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// v0.5 (D36): the website of every event and incident (the site columns
+// v0.5 (FEAT-04): the website of every event and incident (the site columns
 // in baseSchema, indexes on (site, seq) for the event lists, (site, time)
 // for the alert feed and (site, time) for incidents), the configuration
 // change log of the chart annotations and the reads behind "betrifft 3 von
@@ -54,7 +54,7 @@ func (s *Store) SitesOfIP(ctx context.Context, ip string, from, to time.Time, ma
 	}
 	// Skip-scan over the distinct websites of the address (index
 	// events_ip_site), then one seek per website for an event in the range
-	// (D36 fix round 2, re-measurement B 3.3 c: DISTINCT over every event
+	// (FEAT-04 fix round 2, re-measurement B 3.3 c: DISTINCT over every event
 	// of a busy address made listIncidents take 300-400 ms at 1M events).
 	rows, err := s.q(ctx).QueryContext(ctx, `WITH RECURSIVE s(site) AS (
   SELECT (SELECT site FROM events INDEXED BY events_ip_site WHERE ip_key = ?1 AND site > '' ORDER BY site LIMIT 1)

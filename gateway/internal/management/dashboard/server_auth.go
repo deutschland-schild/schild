@@ -60,7 +60,7 @@ func (s *Server) newSession(user string) (*store.Session, string) {
 // sessionCookie returns the Set-Cookie header of the session for this
 // request. value "" with maxAge -1 clears it (logout).
 //
-// The Secure attribute is conditional by design (D76): the browser drops a
+// The Secure attribute is conditional by design (FEAT-12): the browser drops a
 // Secure cookie that was set over plain HTTP, so the dashboard opened under
 // http://localhost or http://<vpn address> would log the user in and out
 // again on the next request if Secure were set unconditionally. secureCookie
@@ -166,7 +166,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusConflict, "conflict", "Das Passwort ist schon gesetzt. Melde dich an.", nil)
 		return
 	}
-	// Always the code, also from loopback (D40): a process on this host or a
+	// Always the code, also from loopback (FEAT-01): a process on this host or a
 	// request a local proxy forwards without its headers is no proof of an
 	// operator. Nobody with host access is locked out: the code is in the log.
 	succeeded, ok := s.attempt(w, loginKey(r))

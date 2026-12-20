@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 )
 
-// openAudit opens the audit log of this gateway (MVP-36): audit.db in the
+// openAudit opens the audit log of this gateway (FEAT-16): audit.db in the
 // data directory, a file of its own outside retention.max_size_mb and the
 // disk budget. It never keeps the gateway from starting because of its
 // size; a file that cannot be read is kept under another name and a new log

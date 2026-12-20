@@ -41,11 +41,11 @@ type Config struct {
 	// StoragePath: the ring lives in StoragePath/requests.
 	StoragePath string
 	KeepHours   int
-	// PinKeepHours bounds pinned context segments (D51); 0: KeepHours.
+	// PinKeepHours bounds pinned context segments (FEAT-12, FEAT-11); 0: KeepHours.
 	PinKeepHours int
 	MaxBytes     int64
 	// RawPath reports whether records of a host keep the redacted real path
-	// (the gateway: always, D63); nil: templates only (tests).
+	// (the gateway: always, FEAT-11); nil: templates only (tests).
 	RawPath func(host string) bool
 	// Robots reports whether bot's robots.txt group of site disallows path
 	// (observation only); nil: unknown.

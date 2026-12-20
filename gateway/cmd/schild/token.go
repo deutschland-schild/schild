@@ -29,7 +29,7 @@ schild token log [tok_<12 hex>] [-n 50]                             recent agent
 Common flags: -config FILE, -data DIR`
 }()
 
-// cmdToken manages agent API tokens on the host (MVP-21, D33). Tokens are
+// cmdToken manages agent API tokens on the host (FEAT-11, FEAT-13). Tokens are
 // never created, listed or revoked through the dashboard or any API.
 func cmdToken(args []string) error {
 	return runToken(args, os.Stdout, time.Now)

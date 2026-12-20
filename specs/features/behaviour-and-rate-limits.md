@@ -43,12 +43,12 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 
 ## 5. Known Gaps & Non-Goals
 
-- Custom rate-limit `site` currently matches a single `Host` string rather than a derived website ID (`gateway/internal/behaviour/engine.go:278`), requiring duplicate rules for multi-host websites.
+- Custom rate-limit `site` currently matches a single `Host` string rather than a derived website ID (`gateway/internal/feature/behaviour/engine.go:278`), requiring duplicate rules for multi-host websites.
 - Legacy `challenge` mode on behaviour scenarios is deprecated and mapped to `observe` (browser verification is configured per website via [`FEAT-08`](browser-check.md)).
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/behaviour/{engine,presets,ratelimit}.go`, `gateway/internal/gate/behaviour.go`
+- **Implementation:** `gateway/internal/feature/behaviour/{engine,presets,ratelimit}.go`, `gateway/internal/gate/behaviour.go`
 - **Contracts:** `contract/config/`, `contract/events/`
-- **Tests:** `gateway/internal/behaviour/*_test.go`, `gateway/internal/gate/monitor_test.go`
+- **Tests:** `gateway/internal/feature/behaviour/*_test.go`, `gateway/internal/gate/monitor_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0004`](../adr/0004-unified-rule-repositories.md)

@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// The audit log in the dashboard (MVP-36, contracts/audit.md). Every
+// The audit log in the dashboard (FEAT-16, contracts/audit.md). Every
 // writing operation notes its entry in the transaction of its change:
 // s.Audit.Tx around the calls of the store, or s.Audit.OnChange when the
 // app writes the value. GET /audit reads the log.

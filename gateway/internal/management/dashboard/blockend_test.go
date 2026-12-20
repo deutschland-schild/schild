@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// TestBlockEndAt (evening measurement 2026-10-29 4.4, D29 rest): a 15 min
+// TestBlockEndAt: a 15 min
 // block that ended with a restart ends at the start of the process, and a
 // later click on "Freischalten" does not move that end to the click.
 func TestBlockEndAt(t *testing.T) {

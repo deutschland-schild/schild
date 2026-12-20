@@ -25,7 +25,7 @@ type activeHint struct {
 type hintState struct {
 	pending map[string]time.Time // condition true since (for "for 5 min" hints)
 	active  map[string]*activeHint
-	// site is HealthHint.site of the hints of one website (D36).
+	// site is HealthHint.site of the hints of one website (FEAT-04).
 	site string
 }
 
@@ -104,7 +104,7 @@ func (st *hintState) evaluate(m *Monitor, now time.Time) {
 	if s := m.last.Load(); s != nil && now.Sub(s.at) < 30*time.Second {
 		st.hostHints(s, now)
 	}
-	// Traffic over the last 5 min and the hour before. With websites (D36)
+	// Traffic over the last 5 min and the hour before. With websites (FEAT-04)
 	// the website-scoped codes are computed per website (siteHints).
 	st.trafficWindow(m, sec, now)
 	st.diskHints(m, now)
@@ -152,7 +152,7 @@ func (st *hintState) hostHints(s *sample, now time.Time) {
 	if si := sn.Schild; si.StoreMaxBytes > 0 {
 		r := float64(si.StoreBytes) / float64(si.StoreMaxBytes)
 		st.set(now, r >= 0.9, 0, cm.HintStoreNearCap, "notice", "", r, 0.9)
-		// D38: the size cap stopped above the cap (every value class
+		// ADR-0011: the size cap stopped above the cap (every value class
 		// at its floor); value = used bytes, threshold = the cap.
 		st.set(now, si.StoreCapUnreachable, 0, cm.HintStoreCapUnreachable, "warning", "", float64(si.StoreBytes), float64(si.StoreMaxBytes))
 	}

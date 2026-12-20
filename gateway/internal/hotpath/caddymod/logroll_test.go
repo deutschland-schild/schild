@@ -11,7 +11,7 @@ import (
 
 const wantRollWarning = "log_roll_disabled: output file /var/log/caddy/access.log uses roll_disabled; the embedded Caddy does not reopen it, so the logrotate rule needs copytruncate (schild check: logs.logrotate_config)"
 
-// TestLogRollDisabled (D38 section 6): every `output file <path>` with
+// TestLogRollDisabled (ADR-0011 section 6): every `output file <path>` with
 // roll_disabled is one log_roll_disabled warning (once per path), files
 // that Caddy rolls itself and other outputs are not, and the warning never
 // turns into an error.

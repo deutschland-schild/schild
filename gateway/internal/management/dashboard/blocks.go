@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// RunningBlock is one address block that runs (D87).
+// RunningBlock is one address block that runs (FEAT-10).
 type RunningBlock struct {
 	Client    string `json:"client"`
 	Source    string `json:"source"` // scenario | agent
@@ -122,7 +122,7 @@ func blockFirewall(state string, banned map[string]bool, client string) string {
 	return state
 }
 
-// BlockRequest is the body of createBlock (D88): an address blocked by hand.
+// BlockRequest is the body of createBlock (FEAT-10): an address blocked by hand.
 type BlockRequest struct {
 	Address   string `json:"address"`
 	DurationS int    `json:"duration_s"`
@@ -141,7 +141,7 @@ var blockRefusals = map[string]string{
 	"test_profile":    "Im Testprofil sperrt Schild niemanden, auch nicht von Hand.",
 }
 
-// createBlock blocks one address by hand (D88): the same block as an
+// createBlock blocks one address by hand (FEAT-10): the same block as an
 // agent's, with source dashboard, an incident and an end. The host's
 // firewall gets it with the next answer to `schild firewall run`.
 func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {

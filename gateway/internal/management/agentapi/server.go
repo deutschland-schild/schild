@@ -32,9 +32,9 @@ const prefix = "/agent/v0"
 type Server struct {
 	St      *store.Store
 	Monitor *monitoring.Monitor
-	// Requests is the MVP-22 request ring (nil: off, 409 requests_off).
+	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
 	Requests *reqring.Ring
-	// Bots is the MVP-22 bot catalogue for getBotOverview (nil: none).
+	// Bots is the bot catalogue (FEAT-07, FEAT-11) for getBotOverview (nil: none).
 	Bots reqring.BotDirectory
 	// Overview returns the dashboard Overview (getAgentStatus).
 	Overview func(ctx context.Context) any
@@ -43,29 +43,29 @@ type Server struct {
 	Settings func(ctx context.Context) Settings
 	Log      *slog.Logger
 	Now      func() time.Time
-	// v0.5 (D36): the websites (same handlers as the client dashboard).
+	// v0.5 (FEAT-04): the websites (same handlers as the client dashboard).
 	Sites         *sites.Registry
 	Websites      func(now time.Time) websites.List
 	Website       func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
 	SitesAffected func(ctx context.Context, ip, site string, t time.Time) *websites.SitesAffected
-	// Repos are the rule repositories (D73), the same service as the
+	// Repos are the rule repositories (ADR-0004), the same service as the
 	// dashboard's; nil: their operations answer 404.
 	Repos *ruleset.Registry
-	// Blocks: the block writes (D42); nil: they answer 404.
+	// Blocks: the block writes (FEAT-13); nil: they answer 404.
 	Blocks *BlockDeps
-	// Exceptions: rule exceptions (D54); nil: they answer 404.
+	// Exceptions: rule exceptions (ADR-0006); nil: they answer 404.
 	Exceptions *ExceptionDeps
-	// Firewall: the handoff of the blocks to the host's firewall (D87).
+	// Firewall: the handoff of the blocks to the host's firewall (FEAT-10).
 	Firewall *FirewallDeps
-	// Hints returns the possible false positives (D54).
+	// Hints returns the possible false positives (ADR-0006).
 	Hints func(ctx context.Context, site string, from, to time.Time) (any, error)
-	// Rules: the rule list and the request test (D55); nil: they answer 404.
+	// Rules: the rule list and the request test (FEAT-13); nil: they answer 404.
 	Rules *RuleDeps
-	// Crawlers: crawler control (D57); nil: it answers 404.
+	// Crawlers: crawler control (FEAT-07); nil: it answers 404.
 	Crawlers *CrawlerDeps
-	// PortalKeys: portal key rights and data_from (MVP-35, scope portal:write).
+	// PortalKeys: portal key rights and data_from (ADR-0009, scope portal:write).
 	PortalKeys *portalkeys.Store
-	// Audit is the audit log (MVP-36); nil in tests of a part: a change
+	// Audit is the audit log (FEAT-16); nil in tests of a part: a change
 	// happens without an entry.
 	Audit *auditlog.Log
 	// IncidentBlock is the timed block behind an incident (nil: none).
@@ -163,7 +163,7 @@ func (s *Server) init() {
 		h("GET "+prefix+"/incidents/{incident}", "getAgentIncident", s.getIncident)
 		h("GET "+prefix+"/websites", "listWebsites", s.listWebsites)
 		h("GET "+prefix+"/websites/{website}", "getWebsite", s.getWebsite)
-		// v0.5 (MVP-22): the request ring (409 requests_off without it).
+		// v0.5 (FEAT-11): the request ring (409 requests_off without it).
 		h("GET "+prefix+"/requests", "queryRequests", s.queryRequests)
 		h("GET "+prefix+"/requests/context/{event_id}", "getRequestContext", s.getRequestContext)
 		h("GET "+prefix+"/requests/bots", "getBotOverview", s.getBotOverview)
@@ -240,7 +240,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, addr string) {
 		return
 	}
 	isWrite := isWriteCall(r)
-	// The request test posts a sample and changes nothing (D55): it is a read.
+	// The request test posts a sample and changes nothing (FEAT-13): it is a read.
 	isTest := r.Method == http.MethodPost && r.URL.Path == prefix+"/rules/test"
 	if !isWrite && !isTest && r.Method != http.MethodGet {
 		Problem(w, http.StatusForbidden, "forbidden", "The agent API only reads, except the writes of rule repositories and rules, single blocks, rule exceptions and the crawler policy.")
@@ -559,7 +559,7 @@ func (s *Server) getStatus(w http.ResponseWriter, r *http.Request) {
 
 func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
-// siteParam reads the site filter (v0.5, D36): a website id of this
+// siteParam reads the site filter (v0.5, FEAT-04): a website id of this
 // gateway; anything else is 400 invalid.
 func (s *Server) siteParam(w http.ResponseWriter, r *http.Request) (string, bool) {
 	v := r.URL.Query().Get("site")

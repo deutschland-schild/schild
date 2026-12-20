@@ -14,7 +14,7 @@ import (
 
 // TestMonitoringThroughTheGate: requests through the proxy show up in
 // /monitoring/now within about a second, classified exactly, without any
-// visitor address in the answer (MVP-21).
+// visitor address in the answer (FEAT-11).
 func TestMonitoringThroughTheGate(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()

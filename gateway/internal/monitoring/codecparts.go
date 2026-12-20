@@ -7,7 +7,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 )
 
-// Storage layout 3 (D36 fix round 2, re-measurement B 3.4): a bucket is one
+// Storage layout 3: a bucket is one
 // row of its ring (the gateway core) plus part rows: one per gateway top
 // list and one per website (its core and its top lists, each section
 // compressed on its own). A gateway breakdown reads the core rows and one

@@ -47,7 +47,7 @@ func (s *Server) getOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.Overview(r.Context()))
 }
 
-// counters24hCoverage: Overview.counters_24h.partial and .since (D36 open
+// counters24hCoverage: Overview.counters_24h.partial and .since (FEAT-04 open
 // items). The counters are in memory since schild's start, so a start
 // inside the window makes them partial, counted since that start. Events
 // dropped inside the window (writer queue full or a failed write) make
@@ -107,7 +107,7 @@ func (s *Server) Overview(ctx context.Context) Overview {
 		lastDrop = s.Events.LastDropped()
 	}
 	// Rows the size cap deleted inside the window also make the counters
-	// partial (D36 open items, D38).
+	// partial.
 	if s.St != nil {
 		if t := s.St.LastCapDeleted(); t.After(lastDrop) {
 			lastDrop = t

@@ -15,7 +15,7 @@ type blockState struct {
 	until     int64 // unix nanos; 0 = none
 	lastUntil int64
 	level     int
-	// ladder: the step an agent block replaced (D42); it stays for the next
+	// ladder: the step an agent block replaced (FEAT-13); it stays for the next
 	// scenario block, which is on the ladder.
 	ladder    int
 	scenario  string
@@ -128,7 +128,7 @@ type BlockInfo struct {
 	Incident string
 	EventID  string
 	// NetClass whose ladder set the duration, Duration the whole block and
-	// Persisted whether it is kept in schild.db (D29 amendment).
+	// Persisted whether it is kept in schild.db (FEAT-05 amendment).
 	NetClass  string
 	Duration  time.Duration
 	Persisted bool
@@ -198,7 +198,7 @@ func (e *Engine) Counts24h(scenario string) (hits, would int) {
 }
 
 // LimitMatched24h returns the requests that fell under a limit in the last
-// 24 h, over it or not (D96). A limit that is off counts nothing.
+// 24 h, over it or not (FEAT-05). A limit that is off counts nothing.
 func (e *Engine) LimitMatched24h(id string) int { return int(e.stats.sum("rlm:"+id, e.now())) }
 
 // LimitCounts24h returns requests over a limit and distinct client keys in

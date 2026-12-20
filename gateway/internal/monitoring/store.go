@@ -15,7 +15,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 )
 
-// ringStore is <storage.path>/metrics.db (DECISIONS D33): one WITHOUT ROWID
+// ringStore is <storage.path>/metrics.db (FEAT-11, FEAT-13): one WITHOUT ROWID
 // table per ring, slot = (unix / step) mod slots, a write is INSERT OR
 // REPLACE of one row, so the file stops growing once every slot was written.
 // Its own file and write lock: never waits for or delays the event store.
@@ -51,7 +51,7 @@ func openRingStore(path string, rings []cm.Ring) (*ringStore, error) {
 		return nil, err
 	}
 	// journal_size_limit: the WAL is truncated to 64 MiB after a checkpoint
-	// (D38, storage.WALLimitBytes).
+	// (ADR-0011, storage.WALLimitBytes).
 	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=synchronous(NORMAL)&_pragma=journal_size_limit(67108864)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {

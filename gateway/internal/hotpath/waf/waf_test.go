@@ -136,7 +136,7 @@ func TestJSONBodyInspected(t *testing.T) {
 
 // TestCorazaConformance: every valid SecLang vector of the contract loads in
 // Coraza and fires on none of the ordinary requests (seclang-subset.md). The
-// gateway loads no network rules (D72); the vectors run as local rules with
+// gateway loads no network rules (FEAT-17); the vectors run as local rules with
 // their ids moved out of the reserved range, which keeps the Coraza
 // semantics the subset relies on pinned to the Coraza version shipped here.
 func TestCorazaConformance(t *testing.T) {
@@ -220,7 +220,7 @@ func TestHardLimits(t *testing.T) {
 			return r
 		}(), ErrBodyTooLarge},
 		// Caddy's request_body max_size in front of schild: 413 as in stock
-		// Caddy, never 400 body_read_error (MVP-19 measurement 3, finding 4).
+		// Caddy, never 400 body_read_error.
 		{"request_body max_size in front", func() *http.Request {
 			r := browserReq("POST", "/", "text/plain", strings.Repeat("a", 600))
 			r.ContentLength = -1
@@ -334,7 +334,7 @@ SecRule ARGS "@rx q" "id:1012,phase:2,pass,nolog"
 	want := map[int]LocalRuleKind{
 		1001: {Blocking: true}, 1002: {}, 1003: {Exception: true}, 1004: {Exception: true},
 		1005: {Exception: true}, 1006: {Exception: true}, 1007: {}, 1008: {},
-		// MVP-19 re-measurement: nolog does not make a detection an exception.
+		// ADR-0014 re-measurement: nolog does not make a detection an exception.
 		1009: {}, 1010: {Blocking: true}, 1011: {Exception: true}, 1012: {},
 	}
 	if len(k) != len(want) {

@@ -129,7 +129,7 @@ type renv struct {
 func newRegistry(t *testing.T, mode string, rs config.Rules) *renv {
 	if keys.Release {
 		// The fake hub is reached through SCHILD_CROWDSEC_HUB_URL, which a
-		// release build ignores (D77): the test would ask the real hub.
+		// release build ignores (ADR-0012): the test would ask the real hub.
 		t.Skip("needs the test hub URL, which release builds ignore")
 	}
 	t.Helper()
@@ -191,7 +191,7 @@ func (e *renv) effect(name string) rules.Rule {
 
 var dashboardActor = Actor{Kind: rules.ByDashboard}
 
-// D89: no approvals. A rule of the image blocks; an update only detects while
+// ADR-0004: no approvals. A rule of the image blocks; an update only detects while
 // it settles, is counted and listed as settling, and then blocks on its own.
 func TestUpdatesSettle(t *testing.T) {
 	e := newRegistry(t, rules.ModeAutoblock, config.Rules{})

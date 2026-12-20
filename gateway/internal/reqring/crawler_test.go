@@ -6,7 +6,7 @@ import (
 	cr "github.com/deutschland-schild/schild/contract/requests"
 )
 
-// D57: blocked_crawler and the crawler flag survive the codec; a would_block
+// FEAT-07: blocked_crawler and the crawler flag survive the codec; a would_block
 // of the crawler policy alone is no alert, a blocked crawler is stopped.
 func TestCrawlerRecord(t *testing.T) {
 	if cr.Outcomes[OutBlockedCrawler] != cr.BlockedCrawler {

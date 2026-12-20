@@ -38,7 +38,7 @@ func TestHeaders(t *testing.T) {
 		"Vary":                    "Accept, Accept-Language, Sec-Fetch-Dest, Sec-Fetch-Mode, X-Requested-With",
 		"Content-Security-Policy": waitingpage.CSP,
 		"Content-Length":          strconv.Itoa(w.Body.Len()),
-		waitingpage.MarkerHeader:  waitingpage.MarkerValue, // D37 amendment
+		waitingpage.MarkerHeader:  waitingpage.MarkerValue, // FEAT-03 amendment
 	}
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status %d", w.Code)

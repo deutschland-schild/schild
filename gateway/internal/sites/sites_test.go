@@ -63,7 +63,7 @@ func TestViewProxyAndFallback(t *testing.T) {
 	}
 }
 
-// TestViewDropsOnlyBrokenBlock (D36 fix round 2): a block that is a config
+// TestViewDropsOnlyBrokenBlock: a block that is a config
 // error on its own is dropped; the other websites stay (no fallback of the
 // whole gateway to "default").
 func TestViewDropsOnlyBrokenBlock(t *testing.T) {

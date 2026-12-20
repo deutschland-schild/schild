@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// The blocks of a group (contracts/cluster.md section 5, D109): a block is
+// The blocks of a group (contracts/cluster.md section 5, ADR-0010): a block is
 // one record under its incident number, written by the node that decided
 // it, and what ends a block before its time is a record of class lifts.
 // Two blocks of one client are two records and never touch each other.

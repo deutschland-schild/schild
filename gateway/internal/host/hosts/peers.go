@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// Peer gateway reports and cluster-wide accepted findings (MVP-38, D111).
+// Peer gateway reports and cluster-wide accepted findings (FEAT-15, FEAT-16).
 // Each gateway in a cluster keeps the newest local host-check report of every
 // other gateway under host_id = <member node id> (role: gateway). Reports pass
 // the same size, schema and forbidden-content checks as local reports.

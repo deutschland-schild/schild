@@ -15,7 +15,7 @@ import (
 )
 
 // Recheck is the state of one HTTP request that schild may evaluate more
-// than once (D33 amendment 2026-10-29, contract monitoring.Recheck): the
+// than once (FEAT-11, FEAT-13 amendment 2026-10-29, contract monitoring.Recheck): the
 // site's schild, then schild in handle_errors after a handle_path strip, or
 // a schild after a rewrite that follows a schild handler. Such a request
 // counts once in every counter, breakdown, top list, visitor estimate, the
@@ -35,8 +35,8 @@ type Recheck struct {
 	seq   int  // evaluations started
 	next  bool // an error went back to Caddy: handle_errors may evaluate again
 	after bool // the end-of-request flush is registered
-	body  bool // the body was admitted: one admission per request (D41)
-	held  bool // an evaluation holds the place of this request (D45)
+	body  bool // the body was admitted: one admission per request (ADR-0003)
+	held  bool // an evaluation holds the place of this request (ADR-0003)
 	evals []evalRec
 }
 
@@ -154,7 +154,7 @@ func (g *Gate) ServeChecked(w http.ResponseWriter, r *http.Request, next http.Ha
 }
 
 // ServeRouted is ServeChecked for a request Caddy routed to the site block
-// of website (ingress mode, D69): the access lock and crawler control decide
+// of website (ingress mode, FEAT-04): the access lock and crawler control decide
 // by that website, not by a second reading of the Host header. An empty
 // website reads the Host as ServeChecked does.
 func (g *Gate) ServeRouted(w http.ResponseWriter, r *http.Request, next http.Handler, st *Recheck, website string) {

@@ -143,7 +143,7 @@ func TestRequestNetworkAndGateway(t *testing.T) {
 	}
 }
 
-// cgnat counts four times and never sees a 429 (D29): over its share it gets the
+// cgnat counts four times and never sees a 429 (FEAT-05): over its share it gets the
 // waiting page, with the marker for everything else.
 func TestRequestSharedAddress(t *testing.T) {
 	e, b, h := requestEnv(t, decide.ModeObserve, bodylimit.RequestLimits{MaxPerClient: 1, MaxPerNetwork: 2, Max: 100})
@@ -361,7 +361,7 @@ func TestBodyStallIsNoIncident(t *testing.T) {
 			if rows := e.events(t, store.EventFilter{}); len(rows) != 0 {
 				t.Fatalf("%d events", len(rows))
 			}
-			// D46: nobody blocked it, and the counters say so.
+			// ADR-0003: nobody blocked it, and the counters say so.
 			waitFor(t, "client_gone outcome", func() bool {
 				return counterOf(t, e.g.Metrics.Requests.WithLabelValues(bodylimit.OutcomeClientGone)) == 1
 			})

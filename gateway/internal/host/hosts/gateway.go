@@ -1,4 +1,4 @@
-// Package hosts is the gateway side of MVP-11 (contracts/host-check.md
+// Package hosts is the gateway side of FEAT-16 (contracts/host-check.md
 // sections 1, 3, 5-7) inside `schild run`: it reads the local host report
 // directory (mounted read-only), accepts signed agent reports from enrolled
 // agents on a separate TLS listener, keeps the last reports per host and

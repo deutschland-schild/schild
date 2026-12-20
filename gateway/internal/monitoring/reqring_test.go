@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )
 
-// The MVP-22 request ring on the request path: building the entry and the
+// The request ring (FEAT-11) on the request path: building the entry and the
 // non-blocking send allocate nothing; a full channel drops.
 func TestRecordWithRingDoesNotAllocate(t *testing.T) {
 	ring, err := reqring.New(reqring.Config{StoragePath: t.TempDir()})
@@ -90,7 +90,7 @@ func BenchmarkRecordWithRing(b *testing.B) {
 	}
 }
 
-// D64: ip and user_agent filter the request ring like any dimension, and
+// FEAT-11: ip and user_agent filter the request ring like any dimension, and
 // only the request ring answers them.
 func TestRingFiltersIPAndUserAgent(t *testing.T) {
 	ring, err := reqring.New(reqring.Config{StoragePath: t.TempDir()})
@@ -139,7 +139,7 @@ func TestRingFiltersIPAndUserAgent(t *testing.T) {
 		t.Fatalf("%+v %v", b, err)
 	}
 
-	// D65: addresses and User-Agents as breakdowns; a key filters again.
+	// FEAT-11: addresses and User-Agents as breakdowns; a key filters again.
 	b, err = ring.Breakdown(ctx, "ip", "", from, to, dimFilters([]Filter{{"path", "/a"}}), 10)
 	if err != nil || len(b.Items) != 2 || b.Items[0].Key != "192.0.2.10" || b.Items[0].Requests != 1 || b.Total[0] != 2 {
 		t.Fatalf("by ip: %+v %v", b, err)

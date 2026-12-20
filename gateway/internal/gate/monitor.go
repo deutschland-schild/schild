@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// record hands one finished request to the monitor (MVP-21 counting point:
+// record hands one finished request to the monitor (FEAT-11 counting point:
 // every request that reached the handler, forwarded or stopped). The
 // monitoring.Req lives on this stack frame; nothing here allocates for a
 // request without a detection.
@@ -27,13 +27,13 @@ func (g *Gate) record(r *http.Request, ri *reqInfo, dur time.Duration, emitted b
 		q.WouldRL = ri.wouldRL
 		q.Upstream = ri.sw.upstream
 	}
-	// A would_block of the crawler policy alone is no WAF detection (D57).
+	// A would_block of the crawler policy alone is no WAF detection (FEAT-07).
 	q.Detection = q.Class == monitoring.BlockedWAF || q.WouldBlock && !ri.crawlerOnly
 	q.Crawler = ri.crawlerOnly || ri.crawler == crawlerBlocked
 	if q.Detection && ri.analysis != nil {
 		q.Rules = ruleIDs(ri.analysis.Matches)
 	}
-	// MVP-22 request ring.
+	// request ring (FEAT-11).
 	q.Start = ri.start
 	if emitted {
 		q.EventID = ri.eventID
@@ -80,7 +80,7 @@ func classOf(ri *reqInfo) monitoring.Class {
 		case ri.status == http.StatusTooManyRequests:
 			return monitoring.RateLimited
 		case strings.HasPrefix(src, "distributed:shape"):
-			return monitoring.BlockedWAF // MVP-18 shape_block counts with the WAF (contract)
+			return monitoring.BlockedWAF // FEAT-06 shape_block counts with the WAF (contract)
 		case strings.HasPrefix(src, humanCheckSource+":"):
 			return monitoring.Challenged
 		}
@@ -145,7 +145,7 @@ func severityRank(s string) int {
 	return len(severityOrder) - 1
 }
 
-// ruleIDs lists every distinct rule id of a detection (MVP-21 counts detections
+// ruleIDs lists every distinct rule id of a detection (FEAT-11 counts detections
 // per rule id; no cut, so the per-rule counts stay exact). A detection
 // allocates here; a clean request never gets this far.
 func ruleIDs(ms []waf.Match) []string {

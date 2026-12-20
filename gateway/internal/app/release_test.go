@@ -20,9 +20,9 @@ upstream: { url: "http://127.0.0.1:9" }
 storage: { path: %s }
 `
 
-// Release builds refuse the test profile (E5, D05). Test keys are refused by
+// Release builds refuse the test profile (E5, ADR-0012). Test keys are refused by
 // the preflight before app.New runs (contract/preflight, the agent keys of
-// host_check); the gateway holds no other key (D72).
+// host_check); the gateway holds no other key (FEAT-17).
 func TestReleaseRefusesTestProfile(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "schild.yaml")

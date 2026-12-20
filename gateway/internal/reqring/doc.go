@@ -1,11 +1,11 @@
-// Package reqring is the MVP-22 request ring (contracts v0.5, D35): single
-// requests of the last keep_hours (at most 30 days, D66) in append-only 10 min
+// Package reqring is the request ring (contracts v0.5, FEAT-11, FEAT-07): single
+// requests of the last keep_hours (at most 30 days, FEAT-11) in append-only 10 min
 // segment files below <storage.path>/requests, for drill-down, combined
 // filters, "Kontext" around incidents and the bot overview.
 //
 // What a record holds and what never reaches the disk is fixed by the
-// contract (contract/requests): the client address and the user agent (D49,
-// D50), no query string, no cookie, no full referrer. The writer goroutine
+// contract (contract/requests): the client address and the user agent (FEAT-11,
+// FEAT-11), no query string, no cookie, no full referrer. The writer goroutine
 // adds the daily visitor key (HMAC with a random key held in memory only and
 // replaced at 00:00 UTC and at every start). The address stays on this
 // gateway.

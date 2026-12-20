@@ -146,7 +146,7 @@ func (inst *Instance) analyzeMatch(a *Analysis, mr types.MatchedRule, md types.R
 }
 
 // classify sets the source of a match from its rule id and reports whether it
-// is a finding and whether it is a hub match (which goes its own way: D39, a
+// is a finding and whether it is a hub match (which goes its own way: FEAT-02, a
 // hub match is a finding of its own kind, no points, no Score, no MatchedIDs,
 // no LocalBlock, the gate decides per rule, and several groups of one hub
 // rule count once).
@@ -200,7 +200,7 @@ func (s *matchScan) record(a *Analysis, m *Match) {
 	}
 }
 
-// fileHub files a hub match. D39: a hub match is a finding of its own kind.
+// fileHub files a hub match. FEAT-02: a hub match is a finding of its own kind.
 // No points, no Score, no MatchedIDs, no LocalBlock; the gate decides per
 // rule. Several groups of one hub rule count once.
 func (inst *Instance) fileHub(a *Analysis, m *Match, scan *matchScan) {
@@ -233,7 +233,7 @@ func (a *Analysis) pickTop(best int, any bool) {
 
 // Without takes the matches of the repositories crs and local out of the
 // analysis, as if their rules were not loaded: a website has the repository
-// off (D110, contracts/website-scope.md section 4). Points, score, matched
+// off (FEAT-02, FEAT-04, contracts/website-scope.md section 4). Points, score, matched
 // ids, top message and category are what the matches that stay give.
 func (a *Analysis) Without(crs, local bool) {
 	if !crs && !local {

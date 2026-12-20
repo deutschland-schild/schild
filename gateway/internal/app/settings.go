@@ -105,11 +105,11 @@ func (a *App) applyRuntime(ctx context.Context, prev, next *config.Site) {
 	a.logConfigChange(ctx, time.Now().UTC(), prev.Mode, next)
 }
 
-// evalLimits reads the WAF evaluation slots (MVP-19 measurement, finding 1):
+// evalLimits reads the WAF evaluation slots:
 // waf.max_concurrent_evals and waf.queue_wait_ms of schild.yaml (v0.4
-// addendum, D33), overridden by the test lab's environment variables
+// addendum, FEAT-11, FEAT-13), overridden by the test lab's environment variables
 // SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS, which win. Release
-// builds never read them (D77). Neither sets the expensive slots: the gate
+// builds never read them (ADR-0012). Neither sets the expensive slots: the gate
 // derives them (config.ExpensiveEvalSlots).
 func evalLimits(cfg *config.Site, getenv func(string) string, release bool) (gate.EvalLimits, error) {
 	var l gate.EvalLimits
@@ -127,7 +127,7 @@ func evalLimits(cfg *config.Site, getenv func(string) string, release bool) (gat
 	if env.MaxConcurrent > 0 {
 		// At least MinEvalSlots like the key; the gate caps the expensive
 		// slots at config.ExpensiveEvalSlots of this count, so the override
-		// cannot take the reserved slots (D31 amendment 2026-10-29).
+		// cannot take the reserved slots (ADR-0014 amendment 2026-10-29).
 		l.MaxConcurrent = max(env.MaxConcurrent, config.MinEvalSlots)
 	}
 	if env.QueueWait > 0 {

@@ -162,7 +162,7 @@ func TestReloadRefusesABadFile(t *testing.T) {
 		"crs range":      `SecRule REQUEST_URI "@beginsWith /x" "id:942100,phase:1,deny"`,
 		"crowdsec range": `SecRule REQUEST_URI "@beginsWith /x" "id:60000001,phase:1,deny"`,
 		"same id twice":  blockRule,
-		// D80: the backend would get an empty body.
+		// ADR-0004: the backend would get an empty body.
 		"engine off":      `SecRule REQUEST_URI "@beginsWith /hook" "id:1000004,phase:1,pass,nolog,ctl:ruleEngine=Off"`,
 		"body access off": `SecRequestBodyAccess Off`,
 		"include":         `Include /etc/schild/more.conf`,

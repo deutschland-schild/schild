@@ -22,7 +22,7 @@ const (
 	websiteBlocksKey    = "website_blocks_v1"
 )
 
-// WebsiteAllowEntry is one website-scoped own IP entry stored in KV (MVP-34 §5, MVP-35).
+// WebsiteAllowEntry is one website-scoped own IP entry stored in KV (FEAT-04 §5, ADR-0009).
 type WebsiteAllowEntry struct {
 	ID         string    `json:"id"`
 	Website    string    `json:"website"`

@@ -16,10 +16,10 @@ type Entry struct {
 	Client   netip.Addr
 	Site     string // website id ("" none)
 	Host     string // Host header as sent (normalised by the writer)
-	RawPath  string // escaped path without query (the record's real path, D63, and robots.txt checks)
+	RawPath  string // escaped path without query (the record's real path, FEAT-11, and robots.txt checks)
 	Template string // path template (pathtpl)
 	Referrer string // ReferrerKey
-	UA       string // User-Agent as sent (D85)
+	UA       string // User-Agent as sent (FEAT-11)
 	EventID  string // the event written for this request ("" none)
 	Rules    [cr.MaxRules]string
 	NRules   uint8
@@ -41,7 +41,7 @@ type Entry struct {
 	Bot      uint16  // catalogue bot id (0 none)
 	Dur      uint8   // latency bucket (exp1.25-0.05ms)
 	PageView bool
-	// Crawler (D57): the crawler policy of the website alone decided the
+	// Crawler (FEAT-07): the crawler policy of the website alone decided the
 	// outcome (blocked_crawler, or a would_block no WAF rule shares).
 	Crawler bool
 	// Pin asks the writer to keep the visitor's requests from 5 min before
@@ -70,7 +70,7 @@ const (
 	OutRateLimited
 	OutRejectedLimit
 	OutFailClosed
-	OutBlockedCrawler // D57
+	OutBlockedCrawler // FEAT-07
 )
 
 // Verification indices of Entry.Verif (1 + contract order).
@@ -100,7 +100,7 @@ func stopped(o uint8) bool {
 
 // alert reports whether a record is a WAF alert (detection): blocked by the
 // WAF or would have been.
-// A would_block of the crawler policy alone is no alert (D57).
+// A would_block of the crawler policy alone is no alert (FEAT-07).
 func alert(r *Rec) bool {
 	return (r.Outcome == OutBlockedWAF || r.Outcome == OutWouldBlock) && !r.Crawler
 }

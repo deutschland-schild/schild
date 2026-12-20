@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
-// Class is what schild did with a request (disjoint, spec MVP-21 counting).
+// Class is what schild did with a request (disjoint, spec FEAT-11 counting).
 type Class uint8
 
 const (
@@ -34,8 +34,8 @@ const (
 	FailBusy
 	FailNotReady
 	FailPanic
-	FailBodyBusy // D41: refused by the body limits with a 503
-	// BlockedCrawler (D57): 403 from the crawler policy of the website.
+	FailBodyBusy // ADR-0003: refused by the body limits with a 503
+	// BlockedCrawler (FEAT-07): 403 from the crawler policy of the website.
 	BlockedCrawler
 )
 
@@ -48,7 +48,7 @@ type Req struct {
 	WouldRL    bool // forwarded, an enforced rate limit would have answered 429
 	Detection  bool // the WAF reached its blocking decision
 	// WaitingPage: a FailBusy, FailTimeout or FailBodyBusy request answered with the
-	// waiting page (D37 overlay, TrafficCounters.waiting_page_shown).
+	// waiting page (FEAT-03 overlay, TrafficCounters.waiting_page_shown).
 	WaitingPage bool
 	Status      int
 	// Upstream: 1 the proxy got no response (refused, reset, 502), 2 the
@@ -60,7 +60,7 @@ type Req struct {
 	UpstreamDur time.Duration
 	Timed       bool // false for 101 upgrades and event streams
 	// Rechecked: schild evaluated the request more than once; it still
-	// counts once (D33 amendment, TrafficCounters.rechecked).
+	// counts once (FEAT-11, FEAT-13 amendment, TrafficCounters.rechecked).
 	Rechecked bool
 	Client    netip.Addr
 	Country   string
@@ -68,7 +68,7 @@ type Req struct {
 	ASOrg     string
 	NetClass  string
 	Rules     []string // rule ids of a detection
-	// MVP-22 request ring: the event written for the request (""
+	// request ring (FEAT-11): the event written for the request (""
 	// none), the CRS anomaly score, up to 3 matched rule ids (highest
 	// severity first, also below the threshold), why a would_block was
 	// passed, and whether the visitor's context is to be pinned (an
@@ -80,7 +80,7 @@ type Req struct {
 	WBReason   string
 	Pin        bool
 	Start      time.Time // request start (record time)
-	// Crawler (D57): the crawler policy of the website alone decided the
+	// Crawler (FEAT-07): the crawler policy of the website alone decided the
 	// outcome (blocked_crawler, or a would_block while observing or for an
 	// allowlisted address that no WAF rule shares). Marked in the request
 	// ring, where such a would_block is no alert.
@@ -114,11 +114,11 @@ type recorder struct {
 	tpl    tplCache
 	dom    domainCache
 	ua     *uaCache
-	bots   *bots.Engine // MVP-22 bot catalogue and verification
-	// sites resolves the website of a request (D36); nil: no per-website
+	bots   *bots.Engine // bot catalogue and verification (FEAT-07, FEAT-11)
+	// sites resolves the website of a request (FEAT-04); nil: no per-website
 	// counters.
 	sites *sites.Registry
-	// ring is the MVP-22 request ring (nil: off).
+	// ring is the request ring (FEAT-11); nil: off.
 	ring *reqring.Ring
 }
 
@@ -188,7 +188,7 @@ func (rc *recorder) classify(q *Req) recFacts {
 	r := q.R
 	var f recFacts
 	f.ua = rc.ua.classify(r.UserAgent())
-	// MVP-22: bot entry, category and verification of this request (bot
+	// FEAT-11: bot entry, category and verification of this request (bot
 	// is what the request ring records).
 	f.bot = BotInfo{ID: f.ua.id, Category: uint8(f.ua.bot), Verification: rc.bots.Verify(f.ua.id, q.Client)}
 	f.uaClass = f.ua.class
@@ -202,7 +202,7 @@ func (rc *recorder) classify(q *Req) recFacts {
 	f.mi, f.si = methodIndex(r.Method), statusIndex(q.Status)
 	h, hasClient := rc.clientHash(q.Client)
 	f.h = h
-	// D36 amendment (contract/monitoring.Visitor): only a browser request
+	// FEAT-04 amendment (contract/monitoring.Visitor): only a browser request
 	// schild forwarded makes its client a visitor (unique, new, unique_day);
 	// every non-browser request counts its client as a bot client. Stopped
 	// and fail-closed browser requests count in neither.
@@ -296,7 +296,7 @@ func (a *accum) countClients(f *recFacts) {
 	}
 }
 
-// countSite counts the website part of a request (D36). siteAcc has neither
+// countSite counts the website part of a request (FEAT-04). siteAcc has neither
 // dims nor a gateway country top list; the small enums and the top lists are
 // mirrored in siteTop.
 func countSite(st *siteAcc, q *Req, f *recFacts) {
@@ -343,7 +343,7 @@ func addRules(rule *topTable, ids []string, f *recFacts) {
 	}
 }
 
-// toRing hands the request to the MVP-22 request ring: the entry lives on
+// toRing hands the request to the request ring (FEAT-11): the entry lives on
 // this stack frame and is copied into the writer's channel (no allocation).
 func (rc *recorder) toRing(q *Req, ep, path, siteID, refKey string, ua uaInfo, bot BotInfo, ci, nc, mi int, pageView bool) {
 	t := q.Start
@@ -440,7 +440,7 @@ func (rc *recorder) swap(fn func(*accum)) {
 // boundedCache maps strings to computed values, bounded in entries and in
 // bytes: keys longer than cacheKeyMax are computed and never stored, and a
 // stripe that reaches cacheStripeMax entries or cacheStripeBytes starts
-// over. A flood of distinct or long keys costs CPU, never memory (MVP-21
+// over. A flood of distinct or long keys costs CPU, never memory (FEAT-11
 // measurement finding 4: raw paths as keys grew to 1.2 GB). A hit does not
 // allocate.
 type boundedCache[V ~string] struct {

@@ -2,7 +2,7 @@ package hostcheck
 
 import "time"
 
-// Area logs (v0.5, D38, MVP-11 addendum "Log-Hygiene"). Read only like
+// Area logs (v0.5, ADR-0011, FEAT-16 addendum "Log-Hygiene"). Read only like
 // every other check: it stats files, reads the listed config files (Docker
 // daemon.json and the containers' hostconfig.json, journald.conf, logrotate
 // configuration, schild's Caddyfile) and the mtime of logrotate's status

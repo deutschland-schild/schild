@@ -23,13 +23,13 @@ Website operators need full visitor IP addresses locally to debug false positive
 2. **External / federated boundary (zero raw IPs):**
    - Signals (`schild.signal/0.3` in `contracts/signal.schema.json`) enforce a strict positive field list plus a recursive forbidden-key check (`ip`, `url`, `headers`, `cookies`, `body`, `host`, `site`, `user_agent`, `email`, `session`, `token`, etc.) and `noLeak` regexes.
    - The released standalone gateway sends zero traffic to labs or relays; all geo lookups are local (DB-IP Lite or operator BYOK IPinfo/MaxMind), and opt-in `bots.verify.fcrdns` defaults to `false`.
-3. **Secret redaction before local storage:** Request bodies are never stored in events; query strings and headers redact secret-looking parameters and random tokens (`gateway/internal/redact`).
+3. **Secret redaction before local storage:** Request bodies are never stored in events; query strings and headers redact secret-looking parameters and random tokens (`gateway/internal/platform/redact`).
 
 ## Consequences
 
 - **Positive:** Operators have full diagnostic fidelity on their own servers without compromising GDPR compliance or leaking PII to external networks.
 - **Trade-offs:** Operators connecting a cloud LLM to the local Agent API must be aware that data read via `/agent/v0` leaves their host to that model provider.
-- **Enforcement:** `signal` / `feedback` forbidden-field golden vectors (`T19`), `gateway/internal/redact`, and cluster erasure tests.
+- **Enforcement:** `signal` / `feedback` forbidden-field golden vectors (`T19`), `gateway/internal/platform/redact`, and cluster erasure tests.
 
 ## Alternatives Considered
 

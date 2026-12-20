@@ -1,5 +1,5 @@
 // Package agent reduces a user agent to coarse fields: family (lower case,
-// no dots), major version and a bot flag (behaviour fingerprints, MVP-18).
+// no dots), major version and a bot flag (behaviour fingerprints, FEAT-06).
 package agent
 
 import (

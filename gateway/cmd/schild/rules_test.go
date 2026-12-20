@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/control"
 )
 
-// The host command syncs rules.d of the running gateway (D46, D73), and says
+// The host command syncs rules.d of the running gateway (ADR-0003, ADR-0004), and says
 // why when the new set does not build.
 func TestRulesSyncRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})

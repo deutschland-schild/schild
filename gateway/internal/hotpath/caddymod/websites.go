@@ -13,7 +13,7 @@ import (
 )
 
 // SiteBlocks returns the site blocks of the operator's Caddyfile in file
-// order as contract/websites blocks (D36): the addresses as written (after
+// order as contract/websites blocks (FEAT-04): the addresses as written (after
 // imports and environment placeholders), Schild and Proxies from the
 // directive check.
 //
@@ -22,7 +22,7 @@ import (
 // what it serves itself. Matching the routes of the whole adapted config by
 // host joined blocks that share a host on different listeners: an http
 // block that only redirects made the https block of the same host count
-// as "without schild" (MVP-21/D36 measurement, finding B.4.1). A block
+// as "without schild". A block
 // that cannot be adapted alone falls back to the routes of chk that serve
 // one of its hosts on the same listener kind.
 func SiteBlocks(path string, chk Check) ([]websites.Block, error) {
@@ -117,7 +117,7 @@ func copyBlock(sb caddyfile.ServerBlock) caddyfile.ServerBlock {
 }
 
 // BindWebsites gives every schild handler in the routes of a site block the
-// website of that block (D69), so the access lock and crawler control decide
+// website of that block (FEAT-04), so the access lock and crawler control decide
 // by the site block Caddy chose, never by a second reading of the Host. A
 // top-level route of a server (or of its handle_errors) selects its site
 // block by host matchers; website maps those hosts to the website id ("" for

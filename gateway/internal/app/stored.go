@@ -10,7 +10,7 @@ import (
 )
 
 // Settings stored by the dashboard that no longer fit schild.yaml are not
-// applied at start: the file wins and the gateway starts (D78). That must
+// applied at start: the file wins and the gateway starts (FEAT-12). That must
 // not happen silently, so the start log, `schild status`, `schild preflight`
 // and the dashboard (baseline reason dashboard_settings_dropped) say it
 // until the settings are saved again or schild.yaml fits again.
@@ -25,7 +25,7 @@ const (
 // appends the dashboard rate limits to behaviour.rate_limits and validates
 // the result like schild.yaml.
 func mergeConfig(base, ov map[string]any, dash []config.RateLimit) (*config.Site, error) {
-	// D89: a mode the dashboard saved before means nothing any more.
+	// ADR-0004: a mode the dashboard saved before means nothing any more.
 	ov = cloneMap(ov)
 	delete(ov, "mode")
 	m := cloneMap(deepMerge(base, ov))

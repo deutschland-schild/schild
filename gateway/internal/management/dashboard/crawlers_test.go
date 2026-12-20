@@ -133,7 +133,7 @@ func TestCrawlerEngineFromConfig(t *testing.T) {
 	}
 }
 
-// D57 (MVP-29): crawler control from the dashboard.
+// FEAT-07: crawler control from the dashboard.
 func TestCrawlerPolicyDashboard(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()

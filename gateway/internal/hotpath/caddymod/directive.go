@@ -6,7 +6,7 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 )
 
-// Directive is the Caddyfile directive of http.handlers.schild (MVP-19).
+// Directive is the Caddyfile directive of http.handlers.schild (ADR-0014).
 const Directive = "schild"
 
 // DirectiveBefore is the stock directive that `schild` is ordered before.

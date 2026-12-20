@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// The exceptions of the agent API are readable in the dashboard (D83).
+// The exceptions of the agent API are readable in the dashboard (FEAT-02).
 func TestRuleExceptionsList(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
@@ -51,7 +51,7 @@ func contact(h *apptest.Harness, field string) int {
 	return h.Visit("POST", "/kontakt", "198.51.100.20", "application/x-www-form-urlencoded", body).StatusCode
 }
 
-// The operator sets and removes an exception in the dashboard (D84): it holds
+// The operator sets and removes an exception in the dashboard (ADR-0006): it holds
 // for the named field only, is listed for agents too and leaves an audit event.
 func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock"})
@@ -106,7 +106,7 @@ func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 	}
 }
 
-// One rule comes out of an exception in the dashboard (D86): the field is
+// One rule comes out of an exception in the dashboard (ADR-0006): the field is
 // checked with that rule again, the exception stands for the others.
 func TestRuleExceptionRuleTakenOutInTheDashboard(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock"})

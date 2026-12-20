@@ -29,7 +29,7 @@ func getHost(t *testing.T, h *apptest.Harness, path, host string) (int, string) 
 
 // TestDashboardHostCheck: the dashboard answers localhost, IP addresses, the
 // host of listen.dashboard and the names of dashboard.allowed_hosts. Any
-// other name gets a 403 that names the config key (D76, DNS rebinding).
+// other name gets a 403 that names the config key (FEAT-12, DNS rebinding).
 func TestDashboardHostCheck(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe", Extra: "dashboard:\n  allowed_hosts: [\"Gateway.VPN.example\", schild-host]\n"})
 	for _, host := range []string{
@@ -95,7 +95,7 @@ func TestDashboardHostCheckDefault(t *testing.T) {
 // TestLoginOverPlainHTTPKeepsItsSession: a browser on a VPN address over
 // plain HTTP gets a session cookie without Secure (it would drop a Secure
 // one and be logged out with the next request); behind HTTPS the cookie is
-// Secure (D76).
+// Secure (FEAT-12).
 func TestLoginOverPlainHTTPKeepsItsSession(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe"})
 	h.Login()

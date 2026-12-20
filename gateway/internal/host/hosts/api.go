@@ -52,7 +52,7 @@ func (g *Gateway) summary(ctx context.Context, id, hostname, role string, agentI
 		h.LastReportAt, h.ReceivedAt = tsp(n.Started), tsp(n.Received)
 		h.Counts, h.Unreadable = n.Counts, n.Unreadable
 		if body, err := g.newestBody(ctx, id); err == nil && body != nil {
-			// D102: accepted findings are not open. Without an acceptance
+			// FEAT-16: accepted findings are not open. Without an acceptance
 			// the counts stored with the report stand.
 			if rows, err := g.acceptedRows(ctx, id); err != nil {
 				return h, err
@@ -221,7 +221,7 @@ func (g *Gateway) Host(ctx context.Context, id string) (*HostDetail, error) {
 		for i, r := range hist {
 			ref := HostReportRef{ReportID: r.ReportID, StartedAt: ts(r.Started), ReceivedAt: ts(r.Received), Counts: r.Counts}
 			if i == 0 {
-				ref.Counts = h.Counts // the newest report, as the host shows it (D102)
+				ref.Counts = h.Counts // the newest report, as the host shows it (FEAT-16)
 			}
 			d.History = append(d.History, ref)
 		}

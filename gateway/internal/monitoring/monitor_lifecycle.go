@@ -43,7 +43,7 @@ func (m *Monitor) Close() error {
 	return err
 }
 
-// flush writes what a graceful shutdown would otherwise lose (D36 fix
+// flush writes what a graceful shutdown would otherwise lose (FEAT-04 fix
 // round 1, finding D.1): the queued writes and the 10 s, 1 min and 10 min
 // buckets in progress, each marked partial. The next process merges its
 // part of the same bucket into the stored one (putMerging), so a restart
@@ -340,7 +340,7 @@ func (m *Monitor) writeJob(j writeJob) {
 func (m *Monitor) liveTick(sec int64, a *accum) cm.LiveTick {
 	t := cm.LiveTick{T: ts(time.Unix(sec, 0)), Traffic: a.traffic(), LatencyTotalP95MS: a.quantile(hTotal, 0.95), LatencyOverheadP95MS: a.quantile(hOverhead, 0.95),
 		Schild: m.liveSchild()}
-	// v0.5 (D36): the websites of this second (Echtzeit per website).
+	// v0.5 (FEAT-04): the websites of this second (Echtzeit per website).
 	if v := m.view(); v != nil {
 		for i, s := range a.sites {
 			if s.used() && v.SlotName(i) != "" {

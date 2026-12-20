@@ -6,7 +6,7 @@ import (
 	"net/http"
 )
 
-// AgentAPIState is getAgentAPI and the answer of setAgentAPI (D103).
+// AgentAPIState is getAgentAPI and the answer of setAgentAPI (FEAT-13, ADR-0007).
 type AgentAPIState struct {
 	// Enabled is what holds: off when schild.yaml says so, else the value of
 	// the dashboard, else on.
@@ -50,7 +50,7 @@ func (s *Server) getAgentAPI(w http.ResponseWriter, r *http.Request) {
 }
 
 // setAgentAPI switches the agent API on or off, or gives the switch back to
-// schild.yaml (D103). Session and CSRF, no password: a token is still needed
+// schild.yaml (FEAT-13, ADR-0007). Session and CSRF, no password: a token is still needed
 // for every call, and tokens come from the host only.
 func (s *Server) setAgentAPI(w http.ResponseWriter, r *http.Request) {
 	var in AgentAPIInput

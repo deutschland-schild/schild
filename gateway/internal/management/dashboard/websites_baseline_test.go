@@ -2,7 +2,7 @@ package dashboard
 
 import "testing"
 
-// D110: the baseline protection of a server as it holds for a website that
+// FEAT-02, FEAT-04: the baseline protection of a server as it holds for a website that
 // sets the state of the CRS itself.
 func TestBaselineOf(t *testing.T) {
 	for _, c := range []struct {

@@ -340,7 +340,7 @@ func TestAgentRepositoryWriteRefusals(t *testing.T) {
 	}
 }
 
-// An agent takes single rules out of an exception (D86): the exception stays
+// An agent takes single rules out of an exception (ADR-0006): the exception stays
 // for the others under its key; naming every rule left removes it.
 func TestAgentExceptionRulesTakenOut(t *testing.T) {
 	a := hubAgent(t)

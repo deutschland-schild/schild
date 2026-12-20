@@ -95,7 +95,7 @@ func TestHubDetectNeverBlocks(t *testing.T) {
 			if e.hits.Load() != 30 {
 				t.Fatalf("backend saw %d", e.hits.Load())
 			}
-			// D90: a source on detect shows its matches as "Erkannt".
+			// ADR-0004: a source on detect shows its matches as "Erkannt".
 			rows := e.events(t, store.EventFilter{Outcome: decide.WouldBlock})
 			if len(rows) != 30 || !strings.Contains(string(rows[0].Body), `"would_block_reason":"source_detect"`) {
 				t.Fatalf("%d would_block events", len(rows))
@@ -279,7 +279,7 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 	}
 }
 
-// Repository crs in detect (D73): CRS matches are logged and never block, in
+// Repository crs in detect (ADR-0004): CRS matches are logged and never block, in
 // any mode, and feed no behaviour counter; off is not built at all.
 func TestCRSDetectNeverBlocks(t *testing.T) {
 	const xss = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"

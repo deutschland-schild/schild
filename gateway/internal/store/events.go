@@ -35,10 +35,10 @@ type EventRow struct {
 	UA       string
 	Summary  string
 	Body     []byte
-	// Site is the website the request Host resolves to (v0.5, D36).
+	// Site is the website the request Host resolves to (v0.5, FEAT-04).
 	Site string
 	// Sampled is the request event's sampled flag (value class of the
-	// size cap, D38); not read back.
+	// size cap, ADR-0011); not read back.
 	Sampled bool
 }
 
@@ -151,7 +151,7 @@ func insertEventsTx(ctx context.Context, tx *txn, rows []*EventRow) (int64, []*E
 type EventFilter struct {
 	From, To time.Time
 	Type     string
-	Types    []string // any of these types (MVP-17 hit lists)
+	Types    []string // any of these types (FEAT-05 hit lists)
 	// SummaryPrefix filters on the summary column (e.g. "behaviour login_bruteforce ").
 	SummaryPrefix string
 	IP            string // exact address or CIDR
@@ -162,11 +162,11 @@ type EventFilter struct {
 	Outcome       string
 	Session       string
 	Q             string
-	// Site is a website id (v0.5, D36); index events(site, seq).
+	// Site is a website id (v0.5, FEAT-04); index events(site, seq).
 	Site string
 	// Outcomes: any of these outcomes.
 	Outcomes []string
-	// D36 amendment (2026-10-29), listEvents: NetClass is the client's net
+	// FEAT-04 amendment (2026-10-29), listEvents: NetClass is the client's net
 	// class in the event body; Method an HTTP method, with OtherMethods set
 	// every method outside that list instead (OTHER); Match a filter SQL
 	// cannot express (ua_class), applied to the rows read (ListEvents).
@@ -404,7 +404,7 @@ type EventAddress struct {
 }
 
 // RecentAddresses returns the addresses of the newest limit events that still
-// hold one in full, newest first (D42: a pseudonym names an address only by
+// hold one in full, newest first (FEAT-13: a pseudonym names an address only by
 // comparison, it cannot be reversed).
 func (s *Store) RecentAddresses(ctx context.Context, limit int) ([]EventAddress, error) {
 	rows, err := s.q(ctx).QueryContext(ctx, "SELECT id, ip FROM events WHERE ip != '' AND ip_truncated = 0 ORDER BY seq DESC LIMIT ?", limit)
@@ -492,7 +492,7 @@ func (s *Store) EventsByIP(ctx context.Context, ip string, limit int) ([]*EventR
 	return out, rows.Err()
 }
 
-// EventsByIncident returns the events of one incident, oldest first (D51).
+// EventsByIncident returns the events of one incident, oldest first (FEAT-12, FEAT-11).
 func (s *Store) EventsByIncident(ctx context.Context, incident string, limit int) ([]*EventRow, error) {
 	rows, err := s.q(ctx).QueryContext(ctx, "SELECT "+eventCols+" FROM events WHERE incident = ? ORDER BY seq ASC LIMIT ?", incident, limit)
 	if err != nil {
@@ -623,7 +623,7 @@ func (s *Store) DeleteIP(ctx context.Context, ip string, keepIncidents bool, tru
 			return nil, err
 		}
 	}
-	// Art. 17 always wins over a kept block (D29 amendment).
+	// Art. 17 always wins over a kept block (FEAT-05 amendment).
 	if err := deleteBlockTx(ctx, tx, ip); err != nil {
 		return nil, err
 	}
@@ -660,7 +660,7 @@ func (s *Store) DeleteIP(ctx context.Context, ip string, keepIncidents bool, tru
 }
 
 // RequestLite is the part of a stored request event a rate-limit dry run
-// needs (MVP-17).
+// needs (FEAT-05).
 type RequestLite struct {
 	Time                   time.Time
 	IP, Method, Host, Path string

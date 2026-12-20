@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
-// D110: settings under websites for an id that no website has are named,
+// FEAT-02, FEAT-04: settings under websites for an id that no website has are named,
 // so the start and every load of the Caddyfile can warn.
 func TestWebsiteSettingsLeft(t *testing.T) {
 	v := sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example", "www.shop.example"}})

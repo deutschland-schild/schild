@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// TestRecheckCountsOnce (D33 amendment 2026-10-29, contract
+// TestRecheckCountsOnce (FEAT-11, FEAT-13 amendment 2026-10-29, contract
 // monitoring.Recheck): a request schild evaluates more than once, in
 // handle_errors after a handle_path strip (P08) or again after a rewrite
 // that follows a schild (nested), counts once and is recorded once with

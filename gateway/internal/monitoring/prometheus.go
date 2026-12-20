@@ -7,7 +7,7 @@ import (
 )
 
 // Prometheus on the metrics port gets the same traffic counters and
-// histograms (spec MVP-21 api): labels without visitor data, path or
+// histograms (spec FEAT-11 api): labels without visitor data, path or
 // country. They are cumulative totals since start, kept by the 1 Hz
 // aggregation, so the request path does no extra work for them.
 
@@ -15,8 +15,8 @@ var (
 	descRequests = prometheus.NewDesc("schild_http_requests_total", "Requests that reached the schild handler, by what schild did.", []string{"class"}, nil)
 	descBytes    = prometheus.NewDesc("schild_http_bytes_total", "Request and response body bytes read and written by the gate.", []string{"direction"}, nil)
 	descLatency  = prometheus.NewDesc("schild_http_latency_seconds", "Latency by part: total, upstream (the app) and overhead (schild).", []string{"part"}, nil)
-	// D37: an overlay of the fail-closed 503s (waf_busy, waf_timeout and,
-	// D41, body_busy), not a class of schild_http_requests_total.
+	// FEAT-03: an overlay of the fail-closed 503s (waf_busy, waf_timeout and,
+	// ADR-0003, body_busy), not a class of schild_http_requests_total.
 	descWaitingPage = prometheus.NewDesc(cm.PromWaitingPageShown, "Fail-closed 503s (waf_busy, waf_timeout, body_busy) answered with the waiting page.", nil, nil)
 )
 

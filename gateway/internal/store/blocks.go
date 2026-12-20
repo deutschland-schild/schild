@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
-// D29 amendment (2026-10-29): behaviour blocks over 24 h (7 days for
+// FEAT-05 amendment (2026-10-29): behaviour blocks over 24 h (7 days for
 // data-centre addresses that come back) are kept here with their expiry and
 // reloaded at start, so a restart never ends them early. Rows are removed
 // when the block ends, is released, the address is deleted (Art. 17) or

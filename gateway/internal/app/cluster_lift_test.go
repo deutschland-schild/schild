@@ -132,7 +132,7 @@ func TestBlockLiftedOnAnotherNodeAMomentLaterEndsForTheCluster(t *testing.T) {
 // status also comes from the end of a block by the allowlist of the node
 // that decided it, travels with the incident and arrives before or after
 // the record, so a rule on it made the nodes of a group enforce different
-// blocks with equal hashes. What ends a block is its lift. (Until D109 a
+// blocks with equal hashes. What ends a block is its lift. (Until ADR-0010 a
 // node that held such an incident wrote the tombstone itself at its start.)
 func TestBlockRunsWhateverTheStatusOfItsIncident(t *testing.T) {
 	app.Parallel(t)

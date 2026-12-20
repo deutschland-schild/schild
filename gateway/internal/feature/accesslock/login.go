@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/platform/passhash"
 )
 
-// Login limits (D56): 5 wrong guesses of one address prefix within 15
+// Login limits (FEAT-09): 5 wrong guesses of one address prefix within 15
 // minutes lock that prefix out of the website's login for 15 minutes.
 const (
 	FailLimit  = 5
@@ -36,7 +36,7 @@ const (
 
 // Login answers a request to LoginPath at website and returns the status
 // written. Only a POST of the form of a protection with a password logs in,
-// and only from an address the protection allows (D58: a password from
+// and only from an address the protection allows (FEAT-09: a password from
 // elsewhere would not let the client in, so it is not even checked);
 // everything else goes back to the website. A wrong and an empty password
 // cost the same hash.

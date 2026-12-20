@@ -78,8 +78,7 @@ const userExact = 32
 // hash of each distinct name. A HyperLogLog sketch alone is too coarse at a
 // threshold of 10: its estimate for 9 names in 64 registers is 9.7 when no
 // two names share a register (in 55 % of the cases), which rounds to 10, so
-// a client was blocked one name under the threshold (seen in the cluster
-// measurement MVP-39, run 2: 27 of 50 clients). 16 bits of a keyed hash name
+// a client was blocked one name under the threshold. 16 bits of a keyed hash name
 // no user: 65 536 values stand for every possible name, the key is random
 // per process or per group, and the values live in memory for one window.
 // Two of 32 names share their 16 bits in 0.8 % of the cases; the count is
@@ -425,8 +424,8 @@ func (e *Engine) fire(r *Request, c *compiled, key Key, bits int, t trigger) {
 	}
 	action, would, reason := Decide(mode, r.Client.Geo.NetClass, exempt)
 	if action != ActionObserve && c.Learning(r.Time) {
-		// Learning period (MVP-17 "all scenarios in observe for 14 days",
-		// MVP-19, D31): a scenario the operator set to block
+		// Learning period (FEAT-05 "all scenarios in observe for 14 days",
+		// ADR-0014): a scenario the operator set to block
 		// acts only after learning_days, like the distributed detectors.
 		// Until then it records what it would have done. The event keeps
 		// the configured mode, with reason learning (v0.4 addendum
