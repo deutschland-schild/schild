@@ -61,9 +61,14 @@ func (a *App) newHosts(ctx context.Context, cfg *config.Site) *hosts.Gateway {
 	return g
 }
 
+// serverRecorder records a running management server for shutdown. App.Run
+// passes the slice it shuts down itself; Session (internal/app/caddysession.go)
+// passes a closure so the server list stays mutex-guarded.
+type serverRecorder func(*http.Server)
+
 // startAgentListener starts the agent TLS listener (host_check.agents). Its
 // errors are logged, never fatal: agents must not affect request handling.
-func (a *App) startAgentListener(servers *[]*http.Server) {
+func (a *App) startAgentListener(record serverRecorder) {
 	if a.Hosts == nil || !a.Hosts.AgentsEnabled() {
 		return
 	}
@@ -72,7 +77,7 @@ func (a *App) startAgentListener(servers *[]*http.Server) {
 		a.log.Error("agent listener not started (request handling is not affected)", "err", err)
 		return
 	}
-	*servers = append(*servers, srv)
+	record(srv)
 	go func() {
 		defer func() {
 			// Nothing in the agent listener may take the site down.

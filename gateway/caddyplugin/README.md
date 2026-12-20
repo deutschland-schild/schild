@@ -51,8 +51,21 @@ directory with `schild.db`), `waf`, `rules`, `allowlist`, `geo`,
 `listen.dashboard` (default `127.0.0.1:8788`), `listen.metrics` (default
 `127.0.0.1:9101`), `agent_api.listen` (default `127.0.0.1:8789`). Its
 `listen.proxy` and `upstream` are not used in the plugin: Caddy serves the
-sites. Start with a schild.yaml written by `schild init` (its `upstream.url`
-may stay; it only has to be valid) and change what you need.
+sites; the `reverse_proxy` in the site block (not `upstream.url`) names the
+application. `config.ParseSite` still validates the file as a whole, so
+`upstream.url` has to be present and valid unless `ingress.caddyfile` is set —
+the plugin never dials it. Do not set `ingress.caddyfile` in a schild.yaml
+used by the plugin: that Caddyfile and its `schild` directive belong to
+`schild run`'s embedded Caddy, and the plugin's Caddy is the one that serves
+the sites. Start with a schild.yaml written by `schild init` (its
+`upstream.url` may stay; it only has to be valid) and change what you need.
+
+Logs of the Schild instances go to the process `stderr` (the Caddy log stays
+Caddy's own): default JSON at info, `SCHILD_LOG_LEVEL` (`debug`, `info`,
+`warn`, `error`) and `SCHILD_LOG_FORMAT` (`text`, `json`) tune them, as for
+`schild(1)`. The logger is not Caddy's config logger: an instance can be
+shared across reloads and outlive the config that started it, and Caddy
+closes a config's log writers when the config is unloaded.
 
 ## Caddyfile bootstrap
 
@@ -76,9 +89,12 @@ schild.yaml path, its content digest and its data directory. Every
 - `caddy reload` with the same schild.yaml **shares** the running instance
   (same gate, no reset of counters, no second SQLite handle).
 - A reload that names another schild.yaml, or after the file changed,
-  **replaces** it: the old instance (same data directory) stops first so its
-  listeners and SQLite file are free, the new one starts, and the pool entry
-  of the old key ends with its last handler.
+  **replaces** it: the new config is validated first; when it shares the
+  data directory / listener ports with the old instance, the old one stops
+  just for the bind, and if the new one fails to start, the old one is
+  started again from its saved config bytes — a failed reload never leaves
+  the previous live config with a stopped gate behind its handler. The pool
+  entry of the old key ends with its last handler.
 - A reload without the `schild` directive, or `caddy stop`, **stops** the
   instance when the last handler is cleaned up: background loops cancelled,
   listeners shut down, events and summaries flushed, SQLite closed.

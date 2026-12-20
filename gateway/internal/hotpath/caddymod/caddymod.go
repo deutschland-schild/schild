@@ -256,11 +256,17 @@ func (h *Handler) Validate() error {
 // the instance stops when the last handler of the config is gone). A gate
 // bound with Bind belongs to the process and is not released here (the
 // standalone binary releases it at its own stop).
+//
+// h.g is left in place: a request already in ServeHTTP (or in the panic
+// recovery of its defer) still reads it while Cleanup runs on another
+// goroutine after a reload, and the handler object itself is discarded with
+// its config. The gate stays valid until the last hold is released; a
+// request after that is answered by the gate as an unreachable upstream
+// would be, never by a nil pointer.
 func (h *Handler) Cleanup() error {
 	if h.ext != nil {
 		ext := h.ext
 		h.ext = nil
-		h.g = nil
 		return ext.Release()
 	}
 	return nil

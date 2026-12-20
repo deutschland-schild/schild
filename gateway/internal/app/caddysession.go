@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -45,18 +46,20 @@ type Session struct {
 
 	// ctx is the life of the Session (the one app.New and Loops got):
 	// Cleanup cancels it.
-	ctx     context.Context
-	cancel  context.CancelFunc
+	ctx    context.Context
+	cancel context.CancelFunc
+	// mu guards started, servers and closed: Start, Cleanup, Running and
+	// serve may run on different goroutines (a reload can replace a session
+	// while handlers of the old config still hold it).
+	mu      sync.Mutex
 	started bool
+	closed  bool
 	servers []*http.Server
 	once    sync.Once
 	done    chan struct{}
-	// tmpSet: BodyTemp pointed TMPDIR at the data directory of this Session;
-	// tmpdir/prevTmp are what TMPDIR was before. Cleanup puts it back while
-	// it is still ours.
-	tmpSet  bool
-	tmpdir  string
-	prevTmp bool
+	// tmpClaim is this Session's claim on the process-wide TMPDIR (BodyTemp
+	// sessions only; tmpdirstack.go). Cleanup releases it.
+	tmpClaim *tmpdirClaim
 }
 
 // SessionOptions tune a Session.
@@ -64,6 +67,12 @@ type SessionOptions struct {
 	// ConfigPath is the schild.yaml path ("" uses $SCHILD_CONFIG or the
 	// default /etc/schild/schild.yaml, as app.LoadConfig does).
 	ConfigPath string
+	// ConfigBytes is schild.yaml content already read from disk. When set it
+	// is loaded and validated instead of reading ConfigPath again: the Caddy
+	// plugin computes its pool key digest from these bytes, and the instance
+	// must run exactly that content (no second read, no time-of-check /
+	// time-of-use gap). ConfigPath still names the file the app reports.
+	ConfigBytes []byte
 	// DataDir overrides storage.path ($SCHILD_DATA_DIR), like `schild -data`.
 	DataDir string
 	// Log is the logger of the app (nil: slog.Default()).
@@ -80,31 +89,100 @@ type SessionOptions struct {
 // that failed partway, as Caddy does on provisioning errors).
 func NewSession(ctx context.Context, o SessionOptions) (*Session, error) {
 	inner, cancel := context.WithCancel(ctx)
-	prev, hadPrev := os.LookupEnv("TMPDIR")
-	a, err := New(inner, Options{ConfigPath: o.ConfigPath, DataDir: o.DataDir, Log: o.Log, NoListeners: true, BodyTemp: o.BodyTemp})
+	opts := Options{ConfigPath: o.ConfigPath, DataDir: o.DataDir, Log: o.Log, NoListeners: true, BodyTemp: o.BodyTemp}
+	if o.ConfigBytes != nil {
+		opts.configBytes = o.ConfigBytes
+	}
+	var claim *tmpdirClaim
+	if o.BodyTemp {
+		// New's openStore calls PrepareBodyTemp, which points TMPDIR at the
+		// data directory's body temp space. Claim TMPDIR before that, while
+		// it still holds the previous value (tmpdirstack.go).
+		claim = pushTmpdirClaim(BodyTempDir(DataDirFor(o.ConfigPath, o.ConfigBytes, o.DataDir)))
+	}
+	a, err := New(inner, opts)
 	if err != nil {
 		cancel()
-		if o.BodyTemp {
-			if cur, ok := os.LookupEnv("TMPDIR"); ok && cur != prev {
-				if hadPrev {
-					_ = os.Setenv("TMPDIR", prev)
-				} else {
-					_ = os.Unsetenv("TMPDIR")
-				}
-			}
-		}
+		releaseTmpdirClaim(claim)
 		return nil, err
 	}
 	log := o.Log
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &Session{App: a, Log: log, ctx: inner, cancel: cancel, done: make(chan struct{})}
-	if o.BodyTemp {
-		s.tmpSet, s.tmpdir, s.prevTmp = true, prev, hadPrev
-	}
+	s := &Session{App: a, Log: log, ctx: inner, cancel: cancel, done: make(chan struct{}), tmpClaim: claim}
 	return s, nil
 }
+
+// ValidateCaddySite is the non-colliding validation the Caddy plugin runs on
+// a new schild.yaml before it stops the instance that serves the data
+// directory: a bad config fails the reload with the previous instance
+// untouched. It checks what Start would refuse before binding anything:
+// enabled management listeners that would not open (dashboard names every
+// interface without dashboard.tls, invalid addresses), a dashboard TLS
+// certificate that does not load, and the same rules config.ParseSite leaves
+// to the runtime. The body itself was already parsed and validated by
+// config.ParseSite in loadInstance.
+func ValidateCaddySite(cfg *config.Site) error {
+	if cfg == nil {
+		return errors.New("schild: empty config")
+	}
+	for name, addr := range map[string]string{
+		"metrics": cfg.Listen.Metrics,
+		"health":  cfg.Listen.Health,
+	} {
+		if addr == "" {
+			continue
+		}
+		if _, _, err := net.SplitHostPort(addr); err != nil {
+			return fmt.Errorf("%s listener %q: %w", name, addr, err)
+		}
+	}
+	if *cfg.Dashboard.Enabled {
+		if err := validateDashboardListener(cfg); err != nil {
+			return err
+		}
+	}
+	if cfg.AgentAPI.On() {
+		if _, _, err := net.SplitHostPort(cfg.AgentAPI.Listen); err != nil {
+			return fmt.Errorf("agent API listener %q: %w", cfg.AgentAPI.Listen, err)
+		}
+		if anyInterface(cfg.AgentAPI.Listen) && !inContainer() && os.Getenv(anyInterfaceEnv) != "1" {
+			return errAnyInterface
+		}
+	}
+	if cfg.IntegrationAPI.Enabled {
+		if _, _, err := net.SplitHostPort(cfg.IntegrationAPI.Listen); err != nil {
+			return fmt.Errorf("integration API listener %q: %w", cfg.IntegrationAPI.Listen, err)
+		}
+		if !cfg.IntegrationAPI.Loopback() {
+			if _, err := tls.LoadX509KeyPair(cfg.IntegrationAPI.TLS.CertFile, cfg.IntegrationAPI.TLS.KeyFile); err != nil {
+				return fmt.Errorf("integration API listener %s: %w", cfg.IntegrationAPI.Listen, err)
+			}
+		}
+	}
+	return nil
+}
+
+// validateDashboardListener checks, without binding, what openDashboard
+// would refuse when it opens the dashboard listener.
+func validateDashboardListener(cfg *config.Site) error {
+	addr := cfg.Listen.Dashboard
+	if _, _, err := net.SplitHostPort(addr); err != nil {
+		return fmt.Errorf("dashboard listener %q: %w", addr, err)
+	}
+	if !cfg.Dashboard.TLS.On() {
+		if unspecifiedAddr(addr) && os.Getenv(dashboardAnyInterfaceEnv) != "1" {
+			return fmt.Errorf("dashboard listener %s: listen.dashboard names every interface without dashboard.tls; use 127.0.0.1, set dashboard.tls, or set %s=1 only when the port is not reachable from outside (e.g. published on 127.0.0.1 of the host)", addr, dashboardAnyInterfaceEnv)
+		}
+		return nil
+	}
+	if _, err := tls.LoadX509KeyPair(cfg.Dashboard.TLS.CertFile, cfg.Dashboard.TLS.KeyFile); err != nil {
+		return fmt.Errorf("dashboard listener %s: %w", addr, err)
+	}
+	return nil
+}
+
 
 // Gate returns the gate the Caddy handler serves.
 func (s *Session) Gate() (*gate.Gate, error) {
@@ -134,16 +212,27 @@ func (s *Session) Validate() error {
 // by another schild instance of this process) fails the start: the config
 // load reports it and the session is cleaned up.
 func (s *Session) Start() error {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return errors.New("schild: session already cleaned up")
+	}
 	if s.started {
+		s.mu.Unlock()
 		return errors.New("schild: session already started")
 	}
+	// Mark the session started before anything runs outside the lock: a
+	// second Start (a concurrent reload) fails here, and a Cleanup racing
+	// with this one sees started=true and shuts down everything this Start
+	// opened (addServer closes a server that arrives after Cleanup).
+	s.started = true
+	s.mu.Unlock()
 	cfg := s.App.Config()
+	s.App.Loops(s.ctx)
 	if err := s.openListeners(cfg); err != nil {
 		_ = s.Cleanup()
 		return err
 	}
-	s.App.Loops(s.ctx)
-	s.started = true
 	if s.App.setupCode != "" && *cfg.Dashboard.Enabled {
 		s.Log.Warn("FIRST START: the dashboard has no password yet. Open dashboard_url (from your own machine through ssh -L, see docs) and set one with setup_code. Show the code again: schild dashboard setup-code",
 			"setup_code", s.App.setupCode, "dashboard_url", DashboardURL(cfg.Listen.Dashboard, cfg.Dashboard.TLS.On()), "dashboard", cfg.Listen.Dashboard)
@@ -180,10 +269,23 @@ func (s *Session) openListeners(cfg *config.Site) error {
 			return err
 		}
 	}
-	a.startAgentListener(&s.servers)
+	a.startAgentListener(s.addServer)
 	a.startAgentAPI(s.ctx)
 	a.startIntegrationAPI()
 	return nil
+}
+
+// addServer records a running server for Cleanup (under s.mu; a cleanup that
+// already ran closes it at once instead of leaking it).
+func (s *Session) addServer(srv *http.Server) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		_ = srv.Close()
+		return
+	}
+	s.servers = append(s.servers, srv)
+	s.mu.Unlock()
 }
 
 // serve binds srv.Addr and serves srv in the background. health wraps the
@@ -197,7 +299,7 @@ func (s *Session) serve(srv *http.Server, name string, health bool) error {
 	if health {
 		ln = HealthListener(ln)
 	}
-	s.servers = append(s.servers, srv)
+	s.addServer(srv)
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			s.Log.Error("listener stopped (request handling is in the Caddy handler, not affected)", "listener", name, "addr", srv.Addr, "err", err)
@@ -225,7 +327,7 @@ func (s *Session) openDashboard(cfg *config.Site) error {
 	if err != nil {
 		return fmt.Errorf("dashboard listener %s: %w", srv.Addr, err)
 	}
-	s.servers = append(s.servers, srv)
+	s.addServer(srv)
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			s.Log.Error("listener stopped (request handling is in the Caddy handler, not affected)", "listener", "dashboard", "addr", srv.Addr, "err", err)
@@ -251,13 +353,17 @@ func (s *Session) Destruct() error { return s.Cleanup() }
 
 func (s *Session) cleanup() {
 	a := s.App
-	defer s.restoreTmpDir()
+	s.mu.Lock()
+	s.closed = true
+	servers := s.servers
+	s.servers = nil
+	s.mu.Unlock()
+	defer s.releaseTmpDir()
 	sctx, scancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer scancel()
-	for _, srv := range s.servers {
+	for _, srv := range servers {
 		_ = srv.Shutdown(sctx)
 	}
-	s.servers = nil
 	if a != nil {
 		a.stopAgentAPI()
 		a.stopIntegrationAPI()
@@ -286,28 +392,6 @@ func (s *Session) cleanup() {
 	}
 }
 
-// restoreTmpDir puts TMPDIR back to what it was before BodyTemp pointed it at
-// the data directory of this Session (a test, or another schild instance of
-// the process, gets its temp space back), when it is still the one this
-// Session set.
-func (s *Session) restoreTmpDir() {
-	if !s.tmpSet {
-		return
-	}
-	dir := ""
-	if s.App != nil {
-		dir = BodyTempDir(s.App.dataDir)
-	}
-	if cur, ok := os.LookupEnv("TMPDIR"); !ok || cur != dir {
-		return
-	}
-	if s.prevTmp {
-		_ = os.Setenv("TMPDIR", s.tmpdir)
-	} else {
-		_ = os.Unsetenv("TMPDIR")
-	}
-}
-
 // Done is closed when Cleanup finished.
 func (s *Session) Done() <-chan struct{} { return s.done }
 
@@ -316,10 +400,7 @@ func (s *Session) Running() bool {
 	if s == nil {
 		return false
 	}
-	select {
-	case <-s.done:
-		return false
-	default:
-		return s.started
-	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.started && !s.closed
 }
