@@ -53,6 +53,8 @@ const partialCount = computed(() => (data.value?.features ?? []).filter(f => f.s
       <NuxtLink to="/developers/roadmap" class="btn-ghost !px-4 !py-2.5 !text-sm">Roadmap</NuxtLink>
     </div>
 
+    <DeveloperMap />
+
     <!-- 3 clear starting paths -->
     <section class="mt-10 grid gap-4 md:grid-cols-3" aria-label="Start here">
       <div class="flex flex-col rounded-xl border border-line bg-paper p-5">
