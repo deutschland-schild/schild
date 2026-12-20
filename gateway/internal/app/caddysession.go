@@ -1,0 +1,325 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
+)
+
+// Session is one Caddy-hosted schild: an App that runs inside an external
+// Caddy v2 (built with xcaddy and gateway/caddyplugin) instead of the
+// embedded Caddy of `schild run`.
+//
+// It is the same wiring as App.Run, minus the Caddy HTTP listeners: the
+// external Caddy owns the site listeners and calls http.handlers.schild,
+// which serves this Session's gate. Start opens the listeners schild owns
+// (metrics, health, dashboard, agent API, integration API) and starts the
+// background loops. Cleanup ends all of it in the order App.Run does: loops
+// cancelled, listeners shut down, events and summaries flushed, the stores
+// closed.
+//
+// A Session does not bind its gate with caddymod.Bind: the Caddy plugin
+// hands the gate to each http.handlers.schild handler of the config it
+// belongs to (caddymod.ExternalProvider / caddymod.ExternalGate), so an
+// instance is per schild.yaml and a reload can share it, replace it, or
+// release it without a process-wide binding. The standalone `schild` binary
+// keeps caddymod.Bind as before and never creates a Session.
+//
+// A Session implements caddy.Destructor for the caddy.UsagePool of the
+// Caddy plugin: Destruct is Cleanup.
+type Session struct {
+	// App is the running app; its Gate is what the Caddy handler serves.
+	App *App
+	// Log is the app's logger (the one app.New was given).
+	Log *slog.Logger
+
+	// ctx is the life of the Session (the one app.New and Loops got):
+	// Cleanup cancels it.
+	ctx     context.Context
+	cancel  context.CancelFunc
+	started bool
+	servers []*http.Server
+	once    sync.Once
+	done    chan struct{}
+	// tmpSet: BodyTemp pointed TMPDIR at the data directory of this Session;
+	// tmpdir/prevTmp are what TMPDIR was before. Cleanup puts it back while
+	// it is still ours.
+	tmpSet  bool
+	tmpdir  string
+	prevTmp bool
+}
+
+// SessionOptions tune a Session.
+type SessionOptions struct {
+	// ConfigPath is the schild.yaml path ("" uses $SCHILD_CONFIG or the
+	// default /etc/schild/schild.yaml, as app.LoadConfig does).
+	ConfigPath string
+	// DataDir overrides storage.path ($SCHILD_DATA_DIR), like `schild -data`.
+	DataDir string
+	// Log is the logger of the app (nil: slog.Default()).
+	Log *slog.Logger
+	// BodyTemp is set when the Session owns the data directory: it empties
+	// the temp space of request bodies and points TMPDIR at it (as
+	// `schild run` does). The Caddy plugin sets it: no `schild run` process
+	// is around to do it.
+	BodyTemp bool
+}
+
+// NewSession builds a Session from schild.yaml without starting listeners or
+// loops. Start begins serving; Cleanup must be called (also after a Start
+// that failed partway, as Caddy does on provisioning errors).
+func NewSession(ctx context.Context, o SessionOptions) (*Session, error) {
+	inner, cancel := context.WithCancel(ctx)
+	prev, hadPrev := os.LookupEnv("TMPDIR")
+	a, err := New(inner, Options{ConfigPath: o.ConfigPath, DataDir: o.DataDir, Log: o.Log, NoListeners: true, BodyTemp: o.BodyTemp})
+	if err != nil {
+		cancel()
+		if o.BodyTemp {
+			if cur, ok := os.LookupEnv("TMPDIR"); ok && cur != prev {
+				if hadPrev {
+					_ = os.Setenv("TMPDIR", prev)
+				} else {
+					_ = os.Unsetenv("TMPDIR")
+				}
+			}
+		}
+		return nil, err
+	}
+	log := o.Log
+	if log == nil {
+		log = slog.Default()
+	}
+	s := &Session{App: a, Log: log, ctx: inner, cancel: cancel, done: make(chan struct{})}
+	if o.BodyTemp {
+		s.tmpSet, s.tmpdir, s.prevTmp = true, prev, hadPrev
+	}
+	return s, nil
+}
+
+// Gate returns the gate the Caddy handler serves.
+func (s *Session) Gate() (*gate.Gate, error) {
+	if s == nil || s.App == nil || s.App.Gate == nil {
+		return nil, errors.New("schild: session has no gate")
+	}
+	return s.App.Gate, nil
+}
+
+// Validate checks that the Session can serve: the gate exists and is ready
+// (its first WAF instance is in place). It implements caddy.Validator of the
+// config that holds the Session.
+func (s *Session) Validate() error {
+	if s == nil || s.App == nil || s.App.Gate == nil {
+		return errors.New("schild: session has no gate")
+	}
+	if !s.App.Gate.Ready() {
+		return errors.New("schild: the gate is not ready (no WAF instance loaded); see the schild log")
+	}
+	return nil
+}
+
+// Start opens the listeners schild owns and starts the background loops.
+// The HTTP site listener belongs to the external Caddy.
+//
+// A listener address that cannot be bound (in use by another process, or
+// by another schild instance of this process) fails the start: the config
+// load reports it and the session is cleaned up.
+func (s *Session) Start() error {
+	if s.started {
+		return errors.New("schild: session already started")
+	}
+	cfg := s.App.Config()
+	if err := s.openListeners(cfg); err != nil {
+		_ = s.Cleanup()
+		return err
+	}
+	s.App.Loops(s.ctx)
+	s.started = true
+	if s.App.setupCode != "" && *cfg.Dashboard.Enabled {
+		s.Log.Warn("FIRST START: the dashboard has no password yet. Open dashboard_url (from your own machine through ssh -L, see docs) and set one with setup_code. Show the code again: schild dashboard setup-code",
+			"setup_code", s.App.setupCode, "dashboard_url", DashboardURL(cfg.Listen.Dashboard, cfg.Dashboard.TLS.On()), "dashboard", cfg.Listen.Dashboard)
+	}
+	WarnDashboardExposed(s.Log, cfg)
+	s.Log.Info("schild running in Caddy", "caddy", caddymod.CaddyVersion(), "dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics)
+	return nil
+}
+
+// openListeners opens the listeners the app serves itself (metrics, health,
+// dashboard, agent API, integration API), as App.Run does with listeners
+// enabled. The HTTP site listener belongs to the external Caddy.
+//
+// Each listener is bound here before it serves, so an address that cannot be
+// bound fails the config load as an App.Run start does.
+func (s *Session) openListeners(cfg *config.Site) error {
+	a := s.App
+	metricsMux := http.NewServeMux()
+	metricsMux.Handle("GET /metrics", a.Metrics.Handler())
+	metricsMux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
+	metricsMux.HandleFunc("GET /readyz", a.readiness)
+	ms := &http.Server{Addr: cfg.Listen.Metrics, Handler: metricsMux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	if err := s.serve(ms, "metrics", false); err != nil {
+		return err
+	}
+	if cfg.Listen.Health != "" {
+		hs := &http.Server{Addr: cfg.Listen.Health, Handler: a.HealthHandler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+		if err := s.serve(hs, "health", true); err != nil {
+			return err
+		}
+	}
+	if *cfg.Dashboard.Enabled {
+		if err := s.openDashboard(cfg); err != nil {
+			return err
+		}
+	}
+	a.startAgentListener(&s.servers)
+	a.startAgentAPI(s.ctx)
+	a.startIntegrationAPI()
+	return nil
+}
+
+// serve binds srv.Addr and serves srv in the background. health wraps the
+// listener for the PROXY protocol (HealthListener, as App.Run's
+// listenHealth).
+func (s *Session) serve(srv *http.Server, name string, health bool) error {
+	ln, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return fmt.Errorf("%s listener %s: %w", name, srv.Addr, err)
+	}
+	if health {
+		ln = HealthListener(ln)
+	}
+	s.servers = append(s.servers, srv)
+	go func() {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			s.Log.Error("listener stopped (request handling is in the Caddy handler, not affected)", "listener", name, "addr", srv.Addr, "err", err)
+		}
+	}()
+	return nil
+}
+
+// openDashboard opens the dashboard listener (TLS when dashboard.tls is on,
+// else plain HTTP as App.Run's listenDashboard).
+func (s *Session) openDashboard(cfg *config.Site) error {
+	a := s.App
+	srv := &http.Server{Addr: cfg.Listen.Dashboard, Handler: a.Dashboard.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	if !cfg.Dashboard.TLS.On() {
+		if unspecifiedAddr(srv.Addr) && os.Getenv(dashboardAnyInterfaceEnv) != "1" {
+			return fmt.Errorf("dashboard listener %s: listen.dashboard names every interface without dashboard.tls; use 127.0.0.1, set dashboard.tls, or set %s=1 only when the port is not reachable from outside (e.g. published on 127.0.0.1 of the host)", srv.Addr, dashboardAnyInterfaceEnv)
+		}
+		return s.serve(srv, "dashboard", false)
+	}
+	ln, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return fmt.Errorf("dashboard listener %s: %w", srv.Addr, err)
+	}
+	ln, err = wrapTLSListener(ln, cfg.Dashboard.TLS.CertFile, cfg.Dashboard.TLS.KeyFile)
+	if err != nil {
+		return fmt.Errorf("dashboard listener %s: %w", srv.Addr, err)
+	}
+	s.servers = append(s.servers, srv)
+	go func() {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			s.Log.Error("listener stopped (request handling is in the Caddy handler, not affected)", "listener", "dashboard", "addr", srv.Addr, "err", err)
+		}
+	}()
+	return nil
+}
+
+// Cleanup stops the session: loops cancelled, listeners shut down, events
+// and summaries flushed, the store closed. It is idempotent and safe after a
+// Start that failed partway.
+func (s *Session) Cleanup() error {
+	s.once.Do(func() {
+		defer close(s.done)
+		s.cleanup()
+	})
+	return nil
+}
+
+// Destruct implements caddy.Destructor: the usage pool of the Caddy plugin
+// calls it when the last handler that used this session is gone.
+func (s *Session) Destruct() error { return s.Cleanup() }
+
+func (s *Session) cleanup() {
+	a := s.App
+	defer s.restoreTmpDir()
+	sctx, scancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer scancel()
+	for _, srv := range s.servers {
+		_ = srv.Shutdown(sctx)
+	}
+	s.servers = nil
+	if a != nil {
+		a.stopAgentAPI()
+		a.stopIntegrationAPI()
+		// Flush before the loops end, as App.Run does: the writers of
+		// events and summaries are the loops of goLoop.
+		if a.Events != nil {
+			a.Events.Flush(sctx)
+		}
+		a.flushSummaries(sctx)
+	}
+	if s.cancel != nil {
+		s.cancel()
+	}
+	if a != nil {
+		if !a.waitLoops(5*time.Second) && s.Log != nil {
+			s.Log.Warn("background loops still running at shutdown; closing the stores anyway")
+		}
+		a.cleanupComponents()
+		if a.Cluster != nil {
+			a.Cluster.Close()
+		}
+		a.closeAudit()
+		if a.Store != nil {
+			_ = a.Store.Close()
+		}
+	}
+}
+
+// restoreTmpDir puts TMPDIR back to what it was before BodyTemp pointed it at
+// the data directory of this Session (a test, or another schild instance of
+// the process, gets its temp space back), when it is still the one this
+// Session set.
+func (s *Session) restoreTmpDir() {
+	if !s.tmpSet {
+		return
+	}
+	dir := ""
+	if s.App != nil {
+		dir = BodyTempDir(s.App.dataDir)
+	}
+	if cur, ok := os.LookupEnv("TMPDIR"); !ok || cur != dir {
+		return
+	}
+	if s.prevTmp {
+		_ = os.Setenv("TMPDIR", s.tmpdir)
+	} else {
+		_ = os.Unsetenv("TMPDIR")
+	}
+}
+
+// Done is closed when Cleanup finished.
+func (s *Session) Done() <-chan struct{} { return s.done }
+
+// Running reports whether the session was started and not yet cleaned up.
+func (s *Session) Running() bool {
+	if s == nil {
+		return false
+	}
+	select {
+	case <-s.done:
+		return false
+	default:
+		return s.started
+	}
+}

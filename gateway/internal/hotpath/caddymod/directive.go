@@ -26,17 +26,36 @@ func init() {
 // UnmarshalCaddyfile implements caddyfile.Unmarshaler. Syntax:
 //
 //	schild
+//	schild {
+//	    config /etc/schild/schild.yaml
+//	}
 //
-// The directive takes no arguments and no block (besides the optional
-// matcher every handler directive accepts); all settings live in
-// schild.yaml.
+// Without a block the settings are the schild.yaml `schild run` loaded (or,
+// in an external Caddy built with gateway/caddyplugin, the default
+// $SCHILD_CONFIG, else /etc/schild/schild.yaml). The `config` option names
+// the schild.yaml of the schild instance of the site block; it is for the
+// plugin: in the standalone `schild` binary the ingress check refuses it,
+// because the configuration is the schild.yaml that started the process.
+// The directive does not take positional arguments (a matcher before it is
+// allowed, as for every handler directive).
 func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 	d.Next() // directive name
 	if d.NextArg() {
 		return d.ArgErr()
 	}
-	if d.NextBlock(0) {
-		return d.Err("schild takes no block; settings live in schild.yaml")
+	for d.NextBlock(0) {
+		switch d.Val() {
+		case "config":
+			if !d.NextArg() {
+				return d.ArgErr()
+			}
+			h.Config = d.Val()
+			if d.NextArg() {
+				return d.ArgErr()
+			}
+		default:
+			return d.Errf("unrecognized schild option %q; settings live in schild.yaml (the Caddyfile option is `config <path>` for a Caddy built with gateway/caddyplugin)", d.Val())
+		}
 	}
 	return nil
 }

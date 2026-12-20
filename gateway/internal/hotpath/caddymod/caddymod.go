@@ -44,8 +44,8 @@ import (
 	_ "github.com/caddyserver/caddy/v2/modules/standard" // every module of the stock caddy binary
 	_ "github.com/corazawaf/coraza-caddy/v2"             // stock http.handlers.waf for custom routes
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
@@ -100,6 +100,70 @@ func SetGate(g *gate.Gate) {
 
 func init() { caddy.RegisterModule(Handler{}) }
 
+// ExternalGate is one http.handlers.schild handler's hold on the gate of a
+// schild instance that runs inside an external Caddy (built with xcaddy and
+// gateway/caddyplugin). The standalone `schild` binary never uses it: there
+// the gate is bound once with Bind.
+//
+// The plugin's caddy app module (ID "schild") returns an ExternalGate from
+// Acquire; every Acquire is paired with exactly one Release (the handler's
+// Cleanup), and the gate of the instance stays in use until the last hold
+// is released.
+type ExternalGate interface {
+	// Gate is the gate the handler serves.
+	Gate() (*gate.Gate, error)
+	// Validate checks that the instance can serve (called right after
+	// Provision as the module's Validate).
+	Validate() error
+	// Release drops this hold; the instance stops when the last hold is
+	// released.
+	Release() error
+}
+
+// ExternalProvider is implemented by the schild Caddy plugin's app module
+// (caddy.app.schild, registered by gateway/caddyplugin). The handler looks
+// it up with ctx.App("schild") when no gate is bound in this process.
+type ExternalProvider interface {
+	// Acquire returns the hold on the gate of the schild instance that
+	// config names (the `config` option of the directive; "" is the default
+	// schild.yaml: $SCHILD_CONFIG, else /etc/schild/schild.yaml).
+	Acquire(ctx caddy.Context, config string) (ExternalGate, error)
+}
+
+// externalProviderName is the module ID of the schild app module of
+// gateway/caddyplugin (ctx.App("schild")).
+const externalProviderName = "schild"
+
+// externalProvider returns the plugin's provider from ctx, or nil when the
+// schild app module is not registered in this binary (a build without
+// gateway/caddyplugin; the standalone schild binary always is).
+//
+// ctx.App loads and provisions the app module from the config of ctx; a
+// Context without a config (a test calling Provision by hand) has no app
+// modules, and the module list is empty there.
+func externalProvider(ctx caddy.Context) (p ExternalProvider, err error) {
+	if _, gerr := caddy.GetModule(externalProviderName); gerr != nil {
+		return nil, nil
+	}
+	if len(ctx.Modules()) == 0 {
+		return nil, errors.New("schild: no gate bound (Bind), and no config to load the schild app module from")
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			p, err = nil, fmt.Errorf("schild: loading the %s app module panicked: %v", externalProviderName, r)
+		}
+	}()
+	mod, err := ctx.App(externalProviderName)
+	if err != nil {
+		return nil, fmt.Errorf("schild: loading the schild app module: %w", err)
+	}
+	p, ok := mod.(ExternalProvider)
+	if !ok {
+		return nil, fmt.Errorf("schild: the %s app module is no schild plugin (%T)", externalProviderName, mod)
+	}
+	return p, nil
+}
+
 // Handler is the Caddy module http.handlers.schild.
 type Handler struct {
 	// WriteErrors makes the handler write errors of the next handler itself
@@ -113,7 +177,23 @@ type Handler struct {
 	// the Caddyfile. Empty: the gate reads the website from the Host.
 	Website string `json:"website,omitempty"`
 
+	// Config is the schild.yaml of an external Caddy built with
+	// gateway/caddyplugin, from the `config` option of the directive:
+	//
+	//	schild {
+	//	    config /etc/schild/schild.yaml
+	//	}
+	//
+	// Empty: the plugin uses $SCHILD_CONFIG, else /etc/schild/schild.yaml.
+	// The standalone `schild` binary ignores it (its configuration is the
+	// schild.yaml `schild run` loaded, and its ingress check refuses the
+	// option).
+	Config string `json:"config,omitempty"`
+
 	g *gate.Gate
+	// ext is the hold on the gate in an external Caddy (nil when the gate
+	// came from Bind: the standalone binary).
+	ext ExternalGate
 }
 
 // CaddyModule implements caddy.Module.
@@ -122,10 +202,66 @@ func (Handler) CaddyModule() caddy.ModuleInfo {
 }
 
 // Provision implements caddy.Provisioner.
-func (h *Handler) Provision(caddy.Context) error {
-	h.g = Bound()
-	if h.g == nil {
-		return errors.New("schild: no gate bound (Bind)")
+//
+// A gate bound with Bind is always used (the standalone schild binary binds
+// its one gate before Caddy loads any config). Without a bound gate, the
+// handler asks the schild app module of gateway/caddyplugin for the gate of
+// the schild instance its `config` option names. With neither, the config
+// is refused: a handler without a gate would inspect no request.
+func (h *Handler) Provision(ctx caddy.Context) error {
+	if g := Bound(); g != nil {
+		h.g = g
+		return nil
+	}
+	p, err := externalProvider(ctx)
+	if err != nil {
+		return err
+	}
+	if p == nil {
+		return errors.New("schild: no gate bound (Bind): build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin, or run schild(1)")
+	}
+	ext, err := p.Acquire(ctx, h.Config)
+	if err != nil {
+		return err
+	}
+	if ext == nil {
+		return errors.New("schild: the schild plugin returned no gate")
+	}
+	g, err := ext.Gate()
+	if err != nil {
+		_ = ext.Release()
+		return err
+	}
+	if g == nil {
+		_ = ext.Release()
+		return errors.New("schild: the schild plugin returned no gate")
+	}
+	h.g, h.ext = g, ext
+	return nil
+}
+
+// Validate implements caddy.Validator. In an external Caddy it asks the
+// schild instance of the plugin whether it can serve (gate and WAF ready).
+// With a gate bound with Bind (the standalone binary) there is nothing to
+// check here: the app has set the gate up before Caddy loads the config.
+func (h *Handler) Validate() error {
+	if h.ext != nil {
+		return h.ext.Validate()
+	}
+	return nil
+}
+
+// Cleanup implements caddy.CleanerUpper. In an external Caddy it releases
+// this handler's hold on the schild instance of the plugin (caddy.UsagePool:
+// the instance stops when the last handler of the config is gone). A gate
+// bound with Bind belongs to the process and is not released here (the
+// standalone binary releases it at its own stop).
+func (h *Handler) Cleanup() error {
+	if h.ext != nil {
+		ext := h.ext
+		h.ext = nil
+		h.g = nil
+		return ext.Release()
 	}
 	return nil
 }

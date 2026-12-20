@@ -3,7 +3,7 @@ id: FEAT-01
 title: Ingress, Proxy Mode, Live Reload & Readiness
 domain: core
 status: live
-updated: 2026-12-19
+updated: 2026-12-20
 summary: Runs schild as an embedded Caddy v2 ingress (default) or HTTP reverse proxy with live Caddyfile reloads, Hetzner DNS ACME, fail-open front proxy, and dedicated readiness listener.
 ---
 
@@ -26,11 +26,13 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 - **Server headers:** `Server` and `Via` response headers are stripped unless `ingress.expose_server_headers: true`.
 - **Dedicated readiness listener (`listen.health`):** Optional HTTP listener (recommended port `8081`) serving `/readyz`, `/health`, `/healthz` without a site `Host` and transparently accepting/discarding PROXY protocol v1/v2 headers for cloud load balancers.
 - **Fail-open (proxy mode only):** `schild front` (and nginx/Caddy front templates) fails open **only** on `ECONNREFUSED`, never on timeout (`503`), and never while `<storage>/access/active.json` indicates an active access lock or is unreadable.
+- **Caddy plugin (`xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin`):** the same `http.handlers.schild` module and one `schild` directive (`schild` or `schild { config <path> }`, default `$SCHILD_CONFIG` else `/etc/schild/schild.yaml`) in an external Caddy; the Schild instance is held in a `caddy.UsagePool` keyed by schild.yaml path, content digest and data directory. `caddy reload` shares the running instance (same gate, no second SQLite handle), replaces it when another schild.yaml or changed content is named (old instance stopped first), and stops it when the last handler is cleaned up. Under `schild run` the ingress check refuses the plugin's `config` option.
 
 ## 3. Interfaces & Configuration
 
 - **Config (`schild.yaml`):** `ingress.caddyfile`, `ingress.storage`, `ingress.unprotected_sites`, `ingress.trusted_proxies`, `ingress.client_ip_headers`, `ingress.expose_server_headers`, `listen.proxy`, `listen.health`, `upstream.url`, `upstream.site_hosts`.
 - **CLI:** `schild init -caddyfile|-upstream`, `schild run`, `schild preflight`, `schild ingress validate [-adapt-only]`, `schild ingress reload [-force] [-file] [-check] [-json]`, `schild ingress load FILE|- [-check] [-json]`, `schild front`, `schild health`.
+- **Caddy plugin:** `gateway/caddyplugin/` (`caddy.app.schild` app module, `README.md`), built with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin`.
 - **Contracts:** [`contracts/ingress-order.md`](../../contracts/ingress-order.md), [`contracts/config/schild.schema.json`](../../contracts/config/schild.schema.json).
 
 ## 4. Invariants & Acceptance Criteria
@@ -39,6 +41,7 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 - **AC-2:** `schild ingress reload` / `load` swaps routes on Linux without resetting active connections and refuses changes that would drop an active access lock or maintenance page.
 - **AC-3:** `listen.health` answers `200`/`503` identically with or without PROXY protocol v1/v2 headers.
 - **AC-4:** `schild front` fails open strictly on `ECONNREFUSED` when no access lock is active and returns `503` on timeout or active/unreadable lock state.
+- **AC-5:** A Caddy built with `gateway/caddyplugin` serves sites with the `schild` directive (`schild` or `schild { config <path> }`); `caddy reload` shares the instance on unchanged schild.yaml, replaces it on changed path/content and stops it when the directive leaves the config, without leaking goroutines, listeners or SQLite handles; a gate bound with `caddymod.Bind` (the standalone binary) is unaffected.
 
 ## 5. Known Gaps & Non-Goals
 
@@ -48,7 +51,7 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/caddymod/`, `gateway/internal/clientip/`, `gateway/internal/failopen/`, `gateway/internal/ingressfile/`, `gateway/internal/app/ingressreload.go`, `gateway/cmd/schild/`
+- **Implementation:** `gateway/internal/hotpath/caddymod/`, `gateway/caddyplugin/`, `gateway/internal/app/caddysession.go`, `gateway/internal/hotpath/clientip/`, `gateway/internal/hotpath/failopen/`, `gateway/internal/ingressfile/`, `gateway/internal/app/ingressreload.go`, `gateway/cmd/schild/`
 - **Contracts:** `contract/ingress/`, `contracts/vectors/ingress-order/`
-- **Tests:** `gateway/internal/caddymod/*_test.go`, `gateway/internal/failopen/*_test.go`, `gateway/internal/app/ingressreload_test.go`
+- **Tests:** `gateway/internal/hotpath/caddymod/*_test.go`, `gateway/caddyplugin/*_test.go`, `gateway/internal/hotpath/failopen/*_test.go`, `gateway/internal/app/ingressreload_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0014`](../adr/0014-embedded-caddy-ingress-runtime.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md)

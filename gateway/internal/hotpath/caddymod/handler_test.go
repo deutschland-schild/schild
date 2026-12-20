@@ -1,0 +1,63 @@
+package caddymod
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/caddyserver/caddy/v2"
+)
+
+// TestHandlerNeedsGateOrPlugin: a http.handlers.schild handler that is
+// provisioned without a gate bound with Bind and without the schild app
+// module of gateway/caddyplugin is refused; the Validate and Cleanup of such
+// a handler (never provisioned) are no-ops, and a bound gate is left alone.
+func TestHandlerNeedsGateOrPlugin(t *testing.T) {
+	prev := Bound()
+	SetGate(nil)
+	t.Cleanup(func() { SetGate(prev) })
+
+	h := &Handler{}
+	err := h.Provision(caddy.Context{Context: context.Background()})
+	if err == nil || !strings.Contains(err.Error(), "no gate bound") {
+		t.Fatalf("unbound Provision: %v", err)
+	}
+	if err := h.Validate(); err != nil {
+		t.Fatalf("Validate of a handler without gate: %v", err)
+	}
+	if err := h.Cleanup(); err != nil {
+		t.Fatalf("Cleanup of a handler without gate: %v", err)
+	}
+	if Bound() != nil {
+		t.Fatal("Cleanup bound a gate")
+	}
+}
+
+// TestHandlerProvisionUsesBoundGate: with a gate bound, Provision takes it
+// (the standalone `schild` binary), and Validate/Cleanup leave it bound.
+func TestHandlerProvisionUsesBoundGate(t *testing.T) {
+	prev := Bound()
+	g := testGate(t)
+	SetGate(g)
+	t.Cleanup(func() { SetGate(prev) })
+
+	h := &Handler{Config: "/etc/schild/schild.yaml"} // the config option is ignored when bound
+	if err := h.Provision(caddy.Context{Context: context.Background()}); err != nil {
+		t.Fatal(err)
+	}
+	if h.g != g || h.ext != nil {
+		t.Fatalf("handler gate %p ext %v, want the bound gate %p", h.g, h.ext, g)
+	}
+	if err := h.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Cleanup(); err != nil {
+		t.Fatal(err)
+	}
+	if Bound() != g {
+		t.Fatal("Cleanup released the bound gate")
+	}
+	if h.g != g {
+		t.Fatal("Cleanup cleared the bound gate of the handler")
+	}
+}
