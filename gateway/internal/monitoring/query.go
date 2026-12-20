@@ -358,7 +358,7 @@ func (m NodeView) Breakdown(by string, from, to time.Time, site string, filters 
 	}
 	if len(fs) > 0 || ringDim {
 		// Two dimensions at once, and addresses and User-Agents at all
-		// (FEAT-11), come from the request ring (FEAT-11) within its window,
+		// (FEAT-11), come from the request ring within its window,
 		// else 409 filter_unavailable.
 		return m.breakdownRing(by, from, to, site, sel, fs, top, now)
 	}

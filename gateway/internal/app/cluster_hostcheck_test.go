@@ -63,7 +63,7 @@ func writeGatewayCheckReport(t *testing.T, dir, hostname, reportID string) []byt
 	return raw
 }
 
-// FEAT-15 (FEAT-15, FEAT-16): a gateway's local server-check report replicates to peers over
+// FEAT-15, FEAT-16: a gateway's local server-check report replicates to peers over
 // the mesh on digest change, and finding acceptances/reopens sync both ways.
 func TestGroupHostCheckSyncAndAccept(t *testing.T) {
 	app.Parallel(t)

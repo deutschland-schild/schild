@@ -1,5 +1,5 @@
 // Package hostsetup is `schild check install` and `schild check uninstall`
-// (FEAT-16): it sets up the server check of FEAT-16 as systemd units on the host,
+// (FEAT-16): it sets up the server check as systemd units on the host,
 // from the unit files embedded in the binary.
 //
 // It is the only part of the server check that writes outside the report

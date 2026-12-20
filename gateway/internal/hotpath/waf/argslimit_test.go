@@ -20,7 +20,7 @@ func jsonArray(n int) string {
 // Coraza >= 3.8 drops arguments beyond SecArgumentsLimit from urlencoded and
 // JSON bodies and only sets ARGUMENTS_LIMIT_REACHED. Without rules 200004 and
 // 200005 the tail of a long JSON array was never inspected (bypass found
-// during the Coraza 3.3.3 -> 3.8.1 upgrade, ADR-0012).
+// during the Coraza 3.3.3 -> 3.8.1 upgrade).
 func TestArgumentsLimitReached(t *testing.T) {
 	inst := crs(t)
 	a, err := eval(t, inst, browserReq("POST", "/api/items", "application/json", jsonArray(DefaultLimits.Args)))

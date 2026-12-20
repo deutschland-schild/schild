@@ -1,5 +1,5 @@
-// Package memlimit sets the Go memory limit of `schild run` (ADR-0014
-// re-measurement, finding 2). Without a limit the Go runtime lets the heap
+// Package memlimit sets the Go memory limit of `schild run` (ADR-0003:
+// bounded WAF work and memory-proportional caps). Without a limit the Go runtime lets the heap
 // grow to twice the live data before collecting; under a flood of expensive
 // evaluations that went past a 4 GiB container limit and the kernel killed
 // the ingress. With a soft limit the collector works harder as the heap
@@ -23,9 +23,9 @@ import (
 const Share = 0.8
 
 // Headroom is the memory always left between the Go memory limit and the
-// container or machine memory (ADR-0014 measurement 3, finding 2: the heap
-// sits at the Go limit after a flood, and 20 % of 1 GiB left only about
-// 0.2 GiB for stacks, Caddy buffers and the rest of the process).
+// container or machine memory (ADR-0003: the heap sits at the Go limit after
+// a flood, and 20 % of 1 GiB left only about 0.2 GiB for stacks, Caddy
+// buffers and the rest of the process).
 const Headroom = 256 << 20
 
 // FloorShare is the lowest share of a tiny limit used as the Go limit:

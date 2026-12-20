@@ -29,8 +29,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// Rule exceptions agents, the operator and portals set (ADR-0006, ADR-0004, ADR-0006,
-// ADR-0006). They live in schild.db, next to the operator's rules.d, and never
+// Rule exceptions agents, the operator and portals set (ADR-0006, ADR-0004).
+// They live in schild.db, next to the operator's rules.d, and never
 // in a file of it.
 //
 // An exception is known by its key: the hash of the website, path, target

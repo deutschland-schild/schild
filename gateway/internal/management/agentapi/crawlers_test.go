@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-// FEAT-07 (FEAT-07): crawler control through the agent API.
+// FEAT-07: crawler control through the agent API.
 
 const crawlersPath = "/agent/v0/crawlers"
 

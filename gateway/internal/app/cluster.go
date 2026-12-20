@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 )
 
-// The group of ADR-0010 (ADR-0010): this file opens and starts the node of a
+// The group of ADR-0010: this file opens and starts the node of a
 // gateway and says when it is in service. The blocks of the group are in
 // cluster_blocks.go.
 

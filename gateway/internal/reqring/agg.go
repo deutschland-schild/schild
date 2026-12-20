@@ -212,7 +212,7 @@ func (k *keyer) matchFilter(f DimFilter, x *Rec) bool {
 			return false
 		}
 		return true
-	case "user_agent": // FEAT-11; lower case, a part of the value like FEAT-11
+	case "user_agent": // FEAT-11; lower case, a part of the value
 		if !strings.Contains(strings.ToLower(x.UA), f.Value) {
 			return false
 		}

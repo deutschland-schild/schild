@@ -171,7 +171,7 @@ func (e *Engine) RestoreBlocks(rows []events.ActiveBlock, skip func(netip.Addr) 
 		until, err := time.Parse(time.RFC3339, ab.Until)
 		since, err2 := time.Parse(time.RFC3339, ab.Since)
 		// The duration must be the ladder step of the row's net class and
-		// level.
+		// level (a residential row of 7 days is refused).
 		if !ok || err != nil || err2 != nil || until.UnixNano() <= now || ab.DurationS <= events.PersistOverS ||
 			ab.DurationS > events.MaxBlockHostingS || !validKept(ab) ||
 			until.Sub(since) > MaxBlock || (skip != nil && skip(key.Addr())) {

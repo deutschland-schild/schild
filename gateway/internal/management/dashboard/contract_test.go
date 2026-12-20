@@ -158,11 +158,11 @@ func TestFixturesRoundTrip(t *testing.T) {
 		// ADR-0010: the group of gateways.
 		"getGroupStatus": {"GroupStatus", dashboard.GroupStatus{}},
 		"createBlock":    {"RunningBlock", dashboard.RunningBlock{}},
-		// FEAT-09 (FEAT-09 step 1)
+		// FEAT-09 step 1
 		"getAccessProtection": {"AccessProtectionState", dashboard.AccessProtectionState{}}, "setAccessProtection": {"AccessProtectionState", dashboard.AccessProtectionState{}},
 		// FEAT-09
 		"setMaintenance": {"AccessProtectionState", dashboard.AccessProtectionState{}},
-		// FEAT-07 (FEAT-07)
+		// FEAT-07
 		"getCrawlerPolicy": {"CrawlerPolicyState", crawlers.State{}}, "setCrawlerPolicy": {"CrawlerPolicyState", crawlers.State{}},
 		// FEAT-16: the audit log.
 		"listAudit": {"AuditPage", dashboard.AuditPage{}},

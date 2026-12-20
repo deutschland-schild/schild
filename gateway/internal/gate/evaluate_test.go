@@ -113,7 +113,7 @@ func TestEvalSaturatedAnswers503AtOnce(t *testing.T) {
 		s.EvalTimeout = time.Minute // the budget is not what stops these
 		e.g.SetSettings(s)
 		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 2, QueueWait: 20 * time.Millisecond})
-		e.g.SetWaitingPage(false) // the answer before FEAT-03 (block page with incident); waiting_test.go covers FEAT-03
+		e.g.SetWaitingPage(false) // the answer before FEAT-03 (block page with incident); waiting_test.go covers it
 		h := newHolder("headers")
 		e.g.TestHook = h.hook
 

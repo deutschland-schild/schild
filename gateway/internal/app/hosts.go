@@ -14,7 +14,7 @@ import (
 
 // HostAgentsEnv switches app servers with schild-agent back on (TEST ONLY:
 // the test lab and tests). They are not part of the first gateway version
-// (ADR-0012). Release builds never honour it (ADR-0012), like the other test hooks.
+// (ADR-0012). Release builds never honour it, like the other test hooks.
 const HostAgentsEnv = "SCHILD_HOST_AGENTS"
 
 // CheckHostAgents refuses host_check.agents in the first gateway version

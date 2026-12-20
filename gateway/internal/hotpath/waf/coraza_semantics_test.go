@@ -14,7 +14,7 @@ import (
 // The SecLang subset (contracts/seclang-subset.md, ADR-0005) rejects
 // several rules because of how Coraza parses and evaluates them. These tests
 // pin those semantics for the Coraza version the client ships, so that a
-// Coraza upgrade that changes them fails here (re-verified for v3.8.1, ADR-0012).
+// Coraza upgrade that changes them fails here (re-verified for v3.8.1).
 
 var vecID = regexp.MustCompile(`id:(\d+)`)
 

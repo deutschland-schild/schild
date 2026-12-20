@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 )
 
-// FEAT-03 (FEAT-03 step 1): the waiting-page vectors through the real gate. Each
+// FEAT-03 step 1: the waiting-page vectors through the real gate. Each
 // valid vector's request is built with its headers, method and host and
 // sent to a gate that is overloaded in the vector's way: every evaluation
 // slot held (waf_busy), every evaluation over its budget (waf_timeout), no
