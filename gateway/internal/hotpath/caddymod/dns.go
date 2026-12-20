@@ -9,11 +9,6 @@ import (
 	"unicode"
 
 	"github.com/caddyserver/caddy/v2"
-
-	// The DNS challenge needs a module for the DNS service of the domain,
-	// and stock Caddy has none. The list of modules compiled into schild is
-	// short and checked (ADR-0014): each one is third-party code in the gateway.
-	_ "github.com/caddy-dns/hetzner/v2"
 )
 
 // hetznerTokenEnv is where the Hetzner module looks when the token of the

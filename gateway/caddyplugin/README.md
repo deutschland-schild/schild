@@ -18,6 +18,12 @@ The resulting `caddy` binary serves your sites, terminates TLS/ACME and
 hands every request of a site with the `schild` directive to the Schild gate.
 You keep your Caddyfile; nothing else changes.
 
+Unlike the standalone `schild` binary (`cmd/schild`), `gateway/caddyplugin`
+intentionally does **not** register `dns.providers.hetzner`
+(`github.com/caddy-dns/hetzner/v2`), so you can freely combine it with any
+`--with github.com/caddy-dns/...` plugin in your `xcaddy` build without
+module-ID collisions.
+
 ## Caddyfile
 
 Add the one `schild` directive to a site block, before the handlers Schild
