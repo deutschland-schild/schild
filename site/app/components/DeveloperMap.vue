@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ArrowUpRight, Boxes, Braces, ChevronRight, FlaskConical, Monitor, Network, RotateCcw, RotateCw, ShieldCheck } from 'lucide-vue-next'
+import { ArrowUpRight, ChevronRight, RotateCcw, RotateCw } from 'lucide-vue-next'
 import { sourceUrl } from '~/utils/release'
 
 const feature = (slug: string) => '/developers/features/' + slug
 const contract = (slug: string) => '/developers/contracts/' + slug
 
 const gateway = {
-  name: 'Gateway', icon: null, area: 'Request path',
+  name: 'Gateway', icon: 'website' as const, area: 'Request path',
   description: 'Follow a request from Caddy through the gateway checks to the upstream server. The gate runs the checks in order and decides whether to forward the request.',
   links: {
     'Ingress & reverse proxy': feature('ingress-and-proxy'),
@@ -19,7 +19,7 @@ const gateway = {
 
 const modules = [
   {
-    name: 'Portal API', icon: Boxes, area: '/integration/v0',
+    name: 'Portal API', icon: 'visitor' as const, area: '/integration/v0',
     description: 'A hosting portal opens a session for one website. Its customers can inspect events, manage exceptions and change access settings for that site.',
     links: {
       'Interactive OpenAPI': '/api?spec=integration',
@@ -29,7 +29,7 @@ const modules = [
     },
   },
   {
-    name: 'Lab & Relay', icon: FlaskConical, area: 'Prototype · Test lab only',
+    name: 'Lab & Relay', icon: 'lab' as const, area: 'Prototype · Test lab only',
     description: 'Schild Lab evaluates signals and signs rule bundles in the Docker test lab. Relays distribute them. The released gateway runs independently of this network.',
     links: {
       'Network prototype': feature('federated-network-prototype'),
@@ -39,7 +39,7 @@ const modules = [
     },
   },
   {
-    name: 'Cluster', icon: Network, area: 'Gateway peers',
+    name: 'Cluster', icon: 'peers' as const, area: 'Gateway peers',
     description: 'Several gateways can serve the same websites. See how peers exchange configuration and what happens when a node loses contact.',
     links: {
       'Peer coordination': feature('cluster'),
@@ -48,7 +48,7 @@ const modules = [
     },
   },
   {
-    name: 'Protection', icon: ShieldCheck, area: 'Gateway modules',
+    name: 'Protection', icon: 'shield' as const, area: 'Gateway modules',
     description: 'The web application firewall inspects requests against rules. Other modules track request rates, verify crawlers and challenge browsers.',
     links: {
       'WAF & rule sets': feature('waf-and-rules'),
@@ -59,7 +59,7 @@ const modules = [
     },
   },
   {
-    name: 'Agent API', icon: Braces, area: '/agent/v0',
+    name: 'Agent API', icon: 'crawler' as const, area: '/agent/v0',
     description: 'Automate gateway operations with a scoped token. Read live metrics, investigate requests or test a rule before applying it.',
     links: {
       'Interactive OpenAPI': '/api',
@@ -70,7 +70,7 @@ const modules = [
     },
   },
   {
-    name: 'Dashboard', icon: Monitor, area: '/api/v0 · Internal',
+    name: 'Dashboard', icon: 'dashboard' as const, area: '/api/v0 · Internal',
     description: 'The gateway serves its own dashboard. Operators use it to inspect traffic, manage websites and review changes through the internal dashboard API.',
     links: {
       'Dashboard & privacy': feature('gateway-dashboard'),
@@ -87,12 +87,12 @@ const turn = ref(0)
 </script>
 
 <template>
-  <section class="atlas mt-8 overflow-hidden rounded-2xl border border-line" aria-label="Explore Schild architecture">
+  <section class="atlas mt-8 overflow-hidden rounded-card border border-mist-line shadow-sm" aria-label="Explore Schild architecture">
     <div class="frame">
-      <div class="scene">
+      <div class="scene bg-mist">
         <div class="relative z-10 flex items-center justify-between px-4 pt-3">
-          <h2 class="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider">
-            <Boxes class="size-4 text-emerald-300" /> System map
+          <h2 class="kicker">
+            System map
           </h2>
           <div class="flex gap-1">
             <button type="button" class="turn" aria-label="Rotate left" @click="turn--"><RotateCcw class="size-4" /></button>
@@ -102,41 +102,40 @@ const turn = ref(0)
         <div class="stage relative">
           <div class="board" :style="{ '--turn': turn * 60 + 'deg' }">
             <svg class="pointer-events-none absolute inset-0 size-full" viewBox="-100 -100 200 200" fill="none" aria-hidden="true">
-              <circle r="84" stroke="#688ca5" stroke-dasharray="1 3" stroke-width=".4" />
-              <circle r="33" stroke="#507092" stroke-width=".4" />
+              <circle r="84" stroke="var(--color-ink-muted)" stroke-dasharray="1 3" stroke-width=".4" />
+              <circle r="33" stroke="var(--color-mist-line)" stroke-width=".4" />
               <g v-for="(node, i) in modules" :key="node.name" :transform="'rotate(' + i * 60 + ')'"
-                :stroke="node === selected ? '#67ffcb' : '#6695ad'">
-                <path d="M0 0H40L48 8H84M0 0H42L50 5H84" stroke-width=".65" :stroke-dasharray="node.icon === FlaskConical ? '2 2' : undefined" />
-                <circle cx="56" cy="5" r="1.5" fill="#102741" />
+                :stroke="node === selected ? 'var(--color-signal)' : 'var(--color-ink-muted)'">
+                <path d="M0 0H40L48 8H84M0 0H42L50 5H84" stroke-width=".65" :stroke-dasharray="node.icon === 'lab' ? '2 2' : undefined" />
+                <circle cx="56" cy="5" r="1.5" fill="white" />
               </g>
             </svg>
             <button v-for="(node, i) in nodes" :key="node.name" type="button"
               class="node" :class="{ core: !i }" :style="{ '--angle': (i - 1) * 60 + 'deg' }"
               :aria-pressed="selected === node" aria-controls="module-details" @click="selected = node">
-              <span class="chip">
-                <span class="plate base" />
-                <span class="plate middle" />
-                <span class="plate lid">
-                  <component :is="node.icon" v-if="node.icon" class="size-1/2" aria-hidden="true" />
-                  <BrandMark v-else class="size-3/5" shield="#0a2637" heart="#78ffce" />
-                </span>
+              <span class="model">
+                <BrandMark v-if="node.icon === 'shield'" shield="var(--color-signal)" />
+                <template v-else-if="node.icon === 'peers'">
+                  <IsoIcon v-for="peer in 3" :key="peer" class="peer" type="website" standalone />
+                </template>
+                <IsoIcon v-else :type="node.icon" standalone :state="node === selected ? 'active' : 'normal'" />
               </span>
               <span class="caption">{{ node.name }}</span>
             </button>
           </div>
         </div>
-        <p class="absolute inset-x-0 bottom-3 text-center text-xs text-slate-300">Select a component to explore its modules.</p>
+        <p class="absolute inset-x-0 bottom-3 text-center text-xs text-slate">Select a component to explore its modules.</p>
       </div>
-      <div id="module-details" class="bg-paper p-5" aria-live="polite">
-        <p class="font-mono text-xs font-semibold text-link">{{ selected.area }}</p>
-        <h3 class="mt-1 text-xl font-bold tracking-tight">{{ selected.name }}</h3>
+      <div id="module-details" class="bg-white p-5" aria-live="polite">
+        <p class="font-mono text-xs font-semibold text-signal-deep">{{ selected.area }}</p>
+        <h3 class="mt-1 font-display text-2xl font-bold tracking-tight">{{ selected.name }}</h3>
         <p class="mt-2 text-sm leading-relaxed text-slate">{{ selected.description }}</p>
         <ul class="mt-4 divide-y divide-line border-t border-line">
           <li v-for="(url, label) in selected.links" :key="url">
-            <NuxtLink :to="url" class="flex items-center justify-between gap-2 py-2.5 text-sm font-semibold hover:text-link hover:underline">
+            <NuxtLink :to="url" class="flex items-center justify-between gap-2 py-2.5 text-sm font-semibold hover:text-signal-deep hover:underline">
               {{ label }}
               <ArrowUpRight v-if="url.startsWith('https:')" class="size-4" aria-hidden="true" />
-              <ChevronRight v-else class="size-4 text-link" aria-hidden="true" />
+              <ChevronRight v-else class="size-4 text-signal-deep" aria-hidden="true" />
             </NuxtLink>
           </li>
         </ul>
@@ -154,15 +153,14 @@ const turn = ref(0)
 .scene {
   position: relative;
   overflow: hidden;
-  color: white;
-  background: radial-gradient(ellipse at center, #183d51, #0a1a33 75%);
   container-type: inline-size;
 }
 .scene::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(#8bc8ff38 1px, transparent 1px) center / 16px 16px;
+  background: radial-gradient(var(--color-ink-muted) .8px, transparent 1px) center / 18px 18px;
+  opacity: .4;
   mask-image: radial-gradient(ellipse, black, transparent 90%);
 }
 .turn {
@@ -170,23 +168,23 @@ const turn = ref(0)
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: .6rem;
-  background: #ffffff0d;
-  border: 1px solid #ffffff30;
+  border-radius: 50%;
+  background: white;
+  border: 1px solid var(--color-mist-line);
   cursor: pointer;
 }
-.turn:hover { background: #ffffff25; }
+.turn:hover { background: var(--color-ink); color: white; }
 .stage {
   display: grid;
   place-items: center;
   min-height: clamp(310px, 64cqw, 370px);
   margin-bottom: 50px;
 }
-.board, .node, .chip { transform-style: preserve-3d; }
+.board, .node { transform-style: preserve-3d; }
 .board {
   --tilt: 46deg;
   --radius: min(39cqw, 224px);
-  --size: clamp(42px, 11cqw, 64px);
+  --size: clamp(44px, 12cqw, 70px);
   width: min(94cqw, 540px);
   aspect-ratio: 1;
   position: absolute;
@@ -206,52 +204,36 @@ const turn = ref(0)
   height: calc(var(--size) * 1.42);
   transform: rotateZ(calc(-1 * var(--turn)));
 }
-.chip {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transform: rotateZ(45deg);
-}
-.plate {
+.model {
   position: absolute;
   inset: 0;
-  border-radius: 20%;
-  border: 1px solid #8bc5ef;
-  background: linear-gradient(125deg, #355e80, #142d4a);
-  box-shadow: 3px 3px 0 #091e38, 4px 4px 0 #5383a9;
+  transform: rotateX(calc(-1 * var(--tilt))) translateZ(55px);
+  filter: drop-shadow(0 5px 3px rgb(10 26 51 / 12%));
 }
-.base { box-shadow: 3px 3px 0 #091e38, 7px 7px 15px #030e20; }
-.middle { transform: translateZ(7px); }
-.lid {
-  display: grid;
-  place-items: center;
-  color: #d3efff;
-  transform: translateZ(14px);
-}
-.lid svg { transform: rotate(-45deg); }
-.core .lid { background: #7fffd0; }
-.node[aria-pressed=true] .plate {
-  border-color: #9fffe0;
-  box-shadow: 3px 3px #085856, 4px 4px #52efbd, 0 0 22px #44ffc952;
-}
-.node[aria-pressed=true] .lid { background: linear-gradient(145deg, #ccffef, #47e5ac); color: #09243c; }
-.node:is(:hover, :focus-visible) .lid { transform: translateZ(23px); }
+.model svg { width: 100%; height: 100%; }
+.model .peer { width: 55%; height: 55%; position: absolute; top: 0; left: 22%; }
+.model .peer:nth-child(2) { top: 30%; left: 0; }
+.model .peer:nth-child(3) { top: 30%; left: 45%; }
+.node:is(:hover, :focus-visible) .model { translate: 0 -5px; }
 .caption {
   position: absolute;
   left: 50%;
-  top: 125%;
+  top: 50%;
   transform-origin: top;
-  transform: translateX(-50%) rotateX(calc(-1 * var(--tilt))) translateZ(70px);
+  transform: translateX(-50%) rotateX(calc(-1 * var(--tilt))) translateZ(70px) translateY(calc(var(--size) * .54));
   white-space: nowrap;
   font-size: clamp(11px, 2.6cqw, 13px);
   font-weight: 600;
   padding: 2px 6px;
-  border-radius: 5px;
-  background: #0a1a33;
+  border-radius: 99px;
+  background: white;
+  box-shadow: 0 1px 3px rgb(10 26 51 / 10%);
+
 }
-.node[aria-pressed=true] .caption { color: #80ffce; }
+.core .caption { margin-top: calc(var(--size) * .32); }
+.node[aria-pressed=true] .caption { color: white; background: var(--color-signal); }
 .node:focus-visible { outline: none; box-shadow: none; }
-.node:focus-visible .caption { outline: 2px solid white; }
+.node:focus-visible .caption { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 @container (max-width: 420px) {
   .board { --tilt: 26deg; }
 
@@ -261,6 +243,7 @@ const turn = ref(0)
   .board { --radius: 36cqw; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .board, .node, .lid { transition: transform .42s ease-in-out; }
+  .board, .node { transition: transform .42s ease-in-out; }
+  .model { transition: translate .2s ease; }
 }
 </style>
