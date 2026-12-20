@@ -22,10 +22,10 @@ Provides real-time and historical traffic/server visibility without external APM
 - **Local request ring (`gateway/internal/reqring`):**
   - Stores individual requests (redacted real path, full IP, full User-Agent, status, latency, rules, geo) in bounded local segments (`monitoring.requests.max_size_mb`, `keep_hours` default `720` capped by `retention.raw_ip_days * 24` = **14 days / 336 h** by default).
   - Pins context around incidents for `min(events_days, raw_ip_days)` days.
-- **Local GeoIP (`gateway/internal/geo`):**
+- **Local GeoIP (`gateway/internal/hotpath/geo`):**
   - Default image embeds pinned DB-IP Lite (country + ASN, CC BY 4.0) with AS-org net-class heuristic (`hosting`, `education`, etc.).
   - Optional BYOK enrichment (`geo.provider: ipinfo | maxmind`, `geo.token_file` or `SCHILD_GEO_TOKEN`, `geo.refresh_hours` = 24): downloads database locally over HTTPS with zero visitor data sent outbound.
-- **Disk budget & fill projection (`gateway/internal/diskbudget`):**
+- **Disk budget & fill projection (`gateway/internal/platform/diskbudget`):**
   - Startup/preflight refuses if `retention.max_size_mb` (+10% + WALs) + `MetricsBoundBytes` + `monitoring.requests.max_size_mb` exceeds filesystem total capacity.
   - Hourly runtime check raises `storage_budget` and `disk_fill_projection` (<14 days left) health hints.
 - **Prometheus listener (`listen.metrics`, default `127.0.0.1:9101`):** Serves `/metrics` (zero visitor-identifying labels), `/healthz`, and `/readyz`.
@@ -49,7 +49,7 @@ Provides real-time and historical traffic/server visibility without external APM
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/monitoring/`, `gateway/internal/reqring/`, `gateway/internal/geo/`, `gateway/internal/diskbudget/`, `gateway/internal/metrics/`, `gateway/internal/redact/`
+- **Implementation:** `gateway/internal/monitoring/`, `gateway/internal/reqring/`, `gateway/internal/hotpath/geo/`, `gateway/internal/platform/diskbudget/`, `gateway/internal/platform/metrics/`, `gateway/internal/platform/redact/`
 - **Contracts:** `contract/monitoring/`, `contract/requests/`, `contract/storage/`, `contract/geo/`
-- **Tests:** `gateway/internal/monitoring/*_test.go`, `gateway/internal/reqring/*_test.go`, `gateway/internal/diskbudget/*_test.go`
+- **Tests:** `gateway/internal/monitoring/*_test.go`, `gateway/internal/reqring/*_test.go`, `gateway/internal/platform/diskbudget/*_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md)

@@ -16,7 +16,7 @@ Small and medium German operators need a single-command web firewall that termin
 
 ## Decision
 
-1. **Embedded Caddy v2 as default ingress (`gateway/internal/caddymod`):** `schild` compiles Caddy v2 (`v2.11.9`) plus `caddy-dns/hetzner/v2` directly into the gateway binary for ports `80`/`443` with automatic TLS/ACME and zero-downtime live reloads (`SO_REUSEPORT` BPF socket preservation on Linux).
+1. **Embedded Caddy v2 as default ingress (`gateway/internal/hotpath/caddymod`):** `schild` compiles Caddy v2 (`v2.11.9`) plus `caddy-dns/hetzner/v2` directly into the gateway binary for ports `80`/`443` with automatic TLS/ACME and zero-downtime live reloads (`SO_REUSEPORT` BPF socket preservation on Linux).
 2. **Same pipeline in proxy mode:** Both ingress mode and plain HTTP proxy mode (`listen.proxy`) feed the exact same `internal/gate` HTTP handler — zero duplicate protection logic.
 3. **Mandatory pre-`redir` ordering (`contracts/ingress-order.md`):** `http.handlers.schild` is registered strictly **before `redir`**, so Schild inspects the original client request before `rewrite`, `try_files`, `basic_auth`, `reverse_proxy`, or `php_fastcgi`.
 4. **Fail-closed Caddyfile validation (`contract/ingress`):** `schild run`, `schild preflight`, and `schild ingress validate` refuse any site block reaching a backend (`reverse_proxy`, `php_fastcgi`, `handle_errors`, named routes) without an unconditional `schild` directive unless explicitly listed in `ingress.unprotected_sites`.
@@ -25,7 +25,7 @@ Small and medium German operators need a single-command web firewall that termin
 
 - **Positive:** One-command TLS + firewall deployment, zero-downtime config reloads (`schild ingress reload` / `load`), identical protection in ingress and proxy modes, and guaranteed inspection before any URL rewrite.
 - **Trade-offs:** Larger gateway binary size due to embedded Caddy modules, and Caddyfile validation must reject pre-`schild` rewrites explicitly.
-- **Enforcement:** Verified by `contract/ingress` + `contracts/vectors/ingress-order/` (`make contracts-test`) and `gateway/internal/caddymod/*_test.go`.
+- **Enforcement:** Verified by `contract/ingress` + `contracts/vectors/ingress-order/` (`make contracts-test`) and `gateway/internal/hotpath/caddymod/*_test.go`.
 
 ## Alternatives Considered
 

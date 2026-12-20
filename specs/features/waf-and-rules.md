@@ -48,7 +48,7 @@ Inspects HTTP request phases 1 and 2 in-process via Coraza (`v3.8.1`) with atomi
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/waf/`, `gateway/internal/ruleset/`, `gateway/internal/hub/`, `gateway/internal/decide/`, `gateway/internal/blockpage/`, `gateway/internal/app/exceptions.go`
+- **Implementation:** `gateway/internal/hotpath/waf/`, `gateway/internal/ruleset/`, `gateway/internal/hub/`, `gateway/internal/hotpath/decide/`, `gateway/internal/hotpath/blockpage/`, `gateway/internal/app/exceptions.go`
 - **Contracts:** `contract/rules/`, `contract/crowdsec/`, `contract/seclang/`, `contract/agentapi/exceptions.go`
-- **Tests:** `gateway/internal/waf/*_test.go`, `gateway/internal/decide/*_test.go`, `make gateway-coraza`, `go-fuzz` (`FuzzValidate`)
+- **Tests:** `gateway/internal/hotpath/waf/*_test.go`, `gateway/internal/hotpath/decide/*_test.go`, `make gateway-coraza`, `go-fuzz` (`FuzzValidate`)
 - **Related ADRs:** [`ADR-0004`](../adr/0004-unified-rule-repositories.md), [`ADR-0005`](../adr/0005-seclang-allowlist-subset.md), [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md)

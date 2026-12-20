@@ -18,7 +18,7 @@ An attacker can send deeply nested JSON, huge request bodies, thousands of query
 
 1. **Always-on hard limits:** Uninspectable requests are rejected unconditionally regardless of repository states: bodies over `waf.request_body_limit_bytes` (default 12.5 MiB) or `waf.raw_body_limit_bytes` (128 KiB) → `413`; compressed request bodies → `415`; >1,000 arguments, JSON depth >64, broken JSON, >32 KiB query, >100 headers, >64 KiB headers, >150 cookies → `400`; >40 KiB request target → `414`.
 2. **Bounded WAF evaluation slots (`EvalLimits`):** Concurrent WAF phases are capped (`waf.max_concurrent_evals`, default `max(GOMAXPROCS, 2)`). Expensive phases (>64 args, >4 KiB target+Host, or >32 KiB text body) may use at most half the slots and 2 per client (4× for CGNAT/mobile), keeping fast lanes open for ordinary requests.
-3. **Bounded body, waiting-request, and connection budgets:** `contract/bodylimit` derives memory-proportional caps (quarter of memory for `waf.requests.max_waiting` = 4,096 at 2 GiB and `waf.connections.max_open` = 8,192 at 2 GiB), spools bodies >128 KiB to `<storage.path>/tmp`, aborts stalled bodies below min rate (`400`), and enforces pre-TLS connection limits in `gateway/internal/connlimit` (evicting idle >5 s connections before dropping).
+3. **Bounded body, waiting-request, and connection budgets:** `contract/bodylimit` derives memory-proportional caps (quarter of memory for `waf.requests.max_waiting` = 4,096 at 2 GiB and `waf.connections.max_open` = 8,192 at 2 GiB), spools bodies >128 KiB to `<storage.path>/tmp`, aborts stalled bodies below min rate (`400`), and enforces pre-TLS connection limits in `gateway/internal/hotpath/connlimit` (evicting idle >5 s connections before dropping).
 4. **Fail closed on timeout/panic/overload:** Exceeding `waf.eval_timeout_ms`, exhausting slots (`waf_busy`), body overload (`body_busy`), or a WAF panic returns `503` (serving the pre-rendered waiting page for document navigations when `waiting_page.enabled` is true) — never forwarding uninspected traffic.
 5. **Fail-open only in proxy mode on `ECONNREFUSED`:** When running behind a front proxy (`schild front`, nginx, Caddy), fail-open applies **only** when Schild refuses the connection (process down) and **never** while an access lock is active or unreadable (`<storage>/access/active.json`). Standalone ingress mode has no fail-open.
 
@@ -26,7 +26,7 @@ An attacker can send deeply nested JSON, huge request bodies, thousands of query
 
 - **Positive:** Attackers cannot bypass WAF inspection via timeouts or crash a 2 GiB container via memory exhaustion; benign traffic retains dedicated evaluation slots.
 - **Trade-offs:** Unusual legitimate applications (large raw `PUT` uploads, compressed request bodies, huge forms) require explicit config adjustments (`waf.raw_body_limit_bytes`, `waf.request_body_limit_bytes`).
-- **Enforcement:** `contract/bodylimit` + `contract/waitingpage` golden vectors, `gateway/internal/gate` (`TestHardLimitsInEveryMode`, `TestTimeoutNeverPasses`, `TestPanicFailsClosed`, `bodyguard_test.go`), `gateway/internal/failopen` (`TestFailOpenOnlyOnRefused`), `gateway/internal/connlimit`.
+- **Enforcement:** `contract/bodylimit` + `contract/waitingpage` golden vectors, `gateway/internal/gate` (`TestHardLimitsInEveryMode`, `TestTimeoutNeverPasses`, `TestPanicFailsClosed`, `bodyguard_test.go`), `gateway/internal/hotpath/failopen` (`TestFailOpenOnlyOnRefused`), `gateway/internal/hotpath/connlimit`.
 
 ## Alternatives Considered
 

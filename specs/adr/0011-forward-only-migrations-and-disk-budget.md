@@ -21,7 +21,7 @@ Unbounded log/event databases silently fill root partitions on small VPS instanc
    - Before upgrading an existing `schild.db`, `schild run` writes a `VACUUM INTO` backup (`schild.db.backup-v<N>`); if the backup fails (e.g. insufficient disk space), startup aborts safely without touching the database.
    - Older binaries refuse newer database schema versions.
    - `metrics.db` recreates cleanly on layout change (aggregates only); `audit.db` creates tables idempotently.
-2. **Explicit operational disk budget (`contract/storage`, `gateway/internal/diskbudget`):**
+2. **Explicit operational disk budget (`contract/storage`, `gateway/internal/platform/diskbudget`):**
    - `schild preflight` and `schild run` compute worst-case disk usage across `schild.db` (`retention.max_size_mb` + 10% + WALs), `metrics.db` (`MetricsBoundBytes`), `monitoring.requests.max_size_mb`, and `tmp/`, and refuse startup if the budget exceeds filesystem capacity.
    - Runtime checks raise `storage_budget` and `disk_fill_projection` (<14 days left) health hints.
    - When `schild.db` hits `retention.max_size_mb`, eviction follows strict priority: agent call log first, then oldest unremarkable events, preserving active blocks and settings.
@@ -32,7 +32,7 @@ Unbounded log/event databases silently fill root partitions on small VPS instanc
 
 - **Positive:** Predictable disk footprint on small servers, safe rollbacks via backup file, and tamper-resistant audit retention independent of traffic volume.
 - **Trade-offs:** Upgrading a large `schild.db` temporarily requires free disk space roughly equal to the database size for the backup copy.
-- **Enforcement:** `storage-bounds` golden vectors (Go + Python), `gateway/internal/store/migrate_test.go`, `gateway/internal/diskbudget`.
+- **Enforcement:** `storage-bounds` golden vectors (Go + Python), `gateway/internal/store/migrate_test.go`, `gateway/internal/platform/diskbudget`.
 
 ## Alternatives Considered
 

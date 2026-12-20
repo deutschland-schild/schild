@@ -15,7 +15,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
 
 ## 2. Behavior & Rules
 
-- **Access lock (`contract/access`, `gateway/internal/accesslock`):**
+- **Access lock (`contract/access`, `gateway/internal/feature/accesslock`):**
   - Scoped to a whole website (`site`) or specific path prefixes (`paths`, covering all subpaths beneath each configured prefix).
   - Conditions use strict **`AND` logic**: every configured condition (shared Argon2id password, explicit IP/CIDR addresses, operator own networks) must hold; no automatic expiry (stays active until lifted).
   - Browser sign-in runs at `POST /.schild/access/login` with signed `HttpOnly` session cookies replicated across cluster nodes (`ClassLogins` / `ClassAccess`).
@@ -43,7 +43,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/accesslock/`, `gateway/internal/gate/access.go`, `gateway/cmd/schild/lock.go`, `dashboard/apps/client-dashboard/src/views/WebsiteAccessView.vue`
+- **Implementation:** `gateway/internal/feature/accesslock/`, `gateway/internal/gate/access.go`, `gateway/cmd/schild/lock.go`, `dashboard/apps/client-dashboard/src/views/WebsiteAccessView.vue`
 - **Contracts:** `contract/access/`, `contracts/vectors/access-gate/`
-- **Tests:** `gateway/internal/accesslock/*_test.go`, `gateway/internal/gate/access_test.go`, `gateway/internal/failopen/*_test.go`
+- **Tests:** `gateway/internal/feature/accesslock/*_test.go`, `gateway/internal/gate/access_test.go`, `gateway/internal/hotpath/failopen/*_test.go`
 - **Related ADRs:** [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)
