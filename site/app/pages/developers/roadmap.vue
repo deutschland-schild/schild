@@ -14,7 +14,7 @@ useHead({
   title: 'Roadmap – Developers – Deutschland-Schild',
 })
 useSeoMeta({
-  description: () => page.value?.summary ?? 'Target product and engineering roadmap for Schild across Now, Next, and Later.',
+  description: () => page.value?.summary ?? 'Target product and engineering roadmap for Schild backed by GitHub Milestones.',
   ogLocale: 'en_US',
 })
 
@@ -42,10 +42,15 @@ onMounted(() => {
 
       <div class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-xs">
         <span class="spec-id">ROADMAP</span>
-        <span class="rounded bg-white px-2 py-0.5 font-medium text-slate ring-1 ring-line">Target State</span>
+        <span class="rounded bg-white px-2 py-0.5 font-medium text-slate ring-1 ring-line">Strategy</span>
         <span v-if="page.updated" class="font-mono text-slate">Updated {{ formatSpecDate(page.updated) }}</span>
-        <a :href="`${REPO_URL}/issues`" target="_blank" rel="noopener" class="font-semibold text-link hover:underline">GitHub Issues ↗</a>
-        <a v-if="file" :href="sourceUrl(file)" target="_blank" rel="noopener" class="ml-auto font-semibold text-link hover:underline">Edit on GitHub ↗</a>
+        <a v-if="file" :href="sourceUrl(file)" target="_blank" rel="noopener" class="ml-auto font-semibold text-link hover:underline">Source on GitHub ↗</a>
+      </div>
+
+      <div class="mt-5 flex flex-wrap items-center gap-3">
+        <a :href="`${REPO_URL}/milestones`" target="_blank" rel="noopener" class="btn-primary !px-4 !py-2.5 !text-sm">GitHub Milestones (Release Plan) ↗</a>
+        <a :href="`${REPO_URL}/pulls`" target="_blank" rel="noopener" class="btn-ghost !px-4 !py-2.5 !text-sm">Open Pull Requests ↗</a>
+        <a :href="`${REPO_URL}/issues`" target="_blank" rel="noopener" class="btn-ghost !px-4 !py-2.5 !text-sm">GitHub Issues ↗</a>
       </div>
 
       <ContentRenderer :value="page" class="doku-prose prose prose-slate mt-6 max-w-none" />
