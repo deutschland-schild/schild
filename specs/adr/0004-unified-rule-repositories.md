@@ -27,7 +27,7 @@ Early prototypes had a global gateway `mode` (`observe` | `review` | `autoblock`
 
 - **Positive:** One mental model across config, dashboard, and Agent API; predictable out-of-the-box protection without manual approval bottlenecks.
 - **Trade-offs:** Operators wanting a full dry-run across every source must either set each source to `detect`/`observe` or run `profile: test` (dev builds only).
-- **Enforcement:** `contract/rules` golden vectors (`rule-effect`), `gateway/internal/waf` (`TestAtomicSwapUnderLoad`, `TestStartRefusesRulesThatTakeTheBodyAway`), `gateway/internal/ruleset`.
+- **Enforcement:** `contract/rules` golden vectors (`rule-effect`), `gateway/internal/hotpath/waf` (`TestAtomicSwapUnderLoad`, `TestStartRefusesRulesThatTakeTheBodyAway`), `gateway/internal/ruleset`.
 
 ## Alternatives Considered
 

@@ -15,14 +15,14 @@ Prevents operators from ever locking themselves out, provides one unified list o
 
 ## 2. Behavior & Rules
 
-- **Own IPs / Allowlist (`gateway/internal/allowlist`):**
+- **Own IPs / Allowlist (`gateway/internal/feature/allowlist`):**
   - Operator-scoped entries (config, CLI `schild allow`, dashboard): IPs, CIDRs, or DynDNS hostnames with TTL (`24h`, `7d`, `30d`, `never`) and level `no_block` (inspects/logs, never blocks) or `bypass_waf` (skips all checks). Operator own IPs always win over every block, including cluster-replicated blocks.
   - Website-scoped entries (`website_allowlist_v1`, via Integration API, max 50/website, capped at `no_block`): beat website manual blocks and automatic scenarios/rate limits, but do **not** bypass operator/agent manual blocks ([`FEAT-04`](websites-and-scope.md)).
 - **Manual & Agent blocks:**
   - Dashboard manual blocks (`DashboardSource`) and Agent API blocks (`AgentSource`, scope `blocks:write`, budgets `agent_api.block_writes_per_hour` = 600, `max_agent_blocks` = 2,000) share the same active block table and incident model (`XXXX-XXXX`), capped at 24 h (7 days for hosting IPs).
   - Never block allowlisted IPs; lifting/releasing in the dashboard lifts all blocks for that address across the cluster (`ClassLifts`).
-- **Website-scoped manual blocks (`gateway/internal/behaviour/siteblocks.go`):** Set via Integration API (`blocks:write`, max 50/website); scoped strictly to one website and never pushed to the host firewall.
-- **Host nftables firewall (`schild firewall run`, `gateway/internal/nftfw`):**
+- **Website-scoped manual blocks (`gateway/internal/feature/behaviour/siteblocks.go`):** Set via Integration API (`blocks:write`, max 50/website); scoped strictly to one website and never pushed to the host firewall.
+- **Host nftables firewall (`schild firewall run`, `gateway/internal/host/nftfw`):**
   - Runs as a separate process/container with only `CAP_NET_ADMIN` (the gateway itself holds no firewall capability).
   - Long-polls `POST /agent/v0/firewall/sync` (scope `firewall:sync`, `$SCHILD_FIREWALL_TOKEN`) and maintains nftables table `inet schild` directly over netlink (no `nft` binary needed) with per-element kernel timeouts, dropping TCP/UDP to ports **80 and 443** on `prerouting` (priority `-150`). Removes the table cleanly on `SIGTERM` or `schild firewall off`.
   - Allowlist overlap check (`allowlist.Overlaps`) ensures an allowlisted IP inside a blocked IPv6 `/64` keeps that `/64` out of nftables.
@@ -45,7 +45,7 @@ Prevents operators from ever locking themselves out, provides one unified list o
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/allowlist/`, `gateway/internal/behaviour/{agentblocks,siteblocks}.go`, `gateway/internal/nftfw/`, `gateway/cmd/schild/{allow,firewall}.go`
+- **Implementation:** `gateway/internal/feature/allowlist/`, `gateway/internal/feature/behaviour/{agentblocks,siteblocks}.go`, `gateway/internal/host/nftfw/`, `gateway/cmd/schild/{allow,firewall}.go`
 - **Contracts:** `contract/firewall/`, `contract/agentapi/blocks.go`, `contracts/vectors/agent-block/`
-- **Tests:** `gateway/internal/allowlist/*_test.go`, `gateway/internal/nftfw/*_test.go`, `gateway/internal/gate/humancheck_test.go`
+- **Tests:** `gateway/internal/feature/allowlist/*_test.go`, `gateway/internal/host/nftfw/*_test.go`, `gateway/internal/gate/humancheck_test.go`
 - **Related ADRs:** [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

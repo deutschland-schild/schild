@@ -24,7 +24,7 @@ Organizes observability, access protection, crawler policies, browser verificati
   2. **Gateway manual blocks** (operator dashboard or agent blocks)
   3. **Website own IPs** (website-scoped allowlist, capped at `no_block`, max 50 via Integration API)
   4. **Website manual blocks** (`website_blocks_v1`, scoped to this website only, never reaches host nftables)
-  5. **Automatic blocks, scenarios, and rate limits** (`internal/behaviour`)
+  5. **Automatic blocks, scenarios, and rate limits** (`internal/feature/behaviour`)
 - **Currently supported per-website settings:**
   - `schild.yaml`: `websites.<id>.rules.{crs,crowdsec,local}.state` (overrides gateway state; cannot turn on a globally `off` repository).
   - Runtime / APIs: access lock & maintenance, crawler policy, browser verification (`human-check`), rule exceptions, website own IPs, website manual blocks (the last two via Integration API).
@@ -41,7 +41,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 - **AC-1:** A setting, allowlist entry, block, or exception scoped to website A never alters request handling on website B.
 - **AC-2:** Operator/agent manual blocks take precedence over website-scoped own IPs, while operator own IPs beat manual blocks and website own IPs beat website manual blocks and rate limits (`TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks`).
-- **AC-3:** Route host resolution in `gateway/internal/caddymod` matches Caddy's own matcher across fuzzed inputs (`FuzzResolveFollowsCaddy`).
+- **AC-3:** Route host resolution in `gateway/internal/hotpath/caddymod` matches Caddy's own matcher across fuzzed inputs (`FuzzResolveFollowsCaddy`).
 
 ## 5. Known Gaps & Non-Goals
 
@@ -51,7 +51,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/sites/`, `gateway/internal/allowlist/`, `gateway/internal/behaviour/siteblocks.go`, `gateway/internal/gate/gate.go`, `gateway/internal/app/routes.go`, `gateway/internal/dashboard/routes.go`
+- **Implementation:** `gateway/internal/sites/`, `gateway/internal/feature/allowlist/`, `gateway/internal/feature/behaviour/siteblocks.go`, `gateway/internal/gate/gate.go`, `gateway/internal/app/routes.go`, `gateway/internal/management/dashboard/routes.go`
 - **Contracts:** `contract/websites/`, `contract/routes/`, `contracts/vectors/website-*`
-- **Tests:** `gateway/internal/gate/humancheck_test.go`, `gateway/internal/caddymod` (`FuzzResolveFollowsCaddy`), `gateway/internal/app/routes*_test.go`
+- **Tests:** `gateway/internal/gate/humancheck_test.go`, `gateway/internal/hotpath/caddymod` (`FuzzResolveFollowsCaddy`), `gateway/internal/app/routes*_test.go`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)
