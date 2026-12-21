@@ -80,11 +80,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div lang="en" class="flex min-h-screen flex-col bg-white">
+  <div lang="en" class="flex min-h-screen flex-col bg-white" :class="{ 'developer-home': isActive('/developers') }">
     <a href="#content" class="skip-link">Skip to content</a>
 
     <header ref="header" class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
-      <div class="mx-auto flex h-14 max-w-[90rem] items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <div class="dev-shell mx-auto flex h-14 max-w-[90rem] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <button
           class="-ml-2 rounded-lg p-2 text-ink lg:hidden"
           :aria-expanded="navOpen"
@@ -382,7 +382,7 @@ onBeforeUnmount(() => {
     <DevSearch v-model="searchOpen" />
 
     <footer class="border-t border-line bg-paper py-6 text-xs text-slate">
-      <div class="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div class="dev-shell mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <p>Rendered statically from <code class="code">specs/</code> and <code class="code">contracts/</code> on <code class="code">main</code>.</p>
         <p class="flex items-center gap-4">
           <NuxtLink to="/doku" class="hover:text-ink hover:underline">User Docs (DE)</NuxtLink>
@@ -393,3 +393,12 @@ onBeforeUnmount(() => {
     </footer>
   </div>
 </template>
+
+<style>
+.developer-home .dev-shell {
+  width:100%;
+  max-width:80rem;
+  margin-inline:auto;
+  padding-inline:clamp(16px,4vw,56px);
+}
+</style>

@@ -29,7 +29,7 @@ const partialCount = computed(() => (data.value?.features ?? []).filter(f => f.s
 
 <template>
   <DeveloperMap ref="viewer" />
-  <div class="mx-auto max-w-6xl px-5 py-12 sm:px-8 lg:py-16">
+  <div class="dev-shell py-12 lg:py-16">
     <p class="kicker">Developer resources</p>
     <h2 id="work-with-schild" class="h2 mt-3 scroll-mt-24">Work with Schild</h2>
     <p class="mt-4 max-w-2xl text-lg leading-relaxed text-slate">

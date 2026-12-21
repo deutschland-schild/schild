@@ -183,7 +183,7 @@ defineExpose({ exploreLaravel })
 <template>
   <section id="architecture" ref="root" class="atlas" :class="{ standalone }" aria-label="Schild architecture">
     <h1 class="sr-only">Schild architecture for developers</h1>
-    <header class="section-header">
+    <header class="section-header dev-shell">
       <div class="sections" role="tablist" aria-label="Developer area"
         @keydown.left.prevent="switchTab" @keydown.right.prevent="switchTab"
         @keydown.home.prevent="switchTab" @keydown.end.prevent="switchTab">
@@ -192,7 +192,7 @@ defineExpose({ exploreLaravel })
           aria-controls="architecture-view" @click="showSection(section)">{{ section }}</button>
       </div>
     </header>
-    <div id="architecture-view" :class="{ layered }" class="frame" role="tabpanel" @keydown.esc="layered && up()" :aria-labelledby="'tab-' + activeSection">
+    <div id="architecture-view" :class="{ layered }" class="frame dev-shell" role="tabpanel" @keydown.esc="layered && up()" :aria-labelledby="'tab-' + activeSection">
       <GatewayPackages v-if="internalPath !== null" class="packages" :initial="internalPath" @close="internalPath = null" />
       <div v-show="internalPath === null" class="world">
         <AssemblyViewer :nodes="nodes" :mesh="isMesh" :selected="part" :highlight="hover"
@@ -303,7 +303,7 @@ defineExpose({ exploreLaravel })
         </template>
       </aside>
     </div>
-    <footer v-if="internalPath === null && (step >= 0 || !overview)">
+    <footer class="dev-shell" v-if="internalPath === null && (step >= 0 || !overview)">
       <button class="outline-button" aria-label="Back" :disabled="step < 0 && history.length === 1 && panel === 'parts'" @click="back"><ArrowLeft /></button>
       <div v-if="step >= 0" class="progress grow">
         <div class="mb-2 flex justify-between gap-2">
@@ -338,7 +338,7 @@ defineExpose({ exploreLaravel })
   border-bottom:1px solid var(--color-line);
 }
 .atlas:fullscreen,.standalone { height:100dvh; min-height:610px; }
-.section-header,.frame,footer { width:100%; max-width:80rem; margin-inline:auto; padding-inline:clamp(20px,4cqw,56px); }
+.standalone .dev-shell { width:100%; max-width:80rem; margin-inline:auto; padding-inline:clamp(20px,4cqw,56px); }
 .frame { display:grid; grid-template-columns: 39fr 61fr; gap:3cqw; padding-block:12px 20px; min-height:0; }
 .atlas:not(.standalone):not(:fullscreen) .frame { height:clamp(560px,44cqw,640px); }
 .sections { display:flex; gap:28px; border-bottom:1px solid #cdd9e7; }
@@ -423,7 +423,8 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
 .module-row[aria-current] { color:var(--accent); background:#e2f7ed; box-shadow:inset 3px 0 var(--accent); }
 .module-row[aria-current] svg { color:inherit; }
 @container atlas (min-width:1051px) {
-  .frame.layered { grid-template-columns:minmax(218px,22fr) minmax(0,47fr) minmax(320px,31fr); gap:1.4cqw; max-width:96rem; padding-inline:2.5cqw; }
+  .frame.layered { grid-template-columns:minmax(218px,22fr) minmax(0,47fr) minmax(320px,31fr); gap:1.4cqw; }
+  .atlas:is(.standalone,:fullscreen) .frame.layered { max-width:96rem; padding-inline:2.5cqw; }
   .layered .directory { grid-column:1; padding-right:0; }
   .layered .module-area h3 button { font-size:15px; gap:8px; }
   .layered .module-list p { display:none; }
@@ -448,12 +449,12 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
   .groups .chip { font-size:12px; padding:7px; }
   .sections { gap:clamp(10px,4cqw,20px); }
   .sections button { font-size:clamp(12px,3.5cqw,14px); padding:12px 2px 9px; }
-  .frame { grid-template-columns:1fr; grid-template-rows:clamp(330px,65cqw,465px) minmax(0,1fr); gap:0; padding:10px 16px; }
+  .frame { grid-template-columns:1fr; grid-template-rows:clamp(330px,65cqw,465px) minmax(0,1fr); gap:0; padding-block:10px; }
   .atlas:not(.standalone):not(:fullscreen) .frame { height:clamp(730px,98cqw,795px); }
   .atlas:not(.standalone):not(:fullscreen) .frame:has(.overview) { height:auto; grid-template-rows:clamp(330px,65cqw,465px) auto; }
   .atlas:fullscreen .frame,.standalone .frame { grid-template-rows:clamp(300px,45dvh,465px) minmax(0,1fr); }
   .world { grid-column:1; grid-row:1; }
-  .inspector { grid-row:2; padding:14px 4px; }
+  .inspector { grid-row:2; padding:14px 0; }
   .overview p:not(.kicker) { font-size:15px; line-height:1.4; }
 
   .area { font-size:13px; padding:8px 0; gap:8px; }
@@ -463,7 +464,7 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
   .outline-button,.primary { padding:9px; font-size:12px; gap:5px; }
   .expand { padding:8px; }
   .progress { font-size:12px; }
-  footer { padding:10px 12px; gap:8px; min-height:90px; }
+  footer { padding-block:10px; gap:8px; min-height:90px; }
   .marker { display:none; }
   .stop { padding-block:5px; }
   h2 { margin:10px 0; }
