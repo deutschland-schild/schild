@@ -29,10 +29,11 @@ Provides real-time and historical traffic/server visibility without external APM
   - Startup/preflight refuses if `retention.max_size_mb` (+10% + WALs) + `MetricsBoundBytes` + `monitoring.requests.max_size_mb` exceeds filesystem total capacity.
   - Hourly runtime check raises `storage_budget` and `disk_fill_projection` (<14 days left) health hints.
 - **Prometheus listener (`listen.metrics`, default `127.0.0.1:9101`):** Serves `/metrics` (zero visitor-identifying labels), `/healthz`, and `/readyz`.
+- **Optional external event/request export (`gateway/internal/exporter`, `RFC-0145`):** Off by default (`export:` in `schild.yaml`). Fans out locally written events (`eventlog.OnWritten`) and optional local requests (`reqring.OnLocal`) via bounded non-blocking queues to **OTLP/HTTP** (gzip JSON) and/or **NATS** (Core / JetStream). Defaults to `ip_mode: truncated` (IPv4 `/24`, IPv6 `/48`), requires file-based secrets (`*_file`), never re-exports cluster-replicated peer records, and exposes `schild_export_{sent,dropped,errors}_total` and `schild_export_queue_len` metrics.
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `monitoring.enabled`, `monitoring.keep.*`, `monitoring.websites.*`, `monitoring.requests.*`, `geo.db_path`, `geo.provider`, `geo.token_file`, `geo.refresh_hours`, `retention.*`, `listen.metrics`.
+- **Config (`schild.yaml`):** `monitoring.enabled`, `monitoring.keep.*`, `monitoring.websites.*`, `monitoring.requests.*`, `geo.db_path`, `geo.provider`, `geo.token_file`, `geo.refresh_hours`, `retention.*`, `listen.metrics`, `export.*`.
 - **APIs:** Dashboard `/api/v0/monitoring/*`, `/api/v0/requests*`; Agent `/agent/v0/monitoring/*`, `/agent/v0/requests*`; Integration `/integration/v0/report`, `/breakdown`, `/realtime`.
 - **Contracts:** [`contracts/storage-bounds.md`](../../contracts/storage-bounds.md), [`contracts/geo-map.schema.json`](../../contracts/geo-map.schema.json), `contract/monitoring/`, `contract/requests/`.
 
@@ -49,7 +50,7 @@ Provides real-time and historical traffic/server visibility without external APM
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/monitoring/`, `gateway/internal/reqring/`, `gateway/internal/hotpath/geo/`, `gateway/internal/platform/diskbudget/`, `gateway/internal/platform/metrics/`, `gateway/internal/platform/redact/`
-- **Contracts:** `contract/monitoring/`, `contract/requests/`, `contract/storage/`, `contract/geo/`
-- **Tests:** `gateway/internal/monitoring/*_test.go`, `gateway/internal/reqring/*_test.go`, `gateway/internal/platform/diskbudget/*_test.go`
-- **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md)
+- **Implementation:** `gateway/internal/monitoring/`, `gateway/internal/reqring/`, `gateway/internal/exporter/`, `gateway/internal/hotpath/geo/`, `gateway/internal/platform/diskbudget/`, `gateway/internal/platform/metrics/`, `gateway/internal/platform/redact/`
+- **Contracts:** `contract/monitoring/`, `contract/requests/`, `contract/storage/`, `contract/geo/`, `contract/config/export.go`
+- **Tests:** `gateway/internal/monitoring/*_test.go`, `gateway/internal/reqring/*_test.go`, `gateway/internal/exporter/*_test.go`, `gateway/internal/platform/diskbudget/*_test.go`
+- **Related ADRs & RFCs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md), [`RFC-0145`](../rfcs/0145-event-export.md)
