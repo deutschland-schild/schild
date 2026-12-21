@@ -34,7 +34,13 @@ export async function startMock(prefix: string): Promise<void> {
     latency: Number(params.get('latency') ?? 150),
     liveIntervalMs: Number(params.get('live') ?? 2500),
   }))
-  await worker.start({ serviceWorker: { url: './mockServiceWorker.js' }, onUnhandledFrame: 'bypass', quiet: true })
+  // Explicit root scope lets the mock bundle run under a subpath (e.g. /preview/ on Netlify Deploy Previews
+  // with `Service-Worker-Allowed: /`) while still intercepting root-relative `/api/v0/...` requests.
+  await worker.start({
+    serviceWorker: { url: './mockServiceWorker.js', options: { scope: '/' } },
+    onUnhandledFrame: 'bypass',
+    quiet: true,
+  })
   ;(window as unknown as { __schildMock: unknown }).__schildMock = state
   console.info(`[schild] Mock-Modus aktiv, Szenario „${scenario}“`)
 }
