@@ -5,9 +5,10 @@ import { explain } from '~/utils/architectureExamples'
 const props = defineProps<{
   links: Record<string, string>
   route?: { path: string, rate: string, block: boolean }
+  initialTopic?: string
   methods: string
 }>()
-const open = ref('')
+const open = ref(props.initialTopic ? props.links[props.initialTopic] ?? '' : '')
 const lines = computed(() => {
   const route = props.route
   if (route && open.value === '/developers/features/behaviour-and-rate-limits') {

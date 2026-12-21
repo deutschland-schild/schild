@@ -178,7 +178,9 @@ const methods = computed(() => {
               <button v-for="name in group.parts" :key="name"
                 @mouseenter="hover = nodes.findIndex(node => node.name === name)" @mouseleave="hover = -1"
                 @focus="hover = nodes.findIndex(node => node.name === name)" @blur="hover = -1"
-                @click="visit('System', name)">{{ name }}</button>
+                @click="visit('System', name)">
+                {{ name }} <span v-if="name === 'Lab server'" class="text-signal-deep">› Fleet management</span>
+              </button>
             </div>
             <div v-if="group.entry === 'Gateway'" class="module-links nested">
               <button v-for="item in drilldowns" :key="item.scene" @click="openView(item.scene)">
@@ -203,7 +205,7 @@ const methods = computed(() => {
           <button v-if="scene === 'App presets'" class="return mb-2" @click="visit('Gateway', 'Rate limits')">Gateway › Rate limits › Presets</button>
           <p>{{ part.description }}</p>
           <div v-if="area" class="mt-4">
-            <p class="kicker mb-2">{{ area.title }}</p>
+            <p v-if="area.title !== part.name" class="kicker mb-2">{{ area.title }}</p>
             <div class="groups">
               <button v-for="name in area.parts" :key="name" class="chip" :aria-pressed="name === part.name" @click="visit('System',name)">{{ name }}</button>
               <button v-if="area.entry === 'Lab server'" class="chip" @click="visit('System','Agent API')">Agent API <ArrowRight class="inline" /></button>
@@ -244,7 +246,8 @@ const methods = computed(() => {
           <button v-if="packagePath" class="package-link" @click="internalPath = packagePath">
             <span>gateway/internal/{{ packagePath }}</span> <ArrowRight />
           </button>
-          <ArchitectureTopics :key="scene + part.name" :links="part.links" :route="route" :methods="methods" />
+          <ArchitectureTopics :key="scene + part.name" :links="part.links"
+            :initial-topic="part.name === 'Lab server' ? 'Fleet management' : undefined" :route="route" :methods="methods" />
         </template>
       </aside>
     </div>

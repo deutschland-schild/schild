@@ -9,7 +9,7 @@ const system = computed(() => props.nodes[0]?.name === 'Gateway')
 const layout: Record<string, [number, number]> = {
   Visitor: [133,60], Crawler: [410,60],
   Gateway: [133,211], Cluster: [313,211], Application: [506,211],
-  'Lab server': [133,397], Fleet: [410,397],
+  'Lab server': [133,397],
 }
 const visible = computed(() => system.value ? props.nodes.filter(node => layout[node.name]) : props.nodes)
 const systemLinks: Record<string, string> = {
@@ -18,7 +18,6 @@ const systemLinks: Record<string, string> = {
   Application: 'M133 211H186Q198 211 198 199V160Q198 148 210 148H421Q433 148 433 160V199Q433 211 445 211H506',
   Cluster: 'M133 211H313',
   'Lab server': 'M133 397V211',
-  Fleet: 'M133 397H410',
 }
 const angle = ref(0)
 const zoom = ref(1)
@@ -105,7 +104,10 @@ watch([system, () => props.mesh], reset)
           :style="position(i)" :aria-pressed="node === selected" @click="emit('select',node)"
           @mouseenter="emit('hover',nodes.indexOf(node))" @mouseleave="emit('hover',-1)" @focus="emit('hover',nodes.indexOf(node))" @blur="emit('hover',-1)">
           <ArchitectureModel :icon="node.icon" :name="node.name" :active="node === highlighted" />
-          <span class="caption">{{ node.name }}</span>
+          <span v-if="system && node.icon === 'lab'" class="lab-label">
+            {{ node.name }}<small>Fleet management</small>
+          </span>
+          <span v-else class="caption">{{ node.name }}</span>
         </button>
       </template>
     </div>
@@ -137,6 +139,12 @@ watch([system, () => props.mesh], reset)
 .exchange { top:47%; }
 .system .unit { width:14%; }
 .system .core { width:18%; }
+.lab-label {
+  position:absolute; left:110%; top:50%; transform:translateY(-50%); text-align:left;
+  white-space:nowrap; font-size:clamp(12px,2.5cqw,17px); font-weight:650;
+}
+.lab-label small { display:block; font-weight:500; color:var(--color-signal-deep); }
+.lit .lab-label { color:var(--color-signal-deep); text-decoration:underline; }
 .system .unit.lit { z-index:1; }
 .system .trace { stroke:#577ca1; }
 .system .traffic .trace { stroke:var(--color-signal); }

@@ -38,14 +38,9 @@ const modules = [
   },
   {
     name: 'Lab server', icon: 'lab' as const, area: 'Private management',
-    description: 'The lab server runs separately from the request path. In Fleet, it connects to your gateways through the Agent API. It can manage standalone gateways and groups that serve different sites.',
-    links: { 'Fleet management': '/developers/roadmap', 'Agent API': feature('agent-api') },
-  },
-  {
-    name: 'Fleet', icon: 'dashboard' as const, area: 'Private fleet',
-    description: 'Fleet is the private management view on the lab server. It is being built for operators to group their own gateways, inspect events across sites and share blocks within a group. Gateways still check requests locally.',
+    description: 'The lab server connects to your gateways through the Agent API. Its fleet management feature is in development. Gateways continue to check requests locally.',
     links: {
-      'Own gateways': '/developers/roadmap',
+      'Fleet management': '/developers/roadmap',
       'Agent API': feature('agent-api'),
       'Cluster coordination': feature('cluster'),
     },
@@ -113,7 +108,7 @@ const system = [
 export const areas = [
   { title: 'Users & internet', entry: 'Visitor', text: 'Visitors and crawlers send requests to your site.', parts: ['Visitor', 'Crawler'] },
   { title: 'Gateways & cluster', entry: 'Gateway', text: 'One gateway checks each request. Peers share blocks and counters in the background.', parts: ['Gateway', 'Cluster', 'Application', 'Dashboard', 'Agent API', 'Portal API'] },
-  { title: 'Lab server & Fleet', entry: 'Lab server', text: 'Fleet is designed to manage your gateways privately through the Agent API.', parts: ['Lab server', 'Fleet', 'Relay'] },
+  { title: 'Lab server', entry: 'Lab server', text: 'The lab server’s fleet management feature will let you group gateways and review events across sites.', parts: ['Lab server', 'Relay'] },
 ]
 const code = (file: string) => sourceUrl('gateway/internal/' + file + '.go')
 const gate = {
