@@ -7,7 +7,7 @@ const hover = ref(-1)
 const panel = ref<'parts' | 'steps' | 'details'>('parts')
 const titles = { System: 'Explore Schild', Gateway: 'Inside the gateway', 'App presets': 'App presets', Cluster: 'Gateway cluster' }
 const intros = {
-  System: 'Pull the layers apart to see how Schild fits together. Choose a part to explore its role.',
+  System: 'Select a component or a connection to see how Schild handles requests and shares updates.',
   Gateway: 'Follow a request from Caddy through the gate to your application. Select a check to see how it works.',
   'App presets': 'Pick an application to see which routes Schild limits and which it only counts by default.',
   Cluster: 'Three example gateways share updates in the background. Each checks requests locally.',
@@ -82,8 +82,6 @@ function back() {
   hover.value = -1
 }
 
-const peers = [[300, 93], [112, 324], [488, 324]] as const
-const position = ([x, y]: readonly [number, number]) => ({ left: x / 6 + '%', top: y / 4.7 + '%' })
 const route = computed(() => 'routes' in part.value ? part.value.routes[routeIndex.value] : undefined)
 const methods = computed(() => {
   if (route.value?.label === 'API writes') return 'POST · PUT · PATCH · DELETE'
@@ -94,7 +92,7 @@ const methods = computed(() => {
 <template>
   <section id="architecture" ref="root" class="atlas" :class="{ standalone }" aria-label="Schild architecture">
     <header>
-      <NuxtLink class="brand" to="/developers#architecture"><BrandMark shield="#5147ed" class="size-7" /> SCHILD</NuxtLink>
+      <NuxtLink class="brand" to="/developers#architecture"><BrandMark class="size-7" /> SCHILD</NuxtLink>
       <span class="title">Architecture</span>
       <div class="grow" />
       <button class="outline-button" @click="panel = 'steps'"><ListOrdered /> Steps</button>
@@ -102,19 +100,8 @@ const methods = computed(() => {
     </header>
     <div class="frame">
       <div class="world">
-        <AssemblyViewer v-if="!isMesh" :names="nodes.map(n => n.name)" :selected="nodes.indexOf(part)" :highlight="hover"
-          @select="i => select(nodes[i]!)" @hover="hover = $event" />
-        <div v-else class="mesh">
-          <svg class="absolute inset-0 size-full" viewBox="0 0 600 470" fill="none" aria-hidden="true">
-            <path d="M300 93 112 324H488Z" stroke="white" stroke-width="9" />
-            <path d="M300 93 112 324H488Z" stroke="var(--accent)" stroke-width="3" stroke-dasharray="8 5" />
-          </svg>
-          <span v-for="(point, i) in peers" :key="i" class="unit" :style="position(point)">
-            <ArchitectureModel />
-            <span class="caption">Peer {{ ['A', 'B', 'C'][i] }}</span>
-          </span>
-          <div class="mesh-label">↔ {{ part.name }}</div>
-        </div>
+        <AssemblyViewer :nodes="nodes" :mesh="isMesh" :selected="part" :highlight="hover"
+          @select="select" @hover="hover = $event" />
         <nav class="tabs" aria-label="Architecture views">
           <button v-for="view in views" :key="view" :aria-pressed="scene === view" @click="openView(view)">{{ view === 'App presets' ? 'Presets' : view }}</button>
         </nav>
@@ -131,7 +118,7 @@ const methods = computed(() => {
           </button>
         </template>
         <template v-else-if="panel === 'parts'">
-          <p class="eyebrow">Architecture · 3D</p>
+          <p class="eyebrow">Architecture · Schild</p>
           <h2>{{ titles[scene] }}</h2>
           <p>{{ intros[scene] }}</p>
           <h3>{{ isMesh ? 'Shared across peers' : 'Explore by part' }}</h3>
@@ -147,7 +134,7 @@ const methods = computed(() => {
           <div v-if="isMesh" class="mb-3 flex flex-wrap gap-1">
             <button v-for="flow in nodes" :key="flow.name" class="chip" :aria-pressed="flow === part" @click="select(flow)">{{ flow.name }}</button>
           </div>
-          <p class="text-sm leading-relaxed text-slate">{{ part.description }}</p>
+
           <div v-if="'routes' in part && route" class="mt-3">
             <div class="flex flex-wrap gap-1">
               <button v-for="(item, i) in part.routes" :key="item.label" class="chip" :aria-pressed="routeIndex === i" @click="chooseRoute(i)">{{ item.label }}</button>
@@ -192,11 +179,11 @@ const methods = computed(() => {
 
 <style scoped>
 .atlas {
-  --accent:#5147ed;
-  --line:#dce1ea;
+  --accent:var(--color-signal-deep);
+  --line:var(--color-mist-line);
   container-type:inline-size;
   background:white;
-  color:#202238;
+  color:var(--color-ink);
   display:grid;
   grid-template-rows:auto minmax(0,1fr) auto;
   margin-top:32px;
@@ -215,42 +202,36 @@ button,.expand { cursor:pointer; font-weight:650; font-size:14px; }
 button:disabled { opacity:.4; cursor:default; }
 button svg,.expand svg { width:18px; height:18px; flex:none; }
 .outline-button,.primary,.expand,.tabs { background:white; border:1px solid var(--line); padding:10px 13px; border-radius:12px; }
-.primary,.tabs button[aria-pressed=true],.chip[aria-pressed=true] { color:white; background:var(--accent); }
+.primary,.tabs button[aria-pressed=true],.chip[aria-pressed=true] { color:white; background:var(--color-signal); }
 .primary { padding-inline:20px; border-color:transparent; white-space:nowrap; }
 .frame { display:grid; grid-template-columns: minmax(0,1fr) clamp(300px,31cqw,490px); min-height:0; }
 .atlas:not(.standalone) .frame { height:560px; }
 .world {
   position:relative; isolation:isolate; overflow:hidden; container-type:inline-size;
-  background:radial-gradient(ellipse at 42% 52%,#fff,#edf0f7 85%);
+  background:radial-gradient(ellipse at 42% 52%,#fff,var(--color-mist) 85%);
 }
 .world::before {
   content:''; position:absolute; inset:0; pointer-events:none; opacity:.5;
-  background:radial-gradient(#bac3d4 .85px,transparent 1px) center/20px 20px;
+  background:radial-gradient(var(--color-ink-muted) .85px,transparent 1px) center/20px 20px;
 }
 .tabs,.expand { position:absolute; top:16px; box-shadow:0 3px 12px #33415506; }
 .tabs { left:16px; padding:4px; gap:1px; }
 .tabs button { border-radius:9px; padding:8px 11px; }
 .expand { right:16px; padding:11px; }
 .inspector { padding:clamp(22px,2.5cqw,44px); border-left:1px solid var(--line); overflow:auto; }
-.inspector p { font-size:clamp(14px,1.05cqw,17px); line-height:1.55; color:#566778; }
+.inspector p { font-size:clamp(14px,1.05cqw,17px); line-height:1.55; color:var(--color-slate); }
 .inspector .eyebrow,.return { color:var(--accent); font-size:12px; font-weight:700; }
 .eyebrow { font-family:var(--font-mono); text-transform:uppercase; letter-spacing:.06em; }
 h2 { font-size:clamp(27px,2.45cqw,42px); line-height:1.04; font-weight:760; letter-spacing:-.05em; margin:18px 0; }
 h3 { margin:26px 0 10px; font-size:15px; font-weight:700; }
 .row { width:100%; gap:14px; text-align:left; padding:14px 5px; border-bottom:1px solid var(--line); font-size:clamp(14px,1cqw,16px); }
-.row small { font:600 12px var(--font-mono); color:#657284; }
+.row small { font:600 12px var(--font-mono); color:var(--color-slate); }
 .row svg { margin-left:auto; }
-.row.active,.row:hover,.outline-button:enabled:hover,.expand:hover { color:var(--accent); background:#f6f6ff; }
-.action,.chip { padding:8px 10px; font-size:13px; background:#f1f2ff; border-radius:9px; color:var(--accent); }
-.progress { color:#526579; font-size:14px; }
-.bar { height:5px; border-radius:8px; background:#e4e9ec; flex:1; }
-.done { background:var(--accent); }
-.mesh { position:absolute; width:min(94%,80vh); aspect-ratio:600/470; top:50%; left:50%; transform:translate(-50%,-50%); }
-.unit,.mesh-label { position:absolute; transform:translate(-50%,-50%); }
-.unit { width:18%; aspect-ratio:1; }
-.caption,.mesh-label { white-space:nowrap; font-size:14px; font-weight:600; }
-.caption { position:absolute; top:90%; left:50%; transform:translateX(-50%); }
-.mesh-label { left:50%; top:53%; color:var(--accent); }
+.row.active,.row:hover,.outline-button:enabled:hover,.expand:hover { color:var(--accent); background:var(--color-signal-tint); }
+.action,.chip { padding:8px 10px; font-size:13px; background:var(--color-signal-tint); border-radius:9px; color:var(--accent); }
+.progress { color:var(--color-slate); font-size:14px; }
+.bar { height:5px; border-radius:8px; background:var(--color-mist-line); flex:1; }
+.done { background:var(--color-signal); }
 @container (max-width: 800px) {
   .frame { grid-template-columns:1fr; grid-template-rows:clamp(340px,68cqw,460px) minmax(0,1fr); overflow:auto; }
   .atlas:not(.standalone) .frame { height:760px; }
