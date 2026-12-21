@@ -3,10 +3,12 @@
 package app_test
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 	"net/http"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -173,9 +175,27 @@ func TestAgentAPISwitchHoldsOnEveryNodeOfAGroup(t *testing.T) {
 	if st := agentState(t, a.h, "PUT", map[string]any{"enabled": off}, 200); st.Enabled {
 		t.Fatal("web-1 did not switch the agent API off")
 	}
-	b.h.WaitFor("the agent API is off on web-2", func() bool {
+	// The switch is stored as an object, and a group shares an object field
+	// by field: the fields arrive one by one. web-2 is off as soon as it
+	// holds any field without "enabled", and what it sets then loses to
+	// the "enabled" of web-1 that arrives a moment later: both stay off.
+	// (The test went on at that point and waited a minute for nothing:
+	// issue #57.) So web-2 holds every field of the switch of web-1 first.
+	stored := func(g *groupNode) map[string]any {
+		raw, err := g.h.App.Store.Get(context.Background(), "agent_api_v1")
+		if err != nil {
+			return nil
+		}
+		var m map[string]any
+		if json.Unmarshal(raw, &m) != nil {
+			return nil
+		}
+		return m
+	}
+	b.h.WaitFor("the agent API is off on web-2, with every field of the switch of web-1", func() bool {
 		st := agentState(t, b.h, "GET", nil, 200)
-		return !st.Enabled && st.StateSource == "dashboard"
+		want := stored(a)
+		return !st.Enabled && st.StateSource == "dashboard" && want != nil && reflect.DeepEqual(stored(b), want)
 	})
 	on := true
 	agentState(t, b.h, "PUT", map[string]any{"enabled": on}, 200)
