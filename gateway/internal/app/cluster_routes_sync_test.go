@@ -537,6 +537,18 @@ func TestTwoRoutesWithOneHostSetOnTwoGateways(t *testing.T) {
 		if err != nil || !written {
 			t.Fatalf("two routes with one host at the same moment: web-1 %v, web-2 wrote its record first: %v", err, written)
 		}
+		// Shown when the test fails: the clocks of the two records as they
+		// were written. The one of early has to be the lower one (the test
+		// failed once in CI with late loaded on both gateways, cause not
+		// known: issue #57).
+		for _, w := range []struct {
+			g  *routeGateway
+			id string
+		}{{a, late.ID}, {b, early.ID}} {
+			if rec, err := w.g.h.App.Cluster.Get("routes", w.id); err == nil && rec != nil {
+				t.Logf("%s wrote the record of %s: clock %d ms, count %d, origin %s", w.g.name, w.id, rec.HLC>>16, rec.HLC&0xffff, rec.Origin)
+			}
+		}
 	}
 	state := func(what, held, loaded, conflicts string) {
 		t.Helper()
