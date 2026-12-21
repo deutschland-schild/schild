@@ -85,7 +85,7 @@ const partialCount = computed(() => (data.value?.features ?? []).filter(f => f.s
       <h2 id="map-heading" class="text-lg font-bold tracking-tight text-ink">How the engineering docs fit together</h2>
       <div class="mt-4 grid gap-4 sm:grid-cols-3">
         <div class="flex flex-col rounded-xl border border-line bg-white p-5">
-          <p class="font-mono text-xs font-semibold text-slate uppercase">1 · Today (Reference)</p>
+          <p class="font-mono text-xs font-semibold text-slate uppercase">Today (Reference)</p>
           <p class="mt-1.5 text-sm font-bold text-ink">What is built on <code class="code">main</code></p>
           <p class="mt-1.5 text-sm leading-relaxed text-slate">
             Living Feature Specs for every shipped capability, plus machine-verified Contracts &amp; schemas.
@@ -97,7 +97,7 @@ const partialCount = computed(() => (data.value?.features ?? []).filter(f => f.s
         </div>
 
         <div class="flex flex-col rounded-xl border border-line bg-white p-5">
-          <p class="font-mono text-xs font-semibold text-slate uppercase">2 · Why (Constraints)</p>
+          <p class="font-mono text-xs font-semibold text-slate uppercase">Why (Constraints)</p>
           <p class="mt-1.5 text-sm font-bold text-ink">Rules that stay fixed</p>
           <p class="mt-1.5 text-sm leading-relaxed text-slate">
             Component-scoped Architecture Decision Records locking hot-path, security, storage, and release invariants.
@@ -108,7 +108,7 @@ const partialCount = computed(() => (data.value?.features ?? []).filter(f => f.s
         </div>
 
         <div class="flex flex-col rounded-xl border border-line bg-white p-5">
-          <p class="font-mono text-xs font-semibold text-slate uppercase">3 · Next (Changes)</p>
+          <p class="font-mono text-xs font-semibold text-slate uppercase">Next (Changes)</p>
           <p class="mt-1.5 text-sm font-bold text-ink">Where Schild is heading</p>
           <p class="mt-1.5 text-sm leading-relaxed text-slate">
             One target-state Roadmap plus spec-first RFCs agreed before larger features are coded.
