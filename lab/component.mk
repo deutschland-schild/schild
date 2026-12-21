@@ -3,7 +3,7 @@
 ## `make test` is short mode. Measurements (eval-MVP-03, eval-MVP-10) belong to
 ## the evaluator (MVP-05), not to this component.
 
-.PHONY: lab-test lab-bench lab-smoke lab-docker-smoke
+.PHONY: lab-test lab-bench lab-smoke lab-docker-smoke lab-fleet-local
 TEST_TARGETS += lab-test
 
 lab-test: ## gofmt, vet, release build (test keys/profile refused), short tests
@@ -18,3 +18,6 @@ lab-smoke: ## native smoke: 3 labs (TLS, peers) + relay + TEST ONLY client + wat
 
 lab-docker-smoke: ## same with the images schild-lab:dev and schild-relay:dev (internal network 10.66.33.0/24)
 	lab/dev/smoke-docker.sh
+
+lab-fleet-local: ## local TEST ONLY sandbox: 1 schild-lab (:18789) + 2 gateways (:18080, :18082)
+	lab/dev/run-fleet-local.sh
