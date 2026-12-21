@@ -11,7 +11,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
+	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
@@ -200,4 +202,45 @@ func TestAgentAPISwitchHoldsOnEveryNodeOfAGroup(t *testing.T) {
 	on := true
 	agentState(t, b.h, "PUT", map[string]any{"enabled": on}, 200)
 	a.h.WaitFor("the agent API is on again on web-1", func() bool { return agentState(t, a.h, "GET", nil, 200).Enabled })
+}
+
+// The switch of the agent API reaches another node of a group field by
+// field. A node that holds a part of it without "enabled" keeps what holds:
+// it does not close its listener, and it does not say that the dashboard
+// switched. Once "enabled" is there, the node follows. (Before, the part was
+// read as enabled false: web-2 closed its listener for the moment between
+// two fields, also when web-1 switched the agent API on.)
+func TestPartOfTheAgentAPISwitchChangesNothing(t *testing.T) {
+	app.Parallel(t)
+	a, b := pair(t)
+	b.h.Login()
+	for _, g := range []*groupNode{a, b} {
+		g := g
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.InService() })
+	}
+	hand := func(field, value string) {
+		t.Helper()
+		entry := `o["` + field + `"]`
+		if _, err := a.h.App.Cluster.Publish(contract.ClassSettings, contract.EntryID("agent_api_v1", entry),
+			contract.NewValue(entry, []byte(value), a.name), false, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored := func() string {
+		raw, _ := b.h.App.Store.Get(context.Background(), "agent_api_v1")
+		return string(raw)
+	}
+	hand("updated_at", `"2026-12-21T10:00:00Z"`)
+	hand("user", `"admin"`)
+	b.h.WaitFor("web-2 holds the two fields", func() bool {
+		return strings.Contains(stored(), "updated_at") && strings.Contains(stored(), "user")
+	})
+	if st := agentState(t, b.h, "GET", nil, 200); !st.Enabled || st.StateSource != "config" {
+		t.Fatalf("web-2 holds a part of the switch without \"enabled\" and says %+v, want what schild.yaml says: enabled, source config", st)
+	}
+	hand("enabled", "false")
+	b.h.WaitFor("web-2 follows once it holds \"enabled\"", func() bool {
+		st := agentState(t, b.h, "GET", nil, 200)
+		return !st.Enabled && st.StateSource == "dashboard"
+	})
 }
