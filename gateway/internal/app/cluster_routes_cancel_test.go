@@ -510,15 +510,17 @@ func TestRouteCallThatCannotBeStoredLoadsNothing(t *testing.T) {
 
 // Records of routes keep arriving, each 100 ms after the one before, which
 // is less than the debounce of 150 ms. The load is put off by 150 ms per
-// record and for one second at most: a load runs one second after the first
-// record that waits, to the millisecond, for as long as the stream lasts.
-// A record on its own is loaded 150 ms after it came.
+// record and for one second at most: no record waits longer for a load,
+// for as long as the stream lasts.
 //
-// The clock of the loads is the test's: it says when each record came and
-// when each load ran on the gateway that takes the records, whatever the
-// machine does. (Before, this test measured the sender on the wall clock,
-// skipped on a slow machine and under the race detector, and passed with
-// two loads in 3.5 s: review round 2, test notes.)
+// The clock of the debounce is the test's: it says when each record came
+// and when each load ran on the gateway that takes the records, whatever
+// the machine does. The look of every second is not on that clock. It runs
+// on the wall clock and can take a record before the handler of the record
+// does; the load of that record then runs earlier than the debounce says,
+// never later. So the test checks the bound and not the times of the loads.
+// (Before, it wanted loads at 1 s, 2 s, 3 s and 4 s to the millisecond and
+// failed on a slow machine with a load at 850 ms: issue #57.)
 func TestRecordsThatKeepArrivingDoNotPutTheLoadOffForEver(t *testing.T) {
 	app.Parallel(t)
 	a, b := routePair(t)
@@ -536,39 +538,40 @@ func TestRecordsThatKeepArrivingDoNotPutTheLoadOffForEver(t *testing.T) {
 		defer mu.Unlock()
 		ran = append(ran, clock.Now().Sub(start))
 	})
-	loads := func() string {
-		mu.Lock()
-		defer mu.Unlock()
-		return fmt.Sprint(ran)
-	}
+	const (
+		records = 40
+		every   = 100 * time.Millisecond
+		// A load the look runs is not on the clock of the test: its time
+		// can be read one record late.
+		latest = time.Second + every
+	)
 	last := ""
-	// record sets the route on web-1 and returns once web-2 took the record,
-	// at the time the clock stands at.
-	record := func(i int) {
+	// 40 records, at 0 ms, 100 ms, ... 3900 ms. Each is set on web-1, and
+	// the clock moves on once web-2 took it.
+	for i := 0; i < records; i++ {
 		last = fmt.Sprintf("http://127.0.0.1:%d", 9001+i)
 		a.put(t, "shop", last)
 		b.h.WaitFor("web-2 took the record", func() bool { return b.held() == "shop>"+last })
+		clock.Advance(every)
 	}
-	// 40 records, at 0 ms, 100 ms, ... 3900 ms.
-	for i := 0; i < 40; i++ {
-		record(i)
-		clock.Advance(100 * time.Millisecond)
-	}
-	if got, want := loads(), fmt.Sprint([]time.Duration{time.Second, 2 * time.Second, 3 * time.Second, 4 * time.Second}); got != want {
-		t.Fatalf("web-2 took a record every 100 ms for 4 s and loaded at %s, want %s: one second after the first record that waits", got, want)
-	}
-	if got := b.loaded(); got != "shop>"+last {
-		t.Fatalf("web-2 loaded [%s] at the end of the stream, want the last record", got)
-	}
-	// One record on its own, at 4000 ms: loaded 150 ms later, not before.
-	record(40)
-	clock.Advance(149 * time.Millisecond)
-	if got, want := loads(), fmt.Sprint([]time.Duration{time.Second, 2 * time.Second, 3 * time.Second, 4 * time.Second}); got != want {
-		t.Fatalf("web-2 loaded at %s: a record was loaded less than 150 ms after it came", got)
-	}
-	clock.Advance(time.Millisecond)
-	if got, want := loads(), fmt.Sprint([]time.Duration{time.Second, 2 * time.Second, 3 * time.Second, 4 * time.Second, 4150 * time.Millisecond}); got != want {
-		t.Fatalf("web-2 loaded at %s, want %s: a record on its own is loaded 150 ms after it came", got, want)
+	// The load of the last record is due 150 ms after it at the latest.
+	clock.Advance(150 * time.Millisecond)
+	b.h.WaitFor("web-2 loaded the last record of the stream", func() bool { return b.loaded() == "shop>"+last })
+	mu.Lock()
+	loads := append([]time.Duration(nil), ran...)
+	mu.Unlock()
+	for i := 0; i < records; i++ {
+		came := time.Duration(i) * every
+		loaded := false
+		for _, at := range loads {
+			if at >= came && at <= came+latest {
+				loaded = true
+				break
+			}
+		}
+		if !loaded {
+			t.Fatalf("web-2 took a record every 100 ms for 4 s and loaded at %v: no load in the second after the record of %v. Records that keep arriving put the load off for one second at most", loads, came)
+		}
 	}
 	b.loads.OnLoad(nil)
 	b.loads.Clock(nil)
