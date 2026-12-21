@@ -293,6 +293,74 @@ func trimTo(s string, n int) string {
 	return s
 }
 
+type agentEventFilter struct {
+	typ         string
+	outcome     string
+	site        string
+	netClass    string
+	hasMinScore bool
+	minScore    int
+}
+
+func (s *Server) parseEventFilter(w http.ResponseWriter, r *http.Request) (agentEventFilter, bool) {
+	q := r.URL.Query()
+	var f agentEventFilter
+	f.typ = q.Get("type")
+	f.outcome = q.Get("outcome")
+	f.netClass = q.Get("net_class")
+	site, ok := s.siteParam(w, r)
+	if !ok {
+		return f, false
+	}
+	f.site = site
+	if f.typ != "" && !typeRe.MatchString(f.typ) {
+		invalid(w, "type", "event type")
+		return f, false
+	}
+	if f.outcome != "" && !outcomes[f.outcome] {
+		invalid(w, "outcome", "passed, blocked or would_block")
+		return f, false
+	}
+	if f.netClass != "" && !netClasses[f.netClass] {
+		invalid(w, "net_class", "known net class")
+		return f, false
+	}
+	if v := q.Get("min_score"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 10000 {
+			invalid(w, "min_score", "0 to 10000")
+			return f, false
+		}
+		f.hasMinScore, f.minScore = true, n
+	}
+	return f, true
+}
+
+func (f agentEventFilter) matchesRow(e *store.EventRow) bool {
+	if f.typ != "" && e.Type != f.typ {
+		return false
+	}
+	if f.outcome != "" && e.Outcome != f.outcome {
+		return false
+	}
+	if f.site != "" && e.Site != f.site {
+		return false
+	}
+	if f.hasMinScore && e.Score < f.minScore {
+		return false
+	}
+	return true
+}
+
+func (f agentEventFilter) matchesEvent(ev contractapi.Event) bool {
+	if f.netClass != "" {
+		if ev.Geo == nil || ev.Geo.NetClass != f.netClass {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	from, to, ok := window(w, r, contractapi.EventWindow)
 	if !ok {
@@ -302,25 +370,15 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	q := r.URL.Query()
-	typ, outcome := q.Get("type"), q.Get("outcome")
-	site, ok := s.siteParam(w, r)
+	f, ok := s.parseEventFilter(w, r)
 	if !ok {
-		return
-	}
-	if typ != "" && !typeRe.MatchString(typ) {
-		invalid(w, "type", "event type")
-		return
-	}
-	if outcome != "" && !outcomes[outcome] {
-		invalid(w, "outcome", "passed, blocked or would_block")
 		return
 	}
 	addr, ok := addressParam(w, r)
 	if !ok {
 		return
 	}
-	bms, bseq, err := parseCursor(q.Get("cursor"))
+	bms, bseq, err := parseCursor(r.URL.Query().Get("cursor"))
 	if err != nil {
 		invalid(w, "cursor", "bad cursor")
 		return
@@ -330,7 +388,7 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	scanned, more := 0, false
 	for {
 		chunk := min(1000, contractapi.MaxScanRows-scanned)
-		rows, err := s.St.EventsInRange(r.Context(), from, to, site, bms, seq, chunk)
+		rows, err := s.St.EventsInRange(r.Context(), from, to, f.site, bms, seq, chunk)
 		if err != nil {
 			Problem(w, http.StatusInternalServerError, "internal", "")
 			return
@@ -339,11 +397,16 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 		for _, e := range rows {
 			scanned++
 			bms, seq = e.Time.UnixMilli(), e.Seq
-			if (typ == "" || e.Type == typ) && (outcome == "" || e.Outcome == outcome) && (!addr.IsValid() || address(e.IP) == addr.String()) {
-				page.Items = append(page.Items, s.event(e, false))
-				if full = len(page.Items) == limit; full {
-					break
-				}
+			if !f.matchesRow(e) || (addr.IsValid() && address(e.IP) != addr.String()) {
+				continue
+			}
+			ev := s.event(e, false)
+			if !f.matchesEvent(ev) {
+				continue
+			}
+			page.Items = append(page.Items, ev)
+			if full = len(page.Items) == limit; full {
+				break
 			}
 		}
 		if full {

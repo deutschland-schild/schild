@@ -15,10 +15,17 @@ import (
 type BlockEngine interface {
 	AgentBlocks() int
 	ActiveBlock(ip netip.Addr) (BlockInfo, bool)
+	RunningBlocks() []RunningBlock
 	NewIncident() string
 	SetAgentBlock(a AgentBlock) (BlockInfo, bool)
 	IncidentRunning(incident string) bool
 	LiftIncident(incident string) bool
+}
+
+// RunningBlock is an active block keyed by client prefix (IPv4 /32 or IPv6 /64).
+type RunningBlock struct {
+	Key netip.Prefix
+	BlockInfo
 }
 
 // BlockInfo is the running block of one client key.

@@ -174,8 +174,21 @@ func (w agentapiBlockEngine) AgentBlocks() int { return w.e.AgentBlocks() }
 
 func (w agentapiBlockEngine) ActiveBlock(ip netip.Addr) (agentapi.BlockInfo, bool) {
 	bi, ok := w.e.ActiveBlock(ip)
+	return agentapiBlockInfo(bi), ok
+}
+
+func (w agentapiBlockEngine) RunningBlocks() []agentapi.RunningBlock {
+	in := w.e.RunningBlocks()
+	out := make([]agentapi.RunningBlock, 0, len(in))
+	for _, b := range in {
+		out = append(out, agentapi.RunningBlock{Key: b.Key, BlockInfo: agentapiBlockInfo(b.BlockInfo)})
+	}
+	return out
+}
+
+func agentapiBlockInfo(bi behaviour.BlockInfo) agentapi.BlockInfo {
 	return agentapi.BlockInfo{Scenario: bi.Scenario, Since: bi.Since, Until: bi.Until, Level: bi.Level, Incident: bi.Incident,
-		EventID: bi.EventID, NetClass: bi.NetClass, Duration: bi.Duration, Persisted: bi.Persisted, Taken: bi.Taken}, ok
+		EventID: bi.EventID, NetClass: bi.NetClass, Duration: bi.Duration, Persisted: bi.Persisted, Taken: bi.Taken}
 }
 
 func (w agentapiBlockEngine) NewIncident() string { return w.e.NewIncident() }
