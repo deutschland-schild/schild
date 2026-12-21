@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, ListOrdered, Maximize, Minimize } from 'lucide-vue-next'
-import { scenes, type Scene, type Part } from '~/utils/architecture'
+import { ArrowLeft, ArrowRight, Maximize, Minimize } from 'lucide-vue-next'
+import { areas, scenes, type Scene, type Part } from '~/utils/architecture'
 
 defineProps<{ standalone?: boolean }>()
 const hover = ref(-1)
@@ -12,7 +12,7 @@ const packageFor: Record<string, string> = {
   Gateway: 'app', Gate: 'gate', Proxy: 'hotpath/caddymod', Caddy: 'hotpath/caddymod',
   Browser: 'feature/humancheck', 'Rate limits': 'feature/behaviour', Access: 'feature/accesslock',
   WAF: 'hotpath/waf', Dashboard: 'management/dashboard', 'Agent API': 'management/agentapi',
-  'Portal API': 'management/integrationapi', Cluster: 'cluster',
+  Crawler: 'feature/crawlers', 'Portal API': 'management/integrationapi', Cluster: 'cluster',
 }
 const moduleGroups = Object.keys(scenes) as Scene[]
 const titles = { System: 'Explore Schild', Gateway: 'Inside the gateway', 'App presets': 'App presets', Cluster: 'Gateway cluster' }
@@ -31,6 +31,7 @@ const activeSection = computed(() => internalPath.value !== null ? 'Gateway inte
   : overview.value || panel.value === 'steps' ? 'Overview' : 'Modules')
 const nodes = computed<readonly Part[]>(() => scenes[scene.value])
 const part = computed(() => nodes.value.find(item => item.name === current.value.part)!)
+const area = computed(() => scene.value === 'System' ? areas.find(group => group.parts.includes(part.value.name)) : undefined)
 const packagePath = computed(() => scene.value === 'App presets' ? 'feature/behaviour'
   : scene.value === 'Cluster' ? 'cluster' : packageFor[part.value.name])
 function chooseRoute(index: number) {
@@ -148,11 +149,14 @@ const methods = computed(() => {
         <template v-if="overview">
           <p class="kicker">Schild for developers</p>
           <h2>How Schild works</h2>
-          <p>Follow a request from a visitor to your app. One gateway checks it while the cluster shares updates in the background.</p>
-          <div class="mt-5 flex flex-wrap gap-2">
-            <button class="primary" @click="visit('System', 'Gateway')">Inside the gateway <ArrowRight /></button>
-            <button class="outline-button" @click="panel = 'steps'"><ListOrdered /> Login walkthrough</button>
-          </div>
+          <button v-for="(group, i) of areas" :key="group.title" class="area"
+            @mouseenter="hover = nodes.findIndex(node => node.name === group.entry)" @mouseleave="hover = -1"
+            @click="visit('System', group.entry)">
+            <small>0{{ i + 1 }}</small>
+            <span><strong>{{ group.title }}</strong>{{ group.text }}</span>
+            <ArrowRight />
+          </button>
+          <button class="primary mt-5" @click="panel = 'steps'">Follow a Laravel login <ArrowRight /></button>
         </template>
         <template v-else-if="panel === 'steps'">
           <p class="eyebrow">Guided tour · 6 steps</p>
@@ -169,17 +173,33 @@ const methods = computed(() => {
               @click="visit(group, undefined, 'modules')">{{ group === 'App presets' ? 'Gateway presets' : group }}</button>
           </div>
           <p>{{ intros[scene] }}</p>
-          <button v-for="(node, i) in nodes" :key="node.name" class="row" :class="{ active: hover === i }"
-            @mouseenter="hover = i" @mouseleave="hover = -1" @focus="hover = i" @blur="hover = -1" @click="select(node)">
-            <small>0{{ i + 1 }}</small>{{ node.name }}<ArrowRight />
-          </button>
+          <template v-if="scene === 'System'">
+            <section v-for="group in areas" :key="group.title">
+              <h3>{{ group.title }}</h3>
+              <button v-for="name in group.parts" :key="name" class="row"
+                @mouseenter="hover = nodes.findIndex(node => node.name === name)" @mouseleave="hover = -1"
+                @click="visit('System',name)">{{ name }}<ArrowRight /></button>
+            </section>
+          </template>
+          <template v-else>
+            <button v-for="(node, i) in nodes" :key="node.name" class="row" :class="{ active: hover === i }"
+              @mouseenter="hover = i" @mouseleave="hover = -1" @focus="hover = i" @blur="hover = -1" @click="select(node)">
+              <small>0{{ i + 1 }}</small>{{ node.name }}<ArrowRight />
+            </button>
+          </template>
         </template>
         <template v-else>
           <button class="return" @click="showSection('Modules')"><ArrowLeft /> All modules · {{ scene }}</button>
           <h2>{{ part.name }}</h2>
           <button v-if="scene === 'App presets'" class="return mb-2" @click="visit('Gateway', 'Rate limits')">Gateway › Rate limits › Presets</button>
           <p>{{ part.description }}</p>
-          <button v-if="part.name === 'Lab · Fleet'" class="action mt-3" @click="visit('System','Agent API')">How Fleet connects · Agent API <ArrowRight /></button>
+          <div v-if="area" class="mt-4">
+            <p class="kicker mb-2">{{ area.title }}</p>
+            <div class="groups">
+              <button v-for="name in area.parts" :key="name" class="chip" :aria-pressed="name === part.name" @click="visit('System',name)">{{ name }}</button>
+              <button v-if="area.entry === 'Lab server'" class="chip" @click="visit('System','Agent API')">Agent API <ArrowRight class="inline" /></button>
+            </div>
+          </div>
           <div v-if="isMesh" class="mb-3 flex flex-wrap gap-1">
             <button v-for="flow in nodes" :key="flow.name" class="chip" :aria-pressed="flow === part" @click="select(flow)">{{ flow.name }}</button>
           </div>
@@ -266,7 +286,7 @@ const methods = computed(() => {
 .package-link svg { flex:none; }
 .world { position:relative; isolation:isolate; overflow:hidden; container-type:inline-size; grid-column:2; grid-row:1; }
 .inspector { min-width:0; overflow:auto; grid-row:1; padding:24px 12px 24px 0; }
-.overview { align-self:center; max-height:100%; }
+.overview { align-self:center; max-height:100%; padding-block:6px; }
 footer,.outline-button,.primary,.expand,.row,.return,.action { display:flex; align-items:center; gap:10px; }
 footer { border-top:1px solid #cdd9e7; gap:22px; padding-block:18px; }
 button,.expand { cursor:pointer; font-weight:650; font-size:14px; }
@@ -289,6 +309,15 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
 .row svg { margin-left:auto; }
 .row.active,.row:hover,.outline-button:enabled:hover,.expand:hover { color:var(--accent); background:white; }
 .action,.chip { padding:8px 10px; font-size:13px; background:white; border-radius:9px; color:var(--accent); }
+.area {
+  display:grid; grid-template-columns:auto 1fr auto; align-items:start; gap:14px;
+  width:100%; padding:14px 0; border-top:1px solid #cdd9e7;
+  text-align:left; font-size:15px; line-height:1.45; color:var(--color-slate); font-weight:400;
+}
+.area small { font:600 13px var(--font-mono); color:var(--accent); margin-top:4px; }
+.area strong { display:block; font-size:17px; color:var(--color-ink); margin-bottom:3px; }
+.area:hover strong,.area:hover svg { color:var(--accent); }
+.area svg { margin-top:4px; }
 .progress { color:var(--color-ink); font-size:14px; font-weight:600; }
 .stop { display:block; width:100%; text-align:left; font-size:12px; color:var(--color-slate); }
 .stop:is(:hover,[aria-current]) { color:var(--accent); }
@@ -300,12 +329,16 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
   .sections button { font-size:clamp(12px,3.5cqw,14px); padding:12px 2px 9px; }
   .frame { grid-template-columns:1fr; grid-template-rows:clamp(330px,65cqw,465px) minmax(0,1fr); gap:0; padding:10px 16px; }
   .atlas:not(.standalone):not(:fullscreen) .frame { height:clamp(730px,98cqw,795px); }
+  .atlas:not(.standalone):not(:fullscreen) .frame:has(.overview) { height:auto; grid-template-rows:clamp(330px,65cqw,465px) auto; }
   .atlas:fullscreen .frame,.standalone .frame { grid-template-rows:clamp(300px,45dvh,465px) minmax(0,1fr); }
   .world { grid-column:1; grid-row:1; }
   .inspector { grid-row:2; padding:14px 4px; }
   .overview p:not(.kicker) { font-size:15px; line-height:1.4; }
 
+  .area { font-size:13px; padding:8px 0; gap:8px; }
+  .area strong { font-size:15px; margin:0; }
   .overview h2 { margin:6px 0 12px; }
+  .overview { padding-bottom:22px; }
   .outline-button,.primary { padding:9px; font-size:12px; gap:5px; }
   .expand { padding:8px; }
   .progress { font-size:12px; }

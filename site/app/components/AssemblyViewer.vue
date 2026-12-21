@@ -5,10 +5,20 @@ import type { Part } from '~/utils/architecture'
 const props = defineProps<{ nodes: readonly Part[], selected: Part, highlight: number, mesh: boolean }>()
 const emit = defineEmits<{ select: [node: Part], presets: [], hover: [index: number] }>()
 const system = computed(() => props.nodes[0]?.name === 'Gateway')
+// Keep the request path and private management channel visually distinct.
 const layout: Record<string, [number, number]> = {
-  Gateway: [300,280], Visitor: [76,280], Application: [524,280],
-  'Agent API': [96,72], Dashboard: [300,64], 'Portal API': [504,72],
-  Cluster: [300,185], 'Lab · Fleet': [102,399], Relay: [498,399],
+  Visitor: [133,60], Crawler: [410,60],
+  Gateway: [133,211], Cluster: [313,211], Application: [506,211],
+  'Lab server': [133,397], Fleet: [410,397],
+}
+const visible = computed(() => system.value ? props.nodes.filter(node => layout[node.name]) : props.nodes)
+const systemLinks: Record<string, string> = {
+  Visitor: 'M133 60V211',
+  Crawler: 'M410 60V104L133 164V211',
+  Application: 'M133 211H186Q198 211 198 199V160Q198 148 210 148H421Q433 148 433 160V199Q433 211 445 211H506',
+  Cluster: 'M133 211H313',
+  'Lab server': 'M133 397V211',
+  Fleet: 'M133 397H410',
 }
 const angle = ref(0)
 const zoom = ref(1)
@@ -17,7 +27,7 @@ const viewport = ref<HTMLDivElement>()
 
 // Project the outer modules onto an ellipse. Labels always stay upright.
 const points = computed(() => {
-  if (system.value) return props.nodes.map(node => {
+  if (system.value) return visible.value.map(node => {
     const [x,y] = layout[node.name]!
     return { x,y }
   })
@@ -34,17 +44,7 @@ function position(i: number) {
 }
 function wire(i: number) {
   const { x, y } = points.value[i]!
-  if (system.value) {
-    switch (props.nodes[i]!.name) {
-      case 'Cluster': return 'M211 185H389L300 280Z'
-      case 'Lab · Fleet': return 'M102 399L25 360V112L96 72'
-      case 'Relay': return 'M498 399L440 370V335L362 280'
-      case 'Agent API': return 'M96 72L211 185'
-      case 'Portal API': return 'M504 72L389 185'
-      case 'Dashboard': return 'M300 64V130L389 185'
-      default: return 'M'+x+' '+y+'H300'
-    }
-  }
+  if (system.value) return systemLinks[visible.value[i]!.name]
   return 'M300 235 L' + x + ' ' + ((235 + y) / 2) + ' L' + x + ' ' + y
 }
 async function scale(value: number) {
@@ -62,7 +62,7 @@ watch([system, () => props.mesh], reset)
 
 <template>
   <div ref="viewport" class="viewport">
-    <div class="plane" :style="{ '--scale': zoom }">
+    <div class="plane" :class="{ system }" :style="{ '--scale': zoom }">
       <svg class="absolute inset-0 size-full" viewBox="0 0 600 470" fill="none" aria-hidden="true">
         <defs>
           <pattern id="iso-floor" width="64" height="32" patternUnits="userSpaceOnUse">
@@ -70,15 +70,21 @@ watch([system, () => props.mesh], reset)
           </pattern>
         </defs>
         <rect class="floor" width="600" height="470" fill="url(#iso-floor)" />
-        <path v-if="system" d="M125 232 300 121 475 232 300 366Z" fill="#f5f9ff" stroke="#b6cee6" />
+        <g v-if="system">
+          <rect x="3" y="3" width="594" height="118" rx="22" fill="#ffffff" fill-opacity=".72" />
+          <rect x="3" y="132" width="594" height="196" rx="22" fill="#f5f9ff" stroke="#bfd1e5" />
+          <rect x="3" y="339" width="594" height="128" rx="22" fill="#f1faf6" stroke="#c2e6d5" />
+          <path d="M170 220H212V290H313" stroke="#90ceb0" stroke-width="2" />
+          <text v-for="(y,i) in [36,165,372]" :key="y" x="22" :y="y" fill="var(--color-signal-deep)" font-size="18" font-weight="650">0{{ i + 1 }}</text>
+        </g>
         <g v-if="mesh">
           <polygon :points="points.map(p => p.x + ',' + p.y).join(' ')" stroke="var(--color-signal)" stroke-width="3" stroke-dasharray="8 5" />
         </g>
-        <g v-for="(node, i) in mesh ? [] : nodes.slice(1)" :key="node.name" class="wire"
-          :class="{ lit: node === highlighted, traffic: system && ['Visitor','Application'].includes(node.name) }" @click="emit('select',node)">
+        <g v-for="(node, i) in mesh ? [] : visible.slice(1)" :key="node.name" class="wire"
+          :class="{ lit: node === highlighted, traffic: system && ['Visitor','Crawler','Application'].includes(node.name) }" @click="emit('select',node)">
 
           <path :d="wire(i + 1)" class="trace" :stroke-dasharray="node.icon === 'lab' ? '5 6' : undefined" />
-          <path v-if="system && ['Visitor','Application'].includes(node.name)" :transform="node.name === 'Visitor' ? 'translate(165 280)' : 'translate(435 280)'"
+          <path v-if="system && ['Visitor','Crawler','Application'].includes(node.name)" :transform="node.name === 'Visitor' ? 'translate(133 143) rotate(90)' : node.name === 'Crawler' ? 'translate(260 137) rotate(168)' : 'translate(383 148)'"
             d="M-5 -6 2 0 -5 6" stroke="var(--color-signal)" stroke-width="3" stroke-linecap="round" />
           <path :d="wire(i + 1)" stroke="transparent" stroke-width="24" />
         </g>
@@ -91,17 +97,15 @@ watch([system, () => props.mesh], reset)
         <span class="caption exchange">↔ {{ highlighted.name }}</span>
       </template>
       <template v-else>
+        <button v-if="system" class="api-label" @click="emit('select', nodes.find(node => node.name === 'Agent API')!)">Agent API</button>
         <button v-if="system" class="layer" aria-label="App presets" @click="emit('presets')">
           <span>App presets</span>
         </button>
-        <button v-for="(node, i) in nodes" :key="node.name" class="unit" :class="{ core: !i, lit: node === highlighted }"
+        <button v-for="(node, i) in visible" :key="node.name" class="unit" :class="{ core: !i, lit: node === highlighted }"
           :style="position(i)" :aria-pressed="node === selected" @click="emit('select',node)"
-          @mouseenter="emit('hover',i)" @mouseleave="emit('hover',-1)" @focus="emit('hover',i)" @blur="emit('hover',-1)">
-          <template v-if="system && node.name === 'Cluster'">
-            <IsoIcon v-for="side in ['left','right']" :key="side" standalone type="website" :class="['peer',side]" :state="node === highlighted ? 'active' : 'normal'" />
-          </template>
-          <ArchitectureModel v-else :icon="node.icon" :name="node.name" :active="node === highlighted" />
-          <span class="caption" :class="{ center: system && node.name === 'Cluster' }">{{ node.name }}</span>
+          @mouseenter="emit('hover',nodes.indexOf(node))" @mouseleave="emit('hover',-1)" @focus="emit('hover',nodes.indexOf(node))" @blur="emit('hover',-1)">
+          <ArchitectureModel :icon="node.icon" :name="node.name" :active="node === highlighted" />
+          <span class="caption">{{ node.name }}</span>
         </button>
       </template>
     </div>
@@ -131,19 +135,22 @@ watch([system, () => props.mesh], reset)
 }
 .lit .caption,.exchange { color:white; background:var(--color-signal-deep); }
 .exchange { top:47%; }
-.peer { position:absolute; width:74%; height:74%; bottom:27%; }
-.peer.left { right:105%; }
-.peer.right { left:105%; }
-.center { top:32%; }
-.layer {
-  position:absolute; left:50%; top:81%; transform:translateX(-50%);
-  color:var(--color-signal-deep); background:var(--color-signal-tint);
-  border:1px solid #90ceb0; border-radius:8px; padding:.28em .8em;
-  font-size:clamp(11px,2.1cqw,14px); font-weight:650; white-space:nowrap;
-  box-shadow:0 3px 0 #b8e4cf,0 6px 0 #d9eee2;
+.system .unit { width:14%; }
+.system .core { width:18%; }
+.system .unit.lit { z-index:1; }
+.system .trace { stroke:#577ca1; }
+.system .traffic .trace { stroke:var(--color-signal); }
+.layer,.api-label {
+  position:absolute; transform:translateX(-50%); white-space:nowrap; z-index:2;
+  font-size:clamp(10px,1.9cqw,14px); font-weight:650;
 }
-.layer:hover { background:white; }
-.layer::before { content:''; position:absolute; bottom:100%; left:50%; height:1em; border-left:1px solid var(--color-signal); z-index:-1; }
+.layer {
+  left:52.2%; top:60%; padding:.22em .75em; border-radius:8px;
+  color:var(--color-signal-deep); background:var(--color-signal-tint);
+  border:1px solid #90ceb0; box-shadow:0 3px 0 #b8e4cf;
+}
+.api-label { left:22%; top:67%; color:#345678; background:var(--color-mist); padding:0 4px; border-radius:4px; }
+.api-label:hover,.layer:hover { background:white; }
 .tools {
   display:flex; position:absolute; bottom:4px; left:50%; transform:translateX(-50%); padding:4px;
   background:white; border:1px solid var(--color-mist-line); border-radius:14px; box-shadow:0 4px 12px #24364e08;
@@ -157,6 +164,7 @@ watch([system, () => props.mesh], reset)
   .tools { bottom:5px; }
   .tools button { padding:7px 10px; }
   .caption { padding-inline:4px; }
-  .layer { top:82%; }
+  .system .caption { font-size:10px; }
+
 }
 </style>

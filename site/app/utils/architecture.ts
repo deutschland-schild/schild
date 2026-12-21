@@ -37,7 +37,12 @@ const modules = [
     },
   },
   {
-    name: 'Lab · Fleet', icon: 'lab' as const, area: 'Private fleet',
+    name: 'Lab server', icon: 'lab' as const, area: 'Private management',
+    description: 'The lab server runs separately from the request path. In Fleet, it connects to your gateways through the Agent API. It can manage standalone gateways and groups that serve different sites.',
+    links: { 'Fleet management': '/developers/roadmap', 'Agent API': feature('agent-api') },
+  },
+  {
+    name: 'Fleet', icon: 'dashboard' as const, area: 'Private fleet',
     description: 'Fleet is the private management view on the lab server. It is being built for operators to group their own gateways, inspect events across sites and share blocks within a group. Gateways still check requests locally.',
     links: {
       'Own gateways': '/developers/roadmap',
@@ -90,6 +95,11 @@ const modules = [
 const system = [
   gateway, ...modules,
   {
+    name: 'Crawler', icon: 'crawler' as const, area: 'Internet',
+    description: 'Search engines and other automated clients also request pages. The gateway checks crawler claims and applies the policy for the requested site.',
+    links: { 'Crawler policies': feature('bots-and-crawlers'), 'Rate limits': feature('behaviour-and-rate-limits') },
+  },
+  {
     name: 'Visitor', icon: 'visitor' as const, area: 'Incoming request',
     description: 'A visitor submits a login form. The browser sends the request to the gateway before the application sees it.',
     links: { 'Request handling': feature('ingress-and-proxy'), 'Browser checks': feature('browser-check') },
@@ -99,6 +109,11 @@ const system = [
     description: 'When the gateway allows a request, Caddy forwards it to your application. For a login, the application still checks the password and creates the session.',
     links: { 'Reverse proxy': feature('ingress-and-proxy'), 'Website settings': feature('websites-and-scope') },
   },
+]
+export const areas = [
+  { title: 'Users & internet', entry: 'Visitor', text: 'Visitors and crawlers send requests to your site.', parts: ['Visitor', 'Crawler'] },
+  { title: 'Gateways & cluster', entry: 'Gateway', text: 'One gateway checks each request. Peers share blocks and counters in the background.', parts: ['Gateway', 'Cluster', 'Application', 'Dashboard', 'Agent API', 'Portal API'] },
+  { title: 'Lab server & Fleet', entry: 'Lab server', text: 'Fleet is designed to manage your gateways privately through the Agent API.', parts: ['Lab server', 'Fleet', 'Relay'] },
 ]
 const code = (file: string) => sourceUrl('gateway/internal/' + file + '.go')
 const gate = {
