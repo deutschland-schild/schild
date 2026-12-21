@@ -4,6 +4,34 @@ Notable changes per release. Architectural decisions live in [specs/adr/](specs/
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## 0.1.0-alpha.17
+
+A feature and hardening release for the Schild Gateway. Schild can now be embedded into custom Caddy builds via `xcaddy`, streams local events and optional request records directly to OTLP/HTTP or NATS, and exposes a live SSE event stream and active-blocks endpoint on the agent API. The internal gateway codebase was refactored into explicit hot-path, management, and feature layers with automated quality ratchets, and both the embedded DB-IP GeoIP pin and Go dependencies were updated.
+
+### Features
+
+- **xcaddy plugin support (`gateway/caddyplugin`, #160):** Schild Gateway can now be built into custom Caddy binaries using `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin` and configured per site block via the `schild` Caddyfile directive (`config <path>`). Shared gateway instances use Caddy's `UsagePool` with atomic reload and rollback semantics. Hetzner DNS registration was decoupled from the plugin package into `cmd/schild` so custom `xcaddy` builds can choose their own DNS providers without module conflicts.
+- **Event and request export via OTLP/HTTP and NATS (RFC-0145, #145):** Optional `export:` configuration in `schild.yaml` (off by default) streams local security events (`streams.events`) and optional request records (`streams.requests`) behind bounded non-blocking in-memory queues to OTLP/HTTP endpoints (VictoriaLogs, Grafana Loki, OpenTelemetry Collector) or NATS / JetStream. Supports file-based credentials (`0600`), configurable `ip_mode` (`truncated`, `full`, `none`), and Prometheus export metrics (`schild_export_sent_total`, `schild_export_dropped_total`, `schild_export_errors_total`, `schild_export_queue_len`).
+- **Agent API live SSE stream and active blocks (#144):** Adds `GET /agent/v0/events/stream` (Server-Sent Events with `Last-Event-ID` resume, token expiry/revocation enforcement, and non-blocking event-bus fan-out), `GET /agent/v0/blocks` (active blocks list with pseudonymized/network output), and extended event filters (`net_class`, `min_score`).
+
+### Security and hardening
+
+- **Request-export redaction parity (#167):** `FromRequestEntry` applies `redact.Path`, `redact.UserAgent`, and host normalization before shipping request records to OTLP/NATS, matching local ring storage and event exports so e-mails, JWTs, and long random tokens in path segments are masked as `[redacted]` while normal paths stay intact.
+- **OTLP redirect refusal (#167):** The OTLP HTTP client refuses redirects (`http.ErrUseLastResponse`) so 3xx responses cannot forward custom headers (such as `X-Api-Key` or `AccountID`) or payloads to another host.
+- **`listen.metrics` unspecified-address guard (#167):** Binding `listen.metrics` to `0.0.0.0`, `[::]`, or `:port` now requires `SCHILD_METRICS_ANY_INTERFACE=1` (matching `listen.dashboard` and `agent_api.listen`, ADR-0007) in standalone mode, Caddy plugin sessions, and `ValidateCaddySite`, with a startup warning when `listen.metrics` is non-loopback.
+- **Bounded config read in `caddyplugin` (#167):** `loadInstance` caps config file reads at `contract.MaxConfigBytes` before YAML decoding.
+
+### Architecture, docs, and dependencies
+
+- **Layered gateway architecture (#155, #158, #159):** Separated `gateway/internal/` into explicit `hotpath/`, `management/`, `features/`, and `platform/` packages with automated architecture and code-quality ratchets (`0` large files >700 LOC, `0` large functions >150 LOC, `0` functions >25 cyclomatic complexity).
+- **Engineering specs & `/developers` portal (#154, #156, #157):** Introduced the 3-pillar specification structure (`specs/features/`, `specs/adr/`, `specs/rfcs/`), static `/specs` and `/developers` pages, and moved live release tracking to GitHub Milestones.
+- **GeoIP and dependencies (#150, #152, #165):** Updated embedded DB-IP Lite pin in `gateway/Dockerfile` from `2026-11` to `2026-12`; bumped `coraza-caddy` to `2.7.0`, `modernc.org/sqlite` to `1.64.0`, `go.etcd.io/bbolt` to `1.5.1`, `github.com/miekg/dns` to `1.1.74`, `golang.org/x/{crypto,net,sys,text,term}`, GitHub Actions, and dashboard/site npm packages.
+
+### Upgrade
+
+- From `0.1.0-alpha.16`: change the image tag, run `sudo apt update && sudo apt install schild` and `sudo systemctl restart schild`, or replace the binary and restart. No migration is needed.
+- If your `schild.yaml` binds `listen.metrics` to `0.0.0.0`, `[::]`, or `:port` (instead of `127.0.0.1:9101` or a specific VPN IP), bind it to a specific interface or set `SCHILD_METRICS_ANY_INTERFACE=1` before restarting.
+
 ## 0.1.0-alpha.16
 
 A release for clusters of gateways. Shared settings, rule exceptions and routes of the route API now end the same on every gateway, also when two gateways change them at the same moment or a gateway stops in the middle of a change. Two independent reviews and tests on three machines led to these fixes. One change breaks clients: a rule exception has a new `id` in the three APIs. Read "Upgrade" before you upgrade a cluster.
