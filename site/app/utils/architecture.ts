@@ -130,7 +130,7 @@ const components = [
   },
   {
     name: 'Rate limits', sync: 'Counters', icon: 'dashboard', area: 'Gate ↔ Rate limits',
-    description: 'The gate checks request rates against local counters. Cluster peers share counter updates in the background so a limit can account for traffic across gateways.',
+    description: 'The gate checks request rates and behaviour scenarios against local counters. A scenario such as waf_repeat blocks a client that keeps tripping WAF rules. Cluster peers share counter updates in the background so a limit can account for traffic across gateways.',
     links: { 'Rate limits': feature('behaviour-and-rate-limits'), 'Resource limits': feature('hard-limits-and-waiting-page'), 'Gate integration': code('gate/behaviour') },
   },
   {
