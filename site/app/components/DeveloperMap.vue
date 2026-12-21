@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, ArrowUpRight, Box, ChevronRight, ListOrdered, Maximize, Minimize } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Box, ListOrdered, Maximize, Minimize } from 'lucide-vue-next'
 import { scenes, type Scene, type Part } from '~/utils/architecture'
 
 defineProps<{ standalone?: boolean }>()
 const hover = ref(-1)
-const panel = ref<'parts' | 'steps' | 'details'>('parts')
+type Panel = 'parts' | 'steps' | 'details'
+const panel = ref<Panel>('parts')
 const titles = { System: 'Explore Schild', Gateway: 'Inside the gateway', 'App presets': 'App presets', Cluster: 'Gateway cluster' }
 const intros = {
   System: 'Select a component or a connection to see how Schild handles requests and shares updates.',
@@ -12,7 +13,7 @@ const intros = {
   'App presets': 'Pick an application to see which routes Schild limits and which it only counts by default.',
   Cluster: 'Three example gateways share updates in the background. Each checks requests locally.',
 }
-type View = { scene: Scene, part: string, route?: number }
+type View = { scene: Scene, part: string, route?: number, previousPanel?: Panel }
 const views = Object.keys(scenes) as Scene[]
 const history = ref<View[]>([{ scene: 'System', part: 'Gateway' }])
 const current = computed(() => history.value.at(-1)!)
@@ -55,30 +56,32 @@ function follow(index: number) {
   history.value = point ? [{ ...point }] : saved.value
 }
 
-function visit(target: Scene, name = scenes[target][0]!.name) {
+function visit(target: Scene, name = scenes[target][0]!.name, nextPanel: Panel = 'details') {
   if (step.value >= 0) follow(-1)
-  panel.value = 'details'
   hover.value = -1
+  const previousPanel = panel.value
+  panel.value = nextPanel
   if (scene.value === target && current.value.part === name) return
-  history.value.push({ scene: target, part: name })
+  history.value.push({ scene: target, part: name, previousPanel })
 }
 
 function openView(view: Scene) {
-  visit(view)
-  panel.value = 'parts'
+  visit(view, undefined, 'parts')
 }
 
 function select(node: Part) {
-  if (scene.value === 'System' && (node.name === 'Gateway' || node.name === 'Cluster' || node.name === 'App presets')) {
-    openView(node.name)
-  }
-  else visit(scene.value, node.name)
+  visit(scene.value, node.name)
 }
+
+const subview = computed(() => {
+  const name = part.value.name
+  if (scene.value === 'System' && (name === 'Gateway' || name === 'Cluster' || name === 'App presets')) return name
+})
 
 function back() {
   if (step.value >= 0) return follow(-1)
-  if (panel.value !== 'steps' && history.value.length > 1) history.value.pop()
-  panel.value = 'parts'
+  const previous = panel.value !== 'steps' && history.value.length > 1 ? history.value.pop() : undefined
+  panel.value = previous?.previousPanel ?? 'parts'
   hover.value = -1
 }
 
@@ -92,7 +95,7 @@ const methods = computed(() => {
 <template>
   <section id="architecture" ref="root" class="atlas" :class="{ standalone }" aria-label="Schild architecture">
     <header>
-      <NuxtLink class="brand" to="/developers#architecture"><BrandMark class="size-7" /> SCHILD</NuxtLink>
+      <button class="brand" aria-label="System overview" @click="openView('System')"><BrandMark class="size-7" /> SCHILD</button>
       <span class="title">Architecture</span>
       <div class="grow" />
       <button class="outline-button" @click="panel = 'steps'"><ListOrdered /> Steps</button>
@@ -105,8 +108,7 @@ const methods = computed(() => {
         <nav class="tabs" aria-label="Architecture views">
           <button v-for="view in views" :key="view" :aria-pressed="scene === view" @click="openView(view)">{{ view === 'App presets' ? 'Presets' : view }}</button>
         </nav>
-        <NuxtLink v-if="!standalone" class="expand" to="/developers/explorer" aria-label="Open full viewer"><Maximize /></NuxtLink>
-        <button v-else-if="mounted && isSupported" class="expand" aria-label="Toggle full screen" @click="toggle()"><Minimize v-if="isFullscreen" /><Maximize v-else /></button>
+        <button v-if="mounted && isSupported" class="expand" aria-label="Toggle full screen" @click="toggle()"><Minimize v-if="isFullscreen" /><Maximize v-else /></button>
       </div>
       <aside ref="inspector" class="inspector">
         <template v-if="panel === 'steps'">
@@ -148,19 +150,21 @@ const methods = computed(() => {
               </div>
             </div>
           </div>
+          <div v-if="subview" class="mt-4 rounded-xl bg-mist p-3">
+            <p class="mb-2 text-sm font-bold">{{ titles[subview] }}</p>
+            <div class="flex flex-wrap gap-2">
+              <button v-for="item in subview === 'App presets' ? scenes[subview].slice(1) : scenes[subview]" :key="item.name"
+                class="chip" @click="visit(subview!,item.name)">{{ item.name }}</button>
+            </div>
+            <button class="action mt-3" @click="openView(subview)">Explore {{ subview }} <ArrowRight /></button>
+          </div>
           <div class="my-3 flex flex-wrap gap-2">
             <button v-if="part.name === 'Rate limits'" class="action" @click="visit('App presets', 'Laravel')">App presets <ArrowRight /></button>
             <button v-if="'sync' in part" class="action" @click="visit('Cluster', part.sync)">Cluster · {{ part.sync }} <ArrowRight /></button>
             <button v-if="'routes' in part" class="action" @click="visit('Gateway', 'Rate limits')">Gateway · Rate limits <ArrowRight /></button>
             <button v-if="isMesh" class="action" @click="visit('Gateway', part.name === 'Counters' ? 'Rate limits' : 'Gate')">Gateway modules <ArrowRight /></button>
           </div>
-          <ul class="divide-y divide-mist-line border-t border-mist-line">
-            <li v-for="(url, label) in part.links" :key="url">
-              <NuxtLink :to="url" class="flex items-center justify-between gap-2 py-2.5 text-sm font-semibold hover:text-signal-deep hover:underline">
-                {{ label }} <ArrowUpRight v-if="url.startsWith('https:')" class="size-4" /><ChevronRight v-else class="size-4 text-signal-deep" />
-              </NuxtLink>
-            </li>
-          </ul>
+          <ArchitectureTopics :key="scene + part.name" :links="part.links" :route="route" :methods="methods" />
         </template>
       </aside>
     </div>
@@ -191,7 +195,7 @@ const methods = computed(() => {
   border-radius:18px;
   overflow:hidden;
 }
-.standalone { margin:0; border:0; border-radius:0; height:100dvh; min-height:600px; }
+.atlas:fullscreen,.standalone { margin:0; border:0; border-radius:0; height:100dvh; min-height:600px; }
 header,footer,.brand,.tabs,.outline-button,.primary,.expand,.row,.return,.action { display:flex; align-items:center; gap:10px; }
 header,footer { padding:14px clamp(14px,3cqw,52px); }
 header { border-bottom:1px solid var(--line); }
@@ -205,7 +209,7 @@ button svg,.expand svg { width:18px; height:18px; flex:none; }
 .primary,.tabs button[aria-pressed=true],.chip[aria-pressed=true] { color:white; background:var(--color-signal); }
 .primary { padding-inline:20px; border-color:transparent; white-space:nowrap; }
 .frame { display:grid; grid-template-columns: minmax(0,1fr) clamp(300px,31cqw,490px); min-height:0; }
-.atlas:not(.standalone) .frame { height:560px; }
+.atlas:not(.standalone):not(:fullscreen) .frame { height:560px; }
 .world {
   position:relative; isolation:isolate; overflow:hidden; container-type:inline-size;
   background:radial-gradient(ellipse at 42% 52%,#fff,var(--color-mist) 85%);
@@ -234,8 +238,8 @@ h3 { margin:26px 0 10px; font-size:15px; font-weight:700; }
 .done { background:var(--color-signal); }
 @container (max-width: 800px) {
   .frame { grid-template-columns:1fr; grid-template-rows:clamp(340px,68cqw,460px) minmax(0,1fr); overflow:auto; }
-  .atlas:not(.standalone) .frame { height:760px; }
-  .standalone .frame { grid-template-rows:clamp(320px,47dvh,470px) minmax(180px,1fr); }
+  .atlas:not(.standalone):not(:fullscreen) .frame { height:760px; }
+  .atlas:fullscreen .frame, .standalone .frame { grid-template-rows:clamp(320px,47dvh,470px) minmax(180px,1fr); }
   .inspector { border:0; border-top:1px solid var(--line); padding:18px; }
   .title { display:none; }
   header,footer { padding:10px; gap:6px; }
