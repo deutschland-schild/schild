@@ -86,7 +86,7 @@ function doLogout() {
     </template>
     <template #status>
       <StatusPill :tone="isFleetRoute ? 'signal' : 'info'" size="sm" class="hidden sm:inline-flex">
-        {{ isFleetRoute ? 'Eigenes Netz · privat' : 'Verbund · ohne IPs' }}
+        {{ isFleetRoute ? 'Flotte' : 'Verbund · ohne IPs' }}
       </StatusPill>
       <StatusPill v-if="isMock" tone="info" size="sm" class="hidden sm:inline-flex">
         Testdaten

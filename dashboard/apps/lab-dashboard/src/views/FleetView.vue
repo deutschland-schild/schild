@@ -335,11 +335,11 @@ onUnmounted(() => {
 <template>
   <div class="space-y-6">
     <PageHeader
-      title="Eigene Gateways"
-      description="Deine angebundenen Headless-Gateways, Websites, Live-Ereignisse, Gruppen-Modi, Sperren und eigenen Regeln. Alle Daten bleiben strikt in fleet.db und verlassen dein Netz nie."
+      title="Gateways"
+      description="Deine angebundenen Gateways, Websites, Live-Ereignisse, Gruppen, Sperren und eigenen Regeln. Alle Flotten-Daten bleiben lokal in fleet.db."
     >
       <template #eyebrow>
-        Eigenes Netz · privat
+        Flotte
       </template>
       <template #actions>
         <Button variant="outline" size="sm" :disabled="loading" @click="load">
@@ -354,9 +354,6 @@ onUnmounted(() => {
     </PageHeader>
 
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-6 py-3.5 text-sm shadow-sm">
-      <StatusPill tone="signal" size="sm">
-        Eigenes Netz · privat
-      </StatusPill>
       <StatusPill v-if="(data?.live_streams ?? 0) > 0" tone="info" size="sm">
         SSE live ({{ data?.live_streams }}/{{ data?.gateways_total }})
       </StatusPill>

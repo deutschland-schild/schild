@@ -18,7 +18,7 @@ export const APP_NAME = 'Schild-Lab'
 // Sections of the lab dashboard (MVP-10). Sections with a detail page use child routes:
 // the list child has no own title (it inherits the section title), the detail child adds a breadcrumb.
 export const routes: RouteRecordRaw[] = [
-  { path: '/fleet', name: 'fleet', component: () => import('./views/FleetView.vue'), meta: { title: 'Eigene Gateways', nav: { group: 'Eigenes Netz · privat', icon: Server, keywords: ['fleet', 'gateways', 'gruppen', 'sperren', 'eigenes netz', 'eigene gateways'] } } },
+  { path: '/fleet', name: 'fleet', component: () => import('./views/FleetView.vue'), meta: { title: 'Gateways', nav: { group: 'Flotte', icon: Server, keywords: ['fleet', 'flotte', 'gateways', 'gruppen', 'sperren'] } } },
   { path: '/', name: 'overview', component: () => import('./views/OverviewView.vue'), meta: { title: 'Überblick', nav: { group: 'Lab', icon: LayoutDashboard, keywords: ['start', 'status', 'eingang', 'queue', 'ack'] } } },
   {
     path: '/signals',

@@ -11,7 +11,7 @@ import { labHandlers } from '../src/mock/handlers'
 import { LabMock, memorySessionStore } from '../src/mock/state'
 import { routes } from '../src/router'
 
-const SECTIONS = ['Eigene Gateways', 'Überblick', 'Signale & Muster', 'Netzregel-Vorschläge', 'Veröffentlicht', 'Relays & Peers', 'Clients & Bürgen', 'Öffentliches Log', 'Einstellungen']
+const SECTIONS = ['Gateways', 'Überblick', 'Signale & Muster', 'Netzregel-Vorschläge', 'Veröffentlicht', 'Relays & Peers', 'Clients & Bürgen', 'Öffentliches Log', 'Einstellungen']
 
 let mock: LabMock
 const server = setupServer()
