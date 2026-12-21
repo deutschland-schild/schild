@@ -198,6 +198,8 @@ type App struct {
 	// without cluster.enabled or before the node joined a group.
 	Cluster     *cluster.Node
 	groupBlocks groupBlocks
+	// loopsStarted is set when Loops has returned (LoopsStarted).
+	loopsStarted atomic.Bool
 	// readyNoted is the readiness the log last named (noteReadiness).
 	readyNoted, readyNotedOnce atomic.Bool
 	// groupData shares events, incidents and requests (cluster_data.go);
@@ -547,7 +549,14 @@ func (a *App) Loops(ctx context.Context) {
 	}
 	a.startJobs(ctx)
 	a.Allow.RefreshDNS(ctx)
+	a.loopsStarted.Store(true)
 }
+
+// LoopsStarted reports whether Loops has returned: the fields it sets, such
+// as Cluster, do not change after that. Run calls Loops in its own
+// goroutine, so a caller that reads these fields while Run starts waits for
+// this first.
+func (a *App) LoopsStarted() bool { return a.loopsStarted.Load() }
 
 func every(ctx context.Context, d time.Duration, f func()) {
 	t := time.NewTicker(d)

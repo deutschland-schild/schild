@@ -235,6 +235,10 @@ func New(t testing.TB, o Options) *Harness {
 	h.Client = &http.Client{Jar: jar}
 	t.Cleanup(h.Close)
 	if o.Listeners && !o.StartFails {
+		// Run sets fields of the app (App.Cluster) in its goroutine. A
+		// listener that answers says nothing to the race detector, this
+		// does: the test reads the fields after the loops started.
+		h.waitLoops()
 		listening := []string{h.DashAddr, h.MetricsAddr}
 		if o.Caddyfile != "" {
 			listening = append(listening, h.IngressAddr)
@@ -286,6 +290,23 @@ func (h *Harness) yaml(o Options, dashAddr, metricsAddr string) string {
 // long a start takes on a busy machine; when Run ends instead (a port it
 // cannot bind, a config it refuses), the test fails with Run's error and
 // not with "connection refused" somewhere later.
+// waitLoops waits until app.Run has started the loops of the app.
+func (h *Harness) waitLoops() {
+	h.T.Helper()
+	deadline := time.Now().Add(time.Minute)
+	for !h.App.LoopsStarted() {
+		select {
+		case rerr := <-h.done:
+			h.done <- rerr // Stop reads it again
+			h.T.Fatalf("app.Run ended before it started its loops: %v", rerr)
+		case <-time.After(time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			h.T.Fatal("app.Run did not start its loops after a minute")
+		}
+	}
+}
+
 func (h *Harness) waitListening(addrs []string) {
 	h.T.Helper()
 	deadline := time.Now().Add(time.Minute)
