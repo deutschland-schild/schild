@@ -1,5 +1,5 @@
 ---
-id: RFC-NNNN
+id: RFC-0000
 title: Short descriptive proposal title
 status: draft
 tier: 2
@@ -10,7 +10,7 @@ updated: YYYY-MM-DD
 summary: One-sentence summary of the proposed change.
 ---
 
-# RFC-NNNN: Short descriptive proposal title
+# RFC-0000: Short descriptive proposal title
 
 ## 1. Problem & Goal
 

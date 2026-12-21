@@ -216,6 +216,8 @@ def check_rfcs() -> tuple[int, list[str]]:
 
         if meta.get("status", "") not in RFC_STATUSES:
             errors.append(f"{rel}: status {meta.get('status')!r} must be one of {sorted(RFC_STATUSES)}")
+        elif num == "0000" and meta.get("status") != "draft":
+            errors.append(f"{rel}: placeholder id 'RFC-0000' is only allowed with status 'draft' (rename to the PR number before accepting)")
 
         if meta.get("tier", "") not in RFC_TIERS:
             errors.append(f"{rel}: tier {meta.get('tier')!r} must be one of {sorted(RFC_TIERS)}")
