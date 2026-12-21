@@ -3,7 +3,7 @@ id: FEAT-13
 title: Gateway Agent API
 domain: platform
 status: live
-updated: 2026-12-19
+updated: 2026-12-21
 summary: Exposes a self-describing OpenAPI 3.1 loopback API (/agent/v0) with single-scope bearer tokens so coding agents and automation can inspect traffic, test sample requests, and manage scoped rules, blocks, crawlers, and portal keys.
 ---
 
@@ -17,9 +17,9 @@ Allows developer coding agents and host automation tools to work with the gatewa
 
 - **Listener & switch:** Enabled by default (`agent_api.enabled: true`) on `127.0.0.1:8789` (container wildcard allowed when published on host loopback; outside containers `0.0.0.0` requires `SCHILD_AGENT_API_ANY_INTERFACE=1`). Without a valid bearer token every call answers `401`. Dashboard can toggle the listener live unless `agent_api.enabled: false` is fixed in `schild.yaml`.
 - **Host-only single-scope bearer tokens (`sat1_`, SHA-256 stored, TTL 1–365 d, default 90 d):**
-  - `agent:read` (default): all `GET` reads + `POST /agent/v0/rules/test` (dry-run sample request against live rules with zero forwarding/counting/storage).
+  - `agent:read` (default): all `GET` reads — including `GET /agent/v0/events/stream` (live SSE stream with server-side filters `site`, `type`, `outcome`, `net_class`, `min_score`, bounded `Last-Event-ID` replay up to 1,000 events, max 16 concurrent subscribers, non-blocking/fail-open, auto-closes on token expiry or revocation), `GET /agent/v0/events` (with optional `min_score` and `net_class` filters), `GET /agent/v0/blocks` (running pseudonymised blocks filterable by `source` and `net_class` plus caller budget status) — and `POST /agent/v0/rules/test` (dry-run sample request against live rules with zero forwarding/counting/storage).
   - `exceptions:write`: + `createAgentException`, `removeAgentException` (content-addressed 64-hex IDs, narrow path+target+repository).
-  - `blocks:write`: + `createAgentBlock`, `liftAgentBlock` (budgets: `block_writes_per_hour` = 600, `max_agent_blocks` = 2,000).
+  - `blocks:write`: + `createAgentBlock` (returns `X-Block-Budget-Limit`, `X-Block-Budget-Remaining`, `X-Block-Cap-Limit`, `X-Block-Cap-Running` headers), `liftAgentBlock` (budgets: `block_writes_per_hour` = 600, `max_agent_blocks` = 2,000).
   - `rules:write`: + switch/sync/reset rule repositories & disable single rules.
   - `crawlers:write`: + `setAgentCrawlers`.
   - `portal:write`: + manage Integration API portal key per-website capabilities and `data_from`.
@@ -39,6 +39,8 @@ Allows developer coding agents and host automation tools to work with the gatewa
 - **AC-1:** Every token holds exactly one immutable scope; calling a write endpoint without its matching scope returns `403 scope_required`.
 - **AC-2:** `POST /agent/v0/rules/test` never forwards to the upstream, never increments traffic counters, and never writes an event or block.
 - **AC-3:** Every write operation records an audit log entry (`actor: agent`) and takes effect before returning HTTP 2xx.
+- **AC-4:** `GET /agent/v0/events/stream` is non-blocking and fail-open, enforces a hard cap of 16 concurrent subscribers (`429` when full) and bounded `Last-Event-ID` replay (max 1,000 sequence numbers), and closes open streams when the calling token expires or is revoked.
+- **AC-5:** `GET /agent/v0/blocks` returns running pseudonymised blocks alongside the token's live budget counts, and `POST /agent/v0/blocks` reports matching `X-Block-Budget-*` and `X-Block-Cap-*` headers.
 
 ## 5. Known Gaps & Non-Goals
 
