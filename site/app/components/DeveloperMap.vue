@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, ChevronDown, Maximize, Minimize } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Maximize, Minimize, X } from 'lucide-vue-next'
 import { areas, scenes, type Scene, type Part } from '~/utils/architecture'
 
 defineProps<{ standalone?: boolean }>()
@@ -22,10 +22,11 @@ const groupSummary: Record<string, string> = {
 function toggleGroup(entry: string) {
   current.value.collapsed = expanded.value === entry
   hover.value = -1
-  if (!current.value.collapsed) current.value.part = entry
+  if (panel.value === 'modules' && !current.value.collapsed) current.value.part = entry
+  current.value.group = entry
 }
 function highlightModule(name: string) {
-  hover.value = nodes.value.findIndex(node => node.name === name)
+  if (scene.value === 'System') hover.value = nodes.value.findIndex(node => node.name === name)
 }
 const titles = { System: 'Explore Schild', Gateway: 'Inside the gateway', 'App presets': 'App presets', Cluster: 'Gateway cluster' }
 const intros = {
@@ -34,7 +35,7 @@ const intros = {
   'App presets': 'Pick an application to see which routes Schild limits and which it only counts by default.',
   Cluster: 'Three example gateways share updates in the background. Each checks requests locally.',
 }
-type View = { scene: Scene, part: string, route?: number, collapsed?: boolean, previousPanel?: Panel }
+type View = { scene: Scene, part: string, route?: number, collapsed?: boolean, group?: string, previousPanel?: Panel }
 const history = ref<View[]>([{ scene: 'System', part: 'Gateway' }])
 const current = computed(() => history.value.at(-1)!)
 const scene = computed(() => current.value.scene)
@@ -43,8 +44,25 @@ const activeSection = computed(() => internalPath.value !== null ? 'Gateway inte
   : overview.value || panel.value === 'steps' ? 'Overview' : 'Modules')
 const nodes = computed<readonly Part[]>(() => scenes[scene.value])
 const part = computed(() => nodes.value.find(item => item.name === current.value.part)!)
-const area = computed(() => scene.value === 'System' ? areas.find(group => group.parts.includes(part.value.name)) : undefined)
-const expanded = computed(() => current.value.collapsed ? undefined : area.value?.entry)
+const layered = computed(() => internalPath.value === null && activeSection.value === 'Modules' && panel.value !== 'modules')
+const moduleName = computed(() => scene.value === 'System' ? part.value.name : scene.value === 'Cluster' ? 'Cluster' : 'Gateway')
+const area = computed(() => areas.find(group => group.parts.includes(moduleName.value)))
+const expanded = computed(() => current.value.collapsed ? undefined : current.value.group ?? area.value?.entry)
+const layers = computed(() => {
+  const links = [{ label: 'Modules', open: () => showSection('Modules') }]
+  const target = scene.value
+  if (target !== 'System') {
+    links.push({ label: moduleName.value, open: () => visit('System', moduleName.value) })
+    if (panel.value === 'details') {
+      const label = target === 'Gateway' ? 'Gateway checks' : target === 'Cluster' ? 'Peer sync' : 'App presets'
+      links.push({ label, open: () => openView(target) })
+    }
+  }
+  return links
+})
+function up() {
+  layers.value.at(-1)!.open()
+}
 const packagePath = computed(() => scene.value === 'App presets' ? 'feature/behaviour'
   : scene.value === 'Cluster' ? 'cluster' : packageFor[part.value.name])
 function chooseRoute(index: number) {
@@ -55,13 +73,12 @@ function chooseRoute(index: number) {
 const isMesh = computed(() => scene.value === 'Cluster')
 const root = ref<HTMLElement>()
 const inspector = ref<HTMLElement>()
-let moduleScroll = 0
-watch([part, panel], (_, [, previous]) => {
-  if (previous === 'modules') moduleScroll = inspector.value?.scrollTop ?? 0
-  nextTick(() => {
-    if (inspector.value) inspector.value.scrollTop = panel.value === 'modules' ? moduleScroll : 0
-  })
-})
+const directory = ref<HTMLElement>()
+watch([part, panel], () => {
+  if (inspector.value) inspector.value.scrollTop = 0
+  if (layered.value && step.value < 0) inspector.value?.focus({ preventScroll: true })
+  if (panel.value === 'modules') directory.value?.querySelector<HTMLElement>('[aria-expanded=true]')?.focus({ preventScroll: true })
+}, { flush: 'post' })
 const mounted = useMounted()
 const { isFullscreen, toggle, isSupported } = useFullscreen(root)
 const routeIndex = computed(() => current.value.route ?? 0)
@@ -110,7 +127,14 @@ function showSection(section: typeof sections[number]) {
   internalPath.value = null
   if (section === 'Overview') openView('System')
   else {
-    visit('System', scene.value === 'System' ? current.value.part : 'Gateway', 'modules')
+    const name = moduleName.value
+    if (step.value >= 0) follow(-1)
+    if (layered.value || panel.value === 'modules') {
+      while (history.value.length > 1 && !(panel.value === 'parts' && scene.value === 'System')) {
+        panel.value = history.value.pop()!.previousPanel ?? 'parts'
+      }
+    }
+    visit('System', name, 'modules')
     current.value.collapsed = false
   }
 }
@@ -136,6 +160,7 @@ const subview = computed(() => {
 
 function back() {
   if (step.value >= 0) return follow(-1)
+  if (layered.value) return up()
   const previous = panel.value !== 'steps' && history.value.length > 1 ? history.value.pop() : undefined
   panel.value = previous?.previousPanel ?? 'parts'
   hover.value = -1
@@ -160,14 +185,44 @@ const methods = computed(() => {
           aria-controls="architecture-view" @click="showSection(section)">{{ section }}</button>
       </div>
     </header>
-    <div id="architecture-view" class="frame" role="tabpanel" :aria-labelledby="'tab-' + activeSection">
+    <div id="architecture-view" :class="{ layered }" class="frame" role="tabpanel" @keydown.esc="layered && up()" :aria-labelledby="'tab-' + activeSection">
       <GatewayPackages v-if="internalPath !== null" class="packages" :initial="internalPath" @close="internalPath = null" />
       <div v-show="internalPath === null" class="world">
         <AssemblyViewer :nodes="nodes" :mesh="isMesh" :selected="part" :highlight="hover"
           @presets="visit('App presets')" @select="select" @hover="hover = $event" />
         <button v-if="mounted && isSupported" class="expand" aria-label="Toggle full screen" @click="toggle()"><Minimize v-if="isFullscreen" /><Maximize v-else /></button>
       </div>
-      <aside v-show="internalPath === null" ref="inspector" class="inspector" :class="{ overview }">
+      <nav v-if="activeSection === 'Modules'" ref="directory" class="inspector directory" aria-label="Modules">
+          <h2 class="sr-only">Modules</h2>
+          <section v-for="(group, i) in areas" :key="group.title" class="module-area">
+            <h3>
+              <button :aria-expanded="expanded === group.entry" :aria-controls="'modules-' + i"
+                @click="toggleGroup(group.entry)">
+                <small>0{{ i + 1 }}</small>{{ group.title }}<ChevronDown aria-hidden="true" />
+              </button>
+            </h3>
+            <div v-show="expanded === group.entry" :id="'modules-' + i" class="module-list">
+              <p>{{ groupSummary[group.entry] }}</p>
+              <button v-for="name in group.parts" :key="name" class="module-row" :aria-current="layered && moduleName === name ? 'location' : undefined"
+                @mouseenter="highlightModule(name)" @mouseleave="hover = -1"
+                @focus="highlightModule(name)" @blur="hover = -1" @click="visit('System', name)">
+                {{ name === 'Lab server' ? 'Fleet management' : name }}
+                <ArrowRight aria-hidden="true" />
+              </button>
+            </div>
+          </section>
+      </nav>
+      <aside v-if="panel !== 'modules'" v-show="internalPath === null" tabindex="-1" ref="inspector" class="inspector" :class="{ overview, detail: layered }">
+        <nav v-if="layered" class="layer-path" aria-label="Module path">
+          <button class="path-icon" aria-label="Up one level" @click="up"><ArrowLeft /></button>
+          <div>
+            <template v-for="(link,i) in layers" :key="link.label">
+              <ChevronRight v-if="i" aria-hidden="true" />
+              <button @click="link.open">{{ link.label }}</button>
+            </template>
+          </div>
+          <button class="path-icon" aria-label="Close details" @click="showSection('Modules')"><X /></button>
+        </nav>
         <template v-if="overview">
           <p class="kicker">Schild for developers</p>
           <h2>How Schild works</h2>
@@ -188,28 +243,7 @@ const methods = computed(() => {
             <small>0{{ i + 1 }}</small>{{ point.part }}<ArrowRight />
           </button>
         </template>
-        <template v-else-if="panel === 'modules'">
-          <h2 class="sr-only">Modules</h2>
-          <section v-for="(group, i) in areas" :key="group.title" class="module-area">
-            <h3>
-              <button :aria-expanded="expanded === group.entry" :aria-controls="'modules-' + i"
-                @click="toggleGroup(group.entry)">
-                <small>0{{ i + 1 }}</small>{{ group.title }}<ChevronDown aria-hidden="true" />
-              </button>
-            </h3>
-            <div v-show="expanded === group.entry" :id="'modules-' + i" class="module-list">
-              <p>{{ groupSummary[group.entry] }}</p>
-              <button v-for="name in group.parts" :key="name" class="module-row"
-                @mouseenter="highlightModule(name)" @mouseleave="hover = -1"
-                @focus="highlightModule(name)" @blur="hover = -1" @click="visit('System', name)">
-                {{ name === 'Lab server' ? 'Fleet management' : name }}
-                <ArrowRight aria-hidden="true" />
-              </button>
-            </div>
-          </section>
-        </template>
         <template v-else-if="panel === 'parts'">
-          <button class="return" @click="showSection('Modules')"><ArrowLeft /> Modules · Gateways &amp; cluster</button>
           <h2>{{ titles[scene] }}</h2>
           <p>{{ intros[scene] }}</p>
           <button v-for="(node, i) in nodes" :key="node.name" class="row" :class="{ active: hover === i }"
@@ -218,9 +252,7 @@ const methods = computed(() => {
           </button>
         </template>
         <template v-else>
-          <button class="return" @click="showSection('Modules')"><ArrowLeft /> Modules · {{ area?.title ?? 'Gateways & cluster' }}</button>
           <h2>{{ part.name }}</h2>
-          <button v-if="scene === 'App presets'" class="return mb-2" @click="visit('Gateway', 'Rate limits')">Gateway › Rate limits › Presets</button>
           <p>{{ part.description }}</p>
           <button v-if="part.name === 'Lab server'" class="row" @click="visit('System','Agent API')">Agent API <ArrowRight /></button>
           <div v-if="isMesh" class="mb-3 flex flex-wrap gap-1">
@@ -308,7 +340,7 @@ const methods = computed(() => {
 .sections button:hover { color:var(--color-ink); }
 .groups { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
 .packages { grid-column:1/-1; grid-row:1/-1; }
-.inspector:has(.module-area) { padding-block:8px; }
+.directory { padding-block:8px; }
 .module-area { border-bottom:1px solid #cdd9e7; }
 .module-area h3 { margin:0; }
 .module-area h3 button,.module-row {
@@ -368,9 +400,40 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
 .stop:is(:hover,[aria-current]) { color:var(--accent); }
 .bar { display:block; height:5px; border-radius:8px; background:#cedae7; margin-bottom:5px; }
 .done,.stop:hover .bar { background:var(--color-signal); }
+.detail.inspector { outline:none; background:white; border:1px solid var(--line); border-radius:16px; padding:0 18px 22px; }
+.detail h2 { font-size:26px; }
+.detail p { font-size:15px; }
+.detail .chip,.detail .action { background:var(--color-mist); }
+.detail .chip[aria-pressed=true] { background:var(--color-signal); }
+.layer-path,.layer-path div,.path-icon { display:flex; align-items:center; gap:4px; }
+.layer-path { position:sticky; top:0; z-index:2; background:white; border-bottom:1px solid var(--line); padding:10px 0; }
+.layer-path div { flex:1; flex-wrap:wrap; }
+.layer-path button { color:var(--accent); font-size:13px; padding:4px 0; }
+.layer-path button:hover { text-decoration:underline; }
+.layer-path div svg { width:12px; height:12px; color:var(--color-slate); }
+.layer-path .path-icon { justify-content:center; width:30px; height:32px; border-radius:8px; color:var(--color-slate); }
+.path-icon:hover { background:var(--color-mist); }
+.module-row[aria-current] { color:var(--accent); background:#e2f7ed; box-shadow:inset 3px 0 var(--accent); }
+.module-row[aria-current] svg { color:inherit; }
+@container atlas (min-width:1051px) {
+  .frame.layered { grid-template-columns:minmax(218px,22fr) minmax(0,47fr) minmax(320px,31fr); gap:1.4cqw; max-width:96rem; padding-inline:2.5cqw; }
+  .layered .directory { grid-column:1; padding-right:0; }
+  .layered .module-area h3 button { font-size:15px; gap:8px; }
+  .layered .module-list p { display:none; }
+  .detail { grid-column:3; }
+}
+@container atlas (max-width:1050px) {
+  .layered .directory { display:none; }
+}
+@container atlas (min-width:901px) and (max-width:1050px) {
+  .frame.layered { grid-template-columns:56fr 44fr; }
+  .layered .world { grid-column:1; }
+  .detail { grid-column:2; }
+}
 @container atlas (max-width: 900px) {
   .atlas:not(.standalone):not(:fullscreen) .frame:has(.module-area) { height:calc(clamp(330px,65cqw,465px) + 490px); }
-  .inspector:has(.module-area) { padding-block:0; }
+  .directory { padding-block:0; }
+  .detail .package-link { font-size:12px; }
   .module-area h3 button { padding:12px 4px; font-size:16px; }
   .module-row { min-height:42px; font-size:14px; }
   .module-area .module-list p { margin:0 0 10px 4px; }
