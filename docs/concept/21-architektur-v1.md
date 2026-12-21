@@ -26,7 +26,7 @@ Zwischen **Client und Schild Lab** gehen im Standard nur Signale (pseudonym, OHT
 
 ### 1.1 Zwei Betriebsmodelle: Direkt im Verbund vs. Fleet-Mode (ENTWURF)
 
-Ein Schild Gateway lässt sich auf zwei Arten an Labs anbinden (Architekturentscheidung [`ADR-0013`](../../specs/adr/0013-two-zone-lab-and-fleet-server.md), Spezifikation [`RFC-0002`](../../specs/rfcs/0002-internal-lab-fleet-server.md)). Beide nutzen dieselben Verträge (`schild.signal/0.3`, Agent API, `RuleRepository`) und schließen sich technisch nicht aus:
+Ein Schild Gateway lässt sich auf zwei Arten an Labs anbinden (Architekturentscheidung [`ADR-0013`](../../specs/adr/0013-two-zone-lab-and-fleet-server.md), Spezifikation [`RFC-0146`](../../specs/rfcs/0146-internal-lab-fleet-server.md)). Beide nutzen dieselben Verträge (`schild.signal/0.3`, Agent API, `RuleRepository`) und schließen sich technisch nicht aus:
 
 | Merkmal | A · Direkt im Verbund (Einzel-Gateway / KMU) | B · Fleet-Mode mit eigenem Schild Lab (Agentur / Hoster) |
 | --- | --- | --- |
