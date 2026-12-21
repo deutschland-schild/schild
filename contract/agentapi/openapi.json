@@ -240,6 +240,16 @@
       "minimum": 60,
       "type": "integer"
      },
+     "group_id": {
+      "description": "Optional fleet gateway group id (MVP-40).",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "origin_gateway": {
+      "description": "Optional fleet origin gateway name (loop prevention, MVP-40).",
+      "maxLength": 64,
+      "type": "string"
+     },
      "reason": {
       "description": "Why. Required. Stored with the block and shown to the operator as text.",
       "maxLength": 300,
@@ -250,10 +260,16 @@
      },
      "target": {
       "additionalProperties": false,
-      "description": "Exactly one. No field takes an address: the gateway reads the address it recorded for this name.",
+      "description": "Exactly one. address is accepted only with scope fleet:blocks (MVP-40, D116).",
       "maxProperties": 1,
       "minProperties": 1,
       "properties": {
+       "address": {
+        "description": "IPv4 or IPv6 literal; accepted only with scope fleet:blocks.",
+        "maxLength": 45,
+        "minLength": 3,
+        "type": "string"
+       },
        "client_pseudonym": {
         "$ref": "#/components/schemas/ClientPseudonym"
        },
@@ -6342,6 +6358,7 @@
        "export:read",
        "rules:write",
        "blocks:write",
+       "fleet:blocks",
        "exceptions:write",
        "crawlers:write",
        "portal:write",

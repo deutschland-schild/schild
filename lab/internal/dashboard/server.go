@@ -23,6 +23,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/lab/internal/feed"
+	"github.com/deutschland-schild/schild/lab/internal/fleet"
 	"github.com/deutschland-schild/schild/lab/internal/ingest"
 	"github.com/deutschland-schild/schild/lab/internal/peers"
 	"github.com/deutschland-schild/schild/lab/internal/queue"
@@ -43,6 +44,7 @@ type Deps struct {
 	Feed     *feed.Feed
 	Peers    *peers.Manager
 	Settings *settings.Manager
+	Fleet    *fleet.Manager
 	Log      *slog.Logger
 	Now      func() time.Time
 }
@@ -107,6 +109,28 @@ func (s *Server) routes() {
 	api("POST /clients/{keyid}/revoke", s.revokeClient, named())
 	api("GET /settings", s.getSettings)
 	api("PATCH /settings", s.updateSettings, named())
+	// Private Fleet Zone endpoints (MVP-40, D116): strictly isolated from lab store.db.
+	// Every state-changing route requires a named password-authenticated user (K2).
+	api("GET /fleet/overview", s.fleetOverview)
+	api("GET /fleet/events", s.fleetListEvents)
+	api("GET /fleet/groups", s.fleetListGroups)
+	api("POST /fleet/groups", s.fleetSaveGroup, named())
+	api("PATCH /fleet/groups/{id}", s.fleetSaveGroup, named())
+	api("DELETE /fleet/groups/{id}", s.fleetDeleteGroup, named())
+	api("GET /fleet/gateways", s.fleetListGateways)
+	api("POST /fleet/gateways", s.fleetSaveGateway, named())
+	api("PATCH /fleet/gateways/{id}", s.fleetSaveGateway, named())
+	api("DELETE /fleet/gateways/{id}", s.fleetDeleteGateway, named())
+	api("POST /fleet/gateways/{id}/sync", s.fleetSyncGateway, named())
+	api("GET /fleet/blocks", s.fleetListBlocks)
+	api("POST /fleet/blocks", s.fleetCreateBlock, named())
+	api("POST /fleet/blocks/{id}/lift", s.fleetLiftBlock, named())
+	api("GET /fleet/rules", s.fleetListRules)
+	api("POST /fleet/rules", s.fleetCreateRule, named())
+	api("DELETE /fleet/rules/{id}", s.fleetDeleteRule, named())
+	api("GET /fleet/inbox", s.fleetListInbox)
+	api("POST /fleet/inbox/{id}/approve", s.fleetApproveInbox, named())
+	api("POST /fleet/inbox/{id}/dismiss", s.fleetDismissInbox, named())
 	m.Handle("/api/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "not_found", "no such API endpoint", nil)
 	}))

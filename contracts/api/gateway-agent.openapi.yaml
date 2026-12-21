@@ -994,7 +994,7 @@ components:
       required: [id, scope, expires_at]
       properties:
         id: { type: string, pattern: "^tok_[0-9a-f]{12}$" }
-        scope: { type: string, enum: ["agent:read", "export:read", "rules:write", "blocks:write", "exceptions:write", "crawlers:write", "portal:write", "firewall:sync"] }
+        scope: { type: string, enum: ["agent:read", "export:read", "rules:write", "blocks:write", "fleet:blocks", "exceptions:write", "crawlers:write", "portal:write", "firewall:sync"] }
         label: { type: string, maxLength: 64 }
         expires_at: { $ref: "client-dashboard.openapi.yaml#/components/schemas/Timestamp" }
     AgentSettings:
@@ -1235,7 +1235,7 @@ components:
       required: [target, duration_s, reason]
       properties:
         target:
-          description: "Exactly one. No field takes an address: the gateway reads the address it recorded for this name."
+          description: "Exactly one. address is accepted only with scope fleet:blocks (MVP-40, D116)."
           type: object
           additionalProperties: false
           minProperties: 1
@@ -1244,8 +1244,11 @@ components:
             event_id: { $ref: "../common.schema.json#/$defs/uuid" }
             incident: { $ref: "client-dashboard.openapi.yaml#/components/schemas/IncidentNumber" }
             client_pseudonym: { $ref: "#/components/schemas/ClientPseudonym" }
+            address: { type: string, minLength: 3, maxLength: 45, description: "IPv4 or IPv6 literal; accepted only with scope fleet:blocks." }
         duration_s: { type: integer, minimum: 60, maximum: 604800, description: "Seconds. At most 86400, for net class hosting at most 604800. A block of up to 86400 ends with a restart of the gateway." }
         reason: { type: string, minLength: 1, maxLength: 300, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true, description: "Why. Required. Stored with the block and shown to the operator as text." }
+        origin_gateway: { type: string, maxLength: 64, description: "Optional fleet origin gateway name (loop prevention, MVP-40)." }
+        group_id: { type: string, maxLength: 64, description: "Optional fleet gateway group id (MVP-40)." }
     AgentCrawlerSet:
       description: "Exactly one of category (with action allow or block), bot (with action allow, block or inherit), impersonators or preset."
       type: object
