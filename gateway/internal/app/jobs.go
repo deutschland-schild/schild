@@ -157,8 +157,12 @@ func (a *App) startJobs(ctx context.Context) {
 var humanCheckKeysLookNS atomic.Int64
 
 func humanCheckKeysLook() time.Duration {
-	if ns := humanCheckKeysLookNS.Load(); ns > 0 {
+	switch ns := humanCheckKeysLookNS.Load(); {
+	case ns < 0:
+		return 0
+	case ns > 0:
 		return time.Duration(ns)
+	default:
+		return time.Hour
 	}
-	return time.Hour
 }
