@@ -14,11 +14,21 @@ const packageFor: Record<string, string> = {
   WAF: 'hotpath/waf', Dashboard: 'management/dashboard', 'Agent API': 'management/agentapi',
   Crawler: 'feature/crawlers', 'Portal API': 'management/integrationapi', Cluster: 'cluster',
 }
-const drilldowns = [
-  { scene: 'Gateway', label: 'Gateway checks' },
-  { scene: 'App presets', label: 'App presets' },
-  { scene: 'Cluster', label: 'Peer sync' },
-] as const
+const purpose: Record<string, string> = {
+  Visitor: 'Sends a request from a browser',
+  Crawler: 'Fetches pages automatically',
+  Gateway: 'Checks incoming requests',
+  Cluster: 'Shares blocks and counters',
+  Application: 'Handles allowed requests',
+  Dashboard: 'Shows traffic and site settings',
+  'Agent API': 'Automates gateway tasks',
+  'Portal API': 'Connects a hosting portal',
+  'Lab server': 'Fleet management (in development)',
+  Relay: 'Shares signed rules (prototype)',
+}
+function highlightModule(name: string) {
+  hover.value = nodes.value.findIndex(node => node.name === name)
+}
 const titles = { System: 'Explore Schild', Gateway: 'Inside the gateway', 'App presets': 'App presets', Cluster: 'Gateway cluster' }
 const intros = {
   System: 'Choose a component to explore it.',
@@ -46,7 +56,13 @@ function chooseRoute(index: number) {
 const isMesh = computed(() => scene.value === 'Cluster')
 const root = ref<HTMLElement>()
 const inspector = ref<HTMLElement>()
-watch([part,panel], () => { if (inspector.value) inspector.value.scrollTop = 0 })
+let moduleScroll = 0
+watch([part, panel], (_, [, previous]) => {
+  if (previous === 'modules') moduleScroll = inspector.value?.scrollTop ?? 0
+  nextTick(() => {
+    if (inspector.value) inspector.value.scrollTop = panel.value === 'modules' ? moduleScroll : 0
+  })
+})
 const mounted = useMounted()
 const { isFullscreen, toggle, isSupported } = useFullscreen(root)
 const routeIndex = computed(() => current.value.route ?? 0)
@@ -171,22 +187,26 @@ const methods = computed(() => {
           </button>
         </template>
         <template v-else-if="panel === 'modules'">
-          <h2>Modules</h2>
+          <h2 class="sr-only">Modules</h2>
           <section v-for="(group, i) in areas" :key="group.title" class="module-area">
             <h3><small>0{{ i + 1 }}</small>{{ group.title }}</h3>
-            <div class="module-links">
-              <button v-for="name in group.parts" :key="name"
-                @mouseenter="hover = nodes.findIndex(node => node.name === name)" @mouseleave="hover = -1"
-                @focus="hover = nodes.findIndex(node => node.name === name)" @blur="hover = -1"
+            <div v-for="name in group.parts" :key="name" class="module-item"
+              @mouseenter="highlightModule(name)" @mouseleave="hover = -1"
+              @focusin="highlightModule(name)" @focusout="hover = -1">
+              <button class="module-row" :aria-label="name" :aria-describedby="'purpose-' + name.replaceAll(' ', '-')"
                 @click="visit('System', name)">
-                {{ name }} <span v-if="name === 'Lab server'" class="text-signal-deep">› Fleet management</span>
+                <strong>{{ name }}</strong>
+                <span :id="'purpose-' + name.replaceAll(' ', '-')">{{ purpose[name] }}</span>
+                <ArrowRight aria-hidden="true" />
               </button>
-            </div>
-            <div v-if="group.entry === 'Gateway'" class="module-links nested">
-              <button v-for="item in drilldowns" :key="item.scene" @click="openView(item.scene)">
-                {{ item.label }} <ArrowRight />
-              </button>
-              <button @click="internalPath = ''">Go packages <ArrowRight /></button>
+              <div v-if="name === 'Gateway'" class="module-children">
+                <button @click="openView('Gateway')">Gateway checks</button>
+                <button @click="openView('App presets')">App presets</button>
+                <button @click="internalPath = ''">Go packages</button>
+              </div>
+              <div v-if="name === 'Cluster'" class="module-children">
+                <button @click="openView('Cluster')">Peer sync</button>
+              </div>
             </div>
           </section>
         </template>
@@ -275,6 +295,7 @@ const methods = computed(() => {
 
 <style scoped>
 .atlas {
+  container-name:atlas;
   --accent:var(--color-signal-deep);
   --line:var(--color-mist-line);
   container-type:inline-size;
@@ -294,14 +315,26 @@ const methods = computed(() => {
 .sections button:hover { color:var(--color-ink); }
 .groups { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
 .packages { grid-column:1/-1; grid-row:1/-1; }
-.module-area { border-top:1px solid #cdd9e7; padding:14px 0; }
-.module-area h3 { margin:0 0 8px; font-size:17px; }
-.module-area small { margin-right:12px; color:var(--accent); font:600 13px var(--font-mono); }
-.module-links { display:flex; flex-wrap:wrap; gap:5px 16px; }
-.module-links button { display:flex; align-items:center; gap:5px; padding:5px 0; font-weight:550; }
-.module-links button:hover { color:var(--accent); text-decoration:underline; }
-.nested { margin-top:8px; padding-left:12px; border-left:2px solid #b5cebf; color:var(--accent); }
-.nested svg { width:14px; height:14px; }
+.inspector:has(.module-area) { padding-block:6px; container-type:inline-size; }
+.module-area + .module-area { border-top:1px solid #cdd9e7; margin-top:12px; }
+.module-area h3 { display:flex; gap:12px; align-items:center; margin:0; padding:12px 0 6px; font-size:17px; }
+.module-area small { color:var(--accent); font:600 13px var(--font-mono); }
+.module-row {
+  display:grid; grid-template-columns:94px 1fr auto; align-items:center; gap:8px;
+  width:100%; min-height:36px; text-align:left; border-radius:8px; padding:6px 8px;
+  font-size:14px; line-height:1.35;
+}
+.module-row span { color:var(--color-slate); font-weight:400; }
+.module-row svg { width:15px; color:var(--color-slate); }
+.module-row:is(:hover,:focus-visible) { background:white; }
+.module-row:is(:hover,:focus-visible) :is(strong,svg) { color:var(--accent); }
+.module-children { display:flex; flex-wrap:wrap; gap:4px 16px; margin:0 0 4px 14px; padding-left:12px; border-left:2px solid #b5cebf; }
+.module-children button { padding:5px 0; font-size:13px; color:var(--accent); }
+.module-children button:hover { text-decoration:underline; }
+@container (max-width:380px) {
+  .module-row { grid-template-columns:80px 1fr auto; min-height:42px; font-size:13px; padding-inline:4px; }
+  .module-children { gap:2px 12px; margin-left:8px; }
+}
 .package-link { display:flex; align-items:center; gap:8px; text-align:left; color:var(--accent); overflow-wrap:anywhere; }
 .package-link svg { flex:none; }
 .world { position:relative; isolation:isolate; overflow:hidden; container-type:inline-size; grid-column:2; grid-row:1; }
@@ -343,10 +376,14 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
 .stop:is(:hover,[aria-current]) { color:var(--accent); }
 .bar { display:block; height:5px; border-radius:8px; background:#cedae7; margin-bottom:5px; }
 .done,.stop:hover .bar { background:var(--color-signal); }
-@container (max-width: 900px) {
-  .module-area { padding:9px 0; }
+@container atlas (min-width:901px) and (max-width:1250px) {
+  .module-area + .module-area { margin-top:6px; }
+  .module-area h3 { padding:8px 0 4px; font-size:16px; }
+  .module-row { min-height:32px; font-size:13px; padding-block:4px; }
+  .module-children { margin-bottom:0; }
+}
+@container atlas (max-width: 900px) {
   .module-area h3 { font-size:15px; margin-bottom:4px; }
-  .module-links button { font-size:13px; }
   .groups .chip { font-size:12px; padding:7px; }
   .sections { gap:clamp(10px,4cqw,20px); }
   .sections button { font-size:clamp(12px,3.5cqw,14px); padding:12px 2px 9px; }
