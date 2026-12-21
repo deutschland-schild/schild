@@ -4,6 +4,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -1032,9 +1033,20 @@ func TestGroupNeverLiftsABlockThatJustArrived(t *testing.T) {
 func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 	t.Cleanup(app.SetHumanCheckKeysLook(0))
 	a, b := pair(t)
-	b.h.WaitFor("web-2 runs the keys of the group", func() bool {
+	// The whole state, not the two keys alone: its fields are entries that
+	// arrive one by one. A node that is not the one that hands the first
+	// keys over takes the group's value of every entry it never brought in
+	// step. Aged on web-1 before the group's time of the keys reached it,
+	// the time web-1 set was replaced by the group's, and web-2 never saw
+	// it (the test then waited a minute for nothing: issue #57).
+	b.h.WaitFor("both nodes run the browser check of the group, every field of it", func() bool {
 		x, y := a.h.App.HumanCheck.State(), b.h.App.HumanCheck.State()
-		return x != nil && y != nil && string(x.ClearanceKey) == string(y.ClearanceKey) && string(x.ChallengeKey) == string(y.ChallengeKey)
+		if x == nil || y == nil {
+			return false
+		}
+		xs, xerr := json.Marshal(x)
+		ys, yerr := json.Marshal(y)
+		return xerr == nil && yerr == nil && string(xs) == string(ys)
 	})
 	key := string(a.h.App.HumanCheck.State().ClearanceKey)
 	// The keys age two days on both nodes; the background task is paused,
