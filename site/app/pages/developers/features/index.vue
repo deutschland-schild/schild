@@ -42,53 +42,21 @@ const filtered = computed(() => (features.value ?? []).filter((f) => {
       <span class="text-ink">Feature Specs</span>
     </nav>
 
-    <h1 class="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Living Feature Specifications</h1>
-    <p class="mt-4 max-w-[70ch] leading-relaxed text-slate">
-      Each document in <code class="code">specs/features/</code> describes what Schild actually does on <code class="code">main</code> today —
-      behaviour, interfaces, limits, failure modes, and exact code/test anchors. Whenever a PR changes shipped behaviour, the matching Feature Spec is updated in the same PR.
+    <h1 class="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Feature reference</h1>
+    <p class="mt-3 max-w-[65ch] leading-relaxed text-slate">
+      Explore gateway behaviour, configuration and known limits on <code class="code">main</code>. Each spec points to the implementation and its tests.
     </p>
 
-    <div class="mt-6 flex flex-wrap gap-3">
-      <a :href="sourceUrl('specs/features/_template.md')" target="_blank" rel="noopener" class="btn-primary !px-4 !py-2.5 !text-sm">Feature spec template</a>
-      <NuxtLink to="/developers/rfcs" class="btn-ghost !px-4 !py-2.5 !text-sm">Propose a change (RFC)</NuxtLink>
-    </div>
-
-    <div class="mt-8 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by domain">
-      <button
-        class="rounded-full px-3 py-1 text-xs font-semibold transition"
-        :class="selectedDomain === 'all' ? 'bg-ink text-white' : 'bg-mist text-slate hover:text-ink'"
-        @click="selectedDomain = 'all'"
-      >
-        All domains ({{ features?.length ?? 0 }})
-      </button>
-      <button
-        v-for="d in FEATURE_DOMAINS"
-        :key="d"
-        class="rounded-full px-3 py-1 text-xs font-semibold transition"
-        :class="selectedDomain === d ? 'bg-ink text-white' : 'bg-mist text-slate hover:text-ink'"
-        @click="selectedDomain = d"
-      >
-        {{ FEATURE_DOMAIN_LABEL[d] }}
-      </button>
-    </div>
-
-    <div class="mt-2.5 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by status">
-      <button
-        class="rounded-md border px-2.5 py-1 text-xs font-medium transition"
-        :class="selectedStatus === 'all' ? 'border-ink bg-paper font-semibold text-ink' : 'border-line text-slate hover:border-ink hover:text-ink'"
-        @click="selectedStatus = 'all'"
-      >
-        All statuses
-      </button>
-      <button
-        v-for="st in FEATURE_STATUSES"
-        :key="st"
-        class="rounded-md border px-2.5 py-1 text-xs font-medium transition"
-        :class="selectedStatus === st ? 'border-ink bg-paper font-semibold text-ink' : 'border-line text-slate hover:border-ink hover:text-ink'"
-        @click="selectedStatus = st"
-      >
-        {{ SPEC_STATUS_LABEL[st] }}
-      </button>
+    <div class="mt-6 flex flex-wrap items-center gap-2 text-sm font-semibold">
+      <select v-model="selectedDomain" aria-label="Filter by domain" class="max-w-full rounded-lg border border-line bg-white p-2">
+        <option value="all">All domains</option>
+        <option v-for="domain in FEATURE_DOMAINS" :key="domain" :value="domain">{{ FEATURE_DOMAIN_LABEL[domain] }}</option>
+      </select>
+      <select v-model="selectedStatus" aria-label="Filter by status" class="rounded-lg border border-line bg-white p-2">
+        <option value="all">All statuses</option>
+        <option v-for="status in FEATURE_STATUSES" :key="status" :value="status">{{ SPEC_STATUS_LABEL[status] }}</option>
+      </select>
+      <span class="ml-auto text-slate" role="status">{{ filtered.length }} of {{ features?.length ?? 0 }}</span>
     </div>
 
     <ul v-if="filtered.length" class="mt-6 grid gap-3 md:grid-cols-2">
@@ -108,5 +76,9 @@ const filtered = computed(() => (features.value ?? []).filter((f) => {
     <p v-else class="mt-6 rounded-xl border border-line bg-paper p-6 text-sm text-slate">
       No feature specifications match the selected filter.
     </p>
+    <div class="mt-8 flex flex-wrap gap-5 border-t border-line pt-5 text-sm font-semibold text-link">
+      <a :href="sourceUrl('specs/features/_template.md')" class="hover:underline">Feature spec template ↗</a>
+      <NuxtLink to="/developers/rfcs" class="hover:underline">Propose a change (RFC) →</NuxtLink>
+    </div>
   </div>
 </template>
