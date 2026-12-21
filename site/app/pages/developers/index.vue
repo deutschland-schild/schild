@@ -54,17 +54,18 @@ const partialCount = computed(() => (data.value?.features ?? []).filter(f => f.s
 
       <div class="flex min-w-0 flex-col rounded-xl border border-line bg-white p-5 [overflow-wrap:anywhere]">
         <p class="font-mono text-xs font-semibold text-slate uppercase">For Developers</p>
-        <h2 class="mt-1.5 text-base font-bold tracking-tight text-ink">Trace a Laravel login</h2>
-        <p class="mt-3 text-sm leading-relaxed text-slate">Follow POST /login through the gateway and see how Schild applies the rate limit.</p>
-        <button class="mt-3 cursor-pointer text-left text-sm font-semibold text-signal-deep hover:underline" @click="viewer?.exploreLaravel()">Open in viewer ↑</button>
+        <h2 class="mt-1.5 text-base font-bold tracking-tight text-ink">Trace a blocked attack</h2>
+        <p class="mt-3 text-sm leading-relaxed text-slate">Follow an SQL injection attempt through the gateway. Schild stops the request, blocks the client and tells the cluster peers.</p>
+        <button class="mt-3 cursor-pointer text-left text-sm font-semibold text-signal-deep hover:underline" @click="viewer?.exploreAttack()">Open in viewer ↑</button>
         <details class="mt-3 text-sm text-slate">
-          <summary class="cursor-pointer font-semibold">Run the preset test</summary>
+          <summary class="cursor-pointer font-semibold">Run the scenario test</summary>
           <p class="my-2">From the repository root with Go 1.27.5, look for PASS.</p>
-          <pre class="whitespace-pre-wrap rounded-lg bg-mist p-3 font-mono text-xs text-ink [overflow-wrap:anywhere]"><code>(cd gateway &amp;&amp; CGO_ENABLED=0 go test ./internal/feature/behaviour -run '^TestPresetLimitModes$' -count=1 -v)</code></pre>
+          <pre class="whitespace-pre-wrap rounded-lg bg-mist p-3 font-mono text-xs text-ink [overflow-wrap:anywhere]"><code>(cd gateway &amp;&amp; CGO_ENABLED=0 go test ./internal/feature/behaviour -run '^TestWAFRepeat$' -count=1 -v)</code></pre>
         </details>
         <div class="mt-auto flex flex-wrap gap-x-3 gap-y-2 pt-5 text-xs font-semibold">
-          <NuxtLink to="/developers/features/behaviour-and-rate-limits" class="text-link hover:underline">Spec →</NuxtLink>
-          <a :href="sourceUrl('gateway/internal/feature/behaviour/presets.go')" class="text-link hover:underline">Code ↗</a>
+          <NuxtLink to="/developers/features/waf-and-rules" class="text-link hover:underline">WAF spec →</NuxtLink>
+          <NuxtLink to="/developers/features/behaviour-and-rate-limits" class="text-link hover:underline">Scenario spec →</NuxtLink>
+          <a :href="sourceUrl('gateway/internal/feature/behaviour/scenarios.go')" class="text-link hover:underline">Code ↗</a>
           <a :href="sourceUrl('gateway/internal/feature/behaviour/engine_test.go')" class="text-link hover:underline">Tests ↗</a>
         </div>
       </div>

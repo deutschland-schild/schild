@@ -84,12 +84,12 @@ const { isFullscreen, toggle, isSupported } = useFullscreen(root)
 const routeIndex = computed(() => current.value.route ?? 0)
 const step = ref(-1)
 const tour = [
-  { scene: 'Gateway', part: 'Caddy', text: 'A visitor submits POST /login. Caddy calls Schild.' },
+  { scene: 'Gateway', part: 'Caddy', text: 'A scanner sends an SQL injection attempt to /index.php. Caddy calls Schild.' },
   { scene: 'Gateway', part: 'Gate', text: 'The gate applies the checks for this website.' },
-  { scene: 'App presets', part: 'Laravel', text: 'The login route matches a built-in limit of 10 requests per minute.' },
-  { scene: 'Gateway', part: 'Rate limits', text: 'The gateway checks the local counter for this client.' },
-  { scene: 'Gateway', part: 'Proxy', text: 'If all checks pass, Caddy forwards the request to Laravel.' },
-  { scene: 'Cluster', part: 'Counters', text: 'In parallel, cluster peers share counters in the background.' },
+  { scene: 'Gateway', part: 'WAF', text: 'A CRS rule matches. The gate stops the request and returns a block page with an incident number.' },
+  { scene: 'Gateway', part: 'Rate limits', text: 'The scanner tries again and trips a second rule. The waf_repeat scenario blocks this client for 15 minutes.' },
+  { scene: 'Cluster', part: 'Blocks', text: 'The gateway shares the signed block with its cluster peers.' },
+  { scene: 'System', part: 'Application', text: 'The application received none of these requests. It needed no patch and no deploy.' },
 ] satisfies (View & { text: string })[]
 
 // Keep manual exploration and the guided example separate so closing it restores the exact selection.
@@ -171,13 +171,12 @@ const methods = computed(() => {
   if (route.value?.label === 'API writes') return 'POST · PUT · PATCH · DELETE'
   return route.value?.label === 'Search' ? 'GET · HEAD' : 'POST'
 })
-function exploreLaravel() {
+function exploreAttack() {
   internalPath.value = null
-  visit('App presets', 'Laravel')
-  current.value.route = 0
+  follow(0)
   nextTick(() => root.value?.scrollIntoView({ block: 'start' }))
 }
-defineExpose({ exploreLaravel })
+defineExpose({ exploreAttack })
 </script>
 
 <template>
@@ -240,12 +239,12 @@ defineExpose({ exploreLaravel })
             <span><strong>{{ group.title }}</strong>{{ group.text }}</span>
             <ArrowRight />
           </button>
-          <button class="primary mt-5" @click="panel = 'steps'">Follow a Laravel login <ArrowRight /></button>
+          <button class="primary mt-5" @click="panel = 'steps'">Follow a blocked attack <ArrowRight /></button>
         </template>
         <template v-else-if="panel === 'steps'">
           <p class="eyebrow">Guided tour · 6 steps</p>
-          <h2>Follow a login</h2>
-          <p>See what happens when someone signs in to a Laravel application.</p>
+          <h2>Follow a blocked attack</h2>
+          <p>See what happens when a scanner attacks an application behind Schild.</p>
           <button v-for="(point, i) in tour" :key="point.part" class="row" :class="{ active: step === i }" @click="follow(i)">
             <small>0{{ i + 1 }}</small>{{ point.part }}<ArrowRight />
           </button>
@@ -307,7 +306,7 @@ defineExpose({ exploreLaravel })
       <button class="outline-button" aria-label="Back" :disabled="step < 0 && history.length === 1 && panel === 'parts'" @click="back"><ArrowLeft /></button>
       <div v-if="step >= 0" class="progress grow">
         <div class="mb-2 flex justify-between gap-2">
-          <span aria-live="polite">{{ step < 0 ? 'Follow a Laravel login' : tour[step]?.text }}</span>
+          <span aria-live="polite">{{ step < 0 ? 'Follow a blocked attack' : tour[step]?.text }}</span>
           <button v-if="step >= 0" class="return" @click="follow(-1)">Exit</button>
         </div>
         <ol class="flex gap-2">
