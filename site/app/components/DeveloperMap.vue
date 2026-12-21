@@ -14,7 +14,11 @@ const packageFor: Record<string, string> = {
   WAF: 'hotpath/waf', Dashboard: 'management/dashboard', 'Agent API': 'management/agentapi',
   Crawler: 'feature/crawlers', 'Portal API': 'management/integrationapi', Cluster: 'cluster',
 }
-const moduleGroups = Object.keys(scenes) as Scene[]
+const drilldowns = [
+  { scene: 'Gateway', label: 'Gateway checks' },
+  { scene: 'App presets', label: 'App presets' },
+  { scene: 'Cluster', label: 'Peer sync' },
+] as const
 const titles = { System: 'Explore Schild', Gateway: 'Inside the gateway', 'App presets': 'App presets', Cluster: 'Gateway cluster' }
 const intros = {
   System: 'Choose a component to explore it.',
@@ -90,7 +94,7 @@ function showSection(section: typeof sections[number]) {
   }
   internalPath.value = null
   if (section === 'Overview') openView('System')
-  else visit(scene.value, current.value.part, 'modules')
+  else visit('System', scene.value === 'System' ? current.value.part : 'Gateway', 'modules')
 }
 
 function switchTab(event: KeyboardEvent) {
@@ -166,30 +170,35 @@ const methods = computed(() => {
             <small>0{{ i + 1 }}</small>{{ point.part }}<ArrowRight />
           </button>
         </template>
-        <template v-else-if="panel === 'modules' || panel === 'parts'">
-          <h2>{{ panel === 'modules' ? 'Modules' : titles[scene] }}</h2>
-          <div class="groups" aria-label="Module groups" role="group">
-            <button v-for="group in moduleGroups" :key="group" class="chip" :aria-pressed="scene === group"
-              @click="visit(group, undefined, 'modules')">{{ group === 'App presets' ? 'Gateway presets' : group }}</button>
-          </div>
-          <p>{{ intros[scene] }}</p>
-          <template v-if="scene === 'System'">
-            <section v-for="group in areas" :key="group.title">
-              <h3>{{ group.title }}</h3>
-              <button v-for="name in group.parts" :key="name" class="row"
+        <template v-else-if="panel === 'modules'">
+          <h2>Modules</h2>
+          <section v-for="(group, i) in areas" :key="group.title" class="module-area">
+            <h3><small>0{{ i + 1 }}</small>{{ group.title }}</h3>
+            <div class="module-links">
+              <button v-for="name in group.parts" :key="name"
                 @mouseenter="hover = nodes.findIndex(node => node.name === name)" @mouseleave="hover = -1"
-                @click="visit('System',name)">{{ name }}<ArrowRight /></button>
-            </section>
-          </template>
-          <template v-else>
-            <button v-for="(node, i) in nodes" :key="node.name" class="row" :class="{ active: hover === i }"
-              @mouseenter="hover = i" @mouseleave="hover = -1" @focus="hover = i" @blur="hover = -1" @click="select(node)">
-              <small>0{{ i + 1 }}</small>{{ node.name }}<ArrowRight />
-            </button>
-          </template>
+                @focus="hover = nodes.findIndex(node => node.name === name)" @blur="hover = -1"
+                @click="visit('System', name)">{{ name }}</button>
+            </div>
+            <div v-if="group.entry === 'Gateway'" class="module-links nested">
+              <button v-for="item in drilldowns" :key="item.scene" @click="openView(item.scene)">
+                {{ item.label }} <ArrowRight />
+              </button>
+              <button @click="internalPath = ''">Go packages <ArrowRight /></button>
+            </div>
+          </section>
+        </template>
+        <template v-else-if="panel === 'parts'">
+          <button class="return" @click="showSection('Modules')"><ArrowLeft /> Modules · Gateways &amp; cluster</button>
+          <h2>{{ titles[scene] }}</h2>
+          <p>{{ intros[scene] }}</p>
+          <button v-for="(node, i) in nodes" :key="node.name" class="row" :class="{ active: hover === i }"
+            @mouseenter="hover = i" @mouseleave="hover = -1" @focus="hover = i" @blur="hover = -1" @click="select(node)">
+            <small>0{{ i + 1 }}</small>{{ node.name }}<ArrowRight />
+          </button>
         </template>
         <template v-else>
-          <button class="return" @click="showSection('Modules')"><ArrowLeft /> All modules · {{ scene }}</button>
+          <button class="return" @click="showSection('Modules')"><ArrowLeft /> Modules · {{ area?.title ?? 'Gateways & cluster' }}</button>
           <h2>{{ part.name }}</h2>
           <button v-if="scene === 'App presets'" class="return mb-2" @click="visit('Gateway', 'Rate limits')">Gateway › Rate limits › Presets</button>
           <p>{{ part.description }}</p>
@@ -282,6 +291,14 @@ const methods = computed(() => {
 .sections button:hover { color:var(--color-ink); }
 .groups { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
 .packages { grid-column:1/-1; grid-row:1/-1; }
+.module-area { border-top:1px solid #cdd9e7; padding:14px 0; }
+.module-area h3 { margin:0 0 8px; font-size:17px; }
+.module-area small { margin-right:12px; color:var(--accent); font:600 13px var(--font-mono); }
+.module-links { display:flex; flex-wrap:wrap; gap:5px 16px; }
+.module-links button { display:flex; align-items:center; gap:5px; padding:5px 0; font-weight:550; }
+.module-links button:hover { color:var(--accent); text-decoration:underline; }
+.nested { margin-top:8px; padding-left:12px; border-left:2px solid #b5cebf; color:var(--accent); }
+.nested svg { width:14px; height:14px; }
 .package-link { display:flex; align-items:center; gap:8px; text-align:left; color:var(--accent); overflow-wrap:anywhere; }
 .package-link svg { flex:none; }
 .world { position:relative; isolation:isolate; overflow:hidden; container-type:inline-size; grid-column:2; grid-row:1; }
@@ -324,6 +341,9 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
 .bar { display:block; height:5px; border-radius:8px; background:#cedae7; margin-bottom:5px; }
 .done,.stop:hover .bar { background:var(--color-signal); }
 @container (max-width: 900px) {
+  .module-area { padding:9px 0; }
+  .module-area h3 { font-size:15px; margin-bottom:4px; }
+  .module-links button { font-size:13px; }
   .groups .chip { font-size:12px; padding:7px; }
   .sections { gap:clamp(10px,4cqw,20px); }
   .sections button { font-size:clamp(12px,3.5cqw,14px); padding:12px 2px 9px; }
