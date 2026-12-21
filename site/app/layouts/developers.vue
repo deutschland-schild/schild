@@ -102,7 +102,7 @@ onBeforeUnmount(() => {
         </NuxtLink>
 
         <nav class="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5" aria-label="Developer links">
-          <NuxtLink to="/developers" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden" :class="{ 'bg-mist': isActive('/developers') }">Overview</NuxtLink>
+          <NuxtLink v-if="!isActive('/developers')" to="/developers" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden">Overview</NuxtLink>
           <NuxtLink to="/developers/features" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/features') || isSection('/developers/contracts') }">Reference</NuxtLink>
           <NuxtLink to="/developers/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden" :class="{ 'bg-mist': isSection('/developers/adr') }">ADRs</NuxtLink>
           <NuxtLink to="/developers/roadmap" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden" :class="{ 'bg-mist': isActive('/developers/roadmap') || isSection('/developers/rfcs') }">Roadmap</NuxtLink>

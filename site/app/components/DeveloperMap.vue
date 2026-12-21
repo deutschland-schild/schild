@@ -4,9 +4,10 @@ import { scenes, type Scene, type Part } from '~/utils/architecture'
 
 defineProps<{ standalone?: boolean }>()
 const hover = ref(-1)
-type Panel = 'parts' | 'steps' | 'details'
+type Panel = 'parts' | 'steps' | 'details' | 'modules'
 const panel = ref<Panel>('parts')
-const overview = computed(() => scene.value === 'System' && panel.value === 'parts')
+const sections = ['Overview', 'Modules'] as const
+const moduleGroups = Object.keys(scenes) as Scene[]
 const titles = { System: 'Explore Schild', Gateway: 'Inside the gateway', 'App presets': 'App presets', Cluster: 'Gateway cluster' }
 const intros = {
   System: 'Choose a component to explore it.',
@@ -19,6 +20,8 @@ const views: Scene[] = ['System', 'Gateway', 'Cluster']
 const history = ref<View[]>([{ scene: 'System', part: 'Gateway' }])
 const current = computed(() => history.value.at(-1)!)
 const scene = computed(() => current.value.scene)
+const overview = computed(() => scene.value === 'System' && panel.value === 'parts')
+const activeSection = computed(() => overview.value || panel.value === 'steps' ? 'Overview' : 'Modules')
 const nodes = computed<readonly Part[]>(() => scenes[scene.value])
 const part = computed(() => nodes.value.find(item => item.name === current.value.part)!)
 function chooseRoute(index: number) {
@@ -62,12 +65,24 @@ function visit(target: Scene, name = scenes[target][0]!.name, nextPanel: Panel =
   hover.value = -1
   const previousPanel = panel.value
   panel.value = nextPanel
-  if (scene.value === target && current.value.part === name) return
+  if (scene.value === target && current.value.part === name && previousPanel === nextPanel) return
   history.value.push({ scene: target, part: name, previousPanel })
 }
 
 function openView(view: Scene) {
   visit(view, undefined, 'parts')
+}
+
+function showSection(section: typeof sections[number]) {
+  if (section === 'Overview') openView('System')
+  else visit(scene.value, current.value.part, 'modules')
+}
+
+function switchTab(event: KeyboardEvent) {
+  const tabs = (event.currentTarget as HTMLElement).querySelectorAll('button')
+  const index = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : Number(activeSection.value === 'Overview')
+  showSection(sections[index]!)
+  tabs[index]?.focus()
 }
 
 function select(node: Part) {
@@ -97,11 +112,20 @@ const methods = computed(() => {
 <template>
   <section id="architecture" ref="root" class="atlas" :class="{ standalone }" aria-label="Schild architecture">
     <h1 class="sr-only">Schild architecture for developers</h1>
-    <div class="frame">
+    <header class="section-header">
+      <div class="sections" role="tablist" aria-label="Developer area"
+        @keydown.left.prevent="switchTab" @keydown.right.prevent="switchTab"
+        @keydown.home.prevent="switchTab" @keydown.end.prevent="switchTab">
+        <button v-for="section in sections" :id="'tab-' + section" :key="section" role="tab"
+          :aria-selected="activeSection === section" :tabindex="activeSection === section ? 0 : -1"
+          aria-controls="architecture-view" @click="showSection(section)">{{ section }}</button>
+      </div>
+    </header>
+    <div id="architecture-view" class="frame" role="tabpanel" :aria-labelledby="'tab-' + activeSection">
       <div class="world">
         <AssemblyViewer :nodes="nodes" :mesh="isMesh" :selected="part" :highlight="hover"
           @presets="visit('App presets')" @select="select" @hover="hover = $event" />
-        <nav class="tabs" aria-label="Architecture views">
+        <nav v-if="panel !== 'modules' && (panel !== 'parts' || overview)" class="tabs" aria-label="Architecture views">
           <button v-for="view in views" :key="view" :aria-pressed="scene === view || (view === 'Gateway' && scene === 'App presets')" @click="openView(view)">{{ view }}</button>
         </nav>
         <button v-if="mounted && isSupported" class="expand" aria-label="Toggle full screen" @click="toggle()"><Minimize v-if="isFullscreen" /><Maximize v-else /></button>
@@ -125,18 +149,20 @@ const methods = computed(() => {
             <small>0{{ i + 1 }}</small>{{ point.part }}<ArrowRight />
           </button>
         </template>
-        <template v-else-if="panel === 'parts'">
-          <button class="return" @click="openView('System')"><ArrowLeft /> System overview</button>
-          <h2>{{ titles[scene] }}</h2>
+        <template v-else-if="panel === 'modules' || panel === 'parts'">
+          <h2>{{ panel === 'modules' ? 'Modules' : titles[scene] }}</h2>
+          <div class="groups" aria-label="Module groups" role="group">
+            <button v-for="group in moduleGroups" :key="group" class="chip" :aria-pressed="scene === group"
+              @click="visit(group, undefined, 'modules')">{{ group === 'App presets' ? 'Gateway presets' : group }}</button>
+          </div>
           <p>{{ intros[scene] }}</p>
-          <h3>{{ isMesh ? 'Shared across peers' : 'Explore by part' }}</h3>
           <button v-for="(node, i) in nodes" :key="node.name" class="row" :class="{ active: hover === i }"
             @mouseenter="hover = i" @mouseleave="hover = -1" @focus="hover = i" @blur="hover = -1" @click="select(node)">
             <small>0{{ i + 1 }}</small>{{ node.name }}<ArrowRight />
           </button>
         </template>
         <template v-else>
-          <button class="return" @click="panel = 'parts'"><ArrowLeft /> {{ scene === 'System' ? 'System overview' : scene + ' · All parts' }}</button>
+          <button class="return" @click="showSection('Modules')"><ArrowLeft /> All modules · {{ scene }}</button>
           <h2>{{ part.name }}</h2>
           <button v-if="scene === 'App presets'" class="return mb-2" @click="visit('Gateway', 'Rate limits')">Gateway › Rate limits › Presets</button>
           <p>{{ part.description }}</p>
@@ -206,13 +232,18 @@ const methods = computed(() => {
   background:var(--color-mist);
   color:var(--color-ink);
   display:grid;
-  grid-template-rows:minmax(0,1fr) auto;
+  grid-template-rows:auto minmax(0,1fr) auto;
   border-bottom:1px solid var(--color-line);
 }
 .atlas:fullscreen,.standalone { height:100dvh; min-height:610px; }
-.frame,footer { width:100%; max-width:80rem; margin-inline:auto; padding-inline:clamp(20px,4cqw,56px); }
-.frame { display:grid; grid-template-columns: 39fr 61fr; gap:3cqw; padding-block:30px; min-height:0; }
-.atlas:not(.standalone):not(:fullscreen) .frame { height:clamp(590px,47cqw,680px); }
+.section-header,.frame,footer { width:100%; max-width:80rem; margin-inline:auto; padding-inline:clamp(20px,4cqw,56px); }
+.frame { display:grid; grid-template-columns: 39fr 61fr; gap:3cqw; padding-block:12px 20px; min-height:0; }
+.atlas:not(.standalone):not(:fullscreen) .frame { height:clamp(560px,44cqw,640px); }
+.sections { display:flex; gap:28px; border-bottom:1px solid #cdd9e7; }
+.sections button { padding:18px 2px 14px; color:var(--color-slate); border-bottom:3px solid transparent; font-size:16px; }
+.sections button[aria-selected=true] { color:var(--accent); border-color:var(--color-signal); }
+.sections button:hover { color:var(--color-ink); }
+.groups { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
 .world { position:relative; isolation:isolate; overflow:hidden; container-type:inline-size; grid-column:2; grid-row:1; }
 .inspector { min-width:0; overflow:auto; grid-row:1; padding:24px 12px 24px 0; }
 .overview { align-self:center; max-height:100%; }
@@ -246,6 +277,8 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
 .bar { display:block; height:5px; border-radius:8px; background:#cedae7; margin-bottom:5px; }
 .done,.stop:hover .bar { background:var(--color-signal); }
 @container (max-width: 900px) {
+  .groups .chip { font-size:12px; padding:7px; }
+  .sections button { font-size:14px; padding:12px 2px 9px; }
   .frame { grid-template-columns:1fr; grid-template-rows:clamp(330px,65cqw,465px) minmax(0,1fr); gap:0; padding:10px 16px; }
   .atlas:not(.standalone):not(:fullscreen) .frame { height:clamp(730px,98cqw,795px); }
   .atlas:fullscreen .frame,.standalone .frame { grid-template-rows:clamp(300px,45dvh,465px) minmax(0,1fr); }
