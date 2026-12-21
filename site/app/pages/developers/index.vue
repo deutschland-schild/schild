@@ -22,17 +22,17 @@ const { data } = await useAsyncData('developers-overview', async () => {
   return { features, contracts, adrs, rfcs }
 })
 
+const viewer = useTemplateRef('viewer')
 const liveCount = computed(() => (data.value?.features ?? []).filter(f => f.status === 'live').length)
 const partialCount = computed(() => (data.value?.features ?? []).filter(f => f.status === 'partial').length)
 </script>
 
 <template>
-  <DeveloperMap />
+  <DeveloperMap ref="viewer" />
   <div class="mx-auto max-w-6xl px-5 py-12 sm:px-8 lg:py-16">
     <p class="kicker">Developer resources</p>
     <h2 id="work-with-schild" class="h2 mt-3 scroll-mt-24">Work with Schild</h2>
     <p class="mt-4 max-w-2xl text-lg leading-relaxed text-slate">
-      Check what ships today, run the gateway locally or connect a hosting portal.
       For setup and operation, see the <NuxtLink to="/doku" class="font-semibold text-link hover:underline">German handbook</NuxtLink>.
     </p>
 
@@ -40,13 +40,11 @@ const partialCount = computed(() => (data.value?.features ?? []).filter(f => f.s
     <section class="mt-10 grid gap-4 md:grid-cols-3" aria-label="Start here">
       <div class="flex min-w-0 flex-col rounded-xl border border-line bg-white p-5 [overflow-wrap:anywhere]">
         <p class="font-mono text-xs font-semibold text-slate uppercase">For CTOs &amp; Architects</p>
-        <h2 class="mt-1.5 text-base font-bold tracking-tight text-ink">Posture &amp; guarantees</h2>
-        <ul class="mt-3 space-y-3 text-sm leading-relaxed text-slate">
-          <li><strong>Alpha</strong> gateway ({{ liveCount }} live, {{ partialCount }} partial features); Lab/Relay not compiled into releases.</li>
-          <li><strong>Single static binary</strong> (<code class="code">CGO_ENABLED=0</code>), <code class="code whitespace-nowrap">~0.4 ms</code> hot path (<NuxtLink to="/developers/adr/0002-no-sync-storage-in-hot-path" class="whitespace-nowrap text-link hover:underline">ADR-0002</NuxtLink>), fail-closed WAF (<NuxtLink to="/developers/adr/0003-bounded-waf-and-fail-closed" class="whitespace-nowrap text-link hover:underline">ADR-0003</NuxtLink>).</li>
-          <li><strong>100% self-hosted</strong>, zero telemetry, no third-party CAPTCHA (<NuxtLink to="/developers/adr/0017-stateless-browser-check-without-third-parties" class="whitespace-nowrap text-link hover:underline">ADR-0017</NuxtLink>) — no DPA/AVV needed.</li>
-          <li><strong>MIT</strong>, cosign + SLSA + SBOM CI releases (<NuxtLink to="/developers/adr/0012-release-build-hardening" class="whitespace-nowrap text-link hover:underline">ADR-0012</NuxtLink>).</li>
-        </ul>
+        <h2 class="mt-1.5 text-base font-bold tracking-tight text-ink">Gateway status</h2>
+        <p class="mt-3 text-sm leading-relaxed text-slate">
+          The self-hosted gateway is in alpha. The dashboard ships with it. Fleet management is planned.
+        </p>
+        <NuxtLink to="/developers/features" class="mt-3 text-sm font-semibold text-link hover:underline">{{ liveCount }} live features · {{ partialCount }} partial →</NuxtLink>
         <div class="mt-auto flex flex-wrap gap-x-3 gap-y-2 pt-5 text-xs font-semibold">
           <a :href="sourceUrl('SECURITY.md')" target="_blank" rel="noopener" class="text-link hover:underline">SECURITY.md ↗</a>
           <a :href="sourceUrl('GOVERNANCE.md')" target="_blank" rel="noopener" class="text-link hover:underline">GOVERNANCE.md ↗</a>
@@ -56,27 +54,25 @@ const partialCount = computed(() => (data.value?.features ?? []).filter(f => f.s
 
       <div class="flex min-w-0 flex-col rounded-xl border border-line bg-white p-5 [overflow-wrap:anywhere]">
         <p class="font-mono text-xs font-semibold text-slate uppercase">For Developers</p>
-        <h2 class="mt-1.5 text-base font-bold tracking-tight text-ink">First PR in 5 minutes</h2>
-        <ul class="mt-3 space-y-3 text-sm leading-relaxed text-slate">
-          <li>Go 1.27+ (<code class="code">gateway/</code>, <code class="code">contract/</code>) &amp; Vue 3 (<code class="code">dashboard/</code>).</li>
-          <li>No Docker needed for unit tests: <code class="code mt-1 block w-fit">cd gateway &amp;&amp; go test ./internal/...</code></li>
-          <li>2,520+ Go ↔ Python contract vectors checked by <code class="code mt-1 block w-fit">make contracts-test</code></li>
-          <li>Spec lint via <code class="code mt-1 block w-fit">python3 scripts/check-specs.py</code></li>
-        </ul>
+        <h2 class="mt-1.5 text-base font-bold tracking-tight text-ink">Trace a Laravel login</h2>
+        <p class="mt-3 text-sm leading-relaxed text-slate">Follow POST /login through the gateway and see how Schild applies the rate limit.</p>
+        <button class="mt-3 cursor-pointer text-left text-sm font-semibold text-signal-deep hover:underline" @click="viewer?.exploreLaravel()">Open in viewer ↑</button>
+        <details class="mt-3 text-sm text-slate">
+          <summary class="cursor-pointer font-semibold">Run the preset test</summary>
+          <p class="my-2">From the repository root with Go 1.27.5, look for PASS.</p>
+          <pre class="whitespace-pre-wrap rounded-lg bg-mist p-3 font-mono text-xs text-ink [overflow-wrap:anywhere]"><code>(cd gateway &amp;&amp; CGO_ENABLED=0 go test ./internal/feature/behaviour -run '^TestPresetLimitModes$' -count=1 -v)</code></pre>
+        </details>
         <div class="mt-auto flex flex-wrap gap-x-3 gap-y-2 pt-5 text-xs font-semibold">
-          <a :href="sourceUrl('DEVELOPMENT.md')" target="_blank" rel="noopener" class="text-link hover:underline">DEVELOPMENT.md ↗</a>
-          <a :href="sourceUrl('CONTRIBUTING.md')" target="_blank" rel="noopener" class="text-link hover:underline">CONTRIBUTING.md ↗</a>
+          <NuxtLink to="/developers/features/behaviour-and-rate-limits" class="text-link hover:underline">Spec →</NuxtLink>
+          <a :href="sourceUrl('gateway/internal/feature/behaviour/presets.go')" class="text-link hover:underline">Code ↗</a>
+          <a :href="sourceUrl('gateway/internal/feature/behaviour/engine_test.go')" class="text-link hover:underline">Tests ↗</a>
         </div>
       </div>
 
       <div class="flex min-w-0 flex-col rounded-xl border border-line bg-white p-5 [overflow-wrap:anywhere]">
         <p class="font-mono text-xs font-semibold text-slate uppercase">Integrators &amp; Hosters</p>
         <h2 class="mt-1.5 text-base font-bold tracking-tight text-ink">OpenAPI 3.1 references</h2>
-        <ul class="mt-3 space-y-3 text-sm leading-relaxed text-slate">
-          <li><strong>Gateway Agent API</strong> — loopback automation, rules, blocks, and coding agents (<code class="code">:8789</code>).</li>
-          <li><strong>Portal Integration API</strong> — single-website customer sessions for hoster/agency portals (<code class="code">:8790</code>).</li>
-          <li><strong>Client Dashboard API</strong> — internal browser UI spec (<code class="code">contracts/api/</code>).</li>
-        </ul>
+        <p class="mt-3 text-sm leading-relaxed text-slate">Use the Agent API to automate gateway tasks or the Portal API to give customers access to one website.</p>
         <div class="mt-auto flex flex-wrap gap-x-3 gap-y-2 pt-5 text-xs font-semibold">
           <NuxtLink to="/api" class="text-link hover:underline">Agent API →</NuxtLink>
           <NuxtLink to="/api?spec=integration" class="text-link hover:underline">Portal API →</NuxtLink>

@@ -171,6 +171,13 @@ const methods = computed(() => {
   if (route.value?.label === 'API writes') return 'POST · PUT · PATCH · DELETE'
   return route.value?.label === 'Search' ? 'GET · HEAD' : 'POST'
 })
+function exploreLaravel() {
+  internalPath.value = null
+  visit('App presets', 'Laravel')
+  current.value.route = 0
+  nextTick(() => root.value?.scrollIntoView({ block: 'start' }))
+}
+defineExpose({ exploreLaravel })
 </script>
 
 <template>
