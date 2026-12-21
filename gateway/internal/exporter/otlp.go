@@ -35,7 +35,12 @@ func NewOTLPSink(cfg config.OTLPExport, node string) (*OTLPSink, error) {
 	s := &OTLPSink{
 		endpoint: cfg.Endpoint,
 		node:     node,
-		client:   &http.Client{Timeout: cfg.Timeout()},
+		client: &http.Client{
+			Timeout: cfg.Timeout(),
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
 	}
 	if len(cfg.Headers) > 0 {
 		s.headers = make(map[string]string, len(cfg.Headers))

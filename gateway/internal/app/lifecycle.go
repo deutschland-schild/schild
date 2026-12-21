@@ -60,8 +60,8 @@ type loopComponent struct {
 	run  func(context.Context)
 }
 
-func (l loopComponent) Name() string              { return l.name }
-func (l loopComponent) Run(ctx context.Context)   { l.run(ctx) }
+func (l loopComponent) Name() string            { return l.name }
+func (l loopComponent) Run(ctx context.Context) { l.run(ctx) }
 
 func newLoopComponent(name string, run func(context.Context)) LoopRunner {
 	return loopComponent{name: name, run: run}

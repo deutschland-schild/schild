@@ -578,6 +578,7 @@ func (a *App) Run(ctx context.Context) error {
 			"dashboard", cfg.Listen.Dashboard)
 	}
 	WarnDashboardExposed(a.log, cfg)
+	WarnMetricsExposed(a.log, cfg)
 	var servers []*http.Server
 	var startErr error
 	errc := make(chan error, 4)
@@ -588,7 +589,7 @@ func (a *App) Run(ctx context.Context) error {
 		metricsMux.HandleFunc("GET /readyz", a.readiness)
 		ms := &http.Server{Addr: cfg.Listen.Metrics, Handler: metricsMux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 		servers = append(servers, ms)
-		go func() { errc <- listen(ms, "metrics") }()
+		go func() { errc <- listenMetrics(ms, a.log) }()
 		if cfg.Listen.Health != "" {
 			hs := &http.Server{Addr: cfg.Listen.Health, Handler: a.HealthHandler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 			servers = append(servers, hs)
