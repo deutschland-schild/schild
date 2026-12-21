@@ -1,7 +1,7 @@
 ---
 id: RFC-0146
 title: Internal Lab & Fleet Server v1 (Two-Zone Fleet Management, Groups, and fleet:blocks)
-status: draft
+status: implemented
 tier: 3
 area: lab
 issue: ""
