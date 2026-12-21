@@ -5,19 +5,29 @@ const contract = (slug: string) => '/developers/contracts/' + slug
 
 const gateway = {
   name: 'Gateway', icon: 'website' as const, area: 'Request path',
-  description: 'Follow a request from Caddy through the gateway checks to the upstream server. The gate runs the checks in order and decides whether to forward the request.',
+  description: 'Each gateway checks requests locally. Its rate limiter uses app presets to match paths like POST /login. You can run one gateway on its own or connect several as peers.',
   links: {
     'Ingress & reverse proxy': feature('ingress-and-proxy'),
     'Website selection': feature('websites-and-scope'),
+    'Bots & crawlers': feature('bots-and-crawlers'),
     'Order of checks': contract('ingress-order'),
     'Limits & waiting page': feature('hard-limits-and-waiting-page'),
     'Go packages & layers': sourceUrl('gateway/ARCHITECTURE.md'),
   },
 }
 
+const presetLayer = {
+  name: 'Presets', icon: 'advisory' as const, area: 'behaviour.presets',
+  description: 'Presets are built into the gateway’s rate limiter. They match HTTP methods and paths without detecting your framework. Pick an application to inspect its limits.',
+  links: {
+    'Behaviour & rate limits': feature('behaviour-and-rate-limits'),
+    'Preset source': sourceUrl('gateway/internal/feature/behaviour/presets.go'),
+  },
+}
+
 const modules = [
   {
-    name: 'Portal API', icon: 'visitor' as const, area: '/integration/v0',
+    name: 'Portal API', icon: 'dashboard' as const, area: '/integration/v0',
     description: 'A hosting portal opens a session for one website. Its customers can inspect events, manage exceptions and change access settings for that site.',
     links: {
       'Interactive OpenAPI': '/api?spec=integration',
@@ -27,8 +37,17 @@ const modules = [
     },
   },
   {
-    name: 'Lab & Relay', icon: 'lab' as const, area: 'Prototype · Test lab only',
-    description: 'Schild Lab evaluates signals and signs rule bundles in the Docker test lab. Relays distribute them. The released gateway runs independently of this network.',
+    name: 'Lab · Fleet', icon: 'lab' as const, area: 'Private fleet',
+    description: 'Fleet is the private management view on the lab server. It is being built for operators to group their own gateways, inspect events across sites and share blocks within a group. Gateways still check requests locally.',
+    links: {
+      'Own gateways': '/developers/roadmap',
+      'Agent API': feature('agent-api'),
+      'Cluster coordination': feature('cluster'),
+    },
+  },
+  {
+    name: 'Relay', icon: 'relay' as const, area: 'Rule distribution',
+    description: 'In the federation prototype, relays distribute signed rule bundles from labs. Private Fleet management runs separately from this distribution channel.',
     links: {
       'Network prototype': feature('federated-network-prototype'),
       'Signal format': contract('signal'),
@@ -38,22 +57,11 @@ const modules = [
   },
   {
     name: 'Cluster', icon: 'peers' as const, area: 'Gateway peers',
-    description: 'Several gateways can serve the same websites. See how peers exchange configuration and what happens when a node loses contact.',
+    description: 'A cluster serves the same sites across several gateways. One gateway handles each request. Peers exchange blocks, counters and settings in the background.',
     links: {
       'Peer coordination': feature('cluster'),
       'Cluster protocol': contract('cluster'),
       'Distributed waves': feature('distributed-waves'),
-    },
-  },
-  {
-    name: 'App presets', icon: 'advisory' as const, area: 'behaviour.presets',
-    description: 'Explore built-in route limits for Laravel, WordPress and four other applications. Schild matches request paths and methods without detecting your framework.',
-    links: {
-      'WAF & rule sets': feature('waf-and-rules'),
-      'Behaviour & rate limits': feature('behaviour-and-rate-limits'),
-      'Bots & crawlers': feature('bots-and-crawlers'),
-      'Browser checks': feature('browser-check'),
-      'Allowlists & blocks': feature('allowlist-and-blocks'),
     },
   },
   {
@@ -79,7 +87,19 @@ const modules = [
   },
 ]
 
-const system = [gateway, ...modules]
+const system = [
+  gateway, ...modules,
+  {
+    name: 'Visitor', icon: 'visitor' as const, area: 'Incoming request',
+    description: 'A visitor submits a login form. The browser sends the request to the gateway before the application sees it.',
+    links: { 'Request handling': feature('ingress-and-proxy'), 'Browser checks': feature('browser-check') },
+  },
+  {
+    name: 'Application', icon: 'website-unprotected' as const, area: 'Upstream',
+    description: 'When the gateway allows a request, Caddy forwards it to your application. For a login, the application still checks the password and creates the session.',
+    links: { 'Reverse proxy': feature('ingress-and-proxy'), 'Website settings': feature('websites-and-scope') },
+  },
+]
 const code = (file: string) => sourceUrl('gateway/internal/' + file + '.go')
 const gate = {
   ...gateway, name: 'Gate', area: 'internal/gate',
@@ -145,7 +165,7 @@ const presets = {
 }
 
 const apps = [
-  { ...modules.find(node => node.name === 'App presets')!, name: 'Presets' },
+  presetLayer,
   ...Object.entries(presets).map(([name, routes]) => ({
     name, routes, icon: 'app' as const, area: 'behaviour.presets',
     description: 'Schild matches the method and path. Limits apply immediately, without a learning period.',

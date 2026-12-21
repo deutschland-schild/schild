@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
         <nav class="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5" aria-label="Developer links">
           <NuxtLink to="/developers" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden" :class="{ 'bg-mist': isActive('/developers') }">Overview</NuxtLink>
           <NuxtLink to="/developers/features" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/features') || isSection('/developers/contracts') }">Reference</NuxtLink>
-          <NuxtLink to="/developers/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/adr') }">ADRs</NuxtLink>
+          <NuxtLink to="/developers/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden" :class="{ 'bg-mist': isSection('/developers/adr') }">ADRs</NuxtLink>
           <NuxtLink to="/developers/roadmap" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden" :class="{ 'bg-mist': isActive('/developers/roadmap') || isSection('/developers/rfcs') }">Roadmap</NuxtLink>
           <span class="mx-1 h-4 w-px bg-line max-md:hidden" aria-hidden="true" />
           <NuxtLink to="/api" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-md:hidden">API</NuxtLink>
@@ -124,8 +124,8 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="mx-auto flex w-full max-w-[90rem] flex-1 gap-10 px-4 sm:px-6 lg:px-8">
-      <aside class="hidden w-64 shrink-0 lg:block">
+    <div class="flex w-full flex-1" :class="{ 'mx-auto max-w-[90rem] gap-10 px-4 sm:px-6 lg:px-8': !isActive('/developers') }">
+      <aside v-if="!isActive('/developers')" class="hidden w-64 shrink-0 lg:block">
         <nav class="sticky top-[var(--doku-header,3.5rem)] h-[calc(100vh-var(--doku-header,3.5rem))] overflow-y-auto overscroll-contain py-7 pr-3 text-sm" aria-label="Developers navigation">
           <div class="space-y-0.5">
             <NuxtLink

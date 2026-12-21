@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, Box, ListOrdered, Maximize, Minimize } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, ListOrdered, Maximize, Minimize } from 'lucide-vue-next'
 import { scenes, type Scene, type Part } from '~/utils/architecture'
 
 defineProps<{ standalone?: boolean }>()
 const hover = ref(-1)
 type Panel = 'parts' | 'steps' | 'details'
 const panel = ref<Panel>('parts')
+const overview = computed(() => scene.value === 'System' && panel.value === 'parts')
 const titles = { System: 'Explore Schild', Gateway: 'Inside the gateway', 'App presets': 'App presets', Cluster: 'Gateway cluster' }
 const intros = {
-  System: 'Select a component or a connection to see how Schild handles requests and shares updates.',
+  System: 'Choose a component to explore it.',
   Gateway: 'Follow a request from Caddy through the gate to your application. Select a check to see how it works.',
   'App presets': 'Pick an application to see which routes Schild limits and which it only counts by default.',
   Cluster: 'Three example gateways share updates in the background. Each checks requests locally.',
 }
 type View = { scene: Scene, part: string, route?: number, previousPanel?: Panel }
-const views = Object.keys(scenes) as Scene[]
+const views: Scene[] = ['System', 'Gateway', 'Cluster']
 const history = ref<View[]>([{ scene: 'System', part: 'Gateway' }])
 const current = computed(() => history.value.at(-1)!)
 const scene = computed(() => current.value.scene)
@@ -75,7 +76,8 @@ function select(node: Part) {
 
 const subview = computed(() => {
   const name = part.value.name
-  if (scene.value === 'System' && (name === 'Gateway' || name === 'Cluster' || name === 'App presets')) return name
+  if (scene.value === 'System' && (name === 'Gateway' || name === 'Cluster')) return name
+  if (scene.value === 'App presets' && name === 'Presets') return 'App presets'
 })
 
 function back() {
@@ -94,24 +96,28 @@ const methods = computed(() => {
 
 <template>
   <section id="architecture" ref="root" class="atlas" :class="{ standalone }" aria-label="Schild architecture">
-    <header>
-      <button class="brand" aria-label="System overview" @click="openView('System')"><BrandMark class="size-7" /> SCHILD</button>
-      <span class="title">Architecture</span>
-      <div class="grow" />
-      <button class="outline-button" @click="panel = 'steps'"><ListOrdered /> Steps</button>
-      <button class="outline-button" @click="panel = 'parts'"><Box /> Parts</button>
-    </header>
+    <h1 class="sr-only">Schild architecture for developers</h1>
     <div class="frame">
       <div class="world">
         <AssemblyViewer :nodes="nodes" :mesh="isMesh" :selected="part" :highlight="hover"
-          @select="select" @hover="hover = $event" />
+          @presets="visit('App presets')" @select="select" @hover="hover = $event" />
         <nav class="tabs" aria-label="Architecture views">
-          <button v-for="view in views" :key="view" :aria-pressed="scene === view" @click="openView(view)">{{ view === 'App presets' ? 'Presets' : view }}</button>
+          <button v-for="view in views" :key="view" :aria-pressed="scene === view || (view === 'Gateway' && scene === 'App presets')" @click="openView(view)">{{ view }}</button>
         </nav>
         <button v-if="mounted && isSupported" class="expand" aria-label="Toggle full screen" @click="toggle()"><Minimize v-if="isFullscreen" /><Maximize v-else /></button>
       </div>
-      <aside ref="inspector" class="inspector">
-        <template v-if="panel === 'steps'">
+      <aside ref="inspector" class="inspector" :class="{ overview }">
+        <template v-if="overview">
+          <p class="kicker">Schild for developers</p>
+          <h2>How Schild works</h2>
+          <p>One gateway checks each request before it reaches your app. In a cluster, gateways share updates in the background.</p>
+          <p class="mt-4">Follow the green arrows for a login, or explore how Fleet manages your gateways.</p>
+          <div class="mt-5 flex flex-wrap gap-2">
+            <button class="primary" @click="visit('System', 'Gateway')">Inside the gateway <ArrowRight /></button>
+            <button class="outline-button" @click="panel = 'steps'"><ListOrdered /> Login walkthrough</button>
+          </div>
+        </template>
+        <template v-else-if="panel === 'steps'">
           <p class="eyebrow">Guided tour · 6 steps</p>
           <h2>Follow a login</h2>
           <p>See what happens when someone signs in to a Laravel application.</p>
@@ -120,7 +126,7 @@ const methods = computed(() => {
           </button>
         </template>
         <template v-else-if="panel === 'parts'">
-          <p class="eyebrow">Architecture · Schild</p>
+          <button class="return" @click="openView('System')"><ArrowLeft /> System overview</button>
           <h2>{{ titles[scene] }}</h2>
           <p>{{ intros[scene] }}</p>
           <h3>{{ isMesh ? 'Shared across peers' : 'Explore by part' }}</h3>
@@ -130,9 +136,11 @@ const methods = computed(() => {
           </button>
         </template>
         <template v-else>
-          <button class="return" @click="panel = 'parts'"><ArrowLeft /> {{ scene }} · All parts</button>
+          <button class="return" @click="panel = 'parts'"><ArrowLeft /> {{ scene === 'System' ? 'System overview' : scene + ' · All parts' }}</button>
           <h2>{{ part.name }}</h2>
+          <button v-if="scene === 'App presets'" class="return mb-2" @click="visit('Gateway', 'Rate limits')">Gateway › Rate limits › Presets</button>
           <p>{{ part.description }}</p>
+          <button v-if="part.name === 'Lab · Fleet'" class="action mt-3" @click="visit('System','Agent API')">How Fleet connects · Agent API <ArrowRight /></button>
           <div v-if="isMesh" class="mb-3 flex flex-wrap gap-1">
             <button v-for="flow in nodes" :key="flow.name" class="chip" :aria-pressed="flow === part" @click="select(flow)">{{ flow.name }}</button>
           </div>
@@ -156,12 +164,13 @@ const methods = computed(() => {
               <button v-for="item in subview === 'App presets' ? scenes[subview].slice(1) : scenes[subview]" :key="item.name"
                 class="chip" @click="visit(subview!,item.name)">{{ item.name }}</button>
             </div>
-            <button class="action mt-3" @click="openView(subview)">Explore {{ subview }} <ArrowRight /></button>
+            <button v-if="subview === 'Gateway'" class="action mt-3" @click="visit('App presets')">Rate limits · App presets <ArrowRight /></button>
+            <button v-if="subview !== 'App presets'" class="action mt-3" @click="openView(subview)">Explore {{ subview }} <ArrowRight /></button>
           </div>
           <div class="my-3 flex flex-wrap gap-2">
             <button v-if="part.name === 'Rate limits'" class="action" @click="visit('App presets', 'Laravel')">App presets <ArrowRight /></button>
             <button v-if="'sync' in part" class="action" @click="visit('Cluster', part.sync)">Cluster · {{ part.sync }} <ArrowRight /></button>
-            <button v-if="'routes' in part" class="action" @click="visit('Gateway', 'Rate limits')">Gateway · Rate limits <ArrowRight /></button>
+
             <button v-if="isMesh" class="action" @click="visit('Gateway', part.name === 'Counters' ? 'Rate limits' : 'Gate')">Gateway modules <ArrowRight /></button>
           </div>
           <ArchitectureTopics :key="scene + part.name" :links="part.links" :route="route" :methods="methods" />
@@ -170,11 +179,19 @@ const methods = computed(() => {
     </div>
     <footer>
       <button class="outline-button" aria-label="Back" :disabled="step < 0 && history.length === 1 && panel === 'parts'" @click="back"><ArrowLeft /></button>
-      <div class="progress grow" aria-live="polite">
-        <span>{{ step < 0 ? 'Laravel login · 6 steps' : tour[step]?.text }}</span>
-        <div class="mt-2 flex gap-1">
-          <span v-for="n in tour.length" :key="n" class="bar" :class="{ done: step >= n-1 }" />
+      <div class="progress grow">
+        <div class="mb-2 flex justify-between gap-2">
+          <span aria-live="polite">{{ step < 0 ? 'Follow a Laravel login' : tour[step]?.text }}</span>
+          <button v-if="step >= 0" class="return" @click="follow(-1)">Exit</button>
         </div>
+        <ol class="flex gap-2">
+          <li v-for="(point,i) in tour" :key="point.part" class="min-w-0 flex-1">
+            <button class="stop" :aria-label="'Step '+(i+1)+' · '+point.part" :aria-current="i === step ? 'step' : undefined" @click="follow(i)">
+              <span class="bar" :class="{ done: step >= i }" />
+              <span class="marker">{{ i+1 }} · {{ point.part }}</span>
+            </button>
+          </li>
+        </ol>
       </div>
       <button class="primary" @click="follow(step + 1)">{{ step < 0 ? 'Start tour' : step === tour.length-1 ? 'Finish' : 'Next' }} <ArrowRight /></button>
     </footer>
@@ -186,71 +203,65 @@ const methods = computed(() => {
   --accent:var(--color-signal-deep);
   --line:var(--color-mist-line);
   container-type:inline-size;
-  background:white;
+  background:var(--color-mist);
   color:var(--color-ink);
   display:grid;
-  grid-template-rows:auto minmax(0,1fr) auto;
-  margin-top:32px;
-  border:1px solid var(--line);
-  border-radius:18px;
-  overflow:hidden;
+  grid-template-rows:minmax(0,1fr) auto;
+  border-bottom:1px solid var(--color-line);
 }
-.atlas:fullscreen,.standalone { margin:0; border:0; border-radius:0; height:100dvh; min-height:600px; }
-header,footer,.brand,.tabs,.outline-button,.primary,.expand,.row,.return,.action { display:flex; align-items:center; gap:10px; }
-header,footer { padding:14px clamp(14px,3cqw,52px); }
-header { border-bottom:1px solid var(--line); }
-footer { border-top:1px solid var(--line); gap:18px; }
-.brand { font-size:16px; font-weight:850; letter-spacing:.18em; }
-.title { margin-left:10px; border-left:1px solid var(--line); padding-left:20px; font-weight:700; font-size:14px; }
+.atlas:fullscreen,.standalone { height:100dvh; min-height:610px; }
+.frame,footer { width:100%; max-width:80rem; margin-inline:auto; padding-inline:clamp(20px,4cqw,56px); }
+.frame { display:grid; grid-template-columns: 39fr 61fr; gap:3cqw; padding-block:30px; min-height:0; }
+.atlas:not(.standalone):not(:fullscreen) .frame { height:clamp(590px,47cqw,680px); }
+.world { position:relative; isolation:isolate; overflow:hidden; container-type:inline-size; grid-column:2; grid-row:1; }
+.inspector { min-width:0; overflow:auto; grid-row:1; padding:24px 12px 24px 0; }
+.overview { align-self:center; max-height:100%; }
+footer,.tabs,.outline-button,.primary,.expand,.row,.return,.action { display:flex; align-items:center; gap:10px; }
+footer { border-top:1px solid #cdd9e7; gap:22px; padding-block:18px; }
 button,.expand { cursor:pointer; font-weight:650; font-size:14px; }
 button:disabled { opacity:.4; cursor:default; }
 button svg,.expand svg { width:18px; height:18px; flex:none; }
 .outline-button,.primary,.expand,.tabs { background:white; border:1px solid var(--line); padding:10px 13px; border-radius:12px; }
 .primary,.tabs button[aria-pressed=true],.chip[aria-pressed=true] { color:white; background:var(--color-signal); }
-.primary { padding-inline:20px; border-color:transparent; white-space:nowrap; }
-.frame { display:grid; grid-template-columns: minmax(0,1fr) clamp(300px,31cqw,490px); min-height:0; }
-.atlas:not(.standalone):not(:fullscreen) .frame { height:560px; }
-.world {
-  position:relative; isolation:isolate; overflow:hidden; container-type:inline-size;
-  background:radial-gradient(ellipse at 42% 52%,#fff,var(--color-mist) 85%);
-}
-.world::before {
-  content:''; position:absolute; inset:0; pointer-events:none; opacity:.5;
-  background:radial-gradient(var(--color-ink-muted) .85px,transparent 1px) center/20px 20px;
-}
-.tabs,.expand { position:absolute; top:16px; box-shadow:0 3px 12px #33415506; }
-.tabs { left:16px; padding:4px; gap:1px; }
+.primary { padding-inline:18px; border-color:transparent; white-space:nowrap; }
+.primary:hover { background:var(--accent); }
+.tabs,.expand { position:absolute; top:4px; }
+.tabs { left:50%; transform:translateX(-50%); padding:4px; gap:1px; }
 .tabs button { border-radius:9px; padding:8px 11px; }
-.expand { right:16px; padding:11px; }
-.inspector { padding:clamp(22px,2.5cqw,44px); border-left:1px solid var(--line); overflow:auto; }
-.inspector p { font-size:clamp(14px,1.05cqw,17px); line-height:1.55; color:var(--color-slate); }
-.inspector .eyebrow,.return { color:var(--accent); font-size:12px; font-weight:700; }
-.eyebrow { font-family:var(--font-mono); text-transform:uppercase; letter-spacing:.06em; }
-h2 { font-size:clamp(27px,2.45cqw,42px); line-height:1.04; font-weight:760; letter-spacing:-.05em; margin:18px 0; }
-h3 { margin:26px 0 10px; font-size:15px; font-weight:700; }
-.row { width:100%; gap:14px; text-align:left; padding:14px 5px; border-bottom:1px solid var(--line); font-size:clamp(14px,1cqw,16px); }
+.expand { right:0; padding:11px; }
+.inspector p { font-size:16px; line-height:1.6; color:var(--color-slate); }
+.overview p { font-size:clamp(16px,1.35cqw,18px); }
+.inspector .kicker,.return { color:var(--accent); font-size:14px; font-weight:650; }
+h2 { font-size:clamp(28px,2.7cqw,38px); line-height:1.08; font-weight:750; letter-spacing:-.04em; margin:16px 0; }
+.overview h2 { font-size:clamp(32px,3.55cqw,48px); margin:12px 0 22px; }
+h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
+.row { width:100%; gap:14px; text-align:left; padding:11px 5px; border-bottom:1px solid #d3deeb; font-size:15px; }
 .row small { font:600 12px var(--font-mono); color:var(--color-slate); }
 .row svg { margin-left:auto; }
-.row.active,.row:hover,.outline-button:enabled:hover,.expand:hover { color:var(--accent); background:var(--color-signal-tint); }
-.action,.chip { padding:8px 10px; font-size:13px; background:var(--color-signal-tint); border-radius:9px; color:var(--accent); }
-.progress { color:var(--color-slate); font-size:14px; }
-.bar { height:5px; border-radius:8px; background:var(--color-mist-line); flex:1; }
-.done { background:var(--color-signal); }
-@container (max-width: 800px) {
-  .frame { grid-template-columns:1fr; grid-template-rows:clamp(340px,68cqw,460px) minmax(0,1fr); overflow:auto; }
-  .atlas:not(.standalone):not(:fullscreen) .frame { height:760px; }
-  .atlas:fullscreen .frame, .standalone .frame { grid-template-rows:clamp(320px,47dvh,470px) minmax(180px,1fr); }
-  .inspector { border:0; border-top:1px solid var(--line); padding:18px; }
-  .title { display:none; }
-  header,footer { padding:10px; gap:6px; }
-  .brand { font-size:12px; gap:4px; }
-  .outline-button,.primary { padding:8px; font-size:12px; gap:4px; }
-  .tabs { left:6px; top:8px; padding:2px; }
-  .tabs button { font-size:11px; padding:7px 5px; }
-  .expand { right:6px; top:8px; padding:7px; }
+.row.active,.row:hover,.outline-button:enabled:hover,.expand:hover { color:var(--accent); background:white; }
+.action,.chip { padding:8px 10px; font-size:13px; background:white; border-radius:9px; color:var(--accent); }
+.progress { color:var(--color-ink); font-size:14px; font-weight:600; }
+.stop { display:block; width:100%; text-align:left; font-size:12px; color:var(--color-slate); }
+.stop:is(:hover,[aria-current]) { color:var(--accent); }
+.bar { display:block; height:5px; border-radius:8px; background:#cedae7; margin-bottom:5px; }
+.done,.stop:hover .bar { background:var(--color-signal); }
+@container (max-width: 900px) {
+  .frame { grid-template-columns:1fr; grid-template-rows:clamp(330px,65cqw,465px) minmax(0,1fr); gap:0; padding:10px 16px; }
+  .atlas:not(.standalone):not(:fullscreen) .frame { height:clamp(730px,98cqw,795px); }
+  .atlas:fullscreen .frame,.standalone .frame { grid-template-rows:clamp(300px,45dvh,465px) minmax(0,1fr); }
+  .world { grid-column:1; grid-row:1; }
+  .inspector { grid-row:2; padding:14px 4px; }
+  .overview p:not(.kicker) { font-size:15px; line-height:1.4; }
+  .overview .mt-4 { margin-top:10px; }
+  .overview h2 { margin:6px 0 12px; }
+  .outline-button,.primary { padding:9px; font-size:12px; gap:5px; }
+  .tabs { left:0; transform:none; padding:3px; }
+  .tabs button { font-size:12px; padding:7px 5px; }
+  .expand { padding:8px; }
   .progress { font-size:12px; }
-  .standalone footer { height:96px; }
-  footer { min-height:96px; }
+  footer { padding:10px 12px; gap:8px; min-height:90px; }
+  .marker { display:none; }
+  .stop { padding-block:5px; }
   h2 { margin:10px 0; }
 }
 </style>

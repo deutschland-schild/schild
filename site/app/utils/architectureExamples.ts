@@ -25,6 +25,7 @@ const topics: Record<string, [string, string, string]> = {
   'contracts/cosign': ['A rule bundle is proposed', 'Independent operators sign it', 'The verifier checks that enough distinct operators approved it.'],
   'contracts/stream': ['A relay connection drops', 'The test client reconnects', 'The stream resumes from its last known position.'],
   'contracts/human-check': ['A website requests verification', 'The gateway issues a challenge', 'The gateway verifies the answer locally without a third-party service.'],
+  'roadmap': ['Group your gateways on the lab server', 'Review events for the group or one gateway', 'Fleet v1 is designed to let you apply a temporary block to the selected gateways.'],
   '/api': ['GET /agent/v0/status', 'GET /agent/v0/monitoring/now', 'An agent can check site status and then inspect current traffic.'],
   '/api?spec=integration': ['POST /integration/v0/sessions', 'GET /integration/v0/report', 'The portal opens a session and requests the report for the selected site.'],
 }
