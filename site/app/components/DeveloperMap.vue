@@ -6,7 +6,14 @@ defineProps<{ standalone?: boolean }>()
 const hover = ref(-1)
 type Panel = 'parts' | 'steps' | 'details' | 'modules'
 const panel = ref<Panel>('parts')
-const sections = ['Overview', 'Modules'] as const
+const sections = ['Overview', 'Modules', 'Gateway internals'] as const
+const internalPath = ref<string | null>(null)
+const packageFor: Record<string, string> = {
+  Gateway: 'app', Gate: 'gate', Proxy: 'hotpath/caddymod', Caddy: 'hotpath/caddymod',
+  Browser: 'feature/humancheck', 'Rate limits': 'feature/behaviour', Access: 'feature/accesslock',
+  WAF: 'hotpath/waf', Dashboard: 'management/dashboard', 'Agent API': 'management/agentapi',
+  'Portal API': 'management/integrationapi', Cluster: 'cluster',
+}
 const moduleGroups = Object.keys(scenes) as Scene[]
 const titles = { System: 'Explore Schild', Gateway: 'Inside the gateway', 'App presets': 'App presets', Cluster: 'Gateway cluster' }
 const intros = {
@@ -16,14 +23,16 @@ const intros = {
   Cluster: 'Three example gateways share updates in the background. Each checks requests locally.',
 }
 type View = { scene: Scene, part: string, route?: number, previousPanel?: Panel }
-const views: Scene[] = ['System', 'Gateway', 'Cluster']
 const history = ref<View[]>([{ scene: 'System', part: 'Gateway' }])
 const current = computed(() => history.value.at(-1)!)
 const scene = computed(() => current.value.scene)
 const overview = computed(() => scene.value === 'System' && panel.value === 'parts')
-const activeSection = computed(() => overview.value || panel.value === 'steps' ? 'Overview' : 'Modules')
+const activeSection = computed(() => internalPath.value !== null ? 'Gateway internals'
+  : overview.value || panel.value === 'steps' ? 'Overview' : 'Modules')
 const nodes = computed<readonly Part[]>(() => scenes[scene.value])
 const part = computed(() => nodes.value.find(item => item.name === current.value.part)!)
+const packagePath = computed(() => scene.value === 'App presets' ? 'feature/behaviour'
+  : scene.value === 'Cluster' ? 'cluster' : packageFor[part.value.name])
 function chooseRoute(index: number) {
   if (step.value >= 0) visit(scene.value, part.value.name)
   current.value.route = index
@@ -74,13 +83,20 @@ function openView(view: Scene) {
 }
 
 function showSection(section: typeof sections[number]) {
+  if (section === 'Gateway internals') {
+    internalPath.value = ''
+    return
+  }
+  internalPath.value = null
   if (section === 'Overview') openView('System')
   else visit(scene.value, current.value.part, 'modules')
 }
 
 function switchTab(event: KeyboardEvent) {
   const tabs = (event.currentTarget as HTMLElement).querySelectorAll('button')
-  const index = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : Number(activeSection.value === 'Overview')
+  const next = sections.indexOf(activeSection.value) + (event.key === 'ArrowLeft' ? -1 : 1)
+  const index = event.key === 'Home' ? 0 : event.key === 'End' ? sections.length - 1
+    : (next + sections.length) % sections.length
   showSection(sections[index]!)
   tabs[index]?.focus()
 }
@@ -122,20 +138,17 @@ const methods = computed(() => {
       </div>
     </header>
     <div id="architecture-view" class="frame" role="tabpanel" :aria-labelledby="'tab-' + activeSection">
-      <div class="world">
+      <GatewayPackages v-if="internalPath !== null" class="packages" :initial="internalPath" @close="internalPath = null" />
+      <div v-show="internalPath === null" class="world">
         <AssemblyViewer :nodes="nodes" :mesh="isMesh" :selected="part" :highlight="hover"
           @presets="visit('App presets')" @select="select" @hover="hover = $event" />
-        <nav v-if="panel !== 'modules' && (panel !== 'parts' || overview)" class="tabs" aria-label="Architecture views">
-          <button v-for="view in views" :key="view" :aria-pressed="scene === view || (view === 'Gateway' && scene === 'App presets')" @click="openView(view)">{{ view }}</button>
-        </nav>
         <button v-if="mounted && isSupported" class="expand" aria-label="Toggle full screen" @click="toggle()"><Minimize v-if="isFullscreen" /><Maximize v-else /></button>
       </div>
-      <aside ref="inspector" class="inspector" :class="{ overview }">
+      <aside v-show="internalPath === null" ref="inspector" class="inspector" :class="{ overview }">
         <template v-if="overview">
           <p class="kicker">Schild for developers</p>
           <h2>How Schild works</h2>
-          <p>One gateway checks each request before it reaches your app. In a cluster, gateways share updates in the background.</p>
-          <p class="mt-4">Follow the green arrows for a login, or explore how Fleet manages your gateways.</p>
+          <p>Follow a request from a visitor to your app. One gateway checks it while the cluster shares updates in the background.</p>
           <div class="mt-5 flex flex-wrap gap-2">
             <button class="primary" @click="visit('System', 'Gateway')">Inside the gateway <ArrowRight /></button>
             <button class="outline-button" @click="panel = 'steps'"><ListOrdered /> Login walkthrough</button>
@@ -199,13 +212,16 @@ const methods = computed(() => {
 
             <button v-if="isMesh" class="action" @click="visit('Gateway', part.name === 'Counters' ? 'Rate limits' : 'Gate')">Gateway modules <ArrowRight /></button>
           </div>
+          <button v-if="packagePath" class="package-link" @click="internalPath = packagePath">
+            <span>gateway/internal/{{ packagePath }}</span> <ArrowRight />
+          </button>
           <ArchitectureTopics :key="scene + part.name" :links="part.links" :route="route" :methods="methods" />
         </template>
       </aside>
     </div>
-    <footer>
+    <footer v-if="internalPath === null && (step >= 0 || !overview)">
       <button class="outline-button" aria-label="Back" :disabled="step < 0 && history.length === 1 && panel === 'parts'" @click="back"><ArrowLeft /></button>
-      <div class="progress grow">
+      <div v-if="step >= 0" class="progress grow">
         <div class="mb-2 flex justify-between gap-2">
           <span aria-live="polite">{{ step < 0 ? 'Follow a Laravel login' : tour[step]?.text }}</span>
           <button v-if="step >= 0" class="return" @click="follow(-1)">Exit</button>
@@ -219,6 +235,7 @@ const methods = computed(() => {
           </li>
         </ol>
       </div>
+      <div v-else class="grow" />
       <button class="primary" @click="follow(step + 1)">{{ step < 0 ? 'Start tour' : step === tour.length-1 ? 'Finish' : 'Next' }} <ArrowRight /></button>
     </footer>
   </section>
@@ -244,21 +261,22 @@ const methods = computed(() => {
 .sections button[aria-selected=true] { color:var(--accent); border-color:var(--color-signal); }
 .sections button:hover { color:var(--color-ink); }
 .groups { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+.packages { grid-column:1/-1; grid-row:1/-1; }
+.package-link { display:flex; align-items:center; gap:8px; text-align:left; color:var(--accent); overflow-wrap:anywhere; }
+.package-link svg { flex:none; }
 .world { position:relative; isolation:isolate; overflow:hidden; container-type:inline-size; grid-column:2; grid-row:1; }
 .inspector { min-width:0; overflow:auto; grid-row:1; padding:24px 12px 24px 0; }
 .overview { align-self:center; max-height:100%; }
-footer,.tabs,.outline-button,.primary,.expand,.row,.return,.action { display:flex; align-items:center; gap:10px; }
+footer,.outline-button,.primary,.expand,.row,.return,.action { display:flex; align-items:center; gap:10px; }
 footer { border-top:1px solid #cdd9e7; gap:22px; padding-block:18px; }
 button,.expand { cursor:pointer; font-weight:650; font-size:14px; }
 button:disabled { opacity:.4; cursor:default; }
 button svg,.expand svg { width:18px; height:18px; flex:none; }
-.outline-button,.primary,.expand,.tabs { background:white; border:1px solid var(--line); padding:10px 13px; border-radius:12px; }
-.primary,.tabs button[aria-pressed=true],.chip[aria-pressed=true] { color:white; background:var(--color-signal); }
+.outline-button,.primary,.expand { background:white; border:1px solid var(--line); padding:10px 13px; border-radius:12px; }
+.primary,.chip[aria-pressed=true] { color:white; background:var(--color-signal); }
 .primary { padding-inline:18px; border-color:transparent; white-space:nowrap; }
 .primary:hover { background:var(--accent); }
-.tabs,.expand { position:absolute; top:4px; }
-.tabs { left:50%; transform:translateX(-50%); padding:4px; gap:1px; }
-.tabs button { border-radius:9px; padding:8px 11px; }
+.expand { position:absolute; top:4px; }
 .expand { right:0; padding:11px; }
 .inspector p { font-size:16px; line-height:1.6; color:var(--color-slate); }
 .overview p { font-size:clamp(16px,1.35cqw,18px); }
@@ -278,18 +296,17 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
 .done,.stop:hover .bar { background:var(--color-signal); }
 @container (max-width: 900px) {
   .groups .chip { font-size:12px; padding:7px; }
-  .sections button { font-size:14px; padding:12px 2px 9px; }
+  .sections { gap:clamp(10px,4cqw,20px); }
+  .sections button { font-size:clamp(12px,3.5cqw,14px); padding:12px 2px 9px; }
   .frame { grid-template-columns:1fr; grid-template-rows:clamp(330px,65cqw,465px) minmax(0,1fr); gap:0; padding:10px 16px; }
   .atlas:not(.standalone):not(:fullscreen) .frame { height:clamp(730px,98cqw,795px); }
   .atlas:fullscreen .frame,.standalone .frame { grid-template-rows:clamp(300px,45dvh,465px) minmax(0,1fr); }
   .world { grid-column:1; grid-row:1; }
   .inspector { grid-row:2; padding:14px 4px; }
   .overview p:not(.kicker) { font-size:15px; line-height:1.4; }
-  .overview .mt-4 { margin-top:10px; }
+
   .overview h2 { margin:6px 0 12px; }
   .outline-button,.primary { padding:9px; font-size:12px; gap:5px; }
-  .tabs { left:0; transform:none; padding:3px; }
-  .tabs button { font-size:12px; padding:7px 5px; }
   .expand { padding:8px; }
   .progress { font-size:12px; }
   footer { padding:10px 12px; gap:8px; min-height:90px; }
