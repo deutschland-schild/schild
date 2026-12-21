@@ -192,6 +192,14 @@ func (a *App) registerDefaultComponents() {
 	if a.Requests != nil {
 		a.registerComponent(newStarterComponent("reqring", a.Requests.Start, a.Requests.Close))
 	}
+	if a.Exporter != nil {
+		a.registerComponent(newStarterComponent("exporter", a.Exporter.Start, func() error {
+			sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			a.Exporter.Close(sctx)
+			return nil
+		}))
+	}
 	if a.botEngine != nil {
 		a.registerComponent(newStarterComponent("bots", a.botEngine.Start, func() error {
 			a.botEngine.Close()

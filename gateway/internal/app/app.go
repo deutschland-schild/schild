@@ -29,6 +29,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/exporter"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -110,6 +111,7 @@ type App struct {
 	Allow     *allowlist.List
 	Geo       *geo.DB
 	Events    *eventlog.Log
+	Exporter  *exporter.Dispatcher
 	Metrics   *metrics.Metrics
 	Dashboard *dashboard.Server
 	// Hosts is the server check and agents (FEAT-16); nil without host_check.

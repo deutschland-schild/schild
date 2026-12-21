@@ -66,6 +66,9 @@ type Config struct {
 type Ring struct {
 	// tee: see Tee.
 	tee atomic.Pointer[teeBuf]
+	// OnLocal, when set, receives every request served by this node (never
+	// foreign requests from AddForeign). Must be non-blocking (FEAT-11, RFC-0145).
+	OnLocal func(*Entry)
 	// served: the state of the served log on disk (served.go).
 	served  servedState
 	cfg     Config
@@ -240,6 +243,12 @@ func (r *Ring) seedWatermarks() {
 // Add hands one request to the writer; never blocks. A full channel drops
 // the record and counts it (Stats.Dropped).
 func (r *Ring) Add(e *Entry) {
+	if fn := r.OnLocal; fn != nil {
+		// Copy to a local so escape analysis keeps the caller's Entry on the
+		// stack when OnLocal is nil (hot-path zero-alloc invariant).
+		x := *e
+		fn(&x)
+	}
 	t := r.tee.Load()
 	if t == nil {
 		select {
