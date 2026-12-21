@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, Maximize, Minimize } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, ChevronDown, Maximize, Minimize } from 'lucide-vue-next'
 import { areas, scenes, type Scene, type Part } from '~/utils/architecture'
 
 defineProps<{ standalone?: boolean }>()
@@ -14,17 +14,15 @@ const packageFor: Record<string, string> = {
   WAF: 'hotpath/waf', Dashboard: 'management/dashboard', 'Agent API': 'management/agentapi',
   Crawler: 'feature/crawlers', 'Portal API': 'management/integrationapi', Cluster: 'cluster',
 }
-const purpose: Record<string, string> = {
-  Visitor: 'Sends a request from a browser',
-  Crawler: 'Fetches pages automatically',
-  Gateway: 'Checks incoming requests',
-  Cluster: 'Shares blocks and counters',
-  Application: 'Handles allowed requests',
-  Dashboard: 'Shows traffic and site settings',
-  'Agent API': 'Automates gateway tasks',
-  'Portal API': 'Connects a hosting portal',
-  'Lab server': 'Fleet management (in development)',
-  Relay: 'Shares signed rules (prototype)',
+const groupSummary: Record<string, string> = {
+  Visitor: 'Who sends requests to your site?',
+  Gateway: 'How does Schild check and forward requests?',
+  'Lab server': 'How will you manage a fleet of gateways?',
+}
+function toggleGroup(entry: string) {
+  current.value.collapsed = expanded.value === entry
+  hover.value = -1
+  if (!current.value.collapsed) current.value.part = entry
 }
 function highlightModule(name: string) {
   hover.value = nodes.value.findIndex(node => node.name === name)
@@ -36,7 +34,7 @@ const intros = {
   'App presets': 'Pick an application to see which routes Schild limits and which it only counts by default.',
   Cluster: 'Three example gateways share updates in the background. Each checks requests locally.',
 }
-type View = { scene: Scene, part: string, route?: number, previousPanel?: Panel }
+type View = { scene: Scene, part: string, route?: number, collapsed?: boolean, previousPanel?: Panel }
 const history = ref<View[]>([{ scene: 'System', part: 'Gateway' }])
 const current = computed(() => history.value.at(-1)!)
 const scene = computed(() => current.value.scene)
@@ -46,6 +44,7 @@ const activeSection = computed(() => internalPath.value !== null ? 'Gateway inte
 const nodes = computed<readonly Part[]>(() => scenes[scene.value])
 const part = computed(() => nodes.value.find(item => item.name === current.value.part)!)
 const area = computed(() => scene.value === 'System' ? areas.find(group => group.parts.includes(part.value.name)) : undefined)
+const expanded = computed(() => current.value.collapsed ? undefined : area.value?.entry)
 const packagePath = computed(() => scene.value === 'App presets' ? 'feature/behaviour'
   : scene.value === 'Cluster' ? 'cluster' : packageFor[part.value.name])
 function chooseRoute(index: number) {
@@ -110,7 +109,10 @@ function showSection(section: typeof sections[number]) {
   }
   internalPath.value = null
   if (section === 'Overview') openView('System')
-  else visit('System', scene.value === 'System' ? current.value.part : 'Gateway', 'modules')
+  else {
+    visit('System', scene.value === 'System' ? current.value.part : 'Gateway', 'modules')
+    current.value.collapsed = false
+  }
 }
 
 function switchTab(event: KeyboardEvent) {
@@ -189,24 +191,20 @@ const methods = computed(() => {
         <template v-else-if="panel === 'modules'">
           <h2 class="sr-only">Modules</h2>
           <section v-for="(group, i) in areas" :key="group.title" class="module-area">
-            <h3><small>0{{ i + 1 }}</small>{{ group.title }}</h3>
-            <div v-for="name in group.parts" :key="name" class="module-item"
-              @mouseenter="highlightModule(name)" @mouseleave="hover = -1"
-              @focusin="highlightModule(name)" @focusout="hover = -1">
-              <button class="module-row" :aria-label="name" :aria-describedby="'purpose-' + name.replaceAll(' ', '-')"
-                @click="visit('System', name)">
-                <strong>{{ name }}</strong>
-                <span :id="'purpose-' + name.replaceAll(' ', '-')">{{ purpose[name] }}</span>
+            <h3>
+              <button :aria-expanded="expanded === group.entry" :aria-controls="'modules-' + i"
+                @click="toggleGroup(group.entry)">
+                <small>0{{ i + 1 }}</small>{{ group.title }}<ChevronDown aria-hidden="true" />
+              </button>
+            </h3>
+            <div v-show="expanded === group.entry" :id="'modules-' + i" class="module-list">
+              <p>{{ groupSummary[group.entry] }}</p>
+              <button v-for="name in group.parts" :key="name" class="module-row"
+                @mouseenter="highlightModule(name)" @mouseleave="hover = -1"
+                @focus="highlightModule(name)" @blur="hover = -1" @click="visit('System', name)">
+                {{ name === 'Lab server' ? 'Fleet management' : name }}
                 <ArrowRight aria-hidden="true" />
               </button>
-              <div v-if="name === 'Gateway'" class="module-children">
-                <button @click="openView('Gateway')">Gateway checks</button>
-                <button @click="openView('App presets')">App presets</button>
-                <button @click="internalPath = ''">Go packages</button>
-              </div>
-              <div v-if="name === 'Cluster'" class="module-children">
-                <button @click="openView('Cluster')">Peer sync</button>
-              </div>
             </div>
           </section>
         </template>
@@ -224,13 +222,7 @@ const methods = computed(() => {
           <h2>{{ part.name }}</h2>
           <button v-if="scene === 'App presets'" class="return mb-2" @click="visit('Gateway', 'Rate limits')">Gateway › Rate limits › Presets</button>
           <p>{{ part.description }}</p>
-          <div v-if="area" class="mt-4">
-            <p v-if="area.title !== part.name" class="kicker mb-2">{{ area.title }}</p>
-            <div class="groups">
-              <button v-for="name in area.parts" :key="name" class="chip" :aria-pressed="name === part.name" @click="visit('System',name)">{{ name }}</button>
-              <button v-if="area.entry === 'Lab server'" class="chip" @click="visit('System','Agent API')">Agent API <ArrowRight class="inline" /></button>
-            </div>
-          </div>
+          <button v-if="part.name === 'Lab server'" class="row" @click="visit('System','Agent API')">Agent API <ArrowRight /></button>
           <div v-if="isMesh" class="mb-3 flex flex-wrap gap-1">
             <button v-for="flow in nodes" :key="flow.name" class="chip" :aria-pressed="flow === part" @click="select(flow)">{{ flow.name }}</button>
           </div>
@@ -248,15 +240,16 @@ const methods = computed(() => {
               </div>
             </div>
           </div>
-          <div v-if="subview" class="mt-4 rounded-xl bg-mist p-3">
-            <p class="mb-2 text-sm font-bold">{{ titles[subview] }}</p>
-            <div class="flex flex-wrap gap-2">
-              <button v-for="item in subview === 'App presets' ? scenes[subview].slice(1) : scenes[subview]" :key="item.name"
-                class="chip" @click="visit(subview!,item.name)">{{ item.name }}</button>
-            </div>
-            <button v-if="subview === 'Gateway'" class="action mt-3" @click="visit('App presets')">Rate limits · App presets <ArrowRight /></button>
-            <button v-if="subview !== 'App presets'" class="action mt-3" @click="openView(subview)">Explore {{ subview }} <ArrowRight /></button>
+          <div v-if="subview === 'App presets'" class="groups mt-4">
+            <button v-for="item in scenes['App presets'].slice(1)" :key="item.name"
+              class="chip" @click="visit('App presets',item.name)">{{ item.name }}</button>
           </div>
+          <div v-else-if="subview === 'Gateway'" class="mt-4">
+            <button class="row" @click="openView('Gateway')">Gateway checks <ArrowRight /></button>
+            <button class="row" @click="openView('App presets')">App presets <ArrowRight /></button>
+            <button class="row" @click="internalPath = ''">Go packages <ArrowRight /></button>
+          </div>
+          <button v-else-if="subview === 'Cluster'" class="row mt-4" @click="openView('Cluster')">Peer sync <ArrowRight /></button>
           <div class="my-3 flex flex-wrap gap-2">
             <button v-if="part.name === 'Rate limits'" class="action" @click="visit('App presets', 'Laravel')">App presets <ArrowRight /></button>
             <button v-if="'sync' in part" class="action" @click="visit('Cluster', part.sync)">Cluster · {{ part.sync }} <ArrowRight /></button>
@@ -315,26 +308,25 @@ const methods = computed(() => {
 .sections button:hover { color:var(--color-ink); }
 .groups { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
 .packages { grid-column:1/-1; grid-row:1/-1; }
-.inspector:has(.module-area) { padding-block:6px; container-type:inline-size; }
-.module-area + .module-area { border-top:1px solid #cdd9e7; margin-top:12px; }
-.module-area h3 { display:flex; gap:12px; align-items:center; margin:0; padding:12px 0 6px; font-size:17px; }
+.inspector:has(.module-area) { padding-block:8px; }
+.module-area { border-bottom:1px solid #cdd9e7; }
+.module-area h3 { margin:0; }
+.module-area h3 button,.module-row {
+  display:flex; align-items:center; width:100%; gap:14px; text-align:left;
+}
+.module-area h3 button { padding:18px 4px; font-size:17px; }
 .module-area small { color:var(--accent); font:600 13px var(--font-mono); }
-.module-row {
-  display:grid; grid-template-columns:94px 1fr auto; align-items:center; gap:8px;
-  width:100%; min-height:36px; text-align:left; border-radius:8px; padding:6px 8px;
-  font-size:14px; line-height:1.35;
-}
-.module-row span { color:var(--color-slate); font-weight:400; }
-.module-row svg { width:15px; color:var(--color-slate); }
-.module-row:is(:hover,:focus-visible) { background:white; }
-.module-row:is(:hover,:focus-visible) :is(strong,svg) { color:var(--accent); }
-.module-children { display:flex; flex-wrap:wrap; gap:4px 16px; margin:0 0 4px 14px; padding-left:12px; border-left:2px solid #b5cebf; }
-.module-children button { padding:5px 0; font-size:13px; color:var(--accent); }
-.module-children button:hover { text-decoration:underline; }
-@container (max-width:380px) {
-  .module-row { grid-template-columns:80px 1fr auto; min-height:42px; font-size:13px; padding-inline:4px; }
-  .module-children { gap:2px 12px; margin-left:8px; }
-}
+.module-area svg { margin-left:auto; color:var(--color-slate); }
+.module-area [aria-expanded=true] svg { transform:rotate(180deg); color:var(--accent); }
+.module-area .module-list p { font-size:14px; line-height:1.45; margin:-9px 0 14px 34px; }
+.module-list { padding-bottom:16px; }
+.module-row { background:white; padding:0 16px; min-height:46px; font-size:15px; font-weight:550; }
+.module-row:first-of-type { border-radius:12px 12px 0 0; }
+.module-row:last-child { border-radius:0 0 12px 12px; }
+.module-row + .module-row { border-top:1px solid var(--line); }
+.module-row svg { width:16px; }
+.module-area button:is(:hover,:focus-visible),.module-area button:is(:hover,:focus-visible) svg { color:var(--accent); }
+.module-row:is(:hover,:focus-visible) { background:#f2fcf6; }
 .package-link { display:flex; align-items:center; gap:8px; text-align:left; color:var(--accent); overflow-wrap:anywhere; }
 .package-link svg { flex:none; }
 .world { position:relative; isolation:isolate; overflow:hidden; container-type:inline-size; grid-column:2; grid-row:1; }
@@ -376,14 +368,13 @@ h3 { margin:22px 0 8px; font-size:15px; font-weight:700; }
 .stop:is(:hover,[aria-current]) { color:var(--accent); }
 .bar { display:block; height:5px; border-radius:8px; background:#cedae7; margin-bottom:5px; }
 .done,.stop:hover .bar { background:var(--color-signal); }
-@container atlas (min-width:901px) and (max-width:1250px) {
-  .module-area + .module-area { margin-top:6px; }
-  .module-area h3 { padding:8px 0 4px; font-size:16px; }
-  .module-row { min-height:32px; font-size:13px; padding-block:4px; }
-  .module-children { margin-bottom:0; }
-}
 @container atlas (max-width: 900px) {
-  .module-area h3 { font-size:15px; margin-bottom:4px; }
+  .atlas:not(.standalone):not(:fullscreen) .frame:has(.module-area) { height:calc(clamp(330px,65cqw,465px) + 490px); }
+  .inspector:has(.module-area) { padding-block:0; }
+  .module-area h3 button { padding:12px 4px; font-size:16px; }
+  .module-row { min-height:42px; font-size:14px; }
+  .module-area .module-list p { margin:0 0 10px 4px; }
+  .module-list { padding-bottom:10px; }
   .groups .chip { font-size:12px; padding:7px; }
   .sections { gap:clamp(10px,4cqw,20px); }
   .sections button { font-size:clamp(12px,3.5cqw,14px); padding:12px 2px 9px; }
