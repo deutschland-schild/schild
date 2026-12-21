@@ -56,6 +56,9 @@ type Log struct {
 	// Mirror, when set, receives every written event as one NDJSON line
 	// after it is stored (test lab evaluation, see NDJSONMirror).
 	Mirror Mirror
+	// OnWritten, when set, receives each locally written batch after it is
+	// stored (non-blocking hook for event export; never gets peer events).
+	OnWritten func([]*store.EventRow)
 	// dropped counts events dropped since start (schild internals).
 	dropped  atomic.Int64
 	lastDrop atomic.Int64 // unix nanos of the last drop
@@ -203,6 +206,9 @@ func (l *Log) Run(ctx context.Context) {
 			l.bus.Notify()
 			if l.Mirror != nil {
 				l.Mirror.Write(inserted)
+			}
+			if l.OnWritten != nil {
+				l.OnWritten(inserted)
 			}
 		}
 		batch = make([]*store.EventRow, 0, 512)

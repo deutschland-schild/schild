@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/exporter"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
@@ -117,6 +118,14 @@ func (a *App) prepareServices(ctx context.Context, cfg *config.Site) error {
 		a.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
 	}
 	a.Events.Sites = a.Sites
+	if cfg.Export.Enabled() {
+		exp, err := exporter.New(cfg.Export, a.eventNode(cfg), a.Metrics, a.log)
+		if err != nil {
+			return err
+		}
+		a.Exporter = exp
+		a.Events.OnWritten = exp.EmitEvents
+	}
 	// Test lab evaluation: mirror local events as an NDJSON file for the
 	// evaluator. Never in release builds (the file is outside retention).
 	if dir := os.Getenv("SCHILD_EVENTS_NDJSON_DIR"); dir != "" {
@@ -403,6 +412,9 @@ func (a *App) wireDashboardSources() {
 		return ok, dashboardRefusal(err)
 	}
 	a.Dashboard.Requests = a.Requests
+	if a.Exporter != nil && a.Requests != nil {
+		a.Requests.OnLocal = a.Exporter.EmitRequest
+	}
 	if a.botEngine != nil {
 		a.Dashboard.Bots = a.botDir
 	}
