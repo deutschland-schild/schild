@@ -1,7 +1,3 @@
-// Package exporter streams this node's own local events and optional request
-// records to external sinks (OTLP/HTTP, NATS) configured in schild.yaml
-// (MVP-40). Every sink runs behind its own bounded queue and background worker
-// so a slow or unreachable target never slows down HTTP requests or SQLite.
 package exporter
 
 import (
@@ -12,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	cr "github.com/deutschland-schild/schild/contract/requests"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/redact"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
@@ -27,25 +24,25 @@ type Record struct {
 	Time         string   `json:"time"`
 	TimeUnixNano int64    `json:"-"`
 	Node         string   `json:"node"`
-	Stream    string   `json:"stream"`
-	Site      string   `json:"site,omitempty"`
-	Type      string   `json:"type"`
-	ShortType string   `json:"-"`
-	ID        string   `json:"id,omitempty"`
-	IP        string   `json:"ip,omitempty"`
-	Country   string   `json:"country,omitempty"`
-	ASN       uint32   `json:"asn,omitempty"`
-	Method    string   `json:"method,omitempty"`
-	Host      string   `json:"host,omitempty"`
-	Path      string   `json:"path,omitempty"`
-	Status    int      `json:"status,omitempty"`
-	Score     int      `json:"score,omitempty"`
-	Outcome   string   `json:"outcome,omitempty"`
-	Rules     []string `json:"rules,omitempty"`
-	Incident  string   `json:"incident,omitempty"`
-	UA        string   `json:"ua,omitempty"`
-	BytesOut  uint32   `json:"bytes_out,omitempty"`
-	Summary   string   `json:"summary,omitempty"`
+	Stream       string   `json:"stream"`
+	Site         string   `json:"site,omitempty"`
+	Type         string   `json:"type"`
+	ShortType    string   `json:"-"`
+	ID           string   `json:"id,omitempty"`
+	IP           string   `json:"ip,omitempty"`
+	Country      string   `json:"country,omitempty"`
+	ASN          uint32   `json:"asn,omitempty"`
+	Method       string   `json:"method,omitempty"`
+	Host         string   `json:"host,omitempty"`
+	Path         string   `json:"path,omitempty"`
+	Status       int      `json:"status,omitempty"`
+	Score        int      `json:"score,omitempty"`
+	Outcome      string   `json:"outcome,omitempty"`
+	Rules        []string `json:"rules,omitempty"`
+	Incident     string   `json:"incident,omitempty"`
+	UA           string   `json:"ua,omitempty"`
+	BytesOut     uint32   `json:"bytes_out,omitempty"`
+	Summary      string   `json:"summary,omitempty"`
 }
 
 // FromEventRow converts a local eventlog row into an export Record.
@@ -62,24 +59,24 @@ func FromEventRow(node, ipMode string, r *store.EventRow) Record {
 		Time:         r.Time.UTC().Format(time.RFC3339Nano),
 		TimeUnixNano: r.Time.UTC().UnixNano(),
 		Node:         node,
-		Stream:    StreamEvent,
-		Site:      r.Site,
-		Type:      r.Type,
-		ShortType: ShortEventType(r.Type),
-		ID:        r.ID,
-		IP:        FormatIP(r.IP, ipMode),
-		Country:   r.Country,
-		ASN:       r.ASN,
-		Method:    r.Method,
-		Host:      r.Host,
-		Path:      r.Path,
-		Status:    r.Status,
-		Score:     r.Score,
-		Outcome:   r.Outcome,
-		Rules:     rules,
-		Incident:  r.Incident,
-		UA:        r.UA,
-		Summary:   summary,
+		Stream:       StreamEvent,
+		Site:         r.Site,
+		Type:         r.Type,
+		ShortType:    ShortEventType(r.Type),
+		ID:           r.ID,
+		IP:           FormatIP(r.IP, ipMode),
+		Country:      r.Country,
+		ASN:          r.ASN,
+		Method:       r.Method,
+		Host:         r.Host,
+		Path:         r.Path,
+		Status:       r.Status,
+		Score:        r.Score,
+		Outcome:      r.Outcome,
+		Rules:        rules,
+		Incident:     r.Incident,
+		UA:           r.UA,
+		Summary:      summary,
 	}
 }
 
@@ -110,29 +107,32 @@ func FromRequestEntry(node, ipMode string, e *reqring.Entry) Record {
 	if e.Client.IsValid() {
 		ipStr = FormatAddr(e.Client, ipMode)
 	}
-	summary := fmt.Sprintf("%s %s %d %s", method, e.RawPath, e.Status, outcome)
+	path := redact.Path(e.RawPath)
+	host := strings.ToLower(strings.TrimRight(strings.TrimSpace(e.Host), "."))
+	ua := redact.UserAgent(e.UA)
+	summary := fmt.Sprintf("%s %s %d %s", method, path, e.Status, outcome)
 	return Record{
 		Time:         time.UnixMilli(e.T).UTC().Format(time.RFC3339Nano),
 		TimeUnixNano: time.UnixMilli(e.T).UTC().UnixNano(),
 		Node:         node,
-		Stream:    StreamRequest,
-		Site:      e.Site,
-		Type:      StreamRequest,
-		ShortType: StreamRequest,
-		ID:        e.EventID,
-		IP:        ipStr,
-		Country:   country,
-		ASN:       e.ASN,
-		Method:    method,
-		Host:      e.Host,
-		Path:      e.RawPath,
-		Status:    int(e.Status),
-		Score:     int(e.Score),
-		Outcome:   outcome,
-		Rules:     rules,
-		UA:        e.UA,
-		BytesOut:  e.BytesOut,
-		Summary:   summary,
+		Stream:       StreamRequest,
+		Site:         e.Site,
+		Type:         StreamRequest,
+		ShortType:    StreamRequest,
+		ID:           e.EventID,
+		IP:           ipStr,
+		Country:      country,
+		ASN:          e.ASN,
+		Method:       method,
+		Host:         host,
+		Path:         path,
+		Status:       int(e.Status),
+		Score:        int(e.Score),
+		Outcome:      outcome,
+		Rules:        rules,
+		UA:           ua,
+		BytesOut:     e.BytesOut,
+		Summary:      summary,
 	}
 }
 

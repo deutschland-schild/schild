@@ -138,6 +138,11 @@ func ValidateCaddySite(cfg *config.Site) error {
 			return fmt.Errorf("%s listener %q: %w", name, addr, err)
 		}
 	}
+	if cfg.Listen.Metrics != "" {
+		if err := checkMetricsListener(cfg.Listen.Metrics, nil); err != nil {
+			return err
+		}
+	}
 	if *cfg.Dashboard.Enabled {
 		if err := validateDashboardListener(cfg); err != nil {
 			return err
@@ -182,7 +187,6 @@ func validateDashboardListener(cfg *config.Site) error {
 	}
 	return nil
 }
-
 
 // Gate returns the gate the Caddy handler serves.
 func (s *Session) Gate() (*gate.Gate, error) {
@@ -238,6 +242,7 @@ func (s *Session) Start() error {
 			"setup_code", s.App.setupCode, "dashboard_url", DashboardURL(cfg.Listen.Dashboard, cfg.Dashboard.TLS.On()), "dashboard", cfg.Listen.Dashboard)
 	}
 	WarnDashboardExposed(s.Log, cfg)
+	WarnMetricsExposed(s.Log, cfg)
 	s.Log.Info("schild running in Caddy", "caddy", caddymod.CaddyVersion(), "dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics)
 	return nil
 }
@@ -254,6 +259,9 @@ func (s *Session) openListeners(cfg *config.Site) error {
 	metricsMux.Handle("GET /metrics", a.Metrics.Handler())
 	metricsMux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	metricsMux.HandleFunc("GET /readyz", a.readiness)
+	if err := checkMetricsListener(cfg.Listen.Metrics, s.Log); err != nil {
+		return err
+	}
 	ms := &http.Server{Addr: cfg.Listen.Metrics, Handler: metricsMux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	if err := s.serve(ms, "metrics", false); err != nil {
 		return err
