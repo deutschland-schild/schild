@@ -9,6 +9,7 @@ useSeoMeta({ ogLocale: 'en_US' })
 const navOpen = useState('dev-nav-open', () => false)
 const searchOpen = useState('dev-search-open', () => false)
 const route = useRoute()
+const { public: { dashboardPreview } } = useRuntimeConfig()
 
 type NavGroup = 'features' | 'contracts' | 'adr' | 'rfcs'
 const normPath = (p: string) => p.replace(/\/$/, '') || '/'
@@ -106,6 +107,24 @@ onBeforeUnmount(() => {
           <NuxtLink to="/developers/features" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/features') || isSection('/developers/contracts') }">Reference</NuxtLink>
           <NuxtLink to="/developers/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/adr') }">ADRs</NuxtLink>
           <NuxtLink to="/developers/roadmap" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden" :class="{ 'bg-mist': isActive('/developers/roadmap') || isSection('/developers/rfcs') }">Roadmap</NuxtLink>
+          <a
+            v-if="dashboardPreview"
+            href="/preview/"
+            target="_blank"
+            rel="noopener"
+            class="rounded-lg bg-signal-tint px-2.5 py-1.5 text-sm font-semibold text-signal-deep hover:opacity-90 max-sm:hidden"
+          >
+            Gateway UX ↗
+          </a>
+          <a
+            v-if="dashboardPreview"
+            href="/preview/lab/"
+            target="_blank"
+            rel="noopener"
+            class="rounded-lg bg-signal-tint px-2.5 py-1.5 text-sm font-semibold text-signal-deep hover:opacity-90"
+          >
+            Lab UX ↗
+          </a>
           <span class="mx-1 h-4 w-px bg-line max-md:hidden" aria-hidden="true" />
           <NuxtLink to="/api" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-md:hidden">API</NuxtLink>
           <NuxtLink to="/doku" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-xl:hidden">Docs (DE)</NuxtLink>
@@ -287,6 +306,8 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="mt-6 border-t border-line pt-4 px-2.5 text-xs text-slate space-y-1.5">
+            <p v-if="dashboardPreview"><a href="/preview/" target="_blank" rel="noopener" class="font-semibold text-signal-deep hover:underline">Gateway UX Preview ↗</a></p>
+            <p v-if="dashboardPreview"><a href="/preview/lab/" target="_blank" rel="noopener" class="font-semibold text-signal-deep hover:underline">Lab Fleet UX Preview ↗</a></p>
             <p><NuxtLink to="/doku" class="hover:text-ink hover:underline">User Docs (German) →</NuxtLink></p>
             <p><a :href="REPO_URL" target="_blank" rel="noopener" class="hover:text-ink hover:underline">GitHub Repository ↗</a></p>
           </div>
@@ -372,6 +393,8 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="mt-6 border-t border-line pt-4 px-2.5 text-xs text-slate space-y-1.5">
+            <p v-if="dashboardPreview"><a href="/preview/" target="_blank" rel="noopener" class="font-semibold text-signal-deep hover:underline">Gateway UX Preview ↗</a></p>
+            <p v-if="dashboardPreview"><a href="/preview/lab/" target="_blank" rel="noopener" class="font-semibold text-signal-deep hover:underline">Lab Fleet UX Preview ↗</a></p>
             <p><NuxtLink to="/doku" class="hover:text-ink hover:underline">User Docs (German) →</NuxtLink></p>
             <p><a :href="REPO_URL" target="_blank" rel="noopener" class="hover:text-ink hover:underline">GitHub Repository ↗</a></p>
           </div>

@@ -103,7 +103,7 @@ Editing copy in the browser (only under `npm run dev`): Alt+click (Mac: Option+c
 
 ## Specs & Architecture Decisions
 
-All engineering specifications live in English Markdown under `specs/` and `contracts/*.md` and are rendered statically under `/developers` (not indexed by search engines; automatic Netlify Deploy Previews on spec PRs):
+All engineering specifications live in English Markdown under `specs/` and `contracts/*.md` and are rendered statically under `/developers` (not indexed by search engines; automatic Netlify Deploy Previews on spec and dashboard PRs, including live clickable UX previews at `/preview/` and `/preview/lab/`):
 
 - **[specs/ROADMAP.md](specs/ROADMAP.md):** High-level target-state roadmap (Now / Next / Later), rendered at `/developers/roadmap`.
 - **[specs/features/](specs/features/README.md):** Code-verified living Feature Specs (`FEAT-01`–`FEAT-17`) describing shipped capabilities on `main`. Updated in the same PR whenever behavior changes.

@@ -4,6 +4,7 @@
 
 - **Kind:** [ ] Tier 1 (Fix / refactor / docs) · [ ] Tier 2/3 RFC PR · [ ] Tier 2/3 Implementation PR · [ ] ADR
 - **RFC / ADR / Feature Spec:** <!-- e.g. specs/rfcs/0002-..., specs/adr/0013-..., specs/features/..., or "n/a (Tier 1)" -->
+- **UX Preview (Deploy Preview):** <!-- e.g. /preview/?scenario=default#/settings, /preview/lab/, or "n/a" -->
 - **Issue:** <!-- e.g. Closes #123 -->
 
 ## Verification
