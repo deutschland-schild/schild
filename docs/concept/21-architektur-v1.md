@@ -24,6 +24,23 @@ Zwischen **Client und Schild Lab** gehen im Standard nur Signale (pseudonym, OHT
 
 **Nicht in V1:** EUDI/eID, staatliche Identitätsprüfung, globale Reputation, netzwerkweite Sperren, Browser-Fingerprints.
 
+### 1.1 Zwei Betriebsmodelle: Direkt im Verbund vs. Fleet-Mode (ENTWURF)
+
+Ein Schild Gateway lässt sich auf zwei Arten an Labs anbinden (Architekturentscheidung [`ADR-0013`](../../specs/adr/0013-two-zone-lab-and-fleet-server.md), Spezifikation [`RFC-0146`](../../specs/rfcs/0146-internal-lab-fleet-server.md)). Beide nutzen dieselben Verträge (`schild.signal/0.3`, Agent API, `RuleRepository`) und schließen sich technisch nicht aus:
+
+| Merkmal | A · Direkt im Verbund (Einzel-Gateway / KMU) | B · Fleet-Mode mit eigenem Schild Lab (Agentur / Hoster) |
+| --- | --- | --- |
+| **Typischer Einsatz** | Einzelnes Gateway oder kleiner Cluster ohne eigenes Lab | Mehrere Headless-Gateways eines Betreibers in Gruppen |
+| **Verbindung** | Gateway spricht direkt mit gewählten fremden Labs und Relays | Gateways sprechen intern mit **einem eigenen Schild Lab** (Agent API `:8789` über SSH-Tunnel/VPN, optional SSE-Stream); das eigene Lab spricht nach außen mit Peer-Labs und Relays |
+| **Verwaltung** | Lokales Gateway-Dashboard | Zentrales Fleet-Management im eigenen Schild Lab (Gruppen, befristete `fleet:blocks`, eigene Fleet-Regeln) |
+| **Regelverteilung** | Gateway prüft externe `k-of-n`-Signaturen direkt selbst | Eigene Fleet-Regeln (`1-of-1`) intern pro Gruppe; externe Verbund-Regeln behalten ihre originalen `k-of-n`-Signaturen, das eigene Lab steuert pro Gruppe den Rollout-Modus (`manual`, `auto_detect`, `auto_block`) |
+| **Datengrenze** | Keine Roh-IPs verlassen das Gateway | Interne Fleet-Zone (`fleet.db`) bleibt privat beim Betreiber; alles, was das eigene Lab Richtung Verbund verlässt (`store.db`, `queue/`, Peer-Feeds), bleibt streng IP-frei und pseudonym |
+
+**Zwei feste Leitplanken im Fleet-Mode:**
+
+- **Ein Betreiber zählt einmal (Sybil-Schutz):** Auch wenn eine Agentur 50 Gateways hinter ihrem eigenen Schild Lab betreibt, zählen Meldungen aus dieser Flotte im externen Verbund weiterhin als **ein** Betreiber (`operator`), nicht als 50 unabhängige Quellen.
+- **Kein Single Point of Failure (Fail-Open):** Fällt das eigene Schild Lab aus, laufen alle angebundenen Gateways mit ihren lokal gespeicherten Regeln und aktiven Sperren ohne Unterbrechung weiter. Der Live-Traffic wartet nie auf das Lab.
+
 ## 2. Begriffe und Vertrauensgrenzen
 
 | Begriff | Bei uns | Bedeutung |

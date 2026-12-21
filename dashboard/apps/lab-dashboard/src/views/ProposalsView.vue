@@ -152,7 +152,7 @@ function reproItem(p: Proposal): MetaItem {
 
 <template>
   <div class="space-y-4">
-    <PageHeader title="Vorschläge" description="Belege prüfen, dann freigeben oder ablehnen. Nichts wird ohne Menschen veröffentlicht.">
+    <PageHeader title="Netzregel-Vorschläge" description="Entwürfe für neue, IP-freie Netzregeln. Belege prüfen, dann freigeben oder ablehnen — erst nach deiner Freigabe geht eine Regel in den Verbund.">
       <template #meta>
         <span class="hidden items-center gap-1 text-xs text-muted-foreground md:inline-flex">
           <Kbd>J</Kbd><Kbd>K</Kbd> wechseln · <Kbd>A</Kbd> freigeben · <Kbd>R</Kbd> ablehnen · <Kbd>E</Kbd> Beleg · <Kbd>?</Kbd> alle Kürzel
@@ -160,7 +160,7 @@ function reproItem(p: Proposal): MetaItem {
       </template>
     </PageHeader>
 
-    <SplitPane list-label="Vorschläge" list-width="md" sticky-list :hide-list-on-mobile="!!props.id">
+    <SplitPane list-label="Netzregel-Vorschläge" list-width="md" sticky-list :hide-list-on-mobile="!!props.id">
       <template #tabs>
         <Tabs v-model="tab">
           <TabsList variant="line" aria-label="Status der Vorschläge">
@@ -213,8 +213,8 @@ function reproItem(p: Proposal): MetaItem {
         <EmptyState
           v-if="!items.length && !props.id"
           :icon="Lightbulb"
-          :title="tab === 'review' ? 'Nichts zu prüfen' : 'Keine Vorschläge in dieser Ansicht'"
-          description="Neue Vorschläge legst du aus einem Muster an."
+          :title="tab === 'review' ? 'Nichts zu prüfen' : 'Keine Netzregel-Vorschläge in dieser Ansicht'"
+          description="Neue Netzregel-Vorschläge legst du aus einem Muster an."
         >
           <Button variant="outline" as-child>
             <RouterLink to="/signals">
@@ -225,7 +225,7 @@ function reproItem(p: Proposal): MetaItem {
         <div v-else class="min-w-0">
           <Button v-if="props.id" variant="ghost" size="sm" class="-ml-2 mb-2 lg:hidden" as-child>
             <RouterLink :to="{ path: '/proposals', query: statusQuery ? { status: statusQuery } : {} }">
-              <ArrowLeft aria-hidden="true" /> Alle Vorschläge
+              <ArrowLeft aria-hidden="true" /> Alle Netzregel-Vorschläge
             </RouterLink>
           </Button>
           <QueryState :pending="!selected && detailQuery.isPending.value" :error="selected ? null : detailQuery.error.value" @retry="detailQuery.refetch()">

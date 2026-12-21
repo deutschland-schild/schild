@@ -3,6 +3,8 @@ node_modules
 .output
 .data
 dist
+dist-mock
+dist-prototype
 .env
 .DS_Store
 

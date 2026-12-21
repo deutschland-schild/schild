@@ -273,6 +273,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       siteStand: siteStand(),
+      dashboardPreview: process.env.NUXT_PUBLIC_DASHBOARD_PREVIEW === '1',
     },
   },
   nitro: {
@@ -282,6 +283,7 @@ export default defineNuxtConfig({
     publicAssets: [{ dir: fileURLToPath(new URL('../docs/brand/assets', import.meta.url)), baseURL: '/doku/marke/assets', maxAge: 0 }],
     prerender: {
       crawlLinks: true,
+      ignore: ['/preview', '/preview/', '/preview/lab', '/preview/lab/'],
       routes: ['/', '/doku', '/developers', '/developers/roadmap', '/developers/features', '/developers/contracts', '/developers/adr', '/developers/rfcs', '/api', '/api/gateway-agent.openapi.json', '/api/integration.openapi.json', '/architektur', '/doku-search.json', '/developers-search.json', ...LEGACY_ROUTES],
     },
   },

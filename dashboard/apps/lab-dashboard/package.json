@@ -8,6 +8,7 @@
     "dev:mock": "vite --mode mock",
     "build": "vite build",
     "build:mock": "vite build --mode mock --outDir dist-mock",
+    "build:prototype": "vite build --config vite.prototype.config.ts",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "test": "vitest run",

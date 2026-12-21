@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Lightbulb,
   Network,
+  Server,
   Settings,
   Waypoints,
 } from '@lucide/vue'
@@ -17,6 +18,7 @@ export const APP_NAME = 'Schild-Lab'
 // Sections of the lab dashboard (MVP-10). Sections with a detail page use child routes:
 // the list child has no own title (it inherits the section title), the detail child adds a breadcrumb.
 export const routes: RouteRecordRaw[] = [
+  { path: '/fleet', name: 'fleet', component: () => import('./views/FleetView.vue'), meta: { title: 'Eigene Gateways', nav: { group: 'Eigenes Netz · privat', icon: Server, keywords: ['fleet', 'gateways', 'gruppen', 'sperren', 'eigenes netz', 'eigene gateways'] } } },
   { path: '/', name: 'overview', component: () => import('./views/OverviewView.vue'), meta: { title: 'Überblick', nav: { group: 'Lab', icon: LayoutDashboard, keywords: ['start', 'status', 'eingang', 'queue', 'ack'] } } },
   {
     path: '/signals',
@@ -30,7 +32,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/proposals',
     component: RouterView,
-    meta: { title: 'Vorschläge', nav: { group: 'Lab', icon: Lightbulb, keywords: ['proposals', 'regeln', 'freigabe', 'review'] } },
+    meta: { title: 'Netzregel-Vorschläge', nav: { group: 'Lab', icon: Lightbulb, keywords: ['proposals', 'vorschläge', 'netzregeln', 'regeln', 'freigabe', 'review'] } },
     children: [
       { path: '', name: 'proposals', component: () => import('./views/ProposalsView.vue') },
       { path: ':id', name: 'proposal', component: () => import('./views/ProposalsView.vue'), props: true, meta: { title: 'Vorschlag' } },
