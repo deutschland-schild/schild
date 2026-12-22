@@ -1,6 +1,6 @@
 # Gateway Coding Guidelines
 
-Practical rules for keeping `gateway/` readable, predictable, and maintainable for both human developers and AI agents. The structural rules in sections 1 to 3, except the one on names, are enforced automatically by [arch_test.go](arch_test.go) during `go test ./...` / `make gateway-test`.
+Practical rules for keeping `gateway/` readable, predictable, and maintainable for both human developers and AI agents. The structural rules in sections 1 to 3, except the one on names, are enforced automatically by [arch_test.go](arch_test.go), and parts of sections 6 to 8 by [feature_shape_test.go](feature_shape_test.go), during `go test ./...` / `make gateway-test`.
 
 ## 1. Package boundaries
 
@@ -107,7 +107,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 
 ## 8. A feature from top to bottom
 
-`export` is the model. Look at it before you build a feature or bring an older one into this shape:
+`export` is the model. Look at it before you build a feature or bring an older one into this shape. [feature_shape_test.go](feature_shape_test.go) checks what a test can read from the source; `go test -run TestFeatureShape -v .` lists what a feature still lacks. A feature that has the shape leaves the list `notYetInShape` there.
 
 ```
 feature/export/
