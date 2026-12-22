@@ -153,7 +153,23 @@ websites:
         vpatches: block                 # off | detect | block
         exceptions: on                  # on | off
         disabled: []                    # disable individual rule/exception IDs
+        rules: {}                       # state per rule ID: off | detect | block
+
+presets:                                # gateway-wide: applies to every website
+  - id: ai-pentest-tools                # active without this entry; listed here only to change it
+    hardening: block                    # off | detect | block (upper limit for all rules of the layer)
+    rules:
+      headless-chrome-user-agent: block # raise a rule that only counts by default
+      openhack-engagement-header: detect  # lower a rule that blocks by default
 ```
+
+- **Defaults ship, every rule stays adjustable:**
+  - A preset brings a `default_state` per rule. Without any config the defaults apply.
+  - `rules` sets the state of one rule ID. `disabled` stays as the short form of `off`. The layer switch (`hardening`, `vpatches`) is the upper limit: a layer on `detect` never blocks, whatever a rule says.
+  - Order of precedence: website entry, then gateway-wide entry, then the default of the preset.
+  - A preset update never changes a local setting. A rule that is new in an update starts in its `default_state`, and the dashboard lists it as new.
+  - The dashboard shows each rule of a preset with a switch (off, count, block), the default and the number of matches.
+  - Own markers (a header or User-Agent of the operator's choice) are not part of a preset. They are own rules (`FEAT-02`) and survive every preset update.
 
 - **Rollout stages:**
   1. **Stage 1 (directly resolves #148):** `schild.preset/0.1` contract + built-in presets (WordPress, Laravel/Livewire, Neos, TYPO3, Nextcloud) with hardening and field-scoped exceptions per website.
@@ -177,6 +193,7 @@ Each criterion maps 1:1 to automated contract, Go, or test-lab tests in the impl
 - **AC-4:** (Positive hardening) Given `wordpress`, `laravel`, or `neos` hardening in `block` mode, when a client requests `/wp-admin/install.php`, `/_ignition/execute-solution`, or `/setup/index`, then `0` requests reach the backend regardless of CRS paranoia level.
 - **AC-5:** (Strict validation & fail-safe updates) Given a preset containing `SecRuleEngine Off`, `Include`, wildcard `OWASP_CRS` path removal, a catch-all regex, or missing `must_match`/`must_pass` vectors, when validated by Go and Python (`make contracts-test`) or loaded at runtime, then both reject it identically and any running gateway keeps its previous valid ruleset.
 - **AC-7:** (AI pentest tool markers) Given a website without any stack preset, when a request carries `X-OpenHack-Engagement`, the User-Agent `Mozilla/5.0 (compatible; security-assessment)` or a User-Agent that starts with `ARTEX-Assessment/`, then `0` such requests reach the backend and the incident names the rule ID; when a request only contains `@inbox.openhack.com`, a public callback host or a `HeadlessChrome` User-Agent, then it passes and `schild_preset_hardening_matches_total{preset="ai-pentest-tools",action="detect"}` increases; an allowlisted address and a rule listed under `disabled` pass unchanged.
+- **AC-8:** (Adjustable defaults) Given the preset `ai-pentest-tools` without config, then each rule has its `default_state`; when the gateway-wide entry sets `rules: { headless-chrome-user-agent: block }` and one website sets the same rule to `off`, then the rule blocks on every website except that one; when a preset update arrives, then both settings are unchanged and a new rule starts in its `default_state`; when the layer is on `detect`, then no rule of the layer blocks.
 - **AC-6:** (Operational metrics & latency) Given 50 websites with mixed presets in the test lab, when benchmarked, then Prometheus exposes `schild_preset_active{preset}`, `schild_preset_vpatch_matches_total{preset,action}`, `schild_preset_hardening_matches_total{preset,action}`, and `schild_preset_vpatches_retired_total{preset}` without visitor labels, and WAF latency stays within the M1 budget.
 
 ## 5. Security, Privacy & Operations
