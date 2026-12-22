@@ -6,6 +6,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 - **Hot path vs. management:** Keep request-path logic (`internal/core/gate`, `internal/core/caddymodule`, `internal/feature/*`) strictly separate from management APIs (`internal/feature/dashboard`, `internal/feature/agentapi`, `internal/feature/integrationapi`).
 - **No cross-feature imports:** `internal/feature/<A>` must never import `internal/feature/<B>` or `internal/app`. Share hot-path contracts through `internal/core/modules` or `contract/*`.
+- **Every feature has the same folders:** `feature/<name>` is what others may import (or only a package comment), `impl/` holds the code, `caddymodule/` registers it with Caddy. There is no exception for a small feature.
 - **Package names with several words use underscores** (`portal_api_keys`, `waf_crowdsec`), and the folder has the same name. This differs from the Go convention on purpose: long names stay readable. Existing names stay as they are.
 - **No SQLite or management imports on the hot path:** Hot-path stages read compiled in-memory state (`atomic.Pointer`) only — never synchronous SQLite queries or management packages.
 
@@ -40,6 +41,7 @@ We follow [antirez on code comments](https://antirez.com/news/124). Three kinds 
 
 What we leave out:
 
+- **What the folders already say:** A package comment says what the package does and what a user of it has to know, in one to three lines: what goes in and out, what happens when it fails. Not where the code lies or what is missing.
 - **Trivial comments:** Reading it takes as long as reading the code. `// Entries returns the entries.` goes. A method whose name says everything needs no comment.
 - **"X implements Y":** The compiler checks that. Say briefly why the method exists.
 - **Old code in comments:** Git has it.

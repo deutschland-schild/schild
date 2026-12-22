@@ -109,25 +109,25 @@ gateway/
       host_commands/             what `schild lock`, `schild status` and the others do in a running gateway
       jobs/ metrics/ stats/ ratelog/ memlimit/ diskbudget/
     feature/                     every other module: one folder each, removable
-      accesslock/      caddymodule/
-      allowlist/       caddymodule/
-      blocks/          caddymodule/
-      behaviour/       caddymodule/
-      bots/            caddymodule/
-      crawlers/        caddymodule/
-      humancheck/      caddymodule/
+      accesslock/      impl/ caddymodule/
+      allowlist/       impl/ caddymodule/
+      blocks/          impl/ caddymodule/
+      behaviour/       impl/ caddymodule/
+      bots/            impl/ caddymodule/
+      crawlers/        impl/ caddymodule/
+      humancheck/      impl/ caddymodule/
       waf/             impl/ caddymodule/
-      waf_crs/         caddymodule/
-      waf_crowdsec/    caddymodule/
-      waf_local/       caddymodule/
-      geo/             caddymodule/
-      monitoring/      caddymodule/
-      export/          caddymodule/
-      servercheck/     caddymodule/
+      waf_crs/         impl/ caddymodule/
+      waf_crowdsec/    impl/ caddymodule/
+      waf_local/       impl/ caddymodule/
+      geo/             impl/ caddymodule/
+      monitoring/      impl/ caddymodule/
+      export/          impl/ caddymodule/
+      servercheck/     impl/ caddymodule/
       dashboard/       impl/ caddymodule/
       agentapi/        impl/ caddymodule/
       integrationapi/  impl/ caddymodule/
-      cluster/         caddymodule/
+      cluster/         impl/ caddymodule/
     lib/                         libraries without state: blockpage, buildinfo, clientip, decide, pagekit, passhash, pathtpl, redact, useragent
     host/                        other processes: schild-agent, server check CLI, firewall runner, logcheck, failopen (`schild front`)
 ```
@@ -135,14 +135,16 @@ gateway/
   - **Inside a module folder** the logic is plain Go without Caddy. Files that plug into another module are named after it. Example `feature/accesslock/`, a module that only contributes:
 
     ```text
-    accesslock.go, login.go, page.go   the check, the login, the pages
-    change.go            sets and ends a lock and the maintenance mode, and stores them
-    api_dashboard.go     its routes in the dashboard API
-    api_integration.go   its routes in the integration API
-    commands.go          what `schild lock` does in the running gateway
-    cluster.go           what it shares with the group
-    gate.go              how it answers a request in place of the website
-    caddymodule/         registers it with Caddy
+    doc.go                 what the feature is
+    impl/
+      accesslock.go, login.go, page.go   the check, the login, the pages
+      change.go            sets and ends a lock and the maintenance mode, and stores them
+      api_dashboard.go     its routes in the dashboard API
+      api_integration.go   its routes in the integration API
+      commands.go          what `schild lock` does in the running gateway
+      cluster.go           what it shares with the group
+      gate.go              how it answers a request in place of the website
+    caddymodule/           registers it with Caddy, imports impl
     ```
 
     Example `feature/integrationapi/`, a module that others contribute to:
@@ -153,7 +155,7 @@ gateway/
     caddymodule/         registers it with Caddy, imports impl
     ```
 
-    Only a module that others use is split into a contract and `impl/`.
+    Every module has the same three parts, also one that no other module uses. The folder itself is what others may import, its contract; the code lies in `impl/`. Without a contract the folder holds only a package comment, as in `export`. A reader never has to ask which kind of module this is.
 
     `caddymodule/` holds no logic. It registers the module with Caddy (`init()` is allowed only here), holds the `UsagePool` for the little that outlives a reload, and gives it back in `Cleanup`. A test of the logic needs no Caddy.
   - **Import rules (`gateway/arch_test.go`), switched on for each module when phase 4 makes it one:** a module may import the contract of another module, never its `impl/`; a contract holds interfaces, types and constants and imports no `impl/`, its own included; `impl/` is imported only from below its own module folder; Caddy is imported only in `*/caddymodule` and `cmd/schild`; `lib/` imports neither a module nor the core; `core/` imports no module.
@@ -436,6 +438,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] The contracts between the core and its modules (`core/modules`, one file for each package a contract is for), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10, for `integration_api`)
 - [x] `integrationapi`: `schild.integrationapi`, with its listener and its routes of the agent API; import rules in `arch_test.go`
 - [ ] `integrationapi`: the commands `schild portal`; what `internal/app` still does for it (`core/modules/integrationapi.go`), with each feature that becomes a module
+- [ ] `impl/` in every module, a move for each. Done: `export`, `integrationapi`, `waf`, `behaviour`, `dashboard`
 - [x] `modules.Find` and `modules.All`; `dashboard` and `integrationapi` split into contract and `impl/` (a move)
 - [x] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`; a stored lock without the module refuses the start (AC-11)
 - [ ] The order of the guards, when a second module answers requests itself. Today the gate asks them in the order of their module names, and there is one

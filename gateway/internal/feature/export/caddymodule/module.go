@@ -8,7 +8,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl"
 )
 
 func init() {
@@ -26,7 +26,7 @@ func (*ExportModule) CaddyModule() caddy.ModuleInfo {
 
 // New makes the export of one config, with a connection of its own to each target.
 func (*ExportModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
-	d, err := export.New(c.Config().Export, c.Events.Node(), c.Metrics, c.Log)
+	d, err := impl.New(c.Config().Export, c.Events.Node(), c.Metrics, c.Log)
 	if err != nil {
 		return nil, err
 	}

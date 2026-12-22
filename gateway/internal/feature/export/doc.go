@@ -1,6 +1,3 @@
-// Package export streams this node's own local events and optional request
-// records to external sinks (OTLP/HTTP, NATS) configured in schild.yaml
-// (RFC-0145). Every sink runs behind its own bounded queue and background
-// worker so a slow or unreachable target never slows down HTTP requests or
-// SQLite.
+// Package export sends the events of this gateway, and served requests if
+// configured, to OTLP or NATS. A slow target loses records, visitors never wait.
 package export
