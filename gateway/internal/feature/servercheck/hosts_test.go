@@ -80,6 +80,9 @@ func newGW(t testing.TB, node string, now time.Time, keep int, agentsExtra strin
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := g.SyncConfig(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	return &testGW{Gateway: g, clock: c, dir: dir, cfg: cfg}
 }
 

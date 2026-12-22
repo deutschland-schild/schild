@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -37,19 +38,13 @@ const LocalID = "local"
 
 // Gateway holds the host state of one schild.
 type Gateway struct {
-	db      *sql.DB
-	cfg     func() *config.Site
-	log     *slog.Logger
-	nowFn   func() time.Time
-	cert    *tls.Certificate
-	pin     string
-	sem     chan struct{}
-	limits  *limiter
-	// Agent listener limits (listener.go).
-	lim        Limits
-	bodies     *budget
-	laneBodies *budget
-	conns      *limitListener
+	*Usage
+	db    *sql.DB
+	cfg   func() *config.Site
+	log   *slog.Logger
+	nowFn func() time.Time
+	cert  *tls.Certificate
+	pin   string
 
 	// Local check ("Jetzt prüfen"): either in-process (schild runs on the
 	// host itself) or a trigger file a systemd path unit on the host
@@ -63,11 +58,9 @@ type Gateway struct {
 	CheckEnv     hostcheck.Env
 	CheckVersion string
 
-	mu         sync.Mutex
-	scanAt     time.Time
-	badFiles   map[string]bool
-	localReq   time.Time
-	localState string // "", queued, running
+	mu       sync.Mutex
+	scanAt   time.Time
+	badFiles map[string]bool
 }
 
 // Options of New.
@@ -77,31 +70,25 @@ type Options struct {
 	DataDir string
 	Log     *slog.Logger
 	Now     func() time.Time
-	// Limits of the agent listener; nil: DefaultLimits.
-	Limits *Limits
+	// Usage of the limits; nil: a new one with DefaultLimits.
+	Usage *Usage
 }
 
-// New creates the tables, syncs agents from schild.yaml and loads (or
-// creates) the agent listener certificate when agents are enabled.
+// New creates the tables and loads (or creates) the agent listener certificate
+// when agents are enabled. The agents of schild.yaml it only checks: SyncConfig
+// takes them over.
 func New(ctx context.Context, o Options) (*Gateway, error) {
-	if _, err := o.DB.ExecContext(ctx, schema+acceptSchema); err != nil {
+	g := newGateway(o)
+	if _, err := g.db.ExecContext(ctx, schema+acceptSchema); err != nil {
 		return nil, fmt.Errorf("hosts: schema: %w", err)
 	}
-	log := o.Log
-	if log == nil {
-		log = slog.Default()
+	if !g.Enabled() {
+		return g, nil
 	}
-	lim := DefaultLimits
-	if o.Limits != nil {
-		lim = *o.Limits
-	}
-	g := &Gateway{db: o.DB, cfg: o.Config, log: log.With("part", "hosts"), nowFn: o.Now, sem: make(chan struct{}, lim.VerifyConcurrency), limits: newLimiter(),
-		lim: lim, bodies: &budget{max: lim.BodyBudget}, laneBodies: &budget{max: lim.LaneBudget},
-		badFiles: map[string]bool{}, CheckEnv: hostcheck.OSEnv{}}
-	if err := g.SyncConfig(ctx); err != nil {
+	if _, _, err := g.cfg().AgentTrust(); err != nil {
 		return nil, err
 	}
-	if hc := g.cfg().HostCheck; hc != nil && *hc.Agents.Enabled {
+	if hc := g.cfg().HostCheck; *hc.Agents.Enabled {
 		cert, err := loadOrCreateCert(hc.Agents.TLSCert, hc.Agents.TLSKey, filepath.Join(o.DataDir, "agent-tls"), g.cfg().NodeName)
 		if err != nil {
 			return nil, fmt.Errorf("agent listener TLS: %w", err)
@@ -112,6 +99,19 @@ func New(ctx context.Context, o Options) (*Gateway, error) {
 		g.pin = "sha256:" + hex.EncodeToString(sum[:])
 	}
 	return g, nil
+}
+
+func newGateway(o Options) *Gateway {
+	log := o.Log
+	if log == nil {
+		log = slog.Default()
+	}
+	u := o.Usage
+	if u == nil {
+		u = NewUsage(DefaultLimits)
+	}
+	return &Gateway{Usage: u, db: o.DB, cfg: o.Config, log: log.With("part", "hosts"), nowFn: o.Now,
+		badFiles: map[string]bool{}, CheckEnv: hostcheck.OSEnv{}}
 }
 
 func (g *Gateway) now() time.Time {
@@ -367,11 +367,11 @@ func (g *Gateway) ScanLocal(ctx context.Context) error {
 		imported = true
 	}
 	if imported {
-		g.mu.Lock()
+		g.localMu.Lock()
 		if g.localState == "queued" {
 			g.localState = ""
 		}
-		g.mu.Unlock()
+		g.localMu.Unlock()
 		return g.prune(ctx, LocalID, keep)
 	}
 	return nil
@@ -395,14 +395,26 @@ func (g *Gateway) Loop(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
-		if err := g.ScanLocal(ctx); err != nil && ctx.Err() == nil {
-			g.log.Warn("scan local host reports", "err", err)
-		}
-		g.expireNonces(ctx)
+		g.round(ctx)
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		}
 	}
+}
+
+// round is one round of Loop. A report it cannot digest must not take the
+// gateway down.
+func (g *Gateway) round(ctx context.Context) {
+	defer func() {
+		if p := recover(); p != nil {
+			g.log.Error("background loop crashed, starts again in a minute (request handling is not affected)",
+				"loop", "hosts", "panic", p, "stack", string(debug.Stack()))
+		}
+	}()
+	if err := g.ScanLocal(ctx); err != nil && ctx.Err() == nil {
+		g.log.Warn("scan local host reports", "err", err)
+	}
+	g.expireNonces(ctx)
 }

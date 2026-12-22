@@ -79,7 +79,6 @@ func (a *App) openListeners(ctx context.Context, cfg *config.Site) error {
 			return err
 		}
 	}
-	a.startAgentListener(a.addServer)
 	a.startAgentAPI(ctx)
 	return nil
 }

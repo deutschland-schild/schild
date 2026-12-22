@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
@@ -25,13 +26,10 @@ import (
 
 var peerNodeIDRe = regexp.MustCompile(`^n-[0-9a-f]{32}$`)
 
-// PeerReportInfo is the announcement sent over POST /mesh/v0/tell (kind host_check).
-type PeerReportInfo struct {
-	Digest    string `json:"digest"`
-	ReportID  string `json:"report_id"`
-	StartedAt string `json:"started_at"`
-	Hostname  string `json:"hostname"`
-}
+var _ modules.HostReports = (*Gateway)(nil)
+
+// errOff: without host_check nothing of the other gateways is read or stored.
+var errOff = errors.New("hosts: host_check is not set")
 
 type peerRow struct {
 	NodeID, Hostname, Digest string
@@ -56,14 +54,14 @@ func (g *Gateway) peers(ctx context.Context) ([]peerRow, error) {
 }
 
 // LocalReportRaw returns the newest local gateway report with its SHA-256 digest.
-func (g *Gateway) LocalReportRaw(ctx context.Context) (PeerReportInfo, []byte, bool, error) {
+func (g *Gateway) LocalReportRaw(ctx context.Context) (modules.HostReportInfo, []byte, bool, error) {
 	if !g.Enabled() {
-		return PeerReportInfo{}, nil, false, nil
+		return modules.HostReportInfo{}, nil, false, nil
 	}
 	g.scanIfStale(ctx)
 	body, err := g.newestBody(ctx, LocalID)
 	if err != nil || len(body) == 0 {
-		return PeerReportInfo{}, nil, false, err
+		return modules.HostReportInfo{}, nil, false, err
 	}
 	var meta struct {
 		ReportID string `json:"report_id"`
@@ -75,14 +73,14 @@ func (g *Gateway) LocalReportRaw(ctx context.Context) (PeerReportInfo, []byte, b
 		} `json:"run"`
 	}
 	if err := json.Unmarshal(body, &meta); err != nil || meta.ReportID == "" {
-		return PeerReportInfo{}, nil, false, err
+		return modules.HostReportInfo{}, nil, false, err
 	}
 	sum := sha256.Sum256(body)
 	host := meta.Host.Hostname
 	if host == "" {
 		host = g.localHostname()
 	}
-	return PeerReportInfo{
+	return modules.HostReportInfo{
 		Digest:    hex.EncodeToString(sum[:]),
 		ReportID:  meta.ReportID,
 		StartedAt: meta.Run.StartedAt,
@@ -93,6 +91,9 @@ func (g *Gateway) LocalReportRaw(ctx context.Context) (PeerReportInfo, []byte, b
 // PeerDigest returns the SHA-256 digest of the newest stored report of a peer
 // gateway, or "" when none is stored.
 func (g *Gateway) PeerDigest(ctx context.Context, nodeID string) (string, error) {
+	if !g.Enabled() {
+		return "", errOff
+	}
 	var d string
 	err := g.db.QueryRowContext(ctx, "SELECT digest FROM host_peers WHERE node_id = ?", nodeID).Scan(&d)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -104,6 +105,9 @@ func (g *Gateway) PeerDigest(ctx context.Context, nodeID string) (string, error)
 // UpsertPeerReport validates and stores a server-check report from another
 // gateway of the cluster under host_id = nodeID.
 func (g *Gateway) UpsertPeerReport(ctx context.Context, nodeID, hostname, expectedDigest string, raw []byte) error {
+	if !g.Enabled() {
+		return errOff
+	}
 	if !peerNodeIDRe.MatchString(nodeID) {
 		return fmt.Errorf("hosts: invalid peer node id %q", nodeID)
 	}
@@ -150,6 +154,9 @@ func (g *Gateway) UpsertPeerReport(ctx context.Context, nodeID, hostname, expect
 
 // RemovePeer drops a removed cluster member's stored peer report and acceptances.
 func (g *Gateway) RemovePeer(ctx context.Context, nodeID string) error {
+	if !g.Enabled() {
+		return errOff
+	}
 	tx, err := g.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

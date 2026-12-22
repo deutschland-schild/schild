@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // The audit log in the dashboard (FEAT-16, contracts/audit.md). Every
@@ -47,18 +48,8 @@ func (s *Server) refused(r *http.Request, action, operation string) {
 		Actor: auditlog.Actor{Kind: auditlog.WayDashboard}, Address: s.from(r)})
 }
 
-// written answers an error of a change whose entry is written after it (a
-// change that is not in schild.db): the change stands, and the answer says
-// so.
 func (s *Server) written(w http.ResponseWriter, err error) bool {
-	if err == nil {
-		return true
-	}
-	if s.Log != nil {
-		s.Log.Error("audit log: the entry of a change could not be written; the change stands", "err", err)
-	}
-	problem(w, http.StatusInternalServerError, "audit_not_written", "Die Änderung ist gemacht, ihr Eintrag im Protokoll ließ sich aber nicht schreiben. Details stehen im Server-Log.", nil)
-	return false
+	return dashboard.Written(w, s.Log, err)
 }
 
 var (

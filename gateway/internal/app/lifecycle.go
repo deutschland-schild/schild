@@ -177,9 +177,6 @@ func (a *App) registerDefaultComponents() {
 	}))
 	a.registerComponent(newLoopComponent("retention", a.retentionLoop))
 	a.registerComponent(newLoopComponent("audit", a.Audit.Run))
-	if a.Hosts != nil {
-		a.registerComponent(newLoopComponent("hosts", a.Hosts.Loop))
-	}
 	if a.mirror != nil {
 		a.registerComponent(newCleanerComponent("event-mirror", func() error {
 			a.mirror.Close()

@@ -722,7 +722,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		if _, err := hostcheck.WriteReport(reports, r, b, 30); err != nil {
 			t.Fatal(err)
 		}
-		if err := h.App.Hosts.ScanLocal(ctx); err != nil {
+		if err := serverCheck(h).ScanLocal(ctx); err != nil {
 			t.Fatal(err)
 		}
 		d := decode[servercheck.HostDetail](t, m.call(t, "GET", "/hosts/local", nil, 200))
@@ -773,8 +773,8 @@ func TestAuditMatrixDashboard(t *testing.T) {
 
 		// The agent on another machine enrols with the code; the operator
 		// confirms its fingerprint and revokes it.
-		srv := httptest.NewUnstartedServer(h.App.Hosts.Handler())
-		lsrv, err := h.App.Hosts.Server()
+		srv := httptest.NewUnstartedServer(serverCheck(h).Handler())
+		lsrv, err := serverCheck(h).Server()
 		if err != nil {
 			t.Fatal(err)
 		}

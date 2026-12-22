@@ -3,6 +3,7 @@ package caddyplugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -74,8 +75,14 @@ func checkModules(cfg *config.Site, loaded map[string]modules.Module) error {
 		{cfg.IntegrationAPI.Enabled, "integration_api.enabled", "schild.integrationapi"},
 	} {
 		if need.on && loaded[need.module] == nil {
-			return fmt.Errorf("%s is true, and the module %s is not loaded: build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, name the module if the Caddy config lists its modules, or set %s to false", need.setting, need.module, need.setting)
+			return fmt.Errorf("%s is true, and the module %s is not loaded: "+loadIt+", or set %s to false", need.setting, need.module, need.setting)
 		}
+	}
+	if cfg.HostCheck != nil && loaded["schild.servercheck"] == nil {
+		return errors.New("host_check is set, and the module schild.servercheck is not loaded: " + loadIt + ", or take host_check out of schild.yaml")
 	}
 	return nil
 }
+
+// loadIt is what to do when a setting needs a module that is not loaded.
+const loadIt = "build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, name the module if the Caddy config lists its modules"

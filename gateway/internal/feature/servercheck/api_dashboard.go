@@ -1,0 +1,420 @@
+package servercheck
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+)
+
+// Server section of the dashboard (contracts v0.3, FEAT-16). Host reports
+// are shown here only; they never go into signals, feedback or anything
+// else that leaves the server.
+
+var (
+	_ dashboard.HasRoutes  = (*Service)(nil)
+	_ dashboard.HasServers = (*Service)(nil)
+)
+
+// DashboardRoutes are the operations of the Server section.
+func (s *Service) DashboardRoutes() []dashboard.Route {
+	return []dashboard.Route{
+		{Method: "GET", Path: "/hosts", Operation: "listHosts", Handler: s.listHosts},
+		{Method: "POST", Path: "/hosts/local/check", Operation: "runLocalCheck", Handler: s.runLocalCheck},
+		{Method: "GET", Path: "/hosts/{host_id}", Operation: "getHost", Handler: s.getHost},
+		{Method: "POST", Path: "/hosts/{host_id}/findings/accept", Operation: "acceptHostFinding", Handler: s.acceptHostFinding},
+		{Method: "POST", Path: "/hosts/{host_id}/findings/reopen", Operation: "reopenHostFinding", Handler: s.reopenHostFinding},
+		{Method: "GET", Path: "/agents", Operation: "listAgents", Handler: s.listAgents},
+		{Method: "POST", Path: "/agents/enrolments", Operation: "createEnrolment", Handler: s.createEnrolment},
+		{Method: "POST", Path: "/agents/{agent_id}/confirm", Operation: "confirmAgent", Handler: s.confirmAgent},
+		{Method: "POST", Path: "/agents/{agent_id}/revoke", Operation: "revokeAgent", Handler: s.revokeAgent},
+	}
+}
+
+// EnrolmentInput is the request of createEnrolment.
+type EnrolmentInput struct {
+	Label      string `json:"label,omitempty"`
+	TTLMinutes int    `json:"ttl_minutes,omitempty"`
+}
+
+// AgentConfirm is the request of confirmAgent.
+type AgentConfirm struct {
+	Fingerprint string `json:"fingerprint"`
+	Label       string `json:"label,omitempty"`
+}
+
+// AgentRevoke is the request of revokeAgent.
+type AgentRevoke struct {
+	Note string `json:"note,omitempty"`
+}
+
+// FindingAccept is the request of acceptHostFinding, FindingRef (without
+// the note) the one of reopenHostFinding.
+type FindingAccept struct {
+	ID      string  `json:"id"`
+	Subject *string `json:"subject,omitempty"`
+	Note    string  `json:"note,omitempty"`
+}
+
+var (
+	findingIDRe   = regexp.MustCompile(`^[a-z]+\.[a-z_]+$`)
+	hostIDRe      = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+	fingerprintRe = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+)
+
+func hostProblem(w http.ResponseWriter, status int, code, title, detail string, errs []dashboard.FieldError) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(dashboard.Problem{Type: "https://schild.invalid/problems/" + code, Title: title, Status: status, Detail: detail, Code: code, Errors: errs})
+}
+
+func (s *Service) hostsOff(w http.ResponseWriter) bool {
+	if !s.Enabled() {
+		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Der Server-Check ist nicht eingerichtet (host_check in schild.yaml).", nil)
+		return true
+	}
+	return false
+}
+
+// ServersSummary implements dashboard.HasServers.
+func (s *Service) ServersSummary(ctx context.Context) *dashboard.ServersSummary {
+	if !s.Enabled() {
+		return nil
+	}
+	sum, err := s.Summary(ctx)
+	if err != nil {
+		ratelog.Warn(s.core.Log, "server card", "err", err)
+		return nil
+	}
+	// host_check is in every starter config (FEAT-16); until the check is set
+	// up on the host there is nothing to sum up.
+	if !sum.Reported && sum.Silent == 0 && (sum.PendingAgents == nil || *sum.PendingAgents == 0) {
+		return nil
+	}
+	return &dashboard.ServersSummary{Hosts: sum.Hosts, Silent: sum.Silent, Unreadable: sum.Unreadable, PendingAgents: sum.PendingAgents,
+		Findings: dashboard.SeverityCounts(sum.Findings)}
+}
+
+func pageParams(w http.ResponseWriter, r *http.Request) (string, int, bool) {
+	limit := 50
+	if v := r.URL.Query().Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 500 {
+			dashboard.Invalid(w, "limit muss zwischen 1 und 500 liegen.", dashboard.FieldError{Pointer: "/limit", Detail: "1 bis 500"})
+			return "", 0, false
+		}
+		limit = n
+	}
+	return r.URL.Query().Get("cursor"), limit, true
+}
+
+func (s *Service) listHosts(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if !s.Enabled() {
+		// Not configured: an empty page, so the dashboard can say how to set it up.
+		dashboard.WriteJSON(w, 200, HostPage{Items: []HostSummary{}})
+		return
+	}
+	cursor, limit, ok := pageParams(w, r)
+	if !ok {
+		return
+	}
+	status := r.URL.Query().Get("status")
+	switch status {
+	case "", "ok", "findings", "silent", "waiting", "revoked":
+	default:
+		dashboard.Invalid(w, "Unbekannter Status.", dashboard.FieldError{Pointer: "/status", Detail: "ok, findings, silent, waiting oder revoked"})
+		return
+	}
+	hs, err := s.Hosts(r.Context())
+	if err != nil {
+		dashboard.Internal(w, s.core.Log, err)
+		return
+	}
+	var sel []HostSummary
+	for _, h := range hs {
+		if status == "" || h.Status == status {
+			sel = append(sel, h)
+		}
+	}
+	items, next, err := Page(sel, cursor, limit)
+	if err != nil {
+		dashboard.Invalid(w, "Ungültiger Cursor.", dashboard.FieldError{Pointer: "/cursor", Detail: "ungültig"})
+		return
+	}
+	dashboard.WriteJSON(w, 200, HostPage{Items: items, NextCursor: next})
+}
+
+func (s *Service) getHost(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if s.hostsOff(w) {
+		return
+	}
+	id := r.PathValue("host_id")
+	if !hostIDRe.MatchString(id) {
+		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Server gibt es nicht.", nil)
+		return
+	}
+	d, err := s.Host(r.Context(), id)
+	if errors.Is(err, ErrNotFound) {
+		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Server gibt es nicht.", nil)
+		return
+	}
+	if err != nil {
+		dashboard.Internal(w, s.core.Log, err)
+		return
+	}
+	dashboard.WriteJSON(w, 200, d)
+}
+
+// findingInput reads and checks the body of accept and reopen.
+func (s *Service) findingInput(w http.ResponseWriter, r *http.Request, withNote bool) (hostID, id, subject, note string, ok bool) {
+	if s.hostsOff(w) {
+		return
+	}
+	hostID = r.PathValue("host_id")
+	if !hostIDRe.MatchString(hostID) {
+		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Server gibt es nicht.", nil)
+		return
+	}
+	var in FindingAccept
+	if !dashboard.Decode(w, r, &in) {
+		return
+	}
+	if len(in.ID) > 64 || !findingIDRe.MatchString(in.ID) {
+		dashboard.Invalid(w, "Unbekannte Prüfung.", dashboard.FieldError{Pointer: "/id", Detail: "Kennung einer Prüfung, zum Beispiel ports.public_service"})
+		return
+	}
+	if in.Subject != nil {
+		if subject = *in.Subject; subject == "" || len(subject) > 128 {
+			dashboard.Invalid(w, "Der Gegenstand des Befunds ist leer oder zu lang.", dashboard.FieldError{Pointer: "/subject", Detail: "1 bis 128 Zeichen"})
+			return
+		}
+	}
+	if !withNote && in.Note != "" {
+		dashboard.Invalid(w, "Beim Öffnen gibt es keine Notiz.", dashboard.FieldError{Pointer: "/note", Detail: "nicht erlaubt"})
+		return
+	}
+	if utf8.RuneCountInString(in.Note) > 200 || strings.ContainsFunc(in.Note, unicode.IsControl) {
+		dashboard.Invalid(w, "Die Notiz ist eine Zeile mit höchstens 200 Zeichen.", dashboard.FieldError{Pointer: "/note", Detail: "eine Zeile, höchstens 200 Zeichen"})
+		return
+	}
+	return hostID, in.ID, subject, strings.TrimSpace(in.Note), true
+}
+
+func (s *Service) acceptHostFinding(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	hostID, id, subject, note, ok := s.findingInput(w, r, true)
+	if !ok {
+		return
+	}
+	d, err := s.AcceptFinding(r.Context(), hostID, id, subject, note)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Befund gibt es im neuesten Bericht nicht mehr. Lade die Seite neu.", nil)
+	case errors.Is(err, ErrConflict):
+		hostProblem(w, http.StatusConflict, "conflict", "Zu viele akzeptierte Befunde",
+			"Für diesen Server sind schon 200 Befunde akzeptiert. Öffne erst welche wieder, die es nicht mehr braucht.", nil)
+	case err != nil:
+		dashboard.Internal(w, s.core.Log, err)
+	default:
+		if s.hostEntry(w, r, "host_finding.accept", id, note, nil, findingState(hostID, id, subject)) {
+			dashboard.WriteJSON(w, 200, d)
+		}
+	}
+}
+
+// findingState is what the host_finding actions record: the server, the
+// check and what the finding is about.
+func findingState(host, finding, object string) map[string]any {
+	m := map[string]any{"host": host, "finding": finding}
+	if object != "" {
+		m["object"] = object
+	}
+	return m
+}
+
+// hostEntry writes the entry of a change of the server check. Its tables
+// are kept by their own package under its own lock, so the entry is written
+// after the change and before the answer; false when it could not be
+// written (the answer is made).
+func (s *Service) hostEntry(w http.ResponseWriter, r *http.Request, action, subject, reason string, before, after any) bool {
+	o, _ := auditlog.OriginOf(r.Context())
+	en := o.Entry(action)
+	en.Subject, en.Reason, en.Before, en.After = subject, reason, before, after
+	return dashboard.Written(w, s.core.Log, s.core.Audit.Write(r.Context(), en))
+}
+
+func (s *Service) reopenHostFinding(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	hostID, id, subject, _, ok := s.findingInput(w, r, false)
+	if !ok {
+		return
+	}
+	d, err := s.ReopenFinding(r.Context(), hostID, id, subject)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Dieser Befund ist nicht als akzeptiert markiert.", nil)
+	case err != nil:
+		dashboard.Internal(w, s.core.Log, err)
+	default:
+		if s.hostEntry(w, r, "host_finding.reopen", id, "", findingState(hostID, id, subject), nil) {
+			dashboard.WriteJSON(w, 200, d)
+		}
+	}
+}
+
+func (s *Service) runLocalCheck(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if s.hostsOff(w) {
+		return
+	}
+	run, err := s.RunLocalCheck(r.Context())
+	switch {
+	case errors.Is(err, ErrCheckRunning):
+		hostProblem(w, http.StatusConflict, "check_running", "Prüfung läuft bereits",
+			"Eine Prüfung ist schon angefordert oder läuft. Das Ergebnis erscheint hier, sobald sie fertig ist.", nil)
+	case errors.Is(err, ErrCheckUnavailable):
+		hostProblem(w, http.StatusServiceUnavailable, "check_unavailable", "Prüfung von hier aus nicht möglich",
+			"Der Server-Check läuft außerhalb des Containers über den systemd-Timer (einmal am Tag). Sofort prüfen kannst du auf dem Server mit: sudo systemctl start schild-check.service. Ist er dort noch nicht eingerichtet: sudo schild check install", nil)
+	case err != nil:
+		dashboard.Internal(w, s.core.Log, err)
+	default:
+		dashboard.WriteJSON(w, http.StatusAccepted, run)
+	}
+}
+
+func (s *Service) listAgents(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if !s.Enabled() {
+		dashboard.WriteJSON(w, 200, AgentPage{Items: []Agent{}})
+		return
+	}
+	cursor, limit, ok := pageParams(w, r)
+	if !ok {
+		return
+	}
+	status := r.URL.Query().Get("status")
+	switch status {
+	case "", "pending", "enrolled", "revoked":
+	default:
+		dashboard.Invalid(w, "Unbekannter Status.", dashboard.FieldError{Pointer: "/status", Detail: "pending, enrolled oder revoked"})
+		return
+	}
+	as, err := s.Agents(r.Context(), status)
+	if err != nil {
+		dashboard.Internal(w, s.core.Log, err)
+		return
+	}
+	items, next, err := Page(as, cursor, limit)
+	if err != nil {
+		dashboard.Invalid(w, "Ungültiger Cursor.", dashboard.FieldError{Pointer: "/cursor", Detail: "ungültig"})
+		return
+	}
+	dashboard.WriteJSON(w, 200, AgentPage{Items: items, NextCursor: next})
+}
+
+func (s *Service) createEnrolment(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if s.hostsOff(w) {
+		return
+	}
+	var in EnrolmentInput
+	if !dashboard.Decode(w, r, &in) {
+		return
+	}
+	if len(in.Label) > 64 || (in.TTLMinutes != 0 && (in.TTLMinutes < 5 || in.TTLMinutes > 1440)) {
+		dashboard.Invalid(w, "Bezeichnung höchstens 64 Zeichen, Gültigkeit 5 bis 1440 Minuten.")
+		return
+	}
+	e, err := s.CreateEnrolment(r.Context(), in.Label, in.TTLMinutes, r.Host)
+	if errors.Is(err, ErrAgentsDisabled) {
+		hostProblem(w, http.StatusConflict, "conflict", "Agents sind nicht eingeschaltet",
+			"Schalte zuerst host_check.agents.enabled in schild.yaml ein und starte schild neu.", nil)
+		return
+	}
+	if err != nil {
+		dashboard.Internal(w, s.core.Log, err)
+		return
+	}
+	// The enrolment holds a one-time code: the entry names the label and
+	// the time it is valid, nothing of the code.
+	after := map[string]any{"ttl_minutes": in.TTLMinutes}
+	if in.Label != "" {
+		after["label"] = in.Label
+	}
+	if !s.hostEntry(w, r, "host_agent.enrol", "", "", nil, after) {
+		return
+	}
+	dashboard.WriteJSON(w, http.StatusCreated, e)
+}
+
+func (s *Service) agentError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrNotFound):
+		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Agent gibt es nicht.", nil)
+	case errors.Is(err, ErrFingerprintMismatch):
+		hostProblem(w, http.StatusConflict, "fingerprint_mismatch", "Fingerabdruck stimmt nicht",
+			"Der Fingerabdruck passt nicht zum Schlüssel dieses Agents. Vergleich ihn noch einmal mit der Ausgabe von schild-agent enrol.",
+			[]dashboard.FieldError{{Pointer: "/fingerprint", Detail: "stimmt nicht"}})
+	case errors.Is(err, ErrConfigAgent):
+		hostProblem(w, http.StatusConflict, "config_agent", "Agent steht in schild.yaml",
+			"Dieser Agent ist in schild.yaml eingetragen. Widerrufe ihn dort mit revoked: true.", nil)
+	case errors.Is(err, ErrConflict):
+		dashboard.WriteProblem(w, http.StatusConflict, "conflict", "Der Agent ist nicht mehr in dem Zustand, den du gesehen hast. Lade die Liste neu.", nil)
+	default:
+		dashboard.Internal(w, s.core.Log, err)
+	}
+}
+
+func (s *Service) confirmAgent(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if s.hostsOff(w) {
+		return
+	}
+	var in AgentConfirm
+	if !dashboard.Decode(w, r, &in) {
+		return
+	}
+	if !fingerprintRe.MatchString(in.Fingerprint) || len(in.Label) > 64 {
+		dashboard.Invalid(w, "Der Fingerabdruck hat die Form sha256:<64 Hex-Zeichen>.", dashboard.FieldError{Pointer: "/fingerprint", Detail: "sha256:<64 hex>"})
+		return
+	}
+	a, err := s.Confirm(r.Context(), r.PathValue("agent_id"), in.Fingerprint, in.Label)
+	if err != nil {
+		s.agentError(w, err)
+		return
+	}
+	after := map[string]any{"fingerprint": in.Fingerprint}
+	if in.Label != "" {
+		after["label"] = in.Label
+	}
+	if !s.hostEntry(w, r, "host_agent.confirm", r.PathValue("agent_id"), "", nil, after) {
+		return
+	}
+	dashboard.WriteJSON(w, 200, a)
+}
+
+func (s *Service) revokeAgent(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if s.hostsOff(w) {
+		return
+	}
+	var in AgentRevoke
+	if !dashboard.Decode(w, r, &in) {
+		return
+	}
+	if len(in.Note) > 500 {
+		dashboard.Invalid(w, "Die Notiz darf höchstens 500 Zeichen haben.", dashboard.FieldError{Pointer: "/note", Detail: "höchstens 500 Zeichen"})
+		return
+	}
+	a, err := s.Revoke(r.Context(), r.PathValue("agent_id"), in.Note)
+	if err != nil {
+		s.agentError(w, err)
+		return
+	}
+	if !s.hostEntry(w, r, "host_agent.revoke", r.PathValue("agent_id"), in.Note, nil, nil) {
+		return
+	}
+	dashboard.WriteJSON(w, 200, a)
+}

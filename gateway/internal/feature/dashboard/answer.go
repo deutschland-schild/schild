@@ -71,6 +71,20 @@ func Internal(w http.ResponseWriter, log *slog.Logger, err error) {
 	WriteProblem(w, http.StatusInternalServerError, "internal", "Das hat nicht geklappt. Versuch es bitte noch einmal; Details stehen im Server-Log.", nil)
 }
 
+// Written answers an error of a change whose entry in the audit log is written
+// after it: the change stands, and the answer says so. It reports whether the
+// entry is written; if not, the answer is made.
+func Written(w http.ResponseWriter, log *slog.Logger, err error) bool {
+	if err == nil {
+		return true
+	}
+	if log != nil {
+		log.Error("audit log: the entry of a change could not be written; the change stands", "err", err)
+	}
+	WriteProblem(w, http.StatusInternalServerError, "audit_not_written", "Die Änderung ist gemacht, ihr Eintrag im Protokoll ließ sich aber nicht schreiben. Details stehen im Server-Log.", nil)
+	return false
+}
+
 // bodyReadTimeout bounds reading a request body (at most 1 MiB). The
 // dashboard server sets only ReadHeaderTimeout (a ReadTimeout would also
 // end the event stream), so without it a client could hold a connection,

@@ -26,6 +26,11 @@ import (
 
 const canaryHost = "canary-7f3a9.example"
 
+// serverCheck is the server check of a gateway.
+func serverCheck(h *apptest.Harness) *servercheck.Service {
+	return apptest.Module[*servercheck.Service](h)
+}
+
 // TestServerSection: the v0.3 dashboard operations against a running
 // schild with host_check, a real enrolment over the pinned TLS listener and
 // an agent delivery.
@@ -36,7 +41,7 @@ func TestServerSection(t *testing.T) {
 	}
 	t.Setenv(app.HostAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
 	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + reports + "\n  agents:\n    enabled: true\n    listen: \"0.0.0.0:8790\"\n"})
-	if h.App.Hosts == nil {
+	if !serverCheck(h).Enabled() {
 		t.Fatal("hosts not set up")
 	}
 	h.Login()
@@ -52,7 +57,7 @@ func TestServerSection(t *testing.T) {
 	if _, err := hostcheck.WriteReport(reports, lr, lb, 30); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.App.Hosts.ScanLocal(ctx); err != nil {
+	if err := serverCheck(h).ScanLocal(ctx); err != nil {
 		t.Fatal(err)
 	}
 	hp := decode[servercheck.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
@@ -72,8 +77,8 @@ func TestServerSection(t *testing.T) {
 	}
 
 	// The agent on the app VM.
-	srv := httptest.NewUnstartedServer(h.App.Hosts.Handler())
-	lsrv, err := h.App.Hosts.Server()
+	srv := httptest.NewUnstartedServer(serverCheck(h).Handler())
+	lsrv, err := serverCheck(h).Server()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +161,7 @@ func TestServerSectionOff(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
 	ov := decode[dashboard.Overview](t, expect(t, h, "GET", "/overview", nil, 200, "Overview"))
-	if ov.Servers != nil || h.App.Hosts != nil {
+	if ov.Servers != nil || serverCheck(h).Enabled() {
 		t.Fatal("server card without host_check")
 	}
 	if p := decode[servercheck.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage")); len(p.Items) != 0 || p.NextCursor != nil {
@@ -191,7 +196,7 @@ func TestAcceptedFindings(t *testing.T) {
 		if _, err := hostcheck.WriteReport(reports, r, b, 30); err != nil {
 			t.Fatal(err)
 		}
-		if err := h.App.Hosts.ScanLocal(ctx); err != nil {
+		if err := serverCheck(h).ScanLocal(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}

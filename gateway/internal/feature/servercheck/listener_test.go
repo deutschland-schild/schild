@@ -184,8 +184,7 @@ func TestListenerConnectionCaps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.conns = newLimitListener(ln, lim.MaxConns, lim.MaxConnsPerPeer)
-	go func() { _ = srv.ServeTLS(g.conns, "", "") }()
+	go func() { _ = srv.ServeTLS(&limitListener{ln, g.conns}, "", "") }()
 	t.Cleanup(func() { _ = srv.Close() })
 	addr := ln.Addr().String()
 	var held []net.Conn
@@ -273,8 +272,7 @@ func TestListenerEvictsWaitingAtCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.conns = newLimitListener(ln, lim.MaxConns, lim.MaxConnsPerPeer)
-	go func() { _ = srv.ServeTLS(g.conns, "", "") }()
+	go func() { _ = srv.ServeTLS(&limitListener{ln, g.conns}, "", "") }()
 	t.Cleanup(func() { _ = srv.Close() })
 	addr := ln.Addr().String()
 	tlsCfg := &tls.Config{InsecureSkipVerify: true}
@@ -387,9 +385,7 @@ func newGWLimits(t *testing.T, now time.Time, lim *Limits) *testGW {
 	t.Helper()
 	g := newGW(t, "gw-1", now, 30, "")
 	if lim != nil {
-		g.lim = *lim
-		g.sem = make(chan struct{}, lim.VerifyConcurrency)
-		g.bodies, g.laneBodies = &budget{max: lim.BodyBudget}, &budget{max: lim.LaneBudget}
+		g.Usage = NewUsage(*lim)
 	}
 	_ = context.Background
 	return g

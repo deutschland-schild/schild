@@ -99,8 +99,8 @@ func (a *App) hostOS() func() *monitoring.HostOS {
 	var cached *monitoring.HostOS
 	var at time.Time
 	return func() *monitoring.HostOS {
-		if a.Hosts == nil {
-			return nil
+		if a.modules.Load() == nil {
+			return nil // the start is not done yet
 		}
 		mu.Lock()
 		defer mu.Unlock()
@@ -110,9 +110,13 @@ func (a *App) hostOS() func() *monitoring.HostOS {
 		at = time.Now()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		d, err := a.Hosts.Host(ctx, "local")
-		if err != nil || d == nil || len(d.Report) == 0 || string(d.Report) == "null" {
-			cached = nil
+		cached = nil
+		reports, ok := a.hostReports()
+		if !ok {
+			return nil
+		}
+		_, report, ok, err := reports.LocalReportRaw(ctx)
+		if err != nil || !ok {
 			return nil
 		}
 		var r struct {
@@ -128,8 +132,7 @@ func (a *App) hostOS() func() *monitoring.HostOS {
 				StartedAt string `json:"started_at"`
 			} `json:"run"`
 		}
-		if json.Unmarshal(d.Report, &r) != nil || r.Host.OS.Name == "" {
-			cached = nil
+		if json.Unmarshal(report, &r) != nil || r.Host.OS.Name == "" {
 			return nil
 		}
 		o := r.Host.OS

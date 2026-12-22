@@ -45,7 +45,7 @@ type Limits struct {
 	AgentRequests     int // per 15 minutes and enrolled agent
 }
 
-// DefaultLimits are used by New.
+// DefaultLimits are the limits of a gateway.
 var DefaultLimits = Limits{
 	MaxConns:          512,
 	MaxConnsPerPeer:   8,
@@ -57,6 +57,27 @@ var DefaultLimits = Limits{
 	VerifyConcurrency: 4,
 	PeerRequests:      120,
 	AgentRequests:     120,
+}
+
+// Usage is how much of the limits is used, and the check of this server that
+// was asked for. It outlives a reload of the config: a sender must not get its
+// budget anew, and a second check must not start next to the first.
+type Usage struct {
+	lim                Limits
+	sem                chan struct{}
+	limits             *limiter
+	bodies, laneBodies *budget
+	conns              *connCount
+
+	localMu    sync.Mutex
+	localReq   time.Time
+	localState string // "", queued, running
+}
+
+// NewUsage returns the usage of a gateway nobody has called yet.
+func NewUsage(lim Limits) *Usage {
+	return &Usage{lim: lim, sem: make(chan struct{}, lim.VerifyConcurrency), limits: newLimiter(),
+		bodies: &budget{max: lim.BodyBudget}, laneBodies: &budget{max: lim.LaneBudget}, conns: newConnCount(lim.MaxConns, lim.MaxConnsPerPeer)}
 }
 
 // AgentKeyHeader carries an agent's key id with each report (lane hint).
@@ -104,6 +125,12 @@ const evictMinAge = 500 * time.Millisecond
 // whose headers are complete is never evicted.
 type limitListener struct {
 	net.Listener
+	*connCount
+}
+
+// connCount are the open connections a limitListener counts. During a reload
+// the listeners of both configs count here.
+type connCount struct {
 	max, perPeer int
 
 	mu    sync.Mutex
@@ -116,8 +143,8 @@ type limitListener struct {
 	now              func() time.Time
 }
 
-func newLimitListener(l net.Listener, max, perPeer int) *limitListener {
-	return &limitListener{Listener: l, max: max, perPeer: perPeer, peers: map[string]int{}, conns: map[*limitConn]struct{}{}, now: time.Now}
+func newConnCount(max, perPeer int) *connCount {
+	return &connCount{max: max, perPeer: perPeer, peers: map[string]int{}, conns: map[*limitConn]struct{}{}, now: time.Now}
 }
 
 func (l *limitListener) Accept() (net.Conn, error) {
@@ -145,7 +172,7 @@ func (l *limitListener) Accept() (net.Conn, error) {
 			}
 			l.evicted++
 		}
-		lc := &limitConn{Conn: c, l: l, key: key}
+		lc := &limitConn{Conn: c, l: l.connCount, key: key}
 		lc.since.Store(now.UnixNano())
 		l.open++
 		l.peers[key]++
@@ -162,7 +189,7 @@ func (l *limitListener) Accept() (net.Conn, error) {
 // headers that waits for at least evictMinAge, marks it evicted and
 // releases its slot; the caller closes it after unlocking. nil when there
 // is none. Caller holds l.mu.
-func (l *limitListener) evictOldestWaiting(now time.Time) *limitConn {
+func (l *connCount) evictOldestWaiting(now time.Time) *limitConn {
 	limit := now.Add(-evictMinAge).UnixNano()
 	for tries := 0; tries < 4; tries++ {
 		var best *limitConn
@@ -190,7 +217,7 @@ func (l *limitListener) evictOldestWaiting(now time.Time) *limitConn {
 	return nil
 }
 
-func (l *limitListener) releaseLocked(c *limitConn) {
+func (l *connCount) releaseLocked(c *limitConn) {
 	l.open--
 	if l.peers[c.key]--; l.peers[c.key] <= 0 {
 		delete(l.peers, c.key)
@@ -198,7 +225,7 @@ func (l *limitListener) releaseLocked(c *limitConn) {
 	delete(l.conns, c)
 }
 
-func (l *limitListener) release(c *limitConn) {
+func (l *connCount) release(c *limitConn) {
 	if !c.released.CompareAndSwap(false, true) {
 		return
 	}
@@ -209,7 +236,7 @@ func (l *limitListener) release(c *limitConn) {
 
 type limitConn struct {
 	net.Conn
-	l        *limitListener
+	l        *connCount
 	key      string
 	released atomic.Bool
 	// state: connWaiting (TLS handshake, headers, idle keep-alive),

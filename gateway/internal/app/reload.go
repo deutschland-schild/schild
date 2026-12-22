@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 	"slices"
 	"sort"
@@ -30,6 +31,7 @@ var liveKeys = []string{
 	"audit.keep_days",
 	"behaviour",
 	"export",
+	"host_check",
 	"integration_api",
 	"listen.proxy",
 	"mode",
@@ -134,6 +136,9 @@ func (c *SiteChange) Discard() { c.unlock() }
 func (a *App) CheckSite(path string, body []byte) (*SiteChange, error) {
 	next, base, err := loadConfig(path, body)
 	if err != nil {
+		return nil, err
+	}
+	if err := CheckHostAgents(next, os.Getenv); err != nil {
 		return nil, err
 	}
 	a.mu.Lock()

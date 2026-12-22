@@ -65,22 +65,10 @@ type Overview struct {
 }
 
 // ServersSummary is Overview.servers (contracts v0.3, host-check.md).
-type ServersSummary struct {
-	Hosts         int64          `json:"hosts"`
-	Findings      SeverityCounts `json:"findings"`
-	Silent        int64          `json:"silent"`
-	Unreadable    int64          `json:"unreadable"`
-	PendingAgents *int64         `json:"pending_agents,omitempty"`
-}
+type ServersSummary = dashboard.ServersSummary
 
 // SeverityCounts counts open findings by severity (contracts v0.3).
-type SeverityCounts struct {
-	Critical int64 `json:"critical"`
-	High     int64 `json:"high"`
-	Medium   int64 `json:"medium"`
-	Low      int64 `json:"low"`
-	Info     int64 `json:"info"`
-}
+type SeverityCounts = dashboard.SeverityCounts
 
 // Series24h holds hourly counts for the overview sparklines (contracts
 // v0.1): 24 buckets each, oldest first, the last ending at generated_at.

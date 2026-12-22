@@ -17,6 +17,7 @@ func TestSettingOfAModuleThatIsNotBuiltIn(t *testing.T) {
 		{"integration_api: {enabled: true}\n", "integration_api.enabled", "schild.integrationapi"},
 		{"export: {otlp: {enabled: true, endpoint: \"http://127.0.0.1:9/v1/logs\"}}\n", "export.otlp.enabled", "schild.export"},
 		{"export: {nats: {enabled: true, urls: [\"nats://127.0.0.1:9\"]}}\n", "export.nats.enabled", "schild.export"},
+		{"host_check: {}\n", "host_check", "schild.servercheck"},
 	} {
 		t.Run(c.setting, func(t *testing.T) {
 			if Modules()[c.module] != nil {

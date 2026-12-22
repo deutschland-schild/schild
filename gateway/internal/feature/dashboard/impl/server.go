@@ -34,7 +34,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -75,9 +74,10 @@ type Server struct {
 	// schild.yaml at start and are not applied (dashboard_settings_dropped,
 	// FEAT-12); nil is false.
 	SettingsDropped func() bool
-	// Hosts is the v0.3 server check and agents (FEAT-16); nil without
-	// host_check in schild.yaml (the Server section is then empty).
-	Hosts *servercheck.Gateway
+	// Servers is the Server card of the overview (dashboard.HasServers); nil,
+	// or a nil answer: no card.
+	// TEMPORARY: the dashboard asks the module itself once it is a module.
+	Servers func(ctx context.Context) *ServersSummary
 	// Repos are the rule repositories (ADR-0004), the same service as the agent
 	// API's; nil answers 404.
 	Repos *ruleset.Registry
@@ -250,7 +250,6 @@ func (s *Server) Handler() http.Handler {
 	a("POST "+apiPrefix+"/privacy/export", s.op("privacyExport", s.privacyExport))
 	a("POST "+apiPrefix+"/privacy/delete", s.op("privacyDelete", s.privacyDelete))
 	a("GET "+apiPrefix+"/audit", s.listAudit)
-	s.hostRoutes(a)
 	s.behaviourRoutes(a)
 	s.distributedRoutes(a)
 	s.Monitor.Routes(func(pattern string, h http.HandlerFunc) {
