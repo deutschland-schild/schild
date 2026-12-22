@@ -25,7 +25,7 @@ type Request struct {
 	// visitor behind the proxy.
 	TrustedProxy bool
 	// BotImpersonator reports that bot verification proved the client's IP
-	// does not belong to the bot named in User-Agent (bots.VerMismatch).
+	// does not belong to the bot named in User-Agent (modules.BotMismatch).
 	BotImpersonator bool
 	Method          string
 	Host            string
