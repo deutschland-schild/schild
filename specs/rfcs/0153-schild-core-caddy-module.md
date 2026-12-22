@@ -317,6 +317,9 @@ gateway/
       - Agreed in principle, after the moves: count under the id of the limit. The count lies in memory only, so nothing has to be migrated.
       - The id alone is not enough: a limit in `schild.yaml` without an `id` gets one from its position (`config-1`, `config-2`, in `contract/config/behaviour.go`). Such a limit needs a key made of what it says (route, methods, limit), or the `id` becomes mandatory.
 
+  - *Bug this RFC brought, to fix before a release:* **`config_sha256` stays the old one after a reload.** `setConfigHash` runs at the start and when `rules.d` changes. Before, a changed `schild.yaml` started a new gateway, which read the file anew. Since a reload takes over settings, the agent API shows the hash of the file before, and so does the comparison of the configs in a group (seen in the code only).
+    - It also reads the file from disk: after a change in `rules.d` the hash can be that of a `schild.yaml` that was edited and never loaded.
+    - Set it when a config takes effect (`SiteChange.Apply`), from the text that was loaded, and keep that text for `rules.d`. With a test that reloads a changed file.
   - *Findings in `export` (LATER, each fix a commit of its own):* from the review of the model feature. B1 to B6 were there before the features became modules, N1 and C1 came with the moves.
     - **B1: blocked events go to OTLP as INFO.** `otlpSeverity` looks for outcomes that start with `blocked_`, as requests have them. Events say `blocked`. Treat that as WARN, and test with an event the gate writes: the test today uses an outcome no event has.
     - **B2: NATS counts records as dropped that arrive later.** While the connection is down, nats.go keeps messages in a buffer of 8 MB and sends them after the reconnect. `nats.ReconnectBufSize(-1)` makes the number right, and fewer records arrive after a short outage.
@@ -460,6 +463,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] `behaviour` with `blocks`: `schild.behaviour`. Without it the gateway starts only with every scenario, detector and rate limit off and no block for a website stored
 - [ ] `behaviour`: its routes out of the dashboard (`modules.BehaviourRules`), and its settings out of `internal/app`
 - [ ] TO DISCUSS: the two older bugs found with `behaviour` (list "TODO", "Older bugs")
+- [ ] Before a release: `config_sha256` after a reload (list "TODO", "Bug this RFC brought")
 - [ ] LATER: B1 to B6, N1 and C1 of `export` (list "TODO", "Findings in `export`")
 - [x] `monitoring`: `schild.monitoring`. Without it the gateway starts only with `monitoring.enabled: false`
 - [ ] `agentapi` and `dashboard`; the cluster last
