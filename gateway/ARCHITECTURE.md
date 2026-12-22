@@ -21,8 +21,12 @@ and fast feedback loop, start at [AGENTS.md](AGENTS.md).
 `internal/gate` is the request path proper: it drives one HTTP request through
 attribution, limits, the timed WAF phases, the decision and the hand-over to
 the reverse proxy. `internal/app` is the **explicit wiring root**: it loads
-configuration, opens local storage, constructs every component, binds the gate
-into Caddy and runs the background loops. Nothing in `feature/*` imports
+configuration, opens local storage, constructs every component and runs the
+background loops. Caddy starts it: `caddyplugin` holds the app module `schild`,
+which checks a config in `Provision`, starts `internal/app` in `Start`, keeps it
+across reloads in a pool keyed by the data directory, and hands the gate to the
+other Caddy modules. The `schild` binary is Caddy's command line with this
+module compiled in. Nothing in `feature/*` imports
 `internal/app`; features are handed to the wiring root, never the other way
 round.
 
@@ -34,7 +38,8 @@ Other packages are supporting libraries: `store` (SQLite), `cluster`,
 ## 2. How a request travels
 
 Caddy terminates HTTP and calls the module `http.handlers.schild`
-(`hotpath/caddymod`), which is bound to the one `gate.Gate` of the process.
+(`hotpath/caddymod`), which got the one `gate.Gate` from the app module `schild`
+when Caddy provisioned the config.
 Inside `Gate.Serve` the request moves through these stages:
 
 1. **start** — health endpoints, re-check bookkeeping, client attribution
@@ -76,7 +81,7 @@ these interfaces (`internal/app/lifecycle.go`):
   returning routes (inspired by Caddy's admin routes) instead of importing
   `management/dashboard` or `management/agentapi`.
 
-`caddymod` keeps the Caddy-style `init()` calls because they only register
+`caddymod` and `caddyplugin` keep the Caddy-style `init()` calls because they only register
 Caddy modules with Caddy itself, never gateway components.
 
 ## 4. Hot-path discipline
