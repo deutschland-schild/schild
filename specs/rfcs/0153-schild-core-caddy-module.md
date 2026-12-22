@@ -237,6 +237,11 @@ gateway/
 - **TODO (not part of phases 1 and 2):**
   - *`sent.caddyfile` at the upgrade:* it is the Caddyfile in force where it exists. When the file goes (open question 1), decide what an upgraded gateway does with it: refuse to start with instructions, keep reading it, or ignore it with a warning.
   - *Settings read only at the start:* trusted proxies, body and connection limits, geo, export, cluster and others are fixed when the state is built. AC-2 wants every changed `schild` setting to reach the running state. Until a module can do that, a reload that changes such a key is refused and names the key. Each module of phase 4 shortens the list.
+  - *The app must not own the Caddyfile (before phase 3):* the Caddyfile is Caddy's input, the `schild` app needs only what follows from it. Today `apps.schild.caddyfile` carries the text, and the module adapts it a second time.
+    - [ ] The adapter writes the websites into `apps.schild`, with a fingerprint of the routes that serve each one. `app.Options.Caddyfile` becomes `app.Options.Websites`. The second adapting goes, and with it the check for an import that changed while it was read.
+    - [ ] Show first that the fingerprint can replace the check of locked websites, which compares the routes of both configs today: it must let nothing through that is refused now. The existing tests of that check are the measure.
+    - [ ] The audit entry `config.apply` of the Caddyfile takes a digest from the config instead of the adapted JSON.
+    - [ ] `schild ingress reload|load` and the routes of a group still need the text. It moves into the ingress code, marked as temporary, until open question 1 is answered.
 
 - **Later (optional, no part of this RFC's phases):** nothing in the move to Caddy needs these.
   - *Request placeholders:* `{http.vars.schild.outcome}` and `{http.vars.schild.website}`, so that Caddy's access log and the handlers behind `schild` see what Schild decided.
