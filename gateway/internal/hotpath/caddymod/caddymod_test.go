@@ -148,8 +148,7 @@ func BenchmarkCaddyPath(b *testing.B) {
 	g.Allow = allowlist.New()
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
-	SetGate(g)
-	defer SetGate(nil)
+	bind(b, g)
 	for _, without := range []bool{true, false} {
 		name := "caddy+schild"
 		if without {

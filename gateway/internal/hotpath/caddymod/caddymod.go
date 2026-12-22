@@ -9,9 +9,9 @@
 //     uses the Caddyfile directive `schild` (ingress.go, directive.go). Caddy
 //     does TLS and ACME as stock Caddy of the pinned version.
 //
-// Every http.handlers.schild instance of every config load uses the one gate
-// bound with Bind, so a second load never creates a second gate or resets
-// counters. The gate itself stays independent of Caddy (internal/gate uses
+// Every http.handlers.schild instance of every config load gets its gate from
+// the app module schild (gateway/caddyplugin), which keeps it across reloads:
+// a second load never creates a second gate or resets counters. The gate itself stays independent of Caddy (internal/gate uses
 // plain net/http); this package is only the adapter.
 //
 // Standard Caddy modules are compiled in as in the stock `caddy` binary
@@ -36,7 +36,6 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
@@ -50,55 +49,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
-
-// binding is the gate of this process. It is set once per run (Bind) and
-// cannot be replaced while bound: a config load provisions new handler
-// instances, and each of them picks up the same gate.
-var binding struct {
-	mu sync.Mutex
-	g  *gate.Gate
-}
-
-// ErrOtherGate is returned by Bind when a different gate is bound already.
-var ErrOtherGate = errors.New("caddymod: a different gate is bound in this process")
-
-// Bind binds g to every http.handlers.schild instance of this process,
-// including those of later config loads. Binding the same gate again is a
-// no-op; binding a different gate fails until release is called. release
-// unbinds g (after Stop; used when a process runs several apps in tests).
-func Bind(g *gate.Gate) (release func(), err error) {
-	if g == nil {
-		return nil, errors.New("caddymod: nil gate")
-	}
-	binding.mu.Lock()
-	defer binding.mu.Unlock()
-	if binding.g != nil && binding.g != g {
-		return nil, ErrOtherGate
-	}
-	binding.g = g
-	return func() {
-		binding.mu.Lock()
-		defer binding.mu.Unlock()
-		if binding.g == g {
-			binding.g = nil
-		}
-	}, nil
-}
-
-// Bound returns the bound gate or nil.
-func Bound() *gate.Gate {
-	binding.mu.Lock()
-	defer binding.mu.Unlock()
-	return binding.g
-}
-
-// SetGate binds g, replacing any earlier gate. Kept for benchmarks and
-// tests that run one gate after another; `schild run` uses Bind.
-func SetGate(g *gate.Gate) {
-	binding.mu.Lock()
-	binding.g = g
-	binding.mu.Unlock()
-}
 
 func init() { caddy.RegisterModule(Handler{}) }
 
@@ -134,8 +84,7 @@ func (g *Gateway) gate(ctx context.Context) *gate.Gate {
 }
 
 // ExternalProvider is implemented by the app module `schild` of
-// gateway/caddyplugin. The modules look it up with ctx.App("schild") when
-// nothing is bound in this process.
+// gateway/caddyplugin, where the modules of this package find the gateway.
 type ExternalProvider interface {
 	// Acquire returns the gateway of the schild.yaml config names (the
 	// `config` option of the directive; "" is the default schild.yaml). It
@@ -143,43 +92,39 @@ type ExternalProvider interface {
 	Acquire(config string) (*Gateway, error)
 }
 
-// externalProviderName is the module ID of the schild app module of
-// gateway/caddyplugin (ctx.App("schild")).
+// externalProviderName is the module ID of that app module.
 const externalProviderName = "schild"
 
-// externalProvider returns the plugin's provider from ctx, or nil when the
-// schild app module is not registered in this binary (a build without
-// gateway/caddyplugin; the standalone schild binary always is).
-//
-// ctx.App loads and provisions the app module from the config of ctx; a
-// Context without a config (a test calling Provision by hand) has no app
-// modules, and the module list is empty there.
-func externalProvider(ctx caddy.Context) (p ExternalProvider, err error) {
-	if _, gerr := caddy.GetModule(externalProviderName); gerr != nil {
-		return nil, nil
+// standIn takes the place of the app module schild while ValidateIngress
+// checks the Caddyfile alone, and in the tests of this package. nil in a
+// gateway.
+var standIn *Gateway
+
+// siteGateway is the gateway for a site with the directive `schild`. The app
+// module schild need not be in the config: Caddy loads it then.
+func siteGateway(ctx caddy.Context, config string) (*Gateway, error) {
+	if standIn != nil {
+		return standIn, nil
 	}
-	if len(ctx.Modules()) == 0 {
-		return nil, errors.New("schild: no gate bound (Bind), and no config to load the schild app module from")
+	if _, err := caddy.GetModule(externalProviderName); err != nil {
+		return nil, errors.New("schild: this Caddy has no app module schild: build it with github.com/deutschland-schild/schild/gateway/caddyplugin, or run schild(1)")
 	}
-	defer func() {
-		if r := recover(); r != nil {
-			p, err = nil, fmt.Errorf("schild: loading the %s app module panicked: %v", externalProviderName, r)
-		}
-	}()
+	if len(ctx.Modules()) == 0 { // Provision called by hand, ctx.App would panic
+		return nil, errors.New("schild: no config to load the app module schild from")
+	}
 	mod, err := ctx.App(externalProviderName)
 	if err != nil {
-		return nil, fmt.Errorf("schild: loading the schild app module: %w", err)
+		return nil, fmt.Errorf("schild: loading the app module schild: %w", err)
 	}
-	p, ok := mod.(ExternalProvider)
-	if !ok {
-		return nil, fmt.Errorf("schild: the %s app module is no schild plugin (%T)", externalProviderName, mod)
-	}
-	return p, nil
+	return acquire(mod, config)
 }
 
 // configuredGateway is the gateway of the config of ctx; nil when the config
 // has no app schild.
 func configuredGateway(ctx caddy.Context) (*Gateway, error) {
+	if standIn != nil {
+		return standIn, nil
+	}
 	mod, err := ctx.AppIfConfigured(externalProviderName)
 	if errors.Is(err, caddy.ErrNotConfigured) {
 		return nil, nil
@@ -187,11 +132,15 @@ func configuredGateway(ctx caddy.Context) (*Gateway, error) {
 	if err != nil {
 		return nil, err
 	}
+	return acquire(mod, "")
+}
+
+func acquire(mod any, config string) (*Gateway, error) {
 	p, ok := mod.(ExternalProvider)
 	if !ok {
-		return nil, fmt.Errorf("schild: the %s app module is no schild plugin (%T)", externalProviderName, mod)
+		return nil, fmt.Errorf("schild: the app module schild is another one (%T)", mod)
 	}
-	return p.Acquire("")
+	return p.Acquire(config)
 }
 
 // Handler is the Caddy module http.handlers.schild.
@@ -220,9 +169,6 @@ type Handler struct {
 	// option).
 	Config string `json:"config,omitempty"`
 
-	// g is the gate bound with Bind, gateway the one of the app module.
-	// One of them is set.
-	g       *gate.Gate
 	gateway *Gateway
 }
 
@@ -231,35 +177,11 @@ func (Handler) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "http.handlers.schild", New: func() caddy.Module { return new(Handler) }}
 }
 
-// Provision implements caddy.Provisioner.
-//
-// A gate bound with Bind is always used (the standalone schild binary binds
-// its one gate before Caddy loads any config). Without a bound gate, the
-// handler asks the schild app module of gateway/caddyplugin for the gate of
-// the schild instance its `config` option names. With neither, the config
-// is refused: a handler without a gate would inspect no request.
-func (h *Handler) Provision(ctx caddy.Context) error {
-	if g := Bound(); g != nil {
-		h.g = g
-		return nil
-	}
-	p, err := externalProvider(ctx)
-	if err != nil {
-		return err
-	}
-	if p == nil {
-		return errors.New("schild: no gate bound (Bind): build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin, or run schild(1)")
-	}
-	h.gateway, err = p.Acquire(h.Config)
+// Provision implements caddy.Provisioner. A config without a gateway is
+// refused: a handler without a gate would inspect no request.
+func (h *Handler) Provision(ctx caddy.Context) (err error) {
+	h.gateway, err = siteGateway(ctx, h.Config)
 	return err
-}
-
-// gate is the gate that serves a request, nil for none.
-func (h *Handler) gate(ctx context.Context) *gate.Gate {
-	if h.g != nil {
-		return h.g
-	}
-	return h.gateway.gate(ctx)
 }
 
 // ServeHTTP implements caddyhttp.MiddlewareHandler. A panic anywhere below
@@ -273,7 +195,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		// one evaluation and one event; the decision stands.
 		return next.ServeHTTP(w, r)
 	}
-	g := h.gate(r.Context())
+	g := h.gateway.gate(r.Context())
 	if g == nil {
 		// Fail closed: no gate, no answer from the application.
 		blockpage.Write(w, r, http.StatusServiceUnavailable, "", time.Now())
@@ -504,23 +426,6 @@ func BuildConfig(o Options) ([]byte, error) {
 	}
 	return json.Marshal(cfg)
 }
-
-// Start loads the proxy-mode config into the embedded Caddy (non-blocking).
-func Start(o Options) error {
-	cfg, err := BuildConfig(o)
-	if err != nil {
-		return err
-	}
-	return Load(cfg)
-}
-
-// Load loads a Caddy JSON config into the embedded Caddy (non-blocking). A
-// second Load in the same process replaces the config; the handlers of the
-// new config use the same bound gate.
-func Load(cfg []byte) error { return caddy.Load(cfg, true) }
-
-// Stop stops the embedded Caddy gracefully.
-func Stop() error { return caddy.Stop() }
 
 func httpApp(server map[string]any, grace time.Duration) map[string]any {
 	h := map[string]any{"servers": map[string]any{"schild": server}}

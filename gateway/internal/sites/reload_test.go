@@ -55,17 +55,12 @@ func TestNewViewAfterKeepsSlots(t *testing.T) {
 func TestRegistrySwap(t *testing.T) {
 	r := NewRegistry(NewView(blocksOf("alt.example")))
 	next := NewViewAfter(r.View(), blocksOf("neu.example"))
-	commit, rollback := r.Swap(next)
+	r.Swap(next)
 	if r.ID("alt.example") != "alt.example" || r.ID("neu.example") != "neu.example" || !r.OwnHost("alt.example") {
 		t.Fatal("a swap under way forgets a host")
 	}
-	rollback()
-	if r.ID("neu.example") != "" || r.ID("alt.example") != "alt.example" {
-		t.Fatal("rolled back")
-	}
-	commit, _ = r.Swap(next)
-	commit()
+	r.Settle()
 	if r.ID("alt.example") != "" || r.ID("neu.example") != "neu.example" {
-		t.Fatal("committed")
+		t.Fatal("settled")
 	}
 }

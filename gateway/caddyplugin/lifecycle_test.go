@@ -7,22 +7,18 @@ import (
 	"maps"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
-	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
@@ -486,50 +482,6 @@ func appendTo(t *testing.T, path, text string) {
 		t.Fatal(err)
 	}
 	if err := f.Close(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// TestBindModeUnaffected: with a gate bound (caddymod.Bind, the standalone
-// `schild` binary), http.handlers.schild uses the bound gate and never asks
-// this package (no Acquire, no pool change).
-func TestBindModeUnaffected(t *testing.T) {
-	site := writeSite(t, "")
-	u := loadSite(t, site.cfgPath)
-	g := gateOf(t, u)
-	key := site.dataDir()
-	release, err := caddymod.Bind(g)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer release()
-	refsBefore, _ := states.References(key)
-
-	var calls atomic.Int32
-	next := caddyhttp.HandlerFunc(func(w http.ResponseWriter, r *http.Request) error {
-		calls.Add(1)
-		w.WriteHeader(http.StatusOK)
-		return nil
-	})
-	h := &caddymod.Handler{Config: site.cfgPath}
-	if err := h.Provision(caddy.Context{}); err != nil {
-		t.Fatal(err)
-	}
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest("GET", "http://a.example.test/hello", nil)
-	if err := h.ServeHTTP(rec, req, next); err != nil {
-		t.Fatal(err)
-	}
-	if rec.Code != http.StatusOK || calls.Load() != 1 {
-		t.Fatalf("bound gate did not serve: %d, next %d", rec.Code, calls.Load())
-	}
-	if got := caddymod.Bound(); got != g {
-		t.Fatal("bound gate changed")
-	}
-	if refsAfter, _ := states.References(key); refsAfter != refsBefore {
-		t.Fatalf("Bind mode touched the plugin pool: refs %d -> %d", refsBefore, refsAfter)
-	}
-	if err := cleanUp(u); err != nil {
 		t.Fatal(err)
 	}
 }

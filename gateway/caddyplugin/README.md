@@ -128,10 +128,9 @@ directory. Every Caddy config that uses the directory holds one reference:
 ## How it works
 
 - `internal/hotpath/caddymod` registers `http.handlers.schild` and the
-  `schild` directive (ordered before `redir`). Its `Provision` first uses a
-  gate bound with `caddymod.Bind` (the standalone `schild` binary). Without
-  a bound gate it asks the `schild` app module (`caddymod.ExternalProvider`)
-  for the gate. Caddy starts its apps in random order: a request that arrives
+  `schild` directive (ordered before `redir`). Its `Provision` asks the
+  `schild` app module (`caddymod.ExternalProvider`) for the gateway, in the
+  `schild` binary as well. Caddy starts its apps in random order: a request that arrives
   before `schild` has started waits for it, up to 10 seconds, then it is
   answered 503.
 - `gateway/caddyplugin` registers the app module `schild` (`schild`).
@@ -144,5 +143,5 @@ directory. Every Caddy config that uses the directory holds one reference:
 
 `go test ./caddyplugin/` runs the directive parsing, the UsagePool
 share/reload/stop lifecycle, a `caddy.Load` → serve → reload → stop cycle
-and the `Bind` mode of the standalone binary (see `directive_test.go`,
+and every way to load a Caddyfile (see `directive_test.go`,
 `lifecycle_test.go`, `e2e_test.go`).

@@ -73,7 +73,9 @@ func TestClusterStorageWritesTheFileFirstAndTellsTheGroup(t *testing.T) {
 		t.Fatalf("file: %q, %v", b, err)
 	}
 	g := &stubGroup{}
-	defer BindGroup(g)()
+	started := make(chan struct{})
+	close(started)
+	st.gateway = &Gateway{Started: started, Group: g}
 	if err := st.Store(ctx, "certificates/ca/shop.example/shop.example.key", []byte("k")); err != nil {
 		t.Fatal(err)
 	}

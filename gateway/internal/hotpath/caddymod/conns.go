@@ -26,33 +26,6 @@ import (
 // never writes it: limitConns adds it to the adapted JSON.
 const connWrapperName = "schild_conns"
 
-// bindingConns is the limiter of this process, as binding is for the gate.
-var bindingConns struct {
-	mu sync.Mutex
-	l  *connlimit.Limiter
-}
-
-// BindConns sets the limiter of every ConnWrapper of later config loads. nil, and
-// any validation, leaves the listeners as they are.
-func BindConns(l *connlimit.Limiter) (release func()) {
-	bindingConns.mu.Lock()
-	bindingConns.l = l
-	bindingConns.mu.Unlock()
-	return func() {
-		bindingConns.mu.Lock()
-		if bindingConns.l == l {
-			bindingConns.l = nil
-		}
-		bindingConns.mu.Unlock()
-	}
-}
-
-func boundConns() *connlimit.Limiter {
-	bindingConns.mu.Lock()
-	defer bindingConns.mu.Unlock()
-	return bindingConns.l
-}
-
 func init() {
 	caddy.RegisterModule(ConnWrapper{})
 	caddy.RegisterModule(RequestSeen{})
@@ -66,7 +39,7 @@ type ConnWrapper struct {
 
 	ka      net.KeepAliveConfig
 	fresh   *atomic.Int64
-	gateway *Gateway // nil: the limiter of BindConns
+	gateway *Gateway // nil: no limit
 }
 
 // afterActive, set by a test, runs where net/http has read a request and has
@@ -142,9 +115,6 @@ func (w *ConnWrapper) WrapListener(ln net.Listener) net.Listener {
 	ln = keepSocket(ln, w.ka, w.fresh)
 	if w.gateway != nil {
 		return &startListener{Listener: ln, gateway: w.gateway, proxied: w.Proxied, closed: make(chan struct{})}
-	}
-	if l := boundConns(); l != nil {
-		return l.Listen(ln, w.Proxied)
 	}
 	return ln
 }

@@ -14,35 +14,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
 )
 
-// TestHandlerNeedsGateOrPlugin: a http.handlers.schild handler that is
-// provisioned without a gate bound with Bind and without the schild app
-// module of gateway/caddyplugin is refused.
-func TestHandlerNeedsGateOrPlugin(t *testing.T) {
-	prev := Bound()
-	SetGate(nil)
-	t.Cleanup(func() { SetGate(prev) })
-
+// TestHandlerNeedsPlugin: in a Caddy without the app module schild of
+// gateway/caddyplugin the directive is refused.
+func TestHandlerNeedsPlugin(t *testing.T) {
 	h := &Handler{}
 	err := h.Provision(caddy.Context{Context: context.Background()})
-	if err == nil || !strings.Contains(err.Error(), "no gate bound") {
-		t.Fatalf("unbound Provision: %v", err)
-	}
-}
-
-// TestHandlerProvisionUsesBoundGate: with a gate bound, Provision takes it
-// (the standalone `schild` binary).
-func TestHandlerProvisionUsesBoundGate(t *testing.T) {
-	prev := Bound()
-	g := testGate(t)
-	SetGate(g)
-	t.Cleanup(func() { SetGate(prev) })
-
-	h := &Handler{Config: "/etc/schild/schild.yaml"} // the config option is ignored when bound
-	if err := h.Provision(caddy.Context{Context: context.Background()}); err != nil {
-		t.Fatal(err)
-	}
-	if got := h.gate(t.Context()); got != g {
-		t.Fatalf("handler gate %p, want the bound gate %p", got, g)
+	if err == nil || !strings.Contains(err.Error(), "no app module schild") {
+		t.Fatalf("Provision without the module: %v", err)
 	}
 }
 
@@ -80,7 +58,7 @@ func TestRequestWaitsForTheStart(t *testing.T) {
 		gw.Gate = want
 		close(gw.Started)
 	}()
-	if got := (&Handler{gateway: gw}).gate(t.Context()); got != want {
+	if got := gw.gate(t.Context()); got != want {
 		t.Fatalf("gate %p, want %p", got, want)
 	}
 }

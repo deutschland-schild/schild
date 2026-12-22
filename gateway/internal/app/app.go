@@ -36,7 +36,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
@@ -79,8 +78,7 @@ type Options struct {
 	// Caddyfile is the Caddyfile of the config Caddy starts, nil without one
 	// (ingressload.go).
 	Caddyfile *Caddyfile
-	// Load gives Caddy a config. nil in tests without Caddy's app schild:
-	// a load of a Caddyfile then goes to the embedded Caddy directly.
+	// Load gives Caddy a config, nil in tests without Caddy.
 	Load func(cfgJSON []byte) error
 }
 
@@ -212,8 +210,6 @@ type App struct {
 	// without cluster.enabled or before the node joined a group.
 	Cluster     *cluster.Node
 	groupBlocks groupBlocks
-	// loopsStarted is set when Loops has returned (LoopsStarted).
-	loopsStarted atomic.Bool
 	// readyNoted is the readiness the log last named (noteReadiness).
 	readyNoted, readyNotedOnce atomic.Bool
 	// groupData shares events, incidents and requests (cluster_data.go);
@@ -585,14 +581,7 @@ func (a *App) Loops(ctx context.Context) {
 	}
 	a.startJobs(ctx)
 	a.Allow.RefreshDNS(ctx)
-	a.loopsStarted.Store(true)
 }
-
-// LoopsStarted reports whether Loops has returned: the fields it sets, such
-// as Cluster, do not change after that. Run calls Loops in its own
-// goroutine, so a caller that reads these fields while Run starts waits for
-// this first.
-func (a *App) LoopsStarted() bool { return a.loopsStarted.Load() }
 
 func every(ctx context.Context, d time.Duration, f func()) {
 	t := time.NewTicker(d)
@@ -605,41 +594,4 @@ func every(ctx context.Context, d time.Duration, f func()) {
 			f()
 		}
 	}
-}
-
-// Run starts everything and blocks until ctx ends, then shuts down.
-func (a *App) Run(ctx context.Context) error {
-	// A start that is refused (a Caddyfile schild does not accept, a port in
-	// use) ends like a run: loops stopped, events flushed, stores closed.
-	defer a.Stop()
-	err := a.Start()
-	if err == nil && !a.opts.NoListeners {
-		var release func()
-		if release, err = caddymod.Bind(a.Gate); err == nil {
-			defer release()
-			defer caddymod.BindConns(a.Conns)()
-			if a.GroupFiles != nil {
-				// The storage module of the Caddyfile hands certificates
-				// to the group through it (ADR-0010).
-				defer caddymod.BindGroup(a.GroupFiles)()
-			}
-			err = a.startCaddy(a.Config())
-		}
-		defer func() {
-			a.ingress.calls.Lock() // a load that runs ends first
-			defer a.ingress.calls.Unlock()
-			a.ingress.stop()
-			_ = caddymod.Stop()
-		}()
-	}
-	if err != nil {
-		return err
-	}
-	select {
-	case <-ctx.Done():
-	case <-a.drainCh:
-	}
-	a.DrainTraffic()
-	a.log.Info("schild stopping")
-	return nil
 }

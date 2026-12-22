@@ -18,8 +18,8 @@ import (
 
 // websitesView derives the websites of cfg (v0.5, FEAT-04): the Caddyfile site
 // blocks in ingress mode, upstream.site_hosts in proxy mode. A Caddyfile
-// that cannot be read gives the one website "default" (the start fails on
-// it anyway, see startCaddy).
+// that cannot be read gives the one website "default" (the adapter
+// refuses it anyway).
 func (a *App) websitesView(cfg *config.Site) *sites.View {
 	var v *sites.View
 	if a.first != nil {
