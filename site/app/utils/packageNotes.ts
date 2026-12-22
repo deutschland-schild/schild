@@ -28,7 +28,7 @@ export const packageNotes: Record<string, string> = {
   'feature/accesslock': 'Says what the access lock is. It has no contract.',
   'feature/accesslock/caddymodule': 'Registers the access lock as a Caddy module.',
   'feature/accesslock/impl': 'Applies a website’s access lock and maintenance policy.',
-  'feature/agentapi': 'Contract for modules that add to the agent API.',
+  'feature/agentapi': 'Says what the agent API is, how other modules add their part to it, and how the dashboard switches it.',
   'feature/agentapi/caddymodule': 'Registers the agent API as a Caddy module.',
   'feature/agentapi/impl': 'Serves the local API for automation, monitoring and rule management.',
   'feature/allowlist': 'Says what the allowlist is. It has no contract.',

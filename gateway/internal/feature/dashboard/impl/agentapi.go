@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -19,20 +20,20 @@ type agentAPIInput struct {
 }
 
 // agentAPI is the module with the agent API, nil in a build without it.
-func (s *DashboardService) agentAPI() dashboard.SwitchesAgentAPI {
+func (s *DashboardService) agentAPI() agentapi.HasSwitch {
 	if s.core.Services == nil {
 		return nil
 	}
-	m, _, _ := modules.Find[dashboard.SwitchesAgentAPI](s.core) // two are refused with their config
+	m, _, _ := modules.Find[agentapi.HasSwitch](s.core) // two are refused with their config
 	return m
 }
 
-func (s *DashboardService) agentAPIState(ctx context.Context) dashboard.AgentAPISwitch {
+func (s *DashboardService) agentAPIState(ctx context.Context) agentapi.Switch {
 	if m := s.agentAPI(); m != nil {
 		return m.AgentAPISwitch(ctx)
 	}
 	c := s.config().AgentAPI
-	return dashboard.AgentAPISwitch{ConfigEnabled: c.On(), Source: "config", Listen: c.Listen}
+	return agentapi.Switch{ConfigEnabled: c.On(), Source: "config", Listen: c.Listen}
 }
 
 // firewallState is the last report of `schild firewall run`; ok is false while
@@ -72,10 +73,10 @@ func (s *DashboardService) setAgentAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	st, err := m.SetAgentAPI(r.Context(), in.Enabled, user)
 	switch {
-	case errors.Is(err, dashboard.ErrAgentAPIListen):
+	case errors.Is(err, agentapi.ErrListen):
 		problem(w, http.StatusConflict, "conflict", "Die Agent-API ließ sich auf "+st.Listen+" nicht öffnen. Der Port ist belegt, oder die Adresse ist außerhalb eines Containers nicht erlaubt. Der Schalter bleibt, wie er war.", nil)
 		return
-	case errors.Is(err, dashboard.ErrAgentAPIConfigOff):
+	case errors.Is(err, agentapi.ErrOffInConfig):
 		problem(w, http.StatusConflict, "config_limit", "Die Agent-API ist in schild.yaml ausgeschaltet (agent_api.enabled: false) und lässt sich nur dort wieder einschalten.", nil)
 		return
 	case err != nil:

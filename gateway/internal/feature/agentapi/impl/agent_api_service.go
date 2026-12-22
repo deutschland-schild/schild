@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
@@ -184,8 +184,8 @@ func (s *AgentAPIService) now() time.Time { return time.Now().UTC() }
 func (s *AgentAPIService) cfg() *config.Site { return s.config() }
 
 var (
-	_ modules.SchildService      = (*AgentAPIService)(nil)
-	_ dashboard.SwitchesAgentAPI = (*AgentAPIService)(nil)
-	_ modules.FollowsSharedKey   = (*AgentAPIService)(nil)
-	_ modules.AnswersCalls       = (*AgentAPIService)(nil)
+	_ modules.SchildService    = (*AgentAPIService)(nil)
+	_ agentapi.HasSwitch       = (*AgentAPIService)(nil)
+	_ modules.FollowsSharedKey = (*AgentAPIService)(nil)
+	_ modules.AnswersCalls     = (*AgentAPIService)(nil)
 )

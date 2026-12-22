@@ -12,7 +12,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 )
 
 // switchKey is the key of the switch in schild.db. The core knows it by name
@@ -132,16 +132,16 @@ func (s *AgentAPIService) FollowShared(_ context.Context, v []byte) {
 }
 
 // AgentAPISwitch is getAgentAPI of the dashboard.
-func (s *AgentAPIService) AgentAPISwitch(ctx context.Context) dashboard.AgentAPISwitch {
+func (s *AgentAPIService) AgentAPISwitch(ctx context.Context) agentapi.Switch {
 	s.agentSwitch.mu.Lock()
 	defer s.agentSwitch.mu.Unlock()
 	return s.follower().switchNow(ctx)
 }
 
 // switchNow is AgentAPISwitch with the lock of the switch held.
-func (s *AgentAPIService) switchNow(ctx context.Context) dashboard.AgentAPISwitch {
+func (s *AgentAPIService) switchNow(ctx context.Context) agentapi.Switch {
 	c := s.cfg().AgentAPI
-	st := dashboard.AgentAPISwitch{Enabled: s.agentSwitch.on(s), ConfigEnabled: c.On(), Source: s.agentSwitch.source(s),
+	st := agentapi.Switch{Enabled: s.agentSwitch.on(s), ConfigEnabled: c.On(), Source: s.agentSwitch.source(s),
 		Listen: c.Listen, Listening: s.listener.server != nil, Error: s.listener.lastErr}
 	if o := s.agentSwitch.overlay; o != nil && c.On() {
 		t := formatTime(o.UpdatedAt)
@@ -165,14 +165,14 @@ func (s *AgentAPIService) switchNow(ctx context.Context) dashboard.AgentAPISwitc
 }
 
 // SetAgentAPI is setAgentAPI of the dashboard.
-func (s *AgentAPIService) SetAgentAPI(ctx context.Context, enabled *bool, user string) (dashboard.AgentAPISwitch, error) {
+func (s *AgentAPIService) SetAgentAPI(ctx context.Context, enabled *bool, user string) (agentapi.Switch, error) {
 	s.agentSwitch.mu.Lock()
 	defer s.agentSwitch.mu.Unlock()
 	follower := s.follower()
 	before, beforeSource := s.agentSwitch.on(follower), s.agentSwitch.source(follower)
 	next, source := follower.cfg().AgentAPI.On(), "config"
 	if enabled != nil && *enabled && !next {
-		return follower.switchNow(ctx), dashboard.ErrAgentAPIConfigOff
+		return follower.switchNow(ctx), agentapi.ErrOffInConfig
 	}
 	var overlay *switchOverlay
 	if enabled != nil {
@@ -181,7 +181,7 @@ func (s *AgentAPIService) SetAgentAPI(ctx context.Context, enabled *bool, user s
 	}
 	if next && s.agentSwitch.serving != nil {
 		if err := follower.listener.open(follower); err != nil {
-			return follower.switchNow(ctx), fmt.Errorf("%w: %s", dashboard.ErrAgentAPIListen, follower.cfg().AgentAPI.Listen)
+			return follower.switchNow(ctx), fmt.Errorf("%w: %s", agentapi.ErrListen, follower.cfg().AgentAPI.Listen)
 		}
 	}
 	entries := auditlog.One("agent_api.set", "agent_api", "", map[string]any{"enabled": before, "source": beforeSource}, map[string]any{"enabled": next, "source": source})
@@ -190,7 +190,7 @@ func (s *AgentAPIService) SetAgentAPI(ctx context.Context, enabled *bool, user s
 		if next && !before {
 			follower.listener.close(s.log)
 		}
-		return dashboard.AgentAPISwitch{}, err
+		return agentapi.Switch{}, err
 	}
 	s.agentSwitch.overlay = overlay
 	if !next {

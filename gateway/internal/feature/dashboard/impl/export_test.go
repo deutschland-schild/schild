@@ -3,6 +3,7 @@ package impl
 import (
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -13,7 +14,7 @@ import (
 // The answers of the API, for the tests that compare them with
 // contracts/api/client-dashboard.openapi.yaml.
 type (
-	AgentAPISwitch      = dashboard.AgentAPISwitch
+	AgentAPISwitch      = agentapi.Switch
 	AgentCallLog        = agentCallLog
 	AuditPage           = auditPage
 	BehaviourHit        = behaviourHit
