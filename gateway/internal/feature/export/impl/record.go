@@ -8,44 +8,12 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
-// The values of record.Stream.
-const (
-	streamEvent   = "event"
-	streamRequest = "request"
-)
-
-// record is one event or one request. NATS gets it as this JSON, OTLP as
-// attributes of a log record.
-type record struct {
-	Time         string   `json:"time"`
-	TimeUnixNano int64    `json:"-"`
-	Node         string   `json:"node"`
-	Stream       string   `json:"stream"`
-	Site         string   `json:"site,omitempty"`
-	Type         string   `json:"type"`
-	ShortType    string   `json:"-"`
-	ID           string   `json:"id,omitempty"`
-	IP           string   `json:"ip,omitempty"`
-	Country      string   `json:"country,omitempty"`
-	ASN          uint32   `json:"asn,omitempty"`
-	Method       string   `json:"method,omitempty"`
-	Host         string   `json:"host,omitempty"`
-	Path         string   `json:"path,omitempty"`
-	Status       int      `json:"status,omitempty"`
-	Score        int      `json:"score,omitempty"`
-	Outcome      string   `json:"outcome,omitempty"`
-	Rules        []string `json:"rules,omitempty"`
-	Incident     string   `json:"incident,omitempty"`
-	UA           string   `json:"ua,omitempty"`
-	BytesOut     uint32   `json:"bytes_out,omitempty"`
-	Summary      string   `json:"summary,omitempty"`
-}
-
-func recordOfEvent(node, ipMode string, r *store.EventRow) record {
+func recordOfEvent(node, ipMode string, r *store.EventRow) sink.ExportRecord {
 	rules := r.Rules
 	if len(rules) > 0 {
 		rules = append([]string(nil), rules...)
@@ -54,14 +22,13 @@ func recordOfEvent(node, ipMode string, r *store.EventRow) record {
 	if summary == "" {
 		summary = fmt.Sprintf("%s %s %s (%s)", r.Type, r.Method, r.Path, r.Outcome)
 	}
-	return record{
+	return sink.ExportRecord{
 		Time:         r.Time.UTC().Format(time.RFC3339Nano),
 		TimeUnixNano: r.Time.UTC().UnixNano(),
 		Node:         node,
-		Stream:       streamEvent,
+		Stream:       sink.StreamEvent,
 		Site:         r.Site,
 		Type:         r.Type,
-		ShortType:    shortEventType(r.Type),
 		ID:           r.ID,
 		IP:           formatIP(r.IP, ipMode),
 		Country:      r.Country,
@@ -81,17 +48,16 @@ func recordOfEvent(node, ipMode string, r *store.EventRow) record {
 
 // recordOfRequest takes tokens and e-mail addresses out of the path, and cuts the
 // user agent to 1024 bytes.
-func recordOfRequest(node, ipMode string, r monitoring.ServedRequest) record {
+func recordOfRequest(node, ipMode string, r monitoring.ServedRequest) sink.ExportRecord {
 	path := redact.Path(r.RawPath)
 	t := r.Time.UTC()
-	return record{
+	return sink.ExportRecord{
 		Time:         t.Format(time.RFC3339Nano),
 		TimeUnixNano: t.UnixNano(),
 		Node:         node,
-		Stream:       streamRequest,
+		Stream:       sink.StreamRequest,
 		Site:         r.Site,
-		Type:         streamRequest,
-		ShortType:    streamRequest,
+		Type:         sink.StreamRequest,
 		ID:           r.EventID,
 		IP:           formatAddr(r.Client, ipMode),
 		Country:      r.Country,
@@ -145,37 +111,4 @@ func formatAddr(addr netip.Addr, mode string) string {
 		return ""
 	}
 	return p.Masked().String()
-}
-
-// shortEventType makes the end of a NATS subject from an event type
-// (e.g. request.blocked from schild.request.blocked.v1).
-func shortEventType(evType string) string {
-	s := strings.TrimPrefix(evType, "schild.")
-	if idx := strings.LastIndex(s, ".v"); idx > 0 {
-		suffix := s[idx+2:]
-		allDigits := len(suffix) > 0
-		for i := 0; i < len(suffix); i++ {
-			if suffix[i] < '0' || suffix[i] > '9' {
-				allDigits = false
-				break
-			}
-		}
-		if allDigits {
-			s = s[:idx]
-		}
-	}
-	if s == "" {
-		return "unknown"
-	}
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-' {
-			b.WriteByte(c)
-		} else {
-			b.WriteByte('_')
-		}
-	}
-	return b.String()
 }

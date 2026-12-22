@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -42,20 +42,31 @@ func TestFormatIP(t *testing.T) {
 	}
 }
 
-func TestShortEventType(t *testing.T) {
-	cases := map[string]string{
-		"schild.request.blocked.v1":     "request.blocked",
-		"schild.behaviour.triggered.v1": "behaviour.triggered",
-		"schild.ratelimit.exceeded.v1":  "ratelimit.exceeded",
-		"custom.event":                  "custom.event",
-		"":                              "unknown",
+// The payload as a collector reads it, written down once more, so that a changed
+// field name is noticed.
+type (
+	otlpExportLogsRequest struct {
+		ResourceLogs []struct {
+			Resource struct {
+				Attributes []otlpKeyValue `json:"attributes"`
+			} `json:"resource"`
+			ScopeLogs []struct {
+				LogRecords []otlpLogRecord `json:"logRecords"`
+			} `json:"scopeLogs"`
+		} `json:"resourceLogs"`
 	}
-	for in, want := range cases {
-		if got := shortEventType(in); got != want {
-			t.Errorf("ShortEventType(%q) = %q, want %q", in, got, want)
-		}
+	otlpLogRecord struct {
+		SeverityText string         `json:"severityText"`
+		Attributes   []otlpKeyValue `json:"attributes"`
 	}
-}
+	otlpKeyValue struct {
+		Key   string `json:"key"`
+		Value struct {
+			StringValue *string `json:"stringValue"`
+			IntValue    *string `json:"intValue"`
+		} `json:"value"`
+	}
+)
 
 func attrMap(attrs []otlpKeyValue) map[string]string {
 	out := make(map[string]string, len(attrs))
@@ -191,7 +202,7 @@ func TestOTLPSink(t *testing.T) {
 		t.Fatalf("event record = %+v attrs=%v", allRecords[0], evAttrs)
 	}
 	reqAttrs := attrMap(allRecords[1].Attributes)
-	if allRecords[1].SeverityText != "INFO" || reqAttrs["schild.stream"] != streamRequest || reqAttrs["client.address"] != "198.51.100.0/24" {
+	if allRecords[1].SeverityText != "INFO" || reqAttrs["schild.stream"] != sink.StreamRequest || reqAttrs["client.address"] != "198.51.100.0/24" {
 		t.Fatalf("request record = %+v attrs=%v", allRecords[1], reqAttrs)
 	}
 	if sent := testutil.ToFloat64(m.ExportSent.WithLabelValues("otlp")); sent != 2 {
@@ -208,7 +219,7 @@ type blockingSink struct {
 
 func (b *blockingSink) Name() string { return b.name }
 func (b *blockingSink) Connect()     {}
-func (b *blockingSink) Send(ctx context.Context, batch []record) (int, error) {
+func (b *blockingSink) Send(ctx context.Context, batch []sink.ExportRecord) (int, error) {
 	select {
 	case <-b.block:
 	case <-ctx.Done():
@@ -331,46 +342,6 @@ func TestRecordOfRequestRedactsPathAndNormalizesHost(t *testing.T) {
 	}
 }
 
-func TestOTLPSinkRefusesRedirect(t *testing.T) {
-	var targetHits atomic.Int32
-	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		targetHits.Add(1)
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer target.Close()
-
-	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, target.URL+"/steal", http.StatusTemporaryRedirect)
-	}))
-	defer redirector.Close()
-
-	sink, err := newOTLPSink(config.OTLPExport{
-		Enabled:   true,
-		Endpoint:  redirector.URL + "/v1/logs",
-		Headers:   map[string]string{"X-Api-Key": "super-secret"},
-		TimeoutMS: 2000,
-	}, "gw-1")
-	if err != nil {
-		t.Fatalf("NewOTLPSink: %v", err)
-	}
-	defer func() { _ = sink.Close() }()
-
-	_, err = sink.Send(context.Background(), []record{{
-		Time:         time.Now().UTC().Format(time.RFC3339Nano),
-		TimeUnixNano: time.Now().UTC().UnixNano(),
-		Node:         "gw-1",
-		Stream:       streamEvent,
-		Type:         "schild.request.blocked.v1",
-		Summary:      "blocked",
-	}})
-	if err == nil || !strings.Contains(err.Error(), "307") {
-		t.Fatalf("Send err = %v, want HTTP 307 error", err)
-	}
-	if got := targetHits.Load(); got != 0 {
-		t.Fatalf("redirect target received %d requests, want 0", got)
-	}
-}
-
 // closingSink is a blockingSink that says when it is closed.
 type closingSink struct {
 	blockingSink
@@ -383,8 +354,8 @@ func (c *closingSink) Close() error { close(c.closed); return nil }
 // sent is counted as dropped, and the worker ends and closes its sink.
 func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	m := metrics.New()
-	sink := &closingSink{blockingSink: blockingSink{name: "slow", block: make(chan struct{})}, closed: make(chan struct{})}
-	d := newExportServiceWithSinks(config.Export{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, sink)
+	slowSink := &closingSink{blockingSink: blockingSink{name: "slow", block: make(chan struct{})}, closed: make(chan struct{})}
+	d := newExportServiceWithSinks(config.Export{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, slowSink)
 	d.Start()
 	for range 9 {
 		d.OnEventsStored([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
@@ -393,7 +364,7 @@ func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	defer cancel()
 	d.close(ctx)
 	select {
-	case <-sink.closed:
+	case <-slowSink.closed:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the worker still runs after Close gave up")
 	}

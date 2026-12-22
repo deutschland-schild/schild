@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -244,7 +245,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 			if msgs[1].Subject != "schild.prod.requests" {
 				t.Fatalf("request subject = %q, want schild.prod.requests", msgs[1].Subject)
 			}
-			var rec record
+			var rec sink.ExportRecord
 			if err := json.Unmarshal(msgs[0].Payload, &rec); err != nil {
 				t.Fatalf("unmarshal event: %v", err)
 			}
@@ -256,21 +257,6 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestNATSSinkStartsWhenBrokerDown(t *testing.T) {
-	// An unreachable NATS broker must never prevent Schild from starting.
-	cfg := config.NATSExport{
-		Enabled:       true,
-		URLs:          []string{"nats://127.0.0.1:1"},
-		SubjectPrefix: "schild",
-		TimeoutMS:     500,
-	}
-	s, err := newNATSSink(cfg, "gw-1", nil)
-	if err != nil {
-		t.Fatalf("NewNATSSink should not fail startup when broker is down: %v", err)
-	}
-	_ = s.Close()
 }
 
 // TestNATSConnectsAtStart: a config may still be refused after New, so New opens
