@@ -39,12 +39,12 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	// settings may legitimately differ between nodes (for example, dashboard or
 	// APIs enabled on one node only, or different mount/interface lists).
 	for name, same := range map[string]string{
-		"dashboard enabled on one node": "mode: autoblock\ndashboard: {enabled: true, allowed_hosts: [\"admin.example\"], session_ttl_minutes: 60}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"dashboard disabled on one node": "mode: autoblock\ndashboard: {enabled: false}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"dashboard enabled on one node":                     "mode: autoblock\ndashboard: {enabled: true, allowed_hosts: [\"admin.example\"], session_ttl_minutes: 60}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"dashboard disabled on one node":                    "mode: autoblock\ndashboard: {enabled: false}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 		"agent_api and integration_api enabled on one node": "mode: autoblock\nagent_api: {enabled: true, listen: \"10.0.0.1:8788\"}\nintegration_api: {enabled: true, listen: \"10.0.0.1:8791\", allowed_hosts: [\"api.example\"]}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"host_check on one node": "mode: autoblock\nhost_check: {report_dir: \"/var/lib/schild/host-check\", agents: {enabled: true, listen: \"10.0.0.1:8792\"}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"cluster name_from_host and allow_public_listen": "mode: autoblock\ncluster:\n  enabled: true\n  name_from_host: true\n  allow_public_listen: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"storage.path and monitoring mounts/interfaces": "mode: autoblock\nstorage: {path: \"/srv/schild\"}\nmonitoring: {mounts: [\"/\", \"/srv\"], interfaces: [\"eth0\"]}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"host_check on one node":                            "mode: autoblock\nhost_check: {report_dir: \"/var/lib/schild/host-check\", agents: {enabled: true, listen: \"10.0.0.1:8792\"}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"cluster name_from_host and allow_public_listen":    "mode: autoblock\ncluster:\n  enabled: true\n  name_from_host: true\n  allow_public_listen: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"storage.path and monitoring mounts/interfaces":     "mode: autoblock\nstorage: {path: \"/srv/schild\"}\nmonitoring: {mounts: [\"/\", \"/srv\"], interfaces: [\"eth0\"]}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 	} {
 		if app.GroupConfigVersion([]byte(same), "rules") != v {
 			t.Errorf("%s: different config version", name)

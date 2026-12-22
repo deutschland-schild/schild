@@ -1,6 +1,5 @@
 //go:build !release
 
-
 package caddyplugin
 
 import (
