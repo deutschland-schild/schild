@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 )
 
 var clock = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
@@ -25,13 +25,13 @@ func ruleName(r uint8) string {
 	return names[r]
 }
 
-func engine(t testing.TB) *bots.Service {
+func engine(t testing.TB) *bots.BotsService {
 	t.Helper()
-	e, err := bots.New(config.Bots{}, func() time.Time { return clock })
+	e, err := bots.NewBotDetector(config.Bots{}, func() time.Time { return clock })
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &bots.Service{Engine: e}
+	return &bots.BotsService{BotDetector: e}
 }
 
 func control(t testing.TB, p cc.Policy) (*CrawlersState, *CompiledPolicy) {
@@ -194,11 +194,11 @@ func other(t *testing.T) modules.Bots {
 	c := *engine(t).Catalogue()
 	c.Bots = slices.Clone(c.Bots)
 	slices.Reverse(c.Bots)
-	e, err := bots.NewFromCatalogue(&c, config.Bots{}, func() time.Time { return clock })
+	e, err := bots.NewBotDetectorFromCatalogue(&c, config.Bots{}, func() time.Time { return clock })
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &bots.Service{Engine: e}
+	return &bots.BotsService{BotDetector: e}
 }
 
 // Policies need a bot catalogue to block. They follow the one of the config that

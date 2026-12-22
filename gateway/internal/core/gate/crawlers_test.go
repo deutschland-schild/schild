@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
@@ -44,7 +44,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 	t.Helper()
 	e := newEnv(t, mode)
 	e.g.siteID = func(string) string { return "shop.example" }
-	eng, err := bots.New(config.Bots{}, func() time.Time { return crawlerClock })
+	eng, err := bots.NewBotDetector(config.Bots{}, func() time.Time { return crawlerClock })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 	t.Cleanup(func() { _ = m.Close() })
 	m.UseBots(eng)
 	alsoUse(e.g, Modules{Monitoring: m})
-	c := crawlers.NewCrawlersState(&bots.Service{Engine: eng}, time.Now())
+	c := crawlers.NewCrawlersState(&bots.BotsService{BotDetector: eng}, time.Now())
 	if p != nil {
 		st := crawlers.NewPersistentCrawlersState()
 		st.Entries["shop.example"] = &crawlers.StoredPolicy{Policy: *p, Actor: cc.ActorDashboard}
@@ -360,11 +360,11 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 // website with a policy: the table lookup, the bot id from the UA cache and
 // the rule (with the impersonator check).
 func BenchmarkCrawlerCheck(b *testing.B) {
-	eng, err := bots.New(config.Bots{}, func() time.Time { return crawlerClock })
+	eng, err := bots.NewBotDetector(config.Bots{}, func() time.Time { return crawlerClock })
 	if err != nil {
 		b.Fatal(err)
 	}
-	c := crawlers.NewCrawlersState(&bots.Service{Engine: eng}, time.Now())
+	c := crawlers.NewCrawlersState(&bots.BotsService{BotDetector: eng}, time.Now())
 	st := crawlers.NewPersistentCrawlersState()
 	for _, w := range []string{"shop.example", "blog.example", "verein.example"} {
 		st.Entries[w] = &crawlers.StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block}}

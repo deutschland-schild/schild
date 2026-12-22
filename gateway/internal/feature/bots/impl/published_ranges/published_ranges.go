@@ -1,8 +1,10 @@
-// Package rangesrc lists and fetches the address ranges bot operators publish
-// (FEAT-11). It is used by the build-time catalogue generator (bots/gen) and
-// by the optional runtime fetch (bots.ranges_fetch); it has no embedded
-// data, so the generator builds without a catalogue.
-package rangesrc
+// Package published_ranges knows where the operators of bots publish their address ranges
+// (Sources), and downloads them (Fetch). A list with a range that is too broad or not public
+// is refused as a whole.
+//
+// The generator of the catalogue (bots/gen) needs it as well. That is why it does not know
+// the catalogue: otherwise nobody could build the first one.
+package published_ranges
 
 import (
 	"bufio"
@@ -20,9 +22,7 @@ import (
 	"time"
 )
 
-// Source is where an operator publishes the address ranges of one
-// range set. The build-time generator (gen) and the optional runtime fetch
-// (bots.ranges_fetch) read the same list.
+// Source is where an operator publishes the address ranges of one range set.
 type Source struct {
 	ID       string
 	Operator string
@@ -31,23 +31,23 @@ type Source struct {
 	// user-triggered fetchers in two lists that apply to the same fetchers.
 	URLs []string
 	// Format: FormatJSON (Google style {"prefixes":[{"ipv4Prefix":..},
-	// {"ipv6Prefix":..}]}) or FormatLines (one address or prefix per line).
+	// {"ipv6Prefix":..}]}) or formatLines (one address or prefix per line).
 	Format string
 }
 
-// Range source formats.
+// The values of Source.Format.
 const (
 	FormatJSON  = "json"
-	FormatLines = "lines"
+	formatLines = "lines"
 )
 
-// MaxRangeBytes caps one downloaded range list.
-const MaxRangeBytes = 2 << 20
+// maxListBytes caps one downloaded range list.
+const maxListBytes = 2 << 20
 
-// MaxPrefixes per range set (bot-catalogue.schema.json).
-const MaxPrefixes = 4096
+// maxPrefixes per range set (bot-catalogue.schema.json).
+const maxPrefixes = 4096
 
-// Sources are the published range lists known to schild (checked
+// Sources are the range lists schild knows (checked
 // 2026-10-29). Operators without a machine-readable list (Anthropic, Meta,
 // Yandex, Baidu, ...) are verified by FCrDNS only (off by default) and are
 // otherwise claimed.
@@ -70,12 +70,12 @@ var Sources = []Source{
 	{ID: "ahrefs", Operator: "Ahrefs", Format: FormatJSON, URLs: []string{"https://api.ahrefs.com/v3/public/crawler-ip-ranges"}},
 	{ID: "mistralai-user", Operator: "Mistral AI", Format: FormatJSON, URLs: []string{"https://mistral.ai/mistralai-user-ips.json"}},
 	{ID: "mojeekbot", Operator: "Mojeek", Format: FormatJSON, URLs: []string{"https://www.mojeek.com/mojeekbot.json"}},
-	{ID: "uptimerobot", Operator: "UptimeRobot", Format: FormatLines, URLs: []string{"https://uptimerobot.com/inc/files/ips/IPv4andIPv6.txt"}},
-	{ID: "pingdom", Operator: "Pingdom", Format: FormatLines, URLs: []string{"https://my.pingdom.com/probes/ipv4", "https://my.pingdom.com/probes/ipv6"}},
+	{ID: "uptimerobot", Operator: "UptimeRobot", Format: formatLines, URLs: []string{"https://uptimerobot.com/inc/files/ips/IPv4andIPv6.txt"}},
+	{ID: "pingdom", Operator: "Pingdom", Format: formatLines, URLs: []string{"https://my.pingdom.com/probes/ipv4", "https://my.pingdom.com/probes/ipv6"}},
 }
 
-// ParseRanges reads one downloaded range list.
-func ParseRanges(format string, raw []byte) ([]netip.Prefix, error) {
+// parseRangeList reads one downloaded range list.
+func parseRangeList(format string, raw []byte) ([]netip.Prefix, error) {
 	var out []netip.Prefix
 	switch format {
 	case FormatJSON:
@@ -93,30 +93,30 @@ func ParseRanges(format string, raw []byte) ([]netip.Prefix, error) {
 				if s == "" {
 					continue
 				}
-				q, err := parseLoosePrefix(s)
+				prefix, err := parsePrefixOrAddress(s)
 				if err != nil {
 					return nil, err
 				}
-				out = append(out, q)
+				out = append(out, prefix)
 			}
 		}
-	case FormatLines:
-		sc := bufio.NewScanner(bytes.NewReader(raw))
-		for sc.Scan() {
-			l := strings.TrimSpace(sc.Text())
-			if i := strings.IndexByte(l, '#'); i >= 0 {
-				l = strings.TrimSpace(l[:i])
+	case formatLines:
+		scanner := bufio.NewScanner(bytes.NewReader(raw))
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
+			if i := strings.IndexByte(line, '#'); i >= 0 {
+				line = strings.TrimSpace(line[:i])
 			}
-			if l == "" {
+			if line == "" {
 				continue
 			}
-			q, err := parseLoosePrefix(l)
+			prefix, err := parsePrefixOrAddress(line)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, q)
+			out = append(out, prefix)
 		}
-		if err := sc.Err(); err != nil {
+		if err := scanner.Err(); err != nil {
 			return nil, err
 		}
 	default:
@@ -136,59 +136,57 @@ const (
 )
 
 var (
-	cgnatRange   = netip.MustParsePrefix("100.64.0.0/10")
-	thisNetRange = netip.MustParsePrefix("0.0.0.0/8")
+	carrierNATRange  = netip.MustParsePrefix("100.64.0.0/10")
+	thisNetworkRange = netip.MustParsePrefix("0.0.0.0/8")
 )
 
-// parseLoosePrefix accepts a prefix or a single address and masks host
-// bits; IPv4-mapped IPv6 is unmapped. Non-public or overly broad prefixes are
-// refused.
-func parseLoosePrefix(s string) (netip.Prefix, error) {
-	var p netip.Prefix
-	if !strings.Contains(s, "/") {
-		a, err := netip.ParseAddr(s)
-		if err != nil || a.Zone() != "" {
-			return netip.Prefix{}, fmt.Errorf("range list: %q is no address", s)
+// parsePrefixOrAddress masks host bits and unmaps IPv4 that comes as IPv6.
+func parsePrefixOrAddress(text string) (netip.Prefix, error) {
+	var prefix netip.Prefix
+	if !strings.Contains(text, "/") {
+		address, err := netip.ParseAddr(text)
+		if err != nil || address.Zone() != "" {
+			return netip.Prefix{}, fmt.Errorf("range list: %q is no address", text)
 		}
-		a = a.Unmap()
-		p = netip.PrefixFrom(a, a.BitLen())
+		address = address.Unmap()
+		prefix = netip.PrefixFrom(address, address.BitLen())
 	} else {
 		var err error
-		p, err = netip.ParsePrefix(s)
-		if err != nil || p.Addr().Zone() != "" {
-			return netip.Prefix{}, fmt.Errorf("range list: %q is no prefix", s)
+		prefix, err = netip.ParsePrefix(text)
+		if err != nil || prefix.Addr().Zone() != "" {
+			return netip.Prefix{}, fmt.Errorf("range list: %q is no prefix", text)
 		}
-		if p.Addr().Is4In6() {
-			if p.Bits() < 96 {
-				return netip.Prefix{}, fmt.Errorf("range list: %q mixes IPv4 and IPv6", s)
+		if prefix.Addr().Is4In6() {
+			if prefix.Bits() < 96 {
+				return netip.Prefix{}, fmt.Errorf("range list: %q mixes IPv4 and IPv6", text)
 			}
-			p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96)
+			prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
 		}
-		p = p.Masked()
+		prefix = prefix.Masked()
 	}
-	if err := validateRangePrefix(p); err != nil {
+	if err := refuseBroadOrNotPublic(prefix); err != nil {
 		return netip.Prefix{}, err
 	}
-	return p, nil
+	return prefix, nil
 }
 
-func validateRangePrefix(p netip.Prefix) error {
-	a := p.Addr()
-	if (a.Is4() && p.Bits() < minIPv4PrefixBits) || (a.Is6() && p.Bits() < minIPv6PrefixBits) {
-		return fmt.Errorf("range list: prefix %s is too broad", p)
+func refuseBroadOrNotPublic(prefix netip.Prefix) error {
+	address := prefix.Addr()
+	if (address.Is4() && prefix.Bits() < minIPv4PrefixBits) || (address.Is6() && prefix.Bits() < minIPv6PrefixBits) {
+		return fmt.Errorf("range list: prefix %s is too broad", prefix)
 	}
-	if a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() || a.IsMulticast() || a.IsUnspecified() || cgnatRange.Contains(a) || thisNetRange.Contains(a) {
-		return fmt.Errorf("range list: prefix %s is not a public range", p)
+	if address.IsLoopback() || address.IsPrivate() || address.IsLinkLocalUnicast() || address.IsLinkLocalMulticast() || address.IsMulticast() || address.IsUnspecified() || carrierNATRange.Contains(address) || thisNetworkRange.Contains(address) {
+		return fmt.Errorf("range list: prefix %s is not a public range", prefix)
 	}
 	return nil
 }
 
-// CanonicalPrefixes sorts and de-duplicates prefixes (IPv4 first) and
+// canonicalPrefixes sorts and de-duplicates prefixes (IPv4 first) and
 // returns them as strings the contract accepts.
-func CanonicalPrefixes(ps []netip.Prefix) []string {
-	ps = append([]netip.Prefix(nil), ps...)
-	sort.Slice(ps, func(i, j int) bool {
-		a, b := ps[i], ps[j]
+func canonicalPrefixes(prefixes []netip.Prefix) []string {
+	prefixes = append([]netip.Prefix(nil), prefixes...)
+	sort.Slice(prefixes, func(i, j int) bool {
+		a, b := prefixes[i], prefixes[j]
 		if a.Addr().Is4() != b.Addr().Is4() {
 			return a.Addr().Is4()
 		}
@@ -197,9 +195,9 @@ func CanonicalPrefixes(ps []netip.Prefix) []string {
 		}
 		return a.Bits() < b.Bits()
 	})
-	out := make([]string, 0, len(ps))
+	out := make([]string, 0, len(prefixes))
 	var last netip.Prefix
-	for i, p := range ps {
+	for i, p := range prefixes {
 		if i > 0 && p == last {
 			continue
 		}
@@ -209,10 +207,10 @@ func CanonicalPrefixes(ps []netip.Prefix) []string {
 	return out
 }
 
-// HTTPClient is the client for range lists: bounded time, https only,
+// NewHTTPClient is the client for range lists: bounded time, https only,
 // same host only on redirects, at most 5 redirects. It uses the default
 // transport, so an HTTPS_PROXY of the environment applies.
-func HTTPClient(timeout time.Duration) *http.Client {
+func NewHTTPClient(timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
@@ -230,39 +228,39 @@ func HTTPClient(timeout time.Duration) *http.Client {
 	}
 }
 
-// FetchSource downloads and parses every list of src and returns the
-// canonical prefixes. ua is the User-Agent of the requests.
-func FetchSource(ctx context.Context, c *http.Client, src Source, ua string) ([]string, error) {
+// Fetch downloads every list of source and returns the prefixes sorted and each once, as
+// the contract wants them.
+func Fetch(ctx context.Context, client *http.Client, source Source, userAgent string) ([]string, error) {
 	var all []netip.Prefix
-	for _, u := range src.URLs {
-		raw, err := fetchCapped(ctx, c, u, ua, MaxRangeBytes)
+	for _, listURL := range source.URLs {
+		raw, err := download(ctx, client, listURL, userAgent, maxListBytes)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", u, err)
+			return nil, fmt.Errorf("%s: %w", listURL, err)
 		}
-		ps, err := ParseRanges(src.Format, raw)
+		prefixes, err := parseRangeList(source.Format, raw)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", u, err)
+			return nil, fmt.Errorf("%s: %w", listURL, err)
 		}
-		all = append(all, ps...)
+		all = append(all, prefixes...)
 	}
-	out := CanonicalPrefixes(all)
-	if len(out) > MaxPrefixes {
-		return nil, fmt.Errorf("%s: %d prefixes > %d", src.ID, len(out), MaxPrefixes)
+	out := canonicalPrefixes(all)
+	if len(out) > maxPrefixes {
+		return nil, fmt.Errorf("%s: %d prefixes > %d", source.ID, len(out), maxPrefixes)
 	}
 	return out, nil
 }
 
-func fetchCapped(ctx context.Context, c *http.Client, u, ua string, max int64) ([]byte, error) {
-	if pu, err := url.Parse(u); err != nil || pu.Scheme != "https" {
+func download(ctx context.Context, client *http.Client, listURL, userAgent string, maxBytes int64) ([]byte, error) {
+	if parsed, err := url.Parse(listURL); err != nil || parsed.Scheme != "https" {
 		return nil, errors.New("not an https URL")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, listURL, nil)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", ua)
+	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "application/json, text/plain")
-	resp, err := c.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -270,12 +268,12 @@ func fetchCapped(ctx context.Context, c *http.Client, u, ua string, max int64) (
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("status %d", resp.StatusCode)
 	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(raw)) > max {
-		return nil, fmt.Errorf("larger than %d bytes", max)
+	if int64(len(raw)) > maxBytes {
+		return nil, fmt.Errorf("larger than %d bytes", maxBytes)
 	}
 	return raw, nil
 }

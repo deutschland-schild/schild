@@ -1,8 +1,8 @@
 // Command gen builds the bot catalogue shipped in the schild binary
-// (internal/feature/bots/catalogue.json, schema schild.bot_catalogue/0.1) at build
+// (internal/feature/bots/impl/catalogue.json, schema schild.bot_catalogue/0.1) at build
 // time: the entries of ai.robots.txt (robots.json, MIT) mapped to the
 // catalogue categories, schild's own entries (entries.go), and snapshots of
-// the address ranges the operators publish (internal/feature/bots/rangesrc Sources).
+// the address ranges the operators publish (internal/feature/bots/impl/published_ranges Sources).
 // The result is checked with contract/bots.Parse before it is written.
 //
 //	make bot-snapshot            (from the repository root)
@@ -28,7 +28,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bots"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/rangesrc"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl/published_ranges"
 )
 
 const (
@@ -41,7 +41,7 @@ const (
 )
 
 func main() {
-	out := flag.String("out", "internal/feature/bots/catalogue.json", "catalogue file to write")
+	out := flag.String("out", "internal/feature/bots/impl/catalogue.json", "catalogue file to write")
 	robots := flag.String("robots-json", robotsJSONURL, "ai.robots.txt robots.json (URL or file)")
 	keepOld := flag.Bool("keep-old", true, "keep the previous snapshot of a range source that cannot be fetched")
 	flag.Parse()
@@ -55,7 +55,7 @@ func run(out, robotsSrc string, keepOld bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	now := time.Now().UTC().Truncate(time.Second)
-	client := rangesrc.HTTPClient(60 * time.Second)
+	client := published_ranges.NewHTTPClient(60 * time.Second)
 
 	var prev *bots.Catalogue
 	if raw, err := os.ReadFile(out); err == nil {
@@ -81,8 +81,8 @@ func run(out, robotsSrc string, keepOld bool) error {
 	// Range snapshots.
 	have := map[string]bool{}
 	var failed []string
-	for _, src := range rangesrc.Sources {
-		prefixes, err := rangesrc.FetchSource(ctx, client, src, userAgent)
+	for _, src := range published_ranges.Sources {
+		prefixes, err := published_ranges.Fetch(ctx, client, src, userAgent)
 		fetched := msg.FormatTime(now)
 		if err != nil {
 			failed = append(failed, fmt.Sprintf("%s: %v", src.ID, err))

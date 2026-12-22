@@ -15,7 +15,7 @@ Gives website operators visibility and deterministic per-website control over se
 
 ## 2. Behavior & Rules
 
-- **Bot catalogue (`gateway/internal/feature/bots/catalogue.json`):** Embedded catalogue covering 11 named bot categories (`search_engine`, `ai_training`, `ai_search`, `ai_assistant`, `preview_social`, `feed_reader`, `monitoring`, `seo_tool`, `archive_research`, `security_scanner`, `tool_library`) plus 2 unmatched classes (`likely_automated`, `likely_browser`). Single-pass UA classification over the first 512 bytes with a 4,096-slot hash cache (zero allocations on cache hit).
+- **Bot catalogue (`gateway/internal/feature/bots/impl/catalogue.json`):** Embedded catalogue covering 11 named bot categories (`search_engine`, `ai_training`, `ai_search`, `ai_assistant`, `preview_social`, `feed_reader`, `monitoring`, `seo_tool`, `archive_research`, `security_scanner`, `tool_library`) plus 2 unmatched classes (`likely_automated`, `likely_browser`). Single-pass UA classification over the first 512 bytes with a 4,096-slot hash cache (zero allocations on cache hit).
 - **Verification:**
   - **Published IP ranges:** Shipped snapshot plus automatic daily HTTPS fetches (`bots.ranges_fetch`, default `true`; no visitor data sent; failed fetches keep the last good list; snapshot turns `unknown_stale` after 30 days if never refreshed).
   - **Optional fcrDNS:** `bots.verify.fcrdns` (default `false`; opt-in because reverse DNS sends visitor IPs to the configured resolver).
@@ -33,19 +33,19 @@ Gives website operators visibility and deterministic per-website control over se
 
 ## 4. Invariants & Acceptance Criteria
 
-- **AC-1:** Go (`gateway/internal/feature/bots`) and contract reference (`contract/bots`) agree on every UA/range match across golden vectors and fuzzing (`FuzzMatchEqualsContract`).
+- **AC-1:** Go (`gateway/internal/feature/bots/impl`) and contract reference (`contract/bots`) agree on every UA/range match across golden vectors and fuzzing (`FuzzMatchEqualsContract`).
 - **AC-2:** Proven impersonators (`VerMismatch`) are blocked when impersonator blocking is enabled and also lose search-engine exemptions in `aggressive_crawl` and `humancheck`.
 - **AC-3:** `bots.verify.fcrdns` defaults to `false`, ensuring zero outbound DNS queries carrying visitor IPs out of the box.
 
 ## 5. Known Gaps & Non-Goals
 
-- **`robots.txt` compliance observation is disabled in standalone ingress mode** (`robotsOf` in `gateway/internal/feature/bots/service.go` returns `nil` when `cfg.CaddyIngress()` is true), leaving the dashboard's `robots.txt` status permanently `"unklar"` on default ingress deployments.
+- **`robots.txt` compliance observation is disabled in standalone ingress mode** (`newRobotsObserverOf` in `gateway/internal/feature/bots/impl/bots_service.go` returns `nil` when `cfg.CaddyIngress()` is true), leaving the dashboard's `robots.txt` status permanently `"unklar"` on default ingress deployments.
 - Web Bot Auth (RFC 9421 cryptographic bot signatures) is not implemented yet.
 - Integration API does not yet expose crawler policy endpoints.
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/bots/` (the Caddy module `schild.bots`; `service.go` is the module in one config, `learned.go` what outlives a reload: fetched ranges, names of addresses, copies of `robots.txt`; a build without it names and verifies no bot, stored crawler rules block nothing, and a user agent that calls itself a bot still counts as no visitor), `gateway/internal/core/modules/bots.go` (what others ask it), `gateway/internal/feature/crawlers/` (the Caddy module `schild.crawlers`; `impl/crawlers_service.go` is the module in one config, `impl/crawlers_state.go` the policies in force, `impl/compiled_policy.go` the check of a request; a build without it blocks no crawler, and the agent API answers 404 `not_found`), `gateway/internal/core/gate/crawlers.go`, `dashboard/apps/client-dashboard/src/views/WebsiteCrawlersView.vue`
+- **Implementation:** `gateway/internal/feature/bots/` (the Caddy module `schild.bots`; `impl/bots_service.go` is the module in one config, `impl/bot_detector.go` the match and the verification, `impl/bots_state.go` what outlives a reload: fetched ranges, names of addresses, copies of `robots.txt`; a build without it names and verifies no bot, stored crawler rules block nothing, and a user agent that calls itself a bot still counts as no visitor), `gateway/internal/core/modules/bots.go` (what others ask it), `gateway/internal/feature/crawlers/` (the Caddy module `schild.crawlers`; `impl/crawlers_service.go` is the module in one config, `impl/crawlers_state.go` the policies in force, `impl/compiled_policy.go` the check of a request; a build without it blocks no crawler, and the agent API answers 404 `not_found`), `gateway/internal/core/gate/crawlers.go`, `dashboard/apps/client-dashboard/src/views/WebsiteCrawlersView.vue`
 - **Contracts:** `contract/bots/`, `contract/crawlers/`
-- **Tests:** `gateway/internal/feature/bots/*_test.go` (`FuzzMatchEqualsContract`), `gateway/internal/feature/crawlers/impl/*_test.go`, `gateway/internal/core/gate/crawlers_test.go`, `gateway/internal/app/crawlers_module_test.go` and `gateway/internal/app/bots_module_test.go` (reload, a build without the module)
+- **Tests:** `gateway/internal/feature/bots/impl/*_test.go` (`FuzzMatchEqualsContract`), `gateway/internal/feature/crawlers/impl/*_test.go`, `gateway/internal/core/gate/crawlers_test.go`, `gateway/internal/app/crawlers_module_test.go` and `gateway/internal/app/bots_module_test.go` (reload, a build without the module)
 - **Related ADRs:** [`ADR-0001`](../adr/0001-contracts-first-dual-crosscheck.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

@@ -1,4 +1,4 @@
-package bots
+package impl
 
 import (
 	"bytes"
@@ -27,14 +27,14 @@ func boolp(b bool) *bool { return &b }
 
 func shipped(t testing.TB) *bots.Catalogue {
 	t.Helper()
-	c, err := bots.Parse(catalogueJSON)
+	c, err := bots.Parse(shippedCatalogueJSON)
 	if err != nil {
 		t.Fatalf("shipped catalogue: %v", err)
 	}
 	return c
 }
 
-func catOf(e *Engine, id uint16, cat int) (string, string) {
+func catOf(e *BotDetector, id uint16, cat int) (string, string) {
 	name := ""
 	if b := e.Bot(id); b != nil {
 		name = b.ID
@@ -56,7 +56,7 @@ func TestShippedCatalogue(t *testing.T) {
 	if !srcAI {
 		t.Error("ai.robots.txt attribution missing")
 	}
-	e := Default()
+	e := SharedBotDetector()
 	if e.NumBots() != len(c.Bots) || e.CatalogueVersion() != c.Version {
 		t.Fatal("engine and catalogue disagree")
 	}
@@ -86,7 +86,7 @@ func TestShippedCatalogue(t *testing.T) {
 	}
 }
 
-// New, matching and verification with the default switches never touch the
+// NewBotDetector, matching and verification with the default switches never touch the
 // network: no HTTP request, no DNS lookup.
 func TestOfflineByDefault(t *testing.T) {
 	var calls atomic.Int32
@@ -102,7 +102,7 @@ func TestOfflineByDefault(t *testing.T) {
 	}}
 	t.Cleanup(func() { http.DefaultTransport, net.DefaultResolver = oldT, oldR })
 
-	e, err := New(config.Bots{}, time.Now)
+	e, err := NewBotDetector(config.Bots{}, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,14 +141,14 @@ type matchInput struct {
 	} `json:"options"`
 }
 
-// engineResult classifies one request with the engine (FCrDNS answers are
+// engineResult classifies one request with the detector (FCrDNS answers are
 // put into the cache as the background worker would).
-func engineResult(t testing.TB, e *Engine, ua string, a netip.Addr, fcName string) bots.Result {
+func engineResult(t testing.TB, e *BotDetector, ua string, a netip.Addr, fcName string) bots.Result {
 	t.Helper()
-	if e.fc != nil && fcName != "" {
-		e.fc.lookupAddr = func(context.Context, string) ([]string, error) { return []string{fcName}, nil }
-		e.fc.lookupIP = func(context.Context, string, string) ([]netip.Addr, error) { return []netip.Addr{a.Unmap()}, nil }
-		e.fc.store(a.Unmap(), e.fc.resolve(context.Background(), a.Unmap()))
+	if e.reverseDNS != nil && fcName != "" {
+		e.reverseDNS.lookupAddr = func(context.Context, string) ([]string, error) { return []string{fcName}, nil }
+		e.reverseDNS.lookupIP = func(context.Context, string, string) ([]netip.Addr, error) { return []netip.Addr{a.Unmap()}, nil }
+		e.reverseDNS.store(a.Unmap(), e.reverseDNS.resolve(context.Background(), a.Unmap()))
 	}
 	id, cat := e.MatchUA(ua)
 	r := bots.Result{Category: cm.BotCategories[cat]}
@@ -161,9 +161,9 @@ func engineResult(t testing.TB, e *Engine, ua string, a netip.Addr, fcName strin
 }
 
 // Every valid bot-match vector gives the expected result through the
-// engine, and the same as the contract.
+// detector, and the same as the contract.
 func TestBotMatchVectors(t *testing.T) {
-	files, _ := filepath.Glob("../../../../contracts/vectors/bot-match/valid/*.json")
+	files, _ := filepath.Glob("../../../../../contracts/vectors/bot-match/valid/*.json")
 	if len(files) == 0 {
 		t.Skip("vectors not present")
 	}
@@ -188,7 +188,7 @@ func TestBotMatchVectors(t *testing.T) {
 		if in.Options != nil {
 			cfg.Verify.Ranges, cfg.Verify.FCrDNS = in.Options.Ranges, in.Options.FCrDNS
 		}
-		e, err := NewFromCatalogue(c, cfg, func() time.Time { return now })
+		e, err := NewBotDetectorFromCatalogue(c, cfg, func() time.Time { return now })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -293,7 +293,7 @@ func matchCorpus(c *bots.Catalogue, rng *rand.Rand) []string {
 	return out
 }
 
-func sameMatch(t *testing.T, e *Engine, c *bots.Catalogue, ua string) {
+func sameMatch(t *testing.T, e *BotDetector, c *bots.Catalogue, ua string) {
 	t.Helper()
 	wb, wc := c.Match(ua)
 	id, cat := e.MatchUA(ua)
@@ -312,7 +312,7 @@ func sameMatch(t *testing.T, e *Engine, c *bots.Catalogue, ua string) {
 func TestMatchEqualsContract(t *testing.T) {
 	rng := rand.New(rand.NewSource(42))
 	cats := []*bots.Catalogue{shipped(t)}
-	files, _ := filepath.Glob("../../../../contracts/vectors/bot-match/valid/*.json")
+	files, _ := filepath.Glob("../../../../../contracts/vectors/bot-match/valid/*.json")
 	if len(files) > 0 {
 		v, err := vectors.Load(files[0])
 		if err != nil {
@@ -327,7 +327,7 @@ func TestMatchEqualsContract(t *testing.T) {
 		cats = append(cats, c)
 	}
 	for _, c := range cats {
-		e, err := NewFromCatalogue(c, config.Bots{}, time.Now)
+		e, err := NewBotDetectorFromCatalogue(c, config.Bots{}, time.Now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -349,7 +349,7 @@ func TestMatchTies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, _ := NewFromCatalogue(c, config.Bots{}, time.Now)
+	e, _ := NewBotDetectorFromCatalogue(c, config.Bots{}, time.Now)
 	for _, ua := range []string{"abcd xyzw", "xyzw abcd", "abcd", "ABCD longertoken", "Mozilla/5.0 bot", "Mozilla/5.0 x"} {
 		sameMatch(t, e, c, ua)
 	}
@@ -360,7 +360,7 @@ func FuzzMatchEqualsContract(f *testing.F) {
 		f.Add(s)
 	}
 	c := shipped(f)
-	e := Default()
+	e := SharedBotDetector()
 	f.Fuzz(func(t *testing.T, ua string) {
 		sameMatch(t, e, c, ua)
 	})
@@ -375,7 +375,7 @@ func TestSpoofedNeverVerified(t *testing.T) {
 	c := shipped(t)
 	gen, _ := msg.ParseTime(c.GeneratedAt)
 	now := gen.Add(24 * time.Hour)
-	e, err := NewFromCatalogue(c, config.Bots{}, func() time.Time { return now })
+	e, err := NewBotDetectorFromCatalogue(c, config.Bots{}, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,7 +394,7 @@ func TestSpoofedNeverVerified(t *testing.T) {
 				t.Fatalf("%s: token %s does not match", b.ID, tk)
 			}
 			for _, a := range foreign {
-				if v := e.Verify(id, a); v != VerMismatch {
+				if v := e.Verify(id, a); v != VerificationMismatch {
 					t.Errorf("%s from %s: %s, want mismatch", e.Bot(id).ID, a, VerificationName(v))
 				}
 				checked++
@@ -408,14 +408,14 @@ func TestSpoofedNeverVerified(t *testing.T) {
 	for _, ua := range []string{"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)"} {
 		id, _ := e.MatchUA(ua)
 		for _, a := range []string{"185.220.101.1", "2a0b:f4c0::1"} {
-			if v := e.Verify(id, netip.MustParseAddr(a)); v == VerVerified {
+			if v := e.Verify(id, netip.MustParseAddr(a)); v == VerificationVerified {
 				t.Errorf("%q from %s verified", ua, a)
 			}
 		}
 	}
 }
 
-// Random addresses and the published prefixes themselves: the engine gives
+// Random addresses and the published prefixes themselves: the detector gives
 // the contract's verification for every bot with ranges.
 func TestVerifyEqualsContract(t *testing.T) {
 	c := shipped(t)
@@ -424,7 +424,7 @@ func TestVerifyEqualsContract(t *testing.T) {
 	for _, off := range []time.Duration{time.Hour, 29 * 24 * time.Hour, 31 * 24 * time.Hour} {
 		now := gen.Add(off)
 		for _, cfg := range []config.Bots{{}, {Verify: config.BotsVerify{Ranges: boolp(false)}}} {
-			e, _ := NewFromCatalogue(c, cfg, func() time.Time { return now })
+			e, _ := NewBotDetectorFromCatalogue(c, cfg, func() time.Time { return now })
 			opt := bots.Options{Ranges: cfg.RangesOn()}
 			var addrs []netip.Addr
 			for _, r := range c.Ranges {
@@ -490,18 +490,18 @@ func TestStaleSnapshot(t *testing.T) {
 		t.Fatal("no googlebot IPv4 prefix")
 	}
 	var now time.Time
-	e, _ := NewFromCatalogue(c, config.Bots{}, func() time.Time { return now })
+	e, _ := NewBotDetectorFromCatalogue(c, config.Bots{}, func() time.Time { return now })
 	id, _ := e.MatchUA("Mozilla/5.0 (compatible; Googlebot/2.1)")
 	for _, tc := range []struct {
 		age  time.Duration
 		addr netip.Addr
 		want uint8
 	}{
-		{time.Hour, inside, VerVerified},
-		{time.Hour, netip.MustParseAddr("192.0.2.1"), VerMismatch},
-		{bots.StaleAfter, inside, VerVerified},
-		{bots.StaleAfter + time.Second, inside, VerUnknownStale},
-		{bots.StaleAfter + time.Second, netip.MustParseAddr("192.0.2.1"), VerUnknownStale},
+		{time.Hour, inside, VerificationVerified},
+		{time.Hour, netip.MustParseAddr("192.0.2.1"), VerificationMismatch},
+		{bots.StaleAfter, inside, VerificationVerified},
+		{bots.StaleAfter + time.Second, inside, VerificationUnknownStale},
+		{bots.StaleAfter + time.Second, netip.MustParseAddr("192.0.2.1"), VerificationUnknownStale},
 	} {
 		now = fetched.Add(tc.age)
 		if got := e.Verify(id, tc.addr); got != tc.want {
@@ -515,11 +515,11 @@ func TestStaleSnapshot(t *testing.T) {
 		}
 	}
 	// Ranges off: claimed.
-	off, _ := NewFromCatalogue(c, config.Bots{Verify: config.BotsVerify{Ranges: boolp(false)}}, func() time.Time { return fetched })
-	if got := off.Verify(id, inside); got != VerClaimed {
+	off, _ := NewBotDetectorFromCatalogue(c, config.Bots{Verify: config.BotsVerify{Ranges: boolp(false)}}, func() time.Time { return fetched })
+	if got := off.Verify(id, inside); got != VerificationClaimed {
 		t.Errorf("ranges off: %s", VerificationName(got))
 	}
-	if off.Verify(0, inside) != VerNone {
+	if off.Verify(0, inside) != VerificationNone {
 		t.Error("id 0 must be no bot")
 	}
 }
@@ -530,13 +530,13 @@ func TestFCrDNSAsyncCache(t *testing.T) {
 	c := shipped(t)
 	gen, _ := msg.ParseTime(c.GeneratedAt)
 	now := gen.Add(time.Hour)
-	e, err := NewFromCatalogue(c, config.Bots{Verify: config.BotsVerify{FCrDNS: boolp(true)}}, func() time.Time { return now })
+	e, err := NewBotDetectorFromCatalogue(c, config.Bots{Verify: config.BotsVerify{FCrDNS: boolp(true)}}, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
 	var lookups atomic.Int32
-	e.fc.interval = time.Millisecond
-	e.fc.lookupAddr = func(_ context.Context, a string) ([]string, error) {
+	e.reverseDNS.lookupInterval = time.Millisecond
+	e.reverseDNS.lookupAddr = func(_ context.Context, a string) ([]string, error) {
 		lookups.Add(1)
 		switch a {
 		case "192.0.2.10":
@@ -548,7 +548,7 @@ func TestFCrDNSAsyncCache(t *testing.T) {
 		}
 		return nil, errors.New("nxdomain")
 	}
-	e.fc.lookupIP = func(_ context.Context, _ string, host string) ([]netip.Addr, error) {
+	e.reverseDNS.lookupIP = func(_ context.Context, _ string, host string) ([]netip.Addr, error) {
 		switch host {
 		case "crawl-192-0-2-10.googlebot.com.":
 			return []netip.Addr{netip.MustParseAddr("192.0.2.10")}, nil
@@ -560,11 +560,11 @@ func TestFCrDNSAsyncCache(t *testing.T) {
 		return nil, errors.New("nxdomain")
 	}
 	id, _ := e.MatchUA("Mozilla/5.0 (compatible; Googlebot/2.1)")
-	addrs := map[string]uint8{"192.0.2.10": VerVerified, "192.0.2.11": VerMismatch, "192.0.2.12": VerMismatch, "192.0.2.13": VerMismatch}
+	addrs := map[string]uint8{"192.0.2.10": VerificationVerified, "192.0.2.11": VerificationMismatch, "192.0.2.12": VerificationMismatch, "192.0.2.13": VerificationMismatch}
 	// Before the worker ran: what the ranges say (all outside: mismatch),
 	// no lookup on the request path.
 	for a := range addrs {
-		if got := e.Verify(id, netip.MustParseAddr(a)); got != VerMismatch {
+		if got := e.Verify(id, netip.MustParseAddr(a)); got != VerificationMismatch {
 			t.Fatalf("%s before lookup: %s", a, VerificationName(got))
 		}
 	}
@@ -574,7 +574,7 @@ func TestFCrDNSAsyncCache(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	e.Start(ctx)
 	deadline := time.Now().Add(5 * time.Second)
-	for e.fc.size() < len(addrs) && time.Now().Before(deadline) {
+	for e.reverseDNS.size() < len(addrs) && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	cancel()
@@ -588,24 +588,24 @@ func TestFCrDNSAsyncCache(t *testing.T) {
 	before := lookups.Load()
 	g, _ := e.MatchUA("GPTBot/1.2")
 	e.Verify(g, netip.MustParseAddr("192.0.2.50"))
-	if len(e.fc.q) != 0 || lookups.Load() != before {
+	if len(e.reverseDNS.queue) != 0 || lookups.Load() != before {
 		t.Error("lookup queued for a bot without rdns_suffixes")
 	}
 	// The cache is bounded.
-	for i := 0; i < fcMaxEntry*2; i++ {
+	for i := 0; i < maxCachedAddresses*2; i++ {
 		var b [4]byte
 		b[0], b[1], b[2], b[3] = 10, byte(i>>16), byte(i>>8), byte(i)
-		e.fc.store(netip.AddrFrom4(b), fcEntry{exp: now.Add(time.Hour).Unix()})
+		e.reverseDNS.store(netip.AddrFrom4(b), confirmedNames{expiresAt: now.Add(time.Hour).Unix()})
 	}
-	if n := e.fc.size(); n > fcMaxEntry {
-		t.Errorf("cache holds %d > %d", n, fcMaxEntry)
+	if n := e.reverseDNS.size(); n > maxCachedAddresses {
+		t.Errorf("cache holds %d > %d", n, maxCachedAddresses)
 	}
 }
 
 // ---------------------------------------------------------------- allocation and speed
 
 func TestHotPathDoesNotAllocate(t *testing.T) {
-	e := Default()
+	e := SharedBotDetector()
 	uas := append(append([]string{}, browserUAs...), botUAs...)
 	uas = append(uas, strings.Repeat("x", 2000)+"Googlebot")
 	g, _ := e.MatchUA(botUAs[0])
@@ -628,8 +628,8 @@ func TestHotPathDoesNotAllocate(t *testing.T) {
 	if n := testing.AllocsPerRun(2000, func() { e.Verify(g, a4); e.Verify(g, a6) }); n != 0 {
 		t.Errorf("Verify allocates %v", n)
 	}
-	fc, _ := New(config.Bots{Verify: config.BotsVerify{FCrDNS: boolp(true)}}, time.Now)
-	fc.fc.store(a4, fcEntry{exp: time.Now().Add(time.Hour).Unix(), n: 1, names: [fcKeepNames]string{"crawl.googlebot.com"}})
+	fc, _ := NewBotDetector(config.Bots{Verify: config.BotsVerify{FCrDNS: boolp(true)}}, time.Now)
+	fc.reverseDNS.store(a4, confirmedNames{expiresAt: time.Now().Add(time.Hour).Unix(), count: 1, names: [maxNamesKept]string{"crawl.googlebot.com"}})
 	if n := testing.AllocsPerRun(2000, func() { fc.Verify(g, a4); fc.Verify(g, a6) }); n != 0 {
 		t.Errorf("Verify with FCrDNS allocates %v", n)
 	}
@@ -637,10 +637,10 @@ func TestHotPathDoesNotAllocate(t *testing.T) {
 
 // The cache answers what the match answers, at a miss and at a hit.
 func TestUACache(t *testing.T) {
-	e := Default()
+	e := SharedBotDetector()
 	long := "Mozilla/5.0 " + strings.Repeat("a", 600) + " GPTBot/1.2"
 	for _, ua := range append([]string{"", "curl/8.5.0", long, "Googlebot-Image/1.0"}, append(browserUAs, botUAs...)...) {
-		id, category := e.match(ua)
+		id, category := e.matchWithoutCache(ua)
 		for range 2 {
 			if gotID, got := e.MatchUA(ua); gotID != id || got != category {
 				t.Fatalf("%.40q: bot %d of category %d, want %d of %d", ua, gotID, got, id, category)
@@ -652,23 +652,23 @@ func TestUACache(t *testing.T) {
 // BenchmarkMatchUABrowser and BenchmarkMatchUABot measure the match itself, as the
 // first request with a user agent does it.
 func BenchmarkMatchUABrowser(b *testing.B) {
-	e := Default()
+	e := SharedBotDetector()
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		e.match(browserUAs[i%len(browserUAs)])
+		e.matchWithoutCache(browserUAs[i%len(browserUAs)])
 	}
 }
 
 func BenchmarkMatchUABot(b *testing.B) {
-	e := Default()
+	e := SharedBotDetector()
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		e.match(botUAs[i%len(botUAs)])
+		e.matchWithoutCache(botUAs[i%len(botUAs)])
 	}
 }
 
 func BenchmarkMatchUACached(b *testing.B) {
-	e := Default()
+	e := SharedBotDetector()
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		e.MatchUA(botUAs[i%len(botUAs)])
@@ -683,7 +683,7 @@ func BenchmarkMatchContract(b *testing.B) {
 }
 
 func BenchmarkVerify(b *testing.B) {
-	e := Default()
+	e := SharedBotDetector()
 	g, _ := e.MatchUA(botUAs[0])
 	addrs := []netip.Addr{netip.MustParseAddr("66.249.66.1"), netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("2001:4860:4801:10::1"), netip.MustParseAddr("2001:db8::1")}
 	b.ReportAllocs()

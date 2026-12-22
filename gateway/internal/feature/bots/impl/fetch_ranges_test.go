@@ -1,4 +1,4 @@
-package bots
+package impl
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/rangesrc"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl/published_ranges"
 )
 
 // The optional range fetch swaps in fresh snapshots that pass the contract
@@ -31,31 +31,31 @@ func TestRangesFetch(t *testing.T) {
 	c := shipped(t)
 	gen, _ := msg.ParseTime(c.GeneratedAt)
 	now := gen.Add(40 * 24 * time.Hour) // release snapshot stale
-	e, err := NewFromCatalogue(c, config.Bots{RangesFetch: boolp(true)}, func() time.Time { return now })
+	e, err := NewBotDetectorFromCatalogue(c, config.Bots{RangesFetch: boolp(true)}, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.client = srv.Client()
-	e.sources = []rangesrc.Source{
-		{ID: "googlebot", Format: rangesrc.FormatJSON, URLs: []string{srv.URL + "/googlebot.json"}},
-		{ID: "gptbot", Format: rangesrc.FormatJSON, URLs: []string{srv.URL + "/gptbot.json"}},
-		{ID: "bingbot", Format: rangesrc.FormatJSON, URLs: []string{srv.URL + "/bingbot.json"}},
+	e.rangesClient = srv.Client()
+	e.rangeSources = []published_ranges.Source{
+		{ID: "googlebot", Format: published_ranges.FormatJSON, URLs: []string{srv.URL + "/googlebot.json"}},
+		{ID: "gptbot", Format: published_ranges.FormatJSON, URLs: []string{srv.URL + "/gptbot.json"}},
+		{ID: "bingbot", Format: published_ranges.FormatJSON, URLs: []string{srv.URL + "/bingbot.json"}},
 	}
 	g, _ := e.MatchUA("Mozilla/5.0 (compatible; Googlebot/2.1)")
-	if v := e.Verify(g, netip.MustParseAddr("192.0.2.10")); v != VerUnknownStale {
+	if v := e.Verify(g, netip.MustParseAddr("192.0.2.10")); v != VerificationUnknownStale {
 		t.Fatalf("before fetch: %s", VerificationName(v))
 	}
-	if err := e.FetchRanges(context.Background()); err == nil {
+	if err := e.fetchRanges(context.Background()); err == nil {
 		t.Error("the failing bingbot list must be reported")
 	}
-	if v := e.Verify(g, netip.MustParseAddr("192.0.2.10")); v != VerVerified {
+	if v := e.Verify(g, netip.MustParseAddr("192.0.2.10")); v != VerificationVerified {
 		t.Errorf("fetched googlebot: %s", VerificationName(v))
 	}
-	if v := e.Verify(g, netip.MustParseAddr("66.249.66.1")); v != VerMismatch {
+	if v := e.Verify(g, netip.MustParseAddr("66.249.66.1")); v != VerificationMismatch {
 		t.Errorf("address of the old snapshot: %s", VerificationName(v))
 	}
 	b, _ := e.MatchUA("Mozilla/5.0 (compatible; bingbot/2.0)")
-	if v := e.Verify(b, netip.MustParseAddr("192.0.2.10")); v != VerUnknownStale {
+	if v := e.Verify(b, netip.MustParseAddr("192.0.2.10")); v != VerificationUnknownStale {
 		t.Errorf("bingbot keeps its stale release snapshot: %s", VerificationName(v))
 	}
 	src := map[string]string{}
@@ -67,7 +67,7 @@ func TestRangesFetch(t *testing.T) {
 	}
 
 	// The loop runs with Start and stops with Close.
-	e.every, e.learned.fetchRanges.next = time.Millisecond, time.Now()
+	e.fetchRangesEvery, e.state.fetchRanges.next = time.Millisecond, time.Now()
 	ctx, cancel := context.WithCancel(context.Background())
 	e.Start(ctx)
 	time.Sleep(20 * time.Millisecond)
