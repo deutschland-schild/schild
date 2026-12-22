@@ -87,6 +87,8 @@ schild ingress validate
 schild ingress reload
 ```
 
+Nimm zum Prüfen `schild ingress validate` und nicht Caddys eigenen Befehl `schild validate`. Der legt schon beim Prüfen Dateien an: die Logdateien aus deinem Caddyfile und bei `tls internal` die interne Zertifizierungsstelle im Zertifikatsspeicher. Führst du ihn vor dem ersten Start mit `sudo` aus, gehören sie root, und Schild kann sie danach nicht lesen oder beschreiben. `schild ingress validate` legt keine davon an.
+
 Mit Docker Compose stellst du `docker compose exec schild` davor. Neue Websites, Backends, Header und TLS-Einstellungen gelten sofort. Laufende Anfragen werden noch mit dem bisherigen Caddyfile zu Ende bedient; Sperren, Zähler und der Lernstand bleiben erhalten.
 
 Lehnt Schild das neue Caddyfile ab, läuft das alte weiter und der Befehl nennt den Grund. Neben den normalen Startprüfungen weist ein Reload folgende Änderungen ab:
