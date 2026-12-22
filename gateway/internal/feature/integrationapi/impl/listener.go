@@ -1,12 +1,12 @@
 package impl
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"sync"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/tlslisten"
 )
 
@@ -39,26 +39,21 @@ func (s *Server) Start() {
 	}
 	scheme := "http"
 	if !c.Loopback() {
-		ln, err = tlslisten.Wrap(ln, c.TLS.CertFile, c.TLS.KeyFile)
+		wrapped, err := tlslisten.Wrap(ln, c.TLS.CertFile, c.TLS.KeyFile)
 		if err != nil {
+			_ = ln.Close()
 			fail(err)
 			return
 		}
+		ln = wrapped
 		scheme = "https"
 	}
 	srv := &http.Server{Addr: addr, Handler: s.Handler(addr), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
 		WriteTimeout: 60 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10}
 	stopped := make(chan struct{})
 	s.listener.stop = func() {
-		// The port is free at once. Calls on their way get their answer.
 		close(stopped)
-		_ = ln.Close()
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), stopWait)
-			defer cancel()
-			_ = srv.Shutdown(ctx)
-			_ = srv.Close()
-		}()
+		modules.StopServer(ln, srv)
 	}
 	go func() {
 		err := srv.Serve(ln)
@@ -73,9 +68,6 @@ func (s *Server) Start() {
 	}()
 	s.Log.Info("integration API listening (portal keys from `schild portal add`)", "addr", addr, "openapi", scheme+"://"+addr+"/integration/v0/openapi.json")
 }
-
-// stopWait is how long calls on their way may take after Stop.
-const stopWait = 10 * time.Second
 
 // Stop closes the listener.
 func (s *Server) Stop() {
