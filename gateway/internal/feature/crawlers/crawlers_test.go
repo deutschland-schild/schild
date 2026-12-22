@@ -35,10 +35,10 @@ func engine(t testing.TB) *bots.Service {
 	return &bots.Service{Engine: e}
 }
 
-func control(t testing.TB, p cc.Policy) (*Control, *Table) {
+func control(t testing.TB, p cc.Policy) (*CrawlersState, *Table) {
 	t.Helper()
 	c := New(engine(t), clock)
-	st := NewState()
+	st := NewPersistentCrawlersState()
 	st.Entries["shop.example"] = &Entry{Policy: p}
 	c.Set(st)
 	return c, c.Lookup("shop.example")
@@ -69,7 +69,7 @@ func TestTableMatchesContract(t *testing.T) {
 			p.Impersonators = cc.Block
 		}
 		c := New(e, clock)
-		st := NewState()
+		st := NewPersistentCrawlersState()
 		st.Entries["w"] = &Entry{Policy: p}
 		c.Set(st)
 		tb := c.Lookup("w")
@@ -128,7 +128,7 @@ func TestNoTableWithoutBlock(t *testing.T) {
 			t.Errorf("%+v: table", p)
 		}
 	}
-	var c *Control
+	var c *CrawlersState
 	if c.Lookup("x") != nil {
 		t.Error("nil control")
 	}
@@ -136,7 +136,7 @@ func TestNoTableWithoutBlock(t *testing.T) {
 
 func TestUnknownBotsSkipped(t *testing.T) {
 	c := New(engine(t), clock)
-	st := NewState()
+	st := NewPersistentCrawlersState()
 	st.Entries["w"] = &Entry{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Bots: map[string]string{"gone-bot": cc.Allow}}}
 	if unk := c.Set(st); len(unk) != 1 || unk[0] != "gone-bot" {
 		t.Fatalf("unknown %v", unk)
@@ -155,7 +155,7 @@ func TestUnknownBotsSkipped(t *testing.T) {
 	if _, ok := st.Entries["w"].Policy.Bots["gone-bot"]; !ok {
 		t.Fatal("Set changed its argument")
 	}
-	if unk := c.Set(c.State()); unk != nil {
+	if unk := c.Set(c.Current()); unk != nil {
 		t.Fatalf("pruned twice: %v", unk)
 	}
 }
@@ -188,7 +188,7 @@ func TestCountsCarryOver(t *testing.T) {
 	tb.Add(id, OutBlocked)
 	tb.Add(id, OutWouldBlock)
 	tb.Add(0, 7) // ignored
-	st := c.State().Clone()
+	st := c.Current().Clone()
 	st.Entries["shop.example"].Policy.Impersonators = cc.Block
 	st.Entries["blog.example"] = &Entry{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block}}}
 	c.Set(st)
@@ -227,7 +227,7 @@ func TestUseBots(t *testing.T) {
 	const ua = "Mozilla/5.0 (compatible; GPTBot/1.2)"
 	a := netip.MustParseAddr("203.0.113.50")
 	c := New(nil, clock)
-	st := NewState()
+	st := NewPersistentCrawlersState()
 	st.Entries["w"] = &Entry{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block, "gone-bot": cc.Block}}}
 	without := func() {
 		t.Helper()
@@ -263,7 +263,7 @@ func TestUseBots(t *testing.T) {
 }
 
 func TestStateClone(t *testing.T) {
-	st := NewState()
+	st := NewPersistentCrawlersState()
 	st.Entries["w"] = &Entry{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}}}
 	c := st.Clone()
 	c.Entries["w"].Policy.Categories["seo_tool"] = cc.Block

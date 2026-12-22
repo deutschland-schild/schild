@@ -14,7 +14,7 @@ const site = "shop.example"
 
 func TestGuardTakesTheSessionCookieFromTheWebsite(t *testing.T) {
 	l, now := New(), time.Now()
-	st := NewState()
+	st := NewPersistentAccessLockState()
 	st.Entries[site] = &Entry{Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}
 	l.Store(st)
 	r := httptest.NewRequest("GET", "/", nil)
@@ -30,7 +30,7 @@ func TestGuardTakesTheSessionCookieFromTheWebsite(t *testing.T) {
 // The login form is closed in maintenance mode too, except from own networks.
 func TestGuardMaintenanceBeforeLogin(t *testing.T) {
 	l := New()
-	st := NewState()
+	st := NewPersistentAccessLockState()
 	st.Maintenance = map[string]*Maintenance{site: {}}
 	st.Entries[site] = &Entry{Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}
 	l.Store(st)

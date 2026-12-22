@@ -33,17 +33,21 @@ type Entry struct {
 	TokenLabel string    `json:"token_label,omitempty"`
 }
 
-// State is everything stored: the policies by website id. A State in use is
-// never changed; Clone it.
-type State struct {
+// PersistentCrawlersState is what lies in schild.db: the policies by website
+// id. The gateway reads it once, at its start, and keeps
+// a copy in memory for the gate. A change is written to schild.db first, then it
+// replaces the copy: a value in use is never changed, Clone it.
+type PersistentCrawlersState struct {
 	Entries map[string]*Entry `json:"entries"`
 }
 
-func NewState() *State { return &State{Entries: map[string]*Entry{}} }
+func NewPersistentCrawlersState() *PersistentCrawlersState {
+	return &PersistentCrawlersState{Entries: map[string]*Entry{}}
+}
 
 // Clone copies s deep enough to change entries.
-func (s *State) Clone() *State {
-	c := &State{Entries: make(map[string]*Entry, len(s.Entries))}
+func (s *PersistentCrawlersState) Clone() *PersistentCrawlersState {
+	c := &PersistentCrawlersState{Entries: make(map[string]*Entry, len(s.Entries))}
 	for k, e := range s.Entries {
 		x := *e
 		x.Policy = e.Policy.Clone()
@@ -111,10 +115,10 @@ func (t *Table) Rule(id uint16, a netip.Addr) uint8 {
 	return t.act[id]
 }
 
-// Control holds the compiled tables of every website and the counts. It
+// CrawlersState holds the compiled tables of every website and the counts. It
 // outlives a reload of the config: the instance of the config before still
 // answers requests, and a policy set through one is in force for both.
-type Control struct {
+type CrawlersState struct {
 	cur atomic.Pointer[snapshot]
 	// changes is held from reading the state to storing the next one.
 	changes sync.Mutex
@@ -128,7 +132,7 @@ type Control struct {
 
 // BotID returns the catalogue entry a User-Agent names (0: none) from a
 // small cache of recent user agents. It does not allocate.
-func (c *Control) BotID(ua string) uint16 {
+func (c *CrawlersState) BotID(ua string) uint16 {
 	s := c.cur.Load()
 	if s.bots == nil {
 		return 0
@@ -139,7 +143,7 @@ func (c *Control) BotID(ua string) uint16 {
 // snapshot is what is in force, replaced as a whole: the bot ids in tables and
 // ua are those of bots.
 type snapshot struct {
-	state  *State
+	state  *PersistentCrawlersState
 	tables map[string]*Table // only websites whose policy blocks something
 	bots   modules.Bots      // the bot catalogue, nil without one
 	// ua caches the bot id of recent user agents for a gate without a
@@ -149,20 +153,20 @@ type snapshot struct {
 
 // New returns a control without policies for the bot catalogue b (its ids and
 // categories). nil: no catalogue, and nothing is blocked until UseBots.
-func New(b modules.Bots, now time.Time) *Control {
-	c := &Control{counts: map[string]*Counts{}, since: now.UTC()}
-	c.cur.Store(&snapshot{state: NewState(), tables: map[string]*Table{}, bots: b, ua: newUACache(b)})
+func New(b modules.Bots, now time.Time) *CrawlersState {
+	c := &CrawlersState{counts: map[string]*Counts{}, since: now.UTC()}
+	c.cur.Store(&snapshot{state: NewPersistentCrawlersState(), tables: map[string]*Table{}, bots: b, ua: newUACache(b)})
 	return c
 }
 
 // Since is the start of the counts.
-func (c *Control) Since() time.Time { return c.since }
+func (c *CrawlersState) Since() time.Time { return c.since }
 
 // Bots is the bot catalogue of the tables, nil without one.
-func (c *Control) Bots() modules.Bots { return c.cur.Load().bots }
+func (c *CrawlersState) Bots() modules.Bots { return c.cur.Load().bots }
 
 // Known reports whether id is a catalogue bot id.
-func (c *Control) Known(id string) bool {
+func (c *CrawlersState) Known(id string) bool {
 	b := c.Bots()
 	if b == nil {
 		return false
@@ -171,12 +175,12 @@ func (c *Control) Known(id string) bool {
 	return ok
 }
 
-// State returns the state in force. Do not change it.
-func (c *Control) State() *State { return c.cur.Load().state }
+// Current returns the copy in force. Do not change it.
+func (c *CrawlersState) Current() *PersistentCrawlersState { return c.cur.Load().state }
 
 // Lookup returns the table of a website, nil when its policy blocks
 // nothing (the request goes on unchanged). It does not allocate.
-func (c *Control) Lookup(website string) *Table {
+func (c *CrawlersState) Lookup(website string) *Table {
 	if c == nil {
 		return nil
 	}
@@ -191,7 +195,7 @@ func (c *Control) Lookup(website string) *Table {
 // Rules for bot ids the catalogue does not know (a later catalogue dropped
 // them) are removed from the state in force and returned, so the stored
 // policy can be changed again: the next write stores it without them.
-func (c *Control) Set(s *State) (unknown []string) {
+func (c *CrawlersState) Set(s *PersistentCrawlersState) (unknown []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	cur := c.cur.Load()
@@ -201,13 +205,13 @@ func (c *Control) Set(s *State) (unknown []string) {
 // UseBots compiles the policies in force for the bot catalogue b, nil for none:
 // then they stay as they are and block nothing. It returns the unknown ids like
 // Set.
-func (c *Control) UseBots(b modules.Bots) (unknown []string) {
+func (c *CrawlersState) UseBots(b modules.Bots) (unknown []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.swap(c.State(), b, newUACache(b))
+	return c.swap(c.Current(), b, newUACache(b))
 }
 
-func (c *Control) swap(s *State, b modules.Bots, ua *uaCache) (unknown []string) {
+func (c *CrawlersState) swap(s *PersistentCrawlersState, b modules.Bots, ua *uaCache) (unknown []string) {
 	tables := map[string]*Table{}
 	if b == nil {
 		c.cur.Store(&snapshot{state: s, tables: tables})
@@ -232,7 +236,7 @@ func (c *Control) swap(s *State, b modules.Bots, ua *uaCache) (unknown []string)
 
 // prune returns s without rules for bot ids the catalogue does not know
 // (a copy when there were any) and those ids, sorted.
-func prune(s *State, b modules.Bots) (*State, []string) {
+func prune(s *PersistentCrawlersState, b modules.Bots) (*PersistentCrawlersState, []string) {
 	var unknown []string
 	for _, e := range s.Entries {
 		for id := range e.Policy.Bots {
@@ -284,8 +288,8 @@ func compile(p cc.Policy, known modules.Bots) *Table {
 }
 
 // Entry returns the stored policy of a website, nil without one.
-func (c *Control) Entry(website string) *Entry {
-	return c.State().Entries[website]
+func (c *CrawlersState) Entry(website string) *Entry {
+	return c.Current().Entries[website]
 }
 
 // Count is what the rules did with one bot on one website.
@@ -296,7 +300,7 @@ type Count struct {
 }
 
 // Counts returns the non-zero counts of a website by bot id.
-func (c *Control) Counts(website string) []Count {
+func (c *CrawlersState) Counts(website string) []Count {
 	c.mu.Lock()
 	n := c.counts[website]
 	c.mu.Unlock()
@@ -314,7 +318,7 @@ func (c *Control) Counts(website string) []Count {
 }
 
 // Totals returns the counts of every website summed per bot id (metrics).
-func (c *Control) Totals() []Count {
+func (c *CrawlersState) Totals() []Count {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	sum := map[uint16]*Count{}

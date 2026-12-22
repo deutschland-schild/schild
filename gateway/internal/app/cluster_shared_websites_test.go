@@ -64,15 +64,15 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 	// held names the websites a gateway holds a policy for, per map.
 	held := func(g *groupNode) string {
 		var c, p, h []string
-		for w, e := range policies(t, g.h.App).State().Entries {
+		for w, e := range policies(t, g.h.App).Current().Entries {
 			if len(e.Policy.Categories) > 0 {
 				c = append(c, w)
 			}
 		}
-		for w := range locks(t, g.h.App).State().Entries {
+		for w := range locks(t, g.h.App).Current().Entries {
 			p = append(p, w)
 		}
-		for w := range humanCheck(t, g.h.App).State().Entries {
+		for w := range humanCheck(t, g.h.App).Current().Entries {
 			h = append(h, w)
 		}
 		sort.Strings(c)

@@ -385,7 +385,7 @@ func newGWLimits(t *testing.T, now time.Time, lim *Limits) *testGW {
 	t.Helper()
 	g := newGW(t, "gw-1", now, 30, "")
 	if lim != nil {
-		g.Usage = NewUsage(*lim)
+		g.ServerCheckState = NewServerCheckState(*lim)
 	}
 	_ = context.Background
 	return g

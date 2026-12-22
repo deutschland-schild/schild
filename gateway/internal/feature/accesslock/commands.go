@@ -61,7 +61,7 @@ func (a *Service) lockStatus(context.Context, host_commands.Request) host_comman
 
 // list returns the protections in force, by website.
 func (a *Service) list() []host_commands.AccessInfo {
-	st := a.State()
+	st := a.Current()
 	out := make([]host_commands.AccessInfo, 0, len(st.Entries))
 	for id, e := range st.Entries {
 		p := e.Protection

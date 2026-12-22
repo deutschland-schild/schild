@@ -57,7 +57,7 @@ func TestStopLetsAReportEnd(t *testing.T) {
 	core, addr := testCore(t)
 	lim := DefaultLimits
 	lim.MaxConnsPerPeer = 1
-	u := NewUsage(lim)
+	u := NewServerCheckState(lim)
 	old := NewService(t.Context(), core, u)
 	old.Start()
 	tlsCfg := &tls.Config{InsecureSkipVerify: true}
@@ -108,7 +108,7 @@ func TestStopLetsAReportEnd(t *testing.T) {
 // New enrols no agent of schild.yaml.
 func TestAgentsOfTheFileComeWithStart(t *testing.T) {
 	core, _ := testCore(t)
-	s := NewService(t.Context(), core, NewUsage(DefaultLimits))
+	s := NewService(t.Context(), core, NewServerCheckState(DefaultLimits))
 	if as, err := s.Agents(t.Context(), ""); err != nil || len(as) != 0 {
 		t.Errorf("agents after New: %+v %v", as, err)
 	}
@@ -123,7 +123,7 @@ func TestAgentsOfTheFileComeWithStart(t *testing.T) {
 // by the instance of the next config.
 func TestLocalCheckOutlivesAReload(t *testing.T) {
 	core, _ := testCore(t)
-	u := NewUsage(DefaultLimits)
+	u := NewServerCheckState(DefaultLimits)
 	old, next := NewService(t.Context(), core, u), NewService(t.Context(), core, u)
 	old.TriggerFile = filepath.Join(t.TempDir(), "check-request")
 	next.InProcess = true
@@ -140,7 +140,7 @@ func TestLocalCheckOutlivesAReload(t *testing.T) {
 // empty then, and what the group shares can still be read.
 func TestCertificateThatCannotBeRead(t *testing.T) {
 	core, _ := testCore(t)
-	pin := NewService(t.Context(), core, NewUsage(DefaultLimits)).Pin()
+	pin := NewService(t.Context(), core, NewServerCheckState(DefaultLimits)).Pin()
 	cert := filepath.Join(core.DataDir, "agent-tls", "cert.pem")
 	// A directory in its place fails for every user, root included.
 	if err := os.Rename(cert, cert+".away"); err != nil {
@@ -149,7 +149,7 @@ func TestCertificateThatCannotBeRead(t *testing.T) {
 	if err := os.Mkdir(cert, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	s := NewService(t.Context(), core, NewUsage(DefaultLimits))
+	s := NewService(t.Context(), core, NewServerCheckState(DefaultLimits))
 	if s.Enabled() || pin == "" {
 		t.Fatal("the server check runs without its certificate")
 	}
@@ -164,7 +164,7 @@ func TestCertificateThatCannotBeRead(t *testing.T) {
 	if err := os.Rename(cert+".away", cert); err != nil {
 		t.Fatal(err)
 	}
-	if got := NewService(t.Context(), core, NewUsage(DefaultLimits)).Pin(); got != pin {
+	if got := NewService(t.Context(), core, NewServerCheckState(DefaultLimits)).Pin(); got != pin {
 		t.Errorf("pin %s, want %s", got, pin)
 	}
 }

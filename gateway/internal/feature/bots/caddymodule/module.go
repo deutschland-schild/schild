@@ -21,7 +21,7 @@ func init() {
 // database. It outlives a reload, the rest of the module does not.
 var learned = caddy.NewUsagePool()
 
-type memory struct{ *bots.Learned }
+type memory struct{ *bots.BotsState }
 
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (memory) Destruct() error { return nil }
@@ -39,13 +39,13 @@ func (*BotsModule) CaddyModule() caddy.ModuleInfo {
 // comes from the config before.
 func (m *BotsModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	l, _, err := learned.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
-		return memory{bots.NewLearned(c.BotsNow)}, nil
+		return memory{bots.NewBotsState(c.BotsNow)}, nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	m.store = c.Store
-	s, err := bots.NewService(c.Config(), c.Sites, c.BotsNow, c.Log, l.(memory).Learned)
+	s, err := bots.NewService(c.Config(), c.Sites, c.BotsNow, c.Log, l.(memory).BotsState)
 	if err != nil {
 		return nil, err
 	}

@@ -20,7 +20,7 @@ func init() {
 // database itself is opened anew with every config, which costs little.
 var directories = caddy.NewUsagePool()
 
-type directory struct{ *geo.Shared }
+type directory struct{ *geo.GeoState }
 
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (directory) Destruct() error { return nil }
@@ -39,12 +39,12 @@ func (*GeoModule) CaddyModule() caddy.ModuleInfo {
 func (m *GeoModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	g := c.Config().Geo
 	dir := geo.ProviderDir(g)
-	d, _, err := directories.LoadOrNew(dir, func() (caddy.Destructor, error) { return directory{geo.NewShared()}, nil })
+	d, _, err := directories.LoadOrNew(dir, func() (caddy.Destructor, error) { return directory{geo.NewGeoState()}, nil })
 	if err != nil {
 		return nil, err
 	}
 	m.dir = dir
-	return geo.NewService(g, d.(directory).Shared, c.Log), nil
+	return geo.NewService(g, d.(directory).GeoState, c.Log), nil
 }
 
 // Cleanup runs when the config ends or was refused. The last config that gives

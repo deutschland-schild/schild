@@ -5,7 +5,7 @@
 // observation.
 //
 // It is the module schild.bots (caddymodule). Service is the module in one
-// config, Learned what outlives a reload: fetched ranges, names of addresses and
+// config, BotsState what outlives a reload: fetched ranges, names of addresses and
 // the copies of robots.txt. Others ask it through modules.Bots.
 // The package does not import that contract: core/modules imports the monitoring,
 // whose tests need this one (TEMPORARY, until the monitoring is a module).

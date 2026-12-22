@@ -28,7 +28,7 @@ func (s *Service) takeShared(ctx context.Context, old, v []byte) error {
 	if len(v) == 0 {
 		return nil // a node always has its own keys
 	}
-	st := NewState(time.Now().UTC())
+	st := NewPersistentHumanCheckState(time.Now().UTC())
 	if err := json.Unmarshal(v, st); err != nil {
 		return err
 	}
@@ -43,7 +43,7 @@ func (s *Service) takeShared(ctx context.Context, old, v []byte) error {
 	if err := s.core.Store.Swap(ctx, StoreKey, old, v); err != nil {
 		return err
 	}
-	s.Gate.Store(st)
+	s.HumanCheckState.Store(st)
 	return nil
 }
 
@@ -87,7 +87,7 @@ func (s *Service) rotateKeys(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now().UTC()
-	cur := s.State()
+	cur := s.Current()
 	if now.Sub(cur.KeysRotatedAt) < KeyRotationInterval {
 		return nil
 	}

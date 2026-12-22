@@ -17,7 +17,7 @@ import (
 // catalogue with contract/bots.Parse and swaps in the new range tables
 // (RangeInfo.source "fetch"). A list that fails keeps the last good
 // snapshot. Nothing is written to disk: a reload keeps the fetched ranges
-// (Learned), a restart starts from the release snapshot again.
+// (BotsState), a restart starts from the release snapshot again.
 
 const fetchUA = "schild-ranges/0.1"
 

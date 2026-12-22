@@ -58,8 +58,9 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 
 ## 6. Names
 
-- **Name the thing, not its technical role:** A type is named after what it is in the domain. `Service`, `Manager`, `Entry`, `Data`, `Info`, `State`, `Answer` or `Verdict` alone say nothing. Existing ones change step by step.
+- **Name the thing, not its technical role:** A type is named after what it is in the domain. `Service`, `Manager`, `Entry`, `Data`, `Info`, `Answer` or `Verdict` alone say nothing. Existing ones change step by step.
 - **One word, one meaning:** Before you use a word, look at what it means elsewhere in the code. The German [glossary](../docs/brand/01-marke.md#glossar) names the terms users see.
+- **`...State` is what survives a reload of Caddy,** as a whole or a part of it: `AccessLockState` lies in the `caddy.UsagePool` of its module, with the name of the module in front. `Persistent...State` also survives a restart: it is the value in `schild.db`, with a copy in memory. Nothing that ends with its config is called so, in an API neither.
 - **Different things get different types,** even when both are the result of a check. Similar names are no reason to merge them.
 - **Caddy modules have their full name:** `caddy.RegisterModule(new(AccessLockModule))`, not `new(Module)`. The receiver is short: `m`.
 - **A file in `internal/core/modules` is named after the package it is a contract for.**
@@ -70,6 +71,6 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Shorter argument lists are a good sign.** A refactoring that adds arguments, or worse a boolean, probably cuts at the wrong place.
 - **Two variants are one `if` at the top,** each branch readable from start to end, not many small conditions along the way.
 - **Caddy's own mechanism first:** Before you write your own registry, list of instances, flag parsing or lifecycle, look at how Caddy and its modules do it.
-- **State lives as long as one config.** What has to survive a reload is small and lies in a `caddy.UsagePool`.
+- **State lives as long as one config.** What has to survive a reload is small, lies in a `caddy.UsagePool` and is called `...State`.
 - **Types instead of `any`:** Modules find each other through Go interfaces, not through names of commands.
 - **Delete unused code.**

@@ -15,7 +15,7 @@ import (
 // the check, and what the website gets of the cookie.
 func TestChallenge(t *testing.T) {
 	g, now, ip := New(), time.Now(), netip.MustParseAddr("203.0.113.10")
-	st := g.State().Clone()
+	st := g.Current().Clone()
 	st.Entries["example.org"] = &Entry{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
 	g.Store(st)
 	view := func() *http.Request {
@@ -50,7 +50,7 @@ func TestChallenge(t *testing.T) {
 func TestEndpoint(t *testing.T) {
 	g := New()
 	q := asked(netip.MustParseAddr("203.0.113.10"), time.Now()).GuardRequest
-	for path, want := range map[string]string{"/": "", g.State().Prefix: "", g.State().Prefix + "verify": "human_check:verify", g.State().Prefix + "continue": "human_check:continue"} {
+	for path, want := range map[string]string{"/": "", g.Current().Prefix: "", g.Current().Prefix + "verify": "human_check:verify", g.Current().Prefix + "continue": "human_check:continue"} {
 		got := ""
 		if a := g.Endpoint(httptest.NewRequest("POST", path, nil), q); a != nil {
 			got = a.Source

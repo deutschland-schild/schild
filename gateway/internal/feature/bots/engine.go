@@ -65,7 +65,7 @@ type Engine struct {
 	opt   bots.Options
 	fetch bool
 
-	learned *Learned
+	learned *BotsState
 	fc      *fcrdns // learned.names, nil unless bots.verify.fcrdns
 
 	// Optional range fetch (bots.ranges_fetch); tests replace them.
@@ -85,7 +85,7 @@ func New(cfg config.Bots, now func() time.Time) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newEngine(c, cfg, now, NewLearned(now))
+	return newEngine(c, cfg, now, NewBotsState(now))
 }
 
 func shippedCatalogue() (*bots.Catalogue, error) {
@@ -120,12 +120,12 @@ func Default() *Engine {
 // NewFromCatalogue builds an engine for a checked catalogue (tests and
 // tools; the gateway uses New).
 func NewFromCatalogue(c *bots.Catalogue, cfg config.Bots, now func() time.Time) (*Engine, error) {
-	return newEngine(c, cfg, now, NewLearned(now))
+	return newEngine(c, cfg, now, NewBotsState(now))
 }
 
 // newEngine returns an engine that goes on with what the engine of the config
 // before has learned.
-func newEngine(c *bots.Catalogue, cfg config.Bots, now func() time.Time, learned *Learned) (*Engine, error) {
+func newEngine(c *bots.Catalogue, cfg config.Bots, now func() time.Time, learned *BotsState) (*Engine, error) {
 	if now == nil {
 		now = time.Now
 	}

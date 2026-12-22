@@ -29,7 +29,7 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 // reloads are the services of one directory, as a reload makes them.
 type reloads struct {
 	t      *testing.T
-	shared *Shared
+	shared *GeoState
 	srv    *httptest.Server
 	logs   *logBuf
 	cfg    config.Geo
@@ -37,7 +37,7 @@ type reloads struct {
 
 func newReloads(t *testing.T, answer http.HandlerFunc) *reloads {
 	t.Helper()
-	r := &reloads{t: t, shared: NewShared(), srv: httptest.NewServer(answer), logs: &logBuf{}}
+	r := &reloads{t: t, shared: NewGeoState(), srv: httptest.NewServer(answer), logs: &logBuf{}}
 	t.Cleanup(r.srv.Close)
 	root := t.TempDir()
 	token := filepath.Join(root, "token")

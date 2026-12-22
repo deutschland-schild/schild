@@ -30,7 +30,7 @@ func TestReloadKeepsVerified(t *testing.T) {
 	}))
 	defer srv.Close()
 	cfg := config.Bots{Verify: config.BotsVerify{FCrDNS: boolp(true)}}
-	learned := NewLearned(now)
+	learned := NewBotsState(now)
 	first, err := newEngine(c, cfg, now, learned)
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestReloadKeepsRobots(t *testing.T) {
 	defer up.Close()
 	reg := sites.NewRegistry(sites.NewView(websites.Input{Mode: websites.ModeProxy}))
 	website := reg.View().Websites()[0].ID
-	learned := NewLearned(nil)
+	learned := NewBotsState(nil)
 	learned.fetchRobots.next = time.Now()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	service := func(change func(*config.Site)) *Service {
@@ -116,7 +116,7 @@ func TestServiceFetchesRanges(t *testing.T) {
 		_, _ = io.WriteString(w, `{"prefixes":[{"ipv4Prefix":"192.0.2.0/24"}]}`)
 	}))
 	defer srv.Close()
-	learned := NewLearned(nil)
+	learned := NewBotsState(nil)
 	learned.fetchRanges.next = time.Now()
 	s, err := NewService(new(config.Site), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
 	if err != nil {

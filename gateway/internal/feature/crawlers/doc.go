@@ -8,7 +8,7 @@
 //
 // It is the module schild.crawlers (caddymodule). Service is the module in one
 // config: the changes, and what it adds to the gate, the dashboard, the agent
-// API and the group. Control outlives a reload: the policies in force and the
+// API and the group. CrawlersState outlives a reload: the policies in force and the
 // counts. The state lives in schild.db under StoreKey.
 //
 // Who a client is it asks the module schild.bots. Without it the policies stay

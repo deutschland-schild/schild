@@ -46,7 +46,7 @@ func (e *WebsiteEntry) expired(now time.Time) bool {
 	return err == nil && !now.Before(t)
 }
 
-// entry is e as an entry of List, always of the level no_block.
+// entry is e as an entry of AllowlistState, always of the level no_block.
 func (e *WebsiteEntry) entry() store.AllowEntry {
 	return store.AllowEntry{ID: e.ID, Website: e.Website, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
 		Level: modules.AllowNoBlock, Expires: e.Expires, CreatedAt: e.CreatedAt, Source: e.SetBy}
@@ -67,7 +67,7 @@ func (s *Service) readWebsites(ctx context.Context) ([]WebsiteEntry, error) {
 	return list, nil
 }
 
-// websiteEntries are the own IPs of all websites for List.
+// websiteEntries are the own IPs of all websites for AllowlistState.
 func (s *Service) websiteEntries(ctx context.Context) []store.AllowEntry {
 	list, err := s.readWebsites(ctx)
 	if err != nil {

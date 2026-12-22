@@ -38,7 +38,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	e.g.Monitor = m
 
 	hcg := humancheck.New()
-	st := humancheck.NewState(time.Now())
+	st := humancheck.NewPersistentHumanCheckState(time.Now())
 	st.Entries["shop.example"] = &humancheck.Entry{
 		Policy: hc.Policy{
 			Website: "shop.example",

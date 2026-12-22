@@ -17,14 +17,14 @@ func TestRoutesLiveAsLongAsAConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	load := func() (*DynamicRoutesModule, *dynamic_routes.Routes) {
+	load := func() (*DynamicRoutesModule, *dynamic_routes.DynamicRoutesState) {
 		t.Helper()
 		m := new(DynamicRoutesModule)
 		s, err := m.New(t.Context(), modules.Core{Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return m, s.(*dynamic_routes.Service).Routes
+		return m, s.(*dynamic_routes.Service).DynamicRoutesState
 	}
 	end := func(m *DynamicRoutesModule) {
 		t.Helper()

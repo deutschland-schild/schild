@@ -21,7 +21,7 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 	}
 	defer st.Close()
 	core := modules.Core{Store: st, Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (*BotsModule, *bots.Learned) {
+	load := func() (*BotsModule, *bots.BotsState) {
 		t.Helper()
 		m := new(BotsModule)
 		s, err := m.New(t.Context(), core)

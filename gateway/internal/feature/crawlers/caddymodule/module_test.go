@@ -21,14 +21,14 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 	}
 	defer st.Close()
 	core := modules.Core{Store: st, Metrics: metrics.New(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (*CrawlersModule, *crawlers.Control) {
+	load := func() (*CrawlersModule, *crawlers.CrawlersState) {
 		t.Helper()
 		m := new(CrawlersModule)
 		s, err := m.New(t.Context(), core)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return m, s.(*crawlers.Service).Control
+		return m, s.(*crawlers.Service).CrawlersState
 	}
 	end := func(m *CrawlersModule) {
 		t.Helper()
@@ -37,7 +37,7 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 		}
 	}
 	// registered: the counts of c are in the metrics of the gateway.
-	registered := func(c *crawlers.Control) bool {
+	registered := func(c *crawlers.CrawlersState) bool {
 		err := core.Metrics.Reg.Register(crawlers.Collector(c))
 		if err == nil {
 			core.Metrics.Reg.Unregister(crawlers.Collector(c))

@@ -17,7 +17,7 @@ func (a *Service) SharedValues() []modules.SharedValue {
 // takeShared takes the locks of the group in place of the stored ones: old is
 // what this node holds, v what the group has.
 func (a *Service) takeShared(ctx context.Context, old, v []byte) error {
-	st := NewState()
+	st := NewPersistentAccessLockState()
 	if len(v) > 0 {
 		if err := json.Unmarshal(v, st); err != nil {
 			return err
@@ -31,7 +31,7 @@ func (a *Service) takeShared(ctx context.Context, old, v []byte) error {
 	if err := a.core.Store.Swap(ctx, StoreKey, old, v); err != nil {
 		return err
 	}
-	a.Lock.Store(st)
+	a.AccessLockState.Store(st)
 	writeAccessActive(a.core, st)
 	return nil
 }

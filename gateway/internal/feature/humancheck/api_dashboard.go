@@ -35,8 +35,8 @@ type HumanCheckPolicyView struct {
 	Actor             string         `json:"actor,omitempty"`
 }
 
-// HumanCheckState is the response of GET, PUT and DELETE /websites/{website}/human-check.
-type HumanCheckState struct {
+// WebsiteHumanCheck (HumanCheckState in the OpenAPI file) is the response of GET, PUT and DELETE /websites/{website}/human-check.
+type WebsiteHumanCheck struct {
 	Website string               `json:"website"`
 	Policy  HumanCheckPolicyView `json:"policy"`
 	Counts  Counters             `json:"counts"`
@@ -51,7 +51,7 @@ type HumanCheckInput struct {
 	Difficulty    int            `json:"difficulty,omitempty"`
 }
 
-func (s *Service) dashboardState(website string, e *Entry) HumanCheckState {
+func (s *Service) dashboardState(website string, e *Entry) WebsiteHumanCheck {
 	p := hc.Policy{
 		Website:       website,
 		Mode:          hc.ModeOff,
@@ -74,7 +74,7 @@ func (s *Service) dashboardState(website string, e *Entry) HumanCheckState {
 		updatedAt = e.UpdatedAt.UTC().Format("2006-01-02T15:04:05Z")
 		actor = e.Actor
 	}
-	return HumanCheckState{
+	return WebsiteHumanCheck{
 		Website: website,
 		Policy: HumanCheckPolicyView{
 			Mode:              p.Mode,

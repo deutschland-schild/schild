@@ -20,7 +20,9 @@ func init() {
 // database. They outlive a reload, the rest of the module does not.
 var limits = caddy.NewUsagePool()
 
-type counted struct{ *integrationapi.Limits }
+type counted struct {
+	*integrationapi.IntegrationAPIState
+}
 
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (counted) Destruct() error { return nil }
@@ -38,9 +40,9 @@ func (*IntegrationAPIModule) CaddyModule() caddy.ModuleInfo {
 // New makes the integration API of one config. The calls and changes already counted
 // come from the config before, so a reload gives nobody a new limit.
 func (m *IntegrationAPIModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
-	l, _ := limits.LoadOrStore(c.Store, counted{new(integrationapi.Limits)})
+	l, _ := limits.LoadOrStore(c.Store, counted{new(integrationapi.IntegrationAPIState)})
 	m.store = c.Store
-	return integrationapi.New(c, l.(counted).Limits), nil
+	return integrationapi.New(c, l.(counted).IntegrationAPIState), nil
 }
 
 // Cleanup runs when the config ends or was refused. The last config that gives

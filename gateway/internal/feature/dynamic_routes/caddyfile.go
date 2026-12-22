@@ -15,7 +15,7 @@ import (
 // loadRoutes puts the Caddyfile that runs in force again with the routes all
 // behind it. The caller holds applyMu, so one load of the routes runs at a
 // time.
-func (m *Routes) loadRoutes(all []routes.Route) error {
+func (m *DynamicRoutesState) loadRoutes(all []routes.Route) error {
 	if f := testRouteLoad.Load(); f != nil {
 		if handled, err := (*f)(m.core.DataDir, all); handled {
 			return err
@@ -70,7 +70,7 @@ func Caddyfile(dataDir string) (string, error) {
 
 // loadViewLocked loads the view as it is. Called with applyMu held and mu
 // not held.
-func (m *Routes) loadViewLocked() error {
+func (m *DynamicRoutesState) loadViewLocked() error {
 	m.mu.Lock()
 	m.waitingSince = time.Time{}
 	if err := m.ensureRoutesLocked(); err != nil {
@@ -121,7 +121,7 @@ func routeRetryWait(n int) time.Duration {
 
 // noteLostRoutesLocked keeps which routes a load leaves out and says in the
 // log what changed since the load before.
-func (m *Routes) noteLostRoutesLocked(lost map[string]RouteConflict) {
+func (m *DynamicRoutesState) noteLostRoutesLocked(lost map[string]RouteConflict) {
 	for id, c := range lost {
 		if m.lost[id] != c {
 			m.core.Log.Warn("routes: a route is held and not loaded, another route has one of its hosts and its record is earlier. Remove one of the two routes, or give one of them other hosts",
@@ -140,7 +140,7 @@ func (m *Routes) noteLostRoutesLocked(lost map[string]RouteConflict) {
 
 // applyRoutes loads the view when it is not what runs: the load a record
 // scheduled (TakeGroupRoute), and the load of the look (look).
-func (m *Routes) applyRoutes() {
+func (m *DynamicRoutesState) applyRoutes() {
 	m.applyMu.Lock()
 	defer m.applyMu.Unlock()
 	m.mu.Lock()
@@ -160,7 +160,7 @@ func (m *Routes) applyRoutes() {
 // scheduleLoadLocked schedules the load of the view after a record: 150 ms
 // after the last one, and at the latest routeReloadLatest after the first
 // one that waits.
-func (m *Routes) scheduleLoadLocked() {
+func (m *DynamicRoutesState) scheduleLoadLocked() {
 	clock, after := time.Now, func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
 	if f := testRouteClock.Load(); f != nil {
 		if c, t := (*f)(m.core.DataDir); c != nil {
@@ -183,7 +183,7 @@ func (m *Routes) scheduleLoadLocked() {
 
 // knowLoadLocked runs startLoad when it did not run yet. Called with mu
 // held; it gives mu back for the look and takes it again.
-func (m *Routes) knowLoadLocked() {
+func (m *DynamicRoutesState) knowLoadLocked() {
 	if m.loadKnown {
 		return
 	}
@@ -195,7 +195,7 @@ func (m *Routes) knowLoadLocked() {
 // startLoad looks whether the routes of the view run: once in each config,
 // after a start and after a reload. Both take them from routes.json, and the view may have
 // changed since, by a record of the group or a call.
-func (m *Routes) startLoad() {
+func (m *DynamicRoutesState) startLoad() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	load, _ := resolveRoutes(m.items, m.order)

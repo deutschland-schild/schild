@@ -42,9 +42,9 @@ type credLimit struct {
 	inFlight int
 }
 
-// Limits counts the calls and the changes. It outlives a reload of the config,
+// IntegrationAPIState counts the calls and the changes. It outlives a reload of the config,
 // so that a reload gives nobody a new budget.
-type Limits struct {
+type IntegrationAPIState struct {
 	limits limiter
 	writes writeBudget
 }

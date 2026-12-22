@@ -17,14 +17,16 @@ import (
 var ErrWebsite = errors.New("unknown website")
 
 // Service is the browser check in one config: what the gate asks, and the
-// changes, which it stores. All that lasts longer is in Gate.
+// changes, which it stores. All that lasts longer is in HumanCheckState.
 type Service struct {
-	*Gate
+	*HumanCheckState
 	core modules.Core
 }
 
-// NewService returns the browser check of a config, on the Gate of the gateway.
-func NewService(core modules.Core, g *Gate) *Service { return &Service{Gate: g, core: core} }
+// NewService returns the browser check of a config, on the state of the gateway.
+func NewService(core modules.Core, g *HumanCheckState) *Service {
+	return &Service{HumanCheckState: g, core: core}
+}
 
 var (
 	_ modules.Running            = (*Service)(nil)
@@ -42,9 +44,9 @@ func (s *Service) HasSettings(website string) bool { return s.Lookup(website) !=
 
 // Load returns the check with the state in schild.db, which it makes at the
 // first start. It rotates keys older than 24 h.
-func Load(ctx context.Context, core modules.Core) (*Gate, error) {
+func Load(ctx context.Context, core modules.Core) (*HumanCheckState, error) {
 	now := time.Now().UTC()
-	st := NewState(now)
+	st := NewPersistentHumanCheckState(now)
 	dirty := false
 	raw, err := core.Store.Get(ctx, StoreKey)
 	switch {
@@ -60,7 +62,7 @@ func Load(ctx context.Context, core modules.Core) (*Gate, error) {
 			st.Entries = map[string]*Entry{}
 		}
 		if !hc.ValidPrefix(st.Prefix) || len(st.ChallengeKey) == 0 || len(st.ClearanceKey) == 0 {
-			fresh := NewState(now)
+			fresh := NewPersistentHumanCheckState(now)
 			if !hc.ValidPrefix(st.Prefix) {
 				st.Prefix = fresh.Prefix
 			}
@@ -86,13 +88,13 @@ func Load(ctx context.Context, core modules.Core) (*Gate, error) {
 			return nil, fmt.Errorf("human check: %w", err)
 		}
 	}
-	s.Gate.Store(st)
-	return s.Gate, nil
+	s.HumanCheckState.Store(st)
+	return s.HumanCheckState, nil
 }
 
 // store writes next to schild.db with the entries of the change, then puts it
 // in force. Called with mu held.
-func (s *Service) store(ctx context.Context, next *State, entries func(o auditlog.Origin) []auditlog.Entry) error {
+func (s *Service) store(ctx context.Context, next *PersistentHumanCheckState, entries func(o auditlog.Origin) []auditlog.Entry) error {
 	raw, err := json.Marshal(next)
 	if err != nil {
 		return err
@@ -100,7 +102,7 @@ func (s *Service) store(ctx context.Context, next *State, entries func(o auditlo
 	if err := s.core.Audit.Change(ctx, entries, func(ctx context.Context) error { return s.core.Store.Put(ctx, StoreKey, raw) }); err != nil {
 		return err
 	}
-	s.Gate.Store(next)
+	s.HumanCheckState.Store(next)
 	return nil
 }
 
@@ -130,7 +132,7 @@ func (s *Service) SetPolicy(ctx context.Context, website string, p hc.Policy, ac
 	if err := p.CheckShape(now); err != nil {
 		return nil, err
 	}
-	next := s.State().Clone()
+	next := s.Current().Clone()
 	e := &Entry{Policy: p, UpdatedAt: now, Actor: actor, User: user}
 	old := next.Entries[website]
 	next.Entries[website] = e
@@ -144,7 +146,7 @@ func (s *Service) SetPolicy(ctx context.Context, website string, p hc.Policy, ac
 func (s *Service) RemovePolicy(ctx context.Context, website string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	next := s.State().Clone()
+	next := s.Current().Clone()
 	old := next.Entries[website]
 	delete(next.Entries, website)
 	return s.store(ctx, next, auditlog.One("human_check.remove", website, website, policyState(old), nil))

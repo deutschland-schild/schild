@@ -49,7 +49,7 @@ func crsInstance(t testing.TB) *waf.Instance {
 }
 
 type tenv struct {
-	allow    *allowlist.List
+	allow    *allowlist.AllowlistState
 	g        *Gate
 	st       *store.Store
 	ev       *eventlog.Log

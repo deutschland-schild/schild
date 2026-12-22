@@ -6,12 +6,12 @@ var descRequests = prometheus.NewDesc("schild_crawler_requests_total",
 	"Requests a crawler policy blocked or would have blocked (observe mode, allowlisted address), by catalogue bot id.",
 	[]string{"bot", "outcome"}, nil)
 
-type collector struct{ c *Control }
+type collector struct{ c *CrawlersState }
 
 // Collector exposes schild_crawler_requests_total{bot,outcome} with
 // outcome blocked_crawler or would_block, summed over the websites. Bot ids
 // come from the catalogue, never from a request.
-func Collector(c *Control) prometheus.Collector { return collector{c} }
+func Collector(c *CrawlersState) prometheus.Collector { return collector{c} }
 
 func (x collector) Describe(ch chan<- *prometheus.Desc) { ch <- descRequests }
 

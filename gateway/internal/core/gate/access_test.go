@@ -17,12 +17,12 @@ import (
 const lockPassword = "korrekt-pferd-batterie"
 
 // lockEnv is a gate in autoblock with one protected website (shop.example).
-func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslock.Lock) {
+func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslock.AccessLockState) {
 	t.Helper()
 	e := newEnv(t, decide.ModeAutoblock)
 	e.g.siteID = func(string) string { return "shop.example" }
 	l := accesslock.New()
-	st := accesslock.NewState()
+	st := accesslock.NewPersistentAccessLockState()
 	p.Website = "shop.example"
 	en := &accesslock.Entry{Protection: p, Epoch: 1, Actor: "cli"}
 	if p.Password {
@@ -126,7 +126,7 @@ func TestAccessLogin(t *testing.T) {
 		}
 	}
 	// A new epoch ends the session.
-	st := l.State().Clone()
+	st := l.Current().Clone()
 	st.Entries["shop.example"].Epoch++
 	l.Store(st)
 	if r := e.do(t, "GET", "/", "", "", map[string]string{"Cookie": access.CookieName + "=" + cookie.Value}); r.StatusCode != 503 {

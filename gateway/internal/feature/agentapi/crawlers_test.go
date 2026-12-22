@@ -49,9 +49,9 @@ func crawlerVisit(t *testing.T, a *apptestAgent, ua, ip string) int {
 const uaGPTBot = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)"
 
 // storedPolicies are the policies in schild.db, none before the first change.
-func storedPolicies(t *testing.T, a *apptestAgent) *crawlers.State {
+func storedPolicies(t *testing.T, a *apptestAgent) *crawlers.PersistentCrawlersState {
 	t.Helper()
-	st := crawlers.NewState()
+	st := crawlers.NewPersistentCrawlersState()
 	raw, err := a.h.App.Store.Get(t.Context(), crawlers.StoreKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return st

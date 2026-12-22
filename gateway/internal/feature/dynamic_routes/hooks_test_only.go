@@ -14,7 +14,7 @@ var (
 )
 
 // Look runs the look of every second now, with the load it finds due.
-func (m *Routes) Look() {
+func (m *DynamicRoutesState) Look() {
 	if m.look() {
 		m.applyRoutes()
 	}

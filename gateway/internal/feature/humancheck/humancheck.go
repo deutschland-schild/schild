@@ -46,9 +46,11 @@ type Entry struct {
 	User      string    `json:"user,omitempty"`
 }
 
-// State is the persisted state of this gateway instance. Never mutate in place;
-// Clone before modifying and swap with Store.
-type State struct {
+// PersistentHumanCheckState is what lies in schild.db: the keys, the prefix of the
+// addresses and the policies by website id. The gateway reads it once, at its start, and keeps
+// a copy in memory for the gate. A change is written to schild.db first, then it
+// replaces the copy: a value in use is never changed, Clone it.
+type PersistentHumanCheckState struct {
 	Prefix           string            `json:"prefix"`
 	PrevPrefix       string            `json:"prev_prefix,omitempty"`
 	ChallengeKey     []byte            `json:"challenge_key"`
@@ -59,13 +61,13 @@ type State struct {
 	Entries          map[string]*Entry `json:"entries"`
 }
 
-// NewState creates a fresh state with random 32-byte keys and a random prefix.
-func NewState(now time.Time) *State {
+// NewPersistentHumanCheckState creates a fresh state with random 32-byte keys and a random prefix.
+func NewPersistentHumanCheckState(now time.Time) *PersistentHumanCheckState {
 	ck := make([]byte, hc.KeyLen)
 	lk := make([]byte, hc.KeyLen)
 	_, _ = rand.Read(ck)
 	_, _ = rand.Read(lk)
-	return &State{
+	return &PersistentHumanCheckState{
 		Prefix:        hc.NewPrefix(),
 		ChallengeKey:  ck,
 		ClearanceKey:  lk,
@@ -75,8 +77,8 @@ func NewState(now time.Time) *State {
 }
 
 // Clone deep-copies s so callers can mutate Entries safely.
-func (s *State) Clone() *State {
-	c := &State{
+func (s *PersistentHumanCheckState) Clone() *PersistentHumanCheckState {
+	c := &PersistentHumanCheckState{
 		Prefix:           s.Prefix,
 		PrevPrefix:       s.PrevPrefix,
 		ChallengeKey:     append([]byte(nil), s.ChallengeKey...),
@@ -98,7 +100,7 @@ func (s *State) Clone() *State {
 
 // RotateKeys rotates k_challenge and k_clear, keeping the previous keys valid
 // for in-flight challenges and existing clearance cookies.
-func (s *State) RotateKeys(now time.Time) {
+func (s *PersistentHumanCheckState) RotateKeys(now time.Time) {
 	ck := make([]byte, hc.KeyLen)
 	lk := make([]byte, hc.KeyLen)
 	_, _ = rand.Read(ck)
@@ -110,14 +112,14 @@ func (s *State) RotateKeys(now time.Time) {
 	s.KeysRotatedAt = now.UTC()
 }
 
-func (s *State) challengeKeys() [][]byte {
+func (s *PersistentHumanCheckState) challengeKeys() [][]byte {
 	if len(s.PrevChallengeKey) > 0 {
 		return [][]byte{s.ChallengeKey, s.PrevChallengeKey}
 	}
 	return [][]byte{s.ChallengeKey}
 }
 
-func (s *State) clearanceKeys() [][]byte {
+func (s *PersistentHumanCheckState) clearanceKeys() [][]byte {
 	if len(s.PrevClearanceKey) > 0 {
 		return [][]byte{s.ClearanceKey, s.PrevClearanceKey}
 	}
@@ -132,12 +134,12 @@ type Counters struct {
 	Invalid uint64 `json:"invalid"`
 }
 
-// Gate enforces browser verification and serves the verify/continue endpoints.
+// HumanCheckState enforces browser verification and serves the verify/continue endpoints.
 // It outlives a reload of the config, so that a visitor who passed is not asked
 // again and a solution counts once: the instance of the config before still
 // answers requests, and a change through one is in force for both.
-type Gate struct {
-	cur atomic.Pointer[State]
+type HumanCheckState struct {
+	cur atomic.Pointer[PersistentHumanCheckState]
 	mu  sync.Mutex // around changes
 
 	served  atomic.Uint64
@@ -152,18 +154,18 @@ type Gate struct {
 	rates  map[string][]time.Time
 }
 
-// New creates a Gate with an initial random state.
-func New() *Gate {
-	g := &Gate{
+// New creates a HumanCheckState with an initial random state.
+func New() *HumanCheckState {
+	g := &HumanCheckState{
 		spent: map[string]int64{},
 		rates: map[string][]time.Time{},
 	}
-	g.cur.Store(NewState(time.Now()))
+	g.cur.Store(NewPersistentHumanCheckState(time.Now()))
 	return g
 }
 
-// Store swaps in a new immutable State.
-func (g *Gate) Store(s *State) {
+// Store puts a new value in force. It does not write it to schild.db.
+func (g *HumanCheckState) Store(s *PersistentHumanCheckState) {
 	if s == nil {
 		return
 	}
@@ -171,7 +173,7 @@ func (g *Gate) Store(s *State) {
 		s.Prefix = hc.NewPrefix()
 	}
 	if len(s.ChallengeKey) == 0 || len(s.ClearanceKey) == 0 {
-		fresh := NewState(time.Now())
+		fresh := NewPersistentHumanCheckState(time.Now())
 		if len(s.ChallengeKey) == 0 {
 			s.ChallengeKey = fresh.ChallengeKey
 		}
@@ -185,11 +187,11 @@ func (g *Gate) Store(s *State) {
 	g.cur.Store(s)
 }
 
-// State returns the current State (do not mutate).
-func (g *Gate) State() *State { return g.cur.Load() }
+// Current returns the copy in force. Do not change it.
+func (g *HumanCheckState) Current() *PersistentHumanCheckState { return g.cur.Load() }
 
 // Lookup returns the policy Entry for website, or nil.
-func (g *Gate) Lookup(website string) *Entry {
+func (g *HumanCheckState) Lookup(website string) *Entry {
 	if g == nil {
 		return nil
 	}
@@ -197,7 +199,7 @@ func (g *Gate) Lookup(website string) *Entry {
 }
 
 // Counts returns aggregate challenge counts since process start.
-func (g *Gate) Counts() Counters {
+func (g *HumanCheckState) Counts() Counters {
 	if g == nil {
 		return Counters{}
 	}
@@ -210,7 +212,7 @@ func (g *Gate) Counts() Counters {
 }
 
 // IsEndpoint reports whether path targets this instance's verify or continue endpoint.
-func (g *Gate) IsEndpoint(path string) (action string, ok bool) {
+func (g *HumanCheckState) IsEndpoint(path string) (action string, ok bool) {
 	if g == nil {
 		return "", false
 	}
@@ -240,7 +242,7 @@ type Verdict struct {
 }
 
 // Check evaluates the website's policy for r.
-func (g *Gate) Check(r *http.Request, q modules.HumanCheckRequest) (Verdict, bool) {
+func (g *HumanCheckState) Check(r *http.Request, q modules.HumanCheckRequest) (Verdict, bool) {
 	website, now := q.Website, q.Time
 	st := g.cur.Load()
 	entry := st.Entries[website]
@@ -286,7 +288,7 @@ func (g *Gate) Check(r *http.Request, q modules.HumanCheckRequest) (Verdict, boo
 
 // interstitial issues a signed challenge token for the "Kurze Prüfung"
 // interstitial page. Returns false on an internal error (caller fails open).
-func (g *Gate) interstitial(r *http.Request, v Verdict, siteLabel string, now time.Time) (interstitialData, bool) {
+func (g *HumanCheckState) interstitial(r *http.Request, v Verdict, siteLabel string, now time.Time) (interstitialData, bool) {
 	st := g.cur.Load()
 	ret := r.URL.RequestURI()
 	tok, payload, err := hc.IssueChallenge(st.ChallengeKey, v.Host, v.IPPrefix, r.Header.Get("User-Agent"), ret, v.Policy.EffectiveDifficulty(), now)
@@ -307,7 +309,7 @@ func (g *Gate) interstitial(r *http.Request, v Verdict, siteLabel string, now ti
 }
 
 // HandleEndpoint handles POST {prefix}verify and POST {prefix}continue.
-func (g *Gate) HandleEndpoint(w http.ResponseWriter, r *http.Request, website string, clientIP netip.Addr, action string, now time.Time) int {
+func (g *HumanCheckState) HandleEndpoint(w http.ResponseWriter, r *http.Request, website string, clientIP netip.Addr, action string, now time.Time) int {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if r.Method != http.MethodPost {
@@ -438,7 +440,7 @@ func StripCookie(r *http.Request) {
 	}
 }
 
-func (g *Gate) markSaltSpent(salt string, exp int64, now time.Time) bool {
+func (g *HumanCheckState) markSaltSpent(salt string, exp int64, now time.Time) bool {
 	g.spentMu.Lock()
 	defer g.spentMu.Unlock()
 	nowU := now.Unix()
@@ -465,7 +467,7 @@ func (g *Gate) markSaltSpent(salt string, exp int64, now time.Time) bool {
 	return true
 }
 
-func (g *Gate) allowRate(key string, now time.Time) bool {
+func (g *HumanCheckState) allowRate(key string, now time.Time) bool {
 	g.rateMu.Lock()
 	defer g.rateMu.Unlock()
 	cut := now.Add(-rateWindow)

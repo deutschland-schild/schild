@@ -63,7 +63,7 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	// With it travels the key behind the sessions of visitors: who signed in
 	// on one gateway is signed in on the other.
 	onBoth(t, nodes, key, "the gateways sign the sessions of visitors with different keys", func(g *groupNode) bool {
-		return bytes.Equal(locks(t, g.h.App).State().Key, locks(t, a.h.App).State().Key)
+		return bytes.Equal(locks(t, g.h.App).Current().Key, locks(t, a.h.App).Current().Key)
 	})
 
 	// A change, and at the same moment the maintenance mode on the other
@@ -132,7 +132,7 @@ func TestGroupSharesCrawlerPolicies(t *testing.T) {
 	}
 	holds := func(category, want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
-			e := policies(t, g.h.App).State().Entries[website]
+			e := policies(t, g.h.App).Current().Entries[website]
 			return e != nil && e.Policy.Categories[category] == want
 		}
 	}
@@ -252,7 +252,7 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 	all := func(g *groupNode) bool {
 		e := locks(t, g.h.App).Lookup(website)
 		m := locks(t, g.h.App).MaintenanceOf(website)
-		c := policies(t, g.h.App).State().Entries[website]
+		c := policies(t, g.h.App).Current().Entries[website]
 		return e != nil && e.Protection.Scope == access.ScopeSite && m != nil && m.Message == "back at noon" &&
 			c != nil && c.Policy.Categories["ai_training"] == cc.Block
 	}

@@ -132,7 +132,7 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 			}
 			// The first keys were handed over: both run one set.
 			sameKeys := func() bool {
-				x, y := humanCheck(t, held.h.App).State(), humanCheck(t, fresh.h.App).State()
+				x, y := humanCheck(t, held.h.App).Current(), humanCheck(t, fresh.h.App).Current()
 				return x != nil && y != nil && x.Prefix == y.Prefix &&
 					string(x.ChallengeKey) == string(y.ChallengeKey) && string(x.ClearanceKey) == string(y.ClearanceKey)
 			}

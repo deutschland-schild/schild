@@ -7,7 +7,7 @@ import (
 )
 
 var (
-	_ modules.CrawlerControl = (*Control)(nil)
+	_ modules.CrawlerControl = (*CrawlersState)(nil)
 	_ modules.CrawlerPolicy  = (*Table)(nil)
 )
 
@@ -22,7 +22,7 @@ var ruleSources = [...][]string{
 
 // CrawlerPolicy returns the policy the gate checks a request against, nil when the
 // website blocks no crawler.
-func (c *Control) CrawlerPolicy(website string) modules.CrawlerPolicy {
+func (c *CrawlersState) CrawlerPolicy(website string) modules.CrawlerPolicy {
 	if t := c.Lookup(website); t != nil {
 		return t
 	}

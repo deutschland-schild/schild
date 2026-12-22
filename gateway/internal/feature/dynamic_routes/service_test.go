@@ -30,7 +30,7 @@ func startService(t *testing.T) (*Service, *fakeCaddy) {
 	caddy := &fakeCaddy{end: func() {}}
 	cfg := &config.Site{}
 	cfg.Ingress.Caddyfile = "Caddyfile"
-	s := NewService(NewRoutes(modules.Core{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy,
+	s := NewService(NewDynamicRoutesState(modules.Core{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy,
 		GroupRoutes: func() modules.GroupRoutes { return nil }, Config: func() *config.Site { return cfg }, Loop: loop}))
 	return s, caddy
 }

@@ -17,7 +17,7 @@ func (s *Service) SharedValues() []modules.SharedValue {
 // takeShared takes the policies of the group in place of the stored ones: old
 // is what this node holds, v what the group has.
 func (s *Service) takeShared(ctx context.Context, old, v []byte) error {
-	st := NewState()
+	st := NewPersistentCrawlersState()
 	if len(v) > 0 {
 		if err := json.Unmarshal(v, st); err != nil {
 			return err

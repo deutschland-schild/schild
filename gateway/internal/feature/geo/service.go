@@ -13,9 +13,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// Shared is what the instances of two configs share during a reload, and what
+// GeoState is what the instances of two configs share during a reload, and what
 // must not be lost in it. There is one for each ProviderDir.
-type Shared struct {
+type GeoState struct {
 	// downloading has room for one: two updaters never write into the
 	// directory at once.
 	downloading chan struct{}
@@ -29,13 +29,13 @@ type Shared struct {
 }
 
 // NewShared returns the state of a directory nobody has downloaded into yet.
-func NewShared() *Shared { return &Shared{downloading: make(chan struct{}, 1)} }
+func NewGeoState() *GeoState { return &GeoState{downloading: make(chan struct{}, 1)} }
 
 // Service is the geo database of one config, and the loops that keep it fresh.
 type Service struct {
 	*DB
 	cfg     config.Geo
-	shared  *Shared
+	shared  *GeoState
 	updater *Updater // nil: the provider does not download
 	openErr error
 	log     *slog.Logger
@@ -47,7 +47,7 @@ type Service struct {
 
 // NewService opens the database of g. A database that is missing or broken is
 // no error: every address is unknown then.
-func NewService(g config.Geo, shared *Shared, log *slog.Logger) *Service {
+func NewService(g config.Geo, shared *GeoState, log *slog.Logger) *Service {
 	s := &Service{cfg: g, shared: shared, log: log}
 	s.DB, s.updater, s.openErr = FromConfig(g, log)
 	s.refresh = &shared.failed

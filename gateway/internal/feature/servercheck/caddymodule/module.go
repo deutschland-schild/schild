@@ -20,7 +20,7 @@ func init() {
 // by its database. They outlive a reload, the rest of the module does not.
 var usages = caddy.NewUsagePool()
 
-type usage struct{ *servercheck.Usage }
+type usage struct{ *servercheck.ServerCheckState }
 
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (usage) Destruct() error { return nil }
@@ -37,9 +37,9 @@ func (*ServerCheckModule) CaddyModule() caddy.ModuleInfo {
 // New makes the server check of one config. The used limits of the agent listener
 // come from the config before, so a reload gives nobody new ones.
 func (m *ServerCheckModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
-	u, _ := usages.LoadOrStore(c.Store, usage{servercheck.NewUsage(servercheck.DefaultLimits)})
+	u, _ := usages.LoadOrStore(c.Store, usage{servercheck.NewServerCheckState(servercheck.DefaultLimits)})
 	m.store = c.Store
-	return servercheck.NewService(ctx, c, u.(usage).Usage), nil
+	return servercheck.NewService(ctx, c, u.(usage).ServerCheckState), nil
 }
 
 // Cleanup runs when the config ends or was refused. The last config that gives

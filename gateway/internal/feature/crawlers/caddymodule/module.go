@@ -22,13 +22,13 @@ func init() {
 var controls = caddy.NewUsagePool()
 
 type control struct {
-	*crawlers.Control
+	*crawlers.CrawlersState
 	reg *prometheus.Registry // shows the counts; it lives as long as the gateway
 }
 
 // Destruct takes the counts out of the metrics, when no config uses them any more.
 func (c control) Destruct() error {
-	c.reg.Unregister(crawlers.Collector(c.Control))
+	c.reg.Unregister(crawlers.Collector(c.CrawlersState))
 	return nil
 }
 
@@ -52,7 +52,7 @@ func (m *CrawlersModule) New(ctx context.Context, c modules.Core) (modules.Runni
 		return nil, err
 	}
 	m.store = c.Store
-	return crawlers.NewService(c, l.(control).Control), nil
+	return crawlers.NewService(c, l.(control).CrawlersState), nil
 }
 
 // Cleanup runs when the config ends or was refused. The last config that gives

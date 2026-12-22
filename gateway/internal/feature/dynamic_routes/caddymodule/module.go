@@ -18,10 +18,12 @@ func init() {
 
 // pool holds the routes of each running gateway, by its database. They outlive a
 // reload: a call that sets a route is in the middle of its work when the reload
-// it makes ends its config (dynamic_routes.Routes).
+// it makes ends its config (DynamicRoutesState).
 var pool = caddy.NewUsagePool()
 
-type held struct{ *dynamic_routes.Routes }
+type held struct {
+	*dynamic_routes.DynamicRoutesState
+}
 
 // Destruct ends a load that is still planned, when no config uses the routes any
 // more.
@@ -49,13 +51,13 @@ func (*DynamicRoutesModule) Caddyfile(dataDir string) (string, error) {
 // config before.
 func (m *DynamicRoutesModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	r, _, err := pool.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
-		return held{dynamic_routes.NewRoutes(c)}, nil
+		return held{dynamic_routes.NewDynamicRoutesState(c)}, nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	m.store = c.Store
-	return dynamic_routes.NewService(r.(held).Routes), nil
+	return dynamic_routes.NewService(r.(held).DynamicRoutesState), nil
 }
 
 // Cleanup runs when the config ends or was refused. The last config that gives
