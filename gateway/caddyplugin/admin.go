@@ -48,7 +48,7 @@ func serveControl(w http.ResponseWriter, r *http.Request) error {
 		return caddy.APIError{HTTPStatus: http.StatusServiceUnavailable, Err: errors.New("schild does not run")}
 	}
 	s := a.(*App).st
-	if s == nil || s.app == nil {
+	if s == nil {
 		return caddy.APIError{HTTPStatus: http.StatusServiceUnavailable, Err: errors.New("schild does not run")}
 	}
 	var req control.Request

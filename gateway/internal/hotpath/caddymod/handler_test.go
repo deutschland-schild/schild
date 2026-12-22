@@ -2,11 +2,11 @@ package caddymod
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
@@ -41,25 +41,46 @@ func TestHandlerProvisionUsesBoundGate(t *testing.T) {
 	if err := h.Provision(caddy.Context{Context: context.Background()}); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := h.gate(t.Context()); got != g || err != nil {
-		t.Fatalf("handler gate %p, %v, want the bound gate %p", got, err, g)
+	if got := h.gate(t.Context()); got != g {
+		t.Fatalf("handler gate %p, want the bound gate %p", got, g)
 	}
 }
 
-// TestHandlerWithoutGateAnswers503: when the app module gives no gate (the
-// instance does not start in time), the request ends with 503 and never
+// TestHandlerWithoutGateAnswers503: when the gateway of the app module did
+// not start, or does not start in time, the request ends with 503 and never
 // reaches the application.
 func TestHandlerWithoutGateAnswers503(t *testing.T) {
-	h := &Handler{source: func(context.Context) (*gate.Gate, error) { return nil, errors.New("not started") }}
-	rec := httptest.NewRecorder()
+	defer func(d time.Duration) { startWait = d }(startWait)
+	startWait = 10 * time.Millisecond
+	failed := make(chan struct{})
+	close(failed)
 	next := caddyhttp.HandlerFunc(func(http.ResponseWriter, *http.Request) error {
 		t.Error("the request reached the application without a gate")
 		return nil
 	})
-	if err := h.ServeHTTP(rec, httptest.NewRequest("GET", "http://a.example.test/", nil), next); err != nil {
-		t.Fatal(err)
+	for name, started := range map[string]chan struct{}{"failed": failed, "too late": make(chan struct{})} {
+		h := &Handler{gateway: &Gateway{Started: started}}
+		rec := httptest.NewRecorder()
+		if err := h.ServeHTTP(rec, httptest.NewRequest("GET", "http://a.example.test/", nil), next); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("%s: status %d, want 503", name, rec.Code)
+		}
 	}
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status %d, want 503", rec.Code)
+}
+
+// TestRequestWaitsForTheStart: a request that comes before the gateway gets
+// its gate once it has started.
+func TestRequestWaitsForTheStart(t *testing.T) {
+	gw := &Gateway{Started: make(chan struct{})}
+	want := new(gate.Gate)
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		gw.Gate = want
+		close(gw.Started)
+	}()
+	if got := (&Handler{gateway: gw}).gate(t.Context()); got != want {
+		t.Fatalf("gate %p, want %p", got, want)
 	}
 }

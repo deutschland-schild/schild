@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -114,9 +115,20 @@ func provisionSite(t *testing.T, path string) (*App, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.(*App).Cleanup() }) // a second Cleanup does nothing
+	t.Cleanup(func() { _ = cleanUp(a.(*App)) })
 	return a.(*App), nil
 }
+
+// cleanUp ends a config once, as Caddy does: a test that ends one by hand
+// leaves nothing to do for the end of the test.
+func cleanUp(a *App) error {
+	if _, done := cleaned.LoadOrStore(a, true); done {
+		return nil
+	}
+	return a.Cleanup()
+}
+
+var cleaned sync.Map // *App
 
 // loadSite provisions and starts such a config beside the ones that run.
 func loadSite(t *testing.T, path string) *App {
@@ -137,15 +149,15 @@ func loadSite(t *testing.T, path string) *App {
 // gateOf is the gate the handlers of a loaded config get.
 func gateOf(t *testing.T, a *App) *gate.Gate {
 	t.Helper()
-	source, err := a.Acquire("")
+	g, err := a.Acquire("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := source(t.Context())
-	if err != nil || g == nil {
-		t.Fatalf("gate: %v, %v", g, err)
+	<-g.Started
+	if g.Gate == nil {
+		t.Fatal("no gate after the start")
 	}
-	return g
+	return g.Gate
 }
 
 // sessionOf is the running gateway behind a loaded config.
@@ -187,11 +199,7 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 		t.Fatal(err)
 	}
 	// One Cleanup: still running.
-	if err := u1.Cleanup(); err != nil {
-		t.Fatal(err)
-	}
-	// A second Cleanup of the same config must not take the other's hold.
-	if err := u1.Cleanup(); err != nil {
+	if err := cleanUp(u1); err != nil {
 		t.Fatal(err)
 	}
 	if n, _ := states.References(key); n != 1 {
@@ -201,7 +209,7 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 		t.Fatal("session stopped before its last Cleanup")
 	}
 	// Last Cleanup: Destruct stops it.
-	if err := u2.Cleanup(); err != nil {
+	if err := cleanUp(u2); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -216,8 +224,8 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 		t.Fatal("dashboard listener still open after release")
 	}
 	// A request still in a handler of a cleaned up config reaches the gate.
-	if g, err := inFlight(t.Context()); g != g1 || err != nil {
-		t.Fatalf("gate after Cleanup: %p, %v, want %p", g, err, g1)
+	if inFlight.Gate != g1 {
+		t.Fatalf("gate after Cleanup: %p, want %p", inFlight.Gate, g1)
 	}
 	waitGoroutines(t, before, 60*time.Second)
 }
@@ -308,7 +316,7 @@ func TestProvisionOpensNothing(t *testing.T) {
 	if dashboardStatus(t, site.dash) != 0 {
 		t.Fatal("Provision opened the dashboard")
 	}
-	if err := a.Cleanup(); err != nil {
+	if err := cleanUp(a); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := states.References(site.dataDir()); ok {
@@ -316,29 +324,55 @@ func TestProvisionOpensNothing(t *testing.T) {
 	}
 }
 
-// TestRequestWaitsForTheStart: Caddy may open the site listeners before
-// schild starts. A request then waits for the gate, and gets an error when
-// the start fails.
-func TestRequestWaitsForTheStart(t *testing.T) {
+// TestProvisionOpensNothingInACluster: Caddy writes the keys of session
+// tickets and the local CA into the storage of a group while it provisions a
+// config. That does not start the gateway either.
+func TestProvisionOpensNothingInACluster(t *testing.T) {
+	site := writeSite(t, "")
+	root := t.TempDir()
+	var cfg caddy.Config
+	b := siteConfig(t, site.cfgPath, map[string]any{
+		"pki": map[string]any{"certificate_authorities": map[string]any{"local": map[string]any{"install_trust": false}}},
+		"tls": map[string]any{"session_tickets": map[string]any{"key_source": map[string]any{"provider": "distributed"}}},
+	})
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	cfg.StorageRaw = json.RawMessage(fmt.Sprintf(`{"module": "schild_cluster", "root": %q}`, root))
+	if err := caddy.Validate(&cfg); err != nil {
+		t.Fatal(err)
+	}
+	for _, written := range []string{"stek", "pki"} {
+		if _, err := os.Stat(filepath.Join(root, written)); err != nil {
+			t.Fatalf("Caddy wrote nothing, so this test shows nothing: %v", err)
+		}
+	}
+	if _, err := os.Stat(site.dataDir()); !os.IsNotExist(err) {
+		t.Fatalf("the check started a gateway: %v", err)
+	}
+}
+
+// TestStartGivesTheGateway: Provision gives the other modules nothing yet,
+// Start gives them the gateway. A failed start gives them none, and they do
+// not wait for it.
+func TestStartGivesTheGateway(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		site := writeSite(t, "")
 		a, err := provisionSite(t, site.cfgPath)
 		if err != nil {
 			t.Fatal(err)
 		}
-		source, err := a.Acquire("")
+		g, err := a.Acquire("")
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := make(chan error, 1)
-		go func() {
-			_, err := source(t.Context())
-			got <- err
-		}()
 		select {
-		case err := <-got:
-			t.Fatalf("the request did not wait: %v", err)
-		case <-time.After(50 * time.Millisecond):
+		case <-g.Started:
+			t.Fatal("started before Start")
+		default:
+		}
+		if dashboardStatus(t, site.dash) != 0 {
+			t.Fatal("the dashboard listens before Start")
 		}
 		if fail {
 			busy, err := net.Listen("tcp", site.dash)
@@ -350,15 +384,11 @@ func TestRequestWaitsForTheStart(t *testing.T) {
 		if err := a.Start(); (err != nil) != fail {
 			t.Fatalf("start: %v, want failure %v", err, fail)
 		}
-		select {
-		case err := <-got:
-			if (err != nil) != fail {
-				t.Fatalf("gate: %v, want failure %v", err, fail)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("the request still waits after the start")
+		<-g.Started
+		if (g.Gate == nil) != fail || (g.Conns == nil) != fail {
+			t.Fatalf("gate %p, connections %p, want failure %v", g.Gate, g.Conns, fail)
 		}
-		if err := a.Cleanup(); err != nil {
+		if err := cleanUp(a); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := states.References(site.dataDir()); ok {
@@ -450,7 +480,7 @@ func TestBindModeUnaffected(t *testing.T) {
 	if refsAfter, _ := states.References(key); refsAfter != refsBefore {
 		t.Fatalf("Bind mode touched the plugin pool: refs %d -> %d", refsBefore, refsAfter)
 	}
-	if err := u.Cleanup(); err != nil {
+	if err := cleanUp(u); err != nil {
 		t.Fatal(err)
 	}
 }

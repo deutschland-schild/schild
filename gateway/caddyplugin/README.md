@@ -131,11 +131,12 @@ directory. Every Caddy config that uses the directory holds one reference:
   `schild` directive (ordered before `redir`). Its `Provision` first uses a
   gate bound with `caddymod.Bind` (the standalone `schild` binary). Without
   a bound gate it asks the `schild` app module (`caddymod.ExternalProvider`)
-  for the gate. A request that arrives before the instance has started waits
-  for it (at most 30 seconds, then 503).
-- `gateway/caddyplugin` registers the app module `schild` (`caddy.app.schild`).
-  Its `Start` builds the instance with `app.New` and opens the listeners
-  Schild owns (dashboard, metrics, health, agent API, integration API). The
+  for the gate. Caddy starts its apps in random order: a request that arrives
+  before `schild` has started waits for it, up to 10 seconds, then it is
+  answered 503.
+- `gateway/caddyplugin` registers the app module `schild` (`schild`).
+  Its `Provision` only checks; its `Start` builds the instance with `app.New`
+  and opens the listeners Schild owns (dashboard, metrics, health, agent API, integration API). The
   site listeners stay with Caddy. Its `Cleanup` calls `UsagePool.Delete`; the
   pool's `Destruct` is `App.Stop`.
 

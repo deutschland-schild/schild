@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blockrules"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )
@@ -184,7 +185,7 @@ func (a *App) SharedThingIDs() map[string][]string {
 
 // OrderLock reports whether a lock of the certificate storage waits for the
 // node to be in step (cluster_files.go).
-var OrderLock = orderLock
+var OrderLock = caddymod.IsOrderLock
 
 // SetBeforeMesh runs f right before the mesh of a node starts (startCluster),
 // and returns how to undo it. Not safe while a node starts.
