@@ -198,9 +198,9 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // "importer -> imported". TEMPORARY: never add one without a line that says
 // when it goes.
 var moduleImportsForNow = map[string]string{
-	"internal/feature/integrationapi -> internal/feature/monitoring": "when monitoring is a module",
-	"cmd/schild -> internal/feature/integrationapi":                  "when the module brings the commands `schild portal`",
-	"cmd/schild -> internal/feature/integrationapi/portal_api_keys":  "when the module brings the commands `schild portal`",
+	"internal/feature/integrationapi/impl -> internal/feature/monitoring": "when monitoring is a module",
+	"cmd/schild -> internal/feature/integrationapi/impl":                  "when the module brings the commands `schild portal`",
+	"cmd/schild -> internal/feature/integrationapi/portal_api_keys":       "when the module brings the commands `schild portal`",
 }
 
 // TestModuleImports: a module can be left out of a build. Nobody imports it
