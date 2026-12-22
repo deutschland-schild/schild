@@ -50,7 +50,7 @@ func TestDashboardHostCheck(t *testing.T) {
 				t.Errorf("Host %q %s: %d, want 403", host, path, code)
 				continue
 			}
-			if !strings.Contains(b, dashboard.AllowedHostsKey) || !strings.Contains(b, "restart") {
+			if !strings.Contains(b, dashboard.AllowedHostsKey) || !strings.Contains(b, "schild reload") {
 				t.Errorf("Host %q: the answer does not name the config key:\n%s", host, b)
 			}
 		}
