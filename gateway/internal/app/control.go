@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -35,10 +36,8 @@ func (a *App) Control(ctx context.Context, req host_commands.Request) host_comma
 		return a.controlRulesReset(ctx, req, actor)
 	case host_commands.OpDrain:
 		return a.controlDrain(ctx, actor)
-	case host_commands.OpAccessSet, host_commands.OpAccessRemove, host_commands.OpAccessList:
-		return a.controlAccess(ctx, req, actor)
 	default:
-		return host_commands.Response{Error: "unknown operation"}
+		return a.moduleCommand(ctx, req, actor)
 	}
 }
 
@@ -131,18 +130,21 @@ func (a *App) controlDrain(ctx context.Context, actor auditlog.Actor) host_comma
 	return host_commands.Response{OK: true}
 }
 
-// controlAccess is `schild lock on`, `off` and `status` on the control path.
-func (a *App) controlAccess(ctx context.Context, req host_commands.Request, actor auditlog.Actor) host_commands.Response {
-	// The code that stores the lock writes the entry in the transaction
-	// of its change, from the origin in the context (auditlog.Origin).
-	// `schild lock off` ends a maintenance mode too: one entry each.
-	switch req.Op {
-	case host_commands.OpAccessSet:
-		ctx = auditlog.WithOrigin(ctx, auditlog.Origin{Operation: "cli:lock on", Actor: actor})
-	case host_commands.OpAccessRemove:
-		ctx = auditlog.WithOrigin(ctx, auditlog.Origin{Operation: "cli:lock off", Actor: actor})
+// moduleCommand answers a command of a module. The module writes the audit
+// entry in the transaction of its change, from the origin in the context.
+func (a *App) moduleCommand(ctx context.Context, req host_commands.Request, actor auditlog.Actor) host_commands.Response {
+	for _, m := range modules.All[host_commands.HasCommands](a.core()) {
+		for _, c := range m.HostCommands() {
+			if c.Op != req.Op {
+				continue
+			}
+			if c.Operation != "" {
+				ctx = auditlog.WithOrigin(ctx, auditlog.Origin{Operation: "cli:" + c.Operation, Actor: actor})
+			}
+			return c.Handler(ctx, req)
+		}
 	}
-	return a.accessControl(ctx, req)
+	return host_commands.Response{Error: "unknown operation"}
 }
 
 // auditWait is the time an audit entry has after a change that took long.
