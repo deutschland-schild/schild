@@ -1,6 +1,6 @@
 //go:build !release
 
-package dynamic_routes
+package impl
 
 // The hooks for the tests of other packages, and the look without its loop.
 // TEST ONLY.

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/routes"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
+	dynamic_routes "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/impl"
 )
 
 // RouteLoads is what a gateway of a test did in place of loading its routes
@@ -336,9 +336,9 @@ func FakeRouteLoads(dataDir string) *RouteLoads {
 // The routes of a gateway, as the module that runs now has them
 // (feature/dynamic_routes). A gateway without it fails the call.
 
-func (a *App) dynamicRoutes() (*dynamic_routes.Service, error) {
+func (a *App) dynamicRoutes() (*dynamic_routes.DynamicRoutesService, error) {
 	for _, m := range a.modules.Load().running {
-		if m, ok := m.(*dynamic_routes.Service); ok {
+		if m, ok := m.(*dynamic_routes.DynamicRoutesService); ok {
 			return m, nil
 		}
 	}

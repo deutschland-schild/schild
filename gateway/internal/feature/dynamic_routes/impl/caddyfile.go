@@ -1,4 +1,4 @@
-package dynamic_routes
+package impl
 
 import (
 	"encoding/json"
@@ -13,7 +13,7 @@ import (
 )
 
 // loadRoutes puts the Caddyfile that runs in force again with the routes all
-// behind it. The caller holds applyMu, so one load of the routes runs at a
+// behind it. The caller holds loadLock, so one load of the routes runs at a
 // time.
 func (m *DynamicRoutesState) loadRoutes(all []routes.Route) error {
 	if f := testRouteLoad.Load(); f != nil {
@@ -37,14 +37,14 @@ func (m *DynamicRoutesState) loadRoutes(all []routes.Route) error {
 	return nil
 }
 
-// Caddyfile is the Caddyfile config of the routes in dataDir, which
+// CaddyfileOfStoredRoutes is the Caddyfile config of the routes in dataDir, which
 // every start and reload puts behind the Caddyfile of the operator.
 //
 // It runs in the process of `schild reload` too, without the records of the
 // group: routes.json holds the routes in the order of their records, so a
 // route that shares a host with an earlier one is left out here as well
-// (point 6 at the top of routes.go).
-func Caddyfile(dataDir string) (string, error) {
+// (point 6 at the top of dynamic_routes_state.go).
+func CaddyfileOfStoredRoutes(dataDir string) (string, error) {
 	path := filepath.Join(dataDir, routesFileName)
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -68,25 +68,25 @@ func Caddyfile(dataDir string) (string, error) {
 	return routes.RenderCaddyfile(load), nil
 }
 
-// loadViewLocked loads the view as it is. Called with applyMu held and mu
+// loadViewLocked loads the view as it is. Called with loadLock held and viewLock
 // not held.
 func (m *DynamicRoutesState) loadViewLocked() error {
-	m.mu.Lock()
+	m.viewLock.Lock()
 	m.waitingSince = time.Time{}
 	if err := m.ensureRoutesLocked(); err != nil {
-		m.mu.Unlock()
+		m.viewLock.Unlock()
 		return err
 	}
 	m.knowLoadLocked()
-	load, lost := resolveRoutes(m.items, m.order)
-	gen := m.gen
-	m.noteLostRoutesLocked(lost)
-	m.mu.Unlock()
+	load, notLoaded := resolveRoutes(m.view, m.order)
+	version := m.viewVersion
+	m.noteNotLoadedRoutesLocked(notLoaded)
+	m.viewLock.Unlock()
 
 	err := m.loadRoutes(load)
 
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.viewLock.Lock()
+	defer m.viewLock.Unlock()
 	switch {
 	case errors.Is(err, errNoIngress):
 		// Nothing to load into: the routes are held and handed on.
@@ -97,7 +97,7 @@ func (m *DynamicRoutesState) loadViewLocked() error {
 		err = nil
 		fallthrough
 	case err == nil:
-		m.loadedOK, m.loadedGen = true, gen
+		m.loadedOK, m.loadedVersion = true, version
 		m.loadFails, m.loadNext = 0, time.Time{}
 	default:
 		m.loadedOK = false
@@ -119,36 +119,36 @@ func routeRetryWait(n int) time.Duration {
 	return d
 }
 
-// noteLostRoutesLocked keeps which routes a load leaves out and says in the
+// noteNotLoadedRoutesLocked keeps which routes a load leaves out and says in the
 // log what changed since the load before.
-func (m *DynamicRoutesState) noteLostRoutesLocked(lost map[string]RouteConflict) {
-	for id, c := range lost {
-		if m.lost[id] != c {
+func (m *DynamicRoutesState) noteNotLoadedRoutesLocked(notLoaded map[string]RouteConflict) {
+	for id, conflict := range notLoaded {
+		if m.notLoaded[id] != conflict {
 			m.core.Log.Warn("routes: a route is held and not loaded, another route has one of its hosts and its record is earlier. Remove one of the two routes, or give one of them other hosts",
-				"id", id, "host", c.Host, "held_by", c.HeldBy)
+				"id", id, "host", conflict.Host, "held_by", conflict.HeldBy)
 		}
 	}
-	for id := range m.lost {
-		if _, still := lost[id]; !still {
-			if _, held := m.items[id]; held {
+	for id := range m.notLoaded {
+		if _, still := notLoaded[id]; !still {
+			if _, held := m.view[id]; held {
 				m.core.Log.Info("routes: a route that was not loaded is loaded now, no other route has its hosts any more", "id", id)
 			}
 		}
 	}
-	m.lost = lost
+	m.notLoaded = notLoaded
 }
 
 // applyRoutes loads the view when it is not what runs: the load a record
 // scheduled (TakeGroupRoute), and the load of the look (look).
 func (m *DynamicRoutesState) applyRoutes() {
-	m.applyMu.Lock()
-	defer m.applyMu.Unlock()
-	m.mu.Lock()
-	done := m.loaded && m.loadedOK && m.loadedGen == m.gen
+	m.loadLock.Lock()
+	defer m.loadLock.Unlock()
+	m.viewLock.Lock()
+	done := m.loaded && m.loadedOK && m.loadedVersion == m.viewVersion
 	if done {
 		m.waitingSince = time.Time{}
 	}
-	m.mu.Unlock()
+	m.viewLock.Unlock()
 	if done {
 		return
 	}
@@ -171,7 +171,7 @@ func (m *DynamicRoutesState) scheduleLoadLocked() {
 	if m.waitingSince.IsZero() {
 		m.waitingSince = now
 	}
-	wait := routeReloadDebounc
+	wait := routeReloadDebounce
 	if left := m.waitingSince.Add(routeReloadLatest).Sub(now); left < wait {
 		wait = max(left, 0)
 	}
@@ -181,30 +181,30 @@ func (m *DynamicRoutesState) scheduleLoadLocked() {
 	m.stopTimer = after(wait, m.applyRoutes)
 }
 
-// knowLoadLocked runs startLoad when it did not run yet. Called with mu
-// held; it gives mu back for the look and takes it again.
+// knowLoadLocked runs startLoad when it did not run yet. Called with viewLock
+// held; it gives viewLock back for the look and takes it again.
 func (m *DynamicRoutesState) knowLoadLocked() {
 	if m.loadKnown {
 		return
 	}
-	m.mu.Unlock()
+	m.viewLock.Unlock()
 	m.startLoad()
-	m.mu.Lock()
+	m.viewLock.Lock()
 }
 
 // startLoad looks whether the routes of the view run: once in each config,
 // after a start and after a reload. Both take them from routes.json, and the view may have
 // changed since, by a record of the group or a call.
 func (m *DynamicRoutesState) startLoad() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	load, _ := resolveRoutes(m.items, m.order)
+	m.viewLock.Lock()
+	defer m.viewLock.Unlock()
+	load, _ := resolveRoutes(m.view, m.order)
 	running, ok := m.core.Caddyfile.Additional()
 	if !ok {
 		return // Caddy has not started its first config yet: look again
 	}
 	m.loadKnown = true
 	if m.loadedOK = running == routes.RenderCaddyfile(load); m.loadedOK {
-		m.loadedGen = m.gen
+		m.loadedVersion = m.viewVersion
 	}
 }

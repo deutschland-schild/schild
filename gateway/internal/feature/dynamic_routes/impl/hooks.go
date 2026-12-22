@@ -1,4 +1,4 @@
-package dynamic_routes
+package impl
 
 import (
 	"sync/atomic"

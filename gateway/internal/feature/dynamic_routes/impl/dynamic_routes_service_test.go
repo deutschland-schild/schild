@@ -1,4 +1,4 @@
-package dynamic_routes
+package impl
 
 import (
 	"context"
@@ -25,12 +25,12 @@ func (c *fakeCaddy) LoadAdditional(text string) (bool, error) {
 	return false, nil
 }
 
-func startService(t *testing.T) (*Service, *fakeCaddy) {
+func startService(t *testing.T) (*DynamicRoutesService, *fakeCaddy) {
 	t.Helper()
 	caddy := &fakeCaddy{end: func() {}}
 	cfg := &config.Site{}
 	cfg.Ingress.Caddyfile = "Caddyfile"
-	s := NewService(NewDynamicRoutesState(modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy,
+	s := NewDynamicRoutesService(NewDynamicRoutesState(modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy,
 		GroupRoutes: func() modules.GroupRoutes { return nil }, Config: func() *config.Site { return cfg }, Loop: loop}))
 	return s, caddy
 }
@@ -99,12 +99,12 @@ func TestStopEndsTheLook(t *testing.T) {
 	s.Stop() // a config that was refused is stopped without a start
 	s.Start()
 	s.Stop()
-	s.mu.Lock()
+	s.viewLock.Lock()
 	s.loaded = false
-	s.mu.Unlock()
+	s.viewLock.Unlock()
 	time.Sleep(routesLookEvery + routesLookEvery/2)
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.viewLock.Lock()
+	defer s.viewLock.Unlock()
 	if s.loaded {
 		t.Fatal("a look ran after Stop")
 	}

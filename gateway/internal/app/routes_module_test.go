@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
+	dynamic_routes "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/impl"
 )
 
 // TestRouteCallOutlivesItsModule (RFC-0153): the load of a call ends the module
@@ -21,7 +21,7 @@ import (
 func TestRouteCallOutlivesItsModule(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
 	b.Login()
-	module := func() *dynamic_routes.Service { return app.RunningModule[*dynamic_routes.Service](t, b.App) }
+	module := func() *dynamic_routes.DynamicRoutesService { return app.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.App) }
 	first := module()
 	if code, body := b.API("PUT", "/routes/extra", benchRoute(b, "extra")); code != 200 {
 		t.Fatalf("PUT: %d %s", code, body)
@@ -70,9 +70,9 @@ func TestLookLoadsTheRoutesAndEndsItsModule(t *testing.T) {
 		// The first config is made, and no look ran yet.
 		writeRoutes(t, dir, late)
 	}}), t: t}
-	first := app.RunningModule[*dynamic_routes.Service](t, b.App)
+	first := app.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.App)
 	b.WaitFor("the look loads the route", func() bool { code, _ := b.body("late.example"); return code == 502 })
-	if app.RunningModule[*dynamic_routes.Service](t, b.App) == first {
+	if app.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.App) == first {
 		t.Fatal("the load made no new module")
 	}
 	if err := b.App.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil || !b.served("extra.example") {

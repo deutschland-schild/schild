@@ -1,5 +1,4 @@
-// Package caddymodule registers the dynamic routes with Caddy. A build that does
-// not import it serves the websites of the Caddyfile only.
+// Package caddymodule registers the dynamic routes with Caddy, as schild.dynamic_routes.
 package caddymodule
 
 import (
@@ -9,39 +8,38 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/impl"
 )
 
 func init() {
-	caddy.RegisterModule(new(DynamicRoutesModule))
+	caddy.RegisterModule(new(DynamicRoutesServiceFactory))
 }
 
-// pool holds the routes of each running gateway, by its database. They outlive a
-// reload: a call that sets a route is in the middle of its work when the reload
-// it makes ends its config (DynamicRoutesState).
-var pool = state_pool.New[*dynamic_routes.DynamicRoutesState]()
+// dynamicRoutesStates outlive a reload: a call that sets a route is in the middle of its
+// work when the reload it makes ends its config.
+var dynamicRoutesStates = state_pool.New[*impl.DynamicRoutesState]()
 
-type DynamicRoutesModule struct{}
+// DynamicRoutesServiceFactory is the Caddy module schild.dynamic_routes. Caddy makes an
+// empty one for every config, and Build makes the DynamicRoutesService that runs.
+type DynamicRoutesServiceFactory struct{}
 
 // CaddyModule gives the module its name in the config, schild.dynamic_routes.
-func (*DynamicRoutesModule) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.dynamic_routes", New: func() caddy.Module { return new(DynamicRoutesModule) }}
+func (*DynamicRoutesServiceFactory) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.dynamic_routes", New: func() caddy.Module { return new(DynamicRoutesServiceFactory) }}
 }
 
 // Caddyfile returns the added websites, so that a start or a reload serves them
 // from its first moment.
-func (*DynamicRoutesModule) Caddyfile(dataDir string) (string, error) {
-	return dynamic_routes.Caddyfile(dataDir)
+func (*DynamicRoutesServiceFactory) Caddyfile(dataDir string) (string, error) {
+	return impl.CaddyfileOfStoredRoutes(dataDir)
 }
 
-// Build makes the routes module of one config. The routes themselves come from the
-// config before.
-func (*DynamicRoutesModule) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := pool.Take(c, func() *dynamic_routes.DynamicRoutesState { return dynamic_routes.NewDynamicRoutesState(c) })
-	return dynamic_routes.NewService(state), nil
+func (*DynamicRoutesServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state := dynamicRoutesStates.Take(c, func() *impl.DynamicRoutesState { return impl.NewDynamicRoutesState(c) })
+	return impl.NewDynamicRoutesService(state), nil
 }
 
 var (
-	_ modules.SchildServiceFactory = (*DynamicRoutesModule)(nil)
-	_ modules.HasCaddyfile         = (*DynamicRoutesModule)(nil)
+	_ modules.SchildServiceFactory = (*DynamicRoutesServiceFactory)(nil)
+	_ modules.HasCaddyfile         = (*DynamicRoutesServiceFactory)(nil)
 )
