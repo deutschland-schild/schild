@@ -1,6 +1,9 @@
 package modules
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 type plain struct{}
 
@@ -19,7 +22,7 @@ type hasName interface{ Name() string }
 func TestAllAndFind(t *testing.T) {
 	var running []Running
 	c := Core{Running: func() []Running { return running }}
-	if _, ok := Find[hasName](c); ok || len(All[hasName](c)) != 0 {
+	if _, ok, err := Find[hasName](c); ok || err != nil || len(All[hasName](c)) != 0 {
 		t.Fatal("found a module in a gateway without modules")
 	}
 	// What is added after Core was handed out is found too.
@@ -27,7 +30,11 @@ func TestAllAndFind(t *testing.T) {
 	if all := All[hasName](c); len(all) != 2 || all[0].Name() != "a" || all[1].Name() != "b" {
 		t.Fatalf("All: %v", all)
 	}
-	if one, ok := Find[hasName](c); !ok || one.Name() != "a" {
-		t.Fatalf("Find: %v %v", one, ok)
+	if _, ok, err := Find[hasName](c); ok || err == nil || !strings.Contains(err.Error(), "2 modules") || !strings.Contains(err.Error(), "modules.hasName") || !strings.Contains(err.Error(), "modules.named, modules.named") {
+		t.Fatalf("Find with two of them: %v %v", ok, err)
+	}
+	running = running[:2]
+	if one, ok, err := Find[hasName](c); !ok || err != nil || one.Name() != "a" {
+		t.Fatalf("Find: %v %v %v", one, ok, err)
 	}
 }

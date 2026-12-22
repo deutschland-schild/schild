@@ -195,7 +195,7 @@ gateway/
     for _, m := range modules.All[integrationapi.HasRoutes](core) { … }
     ```
 
-    - `modules.All[T]` returns every module of the build that is a `T`, `modules.Find[T]` the one that is. Both are typed; only whether a module is in the build is known at run time.
+    - `modules.All[T]` returns every module of the build that is a `T`, `modules.Find[T]` the one that is, and an error when there are several. Both are typed; only whether a module is in the build is known at run time.
     - *Start:* `caddyplugin` asks Caddy for the modules of the build. Every module is made first (`New`), then every module is started (`Start`). So all of them exist when one collects, and the order does not matter.
     - *Routes:* the API checks login, rights and limits and sets the origin for the audit log before it calls the handler of a module. The handler checks what depends on the content. The URLs and the OpenAPI files in `contracts/` stay; a test compares the routes with the file, so a missing one is noticed. Pages that sum up many modules, such as the overview, stay in the API.
     - *What is not in the build is not in the binary:* a contract pulls in no implementation. A test checks it with `go list -deps` (AC-7).
