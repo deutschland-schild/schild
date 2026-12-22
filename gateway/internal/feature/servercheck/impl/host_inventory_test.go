@@ -1,6 +1,6 @@
 //go:build !release
 
-package servercheck
+package impl
 
 import (
 	"bytes"
@@ -33,7 +33,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
-const exampleConfig = "../../../../contracts/config/examples/schild.t0.yaml"
+const exampleConfig = "../../../../../contracts/config/examples/schild.t0.yaml"
 
 type clock struct {
 	mu sync.Mutex
@@ -48,7 +48,7 @@ func (c *clock) Add(d time.Duration) {
 }
 
 type testGW struct {
-	*Gateway
+	*HostInventory
 	clock *clock
 	dir   string
 	cfg   *config.Site
@@ -75,15 +75,15 @@ func newGW(t testing.TB, node string, now time.Time, keep int, agentsExtra strin
 	}
 	t.Cleanup(func() { st.Close() })
 	c := &clock{t: now}
-	g, err := New(context.Background(), Options{DB: st.DB(), Config: func() *config.Site { return cfg }, DataDir: dir,
+	g, err := openHostInventory(context.Background(), hostInventoryOptions{DB: st.DB(), Config: func() *config.Site { return cfg }, DataDir: dir,
 		Log: testLog(), Now: c.Now})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := g.SyncConfig(context.Background()); err != nil {
+	if err := g.takeOverAgentsOfConfig(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	return &testGW{Gateway: g, clock: c, dir: dir, cfg: cfg}
+	return &testGW{HostInventory: g, clock: c, dir: dir, cfg: cfg}
 }
 
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
@@ -94,8 +94,8 @@ func (g *testGW) enrolKey(t testing.TB, name, status string) string {
 	k := testkeys.Get(name)
 	fp, _ := fingerprintOf(k.Public)
 	id := strings.ReplaceAll(name, "-", "")
-	_, err := g.db.Exec("INSERT INTO host_agents("+agentCols+") VALUES(?, ?, '', ?, ?, ?, ?, 'code', ?, ?, 0, '')",
-		id, name+".example", k.KeyID, k.Public, fp, status, ms(g.now()), ms(g.now()))
+	_, err := g.db.Exec("INSERT INTO host_agents("+agentColumns+") VALUES(?, ?, '', ?, ?, ?, ?, 'code', ?, ?, 0, '')",
+		id, name+".example", k.KeyID, k.Public, fp, status, toMillis(g.now()), toMillis(g.now()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func (g *testGW) enrolKey(t testing.TB, name, status string) string {
 // through the gateway's ingest: valid ones are accepted, invalid ones are
 // rejected with exactly the expected code.
 func TestAgentReportVectors(t *testing.T) {
-	files, err := vectors.Files("../../../../contracts/vectors/agent-report")
+	files, err := vectors.Files("../../../../../contracts/vectors/agent-report")
 	if err != nil || len(files) == 0 {
 		t.Skip("no vectors")
 	}
@@ -137,11 +137,11 @@ func TestAgentReportVectors(t *testing.T) {
 			g.enrolKey(t, name, st)
 		}
 		for _, id := range v.Context.SeenIDs {
-			if _, err := g.db.Exec("INSERT INTO agent_nonces(nonce, digest, expires_ms) VALUES(?, 'x', ?)", id, ms(now.Add(time.Hour))); err != nil {
+			if _, err := g.db.Exec("INSERT INTO agent_nonces(nonce, digest, expires_ms) VALUES(?, 'x', ?)", id, toMillis(now.Add(time.Hour))); err != nil {
 				t.Fatal(err)
 			}
 		}
-		status, code, detail := g.Ingest(context.Background(), []byte(v.InputRaw))
+		status, code, detail := g.verifyAndStoreReport(context.Background(), []byte(v.InputRaw))
 		want := "accepted"
 		if !v.Expect.Valid {
 			want = "rejected"
@@ -159,7 +159,7 @@ func TestAgentReportVectors(t *testing.T) {
 // TestEnrolmentVectors: the same for enrolment requests. Valid vectors get
 // their code created first; invalid ones fail before the code is looked at.
 func TestEnrolmentVectors(t *testing.T) {
-	files, err := vectors.Files("../../../../contracts/vectors/agent-enrolment")
+	files, err := vectors.Files("../../../../../contracts/vectors/agent-enrolment")
 	if err != nil || len(files) == 0 {
 		t.Skip("no vectors")
 	}
@@ -172,12 +172,12 @@ func TestEnrolmentVectors(t *testing.T) {
 		now, _ := msg.ParseTime(v.Context.Now)
 		g := newGW(t, v.Context.Gateway, now, 30, "")
 		for _, id := range v.Context.SeenIDs {
-			_, _ = g.db.Exec("INSERT INTO agent_nonces(nonce, digest, expires_ms) VALUES(?, 'x', ?)", id, ms(now.Add(time.Hour)))
+			_, _ = g.db.Exec("INSERT INTO agent_nonces(nonce, digest, expires_ms) VALUES(?, 'x', ?)", id, toMillis(now.Add(time.Hour)))
 		}
 		if code := vectorCode(v.InputRaw); code != "" {
-			_, _ = g.db.Exec("INSERT INTO host_enrolments(code_hash, label, created_ms, expires_ms) VALUES(?, 'v', ?, ?)", codeHash(code), ms(now), ms(now.Add(time.Hour)))
+			_, _ = g.db.Exec("INSERT INTO host_enrolments(code_hash, label, created_ms, expires_ms) VALUES(?, 'v', ?, ?)", codeHash(code), toMillis(now), toMillis(now.Add(time.Hour)))
 		}
-		status, code, detail := g.Enrol(context.Background(), []byte(v.InputRaw))
+		status, code, detail := g.verifyAndStoreEnrolment(context.Background(), []byte(v.InputRaw))
 		want := "pending"
 		if !v.Expect.Valid {
 			want = "rejected"
@@ -220,7 +220,7 @@ type e2e struct {
 }
 
 func fixtureEnv(now time.Time) *hostcheck.FixtureEnv {
-	return &hostcheck.FixtureEnv{Dir: "../../host/hostcheck/testdata/hosts/rocky9", Time: now}
+	return &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/rocky9", Time: now}
 }
 
 // setup: gateway with a TLS listener, a dashboard code, `schild-agent
@@ -230,24 +230,24 @@ func setup(t *testing.T, confirm bool) *e2e {
 	now := time.Now().UTC().Truncate(time.Second)
 	g := newGW(t, "gw-1", now, 30, "")
 	e := &e2e{g: g}
-	h := g.Handler()
+	h := g.AgentHandler()
 	e.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		e.served.Add(1)
 		h.ServeHTTP(w, r)
 	}))
-	e.srv.TLS = tlsConfig(g.cert)
+	e.srv.TLS = agentTLSConfig(g.certificate)
 	e.srv.StartTLS()
 	t.Cleanup(e.srv.Close)
-	en, err := g.CreateEnrolment(context.Background(), "Nextcloud", 0, "gw-1.example:8788")
+	en, err := g.newEnrolment(context.Background(), "Nextcloud", 0, "gw-1.example:8788")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(en.Command, "sudo schild-agent enrol ") || !strings.Contains(en.Command, "--code "+en.Code) || !strings.Contains(en.Command, "--pin "+g.Pin()) || !strings.Contains(en.Command, "--gateway-name gw-1") || en.GatewayURL != "https://gw-1.example:8790" {
+	if !strings.HasPrefix(en.Command, "sudo schild-agent enrol ") || !strings.Contains(en.Command, "--code "+en.Code) || !strings.Contains(en.Command, "--pin "+g.pin()) || !strings.Contains(en.Command, "--gateway-name gw-1") || en.GatewayURL != "https://gw-1.example:8790" {
 		t.Fatalf("%+v", en)
 	}
 	e.agDir = filepath.Join(t.TempDir(), "schild-agent")
 	var out bytes.Buffer
-	st, err := hostagent.Enrol(context.Background(), hostagent.EnrolOptions{Dir: e.agDir, GatewayURL: e.srv.URL, GatewayName: "gw-1", Pin: g.Pin(),
+	st, err := hostagent.Enrol(context.Background(), hostagent.EnrolOptions{Dir: e.agDir, GatewayURL: e.srv.URL, GatewayName: "gw-1", Pin: g.pin(),
 		Code: strings.ToLower(en.Code), Hostname: "db-1.example", Out: &out})
 	if err != nil {
 		t.Fatal(err)
@@ -264,10 +264,10 @@ func setup(t *testing.T, confirm bool) *e2e {
 		t.Fatalf("%+v", as)
 	}
 	if confirm {
-		if _, err := g.Confirm(context.Background(), as[0].ID, "sha256:"+strings.Repeat("0", 64), ""); err != ErrFingerprintMismatch {
+		if _, err := g.confirmPendingAgent(context.Background(), as[0].ID, "sha256:"+strings.Repeat("0", 64), ""); err != errFingerprintMismatch {
 			t.Fatalf("wrong fingerprint: %v", err)
 		}
-		if _, err := g.Confirm(context.Background(), as[0].ID, strings.ToUpper(st.Fingerprint[:7])+st.Fingerprint[7:], ""); err != nil {
+		if _, err := g.confirmPendingAgent(context.Background(), as[0].ID, strings.ToUpper(st.Fingerprint[:7])+st.Fingerprint[7:], ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -293,8 +293,8 @@ func TestEnrolDeliverReplayRevoke(t *testing.T) {
 	if err != nil || ack.Status != "accepted" {
 		t.Fatalf("%+v %v", ack, err)
 	}
-	hs, _ := e.g.Hosts(ctx)
-	if len(hs) != 2 || hs[0].ID != LocalID || hs[1].Hostname != "db-1.example" || hs[1].Status != "findings" || hs[1].Counts.High == 0 {
+	hs, _ := e.g.allHosts(ctx)
+	if len(hs) != 2 || hs[0].ID != localHostID || hs[1].Hostname != "db-1.example" || hs[1].Status != "findings" || hs[1].Counts.High == 0 {
 		t.Fatalf("%+v", hs)
 	}
 	d, err := e.g.Host(ctx, hs[1].ID)
@@ -330,10 +330,10 @@ func TestEnrolDeliverReplayRevoke(t *testing.T) {
 		t.Fatalf("unknown key: %s", code)
 	}
 	// Revoke: valid signature, answered with revoked; shown at the host.
-	if _, err := e.g.Revoke(ctx, hs[1].ID, "VM decommissioned"); err != nil {
+	if _, err := e.g.revokeStoredAgent(ctx, hs[1].ID, "VM decommissioned"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.g.Revoke(ctx, hs[1].ID, ""); err != ErrConflict {
+	if _, err := e.g.revokeStoredAgent(ctx, hs[1].ID, ""); err != errConflict {
 		t.Fatalf("revoke twice: %v", err)
 	}
 	ack, err = e.agent.Deliver(ctx, r)
@@ -396,15 +396,15 @@ func TestPendingAgentIsNotTrusted(t *testing.T) {
 
 func TestEnrolmentCodeOnce(t *testing.T) {
 	g := newGW(t, "gw-1", time.Now().UTC(), 30, "")
-	srv := httptest.NewUnstartedServer(g.Handler())
-	srv.TLS = tlsConfig(g.cert)
+	srv := httptest.NewUnstartedServer(g.AgentHandler())
+	srv.TLS = agentTLSConfig(g.certificate)
 	srv.StartTLS()
 	defer srv.Close()
-	en, _ := g.CreateEnrolment(context.Background(), "", 5, "127.0.0.1:8788")
+	en, _ := g.newEnrolment(context.Background(), "", 5, "127.0.0.1:8788")
 	if en.GatewayURL != "https://gw-1:8790" {
 		t.Fatalf("loopback dashboard host falls back to node_name: %s", en.GatewayURL)
 	}
-	o := hostagent.EnrolOptions{GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.Pin(), Code: en.Code, Hostname: "a.example"}
+	o := hostagent.EnrolOptions{GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), Code: en.Code, Hostname: "a.example"}
 	o.Dir = t.TempDir()
 	if _, err := hostagent.Enrol(context.Background(), o); err != nil {
 		t.Fatal(err)
@@ -418,14 +418,14 @@ func TestEnrolmentCodeOnce(t *testing.T) {
 	}
 	// Wrong pin: the agent refuses the gateway before sending anything.
 	o.Dir, o.Pin = t.TempDir(), "sha256:"+strings.Repeat("1", 64)
-	en2, _ := g.CreateEnrolment(context.Background(), "", 5, "")
+	en2, _ := g.newEnrolment(context.Background(), "", 5, "")
 	o.Code = en2.Code
 	if _, err := hostagent.Enrol(context.Background(), o); err == nil || !strings.Contains(err.Error(), "pin") {
 		t.Fatalf("wrong pin: %v", err)
 	}
 	// Expired code.
 	g.clock.Add(10 * time.Minute)
-	o.Dir, o.Pin = t.TempDir(), g.Pin()
+	o.Dir, o.Pin = t.TempDir(), g.pin()
 	if _, err := hostagent.Enrol(context.Background(), o); err == nil {
 		t.Fatal("expired code accepted")
 	}
@@ -450,13 +450,13 @@ func TestRetentionAndSilent(t *testing.T) {
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	signer := testkeys.Signer("agent-a")
 	for i := 0; i < 5; i++ {
-		r := hostcheck.Run(context.Background(), &hostcheck.FixtureEnv{Dir: "../../host/hostcheck/testdata/hosts/debian11", Time: g.now()},
+		r := hostcheck.Run(context.Background(), &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian11", Time: g.now()},
 			hostcheck.Options{Role: hc.RoleAgent, AgentKeyID: signer.KeyID()})
 		p := hc.AgentReport{Schema: hc.SchemaAgentReport, Gateway: "gw-1", IssuedAt: msg.FormatTime(g.now()), Nonce: strings.Repeat(string("0123456789"[i]), 32), Report: *r}
 		b, _ := json.Marshal(p)
 		env, _ := dsse.Sign(contract.KindAgentReport.PayloadType(), b, signer)
 		raw, _ := env.Marshal()
-		if st, code, d := g.Ingest(context.Background(), raw); st != "accepted" {
+		if st, code, d := g.verifyAndStoreReport(context.Background(), raw); st != "accepted" {
 			t.Fatalf("%d: %s %s %s", i, st, code, d)
 		}
 		g.clock.Add(10 * time.Minute)
@@ -473,7 +473,7 @@ func TestRetentionAndSilent(t *testing.T) {
 	if !d.Host.Silent || d.Host.Status != "silent" {
 		t.Fatalf("silent: %+v", d.Host)
 	}
-	s, _ := g.Summary(context.Background())
+	s, _ := g.overviewSummary(context.Background())
 	if s.Hosts != 2 || s.Silent != 1 || s.Findings.High == 0 {
 		t.Fatalf("%+v", s)
 	}
@@ -495,12 +495,12 @@ func TestConfigAgents(t *testing.T) {
 		if x.KeyID == c.KeyID && x.Status != "revoked" {
 			t.Fatal("revoked in config")
 		}
-		if _, err := g.Revoke(context.Background(), x.ID, ""); err != ErrConfigAgent {
+		if _, err := g.revokeStoredAgent(context.Background(), x.ID, ""); err != errAgentOfConfig {
 			t.Fatalf("config agent revoked in dashboard: %v", err)
 		}
 	}
 	// Re-sync is idempotent.
-	if err := g.SyncConfig(context.Background()); err != nil {
+	if err := g.takeOverAgentsOfConfig(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if as2, _ := g.Agents(context.Background(), ""); len(as2) != 2 || as2[0].ID != as[0].ID {
@@ -513,25 +513,25 @@ func TestLocalReportsAndCheck(t *testing.T) {
 	g := newGW(t, "gw-1", now, 30, "")
 	ctx := context.Background()
 	// No way to run the check from the dashboard: 503 path.
-	if _, err := g.RunLocalCheck(ctx); err != ErrCheckUnavailable {
+	if _, err := g.requestLocalCheck(ctx); err != errCheckUnavailable {
 		t.Fatal(err)
 	}
-	hs, _ := g.Hosts(ctx)
-	if hs[0].ID != LocalID || hs[0].Status != "waiting" {
+	hs, _ := g.allHosts(ctx)
+	if hs[0].ID != localHostID || hs[0].Status != "waiting" {
 		t.Fatalf("%+v", hs[0])
 	}
 	// schild check writes into the directory; the gateway imports it.
 	dir := g.reportDir()
-	r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../../host/hostcheck/testdata/hosts/debian12", Time: now}, hostcheck.Options{Role: hc.RoleGateway})
+	r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian12", Time: now}, hostcheck.Options{Role: hc.RoleGateway})
 	b, _ := hostcheck.Marshal(r)
 	if _, err := hostcheck.WriteReport(dir, r, b, 30); err != nil {
 		t.Fatal(err)
 	}
 	_ = os.WriteFile(filepath.Join(dir, "2026-10-27T11:00:00Z-00000000-0000-4000-8000-000000000000.json"), []byte(`{"env":"PATH=/x"}`), 0o640)
-	if err := g.ScanLocal(ctx); err != nil {
+	if err := g.ImportLocalReports(ctx); err != nil {
 		t.Fatal(err)
 	}
-	d, err := g.Host(ctx, LocalID)
+	d, err := g.Host(ctx, localHostID)
 	if err != nil || d.Host.Status != "findings" || d.Host.Hostname != "gw-1.example" || d.Host.Counts.Critical != 1 || len(d.History) != 1 {
 		t.Fatalf("%+v %v", d, err)
 	}
@@ -539,24 +539,24 @@ func TestLocalReportsAndCheck(t *testing.T) {
 		t.Fatal("local report must be served unchanged")
 	}
 	// Trigger file.
-	g.TriggerFile = filepath.Join(t.TempDir(), "check-request")
-	run, err := g.RunLocalCheck(ctx)
+	g.checkTriggerFile = filepath.Join(t.TempDir(), "check-request")
+	run, err := g.requestLocalCheck(ctx)
 	if err != nil || run.State != "queued" {
 		t.Fatal(err)
 	}
-	if _, err := g.RunLocalCheck(ctx); err != ErrCheckRunning {
+	if _, err := g.requestLocalCheck(ctx); err != errCheckRunning {
 		t.Fatalf("second request: %v", err)
 	}
 	// In-process (schild on the host): runs the fixture and imports it.
-	g.TriggerFile, g.InProcess = "", true
-	g.localState = ""
-	g.CheckEnv = &hostcheck.FixtureEnv{Dir: "../../host/hostcheck/testdata/hosts/ubuntu2404", Time: now.Add(time.Minute)}
-	if run, err = g.RunLocalCheck(ctx); err != nil || run.State != "running" {
+	g.checkTriggerFile, g.checkInProcess = "", true
+	g.localCheckState = ""
+	g.checkEnv = &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/ubuntu2404", Time: now.Add(time.Minute)}
+	if run, err = g.requestLocalCheck(ctx); err != nil || run.State != "running" {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if d, _ = g.Host(ctx, LocalID); len(d.History) == 2 && d.Host.Hostname == "gw-2.example" {
+		if d, _ = g.Host(ctx, localHostID); len(d.History) == 2 && d.Host.Hostname == "gw-2.example" {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -573,7 +573,7 @@ func TestConcurrentIngest(t *testing.T) {
 	g := newGW(t, "gw-1", now, 30, "")
 	id := g.enrolKey(t, "agent-b", "enrolled")
 	signer := testkeys.Signer("agent-b")
-	r := hostcheck.Run(context.Background(), &hostcheck.FixtureEnv{Dir: "../../host/hostcheck/testdata/hosts/alma9", Time: now},
+	r := hostcheck.Run(context.Background(), &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/alma9", Time: now},
 		hostcheck.Options{Role: hc.RoleAgent, AgentKeyID: signer.KeyID()})
 	var raws [][]byte
 	for i := 0; i < 4; i++ {
@@ -591,11 +591,11 @@ func TestConcurrentIngest(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			if st, _, _ := g.Ingest(context.Background(), raws[i%4]); st == "accepted" {
+			if st, _, _ := g.verifyAndStoreReport(context.Background(), raws[i%4]); st == "accepted" {
 				accepted.Add(1)
 			}
-			_, _ = g.Hosts(context.Background())
-			_, _ = g.Summary(context.Background())
+			_, _ = g.allHosts(context.Background())
+			_, _ = g.overviewSummary(context.Background())
 		}(i)
 	}
 	wg.Wait()
@@ -615,12 +615,12 @@ func TestAgentsDisabled(t *testing.T) {
 	f := false
 	h.Agents.Enabled = &f
 	cfg.HostCheck = &h
-	g.Gateway.cfg = func() *config.Site { return &cfg }
+	g.HostInventory.cfg = func() *config.Site { return &cfg }
 	raw := sign(t, hc.AgentReport{Schema: hc.SchemaAgentReport, Gateway: "gw-1", IssuedAt: msg.FormatTime(time.Now()), Nonce: strings.Repeat("a", 32)}, testkeys.Signer("agent-a"))
-	if st, _, _ := g.Ingest(context.Background(), raw); st != "rejected" {
+	if st, _, _ := g.verifyAndStoreReport(context.Background(), raw); st != "rejected" {
 		t.Fatal(st)
 	}
-	if _, err := g.CreateEnrolment(context.Background(), "", 0, ""); err != ErrAgentsDisabled {
+	if _, err := g.newEnrolment(context.Background(), "", 0, ""); err != errAgentsDisabled {
 		t.Fatal(err)
 	}
 }
@@ -640,8 +640,8 @@ func TestConfigAgentInit(t *testing.T) {
 	extra := "    keys:\n      - { keyid: " + a.KeyID + ", public_key: \"" + a.Public + "\", hostname: app-1.example }\n"
 	now := time.Now().UTC().Truncate(time.Second)
 	g := newGW(t, "gw-1", now, 30, extra)
-	srv := httptest.NewUnstartedServer(g.Handler())
-	srv.TLS = tlsConfig(g.cert)
+	srv := httptest.NewUnstartedServer(g.AgentHandler())
+	srv.TLS = agentTLSConfig(g.certificate)
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	keyFile := filepath.Join(t.TempDir(), "agent.key")
@@ -650,18 +650,18 @@ func TestConfigAgentInit(t *testing.T) {
 	}
 	dir := filepath.Join(t.TempDir(), "schild-agent")
 	var out bytes.Buffer
-	if _, err := hostagent.Init(hostagent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.Pin(), KeyFile: keyFile,
+	if _, err := hostagent.Init(hostagent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile,
 		Hostname: "app-1.example", Out: &out}); err == nil {
 		t.Fatal("--key without --keyid accepted")
 	}
-	if _, err := hostagent.Init(hostagent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.Pin(), KeyFile: keyFile, KeyID: a.KeyID,
+	if _, err := hostagent.Init(hostagent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile, KeyID: a.KeyID,
 		Hostname: "app-1.example", Out: &out}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "public_key: "+a.Public) || !strings.Contains(out.String(), "keyid: "+a.KeyID) {
 		t.Fatalf("init output: %s", out.String())
 	}
-	if _, err := hostagent.Init(hostagent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.Pin(), KeyFile: keyFile, KeyID: a.KeyID}); err == nil {
+	if _, err := hostagent.Init(hostagent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile, KeyID: a.KeyID}); err == nil {
 		t.Fatal("init twice")
 	}
 	ag, err := hostagent.New(dir, testLog())
@@ -699,7 +699,7 @@ func TestEnrolmentURLFromHostHeader(t *testing.T) {
 			t.Errorf("%q: %s, want %s", host, got, want)
 		}
 	}
-	en, err := g.CreateEnrolment(context.Background(), "", 5, "x$(reboot):8788")
+	en, err := g.newEnrolment(context.Background(), "", 5, "x$(reboot):8788")
 	if err != nil || strings.Contains(en.Command, "$(") {
 		t.Fatalf("command: %v %+v", err, en)
 	}
@@ -715,7 +715,7 @@ func TestLocalReportsOfTheSameSecond(t *testing.T) {
 	for _, firstID := range []string{"ffffffff-ffff-4fff-bfff-ffffffffffff", "00000000-0000-4000-8000-000000000000"} {
 		g := newGW(t, "gw-1", now, 30, "")
 		write := func(id string) {
-			r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../../host/hostcheck/testdata/hosts/debian12", Time: now}, hostcheck.Options{Role: hc.RoleGateway})
+			r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian12", Time: now}, hostcheck.Options{Role: hc.RoleGateway})
 			r.ReportID = id
 			b, err := hostcheck.Marshal(r)
 			if err != nil {
@@ -724,13 +724,13 @@ func TestLocalReportsOfTheSameSecond(t *testing.T) {
 			if _, err := hostcheck.WriteReport(g.reportDir(), r, b, 30); err != nil {
 				t.Fatal(err)
 			}
-			if err := g.ScanLocal(ctx); err != nil {
+			if err := g.ImportLocalReports(ctx); err != nil {
 				t.Fatal(err)
 			}
 		}
 		write(firstID)
 		write("77777777-7777-4777-9777-777777777777")
-		d, err := g.Host(ctx, LocalID)
+		d, err := g.Host(ctx, localHostID)
 		if err != nil || len(d.History) != 2 {
 			t.Fatalf("first report %s: %d reports imported, want 2 (%v)", firstID, len(d.History), err)
 		}

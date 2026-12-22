@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
@@ -27,8 +27,8 @@ import (
 const canaryHost = "canary-7f3a9.example"
 
 // serverCheck is the server check of a gateway.
-func serverCheck(h *apptest.Harness) *servercheck.Service {
-	return apptest.Module[*servercheck.Service](h)
+func serverCheck(h *apptest.Harness) *servercheck.ServerCheckService {
+	return apptest.Module[*servercheck.ServerCheckService](h)
 }
 
 // TestServerSection: the v0.3 dashboard operations against a running
@@ -57,7 +57,7 @@ func TestServerSection(t *testing.T) {
 	if _, err := hostcheck.WriteReport(reports, lr, lb, 30); err != nil {
 		t.Fatal(err)
 	}
-	if err := serverCheck(h).ScanLocal(ctx); err != nil {
+	if err := serverCheck(h).ImportLocalReports(ctx); err != nil {
 		t.Fatal(err)
 	}
 	hp := decode[servercheck.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
@@ -77,8 +77,8 @@ func TestServerSection(t *testing.T) {
 	}
 
 	// The agent on the app VM.
-	srv := httptest.NewUnstartedServer(serverCheck(h).Handler())
-	lsrv, err := serverCheck(h).Server()
+	srv := httptest.NewUnstartedServer(serverCheck(h).AgentHandler())
+	lsrv, err := serverCheck(h).NewAgentServer()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestAcceptedFindings(t *testing.T) {
 		if _, err := hostcheck.WriteReport(reports, r, b, 30); err != nil {
 			t.Fatal(err)
 		}
-		if err := serverCheck(h).ScanLocal(ctx); err != nil {
+		if err := serverCheck(h).ImportLocalReports(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}

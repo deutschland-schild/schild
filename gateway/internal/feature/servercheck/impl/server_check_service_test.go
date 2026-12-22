@@ -1,6 +1,6 @@
 //go:build !release
 
-package servercheck
+package impl
 
 import (
 	"bytes"
@@ -58,7 +58,7 @@ func TestStopLetsAReportEnd(t *testing.T) {
 	lim := DefaultLimits
 	lim.MaxConnsPerPeer = 1
 	u := NewServerCheckState(lim)
-	old := NewService(t.Context(), core, u)
+	old := NewServerCheckService(t.Context(), core, u)
 	old.Start()
 	tlsCfg := &tls.Config{InsecureSkipVerify: true}
 	c, err := tls.Dial("tcp", addr, tlsCfg)
@@ -70,11 +70,11 @@ func TestStopLetsAReportEnd(t *testing.T) {
 	fmt.Fprintf(c, "POST /v0/agent/enrol HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s", len(body), body[:2])
 	time.Sleep(200 * time.Millisecond) // the server has the first part
 
-	next := NewService(t.Context(), core, u)
+	next := NewServerCheckService(t.Context(), core, u)
 	old.Stop()
 	next.Start()
 	defer next.Stop()
-	if next.Pin() != old.Pin() {
+	if next.pin() != old.pin() {
 		t.Error("the next instance has another certificate")
 	}
 	if c2, err := tls.DialWithDialer(&net.Dialer{Timeout: 2 * time.Second}, "tcp", addr, tlsCfg); err == nil {
@@ -108,7 +108,7 @@ func TestStopLetsAReportEnd(t *testing.T) {
 // New enrols no agent of schild.yaml.
 func TestAgentsOfTheFileComeWithStart(t *testing.T) {
 	core, _ := testCore(t)
-	s := NewService(t.Context(), core, NewServerCheckState(DefaultLimits))
+	s := NewServerCheckService(t.Context(), core, NewServerCheckState(DefaultLimits))
 	if as, err := s.Agents(t.Context(), ""); err != nil || len(as) != 0 {
 		t.Errorf("agents after New: %+v %v", as, err)
 	}
@@ -124,14 +124,14 @@ func TestAgentsOfTheFileComeWithStart(t *testing.T) {
 func TestLocalCheckOutlivesAReload(t *testing.T) {
 	core, _ := testCore(t)
 	u := NewServerCheckState(DefaultLimits)
-	old, next := NewService(t.Context(), core, u), NewService(t.Context(), core, u)
-	old.TriggerFile = filepath.Join(t.TempDir(), "check-request")
-	next.InProcess = true
-	if _, err := old.RunLocalCheck(t.Context()); err != nil {
+	old, next := NewServerCheckService(t.Context(), core, u), NewServerCheckService(t.Context(), core, u)
+	old.checkTriggerFile = filepath.Join(t.TempDir(), "check-request")
+	next.checkInProcess = true
+	if _, err := old.requestLocalCheck(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := next.RunLocalCheck(t.Context()); err != ErrCheckRunning {
-		t.Fatalf("a second check: %v, want %v", err, ErrCheckRunning)
+	if _, err := next.requestLocalCheck(t.Context()); err != errCheckRunning {
+		t.Fatalf("a second check: %v, want %v", err, errCheckRunning)
 	}
 }
 
@@ -140,7 +140,7 @@ func TestLocalCheckOutlivesAReload(t *testing.T) {
 // empty then, and what the group shares can still be read.
 func TestCertificateThatCannotBeRead(t *testing.T) {
 	core, _ := testCore(t)
-	pin := NewService(t.Context(), core, NewServerCheckState(DefaultLimits)).Pin()
+	pin := NewServerCheckService(t.Context(), core, NewServerCheckState(DefaultLimits)).pin()
 	cert := filepath.Join(core.DataDir, "agent-tls", "cert.pem")
 	// A directory in its place fails for every user, root included.
 	if err := os.Rename(cert, cert+".away"); err != nil {
@@ -149,7 +149,7 @@ func TestCertificateThatCannotBeRead(t *testing.T) {
 	if err := os.Mkdir(cert, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	s := NewService(t.Context(), core, NewServerCheckState(DefaultLimits))
+	s := NewServerCheckService(t.Context(), core, NewServerCheckState(DefaultLimits))
 	if s.Enabled() || pin == "" {
 		t.Fatal("the server check runs without its certificate")
 	}
@@ -164,7 +164,7 @@ func TestCertificateThatCannotBeRead(t *testing.T) {
 	if err := os.Rename(cert+".away", cert); err != nil {
 		t.Fatal(err)
 	}
-	if got := NewService(t.Context(), core, NewServerCheckState(DefaultLimits)).Pin(); got != pin {
+	if got := NewServerCheckService(t.Context(), core, NewServerCheckState(DefaultLimits)).pin(); got != pin {
 		t.Errorf("pin %s, want %s", got, pin)
 	}
 }

@@ -1,4 +1,4 @@
-package servercheck
+package impl
 
 import (
 	"crypto/ecdsa"
@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-func tlsConfig(cert *tls.Certificate) *tls.Config {
+func agentTLSConfig(cert *tls.Certificate) *tls.Config {
 	c := &tls.Config{MinVersion: tls.VersionTLS12}
 	if cert != nil {
 		c.Certificates = []tls.Certificate{*cert}
@@ -26,7 +26,7 @@ func tlsConfig(cert *tls.Certificate) *tls.Config {
 // loadOrCreateCert loads host_check.agents.tls_cert/tls_key or, when they
 // are not configured, a self-signed certificate in dir (created once, key
 // mode 0600). Agents pin the certificate, so no CA is involved.
-func loadOrCreateCert(certFile, keyFile, dir, nodeName string) (*tls.Certificate, error) {
+func loadOrCreateCertificate(certFile, keyFile, dir, nodeName string) (*tls.Certificate, error) {
 	if certFile != "" || keyFile != "" {
 		if certFile == "" || keyFile == "" {
 			return nil, errors.New("tls_cert and tls_key go together")

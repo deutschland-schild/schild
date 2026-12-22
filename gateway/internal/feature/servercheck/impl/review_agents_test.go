@@ -1,6 +1,6 @@
 //go:build !release
 
-package servercheck
+package impl
 
 // Independent review probes of the FEAT-16 kill criterion "an unenrolled
 // agent's report is accepted" (and the enrolment code rules). Each probe
@@ -36,7 +36,7 @@ import (
 // reviewReport returns a valid agent report payload for signer at now.
 func reviewReport(t *testing.T, now time.Time, keyid, gateway, nonce string) hc.AgentReport {
 	t.Helper()
-	r := hostcheck.Run(context.Background(), &hostcheck.FixtureEnv{Dir: "../../host/hostcheck/testdata/hosts/debian12", Time: now},
+	r := hostcheck.Run(context.Background(), &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian12", Time: now},
 		hostcheck.Options{Role: hc.RoleAgent, AgentKeyID: keyid, SchildVersion: "review"})
 	if _, err := hostcheck.Marshal(r); err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func serve(t *testing.T, g *testGW, path, peer string, raw []byte) (int, string)
 	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(raw))
 	req.RemoteAddr = peer + ":40000"
 	rec := httptest.NewRecorder()
-	g.Handler().ServeHTTP(rec, req)
+	g.AgentHandler().ServeHTTP(rec, req)
 	var a hc.Ack
 	if err := json.Unmarshal(rec.Body.Bytes(), &a); err != nil {
 		t.Fatalf("no ack: %s", rec.Body.String())
@@ -233,13 +233,13 @@ func TestReviewRevokedStaysOut(t *testing.T) {
 	g := newGW(t, "gw-1", now, 30, "")
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	a := testkeys.Signer("agent-a")
-	if _, err := g.Revoke(context.Background(), id, ""); err != nil {
+	if _, err := g.revokeStoredAgent(context.Background(), id, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, got := serve(t, g, "/v0/agent/report", "10.66.5.1", signAs(t, contract.KindAgentReport.PayloadType(), reviewReport(t, now, a.KeyID(), "gw-1", nonceN(1)), a)); got != "rejected:revoked" {
 		t.Fatal(got)
 	}
-	en, err := g.CreateEnrolment(context.Background(), "", 30, "")
+	en, err := g.newEnrolment(context.Background(), "", 30, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestReviewRevokedStaysOut(t *testing.T) {
 func TestReviewEnrolmentCodeRace(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	g := newGW(t, "gw-1", now, 30, "")
-	en, err := g.CreateEnrolment(context.Background(), "", 30, "")
+	en, err := g.newEnrolment(context.Background(), "", 30, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +284,7 @@ func TestReviewEnrolmentCodeRace(t *testing.T) {
 			defer wg.Done()
 			<-start
 			for {
-				st, _, _ := g.Enrol(context.Background(), raw)
+				st, _, _ := g.verifyAndStoreEnrolment(context.Background(), raw)
 				if st == "retry" {
 					continue
 				}

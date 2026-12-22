@@ -1,4 +1,4 @@
-package servercheck
+package impl
 
 import (
 	"bytes"
@@ -19,30 +19,36 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
-// Peer gateway reports and cluster-wide accepted findings (FEAT-15, FEAT-16).
+// Reports of the other gateways and accepted findings of the group (FEAT-15, FEAT-16).
 // Each gateway in a cluster keeps the newest local host-check report of every
 // other gateway under host_id = <member node id> (role: gateway). Reports pass
 // the same size, schema and forbidden-content checks as local reports.
 
-var peerNodeIDRe = regexp.MustCompile(`^n-[0-9a-f]{32}$`)
-
-// errOff: without host_check nothing of the other gateways is read or stored.
-var errOff = errors.New("hosts: host_check is not set")
-
-type peerRow struct {
+type storedPeer struct {
 	NodeID, Hostname, Digest string
 	UpdatedMS                int64
 }
 
-func (g *Gateway) peers(ctx context.Context) ([]peerRow, error) {
-	rows, err := g.db.QueryContext(ctx, "SELECT node_id, hostname, digest, updated_ms FROM host_peers ORDER BY hostname, node_id")
+type groupAcceptance struct {
+	Severity   string `json:"severity"`
+	Note       string `json:"note,omitempty"`
+	AcceptedMS int64  `json:"accepted_ms"`
+}
+
+var peerNodeIDRe = regexp.MustCompile(`^n-[0-9a-f]{32}$`)
+
+// errOff: without host_check nothing of the other gateways is read or stored.
+var errServerCheckOff = errors.New("hosts: host_check is not set")
+
+func (m *HostInventory) storedPeers(ctx context.Context) ([]storedPeer, error) {
+	rows, err := m.db.QueryContext(ctx, "SELECT node_id, hostname, digest, updated_ms FROM host_peers ORDER BY hostname, node_id")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []peerRow
+	var out []storedPeer
 	for rows.Next() {
-		var p peerRow
+		var p storedPeer
 		if err := rows.Scan(&p.NodeID, &p.Hostname, &p.Digest, &p.UpdatedMS); err != nil {
 			return nil, err
 		}
@@ -52,12 +58,12 @@ func (g *Gateway) peers(ctx context.Context) ([]peerRow, error) {
 }
 
 // LocalReportRaw returns the newest local gateway report with its SHA-256 digest.
-func (g *Gateway) LocalReportRaw(ctx context.Context) (modules.HostReportInfo, []byte, bool, error) {
-	if !g.Enabled() {
+func (m *HostInventory) LocalReportRaw(ctx context.Context) (modules.HostReportInfo, []byte, bool, error) {
+	if !m.Enabled() {
 		return modules.HostReportInfo{}, nil, false, nil
 	}
-	g.scanIfStale(ctx)
-	body, err := g.newestBody(ctx, LocalID)
+	m.importLocalReportsIfStale(ctx)
+	body, err := m.newestReport(ctx, localHostID)
 	if err != nil || len(body) == 0 {
 		return modules.HostReportInfo{}, nil, false, err
 	}
@@ -76,7 +82,7 @@ func (g *Gateway) LocalReportRaw(ctx context.Context) (modules.HostReportInfo, [
 	sum := sha256.Sum256(body)
 	host := meta.Host.Hostname
 	if host == "" {
-		host = g.localHostname()
+		host = m.localHostname()
 	}
 	return modules.HostReportInfo{
 		Digest:    hex.EncodeToString(sum[:]),
@@ -88,12 +94,12 @@ func (g *Gateway) LocalReportRaw(ctx context.Context) (modules.HostReportInfo, [
 
 // PeerDigest returns the SHA-256 digest of the newest stored report of a peer
 // gateway, or "" when none is stored.
-func (g *Gateway) PeerDigest(ctx context.Context, nodeID string) (string, error) {
-	if !g.Enabled() {
-		return "", errOff
+func (m *HostInventory) PeerDigest(ctx context.Context, nodeID string) (string, error) {
+	if !m.Enabled() {
+		return "", errServerCheckOff
 	}
 	var d string
-	err := g.db.QueryRowContext(ctx, "SELECT digest FROM host_peers WHERE node_id = ?", nodeID).Scan(&d)
+	err := m.db.QueryRowContext(ctx, "SELECT digest FROM host_peers WHERE node_id = ?", nodeID).Scan(&d)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -102,9 +108,9 @@ func (g *Gateway) PeerDigest(ctx context.Context, nodeID string) (string, error)
 
 // UpsertPeerReport validates and stores a server-check report from another
 // gateway of the cluster under host_id = nodeID.
-func (g *Gateway) UpsertPeerReport(ctx context.Context, nodeID, hostname, expectedDigest string, raw []byte) error {
-	if !g.Enabled() {
-		return errOff
+func (m *HostInventory) UpsertPeerReport(ctx context.Context, nodeID, hostname, expectedDigest string, raw []byte) error {
+	if !m.Enabled() {
+		return errServerCheckOff
 	}
 	if !peerNodeIDRe.MatchString(nodeID) {
 		return fmt.Errorf("hosts: invalid peer node id %q", nodeID)
@@ -130,32 +136,32 @@ func (g *Gateway) UpsertPeerReport(ctx context.Context, nodeID, hostname, expect
 	if hostname == "" {
 		hostname = nodeID
 	}
-	now := g.now()
-	tx, err := g.db.BeginTx(ctx, nil)
+	now := m.now()
+	tx, err := m.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err := g.insertReportTx(ctx, tx, nodeID, r, raw, now); err != nil {
+	if err := m.insertReportTx(ctx, tx, nodeID, r, raw, now); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO host_peers(node_id, hostname, digest, updated_ms) VALUES(?, ?, ?, ?)
 		ON CONFLICT(node_id) DO UPDATE SET hostname = excluded.hostname, digest = excluded.digest, updated_ms = excluded.updated_ms`,
-		nodeID, hostname, digest, ms(now)); err != nil {
+		nodeID, hostname, digest, toMillis(now)); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	return g.prune(ctx, nodeID, g.keep())
+	return m.dropOldReports(ctx, nodeID, m.reportsToKeep())
 }
 
 // RemovePeer drops a removed cluster member's stored peer report and acceptances.
-func (g *Gateway) RemovePeer(ctx context.Context, nodeID string) error {
-	if !g.Enabled() {
-		return errOff
+func (m *HostInventory) RemovePeer(ctx context.Context, nodeID string) error {
+	if !m.Enabled() {
+		return errServerCheckOff
 	}
-	tx, err := g.db.BeginTx(ctx, nil)
+	tx, err := m.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -173,19 +179,110 @@ func (g *Gateway) RemovePeer(ctx context.Context, nodeID string) error {
 	return tx.Commit()
 }
 
-// ------------------------------------------------ cluster sync of host_accepted
-
-type syncedAccept struct {
-	Severity   string `json:"severity"`
-	Note       string `json:"note,omitempty"`
-	AcceptedMS int64  `json:"accepted_ms"`
+// DumpClusterAccepted returns all accepted findings for cluster gateways (local
+// mapped to selfNodeID, plus peer gateways) as canonical JSON for cluster sync.
+func (m *HostInventory) DumpClusterAccepted(ctx context.Context, selfNodeID string) ([]byte, error) {
+	if !peerNodeIDRe.MatchString(selfNodeID) {
+		return nil, nil
+	}
+	return dumpClusterAccepted(ctx, m.db, selfNodeID)
 }
 
-func acceptEntryKey(nodeID, findingID, subject string) string {
+// SwapClusterAccepted replaces the cluster gateway rows in host_accepted when
+// the current state still equals old, returning store.ErrChanged otherwise.
+func (m *HostInventory) SwapClusterAccepted(ctx context.Context, selfNodeID string, old, v []byte) error {
+	if !peerNodeIDRe.MatchString(selfNodeID) {
+		return nil
+	}
+	var want map[string]groupAcceptance
+	if len(v) > 0 {
+		if err := json.Unmarshal(v, &want); err != nil {
+			return err
+		}
+	}
+	tx, err := m.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	cur, err := dumpClusterAccepted(ctx, tx, selfNodeID)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(cur, old) {
+		return store.ErrChanged
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM host_accepted WHERE host_id = ? OR host_id LIKE 'n-%'", localHostID); err != nil {
+		return err
+	}
+	keys := make([]string, 0, len(want))
+	for k := range want {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	perHost := map[string]int{}
+	for _, k := range keys {
+		nodeID, fid, subj, ok := parseGroupAcceptanceKey(k)
+		if !ok {
+			continue
+		}
+		hostID := nodeID
+		if nodeID == selfNodeID {
+			hostID = localHostID
+		}
+		if perHost[hostID] >= maxAcceptedPerHost {
+			continue
+		}
+		perHost[hostID]++
+		a := want[k]
+		if _, err := tx.ExecContext(ctx, `INSERT INTO host_accepted(host_id, finding_id, subject, severity, note, accepted_ms) VALUES(?, ?, ?, ?, ?, ?)`,
+			hostID, fid, subj, a.Severity, a.Note, a.AcceptedMS); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func dumpClusterAccepted(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, selfNodeID string) ([]byte, error) {
+	rows, err := q.QueryContext(ctx, `SELECT host_id, finding_id, subject, severity, note, accepted_ms
+		FROM host_accepted WHERE host_id = ? OR host_id LIKE 'n-%'
+		ORDER BY host_id, finding_id, subject`, localHostID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	m := map[string]groupAcceptance{}
+	for rows.Next() {
+		var hostID, fid, subj, sev, note string
+		var at int64
+		if err := rows.Scan(&hostID, &fid, &subj, &sev, &note, &at); err != nil {
+			return nil, err
+		}
+		nodeID := hostID
+		if hostID == localHostID {
+			nodeID = selfNodeID
+		}
+		if !peerNodeIDRe.MatchString(nodeID) {
+			continue
+		}
+		m[groupAcceptanceKey(nodeID, fid, subj)] = groupAcceptance{Severity: sev, Note: note, AcceptedMS: at}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(m) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(m)
+}
+
+func groupAcceptanceKey(nodeID, findingID, subject string) string {
 	return nodeID + "|" + findingID + "|" + subject
 }
 
-func parseAcceptEntryKey(k string) (nodeID, findingID, subject string, ok bool) {
+func parseGroupAcceptanceKey(k string) (nodeID, findingID, subject string, ok bool) {
 	p1 := strings.IndexByte(k, '|')
 	if p1 <= 0 {
 		return "", "", "", false
@@ -203,104 +300,3 @@ func parseAcceptEntryKey(k string) (nodeID, findingID, subject string, ok bool) 
 	}
 	return nodeID, findingID, subject, true
 }
-
-func dumpClusterAcceptedTx(ctx context.Context, q interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}, selfNodeID string) ([]byte, error) {
-	rows, err := q.QueryContext(ctx, `SELECT host_id, finding_id, subject, severity, note, accepted_ms
-		FROM host_accepted WHERE host_id = ? OR host_id LIKE 'n-%'
-		ORDER BY host_id, finding_id, subject`, LocalID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	m := map[string]syncedAccept{}
-	for rows.Next() {
-		var hostID, fid, subj, sev, note string
-		var at int64
-		if err := rows.Scan(&hostID, &fid, &subj, &sev, &note, &at); err != nil {
-			return nil, err
-		}
-		nodeID := hostID
-		if hostID == LocalID {
-			nodeID = selfNodeID
-		}
-		if !peerNodeIDRe.MatchString(nodeID) {
-			continue
-		}
-		m[acceptEntryKey(nodeID, fid, subj)] = syncedAccept{Severity: sev, Note: note, AcceptedMS: at}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if len(m) == 0 {
-		return nil, nil
-	}
-	return json.Marshal(m)
-}
-
-// DumpClusterAccepted returns all accepted findings for cluster gateways (local
-// mapped to selfNodeID, plus peer gateways) as canonical JSON for cluster sync.
-func (g *Gateway) DumpClusterAccepted(ctx context.Context, selfNodeID string) ([]byte, error) {
-	if !peerNodeIDRe.MatchString(selfNodeID) {
-		return nil, nil
-	}
-	return dumpClusterAcceptedTx(ctx, g.db, selfNodeID)
-}
-
-// SwapClusterAccepted replaces the cluster gateway rows in host_accepted when
-// the current state still equals old, returning store.ErrChanged otherwise.
-func (g *Gateway) SwapClusterAccepted(ctx context.Context, selfNodeID string, old, v []byte) error {
-	if !peerNodeIDRe.MatchString(selfNodeID) {
-		return nil
-	}
-	var want map[string]syncedAccept
-	if len(v) > 0 {
-		if err := json.Unmarshal(v, &want); err != nil {
-			return err
-		}
-	}
-	tx, err := g.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	cur, err := dumpClusterAcceptedTx(ctx, tx, selfNodeID)
-	if err != nil {
-		return err
-	}
-	if !bytes.Equal(cur, old) {
-		return store.ErrChanged
-	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM host_accepted WHERE host_id = ? OR host_id LIKE 'n-%'", LocalID); err != nil {
-		return err
-	}
-	keys := make([]string, 0, len(want))
-	for k := range want {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	perHost := map[string]int{}
-	for _, k := range keys {
-		nodeID, fid, subj, ok := parseAcceptEntryKey(k)
-		if !ok {
-			continue
-		}
-		hostID := nodeID
-		if nodeID == selfNodeID {
-			hostID = LocalID
-		}
-		if perHost[hostID] >= MaxAccepted {
-			continue
-		}
-		perHost[hostID]++
-		a := want[k]
-		if _, err := tx.ExecContext(ctx, `INSERT INTO host_accepted(host_id, finding_id, subject, severity, note, accepted_ms) VALUES(?, ?, ?, ?, ?, ?)`,
-			hostID, fid, subj, a.Severity, a.Note, a.AcceptedMS); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
-}
-
-var _ modules.HostReports = (*Gateway)(nil)
