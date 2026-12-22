@@ -341,10 +341,10 @@ Ereignisse und Vorfälle der anderen folgen in den Sekunden nach dem Start. Die 
 Der Cluster verteilt das Caddyfile nicht. Verteil die neue Datei mit deinem Deployment und lade sie auf einem Server nach dem anderen:
 
 ```bash
-schild ingress validate && schild ingress reload
+schild ingress validate && sudo schild reload
 ```
 
-Erzeugt ein Programm das Caddyfile, sendet es die Datei auf jedem Server mit `schild ingress load` (siehe [Caddyfile aus einem Programm senden](02-betrieb.md#caddyfile-aus-einem-programm-senden)). Schild prüft und lädt sie dann und legt sie in seinem Datenordner ab. Von da an liest jeder Start dieses Servers das gesendete Caddyfile.
+Erzeugt ein Programm das Caddyfile, schreibt es die Datei auf jedem Server und ruft dort dieselben Befehle auf.
 
 Der Server bleibt dabei im Traffic und meldet sich weiter als bereit. Du musst ihn vorher nicht mit `schild cluster drain` herausnehmen. Schlägt der Befehl fehl, läuft auf diesem Server das alte Caddyfile weiter. Lade die Datei dann auf den übrigen Servern nicht. Bis der letzte Server geladen hat, kennt ein Teil des Clusters eine neue Website noch nicht. Schalte ihren DNS-Eintrag deshalb erst danach um.
 
@@ -487,6 +487,5 @@ Jeder Server speichert damit, was der ganze Cluster aufzeichnet. Das lässt sich
 | `schild cluster secret` | Gibt ein neues Cluster-Secret aus. |
 | `schild cluster status` | Zeigt Mitglieder, letzten Kontakt und den geteilten Stand. |
 | `schild cluster drain` | Nimmt diesen Server aus dem Traffic und hält ihn an. |
-| `schild ingress reload` | Lädt das Caddyfile dieses Servers neu. |
-| `schild ingress load DATEI` | Sendet ein ganzes Caddyfile an diesen Server, der es prüft, speichert und lädt. |
+| `schild reload` | Lädt das Caddyfile und die `schild.yaml` dieses Servers neu. |
 | `schild cluster remove NODE` | Beendet die Mitgliedschaft eines Servers, genannt mit Name oder Kennung. |

@@ -64,7 +64,7 @@ sudo schild reload
 
 Beide Befehle lesen `/etc/schild/schild.yaml`. Liegt deine Datei woanders, setz `SCHILD_CONFIG` oder häng `--config DATEI` an.
 
-Mit Docker Compose stellst du `docker compose exec schild` vor beide Befehle. Zähler, Datenbank und Dashboard laufen dabei weiter. Schlägt der Reload fehl, bleibt alles, wie es war.
+Mit Docker Compose stellst du `docker compose exec schild` vor beide Befehle und lässt `sudo` weg. Zähler, Datenbank und Dashboard laufen dabei weiter. Schlägt der Reload fehl, bleibt alles, wie es war.
 
 Ohne Neustart übernimmt Schild diese Schlüssel:
 
@@ -76,7 +76,7 @@ Alle anderen liest Schild vorerst nur beim Start, zum Beispiel die übrigen Adre
 
 Hast du in der systemd-Unit eigene Umgebungsvariablen gesetzt, etwa `SCHILD_DATA_DIR`, nimm `sudo systemctl reload schild`. Ein `schild reload` von Hand kennt sie nicht.
 
-Was du im Dashboard einstellst, gilt sofort, braucht keinen Neustart und bleibt bei einem Reload erhalten. Eigene Regeln lädt `schild rules sync local` ohne Neustart neu, ein geändertes Caddyfile lädt `schild ingress reload`. Auch `schild reload` übernimmt ein geändertes Caddyfile, zusammen mit `schild.yaml`.
+Was du im Dashboard einstellst, gilt sofort, braucht keinen Neustart und bleibt bei einem Reload erhalten. Eigene Regeln lädt `schild rules sync local` ohne Neustart neu. Ein geändertes Caddyfile lädt `schild reload` zusammen mit `schild.yaml`.
 
 ### Caddyfile ändern
 
@@ -84,16 +84,16 @@ Als Caddy-Distribution lädt Schild ein geändertes Caddyfile im laufenden Betri
 
 ```bash
 schild ingress validate
-schild ingress reload
+sudo schild reload
 ```
 
 Nimm zum Prüfen `schild ingress validate` und nicht Caddys eigenen Befehl `schild validate`. Der legt schon beim Prüfen Dateien an: die Logdateien aus deinem Caddyfile und bei `tls internal` die interne Zertifizierungsstelle im Zertifikatsspeicher. Führst du ihn vor dem ersten Start mit `sudo` aus, gehören sie root, und Schild kann sie danach nicht lesen oder beschreiben. `schild ingress validate` legt keine davon an.
 
-Mit Docker Compose stellst du `docker compose exec schild` davor. Neue Websites, Backends, Header und TLS-Einstellungen gelten sofort. Laufende Anfragen werden noch mit dem bisherigen Caddyfile zu Ende bedient; Sperren, Zähler und der Lernstand bleiben erhalten.
+Mit Docker Compose stellst du `docker compose exec schild` davor und lässt `sudo` weg. Neue Websites, Backends, Header und TLS-Einstellungen gelten sofort. Laufende Anfragen werden noch mit dem bisherigen Caddyfile zu Ende bedient; Sperren, Zähler und der Lernstand bleiben erhalten.
 
 Lehnt Schild das neue Caddyfile ab, läuft das alte weiter und der Befehl nennt den Grund. Neben den normalen Startprüfungen weist ein Reload folgende Änderungen ab:
 
-- **Andere Ports, Listen-Adressen oder ein anderer Zertifikatsspeicher:** Dafür ist ein Neustart von Schild nötig.
+- **Ein anderer Zertifikatsspeicher:** Dafür ist ein Neustart von Schild nötig. Andere Ports und Listen-Adressen übernimmt der Reload.
 - **Änderungen an einer Website mit aktivem Zugriffsschutz oder Wartungsmodus:** Solange dieser Schutz aktiv ist, müssen alle Blöcke unverändert bleiben, die einen Namen der Website bedienen. Dazu gehören:
   - die Blöcke der Website selbst (Adressen und Inhalt),
   - jeder Block, der einen Hostnamen mit ihr teilt (etwa `*.example.de` neben `intern.example.de` oder ein einzelner Host unter ihrem Wildcard-Host),
@@ -117,82 +117,13 @@ Wichtige Details zum Reload:
 - Ein Reload dauert mindestens eine halbe Sekunde, damit das alte Caddyfile bereits angenommene Verbindungen noch verarbeiten kann.
 - Offene WebSockets werden beim Reload beendet. Über `stream_close_delay` in `reverse_proxy` laufen sie entsprechend länger weiter.
 - Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) haben laufende Anfragen nach einem Reload noch `cluster.drain.grace_s` Zeit (Standard: 30 Sekunden); danach brechen offene Übertragungen wie große Downloads ab. Ein `grace_period` im Caddyfile hat Vorrang, auch ohne Cluster.
-- `schild ingress reload --force` lädt auch ein unverändertes Caddyfile neu. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, auf die das Caddyfile verweist.
+- `schild reload --force` lädt auch ein unverändertes Caddyfile neu. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, auf die das Caddyfile verweist.
 - Browser-Prüfung und Crawler-Regeln hängen am Namen einer Website (dem ersten Host ihres Blocks). Wenn du einen anderen Host nach vorne stellst, gelten beide Einstellungen nicht mehr für diese Website. Der Befehl warnt dann, lädt aber trotzdem (genau wie bei einem Neustart).
-- `schild ingress reload` liest nur das Caddyfile neu. Eine geänderte `schild.yaml` lädt `schild reload` ([Konfiguration ändern](#konfiguration-ändern)).
-- Führt ein Reload oder Load zu einer geänderten Konfiguration, erscheint ein Eintrag im [Protokoll](#protokoll-wer-was-geändert-hat) mit Benutzer und Zeitpunkt. Das gilt auch, wenn sich nur eine per `import` eingebundene Datei geändert hat. Reine Kommentar-Änderungen erzeugen keinen Eintrag, und der Inhalt des Caddyfiles wird nicht protokolliert.
+- `schild reload` liest auch die `schild.yaml` neu ([Konfiguration ändern](#konfiguration-ändern)). Lehnt es dort einen Schlüssel ab, bleibt auch das alte Caddyfile aktiv.
+- Websites, die ein Programm über `/api/v0/routes` angelegt hat, laufen beim Reload ohne Unterbrechung weiter. Schild hängt sie bei jedem Start und Reload an dein Caddyfile an und ändert deine Datei dabei nicht.
+- Führt ein Reload zu einer geänderten Konfiguration, erscheint ein Eintrag im [Protokoll](#protokoll-wer-was-geändert-hat) mit dem Zeitpunkt und `config:caddyfile` als Auslöser. Das gilt auch, wenn sich nur eine per `import` eingebundene Datei geändert hat. Wer den Befehl ausgeführt hat, steht nicht darin. Reine Kommentar-Änderungen erzeugen keinen Eintrag, und der Inhalt des Caddyfiles wird nicht protokolliert.
 - Wenn du das Caddyfile als einzelne Datei in einen Container einbindest, bekommt der Container manche Editor-Änderungen (neu schreiben und umbenennen) nicht mit. Binde deshalb den gesamten Ordner ein, wenn du ohne Neustart neu laden willst.
 - Schild führt ab Werk für 32 Websites eigene Kennzahlen (`monitoring.websites.max_tracked`, einstellbar bis `4096`). Eine entfernte Website behält ihren Platz bis zum nächsten Start; sind alle Plätze belegt, zählt eine neue Website bis dahin unter „Weitere Websites“.
-
-### Caddyfile aus einem Programm senden
-
-Wenn ein externes Programm dein Caddyfile erzeugt (etwa das Panel eines Hosters), kann es die komplette Datei direkt an das laufende Schild übergeben:
-
-```bash
-schild ingress load /tmp/Caddyfile.neu
-panel-export | schild ingress load -
-```
-
-Schild wendet dieselben Prüfungen wie bei `schild ingress reload` an. Besteht das Caddyfile, lädt Schild es ohne Neustart und speichert es im Datenordner unter `ingress/sent.caddyfile`. Bei einer Ablehnung bleibt die laufende Konfiguration unverändert, und der Befehl endet mit Exit-Code 1 und der Begründung.
-
-Die Datei aus `ingress.caddyfile` wird dabei nicht überschrieben. Ab dem ersten `schild ingress load` hat das gesendete Caddyfile Vorrang:
-
-- Beim Start liest Schild das gesendete Caddyfile statt der Datei und vermerkt das im Log.
-- `schild ingress reload` lädt das gesendete Caddyfile erneut und weist darauf hin. Änderungen an `ingress.caddyfile` greifen so lange nicht.
-- `schild ingress reload --file` kehrt zur Datei zurück: Schild lädt `ingress.caddyfile` und löscht das gesendete Caddyfile.
-- `schild ingress validate` und `schild preflight` prüfen jeweils das aktive Caddyfile und nennen es in der Ausgabe.
-
-Hinweise für den Betrieb:
-
-- Der Befehl funktioniert wie `schild ingress reload` nur lokal auf dem Server, nicht über das Netzwerk, das Dashboard oder die Agent-API.
-- Schild braucht keine Schreibrechte außerhalb seines Datenordners. Die systemd-Unit und ein mit `:ro` eingebundenes Caddyfile bleiben unverändert.
-- Dateien, die per `import` eingebunden sind, werden nicht mitgesendet; Schild liest sie direkt auf dem Server, relativ zum Pfad des Caddyfiles.
-- Akzeptiert wird nur ein Caddyfile (UTF-8, höchstens 8 MiB), keine Caddy-JSON-Konfiguration.
-- Schild schreibt den Text zuerst temporär, lädt ihn und ersetzt erst danach `ingress/sent.caddyfile`. Lehnt Caddy die Konfiguration ab, bleibt beim nächsten Start das bisherige Caddyfile aktiv.
-- Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) wirkt der Befehl immer auf den Server, auf dem du ihn ausführst.
-
-Für Skripte und Panels gibt es zwei zusätzliche Schalter, die auch bei `schild ingress reload` funktionieren:
-
-- `--check` führt die Prüfungen von Schild aus, ohne etwas zu ändern. Ob Caddy die Konfiguration akzeptiert, zeigt erst der eigentliche Ladevorgang.
-- `--json` gibt statt Text ein JSON-Objekt aus:
-
-```json
-{"result": "loaded", "websites": 412, "sha256": "9f2c…", "warnings": [], "error": null}
-```
-
-| Feld | Inhalt |
-| --- | --- |
-| `result` | `loaded`, `unchanged`, `accepted` (bei `--check`), `refused` oder `failed` |
-| `websites` | Anzahl der Websites im geprüften Caddyfile |
-| `sha256` | SHA-256 des nach dem Aufruf aktiven Caddyfiles (im Cluster auf allen Servern vergleichbar; per `import` eingebundene Dateien zählen nicht mit). Bleibt leer, wenn Schild nicht erreicht wurde oder gerade startet |
-| `warnings` | Liste von Warnungen als Text |
-| `error` | `null` oder ein Objekt mit `code` und `message` |
-
-| `code` | Bedeutung |
-| --- | --- |
-| `invalid_caddyfile` | leer, größer als 8 MiB oder für Caddy nicht lesbar |
-| `check_refused` | eine Prüfung von Schild lehnt ab, etwa eine Website ohne `schild` |
-| `needs_restart` | geänderte Ports, Adressen oder ein anderer Zertifikatsspeicher |
-| `website_locked` | eine Website würde ihren Zugriffsschutz oder Wartungsmodus verlieren |
-| `changed_while_read` | das Caddyfile oder eine eingebundene Datei wurde während des Lesens geändert; Aufruf wiederholen |
-| `not_writable` | Schild kann nicht in seinen Datenordner schreiben, etwa bei voller Festplatte |
-| `caddy_refused` | Caddy lehnt die Konfiguration nach den Prüfungen ab |
-| `busy` | Schild startet oder stoppt gerade; Aufruf wiederholen |
-| `not_ingress` | in `schild.yaml` ist kein `ingress.caddyfile` konfiguriert |
-| `unsupported` | das laufende Schild ist älter als der Befehl und kennt ihn noch nicht |
-
-Bei den Codes oben ist `result` gleich `refused`, und nichts wurde geändert. Bei den folgenden Codes ist `result` gleich `failed`:
-
-| `code` | Bedeutung |
-| --- | --- |
-| `usage`, `no_config`, `no_file` | falscher Aufruf, oder `schild.yaml` bzw. die Datei war nicht lesbar. Nichts wurde geändert |
-| `unavailable` | kein laufendes Schild antwortet. Nichts wurde geändert |
-| `no_access` | der Kontrollpfad gehört einem anderen Benutzer. Nichts wurde geändert; Befehl als Benutzer von Schild oder als `root` ausführen |
-| `not_stored` | das neue Caddyfile läuft, konnte aber nicht dauerhaft gespeichert werden. Beim nächsten Start greift eventuell wieder das alte; Befehl erneut ausführen |
-| `not_audited` | das neue Caddyfile läuft und ist gespeichert, aber der Eintrag im Protokoll fehlt |
-| `unknown_outcome` | die Antwort ging verloren. Das Log von Schild nennt das Ergebnis |
-
-`not_stored` und `not_audited` sind die einzigen Fehler, bei denen das neue Caddyfile trotzdem bereits läuft. Exit-Code ist 0 für `loaded`, `unchanged` und `accepted`, 2 für `usage` und 1 für alle anderen Fälle. Das JSON-Objekt ist derzeit noch kein fest versionierter Contract.
 
 ### Zertifikate über Hetzner DNS
 
@@ -230,7 +161,7 @@ Let's Encrypt prüft normalerweise über Port 80 oder 443, ob dir eine Domain ge
 
 Liegt die Zone deiner Website selbst in dem Projekt, lässt du den CNAME und die Zeile `dns_challenge_override_domain` weg. Wer das Token hat, kann dann aber alle Einträge dieser Zone ändern. Auch mit der eigenen Zone kann jemand mit dem Token Zertifikate für die Namen holen, die dorthin verweisen.
 
-Fehlt das Token beim Start, startet Schild trotzdem, meldet den Fehler im Log und liefert die vorhandenen Zertifikate aus. Neue und erneuerte gibt es erst, wenn du das Token ergänzt und Schild neu gestartet oder `schild ingress reload --force` ausgeführt hast. Bei einem Reload ist ein fehlendes Token eine Warnung des Befehls, und das neue Caddyfile gilt trotzdem. Im [Cluster](03-cluster.md) braucht jeder Server die Token-Datei.
+Fehlt das Token beim Start, startet Schild trotzdem, meldet den Fehler im Log und liefert die vorhandenen Zertifikate aus. Neue und erneuerte gibt es erst, wenn du das Token ergänzt und Schild neu gestartet oder `schild reload --force` ausgeführt hast. Bei einem Reload ist ein fehlendes Token eine Warnung des Befehls, und das neue Caddyfile gilt trotzdem. Im [Cluster](03-cluster.md) braucht jeder Server die Token-Datei.
 
 Getestet ist die Ausstellung gegen einen Nachbau der Hetzner-API und eine Test-Zertifizierungsstelle, noch nicht gegen Hetzner selbst.
 
@@ -303,6 +234,8 @@ Seit der Version nach 0.1.0-alpha.17 startest du Schild mit der Befehlszeile von
 | `schild run -config DATEI` | `schild run --config DATEI`, mit zwei Strichen |
 | `schild run -data ORDNER` | `schild run` mit der Umgebungsvariable `SCHILD_DATA_DIR=ORDNER` |
 | `schild run -check` | `schild preflight` |
+| `schild ingress reload` | `schild reload` |
+| `schild ingress load DATEI` | Datei aus `ingress.caddyfile` schreiben, dann `schild reload` |
 | Neustart nach einer Änderung an `schild.yaml` | `schild reload`, ein Neustart nur für Schlüssel, die der Befehl ablehnt ([Konfiguration ändern](#konfiguration-ändern)) |
 | Socket `control/schild.sock` im Datenverzeichnis | Socket `caddy-admin.sock` im Datenverzeichnis |
 | Log auf `stdout` | Log von Caddy auf `stderr`, Feld `logger` mit dem Wert `schild` |
@@ -316,7 +249,14 @@ ExecReload=/usr/local/bin/schild reload --config /etc/schild/schild.yaml
 
 Beim Paket heißt das Programm `/usr/bin/schild`. In einem Drop-in steht vor der neuen Zeile `ExecStart=` eine leere, die den alten Aufruf löscht.
 
-Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter, auch `schild ingress reload` und `schild ingress load`. In der Anleitung stehen die Schalter jetzt mit zwei Strichen, die Form mit einem funktioniert bei ihnen weiter.
+**Caddyfile neu laden.** `schild ingress reload` und `schild ingress load` gibt es nicht mehr. Statt `schild ingress reload` nimmst du `schild reload`. Ein Programm, das sein Caddyfile bisher mit `schild ingress load` gesendet hat, schreibt es jetzt in die Datei aus `ingress.caddyfile` und ruft danach `schild reload` auf.
+
+Ältere Versionen haben nach `schild ingress load` und nach einer Änderung über `/api/v0/routes` eine eigene Kopie des Caddyfiles benutzt, `ingress/sent.caddyfile` im Datenverzeichnis. Stehen darin nur dein Caddyfile und die Websites aus `/api/v0/routes`, löscht Schild die Kopie beim ersten Start. Sonst startet Schild nicht und nennt beide Dateien. Vergleiche sie dann vor dem nächsten Start:
+
+- Soll die Kopie gelten, übernimm ihre Websites in dein Caddyfile. Blöcke, über denen `# schild-route:` steht, lässt du weg, sie kommen aus `routes.json`. Danach löschst du die Kopie.
+- Soll dein Caddyfile gelten, löschst du nur die Kopie.
+
+Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anleitung stehen die Schalter jetzt mit zwei Strichen, die Form mit einem funktioniert bei ihnen weiter.
 
 **Auswertung der Logs.** Wertest du die Logs mit einem Programm aus, pass es an: Die Zeit steht in `ts` statt in `time`, `level` ist klein geschrieben, und statt `component` gibt es `logger`. Als Caddy-Distribution wirken `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` und `SCHILD_LOG_FORMAT` nicht mehr. Dort zählen die `log`-Optionen in deinem Caddyfile.
 
@@ -842,8 +782,6 @@ Was du beim Betrieb beachten solltest:
 | `schild reload` | Änderungen an `schild.yaml` und am Caddyfile ohne Neustart übernehmen (siehe [Konfiguration ändern](#konfiguration-ändern)) |
 | `schild preflight` | Konfiguration und Speicherplatz prüfen, ohne zu starten |
 | `schild ingress validate` | Prüfen, bevor Schild der Webserver wird: das Caddyfile, ob Schild in sein Datenverzeichnis schreiben kann, ob es die Kopie der Zertifikate lesen und schreiben kann und ob es in die Logdateien des Caddyfiles schreiben darf, unter systemd auch nach den Regeln der Unit. Läuft als der Benutzer, als der Schild läuft, auch im Container mit schreibgeschütztem Dateisystem. Mit `--adapt-only` nur das Caddyfile |
-| `schild ingress reload` | das geänderte Caddyfile ohne Neustart laden (siehe [Caddyfile ändern](#caddyfile-ändern)) |
-| `schild ingress load DATEI` | ein ganzes Caddyfile senden, prüfen, speichern und ohne Neustart laden; mit `-` von der Standardeingabe (siehe [Caddyfile aus einem Programm senden](#caddyfile-aus-einem-programm-senden)) |
 | `schild status` | Profil, Backend, eigene IPs, ob Dashboard und Metriken antworten |
 | `schild allow …` | eigene IPs freischalten, auflisten, entfernen |
 | `schild lock on/off/status` | Zugriffsschutz für Website oder Pfade |
