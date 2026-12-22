@@ -12,9 +12,9 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/blocks"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	monitoringimpl "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
@@ -221,13 +221,13 @@ func SetBeforeMesh(f func(*App)) (undo func()) {
 }
 
 // behaviour is the module schild.behaviour of the config that runs.
-func (a *App) behaviour() *impl.Behaviour {
-	m, _, _ := modules.Find[*impl.Behaviour](a.core())
+func (a *App) behaviour() *impl.BehaviourService {
+	m, _, _ := modules.Find[*impl.BehaviourService](a.core())
 	return m
 }
 
 // Engine is the engine of that module.
-func (a *App) Engine() *behaviour.Engine { return a.behaviour().Engine }
+func (a *App) Engine() *behaviour_engine.Engine { return a.behaviour().Engine }
 
 // appOf is the gateway a module got c from.
 func appOf(c modules.SchildCore) *App { return c.Caddyfile.(runningCaddyfile).a }
@@ -277,7 +277,7 @@ var parallelHashKey sync.Once
 // parallel.
 //
 // The keyed hashes of the behaviour engine are one per process
-// (behaviour.SetHashKey), and a node of a group sets them from its group
+// (behaviour_engine.SetHashKey), and a node of a group sets them from its group
 // secret when it starts. Groups that run at the same time would break each
 // other's tables. So from the first parallel test on, every node hashes
 // under one key, as with OneGroupHashKey. That is safe because Go continues
@@ -292,7 +292,7 @@ func Parallel(t *testing.T) {
 	t.Parallel()
 	parallelHashKey.Do(func() {
 		testGroupHashKey = &[16]byte{16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}
-		behaviour.SetHashKey(*testGroupHashKey)
+		behaviour_engine.SetHashKey(*testGroupHashKey)
 	})
 }
 
@@ -322,8 +322,11 @@ func (a *App) IngressInForce() (cfgJSON, text []byte, additional string) {
 // ReleaseMemory is the memory of releases of a node (noteReleased,
 // releasedBefore), on its own.
 func ReleaseMemory() (note func(ip string, at time.Time), before func(ip string, since, now time.Time) bool, size func() int) {
-	s := blocks.New(nil)
-	key := func(ip string) behaviour.Key { k, _ := behaviour.KeyOf(netip.MustParseAddr(ip)); return k }
+	s := group_blocks.NewState(nil)
+	key := func(ip string) behaviour_engine.Key {
+		k, _ := behaviour_engine.KeyOf(netip.MustParseAddr(ip))
+		return k
+	}
 	return func(ip string, at time.Time) { s.NoteReleasedAt(key(ip), at) },
 		func(ip string, since, now time.Time) bool { return s.ReleasedBeforeAt(key(ip), since, now) },
 		func() int { return s.ReleasedCount() }

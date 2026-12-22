@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -48,7 +48,7 @@ func BenchmarkGateBehaviour(b *testing.B) {
 			g.SetReady(true)
 			g.siteID = func(string) string { return "shop.example" }
 			g.Counters = NewCounters()
-			eng := behaviour.New(behaviour.Config{Behaviour: bm.set, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+			eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: bm.set, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 			if bm.blocked {
 				eng.SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByHand, Duration: time.Hour, Time: time.Now()}, "AAAA-BBBB")
 			}

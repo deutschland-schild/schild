@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
 
 const (
@@ -119,17 +119,17 @@ func TestAWaveOutlivesAReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := h.App.Engine()
-	login := func(i int) *behaviour.Request {
-		return &behaviour.Request{Time: time.Now(), IP: netip.MustParseAddr(fmt.Sprintf("198.18.%d.%d", i/250, i%250+1)),
+	login := func(i int) *behaviour_engine.Request {
+		return &behaviour_engine.Request{Time: time.Now(), IP: netip.MustParseAddr(fmt.Sprintf("198.18.%d.%d", i/250, i%250+1)),
 			Client: events.Client{Geo: events.Geo{Country: "DE", NetClass: "hosting"}}, Host: "shop.example", Method: "POST", Path: "/wp-login.php",
 			UserAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0"}
 	}
-	waves := func(e *behaviour.Engine) int {
+	waves := func(e *behaviour_engine.Engine) int {
 		_, _, _, _, n := e.DistSizes()
 		return n
 	}
 	for i := range 400 {
-		before.Observe(login(i), behaviour.Outcome{Forwarded: true, Response: behaviour.Response{Status: 200}, HasUser: true, UserHash: behaviour.HashUser(fmt.Sprint("user", i))})
+		before.Observe(login(i), behaviour_engine.Outcome{Forwarded: true, Response: behaviour_engine.Response{Status: 200}, HasUser: true, UserHash: behaviour_engine.HashUser(fmt.Sprint("user", i))})
 	}
 	n := waves(before)
 	if n == 0 {

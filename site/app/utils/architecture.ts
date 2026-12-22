@@ -21,7 +21,7 @@ const presetLayer = {
   description: 'Presets are built into the gateway’s rate limiter. They match HTTP methods and paths without detecting your framework. Pick an application to inspect its limits.',
   links: {
     'Behaviour & rate limits': feature('behaviour-and-rate-limits'),
-    'Preset source': sourceUrl('gateway/internal/feature/behaviour/presets.go'),
+    'Preset source': sourceUrl('gateway/internal/feature/behaviour/impl/behaviour_engine/presets.go'),
   },
 }
 
@@ -159,7 +159,7 @@ const flows = [
 ]
 const cluster = modules.find(node => node.icon === 'peers')!
 
-// Route examples mirror gateway/internal/feature/behaviour/presets.go.
+// Route examples mirror gateway/internal/feature/behaviour/impl/behaviour_engine/presets.go.
 const login = (path: string) => ({ label: 'Login', path, rate: '10/min', block: true })
 const reset = (path: string) => ({ label: 'Password reset', path, rate: '3/10 min', block: true })
 const writes = (path: string) => ({ label: 'API writes', path, rate: '60/min · burst 120', block: false })
@@ -179,7 +179,7 @@ const apps = [
   ...Object.entries(presets).map(([name, routes]) => ({
     name, routes, icon: 'app' as const, area: 'behaviour.presets',
     description: 'Schild matches the method and path. Limits apply immediately, without a learning period.',
-    links: { 'Rate limit spec': feature('behaviour-and-rate-limits'), 'Preset source': code('feature/behaviour/presets') },
+    links: { 'Rate limit spec': feature('behaviour-and-rate-limits'), 'Preset source': code('feature/behaviour/impl/behaviour_engine/presets') },
   })),
 ]
 

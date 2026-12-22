@@ -244,7 +244,7 @@ func (a *App) DrainTraffic() {
 
 // testGroupHashKey replaces the hash key of the group in tests that run
 // nodes of two groups in one process: the keyed hashes of the behaviour
-// package are one per process (behaviour.SetHashKey), so a second group
+// package are one per process (behaviour_engine.SetHashKey), so a second group
 // would break the tables of the first. Nil outside those tests.
 var testGroupHashKey *[16]byte
 
@@ -351,7 +351,7 @@ func (a *App) tellCounts(ctx context.Context) {
 const tellCounts = "counts"
 
 // startCounts makes limits and scenarios count for the group
-// (behaviour/shared.go). Without the group's hash key the nodes would
+// (behaviour_engine/shared.go). Without the group's hash key the nodes would
 // compare hashes that mean nothing to each other, so it stays off.
 func (a *App) startCounts(ctx context.Context) {
 	if a.groupHashKey == nil {

@@ -6,16 +6,16 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
 
-func (m *Behaviour) Rules() modules.RulesInForce {
+func (m *BehaviourService) Rules() modules.RulesInForce {
 	e := m.Engine
 	out := modules.RulesInForce{LearningUntil: e.LearnUntil()}
 	running := e.ActiveBlocks()
 	for _, id := range config.ScenarioIDs {
 		s := modules.ScenarioInForce{ID: id, Mode: e.Mode(id), EffectiveMode: e.EffectiveMode(id),
-			Thresholds: e.Thresholds(id), Defaults: behaviour.Defaults[id], BlocksRunning: running[id]}
+			Thresholds: e.Thresholds(id), Defaults: behaviour_engine.Defaults[id], BlocksRunning: running[id]}
 		s.Hits, s.WouldBlock = e.Counts24h(id)
 		out.Scenarios = append(out.Scenarios, s)
 	}
@@ -25,25 +25,25 @@ func (m *Behaviour) Rules() modules.RulesInForce {
 		out.Limits = append(out.Limits, x)
 	}
 	for _, id := range config.DetectorIDs {
-		d := modules.DetectorInForce{ID: id, Thresholds: e.DistributedThresholds(id), Defaults: behaviour.DistributedDefaults[id], Waves: e.Waves24h(id)}
+		d := modules.DetectorInForce{ID: id, Thresholds: e.DistributedThresholds(id), Defaults: behaviour_engine.DistributedDefaults[id], Waves: e.Waves24h(id)}
 		d.Mode, d.EffectiveMode = e.DistributedMode(id)
 		out.Detectors = append(out.Detectors, d)
 	}
 	return out
 }
 
-func (m *Behaviour) ReleasedSince(client netip.Addr, t time.Time) bool {
+func (m *BehaviourService) ReleasedSince(client netip.Addr, t time.Time) bool {
 	return m.Engine.ReleasedSince(client, t)
 }
 
-func (m *Behaviour) Wave(id string) (modules.Wave, bool) { return m.Engine.WaveByID(id) }
+func (m *BehaviourService) Wave(id string) (modules.Wave, bool) { return m.Engine.WaveByID(id) }
 
-func (m *Behaviour) EndWave(id string) (w modules.Wave, known, active bool) {
+func (m *BehaviourService) EndWave(id string) (w modules.Wave, known, active bool) {
 	return m.Engine.EndWave(id)
 }
 
-func (m *Behaviour) TryLimit(l config.RateLimit) (modules.LimitTrial, error) {
-	c, err := behaviour.CompileLimit(l)
+func (m *BehaviourService) TryLimit(l config.RateLimit) (modules.LimitTrial, error) {
+	c, err := behaviour_engine.CompileLimit(l)
 	if err != nil {
 		return nil, err
 	}

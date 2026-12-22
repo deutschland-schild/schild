@@ -14,8 +14,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
 
 const (
@@ -312,7 +312,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 	if r := a.h.Visit("GET", "/produkte", attacker, "", ""); r.StatusCode == 403 {
 		t.Fatal("still blocked after the lift")
 	}
-	apptest.Module[*behaviourimpl.Behaviour](a.h).FlushBlocks()
+	apptest.Module[*behaviourimpl.BehaviourService](a.h).FlushBlocks()
 	in, err := a.h.App.Store.GetIncident(t.Context(), res.Incident)
 	if err != nil || in.Status != "unblocked" {
 		t.Fatalf("row after the lift: %v %+v", err, in)
@@ -344,7 +344,7 @@ func TestAgentBlockKept(t *testing.T) {
 	if !res.Persisted || res.NetClass != "hosting" {
 		t.Fatalf("%+v", res)
 	}
-	apptest.Module[*behaviourimpl.Behaviour](a.h).FlushBlocks()
+	apptest.Module[*behaviourimpl.BehaviourService](a.h).FlushBlocks()
 	rows, err := a.h.App.Store.ListBlocks(t.Context())
 	if err != nil || len(rows) != 1 || rows[0].Source != "agent:"+contractapi.TokenID(tok) || rows[0].DurationS != 200000 {
 		t.Fatalf("%v %+v", err, rows)
@@ -354,6 +354,6 @@ func TestAgentBlockKept(t *testing.T) {
 func mustAddr(s string) netip.Addr { return netip.MustParseAddr(s) }
 
 // engine is the engine of the module schild.behaviour of h.
-func engine(h *apptest.Harness) *behaviour.Engine {
-	return apptest.Module[*behaviourimpl.Behaviour](h).Engine
+func engine(h *apptest.Harness) *behaviour_engine.Engine {
+	return apptest.Module[*behaviourimpl.BehaviourService](h).Engine
 }

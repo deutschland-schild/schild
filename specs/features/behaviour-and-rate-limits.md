@@ -24,7 +24,7 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
   - `waf_repeat` (default `block` after `learning_days`): 2 distinct blocking-intent WAF rules across ≥2 requests / 1 min.
 - **Six CMS presets (`behaviour.presets`, default all):** WordPress, Joomla, Drupal, Nextcloud, TYPO3, Laravel (plus generic). Preset rate limits act **immediately** (no learning period): `login` (10/min), `password-reset` (3/10 min), and `xmlrpc` (10/min) default to **`block`**; `search` (30/min), `contact` (5/10 min), and `api-write` (60/min, burst 120) default to `observe`.
 - **Custom rate limits:** Configured in `schild.yaml` (`behaviour.rate_limits`) or dashboard; wildcard-only routes require `confirm_site_wide: true`. Dashboard offers 24 h dry-run replay (`POST /api/v0/behaviour/rate-limits/dry-run`).
-- **Escalation ladder & persistence:** `15 min → 1 h → 4 h → 24 h` within 24 h repeat memory; cap `24 h` (`7 days` `HostingBlockCap` for `net_class: hosting`). Blocks ≤24 h live in memory; blocks >24 h (`PersistOver`) persist in `schild.db` across restarts.
+- **Escalation ladder & persistence:** `15 min → 1 h → 4 h → 24 h` within 24 h repeat memory; cap `24 h` (`7 days` `hostingBlockCap` for `net_class: hosting`). Blocks ≤24 h live in memory; blocks >24 h (`persistOver`) persist in `schild.db` across restarts.
 - **Shared-network & allowlist exemptions:** `net_class` `cgnat`, `mobile`, and `tor` are **never** blocked by behaviour or rate limits (reason `net_class`); allowlisted clients, trusted proxies, and released senders are exempted. Verified/unverified search-engine UAs are not blocked by `aggressive_crawl` unless proven impersonators (`bots.VerMismatch`).
 - **Bounded memory:** Sharded fixed-capacity tables (65,536 keys, 65,536 rate-limit buckets, 16,384 blocks, 256 sites) with random eviction and 1-min idle sweeps.
 
@@ -38,18 +38,18 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 
 - **AC-1:** `cgnat`, `mobile`, and `tor` addresses are never hard-blocked by scenarios or rate limits (`TestSharedNetClassNeverBlocked`).
 - **AC-2:** A flood of 1,000,000 distinct client IPs stays within bounded memory tables (~30 MiB heap growth, `TestFloodBoundedMemory`).
-- **AC-3:** Blocks exceeding 24 h (`HostingBlockCap`, 7 d) survive a gateway restart via `schild.db` persistence.
+- **AC-3:** Blocks exceeding 24 h (`hostingBlockCap`, 7 d) survive a gateway restart via `schild.db` persistence.
 - **AC-4:** Preset limits `login`, `password-reset`, and `xmlrpc` enforce `block` from day one; scenarios wait for `learning_days`.
 
 ## 5. Known Gaps & Non-Goals
 
-- Custom rate-limit `site` currently matches a single `Host` string rather than a derived website ID (`gateway/internal/feature/behaviour/engine.go:278`), requiring duplicate rules for multi-host websites.
+- Custom rate-limit `site` currently matches a single `Host` string rather than a derived website ID (`Limit.matches` in `gateway/internal/feature/behaviour/impl/behaviour_engine/rate.go`), requiring duplicate rules for multi-host websites.
 - The counts of a rate limit lie under its position in the list. When limits are added or removed, a client's count can go on under another limit (RFC-0153, "Older bugs").
 - Legacy `challenge` mode on behaviour scenarios is deprecated and mapped to `observe` (browser verification is configured per website via [`FEAT-08`](browser-check.md)).
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.behaviour` in `gateway/internal/feature/behaviour/` (the engine; `requests/` between the gate and the engine, `impl/` for what is stored and shared, `caddymodule/`; contract: `gateway/internal/core/modules/behaviour.go`), `gateway/internal/core/gate/behaviour.go`. A build without the module starts only with every scenario, detector and rate limit off
+- **Implementation:** the module `schild.behaviour` in `gateway/internal/feature/behaviour/` (`impl/` for what is stored and shared, `impl/behaviour_engine/` for the engine, `impl/requests/` between the gate and the engine, `caddymodule/`; contract: `gateway/internal/core/modules/behaviour.go`), `gateway/internal/core/gate/behaviour.go`. A build without the module starts only with every scenario, detector and rate limit off
 - **Contracts:** `contract/config/`, `contract/events/`
 - **Tests:** `gateway/internal/feature/behaviour/**/*_test.go`, `gateway/internal/app/behaviour_module_test.go`, `gateway/caddyplugin/behaviour_reload_test.go`, `gateway/internal/core/gate/monitor_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0004`](../adr/0004-unified-rule-repositories.md)

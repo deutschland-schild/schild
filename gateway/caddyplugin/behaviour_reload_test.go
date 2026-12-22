@@ -19,10 +19,10 @@ import (
 )
 
 // behaviourOf is the module of the gateway that runs now.
-func behaviourOf(t *testing.T, s *ingressSite) *impl.Behaviour {
+func behaviourOf(t *testing.T, s *ingressSite) *impl.BehaviourService {
 	t.Helper()
 	for _, m := range s.app.RunningModules() {
-		if b, ok := m.(*impl.Behaviour); ok {
+		if b, ok := m.(*impl.BehaviourService); ok {
 			return b
 		}
 	}
