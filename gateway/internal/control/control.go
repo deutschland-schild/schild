@@ -183,6 +183,10 @@ type Response struct {
 	Stands bool `json:"stands,omitempty"`
 }
 
+// Route is the path of the host commands on Caddy's admin API: a POST with a
+// Request, answered by a Response.
+const Route = "/schild/control"
+
 // Handler answers one request.
 type Handler func(ctx context.Context, req Request) Response
 
@@ -203,18 +207,19 @@ func Lock(dataDir string) (release func(), err error) {
 }
 
 const (
-	// maxRequest bounds one request line. The largest is access_set with
+	// MaxRequest bounds one request. The largest is access_set with
 	// every list of the access lock at its contract maximum (32 paths and
 	// 16 exceptions of up to 255 bytes, 64 addresses): about 16 KiB.
 	// ingress_load carries a Caddyfile of up to 8 MiB, and JSON writes some
 	// bytes as six ("<", a control character).
-	maxRequest = 49 << 20
+	MaxRequest = 49 << 20
 	// maxAnswer bounds one answer line. access_list holds every protection
 	// in force, up to about 16 KiB per website.
 	maxAnswer = 8 << 20
-	ioTimeout = 30 * time.Second
+	// Timeout bounds the work on one request.
+	Timeout = 30 * time.Second
 	// reloadWait is how long Call waits for the answer to a reload of the
-	// Caddyfile: with many websites the checks take longer than ioTimeout.
+	// Caddyfile: with many websites the checks take longer than Timeout.
 	reloadWait = 10 * time.Minute
 )
 
@@ -293,8 +298,8 @@ func (s *Server) serve(ctx context.Context) {
 
 func (s *Server) handle(ctx context.Context, c net.Conn) {
 	defer c.Close()
-	_ = c.SetDeadline(time.Now().Add(ioTimeout))
-	line, err := bufio.NewReader(io.LimitReader(c, maxRequest)).ReadBytes('\n')
+	_ = c.SetDeadline(time.Now().Add(Timeout))
+	line, err := bufio.NewReader(io.LimitReader(c, MaxRequest)).ReadBytes('\n')
 	if err != nil && !(errors.Is(err, io.EOF) && len(line) > 0) {
 		return
 	}
@@ -303,7 +308,7 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	if err := json.Unmarshal(line, &req); err != nil {
 		resp = Response{Error: "invalid request"}
 	} else {
-		rctx, cancel := context.WithTimeout(ctx, ioTimeout)
+		rctx, cancel := context.WithTimeout(ctx, Timeout)
 		resp = s.h(rctx, req)
 		cancel()
 	}
@@ -311,7 +316,7 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	s.log.Info("control request", "op", req.Op, "ok", resp.OK)
 	b, _ := json.Marshal(resp)
 	// The time of the handler does not count against the answer.
-	_ = c.SetDeadline(time.Now().Add(ioTimeout))
+	_ = c.SetDeadline(time.Now().Add(Timeout))
 	_, _ = c.Write(append(b, '\n'))
 }
 
@@ -324,7 +329,7 @@ func Call(ctx context.Context, dataDir string, req Request) (Response, error) {
 		return Response{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	defer c.Close()
-	wait := ioTimeout + 5*time.Second
+	wait := Timeout + 5*time.Second
 	if ingress, _, _ := IngressOp(req.Op); ingress {
 		wait = reloadWait
 	}
