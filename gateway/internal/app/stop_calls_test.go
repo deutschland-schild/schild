@@ -18,15 +18,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // heldRepos changes the rule files and does not return before release is closed.
 type heldRepos struct {
-	modules.RuleRepositories
+	ruleset.RuleRepositories
 	changed chan struct{}
 	release chan struct{}
 }

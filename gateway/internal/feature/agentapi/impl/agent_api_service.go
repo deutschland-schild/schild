@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 const prefix = "/agent/v0"
@@ -55,7 +56,7 @@ type AgentAPIService struct {
 	// requests with monitoring off as well.
 	monitor          monitoring.Monitor
 	requests         reqring.Requests
-	RuleRepositories modules.RuleRepositories
+	RuleRepositories ruleset.RuleRepositories
 	botDirectory     reqring.BotDirectory
 	pages            modules.Pages
 
@@ -171,9 +172,7 @@ func (s *AgentAPIService) findModules() {
 		}
 	}
 	s.pages, _, _ = modules.Find[modules.Pages](s.core)
-	if m, ok, _ := modules.Find[modules.Rules](s.core); ok {
-		s.RuleRepositories = m
-	}
+	s.RuleRepositories, _, _ = modules.Find[ruleset.RuleRepositories](s.core)
 	if m, ok, _ := modules.Find[modules.Bots](s.core); ok && s.cfg().Monitoring.On() {
 		s.botDirectory = m
 	}

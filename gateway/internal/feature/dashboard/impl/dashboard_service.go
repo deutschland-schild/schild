@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // DashboardService is the dashboard of one config:
@@ -54,7 +55,7 @@ type DashboardService struct {
 	findModulesOnce  sync.Once
 	monitor          monitoring.Monitor       // nil answers 409 monitoring_off
 	requestRing      reqring.Requests         // nil answers 409 requests_off
-	RuleRepositories modules.RuleRepositories // nil answers 404
+	RuleRepositories ruleset.RuleRepositories // nil answers 404
 	bots             modules.Bots
 	geo              modules.Geo
 	// GeoOf looks up an address for createBlock (FEAT-10): the net class of a
@@ -121,9 +122,7 @@ func (s *DashboardService) findModules() {
 				s.requestRing = r
 			}
 		}
-		if m, ok, _ := modules.Find[modules.Rules](s.core); ok {
-			s.RuleRepositories = m
-		}
+		s.RuleRepositories, _, _ = modules.Find[ruleset.RuleRepositories](s.core)
 		s.bots, _, _ = modules.Find[modules.Bots](s.core)
 		s.geo, _, _ = modules.Find[modules.Geo](s.core)
 	})

@@ -156,6 +156,15 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 	const contracts = "internal/core/modules"
 	source := parseGateway(t)
 	uses := map[string][]string{} // of each type, the other ones it is made of
+	named := map[string]bool{}    // by a feature
+	for _, file := range source.files {
+		if file.isTest || !strings.HasPrefix(file.folder, "internal/feature/") {
+			continue
+		}
+		for _, name := range contractsNamedIn(file) {
+			named[name] = true
+		}
+	}
 	for _, file := range source.code(contracts, false) {
 		for _, spec := range file.types() {
 			uses[spec.Name.Name] = nil
@@ -168,6 +177,13 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 		for _, spec := range file.types() {
 			ast.Inspect(spec.Type, func(node ast.Node) bool {
 				switch node := node.(type) {
+				case *ast.InterfaceType:
+					// The core asks one interface and features another that is embedded in it:
+					// then that one is theirs.
+					node.Methods.List = slices.DeleteFunc(node.Methods.List, func(field *ast.Field) bool {
+						embedded, ok := field.Type.(*ast.Ident)
+						return ok && len(field.Names) == 0 && named[embedded.Name]
+					})
 				case *ast.Field: // its name may be that of a type as well
 					node.Names = nil
 				case *ast.Ident:
@@ -194,14 +210,9 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 		if file.isTest || file.folder == contracts || strings.HasPrefix(file.folder, "internal/feature/") || strings.HasPrefix(file.folder, "internal/apptest") {
 			continue
 		}
-		ast.Inspect(file.syntax, func(node ast.Node) bool {
-			if selector, ok := node.(*ast.SelectorExpr); ok {
-				if name, ok := strings.CutPrefix(selectorText(selector), "modules."); ok {
-					need(name)
-				}
-			}
-			return true
-		})
+		for _, name := range contractsNamedIn(file) {
+			need(name)
+		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(uses)) {
 		if listed := slices.Contains(stillInCore, name); ast.IsExported(name) && !needed[name] && !listed {
@@ -215,6 +226,19 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 			t.Errorf("modules.%s is gone: take it off the list stillInCore", name)
 		}
 	}
+}
+
+// contractsNamedIn are the names of internal/core/modules in file.
+func contractsNamedIn(file *sourceFile) (names []string) {
+	ast.Inspect(file.syntax, func(node ast.Node) bool {
+		if selector, ok := node.(*ast.SelectorExpr); ok {
+			if name, ok := strings.CutPrefix(selectorText(selector), "modules."); ok {
+				names = append(names, name)
+			}
+		}
+		return true
+	})
+	return names
 }
 
 // TestNoPackageNamedAfterAPattern: a folder says what is in it (CODING_GUIDELINES.md,

@@ -24,26 +24,10 @@ type WAF interface {
 	Effect(website, repository string, id int, mode string, now time.Time) rules.Rule
 }
 
-// RuleRepositories are the repositories crs, crowdsec and local (ADR-0004), for
-// the dashboard and the agent API. TEMPORARY: until the module brings its
-// routes itself.
-type RuleRepositories interface {
-	Repositories() ruleset.RepositoryList
-	Repository(id string) (ruleset.RepositoryView, error)
-	Rules(f ruleset.Filter) []ruleset.Rule
-	Rule(repository, id string) (ruleset.RuleDetail, error)
-	HasRule(repository, id string) bool
-	SetState(ctx context.Context, id, state string, reset bool, a ruleset.Actor) (ruleset.RepositoryView, error)
-	SetCRSSettings(ctx context.Context, id string, s ruleset.CRSSettings) (ruleset.RepositoryView, error)
-	SetDisabled(ctx context.Context, repository, id string, disabled bool, note string, a ruleset.Actor) (ruleset.RuleDetail, error)
-	Sync(ctx context.Context, id string) (ruleset.SyncResult, error)
-	Reset(ctx context.Context, id string) error
-}
-
 // Rules is the module that inspects requests, as the app needs it.
 type Rules interface {
 	WAF
-	RuleRepositories
+	HasRule(repository, id string) bool
 	// LocalText is the text of the running rules of rules.d.
 	LocalText() string
 	// ReloadLocal reads rules.d again, after SIGHUP.
