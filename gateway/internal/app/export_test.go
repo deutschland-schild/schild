@@ -283,8 +283,18 @@ func (a *App) BeforeSharedWrite(f func(thing string)) {
 	a.sharedBeforeWrite = f
 }
 
-// RemoveStaged is removeStaged (tests).
-func RemoveStaged(dataDir string) { removeStaged(dataDir) }
+// DropSentCaddyfile and SentCaddyfilePath: the Caddyfile an older version kept.
+var (
+	DropSentCaddyfile = dropSentCaddyfile
+	SentCaddyfilePath = sentCaddyfilePath
+)
+
+// IngressInForce is what this gateway runs: the config, the Caddyfile and the
+// config behind it.
+func (a *App) IngressInForce() (cfgJSON, text []byte, additional string) {
+	n := a.ingress.now()
+	return n.json, n.text, n.additional
+}
 
 // ReleaseMemory is the memory of releases of a node (noteReleased,
 // releasedBefore), on its own.
@@ -618,12 +628,26 @@ func FakeRouteLoads(dataDir string) *RouteLoads {
 func (a *App) SyncRoutes() { a.syncRoutes() }
 
 // SplitRoutes is splitRoutes, RoutesHeader the line it cuts at for the
-// blocks rendered, ComposeRoutes what a load of the routes puts in force.
+// blocks rendered.
 var (
-	SplitRoutes   = splitRoutes
-	RoutesHeader  = routesHeader
-	ComposeRoutes = composeRoutes
+	SplitRoutes  = splitRoutes
+	RoutesHeader = routesHeader
 )
+
+// AdditionalCaddyfile is additionalCaddyfile, RoutesFile the routes.json of
+// routes with records at the clocks given (0: no record).
+var AdditionalCaddyfile = additionalCaddyfile
+
+func RoutesFile(all []routes.Route, hlc map[string]uint64) ([]byte, error) {
+	items, order := map[string]routes.Route{}, map[string]routeOrder{}
+	for _, r := range all {
+		items[r.ID] = r
+		if hlc[r.ID] != 0 {
+			order[r.ID] = routeOrder{hlc: hlc[r.ID]}
+		}
+	}
+	return routesFileOf(items, order, nil)
+}
 
 // BeforeRouteSwap makes f run in every load of the routes of the gateway on
 // dataDir, after the routes to load are decided and before the lock of the
@@ -657,20 +681,6 @@ func ResolveRoutes(all []routes.Route, hlc map[string]uint64, origin map[string]
 	}
 	sort.Slice(lost, func(i, j int) bool { return lost[i].ID < lost[j].ID })
 	return load, lost
-}
-
-// FailSentStore makes the step that puts a loaded Caddyfile in its place
-// in dataDir fail, until the function returned is called: Caddy runs the
-// Caddyfile and the data directory does not hold it (IngressNotStored).
-func FailSentStore(dataDir string) (restore func()) {
-	f := func(path string) error {
-		if strings.HasPrefix(path, dataDir) {
-			return errors.New("test: the Caddyfile is not stored")
-		}
-		return nil
-	}
-	testPutInPlace.Store(&f)
-	return func() { testPutInPlace.Store(nil) }
 }
 
 // RouteHandoverPath is where a gateway keeps the list of the routes it has

@@ -19,7 +19,6 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/ingressfile"
 )
 
 // Errors the dashboard maps to problem codes.
@@ -529,7 +528,7 @@ func (g *Gateway) runInProcess() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	r := hostcheck.Run(ctx, g.CheckEnv, hostcheck.Options{Role: hc.RoleGateway, SchildVersion: g.CheckVersion,
-		Previous: hostcheck.Latest(g.reportDir()), Caddyfile: ingressfile.InForce(g.dataDir, g.cfg().Ingress.Caddyfile)})
+		Previous: hostcheck.Latest(g.reportDir()), Caddyfile: g.cfg().Ingress.Caddyfile})
 	b, err := hostcheck.Marshal(r)
 	if err != nil {
 		g.log.Error("local check report invalid, not stored", "err", err)

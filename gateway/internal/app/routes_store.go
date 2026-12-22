@@ -202,6 +202,20 @@ func (a *App) setRouteHandoverLocked(id string, on bool) {
 	a.routes.handoverStale = true
 }
 
+// syncDir makes a rename or a removal in dir last over a power loss. An
+// error means a start may read what was there before.
+func syncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	err = d.Sync()
+	if cerr := d.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
 // writeFileInPlace writes raw to path in one step: a file next to it,
 // synced, then renamed.
 func writeFileInPlace(path string, raw []byte) error {
@@ -248,17 +262,12 @@ func probeFile(path string, raw []byte) error {
 }
 
 // routesFileOf is routes.json for the routes items and the rows invalid:
-// the routes sorted by id, then the rows that do not keep the bounds, as
-// they stood in the file.
-func routesFileOf(items map[string]routes.Route, invalid []invalidRoute) ([]byte, error) {
-	list := make([]routes.Route, 0, len(items))
-	for _, r := range items {
-		list = append(list, r)
-	}
-	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
-	rows := make([]json.RawMessage, 0, len(list)+len(invalid))
-	for _, r := range list {
-		row, err := json.Marshal(r)
+// the routes in the order of their records (additionalCaddyfile), then the
+// rows that do not keep the bounds, as they stood in the file.
+func routesFileOf(items map[string]routes.Route, order map[string]routeOrder, invalid []invalidRoute) ([]byte, error) {
+	rows := make([]json.RawMessage, 0, len(items)+len(invalid))
+	for _, id := range routesInOrder(items, order) {
+		row, err := json.Marshal(items[id])
 		if err != nil {
 			return nil, err
 		}
@@ -276,7 +285,7 @@ func routesFileOf(items map[string]routes.Route, invalid []invalidRoute) ([]byte
 
 // saveRoutesLocked writes routes.json.
 func (a *App) saveRoutesLocked() error {
-	raw, err := routesFileOf(a.routes.items, a.routes.invalid)
+	raw, err := routesFileOf(a.routes.items, a.routes.order, a.routes.invalid)
 	if err == nil {
 		err = writeFileInPlace(a.routesPath(), raw)
 	}
@@ -318,7 +327,7 @@ func (a *App) probeStoreLocked(id string, next map[string]routes.Route) error {
 		return nil
 	}
 	left, _ := withoutInvalid(a.routes.invalid, id)
-	raw, err := routesFileOf(next, left)
+	raw, err := routesFileOf(next, a.routes.order, left)
 	if err == nil {
 		err = probeFile(a.routesPath(), raw)
 	}

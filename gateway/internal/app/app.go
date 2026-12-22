@@ -381,7 +381,9 @@ func New(ctx context.Context, opts Options) (_ *App, err error) {
 	}
 	a.cfg.Store(cfg)
 	if opts.Caddyfile != nil {
-		removeStaged(a.dataDir)
+		if err := dropSentCaddyfile(cfg, a.dataDir, a.log); err != nil {
+			return nil, err
+		}
 		if a.first, err = a.readLoaded(cfg, nil, opts.Caddyfile); err != nil {
 			return nil, err
 		}

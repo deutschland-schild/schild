@@ -1,10 +1,12 @@
 package app
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/routes"
@@ -12,152 +14,84 @@ import (
 )
 
 // loadRoutes puts the Caddyfile that runs in force again with the routes all
-// behind it. A load that Caddy took and that the data directory does not
-// hold (IngressNotStored) is a load: the routes run, and a start that reads
-// the Caddyfile of before finds other routes in it than the view and loads
-// again (startLoad).
-func (a *App) loadRoutes(all []routes.Route) (IngressReload, error) {
+// behind it. The caller holds applyMu, so one load of the routes runs at a
+// time.
+func (a *App) loadRoutes(all []routes.Route) error {
 	if f := testRouteLoad.Load(); f != nil {
 		if handled, err := (*f)(a, all); handled {
-			return IngressReload{}, err
+			return err
 		}
 	}
-	if cfg := a.Config(); cfg == nil || !cfg.CaddyIngress() {
-		return IngressReload{}, errNoIngress
+	cfg := a.Config()
+	if cfg == nil || !cfg.CaddyIngress() {
+		return errNoIngress
 	}
-	rendered := routes.RenderCaddyfile(all)
 	if f := testRouteSwap.Load(); f != nil {
 		(*f)(a)
 	}
-	res, err := a.swapIngressOf(nil, func(inForce []byte, legacyRoutes string) ([]byte, bool) {
-		base, generated := splitRoutes(inForce, legacyRoutes)
-		if rendered == "" && generated == nil {
-			// No route to load and none that runs: no load is needed, and
-			// the Caddyfile stays the one in force.
-			return nil, true
-		}
-		return composeRoutes(base, rendered), false
-	}, fromRoutes, false, false, nil)
-	if IngressCode(err) == IngressNotStored {
-		a.log.Warn("routes: the routes run, and the Caddyfile with them is not stored in the data directory; a start loads them again", "err", err)
-		err = nil
+	// A reload holds accessMu until it is done, so the load starts from what
+	// runs. The module schild takes accessMu for its own check: the lock is
+	// given back before Caddy loads, and a config that came in between makes
+	// this load fail (Caddyfile.Replaces).
+	a.accessMu.Lock()
+	unlock := sync.OnceFunc(a.accessMu.Unlock)
+	defer unlock()
+	running := a.ingress.now()
+	if running.json == nil || a.Draining() {
+		return errors.New("this gateway is starting or stopping")
 	}
-	return res, err
-}
-
-// The part of a Caddyfile that schild wrote starts with a header line: the
-// site blocks of the routes follow it to the end of the text. The line
-// carries the SHA-256 of everything behind it, so that only a text schild
-// wrote is taken for one: a comment of the operator that looks like the
-// line, or blocks that were changed by hand, stay part of the Caddyfile.
-// routeMark starts each block (contract/routes).
-const (
-	routesHeaderStart = "# schild-routes: sha256="
-	routesHeaderEnd   = " the site blocks below are the declarative routes of this gateway. schild writes them, a change here is lost.\n"
-	routeMark         = "# schild-route: "
-)
-
-// routesHeader is the header line for the blocks rendered.
-func routesHeader(rendered string) string {
-	sum := sha256.Sum256([]byte(rendered))
-	return routesHeaderStart + hex.EncodeToString(sum[:]) + routesHeaderEnd
-}
-
-// splitRoutes cuts a Caddyfile that loadRoutes composed into the text
-// before the routes and the blocks of the routes; generated is nil when
-// there are none. The blocks are known by the header line whose digest is
-// the digest of the text behind it. A build before the header line put the
-// blocks behind the Caddyfile as they are: such blocks are known only when
-// they are, byte for byte, legacyRoutes, the routes this gateway holds
-// (routesInForce). Everything else is the Caddyfile of the operator.
-func splitRoutes(text []byte, legacyRoutes string) (base, generated []byte) {
-	at, skip := -1, 0
-	for from := 0; from < len(text); {
-		i := lineIndex(text[from:], []byte(routesHeaderStart))
-		if i < 0 {
-			break
-		}
-		i += from
-		end := bytes.IndexByte(text[i:], '\n')
-		if end < 0 {
-			break
-		}
-		next := i + end + 1
-		if next < len(text) && string(text[i:next]) == routesHeader(string(text[next:])) {
-			at, skip = i, next-i
-			break
-		}
-		from = next
+	rendered := routes.RenderCaddyfile(all)
+	if rendered == running.additional {
+		return nil
 	}
-	if at < 0 && legacyRoutes != "" && bytes.HasSuffix(text, []byte(legacyRoutes)) {
-		if i := len(text) - len(legacyRoutes); i == 0 || text[i-1] == '\n' {
-			at = i
-		}
-	}
-	if at < 0 {
-		return text, nil
-	}
-	base, generated = text[:at], text[at+skip:]
-	// The empty line composeRoutes put between the two.
-	if bytes.HasSuffix(base, []byte("\n\n")) {
-		base = base[:len(base)-1]
-	}
-	return base, generated
-}
-
-// lineIndex is the index of the first line of text that starts with prefix,
-// below zero when there is none.
-func lineIndex(text, prefix []byte) int {
-	if bytes.HasPrefix(text, prefix) {
-		return 0
-	}
-	if i := bytes.Index(text, append([]byte("\n"), prefix...)); i >= 0 {
-		return i + 1
-	}
-	return -1
-}
-
-// composeRoutes puts the blocks rendered behind the Caddyfile base.
-func composeRoutes(base []byte, rendered string) []byte {
-	if rendered == "" {
-		return base
-	}
-	header := routesHeader(rendered)
-	out := make([]byte, 0, len(base)+len(header)+len(rendered)+2)
-	out = append(out, base...)
-	if len(base) > 0 && base[len(base)-1] != '\n' {
-		out = append(out, '\n')
-	}
-	out = append(out, '\n')
-	out = append(out, header...)
-	out = append(out, rendered...)
-	return out
-}
-
-// routesInForce reads the blocks of the routes that schild wrote behind the
-// Caddyfile that runs (nil for none). view is the blocks of the routes this
-// gateway holds: blocks of a build before the header line are taken for
-// schild's when they are view, and from then on (legacyRoutes). strange:
-// the Caddyfile holds lines that start like a block of a route, and they
-// are not known as schild's.
-func (a *App) routesInForce(view string) (generated []byte, strange bool, err error) {
-	if cfg := a.Config(); cfg == nil || !cfg.CaddyIngress() {
-		return nil, false, errNoIngress
-	}
-	a.ingress.calls.Lock()
-	defer a.ingress.calls.Unlock()
-	text, err := a.textInForceLocked()
+	n, err := readCaddyfile(cfg, a.dataDir, a.Sites.View(), running.text, rendered)
 	if err != nil {
-		return nil, false, err
+		return err
 	}
-	base, generated := splitRoutes(text, a.ingress.legacyRoutes)
-	if generated == nil && view != "" {
-		if _, generated = splitRoutes(text, view); generated != nil {
-			a.ingress.legacyRoutes = view
-			return generated, false, nil
+	// A route opens no other port than the Caddyfile of the operator.
+	if err := sameListeners(running.json, n.ing.JSON); err != nil {
+		return err
+	}
+	unlock()
+	if err := a.loadThroughCaddy(n, running.sha); err != nil {
+		return fmt.Errorf("load the routes: %w", err)
+	}
+	a.log.Info("routes loaded", "routes", len(all), "websites", len(n.view.Websites()))
+	return nil
+}
+
+// additionalCaddyfile is the Caddyfile config of the routes in dataDir, which
+// every start and reload puts behind the Caddyfile of the operator.
+//
+// It runs in the process of `schild reload` too, without the records of the
+// group: routes.json holds the routes in the order of their records, so a
+// route that shares a host with an earlier one is left out here as well
+// (point 6 at the top of routes.go).
+//
+// TEMPORARY: it becomes the answer of the module dynamic_routes (RFC-0153,
+// phase 4), and the caller asks every module.
+func additionalCaddyfile(dataDir string) (string, error) {
+	path := filepath.Join(dataDir, routesFileName)
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("the routes cannot be read: %w", err)
+	}
+	var rows []routes.Route
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return "", fmt.Errorf("the routes cannot be read: %s: %w", path, err)
+	}
+	items, order := map[string]routes.Route{}, map[string]routeOrder{}
+	for i, r := range rows {
+		if r.Validate() != nil {
+			continue // the gateway names it in its log (ensureRoutesLocked)
 		}
+		items[r.ID], order[r.ID] = r, routeOrder{hlc: uint64(i) + 1}
 	}
-	return generated, lineIndex(base, []byte(routeMark)) >= 0, nil
+	load, _ := resolveRoutes(items, order)
+	return routes.RenderCaddyfile(load), nil
 }
 
 // loadViewLocked loads the view as it is. Called with applyMu held and mu
@@ -175,7 +109,7 @@ func (a *App) loadViewLocked() error {
 	a.noteLostRoutesLocked(lost)
 	a.routes.mu.Unlock()
 
-	_, err := a.loadRoutes(load)
+	err := a.loadRoutes(load)
 
 	a.routes.mu.Lock()
 	defer a.routes.mu.Unlock()
@@ -284,29 +218,19 @@ func (a *App) knowLoadLocked() {
 	a.routes.mu.Lock()
 }
 
-// startLoad looks, once after the start, whether the Caddyfile in force
-// holds the routes of the view. A start reads the Caddyfile of the last
-// load that was stored, and the view may have changed since: by a record
-// taken right before the stop, or by a load that was not stored. Called
-// without mu: reading the Caddyfile waits for a load that runs.
+// startLoad looks whether the routes of the view run: once after the start,
+// and after a reload. Both take them from routes.json, and the view may have
+// changed since, by a record of the group or a call.
 func (a *App) startLoad() {
 	a.routes.mu.Lock()
-	load, _ := resolveRoutes(a.routes.items, a.routes.order)
-	gen := a.routes.gen
-	a.routes.mu.Unlock()
-	view := routes.RenderCaddyfile(load)
-	generated, strange, err := a.routesInForce(view)
-	a.routes.mu.Lock()
 	defer a.routes.mu.Unlock()
+	load, _ := resolveRoutes(a.routes.items, a.routes.order)
+	running := a.ingress.now()
+	if running.json == nil {
+		return // Caddy has not started its first config yet: look again
+	}
 	a.routes.loadKnown = true
-	if err != nil {
-		return // the first load says what is wrong
-	}
-	if strange && !a.routes.strangeSaid {
-		a.routes.strangeSaid = true
-		a.log.Warn("routes: the Caddyfile in force holds site blocks marked as routes (# schild-route:) that are not the routes this gateway holds and that it did not write as they stand. It keeps them as part of the Caddyfile and puts its routes behind them. When Caddy then refuses the load because a site is there twice, send the Caddyfile without these blocks (schild ingress load), or go back to the file (schild ingress reload --file)")
-	}
-	if string(generated) == view && a.routes.gen == gen {
-		a.routes.loadedOK, a.routes.loadedGen = true, gen
+	if a.routes.loadedOK = running.additional == routes.RenderCaddyfile(load); a.routes.loadedOK {
+		a.routes.loadedGen = a.routes.gen
 	}
 }

@@ -116,7 +116,7 @@ func TestRouteRemovedBeforeItsHandoverStaysRemoved(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := a.h.App.DeleteRoute(context.Background(), "r"); err != nil {
+			if err := a.h.App.DeleteRoute(context.Background(), "r"); err != nil {
 				t.Fatalf("the removal of a route that is still to hand over: %v", err)
 			}
 			if got := a.held() + "|" + a.loaded() + "|" + a.record("r"); got != "||none" {
@@ -163,7 +163,7 @@ func TestRouteRemovalBeforeItsHandoverIsRefusedWhenItIsNotStored(t *testing.T) {
 	a, b := pendingHandover(t)
 	const r = "r>http://127.0.0.1:9001"
 	a.loads.FailStore("cancel", 1)
-	if _, err := a.h.App.DeleteRoute(context.Background(), "r"); app.RouteCode(err) != app.RouteNotStored {
+	if err := a.h.App.DeleteRoute(context.Background(), "r"); app.RouteCode(err) != app.RouteNotStored {
 		t.Fatalf("a removal that cluster.db does not take: %v, want a refusal with the code %s", err, app.RouteNotStored)
 	}
 	if got := a.held() + "|" + a.loaded() + "|" + handoverList(t, a) + "|" + a.notes(t); got != r+"|"+r+"|r|" {
@@ -207,7 +207,7 @@ func TestRouteRemovedBeforeItsHandoverLeavesTheRouteOfTheGroup(t *testing.T) {
 			arrived = awaitTaken(inStore) && a.record("r") == theirs
 		})
 	})
-	_, err := a.h.App.DeleteRoute(context.Background(), "r")
+	err := a.h.App.DeleteRoute(context.Background(), "r")
 	a.loads.BeforeStore(nil)
 	a.loads.OnTake(nil)
 	if !arrived {
@@ -390,13 +390,13 @@ func TestRouteOfAnOlderBuildStaysInRoutesJSON(t *testing.T) {
 		t.Fatalf("the gateway loaded [%s]: the row of the older build is not loaded", got)
 	}
 	// A removal by a call takes the row out of the file.
-	if _, err := s.h.App.DeleteRoute(ctx, "long"); err != nil {
+	if err := s.h.App.DeleteRoute(ctx, "long"); err != nil {
 		t.Fatalf("the removal of the row of the older build: %v", err)
 	}
 	if got := rawRoutesFile(t, dir); len(got) != 1 || len(got["long"]) != 0 {
 		t.Fatalf("routes.json after the removal: %v", got)
 	}
-	if _, err := s.h.App.DeleteRoute(ctx, "long"); !os.IsNotExist(err) {
+	if err := s.h.App.DeleteRoute(ctx, "long"); !os.IsNotExist(err) {
 		t.Fatalf("the removal of a route that is not there any more: %v, want not found", err)
 	}
 	if err := s.h.Stop(); err != nil {
@@ -419,7 +419,7 @@ func TestRouteOfAnOlderBuildStaysInRoutesJSON(t *testing.T) {
 	old()
 	s = solo()
 	unblock := blockRoutesFile(t, dir)
-	if _, err := s.h.App.DeleteRoute(ctx, "long"); app.RouteCode(err) != app.RouteNotStored {
+	if err := s.h.App.DeleteRoute(ctx, "long"); app.RouteCode(err) != app.RouteNotStored {
 		t.Fatalf("the removal of the row while the file is not written: %v, want a refusal with the code %s", err, app.RouteNotStored)
 	}
 	unblock()
@@ -473,10 +473,10 @@ func TestRouteCallThatCannotBeStoredLoadsNothing(t *testing.T) {
 		t.Helper()
 		_, loads := g.loads.Last()
 		tried := g.loads.Attempts()
-		if _, err := g.h.App.PutRoute(ctx, testRoute("blog", "http://127.0.0.1:9002")); app.RouteCode(err) != app.RouteNotStored {
+		if err := g.h.App.PutRoute(ctx, testRoute("blog", "http://127.0.0.1:9002")); app.RouteCode(err) != app.RouteNotStored {
 			t.Fatalf("%s: a route: %v, want a refusal with the code %s", what, err, app.RouteNotStored)
 		}
-		if _, err := g.h.App.DeleteRoute(ctx, "shop"); app.RouteCode(err) != app.RouteNotStored {
+		if err := g.h.App.DeleteRoute(ctx, "shop"); app.RouteCode(err) != app.RouteNotStored {
 			t.Fatalf("%s: a removal: %v, want a refusal with the code %s", what, err, app.RouteNotStored)
 		}
 		if _, n := g.loads.Last(); n != loads {

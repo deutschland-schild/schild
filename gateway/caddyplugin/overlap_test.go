@@ -50,8 +50,8 @@ func loadWith(t *testing.T, cfg []byte, f func()) error {
 	return caddy.Load(cfg, true)
 }
 
-// aroundLoads runs before and after around each load of a host command, for the
-// gateways that start from now on: what another load does before the command
+// aroundLoads runs before and after around each load of a route, for the
+// gateways that start from now on: what another load does before the route
 // gets its turn, and right after it.
 func aroundLoads(t *testing.T, before, after func()) {
 	t.Helper()
@@ -66,9 +66,9 @@ func aroundLoads(t *testing.T, before, after func()) {
 	t.Cleanup(func() { app.TestOptions = nil })
 }
 
-// TestCommandKeepsNewerSettings: a reload changes schild.yaml while a command
-// waits to load its Caddyfile. The load takes the settings that run.
-func TestCommandKeepsNewerSettings(t *testing.T) {
+// TestRouteKeepsNewerSettings: a reload changes schild.yaml while a route
+// waits to be loaded. The load takes the settings that run.
+func TestRouteKeepsNewerSettings(t *testing.T) {
 	var s *ingressSite
 	aroundLoads(t, func() {
 		appendTo(t, s.yaml, "waiting_page: {enabled: false}\n")
@@ -77,60 +77,49 @@ func TestCommandKeepsNewerSettings(t *testing.T) {
 		}
 	}, func() {})
 	s = startIngress(t, "a.example.test")
-	if _, err := s.app.LoadIngress([]byte(s.text("a.example.test", "b.example.test")), false); err != nil {
+	if err := s.app.PutRoute(t.Context(), s.route("b.example.test")); err != nil {
 		t.Fatal(err)
 	}
 	s.serves("a.example.test", "b.example.test")
 	if s.app.Config().WaitingPage.On() {
-		t.Fatal("the command took the reload of schild.yaml back")
+		t.Fatal("the route took the reload of schild.yaml back")
 	}
 }
 
-// TestCommandSeesTheReloadItWaitedFor: a command that starts while a reload
-// runs compares its Caddyfile with the one the reload puts in force.
-func TestCommandSeesTheReloadItWaitedFor(t *testing.T) {
+// TestRouteSeesTheReloadItWaitedFor: a route that is set while a reload runs
+// goes behind the Caddyfile the reload puts in force.
+func TestRouteSeesTheReloadItWaitedFor(t *testing.T) {
 	s := startIngress(t, "a.example.test")
-	one := s.text("a.example.test")
 	s.write(s.caddyfile, s.text("a.example.test", "b.example.test"))
 	cfg, err := s.adapt()
 	if err != nil {
 		t.Fatal(err)
 	}
-	type answer struct {
-		res app.IngressReload
-		err error
-	}
-	got := make(chan answer, 1)
+	got := make(chan error, 1)
 	err = loadWith(t, cfg, func() {
-		go func() {
-			res, err := s.app.LoadIngress([]byte(one), false)
-			got <- answer{res, err}
-		}()
-		time.Sleep(500 * time.Millisecond) // the command gets as far as it can
+		go func() { got <- s.app.PutRoute(t.Context(), s.route("c.example.test")) }()
+		time.Sleep(500 * time.Millisecond) // the call gets as far as it can
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := <-got
-	if a.err != nil || a.res.Unchanged {
-		t.Fatalf("the command: %+v, %v", a.res, a.err)
+	if err := <-got; err != nil {
+		t.Fatalf("the route: %v", err)
 	}
-	s.serves("a.example.test")
-	if _, body := doHost(t, "b.example.test", s.addr, "/", ""); body == "app ok" {
-		t.Fatal("Caddy still serves the website the command took away")
-	}
+	s.serves("a.example.test", "b.example.test", "c.example.test")
 }
 
-// TestReloadOfAnOlderCaddyfileRefused: `schild reload` reads the Caddyfile in
-// its own process. When a command puts another one in force before the config
-// arrives, the reload is refused, from the moment Caddy runs that one.
-func TestReloadOfAnOlderCaddyfileRefused(t *testing.T) {
+// TestReloadWithOlderRoutesRefused: `schild reload` reads the Caddyfile and the
+// routes in its own process. When a route is set before the config arrives, the
+// reload is refused, from the moment Caddy runs the route: also before
+// routes.json has it.
+func TestReloadWithOlderRoutesRefused(t *testing.T) {
 	var s *ingressSite
 	var older []byte
 	refused := func() {
 		t.Helper()
-		if err := caddy.Load(older, true); err == nil || !strings.Contains(err.Error(), "another Caddyfile") {
-			t.Errorf("a reload with an older Caddyfile: %v", err)
+		if err := caddy.Load(older, true); err == nil || !strings.Contains(err.Error(), "the routes changed") {
+			t.Errorf("a reload with older routes: %v", err)
 		}
 	}
 	aroundLoads(t, func() {}, func() { refused() })
@@ -139,13 +128,28 @@ func TestReloadOfAnOlderCaddyfileRefused(t *testing.T) {
 	if older, err = s.adapt(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.app.LoadIngress([]byte(s.text("a.example.test", "b.example.test")), false); err != nil {
+	if err := s.app.PutRoute(t.Context(), s.route("b.example.test")); err != nil {
 		t.Fatal(err)
 	}
 	refused()
 	s.serves("a.example.test", "b.example.test")
 	if err := s.reload(); err != nil {
-		t.Fatalf("a reload that reads the Caddyfile in force: %v", err)
+		t.Fatalf("a reload that reads the routes of now: %v", err)
 	}
 	s.serves("a.example.test", "b.example.test")
+}
+
+// TestReloadOfAnOlderCaddyfileRefused: the file changes after `schild reload`
+// read it. The reload is refused.
+func TestReloadOfAnOlderCaddyfileRefused(t *testing.T) {
+	s := startIngress(t, "a.example.test")
+	older, err := s.adapt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.write(s.caddyfile, s.text("a.example.test", "b.example.test"))
+	if err := caddy.Load(older, true); err == nil || !strings.Contains(err.Error(), "another Caddyfile") {
+		t.Fatalf("a reload with an older Caddyfile: %v", err)
+	}
+	s.serves("a.example.test")
 }

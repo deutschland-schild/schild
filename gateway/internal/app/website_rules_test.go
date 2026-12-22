@@ -185,10 +185,10 @@ func TestReloadWarnsOfSettingsForAWebsiteThatIsGone(t *testing.T) {
       crs: { state: detect }
 `})
 	h.WaitFor("the ingress of the start runs", func() bool {
-		_, err := h.App.ReloadIngress(false)
+		_, err := reloadOf(h)
 		return err == nil
 	})
-	if res, err := h.App.ReloadIngress(false); err != nil || len(res.Warnings) != 0 {
+	if res, err := reloadOf(h); err != nil || len(res.Warnings) != 0 {
 		t.Fatalf("reload of the same Caddyfile: %v, warnings %v", err, res.Warnings)
 	}
 	_, port, _ := strings.Cut(h.IngressAddr, ":")
@@ -210,7 +210,7 @@ http://c.example:{port} {
 	if err := os.WriteFile(filepath.Join(h.Dir, "Caddyfile"), []byte(moved), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	res, err := h.App.ReloadIngress(false)
+	res, err := reloadOf(h)
 	if err != nil {
 		t.Fatal(err)
 	}

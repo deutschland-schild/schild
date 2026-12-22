@@ -23,7 +23,7 @@ import (
 // Two configs that give the same list answer every such request the same
 // way: a route that is not in the list matches none of the names, wherever
 // it stands, and the routes in the list are the same and in the same order.
-// So `schild ingress reload` compares the lists of a website with an access
+// So a load compares the lists of a website with an access
 // lock or a maintenance mode, and refuses a Caddyfile that changes them
 // (FEAT-01). It refuses more than it must: a change in a block that only shares
 // a name with the website is refused too.

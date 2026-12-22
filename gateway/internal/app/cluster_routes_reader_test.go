@@ -107,7 +107,7 @@ func TestEveryRouteRecordAGatewayWritesPassesTheReader(t *testing.T) {
 	if n := len(largest.Hosts[0]); n != routes.MaxHostLen {
 		t.Fatalf("the test host has %d bytes, want %d", n, routes.MaxHostLen)
 	}
-	if _, err := a.h.App.PutRoute(context.Background(), largest); err != nil {
+	if err := a.h.App.PutRoute(context.Background(), largest); err != nil {
 		t.Fatalf("the largest route: %v", err)
 	}
 	read("largest route", a, b, largest.ID, false)

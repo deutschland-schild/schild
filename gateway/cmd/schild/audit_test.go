@@ -611,7 +611,7 @@ func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Listeners: true, Caddyfile: site})
 	data := filepath.Dir(h.App.Store.Path())
-	reload := h.Reload
+	reload := func() error { _, err := h.Reload(); return err }
 	// The entries of the Caddyfile, and none of the way cli.
 	fromFile := func() (out []auditEntry) {
 		t.Helper()

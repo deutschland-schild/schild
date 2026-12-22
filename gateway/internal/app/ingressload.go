@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -16,45 +17,48 @@ import (
 )
 
 // Every Caddyfile reaches the gateway in a Caddy config: from the adapter
-// (schild run, schild reload) or from a command and the routes of a group
-// (swapIngressOf). The module schild checks it before Caddy starts the config
+// (schild run, schild reload) or from a load of the routes (loadRoutes). The module schild checks it before Caddy starts the config
 // (CheckLoad), and puts it in force when the whole config runs (Apply).
 
 // Caddyfile is the Caddyfile a Caddy config was made from, part of the JSON
 // of the app schild.
 type Caddyfile struct {
 	Text string `json:"text"`
-	// Digest is the SHA-256 of the config that Text and the files it imports
+	// Additional is config that goes behind Text (additionalCaddyfile).
+	Additional string `json:"additional,omitempty"`
+	// Digest is the SHA-256 of the config that both and the files they import
 	// gave. The module reads them again and has to get the same.
 	Digest string `json:"digest"`
-	// Replaces is the SHA-256 of the text a host command or a load of the
-	// routes started from. The load is refused when another one runs by
-	// then. Empty for the adapter: Text has to be the one in force
-	// (CaddyfileInForce).
+	// Replaces is the SHA-256 of the Caddyfile a load of the routes started
+	// from (ingressInForce.sha). The load is refused when another one runs by
+	// then. Empty for the adapter: Text and Additional have to be what the
+	// files hold.
 	Replaces string `json:"replaces,omitempty"`
 }
 
 // nextIngress is a Caddyfile that passed the checks of schild. ing holds the
 // config with the websites bound.
 type nextIngress struct {
-	ing  *caddymod.Ingress
-	text []byte
-	view *sites.View
+	ing        *caddymod.Ingress
+	text       []byte
+	additional string
+	view       *sites.View
 }
 
 func (n *nextIngress) caddyfile(replaces string) *Caddyfile {
-	return &Caddyfile{Text: string(n.text), Digest: textSHA(n.ing.JSON), Replaces: replaces}
+	return &Caddyfile{Text: string(n.text), Additional: n.additional, Digest: textSHA(n.ing.JSON), Replaces: replaces}
 }
 
-// readCaddyfile adapts text, checks it and derives its websites. prev is the
+// readCaddyfile adapts text with additional behind it, checks it and derives its websites. prev is the
 // view of the running gateway, nil at a start.
-func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, text []byte) (*nextIngress, error) {
-	n := &nextIngress{text: text}
+func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, text []byte, additional string) (*nextIngress, error) {
+	n := &nextIngress{text: text, additional: additional}
+	body := withAdditional(text, additional)
 	var err error
-	if n.ing, err = ingressFor(cfg, dataDir, text); err != nil {
+	if n.ing, err = ingressFor(cfg, dataDir, body); err != nil {
 		return n, err
 	}
-	n.view = deriveWebsitesOf(cfg, dataDir, prev, text)
+	n.view = deriveWebsitesOf(cfg, dataDir, prev, body)
 	if notDerived(n.view) {
 		return n, fmt.Errorf("the websites cannot be read from the Caddyfile: %w", n.view.Err)
 	}
@@ -65,7 +69,7 @@ func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, text []by
 // readLoaded is readCaddyfile for the Caddyfile of a config that Caddy
 // provisions.
 func (a *App) readLoaded(cfg *config.Site, prev *sites.View, file *Caddyfile) (*nextIngress, error) {
-	n, err := readCaddyfile(cfg, a.dataDir, prev, []byte(file.Text))
+	n, err := readCaddyfile(cfg, a.dataDir, prev, []byte(file.Text), file.Additional)
 	if err != nil {
 		return nil, fmt.Errorf("ingress: %w", err)
 	}
@@ -86,14 +90,25 @@ func (a *App) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress, erro
 		return nil, errors.New("ingress: another Caddyfile was loaded in the meantime, run the command again")
 	}
 	if file.Replaces == "" {
-		// The adapter read the Caddyfile in force in the process of the
-		// command. It has to be that one still.
-		text, _, err := CaddyfileInForce(cfg, a.dataDir)
+		// The adapter read the files in the process of the command. They
+		// have to hold the same still.
+		text, err := os.ReadFile(cfg.Ingress.Caddyfile)
 		if err != nil {
 			return nil, fmt.Errorf("ingress: %w", err)
 		}
 		if string(text) != file.Text {
-			return nil, errors.New("ingress: another Caddyfile is in force than the one the command read, run it again")
+			return nil, errors.New("ingress: another Caddyfile is in the file than the one the command read, run it again")
+		}
+		// With routes that cannot be read a start goes on without them. A
+		// reload would take them away.
+		additional, err := additionalCaddyfile(a.dataDir)
+		if err != nil {
+			return nil, fmt.Errorf("ingress: %w. The running config stays", err)
+		}
+		// A route that was loaded a moment ago runs before routes.json has it.
+		ahead := a.routes.changing.Load() && additional != running.additional
+		if additional != file.Additional || ahead {
+			return nil, errors.New("ingress: the routes changed since the command read them, run it again")
 		}
 	}
 	n, err := a.readLoaded(cfg, a.Sites.View(), file)
@@ -113,7 +128,7 @@ func (a *App) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress, erro
 // old config still find theirs, until OldConfigEnded.
 func (a *App) putInForce(n *nextIngress) {
 	a.Sites.Swap(n.view)
-	a.ingress.set(n.ing, n.text)
+	a.ingress.set(n)
 }
 
 // OldConfigEnded: Caddy has ended the config before the running one, no
@@ -130,11 +145,11 @@ func (a *App) FirstConfigRuns(ctx context.Context) {
 	}
 	n := a.first
 	a.auditLoaded(ctx, n)
-	a.ingress.set(n.ing, n.text)
+	a.ingress.set(n)
 	a.logIngressRuns(cfg, n.ing)
 }
 
-// auditLoaded records the Caddyfile of a load that no command records.
+// auditLoaded records the Caddyfile of a start or a reload.
 func (a *App) auditLoaded(ctx context.Context, n *nextIngress) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditWait)
 	defer cancel()

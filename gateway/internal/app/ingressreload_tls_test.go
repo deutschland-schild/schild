@@ -42,7 +42,7 @@ func newTLSBench(t *testing.T, options, sites string) *tlsBench {
 	g := tlsGlobal(hp, options)
 	b := &tlsBench{reloadBench: &reloadBench{Harness: apptest.New(t, apptest.Options{Listeners: true, Caddyfile: g + sites}), t: t}, httpPort: hp, global: g}
 	b.WaitFor("the ingress of the start runs", func() bool {
-		_, err := b.App.ReloadIngress(false)
+		_, err := b.reloadFile()
 		return err == nil
 	})
 	return b
@@ -117,7 +117,7 @@ func (b *tlsBench) lock(id string) {
 func (b *tlsBench) refused(name, text string, forLock bool) {
 	b.t.Helper()
 	b.write(text)
-	_, err := b.App.ReloadIngress(false)
+	_, err := b.reloadFile()
 	if err == nil || forLock && !strings.Contains(err.Error(), "access lock") {
 		b.t.Errorf("%s: %v", name, err)
 	}
@@ -126,7 +126,7 @@ func (b *tlsBench) refused(name, text string, forLock bool) {
 func (b *tlsBench) accepted(name, text string) {
 	b.t.Helper()
 	b.write(text)
-	if _, err := b.App.ReloadIngress(false); err != nil {
+	if _, err := b.reloadFile(); err != nil {
 		b.t.Errorf("%s: %v", name, err)
 	}
 }
@@ -157,11 +157,12 @@ func testCA(t *testing.T, dir string) (string, tls.Certificate) {
 	return path, tls.Certificate{Certificate: [][]byte{cder}, PrivateKey: ck}
 }
 
-// testLeaf writes a self-signed certificate for host to dir. TEST ONLY.
+// testLeaf writes a self-signed certificate for host to dir. TEST ONLY. Caddy
+// refuses a root that ends before its intermediate, so it lasts a year.
 func testLeaf(t *testing.T, dir, host string) (certPath, keyPath string) {
 	t.Helper()
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	tmpl := &x509.Certificate{SerialNumber: big.NewInt(3), Subject: pkix.Name{CommonName: host + " TEST ONLY"}, DNSNames: []string{host}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(3), Subject: pkix.Name{CommonName: host + " TEST ONLY"}, DNSNames: []string{host}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(365 * 24 * time.Hour),
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	if err != nil {

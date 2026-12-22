@@ -15,6 +15,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
@@ -133,10 +134,14 @@ func lockWebsite(t *testing.T, a *app.App, website string) {
 	}
 }
 
-// TestCaddyfileLoads: a Caddyfile reaches the running gateway through `schild
-// reload` and through the host commands, and each finds what the other put in
-// force.
-func TestCaddyfileLoads(t *testing.T) {
+// route is a dynamic route for host to the backend of the test.
+func (s *ingressSite) route(host string) routes.Route {
+	return routes.Route{ID: host, Hosts: []string{host + ":" + s.port}, Upstreams: []string{"http://" + s.backend}, TLS: routes.TLSOff}
+}
+
+// TestCaddyfileAndRoutes: `schild reload` and a route each change what runs,
+// and each keeps what the other put in force.
+func TestCaddyfileAndRoutes(t *testing.T) {
 	s := startIngress(t, "a.example.test")
 	s.serves("a.example.test")
 
@@ -145,47 +150,51 @@ func TestCaddyfileLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.serves("a.example.test", "b.example.test")
-	res, err := s.app.ReloadIngress(false)
-	if err != nil || !res.Unchanged {
-		t.Fatalf("a command after the reload of the same file: %+v, %v", res, err)
-	}
 
-	res, err = s.app.LoadIngress([]byte(s.text("c.example.test")), false)
-	if err != nil || res.Unchanged || res.Websites != 1 {
-		t.Fatalf("load: %+v, %v", res, err)
+	if err := s.app.PutRoute(t.Context(), s.route("c.example.test")); err != nil {
+		t.Fatal(err)
 	}
-	s.serves("c.example.test")
+	s.serves("a.example.test", "b.example.test", "c.example.test")
 	if code, body := doHost(t, "c.example.test", s.addr, "/", ""); code != 200 || body != "app ok" {
-		t.Fatalf("the new website: %d %q", code, body)
+		t.Fatalf("the route: %d %q", code, body)
 	}
 	if sessionOfPool(t, s.dir) != s.app {
 		t.Fatal("a load made a second gateway")
 	}
-	// The sent Caddyfile is the one in force for a reload too.
+	s.write(s.caddyfile, s.text("a.example.test"))
 	if err := s.reload(); err != nil {
 		t.Fatal(err)
 	}
-	s.serves("c.example.test")
-	if _, err := s.app.ReloadIngressFile(false); err != nil {
+	s.serves("a.example.test", "c.example.test")
+	if err := s.app.DeleteRoute(t.Context(), "c.example.test"); err != nil {
 		t.Fatal(err)
 	}
-	s.serves("a.example.test", "b.example.test")
+	s.serves("a.example.test")
 }
 
 // TestLockedWebsiteStays: no way of loading takes a website with an access
-// lock away. After the refusal another lock can be set.
+// lock away, whether it stands in the Caddyfile or is a route. After the
+// refusal another lock can be set.
 func TestLockedWebsiteStays(t *testing.T) {
 	s := startIngress(t, "a.example.test", "b.example.test", "c.example.test")
-	s.lock("b.example.test")
-	without := s.text("a.example.test", "c.example.test")
-	if _, err := s.app.LoadIngress([]byte(without), false); app.IngressCode(err) != app.IngressLocked {
-		t.Fatalf("command: %v, want the code %s", err, app.IngressLocked)
+	if err := s.app.PutRoute(t.Context(), s.route("d.example.test")); err != nil {
+		t.Fatal(err)
 	}
-	s.write(s.caddyfile, without)
+	s.lock("b.example.test")
+	s.lock("d.example.test")
+	if err := s.app.DeleteRoute(t.Context(), "d.example.test"); err == nil || !strings.Contains(err.Error(), "access lock") || !strings.Contains(err.Error(), "d.example.test") {
+		t.Fatalf("the removal of the route: %v", err)
+	}
+	// A lock on a route does not hold up a reload that keeps it.
+	s.write(s.caddyfile, s.text("a.example.test", "b.example.test", "c.example.test", "e.example.test"))
+	if err := s.reload(); err != nil {
+		t.Fatalf("a reload next to a locked route: %v", err)
+	}
+	s.write(s.caddyfile, s.text("a.example.test", "c.example.test"))
 	if err := s.reload(); err == nil || !strings.Contains(err.Error(), "access lock") || !strings.Contains(err.Error(), "b.example.test") {
 		t.Fatalf("reload: %v", err)
 	}
-	s.serves("a.example.test", "b.example.test", "c.example.test")
+	s.serves("a.example.test", "b.example.test", "c.example.test", "e.example.test", "d.example.test") // routes come last
 	s.lock("c.example.test")
 }
 
@@ -226,7 +235,7 @@ func replacing(t *testing.T, cfg []byte, sha string) []byte {
 	return []byte(out)
 }
 
-// TestLoadWithoutItsGateway: a load that a command made for a running gateway
+// TestLoadWithoutItsGateway: a load of the routes made for a running gateway
 // starts none when that one is gone.
 func TestLoadWithoutItsGateway(t *testing.T) {
 	s := writeIngress(t, "a.example.test")
@@ -240,7 +249,7 @@ func TestLoadWithoutItsGateway(t *testing.T) {
 	}
 }
 
-// TestLoadsAtTheSameTime: reloads, commands and access locks at the same time
+// TestLoadsAtTheSameTime: reloads, routes and access locks at the same time
 // neither block each other nor leave the gateway with websites that Caddy
 // does not serve.
 func TestLoadsAtTheSameTime(t *testing.T) {
@@ -249,7 +258,7 @@ func TestLoadsAtTheSameTime(t *testing.T) {
 	for i := range 4 {
 		wg.Go(func() { _ = s.reload() })
 		wg.Go(func() {
-			_, _ = s.app.LoadIngress([]byte(s.text("a.example.test", fmt.Sprintf("x%d.example.test", i))), false)
+			_ = s.app.PutRoute(t.Context(), s.route(fmt.Sprintf("x%d.example.test", i)))
 		})
 		wg.Go(func() { _, _ = s.app.RemoveAccess(t.Context(), "a.example.test", "test", "") })
 	}
@@ -349,10 +358,10 @@ func TestRelativeDataDirectory(t *testing.T) {
 	if err := s.reload(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.app.LoadIngress([]byte(s.text("a.example.test")), false); err != nil {
+	if err := s.app.PutRoute(t.Context(), s.route("c.example.test")); err != nil {
 		t.Fatal(err)
 	}
-	s.serves("a.example.test")
+	s.serves("a.example.test", "b.example.test", "c.example.test")
 }
 
 // TestOtherEnvironmentIsNamed: a Caddyfile with {$VARIABLE} gives another

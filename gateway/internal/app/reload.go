@@ -52,11 +52,11 @@ func (e *StartOnlyError) Error() string {
 type SiteChange struct {
 	a    *App
 	base map[string]any
-	// next is the Caddyfile that comes with it, nil without one, byCommand
-	// one that a host command or the routes of a group load.
-	next      *nextIngress
-	byCommand bool
-	unlock    func() // gives accessMu back
+	// next is the Caddyfile that comes with it, nil without one. routes: it
+	// is a load of the routes, and the Caddyfile of the operator is as before.
+	next   *nextIngress
+	routes bool
+	unlock func() // gives accessMu back
 }
 
 // CheckLoad checks whether a config with the schild.yaml body, read from
@@ -74,9 +74,9 @@ func (a *App) CheckLoad(path string, body []byte, file *Caddyfile, ownSites bool
 	c.unlock = sync.OnceFunc(a.accessMu.Unlock)
 	switch {
 	case file != nil:
-		if c.byCommand = file.Replaces != ""; c.byCommand {
-			// The command brings a Caddyfile. A reload may have changed
-			// the settings since it made the config.
+		if c.routes = file.Replaces != ""; c.routes {
+			// A reload may have changed the settings since the load made
+			// the config.
 			c.base = a.settingsFile()
 		}
 		c.next, err = a.checkLoaded(a.Config(), file)
@@ -176,17 +176,16 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 func (c *SiteChange) applyCaddyfile(ctx context.Context) {
 	a := c.a
 	changed := !bytes.Equal(a.ingress.now().json, c.next.ing.JSON)
+	left := a.settingsLeft(a.Sites.View(), c.next.view)
 	a.putInForce(c.next)
-	if c.byCommand {
-		if a.ingress.store != nil {
-			a.ingress.store()
-		}
-		return // the command records it and says it in the log
+	if len(left) > 0 {
+		a.log.Warn("no website has these names any more, so their browser check and their crawler rules apply to no website. A website is named by the first host of its block: keep that host first, or set them again for the new name", "names", left)
+	}
+	if c.routes {
+		return // the call records it and says it in the log
 	}
 	a.auditLoaded(ctx, c.next)
 	if changed {
-		// The declarative routes may not run any more: their look loads
-		// them behind this Caddyfile (syncRoutes).
 		a.routes.replaced.Store(true)
 		a.logIngressRuns(a.Config(), c.next.ing)
 	}
