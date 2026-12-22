@@ -4,6 +4,39 @@ Notable changes per release. Architectural decisions live in [specs/adr/](specs/
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## Unreleased
+
+The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is started changes, and the old forms of `schild run` are refused. Read "Upgrade" before you update.
+
+### Breaking: command line, socket and log
+
+- **Breaking:** `schild run -config FILE` is `schild run --config FILE`. A bare `schild run` works as before: it reads `$SCHILD_CONFIG`, else `/etc/schild/schild.yaml`.
+- **Breaking:** `schild run -data DIR` is gone. Set `SCHILD_DATA_DIR=DIR`.
+- **Breaking:** `schild run -check` is gone. Use `schild preflight`.
+- **Breaking:** the log comes from Caddy, as JSON on stderr. Before, it went to stdout. The logger name is `schild`, and the keys are `level` (lower case), `ts`, `logger` and `msg`. In proxy mode `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` and `SCHILD_LOG_FORMAT` still work. With a Caddyfile its `log` options decide and the three variables have no effect.
+- **Breaking:** the local socket is `<data>/caddy-admin.sock`, the admin API of Caddy with mode `0600`. It replaces `<data>/control/schild.sock`. The host commands keep their names and flags.
+
+### Breaking: Caddy plugin (`gateway/caddyplugin`)
+
+- **Breaking:** one Caddy runs one `schild.yaml`. A config that names two is refused.
+- **Breaking:** the plugin logs through the `log` options of the Caddyfile. `SCHILD_LOG_LEVEL` and `SCHILD_LOG_FORMAT` have no effect there.
+- **Breaking:** `caddy reload` takes a changed `schild.yaml` over into the running instance. Before, it started a new one. A change of a setting that only a start reads is refused and named: restart Caddy to apply it.
+- The host commands of schild reach the plugin through Caddy's admin API on a unix socket (`admin unix//path/admin.sock|0600`). On a network port, Caddy's default, they are refused.
+
+### Operation
+
+- `schild reload` takes changes of `schild.yaml` and of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
+- For now a reload takes over `allowlist`, `behaviour`, `waiting_page`, `listen.proxy`, `upstream.url`, `upstream.timeout_ms`, `audit.keep_days`, `retention.max_size_mb` and `retention.summaries_days`. A change of any other key (other listen addresses, trusted proxies, limits, geo, cluster and more) is refused by name and needs a restart.
+- `schild ingress reload` and `schild ingress load` stay as they are.
+- The docs write the flags of all commands with two dashes. The host commands still take one.
+
+### Upgrade
+
+- From `0.1.0-alpha.17`: with the package or the image and no start command of your own, update as usual. With the binary, install the new `schild.service` together with it: the old unit starts schild with a call that this version refuses.
+- If you wrote your own systemd unit, drop-in with `ExecStart`, container command or `command:` in a compose file, change `-config` to `--config`, and `-data` and `-check` as above, before the restart.
+- If a program reads the log, change it to stderr and the new keys.
+- The steps are in [docs/gateway/02-betrieb.md](docs/gateway/02-betrieb.md#von-010-alpha17-oder-älter-aktualisieren) (German).
+
 ## 0.1.0-alpha.17
 
 A feature and hardening release for the Schild Gateway. Schild can now be embedded into custom Caddy builds via `xcaddy`, streams local events and optional request records directly to OTLP/HTTP or NATS, and exposes a live SSE event stream and active-blocks endpoint on the agent API. The internal gateway codebase was refactored into explicit hot-path, management, and feature layers with automated quality ratchets, and both the embedded DB-IP GeoIP pin and Go dependencies were updated.

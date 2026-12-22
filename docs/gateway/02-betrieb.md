@@ -55,7 +55,28 @@ Läuft Schild als Caddy-Distribution hinter Cloudflare oder einem Load Balancer,
 
 ### Konfiguration ändern
 
-Schild liest `schild.yaml` beim Start. Nach einer Änderung an der Datei startest du Schild neu (`sudo systemctl restart schild` oder `docker compose restart`). `schild preflight -config /etc/schild/schild.yaml` prüft die Datei vorher, ohne etwas zu starten. Was du im Dashboard einstellst, gilt sofort und braucht keinen Neustart. Eigene Regeln lädt `schild rules sync local` ohne Neustart neu, ein geändertes Caddyfile lädt `schild ingress reload`.
+Nach einer Änderung an `schild.yaml` prüfst du die Datei und lädst sie im laufenden Betrieb neu:
+
+```bash
+schild preflight
+sudo schild reload
+```
+
+Beide Befehle lesen `/etc/schild/schild.yaml`. Liegt deine Datei woanders, setz `SCHILD_CONFIG` oder häng `--config DATEI` an.
+
+Mit Docker Compose stellst du `docker compose exec schild` vor beide Befehle. Zähler, Datenbank und Dashboard laufen dabei weiter. Schlägt der Reload fehl, bleibt alles, wie es war.
+
+Ohne Neustart übernimmt Schild diese Schlüssel:
+
+- `allowlist`, `behaviour` und `waiting_page`
+- `listen.proxy`, `upstream.url` und `upstream.timeout_ms`
+- `audit.keep_days`, `retention.max_size_mb` und `retention.summaries_days`
+
+Alle anderen liest Schild vorerst nur beim Start, zum Beispiel die übrigen Adressen unter `listen`, `ingress.trusted_proxies`, die Limits für Anfragen, `geo` und `cluster`. Hast du so einen Schlüssel geändert, lehnt `schild reload` die ganze Datei ab und nennt ihn. Dann startest du Schild neu (`sudo systemctl restart schild` oder `docker compose restart`).
+
+Hast du in der systemd-Unit eigene Umgebungsvariablen gesetzt, etwa `SCHILD_DATA_DIR`, nimm `sudo systemctl reload schild`. Ein `schild reload` von Hand kennt sie nicht.
+
+Was du im Dashboard einstellst, gilt sofort, braucht keinen Neustart und bleibt bei einem Reload erhalten. Eigene Regeln lädt `schild rules sync local` ohne Neustart neu, ein geändertes Caddyfile lädt `schild ingress reload`. Auch `schild reload` übernimmt ein geändertes Caddyfile, zusammen mit `schild.yaml`.
 
 ### Caddyfile ändern
 
@@ -96,7 +117,7 @@ Wichtige Details zum Reload:
 - Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) haben laufende Anfragen nach einem Reload noch `cluster.drain.grace_s` Zeit (Standard: 30 Sekunden); danach brechen offene Übertragungen wie große Downloads ab. Ein `grace_period` im Caddyfile hat Vorrang, auch ohne Cluster.
 - `schild ingress reload --force` lädt auch ein unverändertes Caddyfile neu. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, auf die das Caddyfile verweist.
 - Browser-Prüfung und Crawler-Regeln hängen am Namen einer Website (dem ersten Host ihres Blocks). Wenn du einen anderen Host nach vorne stellst, gelten beide Einstellungen nicht mehr für diese Website. Der Befehl warnt dann, lädt aber trotzdem (genau wie bei einem Neustart).
-- Beim Reload liest Schild nur das Caddyfile neu, nicht `schild.yaml`.
+- `schild ingress reload` liest nur das Caddyfile neu. Eine geänderte `schild.yaml` lädt `schild reload` ([Konfiguration ändern](#konfiguration-ändern)).
 - Führt ein Reload oder Load zu einer geänderten Konfiguration, erscheint ein Eintrag im [Protokoll](#protokoll-wer-was-geändert-hat) mit Benutzer und Zeitpunkt. Das gilt auch, wenn sich nur eine per `import` eingebundene Datei geändert hat. Reine Kommentar-Änderungen erzeugen keinen Eintrag, und der Inhalt des Caddyfiles wird nicht protokolliert.
 - Wenn du das Caddyfile als einzelne Datei in einen Container einbindest, bekommt der Container manche Editor-Änderungen (neu schreiben und umbenennen) nicht mit. Binde deshalb den gesamten Ordner ein, wenn du ohne Neustart neu laden willst.
 - Schild führt ab Werk für 32 Websites eigene Kennzahlen (`monitoring.websites.max_tracked`, einstellbar bis `4096`). Eine entfernte Website behält ihren Platz bis zum nächsten Start; sind alle Plätze belegt, zählt eine neue Website bis dahin unter „Weitere Websites“.
@@ -265,6 +286,46 @@ In zwei Fällen startet Schild nicht und schreibt nichts:
 Befehle wie `schild allow` oder `schild token` stellen die Datenbank nie um. Treffen sie nach einem Update auf eine Datenbank im alten Format, bitten sie dich, Schild erst neu zu starten.
 
 Die Zugriffsliste und die Zahlen für die Diagramme (`metrics.db`) liegen in eigenen Dateien. Ändert sich ihr Format, beginnen sie leer. Einstellungen stehen dort keine.
+
+### Von 0.1.0-alpha.17 oder älter aktualisieren
+
+Seit der Version nach 0.1.0-alpha.17 startest du Schild mit der Befehlszeile von Caddy. Die alten Formen von `schild run` übersetzt Schild nicht, es lehnt sie ab und startet dann nicht. Sieh deshalb vor dem Update nach, wie Schild bei dir startet:
+
+- **Paket oder Image, ohne eigenen Startbefehl:** Du musst nichts ändern. Unit und Image bringen den neuen Aufruf mit.
+- **Binary:** Die Unit liegt als Kopie unter `/etc/systemd/system/schild.service`. Installiere sie diesmal auf jeden Fall zusammen mit dem Binary neu, wie [oben](#aktualisieren) beschrieben.
+- **Eigene Unit, eigenes Drop-in mit `ExecStart`, eigener Container-Befehl oder `command:` in der Compose-Datei:** Stell den Aufruf nach dieser Tabelle um.
+
+| Bisher | Jetzt |
+| --- | --- |
+| `schild run` | bleibt |
+| `schild run -config DATEI` | `schild run --config DATEI`, mit zwei Strichen |
+| `schild run -data ORDNER` | `schild run` mit der Umgebungsvariable `SCHILD_DATA_DIR=ORDNER` |
+| `schild run -check` | `schild preflight` |
+| Neustart nach einer Änderung an `schild.yaml` | `schild reload`, ein Neustart nur für Schlüssel, die der Befehl ablehnt ([Konfiguration ändern](#konfiguration-ändern)) |
+| Socket `control/schild.sock` im Datenverzeichnis | Socket `caddy-admin.sock` im Datenverzeichnis |
+| Log auf `stdout` | Log von Caddy auf `stderr`, Feld `logger` mit dem Wert `schild` |
+
+In der Unit steht dann:
+
+```ini
+ExecStart=/usr/local/bin/schild run --config /etc/schild/schild.yaml
+ExecReload=/usr/local/bin/schild reload --config /etc/schild/schild.yaml
+```
+
+Beim Paket heißt das Programm `/usr/bin/schild`. In einem Drop-in steht vor der neuen Zeile `ExecStart=` eine leere, die den alten Aufruf löscht.
+
+Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter, auch `schild ingress reload` und `schild ingress load`. In der Anleitung stehen die Schalter jetzt mit zwei Strichen, die Form mit einem funktioniert bei ihnen weiter.
+
+**Auswertung der Logs.** Wertest du die Logs mit einem Programm aus, pass es an: Die Zeit steht in `ts` statt in `time`, `level` ist klein geschrieben, und statt `component` gibt es `logger`. Als Caddy-Distribution wirken `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` und `SCHILD_LOG_FORMAT` nicht mehr. Dort zählen die `log`-Optionen in deinem Caddyfile.
+
+**Schild als Plugin in deinem eigenen Caddy (`xcaddy`).** Hier ändert sich der Start nicht, aber dies:
+
+- Ein Caddy läuft mit genau einer `schild.yaml`. Nennen zwei Websites verschiedene Dateien, lehnt Caddy die Konfiguration ab.
+- Eine geänderte `schild.yaml` übernimmt das laufende Schild bei `caddy reload`. Bisher startete dafür eine neue Instanz. Schlüssel, die nur ein Start liest, lehnt der Reload ab und nennt sie.
+- Schild schreibt sein Log nach den `log`-Optionen deines Caddyfiles. `SCHILD_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken nicht mehr.
+- Befehle wie `schild lock` erreichen das Plugin nur, wenn Caddys Admin-API auf einem Unix-Socket liegt. Trag dafür in die globalen Optionen `admin unix//pfad/zu/admin.sock|0600` ein. Auf einem Netzwerk-Port, auch auf Caddys Standard `localhost:2019`, lehnt Schild sie ab.
+
+Mehr dazu steht in der [Anleitung des Plugins](../../gateway/caddyplugin/README.md).
 
 ## Agent-API einrichten
 
@@ -776,6 +837,7 @@ Was du beim Betrieb beachten solltest:
 | `schild init --caddyfile <datei>` | eine Start-Konfiguration schreiben: Schild als Caddy-Distribution mit deinem Caddyfile. Nennt die Zeilen, die das Caddyfile noch braucht, und die Schritte bis zum Wechsel |
 | `schild init --upstream <url>` | eine Start-Konfiguration schreiben: Schild hinter einem Webserver vor einer Anwendung |
 | `schild run` | starten (prüft vorher die Konfiguration) |
+| `schild reload` | Änderungen an `schild.yaml` und am Caddyfile ohne Neustart übernehmen (siehe [Konfiguration ändern](#konfiguration-ändern)) |
 | `schild preflight` | Konfiguration und Speicherplatz prüfen, ohne zu starten |
 | `schild ingress validate` | Prüfen, bevor Schild der Webserver wird: das Caddyfile, ob Schild in sein Datenverzeichnis schreiben kann, ob es die Kopie der Zertifikate lesen und schreiben kann und ob es in die Logdateien des Caddyfiles schreiben darf, unter systemd auch nach den Regeln der Unit. Läuft als der Benutzer, als der Schild läuft, auch im Container mit schreibgeschütztem Dateisystem. Mit `--adapt-only` nur das Caddyfile |
 | `schild ingress reload` | das geänderte Caddyfile ohne Neustart laden (siehe [Caddyfile ändern](#caddyfile-ändern)) |

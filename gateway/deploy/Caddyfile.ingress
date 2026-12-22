@@ -16,8 +16,9 @@
 # Example domains only (example.de); replace them outside this repo.
 {
 	email ops@example.de
-	# The admin API stays disabled under schild whatever this says; changes
-	# need a restart (kamal accessory reboot ingress).
+	# schild ignores this option: its admin API listens on a socket in its
+	# data directory only, never on TCP. Changes need no restart:
+	# schild reload --config /etc/schild/schild.yaml
 	admin off
 	# Request bodies (D41): read_body bounds a whole upload, 6 minutes carry
 	# 12 MB at 1 Mbit/s with room to spare. HTTP/3 stays off, it ignores
