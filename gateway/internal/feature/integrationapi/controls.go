@@ -13,6 +13,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 func withReason(ctx context.Context, reason string) context.Context {
@@ -87,28 +88,6 @@ func (s *Server) suggestException(w http.ResponseWriter, r *http.Request) {
 
 // ---------------------------------------------------------------- allowlist
 
-// AllowlistEntryRecord is the app-level record for website-scoped own IPs.
-type AllowlistEntryRecord struct {
-	ID        string
-	IP        string
-	CIDR      string
-	Host      string
-	Label     string
-	Level     string
-	Expires   string
-	SetBy     string
-	CreatedAt time.Time
-}
-
-// AllowlistDeps are website-scoped own IPs, implemented by the app.
-type AllowlistDeps struct {
-	List   func(ctx context.Context, website string) []AllowlistEntryRecord
-	Create func(ctx context.Context, website, ip, cidr, host, label, expires, keyID, keyLabel, actor string) (AllowlistEntryRecord, error)
-	Remove func(ctx context.Context, website, id string) (found, own bool, err error)
-	// CapErr reports whether err is the per-website allowlist cap.
-	IsCap func(err error) bool
-}
-
 // AllowlistEntry is one own IP entry in the Integration API.
 type AllowlistEntry struct {
 	ID        string `json:"id"`
@@ -131,7 +110,7 @@ type AllowlistList struct {
 
 var dyndnsHostRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
-func toAllowlistEntry(r AllowlistEntryRecord) AllowlistEntry {
+func toAllowlistEntry(r modules.AllowlistEntryRecord) AllowlistEntry {
 	setBy := "operator"
 	removable := false
 	if r.SetBy == contractapi.SetByIntegration {
@@ -279,15 +258,6 @@ func (s *Server) removeAllowlistEntry(w http.ResponseWriter, r *http.Request) {
 
 // ------------------------------------------------------------------ blocks
 
-// BlockDeps are website-scoped manual blocks and automatic block releases.
-type BlockDeps struct {
-	List    func(ctx context.Context, website string) []WebsiteBlock
-	Create  func(ctx context.Context, website, ip, cidr, reason string, dur time.Duration, keyID, keyLabel, actor string) (WebsiteBlock, error)
-	Remove  func(ctx context.Context, website, id string) (found, own bool, err error)
-	Release func(ctx context.Context, website, incident, reason string) (found, released bool, err error)
-	IsCap   func(err error) bool
-}
-
 // BlockEntry is one active block in the Integration API.
 type BlockEntry struct {
 	ID         string `json:"id"`
@@ -315,7 +285,7 @@ type ReleaseResult struct {
 	Released bool   `json:"released"`
 }
 
-func (s *Server) toBlockEntry(c *contract.Claims, b WebsiteBlock) BlockEntry {
+func (s *Server) toBlockEntry(c *contract.Claims, b modules.WebsiteBlock) BlockEntry {
 	ipStr := b.IP
 	cidrOut := ""
 	if ipStr == "" && b.CIDR != "" {
@@ -477,15 +447,6 @@ func (s *Server) releaseBlock(w http.ResponseWriter, r *http.Request) {
 
 // -------------------------------------------------- access & maintenance
 
-// AccessDeps are per-website access protection and maintenance mode,
-// implemented by the app.
-type AccessDeps struct {
-	Get            func(website string) (*AccessEntry, *AccessMaintenance)
-	SetAccess      func(ctx context.Context, website string, p access.Protection, password *string, removePassword bool, user string) (*AccessEntry, error)
-	RemoveAccess   func(ctx context.Context, website, user string) (bool, error)
-	SetMaintenance func(ctx context.Context, website string, on bool, message, user string) (*AccessMaintenance, error)
-}
-
 // AccessProtection is the public view of access protection (never holds passwords).
 type AccessProtection struct {
 	Scope       string   `json:"scope"`
@@ -509,7 +470,7 @@ type AccessState struct {
 	Maintenance MaintenanceState  `json:"maintenance"`
 }
 
-func toAccessState(e *AccessEntry, m *AccessMaintenance) AccessState {
+func toAccessState(e *modules.AccessEntry, m *modules.AccessMaintenance) AccessState {
 	out := AccessState{}
 	if e != nil {
 		paths := e.Protection.Paths

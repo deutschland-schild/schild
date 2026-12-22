@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
@@ -12,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
 // The management packages (dashboard, agentapi, integrationapi) name what
@@ -223,18 +223,18 @@ func dashboardAccessMaintenance(m *accesslock.Maintenance) *dashboard.AccessMain
 	return &dashboard.AccessMaintenance{Message: m.Message, UpdatedAt: m.UpdatedAt, Actor: m.Actor}
 }
 
-func integrationAccessEntry(e *accesslock.Entry) *integrationapi.AccessEntry {
+func integrationAccessEntry(e *accesslock.Entry) *modules.AccessEntry {
 	if e == nil {
 		return nil
 	}
-	return &integrationapi.AccessEntry{Protection: e.Protection, UpdatedAt: e.UpdatedAt, Actor: e.Actor}
+	return &modules.AccessEntry{Protection: e.Protection, UpdatedAt: e.UpdatedAt, Actor: e.Actor}
 }
 
-func integrationAccessMaintenance(m *accesslock.Maintenance) *integrationapi.AccessMaintenance {
+func integrationAccessMaintenance(m *accesslock.Maintenance) *modules.AccessMaintenance {
 	if m == nil {
 		return nil
 	}
-	return &integrationapi.AccessMaintenance{Message: m.Message, UpdatedAt: m.UpdatedAt, Actor: m.Actor}
+	return &modules.AccessMaintenance{Message: m.Message, UpdatedAt: m.UpdatedAt, Actor: m.Actor}
 }
 
 // ---------------------------------------------------------------- human check
@@ -252,13 +252,13 @@ func dashboardHumanCheckCounters(c humancheck.Counters) dashboard.HumanCheckCoun
 
 // ---------------------------------------------------------------- blocks (portal)
 
-func integrationWebsiteBlock(b behaviour.WebsiteBlock) integrationapi.WebsiteBlock {
-	return integrationapi.WebsiteBlock{ID: b.ID, Website: b.Website, IP: b.IP, CIDR: b.CIDR, Reason: b.Reason,
+func integrationWebsiteBlock(b behaviour.WebsiteBlock) modules.WebsiteBlock {
+	return modules.WebsiteBlock{ID: b.ID, Website: b.Website, IP: b.IP, CIDR: b.CIDR, Reason: b.Reason,
 		Since: b.Since, Until: b.Until, SetBy: b.SetBy, TokenID: b.TokenID, TokenLabel: b.TokenLabel, Actor: b.Actor}
 }
 
-func integrationWebsiteBlocks(in []behaviour.WebsiteBlock) []integrationapi.WebsiteBlock {
-	out := make([]integrationapi.WebsiteBlock, 0, len(in))
+func integrationWebsiteBlocks(in []behaviour.WebsiteBlock) []modules.WebsiteBlock {
+	out := make([]modules.WebsiteBlock, 0, len(in))
 	for _, b := range in {
 		out = append(out, integrationWebsiteBlock(b))
 	}

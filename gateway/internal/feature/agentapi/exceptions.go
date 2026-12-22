@@ -10,17 +10,8 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
-
-// ErrExceptionRefused wraps the reason of a refused exception; the code is the
-// problem code of the answer.
-type ErrExceptionRefused struct {
-	Code   string
-	Status int
-	Detail string
-}
-
-func (e *ErrExceptionRefused) Error() string { return e.Code + ": " + e.Detail }
 
 // ExceptionDeps are the rule exception writes (ADR-0006), implemented by the app.
 type ExceptionDeps struct {
@@ -71,7 +62,7 @@ func readExceptionBody(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 func refuseException(w http.ResponseWriter, err error) {
-	var ref *ErrExceptionRefused
+	var ref *modules.ErrExceptionRefused
 	if errors.As(err, &ref) {
 		Problem(w, ref.Status, ref.Code, ref.Detail)
 		return

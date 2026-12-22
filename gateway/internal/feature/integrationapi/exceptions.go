@@ -1,7 +1,6 @@
 package integrationapi
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/netip"
@@ -13,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/audit"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // client is what a session sees of a client address: its network (/24,
@@ -33,23 +32,6 @@ func (s *Server) client(c *contract.Claims, ip string) Client {
 }
 
 // ---------------------------------------------------------------- exceptions
-
-// ExceptionDeps are the rule exceptions, implemented by the app. Every call
-// names the website of the session; the app answers and changes nothing of
-// another website.
-type ExceptionDeps struct {
-	// List returns the exceptions of one website.
-	List func(ctx context.Context, website string) []contractapi.RuleException
-	// Create sets an exception as the portal key. It refuses with
-	// contract.CodeExceptionCap when the website holds
-	// contract.MaxExceptionsPerWebsite set through this API.
-	Create func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error)
-	// Remove takes out of an exception of the website the rules that were
-	// set through this API. found is false for an unknown key and for a key
-	// of another website; own is false for an exception that holds no such
-	// rule.
-	Remove func(ctx context.Context, website, key string, reason, keyID, label string) (found, own bool, err error)
-}
 
 // Exception is a rule exception of the website: a rule that no longer looks
 // at one named value on one path.
@@ -130,7 +112,7 @@ func (s *Server) budget(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) exceptionFailed(w http.ResponseWriter, err error) {
-	var ref *agentapi.ErrExceptionRefused
+	var ref *modules.ErrExceptionRefused
 	if errors.As(err, &ref) {
 		detail := ref.Detail
 		// The texts of the app name operations of the agent API.

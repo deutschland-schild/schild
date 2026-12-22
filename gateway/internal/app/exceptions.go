@@ -24,8 +24,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -387,11 +387,11 @@ func (a *App) applyRuleExceptions(ctx context.Context, next []contractapi.Except
 		text, err = renderRuleExceptions(view)
 	}
 	if err != nil {
-		return &agentapi.ErrExceptionRefused{Code: contractapi.CodeExceptionRefused, Status: http.StatusConflict, Detail: err.Error()}
+		return &modules.ErrExceptionRefused{Code: contractapi.CodeExceptionRefused, Status: http.StatusConflict, Detail: err.Error()}
 	}
 	if _, err := a.Composer.SetExceptions(text); err != nil {
 		a.log.Error("rule exception refused, the running rules stay", "err", err)
-		return &agentapi.ErrExceptionRefused{Code: contractapi.CodeExceptionRefused, Status: http.StatusConflict, Detail: "The rules did not build, the running rules stay. An id in rules.d may overlap 1900000 to 1999999."}
+		return &modules.ErrExceptionRefused{Code: contractapi.CodeExceptionRefused, Status: http.StatusConflict, Detail: "The rules did not build, the running rules stay. An id in rules.d may overlap 1900000 to 1999999."}
 	}
 	if next == nil {
 		next = []contractapi.ExceptionGrant{}
@@ -470,14 +470,14 @@ func (a *App) createRuleException(ctx context.Context, req contractapi.Exception
 func (a *App) createRuleExceptionBy(ctx context.Context, req contractapi.ExceptionRequest, actor, tokenID, label string) (contractapi.RuleException, error) {
 	w, ok := a.Sites.View().Website(req.Website)
 	if !ok {
-		return contractapi.RuleException{}, &agentapi.ErrExceptionRefused{Code: "not_found", Status: http.StatusNotFound, Detail: "No website with this id, see schild_websites."}
+		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: "not_found", Status: http.StatusNotFound, Detail: "No website with this id, see schild_websites."}
 	}
 	if len(w.Hosts) == 0 {
-		return contractapi.RuleException{}, &agentapi.ErrExceptionRefused{Code: contractapi.CodeWebsiteNoHosts, Status: http.StatusConflict, Detail: "This website has no hosts, an exception would hold for every website of the gateway."}
+		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeWebsiteNoHosts, Status: http.StatusConflict, Detail: "This website has no hosts, an exception would hold for every website of the gateway."}
 	}
 	for _, id := range req.Rules {
 		if !a.Repos.HasRule(req.Repository, id) {
-			return contractapi.RuleException{}, &agentapi.ErrExceptionRefused{Code: contractapi.CodeUnknownRule, Status: http.StatusBadRequest,
+			return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeUnknownRule, Status: http.StatusBadRequest,
 				Detail: fmt.Sprintf("Rule %s of repository %s does not run on this gateway, see listAgentRules.", id, req.Repository)}
 		}
 	}
@@ -504,15 +504,15 @@ func (a *App) createRuleExceptionBy(ctx context.Context, req contractapi.Excepti
 			}
 		}
 		if !own[key] && len(own) >= integration.MaxExceptionsPerWebsite {
-			return contractapi.RuleException{}, &agentapi.ErrExceptionRefused{Code: integration.CodeExceptionCap, Status: http.StatusConflict,
+			return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: integration.CodeExceptionCap, Status: http.StatusConflict,
 				Detail: fmt.Sprintf("This website holds %d exceptions set through this API. Remove one first.", integration.MaxExceptionsPerWebsite)}
 		}
 	}
 	if !stands && len(a.exceptions) >= contractapi.MaxExceptions {
-		return contractapi.RuleException{}, &agentapi.ErrExceptionRefused{Code: contractapi.CodeExceptionCap, Status: http.StatusConflict, Detail: fmt.Sprintf("This gateway keeps at most %d exceptions.", contractapi.MaxExceptions)}
+		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeExceptionCap, Status: http.StatusConflict, Detail: fmt.Sprintf("This gateway keeps at most %d exceptions.", contractapi.MaxExceptions)}
 	}
 	if len(a.grants)+len(add) > contractapi.MaxExceptionGrants {
-		return contractapi.RuleException{}, &agentapi.ErrExceptionRefused{Code: contractapi.CodeExceptionCap, Status: http.StatusConflict,
+		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeExceptionCap, Status: http.StatusConflict,
 			Detail: fmt.Sprintf("The exceptions of this gateway hold %d rules, and all of them together hold at most %d.", len(a.grants), contractapi.MaxExceptionGrants)}
 	}
 	next := slices.Clone(a.grants)
@@ -648,7 +648,7 @@ func (a *App) removeGrantsLocked(ctx context.Context, x contractapi.RuleExceptio
 
 // dashboardRefusal hands a refusal to the dashboard, which words it itself.
 func dashboardRefusal(err error) error {
-	var ref *agentapi.ErrExceptionRefused
+	var ref *modules.ErrExceptionRefused
 	if errors.As(err, &ref) {
 		return &dashboard.ExceptionRefused{Code: ref.Code, Status: ref.Status}
 	}
