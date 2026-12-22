@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"sync"
@@ -13,6 +14,7 @@ import (
 // listener is the listener of this API (ADR-0009).
 type listener struct {
 	mu   sync.Mutex
+	srv  *http.Server
 	stop func()
 }
 
@@ -51,6 +53,7 @@ func (s *Server) Start() {
 	srv := &http.Server{Addr: addr, Handler: s.Handler(addr), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
 		WriteTimeout: 60 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10}
 	stopped := make(chan struct{})
+	s.listener.srv = srv
 	s.listener.stop = func() {
 		close(stopped)
 		modules.StopServer(ln, srv)
@@ -69,6 +72,16 @@ func (s *Server) Start() {
 	s.Log.Info("integration API listening (portal keys from `schild portal add`)", "addr", addr, "openapi", scheme+"://"+addr+"/integration/v0/openapi.json")
 }
 
+// EndCalls waits for the calls that run (modules.AnswersCalls).
+func (s *Server) EndCalls(ctx context.Context) {
+	s.listener.mu.Lock()
+	srv := s.listener.srv
+	s.listener.mu.Unlock()
+	if srv != nil {
+		_ = srv.Shutdown(ctx)
+	}
+}
+
 func (s *Server) Stop() {
 	s.listener.mu.Lock()
 	defer s.listener.mu.Unlock()
@@ -77,3 +90,5 @@ func (s *Server) Stop() {
 		s.listener.stop = nil
 	}
 }
+
+var _ modules.AnswersCalls = (*Server)(nil)

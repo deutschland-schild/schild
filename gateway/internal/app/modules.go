@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
@@ -315,6 +316,18 @@ func (s *moduleSet) stop() {
 	s.stopOthers()
 	s.stopListeners()
 	s.stopMonitoring()
+}
+
+// endCalls waits for the calls the modules still answer, until ctx ends. All
+// servers end at the same time, so a slow call of one takes no time of another.
+func (s *moduleSet) endCalls(ctx context.Context) {
+	var servers sync.WaitGroup
+	for _, m := range s.running {
+		if m, ok := m.(modules.AnswersCalls); ok {
+			servers.Go(func() { m.EndCalls(ctx) })
+		}
+	}
+	servers.Wait()
 }
 
 // stopOthers stops the modules that do not listen, stopListeners those that

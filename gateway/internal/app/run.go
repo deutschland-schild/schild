@@ -93,7 +93,8 @@ func (a *App) serve(name, addr string, h http.Handler, open func() (net.Listener
 // addServer records a server for Stop.
 func (a *App) addServer(srv *http.Server) { a.run.servers = append(a.run.servers, srv) }
 
-// Stop shuts the management listeners down, flushes events and summaries,
+// Stop shuts the management listeners down, waits up to 10 s for the calls that
+// run, those of the modules included, flushes events and summaries,
 // ends the loops and closes the store. It is idempotent, works after a Start
 // that failed partway or never ran, and returns when all of it is done.
 func (a *App) Stop() {
@@ -110,6 +111,7 @@ func (a *App) stop() {
 	for _, s := range a.run.servers {
 		_ = s.Shutdown(ctx)
 	}
+	a.modules.Load().endCalls(ctx)
 	a.modules.Load().stopOthers()
 	// Before the loops end: they write events and summaries.
 	a.Events.Flush(ctx)
