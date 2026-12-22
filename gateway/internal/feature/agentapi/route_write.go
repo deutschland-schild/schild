@@ -12,10 +12,8 @@ func isWriteCall(r *http.Request) bool {
 		return false
 	}
 	switch r.Method {
-	case http.MethodPut:
-		return isPortalKeyPut(parts)
-	case http.MethodDelete:
-		return isPortalKeyDelete(parts)
+	case http.MethodPut, http.MethodDelete:
+		return opOfWrite(r) != "" // routes of modules
 	case http.MethodPatch:
 		return isRuleRepositoryPatch(parts)
 	case http.MethodPost:
@@ -34,18 +32,6 @@ func writeParts(path string) []string {
 		}
 	}
 	return parts
-}
-
-// isPortalKeyPut matches /portal-keys/{key}/websites/{website} and
-// /portal-keys/data-from/{website}.
-func isPortalKeyPut(parts []string) bool {
-	return len(parts) == 4 && parts[0] == "portal-keys" && parts[2] == "websites" ||
-		len(parts) == 3 && parts[0] == "portal-keys" && parts[1] == "data-from"
-}
-
-// isPortalKeyDelete matches /portal-keys/{key}/websites/{website}.
-func isPortalKeyDelete(parts []string) bool {
-	return len(parts) == 4 && parts[0] == "portal-keys" && parts[2] == "websites"
 }
 
 // isRuleRepositoryPatch matches /rule-repositories/{repository} and
