@@ -17,7 +17,7 @@ Schild ran Caddy in two ways. `schild run` owned the process and drove an embedd
 ## Decision
 
 1. **One way in.** The `schild` binary is Caddy's command line (`caddycmd.Main()`) with the app module `schild` compiled in. An `xcaddy` build uses the same module.
-2. **`Provision` checks, `Start` starts.** `Provision` reads files and looks at the database. It opens no port, writes nothing and starts nothing, because `validate` runs it next to a running gateway. `Start` builds the gateway.
+2. **`Provision` checks, `Start` starts.** `Provision` reads files and looks at the database. It opens no port, writes nothing and starts nothing, because `validate` runs it next to a running gateway. This holds for Schild only: Caddy itself opens the log files of the Caddyfile and creates its internal CA (`tls internal`) while it validates. `schild ingress validate` uses a temporary storage and opens no log file. `Start` builds the gateway.
 3. **State outlives a config.** The running gateway lies in a `caddy.UsagePool`, keyed by the data directory. A reload finds it there, with its counters, its database and its management listeners.
 4. **A reload takes effect at Caddy's event `started`.** Every load of a Caddyfile, from a command, a file or the routes of a group, is a full Caddy config. A load that fails before the event has changed nothing.
 5. **Requests wait for the start.** Caddy starts its apps in random order. A request that comes before the gateway waits up to 10 seconds and is then answered 503. It never reaches the application uninspected.
