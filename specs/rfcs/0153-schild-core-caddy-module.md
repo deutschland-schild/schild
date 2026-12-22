@@ -252,17 +252,17 @@ gateway/
   - *One word for both keys:* "portal API key" and "agent API key" in the docs, the help and the dashboard (today "portal key" and "agent token"). The prefixes `spk1_` and `sat1_`, the API paths, `schild portal`, `schild token` and the names in the database and the audit log stay.
   - *`schild proxy --listen ADDR --upstream URL`:* proxy mode from flags alone, without a `schild.yaml`.
 
-- **Three kinds of data (decided as the direction, not part of phases 1 to 4; the names are provisional):**
+- **Three kinds of data (decided as the direction, not part of phases 1 to 4):**
 
   | Kind | Examples | How it changes | Lives in |
   | --- | --- | --- | --- |
-  | *Config settings* | listeners, storage, cluster, websites | can change, with a clear lifecycle: check, load, in force or refused as a whole; also over a provisioning API | the Caddyfile, Caddy's config |
-  | *Runtime settings* | rate limits, rule states, detectors | on demand, in effect almost at once, without a reload | Schild's store |
-  | *Measurement data* | request events, statistics, counters | written by the gateway, never set by hand; can trigger a change of runtime settings | Schild's store |
+  | *Config* | listeners, storage, cluster, websites | can change, with a clear lifecycle: check, load, in force or refused as a whole; also over a provisioning API | the Caddyfile, Caddy's config |
+  | *RuntimeSettings* (working name) | rate limits, rule states, detectors | on demand, in effect almost at once, without a reload; a change is stored and outlives a restart | Schild's store |
+  | *Signals* | request events, statistics, counters | written by the gateway, never set by hand; can trigger a change of RuntimeSettings | Schild's store |
 
-  - A setting belongs to one kind and has one place. So policy leaves the configuration, and the overlay of the dashboard over `schild.yaml` goes.
+  - A setting belongs to one kind and has one place, so no kind overrides another. Policy leaves the configuration, and the overlay of the dashboard over `schild.yaml` goes.
   - Later the whole configuration can move to the Caddyfile, and `schild.yaml` goes.
-  - To settle before it is built: better names; the kind of every key of `schild.yaml`; what the provisioning API is and who may call it; how a change that measurement data triggered differs from one a person made (audit log, taking it back, which one wins).
+  - To settle before it is built: a better name than RuntimeSettings; the kind of every key of `schild.yaml`; what the provisioning API is and who may call it; how a change that signals triggered differs from one a person made (audit log, taking it back, which one wins).
 
 - **Decided for the migration:**
   - *Old calls:* a clean cut. `schild run -config FILE` and a bare `schild run` are not translated; the call is `schild run --config FILE --adapter schild`. The release notes and the operator docs explain the change; the systemd unit, the image and the test lab change with it.
