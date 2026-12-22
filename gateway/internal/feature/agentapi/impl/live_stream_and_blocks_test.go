@@ -163,7 +163,7 @@ func TestEventStreamLiveFiltersAndReplay(t *testing.T) {
 
 func TestEventStreamEndsWithTokenRevocation(t *testing.T) {
 	a := newAgent(t, "")
-	agentapi.SetStreamCheck(a.h.App.AgentAPI, 50*time.Millisecond)
+	agentapi.SetStreamCheck(serverOf(a.h), 50*time.Millisecond)
 	srv := httptest.NewServer(a.srv)
 	defer srv.Close()
 
@@ -325,7 +325,7 @@ func (f *failingFlushWriter) FlushError() error {
 
 func TestEventStreamWriteDeadlineAndFlushError(t *testing.T) {
 	a := newAgent(t, "")
-	agentapi.SetStreamCheck(a.h.App.AgentAPI, 25*time.Millisecond)
+	agentapi.SetStreamCheck(serverOf(a.h), 25*time.Millisecond)
 
 	fw := &failingFlushWriter{failAfter: 1}
 	req, err := http.NewRequest("GET", "http://"+listen+"/agent/v0/events/stream", nil)

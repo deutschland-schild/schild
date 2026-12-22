@@ -5,8 +5,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 
-// The dashboard and the agent API are no modules yet and live as long as the
-// gateway. Here they get the bot catalogue of the config that runs, nil in a
+// The dashboard is no module yet and lives as long as the gateway. Here it gets the bot catalogue of the config that runs, nil in a
 // build without the module schild.bots.
 // TEMPORARY: a module finds it itself (modules.Find).
 

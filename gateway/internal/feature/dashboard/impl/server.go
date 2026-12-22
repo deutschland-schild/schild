@@ -24,7 +24,6 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
@@ -102,13 +101,6 @@ type Server struct {
 	// ClusterReasons are the baseline reasons that come from the group
 	// (cluster_peers_unreachable, cluster_config_drift, cluster_clock_skew).
 	ClusterReasons func() []string
-	// AgentAPI and SetAgentAPI are the switch of the agent API (FEAT-13, ADR-0007). nil:
-	// schild.yaml decides and nothing can be switched (tests, no listeners).
-	AgentAPI    func(ctx context.Context) AgentAPISwitch
-	SetAgentAPI func(ctx context.Context, enabled *bool, user string) (AgentAPISwitch, error)
-	// FirewallState is what `schild firewall run` said in its last call
-	// (FEAT-10); nil or ok false: no firewall has called.
-	FirewallState func() (firewall.Report, bool)
 	// OwnAddress and GeoOf serve createBlock (FEAT-10): an own address is never
 	// blocked, the net class of a shared one needs a confirmation.
 	OwnAddress         func(ip netip.Addr) bool

@@ -45,6 +45,16 @@ type SharedValue struct {
 	OnceForGroup bool
 }
 
+// FollowsSharedKey is a module that holds a value of schild.db in memory which the
+// group shares without a SharedValue: cut by its shape, field by field.
+type FollowsSharedKey interface {
+	// SharedKey is the key of the value in schild.db.
+	SharedKey() string
+	// FollowShared is told the value once a change of another gateway is stored,
+	// empty when it was removed. The fields of an object can arrive one by one.
+	FollowShared(ctx context.Context, value []byte)
+}
+
 // HasGroupJobs is a module with work that is done once per period: by one
 // gateway for its whole group, or by a gateway that has no group for itself.
 type HasGroupJobs interface {

@@ -62,7 +62,7 @@ func origin(r *http.Request, tok *store.AgentToken, op string) auditlog.Origin {
 // refusedCall counts a call that was refused: with the action it tried when
 // it is a write, as a call of the API otherwise. tok is nil for a token
 // that is unknown.
-func (s *Server) refusedCall(r *http.Request, tok *store.AgentToken, op string) {
+func (s *AgentAPIService) refusedCall(r *http.Request, tok *store.AgentToken, op string) {
 	c := auditlog.RefusedCall{Action: "agent_api.call", Operation: auditlog.WayAgent + ":any", Actor: auditlog.Actor{Kind: auditlog.WayAgent}, Address: peer(r)}
 	if tok != nil {
 		c.Actor = auditlog.Agent(tok.ID, tok.Label)
@@ -73,37 +73,14 @@ func (s *Server) refusedCall(r *http.Request, tok *store.AgentToken, op string) 
 	s.Audit.Refused(c)
 }
 
-// opOfWrite names the operation of a write call by its path, before the
-// handler ran (a call refused for its rate has no handler).
-func opOfWrite(r *http.Request) string {
-	_, pattern := writeMux.Handler(r)
-	return writeOps[pattern]
-}
-
-var (
-	writeMux = http.NewServeMux()
-	writeOps = map[string]string{}
-)
-
-// registerWrite notes the pattern of a write operation for opOfWrite.
-func registerWrite(pattern, op string) {
-	if _, ok := writeOps[pattern]; ok {
-		return
-	}
-	writeOps[pattern] = op
-	writeMux.HandleFunc(pattern, func(http.ResponseWriter, *http.Request) {})
-}
-
 // written answers an error of an entry that is written after its change (a
 // change that is not in schild.db): the change stands, and the answer says
 // so.
-func (s *Server) written(w http.ResponseWriter, err error) bool {
+func (s *AgentAPIService) written(w http.ResponseWriter, err error) bool {
 	if err == nil {
 		return true
 	}
-	if s.Log != nil {
-		s.Log.Error("audit log: the entry of a change could not be written; the change stands", "err", err)
-	}
+	s.log.Error("audit log: the entry of a change could not be written; the change stands", "err", err)
 	Problem(w, http.StatusInternalServerError, "audit_not_written", "The change is made, but its entry in the audit log could not be written. Details are in the server log.")
 	return false
 }
@@ -117,7 +94,7 @@ func entryOf(r *http.Request, action string) auditlog.Entry {
 // ruleFiles runs a change of the rules a repository loads (sync, reset).
 // The rules are files, not rows of schild.db: the entry is written after
 // the change and before the answer.
-func (s *Server) ruleFiles(w http.ResponseWriter, r *http.Request, action string, change func(ctx context.Context, id string) (changed bool, err error)) {
+func (s *AgentAPIService) ruleFiles(w http.ResponseWriter, r *http.Request, action string, change func(ctx context.Context, id string) (changed bool, err error)) {
 	id := r.PathValue("repository")
 	before, _ := s.Repos.Repository(id)
 	changed, err := change(r.Context(), id)
@@ -165,7 +142,7 @@ type AuditPage struct {
 // refused calls and privacy entries, and without names of people, sessions
 // and the address of a call (audit.View): what an agent reads may leave the
 // server.
-func (s *Server) listAudit(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) listAudit(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	bad := false
 	str := func(name string, re *regexp.Regexp) string {

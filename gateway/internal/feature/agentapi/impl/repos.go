@@ -21,7 +21,7 @@ import (
 // as the dashboard's, with bearer tokens instead of a session. Every write
 // checks its scope itself, so a refusal is in the call log.
 
-func (s *Server) reposOff(w http.ResponseWriter) bool {
+func (s *AgentAPIService) reposOff(w http.ResponseWriter) bool {
 	if s.Repos == nil {
 		Problem(w, http.StatusNotFound, "not_found", "The rule repositories are not available on this gateway.")
 		return true
@@ -54,7 +54,7 @@ func RuleProblem(w http.ResponseWriter, err error) {
 }
 
 // ruleWriter checks the scope of a rule write and returns its actor.
-func (s *Server) ruleWriter(w http.ResponseWriter, r *http.Request, op string) (ruleset.Actor, bool) {
+func (s *AgentAPIService) ruleWriter(w http.ResponseWriter, r *http.Request, op string) (ruleset.Actor, bool) {
 	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 	if ci == nil {
 		Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
@@ -115,14 +115,14 @@ func sanitizeDetail(d ruleset.RuleDetail) ruleset.RuleDetail {
 	return d
 }
 
-func (s *Server) listRepositories(w http.ResponseWriter, _ *http.Request) {
+func (s *AgentAPIService) listRepositories(w http.ResponseWriter, _ *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
 	writeJSON(w, s.Repos.Repositories())
 }
 
-func (s *Server) getRepository(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) getRepository(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
@@ -134,7 +134,7 @@ func (s *Server) getRepository(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, v)
 }
 
-func (s *Server) updateRepository(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) updateRepository(w http.ResponseWriter, r *http.Request) {
 	a, ok := s.ruleWriter(w, r, contractapi.OpUpdateRuleRepository)
 	if !ok {
 		return
@@ -156,7 +156,7 @@ func (s *Server) updateRepository(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, v)
 }
 
-func (s *Server) syncRepository(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) syncRepository(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.ruleWriter(w, r, contractapi.OpSyncRuleRepository); !ok {
 		return
 	}
@@ -167,7 +167,7 @@ func (s *Server) syncRepository(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) resetRepository(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) resetRepository(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.ruleWriter(w, r, contractapi.OpResetRuleRepository); !ok {
 		return
 	}
@@ -176,7 +176,7 @@ func (s *Server) resetRepository(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) listRules(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) listRules(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
@@ -217,7 +217,7 @@ func validStatus(s string) bool {
 	return false
 }
 
-func (s *Server) getRule(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) getRule(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
@@ -229,7 +229,7 @@ func (s *Server) getRule(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, sanitizeDetail(d))
 }
 
-func (s *Server) updateRule(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) updateRule(w http.ResponseWriter, r *http.Request) {
 	a, ok := s.ruleWriter(w, r, contractapi.OpUpdateRule)
 	if !ok {
 		return

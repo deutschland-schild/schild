@@ -43,7 +43,7 @@ func agentIndex(list []string, v string) int {
 }
 
 // agentRequest re-keys and sanitises one record.
-func (s *Server) agentRequest(x cr.Record) contractapi.Request {
+func (s *AgentAPIService) agentRequest(x cr.Record) contractapi.Request {
 	return contractapi.Request{T: x.T, Site: x.Site, Host: contractapi.Sanitize(x.Host, 253), Path: contractapi.Sanitize(x.Path, 512),
 		PathKind: x.PathKind, Method: x.Method, Status: x.Status, Outcome: x.Outcome, AnomalyScore: x.AnomalyScore, Rules: x.Rules,
 		EventID: x.EventID, Country: x.Country, ASN: x.ASN, NetClass: x.NetClass, Browser: x.Browser, OS: x.OS, Device: x.Device,
@@ -51,7 +51,7 @@ func (s *Server) agentRequest(x cr.Record) contractapi.Request {
 		DurationMS: x.DurationMS, BytesOut: x.BytesOut, PageView: x.PageView, Visitor: contractapi.VisitorPseudonym(s.key, x.Visitor), IP: address(x.IP)}
 }
 
-func (s *Server) ringOff(w http.ResponseWriter) bool {
+func (s *AgentAPIService) ringOff(w http.ResponseWriter) bool {
 	if s.Requests == nil {
 		requestsOff(w, nil)
 		return true
@@ -59,7 +59,7 @@ func (s *Server) ringOff(w http.ResponseWriter) bool {
 	return false
 }
 
-func (s *Server) ringFailed(w http.ResponseWriter, err error) {
+func (s *AgentAPIService) ringFailed(w http.ResponseWriter, err error) {
 	var inv *reqring.ErrInvalid
 	switch {
 	case errors.As(err, &inv):
@@ -71,7 +71,7 @@ func (s *Server) ringFailed(w http.ResponseWriter, err error) {
 	}
 }
 
-func (s *Server) queryRequests(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) queryRequests(w http.ResponseWriter, r *http.Request) {
 	from, to, ok := window(w, r, agentWindow)
 	if !ok {
 		return
@@ -153,7 +153,7 @@ func (s *Server) queryRequests(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
-func (s *Server) getRequestContext(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) getRequestContext(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("event_id")
 	if !uuidRe.MatchString(id) {
 		Problem(w, http.StatusNotFound, "not_found", "No such event.")
@@ -206,8 +206,8 @@ func (s *Server) getRequestContext(w http.ResponseWriter, r *http.Request) {
 			}
 			out.SiteStrip = append(out.SiteStrip, contractapi.StripPoint{T: p.T, Requests: p.Requests, Stopped: p.Stopped, WouldBlock: p.WouldBlock, Detections: p.Detections})
 		}
-		if s.SitesAffected != nil {
-			if sa := s.SitesAffected(r.Context(), e.IP, e.Site, e.Time); sa != nil {
+		if s.pages.SitesAffected != nil {
+			if sa := s.pages.SitesAffected(r.Context(), e.IP, e.Site, e.Time); sa != nil {
 				out.SitesAffected = &contractapi.SitesAffected{Sites: sa.Sites, Count: sa.Count, Total: sa.Total}
 			}
 		}
@@ -215,7 +215,7 @@ func (s *Server) getRequestContext(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
-func (s *Server) getBotOverview(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) getBotOverview(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	now := s.now()
 	to := now
@@ -246,11 +246,7 @@ func (s *Server) getBotOverview(w http.ResponseWriter, r *http.Request) {
 	if lo, _ := s.Requests.Window(now); from.Before(lo) {
 		from = lo
 	}
-	var dir reqring.BotDirectory
-	if s.Bots != nil {
-		dir = s.Bots()
-	}
-	o, err := s.Requests.BotOverview(r.Context(), dir, site, from, to)
+	o, err := s.Requests.BotOverview(r.Context(), s.Bots, site, from, to)
 	if err != nil {
 		s.ringFailed(w, err)
 		return

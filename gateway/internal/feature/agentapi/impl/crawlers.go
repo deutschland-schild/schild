@@ -16,7 +16,7 @@ func hasCrawlers(routes []modules.AgentRoute) bool {
 	return slices.ContainsFunc(routes, func(r modules.AgentRoute) bool { return r.Path == "/crawlers" })
 }
 
-func (s *Server) noCrawlers(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) noCrawlers(w http.ResponseWriter, r *http.Request) {
 	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 	if r.Method != http.MethodGet && (ci == nil || !contractapi.AllowsWrite(ci.token.Scope, contractapi.OpSetCrawlers)) {
 		Problem(w, http.StatusForbidden, contractapi.CodeScopeRequired, "This token may not change the crawler policy. Create one on the host: schild token add --scope crawlers:write --expires 90d --label NAME")

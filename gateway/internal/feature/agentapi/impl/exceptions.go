@@ -1,7 +1,6 @@
 package impl
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,17 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// ExceptionDeps are the rule exception writes (ADR-0006), implemented by the app.
-type ExceptionDeps struct {
-	List   func(ctx context.Context) []contractapi.RuleException
-	Create func(ctx context.Context, req contractapi.ExceptionRequest, tokenID, label string) (contractapi.RuleException, error)
-	// Remove reports false for an unknown key or a rule the exception does
-	// not hold. With rules it takes only those out (ADR-0006).
-	Remove func(ctx context.Context, key string, rules []string, reason, tokenID, label string) (bool, error)
-}
-
-func (s *Server) listExceptions(w http.ResponseWriter, r *http.Request) {
-	if s.Exceptions == nil {
+func (s *AgentAPIService) listExceptions(w http.ResponseWriter, r *http.Request) {
+	if s.Exceptions.List == nil {
 		Problem(w, http.StatusNotFound, "not_found", "Rule exceptions are not available on this gateway.")
 		return
 	}
@@ -31,7 +21,7 @@ func (s *Server) listExceptions(w http.ResponseWriter, r *http.Request) {
 }
 
 // exceptionWriter checks the scope and returns the token of a write.
-func (s *Server) exceptionWriter(w http.ResponseWriter, r *http.Request, op string) *callInfo {
+func (s *AgentAPIService) exceptionWriter(w http.ResponseWriter, r *http.Request, op string) *callInfo {
 	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 	if ci == nil {
 		Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
@@ -41,7 +31,7 @@ func (s *Server) exceptionWriter(w http.ResponseWriter, r *http.Request, op stri
 		Problem(w, http.StatusForbidden, contractapi.CodeScopeRequired, "This token may not set exceptions. Create one on the host: schild token add --scope exceptions:write --expires 90d --label NAME")
 		return nil
 	}
-	if s.Exceptions == nil {
+	if s.Exceptions.List == nil {
 		Problem(w, http.StatusNotFound, "not_found", "Rule exceptions are not available on this gateway.")
 		return nil
 	}
@@ -70,7 +60,7 @@ func refuseException(w http.ResponseWriter, err error) {
 	Problem(w, http.StatusInternalServerError, "internal", "The exception could not be stored. Nothing changed.")
 }
 
-func (s *Server) createException(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) createException(w http.ResponseWriter, r *http.Request) {
 	ci := s.exceptionWriter(w, r, contractapi.OpCreateException)
 	if ci == nil {
 		return
@@ -100,7 +90,7 @@ func (s *Server) createException(w http.ResponseWriter, r *http.Request) {
 // as an exception was addressed before ADR-0006, or anything else.
 const noExceptionKey = "No exception with this id. The id of an exception is 64 hex digits (field id of listAgentExceptions), not the number of its rule (rule_number)."
 
-func (s *Server) removeException(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) removeException(w http.ResponseWriter, r *http.Request) {
 	ci := s.exceptionWriter(w, r, contractapi.OpRemoveException)
 	if ci == nil {
 		return
@@ -137,7 +127,7 @@ func (s *Server) removeException(w http.ResponseWriter, r *http.Request) {
 // hintWindow bounds listAgentFalsePositiveHints: the request ring keeps 48 h.
 const hintWindow = 48 * time.Hour
 
-func (s *Server) listHints(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) listHints(w http.ResponseWriter, r *http.Request) {
 	if s.ringOff(w) {
 		return
 	}
@@ -149,7 +139,7 @@ func (s *Server) listHints(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := s.Hints(r.Context(), site, from, to)
+	out, err := s.pages.FalsePositives(r.Context(), site, from, to)
 	if err != nil {
 		Problem(w, http.StatusInternalServerError, "internal", "The request ring could not be read.")
 		return

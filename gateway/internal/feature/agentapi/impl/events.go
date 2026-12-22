@@ -81,7 +81,7 @@ func parseCursor(c string) (int64, string, error) {
 
 // client returns pseudonym and network of a stored address (empty when it
 // was truncated beyond /24 or /48 or is missing).
-func (s *Server) client(ip string) (pseudonym, network string) {
+func (s *AgentAPIService) client(ip string) (pseudonym, network string) {
 	if ip == "" {
 		return "", ""
 	}
@@ -163,7 +163,7 @@ var countryRe = regexp.MustCompile(`^[A-Z]{2}$`)
 var netClasses = map[string]bool{"residential": true, "mobile": true, "cgnat": true, "hosting": true, "business": true, "education": true,
 	"government": true, "tor": true, "vpn": true, "proxy": true, "unknown": true}
 
-func (s *Server) event(e *store.EventRow, detail bool) contractapi.Event {
+func (s *AgentAPIService) event(e *store.EventRow, detail bool) contractapi.Event {
 	out := contractapi.Event{ID: e.ID, Time: ts(e.Time), Type: e.Type, Score: e.Score, Incident: e.Incident, Site: e.Site}
 	if outcomes[e.Outcome] {
 		out.Outcome = e.Outcome
@@ -191,7 +191,7 @@ func (s *Server) event(e *store.EventRow, detail bool) contractapi.Event {
 }
 
 // addEventClient adds the client pseudonym, network and stored address of e.
-func (s *Server) addEventClient(out *contractapi.Event, e *store.EventRow) {
+func (s *AgentAPIService) addEventClient(out *contractapi.Event, e *store.EventRow) {
 	out.ClientPseudonym, out.ClientNet = s.client(e.IP)
 	out.IP = address(e.IP)
 }
@@ -217,7 +217,7 @@ func eventRules(in []string) []string {
 
 // addEventBody adds the fields of the JSON body of e: geo, sampling,
 // would_block reason, timing, and in detail the rule matches.
-func (s *Server) addEventBody(out *contractapi.Event, b *eventBody, detail bool) {
+func (s *AgentAPIService) addEventBody(out *contractapi.Event, b *eventBody, detail bool) {
 	d := b.Data
 	out.Geo = eventGeo(d.Client.Geo)
 	out.Sampled = d.Sampled
@@ -302,7 +302,7 @@ type agentEventFilter struct {
 	minScore    int
 }
 
-func (s *Server) parseEventFilter(w http.ResponseWriter, r *http.Request) (agentEventFilter, bool) {
+func (s *AgentAPIService) parseEventFilter(w http.ResponseWriter, r *http.Request) (agentEventFilter, bool) {
 	q := r.URL.Query()
 	var f agentEventFilter
 	f.typ = q.Get("type")
@@ -361,7 +361,7 @@ func (f agentEventFilter) matchesEvent(ev contractapi.Event) bool {
 	return true
 }
 
-func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) listEvents(w http.ResponseWriter, r *http.Request) {
 	from, to, ok := window(w, r, contractapi.EventWindow)
 	if !ok {
 		return
@@ -431,7 +431,7 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, page)
 }
 
-func (s *Server) getEvent(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) getEvent(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !uuidRe.MatchString(id) {
 		Problem(w, http.StatusNotFound, "not_found", "No such event.")
@@ -445,7 +445,7 @@ func (s *Server) getEvent(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.event(e, true))
 }
 
-func (s *Server) incident(ctx context.Context, in *store.Incident) contractapi.Incident {
+func (s *AgentAPIService) incident(ctx context.Context, in *store.Incident) contractapi.Incident {
 	out := contractapi.Incident{Incident: in.Incident, Status: in.Status, Time: ts(in.Time), EventID: in.EventID, Sources: []string{}}
 	if out.Status != "unblocked" {
 		out.Status = "blocked"
@@ -471,13 +471,13 @@ func (s *Server) incident(ctx context.Context, in *store.Incident) contractapi.I
 	if !in.LastSeen.IsZero() {
 		out.LastSeen = ts(in.LastSeen)
 	}
-	if s.SitesAffected != nil {
-		if sa := s.SitesAffected(ctx, in.IP, in.Site, in.Time); sa != nil {
+	if s.pages.SitesAffected != nil {
+		if sa := s.pages.SitesAffected(ctx, in.IP, in.Site, in.Time); sa != nil {
 			out.SitesAffected = &contractapi.SitesAffected{Sites: sa.Sites, Count: sa.Count, Total: sa.Total}
 		}
 	}
-	if s.IncidentBlock != nil {
-		if b := s.IncidentBlock(ctx, in); b != nil {
+	if s.pages.IncidentBlock != nil {
+		if b := s.pages.IncidentBlock(ctx, in); b != nil {
 			b.AgentReason = contractapi.Sanitize(b.AgentReason, contractapi.MaxReason)
 			out.Block = b
 		}
@@ -485,7 +485,7 @@ func (s *Server) incident(ctx context.Context, in *store.Incident) contractapi.I
 	return out
 }
 
-func (s *Server) listIncidents(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) listIncidents(w http.ResponseWriter, r *http.Request) {
 	from, to, ok := window(w, r, contractapi.IncidentWindow)
 	if !ok {
 		return
@@ -551,7 +551,7 @@ func (s *Server) listIncidents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, page)
 }
 
-func (s *Server) getIncident(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) getIncident(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("incident")
 	if !incidentRe.MatchString(id) {
 		Problem(w, http.StatusNotFound, "not_found", "No such incident.")

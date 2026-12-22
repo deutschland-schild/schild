@@ -4,24 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
+
+	"github.com/deutschland-schild/schild/contract/firewall"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-// AgentAPISwitch is getAgentAPI and the answer of setAgentAPI (FEAT-13, ADR-0007).
-type AgentAPISwitch struct {
-	// Enabled is what holds: off when schild.yaml says so, else the value of
-	// the dashboard, else on.
-	Enabled       bool   `json:"enabled"`
-	ConfigEnabled bool   `json:"config_enabled"`
-	Source        string `json:"source"`
-	Listen        string `json:"listen"`
-	// Listening: the listener is open. Error says why not while Enabled.
-	Listening      bool    `json:"listening"`
-	Error          string  `json:"error,omitempty"`
-	ActiveTokens   int     `json:"active_tokens"`
-	FirewallTokens int     `json:"firewall_tokens"`
-	UpdatedAt      *string `json:"updated_at"`
-	Actor          *string `json:"actor"`
-}
+type AgentAPISwitch = dashboard.AgentAPISwitch
 
 // AgentAPIInput is the body of setAgentAPI: enabled, or reset true.
 type AgentAPIInput struct {
@@ -29,20 +18,30 @@ type AgentAPIInput struct {
 	Reset   *bool `json:"reset,omitempty"`
 }
 
-// ErrAgentAPIListen: the listener of the agent API did not open.
-// ErrAgentAPIConfigOff: schild.yaml has enabled false, which only the file
-// takes back.
-var (
-	ErrAgentAPIListen    = errors.New("agent API listener did not open")
-	ErrAgentAPIConfigOff = errors.New("agent API is off in schild.yaml")
-)
+// agentAPI is the module with the agent API, nil in a build without it.
+func (s *Server) agentAPI() dashboard.SwitchesAgentAPI {
+	if s.Core == nil {
+		return nil
+	}
+	m, _, _ := modules.Find[dashboard.SwitchesAgentAPI](s.Core()) // two are refused with their config
+	return m
+}
 
 func (s *Server) agentAPIState(ctx context.Context) AgentAPISwitch {
-	if s.AgentAPI != nil {
-		return s.AgentAPI(ctx)
+	if m := s.agentAPI(); m != nil {
+		return m.AgentAPISwitch(ctx)
 	}
 	c := s.Config().AgentAPI
-	return AgentAPISwitch{Enabled: c.On(), ConfigEnabled: c.On(), Source: "config", Listen: c.Listen}
+	return AgentAPISwitch{ConfigEnabled: c.On(), Source: "config", Listen: c.Listen}
+}
+
+// firewallState is the last report of `schild firewall run`; ok is false while
+// no firewall has called.
+func (s *Server) firewallState() (last firewall.Report, ok bool) {
+	if m := s.agentAPI(); m != nil {
+		return m.FirewallState()
+	}
+	return last, false
 }
 
 func (s *Server) getAgentAPI(w http.ResponseWriter, r *http.Request) {
@@ -62,7 +61,8 @@ func (s *Server) setAgentAPI(w http.ResponseWriter, r *http.Request) {
 		invalid(w, "Entweder enabled oder reset: true.", FieldError{Pointer: "/enabled", Detail: "genau eines von enabled und reset"})
 		return
 	}
-	if s.SetAgentAPI == nil {
+	m := s.agentAPI()
+	if m == nil {
 		problem(w, http.StatusConflict, "conflict", "Die Agent-API lässt sich auf diesem Server nicht im Dashboard schalten.", nil)
 		return
 	}
@@ -70,12 +70,12 @@ func (s *Server) setAgentAPI(w http.ResponseWriter, r *http.Request) {
 	if se := sessionOf(r); se != nil {
 		user = se.User
 	}
-	st, err := s.SetAgentAPI(r.Context(), in.Enabled, user)
+	st, err := m.SetAgentAPI(r.Context(), in.Enabled, user)
 	switch {
-	case errors.Is(err, ErrAgentAPIListen):
+	case errors.Is(err, dashboard.ErrAgentAPIListen):
 		problem(w, http.StatusConflict, "conflict", "Die Agent-API ließ sich auf "+st.Listen+" nicht öffnen. Der Port ist belegt, oder die Adresse ist außerhalb eines Containers nicht erlaubt. Der Schalter bleibt, wie er war.", nil)
 		return
-	case errors.Is(err, ErrAgentAPIConfigOff):
+	case errors.Is(err, dashboard.ErrAgentAPIConfigOff):
 		problem(w, http.StatusConflict, "config_limit", "Die Agent-API ist in schild.yaml ausgeschaltet (agent_api.enabled: false) und lässt sich nur dort wieder einschalten.", nil)
 		return
 	case err != nil:

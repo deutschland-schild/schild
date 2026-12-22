@@ -83,6 +83,7 @@ var (
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
 	modulePackages = []string{
 		"internal/feature/accesslock",
+		"internal/feature/agentapi",
 		"internal/feature/allowlist",
 		"internal/feature/behaviour",
 		"internal/feature/bots",

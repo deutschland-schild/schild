@@ -50,7 +50,7 @@ func auditAgent(t *testing.T, extra string) *apptestAgent {
 	h := apptest.New(t, apptest.Options{Extra: "agent_api:\n  enabled: true\n" + extra})
 	h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
 	h.Login()
-	return &apptestAgent{h: h, srv: h.App.AgentAPI.Handler(listen), t: t}
+	return &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
 }
 
 // wholeLog reads GET /audit of the dashboard: everything.
@@ -712,7 +712,7 @@ func TestAuditAgentRefused(t *testing.T) {
 	}
 	marks.Check(t, all, rawAudit(t, h2))
 	// An agent does not see them.
-	a2 := &apptestAgent{h: h2, srv: h2.App.AgentAPI.Handler(listen), t: t}
+	a2 := &apptestAgent{h: h2, srv: serverOf(h2).Handler(listen), t: t}
 	for _, e := range agentLog(a2, a2.token(contractapi.ScopeAgentRead, "Leser 2")).All("") {
 		if audittest.Str(e, "class") == "refused" || audittest.Str(e, "result") == "refused" {
 			t.Errorf("an agent sees a refused call: %s", audittest.JSON(e))

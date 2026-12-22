@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"maps"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net"
 	"net/netip"
 	"os"
@@ -12,45 +14,70 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 )
 
-// newAgentAPI returns the agent API (FEAT-11, FEAT-13). Its own listener starts
-// in Run when the switch is on (FEAT-13, ADR-0007).
-func (a *App) newAgentAPI() *agentapi.Server {
-	blocks := &agentapi.BlockDeps{Blocks: a.behaviourBlocks, Mode: func() string { return a.Gate.Settings().Mode }, Own: a.ownAddress,
-		Released: func(ip netip.Addr) bool { return a.Gate.Exceptions.Running(ip, time.Now()) },
-		NetClass: a.netClass,
-		Emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
-			a.Events.EmitWithID(id, typ, t, data, idx)
-		}, Incident: a.Gate.QueueIncident, FlushIncidents: a.Gate.FlushIncidents}
-	s := &agentapi.Server{Audit: a.Audit, St: a.Store, Events: a.Events, Blocks: blocks, IncidentBlock: a.agentIncidentBlock, Config: a.Config, Log: a.log, Sites: a.Sites,
-		Websites: a.Dashboard.WebsiteList, Website: a.Dashboard.WebsiteDetail, SitesAffected: a.Dashboard.SitesAffected,
-		Exceptions: &agentapi.ExceptionDeps{List: a.listRuleExceptions, Create: a.createRuleException, Remove: a.removeRuleException},
-		Firewall:   &agentapi.FirewallDeps{Blocks: a.firewallBlocks},
-		Rules: &agentapi.RuleDeps{WAF: a.wafInstance, Mode: func() string { return a.Gate.Settings().Mode },
-			Hosts: func(id string) ([]string, bool) {
-				w, ok := a.Sites.View().Website(id)
-				return w.Hosts, ok
-			},
-			Effect: func(website, repository string, id int) rules.Rule {
-				return a.rules().Effect(website, repository, id, a.Gate.Settings().Mode, time.Now())
-			}},
-		Hints: func(ctx context.Context, site string, from, to time.Time) (any, error) {
-			return a.Dashboard.FalsePositiveHints(ctx, site, from, to)
+// What the app does for the module schild.agentapi.
+
+// forAgentAPI is TEMPORARY, see modules.ForAgentAPI.
+func (a *App) forAgentAPI() modules.ForAgentAPI {
+	return modules.ForAgentAPI{
+		Mode: func() string { return a.Gate.Settings().Mode },
+		EvalLimits: func() (int, time.Duration) {
+			lim := a.Gate.EvalLimits()
+			return lim.MaxConcurrent, lim.QueueWait
 		},
-		Overview: func(ctx context.Context) any { return a.Dashboard.Overview(ctx) },
-		Settings: func(ctx context.Context) agentapi.Settings { return a.agentSettings(ctx, *a.configHash.Load()) }}
-	if a.Config().Monitoring.On() {
-		s.Bots = a.botDirectory
+		ConfigVersion: func() string { return *a.configHash.Load() },
+		OwnAddresses:  a.ownFilter,
+		Released:      func(ip netip.Addr) bool { return a.Gate.Exceptions.Running(ip, time.Now()) },
+
+		FlushIncidents: a.Gate.FlushIncidents,
+		Exceptions:     modules.AgentExceptions{List: a.listRuleExceptions, Create: a.createRuleException, Remove: a.removeRuleException},
+		Pages: modules.AgentPages{Websites: a.Dashboard.WebsiteList, Website: a.Dashboard.WebsiteDetail, SitesAffected: a.Dashboard.SitesAffected,
+			IncidentBlock: a.agentIncidentBlock,
+			Overview:      func(ctx context.Context) any { return a.Dashboard.Overview(ctx) },
+			FalsePositives: func(ctx context.Context, site string, from, to time.Time) (any, error) {
+				return a.Dashboard.FalsePositiveHints(ctx, site, from, to)
+			}},
 	}
-	return s
 }
 
-// ownAddress: an agent never blocks the allowlist, this host or a trusted
+// The switch of the agent API in schild.db, as feature/agentapi stores it. The
+// core knows it by name, because the agent API is on unless somebody turns it
+// off: a build without the module must not start as if it were there.
+const (
+	agentSwitchKey = "agent_api_v1"
+	agentModule    = "schild.agentapi"
+)
+
+// checkAgentModule refuses to start a gateway whose agent API is on, by
+// schild.yaml and by the switch of the dashboard, and that has no module for it.
+func (a *App) checkAgentModule(ctx context.Context, cfg *config.Site, from map[string]modules.SchildServiceFactory) error {
+	if from[agentModule] != nil || !cfg.AgentAPI.On() {
+		return nil
+	}
+	var set struct {
+		Enabled *bool `json:"enabled"`
+	}
+	raw, err := a.Store.Get(ctx, agentSwitchKey)
+	if err == nil {
+		err = json.Unmarshal(raw, &set)
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("the switch of the agent API: %w", err)
+	}
+	where := "agent_api.enabled is true"
+	if set.Enabled != nil {
+		if !*set.Enabled {
+			return nil
+		}
+		where += ", and the dashboard switched the agent API on"
+	}
+	return fmt.Errorf("%s, and the module %s is not loaded: "+LoadModule+", or set agent_api.enabled to false", where, agentModule)
+}
+
+// ownAddress: nobody blocks the allowlist, this host or a trusted
 // proxy: blocking a proxy would block everyone behind it (FEAT-13).
 func (a *App) ownAddress(ip netip.Addr) bool {
 	ip = ip.Unmap()
@@ -117,39 +144,4 @@ func (a *App) setConfigHash(localRules string) {
 	a.configHash.Store(&hash)
 	group := groupConfigVersion(raw, localRules)
 	a.groupConfig.Store(&group)
-}
-
-func (a *App) agentSettings(ctx context.Context, hash string) agentapi.Settings {
-	c := a.Config()
-	lim := a.Gate.EvalLimits()
-	allow, _ := a.Store.ListAllow(ctx)
-	sc := c.Behaviour.Scenarios
-	limits := len(c.Behaviour.RateLimits)
-	return agentapi.Settings{
-		Profile: profileOf(c), ConfigSHA256: hash,
-		Retention: agentapi.RetentionSettings{RawIPDays: c.Retention.RawIPDays, EventsDays: c.Retention.EventsDays, MaxSizeMB: c.Retention.MaxSizeMB, SummariesDays: c.Retention.SummariesDays},
-		WAF: agentapi.WAFSettings{CRSEnabled: c.Rules.CRS.State != rules.StateOff, ParanoiaLevel: c.Rules.CRS.ParanoiaLevel, InboundAnomalyThreshold: c.Rules.CRS.InboundAnomalyThreshold,
-			EvalTimeoutMS: c.WAF.EvalTimeoutMS, MaxConcurrentEvals: max(1, lim.MaxConcurrent), QueueWaitMS: max(1, int(lim.QueueWait/time.Millisecond))},
-		Behaviour: agentapi.BehaviourSettings{Scenarios: scenarioModes(map[string]string{"login_bruteforce": sc.LoginBruteforce.Mode, "credential_stuffing": sc.CredentialStuffing.Mode,
-			"path_probing": sc.PathProbing.Mode, "aggressive_crawl": sc.AggressiveCrawl.Mode, "waf_repeat": sc.WAFRepeat.Mode}), ScenariosRecommended: maps.Clone(config.ScenarioRecommended),
-			RateLimits: limits},
-		Monitoring:       agentapi.MonitorSettings{Enabled: c.Monitoring.On(), Host: c.Monitoring.HostOn(), Keep: c.Monitoring.Keep},
-		AllowlistEntries: len(allow),
-	}
-}
-
-func scenarioModes(m map[string]string) map[string]string {
-	for k, v := range m {
-		if v != config.BehaviourOff && v != config.BehaviourObserve && v != config.BehaviourBlock {
-			delete(m, k)
-		}
-	}
-	return m
-}
-
-func profileOf(c *config.Site) string {
-	if c.Profile == "test" {
-		return "test"
-	}
-	return "production"
 }

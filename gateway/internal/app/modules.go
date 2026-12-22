@@ -66,7 +66,8 @@ func (a *App) coreOf(set *moduleSet) modules.SchildCore {
 			return a.Config()
 		},
 		ForIntegrationAPI: a.forIntegrationAPI(), ForWAF: a.forWAF(),
-		ForBehaviour: modules.ForBehaviour{Released: a.Gate.Exceptions, Incident: a.Gate.QueueIncident}, ForMonitoring: a.forMonitoring()}
+		ForBehaviour: modules.ForBehaviour{Released: a.Gate.Exceptions, Incident: a.Gate.QueueIncident}, ForMonitoring: a.forMonitoring(),
+		ForAgentAPI: a.forAgentAPI()}
 }
 
 // makeModules makes the modules of a config with the settings next. They do
@@ -87,6 +88,9 @@ func (a *App) makeModules(ctx context.Context, loaded LoadedModules, next *confi
 		return nil, err
 	}
 	if err := CheckBehaviourModule(cfg, from); err != nil {
+		return nil, err
+	}
+	if err := a.checkAgentModule(ctx, cfg, from); err != nil {
 		return nil, err
 	}
 	if err := a.checkWebsiteBlocks(ctx, from); err != nil {
@@ -137,6 +141,9 @@ func (a *App) makeModules(ctx context.Context, loaded LoadedModules, next *confi
 			set.gate.Monitoring = n
 		}
 	}
+	if _, _, err = modules.Find[dashboard.SwitchesAgentAPI](core); err != nil {
+		return nil, err
+	}
 	set.takeEvents = modules.All[modules.EventLogObserver](core)
 	return set, nil
 }
@@ -154,7 +161,7 @@ func (a *App) useModules(ctx context.Context, set *moduleSet) {
 
 // checkSameModules refuses a reload that changes which modules run.
 //
-// TEMPORARY: the dashboard, the agent API and the group ask for the routes and
+// TEMPORARY: the dashboard and the group ask for the routes and
 // the values of the modules once, at the start (RFC-0153, phase 4).
 func (a *App) checkSameModules(from map[string]modules.SchildServiceFactory) error {
 	now, next := a.modules.Load().ids, slices.Sorted(maps.Keys(from))
@@ -164,17 +171,8 @@ func (a *App) checkSameModules(from map[string]modules.SchildServiceFactory) err
 	return fmt.Errorf("a reload cannot change which modules run yet (now %s, then %s): restart schild to apply it, or take the change back", strings.Join(now, ", "), strings.Join(next, ", "))
 }
 
-// agentRoutes and dashboardRoutes are the routes the modules bring now.
-// TEMPORARY: the agent API and the dashboard collect them themselves once they
-// are modules.
-func (a *App) agentRoutes() []modules.AgentRoute {
-	var out []modules.AgentRoute
-	for _, m := range modules.All[modules.HasAgentRoutes](a.core()) {
-		out = append(out, m.AgentRoutes()...)
-	}
-	return out
-}
-
+// dashboardRoutes are the routes the modules bring now. TEMPORARY: the dashboard
+// collects them itself once it is a module.
 func (a *App) dashboardRoutes() []dashboard.Route {
 	var out []dashboard.Route
 	for _, m := range modules.All[dashboard.HasRoutes](a.core()) {
@@ -224,6 +222,21 @@ func (a *App) takeModuleValue(key string) func(ctx context.Context, old, value [
 			}
 		}
 		return fmt.Errorf("no module takes %s", key)
+	}
+}
+
+// followSharedKeys hands a value that another gateway of the group changed to the
+// module that runs then. Called once: a reload keeps which modules there are.
+func (a *App) followSharedKeys() {
+	for _, m := range modules.All[modules.FollowsSharedKey](a.core()) {
+		key := m.SharedKey()
+		a.OnSharedKey(key, func(ctx context.Context, value []byte) {
+			for _, m := range modules.All[modules.FollowsSharedKey](a.core()) {
+				if m.SharedKey() == key {
+					m.FollowShared(ctx, value)
+				}
+			}
+		})
 	}
 }
 

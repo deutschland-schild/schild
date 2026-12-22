@@ -30,7 +30,7 @@ func TestStartRefusesRulesThatTakeTheBodyAway(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(rules, "a.conf"), []byte(rule+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		yaml := fmt.Sprintf("config_version: 0\nmode: observe\nnode_name: start\nupstream: { url: \"http://127.0.0.1:9\" }\nstorage: { path: %q }\nrules:\n  crowdsec: { auto_update: false }\n  local: { dir: %q }\n", filepath.Join(dir, "data"), rules)
+		yaml := fmt.Sprintf("config_version: 0\nmode: observe\nnode_name: start\nupstream: { url: \"http://127.0.0.1:9\" }\nagent_api: { enabled: false }\nstorage: { path: %q }\nrules:\n  crowdsec: { auto_update: false }\n  local: { dir: %q }\n", filepath.Join(dir, "data"), rules)
 		p := filepath.Join(dir, "schild.yaml")
 		if err := os.WriteFile(p, []byte(yaml), 0o600); err != nil {
 			t.Fatal(err)

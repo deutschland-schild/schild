@@ -290,7 +290,7 @@ func New(t testing.TB, o Options) *Harness {
 func needed() map[string]modules.SchildServiceFactory {
 	all := caddyplugin.Modules()
 	only := map[string]modules.SchildServiceFactory{}
-	for _, id := range []string{"schild.waf", "schild.behaviour", "schild.monitoring"} {
+	for _, id := range []string{"schild.agentapi", "schild.waf", "schild.behaviour", "schild.monitoring"} {
 		only[id] = all[id]
 	}
 	return only

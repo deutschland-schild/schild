@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/caddyserver/caddy/v2"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // The tests of this package run without the modules of these settings: package
@@ -68,8 +70,13 @@ func TestCoreRunsWithoutModules(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = caddy.Stop() })
 	g := running(s.dataDir())
-	if g == nil || len(g.AgentAPI.ModuleRoutes()) != 0 {
-		t.Fatalf("gateway %v, want one without routes of modules", g)
+	if g == nil {
+		t.Fatal("no gateway runs")
+	}
+	for _, m := range g.RunningModules() {
+		if _, ok := m.(modules.HasAgentRoutes); ok {
+			t.Errorf("%T adds routes to the agent API, and this build has no such module", m)
+		}
 	}
 }
 
@@ -105,6 +112,7 @@ func TestModulesOfTheConfig(t *testing.T) {
 	}
 	off := strings.Replace(string(yaml), "\nrules:\n  crowdsec: {", "\nrules:\n  crs: {state: off}\n  crowdsec: {state: off, ", 1)
 	off = strings.Replace(off, "\n  local: {", "\n  local: {state: off, ", 1)
+	off = strings.Replace(off, "\nagent_api: {", "\nagent_api: {enabled: false, ", 1)
 	write := func(yaml string) {
 		t.Helper()
 		if err := os.WriteFile(s.cfgPath, []byte(yaml), 0o600); err != nil {

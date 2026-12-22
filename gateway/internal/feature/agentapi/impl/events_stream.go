@@ -22,20 +22,20 @@ const eventStreamWriteTimeout = 10 * time.Second
 // eventStreamPageSize is the batch size read from the event store per SSE catch-up turn.
 const eventStreamPageSize = 128
 
-func (s *Server) acquireEventStream() bool {
-	s.eventSubsMu.Lock()
-	defer s.eventSubsMu.Unlock()
-	if s.eventSubs >= maxEventStreamSubscribers {
+func (e *eventStreams) acquire() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.open >= maxEventStreamSubscribers {
 		return false
 	}
-	s.eventSubs++
+	e.open++
 	return true
 }
 
-func (s *Server) releaseEventStream() {
-	s.eventSubsMu.Lock()
-	s.eventSubs--
-	s.eventSubsMu.Unlock()
+func (e *eventStreams) release() {
+	e.mu.Lock()
+	e.open--
+	e.mu.Unlock()
 }
 
 func writeAgentSSEEvent(w http.ResponseWriter, ev contractapi.Event) bool {
@@ -70,7 +70,7 @@ func writeSSELine(w http.ResponseWriter, rc *http.ResponseController, line strin
 	})
 }
 
-func (s *Server) resolveStreamCursor(ctx context.Context, lastID string, through int64) (int64, error) {
+func (s *AgentAPIService) resolveStreamCursor(ctx context.Context, lastID string, through int64) (int64, error) {
 	if lastID == "" {
 		return through, nil
 	}
@@ -89,7 +89,7 @@ func (s *Server) resolveStreamCursor(ctx context.Context, lastID string, through
 	return cursor, nil
 }
 
-func (s *Server) flushStreamPage(ctx context.Context, w http.ResponseWriter, rc *http.ResponseController, f agentEventFilter, storeFilter store.EventFilter, cursor, through int64) (int64, bool) {
+func (s *AgentAPIService) flushStreamPage(ctx context.Context, w http.ResponseWriter, rc *http.ResponseController, f agentEventFilter, storeFilter store.EventFilter, cursor, through int64) (int64, bool) {
 	rows, err := s.St.EventsAfter(ctx, storeFilter, cursor, through, eventStreamPageSize)
 	if err != nil {
 		return cursor, false
@@ -126,7 +126,7 @@ func (s *Server) flushStreamPage(ctx context.Context, w http.ResponseWriter, rc 
 }
 
 // streamEvents streams filtered live AgentEvent objects over SSE.
-func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) streamEvents(w http.ResponseWriter, r *http.Request) {
 	f, ok := s.parseEventFilter(w, r)
 	if !ok {
 		return
@@ -140,12 +140,12 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 		Problem(w, http.StatusNotFound, "not_found", "Live event streaming is not available on this gateway.")
 		return
 	}
-	if !s.acquireEventStream() {
+	if !s.streams.acquire() {
 		w.Header().Set("Retry-After", "5")
 		Problem(w, http.StatusTooManyRequests, "rate_limited", "Too many concurrent event stream subscribers.")
 		return
 	}
-	defer s.releaseEventStream()
+	defer s.streams.release()
 
 	ctx := r.Context()
 	changed, unsubscribe := s.Events.Bus().Subscribe()

@@ -26,7 +26,7 @@ import (
 func hubAgent(t *testing.T) *apptestAgent {
 	t.Helper()
 	h := apptest.New(t, apptest.Options{Extra: "agent_api:\n  enabled: true\n  requests_per_minute: 600\n"})
-	return &apptestAgent{h: h, srv: h.App.AgentAPI.Handler(listen), t: t}
+	return &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
 }
 
 type apptestAgent struct {
@@ -64,7 +64,7 @@ func (a *apptestAgent) do(method, path, tok, ctype, body string, hdr ...string) 
 
 func (a *apptestAgent) calls(tok string) []store.AgentCall {
 	a.t.Helper()
-	a.h.App.AgentAPI.Flush(context.Background())
+	serverOf(a.h).Flush(context.Background())
 	c, err := a.h.App.Store.ListAgentCalls(context.Background(), contractapi.TokenID(tok), 50)
 	if err != nil {
 		a.t.Fatal(err)
@@ -216,7 +216,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 func TestAgentDisableRule(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Extra: "agent_api:\n  enabled: true\n  requests_per_minute: 600\n",
 		Rules: "  crs: {disabled_rules: [\"942100\"]}\n"})
-	a := &apptestAgent{h: h, srv: h.App.AgentAPI.Handler(listen), t: t}
+	a := &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
 	tok := a.token(contractapi.ScopeRulesWrite, "Coding-Agent")
 	const xss = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"
 	matches := func(id int) bool {

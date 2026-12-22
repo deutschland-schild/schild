@@ -21,9 +21,9 @@ func (a *App) showMonitoring(set *moduleSet) {
 	}
 	// A nil *T in an interface is not nil, so each is looked at.
 	if n := set.monitoring.Numbers(); n != nil {
-		a.Monitor, a.Dashboard.Monitor, a.AgentAPI.Monitor = n, n, n
+		a.Monitor, a.Dashboard.Monitor = n, n
 	}
 	if r := set.monitoring.Requests(); r != nil {
-		a.Requests, a.Dashboard.Requests, a.AgentAPI.Requests = r, r, r
+		a.Requests, a.Dashboard.Requests = r, r
 	}
 }

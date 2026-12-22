@@ -21,7 +21,7 @@ import (
 func (s *Service) AgentRoutes() []modules.AgentRoute {
 	return []modules.AgentRoute{
 		{Method: "GET", Path: "/crawlers", Operation: "getAgentCrawlers", Handler: s.agentGet},
-		{Method: "POST", Path: "/crawlers", Operation: contractapi.OpSetCrawlers, Handler: s.agentSet,
+		{Method: "POST", Path: "/crawlers", Operation: contractapi.OpSetCrawlers, Handler: s.agentSet, Writes: true,
 			Scope:   contractapi.ScopeCrawlersWrite,
 			NoScope: "This token may not change the crawler policy. Create one on the host: schild token add --scope crawlers:write --expires 90d --label NAME"},
 	}
