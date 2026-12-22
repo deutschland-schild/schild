@@ -297,6 +297,13 @@ func (a *App) swapIngressOf(body []byte, compose func(inForce []byte, legacyRout
 	}
 	a.ingress.calls.Lock()
 	defer a.ingress.calls.Unlock()
+	// A reload of the whole config holds accessMu until it is done. So the
+	// call starts from what runs, and no lock is set between its check and
+	// the load. A load gives accessMu to the module schild, which checks
+	// again.
+	a.accessMu.Lock()
+	unlock := sync.OnceFunc(a.accessMu.Unlock)
+	defer unlock()
 	routesLoad := from == fromRoutes
 	if routesLoad {
 		text, err := a.composeRoutesText(&ingressComposition{compose: compose})
@@ -319,7 +326,8 @@ func (a *App) swapIngressOf(body []byte, compose func(inForce []byte, legacyRout
 			return IngressReload{SHA256: a.ingress.now().sha}, err
 		}
 	}
-	res, err := a.reloadIngress(body, from, force, check)
+	res, err := a.reloadIngress(body, from, force, check, unlock)
+	unlock()
 	res.SHA256 = a.ingress.now().sha
 	if routesLoad && (err == nil || IngressCode(err) == IngressNotStored) {
 		// What runs has the header line of this build, or no routes.
@@ -353,8 +361,8 @@ func (a *App) textInForceLocked() ([]byte, error) {
 }
 
 // reloadIngress checks and loads the Caddyfile: body (fromText), the text in
-// force or the file.
-func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressReload, error) {
+// force or the file. Called with accessMu held; unlock gives it back.
+func (a *App) reloadIngress(body []byte, from int, force, check bool, unlock func()) (IngressReload, error) {
 	cfg := a.Config()
 	var res IngressReload
 	body, err := a.ingressBody(from, body)
@@ -374,7 +382,8 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 		return res, refused(IngressInvalid, err)
 	}
 	a.addIngressWarnings(&res, cfg, from, body, ing)
-	if err := a.checkIngressRestart(ing); err != nil {
+	running := a.ingress.now()
+	if err := checkIngressRestart(running, ing); err != nil {
 		return res, err
 	}
 	cur := a.Sites.View()
@@ -390,12 +399,6 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 	if again, err := ingressFor(cfg, a.dataDir, body); err != nil || !bytes.Equal(again.JSON, ing.JSON) {
 		return res, refused(IngressChanged, errors.New("the Caddyfile or a file it imports changed while it was read, run the command again"))
 	}
-	running := a.ingress.now()
-	// No lock is set between the check and the load. A load through Caddy
-	// gives accessMu to the module schild, which checks this again.
-	a.accessMu.Lock()
-	unlock := sync.OnceFunc(a.accessMu.Unlock)
-	defer unlock()
 	if err := a.checkIngressServing(&res, running, next, ing); err != nil {
 		return res, err
 	}
