@@ -95,6 +95,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Fields in groups:** `// dependencies` is what the factory gets, `// instantiated` what it makes, `// state` what changes afterwards.
 - **One file until it hurts:** A type and the functions that build it stay in one file. Another file needs a second main type, not only a second task.
 - **Several implementations of one interface get a package:** `impl/sink` holds the interface `ExportSink` and one file for each kind, `nats_sink.go` and `otlp_sink.go`.
+- **A part of `impl` gets its own package when it can stand alone:** it does not know the rest, and the rest needs only a few of its functions. `geo/impl/database_record` says what an entry of a database means, and knows nothing of files or downloads. Size alone is no reason: a part that would need its neighbours on both sides stays where it is.
 - **What two packages share belongs to neither:** A type that both sides use gets a package below them. `impl` and `sink` both import `export_record`, and it imports neither, so there is no circle.
 - **Private by default:** A type, function, method, field or constant is exported only when another package needs it, or an encoder such as JSON.
 - **Deep modules** (Ousterhout, *A Philosophy of Software Design*): a small interface with a lot behind it. A module makes sense on its own, and calls rarely cross its boundary.
