@@ -8,10 +8,10 @@
 # bounding set leaves nothing that could change the system beyond the report
 # dir. Without a right, a check reports "nicht lesbar" instead of failing.
 #
-# `schild check -h` lists the flags: -app PATH (repeatable) inventories the
+# `schild check -h` lists the flags: --app PATH (repeatable) inventories the
 # applications under that path only (WordPress, TYPO3, Laravel, Nextcloud),
-# -cert GLOB the site certificates (default: the usual Caddy, Let's Encrypt and
-# schild stores). `schild check -privileges` prints what each check reads.
+# --cert GLOB the site certificates (default: the usual Caddy, Let's Encrypt and
+# schild stores). `schild check --privileges` prints what each check reads.
 [Unit]
 Description=Schild server check (read-only host findings)
 Documentation=https://deutschland-schild.de/doku
@@ -19,11 +19,11 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/schild check -dir /var/lib/schild/host-check
+ExecStart=/usr/local/bin/schild check --dir /var/lib/schild/host-check
 # "Jetzt prüfen": the run removes the request file the dashboard wrote
 # (schild-check.path starts this unit when it appears).
 Environment=SCHILD_HOST_CHECK_TRIGGER=/run/schild-check/request
-# Findings with -fail-on are no unit failure.
+# Findings with --fail-on are no unit failure.
 SuccessExitStatus=3
 # Reports 0640, group 65532 via the setgid dir (tmpfiles), readable by the
 # schild container (uid/gid 65532), by nobody else.

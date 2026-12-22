@@ -78,7 +78,7 @@ func TestInstallContainer(t *testing.T) {
 		t.Errorf("binary mode %v", st.Mode())
 	}
 	svc := read(t, in, UnitDir+"/schild-check.service")
-	if !strings.Contains(svc, "\nExecStart=/usr/local/bin/schild check -dir /var/lib/schild/host-check -app /var/www/shop -caddyfile /srv/caddy/Caddyfile\n") {
+	if !strings.Contains(svc, "\nExecStart=/usr/local/bin/schild check --dir /var/lib/schild/host-check --app /var/www/shop --caddyfile /srv/caddy/Caddyfile\n") {
 		t.Errorf("ExecStart:\n%s", svc)
 	}
 	if strings.Count(svc, "ExecStart=") != 1 {
@@ -123,7 +123,7 @@ func TestInstallService(t *testing.T) {
 		t.Error("a binary in /usr/bin must not be copied")
 	}
 	svc := read(t, in, UnitDir+"/schild-check.service")
-	if !strings.Contains(svc, "\nExecStart=/usr/bin/schild check -dir /var/lib/schild/host-check -cert /etc/ssl/site/*.crt\n") {
+	if !strings.Contains(svc, "\nExecStart=/usr/bin/schild check --dir /var/lib/schild/host-check --cert /etc/ssl/site/*.crt\n") {
 		t.Errorf("ExecStart:\n%s", svc)
 	}
 	if tmp := read(t, in, TmpfilesPath); strings.Count(tmp, " root 997 -\n") != 2 || strings.Contains(tmp, " root 65532 ") {

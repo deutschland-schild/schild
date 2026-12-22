@@ -25,7 +25,7 @@ import (
 
 const auditUsage = `schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]
 schild audit check
-       [-config FILE] [-data DIR]
+       [--config FILE] [--data DIR]
 
 Host only. The audit log of this gateway: who changed what, when, through
 which way (dashboard, agent API, a command on the host, the configuration,
@@ -139,7 +139,7 @@ func runAudit(args []string, out io.Writer, now func() time.Time) error {
 	db := filepath.Join(dir, "schild.db")
 	// A reading command never creates a store.
 	if _, err := os.Stat(db); err != nil {
-		return fmt.Errorf("audit: no store at %s (check -config, -data or SCHILD_DATA_DIR): %w", db, err)
+		return fmt.Errorf("audit: no store at %s (check --config, --data or SCHILD_DATA_DIR): %w", db, err)
 	}
 	st, err := store.Open(db)
 	if err != nil {

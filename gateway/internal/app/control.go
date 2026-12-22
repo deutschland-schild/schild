@@ -120,7 +120,7 @@ func (a *App) controlRulesReset(ctx context.Context, req control.Request, actor 
 }
 
 // controlIngress applies a Caddyfile from `schild ingress reload` and
-// `schild ingress load`, with or without -check.
+// `schild ingress load`, with or without --check.
 func (a *App) controlIngress(ctx context.Context, req control.Request, actor auditlog.Actor) control.Response {
 	_, load, check := control.IngressOp(req.Op)
 	// The entry of a Caddyfile that is in force is written before the

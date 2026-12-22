@@ -304,7 +304,7 @@ func (a *App) startLoad() {
 	}
 	if strange && !a.routes.strangeSaid {
 		a.routes.strangeSaid = true
-		a.log.Warn("routes: the Caddyfile in force holds site blocks marked as routes (# schild-route:) that are not the routes this gateway holds and that it did not write as they stand. It keeps them as part of the Caddyfile and puts its routes behind them. When Caddy then refuses the load because a site is there twice, send the Caddyfile without these blocks (schild ingress load), or go back to the file (schild ingress reload -file)")
+		a.log.Warn("routes: the Caddyfile in force holds site blocks marked as routes (# schild-route:) that are not the routes this gateway holds and that it did not write as they stand. It keeps them as part of the Caddyfile and puts its routes behind them. When Caddy then refuses the load because a site is there twice, send the Caddyfile without these blocks (schild ingress load), or go back to the file (schild ingress reload --file)")
 	}
 	if string(generated) == view && a.routes.gen == gen {
 		a.routes.loadedOK, a.routes.loadedGen = true, gen

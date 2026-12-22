@@ -110,12 +110,12 @@ func (a *App) ingressBody(from int, body []byte) ([]byte, error) {
 // the DNS tokens of the config give to res.
 func (a *App) addIngressWarnings(res *IngressReload, cfg *config.Site, from int, body []byte, ing *caddymod.Ingress) {
 	if from == fromInForce && body != nil {
-		res.Warnings = append(res.Warnings, "the Caddyfile sent with schild ingress load is in force, "+cfg.Ingress.Caddyfile+" was not read. schild ingress reload -file goes back to the file")
+		res.Warnings = append(res.Warnings, "the Caddyfile sent with schild ingress load is in force, "+cfg.Ingress.Caddyfile+" was not read. schild ingress reload --file goes back to the file")
 	}
 	// As at a start: a lost token must not stop a change of other websites,
 	// so it is a warning of the command and not a refusal.
 	for _, p := range caddymod.DNSTokenProblems(ing.JSON) {
-		res.Warnings = append(res.Warnings, p+"; schild obtains or renews no certificate that needs this token. Fix it and run schild ingress reload -force")
+		res.Warnings = append(res.Warnings, p+"; schild obtains or renews no certificate that needs this token. Fix it and run schild ingress reload --force")
 	}
 }
 

@@ -241,9 +241,9 @@ Usage:
   schild-agent run  [--dir DIR] [--app PATH]... [--interval 24h]   check and deliver on an interval (systemd service)
   schild-agent once [--dir DIR] [--app PATH]...                    check and deliver once
   schild-agent status [--dir DIR]                                  show the enrolment
-  schild-agent check [-dir DIR] [-keep N] [-json] [-app PATH]... [-cert GLOB]... [-fail-on SEVERITY] [-privileges]
+  schild-agent check [--dir DIR] [--keep N] [--json] [--app PATH]... [--cert GLOB]... [--fail-on SEVERITY] [--privileges]
         the same local check as schild check (same flags, same report, nothing delivered);
-        exit 0 written, 1 error, 2 usage, 3 -fail-on hit, 4 report invalid
+        exit 0 written, 1 error, 2 usage, 3 --fail-on hit, 4 report invalid
   schild-agent version                                             show the version
 
 No listener, no commands: the gateway only answers with an ack.

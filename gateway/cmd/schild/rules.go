@@ -18,8 +18,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-const rulesUsage = `schild rules sync local|crowdsec [-config FILE] [-data DIR]
-schild rules reset crowdsec [-config FILE] [-data DIR]
+const rulesUsage = `schild rules sync local|crowdsec [--config FILE] [--data DIR]
+schild rules reset crowdsec [--config FILE] [--data DIR]
 
 Host only. The rule repositories of the gateway: crs (OWASP CRS), crowdsec
 (CrowdSec Hub virtual patches) and local (the files of rules.local.dir).
@@ -114,7 +114,7 @@ func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) 
 	}
 	db := filepath.Join(dir, "schild.db")
 	if _, err := os.Stat(db); err != nil {
-		return fmt.Errorf("rules reset: no store at %s (check -config, -data or SCHILD_DATA_DIR): %w", db, err)
+		return fmt.Errorf("rules reset: no store at %s (check --config, --data or SCHILD_DATA_DIR): %w", db, err)
 	}
 	release, err := control.Lock(dir)
 	if errors.Is(err, control.ErrLocked) {

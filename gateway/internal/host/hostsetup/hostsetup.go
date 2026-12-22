@@ -57,7 +57,7 @@ var unitNames = []string{"schild-check.service", "schild-check.timer", "schild-c
 // tarball, by hand).
 var serviceUnitPaths = []string{"/etc/systemd/system/schild.service", "/usr/lib/systemd/system/schild.service", "/lib/systemd/system/schild.service"}
 
-// argRe is what -app and -cert may contain: an absolute path or glob without
+// argRe is what --app and --cert may contain: an absolute path or glob without
 // spaces, quotes or the characters systemd expands (% and $).
 var argRe = regexp.MustCompile(`^/[A-Za-z0-9._/*?\[\]@:+,-]{0,254}$`)
 
@@ -65,9 +65,9 @@ var argRe = regexp.MustCompile(`^/[A-Za-z0-9._/*?\[\]@:+,-]{0,254}$`)
 type Options struct {
 	Mode  string   // auto, container, service
 	GID   int      // group that reads the reports; 0: by mode
-	Apps  []string // -app of the check
-	Certs []string // -cert of the check
-	// Caddyfile is -caddyfile of the check: schild's Caddyfile as the host
+	Apps  []string // --app of the check
+	Certs []string // --cert of the check
+	// Caddyfile is --caddyfile of the check: schild's Caddyfile as the host
 	// sees it, for a gateway in a container whose schild.yaml is not at
 	// /etc/schild on the host.
 	Caddyfile string
@@ -135,7 +135,7 @@ func (in *Installer) Plan(o Options) (*Plan, error) {
 		return nil, err
 	}
 	if p.GID < 1 || p.GID > 1<<31-1 {
-		return nil, errors.New("-gid: a group id above 0")
+		return nil, errors.New("--gid: a group id above 0")
 	}
 	resolveBin(p, in.Self)
 	files, err := in.renderFiles(p, o)
@@ -146,7 +146,7 @@ func (in *Installer) Plan(o Options) (*Plan, error) {
 	return p, nil
 }
 
-// validateArgs checks -app, -cert and -caddyfile: each takes an absolute
+// validateArgs checks --app, --cert and --caddyfile: each takes an absolute
 // path or glob without spaces, quotes or the characters systemd expands.
 func validateArgs(o Options) error {
 	args := append(append([]string{}, o.Apps...), o.Certs...)
@@ -155,7 +155,7 @@ func validateArgs(o Options) error {
 	}
 	for _, a := range args {
 		if !argRe.MatchString(a) {
-			return fmt.Errorf("%q: -app, -cert and -caddyfile take an absolute path without spaces, quotes, %% or $", a)
+			return fmt.Errorf("%q: --app, --cert and --caddyfile take an absolute path without spaces, quotes, %% or $", a)
 		}
 	}
 	return nil
@@ -177,13 +177,13 @@ func (in *Installer) resolveModeAndGID(p *Plan, requested string) error {
 		if p.GID == 0 {
 			gid, ok := in.groupGID("schild")
 			if !ok {
-				return errors.New("mode service: no group schild in /etc/group; name the group that reads the reports with -gid")
+				return errors.New("mode service: no group schild in /etc/group; name the group that reads the reports with --gid")
 			}
 			p.GID = gid
 		}
 	default:
 		// The caller asked for this mode; p.Mode was resolved above.
-		return fmt.Errorf("-mode %s: auto, container or service", requested)
+		return fmt.Errorf("--mode %s: auto, container or service", requested)
 	}
 	return nil
 }
@@ -251,19 +251,19 @@ ReadWritePaths=-` + RequestDir + `
 
 // renderService sets the binary and the check's flags in ExecStart.
 func renderService(b []byte, bin string, apps, certs []string, caddyfile string) ([]byte, error) {
-	const old = "ExecStart=/usr/local/bin/schild check -dir " + ReportDir + "\n"
+	const old = "ExecStart=/usr/local/bin/schild check --dir " + ReportDir + "\n"
 	if strings.Count(string(b), old) != 1 {
 		return nil, errors.New("hostsetup: schild-check.service has no known ExecStart line")
 	}
-	line := "ExecStart=" + bin + " check -dir " + ReportDir
+	line := "ExecStart=" + bin + " check --dir " + ReportDir
 	for _, a := range apps {
-		line += " -app " + a
+		line += " --app " + a
 	}
 	for _, c := range certs {
-		line += " -cert " + c
+		line += " --cert " + c
 	}
 	if caddyfile != "" {
-		line += " -caddyfile " + caddyfile
+		line += " --caddyfile " + caddyfile
 	}
 	return []byte(strings.Replace(string(b), old, line+"\n", 1)), nil
 }
@@ -422,7 +422,7 @@ so the check on the host has the version of the gateway.
 	if len(certs) > 0 {
 		b.WriteString("\nCertificates in a Docker volume are not found by themselves. When this is the volume of\nschild, run the install again with:\n")
 		for _, c := range certs {
-			b.WriteString("       -cert '" + c + "'\n")
+			b.WriteString("       --cert '" + c + "'\n")
 		}
 	}
 	return b.String()

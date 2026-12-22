@@ -71,7 +71,7 @@ gateway-run: ## run schild locally (proxy :8080 -> 127.0.0.1:8081, dashboard 127
 	mkdir -p $(GATEWAY_DEV_DIR)/geo $(GATEWAY_DEV_DIR)/rules.d
 	cp gateway/deploy/rules.d/*.conf $(GATEWAY_DEV_DIR)/rules.d/
 	cd gateway && $(GO) run ./cmd/schild geo-fixture -out $(GATEWAY_DEV_DIR)/geo/geo.mmdb
-	cd gateway && SCHILD_LOG_FORMAT=text $(GO) run ./cmd/schild run -config deploy/dev.schild.yaml
+	cd gateway && SCHILD_LOG_FORMAT=text $(GO) run ./cmd/schild run --config deploy/dev.schild.yaml
 
 gateway-agent: ## bin/schild-agent only (GOOS/GOARCH as usual, e.g. GOOS=linux GOARCH=arm64)
 	@mkdir -p $(BIN_DIR)

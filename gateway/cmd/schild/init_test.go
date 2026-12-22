@@ -53,7 +53,7 @@ func TestInitWritesAValidConfig(t *testing.T) {
 	if len(lines) != 5 || !strings.HasPrefix(lines[0], "wrote "+path) {
 		t.Fatalf("output:\n%s", out.String())
 	}
-	for i, want := range []string{"schild run -config " + path, "http://127.0.0.1:8788", "schild dashboard setup-code", "schild check install"} {
+	for i, want := range []string{"schild run --config " + path, "http://127.0.0.1:8788", "schild dashboard setup-code", "schild check install"} {
 		if !strings.Contains(lines[i+1], want) {
 			t.Errorf("next step %d %q lacks %q", i+1, lines[i+1], want)
 		}

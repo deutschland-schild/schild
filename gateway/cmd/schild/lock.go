@@ -16,27 +16,27 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/control"
 )
 
-const lockUsage = `schild lock on WEBSITE [-path PATH]... [-except PATH]...
-                      [-address IP|CIDR]... [-own-networks] [-password-stdin] [-message TEXT]
+const lockUsage = `schild lock on WEBSITE [--path PATH]... [--except PATH]...
+                      [--address IP|CIDR]... [--own-networks] [--password-stdin] [--message TEXT]
 schild lock off WEBSITE
 schild lock status
-       [-config FILE] [-data DIR]
+       [--config FILE] [--data DIR]
 
 Host only. The access lock of a website, for example when a known gap
-has no patch yet. Without -path the whole website needs a way in: everyone
-else gets a maintenance page (503), nothing of theirs reaches the app. With -path
+has no patch yet. Without --path the whole website needs a way in: everyone
+else gets a maintenance page (503), nothing of theirs reaches the app. With --path
 only those paths are protected (repeat it; /wp-admin/* covers /wp-admin and
 everything below).
 
 Conditions, give at least one; every one given must hold:
-  -password-stdin   a shared password, read as one line from stdin (8 to 128
+  --password-stdin   a shared password, read as one line from stdin (8 to 128
                     characters); without it a stored password stays
-  -address          an IP or a network (repeat it)
-  -own-networks     every address of the allowlist
--address and -own-networks are one condition: either list is enough. With a
+  --address          an IP or a network (repeat it)
+  --own-networks     every address of the allowlist
+--address and --own-networks are one condition: either list is enough. With a
 password as well, only those addresses get the login form.
 
--except keeps a path of a site lock reachable for everyone, for example a
+--except keeps a path of a site lock reachable for everyone, for example a
 payment webhook (the app is reachable there).
 
 The lock is on until schild lock off, in force before the command returns

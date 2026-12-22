@@ -33,7 +33,7 @@ Der kürzeste Weg auf Debian 12 und 13 oder Ubuntu 22.04 und 24.04: das Paket `s
 
 ```bash
 curl -fsSL https://pkg.deutschland-schild.de/install.sh | sudo sh -s -- alpha
-sudo schild init -upstream http://127.0.0.1:3000
+sudo schild init --upstream http://127.0.0.1:3000
 sudo systemctl enable --now schild
 sudo schild dashboard setup-code
 ```

@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/host/nftfw"
 )
 
-const firewallUsage = `schild firewall run [-api URL] [-token-file FILE]
+const firewallUsage = `schild firewall run [--api URL] [--token-file FILE]
 schild firewall status
 schild firewall off
 
@@ -36,7 +36,7 @@ its own container (network_mode host, cap_add NET_ADMIN) or systemd service on
 the gateway's own host. It needs the agent API (on by default; agent_api.enabled
 or the switch in the dashboard) and a token of its own:
   schild token add --scope firewall:sync --expires 365d --label firewall
-given as $SCHILD_FIREWALL_TOKEN or in -token-file.
+given as $SCHILD_FIREWALL_TOKEN or in --token-file.
 
 status prints what the table holds, off removes the table at once.
 `

@@ -41,7 +41,7 @@ func TestInitFlagConflict(t *testing.T) {
 		"proxy":             {[]string{"upstream", "config"}, ""},
 		"neither":           {nil, ""},
 		"both":              {[]string{"caddyfile", "upstream"}, "exclude each other"},
-		"storage, no caddy": {[]string{"caddy-storage"}, "needs -caddyfile"},
+		"storage, no caddy": {[]string{"caddy-storage"}, "needs --caddyfile"},
 	} {
 		set := map[string]bool{}
 		for _, f := range c.set {
@@ -107,9 +107,9 @@ func TestInitCaddyOutput(t *testing.T) {
 		"result: REFUSE (Caddyfile)",
 		"No Caddy storage found",
 		"1. Caddyfile:    add the lines above to " + o.Caddyfile,
-		"2. check:        sudo -u schild schild ingress validate -config " + o.Path,
+		"2. check:        sudo -u schild schild ingress validate --config " + o.Path,
 		"3. swap:         sudo systemctl disable --now caddy && sudo systemctl enable --now schild",
-		"5. setup code:   sudo schild dashboard setup-code -config " + o.Path,
+		"5. setup code:   sudo schild dashboard setup-code --config " + o.Path,
 		"way back: put a \"#\" in front of the line \"schild\" in the (schild) snippet",
 		"sudo systemctl disable --now schild && sudo systemctl enable --now caddy",
 	} {
@@ -191,8 +191,8 @@ func TestInitCaddyStorage(t *testing.T) {
 	}
 	// The flag wins over both; a name with a space is quoted for the shell.
 	got = run(own, func(o *caddyInit) { o.Storage = flagDir })
-	if !strings.Contains(got, "Caddy's storage: "+flagDir+" (-caddy-storage)") || !strings.Contains(got, "sudo cp -a '"+flagDir+"/.' /var/lib/schild/caddy/") {
-		t.Errorf("-caddy-storage:\n%s", got)
+	if !strings.Contains(got, "Caddy's storage: "+flagDir+" (--caddy-storage)") || !strings.Contains(got, "sudo cp -a '"+flagDir+"/.' /var/lib/schild/caddy/") {
+		t.Errorf("--caddy-storage:\n%s", got)
 	}
 }
 
@@ -749,7 +749,7 @@ func TestIngressValidateFileAccess(t *testing.T) {
 }
 
 // TestCaddyQuickstart keeps deploy/quickstart/caddy/schild.yaml loadable as
-// an ingress configuration that matches what `schild init -caddyfile`
+// an ingress configuration that matches what `schild init --caddyfile`
 // writes (same Caddyfile path and storage), and its compose file on the
 // same storage path.
 func TestCaddyQuickstart(t *testing.T) {
@@ -763,7 +763,7 @@ func TestCaddyQuickstart(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(b), "caddyfile: /etc/caddy/Caddyfile\n") || !strings.Contains(string(b), "storage: "+caddySwapStorage+"\n") {
-		t.Fatal("quickstart config: Caddyfile path or storage differ from schild init -caddyfile")
+		t.Fatal("quickstart config: Caddyfile path or storage differ from schild init --caddyfile")
 	}
 	p := filepath.Join(dir, "schild.yaml")
 	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "/etc/caddy/Caddyfile", cf, 1)), 0o600); err != nil {

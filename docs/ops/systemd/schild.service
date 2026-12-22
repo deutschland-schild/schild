@@ -6,8 +6,8 @@
 #   sudo install -m 0644 schild.service /etc/systemd/system/schild.service
 #   sudo useradd --system --home-dir /var/lib/schild --create-home --shell /usr/sbin/nologin schild
 # then write /etc/schild/schild.yaml, one of:
-#   sudo schild init -caddyfile /etc/caddy/Caddyfile   (schild runs as your Caddy; prints the next steps)
-#   sudo schild init -upstream http://127.0.0.1:3000   (schild as a proxy behind your web server)
+#   sudo schild init --caddyfile /etc/caddy/Caddyfile   (schild runs as your Caddy; prints the next steps)
+#   sudo schild init --upstream http://127.0.0.1:3000   (schild as a proxy behind your web server)
 # and start:
 #   sudo systemctl daemon-reload && sudo systemctl enable --now schild
 #
@@ -20,7 +20,7 @@
 # One unit for both setups. In place of a Caddy (ingress.caddyfile) schild
 # binds ports 80 and 443 with CAP_NET_BIND_SERVICE, its only capability; as
 # a proxy on port 8080 it does not use it. The certificates live in
-# /var/lib/schild/caddy, a copy of Caddy's storage ("schild init -caddyfile"
+# /var/lib/schild/caddy, a copy of Caddy's storage ("schild init --caddyfile"
 # prints the copy commands), so no path of Caddy has to be writable here.
 # The user schild must be able to read the Caddyfile and what it serves.
 #
@@ -45,7 +45,7 @@ ConditionPathExists=/etc/schild/schild.yaml
 Type=simple
 User=schild
 Group=schild
-ExecStart=/usr/local/bin/schild run -config /etc/schild/schild.yaml
+ExecStart=/usr/local/bin/schild run --config /etc/schild/schild.yaml
 Restart=on-failure
 RestartSec=5s
 # A stop has to wait for the drain: in a cluster schild first leaves traffic

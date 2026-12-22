@@ -336,7 +336,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 and 2 are built her
 | --- | --- |
 | `schild run [-config FILE]` | `schild run [--config FILE]` |
 | `schild run -data DIR` | `SCHILD_DATA_DIR=DIR schild run …` |
-| `schild run -check` | `schild preflight [-config FILE]` |
+| `schild run -check` | `schild preflight [--config FILE]` |
 | restart after a change of `schild.yaml` | `schild reload [--config FILE]` (a setting that only a start reads is refused by name) |
 | `<data>/control/schild.sock` | `<data>/caddy-admin.sock` |
 | log lines on stdout | log lines of Caddy on stderr, logger `schild` |

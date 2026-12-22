@@ -26,7 +26,7 @@ var tokenUsage = func() string {
 	return b.String() + `schild token list                                                   tokens with id, scope, label, expiry
 schild token revoke tok_<12 hex>                                    revoke a token at once
 schild token log [tok_<12 hex>] [-n 50]                             recent agent API calls
-Common flags: -config FILE, -data DIR`
+Common flags: --config FILE, --data DIR`
 }()
 
 // cmdToken manages agent API tokens on the host (FEAT-11, FEAT-13). Tokens are
