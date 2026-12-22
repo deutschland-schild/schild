@@ -37,7 +37,7 @@ The goal: build the standalone binary in the FrankenPHP style (`caddycmd.Main()`
   - **One folder per module.** `internal/feature/<name>/` holds the Caddy-free logic; its subpackage `caddymodule/` registers it with Caddy. `feature/` stays as a namespace: it keeps the import rules a plain path check in `arch_test.go`.
   - **Contracts between modules.** What a module takes from others is a small package of interfaces and types, its contract. A module that contributes (routes, a check, commands) implements the interface, and the owner of the contract collects it from the modules of the build. A module that needs a result of another one asks for its interface and decides whether it degrades or fails without it.
   - **Deployment configuration in Caddy, protection policy in the store.** Listeners, storage, cluster and websites are Caddy config. Rule states, rate limits, detectors and retention are policy and change without a reload. Decided as the direction, after phases 3 and 4: "Three kinds of data" in section 3.
-  - TODO WTF DOES THIS MEAN??? **State keyed by the data directory.** The pool key is the data directory alone; a changed config reaches the running state through `Apply`. Feature state stays in Schild's SQLite store, not in Caddy's storage.
+  - **There is one running gateway per data directory.** A reload with the same directory keeps it. Feature state stays in Schild's SQLite store, not in Caddy's storage.
   - **Host commands go over Caddy's admin API** (`admin.api.schild`) on a mode-`0600` Unix socket in `<dataDir>`, never on TCP `localhost:2019`.
   - **`xcaddy` is NOT a first-class goal, but a bonus effect.**
   - **Module IDs and their JSON are not a public promise,** except `schild` and `http.handlers.schild`, which an operator writes in a Caddyfile.
@@ -181,7 +181,7 @@ gateway/
   | `dynamic_routes` | Websites added while the gateway runs, over the dashboard API `/api/v0/routes`, in addition to the Caddyfile | `routes.json`, the routes of the group | — |
   | `cluster` | This gateway as a node of its group; certificate storage shared with the group | mesh, replication | the state other modules share |
 
-  - **Rule for what becomes a module:** one capability an operator can name and switch off. It owns its data, its check on the request path, its routes, its commands and what it shares in the cluster. The cut follows `specs/features/`.
+  - **Rule for what becomes a module:** one capability an operator can name and switch off. It owns its data, its check on the request path, its routes, its commands and what it shares in the cluster. The cut follows `specs/features/`. How to check a cut: the module makes sense on its own, its boundary is rarely crossed, and it is deep (a small interface over much behaviour). A cut that shortens the arguments of the calls between two modules is a good sign, one that adds a boolean to them is a bad one.
   - **What is not a module:** the core (every module needs it), libraries without behaviour of their own (`lib/`), and processes that do not run inside Caddy (`host/`). A package used by a single module moves into it (`ruleset` into `waf`, `hub` into `waf_crowdsec`, `webui` into `dashboard`). `decide` is an algorithm without state that the gate and the dashboard use, so it goes to `lib/`.
   - **How modules find each other:** every module is one Caddy module `schild.<name>`. What it contributes it says with interfaces, not with more Caddy modules: a second module for its routes would first have to find the running first one.
 
@@ -229,6 +229,7 @@ gateway/
     ```
 
     Logger and metrics come from Caddy (`ctx.Slogger()`, `ctx.GetMetricsRegistry()`). Feature state stays in Schild's SQLite store, not in Caddy's storage: Caddy's storage has no transaction with the audit log, no change notification and a backend the operator can swap.
+  - **A module that is not in the build.** A setting that is off, or that `schild.yaml` does not name, is no error. A setting that is on refuses the start and names the module. The dashboard shows that the module is missing, and its switch cannot be used.
   - **A namespace that must be enforced.** A module may mark its store namespace as must-enforce (the access lock does). When `schild.db` holds rows of such a namespace and its module is not in the build, the core refuses to start and names the missing module, so a stored lock never goes unenforced.
   - **Read APIs.** A result for one request travels on the request (`Exchange`); a field is `nil` when its producer is not in the build, and the reader degrades (the human check without a behaviour verdict). A lookup service (`geo`, `bots`) has a contract; the reader gets it with `modules.Find` and degrades or fails without it.
   - **State across reloads: as little as possible.** A module lives as long as its config. What must not be lost with a reload is a small value of its own in a `caddy.UsagePool` under the key of the open database (`Core.Store`): the locks in force and the wrong passwords of `accesslock`, the counted calls of `integrationapi`. What is only expensive to build (the WAF) can lie in a pool under a hash of its settings, as `coraza-caddy` does it: the same settings find it again, changed ones build a new one.
@@ -279,6 +280,8 @@ gateway/
      - A package goes to `lib/` only when it keeps no state. With state it belongs to the core or to a module: `ratelog` and `stats` to the core.
      - `caddymod` moves as a whole to `core/caddymodule`. It holds logic, the checks of a Caddyfile above all, which comes out in phase 4.
   4. **Phase 4 — Modules, one at a time:** move each module's wiring out of `internal/app` into its folder and add its `caddymodule/`: first `accesslock` as a whole, because it uses almost every contract and shows whether the cut holds, then the other protections, then the services (`geo`, `bots`, `monitoring`, `export`, `servercheck`). `caddyplugin/standard` grows with each module. The cluster comes last, when the open cluster branches are in, because it touches the same files. The import rules hold for a module from the commit that makes it one; AC-1 is due at the end of this phase. `agentapi` and `dashboard` become modules when their routes lie with the features and what is left is the interface itself: the listener, tokens or login, limits, the call log, the switch.
+     - After the cluster, what is left of `internal/app` moves to the top level of `internal/core` as a pure move: `gateway.go`, `reload.go`, `modules.go`, `caddyfile.go`, and the type is `core.Gateway` instead of `app.App`. They are the entry points for a reader. By then `core` imports no module.
+     - What `dynamic_routes` knows of the group (handing a route over, stale routes, notes of cancelled ones) moves to the cluster module. `dynamic_routes` keeps storing, removing and what changed.
      - To settle before `behaviour` and `blocks`: blocks of agents and portals lie in `behaviour` today. They probably belong to `blocks`, together with the handover to the firewall, and `behaviour` only reports whom to block.
      - To settle: `gate`, `diskbudget` and the APIs use `monitoring`. A part of it may belong to the core.
      - Each API owns its keys, in a package below its folder: `integrationapi/portal_api_keys` and `agentapi/agent_api_keys` (or a file of `agentapi`, when it stays small). There is no shared package for keys: a portal key is exchanged for short sessions of one website, an agent key is sent with each call and has a scope.
@@ -307,7 +310,7 @@ gateway/
     - [ ] The adapter writes the websites into `apps.schild`, with a fingerprint of the routes that serve each one. `app.Options.Caddyfile` becomes `app.Options.Websites`. The second adapting goes, and with it the check for an import that changed while it was read.
     - [ ] Show first that the fingerprint can replace the check of locked websites, which compares the routes of both configs today: it must let nothing through that is refused now. The existing tests of that check are the measure.
     - [ ] The audit entry `config.apply` of the Caddyfile takes a digest from the config instead of the adapted JSON.
-    - [ ] The dynamic routes still need the text: they are put behind the Caddyfile that runs. This is a function in `internal/app`, marked as temporary, until `dynamic_routes` is a module.
+    - [x] The dynamic routes still need the text: they are put behind the Caddyfile that runs. The module `dynamic_routes` does it.
 
 - **Considered: one Caddy app for each feature** instead of guests of the one app `schild`. `caddy-crowdsec-bouncer` does it so: the app `crowdsec` holds the state, and a module in each foreign namespace (`http.handlers`, `layer4.matchers`, `admin.api`) finds it with `ctx.App`. It has to, because those hosts belong to others. The hosts here are Schild's own, so one module that says with interfaces what it brings takes the place of an app and five or six small modules, and the compiler checks it. The logic knows no Caddy either way, so a later change stays in `caddymodule/` and the collecting.
 - **Later (optional, no part of this RFC's phases):** nothing in the move to Caddy needs these.
@@ -393,7 +396,7 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 
 ## 7. Progress
 
-State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here; phase 4 has begun with `integrationapi` as the pattern for the others, phase 5 follows.
+State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here; phase 4 is under way, phase 5 follows.
 
 **Phase 1 — Caddy-first runtime**
 
@@ -427,7 +430,13 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`; a stored lock without the module refuses the start (AC-11)
 - [ ] The order of the guards, when a second module answers requests itself. Today the gate asks them in the order of their module names, and there is one
 - [ ] A gateway without `accesslock` that joins a group with locks: AC-11 looks at its own `schild.db` at the start only, so a lock that arrives later from the group is not enforced there. Every gateway of a group should have the same modules, and the group should check it
-- [ ] The other protections, the services, `dynamic_routes`; then `agentapi` and `dashboard`; the cluster last
+- [x] `allowlist`, `bots`, `crawlers`, `humancheck`, `geo`, `export`, `servercheck`, `dynamic_routes`
+- [x] `waf`: contract, `impl/` and `schild.waf`. Without it the gateway starts only with every rule repository off
+- [ ] `waf`: the rule exceptions out of `internal/app`; `waf_crs`, `waf_crowdsec` and `waf_local` as modules
+- [ ] `behaviour` with `blocks`, `monitoring`; then `agentapi` and `dashboard`; the cluster last
+- [ ] What is left of `internal/app` to the top level of `internal/core`
+- [ ] The dashboard shows a missing module and does not let anyone switch it on. Settings stored in `schild.db` for `crawlers`, `humancheck` or `allowlist` have no effect today when the module is missing, and nothing says so
+- [ ] Every module tested in a build of the core and what it needs (AC-7), and a picture of which module needs which
 - [x] Modules live as long as their config: loaded with `ctx.LoadModule`, only small state in a `UsagePool`; the integration API shares its port over a reload and lets running calls end
 - [ ] A reload that changes which modules run is refused: the dashboard, the agent API and the group ask for the routes and shared values once, at the start
 - [ ] TO DISCUSS: how an `xcaddy` build picks single modules. They lie in `internal/`, which Go lets no other module import, so today it is the core alone or `caddyplugin/standard`. A public package for each module that only imports it would do
