@@ -60,6 +60,7 @@ var (
 	notHotPath = []string{
 		"internal/feature/behaviour/caddymodule",
 		"internal/feature/behaviour/impl",
+		"internal/feature/geo/caddymodule",
 		"internal/feature/monitoring/caddymodule",
 		"internal/feature/waf/caddymodule",
 		"internal/feature/waf/impl",

@@ -79,7 +79,7 @@ func TestUpdatersTakeTurns(t *testing.T) {
 		<-req.Context().Done() // the first download hangs
 	})
 	temps := func() int {
-		found, _ := filepath.Glob(filepath.Join(DownloadDirectory(r.cfg), ".*"+temporaryFileMarker+"*"))
+		found, _ := filepath.Glob(filepath.Join(downloadDirectory(r.cfg), ".*"+temporaryFileMarker+"*"))
 		return len(found)
 	}
 	before, after := r.load(r.cfg), r.load(r.cfg)
@@ -155,6 +155,21 @@ func TestFailureOutlivesAReload(t *testing.T) {
 	changed.Start()
 	after.Stop()
 	waitFor(t, "a try with the new settings", func() bool { return requests.Load() == 2 })
+}
+
+// TestFailureEndsWithItsProvider: a config that downloads nothing does not show the
+// failure of the provider before it.
+func TestFailureEndsWithItsProvider(t *testing.T) {
+	r := newReloads(t, func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "no", http.StatusForbidden) })
+	before := r.load(r.cfg)
+	before.Start()
+	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == geo.DownloadErrorTokenRejected })
+	after := r.load(config.Geo{DBPath: r.cfg.DBPath, Provider: cgeo.DBIP})
+	after.Start()
+	before.Stop()
+	if src := after.SourceInfo(); src.LastError != "" || !src.LastErrorAt.IsZero() {
+		t.Errorf("source of the bundled database %+v", src)
+	}
 }
 
 // TestNewTokenIsTriedAtOnce: after a failure a reload asks the provider at once

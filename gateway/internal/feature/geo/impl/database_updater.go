@@ -105,7 +105,7 @@ func openConfiguredDatabase(cfg config.Geo, log *slog.Logger) (*GeoDatabase, *da
 		database, err := OpenGeoDatabase(cfg.DBPath)
 		return database, nil, err
 	}
-	directory := DownloadDirectory(cfg)
+	directory := downloadDirectory(cfg)
 	database, err := openDownloadedDatabases(cfg.Provider, directory, cfg.Database, cfg.DBPath)
 	return database, &databaseUpdater{
 		database:        database,
@@ -119,9 +119,9 @@ func openConfiguredDatabase(cfg config.Geo, log *slog.Logger) (*GeoDatabase, *da
 	}, err
 }
 
-// DownloadDirectory is a directory for each provider next to geo.db_path, by default
+// downloadDirectory is a directory for each provider next to geo.db_path, by default
 // /var/lib/schild/geo/<provider>.
-func DownloadDirectory(cfg config.Geo) string {
+func downloadDirectory(cfg config.Geo) string {
 	return filepath.Join(filepath.Dir(cfg.DBPath), cfg.Provider)
 }
 

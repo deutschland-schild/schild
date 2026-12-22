@@ -37,10 +37,9 @@ type GeoService struct {
 }
 
 // GeoState is what the services of two configs share during a reload, and what must not
-// be lost in it. There is one for each DownloadDirectory.
+// be lost in it. There is one for each running gateway.
 type GeoState struct {
-	// downloading has room for one: two updaters never write into the directory at
-	// once.
+	// downloading has room for one: two updaters never write into a directory at once.
 	downloading chan struct{}
 	// settings are those of the last updater. Only who is downloading touches them.
 	settings config.Geo
@@ -56,7 +55,10 @@ const restartCrashedLoopAfter = time.Minute
 func NewGeoService(cfg config.Geo, state *GeoState, log *slog.Logger) *GeoService {
 	s := &GeoService{cfg: cfg, state: state, log: log}
 	s.GeoDatabase, s.updater, s.openError = openConfiguredDatabase(cfg, log)
-	s.lastFailure = &state.lastFailure
+	if s.updater != nil {
+		// Without an updater the failure is one of a provider used before.
+		s.lastFailure = &state.lastFailure
+	}
 	s.background, s.cancel = context.WithCancel(context.Background())
 	return s
 }
@@ -165,6 +167,9 @@ func (g *GeoState) rememberMissingDatabase(missing string) (isNew bool) {
 	g.missingDatabaseLogged = missing
 	return isNew
 }
+
+// Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
+func (*GeoState) Destruct() error { return nil }
 
 var (
 	_ modules.SchildService = (*GeoService)(nil)
