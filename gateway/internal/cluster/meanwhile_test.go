@@ -23,7 +23,7 @@ func TestRecordGotMeanwhileDoesNotDelayTheNextOne(t *testing.T) {
 		waitFor(t, n.name+" is in step", func() bool { return n.node.Synced() })
 	}
 	notAppliedPauseNS.Store(int64(time.Minute))
-	t.Cleanup(func() { notAppliedPauseNS.Store(int64(time.Second)) })
+	t.Cleanup(func() { notAppliedPauseNS.Store(0) })
 	for i := 0; i < 5; i++ {
 		set, released := fmt.Sprintf("203.0.113.%d", 10+i), fmt.Sprintf("203.0.113.%d", 20+i)
 		a.publishBlock(set)
