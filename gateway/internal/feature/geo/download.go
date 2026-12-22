@@ -194,10 +194,14 @@ func (u *Updater) firstDelay(now time.Time) time.Duration {
 }
 
 // untilRetry is how long a failure before a reload still holds back the next
-// download: a reload asks the provider no sooner than the loop would have.
+// download: a reload asks the provider no sooner than the loop would have,
+// unless the token file changed since.
 func (u *Updater) untilRetry(now time.Time) time.Duration {
 	r := u.DB.refresh.Load()
 	if r == nil {
+		return 0
+	}
+	if st, err := os.Stat(u.TokenFile); err == nil && st.ModTime().After(r.lastErrorAt) {
 		return 0
 	}
 	return r.lastErrorAt.Add(min(u.refresh(), retryAfter)).Sub(now)
