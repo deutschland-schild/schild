@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
@@ -32,26 +33,29 @@ func (c coreShares) SharedValues() []modules.SharedValue {
 	}
 }
 
-// SharedTables are the clients the operator released, and the tables that are
-// shared in every build.
+// SharedTables are the tables of schild.db that a group has in common.
 func (c coreShares) SharedTables() []modules.SharedTable {
 	a := c.a
 	return []modules.SharedTable{
-		{Class: contract.ClassAccess, Name: "allowlist", KeyColumns: 1, Taken: a.reloadAllowlist},
+		// Of modules, which put them in force (sharedTables). A build without the
+		// module shares them all the same: its state would differ from that of its
+		// group otherwise.
+		{Class: contract.ClassAccess, Name: "allowlist"},
+		{Class: contract.ClassAccess, Name: "rule_decisions"},
+
 		// An exception is the same on every node by all it says.
-		{Class: contract.ClassAccess, Name: "ip_exceptions", KeyColumns: 4, Taken: func(ctx context.Context) {
+		{Class: contract.ClassAccess, Name: "ip_exceptions", Taken: func(ctx context.Context) {
 			if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
 				a.Gate.Exceptions.Load(xs)
 			}
 		}},
-		{Class: contract.ClassAccess, Name: "rule_decisions", KeyColumns: 3, Taken: a.reloadSharedRules},
-		{Class: contract.ClassLogins, Name: "users", KeyColumns: 1, Taken: func(ctx context.Context) {
+		{Class: contract.ClassLogins, Name: "users", Taken: func(ctx context.Context) {
 			if err := a.setupCode.ClearWithUsers(ctx); err != nil {
 				a.log.Warn("cluster: setup code not cleared after taking logins", "err", err)
 			}
 		}},
-		{Class: contract.ClassLogins, Name: "sessions", KeyColumns: 1},
-		{Class: contract.ClassLogins, Name: "agent_tokens", KeyColumns: 1},
+		{Class: contract.ClassLogins, Name: "sessions"},
+		{Class: contract.ClassLogins, Name: "agent_tokens"},
 	}
 }
 
@@ -73,8 +77,8 @@ func nameGrant(item []byte) (name string, valid bool, err error) {
 	return contractapi.GrantEntryKey(*g.Key, *g.Rule), valid, nil
 }
 
-// sharedValues and sharedTables are what the core and the modules that run now
-// share, the modules by their id.
+// sharedValues are what the core and the modules that run now share, the modules by
+// their id.
 func (a *App) sharedValues() []modules.SharedValue {
 	out := coreShares{a}.SharedValues()
 	for _, m := range modules.All[modules.HasSharedValues](a.core()) {
@@ -83,10 +87,13 @@ func (a *App) sharedValues() []modules.SharedValue {
 	return out
 }
 
+// sharedTables: that of a module takes the place of the one the core lists.
 func (a *App) sharedTables() []modules.SharedTable {
 	out := coreShares{a}.SharedTables()
 	for _, m := range modules.All[modules.HasSharedTables](a.core()) {
-		out = append(out, m.SharedTables()...)
+		for _, t := range m.SharedTables() {
+			out = append(slices.DeleteFunc(out, func(of modules.SharedTable) bool { return of.Name == t.Name }), t)
+		}
 	}
 	return out
 }

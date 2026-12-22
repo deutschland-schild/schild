@@ -88,5 +88,8 @@ type ForWAF struct {
 	Websites func() []string
 	// OnLocal is called with the text of rules.d after it changed.
 	OnLocal func(text string)
-	Now     func() time.Time
+	// ReloadShared calls Rules.ReloadShared, and again when the rules did not
+	// build.
+	ReloadShared func(ctx context.Context)
+	Now          func() time.Time
 }

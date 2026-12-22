@@ -77,10 +77,9 @@ type SharedTable struct {
 	// Class is the class of its records (contracts/cluster.md): ClassAccess or
 	// ClassLogins.
 	Class string
-	// Name is its name in store.DumpShared.
+	// Name is its name in store.DumpShared, which knows its columns and which of
+	// them name a row.
 	Name string
-	// KeyColumns is how many of its first columns name a row.
-	KeyColumns int
 	// Taken puts rows of other gateways in force, once they are stored. nil:
 	// whoever needs them reads the table.
 	Taken func(ctx context.Context)

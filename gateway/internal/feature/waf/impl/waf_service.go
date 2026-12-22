@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 
+	"github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -36,6 +37,11 @@ func (s *WAFService) Stop() {
 		s.started = false
 		s.removeRunningConfig()
 	}
+}
+
+// SharedTables are the rules that were switched off, and why.
+func (s *WAFService) SharedTables() []modules.SharedTable {
+	return []modules.SharedTable{{Class: cluster.ClassAccess, Name: "rule_decisions", Taken: s.core.ForWAF.ReloadShared}}
 }
 
 // HostCommands are `schild rules sync` and `schild rules reset`.
@@ -105,6 +111,7 @@ func (s *WAFService) auditStands(ctx context.Context, resp host_commands.Respons
 var (
 	_ modules.SchildService     = (*WAFService)(nil)
 	_ modules.Rules             = (*WAFService)(nil)
+	_ modules.HasSharedTables   = (*WAFService)(nil)
 	_ ruleset.RuleRepositories  = (*WAFService)(nil)
 	_ host_commands.HasCommands = (*WAFService)(nil)
 )

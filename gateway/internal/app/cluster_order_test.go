@@ -35,4 +35,10 @@ func TestOrderOfTheFirstSync(t *testing.T) {
 	if got := apptest.New(t, apptest.Options{}).App.SharedThingOrder(); !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
+	// Without the modules (but behaviour, which NeededModules names) their values are
+	// keys of the store like any other. The tables stay shared.
+	alone := slices.Concat(want[:3], []string{want[5], want[8], want[10]}, want[11:])
+	if got := apptest.New(t, apptest.Options{CoreOnly: true}).App.SharedThingOrder(); !slices.Equal(got, alone) {
+		t.Errorf("without the modules\ngot  %q\nwant %q", got, alone)
+	}
 }

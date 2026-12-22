@@ -45,7 +45,7 @@ func (a *App) forWAF() modules.ForWAF {
 		now = time.Now
 	}
 	return modules.ForWAF{Settings: a, Mode: func() string { return a.Gate.Settings().Mode }, Hits: a.ruleHits,
-		Websites: a.protectedWebsites, OnLocal: a.setConfigHash, Now: now,
+		Websites: a.protectedWebsites, OnLocal: a.setConfigHash, ReloadShared: a.reloadSharedRules, Now: now,
 		Exceptions: func() (string, error) {
 			a.exceptionsMu.Lock()
 			defer a.exceptionsMu.Unlock()
