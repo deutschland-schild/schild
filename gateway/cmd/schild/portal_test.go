@@ -57,7 +57,7 @@ func TestPortalCLI(t *testing.T) {
 	if err != nil || bytes.Contains(raw, []byte(secret)) || bytes.Contains(raw, []byte(secret[5:])) {
 		t.Fatalf("the store holds the key: %v", err)
 	}
-	keys := portal_api_keys.New(h.App.Store)
+	keys := portal_api_keys.NewStore(h.App.Store)
 	k, err := keys.ByHash(ctx, contract.HashKey(secret))
 	if err != nil || !k.Active(now) || !k.Covers("blog.example") || k.Covers("other.example") || len(k.Rights("shop.example")) != 3 || k.Rights("other.example") != nil {
 		t.Fatalf("stored key: %+v %v", k, err)

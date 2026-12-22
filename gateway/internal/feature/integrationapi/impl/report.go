@@ -6,74 +6,39 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/events"
+	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
-// ---------------------------------------------------------------- website
+// The answers of this package are types of this API with a closed list of
+// fields. No type of the dashboard or the agent API is served: those name
+// nodes, servers and the websites a client touched besides this one.
 
-// Website is the answer of getWebsite. It names no node, no server and no
-// hint of the server.
-type Website struct {
-	ID    string   `json:"id"`
-	Label string   `json:"label"`
-	Hosts []string `json:"hosts"`
-	// HostsTotal counts every host; Hosts lists at most 100.
-	HostsTotal int    `json:"hosts_total"`
-	Protection string `json:"protection"`
-	// Status is ok, attention, disrupted or unknown, as the dashboard of
-	// the operator shows it for this website. The reasons stay with the
-	// operator: they name servers.
-	Status      string `json:"status"`
-	DataFrom    string `json:"data_from,omitempty"`
+// Report is the answer of getReport.
+type Report struct {
+	Website     string `json:"website"`
 	GeneratedAt string `json:"generated_at"`
-}
-
-func (s *Server) getWebsite(w http.ResponseWriter, r *http.Request) {
-	c := callerOf(r).session
-	now := s.now()
-	pages, ok, _ := modules.Find[modules.Pages](s.core) // two are refused with their config
-	if !ok {
-		Problem(w, http.StatusNotFound, "not_found", "This gateway has no report on websites: it is built without the dashboard.")
-		return
-	}
-	// Only its label, hosts, protection and status leave this API.
-	d, ok := pages.WebsiteDetail(r.Context(), c.Website, now)
-	if !ok {
-		Problem(w, http.StatusNotFound, "not_found", "The website of this session is gone.")
-		return
-	}
-	out := Website{ID: d.Website.ID, Label: text(d.Website.Label, 253), Hosts: []string{}, HostsTotal: d.Website.HostsTotal, Protection: d.Website.Protection,
-		Status: d.Website.Status, GeneratedAt: ts(now)}
-	for _, h := range d.Website.Hosts {
-		out.Hosts = append(out.Hosts, text(h, contractapi.MaxHost))
-	}
-	if t := s.dataFrom(r.Context(), c.Website); !t.IsZero() {
-		out.DataFrom = ts(t)
-	}
-	writeJSON(w, out)
-}
-
-// ---------------------------------------------------------------- report
-
-// Kpi is one number of a report. Exact says how it is made (counted from
-// every request, or an estimate); Partial says the range was not fully
-// covered (a gap, a start of the gateway inside it, data_from).
-type Kpi struct {
-	Value       *float64 `json:"value"`
-	Exact       bool     `json:"exact"`
-	Partial     bool     `json:"partial"`
-	Unavailable string   `json:"unavailable,omitempty"`
-}
-
-func kpi(v websites.KpiValue) Kpi {
-	return Kpi{Value: v.Value, Exact: v.Exact, Partial: v.Partial, Unavailable: v.Unavailable}
+	From        string `json:"from"`
+	To          string `json:"to"`
+	// DataFromCut: the range began before the data of this website and
+	// was cut to it.
+	DataFromCut  bool     `json:"data_from_cut"`
+	PreviousFrom string   `json:"previous_from,omitempty"`
+	PreviousTo   string   `json:"previous_to,omitempty"`
+	Filters      []string `json:"filters"`
+	Current      *KpiSet  `json:"current"`
+	// Previous is null without compare, and when the period before lies
+	// before the data of this website.
+	Previous *KpiSet  `json:"previous"`
+	Series   *Series  `json:"series"`
+	Markers  []Marker `json:"markers"`
+	Lists    []List   `json:"lists"`
 }
 
 // KpiSet are the numbers of one period.
@@ -87,9 +52,14 @@ type KpiSet struct {
 	ErrorRate    Kpi `json:"error_rate"`
 }
 
-func kpiSet(k websites.KpiSet) *KpiSet {
-	return &KpiSet{Visitors: kpi(k.Visitors), PageViews: kpi(k.PageViews), Requests: kpi(k.Requests), Stopped: kpi(k.Stopped),
-		WouldBlock: kpi(k.WouldBlock), LatencyP95MS: kpi(k.LatencyP95MS), ErrorRate: kpi(k.ErrorRate)}
+// Kpi is one number of a report. Exact says how it is made (counted from
+// every request, or an estimate); Partial says the range was not fully
+// covered (a gap, a start of the gateway inside it, data_from).
+type Kpi struct {
+	Value       *float64 `json:"value"`
+	Exact       bool     `json:"exact"`
+	Partial     bool     `json:"partial"`
+	Unavailable string   `json:"unavailable,omitempty"`
 }
 
 // Series is the main series of a report: one value per step, null where
@@ -117,17 +87,6 @@ type Marker struct {
 	Incident string `json:"incident,omitempty"`
 }
 
-// ListEntry is one row of a top list.
-type ListEntry struct {
-	Key        string `json:"key"`
-	Requests   int64  `json:"requests"`
-	Stopped    int64  `json:"stopped"`
-	WouldBlock int64  `json:"would_block"`
-	// Error bounds an estimated count: the true number lies between
-	// requests - error and requests.
-	Error int64 `json:"error"`
-}
-
 type List struct {
 	By      string      `json:"by"`
 	Exact   bool        `json:"exact"`
@@ -144,35 +103,28 @@ type List struct {
 	Unavailable string `json:"unavailable,omitempty"`
 }
 
+// ListEntry is one row of a top list.
+type ListEntry struct {
+	Key        string `json:"key"`
+	Requests   int64  `json:"requests"`
+	Stopped    int64  `json:"stopped"`
+	WouldBlock int64  `json:"would_block"`
+	// Error bounds an estimated count: the true number lies between
+	// requests - error and requests.
+	Error int64 `json:"error"`
+}
+
 type Counts struct {
 	Requests   int64 `json:"requests"`
 	Stopped    int64 `json:"stopped"`
 	WouldBlock int64 `json:"would_block"`
 }
 
-// Report is the answer of getReport.
-type Report struct {
-	Website     string `json:"website"`
-	GeneratedAt string `json:"generated_at"`
-	From        string `json:"from"`
-	To          string `json:"to"`
-	// DataFromCut: the range began before the data of this website and
-	// was cut to it.
-	DataFromCut  bool     `json:"data_from_cut"`
-	PreviousFrom string   `json:"previous_from,omitempty"`
-	PreviousTo   string   `json:"previous_to,omitempty"`
-	Filters      []string `json:"filters"`
-	Current      *KpiSet  `json:"current"`
-	// Previous is null without compare, and when the period before lies
-	// before the data of this website.
-	Previous *KpiSet  `json:"previous"`
-	Series   *Series  `json:"series"`
-	Markers  []Marker `json:"markers"`
-	Lists    []List   `json:"lists"`
-}
+// reportDims are the top lists a report carries.
+var reportDims = []string{"path", "country", "status_class", "referrer", "browser", "os", "device", "ua_class", "bot_category", "rule"}
 
-func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
-	c := callerOf(r).session
+func (s *IntegrationAPIService) getReport(w http.ResponseWriter, r *http.Request) {
+	session := callerOf(r).session
 	now := s.now()
 	q := r.URL.Query()
 	compare := q.Get("compare")
@@ -180,37 +132,37 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 		compare = "previous"
 	}
 	if compare != "previous" && compare != "none" {
-		invalid(w, "compare", "previous or none")
+		writeInvalidParameter(w, "compare", "previous or none")
 		return
 	}
-	filters, ok := s.filters(w, r)
+	filters, ok := s.parseFilters(w, r)
 	if !ok {
 		return
 	}
-	from, to, cut, ok := s.span(w, r, now)
-	if !ok || s.monitoringOff(w) {
+	from, to, cut, ok := s.parseRange(w, r, now)
+	if !ok || s.refuseWithoutMonitoring(w) {
 		return
 	}
-	key := reportKey(q, c.Website, compare, filters)
-	if body, ok := s.cache.get(key, now); ok {
+	key := reportKey(q, session.Website, compare, filters)
+	if body, ok := s.reportCache.get(key, now); ok {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(body)
 		return
 	}
-	body, ok := s.buildReport(w, r, c.Website, compare, filters, from, to, cut, now)
+	body, ok := s.buildReport(w, r, session.Website, compare, filters, from, to, cut, now)
 	if !ok {
 		return
 	}
-	s.cache.put(key, body, now)
+	s.reportCache.put(key, body, now)
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(body)
 }
 
 // buildReport reads the report of a website from the monitoring rings and
 // marshals it. ok is false when the query failed and the answer was written.
-func (s *Server) buildReport(w http.ResponseWriter, r *http.Request, website, compare string, filters []string, from, to time.Time, cut bool, now time.Time) (body []byte, ok bool) {
-	nodes := s.numbers()
-	out := Report{Website: website, GeneratedAt: ts(now), From: ts(from), To: ts(to), DataFromCut: cut, Filters: filters, Markers: []Marker{}, Lists: []List{}}
+func (s *IntegrationAPIService) buildReport(w http.ResponseWriter, r *http.Request, website, compare string, filters []string, from, to time.Time, cut bool, now time.Time) (body []byte, ok bool) {
+	nodes := s.monitoringNumbers()
+	out := Report{Website: website, GeneratedAt: formatTime(now), From: formatTime(from), To: formatTime(to), DataFromCut: cut, Filters: filters, Markers: []Marker{}, Lists: []List{}}
 	if out.Filters == nil {
 		out.Filters = []string{}
 	}
@@ -225,11 +177,11 @@ func (s *Server) buildReport(w http.ResponseWriter, r *http.Request, website, co
 	}
 	out.Markers = s.markers(r.Context(), website, from, to)
 	for _, by := range reportDims {
-		out.Lists = append(out.Lists, s.list(nodes, by, from, to, website, nil, 10, now))
+		out.Lists = append(out.Lists, s.topList(nodes, by, from, to, website, nil, 10, now))
 	}
 	body, err := json.Marshal(out)
 	if err != nil {
-		Problem(w, http.StatusInternalServerError, "internal", "")
+		writeProblem(w, http.StatusInternalServerError, "internal", "")
 		return nil, false
 	}
 	return body, true
@@ -237,10 +189,10 @@ func (s *Server) buildReport(w http.ResponseWriter, r *http.Request, website, co
 
 // reportCurrent reads the Kpis of the range. ok is false when the query
 // failed and the answer was written.
-func (s *Server) reportCurrent(w http.ResponseWriter, nodes monitoring.NodeView, website string, filters []string, from, to, now time.Time) (*KpiSet, bool) {
+func (s *IntegrationAPIService) reportCurrent(w http.ResponseWriter, nodes monitoring.NodeView, website string, filters []string, from, to, now time.Time) (*KpiSet, bool) {
 	cur, err := nodes.Kpis(website, from, to, filters, now)
 	if err != nil {
-		s.queryFailed(w, err)
+		s.writeQueryProblem(w, err)
 		return nil, false
 	}
 	return kpiSet(cur), true
@@ -249,27 +201,27 @@ func (s *Server) reportCurrent(w http.ResponseWriter, nodes monitoring.NodeView,
 // reportPrevious reads the Kpis of the period before the range. It is nil
 // without compare, and when the period before lies before the data of this
 // website or the range was already cut to data_from.
-func (s *Server) reportPrevious(ctx context.Context, w http.ResponseWriter, nodes monitoring.NodeView, website string, filters []string, from, to time.Time, cut bool, now time.Time) (prev *KpiSet, prevFrom, prevTo string) {
+func (s *IntegrationAPIService) reportPrevious(ctx context.Context, w http.ResponseWriter, nodes monitoring.NodeView, website string, filters []string, from, to time.Time, cut bool, now time.Time) (prev *KpiSet, prevFrom, prevTo string) {
 	span := to.Sub(from)
 	pf, pt := from.Add(-span), from
 	if df := s.dataFrom(ctx, website); !pf.Before(df) && !cut {
 		p, err := nodes.Kpis(website, pf, pt, filters, now)
 		if err != nil {
-			s.queryFailed(w, err)
+			s.writeQueryProblem(w, err)
 			return nil, "", ""
 		}
-		return kpiSet(p), ts(pf), ts(pt)
+		return kpiSet(p), formatTime(pf), formatTime(pt)
 	}
 	return nil, "", ""
 }
 
 // reportSeries reads the main series of a report. ok is false when the query
 // failed and the answer was written.
-func (s *Server) reportSeries(w http.ResponseWriter, nodes monitoring.NodeView, website string, filters []string, from, to, now time.Time) (*Series, bool) {
+func (s *IntegrationAPIService) reportSeries(w http.ResponseWriter, nodes monitoring.NodeView, website string, filters []string, from, to, now time.Time) (*Series, bool) {
 	sr, err := nodes.Series(monitoring.SeriesQuery{Metrics: []string{"traffic.requests:sum", "traffic.stopped:sum", "traffic.would_block:sum"},
 		From: from, To: to, Resolution: "auto", Site: website, Filters: filters}, now)
 	if err != nil {
-		s.queryFailed(w, err)
+		s.writeQueryProblem(w, err)
 		return nil, false
 	}
 	se := &Series{From: sr.From, StepS: sr.StepS * max(sr.BucketsPerPoint, 1), Partial: sr.Partial, Requests: []*float64{}, Stopped: []*float64{}, WouldBlock: []*float64{}}
@@ -286,9 +238,9 @@ func (s *Server) reportSeries(w http.ResponseWriter, nodes monitoring.NodeView, 
 	return se, true
 }
 
-// list reads one top list of the website. A list that cannot be answered
+// topList reads one top list of the website. A list that cannot be answered
 // for this range says why and is empty: a report never fails for one list.
-func (s *Server) list(nodes monitoring.NodeView, by string, from, to time.Time, website string, filters []string, top int, now time.Time) List {
+func (s *IntegrationAPIService) topList(nodes monitoring.NodeView, by string, from, to time.Time, website string, filters []string, top int, now time.Time) List {
 	out := List{By: by, Items: []ListEntry{}, Filtered: len(filters) > 0}
 	b, err := nodes.Breakdown(by, from, to, website, filters, top, now)
 	if err != nil {
@@ -309,105 +261,63 @@ func (s *Server) list(nodes monitoring.NodeView, by string, from, to time.Time, 
 	return out
 }
 
-// ---------------------------------------------------------------- breakdown
-
-// Breakdown is the answer of getBreakdown.
-type Breakdown struct {
-	Website     string `json:"website"`
-	GeneratedAt string `json:"generated_at"`
-	From        string `json:"from"`
-	To          string `json:"to"`
-	DataFromCut bool   `json:"data_from_cut"`
-	List        List   `json:"list"`
+// listEntries escapes the rows of a top list: keys of a path may be long,
+// every other key is cut at 256 characters.
+func listEntries(items []cm.TopEntry, by string) []ListEntry {
+	maxKey := 256
+	if by == "path" {
+		maxKey = contractapi.MaxPath
+	}
+	out := make([]ListEntry, 0, len(items))
+	for _, e := range items {
+		out = append(out, ListEntry{Key: sanitize(e.Key, maxKey), Requests: e.Requests, Stopped: e.Stopped, WouldBlock: e.WouldBlock, Error: e.Error})
+	}
+	return out
 }
 
-func (s *Server) getBreakdown(w http.ResponseWriter, r *http.Request) {
-	c := callerOf(r).session
-	now := s.now()
-	q := r.URL.Query()
-	by := q.Get("by")
-	if !slices.Contains(breakdownDims, by) {
-		invalid(w, "by", "one of "+strings.Join(breakdownDims, ", "))
-		return
-	}
-	top := 50
-	if v := q.Get("top"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > 100 {
-			invalid(w, "top", "1 to 100")
-			return
+// markerBudget is the number of incident markers of one range.
+const markerBudget = 60
+
+// markers are the incidents and waves of this website in a range. What
+// holds for the whole gateway (restarts, changes of the configuration,
+// blocks, gaps of the monitoring) is no marker here: it tells of the
+// server and of other websites.
+func (s *IntegrationAPIService) markers(ctx context.Context, website string, from, to time.Time) []Marker {
+	out := []Marker{}
+	if rows, err := s.store.WaveEvents(ctx, website, from.UnixMilli(), to.UnixMilli(), 100); err == nil {
+		for _, e := range rows {
+			if e.Site != website {
+				continue
+			}
+			m := Marker{T: formatTime(e.Time), Kind: "wave_ended"}
+			if e.Type == events.DistributedDetected {
+				m.Kind = "wave_detected"
+			}
+			out = append(out, m)
 		}
-		top = n
 	}
-	filters, ok := s.filters(w, r)
-	if !ok {
-		return
-	}
-	from, to, cut, ok := s.span(w, r, now)
-	if !ok || s.monitoringOff(w) {
-		return
-	}
-	nodes := s.numbers()
-	b, err := nodes.Breakdown(by, from, to, c.Website, filters, top, now)
-	if err != nil {
-		s.queryFailed(w, err)
-		return
-	}
-	l := List{By: by, Exact: b.Exact, Partial: b.Partial, Items: []ListEntry{}, Total: Counts(b.Total), Other: Counts(b.Other), Filtered: len(filters) > 0}
-	l.Items = listEntries(b.Items, by)
-	writeJSON(w, Breakdown{Website: c.Website, GeneratedAt: ts(now), From: ts(from), To: ts(to), DataFromCut: cut, List: l})
-}
-
-// ---------------------------------------------------------------- realtime
-
-// RealtimePoint is one minute.
-type RealtimePoint struct {
-	T          string `json:"t"`
-	Requests   int64  `json:"requests"`
-	Stopped    int64  `json:"stopped"`
-	WouldBlock int64  `json:"would_block"`
-	Visitors   *int64 `json:"visitors"`
-	Partial    bool   `json:"partial"`
-}
-
-// Realtime is the answer of getRealtime: the last 30 minutes. Visitors
-// count people (no recognised bots), requests count everything.
-type Realtime struct {
-	Website      string          `json:"website"`
-	GeneratedAt  string          `json:"generated_at"`
-	Visitors5m   *int64          `json:"visitors_5m"`
-	Requests5m   int64           `json:"requests_5m"`
-	Stopped5m    int64           `json:"stopped_5m"`
-	WouldBlock5m int64           `json:"would_block_5m"`
-	Points       []RealtimePoint `json:"points"`
-}
-
-func (s *Server) getRealtime(w http.ResponseWriter, r *http.Request) {
-	c := callerOf(r).session
-	if s.monitoringOff(w) {
-		return
-	}
-	now := s.now()
-	nodes := s.numbers()
-	rt, err := nodes.Realtime(c.Website, now)
-	if err != nil {
-		s.queryFailed(w, err)
-		return
-	}
-	out := Realtime{Website: c.Website, GeneratedAt: ts(now), Points: []RealtimePoint{}}
-	df := s.dataFrom(r.Context(), c.Website)
-	if now.Add(-5 * time.Minute).Before(df) {
-		// The website's data begins inside the window: the totals of the
-		// last five minutes would hold what came before it.
-		writeJSON(w, out)
-		return
-	}
-	out.Visitors5m, out.Requests5m, out.Stopped5m, out.WouldBlock5m = rt.Visitors5m, rt.Requests5m, rt.Stopped5m, rt.WouldBlock5m
-	for _, p := range rt.Points {
-		if t, err := time.Parse("2006-01-02T15:04:05Z", p.T); err == nil && t.Before(df) {
-			continue
+	bin := max(to.Sub(from)/markerBudget, time.Second)
+	if bins, err := s.store.IncidentBins(ctx, website, from, to, bin); err == nil {
+		for _, b := range bins {
+			m := Marker{T: formatTime(b.Last), Kind: "incident"}
+			if b.N > 1 {
+				m.T, m.Until, m.Count = formatTime(b.Start), formatTime(b.End), b.N
+			}
+			if incidentPattern.MatchString(b.Incident) {
+				m.Incident = b.Incident
+			}
+			out = append(out, m)
 		}
-		out.Points = append(out.Points, RealtimePoint(p))
 	}
-	writeJSON(w, out)
+	slices.SortStableFunc(out, func(a, b Marker) int { return strings.Compare(a.T, b.T) })
+	return out
+}
+
+func kpi(v websites.KpiValue) Kpi {
+	return Kpi{Value: v.Value, Exact: v.Exact, Partial: v.Partial, Unavailable: v.Unavailable}
+}
+
+func kpiSet(k websites.KpiSet) *KpiSet {
+	return &KpiSet{Visitors: kpi(k.Visitors), PageViews: kpi(k.PageViews), Requests: kpi(k.Requests), Stopped: kpi(k.Stopped),
+		WouldBlock: kpi(k.WouldBlock), LatencyP95MS: kpi(k.LatencyP95MS), ErrorRate: kpi(k.ErrorRate)}
 }

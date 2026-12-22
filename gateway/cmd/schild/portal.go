@@ -102,7 +102,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 		return err
 	}
 	defer st.Close()
-	keys := portal_api_keys.New(st)
+	keys := portal_api_keys.NewStore(st)
 	ctx := context.Background()
 	checkSites := func() ([]string, error) {
 		ws := slices.Clone([]string(sites))
@@ -149,7 +149,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 		}
 		secret := contract.NewKey()
 		k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-			Label: lb, AllWebsites: *all, Websites: ws, Allow: caps, Created: portal_api_keys.Time(now()), Expires: portal_api_keys.Time(now().Add(ttl))}
+			Label: lb, AllWebsites: *all, Websites: ws, Allow: caps, Created: portal_api_keys.FormatTime(now()), Expires: portal_api_keys.FormatTime(now().Add(ttl))}
 		// The key and its audit entry are one transaction. The entry names
 		// the id, never the key, its hash or its signing key.
 		if err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
@@ -202,7 +202,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 				for i := range list {
 					if list[i].ID == pos[0] && list[i].Revoked == "" {
 						rec.Add(auditlog.Entry{Action: "portal_key.revoke", Operation: "cli:portal revoke", Actor: cliActor(), Subject: list[i].ID, Before: list[i].Public()})
-						list[i].Revoked = portal_api_keys.Time(now())
+						list[i].Revoked = portal_api_keys.FormatTime(now())
 						return list, nil
 					}
 				}
@@ -289,13 +289,13 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 		switch pos[1] {
 		case "none":
 		case "now":
-			val = portal_api_keys.Time(now())
+			val = portal_api_keys.FormatTime(now())
 		default:
 			t, err := time.Parse(time.RFC3339, pos[1])
 			if err != nil || t.After(now()) {
 				return errors.New("portal data-from: TIME is an RFC 3339 time that is not in the future, e.g. 2026-11-30T12:00:00Z, or now, or none")
 			}
-			val = portal_api_keys.Time(t)
+			val = portal_api_keys.FormatTime(t)
 		}
 		err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 			raw, err := st.Get(ctx, integrationapi.DataFromKey)

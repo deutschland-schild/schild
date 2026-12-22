@@ -20,10 +20,29 @@ import (
 // maxAgentBody bounds the body of a write.
 const maxAgentBody = 1 << 10
 
+// portalKeyInfo is the public view of a portal key in the Agent API.
+// It never includes the secret, hash, or session signing key.
+type portalKeyInfo struct {
+	ID           string              `json:"id"`
+	Label        string              `json:"label"`
+	AllWebsites  bool                `json:"all_websites"`
+	Websites     []string            `json:"websites"`
+	Capabilities []string            `json:"capabilities"`
+	PerWebsite   map[string][]string `json:"per_website"`
+	CreatedAt    string              `json:"created_at"`
+	ExpiresAt    string              `json:"expires_at"`
+	Revoked      bool                `json:"revoked"`
+}
+
+// portalKeyList is the answer of listAgentPortalKeys.
+type portalKeyList struct {
+	Items []portalKeyInfo `json:"items"`
+}
+
 // AgentRoutes are the routes of this module in the agent API: the rights of
 // the portal keys, and since when a website shows its data (ADR-0009). They
 // are there with the listener of this API closed too.
-func (s *Server) AgentRoutes() []agentapi.Route {
+func (s *IntegrationAPIService) AgentRoutes() []agentapi.Route {
 	route := func(method, path, op string, h http.HandlerFunc) agentapi.Route {
 		return agentapi.Route{Method: method, Path: path, Operation: op, Handler: h, Writes: method != http.MethodGet, Scope: contractapi.ScopePortalWrite,
 			NoScope: "This token may not manage portal keys. Create one on the host: schild token add --scope portal:write --expires 90d --label NAME"}
@@ -36,81 +55,36 @@ func (s *Server) AgentRoutes() []agentapi.Route {
 	}
 }
 
-// PortalKeyInfo is the public view of a portal key in the Agent API.
-// It never includes the secret, hash, or session signing key.
-type PortalKeyInfo struct {
-	ID           string              `json:"id"`
-	Label        string              `json:"label"`
-	AllWebsites  bool                `json:"all_websites"`
-	Websites     []string            `json:"websites"`
-	Capabilities []string            `json:"capabilities"`
-	PerWebsite   map[string][]string `json:"per_website"`
-	CreatedAt    string              `json:"created_at"`
-	ExpiresAt    string              `json:"expires_at"`
-	Revoked      bool                `json:"revoked"`
-}
-
-// PortalKeyList is the answer of listAgentPortalKeys.
-type PortalKeyList struct {
-	Items []PortalKeyInfo `json:"items"`
-}
-
-func toPortalKeyInfo(k portal_api_keys.Key) PortalKeyInfo {
-	ws := k.Websites
-	if ws == nil {
-		ws = []string{}
-	}
-	caps := k.Allow
-	if caps == nil {
-		caps = []string{}
-	}
-	pw := map[string][]string{}
-	for site, list := range k.PerWebsite {
-		pw[site] = list
-	}
-	return PortalKeyInfo{
-		ID:           k.ID,
-		Label:        k.Label,
-		AllWebsites:  k.AllWebsites,
-		Websites:     ws,
-		Capabilities: caps,
-		PerWebsite:   pw,
-		CreatedAt:    k.Created,
-		ExpiresAt:    k.Expires,
-		Revoked:      k.Revoked != "",
-	}
-}
-
-func (s *Server) listPortalKeys(w http.ResponseWriter, r *http.Request) {
-	keys, err := s.Keys.List(r.Context())
+func (s *IntegrationAPIService) listPortalKeys(w http.ResponseWriter, r *http.Request) {
+	keys, err := s.portalKeys.List(r.Context())
 	if err != nil {
-		Problem(w, http.StatusInternalServerError, "internal", "Could not read portal keys.")
+		writeProblem(w, http.StatusInternalServerError, "internal", "Could not read portal keys.")
 		return
 	}
-	out := PortalKeyList{Items: make([]PortalKeyInfo, 0, len(keys))}
+	out := portalKeyList{Items: make([]portalKeyInfo, 0, len(keys))}
 	for _, k := range keys {
 		out.Items = append(out.Items, toPortalKeyInfo(k))
 	}
 	writeJSON(w, out)
 }
 
-func (s *Server) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
+func (s *IntegrationAPIService) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 	keyID := r.PathValue("key")
 	website := r.PathValue("website")
 	if !integration.ValidKeyID(keyID) || website == "" {
-		Problem(w, http.StatusBadRequest, "invalid", "Invalid portal key id or website.")
+		writeProblem(w, http.StatusBadRequest, "invalid", "Invalid portal key id or website.")
 		return
 	}
 	var req struct {
 		Capabilities []string `json:"capabilities"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, maxAgentBody)).Decode(&req); err != nil {
-		Problem(w, http.StatusBadRequest, "invalid", "Body must be JSON with capabilities.")
+		writeProblem(w, http.StatusBadRequest, "invalid", "Body must be JSON with capabilities.")
 		return
 	}
 	caps, err := integration.CheckCapabilities(req.Capabilities)
 	if err != nil {
-		Problem(w, http.StatusBadRequest, "invalid", err.Error())
+		writeProblem(w, http.StatusBadRequest, "invalid", err.Error())
 		return
 	}
 	var updated *portal_api_keys.Key
@@ -118,7 +92,7 @@ func (s *Server) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 	errNotFound := errors.New("not_found")
 	errNotCovered := errors.New("not_covered")
 	err = s.portalAudited(r.Context(), "portal_key.rights", keyID, website, func(ctx context.Context) (any, any, error) {
-		err := s.Keys.Update(ctx, func(keys []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
+		err := s.portalKeys.Update(ctx, func(keys []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			for i := range keys {
 				if keys[i].ID != keyID {
 					continue
@@ -146,30 +120,30 @@ func (s *Server) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case errors.Is(err, errNotFound):
-		Problem(w, http.StatusNotFound, "not_found", "No such portal key.")
+		writeProblem(w, http.StatusNotFound, "not_found", "No such portal key.")
 		return
 	case errors.Is(err, errNotCovered):
-		Problem(w, http.StatusBadRequest, "invalid", "This portal key does not cover website "+website+".")
+		writeProblem(w, http.StatusBadRequest, "invalid", "This portal key does not cover website "+website+".")
 		return
 	case err != nil:
-		Problem(w, http.StatusInternalServerError, "internal", "Could not update portal key.")
+		writeProblem(w, http.StatusInternalServerError, "internal", "Could not update portal key.")
 		return
 	}
 	writeJSON(w, toPortalKeyInfo(*updated))
 }
 
-func (s *Server) resetPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
+func (s *IntegrationAPIService) resetPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 	keyID := r.PathValue("key")
 	website := r.PathValue("website")
 	if !integration.ValidKeyID(keyID) || website == "" {
-		Problem(w, http.StatusBadRequest, "invalid", "Invalid portal key id or website.")
+		writeProblem(w, http.StatusBadRequest, "invalid", "Invalid portal key id or website.")
 		return
 	}
 	var updated *portal_api_keys.Key
 	var before, after map[string]any
 	errNotFound := errors.New("not_found")
 	err := s.portalAudited(r.Context(), "portal_key.rights", keyID, website, func(ctx context.Context) (any, any, error) {
-		err := s.Keys.Update(ctx, func(keys []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
+		err := s.portalKeys.Update(ctx, func(keys []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			for i := range keys {
 				if keys[i].ID != keyID {
 					continue
@@ -190,27 +164,27 @@ func (s *Server) resetPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 		return before, after, err
 	})
 	if errors.Is(err, errNotFound) {
-		Problem(w, http.StatusNotFound, "not_found", "No such portal key.")
+		writeProblem(w, http.StatusNotFound, "not_found", "No such portal key.")
 		return
 	}
 	if err != nil {
-		Problem(w, http.StatusInternalServerError, "internal", "Could not update portal key.")
+		writeProblem(w, http.StatusInternalServerError, "internal", "Could not update portal key.")
 		return
 	}
 	writeJSON(w, toPortalKeyInfo(*updated))
 }
 
-func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
+func (s *IntegrationAPIService) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
 	website := r.PathValue("website")
 	if website == "" || len(website) > 253 {
-		Problem(w, http.StatusBadRequest, "invalid", "Invalid website id.")
+		writeProblem(w, http.StatusBadRequest, "invalid", "Invalid website id.")
 		return
 	}
 	var req struct {
 		From string `json:"from"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, maxAgentBody)).Decode(&req); err != nil {
-		Problem(w, http.StatusBadRequest, "invalid", "Body must be JSON with from.")
+		writeProblem(w, http.StatusBadRequest, "invalid", "Body must be JSON with from.")
 		return
 	}
 	val := strings.TrimSpace(req.From)
@@ -223,7 +197,7 @@ func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
 	default:
 		t, err := time.Parse(time.RFC3339, val)
 		if err != nil {
-			Problem(w, http.StatusBadRequest, "invalid", "from must be 'now', an RFC 3339 timestamp, or empty.")
+			writeProblem(w, http.StatusBadRequest, "invalid", "from must be 'now', an RFC 3339 timestamp, or empty.")
 			return
 		}
 		newVal = t.UTC().Format("2006-01-02T15:04:05Z")
@@ -231,7 +205,7 @@ func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
 
 	// The value and its entry are one change in schild.db.
 	err := s.portalAudited(r.Context(), "website.data_from", website, website, func(ctx context.Context) (any, any, error) {
-		raw, err := s.St.Get(ctx, DataFromKey)
+		raw, err := s.store.Get(ctx, DataFromKey)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return nil, nil, err
 		}
@@ -249,10 +223,10 @@ func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return map[string]any{"data_from": oldVal}, map[string]any{"data_from": newVal}, s.St.Put(ctx, DataFromKey, outRaw)
+		return map[string]any{"data_from": oldVal}, map[string]any{"data_from": newVal}, s.store.Put(ctx, DataFromKey, outRaw)
 	})
 	if err != nil {
-		Problem(w, http.StatusInternalServerError, "internal", "Could not store data_from.")
+		writeProblem(w, http.StatusInternalServerError, "internal", "Could not store data_from.")
 		return
 	}
 	var respVal *string
@@ -268,13 +242,13 @@ func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
 // error. write returns what the entry shows as before and after. A call
 // without an origin, or a gateway without an audit log, writes the change
 // alone.
-func (s *Server) portalAudited(ctx context.Context, action, subject, website string, write func(ctx context.Context) (before, after any, err error)) error {
+func (s *IntegrationAPIService) portalAudited(ctx context.Context, action, subject, website string, write func(ctx context.Context) (before, after any, err error)) error {
 	o, ok := auditlog.OriginOf(ctx)
-	if s.Audit == nil || !ok {
+	if s.auditLog == nil || !ok {
 		_, _, err := write(ctx)
 		return err
 	}
-	return s.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	return s.auditLog.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		before, after, err := write(ctx)
 		if err != nil {
 			return err
@@ -284,4 +258,30 @@ func (s *Server) portalAudited(ctx context.Context, action, subject, website str
 		rec.Add(e)
 		return nil
 	})
+}
+
+func toPortalKeyInfo(k portal_api_keys.Key) portalKeyInfo {
+	ws := k.Websites
+	if ws == nil {
+		ws = []string{}
+	}
+	caps := k.Allow
+	if caps == nil {
+		caps = []string{}
+	}
+	pw := map[string][]string{}
+	for site, list := range k.PerWebsite {
+		pw[site] = list
+	}
+	return portalKeyInfo{
+		ID:           k.ID,
+		Label:        k.Label,
+		AllWebsites:  k.AllWebsites,
+		Websites:     ws,
+		Capabilities: caps,
+		PerWebsite:   pw,
+		CreatedAt:    k.Created,
+		ExpiresAt:    k.Expires,
+		Revoked:      k.Revoked != "",
+	}
 }

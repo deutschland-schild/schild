@@ -1,5 +1,5 @@
-// Package caddymodule registers the integration API with Caddy. A build that
-// does not import it has no integration API.
+// Package caddymodule registers the integration API with Caddy, as schild.integrationapi. A
+// build that does not import it has no integration API.
 package caddymodule
 
 import (
@@ -9,30 +9,27 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
-	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 )
 
 func init() {
-	caddy.RegisterModule(new(IntegrationAPIModule))
+	caddy.RegisterModule(new(IntegrationAPIServiceFactory))
 }
 
-// limits holds the counted calls and changes of each running gateway, by its
-// database. They outlive a reload, the rest of the module does not.
-var limits = state_pool.New[*integrationapi.IntegrationAPIState]()
+// integrationAPIStates holds what was counted of the limits: a reload gives nobody a new one.
+var integrationAPIStates = state_pool.New[*impl.IntegrationAPIState]()
 
-// IntegrationAPIModule is the Caddy module schild.integrationapi.
-type IntegrationAPIModule struct{}
+// IntegrationAPIServiceFactory is the Caddy module schild.integrationapi. Caddy makes an
+// empty one for every config, and Build makes the IntegrationAPIService that runs.
+type IntegrationAPIServiceFactory struct{}
 
 // CaddyModule gives the module its name in the config, schild.integrationapi.
-func (*IntegrationAPIModule) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.integrationapi", New: func() caddy.Module { return new(IntegrationAPIModule) }}
+func (*IntegrationAPIServiceFactory) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.integrationapi", New: func() caddy.Module { return new(IntegrationAPIServiceFactory) }}
 }
 
-// Build makes the integration API of one config. The calls and changes already counted
-// come from the config before, so a reload gives nobody a new limit.
-func (*IntegrationAPIModule) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := limits.Take(c, func() *integrationapi.IntegrationAPIState { return new(integrationapi.IntegrationAPIState) })
-	return integrationapi.New(c, state), nil
+func (*IntegrationAPIServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	return impl.NewIntegrationAPIService(c, integrationAPIStates.Take(c, impl.NewIntegrationAPIState)), nil
 }
 
-var _ modules.SchildServiceFactory = (*IntegrationAPIModule)(nil)
+var _ modules.SchildServiceFactory = (*IntegrationAPIServiceFactory)(nil)

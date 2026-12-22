@@ -188,12 +188,12 @@ func TestAuditMatrixAgent(t *testing.T) {
 		pk := integration.NewKey()
 		pkID := integration.KeyID(pk)
 		signKey := base64.StdEncoding.EncodeToString(integration.NewSignKey())
-		pks := portal_api_keys.New(a.h.App.Store)
+		pks := portal_api_keys.NewStore(a.h.App.Store)
 		if err := pks.Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			return append(list, portal_api_keys.Key{
 				ID: pkID, Hash: integration.HashKey(pk), SignKey: signKey,
 				Label: "PrioHost", AllWebsites: true, Allow: []string{integration.CapTrafficRead},
-				Created: portal_api_keys.Time(time.Now()), Expires: portal_api_keys.Time(time.Now().Add(24 * time.Hour)),
+				Created: portal_api_keys.FormatTime(time.Now()), Expires: portal_api_keys.FormatTime(time.Now().Add(24 * time.Hour)),
 			}), nil
 		}); err != nil {
 			t.Fatal(err)

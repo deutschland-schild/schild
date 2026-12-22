@@ -147,7 +147,7 @@ func TestIntegrationAPIWithoutTheDashboard(t *testing.T) {
 	app.Parallel(t)
 	h := apptest.New(t, apptest.Options{Without: noDashboard, Extra: "dashboard: {enabled: false}\nintegration_api: {enabled: true, listen: \"127.0.0.1:8792\"}\n"})
 	server := httptest.NewUnstartedServer(nil)
-	server.Config.Handler = apptest.Module[*integrationapi.Server](h).Handler(server.Listener.Addr().String())
+	server.Config.Handler = apptest.Module[*integrationapi.IntegrationAPIService](h).Handler(server.Listener.Addr().String())
 	server.Start()
 	defer server.Close()
 	p := &portal{t: t, base: server.URL + integration.Prefix, called: map[string]bool{}}
