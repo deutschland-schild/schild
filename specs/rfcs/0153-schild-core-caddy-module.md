@@ -304,6 +304,13 @@ gateway/
     | `crawlers` | `crawler_policy` or `crawler_detection` | decides which bots a website lets in |
     | `accesslock`, `humancheck`, `servercheck`, `agentapi` | with an underscore or not | case by case |
 
+  - *Older bugs (TO DISCUSS, nothing is decided):* they were there before the features became modules, and the moves left them as they were.
+    - **The browser check never reacts to an attack wave or to aggressive crawling.** `contracts/human-check.md` and FEAT-08 name both as triggers, and `contract/humancheck` decides by them. The gate never fills the two values (`HumanCheckRequest.DistributedWave` and `AggressiveCrawlHit`), so neither trigger ever fires. The third one, a rate limit that is exceeded in a shared network, works.
+      - Before anyone fills them: a wave triggers the check on a website whose browser check is `off` as well, and `off` is the default. Visitors would see the check on websites where nobody switched it on.
+      - To decide: does a wave trigger it everywhere, only where the check is on, or not at all? And does aggressive crawling trigger it, as the mode `findings` says? What is dropped leaves the contract, the vectors and FEAT-08 too.
+    - **The counts of a rate limit can move to another limit.** They lie under the client and the position of the limit in the list (`bucketKey` in `feature/behaviour/rate.go`), not under its id. After a limit is added in front of others or removed, a client goes on under another limit with the count of the one that had the position before: it is refused too early or too late, until the count has refilled.
+      - Proposal: count under the id of the limit. The count lies in memory only, so nothing has to be migrated.
+
   - *Provisioning API:* takes the place of `schild ingress load` for a program that manages websites. `PUT /api/v0/routes/{id}` is a possible start. Nothing is designed yet.
   - *Settings read only at the start:* trusted proxies, body and connection limits, geo, export, cluster and others are fixed when the state is built. AC-2 wants every changed `schild` setting to reach the running state. Until a module can do that, a reload that changes such a key is refused and names the key. Each module of phase 4 shortens the list.
   - *The app must not own the Caddyfile (before phase 3):* the Caddyfile is Caddy's input, the `schild` app needs only what follows from it. Today `apps.schild.caddyfile` carries the text, and the module adapts it a second time.
@@ -435,8 +442,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [ ] `waf`: the rule exceptions out of `internal/app`; `waf_crs`, `waf_crowdsec` and `waf_local` as modules
 - [x] `behaviour` with `blocks`: `schild.behaviour`. Without it the gateway starts only with every scenario, detector and rate limit off and no block for a website stored
 - [ ] `behaviour`: its routes out of the dashboard (`modules.BehaviourRules`), and its settings out of `internal/app`
-- [ ] The browser check never learns of a running wave or of the scenario `aggressive_crawl`: the gate has no value for `HumanCheckRequest.DistributedWave` and `AggressiveCrawlHit`, and never had one. To decide: fill them, which shows the check to more visitors, or drop them
-- [ ] The counters of a rate limit lie under its position in the list. When the list changes, the count of a client goes on under another limit
+- [ ] TO DISCUSS: the two older bugs found with `behaviour` (list "TODO", "Older bugs")
 - [ ] `monitoring`; then `agentapi` and `dashboard`; the cluster last
 - [ ] What is left of `internal/app` to the top level of `internal/core`
 - [ ] The dashboard shows a missing module and does not let anyone switch it on. Settings stored in `schild.db` for `crawlers`, `humancheck` or `allowlist` have no effect today when the module is missing, and nothing says so

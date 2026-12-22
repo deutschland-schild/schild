@@ -42,6 +42,7 @@ Raises the computational cost of automated scraping and distributed attacks on H
 
 ## 5. Known Gaps & Non-Goals
 
+- The triggers `distributed_wave` and `aggressive_crawl` never fire: the gate does not tell the check about either. Whether they should is open (RFC-0153, "Older bugs").
 - Passive stage-0 `human_score` (`TX:human_score`) is not implemented.
 - Agent API, Integration API, and declarative `schild.yaml` configuration for `human-check` are not built yet (Dashboard API only).
 - Prefix rotation CLI/UI is not exposed yet (`PrevPrefix` field exists internally).

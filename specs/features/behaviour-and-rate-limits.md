@@ -44,6 +44,7 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 ## 5. Known Gaps & Non-Goals
 
 - Custom rate-limit `site` currently matches a single `Host` string rather than a derived website ID (`gateway/internal/feature/behaviour/engine.go:278`), requiring duplicate rules for multi-host websites.
+- The counts of a rate limit lie under its position in the list. When limits are added or removed, a client's count can go on under another limit (RFC-0153, "Older bugs").
 - Legacy `challenge` mode on behaviour scenarios is deprecated and mapped to `observe` (browser verification is configured per website via [`FEAT-08`](browser-check.md)).
 
 ## 6. Code & Verification Map
