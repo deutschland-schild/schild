@@ -1,16 +1,16 @@
 ---
 id: RFC-0153
-title: Unified schild-core Caddy Module for xcaddy and Standalone
+title: Schild as a Set of Caddy Modules for xcaddy and Standalone
 status: draft
 tier: 3
 area: gateway
 issue: "#153"
 pr: "#166"
-updated: 2026-12-21
-summary: Makes Caddy v2 the leading runtime and CLI host for both xcaddy and standalone deployments. One required schild-core Caddy module runs the protection pipeline; the management interfaces, the cluster and the WAF rule repositories are separate, optional Caddy modules. All of them are thin adapters over the Caddy-free gateway/internal core and share a single caddy.UsagePool.
+updated: 2026-12-22
+summary: Makes Caddy v2 the leading runtime, CLI host and configuration source for both xcaddy and standalone deployments. Schild becomes a set of Caddy modules of which only the schild core is required; every request stage, management interface, the cluster and the WAF rule repositories can be left out of a build. Each module is a Caddy-free feature package with a small caddymodule subpackage that registers it. Deployment configuration moves into Caddy's config, protection policy lives in Schild's store.
 ---
 
-# RFC-0153: Unified schild-core Caddy Module for xcaddy and Standalone
+# RFC-0153: Schild as a Set of Caddy Modules for xcaddy and Standalone
 
 ## 1. Problem & Goal
 
@@ -19,80 +19,58 @@ Today `schild` maintains two parallel integration paths with Caddy v2:
 1. **Standalone mode (`cmd/schild` + `internal/app`):** `schild` owns the process, binds a single process-wide gate via `caddymod.Bind(a.Gate)`, drives Caddy internally via `caddymod.Load` / `caddymod.Start`, and maintains custom live-reload plumbing (`ingressreload.go`, `sent.caddyfile`, custom control-socket reload triggers).
 2. **`xcaddy` plugin mode (`gateway/caddyplugin` + `app.NewSession`):** an external Caddy v2 binary owns the process and hosts Schild via `caddy.app.schild` and a `caddy.UsagePool` keyed by `(configPath, configDigest, dataDir)`.
 
-[Issue #153](https://github.com/deutschland-schild/schild/issues/153) asks for two things. First, build the standalone binary in the FrankenPHP style (`caddycmd.Main()`). Second, make Schild a set of Caddy modules of which only `core` is required: take any other module away and the rest still builds and runs. The issue draws 24 modules for that. This RFC adopts the first request in full and the second one as far as a build without the part has a use. The table "Issue #153, point by point" below lists every point.
+The goal: build the standalone binary in the FrankenPHP style (`caddycmd.Main()`), and make Schild a set of Caddy modules of which only the core is required. Take any other module away and the rest still builds and runs.
 
-- **Adopted from [#153](https://github.com/deutschland-schild/schild/issues/153):**
+- **Key Ideas**
   - `cmd/schild` becomes `caddycmd.Main()` with Schild host commands registered via `caddycmd.RegisterCommand`.
   - Caddy owns config loading, live reloads (`reload`), validation (`caddy.Validator`), and autosave (`--resume`), removing custom reload plumbing (`ingressreload.go`, `sent.caddyfile`).
   - Long-lived state across Caddy reloads lives in a `caddy.UsagePool` rather than process-wide globals (`caddymod.Bind`).
-  - Side listeners (dashboard, agent API, integration API, metrics) remain separate from operator HTTP servers.
-  - **A part that the gateway can protect without is its own Caddy module.** The management interfaces (dashboard, agent API, integration API), the cluster and the three WAF rule repositories become optional modules. A build without them runs only the protection pipeline inside Caddy (section 3, "Module set").
+  - Side listeners (dashboard, agent API, integration API, metrics) remain separate from operator HTTP servers, to ensure we properly separate the production and management request paths.
+  - **We want to make the core as small as possible, and move things out into separate modules with clear boundaries to reduce cognitive load when working on a feature. Goal is that functionality can stay bounded within a single module.**
+  
   - **Small interfaces between the parts.** A feature offers its stage, its routes for each management interface, its shared state and its commands through small interfaces, and imports no other feature. Most of these exist already (`verdict.Stage`, `verdict.Observer`, the lifecycle interfaces and `Route` of `internal/app/lifecycle.go`, `ruleset.Repository`).
   - **Files named after what they plug into** (`api_dashboard.go`, `cluster.go` inside a feature package), for files that this RFC adds or moves.
   - **Each part registers its own subcommands.** `cmd/schild/main.go` is `caddycmd.Main()` and an import list.
-  - **`schild.yaml` adapter as the mechanism, Caddyfile as a second front door** (configuration option "A plus B" of the issue).
+- **Details:**
+  - **Memory-limit bootstrap.** `cmd/schild` sets `GOMEMLIMIT` before `caddycmd.Main()`, so Caddy's own limit (90 % of memory) does not override the headroom of `ADR-0003`. The `schild` app applies the limit again in `Provision` for `xcaddy` builds.
+  - **Testing**: Each module is tested **alone with the core and its dependencies** (to ensure proper module boundaries), and all modules are tested **together** (to ensure conformance of the full application).
+  - **One folder per module.** `internal/feature/<name>/` holds the Caddy-free logic; its subpackage `caddymodule/` registers it with Caddy. **TODO DO WE NEED "feature" as namespace at all? what is left**
+  - **Read APIs and namespaces.** A module that needs another's result reads it through a read API and decides whether it degrades or fails without it. Contributions (stages, routes, commands, shared state) are found through nested Caddy module namespaces; every registered module of a namespace is loaded.
+  - IMPORTANT; TO DISCUSS: **Deployment configuration in Caddy, protection policy in the store.** Listeners, storage, cluster and websites are Caddy config. Rule states, rate limits, detectors and retention are policy and change without a reload.
+  - TODO WTF DOES THIS MEAN??? **State keyed by the data directory.** The pool key is the data directory alone; a changed config reaches the running state through `Apply`. Feature state stays in Schild's SQLite store, not in Caddy's storage.
+  - **Host commands go over Caddy's admin API** (`admin.api.schild`) on a mode-`0600` Unix socket in `<dataDir>`, never on TCP `localhost:2019`.
+  - **`xcaddy` is NOT a first-class goal, but a bonus effect.**
   - **Module IDs and their JSON are not a public promise,** except `schild` and `http.handlers.schild`, which an operator writes in a Caddyfile.
-- **Intentionally changed from [#153](https://github.com/deutschland-schild/schild/issues/153):**
-  - **The request stages are not Caddy modules:** access lock, allowlist, behaviour, block rules, crawlers, human check and the WAF engine stay Caddy-free Go packages inside `schild-core`. They implement the same stage interface that #153 draws, so a later split stays a small step. The reasons are in the table below.
-  - **The package layout stays:** the five layers of `gateway/ARCHITECTURE.md` are new and `arch_test.go` enforces them. The flat layout of #153 would rename every package again for no change in behaviour.
-  - **Modules are adapters, not homes of logic:** Every Caddy module is a thin package under `gateway/caddyplugin/` that attaches a Caddy-free package to the one `app.Session`. The session stays the single owner of long-lived state, so one `UsagePool` is enough.
-  - **`xcaddy` is a first-class goal:** #153 keeps the plugin "possible, but not the goal". Here standalone and `xcaddy` share the exact same integration path, and the module IDs are few enough to be a public surface (`gateway/caddyplugin` carries no `caddy-dns/hetzner/v2`).
-  - **Admin API over Unix socket:** Rather than exposing Caddy's TCP admin API (`localhost:2019`), standalone binds it to a mode-`0600` Unix domain socket in `<dataDir>`.
 
-This RFC proposes a **Caddy-first** inversion: **Caddy becomes the leading runtime, CLI, and reload engine for both `xcaddy` and standalone deployments**, while the entire refactored `gateway/internal/` core stays 100% Caddy-free. The required **`schild-core` Caddy module** (`gateway/caddyplugin`) bridges Caddy and Schild through one `caddy.UsagePool` and runs the protection pipeline. Optional modules add the management interfaces. The standalone `schild` binary is `caddycmd.Main()` (the FrankenPHP pattern) with all of these modules compiled in.
+### Today and with this RFC
 
-### Issue #153, point by point
-
-| Point of #153 | In this RFC | Note |
+| Dimension | Today (two paths) | This RFC (Caddy-first, a set of modules) |
 | --- | --- | --- |
-| `cmd/schild` is `caddycmd.Main()` | adopted | Phase 2 |
-| Every module registers its own subcommands; `cmd/schild` holds only the import list | adopted | The adapter package of a part calls `caddycmd.RegisterCommand` |
-| Config loading, reload, validation (`caddy.Validator`) and keeping a sent config (`--resume`) are Caddy's | adopted | Replaces `ingressreload.go`, `sent.caddyfile`, `core.Reload` and `ConfigCheck` of the issue |
-| State lives in a `caddy.UsagePool`, no process globals, tests isolated by data directory | adopted, one pool | The session owns all long-lived state; modules hold config and a pointer to it |
-| Side listeners stay their own listeners | adopted | `ADR-0007` |
-| One handler, fixed order of stages, the operator cannot reorder | adopted | `verdict.Chain` in `internal/gate` |
-| Only `core` is required | adopted for 7 parts | Dashboard, agent API, integration API, cluster, three rule repositories. Not for the request stages, see below |
-| `api_dashboard`, `api_agent`, `api_integration` as modules | adopted | `schild.management.*`, phase 4 |
-| `api_control` as a module | open question 2 | The control socket stays in the core for now |
-| `cluster` and `caddy_clusterstorage` as modules | adopted | `schild.cluster`, phase 5 |
-| `waf_crs`, `waf_crowdsec`, `waf_local` as child modules of the WAF | adopted | `schild.waf.rules.*`, phase 5 |
-| Stages (`accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck`, `waf`) as modules | not adopted | A build without the access lock cannot enforce a lock that the store holds, so it would have to refuse to start. The dashboard and the config contract would need a variant for every combination. Nobody has asked for such a build |
-| `geo`, `monitoring`, `servercheck` as modules | not adopted | No listener and no heavy dependency of their own, so the rule in section 3 does not apply |
-| Interfaces of section 3.2 (`Stage`, `Observer`, `Worker`, `Reconfigurable`, routes per interface, `Replicated`, `Commands`) | adopted | Under the names the code has; `Replicated` is new with phase 5 |
-| Modules find each other by type assertion (`Core.Modules`) | adopted for the optional modules | The app loads a whole namespace, as Caddy does for `admin.api.*`. Inside the core the wiring stays explicit Go |
-| Files named after the module they plug into | adopted for added and moved files | No mass rename |
-| Flat folder layout, folder name equals module name | not adopted | Would undo the layer refactoring |
-| Configuration: A (`schild.yaml` adapter) as mechanism, B (Caddyfile global option) as second front door | adopted | The adapter covers every existing `schild.yaml`, with and without `ingress.caddyfile` |
-| Module IDs are not a public promise | adopted | Except `schild` and `http.handlers.schild` |
-| `xcaddy` plugin "possible, but not the goal" | changed | It is a goal here: both builds use the same path |
-| Operations on the running process as a module of Caddy's admin API (`admin.api.frankenphp`) | open question 2 | |
+| Leading process & reload engine | `schild` (standalone) / `caddy` (`xcaddy`) | **`caddy`** (one path for both) |
+| Working on a feature | Its code is spread over its package, `internal/app` (the access lock alone: 29 references) and the management packages | **One folder per module**; the feature's stage, routes, commands and shared state live there |
+| Wiring & boundaries | Explicit Go wiring in the wiring root `internal/app`, `arch_test.go` | **Each module wires itself in its `caddymodule/`**; contributions are found through Caddy module namespaces; `arch_test.go` keeps Caddy inside `caddymodule/` |
+| State across reloads | `Bind` global + `UsagePool` keyed by config path, digest and data directory (two paths) | **`UsagePool` keyed by the data directory**; a changed config reaches the running state through `Apply` |
+| Parts that can be left out of a build | None | **Every module except the core** |
+| `xcaddy` | Thin plugin | Same modules as standalone, a bonus rather than a goal |
+| Standalone maintenance burden | High (custom reload + `sent.caddyfile`) | **Low** (standard Caddy CLI, reload, `--resume`) |
 
-### Comparison of Architectural Options
-
-| Dimension | Current (Dual Path) | Issue #153 (24 Caddy Modules) | This RFC (`schild-core` + optional modules, Caddy-first) |
-| --- | --- | --- | --- |
-| Leading process & reload engine | `schild` (standalone) / `caddy` (`xcaddy`) | `caddy` (with 24 internal modules) | **`caddy`** (one unified path for both) |
-| Internal wiring & boundaries | Explicit Go wiring, `arch_test.go` | Runtime `init()` + type assertions | **Explicit Go wiring, `arch_test.go` preserved** |
-| Stateful reload handling | `Bind` global + `UsagePool` (two paths) | `UsagePool` in every stateful module | **Exactly one `UsagePool` in `caddy.app.schild`; optional modules attach to its session** |
-| `xcaddy` composability | Good (thin plugin) | Noisy (24 internal module IDs) | **First-class (core plus seven optional modules, no DNS collisions)** |
-| Parts that can be left out of a build | None | Every module except `core` | **Management interfaces, cluster, rule repositories; more only by the rule in section 3** |
-| Standalone maintenance burden | High (custom reload + `sent.caddyfile`) | High (lifecycle & config complexity) | **Low (standard Caddy CLI, reload, `--resume`)** |
-
-### Pros & Cons of the Caddy-First `schild-core` Approach
+### Pros & Cons
 
 **Pros:**
 - **One integration path instead of two:** Removes `caddymod.Bind`, custom reload orchestration (`ingressreload.go`, `sent.caddyfile`), and duplicate validation plumbing.
-- **Native `xcaddy` citizen:** Operators can compose Schild cleanly with any third-party Caddy modules (e.g. FrankenPHP, `caddy-dns/*`, custom auth/logging plugins) using standard `xcaddy build --with ...`.
+- **A feature stays bounded in one module:** whoever works on it reads one folder, and a test of the module alone proves that it needs nothing else.
 - **Standard Caddy operations out of the box:** `run`, `reload`, `validate`, `adapt`, `fmt`, `list-modules`, `--resume`, and standard Caddy systemd/Docker workflows work identically in standalone and `xcaddy`.
-- **Clean, Caddy-free Go core:** `gateway/internal/*` keeps explicit dependency injection, fast unit tests, and compile-time import checks without fighting Caddy's per-reload module instantiation.
+- **Caddy-free logic:** the logic of every module stays a plain Go package with fast unit tests; Caddy is confined to the small `caddymodule/` subpackages.
+- **`xcaddy` as a bonus:** operators can combine Schild with third-party Caddy modules (e.g. FrankenPHP, `caddy-dns/*`) using `xcaddy build --with ...`.
 
 **Cons & Trade-offs:**
 - **Caddy Admin API dependency for reloads:** Standard `caddy reload` requires Caddy's admin endpoint. Standalone mitigates this by binding admin to a mode-`0600` Unix domain socket inside `<dataDir>` instead of TCP `localhost:2019`.
 - **CLI surface shift:** Operators interact with Caddy's CLI grammar (`run --config`, `reload`, `validate`) alongside Schild's registered host subcommands (`init`, `allow`, `lock`, `check`, `status`), rather than a custom `schild ingress reload/load` subcommand tree.
-- **Proxy mode needs an adapter or minimal Caddyfile:** Plain HTTP proxy setups without a Caddyfile rely on `--adapter schild` (or a generated 5-line Caddyfile) rather than bypassing Caddy's config loader.
-- **The wiring root is split once:** Today `internal/app` imports `internal/management/dashboard` in about 14 files. A build without the dashboard needs this wiring moved out of `internal/app` (phase 4). The cluster costs more: 22 `cluster*.go` files in `internal/app` wire it (phase 5). This is the main cost of the optional modules.
-- **More build variants to test:** CI has to build and test the core alone and the standard build. Other combinations are built, not tested.
-- **Upstream Caddy coupling at the outer shell:** Major Caddy v2/v3 CLI or module-lifecycle changes affect `gateway/caddyplugin` and `cmd/schild` directly (though `gateway/internal/*` remains insulated).
+- **Proxy mode needs a generated config:** Plain HTTP proxy setups without a Caddyfile get their Caddy config built by Schild (as FrankenPHP's `php-server` does) rather than bypassing Caddy's config loader.
+- **The wiring root is taken apart:** `internal/app` (164 files) wires every feature today: 15 files import the management packages, 22 `cluster*.go` files wire the cluster. All of that wiring moves into the modules. This is the main cost of the RFC.
+- **More builds to test:** CI tests every module alone with the core and what it reads, and the full build. Other combinations are built, not tested.
+- **More module IDs:** about 20 Schild modules appear in `list-modules`.
+- **Upstream Caddy coupling at the outer shell:** Major Caddy v2/v3 CLI or module-lifecycle changes affect the `caddymodule/` packages and `cmd/schild` directly; the logic packages stay insulated.
 
 ## 2. Scope & Non-Goals
 
@@ -109,74 +87,112 @@ This RFC proposes a **Caddy-first** inversion: **Caddy becomes the leading runti
 - **Explicitly out of scope:**
   - Splitting the request stages (`internal/feature/*`, `internal/hotpath/waf`, `internal/hotpath/geo`) into separate Caddy modules. The stages keep the interface `verdict.Stage`, so this stays possible later.
   - Renaming or flattening the packages under `gateway/internal/`.
-  - Replacing `schild.yaml` with a Caddyfile-only configuration grammar (`contracts/config/schild.schema.json` remains the single contract source of truth).
   - Changing the hot-path request pipeline (`internal/gate`, `internal/verdict`, `hotpath/*`), WAF evaluation semantics, or management API contracts.
   - Exposing Caddy's TCP admin API (`localhost:2019`) by default in standalone mode (standalone binds admin to a mode-`0600` Unix domain socket in `<dataDir>`).
 
 ## 3. Proposed Behavior & Interfaces
 
-- **Affected Feature Spec(s):** `specs/features/ingress-and-proxy.md` (`FEAT-01`), `specs/features/gateway-dashboard.md`, `specs/features/access-lock-and-maintenance.md`.
+- **Affected Feature Spec(s):** `specs/features/ingress-and-proxy.md` (`FEAT-01`), `specs/features/gateway-dashboard.md`, `specs/features/access-lock-and-maintenance.md`, and every spec whose capability becomes a module (section "Module set"). Their behaviour stays; where the code lives changes.
 - **Contracts / Schemas / OpenAPI:**
   - `contracts/ingress-order.md` (unchanged invariant: `http.handlers.schild` strictly before `redir`).
-  - `contracts/config/schild.schema.json` (unchanged: `dashboard.enabled`, `agent_api.enabled` and `integration_api.enabled` already exist. A section of `schild.yaml` whose module is not in the build is refused at load with an error that names the missing module, unless its `enabled` is `false`).
+  - `contracts/config/schild.schema.json` describes the JSON of the `schild` app (`apps.schild`); its content stays, so `schild.yaml` keeps the same schema as long as `--adapter schild` reads it. A section whose module is not in the build is refused at load with an error that names the missing module, unless its `enabled` is `false`.
 - **Architecture & Package Boundaries:**
 
 ```text
-┌──────────────────────────────────────────────────────────────────────┐
-│ Entrypoints (Caddy is the leading process & CLI host)                │
-│  • cmd/schild (standalone): caddycmd.Main() + standard Caddy modules │
-│    + gateway/caddyplugin/standard (core and all optional modules)    │
-│    + caddy-dns/hetzner/v2 + Schild subcommands                       │
-│  • xcaddy build --with github.com/deutschland-schild/schild/         │
-│    gateway/caddyplugin  (protection only, no Hetzner DNS)            │
-│    add --with .../gateway/caddyplugin/standard for the management    │
-├──────────────────────────────────────────────────────────────────────┤
-│ Required Caddy adapter: gateway/caddyplugin (schild-core)            │
-│  • caddy.app.schild              (owns ONE caddy.UsagePool)          │
-│  • http.handlers.schild          (`schild` directive, before redir)  │
-│  • caddy.listeners.schild_conns  (pre-TLS connection limiter)        │
-│  • caddy.config.adapter.schild   (`--adapter schild` for proxy mode) │
-├──────────────────────────────────────────────────────────────────────┤
-│ Optional Caddy adapters: gateway/caddyplugin/{management,cluster,    │
-│ rules}/*                                                             │
-│  • schild.management.dashboard        (own listener, login, UI)      │
-│  • schild.management.agent_api        (own listener, bearer tokens)  │
-│  • schild.management.integration_api  (own listener, portal keys)    │
-│  • schild.cluster + caddy.storage.schild_cluster  (mesh listener)    │
-│  • schild.waf.rules.crs / .crowdsec / .local  (rule repositories)    │
-├──────────────────────────────────────────────────────────────────────┤
-│ Caddy-Free Core: gateway/internal/*  (enforced by arch_test.go)      │
-│  • app (app.NewSession, explicit wiring root, lifecycle loops)       │
-│  • gate + verdict + hotpath/* (WAF, decide, clientip, geo, pages)    │
-│  • feature/* (accesslock, allowlist, behaviour, blocks, crawlers, …) │
-│  • management/* (dashboard, agentapi, integrationapi; not imported   │
-│    by app, so a build without the optional adapters leaves them out) │
-│  • host/* + platform/* + store + cluster + auditlog                  │
-└──────────────────────────────────────────────────────────────────────┘
+gateway/
+  cmd/schild/                    caddycmd.Main(), memory-limit bootstrap, import list
+  caddyplugin/standard/          imports the core and every module, like Caddy's modules/standard
+  internal/
+    core/                        REQUIRED module: the schild app and http.handlers.schild
+      caddymodule/
+      verdict/ gate/             the shared language; the pipeline and its fixed order
+      store/ auditlog/ eventlog/ SQLite, who changed what, request events
+      sites/                     websites, host -> website
+      limits/                    resource limits, waiting page
+      jobs/ metrics/ memlimit/ diskbudget/
+    feature/                     every other module: one folder each, removable
+      accesslock/      caddymodule/
+      allowlist/       caddymodule/
+      blocks/          caddymodule/
+      behaviour/       caddymodule/
+      bots/            caddymodule/
+      crawlers/        caddymodule/
+      humancheck/      caddymodule/
+      waf/             caddymodule/
+      waf_crs/         caddymodule/
+      waf_crowdsec/    caddymodule/
+      waf_local/       caddymodule/
+      geo/             caddymodule/
+      monitoring/      caddymodule/
+      export/          caddymodule/
+      servercheck/     caddymodule/
+      dashboard/       caddymodule/
+      agentapi/        caddymodule/
+      integrationapi/  caddymodule/
+      cluster/         caddymodule/
+    lib/                         libraries without behaviour: clientip, useragent, pagekit, passhash, redact, ratelog, pathtpl, stats
+    host/                        other processes: schild-agent, server check CLI, firewall runner, logcheck
 ```
+
+  - **Inside a module folder** the logic is plain Go without Caddy. Files that plug into another module are named after it. Example `feature/accesslock/`:
+
+    ```text
+    lock.go            the logic; names are free
+    stage.go           its check on the request path (verdict.Stage)
+    api_dashboard.go   its routes for the dashboard
+    commands.go        its host command `schild lock`
+    cluster.go         what it shares with the group
+    caddymodule/       module.go: Caddy registration, Provision, Caddyfile parsing, interface guards
+    ```
+
+    `caddymodule/` holds no logic. It registers the module with Caddy (`init()` is allowed only here), takes the module's long-lived state from its `UsagePool` in `Provision`, and hands the Caddy JSON to the logic. A test of the logic needs no Caddy.
+  - **Import rules (`gateway/arch_test.go`):** a module never imports another module; Caddy is imported only in `*/caddymodule` and `cmd/schild`; `lib/` imports neither a module nor the core; `core/` imports no module.
+  - **No nested folders.** A module that needs another carries its name as prefix (`waf_crs` needs `waf`) and fails to load without it. Its Caddy module ID may still sit in the other module's namespace (`schild.waf.rules.crs`).
 
 - **Module set:**
 
-  | Module ID | Go package | In a build | What it does |
+  | Folder | What it does | Owns | Reads from others (without it) |
   | --- | --- | --- | --- |
-  | `schild` (`caddy.App`) | `gateway/caddyplugin` | required | Owns the one `app.Session` in the `UsagePool`: settings, store, websites, events, audit log, the gate with all request stages, the control socket for host commands, the metrics and health listeners |
-  | `http.handlers.schild` | `gateway/caddyplugin` | required | The `schild` directive; hands the request to the gate |
-  | `caddy.listeners.schild_conns` | `gateway/caddyplugin` | required | Connection limit below TLS |
-  | `caddy.config.adapter.schild` | `gateway/caddyplugin` | required | `--adapter schild` for proxy mode |
-  | `schild.management.dashboard` | `gateway/caddyplugin/management/dashboard` | optional | Dashboard listener with login and the embedded UI (`internal/management/dashboard`, `internal/webui`) |
-  | `schild.management.agent_api` | `gateway/caddyplugin/management/agentapi` | optional | Agent API listener (`internal/management/agentapi`) |
-  | `schild.management.integration_api` | `gateway/caddyplugin/management/integrationapi` | optional | Integration API listener (`internal/management/integrationapi`) |
+  | `core` (required) | The `schild` app and the `schild` directive; runs the stages in their fixed order | websites, store, audit log, events, resource limits, waiting page | — |
+  | `accesslock` | Lock a website behind a password; maintenance mode | locks, passwords | — |
+  | `allowlist` | Own addresses of the operator and of a website | allowlist; the allow level of a request | — |
+  | `blocks` | Manual and agent blocks; command `schild firewall run` | blocks | — |
+  | `behaviour` | Abuse over many requests: scenarios and rate limits per client, and attacks on one target from many rotating addresses, answered without address bans | counters, rate limits, wave state | allow level (degrades) |
+  | `bots` | Bot catalogue: who a client claims to be, and whether that is true | catalogue, verified ranges | — |
+  | `crawlers` | Crawler policy per website | crawler policies | `bots` (degrades) |
+  | `humancheck` | Browser verification, Under Attack | check policies | behaviour verdict (degrades) |
+  | `waf` | Coraza engine, rule states, rule exceptions | rule states, exceptions | allow level (degrades) |
+  | `waf_crs`, `waf_crowdsec`, `waf_local` | Rule repositories: OWASP CRS, CrowdSec Hub, the operator's `rules.d` | their rules | need `waf` |
+  | `geo` | Country and network of an address; database download | geo database | — |
+  | `monitoring` | Traffic statistics, request ring | statistics, ring | `geo`, `bots` (degrade) |
+  | `export` | Event stream to an external target | export state | — |
+  | `servercheck` | Takes the reports of `schild-agent` | last report per host | — |
+  | `dashboard`, `agentapi`, `integrationapi` | Their own listener, login or keys | sessions, tokens, portal keys | the routes other modules offer |
+  | `cluster` | This gateway as a node of its group; certificate storage shared with the group | mesh, replication | the state other modules share |
 
-  | `schild.cluster`, `caddy.storage.schild_cluster` | `gateway/caddyplugin/cluster` | optional | This gateway as a node of its group: mesh listener, replication of shared state, certificate storage shared with the group (`internal/cluster`) |
-  | `schild.waf.rules.crs` | `gateway/caddyplugin/rules/crs` | optional | Rule repository: OWASP CRS built into the binary |
-  | `schild.waf.rules.crowdsec` | `gateway/caddyplugin/rules/crowdsec` | optional | Rule repository: CrowdSec Hub virtual patches |
-  | `schild.waf.rules.local` | `gateway/caddyplugin/rules/local` | optional | Rule repository: the operator's `rules.d` |
-
-  - **Rule for what becomes its own module:** a part gets its own Caddy module when it has its own listener or a heavy dependency of its own, and the gateway still protects requests without it. A request stage does not qualify: the stages share one pipeline with a fixed order (`contracts/ingress-order.md`) and one state.
-  - **How an optional module joins:** at `Provision` the `schild` app instantiates every registered module of the namespaces `schild.management`, `schild.cluster` and `schild.waf.rules`, as Caddy does for `admin.api.*`. No extra Caddy config is needed. Each module implements one interface of `gateway/caddyplugin` (`Attach(*app.Session) error`) and reads its own section of `schild.yaml`. A management module starts its listener on the session and collects the routes that the features offer for it. The cluster module collects the shared state that the features offer (`Replicated`). A rule repository registers a `ruleset.Repository`. What a module starts lives as long as the session, so a Caddy reload with an unchanged `schild.yaml` does not restart it.
+  - **Rule for what becomes a module:** one capability an operator can name and switch off. It owns its data, its check on the request path, its routes, its commands and what it shares in the cluster. The cut follows `specs/features/`.
+  - **What is not a module:** the core (every module needs it), libraries without behaviour of their own (`lib/`), and processes that do not run inside Caddy (`host/`). A package used by a single module moves into it (`decide` and `ruleset` into `waf`, `hub` into `waf_crowdsec`, `webui` into `dashboard`).
+  - **How modules find each other:** a contribution is a Caddy module in the namespace of the module that collects it: stages in `schild.stages.*` (collected by the core), routes in `schild.dashboard.*`, `schild.agent_api.*`, `schild.integration_api.*`, shared state in `schild.cluster.*`, rule repositories in `schild.waf.rules.*`, host command handlers in `admin.api.schild_*`. The collector loads every registered module of its namespace, as Caddy does for `admin.api.*`; no extra Caddy config is needed. Lookup services (`geo`, `bots`) are Caddy apps that a reader gets with `ctx.App`; a reader whose service is not compiled in degrades or fails, as its table row says.
   - **A WAF without a rule repository** starts, evaluates no rules and says so in `schild status` and in the log.
-  - **Build variants:** `gateway/caddyplugin/standard` imports the core and all optional modules, like Caddy's `modules/standard`. `cmd/schild` imports it, so the standalone binary is unchanged for operators. An `xcaddy` build chooses: `--with .../gateway/caddyplugin` for the protection pipeline alone, or `--with .../gateway/caddyplugin/standard` for everything, or single packages.
-  - **Without the management modules** an operator manages the gateway with `schild.yaml`, the Caddyfile and the host commands over the control socket (`allow`, `lock`, `rules`, `status`).
+  - **Build variants:** `caddyplugin/standard` imports the core and all modules. `cmd/schild` imports it, so the standalone binary is unchanged for operators. An `xcaddy` build picks the core and the modules it wants.
+  - **Without the management modules** an operator manages the gateway with the Caddyfile and the host commands (`allow`, `lock`, `rules`, `status`).
+
+- **Interfaces between the modules:**
+  - **What a module gets from the core** is a small interface, not the whole app:
+
+    ```go
+    type Core interface {
+        Store(namespace string) store.KV // only this module's rows in schild.db; in one transaction with Audit
+        Audit() AuditLog                 // who changed what
+        Events() EventSink               // what happened to requests
+        Websites() Websites              // host -> website
+    }
+    ```
+
+    Logger and metrics come from Caddy (`ctx.Slogger()`, `ctx.GetMetricsRegistry()`). Feature state stays in Schild's SQLite store, not in Caddy's storage: Caddy's storage has no transaction with the audit log, no change notification and a backend the operator can swap.
+  - **A namespace that must be enforced.** A module may mark its store namespace as must-enforce (the access lock does). When `schild.db` holds rows of such a namespace and its module is not in the build, the core refuses to start and names the missing module, so a stored lock never goes unenforced.
+  - **Read APIs.** A result for one request travels on the request (`Exchange`); a field is `nil` when its producer is not in the build, and the reader degrades (the human check without a behaviour verdict). A lookup service (`geo`, `bots`) is a Caddy app; the reader gets it with `ctx.App` at `Provision` and degrades or fails without it.
+  - **State across reloads.** Each module with long-lived state keeps it in its own `caddy.UsagePool`, keyed by the data directory alone. A reload finds the same state again and hands it the new configuration. There is no `app.Session` any more.
 
 - **Idiomatic Caddy Integration (CLI, Config, Composability):**
   - **Caddyfile (Ingress mode):**
@@ -184,7 +200,11 @@ This RFC proposes a **Caddy-first** inversion: **Caddy becomes the leading runti
     {
         admin unix//var/lib/schild/caddy-admin.sock
         schild {
-            config /etc/schild/schild.yaml
+            data_dir /var/lib/schild
+            profile  standard
+            dashboard {
+                listen 127.0.0.1:9443
+            }
         }
     }
 
@@ -193,70 +213,80 @@ This RFC proposes a **Caddy-first** inversion: **Caddy becomes the leading runti
         reverse_proxy 127.0.0.1:3000
     }
     ```
+    The sub-options of `schild { … }` follow the sections of the configuration schema.
   - **Caddy JSON & composability:** `http.handlers.schild` supports both Caddyfile (`UnmarshalCaddyfile`) and native Caddy JSON configuration, composes cleanly with `route`, `handle`, `handle_errors`, and third-party modules (e.g. FrankenPHP `php_server`), and sets read-only `caddyhttp.SetVar` placeholders (`{http.vars.schild.outcome}`, `{http.vars.schild.website}`) for native Caddy access logs.
-  - **`schild.yaml` as the entry point:** `schild run --config /etc/schild/schild.yaml --adapter schild` works for every existing installation. In proxy mode the adapter renders `listen.proxy` + `upstream.url` into a single-route Caddy JSON config (`http.handlers.schild` -> `reverse_proxy`). In ingress mode it adapts the Caddyfile that `ingress.caddyfile` names and adds the `schild` app.
+  - **Proxy mode without a Caddyfile:** `schild proxy --listen :443 --upstream http://127.0.0.1:3000` builds the Caddy config in Go (`http.handlers.schild` -> `reverse_proxy`, plus the `schild` app) and runs it, as FrankenPHP's `php-server` does. Further settings come from flags; a gateway that needs more uses a Caddyfile.
+  - **Existing installations:** `schild run --config /etc/schild/schild.yaml --adapter schild` reads `schild.yaml` at every load and turns it into Caddy JSON. In proxy mode the adapter renders `listen.proxy` + `upstream.url` into the same config that `schild proxy` builds. In ingress mode it adapts the Caddyfile that `ingress.caddyfile` names and adds the `schild` app. The data directory, `schild.db` included, stays as it is. `docs/gateway/` explains how to move from `schild.yaml` to a Caddyfile for operators who want to.
+  - **Protection policy stays as today:** rule states, rate limits, detectors and retention are configured as before, and settings changed in the dashboard stay an overlay in the store.
   - **Reload lifecycle (single path for both standalone and `xcaddy`):**
-    1. `caddy reload` / `schild reload` validates the new config via `schild-core`'s `Validate()` (rejecting unprotected backends, pre-`schild` rewrites, or dropped locked/maintenance websites).
-    2. Unchanged `schild.yaml` (same path + SHA-256 digest + `dataDir`) reuses the live `*app.Session` from `caddy.UsagePool` — zero counter reset, zero second SQLite handle.
-    3. Changed `schild.yaml` builds and validates the new `*app.Session` before swapping; if startup fails, the previous live session remains intact (no zombie handler).
-    4. Removing all `schild` directives or stopping Caddy releases the last pool reference and calls `Session.Cleanup()` (cancels loops, shuts down management listeners, flushes events/audit, closes SQLite).
-  - **Architecture enforcement (`gateway/arch_test.go`):** Add an explicit boundary rule forbidding `github.com/caddyserver/caddy/v2` imports anywhere under `gateway/internal/` (Caddy imports are isolated strictly to `gateway/caddyplugin/` and `gateway/cmd/schild/`). Add a second rule: `internal/app` and `gateway/caddyplugin` (the core package) must not import `internal/management/*` or `internal/webui`, and after phase 5 not `internal/cluster`.
+    1. `caddy reload` / `schild reload` validates the new config in the modules' `Validate()` (rejecting unprotected backends, pre-`schild` rewrites, or dropped locked/maintenance websites).
+    2. Every module finds its long-lived state in its pool by the data directory: no counter reset, no second SQLite handle, no restart of a listener.
+    3. `Provision` and `Validate` only check. The new configuration reaches the running state in the `schild` app's `Start`, after every module has validated. If the load fails after that, the running state returns to the values of the config that keeps running.
+    4. Stopping Caddy, or a config without the `schild` app, releases the last pool reference: loops are cancelled, management listeners shut down, events and audit flushed, SQLite closed.
+  - **Management listeners** (dashboard, agent API, integration API, metrics, health) are opened by their module with plain `net.Listen` and served by its own `http.Server`. They never use Caddy's listener pool, which shares one socket between everyone who asks for the same address. `Validate()` refuses a management address that an HTTP server of the config also uses.
+  - **Host commands** are CLI commands registered with `caddycmd.RegisterCommand`. They reach the running gateway through `admin.api.schild_*` routes on Caddy's admin socket (mode `0600`, in `<dataDir>`), which replaces the control socket. A route answers `503` while the gateway starts or stops. Under `xcaddy`, the routes refuse to load when the admin API listens on TCP.
+  - **Memory limit:** `cmd/schild` sets `GOMEMLIMIT` before `caddycmd.Main()`; Caddy's own limit (90 % of memory) then stays off and the headroom of `ADR-0003` holds. The `schild` app applies the limit again in `Provision` for `xcaddy` builds.
+  - **Logging** goes through Caddy (`ctx.Slogger()`). The audit log and the event log are Schild's own data and stay in the store.
 
 - **Phased Migration Plan:**
-  1. **Phase 1 — Complete `schild-core` (non-breaking):** Add global `schild { config ... }`, `Validate()` safety checks, `schild_conns` / `schild_cluster` hooks, and request placeholders in `gateway/caddyplugin`.
-  2. **Phase 2 — Proxy adapter & `cmd/schild` switch:** Implement `--adapter schild`, switch `cmd/schild` to `caddycmd.Main()` with registered host subcommands, and default standalone admin API to the mode-`0600` Unix socket.
-  3. **Phase 3 — Remove legacy dual path:** Delete `caddymod.Bind`, `ingressreload.go`, and `sent.caddyfile`; enforce zero Caddy imports in `gateway/internal/` via `arch_test.go`.
-  4. **Phase 4 — Optional management modules:** Move the wiring between the session and the three management interfaces out of `internal/app` into the adapter packages under `gateway/caddyplugin/management/`, add `gateway/caddyplugin/standard`, and enforce the new import rule. Phases 1 to 3 do not depend on this phase.
-  5. **Phase 5 — Optional cluster and rule repositories:** Add the adapter packages `gateway/caddyplugin/cluster` and `gateway/caddyplugin/rules/*`, add the `Replicated` interface, and move the cluster wiring out of `internal/app`. This phase starts when phase 4 is merged and the open cluster branches are in, because it touches the same files.
+  1. **Phase 1 — Caddy-first runtime:** switch `cmd/schild` to `caddycmd.Main()` with the memory-limit bootstrap and registered host commands, bind the admin API to the mode-`0600` Unix socket, add `admin.api.schild_*` for host commands, the command `schild proxy` and `--adapter schild`, and key the state by the data directory.
+  2. **Phase 2 — Remove the dual path:** delete `caddymod.Bind`, `ingressreload.go`, `sent.caddyfile`, the control socket transport (`internal/control`) and `app.Session`.
+  3. **Phase 3 — Layout:** create `internal/core/`, `internal/lib/`, `internal/host/` and `internal/feature/`, move the packages without changing behaviour, and add the import rules to `arch_test.go`.
+  4. **Phase 4 — Modules, one at a time:** move each module's wiring out of `internal/app` into its folder and add its `caddymodule/`: first the management interfaces, then the request stages, then the services (`geo`, `bots`, `monitoring`, `export`, `servercheck`). `caddyplugin/standard` grows with each module. The cluster comes last, when the open cluster branches are in, because it touches the same files.
+  5. **Phase 5 — Configuration in Caddy:** the `schild` app reads its JSON (`apps.schild`) and the Caddyfile global option `schild { … }`; the schema describes that JSON; `--adapter schild` keeps reading `schild.yaml`.
 
 - **Open Questions for Review:**
   1. *CLI compatibility:* Should `schild ingress reload` / `schild ingress validate` remain as thin compatibility aliases delegating to Caddy's `reload` / `validate`, or is a clean cut before 1.0 preferred?
-  2. *Control socket and Caddy's admin API:* #153 points at `admin.api.frankenphp`. In standalone mode Caddy's admin socket and Schild's control socket are then two mode-`0600` Unix sockets with the same trust boundary. Should the control API become a module `admin.api.schild` on Caddy's admin socket, so that one socket is left? Under `xcaddy` an operator may run the admin API on TCP `localhost:2019`, where every local process reaches it. The module would have to refuse to load there.
-  3. *Caddyfile overrides:* Should `schild.yaml` stay the sole configuration source (with Caddyfile only naming `config <path>`), or should a tiny subset (e.g. `profile`, `data_dir`) also be settable inline in the Caddyfile?
-  4. *Stages as modules:* The table in section 1 says why the request stages stay in the core. Is there a build that needs one of them left out?
+  2. *Lifetime of `--adapter schild`:* the adapter keeps `schild.yaml` working for now. When does it go, and what do operators get instead (a one-time `schild migrate` that writes a Caddyfile, or update instructions only)?
+  3. *Protection policy:* Should policy (rule states, rate limits, detectors, retention) leave the configuration later? Options: only in the store (`schild policy apply <file>` for files); one owner chosen by the operator (a policy file, then read-only in the dashboard, or the store); in Caddy's config with a reload per change; or as today.
 
 ## 4. Acceptance Criteria
 
 Each criterion maps 1:1 to at least one automated test in the implementation PR.
 
-- **AC-1:** *Single Caddy-free core boundary.* Given `go test -run TestArchitectureImportBoundaries .` in `gateway/`, when all non-test files under `gateway/internal/` are scanned, then zero packages import `github.com/caddyserver/caddy/v2`, and all `0/0/0` quality ratchets pass.
-- **AC-2:** *Unified lifecycle & zero-downtime reload.* Given a running Caddy instance (standalone `schild run` or `xcaddy` build) with `schild-core`, when `reload` runs with a modified Caddyfile and unchanged `schild.yaml`, then active rate-limit counters, WAF state, and SQLite handles are preserved (same `app.Session` pointer) with zero dropped in-flight requests and zero leaked goroutines.
-- **AC-3:** *Safe `schild.yaml` replacement & rollback on failure.* Given a running `app.Session`, when a reload points to an invalid or unbindable `schild.yaml`, then `Validate()` / `Provision()` fails closed, Caddy keeps the previous config, and the previous `app.Session` continues serving requests without interruption.
-- **AC-4:** *Fail-closed ingress validation.* Given a Caddyfile with a `reverse_proxy`, `php_fastcgi`, or `handle_errors` route missing an unconditional `schild` directive (and not in `ingress.unprotected_sites`), or a reload that removes a website with an active `accesslock` / maintenance state, when `validate` or `reload` runs, then `schild-core` refuses the config with a clear error.
-- **AC-5:** *Proxy mode without Caddyfile.* Given a valid `schild.yaml` with `listen.proxy` and `upstream.url` and no Caddyfile, when loaded via `--adapter schild`, then requests traverse the exact same `internal/gate` pipeline and reach the upstream, and `schild.yaml` contract vectors pass (`make contracts-test`).
-- **AC-6:** *`xcaddy` plugin isolation.* Given `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin` combined with an external `caddy-dns` provider, then the build succeeds without module-ID collisions (`dns.providers.hetzner` is absent from `gateway/caddyplugin`) and serves sites using `schild`.
-- **AC-7:** *Protection-only build.* Given a build of `gateway/caddyplugin` without `gateway/caddyplugin/management/*`, when `go list -deps` runs on it, then no package under `internal/management/` and not `internal/webui` is in the list; and when this build serves a site with `schild`, then every protection stage is enforced, no dashboard, agent API or integration API listener is open, and a `schild.yaml` that enables one of them is refused at load with an error that names the missing module.
+- **AC-1:** *Import boundaries.* Given `go test -run TestArchitectureImportBoundaries .` in `gateway/`, then Caddy is imported only in `*/caddymodule` and `cmd/schild`, no module imports another module, `lib/` imports neither a module nor the core, the core imports no module, and all `0/0/0` quality ratchets pass.
+- **AC-2:** *Reload keeps state.* Given a running gateway (standalone `schild run` or `xcaddy` build), when `reload` runs with a modified Caddyfile, and again with a modified `schild` configuration, then every module keeps its state (same pool entry, rate-limit counters, WAF, SQLite handle, management listeners), no in-flight request is dropped and no goroutine leaks.
+- **AC-3:** *Failed load changes nothing.* Given a running gateway, when a reload carries an invalid or unbindable configuration, then `Validate()` / `Provision()` fails closed, Caddy keeps the previous config, and the running state keeps the values of that config.
+- **AC-4:** *Fail-closed ingress validation.* Given a Caddyfile with a `reverse_proxy`, `php_fastcgi`, or `handle_errors` route missing an unconditional `schild` directive (and not in `ingress.unprotected_sites`), or a reload that removes a website with an active `accesslock` / maintenance state, when `validate` or `reload` runs, then the core refuses the config with a clear error.
+- **AC-5:** *Proxy mode without Caddyfile.* Given `schild proxy --listen <addr> --upstream <url>`, then requests traverse the same pipeline and reach the upstream, and the built config passes `schild validate`.
+- **AC-6:** *`xcaddy` build.* Given `xcaddy build` with the core, some modules and an external `caddy-dns` provider, then the build succeeds without module-ID collisions (`dns.providers.hetzner` is in no module) and serves sites using `schild`.
+- **AC-7:** *Every module alone.* Given, for each module, a build of the core, the module and the modules it needs, when `go list -deps` runs on it, then no other module is in the list, and the module's tests pass in that build.
 - **AC-8:** *Caddy request placeholders.* Given a request inspected by `http.handlers.schild`, when downstream handlers or Caddy access logging read `{http.vars.schild.outcome}` and `{http.vars.schild.website}`, then the evaluated outcome and matched website ID are populated without extra hot-path allocations.
-- **AC-9:** *Standard build is unchanged for operators.* Given the standalone `schild` binary (built with `gateway/caddyplugin/standard`) and an existing `schild.yaml`, when it starts, then dashboard, agent API and integration API listen as before, their listeners survive a Caddy reload with an unchanged `schild.yaml`, and `schild list-modules` shows the three `schild.management.*` modules.
-- **AC-10:** *Build without a rule repository.* Given a build without `gateway/caddyplugin/rules/crowdsec`, when it starts with a `schild.yaml` that does not enable that repository, then the WAF evaluates the rules of the remaining repositories; and when `schild.yaml` enables it, then the load is refused with an error that names the missing module.
-- **AC-11:** *Build without the cluster.* Given a build without `gateway/caddyplugin/cluster`, when `go list -deps` runs on it, then `internal/cluster` is not in the list; a single gateway protects as before, no mesh listener is open, and a `schild.yaml` with a `cluster` section is refused at load with an error that names the missing module.
-- **AC-12:** *Existing configuration keeps working.* Given every valid vector of the `schild.yaml` contract, with and without `ingress.caddyfile`, when `--adapter schild` adapts it, then the result loads and the gateway serves the same websites with the same protection as before the change.
+- **AC-9:** *Standard build is unchanged for operators.* Given the standalone `schild` binary (built with `caddyplugin/standard`) and an existing configuration, when it starts, then every protection, the dashboard, agent API and integration API work as before, and `schild list-modules` shows every Schild module.
+- **AC-10:** *A missing module is named.* Given a build without a module, when the configuration enables that module, then the load is refused with an error that names the missing module; and a reader whose lookup service is missing degrades as the module table says (e.g. `monitoring` without `geo` shows no country).
+- **AC-11:** *No unenforced lock.* Given a build without `accesslock` and a `schild.db` that holds access locks, when the gateway starts, then it refuses to start and names the missing module.
+- **AC-12:** *Existing configuration keeps working.* Given every valid vector of the `schild.yaml` contract, with and without `ingress.caddyfile`, when `--adapter schild` adapts it, then the result loads and the gateway serves the same websites with the same protection as before the change, on the data directory of the old installation.
+- **AC-13:** *Data path and management path never touch.* Given a configuration whose management address equals an address of an HTTP server, then `Validate()` refuses it; and given a running gateway, no handler of the data path answers on a management listener and no management handler answers on an operator listener.
+- **AC-14:** *Memory limit.* Given the standalone binary without `GOMEMLIMIT` in the environment, then the limit in force is Schild's (`ADR-0003`), not Caddy's 90 %; and an `xcaddy` build applies the same limit in `Provision`.
 
 ## 5. Security, Privacy & Operations
 
 - **Trust boundary & data minimization:**
-  - Management listeners (`dashboard`, `agent_api`, `integration_api`, `metrics`) remain strictly separate from operator HTTP traffic listeners (`ADR-0007`).
+  - Management listeners (`dashboard`, `agent_api`, `integration_api`, `metrics`) remain strictly separate from operator HTTP traffic listeners (`ADR-0007`), and never share a socket through Caddy's listener pool.
   - Caddy's admin endpoint is **never** exposed on TCP by default in standalone `schild`; it binds to a local Unix domain socket (`0600`) inside `<dataDir>`, matching the current control-socket trust boundary.
-  - No new personal data is collected or persisted; `schild.yaml` schema and data-minimization guarantees (`ADR-0008`) remain unchanged.
+  - No new personal data is collected or persisted; the configuration schema and data-minimization guarantees (`ADR-0008`) remain unchanged.
 - **Hot-path impact:**
-  - Zero change to `internal/gate`: one `verdict.Request` per request, atomic pointer swaps for rules/policies, zero synchronous SQLite writes, bounded WAF concurrency and timeouts (`ADR-0002`, `ADR-0003`).
+  - The gate collects its stages once per config load, not per request. Per request: one `verdict.Request`, atomic pointer swaps for rules/policies, zero synchronous SQLite writes, bounded WAF concurrency and timeouts (`ADR-0002`, `ADR-0003`).
 - **Failure mode & rollback:**
-  - Failed config reloads fail closed and keep the last valid running config and `app.Session` alive.
-  - Migration executes incrementally (Phase 1 -> Phase 2 -> Phase 3), keeping `caddymod.Bind` intact until Phase 2 passes full E2E and soak verification.
+  - Failed config reloads fail closed and keep the last valid running config and its state.
+  - Migration executes incrementally (phase 1 -> 5), keeping `caddymod.Bind` intact until phase 1 passes full E2E and soak verification.
 - **Threat model (Tier 3):**
-  - *Threat 1 — Unauthorized Caddy Admin API access:* An attacker on the host or network could POST a Caddy config removing the `schild` directive. **Mitigation:** Bind admin API to a mode-`0600` Unix socket owned by the `schild` service user (never TCP by default), and enforce fail-closed backend protection in `schild-core`'s `Validate()`.
-  - *Threat 2 — Reload bypass of active Access Lock / Maintenance:* An operator or automation pushes a Caddyfile reload dropping a locked site block. **Mitigation:** `schild-core` compares active locked websites from the running `app.Session` during `Validate()` and rejects reloads that drop or unprotect them.
-  - *Threat 3 — State corruption / double SQLite handles during reload:* Concurrent old and new Caddy configs opening the same `schild.db`. **Mitigation:** Single `caddy.UsagePool` in `caddy.app.schild` guarantees at most one active `app.Session` per `dataDir`; config changes stop/swap cleanly with rollback on bind failure.
-  - *Threat 4 — Plugin module-ID collision in `xcaddy` builds:* Importing `schild-core` collides with third-party DNS or HTTP modules. **Mitigation:** `gateway/caddyplugin` registers only `schild`-namespaced modules and explicitly excludes `caddy-dns/hetzner/v2` (verified by `dns_isolation_test.go`).
+  - *Threat 1 — Unauthorized Caddy Admin API access:* An attacker on the host or network could POST a Caddy config removing the `schild` directive, or call a host command. **Mitigation:** Bind admin API to a mode-`0600` Unix socket owned by the `schild` service user (never TCP by default; the `admin.api.schild_*` routes refuse to load on TCP), and enforce fail-closed backend protection in the core's `Validate()`.
+  - *Threat 2 — Reload bypass of active Access Lock / Maintenance:* An operator or automation pushes a Caddyfile reload dropping a locked site block. **Mitigation:** the core compares active locked websites from the running state during `Validate()` and rejects reloads that drop or unprotect them.
+  - *Threat 3 — State corruption / double SQLite handles during reload:* Concurrent old and new Caddy configs opening the same `schild.db`. **Mitigation:** every pool is keyed by the data directory, so old and new config share one state and one SQLite handle.
+  - *Threat 4 — Plugin module-ID collision in `xcaddy` builds:* Importing Schild collides with third-party DNS or HTTP modules. **Mitigation:** Schild modules register only `schild`-namespaced IDs and none of them carries `caddy-dns/hetzner/v2` (verified by `dns_isolation_test.go`).
+  - *Threat 5 — A protection silently missing from a build:* A build without `accesslock` would leave stored locks unenforced. **Mitigation:** must-enforce store namespaces; the core refuses to start (AC-11).
 
 ## 6. Verification & Documentation Plan
 
 - **Test levels:**
-  - [ ] Contract golden vectors (`make contracts-test` for `ingress-order`; the config contract is unchanged)
-  - [ ] Go architecture, unit, lifecycle & race tests (`make gateway-test`, `make gateway-race`, `go test -race ./caddyplugin/...`)
-  - [ ] `xcaddy` integration build test (building `gateway/caddyplugin` alone and `gateway/caddyplugin/standard`, each alongside a third-party `caddy-dns` module in CI)
-  - [ ] Standalone CLI & reload regression tests (`schild run`, `reload`, `validate`, `--adapter schild`, host subcommands)
+  - [ ] Contract golden vectors (`make contracts-test` for `ingress-order` and the configuration schema)
+  - [ ] Go architecture, unit, lifecycle & race tests (`make gateway-test`, `make gateway-race`)
+  - [ ] Every module alone: a build of the core, the module and what it needs, with the module's tests (AC-7)
+  - [ ] `xcaddy` integration build test (the core alone and `caddyplugin/standard`, each alongside a third-party `caddy-dns` module in CI)
+  - [ ] Standalone CLI & reload regression tests (`schild run`, `reload`, `validate`, `schild proxy`, `--adapter schild`, host subcommands)
   - [ ] System / soak test (`tests/testlab/` verifying zero-downtime reload under load)
-- **Living Feature Spec(s) to update:** `specs/features/ingress-and-proxy.md` (`FEAT-01`)
-- **German user docs to update:** `docs/gateway/` (installation, Caddyfile setup, reload commands, `xcaddy` guide)
-- **ADRs created or superseded:** Supersede `specs/adr/0014-embedded-caddy-ingress-runtime.md` with a new ADR documenting the unified Caddy-first `schild-core` module & `caddycmd.Main()` runtime.
+- **Living Feature Spec(s) to update:** `specs/features/ingress-and-proxy.md` (`FEAT-01`), and the code location notes of every spec whose capability becomes a module
+- **Architecture docs to update:** `gateway/ARCHITECTURE.md` (layout, import rules, how modules find each other)
+- **German user docs to update:** `docs/gateway/` (installation, Caddyfile setup, moving from `schild.yaml` to a Caddyfile, reload commands, `xcaddy` guide)
+- **ADRs created or superseded:** Supersede `specs/adr/0014-embedded-caddy-ingress-runtime.md` with a new ADR documenting the Caddy-first runtime and Schild as a set of Caddy modules.
