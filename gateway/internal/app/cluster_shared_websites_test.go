@@ -13,8 +13,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
@@ -46,7 +46,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 		if _, err := locks(t, g.h.App).SetAccess(ctx, website, accesslock.Change{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := g.h.App.SetHumanCheck(ctx, website, hc.Policy{Mode: hc.ModeAlways}, app.AccessByDashboard, "admin"); err != nil {
+		if _, err := humanCheck(t, g.h.App).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -57,7 +57,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 		if ok, err := locks(t, g.h.App).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
 			t.Fatalf("remove the protection of %s: %v %v", website, ok, err)
 		}
-		if err := g.h.App.RemoveHumanCheck(ctx, website); err != nil {
+		if err := humanCheck(t, g.h.App).RemovePolicy(ctx, website); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -72,7 +72,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 		for w := range locks(t, g.h.App).State().Entries {
 			p = append(p, w)
 		}
-		for w := range g.h.App.HumanCheck.State().Entries {
+		for w := range humanCheck(t, g.h.App).State().Entries {
 			h = append(h, w)
 		}
 		sort.Strings(c)

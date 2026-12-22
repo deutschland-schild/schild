@@ -28,7 +28,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -67,6 +66,9 @@ type Modules struct {
 	// Crawlers is the crawler policy of the websites (FEAT-07), nil without
 	// its module.
 	Crawlers modules.CrawlerControl
+	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut),
+	// nil without the module.
+	HumanCheck modules.HumanCheck
 }
 
 // UseModules puts the modules of a config in place of those of the config
@@ -130,8 +132,6 @@ type Gate struct {
 	Sites *sites.Registry
 	// mods are the modules of the config that runs (UseModules).
 	mods atomic.Pointer[Modules]
-	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut); nil disables it.
-	HumanCheck *humancheck.Gate
 	// Bots is the bot catalogue and its verification. TEMPORARY: until bots is a module.
 	Bots *bots.Engine
 

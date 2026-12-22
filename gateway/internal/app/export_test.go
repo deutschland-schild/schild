@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/netip"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocks"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
@@ -56,17 +58,22 @@ func (a *App) SetHubShare(h interface {
 }
 
 // AgeHumanCheckKeys sets when the keys of the browser check were rotated
-// (tests of the rotation).
+// (tests of the rotation). It goes the way of a value of the group.
 func (a *App) AgeHumanCheckKeys(ctx context.Context, at time.Time) error {
-	a.humanCheckMu.Lock()
-	defer a.humanCheckMu.Unlock()
-	next := a.HumanCheck.State().Clone()
-	next.KeysRotatedAt = at
-	if err := a.storeHumanCheck(ctx, next, nil); err != nil {
+	old, err := a.Store.Get(ctx, humancheck.StoreKey)
+	if err != nil {
 		return err
 	}
-	a.HumanCheck.Store(next)
-	return nil
+	var st humancheck.State
+	if err := json.Unmarshal(old, &st); err != nil {
+		return err
+	}
+	st.KeysRotatedAt = at
+	next, err := json.Marshal(st)
+	if err != nil {
+		return err
+	}
+	return a.takeModuleValue(humancheck.StoreKey)(ctx, old, next)
 }
 
 // CleanVitals bounds the vitals another node told (cluster_status.go).

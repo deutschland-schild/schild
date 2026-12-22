@@ -21,6 +21,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // StoreKey is the schild.db row holding the human-check state.
@@ -132,8 +133,12 @@ type Counters struct {
 }
 
 // Gate enforces browser verification and serves the verify/continue endpoints.
+// It outlives a reload of the config, so that a visitor who passed is not asked
+// again and a solution counts once: the instance of the config before still
+// answers requests, and a change through one is in force for both.
 type Gate struct {
 	cur atomic.Pointer[State]
+	mu  sync.Mutex // around changes
 
 	served  atomic.Uint64
 	passed  atomic.Uint64
@@ -224,15 +229,6 @@ func (g *Gate) IsEndpoint(path string) (action string, ok bool) {
 	return "", false
 }
 
-// RequestSignals carries runtime signals from other gate stages.
-type RequestSignals struct {
-	Allowlisted        bool
-	GoodBot            bool
-	SharedScenarioHit  bool
-	AggressiveCrawlHit bool
-	DistributedWave    bool
-}
-
 // Verdict is the gate's decision for one request.
 type Verdict struct {
 	Result    hc.Result
@@ -244,22 +240,20 @@ type Verdict struct {
 }
 
 // Check evaluates the website's policy for r.
-func (g *Gate) Check(r *http.Request, website string, clientIP netip.Addr, sig RequestSignals, now time.Time) (Verdict, bool) {
-	if g == nil {
-		return Verdict{}, false
-	}
+func (g *Gate) Check(r *http.Request, q modules.HumanCheckRequest) (Verdict, bool) {
+	website, now := q.Website, q.Time
 	st := g.cur.Load()
 	entry := st.Entries[website]
 	pol := hc.Policy{Website: website, Mode: hc.ModeOff}
 	if entry != nil {
 		pol = entry.Policy
 	}
-	if pol.Mode == hc.ModeOff && !pol.UnderAttack.Active(now) && !sig.DistributedWave {
+	if pol.Mode == hc.ModeOff && !pol.UnderAttack.Active(now) && !q.DistributedWave {
 		return Verdict{}, false
 	}
 
 	host := reqHost(r, website)
-	ipPrefix := hc.IPPrefix(clientIP)
+	ipPrefix := hc.IPPrefix(q.Client)
 	ua := r.Header.Get("User-Agent")
 	rawCookie := ""
 	if c, err := r.Cookie(hc.CookieName); err == nil {
@@ -272,12 +266,12 @@ func (g *Gate) Check(r *http.Request, website string, clientIP netip.Addr, sig R
 		Path:               r.URL.Path,
 		Accept:             r.Header.Get("Accept"),
 		SecFetchMode:       r.Header.Get("Sec-Fetch-Mode"),
-		Allowlisted:        sig.Allowlisted,
-		GoodBot:            sig.GoodBot,
+		Allowlisted:        q.Own,
+		GoodBot:            q.GoodBot,
 		Clearance:          clearance,
-		SharedScenarioHit:  sig.SharedScenarioHit,
-		AggressiveCrawlHit: sig.AggressiveCrawlHit,
-		DistributedWave:    sig.DistributedWave,
+		SharedScenarioHit:  q.SharedScenarioHit,
+		AggressiveCrawlHit: q.AggressiveCrawlHit,
+		DistributedWave:    q.DistributedWave,
 		Now:                now,
 	})
 	return Verdict{
@@ -290,17 +284,17 @@ func (g *Gate) Check(r *http.Request, website string, clientIP netip.Addr, sig R
 	}, true
 }
 
-// ServeInterstitial issues a signed challenge token and writes the "Kurze Prüfung"
+// interstitial issues a signed challenge token for the "Kurze Prüfung"
 // interstitial page. Returns false on an internal error (caller fails open).
-func (g *Gate) ServeInterstitial(w http.ResponseWriter, r *http.Request, v Verdict, siteLabel string, now time.Time) bool {
+func (g *Gate) interstitial(r *http.Request, v Verdict, siteLabel string, now time.Time) (interstitialData, bool) {
 	st := g.cur.Load()
 	ret := r.URL.RequestURI()
 	tok, payload, err := hc.IssueChallenge(st.ChallengeKey, v.Host, v.IPPrefix, r.Header.Get("User-Agent"), ret, v.Policy.EffectiveDifficulty(), now)
 	if err != nil {
-		return false
+		return interstitialData{}, false
 	}
 	g.served.Add(1)
-	writeInterstitial(w, r, interstitialData{
+	return interstitialData{
 		SiteName:    siteLabel,
 		Prefix:      st.Prefix,
 		Token:       tok,
@@ -309,8 +303,7 @@ func (g *Gate) ServeInterstitial(w http.ResponseWriter, r *http.Request, v Verdi
 		Max:         payload.Max,
 		Return:      payload.Ret,
 		UnderAttack: v.Result.Reason == hc.ReasonUnderAttack,
-	})
-	return true
+	}, true
 }
 
 // HandleEndpoint handles POST {prefix}verify and POST {prefix}continue.

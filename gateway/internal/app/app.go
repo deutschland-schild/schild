@@ -44,7 +44,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
@@ -204,9 +203,6 @@ type App struct {
 	// loops are the background loops of goLoop; Run waits for them before it
 	// closes the stores.
 	loops sync.WaitGroup
-	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut).
-	HumanCheck   *humancheck.Gate
-	humanCheckMu sync.Mutex
 	// Cluster is this gateway as a node of its group (ADR-0010); nil
 	// without cluster.enabled or before the node joined a group.
 	Cluster     *cluster.Node

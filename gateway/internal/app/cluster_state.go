@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // The group of ADR-0010: what the dashboard and the agent API set, who
@@ -98,17 +97,19 @@ func (a *App) tableThing(class, id string, pk int, after func(ctx context.Contex
 // sharedThings lists what the group shares as whole values, in the order a
 // node takes them at its first sync: settings before what rests on them.
 func (a *App) sharedThings() []sharedThing {
-	site := objectCodec{depth: 2} // one entry per website, one per other field
 	things := []sharedThing{
 		a.kvThing(dashLimitsKey, listCodec{id: "id"}, a.takeStoredSettings(dashLimitsKey)),
 		a.kvThing(overlayKey, objectCodec{depth: 8}, a.takeStoredSettings(overlayKey)),
 		a.kvThing(ownersKey, objectCodec{depth: 1}, nil),
 	}
 	for _, v := range a.sharedValues() {
-		things = append(things, a.kvThing(v.Key, objectCodec{depth: v.Depth}, a.takeModuleValue(v.Key)))
+		t := a.kvThing(v.Key, objectCodec{depth: v.Depth}, a.takeModuleValue(v.Key))
+		if v.OnceForGroup {
+			t = a.firstOnce(t)
+		}
+		things = append(things, t)
 	}
 	return append(things,
-		a.firstOnce(a.kvThing(humancheck.StoreKey, site, a.takeHumanCheck)),
 		a.kvThing(ruleExceptionsKey, exceptionCodec{}, a.takeRuleExceptions),
 		a.kvThing(websiteAllowlistKey, listCodec{id: "id"}, a.takeWebsiteAllow),
 		a.kvThing(websiteBlocksKey, listCodec{id: "id"}, a.takeWebsiteBlocks),
@@ -270,32 +271,6 @@ func (a *App) takeStoredSettings(id string) func(ctx context.Context, old, v []b
 		}
 		return nil
 	}
-}
-
-// takeHumanCheck takes the browser check of the group: its policies and the
-// keys behind the cookies, so a visitor who passed on one node passes on
-// the next.
-func (a *App) takeHumanCheck(ctx context.Context, old, v []byte) error {
-	if len(v) == 0 {
-		return nil // a node always has its own keys
-	}
-	st := humancheck.NewState(time.Now().UTC())
-	if err := json.Unmarshal(v, st); err != nil {
-		return err
-	}
-	if st.Entries == nil {
-		st.Entries = map[string]*humancheck.Entry{}
-	}
-	if len(st.ChallengeKey) == 0 || len(st.ClearanceKey) == 0 {
-		return errors.New("browser check of the group without keys")
-	}
-	a.humanCheckMu.Lock()
-	defer a.humanCheckMu.Unlock()
-	if err := a.Store.Swap(ctx, humancheck.StoreKey, old, v); err != nil {
-		return err
-	}
-	a.HumanCheck.Store(st)
-	return nil
 }
 
 // takeRuleExceptions builds the rules with the grants of the group, then

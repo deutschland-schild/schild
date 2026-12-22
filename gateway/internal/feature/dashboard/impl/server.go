@@ -86,8 +86,6 @@ type Server struct {
 	ModuleRoutes func() []dashboard.Route
 	// Routes is the declarative cluster route API (ClassRoutes).
 	Routes RouteFuncs
-	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut).
-	HumanCheck HumanCheckFuncs
 	// Exceptions lists the rule exceptions in force (FEAT-02); nil: none.
 	Exceptions func(ctx context.Context) []contractapi.RuleException
 	// CreateException and RemoveException set and remove one in the dashboard

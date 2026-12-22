@@ -38,6 +38,7 @@ func (a *App) core() modules.Core { return a.coreOf(a.modules.Load()) }
 
 func (a *App) coreOf(set *moduleSet) modules.Core {
 	return modules.Core{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, Bots: a.botEngine,
+		InGroup: a.groupNodeID != "",
 		Listen:  a.opts.Listen,
 		Running: func() []modules.Running { return set.running },
 		Config: func() *config.Site {
@@ -68,6 +69,9 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 	var err error
 	set.gate.Guards = modules.All[modules.Guard](core)
 	if set.gate.Crawlers, _, err = modules.Find[modules.CrawlerControl](core); err != nil {
+		return nil, err
+	}
+	if set.gate.HumanCheck, _, err = modules.Find[modules.HumanCheck](core); err != nil {
 		return nil, err
 	}
 	set.takeEvents = modules.All[modules.TakesEvents](core)
@@ -138,6 +142,17 @@ func (a *App) takeModuleValue(key string) func(ctx context.Context, old, value [
 		}
 		return fmt.Errorf("no module takes %s", key)
 	}
+}
+
+// groupJobs are the jobs of the modules that run now, by their name.
+func (a *App) groupJobs() map[string]modules.GroupJob {
+	out := map[string]modules.GroupJob{}
+	for _, m := range modules.All[modules.HasGroupJobs](a.core()) {
+		for _, j := range m.GroupJobs() {
+			out[j.Name] = j
+		}
+	}
+	return out
 }
 
 // The access locks in schild.db, as feature/accesslock stores them. The core

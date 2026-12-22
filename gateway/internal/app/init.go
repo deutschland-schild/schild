@@ -135,7 +135,7 @@ func (a *App) prepareServices(ctx context.Context, cfg *config.Site) error {
 
 // buildEngines wires the request path: client address resolver, geo
 // database, memory and body limits, the gate, its evaluation limits and the
-// per-request engines access, human check, behaviour and allowlist.
+// per-request engines behaviour and allowlist.
 func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	resolver, err := a.newGateEnv(cfg)
 	if err != nil {
@@ -160,9 +160,6 @@ func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	a.Gate.Counters = gate.NewCounters()
 	a.Gate.Summary = a.addSummary
 	a.Gate.Sites = a.Sites
-	if err := a.newHumanCheck(ctx); err != nil {
-		return err
-	}
 	a.Gate.SetWaitingPage(cfg.WaitingPage.On()) // FEAT-03
 	return a.newBehaviour(ctx)
 }
@@ -379,7 +376,6 @@ func (a *App) wireDashboardHosts(ctx context.Context, cfg *config.Site) error {
 	a.Hosts = a.newHosts(ctx, cfg)
 	a.Dashboard.Hosts = a.Hosts
 	a.Dashboard.Repos = a.Repos
-	a.Dashboard.HumanCheck = a.dashboardHumanCheck()
 	a.Dashboard.Behaviour = dashboardBehaviour{e: a.Behaviour}
 	a.Dashboard.BehaviourDefaults = dashboardBehaviourDefaults()
 	a.Dashboard.CompileLimit = dashboardCompileLimit

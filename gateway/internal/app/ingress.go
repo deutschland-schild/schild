@@ -169,16 +169,16 @@ func (a *App) holdLocks() (release func()) {
 }
 
 // settingsLeft names the websites of cur that next no longer has and that
-// have a browser check or a crawler rule: these follow the name of the
-// website, and nothing refuses the change.
+// have settings that follow the name of the website, such as a browser check or
+// a crawler rule: nothing refuses the change.
 func (a *App) settingsLeft(cur, next *sites.View) []string {
 	var out []string
+	with := modules.All[modules.HasWebsiteSettings](a.core())
 	for _, w := range cur.Websites() {
 		if _, ok := next.Website(w.ID); ok {
 			continue
 		}
-		if a.HumanCheck != nil && a.HumanCheck.Lookup(w.ID) != nil || slices.ContainsFunc(modules.All[modules.HasWebsiteSettings](a.core()),
-			func(m modules.HasWebsiteSettings) bool { return m.HasSettings(w.ID) }) {
+		if slices.ContainsFunc(with, func(m modules.HasWebsiteSettings) bool { return m.HasSettings(w.ID) }) {
 			out = append(out, w.ID)
 		}
 	}

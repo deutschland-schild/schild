@@ -11,13 +11,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // The management packages (dashboard, agentapi, integrationapi) name what
 // they read through consumer-side interfaces and DTOs of their own; the
 // adapters in this file convert the gateway's feature types (behaviour,
-// allowlist, accesslock, humancheck) at the boundary. This keeps
+// allowlist) at the boundary. This keeps
 // the management APIs free of imports from the protections.
 
 // ---------------------------------------------------------------- allowlist
@@ -203,19 +202,6 @@ func (w agentapiBlockEngine) IncidentRunning(incident string) bool {
 	return w.e.IncidentRunning(incident)
 }
 func (w agentapiBlockEngine) LiftIncident(incident string) bool { return w.e.LiftIncident(incident) }
-
-// ---------------------------------------------------------------- human check
-
-func dashboardHumanCheckEntry(e *humancheck.Entry) *dashboard.HumanCheckEntry {
-	if e == nil {
-		return nil
-	}
-	return &dashboard.HumanCheckEntry{Policy: e.Policy, UpdatedAt: e.UpdatedAt, Actor: e.Actor, User: e.User}
-}
-
-func dashboardHumanCheckCounters(c humancheck.Counters) dashboard.HumanCheckCounters {
-	return dashboard.HumanCheckCounters{Served: c.Served, Passed: c.Passed, NoJS: c.NoJS, Invalid: c.Invalid}
-}
 
 // ---------------------------------------------------------------- blocks (portal)
 

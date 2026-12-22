@@ -12,7 +12,7 @@ import (
 // sampled.
 func (g *Gate) guarded(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
 	for _, m := range ri.mods.Guards {
-		a := m.Guard(r, modules.GuardRequest{Website: g.reqSite(r, ri), Client: ri.client.IP, Own: ri.allow != "", Time: ri.start})
+		a := m.Guard(r, g.guardRequest(r, ri))
 		if a == nil {
 			continue
 		}
@@ -28,4 +28,9 @@ func (g *Gate) guarded(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool
 		return true
 	}
 	return false
+}
+
+// guardRequest is what the gate tells a module of a request.
+func (g *Gate) guardRequest(r *http.Request, ri *reqInfo) modules.GuardRequest {
+	return modules.GuardRequest{Website: g.reqSite(r, ri), Client: ri.client.IP, Own: ri.allow != "", Time: ri.start}
 }

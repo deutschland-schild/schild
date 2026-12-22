@@ -99,7 +99,7 @@ func TestFirstBrowserCheckKeysKeepReplacedValues(t *testing.T) {
 	app.Parallel(t)
 	a, b := pair(t)
 	b.h.WaitFor("both nodes share browser-check keys", func() bool {
-		x, y := a.h.App.HumanCheck.State(), b.h.App.HumanCheck.State()
+		x, y := humanCheck(t, a.h.App).State(), humanCheck(t, b.h.App).State()
 		return x != nil && y != nil && len(x.ClearanceKey) > 0 &&
 			string(x.ClearanceKey) == string(y.ClearanceKey) &&
 			string(x.ChallengeKey) == string(y.ChallengeKey)

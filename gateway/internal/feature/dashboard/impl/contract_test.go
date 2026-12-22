@@ -28,6 +28,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
@@ -168,9 +169,9 @@ func TestFixturesRoundTrip(t *testing.T) {
 		// FEAT-16: the audit log.
 		"listAudit": {"AuditPage", dashboard.AuditPage{}},
 		// ADR-0017 v1_cut: browser check ("Kurze Prüfung") and Under Attack.
-		"getHumanCheck":    {"HumanCheckState", dashboard.HumanCheckState{}},
-		"setHumanCheck":    {"HumanCheckState", dashboard.HumanCheckState{}},
-		"removeHumanCheck": {"HumanCheckState", dashboard.HumanCheckState{}},
+		"getHumanCheck":    {"HumanCheckState", humancheck.HumanCheckState{}},
+		"setHumanCheck":    {"HumanCheckState", humancheck.HumanCheckState{}},
+		"removeHumanCheck": {"HumanCheckState", humancheck.HumanCheckState{}},
 	}
 	files, _ := filepath.Glob("../../../../../contracts/api/fixtures/client/*.json")
 	if len(files) == 0 {
