@@ -17,10 +17,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 )
 
 // FEAT-03 step 1: the waiting-page vectors through the real gate. Each

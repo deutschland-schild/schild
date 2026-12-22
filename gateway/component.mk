@@ -78,8 +78,8 @@ gateway-agent: ## bin/schild-agent only (GOOS/GOARCH as usual, e.g. GOOS=linux G
 	cd gateway && $(GO) build -trimpath $(if $(TAGS),-tags $(TAGS)) -ldflags "-s -w" -o ../$(BIN_DIR)/schild-agent ./cmd/schild-agent
 	@ls -l $(BIN_DIR)/schild-agent
 
-gateway-bot-snapshot bot-snapshot: ## rebuild internal/bots/catalogue.json (MVP-22) from the network (ai.robots.txt, bot ranges)
-	cd gateway && $(GO) run ./internal/bots/gen -out internal/bots/catalogue.json
+gateway-bot-snapshot bot-snapshot: ## rebuild internal/feature/bots/catalogue.json (MVP-22) from the network (ai.robots.txt, bot ranges)
+	cd gateway && $(GO) run ./internal/feature/bots/gen -out internal/feature/bots/catalogue.json
 
 gateway-crowdsec-snapshot crowdsec-snapshot: ## rebuild internal/hub/snapshot.json (MVP-26) from the public CrowdSec Hub (network)
 	cd gateway && $(GO) run ./internal/hub/gen -out internal/hub/snapshot.json

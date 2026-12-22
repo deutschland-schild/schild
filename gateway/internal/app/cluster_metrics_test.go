@@ -8,7 +8,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // The counters and charts of a group: a gateway holds the metric buckets of

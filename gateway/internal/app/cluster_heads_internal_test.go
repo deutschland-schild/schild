@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 func headsOnly() *groupData {

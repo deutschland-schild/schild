@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
 // Peer server-check replication across the cluster (FEAT-15, FEAT-16, contracts/cluster.md 14a).
@@ -110,7 +110,7 @@ func gzipHostCheck(raw []byte) ([]byte, error) {
 // names is not the one already stored, the peer's report is pulled.
 func (h *hostCheckReplicator) announce(ctx context.Context) {
 	h.node.OnTell(tellHostCheck, func(from string, body []byte) {
-		var in hosts.PeerReportInfo
+		var in servercheck.PeerReportInfo
 		if json.Unmarshal(body, &in) != nil || len(in.Digest) != 64 {
 			return
 		}

@@ -21,9 +21,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
-	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
 )
 

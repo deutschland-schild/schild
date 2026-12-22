@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 // withUnlistedRules sorts by requests descending even when the request ring

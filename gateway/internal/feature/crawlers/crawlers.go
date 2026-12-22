@@ -17,7 +17,7 @@ import (
 	"time"
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
 // StoreKey is the schild.db row of the policies.

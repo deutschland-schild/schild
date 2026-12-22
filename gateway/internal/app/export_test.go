@@ -13,10 +13,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/blockrules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/blocks"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )
 
 // ConfigHash is the config version the agent API shows (tests).
@@ -299,7 +299,7 @@ func (a *App) IngressInForce() (cfgJSON, text []byte, additional string) {
 // ReleaseMemory is the memory of releases of a node (noteReleased,
 // releasedBefore), on its own.
 func ReleaseMemory() (note func(ip string, at time.Time), before func(ip string, since, now time.Time) bool, size func() int) {
-	s := blockrules.New(nil)
+	s := blocks.New(nil)
 	key := func(ip string) behaviour.Key { k, _ := behaviour.KeyOf(netip.MustParseAddr(ip)); return k }
 	return func(ip string, at time.Time) { s.NoteReleasedAt(key(ip), at) },
 		func(ip string, since, now time.Time) bool { return s.ReleasedBeforeAt(key(ip), since, now) },

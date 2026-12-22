@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // auditStatusEvery: how often the state of the audit log is read for the

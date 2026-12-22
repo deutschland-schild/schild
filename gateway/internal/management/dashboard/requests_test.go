@@ -17,8 +17,8 @@ import (
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 func rangeQ(from, to time.Time) string {

@@ -3,7 +3,7 @@ package dashboard
 import (
 	"encoding/json"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 // NullTime is an optional timestamp that is sent as null when empty.

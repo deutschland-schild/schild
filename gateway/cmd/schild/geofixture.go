@@ -4,7 +4,7 @@ import (
 	"errors"
 	"flag"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 func cmdGeoFixture(args []string) error {

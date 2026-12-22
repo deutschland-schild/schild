@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 // Component is a subsystem managed explicitly by App.

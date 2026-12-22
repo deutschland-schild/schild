@@ -8,7 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -43,11 +43,11 @@ func checkHostAgents(cfg *config.Site, getenv func(string) string, release bool)
 // newHosts sets up the server check and agents (FEAT-16) when host_check is
 // configured. A failure here never stops schild: request handling and the
 // baseline protection do not depend on it, the Server section just stays empty.
-func (a *App) newHosts(ctx context.Context, cfg *config.Site) *hosts.Gateway {
+func (a *App) newHosts(ctx context.Context, cfg *config.Site) *servercheck.Gateway {
 	if cfg.HostCheck == nil {
 		return nil
 	}
-	g, err := hosts.New(ctx, hosts.Options{DB: a.Store.DB(), Config: a.Config, DataDir: a.dataDir, Log: a.log})
+	g, err := servercheck.New(ctx, servercheck.Options{DB: a.Store.DB(), Config: a.Config, DataDir: a.dataDir, Log: a.log})
 	if err != nil {
 		a.log.Error("server check not available (request handling is not affected)", "err", err)
 		return nil

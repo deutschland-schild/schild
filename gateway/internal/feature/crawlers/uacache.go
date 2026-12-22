@@ -4,7 +4,7 @@ import (
 	"hash/maphash"
 	"sync/atomic"
 
-	"github.com/deutschland-schild/schild/gateway/internal/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
 // uaCache remembers the bot id of recent user agents in a direct-mapped

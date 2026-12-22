@@ -18,10 +18,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
+	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
 const canaryHost = "canary-7f3a9.example"
@@ -55,7 +55,7 @@ func TestServerSection(t *testing.T) {
 	if err := h.App.Hosts.ScanLocal(ctx); err != nil {
 		t.Fatal(err)
 	}
-	hp := decode[hosts.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
+	hp := decode[servercheck.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
 	if len(hp.Items) != 1 || hp.Items[0].ID != "local" || hp.Items[0].Status != "findings" {
 		t.Fatalf("%+v", hp)
 	}
@@ -65,7 +65,7 @@ func TestServerSection(t *testing.T) {
 	expect(t, h, "POST", "/hosts/local/check", nil, 503, "Problem")
 
 	// Enrolment code: needs the password again.
-	en := decode[hosts.Enrolment](t, expect(t, h, "POST", "/agents/enrolments", map[string]any{"label": "Datenbank"}, 201, "Enrolment"))
+	en := decode[servercheck.Enrolment](t, expect(t, h, "POST", "/agents/enrolments", map[string]any{"label": "Datenbank"}, 201, "Enrolment"))
 
 	if en.GatewayName != "test-node" || !strings.Contains(en.Command, "--gateway-name test-node ") {
 		t.Fatalf("enrolment without the gateway name: %+v", en)
@@ -85,7 +85,7 @@ func TestServerSection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ap := decode[hosts.AgentPage](t, expect(t, h, "GET", "/agents?status=pending", nil, 200, "AgentPage"))
+	ap := decode[servercheck.AgentPage](t, expect(t, h, "GET", "/agents?status=pending", nil, 200, "AgentPage"))
 	if len(ap.Items) != 1 || ap.Items[0].Fingerprint != st.Fingerprint {
 		t.Fatalf("%+v", ap)
 	}
@@ -94,7 +94,7 @@ func TestServerSection(t *testing.T) {
 	if p.Code != "fingerprint_mismatch" {
 		t.Fatal(p.Code)
 	}
-	ag := decode[hosts.Agent](t, expect(t, h, "POST", "/agents/"+id+"/confirm", map[string]any{"fingerprint": st.Fingerprint}, 200, "Agent"))
+	ag := decode[servercheck.Agent](t, expect(t, h, "POST", "/agents/"+id+"/confirm", map[string]any{"fingerprint": st.Fingerprint}, 200, "Agent"))
 	if ag.Status != "enrolled" {
 		t.Fatal(ag.Status)
 	}
@@ -110,7 +110,7 @@ func TestServerSection(t *testing.T) {
 	if ack, err := a.Deliver(ctx, rep); err != nil || ack.Status != "accepted" {
 		t.Fatalf("%+v %v", ack, err)
 	}
-	hd := decode[hosts.HostDetail](t, expect(t, h, "GET", "/hosts/"+id, nil, 200, "HostDetail"))
+	hd := decode[servercheck.HostDetail](t, expect(t, h, "GET", "/hosts/"+id, nil, 200, "HostDetail"))
 	if hd.Host.Hostname != canaryHost || hd.Report == nil {
 		t.Fatalf("%+v", hd.Host)
 	}
@@ -120,7 +120,7 @@ func TestServerSection(t *testing.T) {
 	}
 
 	// Revoke: password again.
-	ag = decode[hosts.Agent](t, expect(t, h, "POST", "/agents/"+id+"/revoke", map[string]any{"note": "VM weg"}, 200, "Agent"))
+	ag = decode[servercheck.Agent](t, expect(t, h, "POST", "/agents/"+id+"/revoke", map[string]any{"note": "VM weg"}, 200, "Agent"))
 	if ag.Status != "revoked" {
 		t.Fatal(ag.Status)
 	}
@@ -139,7 +139,7 @@ func TestServerSection(t *testing.T) {
 func TestServerSectionBeforeTheFirstReport(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + filepath.Join(t.TempDir(), "missing") + "\n"})
 	h.Login()
-	hp := decode[hosts.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
+	hp := decode[servercheck.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
 	if len(hp.Items) != 1 || hp.Items[0].ID != "local" || hp.Items[0].LastReportAt != nil {
 		t.Fatalf("%+v", hp)
 	}
@@ -159,10 +159,10 @@ func TestServerSectionOff(t *testing.T) {
 	if ov.Servers != nil || h.App.Hosts != nil {
 		t.Fatal("server card without host_check")
 	}
-	if p := decode[hosts.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage")); len(p.Items) != 0 || p.NextCursor != nil {
+	if p := decode[servercheck.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage")); len(p.Items) != 0 || p.NextCursor != nil {
 		t.Fatalf("hosts without host_check: %+v", p)
 	}
-	if p := decode[hosts.AgentPage](t, expect(t, h, "GET", "/agents", nil, 200, "AgentPage")); len(p.Items) != 0 {
+	if p := decode[servercheck.AgentPage](t, expect(t, h, "GET", "/agents", nil, 200, "AgentPage")); len(p.Items) != 0 {
 		t.Fatalf("agents without host_check: %+v", p)
 	}
 	expect(t, h, "GET", "/hosts/local", nil, 404, "Problem")
@@ -196,7 +196,7 @@ func TestAcceptedFindings(t *testing.T) {
 		}
 	}
 	write(now.Add(-2*time.Hour), nil)
-	before := decode[hosts.HostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
+	before := decode[servercheck.HostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
 	var rep hc.Report
 	if err := json.Unmarshal(before.Report, &rep); err != nil {
 		t.Fatal(err)
@@ -234,7 +234,7 @@ func TestAcceptedFindings(t *testing.T) {
 	expect(t, h, "POST", "/hosts/local/findings/reopen", body(map[string]any{"note": "x"}), 400, "Problem")
 	expect(t, h, "POST", "/hosts/local/findings/reopen", body(nil), 404, "Problem")
 
-	d := decode[hosts.HostDetail](t, expect(t, h, "POST", "/hosts/local/findings/accept", body(map[string]any{"note": "Firewall davor"}), 200, "HostDetail"))
+	d := decode[servercheck.HostDetail](t, expect(t, h, "POST", "/hosts/local/findings/accept", body(map[string]any{"note": "Firewall davor"}), 200, "HostDetail"))
 	if d.Host.Accepted != 1 || d.Host.Counts.Medium != before.Host.Counts.Medium-1 || d.History[0].Counts != d.Host.Counts {
 		t.Fatalf("after accept: %+v history %+v", d.Host, d.History[0])
 	}
@@ -244,7 +244,7 @@ func TestAcceptedFindings(t *testing.T) {
 	if !bytes.Equal(d.Report, before.Report) {
 		t.Fatal("accepting must not change the stored report")
 	}
-	hp := decode[hosts.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
+	hp := decode[servercheck.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
 	if hp.Items[0].Accepted != 1 || hp.Items[0].Counts != d.Host.Counts {
 		t.Fatalf("list: %+v", hp.Items[0])
 	}
@@ -255,7 +255,7 @@ func TestAcceptedFindings(t *testing.T) {
 
 	// The next report holds the same finding: still accepted.
 	write(now.Add(-time.Hour), nil)
-	d = decode[hosts.HostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
+	d = decode[servercheck.HostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
 	if d.Host.Accepted != 1 || !d.Accepted[0].Active || len(d.History) != 2 {
 		t.Fatalf("next report: %+v %+v", d.Host, d.Accepted)
 	}
@@ -267,16 +267,16 @@ func TestAcceptedFindings(t *testing.T) {
 			}
 		}
 	})
-	d = decode[hosts.HostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
+	d = decode[servercheck.HostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
 	if d.Host.Accepted != 0 || len(d.Accepted) != 1 || d.Accepted[0].Active || d.Host.Counts.High != before.Host.Counts.High+1 {
 		t.Fatalf("higher severity: %+v %+v", d.Host, d.Accepted)
 	}
 	// Accepting again takes the new severity; reopening removes it.
-	d = decode[hosts.HostDetail](t, expect(t, h, "POST", "/hosts/local/findings/accept", body(nil), 200, "HostDetail"))
+	d = decode[servercheck.HostDetail](t, expect(t, h, "POST", "/hosts/local/findings/accept", body(nil), 200, "HostDetail"))
 	if d.Host.Accepted != 1 || d.Accepted[0].Severity != "high" || d.Accepted[0].Note != nil {
 		t.Fatalf("accepted again: %+v", d.Accepted)
 	}
-	d = decode[hosts.HostDetail](t, expect(t, h, "POST", "/hosts/local/findings/reopen", body(nil), 200, "HostDetail"))
+	d = decode[servercheck.HostDetail](t, expect(t, h, "POST", "/hosts/local/findings/reopen", body(nil), 200, "HostDetail"))
 	if d.Host.Accepted != 0 || len(d.Accepted) != 0 || d.Host.Counts.High != before.Host.Counts.High+1 {
 		t.Fatalf("reopened: %+v %+v", d.Host, d.Accepted)
 	}

@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/blockrules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/blocks"
 )
 
 // The blocks of a group (contracts/cluster.md section 5, ADR-0010): a block is
@@ -21,7 +21,7 @@ import (
 // it, and what ends a block before its time is a record of class lifts.
 // Two blocks of one client are two records and never touch each other.
 //
-// The pure decision and reconciliation rules live in internal/feature/blockrules.
+// The pure decision and reconciliation rules live in internal/feature/blocks.
 // This file adapts those rules to the cluster store, the behaviour engine,
 // SQLite outbox/incidents, and the dashboard/agent callbacks.
 
@@ -29,7 +29,7 @@ import (
 // periodic reconciliation, and operator releases/erasures.
 type groupBlocks struct {
 	mu    sync.Mutex
-	state blockrules.State
+	state blocks.State
 }
 
 // testBlockRuns, in tests, runs right after a block of a record started here.
@@ -45,7 +45,7 @@ var testLiftWrite atomic.Pointer[func(a *App, incident string) error]
 // true).
 var testClientBlocks atomic.Pointer[func(a *App, done bool)]
 
-func blockInfoOf(b *blockrules.Block) behaviour.BlockInfo {
+func blockInfoOf(b *blocks.Block) behaviour.BlockInfo {
 	return behaviour.BlockInfo{
 		Scenario: b.Scenario,
 		Since:    b.Since,
@@ -105,7 +105,7 @@ func (a *App) refuseGroupBlock(rec *contract.Record) bool {
 }
 
 // dropGroupBlock removes the record of a block from the store of the node.
-func (a *App) dropGroupBlock(b *blockrules.Block) {
+func (a *App) dropGroupBlock(b *blocks.Block) {
 	if err := a.Cluster.Drop(contract.ClassIncidentBlocks, b.Incident); err != nil {
 		ratelog.Warn(a.log, "cluster: the record of a block that ended is not dropped; it leaves at the end of the block", "err", err)
 	}
@@ -115,30 +115,30 @@ func (a *App) dropGroupBlock(b *blockrules.Block) {
 // names its client. Called with groupBlocks.mu held.
 func (a *App) holdGroupBlock(rec *contract.Record, lifted func(string) bool) (behaviour.Key, bool) {
 	var liftNoted func(string) bool
-	var tryLiftReleased func(*blockrules.Block) bool
+	var tryLiftReleased func(*blocks.Block) bool
 	if a.Store != nil {
 		liftNoted = a.Store.LiftNoted
 		tryLiftReleased = a.liftReleased
 	}
-	dec := a.groupBlocks.state.Hold(rec, a.Cluster.ID(), blockrules.HoldOptions{
+	dec := a.groupBlocks.state.Hold(rec, a.Cluster.ID(), blocks.HoldOptions{
 		Lifted:          lifted,
 		LiftNoted:       liftNoted,
 		TryLiftReleased: tryLiftReleased,
 	})
 	switch dec.Action {
-	case blockrules.HoldIgnore:
+	case blocks.HoldIgnore:
 		return behaviour.Key{}, false
-	case blockrules.HoldDropAndLift:
+	case blocks.HoldDropAndLift:
 		a.dropGroupBlock(dec.Block)
 		a.Behaviour.LiftIncident(dec.Block.Incident)
 		return dec.Block.Key, true
-	case blockrules.HoldDropAndForget:
+	case blocks.HoldDropAndForget:
 		a.dropGroupBlock(dec.Block)
 		if run, runs := a.Behaviour.ActiveBlock(dec.Block.Key.Addr()); runs && run.Incident == dec.Block.Incident {
 			a.Behaviour.Forget(dec.Block.Key.Addr())
 		}
 		return dec.Block.Key, true
-	case blockrules.HoldStored:
+	case blocks.HoldStored:
 		if dec.NewForeign {
 			a.noteGroupIncident(dec.Block)
 		}
@@ -152,7 +152,7 @@ func (a *App) holdGroupBlock(rec *contract.Record, lifted func(string) bool) (be
 // (holdGroupBlock), with its audit entry, in one transaction; the round
 // writes it to the group. It reports whether the lift is noted: when not,
 // the block is held as any other, and "Freigeben" on it lifts it.
-func (a *App) liftReleased(b *blockrules.Block) bool {
+func (a *App) liftReleased(b *blocks.Block) bool {
 	if a.Store == nil || a.Audit == nil {
 		return false
 	}
@@ -190,7 +190,7 @@ func (a *App) startGroupBlock(key behaviour.Key) bool {
 	if lvl, _ := a.Allow.Match(key.Addr(), g.state.Now()); lvl != "" {
 		return false
 	}
-	next := g.state.SelectToStart(key, blockrules.StartOptions{
+	next := g.state.SelectToStart(key, blocks.StartOptions{
 		LiftNoted:    a.Store.LiftNoted,
 		HasException: a.Gate.Exceptions.Has,
 	})
@@ -210,14 +210,14 @@ func (a *App) startGroupBlock(key behaviour.Key) bool {
 
 // noteGroupIncident stores the incident of a block another node set, from
 // what the block's record says.
-func (a *App) noteGroupIncident(b *blockrules.Block) {
+func (a *App) noteGroupIncident(b *blocks.Block) {
 	if a.Store == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	in := &store.Incident{Incident: b.Incident, EventID: b.EventID, Time: b.Since, IP: b.Key.Addr().String(), Status: "blocked",
-		Sources: []string{blockrules.BlockSource(b.Scenario)}}
+		Sources: []string{blocks.BlockSource(b.Scenario)}}
 	// Another node's incident: no news of this node (store.OwnGen).
 	if err := a.Store.InsertIncident(store.Foreign(ctx), in); err != nil {
 		ratelog.Warn(a.log, "cluster: incident of a block of another node not stored; it follows with that node's events", "err", err)
@@ -452,9 +452,9 @@ func (a *App) publishGroupBlocks() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	runningRaw := a.Behaviour.RunningBlocks()
-	running := make([]blockrules.RunningBlock, len(runningRaw))
+	running := make([]blocks.RunningBlock, len(runningRaw))
 	for i, rb := range runningRaw {
-		running[i] = blockrules.RunningBlock{
+		running[i] = blocks.RunningBlock{
 			Key:      rb.Key,
 			Bits:     rb.Key.Bits(),
 			Scenario: rb.Scenario,
@@ -468,7 +468,7 @@ func (a *App) publishGroupBlocks() {
 			Taken:    rb.Taken,
 		}
 	}
-	plan := g.state.Reconcile(blockrules.ReconcileOptions{
+	plan := g.state.Reconcile(blocks.ReconcileOptions{
 		NodeName:         node.Name(),
 		ObserveMode:      a.Config().Mode == config.ModeObserve,
 		LiftsWaiting:     a.Store.LiftsWaiting(),
@@ -501,7 +501,7 @@ func (a *App) publishGroupBlocks() {
 	started := 0
 	for _, key := range plan.StartClients {
 		if fits(key) && a.startGroupBlock(key) {
-			if started++; started >= blockrules.StartsPerTick {
+			if started++; started >= blocks.StartsPerTick {
 				break
 			}
 		}
@@ -516,14 +516,14 @@ func (a *App) publishGroupLifts() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	lifts, err := a.Store.WaitingLifts(ctx, blockrules.LiftsPerTick)
+	lifts, err := a.Store.WaitingLifts(ctx, blocks.LiftsPerTick)
 	if err != nil {
 		ratelog.Warn(a.log, "cluster: the lifts that wait for the group are not read", "err", err)
 		return
 	}
 	for _, l := range lifts {
 		// One lift that fails does not hold the others back.
-		if !blockrules.ValidLiftID(l.Incident) {
+		if !blocks.ValidLiftID(l.Incident) {
 			a.log.Warn("cluster: a lift is noted under a number that is no incident number; no node would take its record, so it is dropped", "incident", l.Incident)
 		} else if err := a.writeGroupLift(l); err != nil {
 			ratelog.Warn(a.log, "cluster: lift not handed to the group; it is tried again", "err", err)
@@ -539,7 +539,7 @@ func (a *App) publishGroupLifts() {
 // lift of another node does.
 func (a *App) writeGroupLift(l store.Lift) error {
 	node := a.Cluster
-	expires := blockrules.LiftExpires(l.At)
+	expires := blocks.LiftExpires(l.At)
 	if !node.Removed() && expires.After(a.groupBlocks.state.Now()) {
 		if f := testLiftWrite.Load(); f != nil {
 			if err := (*f)(a, l.Incident); err != nil {
