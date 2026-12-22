@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
@@ -346,8 +347,8 @@ func lookupNorm(provider string, readers []*maxminddb.Reader, ip netip.Addr) (no
 // infoFrom turns a normalised record into the gateway's geo record. The net
 // class comes from the database flags (tor, vpn, proxy, mobile, hosting)
 // and otherwise from the heuristic on the AS name, as with DB-IP.
-func infoFrom(addr netip.Addr, n norm, mapped bool) Info {
-	info := Unknown
+func infoFrom(addr netip.Addr, n norm, mapped bool) modules.GeoInfo {
+	info := modules.UnknownGeo
 	if mapped {
 		info.Country = n.country
 		if n.asn > 0 && n.asn <= maxEventASN {

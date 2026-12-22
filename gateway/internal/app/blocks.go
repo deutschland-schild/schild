@@ -141,7 +141,7 @@ func (a *App) restoreBlocks(ctx context.Context) {
 	var drop []string
 	for _, r := range rows {
 		ip, err := netip.ParseAddr(r.ClientKey)
-		if err != nil || a.Geo == nil || a.Geo.Lookup(ip).NetClass != r.NetClass {
+		if err != nil || a.netClass(ip) != r.NetClass {
 			drop = append(drop, r.ClientKey)
 			continue
 		}

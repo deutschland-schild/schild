@@ -19,6 +19,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/maxmind/mmdbwriter/mmdbtype"
 )
 
@@ -214,7 +215,7 @@ func TestMaxMindDownload(t *testing.T) {
 	h.wantFiles("GeoLite2-Country.mmdb", "GeoLite2-ASN.mmdb")
 	for _, n := range testNets {
 		a := netip.MustParsePrefix(n.cidr).Addr().Next()
-		want := Info{Country: n.country, ASN: n.asn, ASOrg: n.asOrg, NetClass: Classify(a, n.asOrg)}
+		want := modules.GeoInfo{Country: n.country, ASN: n.asn, ASOrg: n.asOrg, NetClass: Classify(a, n.asOrg)}
 		if got := h.db.Lookup(a); got != want {
 			t.Errorf("%s: %+v want %+v", a, got, want)
 		}

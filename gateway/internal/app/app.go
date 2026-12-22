@@ -43,7 +43,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -125,14 +124,9 @@ type App struct {
 	Repos     *ruleset.Registry
 	Gate      *gate.Gate
 	Allow     *allowlist.List
-	Geo       *geo.DB
 	Events    *eventlog.Log
 	Metrics   *metrics.Metrics
 	Dashboard *dashboard.Server
-
-	// GeoUpdater downloads the geo database with the operator's own key
-	// (geo.provider ipinfo or maxmind, FEAT-11); nil with dbip.
-	GeoUpdater *geo.Updater
 
 	setupCode    string
 	resetPending bool

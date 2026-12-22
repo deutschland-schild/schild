@@ -87,7 +87,8 @@ func newEnv(t *testing.T, mode string) *tenv {
 	g.Allow = allowlist.New()
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
 	_ = geo.WriteFixture(gp)
-	g.Geo, _ = geo.Open(gp)
+	db, _ := geo.Open(gp)
+	g.UseModules(Modules{Geo: db})
 	g.Events = e.ev
 	g.Counters = NewCounters()
 	g.Log = quiet
@@ -147,7 +148,7 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		g.Engine = &waf.Engine{}
 		g.Engine.Swap(inst)
 		g.Allow = allowlist.New()
-		g.Geo = geoReader
+		g.UseModules(Modules{Geo: geoReader})
 		g.Events = e.ev
 		g.Counters = NewCounters()
 		g.Log = quiet

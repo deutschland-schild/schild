@@ -23,12 +23,7 @@ import (
 func (a *App) newAgentAPI() *agentapi.Server {
 	blocks := &agentapi.BlockDeps{Engine: agentapiBlockEngine{e: a.Behaviour}, Mode: func() string { return a.Gate.Settings().Mode }, Own: a.ownAddress,
 		Released: func(ip netip.Addr) bool { return a.Gate.Exceptions.Running(ip, time.Now()) },
-		NetClass: func(ip netip.Addr) string {
-			if a.Geo == nil {
-				return ""
-			}
-			return a.Geo.Lookup(ip).NetClass
-		},
+		NetClass: a.netClass,
 		Emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
 			a.Events.EmitWithID(id, typ, t, data, idx)
 		}, Incident: a.Gate.QueueIncident, FlushIncidents: a.Gate.FlushIncidents}

@@ -7,7 +7,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 // Component is a subsystem managed explicitly by App.
@@ -203,19 +202,4 @@ func (a *App) registerDefaultComponents() {
 		a.registerComponent(newLoopComponent("robots", a.robotsLoop))
 	}
 	a.registerComponent(newLoopComponent("storage-budget", a.storageBudgetLoop))
-	// The geo download is the only outbound connection of geo; it never
-	// blocks request handling.
-	if a.GeoUpdater != nil {
-		a.registerComponent(newLoopComponent("geo-download", a.GeoUpdater.Run))
-	}
-	a.registerComponent(newLoopComponent("geo-reload", tick(time.Hour, func() {
-		if a.Geo != nil {
-			if err := a.Geo.Reload(); err != nil {
-				// No database at all was said once at start.
-				if _, ok := geo.Found(a.Config().Geo.DBPath); ok {
-					a.log.Warn("geo reload", "err", err)
-				}
-			}
-		}
-	})))
 }

@@ -78,6 +78,9 @@ func checkModules(cfg *config.Site, loaded map[string]modules.Module) error {
 			return fmt.Errorf("%s is true, and the module %s is not loaded: "+loadIt+", or set %s to false", need.setting, need.module, need.setting)
 		}
 	}
+	if cfg.Geo.Downloads() && loaded["schild.geo"] == nil {
+		return fmt.Errorf("geo.provider is %s, and the module schild.geo is not loaded: "+loadIt+", or set geo.provider to %s", cfg.Geo.Provider, config.GeoDBIP)
+	}
 	if cfg.HostCheck != nil && loaded["schild.servercheck"] == nil {
 		return errors.New("host_check is set, and the module schild.servercheck is not loaded: " + loadIt + ", or take host_check out of schild.yaml")
 	}

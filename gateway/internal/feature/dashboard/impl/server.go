@@ -28,10 +28,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -42,7 +42,7 @@ type Server struct {
 	St          *store.Store
 	Gate        *gate.Gate
 	Allow       AllowAPI
-	Geo         *geo.DB
+	GeoSource   func() modules.GeoSource // the geo database that runs; nil: none
 	Events      *eventlog.Log
 	Config      func() *config.Site
 	Apply       func(ctx context.Context, p SettingsPatch) (*config.Site, error)

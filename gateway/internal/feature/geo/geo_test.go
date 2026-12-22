@@ -4,6 +4,8 @@ import (
 	"net/netip"
 	"path/filepath"
 	"testing"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 func TestFixtureLookup(t *testing.T) {
@@ -15,21 +17,20 @@ func TestFixtureLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases := map[string]Info{
-		"203.0.113.42": {"NL", "Amsterdam", 64500, "Example Hosting B.V.", "hosting"},
-		"198.51.100.7": {"DE", "Berlin", 64496, "Example Telekom", "residential"},
-		"2001:db8::17": {"NL", "Amsterdam", 64500, "Example Hosting B.V.", "hosting"},
-		"8.8.8.8":      Unknown,
-		"100.64.1.1":   {"ZZ", "", 0, "", "cgnat"},
+	cases := map[string]modules.GeoInfo{
+		"203.0.113.42": {Country: "NL", City: "Amsterdam", ASN: 64500, ASOrg: "Example Hosting B.V.", NetClass: "hosting"},
+		"198.51.100.7": {Country: "DE", City: "Berlin", ASN: 64496, ASOrg: "Example Telekom", NetClass: "residential"},
+		"2001:db8::17": {Country: "NL", City: "Amsterdam", ASN: 64500, ASOrg: "Example Hosting B.V.", NetClass: "hosting"},
+		"8.8.8.8":      modules.UnknownGeo,
+		"100.64.1.1":   {Country: "ZZ", City: "", ASN: 0, ASOrg: "", NetClass: "cgnat"},
 	}
 	for ip, want := range cases {
 		if got := db.Lookup(netip.MustParseAddr(ip)); got != want {
 			t.Errorf("%s: got %+v want %+v", ip, got, want)
 		}
 	}
-	src, built, ok := db.Status()
-	if !ok || src == "" || built.Year() != 2026 {
-		t.Fatalf("status %q %v %v", src, built, ok)
+	if src := db.SourceInfo(); !src.Loaded || src.Source == "" || src.BuiltAt.Year() != 2026 {
+		t.Fatalf("source %+v", src)
 	}
 }
 

@@ -65,7 +65,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Contr
 		}
 	}
 	e.g.Bots = eng
-	e.g.UseModules(Modules{Crawlers: c})
+	e.g.UseModules(Modules{Crawlers: c, Geo: e.g.mods.Load().Geo})
 	return e, c, m
 }
 
@@ -173,7 +173,7 @@ func TestCrawlerDefaultUnchanged(t *testing.T) {
 	run := func(p *cc.Policy, with bool) (codes []int, events int, cnt string) {
 		e, _, m := crawlerEnv(t, decide.ModeAutoblock, p)
 		if !with {
-			e.g.UseModules(Modules{})
+			e.g.UseModules(Modules{Geo: e.g.mods.Load().Geo})
 		}
 		for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox, "", "curl/8.5.0"} {
 			codes = append(codes, crawlerReq(e, t, ua, otherIP).StatusCode)
@@ -306,7 +306,7 @@ func TestCrawlerSources(t *testing.T) {
 func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	e, _, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
 	e.g.Monitor = nil
-	e.g.UseModules(Modules{})
+	e.g.UseModules(Modules{Geo: e.g.mods.Load().Geo})
 	e.g.Behaviour = behaviour.New(behaviour.Config{Behaviour: config.Behaviour{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()})
 	for ip, want := range map[string]bool{googleIP: false, otherIP: true} {
 		r := httptest.NewRequest("GET", "/", nil)
@@ -320,7 +320,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	hcg, st := humancheck.New(), humancheck.NewState(time.Now())
 	st.Entries["shop.example"] = &humancheck.Entry{Policy: hc.Policy{Website: "shop.example", Mode: hc.ModeAlways}}
 	hcg.Store(st)
-	e.g.UseModules(Modules{HumanCheck: hcg})
+	e.g.UseModules(Modules{Geo: e.g.mods.Load().Geo, HumanCheck: hcg})
 	for ip, want := range map[string]int{googleIP: 200, otherIP: 403} {
 		res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": ip, "User-Agent": uaGooglebot, "Accept": "text/html"})
 		if res.StatusCode != want {

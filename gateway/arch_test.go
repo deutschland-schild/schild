@@ -34,6 +34,7 @@ var (
 		"internal/feature/blocks",
 		"internal/feature/crawlers",
 		"internal/feature/export",
+		"internal/feature/geo",
 		"internal/feature/humancheck",
 		"internal/feature/servercheck",
 	}
@@ -71,6 +72,7 @@ var (
 		"internal/feature/accesslock",
 		"internal/feature/crawlers",
 		"internal/feature/export",
+		"internal/feature/geo",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
 		"internal/feature/servercheck",
@@ -223,6 +225,8 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 var moduleImportsForNow = map[string]string{
 	"internal/feature/crawlers -> internal/feature/bots":                  "when bots is a module",
 	"internal/feature/integrationapi/impl -> internal/feature/monitoring": "when monitoring is a module",
+	"cmd/schild -> internal/feature/geo":                                  "when the module brings its lines of `schild preflight` and the command `schild geo-fixture`",
+	"internal/apptest -> internal/feature/geo":                            "when the database for tests is a package of its own",
 	"cmd/schild -> internal/feature/integrationapi/impl":                  "when the module brings the commands `schild portal`",
 	"cmd/schild -> internal/feature/integrationapi/portal_api_keys":       "when the module brings the commands `schild portal`",
 }
