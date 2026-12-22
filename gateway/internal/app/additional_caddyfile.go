@@ -39,7 +39,8 @@ func caddyfileModule(build map[string]modules.Module) (modules.HasCaddyfile, err
 	return found, nil
 }
 
-// runningCaddyfile implements modules.RunningCaddyfile.
+// runningCaddyfile lets the module with the added websites see and replace its part
+// of the Caddyfile that runs, and nothing else of the App.
 type runningCaddyfile struct{ a *App }
 
 var _ modules.RunningCaddyfile = runningCaddyfile{}

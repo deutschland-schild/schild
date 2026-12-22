@@ -29,7 +29,7 @@ type state struct {
 	app *app.App
 }
 
-// Destruct implements caddy.Destructor: no config uses the gateway any more.
+// Destruct stops the gateway: no config uses it any more.
 func (s *state) Destruct() error {
 	s.app.Stop()
 	return nil
@@ -86,7 +86,7 @@ func (a *App) read(path string) (*instance, error) {
 	return loadInstance(path)
 }
 
-// Start implements caddy.App. With a gateway that runs there is nothing to do
+// Start is called by Caddy when it runs the config. With a gateway that runs there is nothing to do
 // yet: another app of the config may still fail to start, and Caddy then
 // keeps the old config (loaded).
 func (a *App) Start() error {
@@ -118,7 +118,7 @@ func (a *App) hold() error {
 // when every app of the config has started, before it ends the old config.
 type loaded struct{ a *App }
 
-// Handle implements caddyevents.Handler for the event "started".
+// Handle runs once every app of the config has started (event "started").
 func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 	a := l.a
 	if a.inst == nil {
@@ -187,7 +187,7 @@ func signals(a *app.App, log *slog.Logger) {
 // apps. A reload stops the old config too, and the node stays in traffic then.
 type stopping struct{ a *App }
 
-// Handle implements caddyevents.Handler for the event "stopping".
+// Handle runs before Caddy stops the apps of the config (event "stopping").
 func (s stopping) Handle(context.Context, caddy.Event) error {
 	if s.a.st != nil && caddy.Exiting() {
 		s.a.st.app.DrainTraffic()
@@ -204,11 +204,11 @@ func inspects(a *app.App) error {
 	return nil
 }
 
-// Stop implements caddy.App. The HTTP app may still serve requests, so the
+// Stop does nothing yet. The HTTP app may still serve requests, so the
 // state stays until Cleanup.
 func (*App) Stop() error { return nil }
 
-// Cleanup implements caddy.CleanerUpper: it gives the gateway back to the
+// Cleanup runs when the config ends or was refused. It gives the gateway back to the
 // pool, which stops it when no other config uses it.
 func (a *App) Cleanup() error {
 	if a.change != nil {

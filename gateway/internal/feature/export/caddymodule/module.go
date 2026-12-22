@@ -19,12 +19,12 @@ func init() {
 // the old instance sends what it has queued when it stops.
 type ExportModule struct{}
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the module its name in the config, schild.export.
 func (*ExportModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.export", New: func() caddy.Module { return new(ExportModule) }}
 }
 
-// New implements modules.Module.
+// New makes the export of one config, with a connection of its own to each target.
 func (*ExportModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	d, err := export.New(c.Config().Export, c.Events.Node(), c.Metrics, c.Log)
 	if err != nil {

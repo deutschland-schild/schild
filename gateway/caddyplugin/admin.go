@@ -24,12 +24,12 @@ func init() {
 // permissions say who can open it.
 type adminAPI struct{}
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives it a name below admin.api, where Caddy looks for more routes.
 func (adminAPI) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "admin.api.schild", New: func() caddy.Module { return new(adminAPI) }}
 }
 
-// Routes implements caddy.AdminRouter.
+// Routes is the one route the host commands call.
 func (adminAPI) Routes() []caddy.AdminRoute {
 	return []caddy.AdminRoute{{Pattern: host_commands.Route, Handler: caddy.AdminHandlerFunc(serveControl)}}
 }

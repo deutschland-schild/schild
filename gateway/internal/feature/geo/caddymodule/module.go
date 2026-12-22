@@ -22,7 +22,7 @@ var directories = caddy.NewUsagePool()
 
 type directory struct{ *geo.Shared }
 
-// Destruct implements caddy.Destructor.
+// Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (directory) Destruct() error { return nil }
 
 // GeoModule is the Caddy module schild.geo.
@@ -30,12 +30,13 @@ type GeoModule struct {
 	dir string // the key in directories, "" before New
 }
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the module its name in the config, schild.geo.
 func (*GeoModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.geo", New: func() caddy.Module { return new(GeoModule) }}
 }
 
-// New implements modules.Module.
+// New opens the geo database for one config. Whether a download runs, and when the
+// last one failed, comes from the config before.
 func (m *GeoModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	g := c.Config().Geo
 	dir := geo.ProviderDir(g)
@@ -47,7 +48,8 @@ func (m *GeoModule) New(_ context.Context, c modules.Core) (modules.Running, err
 	return geo.NewService(g, d.(directory).Shared, c.Log), nil
 }
 
-// Cleanup implements caddy.CleanerUpper.
+// Cleanup runs when the config ends or was refused. The last config that gives
+// the state of the download back ends it.
 func (m *GeoModule) Cleanup() error {
 	if m.dir == "" {
 		return nil

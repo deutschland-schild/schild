@@ -26,7 +26,7 @@ type control struct {
 	reg *prometheus.Registry // shows the counts; it lives as long as the gateway
 }
 
-// Destruct implements caddy.Destructor.
+// Destruct takes the counts out of the metrics, when no config uses them any more.
 func (c control) Destruct() error {
 	c.reg.Unregister(crawlers.Collector(c.Control))
 	return nil
@@ -37,12 +37,13 @@ type CrawlersModule struct {
 	store *store.Store // the key in controls, nil before New
 }
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the module its name in the config, schild.crawlers.
 func (*CrawlersModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.crawlers", New: func() caddy.Module { return new(CrawlersModule) }}
 }
 
-// New implements modules.Module.
+// New makes crawler control for one config. The policies in force and the counts
+// come from the config before.
 func (m *CrawlersModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
 	l, _, err := controls.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		l, err := crawlers.Load(ctx, c)
@@ -55,7 +56,8 @@ func (m *CrawlersModule) New(ctx context.Context, c modules.Core) (modules.Runni
 	return crawlers.NewService(c, l.(control).Control), nil
 }
 
-// Cleanup implements caddy.CleanerUpper.
+// Cleanup runs when the config ends or was refused. The last config that gives
+// the policies and counts back ends them.
 func (m *CrawlersModule) Cleanup() error {
 	if m.store == nil {
 		return nil

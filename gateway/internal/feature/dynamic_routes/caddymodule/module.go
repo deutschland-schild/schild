@@ -23,7 +23,8 @@ var pool = caddy.NewUsagePool()
 
 type held struct{ *dynamic_routes.Routes }
 
-// Destruct implements caddy.Destructor.
+// Destruct ends a load that is still planned, when no config uses the routes any
+// more.
 func (h held) Destruct() error {
 	h.Close()
 	return nil
@@ -34,17 +35,19 @@ type DynamicRoutesModule struct {
 	store *store.Store // the key in pool, nil before New
 }
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the module its name in the config, schild.dynamic_routes.
 func (*DynamicRoutesModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.dynamic_routes", New: func() caddy.Module { return new(DynamicRoutesModule) }}
 }
 
-// Caddyfile implements modules.HasCaddyfile.
+// Caddyfile returns the added websites, so that a start or a reload serves them
+// from its first moment.
 func (*DynamicRoutesModule) Caddyfile(dataDir string) (string, error) {
 	return dynamic_routes.Caddyfile(dataDir)
 }
 
-// New implements modules.Module.
+// New makes the routes module of one config. The routes themselves come from the
+// config before.
 func (m *DynamicRoutesModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	r, _, err := pool.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		return held{dynamic_routes.NewRoutes(c)}, nil
@@ -56,7 +59,8 @@ func (m *DynamicRoutesModule) New(_ context.Context, c modules.Core) (modules.Ru
 	return dynamic_routes.NewService(r.(held).Routes), nil
 }
 
-// Cleanup implements caddy.CleanerUpper.
+// Cleanup runs when the config ends or was refused. The last config that gives
+// the routes back ends them.
 func (m *DynamicRoutesModule) Cleanup() error {
 	if m.store == nil {
 		return nil

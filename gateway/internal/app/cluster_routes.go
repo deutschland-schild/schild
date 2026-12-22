@@ -31,7 +31,7 @@ func (a *App) groupRoutes() modules.GroupRoutes {
 	return groupRoutes{a.Cluster}
 }
 
-// groupRoutes implements modules.GroupRoutes: the node, for the one class. The
+// groupRoutes is the node for the module with the routes: only their records. The
 // methods it does not name are those of the node as they are.
 type groupRoutes struct{ *cluster.Node }
 

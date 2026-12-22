@@ -55,7 +55,7 @@ func NewService(g config.Geo, shared *Shared, log *slog.Logger) *Service {
 	return s
 }
 
-// Start implements modules.Running.
+// Start begins the loops that keep the database fresh.
 func (s *Service) Start() {
 	s.noteMissing()
 	// The download is the only outbound connection of geo; it never blocks
@@ -66,7 +66,7 @@ func (s *Service) Start() {
 	s.loop("geo-reload", s.watchFile)
 }
 
-// Stop implements modules.Running. Lookups still work after it.
+// Stop ends the loops. Lookups still work: requests on their way ask for them.
 func (s *Service) Stop() {
 	s.stop()
 	s.loops.Wait()

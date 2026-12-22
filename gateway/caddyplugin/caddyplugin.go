@@ -58,12 +58,12 @@ type App struct {
 	gateway caddymodule.Gateway
 }
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the app its name in the config, schild.
 func (*App) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild", New: func() caddy.Module { return new(App) }}
 }
 
-// Provision implements caddy.Provisioner. A config that names a schild.yaml
+// Provision checks the config and starts nothing. A config that names a schild.yaml
 // runs it, with or without a site behind schild. Otherwise the directives
 // name it (Acquire).
 func (a *App) Provision(ctx caddy.Context) error {
@@ -91,7 +91,7 @@ func (a *App) Provision(ctx caddy.Context) error {
 	return a.check(resolveConfigPath(a.ConfigFile))
 }
 
-// Acquire implements caddymodule.ExternalProvider. Caddy provisions the handlers
+// Acquire gives the handlers of the config their gateway. Caddy provisions the handlers
 // of a config one after the other and before it starts the apps.
 func (a *App) Acquire(config string) (*caddymodule.Gateway, error) {
 	if config == "" {

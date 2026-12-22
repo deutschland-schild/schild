@@ -85,7 +85,7 @@ func (s *Service) hostsOff(w http.ResponseWriter) bool {
 	return false
 }
 
-// ServersSummary implements dashboard.HasServers.
+// ServersSummary is the server card on the overview of the dashboard, nil for none.
 func (s *Service) ServersSummary(ctx context.Context) *dashboard.ServersSummary {
 	if !s.Enabled() {
 		return nil

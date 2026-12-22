@@ -22,7 +22,7 @@ var usages = caddy.NewUsagePool()
 
 type usage struct{ *servercheck.Usage }
 
-// Destruct implements caddy.Destructor.
+// Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (usage) Destruct() error { return nil }
 
 // ServerCheckModule is the Caddy module schild.servercheck.
@@ -30,19 +30,21 @@ type ServerCheckModule struct {
 	store *store.Store // the key in usages, nil before New
 }
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the module its name in the config, schild.servercheck.
 func (*ServerCheckModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.servercheck", New: func() caddy.Module { return new(ServerCheckModule) }}
 }
 
-// New implements modules.Module.
+// New makes the server check of one config. The used limits of the agent listener
+// come from the config before, so a reload gives nobody new ones.
 func (m *ServerCheckModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
 	u, _ := usages.LoadOrStore(c.Store, usage{servercheck.NewUsage(servercheck.DefaultLimits)})
 	m.store = c.Store
 	return servercheck.NewService(ctx, c, u.(usage).Usage), nil
 }
 
-// Cleanup implements caddy.CleanerUpper.
+// Cleanup runs when the config ends or was refused. The last config that gives
+// the used limits back ends them.
 func (m *ServerCheckModule) Cleanup() error {
 	if m.store == nil {
 		return nil

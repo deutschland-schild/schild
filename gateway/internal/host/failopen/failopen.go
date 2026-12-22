@@ -171,7 +171,8 @@ func (f *Front) Server(addr string) *http.Server {
 	return &http.Server{Addr: addr, Handler: f, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 1 << 20}
 }
 
-// ServeHTTP implements http.Handler.
+// ServeHTTP sends the request through schild, or to the application when schild does
+// not answer.
 func (f *Front) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// http.Transport closes the request body on a failed dial; keep it open
 	// so that a refused connection can still be passed to the application

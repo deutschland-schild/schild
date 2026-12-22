@@ -23,7 +23,7 @@ func init() {
 	httpcaddyfile.RegisterDirectiveOrder(Directive, httpcaddyfile.Before, DirectiveBefore)
 }
 
-// UnmarshalCaddyfile implements caddyfile.Unmarshaler. Syntax:
+// UnmarshalCaddyfile reads the directive in a Caddyfile. Syntax:
 //
 //	schild
 //	schild {

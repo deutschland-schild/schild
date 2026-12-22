@@ -177,7 +177,7 @@ type generation struct {
 	done  chan struct{}
 }
 
-// Accept implements net.Listener.
+// Accept takes a connection for this config, until a newer one takes over.
 func (g *generation) Accept() (net.Conn, error) {
 	select {
 	case <-g.done:
@@ -215,7 +215,8 @@ func (g *generation) closed() error {
 	return &net.OpError{Op: "accept", Net: g.Addr().Network(), Addr: g.Addr(), Err: net.ErrClosed}
 }
 
-// Close implements net.Listener.
+// Close ends the listener of this config. The connections that still wait belong to
+// the next one.
 func (g *generation) Close() error {
 	err := net.ErrClosed
 	g.once.Do(func() {
@@ -277,7 +278,7 @@ func takeOver() {
 // onStarted runs takeOver when the config that provisions it has started.
 type onStarted struct{}
 
-// Handle implements caddyevents.Handler.
+// Handle runs after the new config has started and before the old one stops.
 func (onStarted) Handle(context.Context, caddy.Event) error {
 	takeOver()
 	return nil

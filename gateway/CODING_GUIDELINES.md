@@ -25,6 +25,6 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 ## 4. Keep files & PRs small and human-reviewable
 
 - **One responsibility per file:** Do not append unrelated helpers to `app.go`.
-- **Comments explain *why*, not *what*:** Skip boilerplate docstrings that merely restate the function name.
+- **Comments explain *why*, not *what*:** Skip boilerplate docstrings that merely restate the function name. Never write "X implements Y": the compiler checks that. Say briefly why the method exists.
 - **Contracts first:** Any change to config, OpenAPI, or wire payloads starts in `contracts/` and passes `make contracts-test`.
 - **Tests live next to the code:** Every new module or `Component` ships with focused unit tests in the same package.

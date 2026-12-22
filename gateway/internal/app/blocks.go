@@ -173,7 +173,7 @@ func (a *App) restoreBlocks(ctx context.Context) {
 	}
 }
 
-// EndBlocksOf implements modules.EndsBlocks for the allowlist.
+// EndBlocksOf ends the blocks of addresses that are on the allowlist now.
 func (a *App) EndBlocksOf(own func(netip.Addr) bool) {
 	if a.Behaviour == nil {
 		return

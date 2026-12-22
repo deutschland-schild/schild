@@ -41,7 +41,7 @@ func OpenNDJSONMirror(dir string, maxBytes int64, log *slog.Logger) (*NDJSONMirr
 	return m, nil
 }
 
-// Write implements Mirror.
+// Write appends the events to the file, one JSON object per line.
 func (m *NDJSONMirror) Write(rows []*store.EventRow) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

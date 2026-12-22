@@ -165,7 +165,7 @@ func (l *List) MatchFor(addr netip.Addr, website string, now time.Time) (string,
 	return "", nil, false
 }
 
-// Allowed implements modules.Allowlist.
+// Allowed tells the gate, for each request, whether the client is an own address.
 func (l *List) Allowed(addr netip.Addr, website string, now time.Time) (level string, ofWebsite bool) {
 	level, _, ofWebsite = l.MatchFor(addr, website, now)
 	return level, ofWebsite

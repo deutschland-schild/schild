@@ -22,10 +22,10 @@ func NewRoutes(c modules.Core) *Routes { return &Routes{core: c} }
 // NewService returns the module of a config.
 func NewService(r *Routes) *Service { return &Service{Routes: r} }
 
-// Start implements modules.Running.
+// Start begins the look of every second.
 func (s *Service) Start() { s.stop = s.core.Loop("routes", s.loop) }
 
-// Stop implements modules.Running. It waits for a look, never for a load: the
+// Stop ends the look. It waits for a look, never for a load: the
 // load of a call or of the look is what ends this config, so it returns only
 // after Stop did.
 func (s *Service) Stop() {

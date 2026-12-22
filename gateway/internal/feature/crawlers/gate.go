@@ -20,7 +20,8 @@ var ruleSources = [...][]string{
 	RuleImpersonator: {"crawler:impersonator"},
 }
 
-// CrawlerPolicy implements modules.CrawlerControl.
+// CrawlerPolicy returns the policy the gate checks a request against, nil when the
+// website blocks no crawler.
 func (c *Control) CrawlerPolicy(website string) modules.CrawlerPolicy {
 	if t := c.Lookup(website); t != nil {
 		return t
@@ -28,12 +29,12 @@ func (c *Control) CrawlerPolicy(website string) modules.CrawlerPolicy {
 	return nil // not a nil *Table: the gate compares with nil
 }
 
-// Match implements modules.CrawlerPolicy.
+// Match names the rule that blocks the crawler, nil when it may pass.
 func (t *Table) Match(bot uint16, client netip.Addr) (sources []string) {
 	return ruleSources[t.Rule(bot, client)]
 }
 
-// Count implements modules.CrawlerPolicy.
+// Count counts a request with a match, for the numbers in the dashboard.
 func (t *Table) Count(bot uint16, blocked bool) {
 	if blocked {
 		t.Add(bot, OutBlocked)
