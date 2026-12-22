@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/core/verdict"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -15,8 +16,8 @@ func TestListInspectAsVerdictStage(t *testing.T) {
 	l := allowlist.New()
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	l.Set([]store.AllowEntry{
-		{ID: "al_bypass", IP: "198.51.100.10", Level: allowlist.BypassWAF},
-		{ID: "al_noblock", IP: "198.51.100.20", Level: allowlist.NoBlock},
+		{ID: "al_bypass", IP: "198.51.100.10", Level: modules.AllowBypassWAF},
+		{ID: "al_noblock", IP: "198.51.100.20", Level: modules.AllowNoBlock},
 	})
 
 	if l.StageID() != "allowlist" {

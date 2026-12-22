@@ -275,36 +275,6 @@ func (s *Server) caller(r *http.Request) (netip.Addr, string) {
 	return res.IP, attr
 }
 
-func (s *Server) getMine(w http.ResponseWriter, r *http.Request) {
-	ip, attr := s.caller(r)
-	lvl, _ := s.Allow.Match(ip, s.now())
-	writeJSON(w, 200, MyIP{IP: ip.String(), Attribution: attr, Allowlisted: lvl != ""})
-}
-
-func (s *Server) allowMine(w http.ResponseWriter, r *http.Request) {
-	var in AllowMineRequest
-	if !decode(w, r, &in) {
-		return
-	}
-	if in.TTL == "" {
-		in.TTL = "7d"
-	}
-	ip, _ := s.caller(r)
-	e, errs := s.allowInput(AllowInput{IP: ip.String(), Label: in.Label, Level: AllowlistLevelNoBlock, TTL: in.TTL}, s.now())
-	if len(errs) > 0 {
-		delete(errs, "ip")
-		invalid(w, "Bitte prüf die markierten Felder.", fieldErrors(errs)...)
-		return
-	}
-	e.Source = "dashboard"
-	if err := s.addAllowEntry(r, "allowMyIP", e); err != nil {
-		s.internal(w, err)
-		return
-	}
-	s.reloadAllow(r.Context())
-	writeJSON(w, http.StatusCreated, s.allowView(&AllowEntry{AllowEntry: *e}, s.now()))
-}
-
 // ---------------------------------------------------------------- privacy
 
 func parseIP(w http.ResponseWriter, v, pointer string) (netip.Addr, bool) {
@@ -326,9 +296,8 @@ func (s *Server) privacySearch(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	lvl, _ := s.Allow.Match(ip, s.now())
 	out := PrivacySummary{IP: ip.String(), Events: sum.Events, Sessions: sum.Sessions, Incidents: sum.Incidents,
-		FirstSeen: tsp(sum.FirstSeen), LastSeen: tsp(sum.LastSeen), Allowlisted: lvl != ""}
+		FirstSeen: tsp(sum.FirstSeen), LastSeen: tsp(sum.LastSeen), Allowlisted: s.allowlisted(ip)}
 	if !sum.Untruncated.IsZero() {
 		days := s.Config().Retention.RawIPDays
 		out.IPTruncatedAfter = tsp(sum.Untruncated.Add(time.Duration(days) * 24 * time.Hour))

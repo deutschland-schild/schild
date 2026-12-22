@@ -26,6 +26,7 @@ func (s *Server) moduleRoutes(a func(string, http.HandlerFunc)) {
 			if se := sessionOf(r); se != nil {
 				c.User = se.User
 			}
+			c.IP, c.Attribution = s.caller(r)
 			for _, now := range s.ModuleRoutes() {
 				if now.Method == rt.Method && now.Path == rt.Path {
 					now.Handler(w, r, c)

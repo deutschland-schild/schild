@@ -82,8 +82,12 @@ func (s *Server) releasePlanOf(w http.ResponseWriter, req ReleaseRequest, ip net
 	case "exception":
 		p.exception = releaseException(req, ip, now)
 	case "permanent":
-		allow, errs := s.allowInput(AllowInput{IP: ip.String(), Label: releaseLabel(req.Label), Level: AllowlistLevelNoBlock, TTL: "never"}, now)
-		if len(errs) > 0 {
+		var allow *store.AllowEntry
+		ok := false
+		if list := s.allowlist(); list != nil {
+			allow, ok = list.NewEntry(ip, releaseLabel(req.Label), "never", now)
+		}
+		if !ok {
 			invalid(w, "Diese Adresse lässt sich nicht dauerhaft erlauben.")
 			return nil, false
 		}
@@ -175,7 +179,7 @@ func (s *Server) recordRelease(ctx context.Context, r *http.Request, p *releaseP
 			return err
 		}
 		e := s.entry(r, "allowlist.add", "releaseClient")
-		e.Subject, e.After = p.allow.ID, allowState(p.allow)
+		e.Subject, e.After = p.allow.ID, p.allow.AuditState()
 		rec.Add(e)
 	}
 	return nil

@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -123,6 +124,12 @@ func TestHeldBlockStartsWhenTheAllowlistEntryEnds(t *testing.T) {
 		g.h.WaitFor(g.name+" allows the address and ended the block", func() bool { return allowed(g, ip) && g.blocked(ip) == "" })
 		if !holds(t, g, contract.ClassIncidentBlocks, x) {
 			t.Fatalf("%s lost the record of the block: an allowlist entry is no lift", g.name)
+		}
+	}
+	time.Sleep(1500 * time.Millisecond) // the group looks for blocks to start
+	for _, g := range []*groupNode{a, b} {
+		if g.blocked(ip) != "" {
+			t.Errorf("%s started the block of an address on its allowlist", g.name)
 		}
 	}
 	if err := b.h.App.Store.DeleteAllow(ctx, entry.ID); err != nil {
@@ -1370,7 +1377,7 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 		return out.AllowlistEntry
 	}
 	allowed := func(ip string) bool {
-		lvl, _ := h.App.Allow.Match(netip.MustParseAddr(ip), time.Now())
+		lvl, _ := app.RunningModule[*allowlist.Service](t, h.App).Match(netip.MustParseAddr(ip), time.Now())
 		return lvl != ""
 	}
 	released := func(ip string) bool { return h.App.Gate.Exceptions.Running(netip.MustParseAddr(ip), time.Now()) }

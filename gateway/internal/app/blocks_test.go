@@ -40,10 +40,14 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	// A residential address (geo: 198.51.100.0/24) stored as hosting: the
 	// stored net class is not trusted, the row is dropped.
 	lied := row("198.51.100.60", now.Add(6*24*time.Hour))
-	for _, b := range []events.ActiveBlock{row("203.0.113.50", now.Add(6*24*time.Hour)), row("203.0.113.51", now.Add(-time.Minute)), row("203.0.113.52", now.Add(time.Hour)), wrong, lied} {
+	for _, b := range []events.ActiveBlock{row("203.0.113.50", now.Add(6*24*time.Hour)), row("203.0.113.51", now.Add(-time.Minute)), row("203.0.113.52", now.Add(time.Hour)), row("203.0.113.54", now.Add(time.Hour)), wrong, lied} {
 		if err := st.PutBlock(context.Background(), b); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// An address allowed while the gateway was down.
+	if err := st.AddAllow(context.Background(), &store.AllowEntry{IP: "203.0.113.54", Label: "Büro", Level: "no_block", Expires: "never", CreatedAt: now, Source: "cli"}); err != nil {
+		t.Fatal(err)
 	}
 	// The behaviour hit that started the 7-day block (incident inc-...50).
 	hit := map[string]any{"type": events.BehaviourTriggered, "data": map[string]any{"scenario": "login_bruteforce", "scope": "client", "mode": "block", "action": "block",
@@ -58,7 +62,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 
 	h2 := apptest.New(t, apptest.Options{Dir: dir})
 	h2.Login()
-	for ip, want := range map[string]bool{"203.0.113.50": true, "203.0.113.51": false, "203.0.113.52": true, "203.0.113.53": false, "198.51.100.60": false} {
+	for ip, want := range map[string]bool{"203.0.113.50": true, "203.0.113.51": false, "203.0.113.52": true, "203.0.113.53": false, "203.0.113.54": false, "198.51.100.60": false} {
 		bi, ok := h2.App.Behaviour.ActiveBlock(mustAddr(ip))
 		if ok != want || (ok && (!bi.Persisted || bi.Duration != 7*24*time.Hour || bi.NetClass != "hosting")) {
 			t.Fatalf("%s after restart: %v %+v", ip, ok, bi)

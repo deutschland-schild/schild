@@ -3,7 +3,6 @@ package impl
 import (
 	"net/http"
 	"net/netip"
-	"regexp"
 	"strings"
 	"time"
 
@@ -70,176 +69,6 @@ func (s *Server) suggestException(w http.ResponseWriter, r *http.Request) {
 		out.Reason = "not_crs"
 	}
 	writeJSON(w, out)
-}
-
-// ---------------------------------------------------------------- allowlist
-
-// AllowlistEntry is one own IP entry in the Integration API.
-type AllowlistEntry struct {
-	ID        string `json:"id"`
-	IP        string `json:"ip,omitempty"`
-	CIDR      string `json:"cidr,omitempty"`
-	Host      string `json:"host,omitempty"`
-	Label     string `json:"label"`
-	Level     string `json:"level"`
-	Expires   string `json:"expires"`
-	SetBy     string `json:"set_by"`
-	Removable bool   `json:"removable"`
-	Created   string `json:"created"`
-}
-
-// AllowlistList is the answer of listAllowlist.
-type AllowlistList struct {
-	Items []AllowlistEntry `json:"items"`
-	Max   int              `json:"max"`
-}
-
-var dyndnsHostRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
-
-func toAllowlistEntry(r modules.AllowlistEntryRecord) AllowlistEntry {
-	setBy := "operator"
-	removable := false
-	if r.SetBy == contractapi.SetByIntegration {
-		setBy, removable = "portal", true
-	}
-	return AllowlistEntry{
-		ID:        r.ID,
-		IP:        r.IP,
-		CIDR:      r.CIDR,
-		Host:      text(r.Host, 253),
-		Label:     text(r.Label, contract.MaxAllowlistLabel),
-		Level:     AllowlistLevelNoBlock,
-		Expires:   r.Expires,
-		SetBy:     setBy,
-		Removable: removable,
-		Created:   ts(r.CreatedAt),
-	}
-}
-
-func (s *Server) listAllowlist(w http.ResponseWriter, r *http.Request) {
-	if s.Allowlist == nil {
-		Problem(w, http.StatusNotFound, "not_found", "Own IPs are not available on this gateway.")
-		return
-	}
-	c := callerOf(r).session
-	out := AllowlistList{Items: []AllowlistEntry{}, Max: contract.MaxAllowlistPerWebsite}
-	for _, e := range s.Allowlist.List(r.Context(), c.Website) {
-		out.Items = append(out.Items, toAllowlistEntry(e))
-	}
-	writeJSON(w, out)
-}
-
-func (s *Server) createAllowlistEntry(w http.ResponseWriter, r *http.Request) {
-	if s.Allowlist == nil {
-		Problem(w, http.StatusNotFound, "not_found", "Own IPs are not available on this gateway.")
-		return
-	}
-	var req struct {
-		IP      string `json:"ip"`
-		CIDR    string `json:"cidr"`
-		Host    string `json:"host"`
-		Label   string `json:"label"`
-		Expires string `json:"expires"`
-	}
-	if !readBody(w, r, &req) {
-		return
-	}
-	req.IP = strings.TrimSpace(req.IP)
-	req.CIDR = strings.TrimSpace(req.CIDR)
-	req.Host = strings.ToLower(strings.TrimSpace(req.Host))
-	req.Label = strings.TrimSpace(req.Label)
-	req.Expires = strings.TrimSpace(req.Expires)
-
-	nTargets := 0
-	if req.IP != "" {
-		nTargets++
-	}
-	if req.CIDR != "" {
-		nTargets++
-	}
-	if req.Host != "" {
-		nTargets++
-	}
-	if nTargets != 1 {
-		Problem(w, http.StatusBadRequest, "invalid", "Give exactly one of ip, cidr or host.")
-		return
-	}
-	if req.Host != "" {
-		if len(req.Host) > 253 || !dyndnsHostRe.MatchString(req.Host) {
-			Problem(w, http.StatusBadRequest, "invalid", "host must be a valid DNS hostname.")
-			return
-		}
-	} else {
-		p, err := ParseWebsitePrefix(req.IP, req.CIDR)
-		if err != nil {
-			Problem(w, http.StatusBadRequest, "invalid", err.Error())
-			return
-		}
-		if req.IP != "" {
-			req.IP = p.Addr().String()
-		} else {
-			req.CIDR = p.String()
-		}
-	}
-	if req.Label == "" || len(req.Label) > contract.MaxAllowlistLabel || contractapi.Sanitize(req.Label, contract.MaxAllowlistLabel) != req.Label {
-		Problem(w, http.StatusBadRequest, "invalid", "label must be 1 to 100 bytes without control characters.")
-		return
-	}
-	if req.Expires != "" && req.Expires != "never" {
-		t, err := time.Parse(time.RFC3339, req.Expires)
-		if err != nil || !t.After(s.now()) {
-			Problem(w, http.StatusBadRequest, "invalid", "expires must be 'never' or an RFC 3339 timestamp in the future.")
-			return
-		}
-		req.Expires = t.UTC().Format(time.RFC3339)
-	} else {
-		req.Expires = "never"
-	}
-	if !s.budget(w, r) {
-		return
-	}
-	c := callerOf(r)
-	rec, err := s.Allowlist.Create(r.Context(), c.session.Website, req.IP, req.CIDR, req.Host, req.Label, req.Expires, c.key.ID, c.key.Label, c.session.Actor)
-	if err != nil {
-		if s.Allowlist.IsCap != nil && s.Allowlist.IsCap(err) {
-			Problem(w, http.StatusConflict, contract.CodeAllowlistCap, "This website already holds the maximum of 50 own IPs.")
-			return
-		}
-		Problem(w, http.StatusInternalServerError, "internal", "Could not store own IP entry.")
-		return
-	}
-	w.WriteHeader(http.StatusCreated)
-	writeJSON(w, toAllowlistEntry(rec))
-}
-
-func (s *Server) removeAllowlistEntry(w http.ResponseWriter, r *http.Request) {
-	if s.Allowlist == nil {
-		Problem(w, http.StatusNotFound, "not_found", "Own IPs are not available on this gateway.")
-		return
-	}
-	id := r.PathValue("id")
-	if id == "" || len(id) > 64 {
-		Problem(w, http.StatusNotFound, "not_found", "No such own IP entry for this website.")
-		return
-	}
-	if !s.budget(w, r) {
-		return
-	}
-	c := callerOf(r).session
-	found, own, err := s.Allowlist.Remove(r.Context(), c.Website, id)
-	if err != nil {
-		Problem(w, http.StatusInternalServerError, "internal", "Could not remove own IP entry.")
-		return
-	}
-	if !found {
-		Problem(w, http.StatusNotFound, "not_found", "No such own IP entry for this website.")
-		return
-	}
-	if !own {
-		Problem(w, http.StatusConflict, contract.CodeNotOwn, "Only own IP entries set through this API can be removed here.")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
 }
 
 // ------------------------------------------------------------------ blocks
@@ -328,7 +157,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	req.IP = strings.TrimSpace(req.IP)
 	req.CIDR = strings.TrimSpace(req.CIDR)
-	p, err := ParseWebsitePrefix(req.IP, req.CIDR)
+	p, err := integrationapi.ParseWebsitePrefix(req.IP, req.CIDR)
 	if err != nil {
 		Problem(w, http.StatusBadRequest, "invalid", err.Error())
 		return

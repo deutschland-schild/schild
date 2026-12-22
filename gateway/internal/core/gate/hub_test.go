@@ -18,8 +18,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -145,14 +145,14 @@ func TestHubEffectTable(t *testing.T) {
 		{name: "disabled", mode: decide.ModeAutoblock, hit: rules.Input{State: crowdsec.StateBlock, Origin: rules.OriginRelease, Disabled: true, DisabledBy: rules.ByDashboard}, status: 200, outcome: decide.Passed},
 		{name: "state off", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateOff), status: 200, outcome: decide.Passed},
 		{name: "excepted", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateBlock), except: true, status: 200, outcome: decide.Logged},
-		{name: "allowlist no_block", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateBlock), allow: allowlist.NoBlock, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonAllowlist},
+		{name: "allowlist no_block", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateBlock), allow: modules.AllowNoBlock, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonAllowlist},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			e, _ := hubEnv(t, c.mode, c.hit)
 			ip := "203.0.113.5"
 			if c.allow != "" {
-				e.g.Allow.Set([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: "never"}})
+				e.allow.Set([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: "never"}})
 			}
 			if c.except {
 				e.g.Exceptions.Add(netip.MustParseAddr(ip), []string{CrowdsecSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))

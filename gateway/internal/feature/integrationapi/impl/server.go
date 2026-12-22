@@ -41,8 +41,6 @@ type Server struct {
 	Website func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
 	// Exceptions: the rule exceptions (nil: their operations answer 404).
 	Exceptions *modules.ExceptionDeps
-	// Allowlist: website-scoped own IPs (nil: their operations answer 404).
-	Allowlist *modules.AllowlistDeps
 	// Blocks: website-scoped manual blocks and incident releases (nil: 404).
 	Blocks *modules.BlockDeps
 	// Audit is the audit log; nil in tests of a part.
@@ -101,10 +99,10 @@ func (s *Server) now() time.Time {
 
 // New returns the API of a gateway. It reads through the same stores as the
 // dashboard, with the website of the session in every query, and writes rule
-// exceptions, website own IPs and website manual blocks as the portal key.
+// exceptions and website manual blocks as the portal key.
 func New(c modules.Core, l *Limits) *Server {
 	return &Server{Limits: l, St: c.Store, Keys: portal_api_keys.New(c.Store), Monitor: c.Monitor, Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
-		Website: c.Website, Exceptions: c.Exceptions, Allowlist: c.Allowlist, Blocks: c.Blocks, core: c}
+		Website: c.Website, Exceptions: c.Exceptions, Blocks: c.Blocks, core: c}
 }
 
 func (s *Server) cfg() *config.IntegrationAPI { return &s.Config().IntegrationAPI }
@@ -124,29 +122,26 @@ func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
 // Operation ids, as in the OpenAPI document.
 const (
-	OpOpenAPI              = "getOpenAPI"
-	OpOpenSession          = "openSession"
-	OpListWebsites         = "listWebsites"
-	OpGetSession           = "getSession"
-	OpEndSession           = "endSession"
-	OpGetWebsite           = "getWebsite"
-	OpGetReport            = "getReport"
-	OpGetBreakdown         = "getBreakdown"
-	OpGetRealtime          = "getRealtime"
-	OpListEvents           = "listEvents"
-	OpGetEvent             = "getEvent"
-	OpSuggestException     = "suggestException"
-	OpListExceptions       = "listExceptions"
-	OpCreateException      = "createException"
-	OpRemoveException      = "removeException"
-	OpListAllowlist        = "listAllowlist"
-	OpCreateAllowlistEntry = "createAllowlistEntry"
-	OpRemoveAllowlistEntry = "removeAllowlistEntry"
-	OpListBlocks           = "listBlocks"
-	OpCreateBlock          = "createBlock"
-	OpRemoveBlock          = "removeBlock"
-	OpReleaseBlock         = "releaseBlock"
-	OpListChanges          = "listChanges"
+	OpOpenAPI          = "getOpenAPI"
+	OpOpenSession      = "openSession"
+	OpListWebsites     = "listWebsites"
+	OpGetSession       = "getSession"
+	OpEndSession       = "endSession"
+	OpGetWebsite       = "getWebsite"
+	OpGetReport        = "getReport"
+	OpGetBreakdown     = "getBreakdown"
+	OpGetRealtime      = "getRealtime"
+	OpListEvents       = "listEvents"
+	OpGetEvent         = "getEvent"
+	OpSuggestException = "suggestException"
+	OpListExceptions   = "listExceptions"
+	OpCreateException  = "createException"
+	OpRemoveException  = "removeException"
+	OpListBlocks       = "listBlocks"
+	OpCreateBlock      = "createBlock"
+	OpRemoveBlock      = "removeBlock"
+	OpReleaseBlock     = "releaseBlock"
+	OpListChanges      = "listChanges"
 )
 
 // Operations lists the operations the server serves: pattern -> id, the
@@ -223,13 +218,11 @@ func (s *Server) refused(r *http.Request, c *caller) {
 
 // writeAction is the audit action of the write operations of this package.
 var writeAction = map[string]string{
-	OpCreateException:      "rule_exception.set",
-	OpRemoveException:      "rule_exception.remove",
-	OpCreateAllowlistEntry: "allowlist.add",
-	OpRemoveAllowlistEntry: "allowlist.remove",
-	OpCreateBlock:          "block.set",
-	OpRemoveBlock:          "block.lift",
-	OpReleaseBlock:         "block.lift",
+	OpCreateException: "rule_exception.set",
+	OpRemoveException: "rule_exception.remove",
+	OpCreateBlock:     "block.set",
+	OpRemoveBlock:     "block.lift",
+	OpReleaseBlock:    "block.lift",
 }
 
 // serve guards a call of the API and runs the operation the route names:

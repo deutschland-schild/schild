@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"net"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
@@ -59,10 +60,18 @@ type Core struct {
 	// listen on. nil: this gateway opens none (tests).
 	Listen func(addr string) (net.Listener, error)
 	Log    *slog.Logger
+	// Started is when the gateway started, before its first config.
+	Started time.Time
+	// Loop runs f in the background until stop is called, which waits for it,
+	// or the gateway stops. After a panic, which is logged, f starts again.
+	Loop func(name string, f func(ctx context.Context)) (stop func())
 	// Bots is the bot catalogue and its verification. TEMPORARY: until bots is
 	// a module.
 	Bots *bots.Engine
 	// Running are the modules of the same config, for All and Find.
 	Running func() []Running
+	// BehaviourBlocks are the blocks of the behaviour rules. TEMPORARY: until
+	// these are a module.
+	BehaviourBlocks EndsBlocks
 	ForIntegrationAPI
 }

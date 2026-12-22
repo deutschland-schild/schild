@@ -1,4 +1,4 @@
-package impl
+package integrationapi
 
 import (
 	"errors"
@@ -6,17 +6,9 @@ import (
 	"net/netip"
 )
 
-// The features behind the integration API are reached through the types of
-// core/modules (temporary.go) and these helpers, so the API does not import
-// them.
-
-// AllowlistLevelNoBlock is the allowlist level of website-scoped own IPs
-// ("no_block").
-const AllowlistLevelNoBlock = "no_block"
-
 // ParseWebsitePrefix validates an IP or CIDR for a website-scoped entry:
 // exactly one of ip or cidr; IPv4 networks /24 or smaller, IPv6 /48 or
-// smaller. It is a verbatim copy of behaviour.ParseWebsitePrefix (the
+// smaller. It is a copy of behaviour.ParseWebsitePrefix (the
 // feature's own parser) and returns the same error messages, so the
 // integration API's validation stays independent of internal/feature/*.
 func ParseWebsitePrefix(ipStr, cidrStr string) (netip.Prefix, error) {

@@ -27,6 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -120,7 +121,7 @@ func TestFixturesRoundTrip(t *testing.T) {
 	}{
 		"getOverview": {"Overview", dashboard.Overview{}}, "listEvents": {"EventPage", dashboard.EventPage{}}, "getEvent": {"EventDetail", dashboard.EventDetail{}},
 		"getIncident": {"Incident", dashboard.Incident{}}, "exportIncident": {"IncidentExport", dashboard.IncidentExport{}}, "listRules": {"RulePage", dashboard.RulePage{}}, "getRule": {"RuleDetail", dashboard.RuleDetail{}},
-		"listAllowlist": {"AllowlistPage", dashboard.AllowlistPage{}}, "getMyIP": {"MyIP", dashboard.MyIP{}},
+		"listAllowlist": {"AllowlistPage", allowlist.AllowlistPage{}}, "getMyIP": {"MyIP", allowlist.MyIP{}},
 		"getSettings": {"Settings", dashboard.Settings{}}, "getSession": {"Session", dashboard.Session{}}, "privacySearch": {"PrivacySummary", dashboard.PrivacySummary{}},
 		"privacyDelete": {"PrivacyDeleteResult", dashboard.PrivacyDeleteResult{}},
 		// v0.3 (FEAT-16): types of the hosts package, served unchanged.
@@ -486,13 +487,13 @@ func TestAPIContract(t *testing.T) {
 	expect(t, h, "PATCH", "/settings", map[string]any{"bogus": 1}, 400, "Problem")
 
 	// Allowlist.
-	al := decode[dashboard.AllowlistPage](t, expect(t, h, "GET", "/allowlist", nil, 200, "AllowlistPage"))
+	al := decode[allowlist.AllowlistPage](t, expect(t, h, "GET", "/allowlist", nil, 200, "AllowlistPage"))
 	if len(al.Items) < 2 {
 		t.Fatalf("allowlist %+v", al)
 	}
 	expect(t, h, "GET", "/allowlist?limit=1", nil, 200, "AllowlistPage")
 	expect(t, h, "GET", "/allowlist/mine", nil, 200, "MyIP")
-	mine := decode[dashboard.AllowlistEntry](t, expect(t, h, "POST", "/allowlist/mine", map[string]any{"label": "Mein Laptop", "ttl": "7d"}, 201, "AllowlistEntry"))
+	mine := decode[allowlist.AllowlistEntry](t, expect(t, h, "POST", "/allowlist/mine", map[string]any{"label": "Mein Laptop", "ttl": "7d"}, 201, "AllowlistEntry"))
 	expect(t, h, "POST", "/allowlist", map[string]any{"cidr": "0.0.0.0/0", "label": "alle", "level": "no_block"}, 400, "Problem")
 	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.200", "label": "Monitoring", "level": "bypass_waf"}, 400, "Problem")
 	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.200", "label": "Monitoring", "level": "bypass_waf", "confirm_bypass": true, "ttl": "30d"}, 201, "AllowlistEntry")
@@ -505,7 +506,7 @@ func TestAPIContract(t *testing.T) {
 	// stored, otherwise one arriving after the delete shows up in the search afterwards.
 	h.Flush()
 	ps := decode[dashboard.PrivacySummary](t, expect(t, h, "GET", "/privacy/search?ip=203.0.113.42", nil, 200, "PrivacySummary"))
-	if ps.Events == 0 || len(ps.Incidents) != 1 {
+	if ps.Events == 0 || len(ps.Incidents) != 1 || !ps.Allowlisted {
 		t.Fatalf("%+v", ps)
 	}
 	expect(t, h, "GET", "/privacy/search?ip=nope", nil, 400, "Problem")

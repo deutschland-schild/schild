@@ -1,7 +1,7 @@
 // Package app wires `schild run`: configuration, the local store, the WAF
 // engine, the gate inside the embedded Caddy, the rule repositories, the
 // dashboard and the metrics endpoint, plus the background loops (event
-// writer, retention, crowdsec updates, allowlist reloads).
+// writer, retention, crowdsec updates).
 //
 // The dashboard runs in-process on its own listener (default
 // 127.0.0.1:8788). This is the documented prototype fallback for "dashboard as a
@@ -12,7 +12,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -39,7 +38,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
@@ -123,7 +121,6 @@ type App struct {
 	Composer  *ruleset.Composer
 	Repos     *ruleset.Registry
 	Gate      *gate.Gate
-	Allow     *allowlist.List
 	Events    *eventlog.Log
 	Metrics   *metrics.Metrics
 	Dashboard *dashboard.Server
@@ -139,8 +136,6 @@ type App struct {
 	sumRetry       map[store.SummaryKey]int
 	sumMu          sync.Mutex
 	summaries      map[store.SummaryKey]int
-	allowVersion   atomic.Int64
-	allowReloadMu  sync.Mutex // one ReloadAllow at a time
 	started        time.Time
 	// dashLimits are the rate limits created in the dashboard (FEAT-05); they
 	// are appended to behaviour.rate_limits and validated with the file.
@@ -149,7 +144,6 @@ type App struct {
 	Behaviour *behaviour.Engine
 	// SiteBlocks holds website-scoped manual blocks (FEAT-04 §7, ADR-0009).
 	SiteBlocks  *behaviour.WebsiteBlockList
-	siteAllowMu sync.Mutex
 	siteBlockMu sync.Mutex
 	// Monitor is traffic and server monitoring (FEAT-11); nil when off.
 	Monitor *monitoring.Monitor
@@ -194,6 +188,8 @@ type App struct {
 	// loops are the background loops of goLoop; Run waits for them before it
 	// closes the stores.
 	loops sync.WaitGroup
+	// loopsCtx is the context of Loops, which the loops of the modules end with.
+	loopsCtx context.Context
 	// Cluster is this gateway as a node of its group (ADR-0010); nil
 	// without cluster.enabled or before the node joined a group.
 	Cluster     *cluster.Node
@@ -409,42 +405,6 @@ func (a *App) ruleHits(now time.Time) (map[string]int64, int64) {
 	return a.Gate.Counters.Hits.Rules(now), a.Gate.Counters.Rolling.Sum(stats.Requests, 24*time.Hour, now)
 }
 
-// allowListed runs in ReloadAllow after the entries are read (a variable
-// for tests).
-var allowListed = func() {}
-
-// ReloadAllow loads config and stored allowlist entries into the matcher.
-//
-// The version is read before the entries. An entry that is stored while
-// the entries are read then has a version the matcher does not hold, and
-// the loop "allowlist-reload" loads again. Read after them, the version
-// covered an entry the matcher never got, and nothing loaded it until the
-// next change. One reload runs at a time, so an older list cannot be set
-// over a newer one.
-func (a *App) ReloadAllow(ctx context.Context) error {
-	a.allowReloadMu.Lock()
-	defer a.allowReloadMu.Unlock()
-	version := a.Store.AllowVersion(ctx)
-	var entries []store.AllowEntry
-	for i, e := range a.Config().Allowlist {
-		entries = append(entries, store.AllowEntry{ID: fmt.Sprintf("cfg-%d", i+1), IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
-			Level: e.Level, Expires: e.Expires, CreatedAt: a.started, Source: "config"})
-	}
-	stored, err := a.Store.ListAllow(ctx)
-	if err != nil {
-		return err
-	}
-	entries = append(entries, stored...)
-	entries = append(entries, a.loadWebsiteAllow(ctx)...)
-	allowListed()
-	for _, e := range a.Allow.Set(entries) {
-		a.log.Warn("allowlist entry skipped", "err", e)
-	}
-	a.allowVersion.Store(version)
-	a.dropAllowlistedBlocks()
-	return nil
-}
-
 func (a *App) addSummary(outcome, country string, t time.Time) {
 	k := store.SummaryKey{Hour: t.Unix() / 3600, Outcome: outcome, Country: country}
 	a.sumMu.Lock()
@@ -562,6 +522,7 @@ func (a *App) retentionLoop(ctx context.Context) {
 
 // Loops starts the background goroutines (no listeners).
 func (a *App) Loops(ctx context.Context) {
+	a.loopsCtx = ctx
 	// The crowdsec rules update in the background and never block request
 	// handling (FEAT-02).
 	a.Repos.Hub().AroundCheck(func(ctx context.Context, check func()) {
@@ -575,7 +536,6 @@ func (a *App) Loops(ctx context.Context) {
 	}
 	a.startJobs(ctx)
 	a.modules.Load().start()
-	a.Allow.RefreshDNS(ctx)
 }
 
 func every(ctx context.Context, d time.Duration, f func()) {

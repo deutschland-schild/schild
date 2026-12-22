@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -18,7 +19,7 @@ const (
 	DashLimitsKey       = dashLimitsKey
 	RuleStateByKey      = ownersKey
 	RuleExceptionsKey   = ruleExceptionsKey
-	WebsiteAllowlistKey = websiteAllowlistKey
+	WebsiteAllowlistKey = allowlist.WebsitesKey
 	WebsiteBlocksKey    = websiteBlocksKey
 )
 
@@ -38,22 +39,6 @@ func (a *App) CreateRuleException(ctx context.Context, req contractapi.Exception
 // it takes only those out (removeRuleExceptionRule).
 func (a *App) RemoveRuleException(ctx context.Context, key string, rules []string) (bool, error) {
 	return a.removeRuleException(ctx, key, rules, "test", "", "")
-}
-
-// WebsiteAllowlist is the list of own addresses of a website.
-func (a *App) WebsiteAllowlist(ctx context.Context, website string) []WebsiteAllowEntry {
-	return a.portalAllowlistList(ctx, website)
-}
-
-// AddWebsiteAllow is createAllowlistEntry of the integration API.
-func (a *App) AddWebsiteAllow(ctx context.Context, website, ip, label string) (WebsiteAllowEntry, error) {
-	return a.portalAllowlistAdd(ctx, website, ip, "", "", label, "never", "pk_test", "portal", "")
-}
-
-// RemoveWebsiteAllow is deleteAllowlistEntry of the integration API.
-func (a *App) RemoveWebsiteAllow(ctx context.Context, website, id string) (found bool, err error) {
-	found, _, err = a.portalAllowlistRemove(ctx, website, id)
-	return found, err
 }
 
 // WebsiteBlocks is the list of the blocks set by hand for a website.

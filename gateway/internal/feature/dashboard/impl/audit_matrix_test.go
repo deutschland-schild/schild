@@ -28,6 +28,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
@@ -413,7 +414,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	t.Run("addAllowlistEntry", func(t *testing.T) {
 		label := m.marks.Listed("allowlist.label")
 		b := m.call(t, "POST", "/allowlist", map[string]any{"ip": "203.0.113.52", "label": label, "level": "no_block", "ttl": "24h"}, 201)
-		var e dashboard.AllowlistEntry
+		var e allowlist.AllowlistEntry
 		_ = json.Unmarshal(b, &e)
 		allowID = e.ID
 		m.entries(t, "addAllowlistEntry", want{Action: "allowlist.add", Subject: e.ID, Fields: map[string]field{
@@ -437,7 +438,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		if code != 201 {
 			t.Fatalf("allowMyIP: %d %s", code, b)
 		}
-		var e dashboard.AllowlistEntry
+		var e allowlist.AllowlistEntry
 		_ = json.Unmarshal(b, &e)
 		m.entries(t, "allowMyIP", want{Action: "allowlist.add", Subject: e.ID, Fields: map[string]field{
 			"/ip":    {Change: "added", After: loopback},
@@ -1532,7 +1533,7 @@ func TestAuditPrivacy(t *testing.T) {
 
 	// The address in entries: an own IP that was set and removed, a block,
 	// an access lock that lets it in. Another address next to it.
-	var own dashboard.AllowlistEntry
+	var own allowlist.AllowlistEntry
 	_ = json.Unmarshal(expect(t, h, "POST", "/allowlist", map[string]any{"ip": ip, "label": "Kundin", "level": "no_block", "ttl": "24h"}, 201, ""), &own)
 	expect(t, h, "DELETE", "/allowlist/"+own.ID, nil, 204, "")
 	_ = json.Unmarshal(expect(t, h, "POST", "/allowlist", map[string]any{"ip": other, "label": "Büro", "level": "no_block", "ttl": "24h"}, 201, ""), &own)
@@ -1648,7 +1649,7 @@ func TestAuditPrivacyOwnIP(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
 	const ip = "203.0.113.90"
-	var own dashboard.AllowlistEntry
+	var own allowlist.AllowlistEntry
 	_ = json.Unmarshal(expect(t, h, "POST", "/allowlist", map[string]any{"ip": ip, "label": "Kundin", "level": "no_block", "ttl": "never"}, 201, ""), &own)
 	log := dashLog(t, h)
 	log.Fresh()
@@ -1687,7 +1688,7 @@ func TestAuditPrivacyExportIsWhole(t *testing.T) {
 	const ip = "203.0.113.91"
 	const pairs = 260 // two entries each: more than one page of the log
 	for i := 0; i < pairs; i++ {
-		var own dashboard.AllowlistEntry
+		var own allowlist.AllowlistEntry
 		_ = json.Unmarshal(expect(t, h, "POST", "/allowlist", map[string]any{"ip": ip, "label": fmt.Sprint("n", i), "level": "no_block", "ttl": "24h"}, 201, ""), &own)
 		expect(t, h, "DELETE", "/allowlist/"+own.ID, nil, 204, "")
 	}

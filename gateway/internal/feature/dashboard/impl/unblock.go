@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
-	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -72,7 +70,7 @@ func (s *Server) unblockRequest(w http.ResponseWriter, r *http.Request) (Unblock
 		invalid(w, "Die Notiz ist zu lang.", FieldError{Pointer: "/note", Detail: "höchstens 500 Zeichen"})
 		return req, false
 	}
-	if _, err := s.checkAllowTTL(req.AllowTTL, s.now()); err != nil {
+	if !slices.Contains([]string{"24h", "7d", "30d", "never"}, req.AllowTTL) {
 		invalid(w, "Ungültige Dauer.", FieldError{Pointer: "/allow_ttl", Detail: "24h, 7d, 30d oder never"})
 		return req, false
 	}
@@ -166,8 +164,12 @@ func (s *Server) unblockAllowEntry(in *store.Incident, req UnblockRequest, ip ne
 	if !req.AllowIP || ipErr != nil || (shortened && !ip.Is4()) {
 		return nil
 	}
-	e, errs := s.allowInput(AllowInput{IP: ip.String(), Label: "Vorfall " + in.Incident, Level: AllowlistLevelNoBlock, TTL: req.AllowTTL}, now)
-	if len(errs) != 0 {
+	list := s.allowlist()
+	if list == nil {
+		return nil
+	}
+	e, ok := list.NewEntry(ip, "Vorfall "+in.Incident, req.AllowTTL, now)
+	if !ok {
 		return nil
 	}
 	e.Source = "dashboard"
@@ -261,7 +263,7 @@ func (s *Server) unblockAllowTx(ctx context.Context, r *http.Request, p *unblock
 		return err
 	}
 	e := s.entry(r, "allowlist.add", "unblockIncident")
-	e.Subject, e.Incident, e.After = p.allow.ID, p.in.Incident, allowState(p.allow)
+	e.Subject, e.Incident, e.After = p.allow.ID, p.in.Incident, p.allow.AuditState()
 	rec.Add(e)
 	return nil
 }
@@ -336,134 +338,4 @@ func (s *Server) blockClient(incident string) (netip.Addr, bool) {
 		return s.BlockClient(incident)
 	}
 	return netip.Addr{}, false
-}
-
-// ---------------------------------------------------------------- allowlist
-
-func (s *Server) reloadAllow(ctx context.Context) {
-	if s.ReloadAllow != nil {
-		if err := s.ReloadAllow(ctx); err != nil && s.Log != nil {
-			s.Log.Error("reload allowlist", "err", err)
-		}
-	}
-}
-
-func (s *Server) allowView(e *AllowEntry, now time.Time) AllowlistEntry {
-	v := AllowlistEntry{ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label, Level: e.Level, Expires: e.Expires,
-		Expired: e.Expired(now), CreatedAt: ts(e.CreatedAt), Source: e.Source}
-	if v.Expires == "" {
-		v.Expires = "never"
-	}
-	for _, a := range e.Resolved {
-		v.Resolved = append(v.Resolved, a.String())
-	}
-	return v
-}
-
-func (s *Server) listAllow(w http.ResponseWriter, r *http.Request) {
-	q := &query{r: r}
-	limit := q.limit()
-	off := 0
-	if c := r.URL.Query().Get("cursor"); c != "" {
-		n, err := strconv.Atoi(strings.TrimPrefix(c, "o"))
-		if err != nil || n < 0 || !strings.HasPrefix(c, "o") {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
-		}
-		off = n
-	}
-	if q.failed(w) {
-		return
-	}
-	now := s.now()
-	all := s.Allow.Entries()
-	page := AllowlistPage{Items: []AllowlistEntry{}}
-	if off < len(all) {
-		end := min(off+limit, len(all))
-		for _, e := range all[off:end] {
-			page.Items = append(page.Items, s.allowView(e, now))
-		}
-		if end < len(all) {
-			c := "o" + strconv.Itoa(end)
-			page.NextCursor = &c
-		}
-	}
-	writeJSON(w, 200, page)
-}
-
-func fieldErrors(m map[string]string) []FieldError {
-	var out []FieldError
-	for k, v := range m {
-		out = append(out, FieldError{Pointer: "/" + k, Detail: v})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Pointer < out[j].Pointer })
-	return out
-}
-
-func (s *Server) addAllow(w http.ResponseWriter, r *http.Request) {
-	var in AllowlistInput
-	if !decode(w, r, &in) {
-		return
-	}
-	e, errs := s.allowInput(AllowInput{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: in.Level, TTL: in.TTL}, s.now())
-	if in.Level == AllowlistLevelBypassWAF && !in.ConfirmBypass {
-		if errs == nil {
-			errs = map[string]string{}
-		}
-		errs["confirm_bypass"] = "Bestätige, dass die Prüfung für diesen Absender ganz entfällt."
-	}
-	if len(errs) > 0 {
-		invalid(w, "Bitte prüf die markierten Felder.", fieldErrors(errs)...)
-		return
-	}
-	e.Source = "dashboard"
-	if err := s.addAllowEntry(r, "addAllowlistEntry", e); err != nil {
-		s.internal(w, err)
-		return
-	}
-	s.reloadAllow(r.Context())
-	writeJSON(w, http.StatusCreated, s.allowView(&AllowEntry{AllowEntry: *e}, s.now()))
-}
-
-// addAllowEntry stores an own IP and its audit entry in one transaction.
-func (s *Server) addAllowEntry(r *http.Request, operation string, e *store.AllowEntry) error {
-	return s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
-		if err := s.St.AddAllow(ctx, e); err != nil {
-			return err
-		}
-		en := s.entry(r, "allowlist.add", operation)
-		en.Subject, en.After = e.ID, allowState(e)
-		rec.Add(en)
-		return nil
-	})
-}
-
-func (s *Server) deleteAllow(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if strings.HasPrefix(id, "cfg-") {
-		problem(w, 409, "conflict", "Dieser Eintrag steht in schild.yaml. Ändere ihn dort.", nil)
-		return
-	}
-	err := s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
-		old, err := s.St.GetAllow(ctx, id)
-		if err != nil {
-			return err
-		}
-		if err := s.St.DeleteAllow(ctx, id); err != nil {
-			return err
-		}
-		en := s.entry(r, "allowlist.remove", "deleteAllowlistEntry")
-		en.Subject, en.Before = id, allowState(old)
-		rec.Add(en)
-		return nil
-	})
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			problem(w, 404, "not_found", "Diesen Eintrag gibt es nicht.", nil)
-			return
-		}
-		s.internal(w, err)
-		return
-	}
-	s.reloadAllow(r.Context())
-	w.WriteHeader(http.StatusNoContent)
 }

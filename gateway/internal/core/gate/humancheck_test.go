@@ -183,13 +183,13 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	siteIP := netip.MustParseAddr("203.0.113.20")
 	siteIPFree := netip.MustParseAddr("203.0.113.21")
 	if errs := al.Set([]store.AllowEntry{
-		{ID: "op-1", IP: opIP.String(), Level: allowlist.NoBlock},
-		{ID: "site-1", Website: "shop.example", IP: siteIP.String(), Level: allowlist.NoBlock},
-		{ID: "site-2", Website: "shop.example", IP: siteIPFree.String(), Level: allowlist.NoBlock},
+		{ID: "op-1", IP: opIP.String(), Level: modules.AllowNoBlock},
+		{ID: "site-1", Website: "shop.example", IP: siteIP.String(), Level: modules.AllowNoBlock},
+		{ID: "site-2", Website: "shop.example", IP: siteIPFree.String(), Level: modules.AllowNoBlock},
 	}); len(errs) > 0 {
 		t.Fatalf("allowlist set errors: %v", errs)
 	}
-	e.g.Allow = al
+	e.g.UseModules(Modules{Allowlist: al, Geo: e.g.mods.Load().Geo})
 
 	// Website-scoped manual block on siteIPFree should be beaten by its website own IP.
 	sb := behaviour.NewWebsiteBlockList()

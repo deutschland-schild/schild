@@ -8,7 +8,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -137,28 +136,6 @@ func (s *Server) origin(r *http.Request, operation string) context.Context {
 func (s *Server) originOf(r *http.Request, operation string) auditlog.Origin {
 	return auditlog.Origin{Operation: auditlog.WayDashboard + ":" + operation, Actor: s.who(r), Address: s.from(r)}
 }
-
-// allowState is an own IP as the audit log records it (allowlist.add,
-// allowlist.remove).
-func allowState(e *store.AllowEntry) map[string]any {
-	if e == nil {
-		return nil
-	}
-	m := map[string]any{"label": e.Label, "level": e.Level, "expires": e.Expires}
-	if e.Expires == "" {
-		m["expires"] = "never"
-	}
-	for k, v := range map[string]string{"ip": e.IP, "cidr": e.CIDR, "host": e.Host} {
-		if v != "" {
-			m[k] = v
-		}
-	}
-	return m
-}
-
-// AllowState is allowState for the other ways an own IP is set or removed
-// (commands on the host, the end of its time).
-func AllowState(e *store.AllowEntry) map[string]any { return allowState(e) }
 
 // auditWebsite is the website of an entry: the site of an event or
 // incident when it is the id of a website, "" for what is global.

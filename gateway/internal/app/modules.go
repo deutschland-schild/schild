@@ -40,6 +40,7 @@ func (a *App) core() modules.Core { return a.coreOf(a.modules.Load()) }
 func (a *App) coreOf(set *moduleSet) modules.Core {
 	return modules.Core{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, Bots: a.botEngine,
 		InGroup: a.groupNodeID != "",
+		Started: a.started, Loop: a.moduleLoop, BehaviourBlocks: a,
 		Listen:  a.opts.Listen,
 		Running: func() []modules.Running { return set.running },
 		Config: func() *config.Site {
@@ -76,6 +77,9 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 		return nil, err
 	}
 	if set.gate.HumanCheck, _, err = modules.Find[modules.HumanCheck](core); err != nil {
+		return nil, err
+	}
+	if set.gate.Allowlist, _, err = modules.Find[modules.Allowlist](core); err != nil {
 		return nil, err
 	}
 	set.takeEvents = modules.All[modules.TakesEvents](core)
@@ -263,31 +267,6 @@ func (a *App) forIntegrationAPI() modules.ForIntegrationAPI {
 				return a.createRuleExceptionBy(ctx, req, contractapi.SetByIntegration, keyID, label)
 			},
 			Remove: a.removePortalException},
-		Allowlist: &modules.AllowlistDeps{
-			List: func(ctx context.Context, website string) []modules.AllowlistEntryRecord {
-				list := a.portalAllowlistList(ctx, website)
-				out := make([]modules.AllowlistEntryRecord, 0, len(list))
-				for _, e := range list {
-					out = append(out, modules.AllowlistEntryRecord{
-						ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
-						Level: e.Level, Expires: e.Expires, SetBy: e.SetBy, CreatedAt: e.CreatedAt,
-					})
-				}
-				return out
-			},
-			Create: func(ctx context.Context, website, ip, cidr, host, label, expires, keyID, keyLabel, actor string) (modules.AllowlistEntryRecord, error) {
-				e, err := a.portalAllowlistAdd(ctx, website, ip, cidr, host, label, expires, keyID, keyLabel, actor)
-				if err != nil {
-					return modules.AllowlistEntryRecord{}, err
-				}
-				return modules.AllowlistEntryRecord{
-					ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
-					Level: e.Level, Expires: e.Expires, SetBy: e.SetBy, CreatedAt: e.CreatedAt,
-				}, nil
-			},
-			Remove: a.portalAllowlistRemove,
-			IsCap:  func(err error) bool { return errors.Is(err, errAllowlistCap) },
-		},
 		Blocks: &modules.BlockDeps{
 			List: func(ctx context.Context, website string) []modules.WebsiteBlock {
 				return integrationWebsiteBlocks(a.portalBlocksList(ctx, website))

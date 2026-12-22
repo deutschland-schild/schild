@@ -39,18 +39,12 @@ import (
 
 // Server is the dashboard.
 type Server struct {
-	St          *store.Store
-	Gate        *gate.Gate
-	Allow       AllowAPI
-	GeoSource   func() modules.GeoSource // the geo database that runs; nil: none
-	Events      *eventlog.Log
-	Config      func() *config.Site
-	Apply       func(ctx context.Context, p SettingsPatch) (*config.Site, error)
-	ReloadAllow func(ctx context.Context) error
-	// AllowValidate and AllowExpiry are the allowlist's own input rules
-	// (validate and TTL parsing), wired by internal/app.
-	AllowValidate AllowValidate
-	AllowExpiry   AllowExpiry
+	St        *store.Store
+	Gate      *gate.Gate
+	GeoSource func() modules.GeoSource // the geo database that runs; nil: none
+	Events    *eventlog.Log
+	Config    func() *config.Site
+	Apply     func(ctx context.Context, p SettingsPatch) (*config.Site, error)
 	// SetupCode is the first-run code printed to the server log; a reset
 	// on the host (ResetAccess, LoadPendingSetup) replaces it by a hash.
 	SetupCode string
@@ -81,6 +75,9 @@ type Server struct {
 	// Repos are the rule repositories (ADR-0004), the same service as the agent
 	// API's; nil answers 404.
 	Repos *ruleset.Registry
+	// Core is what the modules get, for modules.Find. TEMPORARY: the dashboard
+	// gets it itself once it is a module. Nil in tests of a part.
+	Core func() modules.Core
 	// ModuleRoutes are the operations of the modules (dashboard.HasRoutes).
 	// TEMPORARY: the dashboard collects them itself once it is a module.
 	ModuleRoutes func() []dashboard.Route
@@ -239,11 +236,6 @@ func (s *Server) Handler() http.Handler {
 	a("GET "+apiPrefix+"/rules", s.listRules)
 	a("GET "+apiPrefix+"/rules/{repository}/{rule}", s.getRule)
 	a("PATCH "+apiPrefix+"/rules/{repository}/{rule}", s.op("updateRule", s.updateRule))
-	a("GET "+apiPrefix+"/allowlist", s.listAllow)
-	a("POST "+apiPrefix+"/allowlist", s.op("addAllowlistEntry", s.addAllow))
-	a("GET "+apiPrefix+"/allowlist/mine", s.getMine)
-	a("POST "+apiPrefix+"/allowlist/mine", s.op("allowMyIP", s.allowMine))
-	a("DELETE "+apiPrefix+"/allowlist/{id}", s.op("deleteAllowlistEntry", s.deleteAllow))
 	a("GET "+apiPrefix+"/settings", s.getSettings)
 	a("PATCH "+apiPrefix+"/settings", s.op("updateSettings", s.patchSettings))
 	a("GET "+apiPrefix+"/privacy/search", s.privacySearch)

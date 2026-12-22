@@ -3,6 +3,7 @@ package allowlist
 import (
 	"context"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/verdict"
 )
 
@@ -27,7 +28,7 @@ func (l *List) Inspect(_ context.Context, req *verdict.Request) verdict.Verdict 
 	if entry != nil {
 		ruleID = entry.ID
 	}
-	if level == BypassWAF {
+	if level == modules.AllowBypassWAF {
 		return verdict.Verdict{
 			Action: verdict.ActionAllow,
 			Stage:  "allowlist",

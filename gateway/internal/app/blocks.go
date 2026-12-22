@@ -147,7 +147,7 @@ func (a *App) restoreBlocks(ctx context.Context) {
 		}
 		keep = append(keep, r)
 	}
-	n, more := a.Behaviour.RestoreBlocks(keep, func(ip netip.Addr) bool { lvl, _ := a.Allow.Match(ip, now); return lvl != "" })
+	n, more := a.Behaviour.RestoreBlocks(keep, a.allowlistedAt(now))
 	drop = append(drop, more...)
 	// Which of them another node decided: a node of a group writes only its
 	// own decisions to its group. A row that does not say (a build before
@@ -173,14 +173,12 @@ func (a *App) restoreBlocks(ctx context.Context) {
 	}
 }
 
-// dropAllowlistedBlocks ends running blocks of addresses on the allowlist:
-// the allowlist always wins, also over a kept 7-day block.
-func (a *App) dropAllowlistedBlocks() {
-	if a.Behaviour == nil || a.Allow == nil {
+// EndBlocksOf implements modules.EndsBlocks for the allowlist.
+func (a *App) EndBlocksOf(own func(netip.Addr) bool) {
+	if a.Behaviour == nil {
 		return
 	}
-	now := time.Now()
-	if n := a.Behaviour.DropBlocks(func(ip netip.Addr) bool { lvl, _ := a.Allow.Match(ip, now); return lvl != "" }); n > 0 {
+	if n := a.Behaviour.DropBlocks(own); n > 0 {
 		a.log.Info("behaviour blocks of allowlisted addresses ended", "blocks", n)
 	}
 }

@@ -14,9 +14,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -174,7 +174,7 @@ func TestRequestLimitEveryMode(t *testing.T) {
 	}
 	t.Run("allowlist", func(t *testing.T) {
 		e, b, h := requestEnv(t, decide.ModeObserve, bodylimit.RequestLimits{MaxPerClient: 1, MaxPerNetwork: 10, Max: 100})
-		e.g.Allow.Set([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: allowlist.BypassWAF, Expires: "never"}})
+		e.allow.Set([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: modules.AllowBypassWAF, Expires: "never"}})
 		hold(t, e, b, h, "198.51.100.7", 1)
 		if w := answerOf(t, get(h, "198.51.100.7")); w.Code != http.StatusTooManyRequests {
 			t.Fatalf("%d", w.Code)

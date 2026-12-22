@@ -21,7 +21,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/webui"
@@ -131,8 +130,7 @@ func (a *App) prepareServices(ctx context.Context, cfg *config.Site) error {
 }
 
 // buildEngines wires the request path: client address resolver, memory and
-// body limits, the gate, its evaluation limits and the per-request engines
-// behaviour and allowlist.
+// body limits, the gate, its evaluation limits and the behaviour engine.
 func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	resolver, err := a.newGateEnv(cfg)
 	if err != nil {
@@ -212,8 +210,8 @@ func (a *App) applyEvalLimits(cfg *config.Site, mem memlimit.Result) error {
 	return nil
 }
 
-// newBehaviour builds the behaviour engine (FEAT-05, local only), the
-// website block list and the allowlist, and attaches them to the gate.
+// newBehaviour builds the behaviour engine (FEAT-05, local only) and the
+// website block list, and attaches them to the gate.
 func (a *App) newBehaviour(ctx context.Context) error {
 	a.Behaviour = behaviour.New(a.behaviourConfig(a.Config()))
 	a.Behaviour.KnownHost = a.knownSiteHost
@@ -228,14 +226,12 @@ func (a *App) newBehaviour(ctx context.Context) error {
 	a.Gate.SiteBlocks = a.SiteBlocks
 	a.reloadWebsiteBlocks(ctx)
 	a.startBlockWriter(ctx)
-	a.Allow = allowlist.New()
-	a.Gate.Allow = a.Allow
 	return nil
 }
 
 // openRules builds the WAF composer and the rule repositories, loads the
-// allowlist and the stored exceptions, and creates the
-// first-run setup code when no user exists yet.
+// stored exceptions, and creates the first-run setup code when no user exists
+// yet.
 func (a *App) openRules(ctx context.Context, cfg *config.Site) error {
 	baseWAF := waf.Config{BodyLimit: int64(cfg.WAF.RequestBodyLimitBytes), ArgsLimit: waf.DefaultLimits.Args}
 	var err error
@@ -261,9 +257,6 @@ func (a *App) openRules(ctx context.Context, cfg *config.Site) error {
 	a.log.Info("WAF ready", "crs", cfg.Rules.CRS.State, "crs_version", buildinfo.CRSVersion, "crowdsec", cfg.Rules.Crowdsec.State,
 		"local", cfg.Rules.Local.State, "local_rules", a.Repos.LocalRules(), "build", time.Since(start).Round(time.Millisecond))
 	a.Metrics.BaselineProtection.Set(boolf(cfg.Rules.CRS.State != rules.StateOff))
-	if err := a.ReloadAllow(ctx); err != nil {
-		return err
-	}
 	if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
 		a.Gate.Exceptions.Load(xs)
 	}
@@ -302,7 +295,7 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 		return err
 	}
 	a.useModules(set)
-	a.restoreBlocks(ctx) // asks the geo module
+	a.restoreBlocks(ctx) // asks the modules schild.geo and schild.allowlist
 	// Once: a reload replaces the modules these ask. Nothing is written or
 	// served before Start.
 	a.Events.OnWritten = a.eventsWritten
@@ -321,8 +314,7 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 // newDashboard builds the dashboard server with its routes, geo lookup and
 // event log, and the cluster callbacks when the cluster is enabled.
 func (a *App) newDashboard(cfg *config.Site) {
-	a.Dashboard = &dashboard.Server{St: a.Store, Gate: a.Gate, Allow: dashboardAllowAPI{l: a.Allow},
-		AllowValidate: dashboardAllowValidate, AllowExpiry: dashboardAllowExpiry,
+	a.Dashboard = &dashboard.Server{St: a.Store, Gate: a.Gate, Core: a.core,
 		Routes: dashboard.RouteFuncs{
 			List: a.ListRoutes,
 			Get:  a.GetRoute,
@@ -333,7 +325,7 @@ func (a *App) newDashboard(cfg *config.Site) {
 				return a.DeleteRoute(ctx, id)
 			},
 		},
-		GeoSource: a.geoSource, Events: a.Events, Config: a.Config, Apply: a.Apply, ReloadAllow: a.ReloadAllow, SetupCode: a.setupCode,
+		GeoSource: a.geoSource, Events: a.Events, Config: a.Config, Apply: a.Apply, SetupCode: a.setupCode,
 		Version: buildinfo.String(), CRSVersion: buildinfo.CRSVersion, Started: a.started, Log: a.log, UI: webui.Handler(),
 		ScriptHashes: webui.InlineScriptHashes(), ProxiesTooBroad: a.proxiesTooBroad, ProxyMissing: a.Gate.Proxies.Missing,
 		Listen: cfg.Listen.Dashboard, SettingsDropped: a.SettingsDropped, Audit: a.Audit}

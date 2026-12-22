@@ -467,10 +467,7 @@ func (s *Server) getBehaviourHit(w http.ResponseWriter, r *http.Request) {
 				d.Blocks = append(d.Blocks, blockView(b))
 			}
 		}
-		if s.Allow != nil {
-			lvl, _ := s.Allow.Match(ip, now)
-			d.Allowlisted = lvl != ""
-		}
+		d.Allowlisted = s.allowlisted(ip)
 	}
 	writeJSON(w, 200, d)
 }

@@ -187,7 +187,7 @@ func (a *App) startGroupBlock(key behaviour.Key) bool {
 		return false
 	}
 	g := &a.groupBlocks
-	if lvl, _ := a.Allow.Match(key.Addr(), g.state.Now()); lvl != "" {
+	if a.allowlistedAt(g.state.Now())(key.Addr()) {
 		return false
 	}
 	next := g.state.SelectToStart(key, blocks.StartOptions{

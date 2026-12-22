@@ -70,15 +70,11 @@ func (s *Server) mountReadRoutes(h func(string, operation, http.HandlerFunc)) {
 	h("GET "+prefix+"/events/{event}/exception", operation{id: OpSuggestException, by: bySession, capability: contract.CapEventsRead}, s.suggestException)
 }
 
-// mountControlRoutes serves the rule exceptions, own IPs and blocks of one
-// website.
+// mountControlRoutes serves the rule exceptions and blocks of one website.
 func (s *Server) mountControlRoutes(h func(string, operation, http.HandlerFunc)) {
 	h("GET "+prefix+"/exceptions", operation{id: OpListExceptions, by: bySession, capability: contract.CapExceptionsWrite}, s.listExceptions)
 	h("POST "+prefix+"/exceptions", operation{id: OpCreateException, by: bySession, capability: contract.CapExceptionsWrite, write: true}, s.createException)
 	h("POST "+prefix+"/exceptions/{id}/remove", operation{id: OpRemoveException, by: bySession, capability: contract.CapExceptionsWrite, write: true}, s.removeException)
-	h("GET "+prefix+"/allowlist", operation{id: OpListAllowlist, by: bySession, capability: contract.CapAllowlistWrite}, s.listAllowlist)
-	h("POST "+prefix+"/allowlist", operation{id: OpCreateAllowlistEntry, by: bySession, capability: contract.CapAllowlistWrite, write: true}, s.createAllowlistEntry)
-	h("DELETE "+prefix+"/allowlist/{id}", operation{id: OpRemoveAllowlistEntry, by: bySession, capability: contract.CapAllowlistWrite, write: true}, s.removeAllowlistEntry)
 	h("GET "+prefix+"/blocks", operation{id: OpListBlocks, by: bySession, anyOf: []string{contract.CapBlocksWrite, contract.CapBlocksRelease}}, s.listBlocks)
 	h("POST "+prefix+"/blocks", operation{id: OpCreateBlock, by: bySession, capability: contract.CapBlocksWrite, write: true}, s.createBlock)
 	h("DELETE "+prefix+"/blocks/{id}", operation{id: OpRemoveBlock, by: bySession, capability: contract.CapBlocksWrite, write: true}, s.removeBlock)
@@ -97,8 +93,8 @@ func (s *Server) mountModuleRoutes(h func(string, operation, http.HandlerFunc)) 
 		for _, rt := range m.IntegrationRoutes() {
 			op := operation{id: rt.Operation, by: bySession, capability: rt.Capability, write: rt.Change != "", change: rt.Change}
 			h(rt.Method+" "+prefix+rt.Path, op, func(w http.ResponseWriter, r *http.Request) {
-				c := callerOf(r).session
-				rt.Handler(w, r, integrationapi.Call{Website: c.Website, Actor: c.Actor, CountChange: func() bool { return s.budget(w, r) }})
+				c, key := callerOf(r).session, callerOf(r).key
+				rt.Handler(w, r, integrationapi.Call{Website: c.Website, Actor: c.Actor, KeyID: key.ID, KeyLabel: key.Label, CountChange: func() bool { return s.budget(w, r) }})
 			})
 		}
 	}

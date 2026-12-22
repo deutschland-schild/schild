@@ -1,57 +1,50 @@
-package app
+//go:build !release
+
+package app_test
 
 import (
-	"log/slog"
+	"context"
+	"encoding/json"
 	"net/netip"
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
-// An entry that is stored while a reload reads the entries has to reach
-// the matcher with the next look of the loop "allowlist-reload". The
-// reload used to read the version after the entries: it then held the
-// version of the new entry without the entry, and the loop saw no change.
-func TestAllowEntryStoredDuringAReloadIsLoaded(t *testing.T) {
-	st, err := store.Open(t.TempDir() + "/test.db")
-	if err != nil {
-		t.Fatal(err)
+// TestCoreWithoutTheAllowlist: a gateway without the module knows no own
+// address. The entry of schild.yaml has no effect, and "Freigeben" with
+// allow_ip releases the client without an entry.
+func TestCoreWithoutTheAllowlist(t *testing.T) {
+	app.Parallel(t)
+	h := apptest.New(t, apptest.Options{CoreOnly: true})
+	h.Login()
+	const own = "192.0.2.10" // on the allowlist of every harness
+	if r := h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", own, "", ""); r.StatusCode != 403 {
+		t.Fatalf("an attack: %d, want 403", r.StatusCode)
 	}
-	t.Cleanup(func() { st.Close() })
-	a := &App{Store: st, Allow: allowlist.New(), log: slog.New(slog.DiscardHandler)}
-	a.cfg.Store(&config.Site{})
-	ctx := t.Context()
-	add := func(ip string) {
-		t.Helper()
-		e := &store.AllowEntry{IP: ip, Label: "test", Level: allowlist.NoBlock, Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
-		if err := st.AddAllow(ctx, e); err != nil {
-			t.Fatal(err)
-		}
+	if code, b := h.API("GET", "/allowlist", nil); code != 404 {
+		t.Errorf("GET /allowlist: %d %s", code, b)
 	}
-	listed := func(ip string) bool {
-		lvl, _ := a.Allow.Match(netip.MustParseAddr(ip), time.Now())
-		return lvl != ""
+	h.Flush()
+	rows, _, err := h.App.Store.ListEvents(context.Background(), store.EventFilter{IP: own}, 0, 10)
+	if err != nil || len(rows) == 0 || rows[0].Incident == "" {
+		t.Fatalf("no incident: %v", err)
 	}
-	add("203.0.113.66")
-	old := allowListed
-	allowListed = func() { allowListed = old; add("203.0.113.67") }
-	t.Cleanup(func() { allowListed = old })
-	if err := a.ReloadAllow(ctx); err != nil {
-		t.Fatal(err)
+	code, b := h.API("POST", "/incidents/"+rows[0].Incident+"/unblock", map[string]any{"allow_ip": true})
+	var out struct {
+		Status         string  `json:"status"`
+		AllowlistEntry *string `json:"allowlist_entry"`
 	}
-	if !listed("203.0.113.66") {
-		t.Fatal("the entry stored before the reload is not in the matcher")
+	if err := json.Unmarshal(b, &out); err != nil || code != 200 || out.Status != "unblocked" || out.AllowlistEntry != nil && *out.AllowlistEntry != "" {
+		t.Fatalf("Freigeben: %d %s", code, b)
 	}
-	// What the loop does at its next look.
-	if v := st.AllowVersion(ctx); v != a.allowVersion.Load() {
-		if err := a.ReloadAllow(ctx); err != nil {
-			t.Fatal(err)
-		}
+	if !h.App.Gate.Exceptions.Running(netip.MustParseAddr(own), time.Now()) {
+		t.Error("the client is not released")
 	}
-	if !listed("203.0.113.67") {
-		t.Fatal("the entry stored during the reload never reached the matcher")
+	if entries, err := h.App.Store.ListAllow(context.Background()); err != nil || len(entries) != 0 {
+		t.Errorf("entries of the allowlist: %v %v", entries, err)
 	}
 }

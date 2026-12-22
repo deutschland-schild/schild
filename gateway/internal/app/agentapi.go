@@ -81,8 +81,9 @@ func (a *App) ownFilter() func(netip.Prefix) bool {
 			}
 		}
 	}
+	list := a.allowlist()
 	return func(key netip.Prefix) bool {
-		if a.Allow.Overlaps(key, now) || (res != nil && res.TrustedOverlaps(key)) {
+		if (list != nil && list.Overlaps(key, now)) || (res != nil && res.TrustedOverlaps(key)) {
 			return true
 		}
 		for _, h := range host {

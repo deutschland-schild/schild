@@ -75,7 +75,7 @@ func TestEmbeddedCaddy(t *testing.T) {
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
 	g.Engine = &waf.Engine{}
 	g.Engine.Swap(inst)
-	g.Allow = allowlist.New()
+	g.UseModules(gate.Modules{Allowlist: allowlist.New()})
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
 	bind(t, g)
@@ -145,7 +145,7 @@ func BenchmarkCaddyPath(b *testing.B) {
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
 	g.Engine = &waf.Engine{}
 	g.Engine.Swap(inst)
-	g.Allow = allowlist.New()
+	g.UseModules(gate.Modules{Allowlist: allowlist.New()})
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
 	bind(b, g)

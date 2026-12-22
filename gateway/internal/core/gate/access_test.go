@@ -10,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
@@ -31,7 +30,7 @@ func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslock.Lock) {
 	}
 	st.Entries["shop.example"] = en
 	l.Store(st)
-	e.g.UseModules(Modules{Guards: []modules.Guard{l}, Geo: e.g.mods.Load().Geo})
+	e.g.UseModules(Modules{Allowlist: e.allow, Guards: []modules.Guard{l}, Geo: e.g.mods.Load().Geo})
 	return e, l
 }
 
@@ -169,7 +168,7 @@ func TestAccessAddressesAndOwnNetworks(t *testing.T) {
 	if r := e.do(t, "GET", "/wp-admin/", "", "", xff("203.0.113.9")); r.StatusCode != 200 {
 		t.Fatalf("listed network: %d", r.StatusCode)
 	}
-	e.g.Allow.Set([]store.AllowEntry{{ID: "a", IP: "198.51.100.20", Label: "büro", Level: allowlist.NoBlock, Expires: "never"}})
+	e.allow.Set([]store.AllowEntry{{ID: "a", IP: "198.51.100.20", Label: "büro", Level: modules.AllowNoBlock, Expires: "never"}})
 	if r := e.do(t, "GET", "/wp-admin/", "", "", xff("198.51.100.20")); r.StatusCode != 200 {
 		t.Fatalf("own network: %d", r.StatusCode)
 	}

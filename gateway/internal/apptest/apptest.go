@@ -120,6 +120,8 @@ type Options struct {
 	// {port} by a free port (Harness.IngressAddr); listen.proxy and upstream
 	// are left out.
 	Caddyfile string
+	// CoreOnly runs the gateway without its modules (not with Listeners).
+	CoreOnly bool
 	// BotsNow is the clock of the bot engine (age of the range snapshots);
 	// nil: a time inside the 30 days of the shipped snapshot, so tests of
 	// verification do not depend on the day they run.
@@ -227,7 +229,11 @@ func New(t testing.TB, o Options) *Harness {
 			return h
 		}
 	} else {
-		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Modules: caddyplugin.Modules(), Log: log, NoListeners: true, BotsNow: botsNow(o)})
+		mods := caddyplugin.Modules()
+		if o.CoreOnly {
+			mods = nil
+		}
+		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Modules: mods, Log: log, NoListeners: true, BotsNow: botsNow(o)})
 	}
 	if o.NewFails {
 		cancel()
