@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
 // FEAT-05 end to end through the gate, the app and the dashboard API:

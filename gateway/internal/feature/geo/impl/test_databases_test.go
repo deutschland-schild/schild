@@ -1,4 +1,4 @@
-package geo
+package impl
 
 import (
 	"archive/tar"

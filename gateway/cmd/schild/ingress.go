@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
 // checkIngress is the preflight part of ingress mode (ADR-0014): the Caddyfile
@@ -260,11 +260,11 @@ func localChecks(cfg *config.Site, dataDir string) []string {
 	} else {
 		out = append(out, fmt.Sprintf("ok        data dir %s", dataDir))
 	}
-	// The same file and the same words as the start log (geo.MissingNote).
-	if geoPath, ok := geo.Found(cfg.Geo.DBPath); ok {
+	// The same file and the same words as the start log (geo.MissingDatabaseNote).
+	if geoPath, ok := geo.FindDatabaseFile(cfg.Geo.DBPath); ok {
 		out = append(out, fmt.Sprintf("ok        geo database %s", geoPath))
 	} else {
-		out = append(out, "note      "+geo.MissingNote(cfg.Geo))
+		out = append(out, "note      "+geo.MissingDatabaseNote(cfg.Geo))
 	}
 	out = append(out, geo.PreflightNotes(cfg.Geo, os.Getenv)...)
 	checkListeners := []struct{ name, addr string }{{"dashboard", cfg.Listen.Dashboard}, {"metrics", cfg.Listen.Metrics}}

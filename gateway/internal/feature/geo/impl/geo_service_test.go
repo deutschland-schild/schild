@@ -1,4 +1,4 @@
-package geo
+package impl
 
 import (
 	"log/slog"
@@ -15,6 +15,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 func waitFor(t *testing.T, what string, ok func() bool) {
@@ -48,8 +49,8 @@ func newReloads(t *testing.T, answer http.HandlerFunc) *reloads {
 	return r
 }
 
-func (r *reloads) load(cfg config.Geo) *Service {
-	s := NewService(cfg, r.shared, slog.New(slog.NewTextHandler(r.logs, nil)))
+func (r *reloads) load(cfg config.Geo) *GeoService {
+	s := NewGeoService(cfg, r.shared, slog.New(slog.NewTextHandler(r.logs, nil)))
 	if s.updater != nil {
 		s.updater.baseURL, s.updater.client = r.srv.URL, r.srv.Client()
 	}
@@ -78,7 +79,7 @@ func TestUpdatersTakeTurns(t *testing.T) {
 		<-req.Context().Done() // the first download hangs
 	})
 	temps := func() int {
-		found, _ := filepath.Glob(filepath.Join(ProviderDir(r.cfg), ".*"+tempMarker+"*"))
+		found, _ := filepath.Glob(filepath.Join(DownloadDirectory(r.cfg), ".*"+temporaryFileMarker+"*"))
 		return len(found)
 	}
 	before, after := r.load(r.cfg), r.load(r.cfg)
@@ -137,12 +138,12 @@ func TestFailureOutlivesAReload(t *testing.T) {
 	})
 	before := r.load(r.cfg)
 	before.Start()
-	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == ErrTokenRejected })
+	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == geo.DownloadErrorTokenRejected })
 	after := r.load(r.cfg)
 	after.Start()
 	before.Stop()
 	time.Sleep(100 * time.Millisecond) // time for a mistake
-	if src := after.SourceInfo(); src.LastError != ErrTokenRejected || src.LastErrorAt.IsZero() {
+	if src := after.SourceInfo(); src.LastError != geo.DownloadErrorTokenRejected || src.LastErrorAt.IsZero() {
 		t.Errorf("source after a reload %+v", src)
 	}
 	if n := requests.Load(); n != 1 {
@@ -169,7 +170,7 @@ func TestNewTokenIsTriedAtOnce(t *testing.T) {
 	})
 	before := r.load(r.cfg)
 	before.Start()
-	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == ErrTokenRejected })
+	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == geo.DownloadErrorTokenRejected })
 	time.Sleep(20 * time.Millisecond) // the file has to be newer than the failure
 	if err := os.WriteFile(r.cfg.TokenFile, []byte("another-token"), 0o600); err != nil {
 		t.Fatal(err)
@@ -184,7 +185,7 @@ func TestNewTokenIsTriedAtOnce(t *testing.T) {
 // a broken one, a reload does not repeat it.
 func TestMissingDatabaseIsNotedOnce(t *testing.T) {
 	r := newReloads(t, http.NotFound)
-	if _, ok := Found(r.cfg.DBPath); ok {
+	if _, ok := FindDatabaseFile(r.cfg.DBPath); ok {
 		t.Skip("a bundled geo database is installed on this machine")
 	}
 	r.cfg = config.Geo{DBPath: r.cfg.DBPath, Provider: cgeo.DBIP}
@@ -228,22 +229,22 @@ func TestSwapDoesNotUnmapUnderALookup(t *testing.T) {
 	if err := WriteFixture(p); err != nil {
 		t.Fatal(err)
 	}
-	db, err := Open(p)
+	db, err := OpenGeoDatabase(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	held := db.cur.Load() // what a lookup has in its hands
+	held := db.current.Load() // what a lookup has in its hands
 	if err := os.Chtimes(p, time.Time{}, time.Unix(1000, 0)); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Reload(); err != nil {
+	if err := db.reload(); err != nil {
 		t.Fatal(err)
 	}
-	if db.cur.Load() == held {
+	if db.current.Load() == held {
 		t.Fatal("the changed file was not opened")
 	}
 	runtime.GC()
-	var r record
+	var r bundledRecord
 	if err := held.country.Lookup(netip.MustParseAddr("203.0.113.42")).Decode(&r); err != nil || r.Country.ISOCode != "NL" {
 		t.Errorf("the replaced database: %v %+v", err, r)
 	}

@@ -1,4 +1,4 @@
-package geo
+package impl
 
 import (
 	"bytes"
@@ -24,13 +24,13 @@ var sampleIP = netip.MustParseAddr("8.8.8.8")
 // what contract geo.Map gives for the merged records.
 func checkSame(t *testing.T, label, provider string, readers []*maxminddb.Reader) (typed, contractMaps bool) {
 	t.Helper()
-	_, _, typed = lookupTyped(provider, readers, sampleIP)
-	want, werr := lookupGeneric(provider, readers, sampleIP)
+	_, _, typed = lookupTypedRecord(provider, readers, sampleIP)
+	want, werr := lookupGenericRecord(provider, readers, sampleIP)
 	contractMaps = werr == nil
-	n, mapped := lookupNorm(provider, readers, sampleIP)
+	n, mapped := lookupRecord(provider, readers, sampleIP)
 	if werr != nil {
 		if mapped {
-			t.Errorf("%s: contract rejects (%v), hot path mapped %+v", label, werr, n.record())
+			t.Errorf("%s: contract rejects (%v), hot path mapped %+v", label, werr, n.contractRecord())
 		}
 		return
 	}
@@ -38,7 +38,7 @@ func checkSame(t *testing.T, label, provider string, readers []*maxminddb.Reader
 		t.Errorf("%s: contract maps %+v, hot path rejects", label, want)
 		return
 	}
-	if got := n.record(); !reflect.DeepEqual(got, want) {
+	if got := n.contractRecord(); !reflect.DeepEqual(got, want) {
 		gj, _ := json.Marshal(got)
 		wj, _ := json.Marshal(want)
 		t.Errorf("%s:\n got  %s\n want %s", label, gj, wj)
@@ -47,7 +47,7 @@ func checkSame(t *testing.T, label, provider string, readers []*maxminddb.Reader
 }
 
 func TestTypedMatchesContractOnVectors(t *testing.T) {
-	root := filepath.Join("..", "..", "..", "..", "contracts", "vectors", "geo-map")
+	root := filepath.Join("..", "..", "..", "..", "..", "contracts", "vectors", "geo-map")
 	files, _ := filepath.Glob(filepath.Join(root, "*", "*.json"))
 	if len(files) == 0 {
 		t.Fatal("no geo-map vectors")
@@ -184,11 +184,11 @@ func TestProvidersMapToSameFields(t *testing.T) {
 		ip, _, _ := net.ParseCIDR(n.cidr)
 		ip[len(ip)-1] |= 7
 		a, _ := netip.AddrFromSlice(ip)
-		la := lookupAddr(a)
-		ni, oki := lookupNorm(cgeo.IPInfo, ipi, la)
-		nm, okm := lookupNorm(cgeo.MaxMind, mm, la)
-		gi, gm := infoFrom(a, ni, oki), infoFrom(a, nm, okm)
-		want := modules.GeoInfo{Country: n.country, ASN: n.asn, ASOrg: n.asOrg, NetClass: Classify(a, n.asOrg)}
+		la := addressInDatabase(a)
+		ni, oki := lookupRecord(cgeo.IPInfo, ipi, la)
+		nm, okm := lookupRecord(cgeo.MaxMind, mm, la)
+		gi, gm := geoInfoFromRecord(a, ni, oki), geoInfoFromRecord(a, nm, okm)
+		want := modules.GeoInfo{Country: n.country, ASN: n.asn, ASOrg: n.asOrg, NetClass: guessNetClass(a, n.asOrg)}
 		if gi != want || gm != want {
 			t.Errorf("%s: ipinfo %+v maxmind %+v want %+v", n.cidr, gi, gm, want)
 		}
@@ -196,10 +196,10 @@ func TestProvidersMapToSameFields(t *testing.T) {
 			p string
 			r []*maxminddb.Reader
 		}{{cgeo.IPInfo, ipi}, {cgeo.MaxMind, mm}} {
-			want, err := lookupGeneric(rs.p, rs.r, la)
-			got, _ := lookupNorm(rs.p, rs.r, la)
-			if err != nil || !reflect.DeepEqual(got.record(), want) {
-				t.Errorf("%s %s: typed %+v contract %+v (%v)", rs.p, n.cidr, got.record(), want, err)
+			want, err := lookupGenericRecord(rs.p, rs.r, la)
+			got, _ := lookupRecord(rs.p, rs.r, la)
+			if err != nil || !reflect.DeepEqual(got.contractRecord(), want) {
+				t.Errorf("%s %s: typed %+v contract %+v (%v)", rs.p, n.cidr, got.contractRecord(), want, err)
 			}
 		}
 	}
@@ -207,37 +207,37 @@ func TestProvidersMapToSameFields(t *testing.T) {
 
 func TestOptionalFieldsAndNetClass(t *testing.T) {
 	mm := []*maxminddb.Reader{reader(t, geoliteCountry(t, testBuild)), reader(t, geoliteASN(t, testBuild)), reader(t, anonymousIP(t, testBuild))}
-	if got := optionalFields(cgeo.MaxMind, mm); !reflect.DeepEqual(got, []string{"is_vpn", "is_proxy", "is_tor", "is_hosting"}) {
+	if got := optionalFieldsOf(cgeo.MaxMind, mm); !reflect.DeepEqual(got, []string{"is_vpn", "is_proxy", "is_tor", "is_hosting"}) {
 		t.Fatalf("maxmind optional %v", got)
 	}
-	if got := optionalFields(cgeo.MaxMind, mm[:2]); len(got) != 0 {
+	if got := optionalFieldsOf(cgeo.MaxMind, mm[:2]); len(got) != 0 {
 		t.Fatalf("geolite optional %v", got)
 	}
 	a := netip.MustParseAddr("203.0.113.9")
-	n, ok := lookupNorm(cgeo.MaxMind, mm, a)
-	if got := infoFrom(a, n, ok); got.NetClass != "vpn" || got.Country != "NL" {
+	n, ok := lookupRecord(cgeo.MaxMind, mm, a)
+	if got := geoInfoFromRecord(a, n, ok); got.NetClass != "vpn" || got.Country != "NL" {
 		t.Fatalf("anonymous ip: %+v", got)
 	}
 	ipi := []*maxminddb.Reader{reader(t, ipinfoLite(t, testBuild, mmdbtype.Map{"is_mobile": mmdbtype.Bool(true), "carrier_name": mmdbtype.String("Example Mobil")}))}
-	if got := optionalFields(cgeo.IPInfo, ipi); !reflect.DeepEqual(got, []string{"is_mobile", "carrier"}) {
+	if got := optionalFieldsOf(cgeo.IPInfo, ipi); !reflect.DeepEqual(got, []string{"is_mobile", "carrier"}) {
 		t.Fatalf("ipinfo optional %v", got)
 	}
-	n, ok = lookupNorm(cgeo.IPInfo, ipi, a)
-	if got := infoFrom(a, n, ok); got.NetClass != "mobile" {
+	n, ok = lookupRecord(cgeo.IPInfo, ipi, a)
+	if got := geoInfoFromRecord(a, n, ok); got.NetClass != "mobile" {
 		t.Fatalf("ipinfo mobile: %+v", got)
 	}
 }
 
-// Benchmarks: the bundled DB-IP path against the provider paths (typed hot
-// path and the generic map path it replaces).
-func benchDB(b *testing.B, provider string, files map[string][]byte, order []string) *DB {
+// The benchmarks compare the bundled database with downloaded ones, these on the typed
+// way and on that through geo.Map.
+func benchDB(b *testing.B, provider string, files map[string][]byte, order []string) *GeoDatabase {
 	dir := b.TempDir()
 	for name, data := range files {
 		if err := os.WriteFile(filepath.Join(dir, name+".mmdb"), data, 0o644); err != nil {
 			b.Fatal(err)
 		}
 	}
-	db, err := OpenProvider(provider, dir, order, filepath.Join(dir, "none.mmdb"))
+	db, err := openDownloadedDatabases(provider, dir, order, filepath.Join(dir, "none.mmdb"))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func BenchmarkLookupDBIP(b *testing.B) {
 	if err := WriteFixture(p); err != nil {
 		b.Fatal(err)
 	}
-	db, err := Open(p)
+	db, err := OpenGeoDatabase(p)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -283,8 +283,8 @@ func BenchmarkLookupIPInfoLiteGenericMap(b *testing.B) {
 	ip := benchAddr
 	b.ReportAllocs()
 	for b.Loop() {
-		r, _ := lookupGeneric(cgeo.IPInfo, rs, ip)
-		_ = infoFrom(benchAddr, fromRecord(r), true)
+		r, _ := lookupGenericRecord(cgeo.IPInfo, rs, ip)
+		_ = geoInfoFromRecord(benchAddr, normalizeContractRecord(r), true)
 	}
 }
 
@@ -293,7 +293,7 @@ func BenchmarkLookupMaxMindGeoLite2GenericMap(b *testing.B) {
 	ip := benchAddr
 	b.ReportAllocs()
 	for b.Loop() {
-		r, _ := lookupGeneric(cgeo.MaxMind, rs, ip)
-		_ = infoFrom(benchAddr, fromRecord(r), true)
+		r, _ := lookupGenericRecord(cgeo.MaxMind, rs, ip)
+		_ = geoInfoFromRecord(benchAddr, normalizeContractRecord(r), true)
 	}
 }

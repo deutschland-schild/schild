@@ -30,7 +30,6 @@ var notYetInShape = []string{
 	"crawlers",
 	"dashboard",
 	"dynamic_routes",
-	"geo",
 	"humancheck",
 	"integrationapi",
 	"monitoring",

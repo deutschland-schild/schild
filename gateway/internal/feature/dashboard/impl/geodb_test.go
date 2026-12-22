@@ -20,8 +20,8 @@ func TestGeoDBMatchesContract(t *testing.T) {
 	cases := map[string]modules.GeoSource{
 		"dbip": {Provider: "dbip", Loaded: true, Source: "DB-IP Lite", BuiltAt: built},
 		"ipinfo before first download": {Provider: "ipinfo", Downloads: true, Loaded: true, Source: "DB-IP Lite", BuiltAt: built,
-			LastError: geo.ErrTokenRejected, LastErrorAt: built},
-		"ipinfo nothing loaded": {Provider: "ipinfo", Downloads: true, LastError: geo.ErrTokenMissing, LastErrorAt: built},
+			LastError: geo.DownloadErrorTokenRejected, LastErrorAt: built},
+		"ipinfo nothing loaded": {Provider: "ipinfo", Downloads: true, LastError: geo.DownloadErrorTokenMissing, LastErrorAt: built},
 		"maxmind paid": {Provider: "maxmind", Downloads: true, Loaded: true, Source: "GeoLite2-Country, GeoIP2-Anonymous-IP", BuiltAt: built,
 			Databases: []string{"GeoLite2-Country", "GeoIP2-Anonymous-IP"}, OptionalFields: []string{"is_vpn", "is_proxy", "is_tor", "is_hosting"}, RefreshedAt: built},
 	}

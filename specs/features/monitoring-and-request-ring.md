@@ -22,7 +22,7 @@ Provides real-time and historical traffic/server visibility without external APM
 - **Local request ring (`gateway/internal/feature/monitoring/impl/request_ring`):**
   - Stores individual requests (redacted real path, full IP, full User-Agent, status, latency, rules, geo) in bounded local segments (`monitoring.requests.max_size_mb`, `keep_hours` default `720` capped by `retention.raw_ip_days * 24` = **14 days / 336 h** by default).
   - Pins context around incidents for `min(events_days, raw_ip_days)` days.
-- **Local GeoIP (`gateway/internal/feature/geo`, Caddy module `schild.geo`):**
+- **Local GeoIP (`gateway/internal/feature/geo/impl`, Caddy module `schild.geo`):**
   - Default image embeds pinned DB-IP Lite (country + ASN, CC BY 4.0) with AS-org net-class heuristic (`hosting`, `education`, etc.).
   - Optional BYOK enrichment (`geo.provider: ipinfo | maxmind`, `geo.token_file` or `SCHILD_GEO_TOKEN`, `geo.refresh_hours` = 24): downloads database locally over HTTPS with zero visitor data sent outbound.
   - A reload takes over `geo`. The updater of the new config waits until the one before has ended, and after a failed download a reload with the same `geo` settings tries no sooner than an hour after the failure. In a build without the module every address is unknown (`ZZ`, net class `unknown`, also for `100.64.0.0/10`), and a `schild.yaml` with a downloading `geo.provider` is refused.
