@@ -229,17 +229,21 @@ func (a *App) ingressText(cfg *config.Site, body []byte) []byte {
 // that runs already is only stored. Called with accessMu and the calls lock
 // held; unlock gives accessMu back.
 func (a *App) commitIngress(res *IngressReload, cfg *config.Site, n *nextIngress, running ingressInForce, force bool, store func() error, unlock func()) error {
+	var err error
 	if !force && bytes.Equal(n.ing.JSON, running.json) {
 		res.Unchanged = true
 		a.ingress.set(n.ing, n.text)
+		err = store()
 	} else {
+		a.ingress.store = func() { err = store() }
+		defer func() { a.ingress.store = nil }()
 		unlock()
 		if err := a.loadThroughCaddy(n, running.sha); err != nil {
 			return refused(IngressCaddyRefused, fmt.Errorf("load Caddyfile %s: %w", cfg.Ingress.Caddyfile, err))
 		}
 	}
 	res.config = n.ing.JSON
-	if err := store(); err != nil {
+	if err != nil {
 		return notStoredIngress(err)
 	}
 	return nil

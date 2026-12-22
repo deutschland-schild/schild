@@ -2,6 +2,7 @@ package caddyplugin
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,13 +50,18 @@ func loadWith(t *testing.T, cfg []byte, f func()) error {
 	return caddy.Load(cfg, true)
 }
 
-// beforeLoads runs f before a host command of the gateways that start from
-// now on gives its config to Caddy, as if the command waited for another load.
-func beforeLoads(t *testing.T, f func()) {
+// aroundLoads runs before and after around each load of a host command, for the
+// gateways that start from now on: what another load does before the command
+// gets its turn, and right after it.
+func aroundLoads(t *testing.T, before, after func()) {
 	t.Helper()
 	app.TestOptions = func(o *app.Options) {
 		load := o.Load
-		o.Load = func(cfg []byte) error { f(); return load(cfg) }
+		o.Load = func(cfg []byte) error {
+			before()
+			defer after()
+			return load(cfg)
+		}
 	}
 	t.Cleanup(func() { app.TestOptions = nil })
 }
@@ -64,12 +70,12 @@ func beforeLoads(t *testing.T, f func()) {
 // waits to load its Caddyfile. The load takes the settings that run.
 func TestCommandKeepsNewerSettings(t *testing.T) {
 	var s *ingressSite
-	beforeLoads(t, func() {
+	aroundLoads(t, func() {
 		appendTo(t, s.yaml, "waiting_page: {enabled: false}\n")
 		if err := s.reload(); err != nil {
 			t.Error(err)
 		}
-	})
+	}, func() {})
 	s = startIngress(t, "a.example.test")
 	if _, err := s.app.LoadIngress([]byte(s.text("a.example.test", "b.example.test")), false); err != nil {
 		t.Fatal(err)
@@ -113,4 +119,33 @@ func TestCommandSeesTheReloadItWaitedFor(t *testing.T) {
 	if _, body := doHost(t, "b.example.test", s.addr, "/", ""); body == "app ok" {
 		t.Fatal("Caddy still serves the website the command took away")
 	}
+}
+
+// TestReloadOfAnOlderCaddyfileRefused: `schild reload` reads the Caddyfile in
+// its own process. When a command puts another one in force before the config
+// arrives, the reload is refused, from the moment Caddy runs that one.
+func TestReloadOfAnOlderCaddyfileRefused(t *testing.T) {
+	var s *ingressSite
+	var older []byte
+	refused := func() {
+		t.Helper()
+		if err := caddy.Load(older, true); err == nil || !strings.Contains(err.Error(), "another Caddyfile") {
+			t.Errorf("a reload with an older Caddyfile: %v", err)
+		}
+	}
+	aroundLoads(t, func() {}, func() { refused() })
+	s = startIngress(t, "a.example.test")
+	var err error
+	if older, err = s.adapt(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.app.LoadIngress([]byte(s.text("a.example.test", "b.example.test")), false); err != nil {
+		t.Fatal(err)
+	}
+	refused()
+	s.serves("a.example.test", "b.example.test")
+	if err := s.reload(); err != nil {
+		t.Fatalf("a reload that reads the Caddyfile in force: %v", err)
+	}
+	s.serves("a.example.test", "b.example.test")
 }

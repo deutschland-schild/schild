@@ -35,6 +35,10 @@ type runningIngress struct {
 	// (routesInForce). "" from the first load of the routes on. Read and
 	// written with calls held.
 	legacyRoutes string
+	// store keeps the text of the call that loads in the data directory.
+	// Apply runs it as soon as Caddy runs the text, before another load can
+	// read the one of before. Set with calls held.
+	store func()
 
 	mu  sync.Mutex
 	cur ingressInForce
