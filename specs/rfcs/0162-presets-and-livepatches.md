@@ -6,7 +6,7 @@ tier: 2
 area: gateway
 issue: "#148"
 pr: "#162"
-updated: 2026-12-21
+updated: 2026-12-22
 summary: Evolves Schild's hardcoded stack presets into declarative, versioned per-website presets bundling version-bound CVE livepatches, hardening rules, narrow field-scoped CRS exceptions, and behaviour limits.
 ---
 
@@ -33,6 +33,7 @@ This RFC evolves Schild's existing `presets` concept (`behaviour.presets`) into 
     4. **Behaviour & Access Templates (`behaviour`):** Declarative login routes, rate limits, and admin-path templates.
   - Per-website preset assignment in `schild.yaml` (`websites.<site>.presets`) with strict host isolation (`FEAT-04`), keeping existing `behaviour.presets` backwards-compatible.
   - Built-in signed offline baseline presets for **WordPress**, **Laravel (incl. Livewire)**, **Neos**, **TYPO3**, **Nextcloud**, **Drupal**, and **Joomla** (`ADR-0015`).
+  - One built-in preset without a stack, **`ai-pentest-tools`**, active on every website by default. It matches the markers that AI pentest harnesses put on their own traffic (RFC-0163, decision 8).
   - Version resolution from explicit config, local `hostcheck` (`composer.lock`, `wp-includes/version.php`, WordPress plugins, `ext_emconf.php`, Nextcloud `version.php`), or defensive `version: unknown` fallback.
 - **Explicitly out of scope:**
   - Active external fingerprinting or probing of backend applications from HTTP headers/responses.
@@ -105,6 +106,41 @@ behaviour:
     - { name: login, route: "/neos/login", methods: [POST], limit: 10, per: 1m, burst: 10, recommended: block }
 ```
 
+- **Built-in preset `ai-pentest-tools` (no stack, all websites):**
+  - **Why a preset:** The markers change with every release and fork of the tools. A signed preset updates without a gateway release, and each rule carries its own tests.
+  - **Source of the markers:** `openhackai/openhack` at commit `2789ead` and `BaaRai/ARTEX` at commit `f72dd7b`, read on 2026-12-22. The tools set these markers so that the owner of a target can recognise the traffic. Anyone who edits the code can remove them, so a match is a signal and no rule here replaces another control.
+  - **Rules** (`hardening` layer; `match` gains an optional `rule` with the matcher tree of `vpatches`):
+
+    | Rule ID | Match | Default |
+    | --- | --- | --- |
+    | `openhack-engagement-header` | request header `X-OpenHack-Engagement` is present | `block` |
+    | `openhack-recon-user-agent` | `User-Agent` equals `Mozilla/5.0 (compatible; security-assessment)` | `block` |
+    | `artex-assessment-user-agent` | `User-Agent` starts with `ARTEX-Assessment/` | `block` |
+    | `openhack-inbox-signup` | a request parameter contains `@inbox.openhack.com` | `detect` |
+    | `oob-callback-domain` | a request parameter or body contains a public callback host (`webhook.site`, `oast.*`, `interact.sh`, `dnslog.cn`, `burpcollaborator.net`) | `detect` |
+    | `headless-chrome-user-agent` | `User-Agent` contains `HeadlessChrome` | `detect` |
+
+  - **Why three rules block:** No browser and no known crawler sends these values, and the tools declare themselves with them. The other three match legitimate traffic too (a real signup address, a developer who tests a webhook, monitoring with headless Chrome), so they only count.
+  - **Own pentest:** An operator who ordered a test allowlists the tester's address (`FEAT-10`) or lists the rule under `disabled` for the test window. The dashboard shows each match with the engagement ID from the header, so the operator can compare it with the test order.
+  - **Link to RFC-0163:** Each match in `block` or `detect` counts as one pacing hit for the client key.
+
+```yaml
+schema: schild.preset/0.1
+id: ai-pentest-tools
+version: "2026.12.22.1"
+ecosystems: []                          # no stack: active on every website
+
+hardening:
+  - id: openhack-engagement-header
+    title: "OpenHack pentest traffic (self-declared header)"
+    default_state: block
+    match:
+      rule: { zones: [HEADERS_NAMES], match: equals, value: "x-openhack-engagement" }
+    tests:
+      must_match: [{ method: GET, path: "/", headers: { "X-OpenHack-Engagement": "00000000-0000-4000-8000-000000000000" } }]
+      must_pass:  [{ method: GET, path: "/" }]
+```
+
 - **CLI / Config / UI (`schild.yaml`):**
 
 ```yaml
@@ -129,6 +165,7 @@ websites:
   3. Distribute signed preset snapshots before v1 Labs via a cosign-verified `deutschland-schild` GitHub index (recommended: yes).
   4. Suggest detected presets from `hostcheck` in the dashboard rather than auto-enabling (recommended: suggest only).
   5. Migrate built-in `InternalLivewire` (`waf.go`) into the `laravel` preset while preserving backwards compatibility (recommended: yes).
+  6. **Decided by the maintainer (2026-12-22):** the marker rules for AI pentest tools ship as the built-in preset `ai-pentest-tools` (RFC-0163, decision 8). Open inside this decision: whether the three self-declared markers block by default or start in `detect` for one release (recommended: `block`, because the tools publish these markers for exactly this purpose).
 
 ## 4. Acceptance Criteria
 
@@ -139,12 +176,14 @@ Each criterion maps 1:1 to automated contract, Go, or test-lab tests in the impl
 - **AC-3:** (Version gating & auto-retirement) Given a livepatch with `affected: ">= 8.0.0, < 8.3.19"` and `expires_on_patch: true`, when the website version is `8.3.18`, then the livepatch is active; when `hostcheck` or config updates the version to `8.3.19`, then the livepatch deactivates via atomic `Engine.Swap` without restart.
 - **AC-4:** (Positive hardening) Given `wordpress`, `laravel`, or `neos` hardening in `block` mode, when a client requests `/wp-admin/install.php`, `/_ignition/execute-solution`, or `/setup/index`, then `0` requests reach the backend regardless of CRS paranoia level.
 - **AC-5:** (Strict validation & fail-safe updates) Given a preset containing `SecRuleEngine Off`, `Include`, wildcard `OWASP_CRS` path removal, a catch-all regex, or missing `must_match`/`must_pass` vectors, when validated by Go and Python (`make contracts-test`) or loaded at runtime, then both reject it identically and any running gateway keeps its previous valid ruleset.
+- **AC-7:** (AI pentest tool markers) Given a website without any stack preset, when a request carries `X-OpenHack-Engagement`, the User-Agent `Mozilla/5.0 (compatible; security-assessment)` or a User-Agent that starts with `ARTEX-Assessment/`, then `0` such requests reach the backend and the incident names the rule ID; when a request only contains `@inbox.openhack.com`, a public callback host or a `HeadlessChrome` User-Agent, then it passes and `schild_preset_hardening_matches_total{preset="ai-pentest-tools",action="detect"}` increases; an allowlisted address and a rule listed under `disabled` pass unchanged.
 - **AC-6:** (Operational metrics & latency) Given 50 websites with mixed presets in the test lab, when benchmarked, then Prometheus exposes `schild_preset_active{preset}`, `schild_preset_vpatch_matches_total{preset,action}`, `schild_preset_hardening_matches_total{preset,action}`, and `schild_preset_vpatches_retired_total{preset}` without visitor labels, and WAF latency stays within the M1 budget.
 
 ## 5. Security, Privacy & Operations
 
 - **Trust boundary & data minimization:** All `hostcheck` version discovery stays strictly local (`ADR-0008`); no installed software versions, plugin lists, or site names ever leave the server. Community presets are untrusted data until verified by schema, SecLang subset allowlist (`ADR-0005`), benign corpus tests, and maintainer/cosign signature.
 - **Hot-path impact:** Zero synchronous SQLite writes (`ADR-0002`). Active preset rules compile into the existing in-memory Coraza instance and swap atomically via `Engine.Swap`; scoping livepatches to matching websites and versions reduces per-request rule evaluations compared to global vPatches.
+- **Self-declared markers:** The rules of `ai-pentest-tools` match values that the client chooses. They stop unmodified tools and give the operator a clear incident, and they do not stop a tool whose operator removed the marker. Nobody can use them against a third party, because a match only affects the request that carries the marker and the pacing state of its own client key.
 - **Failure mode & rollback:** Malformed updates are rejected before swap and leave the running ruleset intact. Every preset, layer (`hardening`, `vpatches`, `exceptions`), or individual rule ID can be switched to `detect` or `off` per website immediately without restart or Caddyfile edits.
 
 ## 6. Verification & Documentation Plan
