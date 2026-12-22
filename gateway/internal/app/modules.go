@@ -2,13 +2,17 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -19,14 +23,20 @@ func (a *App) core() modules.Core {
 }
 
 // newModules makes the modules of the build for this gateway.
-func (a *App) newModules() {
+func (a *App) newModules(ctx context.Context) error {
 	core := a.core()
 	core.ForIntegrationAPI = a.forIntegrationAPI()
-	// TEMPORARY: until the access lock is registered as a module.
-	a.modules = append(a.modules, a.Access)
-	for _, id := range slices.Sorted(maps.Keys(a.opts.Modules)) {
-		a.modules = append(a.modules, a.opts.Modules[id].New(core))
+	if err := a.checkLockModule(ctx); err != nil {
+		return err
 	}
+	for _, id := range slices.Sorted(maps.Keys(a.opts.Modules)) {
+		m, err := a.opts.Modules[id].New(ctx, core)
+		if err != nil {
+			return fmt.Errorf("module %s: %w", id, err)
+		}
+		a.modules = append(a.modules, m)
+	}
+	a.Gate.Guards = modules.All[modules.Guard](core)
 	// TEMPORARY: the agent API and the dashboard collect them themselves once
 	// they are modules.
 	for _, m := range modules.All[modules.HasAgentRoutes](core) {
@@ -35,6 +45,43 @@ func (a *App) newModules() {
 	for _, m := range modules.All[dashboard.HasRoutes](core) {
 		a.Dashboard.ModuleRoutes = append(a.Dashboard.ModuleRoutes, m.DashboardRoutes()...)
 	}
+	return nil
+}
+
+// The access locks in schild.db, as feature/accesslock stores them. The core
+// knows them by name, because a build without the module must not serve a
+// locked website.
+const (
+	locksKey    = "access_protections_v1"
+	locksModule = "schild.accesslock"
+)
+
+// checkLockModule refuses to start a gateway that has locks stored and no
+// module that enforces them (RFC-0153, AC-11).
+func (a *App) checkLockModule(ctx context.Context) error {
+	if a.opts.Modules[locksModule] != nil {
+		return nil
+	}
+	raw, err := a.Store.Get(ctx, locksKey)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("access locks: %w", err)
+	}
+	var st struct {
+		Entries     map[string]json.RawMessage `json:"entries"`
+		Maintenance map[string]json.RawMessage `json:"maintenance"`
+	}
+	if err := json.Unmarshal(raw, &st); err != nil {
+		return fmt.Errorf("access locks: %w", err)
+	}
+	locked := slices.AppendSeq(slices.Collect(maps.Keys(st.Entries)), maps.Keys(st.Maintenance))
+	if len(locked) == 0 {
+		return nil
+	}
+	slices.Sort(locked)
+	return fmt.Errorf("the access lock or the maintenance mode is on for %s, and this Caddy was built without the module %s, so nothing would enforce it: build it with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, or end the locks with a build that has the module (schild lock off WEBSITE)", strings.Join(slices.Compact(locked), ", "), locksModule)
 }
 
 func (a *App) startModules() {

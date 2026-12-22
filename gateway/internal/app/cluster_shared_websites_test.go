@@ -43,7 +43,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 		if _, err := g.h.App.SetCrawlers(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, app.CrawlerChange{Actor: cc.ActorDashboard}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := g.h.App.Access.SetAccess(ctx, website, accesslock.Change{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+		if _, err := locks(t, g.h.App).SetAccess(ctx, website, accesslock.Change{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := g.h.App.SetHumanCheck(ctx, website, hc.Policy{Mode: hc.ModeAlways}, app.AccessByDashboard, "admin"); err != nil {
@@ -54,7 +54,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 	// a crawler policy has no removal.
 	remove := func(g *groupNode, website string) {
 		t.Helper()
-		if ok, err := g.h.App.Access.RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
+		if ok, err := locks(t, g.h.App).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
 			t.Fatalf("remove the protection of %s: %v %v", website, ok, err)
 		}
 		if err := g.h.App.RemoveHumanCheck(ctx, website); err != nil {
@@ -69,7 +69,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 				c = append(c, w)
 			}
 		}
-		for w := range g.h.App.Access.State().Entries {
+		for w := range locks(t, g.h.App).State().Entries {
 			p = append(p, w)
 		}
 		for w := range g.h.App.HumanCheck.State().Entries {
@@ -135,7 +135,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	ctx := context.Background()
 	website := a.h.App.Sites.View().Websites()[0].ID
 	pw := "korrekt-pferd-batterie"
-	if _, err := a.h.App.Access.SetAccess(ctx, website, accesslock.Change{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+	if _, err := locks(t, a.h.App).SetAccess(ctx, website, accesslock.Change{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.h.App.SetCrawlers(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, app.CrawlerChange{Actor: cc.ActorDashboard}); err != nil {
@@ -148,7 +148,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	protection := `["entries","` + website + `"]`
-	onBoth(t, nodes, accesslock.StoreKey, "the protection did not reach both gateways", func(g *groupNode) bool { return g.h.App.Access.Lookup(website) != nil })
+	onBoth(t, nodes, accesslock.StoreKey, "the protection did not reach both gateways", func(g *groupNode) bool { return locks(t, g.h.App).Lookup(website) != nil })
 	onBoth(t, nodes, custom, "the key did not reach both gateways", func(g *groupNode) bool { return sameJSON(kvOf(g, custom), kvOf(a, custom)) })
 	// The records of the entries nobody will change from here.
 	records := func(g *groupNode) string {
@@ -162,24 +162,24 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 
 	// Each gateway changes another entry of each value and so writes the
 	// value anew, and each takes the change of the other.
-	if _, err := b.h.App.Access.SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
+	if _, err := locks(t, b.h.App).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.h.App.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"23:00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, accesslock.StoreKey, "the maintenance mode did not reach both gateways", func(g *groupNode) bool {
-		m := g.h.App.Access.MaintenanceOf(website)
+		m := locks(t, g.h.App).MaintenanceOf(website)
 		return m != nil && m.Message == "back at noon"
 	})
-	if _, err := a.h.App.Access.SetMaintenance(ctx, website, true, "back at one", "dashboard", "admin"); err != nil {
+	if _, err := locks(t, a.h.App).SetMaintenance(ctx, website, true, "back at one", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.h.App.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"21:00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, accesslock.StoreKey, "the new text of the maintenance mode did not reach both gateways", func(g *groupNode) bool {
-		m := g.h.App.Access.MaintenanceOf(website)
+		m := locks(t, g.h.App).MaintenanceOf(website)
 		return m != nil && m.Message == "back at one"
 	})
 	onBoth(t, nodes, custom, "the change of the key did not reach both gateways", func(g *groupNode) bool { return sameJSON(kvOf(g, custom), kvOf(a, custom)) })

@@ -164,7 +164,7 @@ http://open.example:{port} {
 `})
 	pw := "korrekt-pferd-batterie"
 	for _, w := range []string{"secret.example", "_.kunden.example"} {
-		if _, err := h.App.Access.SetAccess(context.Background(), w, accesslock.Change{
+		if _, err := locks(t, h.App).SetAccess(context.Background(), w, accesslock.Change{
 			Protection: access.Protection{Website: w, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 			t.Fatalf("lock %s: %v", w, err)
 		}

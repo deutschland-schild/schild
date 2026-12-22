@@ -23,7 +23,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
@@ -170,10 +169,6 @@ func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	a.Gate.Counters = gate.NewCounters()
 	a.Gate.Summary = a.addSummary
 	a.Gate.Sites = a.Sites
-	if a.Access, err = accesslock.Open(ctx, a.core()); err != nil {
-		return err
-	}
-	a.Gate.Guards = append(a.Gate.Guards, a.Access)
 	if err := a.newHumanCheck(ctx); err != nil {
 		return err
 	}
@@ -327,7 +322,9 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	}
 	a.wireDashboardSources()
 	a.AgentAPI = a.newAgentAPI()
-	a.newModules()
+	if err := a.newModules(ctx); err != nil {
+		return err
+	}
 	// FEAT-10: what `schild firewall run` said in its last call.
 	a.Dashboard.FirewallState = a.AgentAPI.Firewall.State
 	a.loadAgentSwitch(ctx)

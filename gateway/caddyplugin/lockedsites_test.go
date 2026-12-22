@@ -67,7 +67,7 @@ func TestOwnCaddyfileAndAccessLock(t *testing.T) {
 	if err := caddy.Load(cfg, true); err == nil || !strings.Contains(err.Error(), "access lock") || !strings.Contains(err.Error(), website) {
 		t.Fatalf("a reload with the access lock on: %v", err)
 	}
-	if _, err := a.Access.RemoveAccess(t.Context(), website, "test", ""); err != nil {
+	if err := unlockWebsite(t.Context(), a, website); err != nil {
 		t.Fatal(err)
 	}
 	if err := caddy.Load(cfg, true); err != nil {

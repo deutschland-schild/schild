@@ -37,7 +37,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -204,8 +203,6 @@ type App struct {
 	// loops are the background loops of goLoop; Run waits for them before it
 	// closes the stores.
 	loops sync.WaitGroup
-	// Access is the access lock (FEAT-09 step 1).
-	Access *accesslock.Service
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut).
 	HumanCheck   *humancheck.Gate
 	humanCheckMu sync.Mutex

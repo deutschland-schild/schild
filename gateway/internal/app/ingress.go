@@ -4,13 +4,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
@@ -146,14 +146,26 @@ func (a *App) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJ
 // lockedWebsites lists the ids with an access lock or a maintenance mode,
 // sorted.
 func (a *App) lockedWebsites() []string {
-	if a.Access == nil {
-		return nil
+	var ids []string
+	for _, m := range modules.All[modules.LocksWebsites](a.core()) {
+		ids = append(ids, m.LockedWebsites()...)
 	}
-	st := a.Access.State()
-	ids := slices.Collect(maps.Keys(st.Entries))
-	ids = slices.AppendSeq(ids, maps.Keys(st.Maintenance))
 	slices.Sort(ids)
 	return slices.Compact(ids)
+}
+
+// holdLocks keeps the locks of the websites as they are until release is
+// called.
+func (a *App) holdLocks() (release func()) {
+	var held []func()
+	for _, m := range modules.All[modules.LocksWebsites](a.core()) {
+		held = append(held, m.HoldLocks())
+	}
+	return func() {
+		for _, f := range held {
+			f()
+		}
+	}
 }
 
 // settingsLeft names the websites of cur that next no longer has and that

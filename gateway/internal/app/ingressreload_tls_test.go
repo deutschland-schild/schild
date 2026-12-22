@@ -107,7 +107,7 @@ func (b *tlsBench) waitCert(host string, certs ...tls.Certificate) {
 func (b *tlsBench) lock(id string) {
 	b.t.Helper()
 	pw := "korrekt-pferd-batterie"
-	if _, err := b.App.Access.SetAccess(context.Background(), id, accesslock.Change{
+	if _, err := locks(b.t, b.App).SetAccess(context.Background(), id, accesslock.Change{
 		Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 		b.t.Fatal(err)
 	}
