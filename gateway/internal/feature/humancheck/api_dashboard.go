@@ -9,8 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-var _ dashboard.HasRoutes = (*Service)(nil)
-
 // setByDashboard is the Actor of a policy set in the dashboard.
 const setByDashboard = "dashboard"
 
@@ -119,3 +117,5 @@ func (s *Service) dashboardRemove(w http.ResponseWriter, r *http.Request, c dash
 	}
 	dashboard.WriteJSON(w, http.StatusOK, s.dashboardState(c.Website.ID, nil))
 }
+
+var _ dashboard.HasRoutes = (*Service)(nil)

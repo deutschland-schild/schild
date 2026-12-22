@@ -26,8 +26,6 @@ import (
 
 var peerNodeIDRe = regexp.MustCompile(`^n-[0-9a-f]{32}$`)
 
-var _ modules.HostReports = (*Gateway)(nil)
-
 // errOff: without host_check nothing of the other gateways is read or stored.
 var errOff = errors.New("hosts: host_check is not set")
 
@@ -304,3 +302,5 @@ func (g *Gateway) SwapClusterAccepted(ctx context.Context, selfNodeID string, ol
 	}
 	return tx.Commit()
 }
+
+var _ modules.HostReports = (*Gateway)(nil)

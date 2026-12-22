@@ -28,11 +28,6 @@ func NewService(core modules.SchildCore, g *HumanCheckState) *Service {
 	return &Service{HumanCheckState: g, core: core}
 }
 
-var (
-	_ modules.SchildService      = (*Service)(nil)
-	_ modules.HasWebsiteSettings = (*Service)(nil)
-)
-
 // Start and Stop make the check a module: it has nothing that runs by itself.
 func (s *Service) Start() {}
 
@@ -151,3 +146,8 @@ func (s *Service) RemovePolicy(ctx context.Context, website string) error {
 	delete(next.Entries, website)
 	return s.store(ctx, next, auditlog.One("human_check.remove", website, website, policyState(old), nil))
 }
+
+var (
+	_ modules.SchildService      = (*Service)(nil)
+	_ modules.HasWebsiteSettings = (*Service)(nil)
+)

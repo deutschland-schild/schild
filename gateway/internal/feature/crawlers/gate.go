@@ -6,11 +6,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-var (
-	_ modules.CrawlerControl = (*CrawlersState)(nil)
-	_ modules.CrawlerPolicy  = (*Table)(nil)
-)
-
 // ruleSources name the rules in the sources of a decision (fixed slices, so a
 // hit does not allocate).
 var ruleSources = [...][]string{
@@ -42,3 +37,8 @@ func (t *Table) Count(bot uint16, blocked bool) {
 	}
 	t.Add(bot, OutWouldBlock)
 }
+
+var (
+	_ modules.CrawlerControl = (*CrawlersState)(nil)
+	_ modules.CrawlerPolicy  = (*Table)(nil)
+)

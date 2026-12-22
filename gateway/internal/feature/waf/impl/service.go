@@ -158,11 +158,6 @@ type Service struct {
 	started bool
 }
 
-var (
-	_ modules.SchildService = (*Service)(nil)
-	_ modules.Rules         = (*Service)(nil)
-)
-
 func NewService(s *WAFState) *Service { return &Service{WAFState: s} }
 
 func (s *Service) Start() {
@@ -177,3 +172,8 @@ func (s *Service) Stop() {
 		s.leave()
 	}
 }
+
+var (
+	_ modules.SchildService = (*Service)(nil)
+	_ modules.Rules         = (*Service)(nil)
+)

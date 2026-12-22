@@ -7,8 +7,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-var _ modules.HasSharedValues = (*Service)(nil)
-
 // SharedValues are the policies of all websites.
 func (s *Service) SharedValues() []modules.SharedValue {
 	return []modules.SharedValue{{Key: StoreKey, Depth: 2, Take: s.takeShared}}
@@ -34,3 +32,5 @@ func (s *Service) takeShared(ctx context.Context, old, v []byte) error {
 	s.Set(st)
 	return nil
 }
+
+var _ modules.HasSharedValues = (*Service)(nil)

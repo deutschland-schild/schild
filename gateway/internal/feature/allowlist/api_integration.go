@@ -13,8 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
-var _ integrationapi.HasRoutes = (*Service)(nil)
-
 // IntegrationRoutes are the operations of the own IPs of a website in the
 // integration API.
 func (s *Service) IntegrationRoutes() []integrationapi.Route {
@@ -169,3 +167,5 @@ func (s *Service) portalRemove(w http.ResponseWriter, r *http.Request, c integra
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
+
+var _ integrationapi.HasRoutes = (*Service)(nil)

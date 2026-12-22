@@ -29,8 +29,6 @@ type Service struct {
 	stops []func()
 }
 
-var _ modules.EditsAllowlist = (*Service)(nil)
-
 // Load returns the list of a gateway that starts, with its entries.
 func Load(ctx context.Context, core modules.SchildCore) (*AllowlistState, error) {
 	l := New()
@@ -149,3 +147,5 @@ func (s *Service) NewEntry(ip netip.Addr, label, ttl string, now time.Time) (*st
 	e, errs := Validate(Input{IP: ip.String(), Label: label, Level: modules.AllowNoBlock, TTL: ttl}, now)
 	return e, len(errs) == 0
 }
+
+var _ modules.EditsAllowlist = (*Service)(nil)

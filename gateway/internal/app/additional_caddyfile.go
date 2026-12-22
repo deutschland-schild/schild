@@ -43,8 +43,6 @@ func caddyfileModule(build map[string]modules.SchildServiceFactory) (modules.Has
 // of the Caddyfile that runs, and nothing else of the App.
 type runningCaddyfile struct{ a *App }
 
-var _ modules.RunningCaddyfile = runningCaddyfile{}
-
 func (r runningCaddyfile) Additional() (text string, ok bool) {
 	running := r.a.ingress.now()
 	return running.additional, running.json != nil
@@ -80,3 +78,5 @@ func (r runningCaddyfile) LoadAdditional(additional string) (loaded bool, err er
 	}
 	return true, nil
 }
+
+var _ modules.RunningCaddyfile = runningCaddyfile{}

@@ -10,8 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-var _ dashboard.HasRoutes = (*Service)(nil)
-
 // DashboardRoutes are the operations of the route API in the dashboard API.
 //
 // The reads answer 503 when the gateway does not know its routes (its
@@ -102,3 +100,5 @@ func routeProblem(w http.ResponseWriter, err error) {
 		dashboard.WriteProblem(w, http.StatusBadRequest, "route_rejected", err.Error(), nil)
 	}
 }
+
+var _ dashboard.HasRoutes = (*Service)(nil)

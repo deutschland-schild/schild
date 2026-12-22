@@ -7,8 +7,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-var _ modules.HasSharedValues = (*Service)(nil)
-
 // SharedValues are the locks and the maintenance modes of all websites.
 func (a *Service) SharedValues() []modules.SharedValue {
 	return []modules.SharedValue{{Key: StoreKey, Depth: 2, Take: a.takeShared}}
@@ -35,3 +33,5 @@ func (a *Service) takeShared(ctx context.Context, old, v []byte) error {
 	writeAccessActive(a.core, st)
 	return nil
 }
+
+var _ modules.HasSharedValues = (*Service)(nil)

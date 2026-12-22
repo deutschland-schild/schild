@@ -194,3 +194,5 @@ func (s *natsSink) Close() error {
 	}
 	return nil
 }
+
+var _ sink = (*natsSink)(nil)

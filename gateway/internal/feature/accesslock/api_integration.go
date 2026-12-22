@@ -10,8 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
-var _ integrationapi.HasRoutes = (*Service)(nil)
-
 // IntegrationRoutes are the operations of the access lock and the maintenance
 // mode in the integration API.
 func (a *Service) IntegrationRoutes() []integrationapi.Route {
@@ -172,3 +170,5 @@ func (a *Service) portalMaintenance(w http.ResponseWriter, r *http.Request, c in
 	}
 	integrationapi.WriteJSON(w, MaintenanceSettings{Enabled: true, Message: contractapi.Sanitize(m.Message, 300)})
 }
+
+var _ integrationapi.HasRoutes = (*Service)(nil)

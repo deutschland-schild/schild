@@ -8,8 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
-var _ host_commands.HasCommands = (*Service)(nil)
-
 // HostCommands are `schild lock on`, `off` and `status`. `off` ends a
 // maintenance mode too, with an audit entry of its own.
 func (a *Service) HostCommands() []host_commands.Command {
@@ -79,3 +77,5 @@ func (a *Service) list() []host_commands.AccessInfo {
 	})
 	return out
 }
+
+var _ host_commands.HasCommands = (*Service)(nil)

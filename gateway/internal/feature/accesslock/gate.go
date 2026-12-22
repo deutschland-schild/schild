@@ -7,8 +7,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-var _ modules.Guard = (*AccessLockState)(nil)
-
 // Guard answers a request to a locked website (FEAT-09): the login form at
 // LoginPath, or the maintenance, login or "Kein Zugriff" page. A request that
 // passes loses the session cookie before the WAF and the app.
@@ -43,3 +41,5 @@ func withPage(v Verdict, q modules.GuardRequest) *modules.GuardAnswer {
 		return v.Status
 	}}
 }
+
+var _ modules.Guard = (*AccessLockState)(nil)

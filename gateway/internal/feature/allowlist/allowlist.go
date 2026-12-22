@@ -47,8 +47,6 @@ type AllowlistState struct {
 	websitesMu sync.Mutex   // one change of the entries under WebsitesKey at a time
 }
 
-var _ modules.Allowlist = (*AllowlistState)(nil)
-
 // New returns an empty list using the system resolver for DynDNS names.
 func New() *AllowlistState {
 	l := &AllowlistState{hosts: map[string][]netip.Addr{}}
@@ -314,3 +312,5 @@ func Expiry(ttl string, now time.Time) (string, error) {
 	}
 	return msg.FormatTime(now.Add(d)), nil
 }
+
+var _ modules.Allowlist = (*AllowlistState)(nil)

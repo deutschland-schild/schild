@@ -17,8 +17,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
 )
 
-var _ modules.HasAgentRoutes = (*Service)(nil)
-
 // AgentRoutes are the operations of crawler control in the agent API.
 func (s *Service) AgentRoutes() []modules.AgentRoute {
 	return []modules.AgentRoute{
@@ -176,3 +174,5 @@ func validReason(s string) bool {
 	}
 	return true
 }
+
+var _ modules.HasAgentRoutes = (*Service)(nil)
