@@ -14,10 +14,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // What schild writes into the audit log by itself (contracts/audit.md

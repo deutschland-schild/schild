@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 func TestParseInterleaved(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
 // NATSSink publishes JSON records to NATS (Core NATS or JetStream).

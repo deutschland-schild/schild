@@ -11,10 +11,10 @@ import (
 	caddycmd "github.com/caddyserver/caddy/v2/cmd"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostsetup"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 	"github.com/spf13/cobra"
 )
 

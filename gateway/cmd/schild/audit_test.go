@@ -19,10 +19,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // auditEntry is an audit entry as a test reads it.

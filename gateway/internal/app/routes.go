@@ -123,7 +123,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/routes"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
 const (

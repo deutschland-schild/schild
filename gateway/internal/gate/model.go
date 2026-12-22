@@ -17,7 +17,12 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -28,11 +33,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/stats"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // Settings can change at runtime (dashboard) and are swapped atomically.

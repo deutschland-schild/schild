@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // A node that starts takes the running counts of its group before it serves

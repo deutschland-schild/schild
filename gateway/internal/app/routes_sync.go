@@ -11,7 +11,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
 // publishRoute writes the record of a route to the group: the route, or

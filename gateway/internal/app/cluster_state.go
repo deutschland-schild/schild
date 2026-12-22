@@ -12,12 +12,12 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // The group of ADR-0010: what the dashboard and the agent API set, who

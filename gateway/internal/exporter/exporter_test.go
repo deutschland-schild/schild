@@ -19,9 +19,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 func TestFormatIP(t *testing.T) {

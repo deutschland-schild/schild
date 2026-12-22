@@ -7,7 +7,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
 // Start runs the aggregation, the sampler and the writer until ctx ends.

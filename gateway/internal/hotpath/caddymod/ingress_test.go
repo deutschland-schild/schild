@@ -18,12 +18,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/stats"
 )
 
 // requestsSettled returns the request counter of the last hour once it has

@@ -8,7 +8,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
 // Classification of a request for the breakdown dimensions. Everything here

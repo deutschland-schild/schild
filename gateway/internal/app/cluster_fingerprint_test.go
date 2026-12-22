@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 func sharedStateOf(g *groupNode, member string) map[string]string {

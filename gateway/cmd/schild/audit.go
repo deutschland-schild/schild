@@ -19,8 +19,8 @@ import (
 	"unicode/utf16"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 const auditUsage = `schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]

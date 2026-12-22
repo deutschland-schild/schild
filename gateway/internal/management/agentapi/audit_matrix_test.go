@@ -17,10 +17,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/audittest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
 // The audit log as the agent API writes and serves it (FEAT-16,

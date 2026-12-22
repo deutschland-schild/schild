@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // ADR-0011: an unreachable cap sets the hint flag and logs at most one warning

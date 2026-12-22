@@ -8,8 +8,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
-	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 func persistenceApp(t *testing.T) *App {

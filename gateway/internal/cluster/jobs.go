@@ -5,7 +5,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 )
 
 // Tasks that run once per period for the whole group: a rotation of keys, a

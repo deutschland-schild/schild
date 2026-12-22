@@ -14,9 +14,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // The exceptions of the agent API are readable in the dashboard (FEAT-02).

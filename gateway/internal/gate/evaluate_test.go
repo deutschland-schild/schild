@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // ADR-0014 measurement, finding 1, at small scale: the WAF work of the gate is

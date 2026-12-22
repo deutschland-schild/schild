@@ -11,9 +11,9 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 const integrationDataFromKey = "integration_data_from_v1"

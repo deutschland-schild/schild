@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // FEAT-05 amendment (2026-10-29): behaviour blocks over 24 h are kept in

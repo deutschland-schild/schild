@@ -12,9 +12,9 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // The group of ADR-0010: what happened is on every node. Every node

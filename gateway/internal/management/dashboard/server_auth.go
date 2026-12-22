@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // ---------------------------------------------------------------- passwords

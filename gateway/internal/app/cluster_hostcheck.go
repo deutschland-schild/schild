@@ -13,8 +13,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // Peer server-check replication across the cluster (FEAT-15, FEAT-16, contracts/cluster.md 14a).

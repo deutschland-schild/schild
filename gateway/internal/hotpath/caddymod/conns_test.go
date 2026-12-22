@@ -19,7 +19,7 @@ import (
 	"golang.org/x/net/http2/hpack"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
 )
 
 type clock struct {

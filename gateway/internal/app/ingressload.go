@@ -9,11 +9,11 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
 // Every Caddyfile reaches the gateway in a Caddy config: from the adapter

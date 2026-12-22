@@ -24,7 +24,7 @@ var (
 	verdictPackage = "internal/verdict"
 	gatePackage    = "internal/gate"
 	appPackage     = "internal/app"
-	storePackage   = "internal/store"
+	storePackage   = "internal/core/store"
 
 	// featurePackages must not import each other.
 	featurePackages = []string{
@@ -40,13 +40,13 @@ var (
 		"internal/lib/blockpage",
 		"internal/hotpath/caddymod",
 		"internal/lib/clientip",
-		"internal/hotpath/connlimit",
+		"internal/core/limits/connlimit",
 		"internal/lib/decide",
 		"internal/host/failopen",
 		"internal/hotpath/geo",
 		"internal/lib/pagekit",
 		"internal/hotpath/waf",
-		"internal/hotpath/waitpage",
+		"internal/core/limits/waitpage",
 	}
 	// managementPackages must not import featurePackages.
 	managementPackages = []string{

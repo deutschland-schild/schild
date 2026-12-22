@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // TestIncidentQueueFullRateLimited (FEAT-04 fix round 2, re-measurement C; ADR-0011

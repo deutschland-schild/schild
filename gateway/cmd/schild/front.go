@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/host/failopen"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 func cmdFront(args []string) error {

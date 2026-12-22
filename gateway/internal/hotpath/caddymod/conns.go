@@ -16,7 +16,7 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
 )
 
 // The limit of open connections (ADR-0003) sits in a listener wrapper before TLS, on

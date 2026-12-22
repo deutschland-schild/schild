@@ -4,7 +4,7 @@ import (
 	"sort"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
 // v0.5 (FEAT-04): per-website counters, latency histograms, client estimates

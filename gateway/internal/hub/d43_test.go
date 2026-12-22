@@ -16,9 +16,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hub"
 )
 
 // noCost is a cost check that always passes: these tests are about the rest.

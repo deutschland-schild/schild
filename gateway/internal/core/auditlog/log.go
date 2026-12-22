@@ -27,7 +27,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // FileName of the log in the data directory.

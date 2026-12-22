@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 )
 

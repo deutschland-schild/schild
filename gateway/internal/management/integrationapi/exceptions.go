@@ -12,8 +12,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/audit"
 	contract "github.com/deutschland-schild/schild/contract/integration"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/management/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 )
 
 // client is what a session sees of a client address: its network (/24,
