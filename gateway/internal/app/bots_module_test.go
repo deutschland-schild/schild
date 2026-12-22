@@ -176,7 +176,7 @@ func TestGatewayWithoutBots(t *testing.T) {
 	}
 	mods := caddyplugin.Modules()
 	delete(mods, "schild.bots")
-	a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: mods})
+	a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: apptest.LoadModules(t, mods)})
 	if err != nil {
 		t.Fatal(err)
 	}

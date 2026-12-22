@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
@@ -21,45 +22,34 @@ func TestStateLivesAsLongAsAConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	core := modules.SchildCore{Store: new(store.Store), Config: func() *config.Site { return site }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (*GeoServiceFactory, *impl.GeoService) {
+	load := func(gateway *store.Store) (end func(), service *impl.GeoService) {
 		t.Helper()
-		m := new(GeoServiceFactory)
-		s, err := m.Build(t.Context(), core)
+		gatewayCore := core
+		gatewayCore.Store = gateway
+		c, end := test_config.New(t, gatewayCore)
+		s, err := new(GeoServiceFactory).Build(t.Context(), c)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return m, s.(*impl.GeoService)
+		return end, s.(*impl.GeoService)
 	}
 	uses := func(want int) {
 		t.Helper()
-		if n, _ := geoStates.References(core.Store); n != want {
+		if n := geoStates.References(core.Store); n != want {
 			t.Errorf("%d configs hold the state, want %d", n, want)
 		}
 	}
-	end := func(m *GeoServiceFactory) {
-		t.Helper()
-		if err := m.Cleanup(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	first, a := load()
-	second, b := load()
+	endFirst, a := load(core.Store)
+	endSecond, b := load(core.Store)
 	if a.GeoDatabase == b.GeoDatabase {
 		t.Error("two configs have one database")
 	}
-	otherGateway := core
-	otherGateway.Store = new(store.Store)
-	other := new(GeoServiceFactory)
-	if _, err := other.Build(t.Context(), otherGateway); err != nil {
-		t.Fatal(err)
-	}
+	endOther, _ := load(new(store.Store))
 	uses(2)
-	end(other)
+	endOther()
 	uses(2)
-	end(first)
+	endFirst()
 	uses(1)
-	end(second)
+	endSecond()
 	uses(0)
-	// Caddy cleans up a module whose config was refused before Build ran too.
-	end(new(GeoServiceFactory))
 }

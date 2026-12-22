@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // liveKeys are the keys of schild.yaml a running gateway takes over at a
@@ -72,12 +71,11 @@ type SiteChange struct {
 // CheckLoad checks whether a config with the schild.yaml body, read from
 // path, and the Caddyfile file (nil: none) can take the place of the running
 // one. ownSites: the operator wrote the sites of the config for Caddy, and
-// schild does not know them (an xcaddy build). from are the modules Caddy loaded
-// for the config. It changes nothing. Until
+// schild does not know them (an xcaddy build). It changes nothing. Until
 // Discard nobody sets an access lock or a maintenance mode, so none is set for
 // a website the config takes away.
-func (a *App) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, from map[string]modules.SchildServiceFactory) (*SiteChange, error) {
-	if err := a.checkSameModules(from); err != nil {
+func (a *App) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, loaded LoadedModules) (*SiteChange, error) {
+	if err := a.checkSameModules(loaded.Factories); err != nil {
 		return nil, err
 	}
 	c, err := a.CheckSite(path, body)
@@ -99,7 +97,7 @@ func (a *App) CheckLoad(ctx context.Context, path string, body []byte, file *Cad
 		err = a.checkNothingLocked()
 	}
 	if err == nil {
-		c.modules, err = a.makeModules(ctx, from, c.site)
+		c.modules, err = a.makeModules(ctx, loaded, c.site)
 	}
 	if err != nil {
 		c.unlock()

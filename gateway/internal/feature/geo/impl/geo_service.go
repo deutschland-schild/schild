@@ -168,7 +168,7 @@ func (g *GeoState) rememberMissingDatabase(missing string) (isNew bool) {
 	return isNew
 }
 
-// Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
+// Destruct has nothing to close. A StatePool takes only states that have it.
 func (*GeoState) Destruct() error { return nil }
 
 var (
