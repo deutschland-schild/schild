@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -255,7 +255,7 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 			id = derivedID("schild-wave-again", id)
 		}
 	}
-	w := &wave{Wave: modules.Wave{ID: id, Detector: detector, Host: h, Route: t.route, Response: detectorResponse[detector], Mode: c.dist.mode[detector], Action: action,
+	w := &wave{Wave: behaviour.Wave{ID: id, Detector: detector, Host: h, Route: t.route, Response: detectorResponse[detector], Mode: c.dist.mode[detector], Action: action,
 		Started: now, Senders: t.senders, Count: t.count, Threshold: max(t.threshold, 1), WindowS: max(t.window, 1), Baseline: round2(t.baseline),
 		Fingerprint: t.fp, FPKind: t.fpKind, UserAgents: t.uas, RequestSig: t.sig, WAFRules: t.rules}, clusterFPs: map[string]bool{}, strongCluster: t.strong}
 	if action == config.DistributedObserve {
@@ -398,13 +398,13 @@ func (e *Engine) endWave(w *wave, at time.Time, reason string) {
 
 // EndWave ends a running response early (operator). ok is false when the
 // wave is unknown; active false when it was not running.
-func (e *Engine) EndWave(id string) (w modules.Wave, ok, active bool) {
+func (e *Engine) EndWave(id string) (w behaviour.Wave, ok, active bool) {
 	now := e.now()
 	e.d.mu.Lock()
 	defer e.d.mu.Unlock()
 	x := e.d.waves[id]
 	if x == nil {
-		return modules.Wave{}, false, false
+		return behaviour.Wave{}, false, false
 	}
 	if !x.Active(now) {
 		return x.copy(), true, false
@@ -419,19 +419,19 @@ func (e *Engine) EndWave(id string) (w modules.Wave, ok, active bool) {
 	return x.copy(), true, true
 }
 
-func (w *wave) copy() modules.Wave {
+func (w *wave) copy() behaviour.Wave {
 	c := w.Wave
 	c.WAFRules = append([]int(nil), w.WAFRules...)
 	return c
 }
 
 // WaveByID returns the in-memory state of a wave (lost on restart).
-func (e *Engine) WaveByID(id string) (modules.Wave, bool) {
+func (e *Engine) WaveByID(id string) (behaviour.Wave, bool) {
 	e.d.mu.Lock()
 	defer e.d.mu.Unlock()
 	w := e.d.waves[id]
 	if w == nil {
-		return modules.Wave{}, false
+		return behaviour.Wave{}, false
 	}
 	return w.copy(), true
 }

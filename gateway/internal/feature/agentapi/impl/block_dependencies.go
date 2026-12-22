@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // blockDependencies is what the block writes need from the gateway. nil on AgentAPIService: the
@@ -18,7 +19,7 @@ import (
 type blockDependencies struct {
 	// blocks are those of the config that runs, nil in a build without the
 	// module schild.behaviour: then the operations answer 404 too.
-	blocks func() modules.Blocks
+	blocks func() behaviour.Blocks
 	mode   func() string
 	// isOwn: on the allowlist, an address of this host or a trusted proxy.
 	isOwn func(ip netip.Addr) bool
@@ -63,8 +64,8 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 }
 
 // runningBlocks is the module schild.behaviour, nil in a build without it.
-func (s *AgentAPIService) runningBlocks() modules.Blocks {
-	b, _, _ := modules.Find[modules.Blocks](s.core) // two are refused with their config
+func (s *AgentAPIService) runningBlocks() behaviour.Blocks {
+	b, _, _ := modules.Find[behaviour.Blocks](s.core) // two are refused with their config
 	return b
 }
 
@@ -94,7 +95,7 @@ func (d *blockDependencies) budget(tokenID string, perHour, maxBlocks int, now t
 func (d *blockDependencies) agentBlocks() int {
 	n := 0
 	for _, b := range d.blocks().Running() {
-		if strings.HasPrefix(b.Scenario, modules.BlockByAgent) {
+		if strings.HasPrefix(b.Scenario, behaviour.BlockByAgent) {
 			n++
 		}
 	}

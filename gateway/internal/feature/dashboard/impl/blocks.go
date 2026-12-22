@@ -12,8 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -90,9 +90,9 @@ func (s *DashboardService) listBlocks(w http.ResponseWriter, r *http.Request) {
 	for _, b := range run[:min(len(run), maxBlockList)] {
 		rb := runningBlock{Client: firewall.ClientOf(b.Key), Since: timeText(b.Since), Until: timeText(b.Until), DurationS: max(int(b.Duration/time.Second), 1),
 			Level: max(b.Level, 1), NetClass: b.NetClass, Incident: b.Incident, Kept: b.Persisted, Firewall: blockFirewall(fw.State, banned, firewall.ClientOf(b.Key))}
-		if tok, ok := strings.CutPrefix(b.Scenario, modules.BlockByAgent); ok {
+		if tok, ok := strings.CutPrefix(b.Scenario, behaviour.BlockByAgent); ok {
 			rb.Source, rb.TokenID = "agent", tok
-		} else if b.Scenario == modules.BlockByHand {
+		} else if b.Scenario == behaviour.BlockByHand {
 			rb.Source = "dashboard"
 		} else {
 			rb.Source, rb.Scenario = "scenario", b.Scenario
@@ -193,7 +193,7 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	reason := contractapi.Sanitize(req.Reason, contractapi.MaxReason)
 	id := msg.NewID()
-	bi, created := s.blocks().Set(modules.NewBlock{Client: ip, By: modules.BlockByHand, NetClass: geo.NetClass,
+	bi, created := s.blocks().Set(behaviour.NewBlock{Client: ip, By: behaviour.BlockByHand, NetClass: geo.NetClass,
 		Duration: time.Duration(req.DurationS) * time.Second, EventID: id, Time: now})
 	if !created {
 		problem(w, http.StatusConflict, "already_blocked", fmt.Sprintf("Diese Adresse ist schon gesperrt, Vorfall %s.", bi.Incident), nil)
@@ -201,8 +201,8 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	incident := bi.Incident
 	s.core.ForBehaviour.Incident(&store.Incident{Incident: incident, EventID: id, Time: now, IP: ip.String(), Status: "blocked", Reason: "dashboard: " + reason,
-		Sources: []string{modules.BlockByHand}})
-	key := modules.BlockKey(ip)
+		Sources: []string{behaviour.BlockByHand}})
+	key := behaviour.BlockKey(ip)
 	until := timeText(bi.Until)
 	// The block runs in the engine and is kept by its writer, not by this
 	// call: the entry is written before the answer (contracts/audit.md

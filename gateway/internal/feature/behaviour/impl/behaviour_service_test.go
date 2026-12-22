@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
 
@@ -94,7 +95,7 @@ func TestErasureOfTheGroupEndsTheBlock(t *testing.T) {
 	core.ForBehaviour.Released = nobody{}
 	m := NewBehaviourService(core, NewBehaviourState(t.Context(), core))
 	ip, now := netip.MustParseAddr("203.0.113.7"), time.Now()
-	if !m.Engine.ApplyBlock(modules.Block{Key: modules.BlockKey(ip), Scenario: modules.BlockByHand, NetClass: "hosting", Level: 1, Since: now, Until: now.Add(time.Hour), Duration: time.Hour, Incident: "AAAA-BBBB"}) {
+	if !m.Engine.ApplyBlock(behaviour.Block{Key: behaviour.BlockKey(ip), Scenario: behaviour.BlockByHand, NetClass: "hosting", Level: 1, Since: now, Until: now.Add(time.Hour), Duration: time.Hour, Incident: "AAAA-BBBB"}) {
 		t.Fatal("not blocked")
 	}
 	m.TakeErasure(ip, &cluster.Record{HLC: cluster.HLCOf(now.Add(time.Second)), Expires: now.Add(time.Hour).UTC().Format(time.RFC3339)})

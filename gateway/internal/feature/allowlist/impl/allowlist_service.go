@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // AllowlistService is the allowlist of one config:
@@ -117,7 +118,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 	}
 	s.loadedVersion.Store(version)
 	now := time.Now()
-	for _, m := range modules.All[modules.EndsBlocks](s.core) {
+	for _, m := range modules.All[behaviour.EndsBlocks](s.core) {
 		m.EndBlocksOf(func(ip netip.Addr) bool {
 			level, _ := s.Allowed(ip, "", now)
 			return level != ""

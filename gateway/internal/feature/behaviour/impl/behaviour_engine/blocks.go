@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // ---------------------------------------------------------------- blocks
@@ -34,21 +34,21 @@ type blockState struct {
 // Check runs before the WAF: an active block of the client key, then the
 // rate limits of the route. It never blocks allowlisted senders or trusted
 // proxies. Of the block it returns what the answer needs.
-func (e *Engine) Check(r *Request) (b modules.Block, blocked bool, hit RateLimitHit) {
+func (e *Engine) Check(r *Request) (b behaviour.Block, blocked bool, hit RateLimitHit) {
 	key, bits := KeyOf(r.IP)
 	if !key.IsValid() || r.Allowlisted || r.TrustedProxy {
 		return b, false, e.observeLimits(r, key, bits, false)
 	}
 	now := r.Time.UnixNano()
 	stops := func(scenario string) bool {
-		if r.WebsiteAllowlisted && !modules.BlockIsManual(scenario) {
+		if r.WebsiteAllowlisted && !behaviour.BlockIsManual(scenario) {
 			return false
 		}
-		return !r.except("behaviour") && !r.except(modules.BlockSource(scenario))
+		return !r.except("behaviour") && !r.except(behaviour.BlockSource(scenario))
 	}
 	e.blocks.with(key, false, func(s *blockState) {
 		if s != nil && s.until > now && stops(s.scenario) {
-			b, blocked = modules.Block{Key: key, Scenario: s.scenario, Until: time.Unix(0, s.until), Incident: s.incident}, true
+			b, blocked = behaviour.Block{Key: key, Scenario: s.scenario, Until: time.Unix(0, s.until), Incident: s.incident}, true
 		}
 	})
 	if blocked {
@@ -57,7 +57,7 @@ func (e *Engine) Check(r *Request) (b modules.Block, blocked bool, hit RateLimit
 	// A kept block over 24 h whose table entry was evicted.
 	if lb, ok := e.longCheck(key, now); ok {
 		if sc := strings.TrimPrefix(lb.ab.Source, "behaviour:"); stops(sc) {
-			return modules.Block{Key: key, Scenario: sc, Until: time.Unix(0, lb.until), Incident: lb.ab.Incident}, true, hit
+			return behaviour.Block{Key: key, Scenario: sc, Until: time.Unix(0, lb.until), Incident: lb.ab.Incident}, true, hit
 		}
 	}
 	if r.WebsiteAllowlisted {
@@ -116,21 +116,21 @@ func (e *Engine) ReleaseIncidents(ip netip.Addr) (int, []string) {
 }
 
 // block is the running block of key that s holds.
-func (s *blockState) block(key Key) modules.Block {
+func (s *blockState) block(key Key) behaviour.Block {
 	since, until := time.Unix(0, s.started).UTC(), time.Unix(0, s.until).UTC()
-	return modules.Block{Key: key, Scenario: s.scenario, Since: since, Until: until, Level: s.level, Incident: s.incident, EventID: s.eventID,
+	return behaviour.Block{Key: key, Scenario: s.scenario, Since: since, Until: until, Level: s.level, Incident: s.incident, EventID: s.eventID,
 		NetClass: s.netClass, Duration: until.Sub(since.Truncate(time.Second)), Persisted: s.persisted, Taken: s.taken}
 }
 
 // block is the running block of key that is kept.
-func (lb longBlock) block(key Key) modules.Block {
+func (lb longBlock) block(key Key) behaviour.Block {
 	since, _ := time.Parse(time.RFC3339, lb.ab.Since)
-	return modules.Block{Key: key, Scenario: strings.TrimPrefix(lb.ab.Source, "behaviour:"), Since: since, Until: time.Unix(0, lb.until).UTC(), Level: lb.ab.Level,
+	return behaviour.Block{Key: key, Scenario: strings.TrimPrefix(lb.ab.Source, "behaviour:"), Since: since, Until: time.Unix(0, lb.until).UTC(), Level: lb.ab.Level,
 		Incident: lb.ab.Incident, EventID: lb.eventID, NetClass: lb.ab.NetClass, Duration: time.Duration(lb.ab.DurationS) * time.Second, Persisted: true, Taken: lb.taken}
 }
 
 // ActiveBlock returns the running block of the client key of ip.
-func (e *EngineState) ActiveBlock(ip netip.Addr) (b modules.Block, ok bool) {
+func (e *EngineState) ActiveBlock(ip netip.Addr) (b behaviour.Block, ok bool) {
 	key, _ := KeyOf(ip)
 	if !key.IsValid() {
 		return b, false

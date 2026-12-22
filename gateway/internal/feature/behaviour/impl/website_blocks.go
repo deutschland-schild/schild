@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // websiteBlocksKey is the key of the blocks for one website in schild.db, a
@@ -93,7 +94,7 @@ func (m *BehaviourService) AddWebsiteBlock(ctx context.Context, b modules.Websit
 		}
 	}
 	if count >= contract.MaxBlocksPerWebsite {
-		return modules.WebsiteBlock{}, modules.ErrTooManyBlocks
+		return modules.WebsiteBlock{}, behaviour.ErrTooManyBlocks
 	}
 	b.ID, b.SetBy, b.Since, b.Until = "wb_"+msg.NewID()[:12], contractapi.SetByIntegration, now, now.Add(d)
 	kept = append(kept, b)
@@ -201,7 +202,7 @@ func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, inciden
 func automaticBlock(sources []string) bool {
 	automatic := false
 	for _, s := range sources {
-		if modules.BlockIsManual(s) {
+		if behaviour.BlockIsManual(s) {
 			return false
 		}
 		automatic = automatic || strings.HasPrefix(s, "behaviour:")

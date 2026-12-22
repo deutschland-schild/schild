@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // Capacities of the distributed tables.
@@ -163,7 +163,7 @@ type shapeState struct {
 
 // wave is a wave with what the engine needs to answer it.
 type wave struct {
-	modules.Wave
+	behaviour.Wave
 	clusterFPs    map[string]bool
 	strongCluster bool
 	// foreign: another node of the group detected the wave and wrote its

@@ -7,7 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"net/netip"
 	"path/filepath"
 	"slices"
@@ -588,7 +588,7 @@ func TestErasureEndsTheBlockANodeBringsBack(t *testing.T) {
 		}
 	}
 	// Later than the bound of clocks after the erasure.
-	a.h.App.Engine().SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByHand, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now().Add(contract.MaxClockAhead + 2*time.Second)}, y)
+	a.h.App.Engine().SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now().Add(contract.MaxClockAhead + 2*time.Second)}, y)
 	b.h.WaitFor("web-2 runs the block set after the erasure", func() bool { return b.blocked(ip) == y })
 	time.Sleep(time.Second)
 	for _, g := range []*groupNode{a, b} {

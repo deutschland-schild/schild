@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
@@ -60,7 +61,7 @@ func (p *Checker) Check(r *http.Request, q modules.BehaviourRequest) (modules.Wa
 	switch {
 	case blocked:
 		w.until = block.Until
-		return nil, w.refuse(modules.BlockSource(block.Scenario), block.Incident, w.writePaused)
+		return nil, w.refuse(behaviour.BlockSource(block.Scenario), block.Incident, w.writePaused)
 	case hit.Stops():
 		return nil, w.tooMany(hit)
 	}

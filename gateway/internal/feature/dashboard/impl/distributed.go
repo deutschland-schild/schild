@@ -10,8 +10,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -158,7 +158,7 @@ func (s *DashboardService) distributedRoutes(a func(string, http.HandlerFunc)) {
 var loginPaths = map[string]bool{"/wp-login.php": true, "/administrator/index.php": true, "/index.php": true, "/user/login": true, "/index.php/login": true,
 	"/typo3/login": true, "/typo3/index.php": true, "/login": true, "/signin": true, "/api/login": true, "/auth/login": true}
 
-func waveFromMemory(w modules.Wave, now time.Time) wave {
+func waveFromMemory(w behaviour.Wave, now time.Time) wave {
 	v := wave{ID: w.ID, Time: timeText(w.Started), Detector: w.Detector, Host: w.Host, Route: w.Route, Senders: w.Senders, Count: w.Count, Threshold: w.Threshold,
 		WindowS: w.WindowS, Baseline: w.Baseline, Fingerprint: w.Fingerprint, FingerprintKind: w.FPKind, UserAgents: w.UserAgents, RequestSig: w.RequestSig,
 		WAFRules: w.WAFRules, Response: w.Response, Mode: modeOf(w.Mode), Action: w.Action, Reason: w.Reason, Active: w.Active(now), EndReason: w.EndReason,

@@ -21,8 +21,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // Single blocks through the agent API (FEAT-13). An agent names an event, an
@@ -180,7 +180,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 	data := events.AgentBlockSet{Effect: *verdict.Effect, Client: evidence.client, KeyBits: keyBits(evidence.ip), DurationS: req.DurationS, TargetKind: evidence.kind, EvidenceEventID: evidence.eventID,
 		TokenID: token.ID, TokenLabel: token.Label, Reason: reason}
 	if verdict.Changed {
-		running, created := d.blocks().Set(modules.NewBlock{Client: evidence.ip, By: modules.BlockByAgent + token.ID, NetClass: result.NetClass, Duration: dur, EventID: id, Time: now})
+		running, created := d.blocks().Set(behaviour.NewBlock{Client: evidence.ip, By: behaviour.BlockByAgent + token.ID, NetClass: result.NetClass, Duration: dur, EventID: id, Time: now})
 		if !created { // a scenario was faster
 			setBlockBudgetHeaders(w, budget)
 			result.Changed, result.Persisted = false, false
@@ -204,7 +204,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 		// The block runs: its incident is stored whether the entry can be
 		// written or not, or the block could not be found and released.
 		d.Incident(&store.Incident{Incident: result.Incident, EventID: id, Time: now, IP: evidence.ip.String(), Status: "blocked", Reason: "agent " + token.Label + ": " + reason,
-			Sources: []string{modules.BlockByAgent + token.ID}})
+			Sources: []string{behaviour.BlockByAgent + token.ID}})
 		if !s.auditWritten(w, s.auditLog.Write(r.Context(), entry)) {
 			return
 		}
@@ -218,7 +218,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 // answerRunning answers with the block that stands.
-func (s *AgentAPIService) answerRunning(w http.ResponseWriter, result contractapi.BlockResult, running modules.Block) {
+func (s *AgentAPIService) answerRunning(w http.ResponseWriter, result contractapi.BlockResult, running behaviour.Block) {
 	until := formatTime(running.Until)
 	result.Until, result.Incident, result.Persisted = &until, running.Incident, running.Persisted
 	result.DurationS = min(max(int(running.Duration/time.Second), contractapi.MinBlockS), events.MaxBlockHostingS)
@@ -561,5 +561,5 @@ func netClassOf(nc string) string {
 }
 
 func keyBits(ip netip.Addr) int {
-	return max(modules.BlockKey(ip).Bits(), 0)
+	return max(behaviour.BlockKey(ip).Bits(), 0)
 }

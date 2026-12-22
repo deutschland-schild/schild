@@ -7,13 +7,13 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // keyOf returns the client key of addr (IPv4 /32 or IPv6 /64) and its prefix
 // length.
 func keyOf(addr netip.Addr) (Key, int) {
-	k := modules.BlockKey(addr)
+	k := behaviour.BlockKey(addr)
 	return k, max(k.Bits(), 0)
 }
 
@@ -32,11 +32,11 @@ func parseClientKey(s string, bits int) (Key, bool) {
 // key at now. A manual dashboard block decided by this node itself runs even
 // under an exception.
 func isExcepted(key Key, scenario string, own bool, hasException func(addr netip.Addr, source string, now time.Time) bool, now time.Time) bool {
-	if hasException == nil || (own && scenario == modules.BlockByHand) {
+	if hasException == nil || (own && scenario == behaviour.BlockByHand) {
 		return false
 	}
 	addr := key.Addr()
-	return hasException(addr, "behaviour", now) || hasException(addr, modules.BlockSource(scenario), now)
+	return hasException(addr, "behaviour", now) || hasException(addr, behaviour.BlockSource(scenario), now)
 }
 
 // decodeBlockRecord decodes an incident_blocks cluster record into a Block.
