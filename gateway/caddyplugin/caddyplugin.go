@@ -83,7 +83,7 @@ func (a *App) Provision(ctx caddy.Context) error {
 	return a.check(resolveConfigPath(a.ConfigFile))
 }
 
-// Acquire implements caddymod.ExternalProvider. Caddy provisions the handlers
+// Acquire implements caddymodule.ExternalProvider. Caddy provisions the handlers
 // of a config one after the other and before it starts the apps.
 func (a *App) Acquire(config string) (*caddymodule.Gateway, error) {
 	if config == "" {

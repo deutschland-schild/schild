@@ -19,7 +19,7 @@ import (
 // they read through consumer-side interfaces and DTOs of their own; the
 // adapters in this file convert the gateway's feature types (behaviour,
 // allowlist, accesslock, humancheck) at the boundary. This keeps
-// internal/management/* free of imports from internal/feature/*.
+// the management APIs free of imports from the protections.
 
 // ---------------------------------------------------------------- allowlist
 

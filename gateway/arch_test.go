@@ -144,7 +144,7 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 
 // legacyManagementFeatureImports freezes pre-existing files during the
 // incremental migration to feature-owned Routes() mounts. The migration is
-// complete: internal/management/* reaches features only through
+// complete: a management API reaches features only through
 // consumer-side interfaces and DTOs wired in internal/app. Keep this map
 // empty; never add a new entry.
 var legacyManagementFeatureImports = map[string]bool{}

@@ -766,7 +766,7 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 	wg.Wait()
 	t.Logf("%d of %d requests failed over 20 reloads", failed.Load(), sent.Load())
 	if failed.Load() > 0 && runtime.GOOS == "linux" {
-		// Elsewhere the socket of an address cannot be kept (caddymod, socket.go).
+		// Elsewhere the socket of an address cannot be kept (caddymodule, socket.go).
 		t.Fatalf("the first: %v", firstErr.Load())
 	}
 	select {

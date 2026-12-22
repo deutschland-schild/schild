@@ -8,7 +8,7 @@ import (
 // The behaviour engine (FEAT-05) is reached through this consumer-side
 // interface: the agent API names the block operations it needs, and
 // internal/app wires the engine (internal/feature/behaviour) in. This keeps
-// the boundary free of imports from internal/feature/*.
+// the boundary free of imports from the protections.
 
 // BlockEngine is the part of the behaviour engine the agent API's block
 // writes use. *behaviour.Engine in internal/feature/behaviour implements it.

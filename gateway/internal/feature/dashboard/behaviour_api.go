@@ -13,7 +13,7 @@ import (
 // this consumer-side interface: the dashboard names the behaviour it reads
 // and asks for, not the implementation type. internal/app wires the engine
 // (concrete implementation) into the dashboard; the interface keeps the
-// boundary free of imports from internal/feature/*.
+// boundary free of imports from the protections.
 
 // BehaviourAPI is the part of the behaviour engine the dashboard reads and
 // changes. *behaviour.Engine in internal/feature/behaviour implements it.
