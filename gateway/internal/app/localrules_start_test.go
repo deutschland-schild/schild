@@ -36,7 +36,10 @@ func TestStartRefusesRulesThatTakeTheBodyAway(t *testing.T) {
 			t.Fatal(err)
 		}
 		a, err := app.New(context.Background(), app.Options{ConfigPath: p, NoListeners: true,
-			Modules: map[string]modules.SchildServiceFactory{"schild.waf": new(caddymodule.WAFModule), "schild.behaviour": new(behaviour.BehaviourModule)}})
+			Modules: app.LoadedModules{
+				Factories:   map[string]modules.SchildServiceFactory{"schild.waf": new(caddymodule.WAFModule), "schild.behaviour": new(behaviour.BehaviourModule)},
+				AtConfigEnd: func(f func() error) { t.Cleanup(func() { _ = f() }) },
+			}})
 		if err == nil || !strings.Contains(err.Error(), "not allowed in operator rules") {
 			t.Errorf("%s: started, err = %v", rule, err)
 		}

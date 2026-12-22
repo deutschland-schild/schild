@@ -68,8 +68,8 @@ type Options struct {
 	// TODO(RFC-0153): the app needs the websites, not the Caddyfile. The
 	// adapter shall hand them over (section 3, "TODO").
 	Caddyfile *Caddyfile
-	// Modules are the modules of the build, by their ID in Caddy.
-	Modules map[string]modules.SchildServiceFactory
+	// Modules are those of the first config.
+	Modules LoadedModules
 	// Listen opens the listeners of the modules, nil for none (tests).
 	Listen func(addr string) (net.Listener, error)
 	// Load gives Caddy a config, nil in tests without Caddy.

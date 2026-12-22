@@ -32,13 +32,16 @@ func (a *App) loadModules(ctx caddy.Context) error {
 	if err != nil {
 		return fmt.Errorf("schild: %w", err)
 	}
-	a.modules = map[string]modules.SchildServiceFactory{}
+	a.modules = app.LoadedModules{
+		Factories:   map[string]modules.SchildServiceFactory{},
+		AtConfigEnd: func(f func() error) { a.atConfigEnd = append(a.atConfigEnd, f) },
+	}
 	for name, guest := range loaded.(map[string]any) {
 		m, ok := guest.(modules.SchildServiceFactory)
 		if !ok {
 			return fmt.Errorf("schild: schild.%s is no module of Schild", name)
 		}
-		a.modules["schild."+name] = m
+		a.modules.Factories["schild."+name] = m
 	}
 	return nil
 }

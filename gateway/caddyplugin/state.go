@@ -13,7 +13,6 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -56,7 +55,7 @@ func (a *App) check(path string) error {
 	if err := app.ValidateCaddySite(inst.site); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
-	if err := checkModules(inst.site, a.modules); err != nil {
+	if err := checkModules(inst.site, a.modules.Factories); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	inst.dataDir = app.DataDir(inst.site, "")
@@ -132,7 +131,7 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 	return a.change.Apply(ctx)
 }
 
-func newState(inst *instance, file *app.Caddyfile, mods map[string]modules.SchildServiceFactory, log *slog.Logger) (*state, error) {
+func newState(inst *instance, file *app.Caddyfile, loaded app.LoadedModules, log *slog.Logger) (*state, error) {
 	s := new(state)
 	s.log.set(log)
 	opts := app.Options{
@@ -140,7 +139,7 @@ func newState(inst *instance, file *app.Caddyfile, mods map[string]modules.Schil
 		ConfigBytes: inst.cfg,
 		Caddyfile:   file,
 		Load:        func(cfg []byte) error { return caddy.Load(cfg, true) },
-		Modules:     mods,
+		Modules:     loaded,
 		Listen:      listen,
 		Log:         s.log.logger(),
 		BodyTemp:    true,
@@ -207,9 +206,18 @@ func inspects(a *app.App) error {
 // state stays until Cleanup.
 func (*App) Stop() error { return nil }
 
-// Cleanup runs when the config ends or was refused. It gives the gateway back to the
-// pool, which stops it when no other config uses it.
+// Cleanup runs when the config ends or was refused. The states of the modules go after
+// the gateway, which may use them until it has stopped.
 func (a *App) Cleanup() error {
+	err := a.giveGatewayBack()
+	for _, f := range a.atConfigEnd {
+		err = errors.Join(err, f())
+	}
+	return err
+}
+
+// giveGatewayBack stops the gateway when no other config uses it.
+func (a *App) giveGatewayBack() error {
 	if a.change != nil {
 		a.change.Discard()
 	}

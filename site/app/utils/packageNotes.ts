@@ -2,6 +2,7 @@
 export const packageNotes: Record<string, string> = {
   app: 'Starts the gateway and connects its listeners, request checks, local storage and background workers.',
   apptest: 'Builds a complete gateway with a test backend for integration tests.',
+  'apptest/test_config': 'Plays one config of a gateway for the test of a module.',
   'apptest/testport': 'Reserves TCP ports for tests.',
   cluster: 'Manages peer membership and exchanges signed changes in the background. Requests never wait for a peer.',
   'core/auditlog': 'Records administrative actions so operators can review changes.',
@@ -20,6 +21,7 @@ export const packageNotes: Record<string, string> = {
   'core/modules': 'Defines what the core and the modules of a build know of each other.',
   'core/ratelog': 'Limits repeated log messages during busy periods.',
   'core/sites': 'Resolves the website for a request and its site-specific settings.',
+  'core/state_pool': 'Keeps the state of modules that has to survive a reload.',
   'core/stats': 'Maintains rolling counters in memory.',
   'core/store': 'Persists gateway data in a local SQLite database.',
   'feature/accesslock': 'Applies a website’s access lock and maintenance policy.',

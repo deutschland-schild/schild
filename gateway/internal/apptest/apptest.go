@@ -89,7 +89,7 @@ type Harness struct {
 	done        chan error
 	startErr    error // of a start that was refused (Options.StartFails)
 	closed      bool
-	modules     map[string]modules.SchildServiceFactory // of app.New, without Listeners
+	endModules  func() // of app.New, without Listeners
 	cancel      context.CancelFunc
 	Password    string
 	// NewErr is the error of app.New with Options.NewFails.
@@ -239,14 +239,13 @@ func New(t testing.TB, o Options) *Harness {
 			loaded = needed()
 		}
 		delete(loaded, o.Without)
-		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Modules: loaded, Log: log, NoListeners: true, BotsNow: botsNow(o)})
-	}
-	if !o.Listeners {
-		h.modules = loaded
+		var forConfig app.LoadedModules
+		forConfig, h.endModules = oneConfig(t, loaded)
+		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
 	}
 	if o.NewFails {
 		cancel()
-		cleanUp(t, loaded)
+		h.endModules()
 		h.Backend.Close()
 		if err == nil {
 			t.Fatal("app.New started, the test expects it to refuse")
@@ -299,10 +298,28 @@ func needed() map[string]modules.SchildServiceFactory {
 
 // NeededModules is the smallest build that starts with the default settings, for a
 // test of a build without another module.
-func NeededModules(t testing.TB) map[string]modules.SchildServiceFactory {
-	only := needed()
-	t.Cleanup(func() { cleanUp(t, only) })
-	return only
+func NeededModules(t testing.TB) app.LoadedModules { return LoadModules(t, needed()) }
+
+// LoadModules gives a gateway of app.New its modules, and ends them with the test.
+func LoadModules(t testing.TB, factories map[string]modules.SchildServiceFactory) app.LoadedModules {
+	loaded, end := oneConfig(t, factories)
+	t.Cleanup(end)
+	return loaded
+}
+
+// oneConfig are the modules for one config. end does what Caddy does with them when it
+// has ended.
+func oneConfig(t testing.TB, factories map[string]modules.SchildServiceFactory) (loaded app.LoadedModules, end func()) {
+	var atConfigEnd []func() error
+	loaded = app.LoadedModules{Factories: factories, AtConfigEnd: func(f func() error) { atConfigEnd = append(atConfigEnd, f) }}
+	return loaded, func() {
+		cleanUp(t, factories)
+		for _, f := range atConfigEnd {
+			if err := f(); err != nil {
+				t.Error(err)
+			}
+		}
+	}
 }
 
 // cleanUp does what Caddy does with the modules of a config that ended.
@@ -453,7 +470,7 @@ func (h *Harness) Stop() error {
 	for _, m := range h.App.RunningModules() {
 		m.Stop()
 	}
-	cleanUp(h.T, h.modules)
+	h.endModules()
 	return h.App.Store.Close()
 }
 

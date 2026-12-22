@@ -227,6 +227,28 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 	waitGoroutines(t, before, 60*time.Second)
 }
 
+// TestStatesEndAfterTheGateway: what the modules took for a config is given back once,
+// and only when the gateway that uses it has stopped.
+func TestStatesEndAfterTheGateway(t *testing.T) {
+	a := loadSite(t, writeSite(t, "").cfgPath)
+	gateway, givenBack := sessionOf(a), 0
+	a.modules.AtConfigEnd(func() error {
+		givenBack++
+		select {
+		case <-gateway.Stopped():
+		default:
+			t.Error("given back while the gateway runs")
+		}
+		return nil
+	})
+	if err := cleanUp(a); err != nil {
+		t.Fatal(err)
+	}
+	if givenBack != 1 {
+		t.Errorf("given back %d times, want once", givenBack)
+	}
+}
+
 // TestChangedConfigKeepsTheState: a reload after the schild.yaml changed
 // takes the settings over into the running instance of the data directory:
 // same gate, same session. The Cleanup of the old config leaves the new

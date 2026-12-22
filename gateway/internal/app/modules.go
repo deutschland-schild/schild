@@ -22,6 +22,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
+// LoadedModules are the modules Caddy loaded for one config.
+type LoadedModules struct {
+	Factories map[string]modules.SchildServiceFactory // by their ID in Caddy
+	// AtConfigEnd is SchildCore.AtConfigEnd. Who loaded the modules knows when their
+	// config ends.
+	AtConfigEnd func(f func() error)
+}
+
 // moduleSet are the modules of one config. A reload makes a new set, and puts
 // it in the place of the old one when Caddy has started the config.
 type moduleSet struct {
@@ -36,6 +44,8 @@ type moduleSet struct {
 	takeEvents []modules.EventLogObserver
 	// next are the settings of the config while it does not run yet.
 	next atomic.Pointer[config.Site]
+	// atConfigEnd is LoadedModules.AtConfigEnd.
+	atConfigEnd func(f func() error)
 }
 
 // core is what the modules of this gateway get now.
@@ -46,8 +56,9 @@ func (a *App) coreOf(set *moduleSet) modules.SchildCore {
 		InGroup: a.groupNodeID != "", GroupRoutes: a.groupRoutes, GroupRecords: a.groupRecords, GroupHashKey: a.groupHashKey,
 		Caddyfile: runningCaddyfile{a},
 		Started:   a.started, Loop: a.moduleLoop,
-		Listen:   a.opts.Listen,
-		Services: func() []modules.SchildService { return set.running },
+		Listen:      a.opts.Listen,
+		AtConfigEnd: set.atConfigEnd,
+		Services:    func() []modules.SchildService { return set.running },
 		Config: func() *config.Site {
 			if next := set.next.Load(); next != nil {
 				return next
@@ -60,7 +71,8 @@ func (a *App) coreOf(set *moduleSet) modules.SchildCore {
 
 // makeModules makes the modules of a config with the settings next. They do
 // not work yet: useModules puts them to work.
-func (a *App) makeModules(ctx context.Context, from map[string]modules.SchildServiceFactory, next *config.Site) (*moduleSet, error) {
+func (a *App) makeModules(ctx context.Context, loaded LoadedModules, next *config.Site) (*moduleSet, error) {
+	from := loaded.Factories
 	if err := a.checkLockModule(ctx, from); err != nil {
 		return nil, err
 	}
@@ -80,7 +92,7 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.SchildSer
 	if err := a.checkWebsiteBlocks(ctx, from); err != nil {
 		return nil, err
 	}
-	set := &moduleSet{ids: slices.Sorted(maps.Keys(from))}
+	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), atConfigEnd: loaded.AtConfigEnd}
 	set.next.Store(next)
 	core := a.coreOf(set)
 	for _, id := range set.ids {

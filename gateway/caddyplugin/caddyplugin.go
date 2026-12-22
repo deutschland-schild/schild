@@ -16,7 +16,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 func init() {
@@ -47,10 +46,12 @@ type App struct {
 	// build run.
 	ModulesRaw caddy.ModuleMap `json:"modules,omitempty" caddy:"namespace=schild"`
 
-	modules map[string]modules.SchildServiceFactory // loaded, by their ID in Caddy
-	log     *slog.Logger
-	inst    *instance // nil until it is checked
-	st      *state    // the running gateway, given back in Cleanup
+	modules app.LoadedModules
+	// atConfigEnd gives back what the modules took for this config. Cleanup runs it.
+	atConfigEnd []func() error
+	log         *slog.Logger
+	inst        *instance // nil until it is checked
+	st          *state    // the running gateway, given back in Cleanup
 	// change takes the settings over into a gateway that runs. nil: this
 	// config starts it.
 	change *app.SiteChange

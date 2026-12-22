@@ -29,8 +29,8 @@ type SchildServiceFactory interface {
 	// refuses the config.
 	//
 	// What has to outlive a reload, such as a count of wrong passwords, the
-	// module takes from a caddy.UsagePool under the key SchildCore.Store, and gives
-	// back in Cleanup. Keep that small, everything else is made anew.
+	// module takes from a state_pool.StatePool. Keep that small, everything else is
+	// made anew.
 	Build(ctx context.Context, c SchildCore) (SchildService, error)
 }
 
@@ -80,6 +80,9 @@ type SchildCore struct {
 	// BotsNow is the clock for the age of the published address ranges of bots.
 	// nil: time.Now. Tests set it to the day of the ranges in the build.
 	BotsNow func() time.Time
+	// AtConfigEnd has f run when the config has ended or was refused, after the
+	// gateway if it ends too. For a StatePool; a service ends its work in Stop.
+	AtConfigEnd func(f func() error)
 	// Services are those of the same config, for All and Find.
 	Services func() []SchildService
 	ForIntegrationAPI
