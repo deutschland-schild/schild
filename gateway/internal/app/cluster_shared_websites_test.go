@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
 // Two gateways set the policies of two different websites at the same

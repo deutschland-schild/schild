@@ -10,7 +10,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
 // The group holds a record of the empty map of website policies next to a

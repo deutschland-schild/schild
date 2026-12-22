@@ -14,7 +14,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
 // A rolling upgrade: one gateway of a pair is upgraded while the other

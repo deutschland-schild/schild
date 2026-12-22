@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
 // OncePerPeriod is oncePerPeriod (jobs.go).

@@ -14,7 +14,7 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -37,15 +37,15 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	m.UseBots(eng)
 	alsoUse(e.g, Modules{Monitoring: m, Bots: eng})
 
-	hcg := humancheck.New()
+	hcg := humancheck.NewHumanCheckState()
 	st := humancheck.NewPersistentHumanCheckState(time.Now())
-	st.Entries["shop.example"] = &humancheck.Entry{
+	st.Entries["shop.example"] = &humancheck.StoredHumanCheckPolicy{
 		Policy: hc.Policy{
 			Website: "shop.example",
 			Mode:    hc.ModeAlways,
 		},
 	}
-	hcg.Store(st)
+	hcg.PutInForce(st)
 	alsoUse(e.g, Modules{HumanCheck: hcg})
 
 	// Verified Googlebot (real Google IP + Googlebot UA) skips the interstitial.

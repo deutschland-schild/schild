@@ -1,5 +1,4 @@
-// Package caddymodule registers the browser check with Caddy. A build that does
-// not import it has no browser check and no Under Attack mode.
+// Package caddymodule registers the browser check with Caddy, as schild.humancheck.
 package caddymodule
 
 import (
@@ -9,33 +8,30 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
 func init() {
-	caddy.RegisterModule(new(HumanCheckModule))
+	caddy.RegisterModule(new(HumanCheckServiceFactory))
 }
 
-// gates holds the browser check of each running gateway, by its database: the
-// keys and policies in force, the solutions already used and the counts. It
-// outlives a reload, the rest of the module does not.
-var gates = state_pool.New[*humancheck.HumanCheckState]()
+var humanCheckStates = state_pool.New[*impl.HumanCheckState]()
 
-type HumanCheckModule struct{}
+// HumanCheckServiceFactory is the Caddy module schild.humancheck. Caddy makes an empty one
+// for every config, and Build makes the HumanCheckService that runs.
+type HumanCheckServiceFactory struct{}
 
 // CaddyModule gives the module its name in the config, schild.humancheck.
-func (*HumanCheckModule) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.humancheck", New: func() caddy.Module { return new(HumanCheckModule) }}
+func (*HumanCheckServiceFactory) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.humancheck", New: func() caddy.Module { return new(HumanCheckServiceFactory) }}
 }
 
-// Build makes the browser check of one config. The keys, the policies in force and
-// the solutions already used come from the config before.
-func (*HumanCheckModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state, err := gates.TakeOrLoad(c, func() (*humancheck.HumanCheckState, error) { return humancheck.Load(ctx, c) })
+func (*HumanCheckServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state, err := humanCheckStates.TakeOrLoad(c, func() (*impl.HumanCheckState, error) { return impl.LoadHumanCheckState(ctx, c) })
 	if err != nil {
 		return nil, err
 	}
-	return humancheck.NewService(c, state), nil
+	return impl.NewHumanCheckService(c, state), nil
 }
 
-var _ modules.SchildServiceFactory = (*HumanCheckModule)(nil)
+var _ modules.SchildServiceFactory = (*HumanCheckServiceFactory)(nil)

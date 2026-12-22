@@ -1,4 +1,4 @@
-package humancheck
+package impl
 
 import (
 	"encoding/json"
@@ -21,7 +21,7 @@ func TestLoad(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	load := func(inGroup bool) *PersistentHumanCheckState {
 		t.Helper()
-		g, err := Load(t.Context(), modules.SchildCore{Store: db, InGroup: inGroup})
+		g, err := LoadHumanCheckState(t.Context(), modules.SchildCore{Store: db, InGroup: inGroup})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -32,7 +32,7 @@ func TestLoad(t *testing.T) {
 	if string(load(false).ClearanceKey) != key {
 		t.Fatal("the next start has other keys")
 	}
-	old := first.Clone()
+	old := first.clone()
 	old.KeysRotatedAt = time.Now().Add(-25 * time.Hour)
 	b, err := json.Marshal(old)
 	if err == nil {
@@ -50,11 +50,11 @@ func TestLoad(t *testing.T) {
 }
 
 func TestHasSettings(t *testing.T) {
-	g := New()
-	st := g.Current().Clone()
-	st.Entries["example.org"] = &Entry{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
-	g.Store(st)
-	s := NewService(modules.SchildCore{}, g)
+	g := NewHumanCheckState()
+	st := g.Current().clone()
+	st.Entries["example.org"] = &StoredHumanCheckPolicy{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
+	g.PutInForce(st)
+	s := NewHumanCheckService(modules.SchildCore{}, g)
 	if !s.HasSettings("example.org") || s.HasSettings("other.example") {
 		t.Error("the websites with a policy are not named")
 	}
