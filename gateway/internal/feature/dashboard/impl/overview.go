@@ -10,12 +10,13 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
 // Reason codes of the overview (baseline protection).
-func (s *Server) reasons(now time.Time) []string {
+func (s *DashboardService) reasons(now time.Time) []string {
 	var out []string
-	if s.Gate == nil || !s.Gate.Ready() {
+	if !s.Ready() {
 		out = append(out, "waf_down")
 	}
 	c := s.Config()
@@ -31,10 +32,10 @@ func (s *Server) reasons(now time.Time) []string {
 	if s.ProxiesTooBroad {
 		out = append(out, "trusted_proxies_too_broad")
 	}
-	if s.ProxyMissing != nil && s.ProxyMissing(now) {
+	if s.ProxyMissing(now) {
 		out = append(out, "trusted_proxies_missing")
 	}
-	if s.SettingsDropped != nil && s.SettingsDropped() {
+	if s.SettingsDropped() {
 		out = append(out, "dashboard_settings_dropped")
 	}
 	if s.ClusterReasons != nil {
@@ -43,7 +44,7 @@ func (s *Server) reasons(now time.Time) []string {
 	return out
 }
 
-func (s *Server) getOverview(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.Overview(r.Context()))
 }
 
@@ -65,7 +66,8 @@ func counters24hCoverage(now, started, lastDrop time.Time) (partial bool, since 
 }
 
 // Overview builds the Overview (also served to agents in getAgentStatus).
-func (s *Server) Overview(ctx context.Context) Overview {
+func (s *DashboardService) Overview(ctx context.Context) Overview {
+	s.findModules()
 	now := s.now()
 	c := s.Config()
 	codes := s.reasons(now)
@@ -94,13 +96,12 @@ func (s *Server) Overview(ctx context.Context) Overview {
 		gs.State = "degraded"
 	}
 	ov := Overview{GeneratedAt: ts(now), Profile: c.Profile, Baseline: gs,
-		Version: s.Version}
-	cnt := s.Gate.Counters
+		Version: buildinfo.String()}
 	day := 24 * time.Hour
 	ov.Counters24h = Counters{
-		Requests: cnt.Rolling.Sum(stats.Requests, day, now), Evaluated: cnt.Rolling.Sum(stats.Evaluated, day, now),
-		Blocked: cnt.Rolling.Sum(stats.Blocked, day, now), WouldBlock: cnt.Rolling.Sum(stats.WouldBlock, day, now),
-		Incidents: cnt.Rolling.Sum(stats.Incidents, day, now),
+		Requests: s.Requests24h.Sum(stats.Requests, day, now), Evaluated: s.Requests24h.Sum(stats.Evaluated, day, now),
+		Blocked: s.Requests24h.Sum(stats.Blocked, day, now), WouldBlock: s.Requests24h.Sum(stats.WouldBlock, day, now),
+		Incidents: s.Requests24h.Sum(stats.Incidents, day, now),
 	}
 	var lastDrop time.Time
 	if s.Events != nil {
@@ -115,24 +116,22 @@ func (s *Server) Overview(ctx context.Context) Overview {
 	}
 	ov.Counters24h.Partial, ov.Counters24h.Since = counters24hCoverage(now, s.Started, lastDrop)
 	ov.Series24h = &Series24h{
-		Requests: cnt.Rolling.Hourly(stats.Requests, now), Blocked: cnt.Rolling.Hourly(stats.Blocked, now),
-		WouldBlock: cnt.Rolling.Hourly(stats.WouldBlock, now),
+		Requests: s.Requests24h.Hourly(stats.Requests, now), Blocked: s.Requests24h.Hourly(stats.Blocked, now),
+		WouldBlock: s.Requests24h.Hourly(stats.WouldBlock, now),
 	}
-	if p := cnt.Latency.Quantile(0.95, now); !math.IsNaN(p) {
+	if p := s.Latency.Quantile(0.95, now); !math.IsNaN(p) {
 		v := math.Round(p*1000) / 1000
 		ov.Counters24h.P95OverheadMS = &v
 	}
-	ov.Rules = OverviewRules{CRSVersion: s.CRSVersion}
+	ov.Rules = OverviewRules{CRSVersion: buildinfo.CRSVersion}
 	ov.GeoDB = geoDB(s.geoSource())
-	if s.Servers != nil {
-		ov.Servers = s.Servers(ctx)
-	}
+	ov.Servers = s.serversSummary(ctx)
 	return ov
 }
 
 // ---------------------------------------------------------------- SSE
 
-func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) streamEvents(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	f := q.eventFilter()
 	f.Site = s.siteParam(q)
@@ -187,6 +186,8 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-s.stopping:
+			return
 		case <-keep.C:
 			if !heartbeat() {
 				return
@@ -202,7 +203,7 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 
 // streamCursor resolves the resume position from the Last-Event-ID header,
 // falling back to the current head when the event is unknown or too long.
-func (s *Server) streamCursor(ctx context.Context, r *http.Request, through int64) (int64, error) {
+func (s *DashboardService) streamCursor(ctx context.Context, r *http.Request, through int64) (int64, error) {
 	if last := r.Header.Get("Last-Event-ID"); last != "" && len(last) <= 64 {
 		e, err := s.St.GetEvent(ctx, last)
 		switch {
@@ -225,7 +226,7 @@ func writeStreamHead(w http.ResponseWriter, fl http.Flusher) {
 }
 
 // writeHeartbeat reports false when the session ended or the write failed.
-func (s *Server) writeHeartbeat(w http.ResponseWriter, fl http.Flusher, r *http.Request) bool {
+func (s *DashboardService) writeHeartbeat(w http.ResponseWriter, fl http.Flusher, r *http.Request) bool {
 	if s.currentSession(r) == nil {
 		return false
 	}
@@ -251,7 +252,7 @@ func pumpStreamTick(ctx context.Context, keep *time.Ticker, heartbeat func() boo
 
 // replayEvents pages through committed events up to through. It returns the
 // advanced head, the new cursor and false when the stream must end.
-func (s *Server) replayEvents(ctx context.Context, w http.ResponseWriter, fl http.Flusher, f store.EventFilter,
+func (s *DashboardService) replayEvents(ctx context.Context, w http.ResponseWriter, fl http.Flusher, f store.EventFilter,
 	cursor, through int64, pageSize int) (int64, int64, bool) {
 	rows, err := s.St.EventsAfter(ctx, f, cursor, through, pageSize)
 	if err != nil {

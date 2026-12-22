@@ -146,7 +146,7 @@ func detectorThresholds(in map[string]DetectorThresholdsPatch) (map[string]confi
 	return out, errs
 }
 
-func (s *Server) distributedRoutes(a func(string, http.HandlerFunc)) {
+func (s *DashboardService) distributedRoutes(a func(string, http.HandlerFunc)) {
 	a("GET "+apiPrefix+"/distributed/waves", s.listWaves)
 	a("GET "+apiPrefix+"/distributed/waves/{wave_id}", s.getWave)
 	a("POST "+apiPrefix+"/distributed/waves/{wave_id}/end", s.op("endWave", s.endWave))
@@ -178,7 +178,7 @@ func modeOf(m string) string {
 
 // waveOf builds a wave from its detected event, completed by the in-memory
 // state (running, stopped, end) while the process has it.
-func (s *Server) waveOf(e *store.EventRow, now time.Time) (Wave, bool) {
+func (s *DashboardService) waveOf(e *store.EventRow, now time.Time) (Wave, bool) {
 	if e.Type != events.DistributedDetected {
 		return Wave{}, false
 	}
@@ -205,7 +205,7 @@ func (s *Server) waveOf(e *store.EventRow, now time.Time) (Wave, bool) {
 	return v, true
 }
 
-func (s *Server) listWaves(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listWaves(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	f := store.EventFilter{Type: events.DistributedDetected}
 	f.From, f.To = q.time("from"), q.time("to")
@@ -236,7 +236,7 @@ func (s *Server) listWaves(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, page)
 }
 
-func (s *Server) loadWave(w http.ResponseWriter, r *http.Request) (*store.EventRow, bool) {
+func (s *DashboardService) loadWave(w http.ResponseWriter, r *http.Request) (*store.EventRow, bool) {
 	id := r.PathValue("wave_id")
 	notFound := func() { problem(w, 404, "not_found", "Diese Welle gibt es nicht (mehr).", nil) }
 	if !uuidRe.MatchString(id) {
@@ -255,7 +255,7 @@ func (s *Server) loadWave(w http.ResponseWriter, r *http.Request) (*store.EventR
 	return e, true
 }
 
-func (s *Server) getWave(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getWave(w http.ResponseWriter, r *http.Request) {
 	e, ok := s.loadWave(w, r)
 	if !ok {
 		return
@@ -276,7 +276,7 @@ func (s *Server) getWave(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, d)
 }
 
-func (s *Server) endWave(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) endWave(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}
@@ -303,7 +303,7 @@ func (s *Server) endWave(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, waveFromMemory(wv, s.now()))
 }
 
-func (s *Server) distributedSettings(ctx context.Context) DistributedSettings {
+func (s *DashboardService) distributedSettings(ctx context.Context) DistributedSettings {
 	c := s.Config().Behaviour.Distributed
 	in := s.rules().Rules()
 	out := DistributedSettings{LearningDays: c.LearningDays, LearningUntil: tsp(in.LearningUntil), GatewayObserve: s.Config().Mode == "observe",
@@ -320,14 +320,14 @@ func (s *Server) distributedSettings(ctx context.Context) DistributedSettings {
 	return out
 }
 
-func (s *Server) getDistributedSettings(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getDistributedSettings(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}
 	writeJSON(w, 200, s.distributedSettings(r.Context()))
 }
 
-func (s *Server) updateDistributedSettings(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) updateDistributedSettings(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}

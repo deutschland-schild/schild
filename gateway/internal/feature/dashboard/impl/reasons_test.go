@@ -17,7 +17,7 @@ import (
 // addresses, and the login budget of an IPv6 host is its /64.
 func TestLoginFailsEvictNotFlush(t *testing.T) {
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
-	s := &Server{Now: func() time.Time { return now }, loginFails: map[string][]time.Time{}}
+	s := &DashboardService{Now: func() time.Time { return now }, DashboardState: NewDashboardState()}
 	fail := func(r *http.Request) {
 		if _, ok := s.attempt(httptest.NewRecorder(), loginKey(r)); !ok {
 			t.Fatalf("no attempt left for %s", loginKey(r))

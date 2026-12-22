@@ -2,10 +2,8 @@ package modules
 
 import (
 	"context"
-	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/contract/websites"
 )
 
 // What the integration API needs from other features.
@@ -16,8 +14,6 @@ import (
 
 // ForIntegrationAPI is that part of Core.
 type ForIntegrationAPI struct {
-	// Website returns the detail of a website as the dashboard shows it.
-	Website    func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
 	Exceptions *ExceptionDeps
 }
 

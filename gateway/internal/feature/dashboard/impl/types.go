@@ -5,6 +5,7 @@ import (
 
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -227,18 +228,6 @@ type SettingsRetention struct {
 	SummariesDays int `json:"summaries_days"`
 }
 
-// SettingsPatch is a partial update.
-type SettingsPatch struct {
-	Retention *RetentionPatch `json:"retention,omitempty"`
-}
-
-// RetentionPatch changes retention.
-type RetentionPatch struct {
-	RawIPDays     *int `json:"raw_ip_days,omitempty"`
-	EventsDays    *int `json:"events_days,omitempty"`
-	SummariesDays *int `json:"summaries_days,omitempty"`
-}
-
 // PrivacySummary is what is stored about one IP.
 type PrivacySummary struct {
 	IP               string   `json:"ip"`
@@ -293,5 +282,5 @@ type PrivacyDeleteResult struct {
 	DeletedAllowlistEntries int    `json:"deleted_allowlist_entries"`
 	ErasedRequests          int    `json:"erased_requests,omitempty"`
 	// Nodes: in a group, how far the erasure got.
-	Nodes *ErasureNodes `json:"nodes,omitempty"`
+	Nodes *modules.ErasureNodes `json:"nodes,omitempty"`
 }

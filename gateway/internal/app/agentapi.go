@@ -12,7 +12,6 @@ import (
 	"os"
 	"time"
 
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -34,12 +33,6 @@ func (a *App) forAgentAPI() modules.ForAgentAPI {
 
 		FlushIncidents: a.Gate.FlushIncidents,
 		Exceptions:     modules.AgentExceptions{List: a.listRuleExceptions, Create: a.createRuleException, Remove: a.removeRuleException},
-		Pages: modules.AgentPages{Websites: a.Dashboard.WebsiteList, Website: a.Dashboard.WebsiteDetail, SitesAffected: a.Dashboard.SitesAffected,
-			IncidentBlock: a.agentIncidentBlock,
-			Overview:      func(ctx context.Context) any { return a.Dashboard.Overview(ctx) },
-			FalsePositives: func(ctx context.Context, site string, from, to time.Time) (any, error) {
-				return a.Dashboard.FalsePositiveHints(ctx, site, from, to)
-			}},
 	}
 }
 
@@ -116,20 +109,6 @@ func (a *App) ownFilter() func(netip.Prefix) bool {
 		}
 		return false
 	}
-}
-
-// agentIncidentBlock is the block behind an incident for the agent API.
-func (a *App) agentIncidentBlock(ctx context.Context, in *store.Incident) *contractapi.IncidentBlock {
-	b := a.Dashboard.IncidentBlock(ctx, in)
-	if b == nil {
-		return nil
-	}
-	out := &contractapi.IncidentBlock{Source: b.Source, Until: b.Until, Level: b.Level, NetClass: b.NetClass, DurationS: b.DurationS, Persisted: b.Persisted,
-		EndedAt: b.EndedAt, Incident: b.Incident, AgentReason: b.AgentReason}
-	if b.SetBy != nil {
-		out.SetBy = &contractapi.BlockSetBy{TokenID: b.SetBy.TokenID, TokenLabel: b.SetBy.TokenLabel}
-	}
-	return out
 }
 
 // setConfigHash sets the config version of the agent API: schild.yaml and rules.d

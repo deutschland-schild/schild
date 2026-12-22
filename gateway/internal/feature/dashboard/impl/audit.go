@@ -18,7 +18,7 @@ import (
 
 // who is the actor of a dashboard call: the user and the short id of the
 // session, never its token.
-func (s *Server) who(r *http.Request) auditlog.Actor {
+func (s *DashboardService) who(r *http.Request) auditlog.Actor {
 	if se := sessionOf(r); se != nil {
 		return auditlog.Dashboard(se.User, auditlog.SessionID(se.TokenHash))
 	}
@@ -26,7 +26,7 @@ func (s *Server) who(r *http.Request) auditlog.Actor {
 }
 
 // from is the address a call came from, as the dashboard resolves it.
-func (s *Server) from(r *http.Request) string {
+func (s *DashboardService) from(r *http.Request) string {
 	ip, _ := s.caller(r)
 	if !ip.IsValid() {
 		return ""
@@ -35,19 +35,19 @@ func (s *Server) from(r *http.Request) string {
 }
 
 // entry starts the entry of an operation of the dashboard API.
-func (s *Server) entry(r *http.Request, action, operation string) auditlog.Entry {
+func (s *DashboardService) entry(r *http.Request, action, operation string) auditlog.Entry {
 	return auditlog.Entry{Action: action, Operation: auditlog.WayDashboard + ":" + operation, Actor: s.who(r), Address: s.from(r), Time: s.now()}
 }
 
 // refused counts a call that was refused: a failed sign-in, a wrong setup
 // code or current password, too many attempts. It names no user: what was
 // typed there may be a password.
-func (s *Server) refused(r *http.Request, action, operation string) {
+func (s *DashboardService) refused(r *http.Request, action, operation string) {
 	s.Audit.Refused(auditlog.RefusedCall{Action: action, Operation: auditlog.WayDashboard + ":" + operation,
 		Actor: auditlog.Actor{Kind: auditlog.WayDashboard}, Address: s.from(r)})
 }
 
-func (s *Server) written(w http.ResponseWriter, err error) bool {
+func (s *DashboardService) written(w http.ResponseWriter, err error) bool {
 	return dashboard.Written(w, s.Log, err)
 }
 
@@ -68,7 +68,7 @@ type AuditPage struct {
 }
 
 // listAudit answers GET /audit: the audit log, newest first.
-func (s *Server) listAudit(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listAudit(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	f := auditlog.Filter{
 		From: q.time("from"), To: q.time("to"),
@@ -112,7 +112,7 @@ func (s *Server) listAudit(w http.ResponseWriter, r *http.Request) {
 // call. The names are what the audit log is checked against: every writing
 // route is an operation of an action, or one that is listed as not audited
 // (contracts/audit-actions.json).
-func (s *Server) op(operation string, h http.HandlerFunc) http.HandlerFunc {
+func (s *DashboardService) op(operation string, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		h(w, r.WithContext(context.WithValue(s.origin(r, operation), opKey{}, operation)))
 	}
@@ -129,11 +129,11 @@ func opOf(r *http.Request) string {
 // origin puts the origin of a change into the context of a call: the
 // operation, the session and the address. The app notes the entry where it
 // makes the change (auditlog.Origin).
-func (s *Server) origin(r *http.Request, operation string) context.Context {
+func (s *DashboardService) origin(r *http.Request, operation string) context.Context {
 	return auditlog.WithOrigin(r.Context(), s.originOf(r, operation))
 }
 
-func (s *Server) originOf(r *http.Request, operation string) auditlog.Origin {
+func (s *DashboardService) originOf(r *http.Request, operation string) auditlog.Origin {
 	return auditlog.Origin{Operation: auditlog.WayDashboard + ":" + operation, Actor: s.who(r), Address: s.from(r)}
 }
 

@@ -44,7 +44,7 @@ type releasePlan struct {
 }
 
 // releaseInput validates the request of a release; false answers the problem.
-func (s *Server) releaseInput(w http.ResponseWriter, req *ReleaseRequest) bool {
+func (s *DashboardService) releaseInput(w http.ResponseWriter, req *ReleaseRequest) bool {
 	if req.Allow == "" {
 		req.Allow = "none"
 	}
@@ -76,7 +76,7 @@ func (s *Server) releaseInput(w http.ResponseWriter, req *ReleaseRequest) bool {
 
 // releasePlanOf builds what the release sets next to the end of the blocks:
 // an exception for a while, or an own IP for good.
-func (s *Server) releasePlanOf(w http.ResponseWriter, req ReleaseRequest, ip netip.Addr, now time.Time) (*releasePlan, bool) {
+func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req ReleaseRequest, ip netip.Addr, now time.Time) (*releasePlan, bool) {
 	p := &releasePlan{req: req, ip: ip, now: now}
 	switch req.Allow {
 	case "exception":
@@ -125,7 +125,7 @@ func releaseLabel(label string) string {
 // client.release, allowlist.add). lifted are the incidents of all blocks of the
 // client, in a group also of those that do not run on this node. A single
 // gateway notes no lift for a group, and still opens the transaction.
-func (s *Server) releaseTx(ctx context.Context, r *http.Request, p *releasePlan, lifted []string) error {
+func (s *DashboardService) releaseTx(ctx context.Context, r *http.Request, p *releasePlan, lifted []string) error {
 	return s.Audit.Tx(ctx, func(txCtx context.Context, rec *auditlog.Rec) error {
 		if err := s.St.NoteLifts(txCtx, p.now, lifted...); err != nil {
 			return err
@@ -136,7 +136,7 @@ func (s *Server) releaseTx(ctx context.Context, r *http.Request, p *releasePlan,
 }
 
 // recordReleaseLifts writes one block.lift per incident, once each.
-func (s *Server) recordReleaseLifts(r *http.Request, lifted []string, ip netip.Addr, rec *auditlog.Rec) {
+func (s *DashboardService) recordReleaseLifts(r *http.Request, lifted []string, ip netip.Addr, rec *auditlog.Rec) {
 	seen := map[string]bool{}
 	for _, incident := range lifted {
 		if seen[incident] {
@@ -151,7 +151,7 @@ func (s *Server) recordReleaseLifts(r *http.Request, lifted []string, ip netip.A
 
 // recordRelease writes client.release with what the release set: the
 // exception, and the allowlist entry with its own audit entry.
-func (s *Server) recordRelease(ctx context.Context, r *http.Request, p *releasePlan, rec *auditlog.Rec) error {
+func (s *DashboardService) recordRelease(ctx context.Context, r *http.Request, p *releasePlan, rec *auditlog.Rec) error {
 	e := s.entry(r, "client.release", "releaseClient")
 	state := map[string]any{"client": p.ip.String(), "allow": p.req.Allow}
 	if p.req.Scenario != "" {
@@ -180,11 +180,9 @@ func (s *Server) recordRelease(ctx context.Context, r *http.Request, p *releaseP
 }
 
 // finishRelease applies what the committed change means in memory.
-func (s *Server) finishRelease(ctx context.Context, p *releasePlan, res *ReleaseResult) {
+func (s *DashboardService) finishRelease(ctx context.Context, p *releasePlan, res *ReleaseResult) {
 	if p.exception != nil {
-		if s.Gate != nil {
-			s.Gate.Exceptions.Add(p.ip, p.exception.Sources, p.exception.Expires)
-		}
+		s.Releases.Add(p.ip, p.exception.Sources, p.exception.Expires)
 		res.ExceptionUntil, res.ExceptionSources = tsp(p.exception.Expires), p.exception.Sources
 	}
 	if p.allow != nil {
@@ -193,7 +191,7 @@ func (s *Server) finishRelease(ctx context.Context, p *releasePlan, res *Release
 	}
 }
 
-func (s *Server) releaseClient(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) releaseClient(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	contract "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // FEAT-16 (contracts/audit.md section 2): the list of actions is compared
@@ -49,7 +50,13 @@ func TestEveryWritingRouteIsInTheAuditCatalogue(t *testing.T) {
 	}
 	// The routes the modules bring are no text of this package.
 	fromModules := 0
-	for _, r := range apptest.New(t, apptest.Options{}).App.Dashboard.ModuleRoutes() {
+	var ofModules []contract.Route
+	for _, m := range apptest.New(t, apptest.Options{}).App.RunningModules() {
+		if m, ok := m.(contract.HasRoutes); ok {
+			ofModules = append(ofModules, m.DashboardRoutes()...)
+		}
+	}
+	for _, r := range ofModules {
 		if r.Method == "GET" {
 			continue
 		}

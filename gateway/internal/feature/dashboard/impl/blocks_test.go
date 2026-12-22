@@ -211,12 +211,12 @@ func TestBlockByHand(t *testing.T) {
 		}
 	}
 	// A mobile address needs the confirmation.
-	geoOf := h.App.Dashboard.GeoOf
-	h.App.Dashboard.GeoOf = func(ip netip.Addr) events.Geo { g := geoOf(ip); g.NetClass = "mobile"; return g }
+	geoOf := dashboardOf(h).GeoOf
+	dashboardOf(h).GeoOf = func(ip netip.Addr) events.Geo { g := geoOf(ip); g.NetClass = "mobile"; return g }
 	if p := decode[dashboard.Problem](t, expect(t, h, "POST", "/blocks", body("198.51.100.77", nil), 409, "Problem")); p.Code != "shared_address" {
 		t.Fatalf("shared: %+v", p)
 	}
-	h.App.Dashboard.GeoOf = geoOf
+	dashboardOf(h).GeoOf = geoOf
 
 	if r := h.Visit("GET", "/", attacker, "", ""); r.StatusCode != 200 {
 		t.Fatalf("before: %d", r.StatusCode)

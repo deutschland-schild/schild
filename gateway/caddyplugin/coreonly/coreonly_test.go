@@ -85,8 +85,12 @@ func TestCoreHasNoModules(t *testing.T) {
 			t.Fatalf("%q: %v, want an error that names %s and the module", behaviour, err, on)
 		}
 	}
-	// The agent API is on by default too. Its switch lies in schild.db, so this
-	// is the last check.
+	// The dashboard is on by default too.
+	if err := load(site + rulesOff + behaviourOff); err == nil || !strings.Contains(err.Error(), "dashboard.enabled") || !strings.Contains(err.Error(), "to false") || !strings.Contains(err.Error(), "schild.dashboard") {
+		t.Fatalf("%v, want an error that names dashboard.enabled, what to set and the module", err)
+	}
+	site += "dashboard: {enabled: false}\n"
+	// So is the agent API. Its switch lies in schild.db, so this is the last check.
 	if err := load(site + rulesOff + behaviourOff); err == nil || !strings.Contains(err.Error(), "agent_api.enabled") || !strings.Contains(err.Error(), "schild.agentapi") {
 		t.Fatalf("%v, want an error that names agent_api.enabled and the module", err)
 	}
@@ -112,7 +116,7 @@ func TestRoutesWithoutTheirModule(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte(`[{"id": "shop", "hosts": ["shop.example"]}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff+behaviourOff+monitoringOff,
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\ndashboard: {enabled: false}\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff+behaviourOff+monitoringOff,
 		testport.Free(t), testport.Free(t), testport.Free(t), testport.Free(t))
 	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err != nil {

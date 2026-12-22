@@ -76,7 +76,7 @@ func limitView(l modules.LimitInForce) RateLimit {
 		Preset: l.Preset, Recommended: l.Recommended, ConfirmSiteWide: l.ConfirmSiteWide, Source: l.Source, Matched24h: l.Matched, Exceeded24h: l.Exceeded, Clients24h: l.Clients}
 }
 
-func (s *Server) listRateLimits(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listRateLimits(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}
@@ -137,7 +137,7 @@ func checkDraft(d RateLimitDraft) []FieldError {
 	return fe
 }
 
-func (s *Server) limitFromInput(w http.ResponseWriter, in RateLimitInput, id string) (config.RateLimit, bool) {
+func (s *DashboardService) limitFromInput(w http.ResponseWriter, in RateLimitInput, id string) (config.RateLimit, bool) {
 	fe := checkDraft(RateLimitDraft{Route: in.Route, Methods: in.Methods, Limit: in.Limit, Per: in.Per, Burst: in.Burst, Site: in.Site})
 	if in.Mode != "" && in.Mode != config.BehaviourOff && in.Mode != config.BehaviourObserve && in.Mode != config.BehaviourBlock {
 		fe = append(fe, FieldError{Pointer: "/mode", Detail: "off, observe oder block"})
@@ -163,7 +163,7 @@ func (s *Server) limitFromInput(w http.ResponseWriter, in RateLimitInput, id str
 	return l, true
 }
 
-func (s *Server) saveLimits(w http.ResponseWriter, r *http.Request, limits []config.RateLimit) bool {
+func (s *DashboardService) saveLimits(w http.ResponseWriter, r *http.Request, limits []config.RateLimit) bool {
 	if s.SetDashboardLimits == nil {
 		problem(w, http.StatusServiceUnavailable, "unavailable", "Limits lassen sich hier nicht ändern.", nil)
 		return false
@@ -175,7 +175,7 @@ func (s *Server) saveLimits(w http.ResponseWriter, r *http.Request, limits []con
 	return true
 }
 
-func (s *Server) findLimit(id string) *modules.LimitInForce {
+func (s *DashboardService) findLimit(id string) *modules.LimitInForce {
 	for _, l := range s.limitsInForce() {
 		if l.ID == id {
 			return &l
@@ -184,14 +184,14 @@ func (s *Server) findLimit(id string) *modules.LimitInForce {
 	return nil
 }
 
-func (s *Server) dashLimits() []config.RateLimit {
+func (s *DashboardService) dashLimits() []config.RateLimit {
 	if s.DashboardLimits == nil {
 		return nil
 	}
 	return s.DashboardLimits()
 }
 
-func (s *Server) createRateLimit(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) createRateLimit(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}
@@ -214,7 +214,7 @@ func (s *Server) createRateLimit(w http.ResponseWriter, r *http.Request) {
 }
 
 // ownLimit finds a dashboard limit; answers 404 or 409 otherwise.
-func (s *Server) ownLimit(w http.ResponseWriter, id string) (int, bool) {
+func (s *DashboardService) ownLimit(w http.ResponseWriter, id string) (int, bool) {
 	for i, l := range s.dashLimits() {
 		if l.ID == id {
 			return i, true
@@ -228,7 +228,7 @@ func (s *Server) ownLimit(w http.ResponseWriter, id string) (int, bool) {
 	return 0, false
 }
 
-func (s *Server) updateRateLimit(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) updateRateLimit(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}
@@ -253,7 +253,7 @@ func (s *Server) updateRateLimit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, limitView(*s.findLimit(id)))
 }
 
-func (s *Server) deleteRateLimit(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) deleteRateLimit(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}
@@ -272,7 +272,7 @@ func (s *Server) deleteRateLimit(w http.ResponseWriter, r *http.Request) {
 // dryRunScan bounds the rows a Probelauf reads.
 const dryRunScan = 200000
 
-func (s *Server) dryRunRateLimit(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) dryRunRateLimit(w http.ResponseWriter, r *http.Request) {
 	var d RateLimitDraft
 	if !decode(w, r, &d) {
 		return

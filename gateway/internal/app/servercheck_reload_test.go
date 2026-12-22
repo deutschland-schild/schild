@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
 // TestReloadOfTheServerCheck (RFC-0153): a reload takes over host_check, its
@@ -193,7 +194,7 @@ func TestWithoutTheServerCheckModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Stop()
-	if s := a.Dashboard.Servers(t.Context()); s != nil {
+	if s := app.RunningModule[*dashboard.DashboardService](t, a).Overview(t.Context()).Servers; s != nil {
 		t.Errorf("Server card without the module: %+v", s)
 	}
 	if o := a.MonitorImpl().Snapshot(time.Now()).OS; o != nil && o.Source != "uname" {

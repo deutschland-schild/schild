@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 
 const (
@@ -76,7 +77,7 @@ func TestInitCaddyWritesAValidConfig(t *testing.T) {
 	if cfg.ModeWarning() != "" || cfg.Profile != "production" || cfg.NodeName != "web-1" || cfg.Upstream.URL != "" {
 		t.Fatalf("config: mode %q profile %q node %q upstream %q", cfg.LegacyMode, cfg.Profile, cfg.NodeName, cfg.Upstream.URL)
 	}
-	if !app.Loopback(cfg.Listen.Dashboard) {
+	if !listenaddr.Loopback(cfg.Listen.Dashboard) {
 		t.Fatalf("dashboard not on loopback: %q", cfg.Listen.Dashboard)
 	}
 	if fi, err := os.Stat(o.Path); err != nil || fi.Mode().Perm() != 0o644 {

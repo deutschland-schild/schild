@@ -20,7 +20,7 @@ import (
 
 // ---------------------------------------------------------------- incidents
 
-func (s *Server) incidentView(ctx context.Context, in *store.Incident) Incident {
+func (s *DashboardService) incidentView(ctx context.Context, in *store.Incident) Incident {
 	v := Incident{Incident: in.Incident, Status: in.Status, Time: ts(in.Time), Reason: in.Reason,
 		UnblockedAt: tsp(in.UnblockedAt), AllowlistEntry: strp(in.AllowlistEntry), Site: in.Site}
 	v.SitesAffected = s.SitesAffected(ctx, in.IP, in.Site, in.Time)
@@ -83,7 +83,7 @@ func behaviourRequest(r *EventSummary, e *store.EventRow, ip string) {
 // latest. A block that still runs keeps its end. The earliest of these
 // wins: unblocking a block that already ended with a restart does not move
 // its end to the click.
-func (s *Server) blockEnd(b *BehaviourBlock, in *store.Incident) {
+func (s *DashboardService) blockEnd(b *BehaviourBlock, in *store.Incident) {
 	until, err := time.Parse(time.RFC3339, b.Until)
 	if err != nil {
 		return
@@ -189,7 +189,7 @@ func agentBlock(e *store.EventRow, incident string) *BehaviourBlock {
 
 // IncidentBlock is the timed block behind an incident with its end (nil:
 // none), for the agent API.
-func (s *Server) IncidentBlock(ctx context.Context, in *store.Incident) *BehaviourBlock {
+func (s *DashboardService) IncidentBlock(ctx context.Context, in *store.Incident) *BehaviourBlock {
 	e, err := s.St.GetEvent(ctx, in.EventID)
 	if err != nil {
 		return nil
@@ -201,7 +201,7 @@ func (s *Server) IncidentBlock(ctx context.Context, in *store.Incident) *Behavio
 	return b
 }
 
-func (s *Server) loadIncident(w http.ResponseWriter, r *http.Request) *store.Incident {
+func (s *DashboardService) loadIncident(w http.ResponseWriter, r *http.Request) *store.Incident {
 	id := strings.ToUpper(strings.TrimSpace(r.PathValue("incident")))
 	if !incRe.MatchString(id) {
 		problem(w, 404, "not_found", "Diese Vorfallnummer gibt es nicht. Sie hat die Form K7QM-4XWD.", nil)
@@ -219,7 +219,7 @@ func (s *Server) loadIncident(w http.ResponseWriter, r *http.Request) *store.Inc
 	return in
 }
 
-func (s *Server) getIncident(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getIncident(w http.ResponseWriter, r *http.Request) {
 	if in := s.loadIncident(w, r); in != nil {
 		writeJSON(w, 200, s.incidentView(r.Context(), in))
 	}
@@ -230,7 +230,7 @@ const incidentExportEvents = 1000
 
 // exportIncident answers the download of one incident (FEAT-12, FEAT-11). The file leaves
 // retention and privacy/delete, so every download is recorded.
-func (s *Server) exportIncident(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) exportIncident(w http.ResponseWriter, r *http.Request) {
 	in := s.loadIncident(w, r)
 	if in == nil {
 		return

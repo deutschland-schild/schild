@@ -1,3 +1,6 @@
+//go:build !release
+
+
 package caddyplugin
 
 import (
@@ -28,6 +31,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/caddymodule"   // the module schild.agentapi
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule"  // the module schild.behaviour
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"      // the module schild.dashboard
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"     // the module schild.monitoring
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"            // the module schild.waf
@@ -172,6 +176,17 @@ func (s *ingressSite) deleteRoute(ctx context.Context, id string) error {
 	return s.callRoute(ctx, http.MethodDelete, routes.Route{ID: id})
 }
 
+// dashboardRoutes are the operations the modules of g add to the dashboard API.
+func dashboardRoutes(g *app.App) []dashboard.Route {
+	var routes []dashboard.Route
+	for _, m := range g.RunningModules() {
+		if m, ok := m.(dashboard.HasRoutes); ok {
+			routes = append(routes, m.DashboardRoutes()...)
+		}
+	}
+	return routes
+}
+
 func (s *ingressSite) callRoute(ctx context.Context, method string, r routes.Route) error {
 	body, err := json.Marshal(r)
 	if err != nil {
@@ -179,7 +194,7 @@ func (s *ingressSite) callRoute(ctx context.Context, method string, r routes.Rou
 	}
 	req := httptest.NewRequestWithContext(ctx, method, "/routes/"+r.ID, bytes.NewReader(body))
 	req.SetPathValue("id", r.ID)
-	for _, rt := range s.app.Dashboard.ModuleRoutes() {
+	for _, rt := range dashboardRoutes(s.app) {
 		if rt.Method != method || rt.Path != "/routes/{id}" {
 			continue
 		}

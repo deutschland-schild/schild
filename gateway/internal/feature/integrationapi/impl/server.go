@@ -16,7 +16,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
@@ -33,9 +32,6 @@ type Server struct {
 	Keys   *portal_api_keys.Store
 	Sites  *sites.Registry
 	Config func() *config.Site
-	// Website returns the detail of a website as the dashboard shows it.
-	// Only its label, hosts, protection and status leave this API.
-	Website func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
 	// Exceptions: the rule exceptions (nil: their operations answer 404).
 	Exceptions *modules.ExceptionDeps
 	// Audit is the audit log; nil in tests of a part.
@@ -97,7 +93,7 @@ func (s *Server) now() time.Time {
 // exceptions and website manual blocks as the portal key.
 func New(c modules.SchildCore, l *IntegrationAPIState) *Server {
 	return &Server{IntegrationAPIState: l, St: c.Store, Keys: portal_api_keys.New(c.Store), Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
-		Website: c.Website, Exceptions: c.Exceptions, core: c}
+		Exceptions: c.Exceptions, core: c}
 }
 
 func (s *Server) cfg() *config.IntegrationAPI { return &s.Config().IntegrationAPI }

@@ -38,7 +38,7 @@ func hashToken(tok string) string {
 	return hex.EncodeToString(h[:])
 }
 
-func (s *Server) sessionTTL() time.Duration {
+func (s *DashboardService) sessionTTL() time.Duration {
 	if s.Config != nil {
 		if c := s.Config(); c != nil && c.Dashboard.SessionTTLMinutes > 0 {
 			return time.Duration(c.Dashboard.SessionTTLMinutes) * time.Minute
@@ -49,7 +49,7 @@ func (s *Server) sessionTTL() time.Duration {
 
 // newSession draws a session of user and its token. The caller stores it
 // (in the transaction of its change) and sets the cookie afterwards.
-func (s *Server) newSession(user string) (*store.Session, string) {
+func (s *DashboardService) newSession(user string) (*store.Session, string) {
 	tok := make([]byte, 32)
 	_, _ = rand.Read(tok)
 	t := base64.RawURLEncoding.EncodeToString(tok)
@@ -77,7 +77,7 @@ func sessionCookie(r *http.Request, value string, maxAge int) *http.Cookie {
 	return c
 }
 
-func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
+func (s *DashboardService) setSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
 	http.SetCookie(w, sessionCookie(r, token, int(s.sessionTTL()/time.Second)))
 }
 
@@ -85,13 +85,13 @@ func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token 
 // password, a changed password. The actor is the new session. The subject
 // is the user without a name: every viewer sees a subject, the name of a
 // person stands with the actor alone.
-func (s *Server) sessionStart(r *http.Request, operation string, se *store.Session) auditlog.Entry {
+func (s *DashboardService) sessionStart(r *http.Request, operation string, se *store.Session) auditlog.Entry {
 	e := s.entry(r, "session.start", operation)
 	e.Actor = auditlog.Dashboard(se.User, auditlog.SessionID(se.TokenHash))
 	return e
 }
 
-func (s *Server) currentSession(r *http.Request) *store.Session {
+func (s *DashboardService) currentSession(r *http.Request) *store.Session {
 	c, err := r.Cookie(cookieName)
 	if err != nil || c.Value == "" || len(c.Value) > 128 {
 		return nil
@@ -107,8 +107,8 @@ func (s *Server) currentSession(r *http.Request) *store.Session {
 // session ends: the session is checked at the start of a request only, and
 // a logout, a password change, `schild dashboard reset-password` or the
 // expiry must close an open stream as well. It cancels the request context,
-// which the handler watches.
-func (s *Server) whileSession(h http.HandlerFunc) http.HandlerFunc {
+// which the handler watches. The end of the config ends it too.
+func (s *DashboardService) whileSession(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -123,6 +123,9 @@ func (s *Server) whileSession(h http.HandlerFunc) http.HandlerFunc {
 				select {
 				case <-ctx.Done():
 					return
+				case <-s.stopping:
+					cancel()
+					return
 				case <-t.C:
 					if s.currentSession(r) == nil {
 						cancel()
@@ -135,11 +138,11 @@ func (s *Server) whileSession(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (s *Server) sessionView(se *store.Session) Session {
+func (s *DashboardService) sessionView(se *store.Session) Session {
 	return Session{Authenticated: true, FirstRun: false, User: se.User, Role: "admin", CSRFToken: se.CSRF, ExpiresAt: ts(se.Expires), Via: "password"}
 }
 
-func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getSession(w http.ResponseWriter, r *http.Request) {
 	if !s.St.HasUsers(r.Context()) {
 		writeJSON(w, 200, Session{Authenticated: false, FirstRun: true})
 		return
@@ -152,7 +155,7 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.sessionView(se))
 }
 
-func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {
 	var req SetupRequest
 	if !originOK(r) {
 		problem(w, http.StatusForbidden, "csrf", "Anfrage von einer fremden Seite.", nil)
@@ -174,7 +177,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		s.refused(r, "password.setup", "setupPassword")
 		return
 	}
-	if !s.setupCodeOK(req.SetupCode) {
+	if !s.SetupCode.Matches(req.SetupCode) {
 		s.refused(r, "password.setup", "setupPassword")
 		problem(w, http.StatusForbidden, "forbidden", "Der Einrichtungscode stimmt nicht. Du findest ihn im Server-Log von schild.",
 			[]FieldError{{Pointer: "/setup_code", Detail: "Code aus dem Server-Log eingeben"}})
@@ -208,7 +211,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	if err := s.setupDone(ctx); err != nil && s.Log != nil {
+	if err := s.SetupCode.Used(ctx); err != nil && s.Log != nil {
 		s.Log.Warn("dashboard: pending setup code not cleared", "err", err)
 	}
 	s.setSessionCookie(w, r, token)
@@ -245,7 +248,7 @@ const maxAttempts = 5
 // (each password check takes a while). A failed check keeps it: it is the
 // failure. A successful one gives it back with succeeded. Without an
 // attempt left, attempt answers 429 itself and returns ok false.
-func (s *Server) attempt(w http.ResponseWriter, key string) (succeeded func(), ok bool) {
+func (s *DashboardService) attempt(w http.ResponseWriter, key string) (succeeded func(), ok bool) {
 	now := s.now()
 	s.mu.Lock()
 	var recent []time.Time
@@ -268,7 +271,7 @@ func (s *Server) attempt(w http.ResponseWriter, key string) (succeeded func(), o
 }
 
 // giveBack removes the attempt of key taken at t (a successful check).
-func (s *Server) giveBack(key string, t time.Time) {
+func (s *DashboardService) giveBack(key string, t time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ts := s.loginFails[key]
@@ -291,7 +294,7 @@ const maxHashes = 4
 
 // checkPassword is CheckPassword within maxHashes; false when ctx ends
 // while it waits.
-func (s *Server) checkPassword(ctx context.Context, encoded, pw string) bool {
+func (s *DashboardService) checkPassword(ctx context.Context, encoded, pw string) bool {
 	select {
 	case s.hashes <- struct{}{}:
 	case <-ctx.Done():
@@ -311,7 +314,7 @@ const maxLoginKeys = 10000
 // map instead would let 10,000 addresses reset the budget of every other
 // one. Runs under s.mu, only when an attempt is taken and only above the
 // bound, so its O(n) is cheap next to the password hash that follows.
-func (s *Server) evictLoginFails() {
+func (s *DashboardService) evictLoginFails() {
 	if len(s.loginFails) <= maxLoginKeys {
 		return
 	}
@@ -335,7 +338,7 @@ func (s *Server) evictLoginFails() {
 	}
 }
 
-func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) login(w http.ResponseWriter, r *http.Request) {
 	if !originOK(r) {
 		problem(w, http.StatusForbidden, "csrf", "Anfrage von einer fremden Seite.", nil)
 		return
@@ -376,7 +379,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.sessionView(se))
 }
 
-func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) logout(w http.ResponseWriter, r *http.Request) {
 	se := sessionOf(r)
 	err := s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
 		rec.Add(s.entry(r, "session.end", "logout"))
@@ -392,7 +395,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) changePassword(w http.ResponseWriter, r *http.Request) {
 	var req PasswordChange
 	if !decode(w, r, &req) {
 		return
@@ -433,19 +436,4 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setSessionCookie(w, r, token)
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// NewSetupCode returns a one-time setup code (printed to the server log).
-func NewSetupCode() string {
-	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-	b := make([]byte, 12)
-	_, _ = rand.Read(b)
-	out := make([]byte, 0, 14)
-	for i, c := range b {
-		if i > 0 && i%4 == 0 {
-			out = append(out, '-')
-		}
-		out = append(out, alphabet[int(c)%len(alphabet)])
-	}
-	return string(out)
 }

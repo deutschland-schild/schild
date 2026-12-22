@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
 // Control answers requests on the local control path (FEAT-12 addendum,
@@ -53,7 +53,7 @@ func (a *App) controlSetupCode(ctx context.Context, actor auditlog.Actor) host_c
 	if a.Store.HasUsers(ctx) {
 		return host_commands.Response{Error: "a dashboard password is already set, so there is no setup code. Lost the password? schild dashboard reset-password"}
 	}
-	code := a.Dashboard.FirstRunCode()
+	code := a.setupCode.FirstRunCode()
 	if code == "" {
 		return host_commands.Response{Error: "the dashboard access was reset: the setup code was shown once by schild dashboard reset-password and schild keeps only its hash. Run schild dashboard reset-password again for a new code"}
 	}
@@ -127,7 +127,7 @@ func (a *App) resetDashboard(ctx context.Context, account string) (string, store
 	)
 	err := a.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		var err error
-		code, row, res, err = dashboard.ResetAccess(ctx, a.Store, a.Config().NodeName, dashboard.ViaControlPath, account, time.Now().UTC())
+		code, row, res, err = dashboard_access.ResetAccess(ctx, a.Store, a.Config().NodeName, dashboard_access.ViaControlPath, account, time.Now().UTC())
 		if err != nil {
 			return err
 		}
@@ -137,7 +137,7 @@ func (a *App) resetDashboard(ctx context.Context, account string) (string, store
 	if err != nil {
 		return "", res, err
 	}
-	if !a.Dashboard.LoadPendingSetup(ctx) {
+	if !a.setupCode.LoadPending(ctx) {
 		return "", res, errors.New("the users and sessions are removed, but the new setup code could not be read back from the store; restart schild and use the code this command printed, or run it again")
 	}
 	if a.Events != nil && row != nil {

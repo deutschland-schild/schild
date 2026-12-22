@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
+	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
@@ -71,7 +72,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	}
 	before := app.RunningModule[*geo.GeoService](t, h.App)
 	hosting := mustAddr("203.0.113.5")
-	if got := h.App.Dashboard.GeoOf(hosting); got.NetClass != "hosting" || app.NetClass(h.App, hosting) != "hosting" {
+	if got := app.RunningModule[*dashboard.DashboardService](t, h.App).GeoOf(hosting); got.NetClass != "hosting" || app.NetClass(h.App, hosting) != "hosting" {
 		t.Fatalf("geo of %s: %+v", hosting, got)
 	}
 
@@ -99,7 +100,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 		t.Errorf("country after the reload %q, want FR", got)
 	}
 	local := mustAddr("127.0.0.1")
-	if got := h.App.Dashboard.GeoOf(local); got.Country != "FR" || got.ASN != 64499 || app.NetClass(h.App, local) != "mobile" || app.NetClass(h.App, hosting) != "unknown" {
+	if got := app.RunningModule[*dashboard.DashboardService](t, h.App).GeoOf(local); got.Country != "FR" || got.ASN != 64499 || app.NetClass(h.App, local) != "mobile" || app.NetClass(h.App, hosting) != "unknown" {
 		t.Errorf("the app asks the old database: %+v", got)
 	}
 	if got := apptest.Module[*agentapi.AgentAPIService](h).Blocks.NetClass(local); got != "mobile" {
@@ -127,7 +128,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	if err := os.Remove(other); err != nil {
 		t.Fatal(err)
 	}
-	if ov := h.App.Dashboard.Overview(t.Context()); ov.GeoDB == nil || ov.GeoDB.Source == "" {
+	if ov := app.RunningModule[*dashboard.DashboardService](t, h.App).Overview(t.Context()); ov.GeoDB == nil || ov.GeoDB.Source == "" {
 		t.Fatalf("overview: %+v", ov.GeoDB)
 	}
 	if _, err := h.Reload(); err != nil {
@@ -136,7 +137,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	if _, bundled := geo.FindDatabaseFile(other); bundled {
 		t.Skip("a bundled geo database is installed on this machine")
 	}
-	if ov := h.App.Dashboard.Overview(t.Context()); ov.GeoDB != nil {
+	if ov := app.RunningModule[*dashboard.DashboardService](t, h.App).Overview(t.Context()); ov.GeoDB != nil {
 		t.Errorf("overview without a database: %+v", ov.GeoDB)
 	}
 }
@@ -167,11 +168,10 @@ func TestGatewayWithoutGeo(t *testing.T) {
 	if got := blockedFrom(t, a.Store); got != "ZZ" {
 		t.Errorf("country %q, want ZZ", got)
 	}
-	if got := a.Dashboard.GeoOf(mustAddr("203.0.113.5")); got.Country != "ZZ" || got.NetClass != "unknown" || app.NetClass(a, mustAddr("203.0.113.5")) != "unknown" {
+	if got := app.RunningModule[*dashboard.DashboardService](t, a).GeoOf(mustAddr("203.0.113.5")); got.Country != "ZZ" || got.NetClass != "unknown" || app.NetClass(a, mustAddr("203.0.113.5")) != "unknown" {
 		t.Errorf("geo of an address: %+v", got)
 	}
-	a.Dashboard.Handler() // makes what the overview needs
-	ov := a.Dashboard.Overview(t.Context())
+	ov := app.RunningModule[*dashboard.DashboardService](t, a).Overview(t.Context())
 	var codes []string
 	for _, reason := range ov.Baseline.Reasons {
 		codes = append(codes, reason.Code)

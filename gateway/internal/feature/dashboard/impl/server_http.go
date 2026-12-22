@@ -33,7 +33,9 @@ func invalid(w http.ResponseWriter, detail string, errs ...FieldError) {
 	dashboard.Invalid(w, detail, errs...)
 }
 
-func (s *Server) internal(w http.ResponseWriter, err error) { dashboard.Internal(w, s.Log, err) }
+func (s *DashboardService) internal(w http.ResponseWriter, err error) {
+	dashboard.Internal(w, s.Log, err)
+}
 
 func decode(w http.ResponseWriter, r *http.Request, v any) bool { return dashboard.Decode(w, r, v) }
 
@@ -111,7 +113,7 @@ const AllowedHostsKey = "dashboard.allowed_hosts"
 // origin is then the dashboard itself, also behind a port mapping), the host
 // of listen.dashboard and the names of dashboard.allowed_hosts. A request
 // without Host (HTTP/1.0, no browser) passes.
-func (s *Server) hostAllowed(hostport string) bool {
+func (s *DashboardService) hostAllowed(hostport string) bool {
 	host := hostName(hostport)
 	if host == "" || host == "localhost" {
 		return true
@@ -136,7 +138,7 @@ func (s *Server) hostAllowed(hostport string) bool {
 
 // checkHost refuses requests for a host name the dashboard does not know.
 // The health paths stay open for probes that send any name.
-func (s *Server) checkHost(next http.Handler) http.Handler {
+func (s *DashboardService) checkHost(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" || s.hostAllowed(r.Host) {
 			next.ServeHTTP(w, r)
@@ -177,7 +179,7 @@ func originOK(r *http.Request) bool {
 	return o == "http://"+r.Host || o == "https://"+r.Host
 }
 
-func (s *Server) auth(next http.HandlerFunc) http.Handler {
+func (s *DashboardService) auth(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		se := s.currentSession(r)
 		if se == nil {

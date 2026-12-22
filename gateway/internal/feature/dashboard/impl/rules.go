@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -16,7 +17,7 @@ import (
 // The rule repositories and their rules (ADR-0004): the same service as the agent
 // API, with session and CSRF token, no password on any change.
 
-func (s *Server) reposOff(w http.ResponseWriter) bool {
+func (s *DashboardService) reposOff(w http.ResponseWriter) bool {
 	if s.Repos == nil {
 		problem(w, http.StatusNotFound, "not_found", "Die Regelquellen gibt es hier nicht.", nil)
 		return true
@@ -24,7 +25,7 @@ func (s *Server) reposOff(w http.ResponseWriter) bool {
 	return false
 }
 
-func (s *Server) actor() ruleset.Actor { return ruleset.Actor{Kind: rules.ByDashboard} }
+func (s *DashboardService) actor() ruleset.Actor { return ruleset.Actor{Kind: rules.ByDashboard} }
 
 // ruleProblem answers an error of the rule service.
 func ruleProblem(w http.ResponseWriter, err error) {
@@ -49,14 +50,14 @@ func ruleProblem(w http.ResponseWriter, err error) {
 	}
 }
 
-func (s *Server) listRuleRepositories(w http.ResponseWriter, _ *http.Request) {
+func (s *DashboardService) listRuleRepositories(w http.ResponseWriter, _ *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
 	writeJSON(w, 200, s.Repos.Repositories())
 }
 
-func (s *Server) getRuleRepository(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getRuleRepository(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
@@ -68,7 +69,7 @@ func (s *Server) getRuleRepository(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, v)
 }
 
-func (s *Server) updateRuleRepository(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) updateRuleRepository(w http.ResponseWriter, r *http.Request) {
 	var p ruleset.RepositoryPatch
 	if !decode(w, r, &p) || s.reposOff(w) {
 		return
@@ -88,7 +89,7 @@ func (s *Server) updateRuleRepository(w http.ResponseWriter, r *http.Request) {
 
 // updateRuleRepositorySettings sets the paranoia level and the blocking
 // threshold of the CRS (FEAT-02).
-func (s *Server) updateRuleRepositorySettings(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) updateRuleRepositorySettings(w http.ResponseWriter, r *http.Request) {
 	var p ruleset.SettingsPatch
 	if !decode(w, r, &p) || s.reposOff(w) {
 		return
@@ -110,7 +111,7 @@ func (s *Server) updateRuleRepositorySettings(w http.ResponseWriter, r *http.Req
 	writeJSON(w, 200, v)
 }
 
-func (s *Server) syncRuleRepository(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) syncRuleRepository(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
@@ -121,7 +122,7 @@ func (s *Server) syncRuleRepository(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) resetRuleRepository(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) resetRuleRepository(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
@@ -133,7 +134,7 @@ func (s *Server) resetRuleRepository(w http.ResponseWriter, r *http.Request) {
 // ruleFiles runs a change of the rules a repository loads (sync, reset).
 // The rules are files, not rows of schild.db: the entry is written after
 // the change and before the answer (contracts/audit.md section 4).
-func (s *Server) ruleFiles(w http.ResponseWriter, r *http.Request, action, operation string, change func(ctx context.Context, id string) (changed bool, err error)) {
+func (s *DashboardService) ruleFiles(w http.ResponseWriter, r *http.Request, action, operation string, change func(ctx context.Context, id string) (changed bool, err error)) {
 	id := r.PathValue("repository")
 	before, _ := s.Repos.Repository(id)
 	changed, err := change(r.Context(), id)
@@ -158,7 +159,7 @@ func (s *Server) ruleFiles(w http.ResponseWriter, r *http.Request, action, opera
 	writeJSON(w, 200, after)
 }
 
-func (s *Server) listRules(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listRules(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	repo := q.enum("repository", rules.Repositories...)
 	status := q.enum("status", rules.Statuses...)
@@ -174,7 +175,7 @@ func (s *Server) listRules(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, page)
 }
 
-func (s *Server) getRule(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getRule(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
@@ -186,7 +187,7 @@ func (s *Server) getRule(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, d)
 }
 
-func (s *Server) updateRule(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) updateRule(w http.ResponseWriter, r *http.Request) {
 	var p ruleset.RulePatch
 	if !decode(w, r, &p) || s.reposOff(w) {
 		return
@@ -222,18 +223,18 @@ func (s *Server) updateRule(w http.ResponseWriter, r *http.Request) {
 
 // ---------------------------------------------------------------- settings
 
-func (s *Server) settingsView() Settings {
+func (s *DashboardService) settingsView() Settings {
 	c := s.Config()
 	return Settings{Profile: c.Profile,
 		Retention: SettingsRetention{RawIPDays: c.Retention.RawIPDays, EventsDays: c.Retention.EventsDays, MaxSizeMB: c.Retention.MaxSizeMB, SummariesDays: c.Retention.SummariesDays}}
 }
 
-func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.settingsView())
 }
 
-func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
-	var p SettingsPatch
+func (s *DashboardService) patchSettings(w http.ResponseWriter, r *http.Request) {
+	var p modules.SettingsPatch
 	if !decode(w, r, &p) {
 		return
 	}

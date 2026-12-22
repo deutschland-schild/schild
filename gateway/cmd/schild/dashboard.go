@@ -13,9 +13,10 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 const dashboardUsage = `schild dashboard setup-code [--config FILE] [--data DIR]
@@ -101,13 +102,13 @@ func setupCode(ctx context.Context, dir, account string) (string, error) {
 
 func printSetupCode(w io.Writer, code, listen string, tlsOn bool) {
 	fmt.Fprintf(w, "one-time setup code: %s\n", code)
-	fmt.Fprintf(w, "open %s (from your own machine: ssh -L, or your VPN) and set the dashboard password with it.\n", app.DashboardURL(listen, tlsOn))
+	fmt.Fprintf(w, "open %s (from your own machine: ssh -L, or your VPN) and set the dashboard password with it.\n", dashboard.URL(listen, tlsOn))
 	fmt.Fprintln(w, "the code is valid until a password is set or schild restarts.")
 }
 
 // resetResult is what `schild dashboard reset-password` did.
 type resetResult struct {
-	Via      string // dashboard.ViaHostCLI or dashboard.ViaControlPath
+	Via      string // dashboard_access.ViaHostCLI or dashboard_access.ViaControlPath
 	Code     string
 	Users    int
 	Sessions int
@@ -122,12 +123,12 @@ var errGatewayUnreachable = errors.New("dashboard reset-password: refused")
 // directly in the store while holding the gateway lock. With a running
 // gateway that does not answer it changes nothing. hostUser is the host
 // account as the command saw it: the event takes it when it is a plain
-// account name (dashboard.HostUser), the audit entry as it is.
+// account name (dashboard_access.HostUser), the audit entry as it is.
 func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult, error) {
 	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: hostUser})
 	switch {
 	case err == nil && resp.OK:
-		return resetResult{Via: dashboard.ViaControlPath, Code: resp.SetupCode, Users: resp.UsersRemoved, Sessions: resp.SessionsEnded}, nil
+		return resetResult{Via: dashboard_access.ViaControlPath, Code: resp.SetupCode, Users: resp.UsersRemoved, Sessions: resp.SessionsEnded}, nil
 	case err == nil:
 		return resetResult{}, fmt.Errorf("dashboard reset-password: the running schild refused: %s", resp.Error)
 	case !errors.Is(err, host_commands.ErrUnavailable):
@@ -158,7 +159,7 @@ func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult
 	var res store.AccessReset
 	err = auditlog.ForStore(ctx, st, node).Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		var err error
-		code, _, res, err = dashboard.ResetAccess(ctx, st, node, dashboard.ViaHostCLI, hostUser, time.Now().UTC())
+		code, _, res, err = dashboard_access.ResetAccess(ctx, st, node, dashboard_access.ViaHostCLI, hostUser, time.Now().UTC())
 		if err != nil {
 			return err
 		}
@@ -168,12 +169,12 @@ func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult
 	if err != nil {
 		return resetResult{}, err
 	}
-	return resetResult{Via: dashboard.ViaHostCLI, Code: code, Users: res.UsersRemoved, Sessions: res.SessionsEnded}, nil
+	return resetResult{Via: dashboard_access.ViaHostCLI, Code: code, Users: res.UsersRemoved, Sessions: res.SessionsEnded}, nil
 }
 
 func printReset(w io.Writer, r resetResult) {
 	how := "directly in the store (schild is stopped)"
-	if r.Via == dashboard.ViaControlPath {
+	if r.Via == dashboard_access.ViaControlPath {
 		how = "through the running schild (control path)"
 	}
 	fmt.Fprintf(w, "dashboard access reset %s: %d user(s) removed, %d session(s) ended\n", how, r.Users, r.Sessions)

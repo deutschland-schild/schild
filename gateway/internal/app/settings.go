@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 func deepMerge(dst, src map[string]any) map[string]any {
@@ -70,7 +70,7 @@ func sub(m map[string]any, k string) map[string]any {
 }
 
 // Apply validates and applies a settings patch from the dashboard.
-func (a *App) Apply(ctx context.Context, p dashboard.SettingsPatch) (*config.Site, error) {
+func (a *App) Apply(ctx context.Context, p modules.SettingsPatch) (*config.Site, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	ov := cloneMap(a.overlay)

@@ -12,7 +12,6 @@
 package impl
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -21,129 +20,118 @@ import (
 	"sync"
 	"time"
 
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/webui"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-// Server is the dashboard.
-type Server struct {
-	St        *store.Store
-	Gate      *gate.Gate
-	GeoSource func() modules.GeoSource // the geo database that runs; nil: none
-	Events    *eventlog.Log
-	Config    func() *config.Site
-	Apply     func(ctx context.Context, p SettingsPatch) (*config.Site, error)
-	// SetupCode is the first-run code printed to the server log; a reset
-	// on the host (ResetAccess, LoadPendingSetup) replaces it by a hash.
-	SetupCode string
-	// Listen is listen.dashboard; its host passes the Host check (FEAT-12).
-	Listen     string
-	Version    string
-	CRSVersion string
-	Started    time.Time
-	Log        *slog.Logger
-	Now        func() time.Time
-	UI         http.Handler
-	// ScriptHashes are CSP hashes of inline scripts in the UI's index.html.
-	ScriptHashes []string
-	// ProxiesTooBroad: ingress.trusted_proxies is too broad, forwarding
-	// headers are ignored (trusted_proxies_too_broad, FEAT-01).
-	ProxiesTooBroad bool
-	// ProxyMissing: a proxy in front is not trusted (trusted_proxies_missing,
-	// FEAT-01); nil never.
-	ProxyMissing func(time.Time) bool
-	// SettingsDropped: settings stored by the dashboard did not fit
-	// schild.yaml at start and are not applied (dashboard_settings_dropped,
-	// FEAT-12); nil is false.
-	SettingsDropped func() bool
-	// Servers is the Server card of the overview (dashboard.HasServers); nil,
-	// or a nil answer: no card.
-	// TEMPORARY: the dashboard asks the module itself once it is a module.
-	Servers func(ctx context.Context) *ServersSummary
-	// Repos are the rule repositories (ADR-0004), the same service as the agent
-	// API's; nil answers 404.
-	Repos modules.RuleRepositories
-	// Core is what the modules get, for modules.Find. TEMPORARY: the dashboard
-	// gets it itself once it is a module. Nil in tests of a part.
-	Core func() modules.SchildCore
-	// ModuleRoutes are the operations of the modules (dashboard.HasRoutes).
-	// TEMPORARY: the dashboard collects them itself once it is a module.
-	ModuleRoutes func() []dashboard.Route
-	// Exceptions lists the rule exceptions in force (FEAT-02); nil: none.
-	Exceptions func(ctx context.Context) []contractapi.RuleException
-	// CreateException and RemoveException set and remove one in the dashboard
-	// (ADR-0006); a refusal is an *ExceptionRefused. nil: not available.
-	CreateException func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error)
-	// RemoveException with rules takes only those out (ADR-0006).
-	RemoveException func(ctx context.Context, key string, rules []string) (bool, error)
-	// Erased is told an address this node erased (Art. 17), so a group of
-	// gateways erases it on every node (ADR-0010); nil without a group. It
-	// answers with the nodes the erasure reached, within the deadline of ctx
-	// and its own.
-	Erased func(ctx context.Context, ip netip.Addr, keepIncidents bool) *ErasureNodes
-	// Group is the mode this gateway runs in and the state of its group
-	// (getGroupStatus); nil: a single gateway without cluster.enabled.
-	Group func() GroupStatus
-	// MemberName is the name of this node in its group, "" outside one. The
-	// dashboard shows it instead of node_name, which a deployment often
-	// sets the same on every node.
-	MemberName func() string
-	// ClusterReasons are the baseline reasons that come from the group
-	// (cluster_peers_unreachable, cluster_config_drift, cluster_clock_skew).
-	ClusterReasons func() []string
-	// OwnAddress and GeoOf serve createBlock (FEAT-10): an own address is never
-	// blocked, the net class of a shared one needs a confirmation.
-	OwnAddress         func(ip netip.Addr) bool
-	GeoOf              func(ip netip.Addr) events.Geo
-	ApplyBehaviour     func(ctx context.Context, scenarios map[string]string, thresholds map[string]config.Thresholds, presetLimitModes map[string]string) (*config.Site, error)
-	SetDashboardLimits func(ctx context.Context, limits []config.RateLimit) (*config.Site, error)
-	DashboardLimits    func() []config.RateLimit
-	InstalledAt        func(ctx context.Context) time.Time
-	// ApplyDistributed switches FEAT-06 detectors (settings overlay).
-	ApplyDistributed func(ctx context.Context, detectors map[string]string, thresholds map[string]config.DetectorThresholds) (*config.Site, error)
-	// Monitor is FEAT-11 (v0.4 tag monitoring); nil answers 409 monitoring_off.
-	Monitor monitoring.Monitor
-	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
-	Requests reqring.Requests
-	// Bots returns the bot catalogue and verification (FEAT-07, FEAT-11) of the
-	// config that runs, nil for none; nil: none.
-	Bots func() reqring.BotDirectory
-	// UAClass is the class of a user agent in the monitoring (uaclass.Name).
-	UAClass func(ua string) string
-	// fp caches the possible false positives per website (AlertItem).
-	fp fpCache
-	// Sites are the websites of this gateway (v0.5, FEAT-04).
-	Sites *sites.Registry
+// DashboardService is the dashboard of one config: its API, its pages and its
+// listener. With dashboard.enabled false it does not listen, and still answers what
+// the agent API and the integration API ask of it (modules.Pages).
+type DashboardService struct {
+	// dependencies
+	core modules.SchildCore
+	modules.ForDashboard
+	St     *store.Store
+	Events *eventlog.Log
+	Config func() *config.Site
+	Log    *slog.Logger
 	// Audit is the audit log (FEAT-16): every writing operation notes its
 	// entry in the transaction of its change. Nil in tests of a part: the
 	// change happens without an entry.
 	Audit *auditlog.Log
+	// Sites are the websites of this gateway (v0.5, FEAT-04).
+	Sites   *sites.Registry
+	Started time.Time
+	// Listen is listen.dashboard; its host passes the Host check (FEAT-12).
+	Listen string
+	// Now is the clock of the tests, nil: time.Now.
+	Now func() time.Time
 
-	mu           sync.Mutex
-	once         sync.Once
-	reasonsSince map[string]time.Time
-	// loginFails holds the password and setup code attempts per key (see
-	// attempt): failed ones and the ones still being checked.
-	loginFails map[string][]time.Time
-	// hashes bounds the password checks running at once (maxHashes).
-	hashes chan struct{}
+	// instantiated
+	listener *dashboardListener // nil: the dashboard does not listen
+	// Of other modules, taken by findModules. Each is nil in a build without the
+	// module: Monitor and Requests with monitoring off as well.
+	find sync.Once
+	// Monitor is FEAT-11 (v0.4 tag monitoring); nil answers 409 monitoring_off.
+	Monitor monitoring.Monitor
+	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
+	Requests reqring.Requests
+	// Repos are the rule repositories (ADR-0004); nil answers 404.
+	Repos modules.RuleRepositories
+	bots  modules.Bots
+	geo   modules.Geo
+	// GeoOf looks up an address for createBlock (FEAT-10): the net class of a
+	// shared one needs a confirmation.
+	GeoOf func(ip netip.Addr) events.Geo
 	// streamCheck is the keep-alive interval of the event stream, which
 	// also re-checks the session (0: 15 s; tests shorten it).
 	streamCheck time.Duration
-	// setupMu guards SetupCode after start and setupHash (SHA-256 of the
-	// pending code of `schild dashboard reset-password`).
-	setupMu   sync.Mutex
-	setupHash []byte
+
+	// state
+	*DashboardState
+	// fp caches the possible false positives per website (AlertItem).
+	fp       fpCache
+	stopOnce sync.Once
+	stopping chan struct{} // closed by Stop
+}
+
+// NewDashboardService makes the dashboard of a config and binds its address, so
+// that an address it cannot have refuses the config. It counts on in st, which a
+// reload hands from one config to the next.
+func NewDashboardService(c modules.SchildCore, st *DashboardState) (*DashboardService, error) {
+	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), St: c.Store, Events: c.Events, Config: c.Config, Log: c.Log,
+		Audit: c.Audit, Sites: c.Sites, Started: c.Started, Listen: c.Config().Listen.Dashboard,
+		DashboardState: st, stopping: make(chan struct{})}
+	s.GeoOf = s.geoOf
+	if *c.Config().Dashboard.Enabled && c.Listen != nil {
+		var err error
+		if s.listener, err = listenDashboard(c.Listen, s.Listen, c.Config().Dashboard.TLS, c.Log); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
+}
+
+// findModules takes what the dashboard shows of other modules, when all modules
+// of the config are there.
+func (s *DashboardService) findModules() {
+	s.find.Do(func() {
+		if s.core.Services == nil {
+			return // tests of a part
+		}
+		// Two of a kind are refused with their config.
+		if m, ok, _ := modules.Find[modules.Monitoring](s.core); ok {
+			// A nil *T in an interface is not nil, so each is looked at.
+			if n := m.Numbers(); n != nil {
+				s.Monitor = n
+			}
+			if r := m.Requests(); r != nil {
+				s.Requests = r
+			}
+		}
+		if m, ok, _ := modules.Find[modules.Rules](s.core); ok {
+			s.Repos = m
+		}
+		s.bots, _, _ = modules.Find[modules.Bots](s.core)
+		s.geo, _, _ = modules.Find[modules.Geo](s.core)
+	})
+}
+
+func (s *DashboardService) geoOf(ip netip.Addr) events.Geo {
+	s.findModules()
+	g := modules.UnknownGeo
+	if s.geo != nil {
+		g = s.geo.Lookup(ip)
+	}
+	return events.Geo{Country: g.Country, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
 }
 
 const (
@@ -151,7 +139,7 @@ const (
 	apiPrefix  = "/api/v0"
 )
 
-func (s *Server) now() time.Time {
+func (s *DashboardService) now() time.Time {
 	if s.Now != nil {
 		return s.Now().UTC()
 	}
@@ -159,12 +147,8 @@ func (s *Server) now() time.Time {
 }
 
 // Handler returns the dashboard handler (API, UI, health).
-func (s *Server) Handler() http.Handler {
-	s.once.Do(func() {
-		s.reasonsSince = map[string]time.Time{}
-		s.loginFails = map[string][]time.Time{}
-		s.hashes = make(chan struct{}, maxHashes)
-	})
+func (s *DashboardService) Handler() http.Handler {
+	s.findModules()
 	mux := http.NewServeMux()
 	a := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.auth(h)) }
 	mux.HandleFunc("GET "+apiPrefix+"/auth/session", s.getSession)
@@ -214,22 +198,20 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok\n") })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		if s.Gate != nil && !s.Gate.Ready() {
+		if !s.Ready() {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = io.WriteString(w, "not ready\n")
 			return
 		}
 		_, _ = io.WriteString(w, "ok\n")
 	})
-	if s.UI != nil {
-		mux.Handle("/", s.UI)
-	}
+	mux.Handle("/", webui.Handler())
 	return s.secure(s.checkHost(mux))
 }
 
-func (s *Server) secure(next http.Handler) http.Handler {
+func (s *DashboardService) secure(next http.Handler) http.Handler {
 	scripts := "'self'"
-	for _, h := range s.ScriptHashes {
+	for _, h := range webui.InlineScriptHashes() {
 		scripts += " " + h
 	}
 	csp := "default-src 'self'; script-src " + scripts + "; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
@@ -249,3 +231,8 @@ func (s *Server) secure(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+var (
+	_ modules.SchildService = (*DashboardService)(nil)
+	_ modules.Pages         = (*DashboardService)(nil)
+)

@@ -23,7 +23,7 @@ import (
 
 // ---------------------------------------------------------------- annotations
 
-func (s *Server) listAnnotations(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listAnnotations(w http.ResponseWriter, r *http.Request) {
 	ws, ok := s.website(w, r)
 	if !ok {
 		return
@@ -61,7 +61,7 @@ func (s *Server) listAnnotations(w http.ResponseWriter, r *http.Request) {
 // long blocks of data-centre addresses, mode, configuration and rule
 // repository changes, blocks set or lifted by an agent, restarts and gaps
 // (gateway-wide where noted).
-func (s *Server) websiteAnnotations(ctx context.Context, site string, from, to, now time.Time) []websites.Annotation {
+func (s *DashboardService) websiteAnnotations(ctx context.Context, site string, from, to, now time.Time) []websites.Annotation {
 	var items []websites.Annotation
 	items = append(items, s.waveAnnotations(ctx, site, from, to)...)
 	items = append(items, s.blockAnnotations(ctx, from, to)...)
@@ -74,7 +74,7 @@ func (s *Server) websiteAnnotations(ctx context.Context, site string, from, to, 
 
 // waveAnnotations are the waves of this website (events of type
 // distributed.detected and .ended, partial index events_wave).
-func (s *Server) waveAnnotations(ctx context.Context, site string, from, to time.Time) []websites.Annotation {
+func (s *DashboardService) waveAnnotations(ctx context.Context, site string, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
 	if rows, err := s.St.WaveEvents(ctx, site, from.UnixMilli(), to.UnixMilli(), 400); err == nil {
 		for _, e := range rows {
@@ -109,7 +109,7 @@ func (s *Server) waveAnnotations(ctx context.Context, site string, from, to time
 
 // blockAnnotations are long blocks of data-centre addresses (gateway-wide,
 // FEAT-05 amendment).
-func (s *Server) blockAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
+func (s *DashboardService) blockAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
 	if rows, err := s.St.ListBlocks(ctx); err == nil {
 		for _, b := range rows {
@@ -125,7 +125,7 @@ func (s *Server) blockAnnotations(ctx context.Context, from, to time.Time) []web
 }
 
 // configAnnotations are mode and configuration changes (gateway-wide).
-func (s *Server) configAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
+func (s *DashboardService) configAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
 	if cs, err := s.St.ConfigChanges(ctx, from, to, 200); err == nil {
 		for _, c := range cs {
@@ -141,7 +141,7 @@ func (s *Server) configAnnotations(ctx context.Context, from, to time.Time) []we
 
 // ruleRepositoryAnnotations are changes of the state of a rule repository
 // (gateway-wide, ADR-0004).
-func (s *Server) ruleRepositoryAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
+func (s *DashboardService) ruleRepositoryAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
 	rows, _, err := s.St.ListEvents(ctx, store.EventFilter{Type: events.RuleRepositorySwitched, From: from, To: to}, 0, 50)
 	if err != nil {
@@ -163,7 +163,7 @@ func (s *Server) ruleRepositoryAnnotations(ctx context.Context, from, to time.Ti
 
 // agentBlockAnnotations are blocks set or lifted by an agent (gateway-wide,
 // FEAT-13).
-func (s *Server) agentBlockAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
+func (s *DashboardService) agentBlockAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
 	rows, _, err := s.St.ListEvents(ctx, store.EventFilter{Types: []string{events.BlockSet, events.BlockLifted}, From: from, To: to}, 0, 50)
 	if err != nil {
@@ -191,7 +191,7 @@ func (s *Server) agentBlockAnnotations(ctx context.Context, from, to time.Time) 
 }
 
 // monitorAnnotations are restarts and monitoring gaps (gateway-wide).
-func (s *Server) monitorAnnotations(from, to, now time.Time) []websites.Annotation {
+func (s *DashboardService) monitorAnnotations(from, to, now time.Time) []websites.Annotation {
 	var items []websites.Annotation
 	if s.Monitor == nil {
 		return items
@@ -297,7 +297,7 @@ type IncidentPage struct {
 	NextCursor *string    `json:"next_cursor"`
 }
 
-func (s *Server) listIncidents(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listIncidents(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	from, to := q.time("from"), q.time("to")
 	status := q.enum("status", "blocked", "unblocked")
@@ -379,7 +379,7 @@ var (
 	opRe      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
 )
 
-func (s *Server) listAgentCalls(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listAgentCalls(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	from, to := q.time("from"), q.time("to")
 	token := q.str("token", 16, tokenIDRe)

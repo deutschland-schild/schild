@@ -127,7 +127,7 @@ func TestDashboardTLS(t *testing.T) {
 
 	// 4. Session cookie over TLS carries Secure, HttpOnly, SameSite=Strict.
 	body, _ := json.Marshal(map[string]string{
-		"setup_code": h.App.SetupCode(),
+		"setup_code": h.SetupCode,
 		"password":   h.Password,
 	})
 	req, _ := http.NewRequest("POST", "https://"+h.DashAddr+"/api/v0/auth/setup", bytes.NewReader(body))

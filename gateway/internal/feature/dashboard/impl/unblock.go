@@ -33,7 +33,7 @@ type unblockPlan struct {
 	allowID   string
 }
 
-func (s *Server) unblock(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) unblock(w http.ResponseWriter, r *http.Request) {
 	req, ok := s.unblockRequest(w, r)
 	if !ok {
 		return
@@ -58,7 +58,7 @@ func (s *Server) unblock(w http.ResponseWriter, r *http.Request) {
 }
 
 // unblockRequest decodes and validates the request of a release.
-func (s *Server) unblockRequest(w http.ResponseWriter, r *http.Request) (UnblockRequest, bool) {
+func (s *DashboardService) unblockRequest(w http.ResponseWriter, r *http.Request) (UnblockRequest, bool) {
 	var req UnblockRequest
 	if !decode(w, r, &req) {
 		return req, false
@@ -82,7 +82,7 @@ func (s *Server) unblockRequest(w http.ResponseWriter, r *http.Request) (Unblock
 // its record, can be released whatever the status of its incident says (an
 // allowlist entry ends a block and marks its incident unblocked without a
 // lift, and the block runs again when the entry is gone).
-func (s *Server) unblockableIncident(w http.ResponseWriter, r *http.Request) (*store.Incident, bool, bool) {
+func (s *DashboardService) unblockableIncident(w http.ResponseWriter, r *http.Request) (*store.Incident, bool, bool) {
 	in := s.loadIncident(w, r)
 	if in == nil {
 		return nil, false, false
@@ -100,7 +100,7 @@ func (s *Server) unblockableIncident(w http.ResponseWriter, r *http.Request) (*s
 
 // newUnblockPlan resolves the client, exception, allowlist entry and audit
 // context of the release before anything is written.
-func (s *Server) newUnblockPlan(in *store.Incident, req UnblockRequest, live bool, now time.Time) unblockPlan {
+func (s *DashboardService) newUnblockPlan(in *store.Incident, req UnblockRequest, live bool, now time.Time) unblockPlan {
 	ip, ipErr, shortened := s.resolveUnblockClient(in, now)
 	p := unblockPlan{
 		in: in, req: req, now: now, live: live,
@@ -125,7 +125,7 @@ func (s *Server) newUnblockPlan(in *store.Incident, req UnblockRequest, live boo
 // one. Retention shortens it, and the shortened address is somebody else's;
 // then the client is the one of the incident's block, and when no block of it
 // is known, nobody: neither exception nor entry is made.
-func (s *Server) resolveUnblockClient(in *store.Incident, now time.Time) (netip.Addr, error, bool) {
+func (s *DashboardService) resolveUnblockClient(in *store.Incident, now time.Time) (netip.Addr, error, bool) {
 	ip, ipErr := netip.ParseAddr(in.IP)
 	shortened := ipErr == nil && s.shortened(in, ip, now)
 	if shortened {
@@ -165,7 +165,7 @@ func unblockException(in *store.Incident, srcs []string, ip netip.Addr, ipErr er
 // allowlist entry of one address would not be the client's. Then none is
 // made, and the answer names none; the exception above is by client and
 // holds.
-func (s *Server) unblockAllowEntry(in *store.Incident, req UnblockRequest, ip netip.Addr, ipErr error, shortened bool, now time.Time) *store.AllowEntry {
+func (s *DashboardService) unblockAllowEntry(in *store.Incident, req UnblockRequest, ip netip.Addr, ipErr error, shortened bool, now time.Time) *store.AllowEntry {
 	if !req.AllowIP || ipErr != nil || (shortened && !ip.Is4()) {
 		return nil
 	}
@@ -203,7 +203,7 @@ func (s *Server) unblockAllowEntry(in *store.Incident, req UnblockRequest, ip ne
 // A lift is for an incident that has a block (a block of a scenario, of an
 // agent or set by hand). The incident of a single refused request is
 // unblocked as on a single gateway, without a lift.
-func (s *Server) runUnblock(ctx context.Context, r *http.Request, p *unblockPlan) error {
+func (s *DashboardService) runUnblock(ctx context.Context, r *http.Request, p *unblockPlan) error {
 	// Without a lift (the incident of a single refused request) the blocks
 	// of the client are not asked: it is no release of the client's blocks.
 	if b := s.blocks(); p.lift && b != nil {
@@ -218,7 +218,7 @@ func (s *Server) runUnblock(ctx context.Context, r *http.Request, p *unblockPlan
 	return s.runUnblockTx(ctx, r, p, nil)
 }
 
-func (s *Server) runUnblockTx(ctx context.Context, r *http.Request, p *unblockPlan, held []string) error {
+func (s *DashboardService) runUnblockTx(ctx context.Context, r *http.Request, p *unblockPlan, held []string) error {
 	if !p.lift {
 		held = nil
 	}
@@ -237,7 +237,7 @@ func (s *Server) runUnblockTx(ctx context.Context, r *http.Request, p *unblockPl
 	})
 }
 
-func (s *Server) unblockExceptionTx(ctx context.Context, r *http.Request, p *unblockPlan, rec *auditlog.Rec) error {
+func (s *DashboardService) unblockExceptionTx(ctx context.Context, r *http.Request, p *unblockPlan, rec *auditlog.Rec) error {
 	if p.exception == nil {
 		return nil
 	}
@@ -251,7 +251,7 @@ func (s *Server) unblockExceptionTx(ctx context.Context, r *http.Request, p *unb
 	return nil
 }
 
-func (s *Server) unblockAllowTx(ctx context.Context, r *http.Request, p *unblockPlan, rec *auditlog.Rec) error {
+func (s *DashboardService) unblockAllowTx(ctx context.Context, r *http.Request, p *unblockPlan, rec *auditlog.Rec) error {
 	if p.allow == nil {
 		return nil
 	}
@@ -266,7 +266,7 @@ func (s *Server) unblockAllowTx(ctx context.Context, r *http.Request, p *unblock
 
 // recordBlockLifts writes one block.lift per incident: the clicked one and
 // every other block the node holds for the client.
-func (s *Server) recordBlockLifts(r *http.Request, p *unblockPlan, held []string, rec *auditlog.Rec) {
+func (s *DashboardService) recordBlockLifts(r *http.Request, p *unblockPlan, held []string, rec *auditlog.Rec) {
 	lifted := []string{p.in.Incident}
 	for _, incident := range held {
 		if incident != p.in.Incident {
@@ -287,9 +287,9 @@ func (s *Server) recordBlockLifts(r *http.Request, p *unblockPlan, held []string
 }
 
 // finishUnblock applies what the committed change means in memory.
-func (s *Server) finishUnblock(ctx context.Context, p *unblockPlan) {
-	if p.exception != nil && s.Gate != nil {
-		s.Gate.Exceptions.Add(p.ip, p.exception.Sources, p.exception.Expires)
+func (s *DashboardService) finishUnblock(ctx context.Context, p *unblockPlan) {
+	if p.exception != nil {
+		s.Releases.Add(p.ip, p.exception.Sources, p.exception.Expires)
 	}
 	if p.allow != nil {
 		s.reloadAllow(ctx)
@@ -314,7 +314,7 @@ var errShortened = errors.New("the address of the incident is shortened")
 // holds the whole address, also when that ends in .0 or is the first of
 // its /48. An old one that still reads as a whole address was not
 // shortened yet.
-func (s *Server) shortened(in *store.Incident, ip netip.Addr, now time.Time) bool {
+func (s *DashboardService) shortened(in *store.Incident, ip netip.Addr, now time.Time) bool {
 	days := s.Config().Retention.RawIPDays
 	return in.Time.Before(now.Add(-time.Duration(days)*24*time.Hour)) && clientip.Truncate(ip) == ip.Unmap()
 }

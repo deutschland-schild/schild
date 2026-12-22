@@ -26,7 +26,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
 // Rule exceptions agents, the operator and portals set (ADR-0006, ADR-0004).
@@ -644,15 +643,6 @@ func (a *App) removeGrantsLocked(ctx context.Context, x contractapi.RuleExceptio
 		a.emitRuleException(events.RuleExceptionRemoved, now, gone, reason, actor, tokenID, label, "rule exception removed")
 	}
 	return true, nil
-}
-
-// dashboardRefusal hands a refusal to the dashboard, which words it itself.
-func dashboardRefusal(err error) error {
-	var ref *modules.ErrExceptionRefused
-	if errors.As(err, &ref) {
-		return &dashboard.ExceptionRefused{Code: ref.Code, Status: ref.Status}
-	}
-	return err
 }
 
 func (a *App) emitRuleException(typ string, t time.Time, x contractapi.RuleException, reason, actor, tokenID, label, summary string) {

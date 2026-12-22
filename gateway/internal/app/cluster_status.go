@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -46,7 +46,7 @@ type nodeVersions struct {
 	Version string `json:"version"`
 	// Vitals: how the node is doing right now, for the page of the group.
 	// Absent from a node of an older build.
-	Vitals *dashboard.GroupVitals `json:"vitals,omitempty"`
+	Vitals *modules.GroupVitals `json:"vitals,omitempty"`
 	// Now is the clock of the node when it sent this, so the others see
 	// how far the clocks are apart. Absent from a node of an older build.
 	Now string `json:"now,omitempty"`
@@ -256,8 +256,8 @@ func (a *App) ownVersions() nodeVersions {
 // ownVitals is how this node is doing right now: whether the balancer may
 // send it traffic, and the numbers of the last minute. Read from the
 // monitor of this node; nothing of it is stored or decided on.
-func (a *App) ownVitals(now time.Time) *dashboard.GroupVitals {
-	v := &dashboard.GroupVitals{At: dashboard.Stamp(now), Service: "not_ready", StartedAt: dashboard.Stamp(a.started)}
+func (a *App) ownVitals(now time.Time) *modules.GroupVitals {
+	v := &modules.GroupVitals{At: stamp(now), Service: "not_ready", StartedAt: stamp(a.started)}
 	switch {
 	case a.draining.Load():
 		v.Service = "draining"
@@ -286,13 +286,13 @@ func (a *App) ownVitals(now time.Time) *dashboard.GroupVitals {
 // cleanVitals bounds what another node said of itself: a value outside its
 // range is dropped, the time is the one of this node. Nil for a word that
 // names no known service state.
-func cleanVitals(v *dashboard.GroupVitals, now time.Time) *dashboard.GroupVitals {
+func cleanVitals(v *modules.GroupVitals, now time.Time) *modules.GroupVitals {
 	if v == nil || (v.Service != "ready" && v.Service != "draining" && v.Service != "not_ready") {
 		return nil
 	}
-	out := dashboard.GroupVitals{At: dashboard.Stamp(now), Service: v.Service}
+	out := modules.GroupVitals{At: stamp(now), Service: v.Service}
 	if t, err := time.Parse(time.RFC3339, v.StartedAt); err == nil && !t.After(now.Add(time.Minute)) {
-		out.StartedAt = dashboard.Stamp(t)
+		out.StartedAt = stamp(t)
 	}
 	if v.RequestsPerS >= 0 && v.RequestsPerS < 1e9 {
 		out.RequestsPerS = v.RequestsPerS
@@ -314,21 +314,21 @@ func cleanVitals(v *dashboard.GroupVitals, now time.Time) *dashboard.GroupVitals
 
 // GroupStatus is what the dashboard shows of the mode this gateway runs in
 // (getGroupStatus). A gateway without cluster.enabled never comes here.
-func (a *App) GroupStatus() dashboard.GroupStatus {
+func (a *App) GroupStatus() modules.GroupStatus {
 	now := time.Now()
 	node := a.Cluster
 	if node == nil {
 		// cluster.enabled and no node: only before the loops start. A
 		// gateway whose node cannot run does not start (openCluster).
-		return dashboard.GroupStatus{Mode: "single", State: "no_group", GeneratedAt: dashboard.Stamp(now)}
+		return modules.GroupStatus{Mode: "single", State: "no_group", GeneratedAt: stamp(now)}
 	}
 	st, err := node.Live()
 	if err != nil {
 		a.log.Warn("cluster: status not read", "err", err)
 		st = nil
 	}
-	out := dashboard.GroupStatus{Mode: "group", GeneratedAt: dashboard.Stamp(now), Group: node.Group(),
-		Node: &dashboard.GroupNode{ID: node.ID(), Name: node.Name(), Role: contract.RoleGateway}}
+	out := modules.GroupStatus{Mode: "group", GeneratedAt: stamp(now), Group: node.Group(),
+		Node: &modules.GroupNode{ID: node.ID(), Name: node.Name(), Role: contract.RoleGateway}}
 	if st == nil {
 		out.State = "interrupted"
 		return out
@@ -346,11 +346,11 @@ func (a *App) GroupStatus() dashboard.GroupStatus {
 // last, bounded to what the dashboard shows. others counts every member but
 // this node, reached those it reaches (in step). differing names the gateways
 // whose configuration differs from that of this node.
-func (a *App) groupMemberRows(st *cluster.Status, own nodeVersions, told map[string]toldVersions, now time.Time) (members []dashboard.GroupMember, others, reached int, differing []string) {
-	gateways, removed := []dashboard.GroupMember{}, []dashboard.GroupMember{}
+func (a *App) groupMemberRows(st *cluster.Status, own nodeVersions, told map[string]toldVersions, now time.Time) (members []modules.GroupMember, others, reached int, differing []string) {
+	gateways, removed := []modules.GroupMember{}, []modules.GroupMember{}
 	for _, m := range st.Members {
-		row := dashboard.GroupMember{ID: m.ID, Name: m.Member.Name, Role: m.Member.Role, Address: m.Member.Address,
-			LastOut: dashboard.StampPtr(m.OutOK), LastIn: dashboard.StampPtr(m.InOK)}
+		row := modules.GroupMember{ID: m.ID, Name: m.Member.Name, Role: m.Member.Role, Address: m.Member.Address,
+			LastOut: stampPtr(m.OutOK), LastIn: stampPtr(m.InOK)}
 		switch {
 		case m.Removed:
 			row.State, row.LastOut, row.LastIn = "removed", nil, nil
@@ -381,15 +381,15 @@ func (a *App) groupMemberRows(st *cluster.Status, own nodeVersions, told map[str
 		gateways = append(gateways, row)
 	}
 	members = append(gateways, removed...)
-	if len(members) > dashboard.MaxGroupMembers {
-		members = members[:dashboard.MaxGroupMembers]
+	if len(members) > modules.MaxGroupMembers {
+		members = members[:modules.MaxGroupMembers]
 	}
 	return members, others, reached, differing
 }
 
 // fillMemberTold fills what another gateway told this node of itself into the
 // row of a member. True says its configuration differs from that of this node.
-func (a *App) fillMemberTold(row *dashboard.GroupMember, id string, own nodeVersions, told map[string]toldVersions, now time.Time) bool {
+func (a *App) fillMemberTold(row *modules.GroupMember, id string, own nodeVersions, told map[string]toldVersions, now time.Time) bool {
 	v, ok := told[id]
 	if !ok {
 		row.Config = "unknown"
@@ -437,10 +437,10 @@ func (a *App) groupState(node *cluster.Node, others, reached int, now time.Time)
 
 // fillGroupShared adds what the group holds in common, how far the records
 // of the others have come, and the hint on a configuration that differs.
-func (a *App) fillGroupShared(out *dashboard.GroupStatus, st *cluster.Status, own nodeVersions, differing []string) {
-	out.Shared = &dashboard.GroupShared{Blocks: a.groupBlockCount(), Settings: st.Records[contract.ClassSettings], Access: st.Records[contract.ClassAccess],
+func (a *App) fillGroupShared(out *modules.GroupStatus, st *cluster.Status, own nodeVersions, differing []string) {
+	out.Shared = &modules.GroupShared{Blocks: a.groupBlockCount(), Settings: st.Records[contract.ClassSettings], Access: st.Records[contract.ClassAccess],
 		Logins: st.Records[contract.ClassLogins]}
-	out.Counters = &dashboard.GroupCounters{Taken: st.Counters["applied"], Refused: st.Counters["rejected"], Deferred: st.Counters["deferred"], Unread: st.Counters["unread"]}
+	out.Counters = &modules.GroupCounters{Taken: st.Counters["applied"], Refused: st.Counters["rejected"], Deferred: st.Counters["deferred"], Unread: st.Counters["unread"]}
 	out.Replaced = &st.Replaced
 	if len(own.Config) < 12 {
 		return
@@ -452,7 +452,7 @@ func (a *App) fillGroupShared(out *dashboard.GroupStatus, st *cluster.Status, ow
 	if len(differing) > clusterMaxGateways {
 		differing = differing[:clusterMaxGateways]
 	}
-	out.Config = &dashboard.GroupConfig{Version: own.Config[:12], Differing: differing}
+	out.Config = &modules.GroupConfig{Version: own.Config[:12], Differing: differing}
 }
 
 // toldSnapshot copies what the others told this node.
@@ -468,12 +468,12 @@ func (a *App) toldSnapshot() map[string]toldVersions {
 
 // erasedInGroup tells the group that an address was erased here, waits a
 // moment for the gateways to say they hold the erasure and names them.
-func (a *App) erasedInGroup(ctx context.Context, ip netip.Addr, keepIncidents bool) *dashboard.ErasureNodes {
+func (a *App) erasedInGroup(ctx context.Context, ip netip.Addr, keepIncidents bool) *modules.ErasureNodes {
 	node := a.Cluster
 	if node == nil {
 		return nil
 	}
-	out := &dashboard.ErasureNodes{Reached: []string{node.Name()}, Open: []string{}}
+	out := &modules.ErasureNodes{Reached: []string{node.Name()}, Open: []string{}}
 	seq := a.publishErasure(ip, keepIncidents)
 	if seq == 0 {
 		// Not handed over (the log says so): no other node holds it.
@@ -520,4 +520,15 @@ func (a *App) clusterReasons() []string {
 		}
 	}
 	return out
+}
+
+// stamp writes a time as the dashboard API does; stampPtr is nil for the zero time.
+func stamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
+
+func stampPtr(t time.Time) *string {
+	if t.IsZero() {
+		return nil
+	}
+	s := stamp(t)
+	return &s
 }

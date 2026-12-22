@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // auditEntry is a change as a handler of the dashboard writes it.
@@ -79,7 +79,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 	// entry of web-2.
 	days := 11
 	call := auditlog.WithOrigin(context.Background(), auditlog.Origin{Operation: "dashboard:updateSettings", Actor: auditlog.Dashboard("admin", "0a1b2c3d")})
-	if _, err := b.h.App.Apply(call, dashboard.SettingsPatch{Retention: &dashboard.RetentionPatch{EventsDays: &days}}); err != nil {
+	if _, err := b.h.App.Apply(call, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: &days}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range nodes {

@@ -7,16 +7,8 @@ import (
 	"unicode/utf8"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
-
-// ExceptionRefused is why an exception was not set or removed; the code is one
-// of the agent API (contract/agentapi), the wording is the dashboard's.
-type ExceptionRefused struct {
-	Code   string
-	Status int
-}
-
-func (e *ExceptionRefused) Error() string { return "rule exception refused: " + e.Code }
 
 // exceptionRefusals words the refusals of createRuleException.
 var exceptionRefusals = map[string]string{
@@ -29,11 +21,11 @@ var exceptionRefusals = map[string]string{
 
 // listRuleExceptions shows the exceptions in force, set here or through the
 // agent API (FEAT-02).
-func (s *Server) listRuleExceptions(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listRuleExceptions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.exceptionList(r))
 }
 
-func (s *Server) exceptionList(r *http.Request) contractapi.ExceptionList {
+func (s *DashboardService) exceptionList(r *http.Request) contractapi.ExceptionList {
 	items := []contractapi.RuleException{}
 	if s.Exceptions != nil {
 		items = s.Exceptions(r.Context())
@@ -84,8 +76,8 @@ func exceptionFields(req contractapi.ExceptionRequest) []FieldError {
 	return errs
 }
 
-func (s *Server) refuseException(w http.ResponseWriter, err error) {
-	var ref *ExceptionRefused
+func (s *DashboardService) refuseException(w http.ResponseWriter, err error) {
+	var ref *modules.ErrExceptionRefused
 	if !errors.As(err, &ref) {
 		s.internal(w, err)
 		return
@@ -98,7 +90,7 @@ func (s *Server) refuseException(w http.ResponseWriter, err error) {
 }
 
 // createRuleException sets an exception as the agent API does (ADR-0006), without a token.
-func (s *Server) createRuleException(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) createRuleException(w http.ResponseWriter, r *http.Request) {
 	var req contractapi.ExceptionRequest
 	if !decode(w, r, &req) {
 		return
@@ -125,7 +117,7 @@ func (s *Server) createRuleException(w http.ResponseWriter, r *http.Request) {
 }
 
 // removeRuleException takes one back, whoever set it.
-func (s *Server) removeRuleException(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) removeRuleException(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("id")
 	if !contractapi.ValidExceptionKey(key) || s.RemoveException == nil {
 		problem(w, http.StatusNotFound, "not_found", "Diese Ausnahme gibt es nicht.", nil)
@@ -145,7 +137,7 @@ func (s *Server) removeRuleException(w http.ResponseWriter, r *http.Request) {
 
 // removeRuleExceptionRule takes one rule out of an exception (ADR-0006); the
 // exception stays for its other rules.
-func (s *Server) removeRuleExceptionRule(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) removeRuleExceptionRule(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("id")
 	rule := r.PathValue("rule")
 	if !contractapi.ValidExceptionKey(key) || s.RemoveException == nil || !contractapi.ValidRuleList([]string{rule}) {

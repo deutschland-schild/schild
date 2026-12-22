@@ -88,6 +88,7 @@ var (
 		"internal/feature/behaviour",
 		"internal/feature/bots",
 		"internal/feature/crawlers",
+		"internal/feature/dashboard",
 		"internal/feature/dynamic_routes",
 		"internal/feature/export",
 		"internal/feature/geo",

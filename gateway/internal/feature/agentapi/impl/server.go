@@ -38,7 +38,6 @@ type AgentAPIService struct {
 	Audit  *auditlog.Log
 	Config func() *config.Site
 	log    *slog.Logger
-	pages  modules.AgentPages
 	// Exceptions are the rule exceptions (ADR-0006).
 	Exceptions modules.AgentExceptions
 	Blocks     *BlockDeps
@@ -50,6 +49,7 @@ type AgentAPIService struct {
 	Requests reqring.Requests
 	Repos    modules.RuleRepositories
 	Bots     reqring.BotDirectory
+	pages    modules.Pages
 
 	// instantiated
 	once   sync.Once // around mux, writes and key
@@ -71,7 +71,7 @@ type AgentAPIService struct {
 // hands from one config to the next.
 func NewAgentAPIService(c modules.SchildCore, st *AgentAPIState) *AgentAPIService {
 	s := &AgentAPIService{core: c, St: c.Store, Events: c.Events, Sites: c.Sites, Audit: c.Audit, Config: c.Config, log: c.Log,
-		pages: c.ForAgentAPI.Pages, Exceptions: c.ForAgentAPI.Exceptions,
+		Exceptions:    c.ForAgentAPI.Exceptions,
 		AgentAPIState: st, stopping: make(chan struct{})}
 	s.Blocks, s.Rules = s.blockDeps(), s.ruleDeps()
 	s.Firewall = &FirewallDeps{Blocks: s.firewallBlocks, firewallReports: &st.firewall}
@@ -139,6 +139,7 @@ func (s *AgentAPIService) findModules() {
 			s.Requests = r
 		}
 	}
+	s.pages, _, _ = modules.Find[modules.Pages](s.core)
 	if m, ok, _ := modules.Find[modules.Rules](s.core); ok {
 		s.Repos = m
 	}
@@ -575,7 +576,11 @@ type status struct {
 func (s *AgentAPIService) getStatus(w http.ResponseWriter, r *http.Request) {
 	ci := r.Context().Value(ctxKey{}).(*callInfo)
 	t := ci.token
-	writeJSON(w, status{NodeName: s.cfg().NodeName, Overview: s.pages.Overview(r.Context()), Settings: s.settings(r.Context()),
+	var overview any // null without the dashboard, whose page it is
+	if s.pages != nil {
+		overview = s.pages.OverviewPage(r.Context())
+	}
+	writeJSON(w, status{NodeName: s.cfg().NodeName, Overview: overview, Settings: s.settings(r.Context()),
 		Token: contractapi.TokenInfo{ID: t.ID, Scope: t.Scope, Label: t.Label, ExpiresAt: ts(t.Expires)}})
 }
 
@@ -600,11 +605,11 @@ func (s *AgentAPIService) siteParam(w http.ResponseWriter, r *http.Request) (str
 }
 
 func (s *AgentAPIService) listWebsites(w http.ResponseWriter, r *http.Request) {
-	if s.pages.Websites == nil {
+	if s.pages == nil {
 		Problem(w, http.StatusNotFound, "not_found", "No websites.")
 		return
 	}
-	l := s.pages.Websites(s.now())
+	l := s.pages.WebsiteList(s.now())
 	if c, ok := r.Context().Value(ctxKey{}).(*callInfo); ok {
 		c.rows = len(l.Websites)
 	}
@@ -612,11 +617,11 @@ func (s *AgentAPIService) listWebsites(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *AgentAPIService) getWebsite(w http.ResponseWriter, r *http.Request) {
-	if s.pages.Website == nil {
+	if s.pages == nil {
 		Problem(w, http.StatusNotFound, "not_found", "No such website.")
 		return
 	}
-	d, ok := s.pages.Website(r.Context(), r.PathValue("website"), s.now())
+	d, ok := s.pages.WebsiteDetail(r.Context(), r.PathValue("website"), s.now())
 	if !ok {
 		Problem(w, http.StatusNotFound, "not_found", "No such website.")
 		return

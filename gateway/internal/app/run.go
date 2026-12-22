@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // runState is what Start opened and Stop closes.
@@ -26,8 +26,8 @@ type runState struct {
 }
 
 // Start starts the background loops and opens the management listeners
-// (metrics, health, dashboard). The site listeners belong to Caddy, those of the
-// modules to them.
+// (metrics, health). The site listeners belong to Caddy, those of the modules to
+// them.
 //
 // A listener address that cannot be bound fails the start. The caller calls
 // Stop then as well: it ends whatever was started and closes the store. Start
@@ -40,16 +40,15 @@ func (a *App) Start() error {
 		a.opts.BeforeLoops(a)
 	}
 	a.Loops(ctx)
-	if a.setupCode != "" && *cfg.Dashboard.Enabled {
+	if code := a.setupCode.FirstRunCode(); code != "" && *cfg.Dashboard.Enabled {
 		// One line, so `grep setup_code` on the log finds everything needed.
 		a.log.Warn("FIRST START: the dashboard has no password yet. Open dashboard_url (from your own machine through ssh -L, see docs) and set one with setup_code. Show the code again: schild dashboard setup-code",
-			"setup_code", a.setupCode, "dashboard_url", DashboardURL(cfg.Listen.Dashboard, cfg.Dashboard.TLS.On()), "dashboard", cfg.Listen.Dashboard)
+			"setup_code", code, "dashboard_url", dashboard.URL(cfg.Listen.Dashboard, cfg.Dashboard.TLS.On()), "dashboard", cfg.Listen.Dashboard)
 	}
-	if a.resetPending {
+	if a.setupCode.Pending() {
 		a.log.Warn("dashboard: access was reset on the host. Set a new password with the one-time setup code shown by schild dashboard reset-password",
 			"dashboard", cfg.Listen.Dashboard)
 	}
-	WarnDashboardExposed(a.log, cfg)
 	WarnMetricsExposed(a.log, cfg)
 	if a.opts.NoListeners {
 		return nil
@@ -69,13 +68,6 @@ func (a *App) openListeners(ctx context.Context, cfg *config.Site) error {
 	}
 	if cfg.Listen.Health != "" {
 		if err := a.serve("health", cfg.Listen.Health, a.HealthHandler(), func() (net.Listener, error) { return listenHealth(cfg.Listen.Health) }); err != nil {
-			return err
-		}
-	}
-	if *cfg.Dashboard.Enabled {
-		if err := a.serve("dashboard", cfg.Listen.Dashboard, a.Dashboard.Handler(), func() (net.Listener, error) {
-			return listenDashboard(cfg.Listen.Dashboard, cfg.Dashboard.TLS, a.log)
-		}); err != nil {
 			return err
 		}
 	}
@@ -173,26 +165,5 @@ func ValidateCaddySite(cfg *config.Site) error {
 			return err
 		}
 	}
-	if *cfg.Dashboard.Enabled {
-		if err := validateDashboardListener(cfg); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateDashboardListener checks, without binding, what openDashboard
-// would refuse when it opens the dashboard listener.
-func validateDashboardListener(cfg *config.Site) error {
-	addr := cfg.Listen.Dashboard
-	if _, _, err := net.SplitHostPort(addr); err != nil {
-		return fmt.Errorf("dashboard listener %q: %w", addr, err)
-	}
-	if !cfg.Dashboard.TLS.On() {
-		return checkDashboardAddr(addr)
-	}
-	if _, err := tls.LoadX509KeyPair(cfg.Dashboard.TLS.CertFile, cfg.Dashboard.TLS.KeyFile); err != nil {
-		return fmt.Errorf("dashboard listener %s: %w", addr, err)
-	}
-	return nil
+	return dashboard.CheckListener(cfg)
 }

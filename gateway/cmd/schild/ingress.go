@@ -12,7 +12,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 
 // checkIngress is the preflight part of ingress mode (ADR-0014): the Caddyfile
@@ -276,12 +278,12 @@ func localChecks(cfg *config.Site, dataDir string) []string {
 		switch {
 		case err != nil:
 			out = append(out, fmt.Sprintf("WARN      %s listen address %q is not host:port", l.name, l.addr))
-		case app.Loopback(l.addr):
+		case listenaddr.Loopback(l.addr):
 			out = append(out, fmt.Sprintf("ok        %s on %s (loopback; reach it with ssh -L)", l.name, l.addr))
 		case l.name == "dashboard" && *cfg.Dashboard.Enabled:
-			msg := app.DashboardExposedMsg
+			msg := dashboard.ExposedMsg
 			if cfg.Dashboard.TLS.On() {
-				msg = app.DashboardExposedTLSMsg
+				msg = dashboard.ExposedTLSMsg
 			}
 			out = append(out, fmt.Sprintf("WARN      dashboard on %s: %s", l.addr, msg))
 		case l.name == "health":

@@ -32,7 +32,7 @@ func TestSitesAffectedOwnWindow(t *testing.T) {
 	if err := st.InsertEvents(ctx, rows); err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{St: st}
+	s := &DashboardService{St: st}
 	sa := s.SitesAffected(ctx, "203.0.113.7", "a.example", at)
 	if sa == nil || sa.Count != 2 || len(sa.Sites) != 2 || sa.Sites[0] != "a.example" || sa.Sites[1] != "c.example" {
 		t.Fatalf("%+v", sa)

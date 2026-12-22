@@ -20,7 +20,9 @@ import (
 func TestRulesOutliveAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
 	st := h.App.Store
-	module, loops := apptest.Module[*impl.Service](h), hubLoops()
+	module := apptest.Module[*impl.Service](h)
+	var loops []string
+	h.WaitFor("the updates of the hub", func() bool { loops = hubLoops(); return len(loops) > 0 }) // the goroutine has its first turn after the start
 	inst := module.Engine.Current()
 	if n := caddymodule.References(st); n != 1 || len(loops) != 1 {
 		t.Fatalf("after the start: %d references, loops %v", n, loops)
