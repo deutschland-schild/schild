@@ -77,6 +77,9 @@ type Options struct {
 	ConfigBytes []byte
 	// Caddyfile is the Caddyfile of the config Caddy starts, nil without one
 	// (ingressload.go).
+	//
+	// TODO(RFC-0153): the app needs the websites, not the Caddyfile. The
+	// adapter shall hand them over (section 3, "TODO").
 	Caddyfile *Caddyfile
 	// Load gives Caddy a config, nil in tests without Caddy.
 	Load func(cfgJSON []byte) error
