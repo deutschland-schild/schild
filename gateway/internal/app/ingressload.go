@@ -70,7 +70,7 @@ func (a *App) readLoaded(cfg *config.Site, prev *sites.View, file *Caddyfile) (*
 		return nil, fmt.Errorf("ingress: %w", err)
 	}
 	if textSHA(n.ing.JSON) != file.Digest {
-		return nil, errors.New("ingress: a file the Caddyfile imports changed while it was read, run the command again")
+		return nil, errors.New("ingress: the Caddyfile gives another config here than in the command. Either a file it imports changed while it was read: run the command again. Or it uses variables of the environment, and the command has others than schild: use systemctl reload schild")
 	}
 	return n, nil
 }
