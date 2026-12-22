@@ -135,6 +135,21 @@ const Route = "/schild/control"
 // Handler answers one request.
 type Handler func(ctx context.Context, req Request) Response
 
+// HasCommands is a module that answers host commands.
+type HasCommands interface {
+	HostCommands() []Command
+}
+
+// Command is a host command a module answers.
+type Command struct {
+	// Op is the Op of the requests it answers.
+	Op string
+	// Operation names a command that changes something in the audit log, as it
+	// is typed: "lock on" for `schild lock on`. Empty for one that only reads.
+	Operation string
+	Handler   Handler
+}
+
 // LockPath is the gateway lock file of dataDir.
 func LockPath(dataDir string) string { return filepath.Join(dataDir, "gateway.lock") }
 
