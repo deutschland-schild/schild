@@ -55,10 +55,9 @@ type Server struct {
 	mux    *http.ServeMux
 	ops    map[string]operation // pattern -> operation
 	pseudo []byte
-	limits limiter
-	total  chan struct{}
-	writes writeBudget
-	cache  reportCache
+	*Limits
+	total chan struct{}
+	cache reportCache
 
 	listener listener
 }
@@ -103,8 +102,8 @@ func (s *Server) now() time.Time {
 // New returns the API of a gateway. It reads through the same stores as the
 // dashboard, with the website of the session in every query, and writes rule
 // exceptions, website own IPs and website manual blocks as the portal key.
-func New(c modules.Core) *Server {
-	return &Server{St: c.Store, Keys: portal_api_keys.New(c.Store), Monitor: c.Monitor, Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
+func New(c modules.Core, l *Limits) *Server {
+	return &Server{Limits: l, St: c.Store, Keys: portal_api_keys.New(c.Store), Monitor: c.Monitor, Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
 		Website: c.Website, Exceptions: c.Exceptions, Allowlist: c.Allowlist, Blocks: c.Blocks, core: c}
 }
 

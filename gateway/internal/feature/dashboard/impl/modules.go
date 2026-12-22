@@ -7,9 +7,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-// moduleRoutes registers the operations the modules bring.
+// moduleRoutes registers the operations the modules bring. A reload makes the
+// modules anew, so every call asks the module that runs at that time.
 func (s *Server) moduleRoutes(a func(string, http.HandlerFunc)) {
-	for _, rt := range s.ModuleRoutes {
+	if s.ModuleRoutes == nil {
+		return
+	}
+	for _, rt := range s.ModuleRoutes() {
 		h := func(w http.ResponseWriter, r *http.Request) {
 			var c dashboard.Call
 			if strings.Contains(rt.Path, "{website}") {
@@ -22,7 +26,13 @@ func (s *Server) moduleRoutes(a func(string, http.HandlerFunc)) {
 			if se := sessionOf(r); se != nil {
 				c.User = se.User
 			}
-			rt.Handler(w, r, c)
+			for _, now := range s.ModuleRoutes() {
+				if now.Method == rt.Method && now.Path == rt.Path {
+					now.Handler(w, r, c)
+					return
+				}
+			}
+			http.NotFound(w, r)
 		}
 		if unsafeMethod(rt.Method) {
 			h = s.op(rt.Operation, h)

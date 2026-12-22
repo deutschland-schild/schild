@@ -15,12 +15,14 @@ import (
 // does not start on a schild.db that holds one, names the module and the
 // website, and starts once no lock is stored.
 func TestLocksNeedTheModule(t *testing.T) {
+	t.Parallel()
 	for what, set := range map[string]map[string]any{
 		"/access":      {"scope": "site", "addresses": []string{"198.51.100.0/24"}},
 		"/maintenance": {"on": true},
 		"":             nil,
 	} {
 		t.Run("stored"+what, func(t *testing.T) {
+			t.Parallel()
 			h := apptest.New(t, apptest.Options{})
 			if what != "" {
 				h.Login()

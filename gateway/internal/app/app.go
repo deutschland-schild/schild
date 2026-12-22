@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"sync"
@@ -83,6 +84,8 @@ type Options struct {
 	Caddyfile *Caddyfile
 	// Modules are the modules of the build, by their ID in Caddy.
 	Modules map[string]modules.Module
+	// Listen opens the listeners of the modules, nil for none (tests).
+	Listen func(addr string) (net.Listener, error)
 	// Load gives Caddy a config, nil in tests without Caddy.
 	Load func(cfgJSON []byte) error
 }
@@ -173,11 +176,8 @@ type App struct {
 	// AgentAPI is the agent API (FEAT-11). It is always built; whether its
 	// listener is open is the switch (FEAT-13, ADR-0007, agentSwitch).
 	AgentAPI *agentapi.Server
-	// modules run as long as this gateway: Start starts them, Stop stops them.
-	//
-	// TODO(RFC-0153): this goes away. Each module then keeps what outlives a
-	// reload itself, in a caddy.UsagePool, and Caddy starts and stops it.
-	modules []modules.Running
+	// modules are those of the config that runs (modules.go).
+	modules atomic.Pointer[moduleSet]
 	agent   agentSwitch
 	// blockOps feeds the writer of kept behaviour blocks (FEAT-05 amendment);
 	// blockWriterDone is closed when the writer returned (the app's context
@@ -589,6 +589,7 @@ func (a *App) Loops(ctx context.Context) {
 		a.goLoop(ctx, "routes", tick(routesLookEvery, a.syncRoutes))
 	}
 	a.startJobs(ctx)
+	a.modules.Load().start()
 	a.Allow.RefreshDNS(ctx)
 }
 

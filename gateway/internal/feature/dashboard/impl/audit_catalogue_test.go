@@ -49,7 +49,7 @@ func TestEveryWritingRouteIsInTheAuditCatalogue(t *testing.T) {
 	}
 	// The routes the modules bring are no text of this package.
 	fromModules := 0
-	for _, r := range apptest.New(t, apptest.Options{}).App.Dashboard.ModuleRoutes {
+	for _, r := range apptest.New(t, apptest.Options{}).App.Dashboard.ModuleRoutes() {
 		if r.Method == "GET" {
 			continue
 		}

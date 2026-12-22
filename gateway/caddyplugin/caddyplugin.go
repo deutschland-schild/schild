@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 func init() {
@@ -42,10 +43,14 @@ type App struct {
 	// Caddyfile is the Caddyfile that gave the sites of the config.
 	// `--adapter schild` sets it when the schild.yaml names one.
 	Caddyfile *app.Caddyfile `json:"caddyfile,omitempty"`
+	// ModulesRaw are the modules of Schild to run. Without it all of the
+	// build run.
+	ModulesRaw caddy.ModuleMap `json:"modules,omitempty" caddy:"namespace=schild"`
 
-	log  *slog.Logger
-	inst *instance // nil until it is checked
-	st   *state    // the running gateway, given back in Cleanup
+	modules map[string]modules.Module // loaded, by their ID in Caddy
+	log     *slog.Logger
+	inst    *instance // nil until it is checked
+	st      *state    // the running gateway, given back in Cleanup
 	// change takes the settings over into a gateway that runs. nil: this
 	// config starts it.
 	change *app.SiteChange
@@ -64,6 +69,9 @@ func (*App) CaddyModule() caddy.ModuleInfo {
 func (a *App) Provision(ctx caddy.Context) error {
 	a.log = ctx.Slogger()
 	a.gateway.Started = make(chan struct{})
+	if err := a.loadModules(ctx); err != nil {
+		return err
+	}
 	if caddy.Exiting() {
 		return errors.New("schild: the process stops, it takes no new config")
 	}

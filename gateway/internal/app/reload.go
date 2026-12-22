@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // liveKeys are the keys of schild.yaml a running gateway takes over at a
@@ -28,6 +29,7 @@ var liveKeys = []string{
 	"allowlist",
 	"audit.keep_days",
 	"behaviour",
+	"integration_api",
 	"listen.proxy",
 	"mode",
 	"retention.max_size_mb",
@@ -55,16 +57,24 @@ type SiteChange struct {
 	// is a load of the routes, and the Caddyfile of the operator is as before.
 	next   *nextIngress
 	routes bool
-	unlock func() // lets the access lock change again
+	// site are the settings with the change, modules those made for them (nil:
+	// the ones that run stay).
+	site    *config.Site
+	modules *moduleSet
+	unlock  func() // lets the access lock change again
 }
 
 // CheckLoad checks whether a config with the schild.yaml body, read from
 // path, and the Caddyfile file (nil: none) can take the place of the running
 // one. ownSites: the operator wrote the sites of the config for Caddy, and
-// schild does not know them (an xcaddy build). It changes nothing. Until
+// schild does not know them (an xcaddy build). from are the modules Caddy loaded
+// for the config. It changes nothing. Until
 // Discard nobody sets an access lock or a maintenance mode, so none is set for
 // a website the config takes away.
-func (a *App) CheckLoad(path string, body []byte, file *Caddyfile, ownSites bool) (*SiteChange, error) {
+func (a *App) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, from map[string]modules.Module) (*SiteChange, error) {
+	if err := a.checkSameModules(from); err != nil {
+		return nil, err
+	}
 	c, err := a.CheckSite(path, body)
 	if err != nil {
 		return nil, err
@@ -82,6 +92,9 @@ func (a *App) CheckLoad(path string, body []byte, file *Caddyfile, ownSites bool
 		err = errors.New("ingress: this gateway runs a Caddyfile that schild checks, and the config comes without one: load it with schild reload")
 	case ownSites:
 		err = a.checkNothingLocked()
+	}
+	if err == nil {
+		c.modules, err = a.makeModules(ctx, from, c.site)
 	}
 	if err != nil {
 		c.unlock()
@@ -135,10 +148,11 @@ func (a *App) CheckSite(path string, body []byte) (*SiteChange, error) {
 	if len(keys) > 0 {
 		return nil, &StartOnlyError{Keys: keys}
 	}
-	if _, err := mergeConfig(base, a.overlay, a.dashLimits); err != nil {
+	merged, err := mergeConfig(base, a.overlay, a.dashLimits)
+	if err != nil {
 		return nil, fmt.Errorf("%s does not fit the settings made in the dashboard: %w", path, err)
 	}
-	return &SiteChange{a: a, base: base, unlock: func() {}}, nil
+	return &SiteChange{a: a, base: base, site: merged, unlock: func() {}}, nil
 }
 
 // Apply puts the change in force. Settings made in the dashboard stay.
@@ -156,6 +170,11 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	}
 	prev := a.Config()
 	a.base = c.base
+	if c.modules != nil {
+		// After the settings: the new modules read them, the old ones may
+		// still answer requests on their way.
+		defer a.replaceModules(c.modules)
+	}
 	if reflect.DeepEqual(prev, next) {
 		return nil
 	}
@@ -169,6 +188,14 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 		a.log.Error("allowlist not read after the reload, schild tries again", "err", err)
 	}
 	return nil
+}
+
+// replaceModules starts the modules of a new config and stops the old ones.
+func (a *App) replaceModules(set *moduleSet) {
+	old := a.modules.Load()
+	a.useModules(set)
+	set.start()
+	old.stop()
 }
 
 func (c *SiteChange) applyCaddyfile(ctx context.Context) {

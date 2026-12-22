@@ -81,7 +81,6 @@ func (a *App) openListeners(ctx context.Context, cfg *config.Site) error {
 	}
 	a.startAgentListener(a.addServer)
 	a.startAgentAPI(ctx)
-	a.startModules()
 	return nil
 }
 
@@ -122,7 +121,7 @@ func (a *App) stop() {
 		_ = s.Shutdown(ctx)
 	}
 	a.stopAgentAPI()
-	a.stopModules()
+	a.modules.Load().stop()
 	// Before the loops end: they write events and summaries.
 	a.Events.Flush(ctx)
 	a.flushSummaries(ctx)

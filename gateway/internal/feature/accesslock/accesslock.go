@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -106,9 +107,12 @@ func (s *State) Active() access.Active {
 	return a
 }
 
-// Lock is the access lock of the gate.
+// Lock are the protections in force and the wrong passwords counted. It outlives
+// a reload of the config: the instance of the config before still answers
+// requests, and a lock set through one is in force for both.
 type Lock struct {
 	cur     atomic.Pointer[State]
+	mu      sync.Mutex // around changes
 	limiter *limiter
 	hashes  chan struct{}
 	// HashWait is how long a login waits for a free hash slot.

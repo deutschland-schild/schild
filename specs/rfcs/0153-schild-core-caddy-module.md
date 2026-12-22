@@ -155,7 +155,7 @@ gateway/
 
     Only a module that others use is split into a contract and `impl/`.
 
-    `caddymodule/` holds no logic. It registers the module with Caddy (`init()` is allowed only here), takes the module's long-lived state from its `UsagePool` in `Provision`, and hands the Caddy JSON to the logic. A test of the logic needs no Caddy.
+    `caddymodule/` holds no logic. It registers the module with Caddy (`init()` is allowed only here), holds the `UsagePool` for the little that outlives a reload, and gives it back in `Cleanup`. A test of the logic needs no Caddy.
   - **Import rules (`gateway/arch_test.go`), switched on for each module when phase 4 makes it one:** a module may import the contract of another module, never its `impl/`; a contract holds interfaces, types and constants and imports no `impl/`, its own included; `impl/` is imported only from below its own module folder; Caddy is imported only in `*/caddymodule` and `cmd/schild`; `lib/` imports neither a module nor the core; `core/` imports no module.
   - **No module inside another.** A module that needs another carries its name as prefix (`waf_crs` needs `waf`) and fails to load without it. It is a module of its own, `schild.waf_crs`, so a build can leave it out.
 
@@ -197,7 +197,8 @@ gateway/
     ```
 
     - `modules.All[T]` returns every module of the build that is a `T`, `modules.Find[T]` the one that is, and an error when there are several. Both are typed; only whether a module is in the build is known at run time.
-    - *Start:* `caddyplugin` asks Caddy for the modules of the build. Every module is made first (`New`, which loads what it has stored; an error stops the gateway from starting), then every module is started (`Start`). So all of them exist when one collects, and the order does not matter.
+    - *Start:* the app `schild` is the host module and has Caddy load its guests from the namespace `schild` (`ctx.LoadModule`), all of the build when the config has no list `modules`. Every guest is made first (`New`; an error refuses the config), then every guest is started (`Start`). So all of them exist when one collects, and the order does not matter: Caddy loads the guests of a map in random order.
+    - *Reload:* Caddy makes everything anew with each config, and so do the modules: a new set is made and checked next to the running one, takes its place when the whole config has started, and then the old one stops. Requests on their way may still use the old instance after its `Stop`. Listeners share the address (`Core.Listen`).
     - *Routes:* the API checks login, rights and limits and sets the origin for the audit log before it calls the handler of a module. The handler checks what depends on the content. The URLs and the OpenAPI files in `contracts/` stay; a test compares the routes with the file, so a missing one is noticed. Pages that sum up many modules, such as the overview, stay in the API.
     - *What is not in the build is not in the binary:* a contract pulls in no implementation. A test checks it with `go list -deps` (AC-7).
 
@@ -230,7 +231,9 @@ gateway/
     Logger and metrics come from Caddy (`ctx.Slogger()`, `ctx.GetMetricsRegistry()`). Feature state stays in Schild's SQLite store, not in Caddy's storage: Caddy's storage has no transaction with the audit log, no change notification and a backend the operator can swap.
   - **A namespace that must be enforced.** A module may mark its store namespace as must-enforce (the access lock does). When `schild.db` holds rows of such a namespace and its module is not in the build, the core refuses to start and names the missing module, so a stored lock never goes unenforced.
   - **Read APIs.** A result for one request travels on the request (`Exchange`); a field is `nil` when its producer is not in the build, and the reader degrades (the human check without a behaviour verdict). A lookup service (`geo`, `bots`) has a contract; the reader gets it with `modules.Find` and degrades or fails without it.
-  - **State across reloads.** Each module with long-lived state keeps it in its own `caddy.UsagePool`, keyed by the data directory alone. A reload finds the same state again and hands it the new configuration. There is no `app.Session` any more.
+  - **State across reloads: as little as possible.** A module lives as long as its config. What must not be lost with a reload is a small value of its own in a `caddy.UsagePool` under the key of the open database (`Core.Store`): the locks in force and the wrong passwords of `accesslock`, the counted calls of `integrationapi`. What is only expensive to build (the WAF) can lie in a pool under a hash of its settings, as `coraza-caddy` does it: the same settings find it again, changed ones build a new one.
+    - *Why:* state that lives on needs code of its own to take over each changed setting. That is why a reload refuses most keys of `schild.yaml` today (`liveKeys`). A setting whose readers are all made anew needs no such code; `integration_api` is the first.
+    - *Still long-lived:* what `internal/app` holds for the features that are no modules yet. Each module takes its part out.
 
 - **Idiomatic Caddy Integration (CLI, Config, Composability):**
   - **Caddyfile (Ingress mode):**
@@ -306,6 +309,7 @@ gateway/
     - [ ] The audit entry `config.apply` of the Caddyfile takes a digest from the config instead of the adapted JSON.
     - [ ] The dynamic routes still need the text: they are put behind the Caddyfile that runs. This is a function in `internal/app`, marked as temporary, until `dynamic_routes` is a module.
 
+- **Considered: one Caddy app for each feature** instead of guests of the one app `schild`. `caddy-crowdsec-bouncer` does it so: the app `crowdsec` holds the state, and a module in each foreign namespace (`http.handlers`, `layer4.matchers`, `admin.api`) finds it with `ctx.App`. It has to, because those hosts belong to others. The hosts here are Schild's own, so one module that says with interfaces what it brings takes the place of an app and five or six small modules, and the compiler checks it. The logic knows no Caddy either way, so a later change stays in `caddymodule/` and the collecting.
 - **Later (optional, no part of this RFC's phases):** nothing in the move to Caddy needs these.
   - *Request placeholders:* `{http.vars.schild.outcome}` and `{http.vars.schild.website}`, so that Caddy's access log and the handlers behind `schild` see what Schild decided.
   - *One word for both keys:* "portal API key" and "agent API key" in the docs, the help and the dashboard (today "portal key" and "agent token"). The prefixes `spk1_` and `sat1_`, the API paths, `schild portal`, `schild token` and the names in the database and the audit log stay.
@@ -424,8 +428,8 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [ ] The order of the guards, when a second module answers requests itself. Today the gate asks them in the order of their module names, and there is one
 - [ ] A gateway without `accesslock` that joins a group with locks: AC-11 looks at its own `schild.db` at the start only, so a lock that arrives later from the group is not enforced there. Every gateway of a group should have the same modules, and the group should check it
 - [ ] The other protections, the services, `dynamic_routes`; then `agentapi` and `dashboard`; the cluster last
-- [ ] TO DISCUSS: the list of running modules in `internal/app`. It was to go away, with each module keeping what outlives a reload in its own `caddy.UsagePool` (section 3). `Find` and `All` need such a list, so it may move into `core/modules` instead
-- [ ] TO DISCUSS: whether the integration API must keep its port and its running requests across a reload. It does today, and stays so for now. Without that need Caddy could start and stop it with each config
+- [x] Modules live as long as their config: loaded with `ctx.LoadModule`, only small state in a `UsagePool`; the integration API shares its port over a reload and lets running calls end
+- [ ] A reload that changes which modules run is refused: the dashboard, the agent API and the group ask for the routes and shared values once, at the start
 - [ ] TO DISCUSS: how an `xcaddy` build picks single modules. They lie in `internal/`, which Go lets no other module import, so today it is the core alone or `caddyplugin/standard`. A public package for each module that only imports it would do
 
 **Around it**

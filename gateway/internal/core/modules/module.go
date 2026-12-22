@@ -6,6 +6,7 @@ package modules
 import (
 	"context"
 	"log/slog"
+	"net"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
@@ -16,18 +17,27 @@ import (
 )
 
 // Module is a feature of the build. Its package caddymodule registers it with
-// Caddy as schild.<name>, and package caddyplugin finds it there.
+// Caddy as schild.<name>, and the Caddy app schild loads it as its guest: with
+// every config anew, a reload included.
 type Module interface {
-	// New makes the feature for a gateway that is about to start, and loads
-	// what the feature has stored. It opens no listener. An error stops the
-	// gateway from starting.
+	// New makes the feature for a config, and loads what the feature has
+	// stored. It starts nothing: the config may still be refused, and at a
+	// reload the instance of the config before is the one that works. An error
+	// refuses the config.
+	//
+	// What has to outlive a reload, such as a count of wrong passwords, the
+	// module takes from a caddy.UsagePool under the key Core.Store, and gives
+	// back in Cleanup. Keep that small, everything else is made anew.
 	New(ctx context.Context, c Core) (Running, error)
 }
 
-// Running is a module in a gateway. It lives as long as the gateway: a reload
-// of the config does not stop it.
+// Running is a module in a config.
 type Running interface {
+	// Start starts the background work and the listeners, when Caddy has
+	// started the whole config. The instance of the config before still runs.
 	Start()
+	// Stop ends what Start started. Requests that are on their way may still
+	// use the instance after it.
 	Stop()
 }
 
@@ -38,10 +48,15 @@ type Core struct {
 	Events  *eventlog.Log
 	Sites   *sites.Registry
 	Metrics *metrics.Metrics
-	DataDir string              // storage.path
-	Config  func() *config.Site // the settings that run now
-	Log     *slog.Logger
-	// Running are the modules of this gateway, for All and Find.
+	DataDir string // storage.path
+	// Config are the settings of the config the module was made for, with the
+	// changes made in the dashboard since.
+	Config func() *config.Site
+	// Listen opens a TCP listener on an address the config before may still
+	// listen on. nil: this gateway opens none (tests).
+	Listen func(addr string) (net.Listener, error)
+	Log    *slog.Logger
+	// Running are the modules of the same config, for All and Find.
 	Running func() []Running
 	ForIntegrationAPI
 }

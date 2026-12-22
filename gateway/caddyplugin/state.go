@@ -13,6 +13,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -55,7 +56,7 @@ func (a *App) check(path string) error {
 	if err := app.ValidateCaddySite(inst.site); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
-	if err := checkModules(inst.site); err != nil {
+	if err := checkModules(inst.site, a.modules); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	inst.dataDir = app.DataDir(inst.site, "")
@@ -66,7 +67,7 @@ func (a *App) check(path string) error {
 	} else if err = inspects(g); err == nil {
 		// The adapter sets Site, and makes the sites with it. Without it
 		// the operator wrote them.
-		a.change, err = g.CheckLoad(path, inst.cfg, a.Caddyfile, len(a.Site) == 0)
+		a.change, err = g.CheckLoad(context.Background(), path, inst.cfg, a.Caddyfile, len(a.Site) == 0, a.modules)
 	}
 	if err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
@@ -100,7 +101,7 @@ func (a *App) Start() error {
 func (a *App) hold() error {
 	defer close(a.gateway.Started) // after an error too: nobody waits longer
 	v, _, err := states.LoadOrNew(a.inst.dataDir, func() (caddy.Destructor, error) {
-		return newState(a.inst, a.Caddyfile, a.log)
+		return newState(a.inst, a.Caddyfile, a.modules, a.log)
 	})
 	if err != nil {
 		return fmt.Errorf("schild: %s: %w", a.inst.path, err)
@@ -132,7 +133,7 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 }
 
 // newState starts a gateway.
-func newState(inst *instance, file *app.Caddyfile, log *slog.Logger) (*state, error) {
+func newState(inst *instance, file *app.Caddyfile, mods map[string]modules.Module, log *slog.Logger) (*state, error) {
 	s := new(state)
 	s.log.set(log)
 	opts := app.Options{
@@ -140,7 +141,8 @@ func newState(inst *instance, file *app.Caddyfile, log *slog.Logger) (*state, er
 		ConfigBytes: inst.cfg,
 		Caddyfile:   file,
 		Load:        func(cfg []byte) error { return caddy.Load(cfg, true) },
-		Modules:     Modules(),
+		Modules:     mods,
+		Listen:      listen,
 		Log:         s.log.logger(),
 		BodyTemp:    true,
 	}

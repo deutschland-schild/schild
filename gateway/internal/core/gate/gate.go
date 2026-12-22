@@ -25,6 +25,7 @@ import (
 func New(s Settings) *Gate {
 	g := &Gate{Now: time.Now, incidents: make(chan *store.Incident, 4096), flushes: make(chan chan struct{}), Exceptions: NewExceptions(),
 		agg: newAggregator(storage.MaxOpenAggregates)}
+	g.UseModules(Modules{})
 	g.sessionKey = make([]byte, 32)
 	_, _ = rand.Read(g.sessionKey)
 	g.SetSettings(s)
@@ -230,7 +231,7 @@ type requestEval struct {
 // attributes the client: address, optional trusted-proxy request id,
 // geolocation and allowlist.
 func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *Recheck, website string) *reqInfo {
-	ri := &reqInfo{start: g.Now(), eventID: msg.NewID(), mode: set.Mode}
+	ri := &reqInfo{start: g.Now(), eventID: msg.NewID(), mode: set.Mode, mods: g.mods.Load()}
 	if website != "" {
 		ri.site, ri.siteKnown = website, true
 	}

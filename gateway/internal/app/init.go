@@ -322,9 +322,12 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	}
 	a.wireDashboardSources()
 	a.AgentAPI = a.newAgentAPI()
-	if err := a.newModules(ctx); err != nil {
+	a.AgentAPI.ModuleRoutes, a.Dashboard.ModuleRoutes = a.agentRoutes, a.dashboardRoutes
+	set, err := a.makeModules(ctx, a.opts.Modules, nil)
+	if err != nil {
 		return err
 	}
+	a.useModules(set)
 	// FEAT-10: what `schild firewall run` said in its last call.
 	a.Dashboard.FirewallState = a.AgentAPI.Firewall.State
 	a.loadAgentSwitch(ctx)
