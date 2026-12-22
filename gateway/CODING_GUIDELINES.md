@@ -5,7 +5,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 ## 1. Package boundaries
 
 - **Hot path vs. management:** Keep request-path logic (`internal/core/gate`, `internal/core/caddymodule`, `internal/feature/*`) strictly separate from management APIs (`internal/feature/dashboard`, `internal/feature/agentapi`, `internal/feature/integrationapi`).
-- **No cross-feature imports:** `internal/feature/<A>` must never import `internal/feature/<B>` or `internal/app`. Share hot-path contracts through `internal/core/modules` or `contract/*`.
+- **No cross-feature imports:** `internal/feature/<A>` must never import the code of `internal/feature/<B>` or `internal/app`. The contract of another feature is fine: `export` imports `feature/monitoring` for the requests, never `monitoring/impl`. So a build can leave a feature out.
 - **Every feature has the same folders:** `feature/<name>` is what others may import (or only a package comment), `impl/` holds the code, `caddymodule/` registers it with Caddy. There is no exception for a small feature.
 - **Package names with several words use underscores** (`portal_api_keys`, `waf_crowdsec`), and the folder has the same name. This differs from the Go convention on purpose: long names stay readable. Existing names stay as they are.
 - **No SQLite or management imports on the hot path:** Hot-path stages read compiled in-memory state (`atomic.Pointer`) only — never synchronous SQLite queries or management packages.
@@ -63,7 +63,7 @@ A package comment says in one sentence what the feature does, then lists what a 
 package export
 ```
 
-How it works inside is the comment of `impl`.
+How it works inside is the comment of `impl`: a small picture in ASCII when data passes through several steps, then one line for each step, with what happens when it fails.
 
 A doc comment stays when it adds a fact: `nil without one`, the unit, or the API operation a type is the answer of. Something temporary says `TEMPORARY` and what ends it.
 
@@ -86,12 +86,16 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **`...State` is what survives a reload of Caddy,** as a whole or a part of it: `AccessLockState` lies in the `caddy.UsagePool` of its module, with the name of the module in front. `Persistent...State` also survives a restart: it is the value in `schild.db`, with a copy in memory. Nothing that ends with its config is called so, in an API neither.
 - **Different things get different types,** even when both are the result of a check. Similar names are no reason to merge them.
 - **The Caddy module of a feature is `<Name>ServiceFactory`:** `caddy.RegisterModule(new(ExportServiceFactory))`, not `new(Module)`. It says what the type does, it builds the service. That it is a Caddy module says its package, `caddymodule`. The receiver is short: `m`.
-- **A file in `internal/core/modules` is named after the package it is a contract for.**
+- **A folder or type is not called after a pattern:** `export_record`, not `dto`.
+- **Files are named after the type in them:** `export_service.go`, `export_service_test.go`. A file in `internal/core/modules` is named after the package it is a contract for.
 
 ## 7. Shape of the code
 
-- **Order in a file:** the main data structure, the secondary ones, the factory (`NewExportService`), then the methods. Interface guards, `var _ modules.SchildService = (*ExportService)(nil)`, are always the last lines.
+- **Order in a file:** the main data structure, the secondary ones, the factory (`NewExportService`), then the methods. Interface guards, `var _ modules.SchildService = (*ExportService)(nil)`, are always the last lines, for every interface a type is made for.
 - **Fields in groups:** `// dependencies` is what the factory gets, `// instantiated` what it makes, `// state` what changes afterwards.
+- **One file until it hurts:** A type and the functions that build it stay in one file. Another file needs a second main type, not only a second task.
+- **Several implementations of one interface get a package:** `impl/sink` holds the interface `ExportSink` and one file for each kind, `nats_sink.go` and `otlp_sink.go`.
+- **What two packages share belongs to neither:** A type that both sides use gets a package below them. `impl` and `sink` both import `export_record`, and it imports neither, so there is no circle.
 - **Private by default:** A type, function, method, field or constant is exported only when another package needs it, or an encoder such as JSON.
 - **Deep modules** (Ousterhout, *A Philosophy of Software Design*): a small interface with a lot behind it. A module makes sense on its own, and calls rarely cross its boundary.
 - **Shorter argument lists are a good sign.** A refactoring that adds arguments, or worse a boolean, probably cuts at the wrong place.
@@ -100,3 +104,37 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **State lives as long as one config.** What has to survive a reload is small, lies in a `caddy.UsagePool` and is called `...State`.
 - **Types instead of `any`:** Modules find each other through Go interfaces, not through names of commands.
 - **Delete unused code.**
+
+## 8. A feature from top to bottom
+
+`export` is the model. Look at it before you build a feature or bring an older one into this shape:
+
+```
+feature/export/
+  doc.go                     what it does, for a user of it; the contract, if others ask it something
+  caddymodule/
+    module.go                ExportServiceFactory: Caddy makes it, Build calls impl.NewExportService
+  impl/
+    doc.go                   how it works inside, with a picture
+    export_service.go        ExportService: Start, Stop, and what it observes
+    export_record/           the type both sides below share, and how it is built
+    sink/                    ExportSink and its implementations
+```
+
+The life of a service:
+
+1. Caddy makes an empty `ExportServiceFactory` for every config, a reload included.
+2. `Build` reads the settings and refuses wrong ones with an error. It opens no connection and starts nothing: the config can still be refused.
+3. `Start` connects and starts the background work.
+4. `Stop` ends it within a fixed time, and sends or stores what is left.
+
+What to check, in this order:
+
+1. The three folders, as a move of its own that changes nothing else.
+2. `<Name>ServiceFactory` builds a `<Name>Service` through `impl.New<Name>Service`. The factory passes single dependencies on, not the whole `SchildCore`, as long as they are few.
+3. A contract that belongs to one feature lies in `feature/<name>`, such as `monitoring.RequestObserver`. `internal/core/modules` keeps what the core itself asks.
+4. Explicit names for types, fields, helpers and locals (section 6). `ctx`, `err`, `cfg`, `log` and one-letter receivers stay.
+5. Order in the files, groups of fields, guards last, nothing exported without need (section 7).
+6. Comments (section 5): the package comment of the feature and that of `impl` first.
+7. The tests move along with the same checks. Those of one part lie next to it, those of the whole way next to the service.
+8. The places that name the folders: `arch_test.go`, `specs/features/`, `site/app/utils/packageNotes.ts`.

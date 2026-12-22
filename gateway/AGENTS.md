@@ -48,7 +48,7 @@ Decision table — pick the row before creating a file:
 | New cluster sync record | `internal/cluster` + an `internal/app/cluster_*.go` adapter | `contract/cluster.md`, `Roster.Check` |
 | New background loop / reload | `internal/app` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `App.New` |
 | Rules source or effect | `internal/feature/waf/impl/registry` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |
-| New module, or a contract between modules | `internal/feature/<name>/caddymodule`, `internal/core/modules/<package it is for>.go` | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go` |
+| New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too, or in `internal/core/modules/<package it is for>.go` when the core asks | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go` |
 | Wire everything together | `internal/app` only | `App.New` |
 
 Cross-feature imports are refused: a protection never imports another one or
