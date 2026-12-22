@@ -246,6 +246,17 @@ gateway/
 - **TODO (not part of phases 1 and 2):**
   - *`sent.caddyfile` at the upgrade (decided):* a copy that holds the Caddyfile of `schild.yaml` and the routes only is removed at the start, nothing is lost with it. With any other copy the gateway refuses to start and says what to do: copy it over the Caddyfile, or delete it.
   - *`schild ingress validate`:* is to be dropped. `schild validate` and `schild preflight` check most of it. What is left (file access, certificate storage, DNS token) comes back in a setup wizard, if one is needed.
+  - *Names of the modules (TO DISCUSS, nothing is decided):* the names in the code stay as they are until then. To settle before a release shows the module IDs to operators.
+
+    | Today | Possible name | Why |
+    | --- | --- | --- |
+    | `integrationapi` | `integration_api` | as the section of `schild.yaml` and the URL |
+    | portal keys (`portal_api_keys`, `schild portal`) | named after the integration API too | one word for one thing; the config where it says portal as well |
+    | `behaviour` | `abuse_detection` | says what it is for; the section `behaviour` and the API paths have the old name |
+    | `bots` | `bot_detection` | finds out which bot a client is, and decides nothing |
+    | `crawlers` | `crawler_policy` or `crawler_detection` | decides which bots a website lets in |
+    | `accesslock`, `humancheck`, `servercheck`, `agentapi` | with an underscore or not | case by case |
+
   - *Provisioning API:* takes the place of `schild ingress load` for a program that manages websites. `PUT /api/v0/routes/{id}` is a possible start. Nothing is designed yet.
   - *Settings read only at the start:* trusted proxies, body and connection limits, geo, export, cluster and others are fixed when the state is built. AC-2 wants every changed `schild` setting to reach the running state. Until a module can do that, a reload that changes such a key is refused and names the key. Each module of phase 4 shortens the list.
   - *The app must not own the Caddyfile (before phase 3):* the Caddyfile is Caddy's input, the `schild` app needs only what follows from it. Today `apps.schild.caddyfile` carries the text, and the module adapts it a second time.
