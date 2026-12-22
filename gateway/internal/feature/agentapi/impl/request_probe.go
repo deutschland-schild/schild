@@ -17,40 +17,18 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
-// RuleDeps are what the request test asks (FEAT-13).
-type RuleDeps struct {
-	// Hosts of a website; false for an unknown id.
-	Hosts func(website string) ([]string, bool)
-	// WAF is the running instance, rule exceptions included; nil without the
+// probeDependencies are what the request test asks (FEAT-13).
+type probeDependencies struct {
+	// hosts of a website; false for an unknown id.
+	hosts func(website string) ([]string, bool)
+	// waf is the running instance, rule exceptions included; nil without the
 	// module schild.waf.
-	WAF  func() waf.Instance
-	Mode func() string
-	// Effect is what a rule of a repository does now on a website, "" for
+	waf  func() waf.Instance
+	mode func() string
+	// effect is what a rule of a repository does now on a website, "" for
 	// the gateway (contract/rules, FEAT-02, FEAT-04); nil: crs and local block, crowdsec
 	// only detects.
-	Effect func(website, repository string, id int) rules.Rule
-}
-
-func (s *AgentAPIService) ruleDeps() *RuleDeps {
-	c := s.core
-	rulesOf := func() modules.Rules {
-		m, _, _ := modules.Find[modules.Rules](c) // two are refused with their config
-		return m
-	}
-	return &RuleDeps{Mode: c.ForAgentAPI.Mode,
-		WAF: func() waf.Instance {
-			if m := rulesOf(); m != nil {
-				return m.Instance()
-			}
-			return nil
-		},
-		Hosts: func(id string) ([]string, bool) {
-			w, ok := c.Sites.View().Website(id)
-			return w.Hosts, ok
-		},
-		Effect: func(website, repository string, id int) rules.Rule {
-			return rulesOf().Effect(website, repository, id, c.ForAgentAPI.Mode(), time.Now())
-		}}
+	effect func(website, repository string, id int) rules.Rule
 }
 
 // probeBudget bounds the evaluation of one sample, probeSlots the samples at once.
@@ -59,7 +37,7 @@ const (
 	probeSlots  = 2
 )
 
-var probeSem = make(chan struct{}, probeSlots)
+var runningProbes = make(chan struct{}, probeSlots)
 
 // sampleHeaders make a sample look like a browser request unless the agent
 // sends its own: a missing User-Agent or Accept is a finding of its own.
@@ -69,47 +47,69 @@ var sampleHeaders = map[string]string{
 	"Accept-Language": "de-DE,de;q=0.9",
 }
 
-func (s *AgentAPIService) testRequest(w http.ResponseWriter, r *http.Request) {
-	var inst waf.Instance
-	if s.Rules != nil {
-		inst = s.Rules.WAF()
+func (s *AgentAPIService) probeDependencies() *probeDependencies {
+	c := s.core
+	rulesOf := func() modules.Rules {
+		m, _, _ := modules.Find[modules.Rules](c) // two are refused with their config
+		return m
 	}
-	if inst == nil {
-		Problem(w, http.StatusNotFound, "not_found", "The request test is not available on this gateway.")
+	return &probeDependencies{mode: c.ForAgentAPI.Mode,
+		waf: func() waf.Instance {
+			if m := rulesOf(); m != nil {
+				return m.Instance()
+			}
+			return nil
+		},
+		hosts: func(id string) ([]string, bool) {
+			w, ok := c.Sites.View().Website(id)
+			return w.Hosts, ok
+		},
+		effect: func(website, repository string, id int) rules.Rule {
+			return rulesOf().Effect(website, repository, id, c.ForAgentAPI.Mode(), time.Now())
+		}}
+}
+
+func (s *AgentAPIService) testRequest(w http.ResponseWriter, r *http.Request) {
+	var instance waf.Instance
+	if s.probe != nil {
+		instance = s.probe.waf()
+	}
+	if instance == nil {
+		writeProblem(w, http.StatusNotFound, "not_found", "The request test is not available on this gateway.")
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, contractapi.MaxTestRequest+1))
 	if err != nil || len(body) > contractapi.MaxTestRequest || r.Header.Get("Content-Type") != "application/json" {
-		Problem(w, http.StatusBadRequest, "invalid", "Send application/json with a body of at most 64 KiB.")
+		writeProblem(w, http.StatusBadRequest, "invalid", "Send application/json with a body of at most 64 KiB.")
 		return
 	}
 	var req contractapi.TestRequest
 	if json.Unmarshal(body, &req) != nil || !contractapi.ValidTestRequest(req) {
-		Problem(w, http.StatusBadRequest, "invalid", "Name website, method and path (with query); content_type, at most 16 headers (no Host, Content-Length, Transfer-Encoding) and a body of at most 64 KiB are optional.")
+		writeProblem(w, http.StatusBadRequest, "invalid", "Name website, method and path (with query); content_type, at most 16 headers (no Host, Content-Length, Transfer-Encoding) and a body of at most 64 KiB are optional.")
 		return
 	}
 	// The contract's path pattern lets a broken escape through ("/%zz"), on
 	// which httptest.NewRequest below would panic. A server would refuse such
 	// a request line with 400 before any rule runs.
 	if _, err := url.ParseRequestURI(req.Path); err != nil {
-		Problem(w, http.StatusBadRequest, "invalid", "The path is no valid request target (check its percent escapes).")
+		writeProblem(w, http.StatusBadRequest, "invalid", "The path is no valid request target (check its percent escapes).")
 		return
 	}
-	hosts, ok := s.Rules.Hosts(req.Website)
+	hosts, ok := s.probe.hosts(req.Website)
 	if !ok {
-		Problem(w, http.StatusNotFound, "not_found", "No website with this id, see schild_websites.")
+		writeProblem(w, http.StatusNotFound, "not_found", "No website with this id, see schild_websites.")
 		return
 	}
 	if len(hosts) == 0 {
-		Problem(w, http.StatusConflict, contractapi.CodeWebsiteNoHosts, "This website has no hosts; its requests cannot be told apart from those of other websites.")
+		writeProblem(w, http.StatusConflict, contractapi.CodeWebsiteNoHosts, "This website has no hosts; its requests cannot be told apart from those of other websites.")
 		return
 	}
 	select {
-	case probeSem <- struct{}{}:
-		defer func() { <-probeSem }()
+	case runningProbes <- struct{}{}:
+		defer func() { <-runningProbes }()
 	default:
 		w.Header().Set("Retry-After", "1")
-		Problem(w, http.StatusTooManyRequests, "rate_limited", "Another sample is being tested. Try again in a second.")
+		writeProblem(w, http.StatusTooManyRequests, "rate_limited", "Another sample is being tested. Try again in a second.")
 		return
 	}
 	sample := httptest.NewRequestWithContext(r.Context(), req.Method, req.Path, strings.NewReader(req.Body))
@@ -126,22 +126,22 @@ func (s *AgentAPIService) testRequest(w http.ResponseWriter, r *http.Request) {
 	if req.Body == "" {
 		sample.Body, sample.ContentLength = http.NoBody, 0
 	}
-	a, hits, err := inst.Probe(sample, probeBudget)
+	analysis, hits, err := instance.Probe(sample, probeBudget)
 	if err != nil {
 		if le, ok := waf.IsLimit(err); ok {
-			Problem(w, http.StatusUnprocessableEntity, "sample_refused", "A real request like this gets "+strconv.Itoa(le.Status)+" "+le.Code+" before any rule runs.")
+			writeProblem(w, http.StatusUnprocessableEntity, "sample_refused", "A real request like this gets "+strconv.Itoa(le.Status)+" "+le.Code+" before any rule runs.")
 			return
 		}
-		Problem(w, http.StatusServiceUnavailable, "sample_timeout", "The sample took longer than 2 s to evaluate.")
+		writeProblem(w, http.StatusServiceUnavailable, "sample_timeout", "The sample took longer than 2 s to evaluate.")
 		return
 	}
 	// The test answers for the website it names: a repository has the
 	// state that website sets (FEAT-02, FEAT-04).
 	var effect func(string, int) rules.Rule
-	if s.Rules.Effect != nil {
-		effect = func(repository string, id int) rules.Rule { return s.Rules.Effect(req.Website, repository, id) }
+	if s.probe.effect != nil {
+		effect = func(repository string, id int) rules.Rule { return s.probe.effect(req.Website, repository, id) }
 	}
-	writeJSON(w, testResult(req, s.Rules.Mode(), a, hits, effect))
+	writeJSON(w, testResult(req, s.probe.mode(), analysis, hits, effect))
 }
 
 // sampleHost is a Host header of a website host: www for a wildcard label.
@@ -158,64 +158,6 @@ func sampleHost(h string) string {
 	return strings.Join(labels, ".")
 }
 
-// matchRepository names the repository of a match and the rule id it has
-// there: the base id for crowdsec, the SecRule id for the others.
-func matchRepository(m waf.Match) (string, int) {
-	switch m.Source {
-	case waf.SourceCrowdsec:
-		return rules.RepoCrowdsec, m.Hub.BaseID
-	case waf.SourceLocal:
-		return rules.RepoLocal, m.ID
-	}
-	return rules.RepoCRS, m.ID
-}
-
-// acts reports whether a rule would block with its repository's state and
-// status (or would block, in observe).
-func acts(effect func(string, int) rules.Rule, repository string, id int) bool {
-	if effect == nil {
-		return repository != rules.RepoCrowdsec
-	}
-	e := effect(repository, id).Effect
-	return e == rules.EffectBlock || e == rules.EffectWouldBlock
-}
-
-// off reports whether a rule's repository is off on the tested website (FEAT-02, FEAT-04).
-func off(effect func(string, int) rules.Rule, repository string, id int) bool {
-	return effect != nil && effect(repository, id).Effect == rules.EffectOff
-}
-
-// testResult names where each rule hit and groups the hits of crs and
-// crowdsec rules on named fields into exception suggestions, one per field
-// and repository.
-func testResult(req contractapi.TestRequest, mode string, a *waf.Analysis, hits []waf.ProbeHit, effect func(string, int) rules.Rule) contractapi.TestResult {
-	// A repository off on this website reads as if its rules were not loaded
-	// (FEAT-02, FEAT-04, contracts/website-scope.md section 4), as in gate.applyRules.
-	a.Without(off(effect, rules.RepoCRS, 0), off(effect, rules.RepoLocal, 0))
-	res := contractapi.TestResult{Website: req.Website, Anomaly: a.CRSAnomaly, AnomalyThreshold: a.Threshold,
-		WouldBlock: a.CRSBlock && acts(effect, rules.RepoCRS, 0) || a.LocalBlock && acts(effect, rules.RepoLocal, 0),
-		Matches:    []contractapi.TestMatch{}, Suggestions: []contractapi.ExceptionSuggestion{}}
-	tr := &testRun{res: &res, where: probeHitsByID(hits), byTarget: map[testTargetKey][]int{}}
-	for _, m := range a.Matches {
-		if !testMatchCounts(m) {
-			continue // exceptions in force are no finding
-		}
-		repo, id := matchRepository(m)
-		if off(effect, repo, id) {
-			continue
-		}
-		if repo == rules.RepoCrowdsec && acts(effect, repo, id) {
-			res.WouldBlock = true
-		}
-		tr.addRule(req, m, repo, id)
-	}
-	tr.suggestions(req)
-	return res
-}
-
-// testTargetKey names a suggestion group: one field and repository.
-type testTargetKey struct{ repo, target string }
-
 // testRun carries the match and suggestion state of one request test.
 type testRun struct {
 	res      *contractapi.TestResult
@@ -224,13 +166,35 @@ type testRun struct {
 	order    []testTargetKey
 }
 
-// probeHitsByID groups probe hits by rule id.
-func probeHitsByID(hits []waf.ProbeHit) map[int][]waf.ProbeHit {
-	where := map[int][]waf.ProbeHit{}
-	for _, h := range hits {
-		where[h.ID] = append(where[h.ID], h)
+// testTargetKey names a suggestion group: one field and repository.
+type testTargetKey struct{ repo, target string }
+
+// testResult names where each rule hit and groups the hits of crs and
+// crowdsec rules on named fields into exception suggestions, one per field
+// and repository.
+func testResult(req contractapi.TestRequest, mode string, a *waf.Analysis, hits []waf.ProbeHit, effect func(string, int) rules.Rule) contractapi.TestResult {
+	// A repository off on this website reads as if its rules were not loaded
+	// (FEAT-02, FEAT-04, contracts/website-scope.md section 4), as in gate.applyRules.
+	a.Without(offOnWebsite(effect, rules.RepoCRS, 0), offOnWebsite(effect, rules.RepoLocal, 0))
+	res := contractapi.TestResult{Website: req.Website, Anomaly: a.CRSAnomaly, AnomalyThreshold: a.Threshold,
+		WouldBlock: a.CRSBlock && blocksOnWebsite(effect, rules.RepoCRS, 0) || a.LocalBlock && blocksOnWebsite(effect, rules.RepoLocal, 0),
+		Matches:    []contractapi.TestMatch{}, Suggestions: []contractapi.ExceptionSuggestion{}}
+	tr := &testRun{res: &res, where: probeHitsByID(hits), byTarget: map[testTargetKey][]int{}}
+	for _, m := range a.Matches {
+		if !testMatchCounts(m) {
+			continue // exceptions in force are no finding
+		}
+		repo, id := matchRepository(m)
+		if offOnWebsite(effect, repo, id) {
+			continue
+		}
+		if repo == rules.RepoCrowdsec && blocksOnWebsite(effect, repo, id) {
+			res.WouldBlock = true
+		}
+		tr.addRule(req, m, repo, id)
 	}
-	return where
+	tr.suggestions(req)
+	return res
 }
 
 // testMatchCounts reports whether a match is a finding: internal matches and
@@ -295,4 +259,40 @@ func (tr *testRun) suggestions(req contractapi.TestRequest) {
 		}
 		tr.res.Suggestions = append(tr.res.Suggestions, contractapi.ExceptionSuggestion{Website: req.Website, Path: path, Target: k.target, Repository: k.repo, Rules: list})
 	}
+}
+
+// probeHitsByID groups probe hits by rule id.
+func probeHitsByID(hits []waf.ProbeHit) map[int][]waf.ProbeHit {
+	where := map[int][]waf.ProbeHit{}
+	for _, h := range hits {
+		where[h.ID] = append(where[h.ID], h)
+	}
+	return where
+}
+
+// matchRepository names the repository of a match and the rule id it has
+// there: the base id for crowdsec, the SecRule id for the others.
+func matchRepository(m waf.Match) (string, int) {
+	switch m.Source {
+	case waf.SourceCrowdsec:
+		return rules.RepoCrowdsec, m.Hub.BaseID
+	case waf.SourceLocal:
+		return rules.RepoLocal, m.ID
+	}
+	return rules.RepoCRS, m.ID
+}
+
+// blocksOnWebsite reports whether a rule would block with its repository's state and
+// status (or would block, in observe).
+func blocksOnWebsite(effect func(string, int) rules.Rule, repository string, id int) bool {
+	if effect == nil {
+		return repository != rules.RepoCrowdsec
+	}
+	e := effect(repository, id).Effect
+	return e == rules.EffectBlock || e == rules.EffectWouldBlock
+}
+
+// offOnWebsite reports whether a rule's repository is off on the tested website (FEAT-02, FEAT-04).
+func offOnWebsite(effect func(string, int) rules.Rule, repository string, id int) bool {
+	return effect != nil && effect(repository, id).Effect == rules.EffectOff
 }

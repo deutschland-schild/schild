@@ -51,7 +51,7 @@ func TestEveryAgentWriteIsInTheAuditCatalogue(t *testing.T) {
 	}
 	// A refused write is counted under the action it tried.
 	for op := range contractapi.WriteOperations {
-		if auditedWrite(op) && actionOf["agent:"+op] == "" {
+		if auditedWrite(op) && auditActionOf["agent:"+op] == "" {
 			t.Errorf("a refused %s has no action", op)
 		}
 	}

@@ -22,65 +22,27 @@ import (
 
 // Agent bounds of the ring operations.
 const (
-	agentWindow   = time.Hour
-	agentMaxScan  = 10000
-	agentMaxCtx   = 200
-	agentMaxStrip = 61
+	maxRequestWindow   = time.Hour
+	maxRequestScan     = 10000
+	maxContextRequests = 200
+	maxContextStrip    = 61
 )
 
 var (
-	agentRuleRe = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,32}$`)
-	agentCCRe   = regexp.MustCompile(`^[A-Z]{2}$`)
+	ruleIDPattern      = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,32}$`)
+	countryCodePattern = regexp.MustCompile(`^[A-Z]{2}$`)
 )
 
-func agentIndex(list []string, v string) int {
-	for i, x := range list {
-		if x == v {
-			return i
-		}
-	}
-	return -1
-}
-
-// agentRequest re-keys and sanitises one record.
-func (s *AgentAPIService) agentRequest(x cr.Record) contractapi.Request {
-	return contractapi.Request{T: x.T, Site: x.Site, Host: contractapi.Sanitize(x.Host, 253), Path: contractapi.Sanitize(x.Path, 512),
-		PathKind: x.PathKind, Method: x.Method, Status: x.Status, Outcome: x.Outcome, AnomalyScore: x.AnomalyScore, Rules: x.Rules,
-		EventID: x.EventID, Country: x.Country, ASN: x.ASN, NetClass: x.NetClass, Browser: x.Browser, OS: x.OS, Device: x.Device,
-		Bot: x.Bot, BotCategory: x.BotCategory, Verification: x.Verification, Referrer: contractapi.Sanitize(x.Referrer, 253),
-		DurationMS: x.DurationMS, BytesOut: x.BytesOut, PageView: x.PageView, Visitor: contractapi.VisitorPseudonym(s.key, x.Visitor), IP: address(x.IP)}
-}
-
-func (s *AgentAPIService) ringOff(w http.ResponseWriter) bool {
-	if s.Requests == nil {
-		requestsOff(w, nil)
-		return true
-	}
-	return false
-}
-
-func (s *AgentAPIService) ringFailed(w http.ResponseWriter, err error) {
-	var inv *reqring.ErrInvalid
-	switch {
-	case errors.As(err, &inv):
-		invalid(w, inv.Param, inv.Msg)
-	case errors.Is(err, reqring.ErrBusy), errors.Is(err, context.DeadlineExceeded):
-		Problem(w, http.StatusTooManyRequests, "rate_limited", "Another request ring query is running; try again shortly.")
-	default:
-		Problem(w, http.StatusInternalServerError, "internal", "")
-	}
-}
-
 func (s *AgentAPIService) queryRequests(w http.ResponseWriter, r *http.Request) {
-	from, to, ok := window(w, r, agentWindow)
+	from, to, ok := parseTimeRange(w, r, maxRequestWindow)
 	if !ok {
 		return
 	}
-	limit, ok := limitOf(w, r)
+	limit, ok := parseLimit(w, r)
 	if !ok {
 		return
 	}
-	site, ok := s.siteParam(w, r)
+	site, ok := s.parseWebsite(w, r)
 	if !ok {
 		return
 	}
@@ -88,61 +50,61 @@ func (s *AgentAPIService) queryRequests(w http.ResponseWriter, r *http.Request) 
 	f := reqring.AnyFilter()
 	f.Site = site
 	if v := q.Get("rule"); v != "" {
-		if !agentRuleRe.MatchString(v) {
-			invalid(w, "rule", "rule id")
+		if !ruleIDPattern.MatchString(v) {
+			writeInvalidParameter(w, "rule", "rule id")
 			return
 		}
 		f.Rule = v
 	}
 	if v := q.Get("outcome"); v != "" {
-		if f.Outcome = agentIndex(cr.Outcomes, v); f.Outcome < 0 {
-			invalid(w, "outcome", "RequestOutcome")
+		if f.Outcome = indexOf(cr.Outcomes, v); f.Outcome < 0 {
+			writeInvalidParameter(w, "outcome", "RequestOutcome")
 			return
 		}
 	}
 	if v := q.Get("status_class"); v != "" {
 		if len(v) != 3 || v[1:] != "xx" || v[0] < '1' || v[0] > '5' {
-			invalid(w, "status_class", "1xx to 5xx")
+			writeInvalidParameter(w, "status_class", "1xx to 5xx")
 			return
 		}
 		f.StatusClass = int(v[0] - '0')
 	}
 	if v := q.Get("country"); v != "" {
-		if !agentCCRe.MatchString(v) {
-			invalid(w, "country", "two upper-case letters")
+		if !countryCodePattern.MatchString(v) {
+			writeInvalidParameter(w, "country", "two upper-case letters")
 			return
 		}
 		f.Country = v
 	}
 	if v := q.Get("bot_category"); v != "" {
-		if f.BotCategory = agentIndex(cm.BotCategories, v); f.BotCategory < 0 {
-			invalid(w, "bot_category", "BotCategory")
+		if f.BotCategory = indexOf(cm.BotCategories, v); f.BotCategory < 0 {
+			writeInvalidParameter(w, "bot_category", "BotCategory")
 			return
 		}
 	}
-	if f.IP, ok = addressParam(w, r); !ok {
+	if f.IP, ok = parseAddress(w, r); !ok {
 		return
 	}
 	if v := q.Get("verification"); v != "" {
-		i := agentIndex(bots.Verifications, v)
+		i := indexOf(bots.Verifications, v)
 		if i < 0 {
-			invalid(w, "verification", "BotVerification")
+			writeInvalidParameter(w, "verification", "BotVerification")
 			return
 		}
 		f.Verif = i + 1
 	}
 	cur := q.Get("cursor")
 	if len(cur) > 256 {
-		invalid(w, "cursor", "bad cursor")
+		writeInvalidParameter(w, "cursor", "bad cursor")
 		return
 	}
-	if s.ringOff(w) {
+	if s.refuseWithoutRequests(w) {
 		return
 	}
-	p, err := s.Requests.Query(r.Context(), reqring.QueryParams{From: from, To: to, Filter: f, Cursor: cur, Limit: limit, MaxWindow: agentWindow,
-		MaxScan: agentMaxScan}, s.now())
+	p, err := s.requests.Query(r.Context(), reqring.QueryParams{From: from, To: to, Filter: f, Cursor: cur, Limit: limit, MaxWindow: maxRequestWindow,
+		MaxScan: maxRequestScan}, s.now())
 	if err != nil {
-		s.ringFailed(w, err)
+		s.writeRequestsProblem(w, err)
 		return
 	}
 	out := contractapi.RequestPage{From: p.From, To: p.To, Items: []contractapi.Request{}, NextCursor: p.NextCursor, Scanned: p.Scanned,
@@ -155,21 +117,21 @@ func (s *AgentAPIService) queryRequests(w http.ResponseWriter, r *http.Request) 
 
 func (s *AgentAPIService) getRequestContext(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("event_id")
-	if !uuidRe.MatchString(id) {
-		Problem(w, http.StatusNotFound, "not_found", "No such event.")
+	if !uuidPattern.MatchString(id) {
+		writeProblem(w, http.StatusNotFound, "not_found", "No such event.")
 		return
 	}
-	if s.ringOff(w) {
+	if s.refuseWithoutRequests(w) {
 		return
 	}
-	e, err := s.St.GetEvent(r.Context(), id)
+	e, err := s.store.GetEvent(r.Context(), id)
 	if err != nil || e == nil {
-		Problem(w, http.StatusNotFound, "not_found", "No such event.")
+		writeProblem(w, http.StatusNotFound, "not_found", "No such event.")
 		return
 	}
-	c, err := s.Requests.Context(r.Context(), id, e.Time, s.now())
+	c, err := s.requests.Context(r.Context(), id, e.Time, s.now())
 	if err != nil {
-		s.ringFailed(w, err)
+		s.writeRequestsProblem(w, err)
 		return
 	}
 	out := contractapi.RequestContext{EventID: c.EventID, State: c.State, From: c.From, To: c.To, VisitorRequests: []contractapi.Request{},
@@ -179,7 +141,7 @@ func (s *AgentAPIService) getRequestContext(w http.ResponseWriter, r *http.Reque
 		out.Anchor = &a
 	}
 	for _, x := range c.VisitorRequests {
-		if len(out.VisitorRequests) == agentMaxCtx {
+		if len(out.VisitorRequests) == maxContextRequests {
 			out.Truncated = true
 			break
 		}
@@ -195,13 +157,13 @@ func (s *AgentAPIService) getRequestContext(w http.ResponseWriter, r *http.Reque
 		if c.Anchor != nil {
 			site = c.Anchor.Site
 		}
-		if s.Sites != nil {
-			if _, ok := s.Sites.View().Website(site); !ok {
+		if s.sites != nil {
+			if _, ok := s.sites.View().Website(site); !ok {
 				site = ""
 			}
 		}
-		for _, p := range s.Monitor.Group().Strip(site, from, to) {
-			if len(out.SiteStrip) == agentMaxStrip {
+		for _, p := range s.monitor.Group().Strip(site, from, to) {
+			if len(out.SiteStrip) == maxContextStrip {
 				break
 			}
 			out.SiteStrip = append(out.SiteStrip, contractapi.StripPoint{T: p.T, Requests: p.Requests, Stopped: p.Stopped, WouldBlock: p.WouldBlock, Detections: p.Detections})
@@ -223,33 +185,98 @@ func (s *AgentAPIService) getBotOverview(w http.ResponseWriter, r *http.Request)
 	var err error
 	if v := q.Get("to"); v != "" {
 		if to, err = time.Parse(time.RFC3339, v); err != nil {
-			invalid(w, "to", "RFC 3339 time")
+			writeInvalidParameter(w, "to", "RFC 3339 time")
 			return
 		}
 	}
 	if v := q.Get("from"); v != "" {
 		if from, err = time.Parse(time.RFC3339, v); err != nil {
-			invalid(w, "from", "RFC 3339 time")
+			writeInvalidParameter(w, "from", "RFC 3339 time")
 			return
 		}
 	} else {
 		from = to.Add(-24 * time.Hour)
 	}
 	if !from.Before(to) {
-		invalid(w, "from", "from must be before to")
+		writeInvalidParameter(w, "from", "from must be before to")
 		return
 	}
-	site, ok := s.siteParam(w, r)
-	if !ok || s.ringOff(w) {
+	site, ok := s.parseWebsite(w, r)
+	if !ok || s.refuseWithoutRequests(w) {
 		return
 	}
-	if lo, _ := s.Requests.Window(now); from.Before(lo) {
+	if lo, _ := s.requests.Window(now); from.Before(lo) {
 		from = lo
 	}
-	o, err := s.Requests.BotOverview(r.Context(), s.Bots, site, from, to)
+	o, err := s.requests.BotOverview(r.Context(), s.botDirectory, site, from, to)
 	if err != nil {
-		s.ringFailed(w, err)
+		s.writeRequestsProblem(w, err)
 		return
 	}
 	writeJSON(w, o)
+}
+
+// maxHintWindow bounds listAgentFalsePositiveHints: the request ring keeps 48 h.
+const maxHintWindow = 48 * time.Hour
+
+func (s *AgentAPIService) listHints(w http.ResponseWriter, r *http.Request) {
+	if s.refuseWithoutRequests(w) {
+		return
+	}
+	from, to, ok := parseTimeRange(w, r, maxHintWindow)
+	if !ok {
+		return
+	}
+	site, ok := s.parseWebsite(w, r)
+	if !ok {
+		return
+	}
+	if s.pages == nil {
+		writeProblem(w, http.StatusNotFound, "not_found", "This gateway has no hints: it is built without the dashboard.")
+		return
+	}
+	out, err := s.pages.FalsePositivesPage(r.Context(), site, from, to)
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "internal", "The request ring could not be read.")
+		return
+	}
+	writeJSON(w, out)
+}
+
+// agentRequest re-keys and sanitises one record.
+func (s *AgentAPIService) agentRequest(x cr.Record) contractapi.Request {
+	return contractapi.Request{T: x.T, Site: x.Site, Host: contractapi.Sanitize(x.Host, 253), Path: contractapi.Sanitize(x.Path, 512),
+		PathKind: x.PathKind, Method: x.Method, Status: x.Status, Outcome: x.Outcome, AnomalyScore: x.AnomalyScore, Rules: x.Rules,
+		EventID: x.EventID, Country: x.Country, ASN: x.ASN, NetClass: x.NetClass, Browser: x.Browser, OS: x.OS, Device: x.Device,
+		Bot: x.Bot, BotCategory: x.BotCategory, Verification: x.Verification, Referrer: contractapi.Sanitize(x.Referrer, 253),
+		DurationMS: x.DurationMS, BytesOut: x.BytesOut, PageView: x.PageView, Visitor: contractapi.VisitorPseudonym(s.pseudonymKey, x.Visitor), IP: address(x.IP)}
+}
+
+func indexOf(list []string, v string) int {
+	for i, x := range list {
+		if x == v {
+			return i
+		}
+	}
+	return -1
+}
+
+func (s *AgentAPIService) refuseWithoutRequests(w http.ResponseWriter) bool {
+	if s.requests == nil {
+		writeProblem(w, http.StatusConflict, "requests_off", "The request ring (monitoring.requests) is not running on this gateway.")
+		return true
+	}
+	return false
+}
+
+func (s *AgentAPIService) writeRequestsProblem(w http.ResponseWriter, err error) {
+	var inv *reqring.ErrInvalid
+	switch {
+	case errors.As(err, &inv):
+		writeInvalidParameter(w, inv.Param, inv.Msg)
+	case errors.Is(err, reqring.ErrBusy), errors.Is(err, context.DeadlineExceeded):
+		writeProblem(w, http.StatusTooManyRequests, "rate_limited", "Another request ring query is running; try again shortly.")
+	default:
+		writeProblem(w, http.StatusInternalServerError, "internal", "")
+	}
 }
