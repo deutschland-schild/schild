@@ -30,7 +30,8 @@ type Caddyfile struct {
 	Digest string `json:"digest"`
 	// Replaces is the SHA-256 of the text a host command or a load of the
 	// routes started from. The load is refused when another one runs by
-	// then. Empty for the adapter, which takes the place of any.
+	// then. Empty for the adapter: Text has to be the one in force
+	// (CaddyfileInForce).
 	Replaces string `json:"replaces,omitempty"`
 }
 
@@ -84,6 +85,17 @@ func (a *App) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress, erro
 	}
 	if file.Replaces != "" && file.Replaces != running.sha {
 		return nil, errors.New("ingress: another Caddyfile was loaded in the meantime, run the command again")
+	}
+	if file.Replaces == "" {
+		// The adapter read the Caddyfile in force in the process of the
+		// command. It has to be that one still.
+		text, _, err := CaddyfileInForce(cfg, a.dataDir)
+		if err != nil {
+			return nil, fmt.Errorf("ingress: %w", err)
+		}
+		if string(text) != file.Text {
+			return nil, errors.New("ingress: another Caddyfile is in force than the one the command read, run it again")
+		}
 	}
 	n, err := a.readLoaded(cfg, a.Sites.View(), file)
 	if err != nil {

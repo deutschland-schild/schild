@@ -178,6 +178,9 @@ func (c *SiteChange) applyCaddyfile(ctx context.Context) {
 	changed := !bytes.Equal(a.ingress.now().json, c.next.ing.JSON)
 	a.putInForce(c.next)
 	if c.byCommand {
+		if a.ingress.store != nil {
+			a.ingress.store()
+		}
 		return // the command records it and says it in the log
 	}
 	a.auditLoaded(ctx, c.next)
