@@ -69,6 +69,8 @@ type Options struct {
 	// BotsNow is the clock of the bot engine: the age of the range
 	// snapshots (tests; nil: time.Now).
 	BotsNow func() time.Time
+	// BeforeLoops runs before Start starts the loops (tests).
+	BeforeLoops func(a *App)
 	// ConfigBytes is schild.yaml content already read from disk (Caddy
 	// plugin). When set, LoadConfig uses it instead of reading
 	// ConfigPath again, so the instance runs exactly the bytes that were
@@ -81,6 +83,10 @@ type Options struct {
 	// a load of a Caddyfile then goes to the embedded Caddy directly.
 	Load func(cfgJSON []byte) error
 }
+
+// TestOptions changes the options of a gateway that Caddy starts. nil outside
+// of tests; package apptest sets it.
+var TestOptions func(*Options)
 
 // App is one running schild.
 type App struct {

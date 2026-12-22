@@ -54,6 +54,9 @@ func (a *App) Start() error {
 	a.run.started, a.run.cancel = true, cancel
 	a.run.mu.Unlock()
 	cfg := a.Config()
+	if a.opts.BeforeLoops != nil {
+		a.opts.BeforeLoops(a)
+	}
 	a.Loops(ctx)
 	if a.setupCode != "" && *cfg.Dashboard.Enabled {
 		// One line, so `grep setup_code` on the log finds everything needed.

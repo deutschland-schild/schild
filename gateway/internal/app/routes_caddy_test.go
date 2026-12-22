@@ -212,7 +212,7 @@ func TestRoutesRunAgainAfterAnotherCaddyfileIsLoaded(t *testing.T) {
 // test have an upstream that answers nothing: Caddy answers 502 for a route
 // it runs, and 200 without a body for a host it has no site for.
 func TestStartLoadsTheRoutesWhenTheCaddyfileHoldsOthers(t *testing.T) {
-	dir := t.TempDir()
+	dir := apptest.ShortDir(t)
 	kept, extra, gone := testRoute("kept", "http://127.0.0.1:1"), testRoute("extra", "http://127.0.0.1:1"), testRoute("gone", "http://127.0.0.1:1")
 	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o700); err != nil {
 		t.Fatal(err)
@@ -351,7 +351,7 @@ func TestRouteLoadKeepsACaddyfileSentMeanwhile(t *testing.T) {
 // routes the gateway holds, and the next route replaces them: no route is
 // there twice.
 func TestRoutesOfABuildBeforeTheHeaderLineAreReplaced(t *testing.T) {
-	dir := t.TempDir()
+	dir := apptest.ShortDir(t)
 	kept := testRoute("kept", "http://127.0.0.1:1")
 	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o700); err != nil {
 		t.Fatal(err)

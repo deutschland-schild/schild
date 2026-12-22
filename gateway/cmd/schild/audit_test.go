@@ -604,8 +604,7 @@ func TestAuditClusterDrain(t *testing.T) {
 func TestAuditIngressReload(t *testing.T) {
 	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Listeners: true, Caddyfile: site})
-	data, stopControl := serveControl(t, h)
-	defer stopControl()
+	data := filepath.Dir(h.App.Store.Path())
 	ctx := context.Background()
 	var out bytes.Buffer
 	reload := func() error { return reloadIngress(ctx, data, "deploy", false, &out) }

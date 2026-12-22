@@ -85,7 +85,7 @@ func newGroup(t *testing.T, names ...string) []*groupNode {
 	var nodes []*groupNode
 	var addrs []string
 	for _, name := range names {
-		g := &groupNode{dir: t.TempDir(), addr: apptest.FreeAddr(t), name: name, secretFile: secretFile}
+		g := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: name, secretFile: secretFile}
 		nodes = append(nodes, g)
 		addrs = append(addrs, g.addr)
 	}
@@ -215,8 +215,8 @@ func TestGroupFromConfigurationOnly(t *testing.T) {
 	if err := os.WriteFile(secretFile, []byte(secret+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	a := &groupNode{dir: t.TempDir(), addr: apptest.FreeAddr(t), name: "web-1"}
-	b := &groupNode{dir: t.TempDir(), addr: apptest.FreeAddr(t), name: "web-2"}
+	a := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-1"}
+	b := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-2"}
 	start := func(g *groupNode) {
 		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q, %q]}\n", g.addr, secretFile, a.addr, b.addr)})
 		if g.h.App.Cluster == nil {
@@ -274,7 +274,7 @@ func TestClusterThatCannotRunDoesNotStart(t *testing.T) {
 		refused(t, yaml(ln.Addr().String(), writeSecret(t)), "cluster.listen", "free the port")
 	})
 	t.Run("node key others read", func(t *testing.T) {
-		dir := t.TempDir()
+		dir := apptest.ShortDir(t)
 		secret := writeSecret(t)
 		g := &groupNode{dir: dir, addr: apptest.FreeAddr(t), name: "web-1", secretFile: secret}
 		g.start(t)
@@ -824,8 +824,8 @@ func TestFreshGroupKeepsAWriteMadeRightAfterStart(t *testing.T) {
 	if err := os.WriteFile(secretFile, []byte(secret), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	a := &groupNode{dir: t.TempDir(), addr: apptest.FreeAddr(t), name: "web-1"}
-	b := &groupNode{dir: t.TempDir(), addr: apptest.FreeAddr(t), name: "web-2"}
+	a := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-1"}
+	b := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-2"}
 	start := func(g *groupNode) {
 		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q, %q]}\n", g.addr, secretFile, a.addr, b.addr)})
 	}
@@ -1090,7 +1090,7 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 	t.Cleanup(app.SetFirstSyncWait(1500 * time.Millisecond))
 	// Two groups run in this process for a while (see OneGroupHashKey).
 	t.Cleanup(app.OneGroupHashKey())
-	dir := t.TempDir()
+	dir := apptest.ShortDir(t)
 	write := func(name string) string {
 		secret, err := cluster.NewSecret()
 		if err != nil {
@@ -1103,8 +1103,8 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 		return p
 	}
 	oldSecret, newSecret := write("old.secret"), write("new.secret")
-	a := &groupNode{dir: t.TempDir(), addr: apptest.FreeAddr(t), name: "web-1"}
-	b := &groupNode{dir: t.TempDir(), addr: apptest.FreeAddr(t), name: "web-2"}
+	a := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-1"}
+	b := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-2"}
 	start := func(g *groupNode, secretFile string) {
 		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q, %q]}\n", g.addr, secretFile, a.addr, b.addr)})
 		if g.h.App.Cluster == nil {
