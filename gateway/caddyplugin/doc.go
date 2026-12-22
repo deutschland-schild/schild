@@ -37,7 +37,7 @@
 //   - a stop, or a config without the schild directive, releases the last
 //     reference: the instance stops (loops cancelled, listeners shut down,
 //     events and summaries flushed, SQLite closed) through
-//     app.Session.Cleanup, which is the pool's Destruct.
+//     app.App.Stop, which the Destruct of the pool calls.
 //
 // # Standalone binary unaffected
 //

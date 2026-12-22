@@ -61,9 +61,7 @@ func (a *App) newHosts(ctx context.Context, cfg *config.Site) *hosts.Gateway {
 	return g
 }
 
-// serverRecorder records a running management server for shutdown. App.Run
-// passes the slice it shuts down itself; Session (internal/app/caddysession.go)
-// passes a closure so the server list stays mutex-guarded.
+// serverRecorder records a running management server for Stop (addServer).
 type serverRecorder func(*http.Server)
 
 // startAgentListener starts the agent TLS listener (host_check.agents). Its

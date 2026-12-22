@@ -144,7 +144,7 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 	}
 	u1Released = true
 	select {
-	case <-cur.session.Done():
+	case <-cur.session.Stopped():
 	case <-time.After(30 * time.Second):
 		t.Fatal("restored session did not stop after the last release")
 	}
@@ -195,7 +195,7 @@ func TestFailedValidateReleasesPoolHold(t *testing.T) {
 		t.Fatalf("pool entry stayed after failed Validate + Release: %d %v", n, ok)
 	}
 	select {
-	case <-u.(*gateUse).session.Done():
+	case <-u.(*gateUse).session.Stopped():
 	case <-time.After(30 * time.Second):
 		t.Fatal("session did not stop after the failed Validate's Release")
 	}
@@ -327,20 +327,20 @@ func TestSessionConcurrentLifecycleAndTmpdirStack(t *testing.T) {
 	cfgA := writeSiteAt(t, dirA, testport.Free(t), testport.Free(t), "")
 	cfgB := writeSiteAt(t, dirB, testport.Free(t), testport.Free(t), "")
 
-	a, err := app.NewSession(t.Context(), app.SessionOptions{ConfigPath: cfgA, BodyTemp: true})
+	a, err := app.New(t.Context(), app.Options{ConfigPath: cfgA, BodyTemp: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.Cleanup() })
+	t.Cleanup(func() { a.Stop() })
 	dirAEnv := app.BodyTempDir(filepath.Join(dirA, "data"))
 	if got := os.Getenv("TMPDIR"); got != dirAEnv {
 		t.Fatalf("TMPDIR after session A build = %q, want %q", got, dirAEnv)
 	}
-	b, err := app.NewSession(t.Context(), app.SessionOptions{ConfigPath: cfgB, BodyTemp: true})
+	b, err := app.New(t.Context(), app.Options{ConfigPath: cfgB, BodyTemp: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = b.Cleanup() })
+	t.Cleanup(func() { b.Stop() })
 	dirBEnv := app.BodyTempDir(filepath.Join(dirB, "data"))
 	if got := os.Getenv("TMPDIR"); got != dirBEnv {
 		t.Fatalf("TMPDIR after session B build = %q, want %q", got, dirBEnv)
@@ -361,13 +361,13 @@ func TestSessionConcurrentLifecycleAndTmpdirStack(t *testing.T) {
 		t.Fatal("session A not running after concurrent Start")
 	}
 	// Free A while B is alive: TMPDIR must stay on B.
-	if err := a.Cleanup(); err != nil {
+	if err := a.Destruct(); err != nil {
 		t.Fatal(err)
 	}
 	if got := os.Getenv("TMPDIR"); got != dirBEnv {
 		t.Fatalf("TMPDIR after freeing A while B alive = %q, want %q (B)", got, dirBEnv)
 	}
-	if err := b.Cleanup(); err != nil {
+	if err := b.Destruct(); err != nil {
 		t.Fatal(err)
 	}
 	if got := os.Getenv("TMPDIR"); got != orig {

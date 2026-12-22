@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"math/big"
 	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,12 +113,11 @@ func TestListenDashboard(t *testing.T) {
 			_, port, _ := net.SplitHostPort(addr)
 			var logBuf bytes.Buffer
 			log := slog.New(slog.NewTextHandler(&logBuf, nil))
-			srv := &http.Server{Addr: addr, Handler: http.NewServeMux(), ReadHeaderTimeout: 5 * time.Second}
 
 			if len(tc.wantErr) > 0 {
-				err := listenDashboard(srv, tc.tls, log)
+				ln, err := listenDashboard(addr, tc.tls, log)
 				if err == nil {
-					_ = srv.Close()
+					_ = ln.Close()
 					t.Fatalf("expected error, got nil")
 				}
 				for _, sub := range tc.wantErr {
@@ -130,33 +128,16 @@ func TestListenDashboard(t *testing.T) {
 				return
 			}
 
-			errc := make(chan error, 1)
-			go func() { errc <- listenDashboard(srv, tc.tls, log) }()
-
-			dialAddr := net.JoinHostPort("127.0.0.1", port)
-			deadline := time.Now().Add(3 * time.Second)
-			var connected bool
-			for time.Now().Before(deadline) {
-				select {
-				case err := <-errc:
-					t.Fatalf("listenDashboard exited early: %v", err)
-				default:
-				}
-				conn, err := net.DialTimeout("tcp", dialAddr, 100*time.Millisecond)
-				if err == nil {
-					_ = conn.Close()
-					connected = true
-					break
-				}
-				time.Sleep(20 * time.Millisecond)
+			ln, err := listenDashboard(addr, tc.tls, log)
+			if err != nil {
+				t.Fatal(err)
 			}
-			_ = srv.Close()
-			if err := <-errc; err != nil {
-				t.Fatalf("listenDashboard returned error: %v", err)
+			defer func() { _ = ln.Close() }()
+			conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", port), 3*time.Second)
+			if err != nil {
+				t.Fatalf("listener on %s did not accept connections: %v", addr, err)
 			}
-			if !connected {
-				t.Fatalf("listener on %s did not accept connections", addr)
-			}
+			_ = conn.Close()
 			if tc.wantWarn != "" && !strings.Contains(logBuf.String(), tc.wantWarn) {
 				t.Errorf("expected warning containing %q, got %q", tc.wantWarn, logBuf.String())
 			}
@@ -213,12 +194,11 @@ func TestListenMetrics(t *testing.T) {
 			_, port, _ := net.SplitHostPort(addr)
 			var logBuf bytes.Buffer
 			log := slog.New(slog.NewTextHandler(&logBuf, nil))
-			srv := &http.Server{Addr: addr, Handler: http.NewServeMux(), ReadHeaderTimeout: 5 * time.Second}
 
 			if len(tc.wantErr) > 0 {
-				err := listenMetrics(srv, log)
+				ln, err := listenMetrics(addr, log)
 				if err == nil {
-					_ = srv.Close()
+					_ = ln.Close()
 					t.Fatalf("expected error, got nil")
 				}
 				for _, sub := range tc.wantErr {
@@ -229,33 +209,16 @@ func TestListenMetrics(t *testing.T) {
 				return
 			}
 
-			errc := make(chan error, 1)
-			go func() { errc <- listenMetrics(srv, log) }()
-
-			dialAddr := net.JoinHostPort("127.0.0.1", port)
-			deadline := time.Now().Add(3 * time.Second)
-			var connected bool
-			for time.Now().Before(deadline) {
-				select {
-				case err := <-errc:
-					t.Fatalf("listenMetrics exited early: %v", err)
-				default:
-				}
-				conn, err := net.DialTimeout("tcp", dialAddr, 100*time.Millisecond)
-				if err == nil {
-					_ = conn.Close()
-					connected = true
-					break
-				}
-				time.Sleep(20 * time.Millisecond)
+			ln, err := listenMetrics(addr, log)
+			if err != nil {
+				t.Fatal(err)
 			}
-			_ = srv.Close()
-			if err := <-errc; err != nil {
-				t.Fatalf("listenMetrics returned error: %v", err)
+			defer func() { _ = ln.Close() }()
+			conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", port), 3*time.Second)
+			if err != nil {
+				t.Fatalf("listener on %s did not accept connections: %v", addr, err)
 			}
-			if !connected {
-				t.Fatalf("listener on %s did not accept connections", addr)
-			}
+			_ = conn.Close()
 			if tc.wantWarn != "" && !strings.Contains(logBuf.String(), tc.wantWarn) {
 				t.Errorf("expected warning containing %q, got %q", tc.wantWarn, logBuf.String())
 			}

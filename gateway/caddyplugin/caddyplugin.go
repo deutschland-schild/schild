@@ -3,6 +3,7 @@ package caddyplugin
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -54,7 +55,7 @@ func (App) Validate() error { return nil }
 func (App) Cleanup() error { return nil }
 
 // Start implements caddy.App. The Schild instances are started when a handler
-// acquires them (app.Session.Start) and stopped when the last one releases
+// acquires them (app.App.Start) and stopped when the last one releases
 // them; starting the app module starts nothing of its own.
 func (App) Start() error { return nil }
 
@@ -98,7 +99,7 @@ type poolKey struct {
 // other work).
 type activeEntry struct {
 	key     poolKey
-	session *app.Session
+	session *app.App
 	// cfg is the exact schild.yaml content the session was built from, kept
 	// so a failed reload can restore the previous session without re-reading
 	// a file that may have changed since.
@@ -151,7 +152,7 @@ func (p *provider) acquire(_ caddy.Context, configOpt string) (caddymod.External
 	if err != nil {
 		return nil, fmt.Errorf("schild: %s: %w", inst.path, err)
 	}
-	s, ok := v.(*app.Session)
+	s, ok := v.(*app.App)
 	if !ok || s == nil {
 		// The pool value is not what this provider stored: drop the hold
 		// (the pool's own Delete) before reporting the error, so the
@@ -191,9 +192,9 @@ func (p *provider) build(key poolKey, inst *instance) (caddy.Destructor, error) 
 		return nil, err
 	}
 	// The previous session's pool entry stays until the last handler of the
-	// old config releases it (Delete); Cleanup is idempotent, so stopping it
+	// old config releases it (Delete); Stop is idempotent, so stopping it
 	// now is safe.
-	_ = prev.session.Cleanup()
+	prev.session.Stop()
 	p.current[key.DataDir] = activeEntry{key: key, session: s, cfg: inst.cfg}
 	return s, nil
 }
@@ -212,8 +213,8 @@ func (p *provider) startFresh(key poolKey, inst *instance) (caddy.Destructor, er
 
 // startSession builds a Session from the exact bytes of inst (so the digest
 // in the pool key matches what runs) and starts it.
-func (p *provider) startSession(inst *instance) (*app.Session, error) {
-	s, err := app.NewSession(context.Background(), app.SessionOptions{
+func (p *provider) startSession(inst *instance) (*app.App, error) {
+	s, err := app.New(context.Background(), app.Options{
 		ConfigPath:  inst.path,
 		ConfigBytes: inst.cfg,
 		Log:         logger(),
@@ -223,7 +224,7 @@ func (p *provider) startSession(inst *instance) (*app.Session, error) {
 		return nil, err
 	}
 	if err := s.Start(); err != nil {
-		_ = s.Cleanup()
+		s.Stop()
 		return nil, err
 	}
 	return s, nil
@@ -235,11 +236,8 @@ func (p *provider) startSession(inst *instance) (*app.Session, error) {
 // fails, prev is restarted from its saved config bytes so the previous Caddy
 // config never keeps a stopped gate behind a live handler.
 func (p *provider) swapSameEndpoints(key poolKey, inst *instance, prev activeEntry) (caddy.Destructor, error) {
-	wasRunning := prev.session != nil && prev.session.Running()
-	_ = prev.session.Cleanup()
-	if prev.session != nil {
-		<-prev.session.Done()
-	}
+	wasRunning := prev.session.Running()
+	prev.session.Stop()
 	s, err := p.startSession(inst)
 	if err != nil {
 		if wasRunning {
@@ -277,7 +275,7 @@ func (p *provider) restore(e activeEntry) error {
 	refs, held := p.pool.References(e.key)
 	if held && refs > 0 {
 		// Drop the closed value (refs 1 -> 0 destructs the old session, a
-		// no-op: Cleanup is idempotent), then store the restored one with
+		// no-op: Stop is idempotent), then store the restored one with
 		// the same number of holds. Under p.mu no other acquire/release of
 		// this provider runs in between.
 		if _, err := p.pool.Delete(e.key); err == nil {
@@ -291,7 +289,7 @@ func (p *provider) restore(e activeEntry) error {
 }
 
 // release drops one hold on key. Delete runs the Destruct of the pool (the
-// session's Cleanup) when the last hold is gone. When the pool entry of key
+// session's Stop) when the last hold is gone. When the pool entry of key
 // is gone, the index entry of its data directory is dropped too: the session
 // is either the pool's own value (destructed by Delete) or a restored one
 // that restore put in the pool as the value of that key.
@@ -314,14 +312,19 @@ func (p *provider) release(key poolKey) error {
 type gateUse struct {
 	p       *provider
 	key     poolKey
-	session *app.Session
+	session *app.App
 }
 
 // Gate is the gate the handler serves.
-func (u *gateUse) Gate() (*gate.Gate, error) { return u.session.Gate() }
+func (u *gateUse) Gate() (*gate.Gate, error) { return u.session.Gate, nil }
 
 // Validate checks that the instance can serve (gate and WAF ready).
-func (u *gateUse) Validate() error { return u.session.Validate() }
+func (u *gateUse) Validate() error {
+	if !u.session.Gate.Ready() {
+		return errors.New("schild: the gate is not ready (no WAF instance loaded); see the schild log")
+	}
+	return nil
+}
 
 // Release drops this handler's hold (caddy.UsagePool: Delete).
 func (u *gateUse) Release() error { return u.p.release(u.key) }
@@ -425,11 +428,11 @@ func resolveConfigPath(configOpt string) string {
 // equal, which is the case this is called in) and any address both would
 // bind. Two sessions that share an address cannot run side by side (the
 // second bind fails), so the old one has to release it first.
-func sharedEndpoint(prev *app.Session, site *config.Site) bool {
-	if prev == nil || prev.App == nil {
+func sharedEndpoint(prev *app.App, site *config.Site) bool {
+	if prev == nil {
 		return true
 	}
-	old := prev.App.Config()
+	old := prev.Config()
 	if old == nil || site == nil {
 		return true
 	}
@@ -478,5 +481,5 @@ var (
 	_ caddy.App                 = App{}
 	_ caddymod.ExternalProvider = App{}
 	_ caddymod.ExternalGate     = (*gateUse)(nil)
-	_ caddy.Destructor          = (*app.Session)(nil)
+	_ caddy.Destructor          = (*app.App)(nil)
 )

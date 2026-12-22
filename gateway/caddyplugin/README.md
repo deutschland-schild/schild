@@ -115,11 +115,10 @@ schild.yaml path, its content digest and its data directory. Every
   of the plugin (`ExternalGate`).
 - `gateway/caddyplugin` registers the app module `schild` (`caddy.app.schild`)
   and implements `Acquire`: `caddy.UsagePool.LoadOrNew` builds the instance
-  with `app.NewSession` (`internal/app/caddysession.go`), which is `app.New`
-  plus the listeners Schild owns (dashboard, metrics, health, agent API,
-  integration API) and the background loops, without the embedded Caddy.
-  `Cleanup` calls `UsagePool.Delete`; the pool's `Destruct` is
-  `app.Session.Cleanup`.
+  with `app.New`; `App.Start` opens the listeners Schild owns (dashboard,
+  metrics, health, agent API, integration API) and starts the background
+  loops. The site listeners stay with Caddy. `Cleanup` calls
+  `UsagePool.Delete`; the pool's `Destruct` is `App.Stop`.
 
 ## Tests
 

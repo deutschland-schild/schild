@@ -127,7 +127,7 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case <-sess.Done():
+	case <-sess.Stopped():
 	case <-time.After(30 * time.Second):
 		t.Fatal("session did not stop after the last Release")
 	}
@@ -174,7 +174,7 @@ func TestUsagePoolReplaceOnChangedConfig(t *testing.T) {
 		t.Fatal("changed schild.yaml shared the old instance")
 	}
 	select {
-	case <-s1.Done():
+	case <-s1.Stopped():
 	case <-time.After(30 * time.Second):
 		t.Fatal("old instance not stopped by the replace")
 	}
@@ -197,7 +197,7 @@ func TestUsagePoolReplaceOnChangedConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case <-s2.Done():
+	case <-s2.Stopped():
 	case <-time.After(30 * time.Second):
 		t.Fatal("new instance did not stop after the last Release")
 	}
