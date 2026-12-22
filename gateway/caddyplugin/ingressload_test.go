@@ -354,3 +354,24 @@ func TestRelativeDataDirectory(t *testing.T) {
 	}
 	s.serves("a.example.test")
 }
+
+// TestOtherEnvironmentIsNamed: a Caddyfile with {$VARIABLE} gives another
+// config in a shell that does not have the variables of the gateway. The
+// refusal names that cause too.
+func TestOtherEnvironmentIsNamed(t *testing.T) {
+	s := writeIngress(t, "a.example.test")
+	t.Setenv("SCHILD_TEST_REGION", "north")
+	s.write(s.caddyfile, strings.Replace(s.text("a.example.test"), "\tschild\n", "\tschild\n\theader X-Region {$SCHILD_TEST_REGION}\n", 1))
+	s.start(s.dir)
+	t.Setenv("SCHILD_TEST_REGION", "")
+	cfg, err := s.adapt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SCHILD_TEST_REGION", "north")
+	err = caddy.Load(cfg, true)
+	if err == nil || !strings.Contains(err.Error(), "changed while it was read") ||
+		!strings.Contains(err.Error(), "environment") || !strings.Contains(err.Error(), "systemctl reload schild") {
+		t.Fatalf("a Caddyfile read with other variables: %v", err)
+	}
+}
