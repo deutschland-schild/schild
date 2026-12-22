@@ -121,7 +121,7 @@ func TestOTLPSink(t *testing.T) {
 		},
 	}
 	m := metrics.New()
-	d, err := New(cfg, "gw-1", m, nil)
+	d, err := NewExportService(cfg, "gw-1", m, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -232,7 +232,7 @@ func TestExporterNonBlockingOverflow(t *testing.T) {
 	}
 	m := metrics.New()
 	bs := &blockingSink{name: "slow", block: make(chan struct{})}
-	d := newWithSinks(cfg, "gw-1", m, nil, bs)
+	d := newExportServiceWithSinks(cfg, "gw-1", m, nil, bs)
 	d.Start()
 
 	start := time.Now()
@@ -280,7 +280,7 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 		},
 	}
 	m := metrics.New()
-	d, err := New(cfg, "gw-1", m, nil)
+	d, err := NewExportService(cfg, "gw-1", m, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -384,7 +384,7 @@ func (c *closingSink) Close() error { close(c.closed); return nil }
 func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	m := metrics.New()
 	sink := &closingSink{blockingSink: blockingSink{name: "slow", block: make(chan struct{})}, closed: make(chan struct{})}
-	d := newWithSinks(config.Export{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, sink)
+	d := newExportServiceWithSinks(config.Export{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, sink)
 	d.Start()
 	for range 9 {
 		d.OnEventsStored([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
@@ -404,7 +404,7 @@ func TestCloseGivesUpOnASlowSink(t *testing.T) {
 
 // TestNoSinkDoesNothing: a config without a target takes nothing.
 func TestNoSinkDoesNothing(t *testing.T) {
-	d, err := New(config.Export{Streams: config.ExportStreams{Requests: true}}, "gw-1", metrics.New(), nil)
+	d, err := NewExportService(config.Export{Streams: config.ExportStreams{Requests: true}}, "gw-1", metrics.New(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
