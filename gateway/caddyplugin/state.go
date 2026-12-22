@@ -58,7 +58,7 @@ func (a *App) open(path string) error {
 	inst.dataDir = app.DataDir(inst.site, "")
 	if g := running(inst.dataDir); g == nil {
 		err = store.Check(filepath.Join(inst.dataDir, "schild.db"))
-	} else if err = ready(g); err == nil {
+	} else if err = inspects(g); err == nil {
 		a.change, err = g.CheckLoad(path, inst.cfg, a.Caddyfile)
 	}
 	if err != nil {
@@ -140,7 +140,7 @@ func newState(inst *instance, file *app.Caddyfile, log *slog.Logger) (*state, er
 		return nil, err
 	}
 	if err = a.Start(); err == nil {
-		err = ready(a)
+		err = inspects(a)
 	}
 	if err != nil {
 		a.Stop()
@@ -181,9 +181,10 @@ func (s stopping) Handle(context.Context, caddy.Event) error {
 	return nil
 }
 
-// ready refuses a config whose gate cannot inspect requests.
-func ready(a *app.App) error {
-	if !a.Gate.Ready() {
+// inspects refuses a config whose gate cannot inspect requests. A node of a
+// group that is out of service can: it answers 503 to the balancer.
+func inspects(a *app.App) error {
+	if !a.Gate.Loaded() {
 		return errors.New("the gate is not ready (no WAF instance loaded); see the log of schild")
 	}
 	return nil

@@ -54,9 +54,15 @@ func (g *Gate) Settings() Settings { return *g.settings.Load() }
 // SetReady marks the gate ready (after the first WAF instance exists).
 func (g *Gate) SetReady(v bool) { g.ready.Store(v) }
 
-// Ready reports readiness.
+// Loaded reports whether the gate can inspect requests: it has a WAF
+// instance.
+func (g *Gate) Loaded() bool {
+	return g.ready.Load() && g.Engine != nil && g.Engine.Current() != nil
+}
+
+// Ready reports readiness: Loaded, and in a group the node is in service.
 func (g *Gate) Ready() bool {
-	if !(g.ready.Load() && g.Engine != nil && g.Engine.Current() != nil) {
+	if !g.Loaded() {
 		return false
 	}
 	if f := g.InService; f != nil {
