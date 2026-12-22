@@ -86,7 +86,7 @@ func TestDashboardHostCheckDefault(t *testing.T) {
 	if code, _ := getHost(t, h, "/api/v0/auth/session", h.Dash.Listener.Addr().String()); code != 200 {
 		t.Fatalf("the listen address: %d", code)
 	}
-	dashboardOf(h).Listen = "dash.internal:8788"
+	dashboard.SetListenAddress(dashboardOf(h), "dash.internal:8788")
 	if code, _ := getHost(t, h, "/api/v0/auth/session", "dash.internal:8788"); code != 200 {
 		t.Fatalf("the host of listen.dashboard: %d", code)
 	}

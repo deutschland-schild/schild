@@ -16,16 +16,16 @@ import (
 
 // FEAT-16 (contracts/audit.md section 2): the list of actions is compared
 // with the routes the dashboard registers, not with the API document alone.
-// Every route with POST, PUT, PATCH or DELETE names its operation with s.op,
-// and every such operation is in an action or in not_audited with its
-// reason; every dashboard operation of the catalogue is a route.
+// Every route with POST, PUT, PATCH or DELETE names its operation with
+// s.asOperation, and every such operation is in an action or in not_audited with
+// its reason; every dashboard operation of the catalogue is a route.
 func TestEveryWritingRouteIsInTheAuditCatalogue(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) == 0 {
 		t.Fatal("no source files", err)
 	}
-	route := regexp.MustCompile(`(?:\ba|mux\.HandleFunc|mux\.Handle)\("(POST|PUT|PATCH|DELETE) "\+apiPrefix\+"([^"]*)",\s*(.*)\)\s*$`)
-	named := regexp.MustCompile(`^s\.op\("([A-Za-z]+)", s\.[A-Za-z]+\)$`)
+	route := regexp.MustCompile(`(?:\ba|\bwithSession|mux\.HandleFunc|mux\.Handle)\("(POST|PUT|PATCH|DELETE) "\+apiPrefix\+"([^"]*)",\s*(.*)\)\s*$`)
+	named := regexp.MustCompile(`^s\.asOperation\("([A-Za-z]+)", s\.[A-Za-z]+\)$`)
 	routes := map[string]string{}
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
@@ -42,7 +42,7 @@ func TestEveryWritingRouteIsInTheAuditCatalogue(t *testing.T) {
 			}
 			op := named.FindStringSubmatch(m[3])
 			if op == nil {
-				t.Errorf("%s: %s %s is registered without s.op: a writing route names its operation", f, m[1], m[2])
+				t.Errorf("%s: %s %s is registered without s.asOperation: a writing route names its operation", f, m[1], m[2])
 				continue
 			}
 			routes["dashboard:"+op[1]] = m[1] + " " + m[2]

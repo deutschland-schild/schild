@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/netip"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -41,7 +41,7 @@ func (s *DashboardService) parseAlertQuery(w http.ResponseWriter, r *http.Reques
 	if v := r.URL.Query().Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > websites.MaxAlerts {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/limit", Detail: "1 bis 50"})
+			q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/limit", Detail: "1 bis 50"})
 		} else {
 			aq.limit = n
 		}
@@ -49,11 +49,11 @@ func (s *DashboardService) parseAlertQuery(w http.ResponseWriter, r *http.Reques
 	aq.raw = r.URL.Query()["filter"]
 	fs, err := monitoring.ParseFilters(aq.raw)
 	if err != nil || len(fs) > 1 {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/filter", Detail: "ein Filter: path, country, net_class, asn, rule oder bot_category"})
+		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/filter", Detail: "ein Filter: path, country, net_class, asn, rule oder bot_category"})
 	}
 	if err == nil && len(fs) == 1 {
 		if !alertFilterDims[fs[0].Dim] {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/filter", Detail: "path, country, net_class, asn, rule oder bot_category"})
+			q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/filter", Detail: "path, country, net_class, asn, rule oder bot_category"})
 		}
 		aq.filter = &fs[0]
 	}
@@ -78,7 +78,7 @@ func applyAlertFilter(w http.ResponseWriter, f *monitoring.Filter, af *store.Ale
 	case "asn":
 		n, err := strconv.ParseUint(f.Value, 10, 32)
 		if err != nil {
-			invalid(w, "Ungültige ASN.", FieldError{Pointer: "#/query/filter", Detail: "Zahl"})
+			invalid(w, "Ungültige ASN.", dashboard.FieldError{Pointer: "#/query/filter", Detail: "Zahl"})
 			return false, false
 		}
 		a := uint32(n)
@@ -111,7 +111,7 @@ func (s *DashboardService) listAlerts(w http.ResponseWriter, r *http.Request) {
 	var rows []*store.EventRow
 	if !none {
 		var err error
-		rows, err = s.St.AlertEvents(ctx, af, 500)
+		rows, err = s.store.AlertEvents(ctx, af, 500)
 		if err != nil {
 			s.internal(w, err)
 			return
@@ -122,7 +122,7 @@ func (s *DashboardService) listAlerts(w http.ResponseWriter, r *http.Request) {
 		out.Filters = aq.raw
 	}
 	key := s.pseudonymKey(ctx)
-	rc := s.reasonContext()
+	rc := s.wouldBlockContext()
 	fps := s.possibleFalsePositives(ws.ID) // FEAT-04 amendment (c), from the request ring
 	for _, e := range rows {
 		if len(out.Items) == aq.limit {
@@ -162,17 +162,17 @@ type alertBody struct {
 	} `json:"data"`
 }
 
-// reasonCtx is what the would_block_reason of behaviour and rate-limit
+// wouldBlockContext is what the would_block_reason of behaviour and rate-limit
 // alerts is derived from: their events carry mode and reason, but not
 // whether the gateway observed, so the current gateway mode stands in for
 // it, and the learning period is read from the behaviour engine.
-type reasonCtx struct {
+type wouldBlockContext struct {
 	gatewayObserve bool
 	learning       func(t time.Time) bool
 }
 
-func (s *DashboardService) reasonContext() reasonCtx {
-	rc := reasonCtx{learning: func(time.Time) bool { return false }}
+func (s *DashboardService) wouldBlockContext() wouldBlockContext {
+	rc := wouldBlockContext{learning: func(time.Time) bool { return false }}
 	rc.gatewayObserve = s.Mode() == decide.ModeObserve
 	if rules := s.rules(); rules != nil {
 		lu := rules.Rules().LearningUntil
@@ -189,12 +189,12 @@ func (s *DashboardService) reasonContext() reasonCtx {
 // the event's time; else the scenario observes (mode observe, or the old
 // mode challenge of events before FEAT-05). An exempt client never has would_action
 // block; allowlist and shared_address are mapped for completeness.
-func behaviourWouldReason(t time.Time, mode, reason string, rc reasonCtx) string {
+func behaviourWouldReason(t time.Time, mode, reason string, rc wouldBlockContext) string {
 	var rs []string
 	if rc.gatewayObserve {
 		rs = append(rs, decide.ReasonGatewayObserve)
 	}
-	if reason == BehaviourReasonLearning || (rc.learning != nil && rc.learning(t)) {
+	if reason == behaviourReasonLearning || (rc.learning != nil && rc.learning(t)) {
 		rs = append(rs, decide.ReasonLearning)
 	}
 	if mode != config.BehaviourBlock || reason == "challenge_unavailable" {
@@ -206,7 +206,7 @@ func behaviourWouldReason(t time.Time, mode, reason string, rc reasonCtx) string
 // rateLimitWouldReason: why an exceeded rate limit was only observed.
 // Rate limits act from day 0 (no learning); mode is observe when the limit
 // or the gateway observes; reason names an exempt client.
-func rateLimitWouldReason(mode, reason string, rc reasonCtx) string {
+func rateLimitWouldReason(mode, reason string, rc wouldBlockContext) string {
 	var rs []string
 	if rc.gatewayObserve {
 		rs = append(rs, decide.ReasonGatewayObserve)
@@ -220,9 +220,9 @@ func rateLimitWouldReason(mode, reason string, rc reasonCtx) string {
 // exemptReason maps the behaviour reason of an exempt client.
 func exemptReason(reason string) string {
 	switch reason {
-	case BehaviourReasonAllowlisted, BehaviourReasonReleased:
+	case behaviourReasonAllowlisted, behaviourReasonReleased:
 		return decide.ReasonAllowlist
-	case BehaviourReasonNetClass:
+	case behaviourReasonNetClass:
 		return decide.ReasonSharedAddress
 	}
 	return ""
@@ -237,12 +237,10 @@ func validReason(r string) string {
 	return ""
 }
 
-var countryRe2 = regexp.MustCompile(`^[A-Z]{2}$`)
-
 // alertOf maps a detection event to an AlertItem.
-func alertOf(e *store.EventRow, b *alertBody, rc reasonCtx) (websites.AlertItem, bool) {
-	it := websites.AlertItem{T: ts(e.Time), EventID: e.ID, Path: e.Path, Incident: e.Incident}
-	if countryRe2.MatchString(e.Country) {
+func alertOf(e *store.EventRow, b *alertBody, rc wouldBlockContext) (websites.AlertItem, bool) {
+	it := websites.AlertItem{T: timeText(e.Time), EventID: e.ID, Path: e.Path, Incident: e.Incident}
+	if countryPattern.MatchString(e.Country) {
 		it.Country = e.Country
 	}
 	if nc := b.Data.Client.Geo.NetClass; nc != "" {
@@ -263,7 +261,7 @@ func alertOf(e *store.EventRow, b *alertBody, rc reasonCtx) (websites.AlertItem,
 	if len(it.Path) > 512 || strings.ContainsFunc(it.Path, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
 		it.Path = ""
 	}
-	if it.Incident != "" && !incRe.MatchString(it.Incident) {
+	if it.Incident != "" && !incidentPattern.MatchString(it.Incident) {
 		it.Incident = ""
 	}
 	return it, true
@@ -271,7 +269,7 @@ func alertOf(e *store.EventRow, b *alertBody, rc reasonCtx) (websites.AlertItem,
 
 // alertWAF fills the fields of a WAF hit; false when the event carries no
 // rule (nothing to show as a WAF alert).
-func alertWAF(it *websites.AlertItem, e *store.EventRow, b *alertBody, rc reasonCtx) bool {
+func alertWAF(it *websites.AlertItem, e *store.EventRow, b *alertBody, rc wouldBlockContext) bool {
 	if len(e.Rules) == 0 {
 		return false
 	}
@@ -291,7 +289,7 @@ func alertWAF(it *websites.AlertItem, e *store.EventRow, b *alertBody, rc reason
 
 // alertBehaviour fills the fields of a behaviour hit; false when it neither
 // blocked nor had would_action block.
-func alertBehaviour(it *websites.AlertItem, e *store.EventRow, b *alertBody, rc reasonCtx) bool {
+func alertBehaviour(it *websites.AlertItem, e *store.EventRow, b *alertBody, rc wouldBlockContext) bool {
 	it.Kind, it.Category, it.Scenario = "behaviour", "behaviour", b.Data.Scenario
 	switch {
 	case b.Data.Action == "block":
@@ -313,7 +311,7 @@ func alertBehaviour(it *websites.AlertItem, e *store.EventRow, b *alertBody, rc 
 
 // alertRateLimit fills the fields of an exceeded rate limit (observed or
 // enforced).
-func alertRateLimit(it *websites.AlertItem, b *alertBody, rc reasonCtx) bool {
+func alertRateLimit(it *websites.AlertItem, b *alertBody, rc wouldBlockContext) bool {
 	it.Kind, it.Category = "rate_limit", "rate_limit"
 	if b.Data.Action == "observe" {
 		it.Outcome = "would_rate_limit"
@@ -328,7 +326,7 @@ func alertRateLimit(it *websites.AlertItem, b *alertBody, rc reasonCtx) bool {
 }
 
 func (s *DashboardService) pseudonymKey(ctx context.Context) []byte {
-	k, err := s.St.PseudonymKey(ctx)
+	k, err := s.store.PseudonymKey(ctx)
 	if err != nil {
 		return nil
 	}

@@ -1,14 +1,3 @@
-// Package impl serves the client dashboard API (/api/v0, contracts/api/
-// client-dashboard.openapi.yaml) and the embedded dashboard UI on the
-// dashboard port (default 127.0.0.1:8788, never on the proxy port).
-//
-// Security: login with an argon2id password (first password needs the
-// one-time setup code from the server log, also from localhost),
-// session cookie HttpOnly + SameSite=Strict (+ Secure whenever the browser
-// came over HTTPS, FEAT-12), X-CSRF-Token on every change, Origin check, Host
-// check against DNS rebinding (dashboard.allowed_hosts), login rate limit,
-// strict CSP, no third-party requests. Full visitor IPs are shown here (E7);
-// nothing in this API is ever sent anywhere.
 package impl
 
 import (
@@ -32,96 +21,93 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-// DashboardService is the dashboard of one config: its API, its pages and its
-// listener. With dashboard.enabled false it does not listen, and still answers what
-// the agent API and the integration API ask of it (modules.Pages).
+// DashboardService is the dashboard of one config:
+//
+//   - NewDashboardService binds the address, so one it cannot have refuses the config
+//   - Start serves the pages and the API on it
+//   - Stop ends that. Calls on their way get their answer
+//
+// With dashboard.enabled false it does not listen, and still answers what the agent API
+// and the integration API ask of it (modules.Pages).
 type DashboardService struct {
 	// dependencies
 	core modules.SchildCore
 	modules.ForDashboard
-	St     *store.Store
-	Events *eventlog.Log
-	Config func() *config.Site
-	Log    *slog.Logger
-	// Audit is the audit log (FEAT-16): every writing operation notes its
-	// entry in the transaction of its change. Nil in tests of a part: the
-	// change happens without an entry.
-	Audit *auditlog.Log
-	// Sites are the websites of this gateway (v0.5, FEAT-04).
-	Sites   *sites.Registry
-	Started time.Time
-	// Listen is listen.dashboard; its host passes the Host check (FEAT-12).
-	Listen string
-	// Now is the clock of the tests, nil: time.Now.
-	Now func() time.Time
+	store  *store.Store
+	events *eventlog.Log
+	config func() *config.Site
+	log    *slog.Logger
+	// audit takes the entry of a change in the transaction of that change
+	// (FEAT-16). Nil in tests of a part: the change happens without an entry.
+	audit     *auditlog.Log
+	sites     *sites.Registry
+	startedAt time.Time // of the gateway, not of this config
+	// listenAddress is listen.dashboard; its host passes the check of the host name
+	// (FEAT-12).
+	listenAddress string
+	testClock     func() time.Time // nil: time.Now
 
 	// instantiated
 	listener *dashboardListener // nil: the dashboard does not listen
 	// Of other modules, taken by findModules. Each is nil in a build without the
-	// module: Monitor and Requests with monitoring off as well.
-	find sync.Once
-	// Monitor is FEAT-11 (v0.4 tag monitoring); nil answers 409 monitoring_off.
-	Monitor monitoring.Monitor
-	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
-	Requests reqring.Requests
-	// Repos are the rule repositories (ADR-0004); nil answers 404.
-	Repos modules.RuleRepositories
-	bots  modules.Bots
-	geo   modules.Geo
+	// module: monitor and requestRing with monitoring off as well.
+	findModulesOnce  sync.Once
+	monitor          monitoring.Monitor       // nil answers 409 monitoring_off
+	requestRing      reqring.Requests         // nil answers 409 requests_off
+	RuleRepositories modules.RuleRepositories // nil answers 404
+	bots             modules.Bots
+	geo              modules.Geo
 	// GeoOf looks up an address for createBlock (FEAT-10): the net class of a
 	// shared one needs a confirmation.
 	GeoOf func(ip netip.Addr) events.Geo
-	// streamCheck is the keep-alive interval of the event stream, which
-	// also re-checks the session (0: 15 s; tests shorten it).
-	streamCheck time.Duration
+	// streamCheckInterval is the time between two keep-alives of an open stream,
+	// which also check its session again. 0: 15 s.
+	streamCheckInterval time.Duration
 
 	// state
-	*DashboardState
-	// fp caches the possible false positives per website (AlertItem).
-	fp       fpCache
-	stopOnce sync.Once
-	stopping chan struct{} // closed by EndCalls or Stop
+	state          *DashboardState
+	falsePositives falsePositiveCache
+	stopOnce       sync.Once
+	stopping       chan struct{} // closed by EndCalls or Stop
 }
 
 // DashboardState is what a reload must not lose: the attempts to log in, the
 // password checks that run, and since when each reason of the overview holds.
 // During a reload two configs work on it. The sessions lie in schild.db.
 type DashboardState struct {
-	mu           sync.Mutex
-	reasonsSince map[string]time.Time
-	// loginFails holds the password and setup code attempts per key (see
-	// attempt): failed ones and the ones still being checked.
-	loginFails map[string][]time.Time
-	// hashes bounds the password checks running at once (maxHashes).
-	hashes chan struct{}
+	lock         sync.Mutex           // of both maps
+	reasonsSince map[string]time.Time // by the code of the reason
+	// attempts to give a password or the setup code, by the key of takeAttempt: failed
+	// ones and those still being checked.
+	attempts map[string][]time.Time
+	// passwordChecks has room for those that run at once (maxPasswordChecks).
+	passwordChecks chan struct{}
 }
 
-// NewDashboardService makes the dashboard of a config and binds its address, so
-// that an address it cannot have refuses the config. It counts on in st, which a
-// reload hands from one config to the next.
-func NewDashboardService(c modules.SchildCore, st *DashboardState) (*DashboardService, error) {
-	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), St: c.Store, Events: c.Events, Config: c.Config, Log: c.Log,
-		Audit: c.Audit, Sites: c.Sites, Started: c.Started, Listen: c.Config().Listen.Dashboard,
-		DashboardState: st, stopping: make(chan struct{})}
-	s.GeoOf = s.geoOf
+// NewDashboardService binds the address and serves nothing yet. A config that is refused
+// afterwards gives it back with Discard.
+func NewDashboardService(c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
+	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), store: c.Store, events: c.Events, config: c.Config, log: c.Log,
+		audit: c.Audit, sites: c.Sites, startedAt: c.Started, listenAddress: c.Config().Listen.Dashboard,
+		state: state, stopping: make(chan struct{})}
+	s.GeoOf = s.lookUpGeo
 	if *c.Config().Dashboard.Enabled && c.Listen != nil {
 		var err error
-		if s.listener, err = listenDashboard(c.Listen, s.Listen, c.Config().Dashboard.TLS, c.Log); err != nil {
+		if s.listener, err = listenDashboard(c.Listen, s.listenAddress, c.Config().Dashboard.TLS, c.Log); err != nil {
 			return nil, err
 		}
 	}
 	return s, nil
 }
 
-// NewDashboardState returns the state of a gateway that starts.
 func NewDashboardState() *DashboardState {
-	return &DashboardState{reasonsSince: map[string]time.Time{}, loginFails: map[string][]time.Time{}, hashes: make(chan struct{}, maxHashes)}
+	return &DashboardState{reasonsSince: map[string]time.Time{}, attempts: map[string][]time.Time{}, passwordChecks: make(chan struct{}, maxPasswordChecks)}
 }
 
 // findModules takes what the dashboard shows of other modules, when all modules
 // of the config are there.
 func (s *DashboardService) findModules() {
-	s.find.Do(func() {
+	s.findModulesOnce.Do(func() {
 		if s.core.Services == nil {
 			return // tests of a part
 		}
@@ -129,21 +115,21 @@ func (s *DashboardService) findModules() {
 		if m, ok, _ := modules.Find[modules.Monitoring](s.core); ok {
 			// A nil *T in an interface is not nil, so each is looked at.
 			if n := m.Numbers(); n != nil {
-				s.Monitor = n
+				s.monitor = n
 			}
 			if r := m.Requests(); r != nil {
-				s.Requests = r
+				s.requestRing = r
 			}
 		}
 		if m, ok, _ := modules.Find[modules.Rules](s.core); ok {
-			s.Repos = m
+			s.RuleRepositories = m
 		}
 		s.bots, _, _ = modules.Find[modules.Bots](s.core)
 		s.geo, _, _ = modules.Find[modules.Geo](s.core)
 	})
 }
 
-func (s *DashboardService) geoOf(ip netip.Addr) events.Geo {
+func (s *DashboardService) lookUpGeo(ip netip.Addr) events.Geo {
 	s.findModules()
 	g := modules.UnknownGeo
 	if s.geo != nil {
@@ -153,38 +139,37 @@ func (s *DashboardService) geoOf(ip netip.Addr) events.Geo {
 }
 
 func (s *DashboardService) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
+	if s.testClock != nil {
+		return s.testClock().UTC()
 	}
 	return time.Now().UTC()
 }
 
-// Start serves the dashboard on the address NewDashboardService bound.
 func (s *DashboardService) Start() {
-	l := s.listener
-	if l == nil {
+	listener := s.listener
+	if listener == nil {
 		return
 	}
-	dashboard.WarnExposed(s.Log, s.Config())
-	l.srv = &http.Server{Addr: s.Listen, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	dashboard.WarnExposed(s.log, s.config())
+	listener.server = &http.Server{Addr: s.listenAddress, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
-		err := l.srv.Serve(l.ln)
+		err := listener.server.Serve(listener.bound)
 		select {
 		case <-s.stopping:
 			return
 		default:
 		}
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			s.Log.Error("listener stopped (request handling is not affected)", "listener", "dashboard", "addr", s.Listen, "err", err)
+			s.log.Error("listener stopped (request handling is not affected)", "listener", "dashboard", "addr", s.listenAddress, "err", err)
 		}
 	}()
 }
 
-// EndCalls waits for the calls that run (modules.AnswersCalls).
+// EndCalls waits for the calls that run, until ctx ends. The live streams end at once.
 func (s *DashboardService) EndCalls(ctx context.Context) {
 	s.endStreams()
-	if l := s.listener; l != nil && l.srv != nil {
-		_ = l.srv.Shutdown(ctx)
+	if listener := s.listener; listener != nil && listener.server != nil {
+		_ = listener.server.Shutdown(ctx)
 	}
 }
 
@@ -192,8 +177,8 @@ func (s *DashboardService) EndCalls(ctx context.Context) {
 // end, and the browser opens them again.
 func (s *DashboardService) Stop() {
 	s.endStreams()
-	if l := s.listener; l != nil && l.srv != nil {
-		modules.StopServer(l.ln, l.srv)
+	if listener := s.listener; listener != nil && listener.server != nil {
+		modules.StopServer(listener.bound, listener.server)
 	}
 }
 
@@ -202,8 +187,8 @@ func (s *DashboardService) endStreams() { s.stopOnce.Do(func() { close(s.stoppin
 // Discard gives back the address of a config that was refused before Start. After
 // Start it does nothing.
 func (s *DashboardService) Discard() {
-	if l := s.listener; l != nil && l.srv == nil {
-		_ = l.ln.Close()
+	if listener := s.listener; listener != nil && listener.server == nil {
+		_ = listener.bound.Close()
 	}
 }
 

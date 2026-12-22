@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bots"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	cr "github.com/deutschland-schild/schild/contract/requests"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
@@ -36,7 +37,7 @@ func (s *DashboardService) requestRoutes(a func(string, http.HandlerFunc)) {
 
 // ringOff answers 409 requests_off without a ring.
 func (s *DashboardService) ringOff(w http.ResponseWriter) bool {
-	if s.Requests == nil {
+	if s.requestRing == nil {
 		requestsOff(w, nil)
 		return true
 	}
@@ -48,7 +49,7 @@ func (s *DashboardService) ringFailed(w http.ResponseWriter, err error) {
 	var inv *reqring.ErrInvalid
 	switch {
 	case errors.As(err, &inv):
-		invalid(w, inv.Msg, FieldError{Pointer: "#/query/" + inv.Param, Detail: inv.Msg})
+		invalid(w, inv.Msg, dashboard.FieldError{Pointer: "#/query/" + inv.Param, Detail: inv.Msg})
 	case errors.Is(err, reqring.ErrBusy), errors.Is(err, context.DeadlineExceeded):
 		problem(w, http.StatusTooManyRequests, "rate_limited", "Eine andere Abfrage der Einzelanfragen läuft gerade. Versuch es gleich noch einmal.", nil)
 	default:
@@ -57,9 +58,9 @@ func (s *DashboardService) ringFailed(w http.ResponseWriter, err error) {
 }
 
 var (
-	ruleIDRe   = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,32}$`)
-	ctrlFreeRe = regexp.MustCompile(`^[^\x00-\x1f\x7f]*$`)
-	botIDRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,47}$`)
+	ruleIDPattern              = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,32}$`)
+	noControlCharactersPattern = regexp.MustCompile(`^[^\x00-\x1f\x7f]*$`)
+	botIDPattern               = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,47}$`)
 )
 
 func indexOf(list []string, v string) int {
@@ -75,21 +76,21 @@ func indexOf(list []string, v string) int {
 func (s *DashboardService) ringFilter(q *query) reqring.Filter {
 	f := reqring.AnyFilter()
 	f.Site = s.siteParam(q)
-	f.Path = q.str("path", 512, ctrlFreeRe)
-	f.Rule = q.str("rule", 32, ruleIDRe)
+	f.Path = q.str("path", 512, noControlCharactersPattern)
+	f.Rule = q.str("rule", 32, ruleIDPattern)
 	if v := q.enum("outcome", cr.Outcomes...); v != "" {
 		f.Outcome = indexOf(cr.Outcomes, v)
 	}
 	if v := q.enum("status_class", "1xx", "2xx", "3xx", "4xx", "5xx"); v != "" {
 		f.StatusClass = int(v[0] - '0')
 	}
-	f.Country = q.str("country", 2, countryRe)
+	f.Country = q.str("country", 2, countryPattern)
 	if v := q.enum("bot_category", cm.BotCategories...); v != "" {
 		f.BotCategory = indexOf(cm.BotCategories, v)
 	}
-	if v := q.str("bot", 48, botIDRe); v != "" {
+	if v := q.str("bot", 48, botIDPattern); v != "" {
 		f.Bot = 1 << 20 // unknown bot: matches nothing
-		if dir := s.botDir(); dir != nil {
+		if dir := s.botDirectory(); dir != nil {
 			if id, ok := dir.BotID(v); ok {
 				f.Bot = int(id)
 			}
@@ -101,18 +102,18 @@ func (s *DashboardService) ringFilter(q *query) reqring.Filter {
 	if v := q.r.URL.Query().Get("visitor"); v != "" {
 		vk, ok := reqring.ParseVisitor(v)
 		if !ok {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/visitor", Detail: "ungültiger Besucher-Schlüssel"})
+			q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/visitor", Detail: "ungültiger Besucher-Schlüssel"})
 		}
 		f.Visitor = vk
 	}
 	if v := q.r.URL.Query().Get("ip"); v != "" {
 		a, err := netip.ParseAddr(v)
 		if err != nil {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/ip", Detail: "ungültige Adresse"})
+			q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/ip", Detail: "ungültige Adresse"})
 		}
 		f.IP = a.Unmap().WithZone("")
 	}
-	f.UserAgent = strings.ToLower(q.str("user_agent", 1024, ctrlFreeRe))
+	f.UserAgent = strings.ToLower(q.str("user_agent", 1024, noControlCharactersPattern))
 	return f
 }
 
@@ -120,16 +121,16 @@ func (s *DashboardService) queryRequests(w http.ResponseWriter, r *http.Request)
 	q := &query{r: r}
 	from, to := q.time("from"), q.time("to")
 	if from.IsZero() {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/from", Detail: "Pflichtfeld"})
+		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/from", Detail: "Pflichtfeld"})
 	}
 	if to.IsZero() {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/to", Detail: "Pflichtfeld"})
+		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/to", Detail: "Pflichtfeld"})
 	}
 	f := s.ringFilter(q)
 	limit := q.limit()
 	cur := q.r.URL.Query().Get("cursor")
 	if len(cur) > 256 {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
+		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
 	}
 	if q.failed(w) || s.ringOff(w) {
 		return
@@ -137,11 +138,11 @@ func (s *DashboardService) queryRequests(w http.ResponseWriter, r *http.Request)
 	qp := reqring.QueryParams{From: from, To: to, Filter: f, Cursor: cur, Limit: limit}
 	if f.IP.IsValid() || f.UserAgent != "" { // FEAT-11: one client, over the whole ring
 		qp.MaxWindow = (cr.MaxKeepHours + 1) * time.Hour
-		if lo, _ := s.Requests.Window(s.now()); qp.From.Before(lo) && lo.Before(qp.To) {
+		if lo, _ := s.requestRing.Window(s.now()); qp.From.Before(lo) && lo.Before(qp.To) {
 			qp.From = lo
 		}
 	}
-	p, err := s.Requests.Query(r.Context(), qp, s.now())
+	p, err := s.requestRing.Query(r.Context(), qp, s.now())
 	if err != nil {
 		s.ringFailed(w, err)
 		return
@@ -149,15 +150,15 @@ func (s *DashboardService) queryRequests(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, 200, p)
 }
 
-// RequestContext builds getRequestContext for an event (shared with the
+// requestContext builds getRequestContext for an event (shared with the
 // agent API through the dashboard server): the ring's context plus the
 // site strip of the monitoring 10 s ring and sites_affected.
-func (s *DashboardService) RequestContext(ctx context.Context, eventID string) (cr.Context, int, error) {
-	e, err := s.St.GetEvent(ctx, eventID)
+func (s *DashboardService) requestContext(ctx context.Context, eventID string) (cr.Context, int, error) {
+	e, err := s.store.GetEvent(ctx, eventID)
 	if err != nil || e == nil {
 		return cr.Context{}, http.StatusNotFound, errors.New("not found")
 	}
-	c, err := s.Requests.Context(ctx, eventID, e.Time, s.now())
+	c, err := s.requestRing.Context(ctx, eventID, e.Time, s.now())
 	if err != nil {
 		return cr.Context{}, 0, err
 	}
@@ -168,10 +169,10 @@ func (s *DashboardService) RequestContext(ctx context.Context, eventID string) (
 		if c.Anchor != nil {
 			site = c.Anchor.Site
 		}
-		if _, ok := s.view().Website(site); !ok {
+		if _, ok := s.websitesView().Website(site); !ok {
 			site = ""
 		}
-		c.SiteStrip = s.Monitor.Group().Strip(site, from, to)
+		c.SiteStrip = s.monitor.Group().Strip(site, from, to)
 		if sa := s.SitesAffected(ctx, e.IP, e.Site, e.Time); sa != nil {
 			c.SitesAffected = &cr.SitesAffected{Sites: sa.Sites, Count: sa.Count, Total: sa.Total}
 		}
@@ -181,14 +182,14 @@ func (s *DashboardService) RequestContext(ctx context.Context, eventID string) (
 
 func (s *DashboardService) getRequestContext(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("event_id")
-	if !uuidRe.MatchString(id) {
+	if !uuidPattern.MatchString(id) {
 		problem(w, http.StatusNotFound, "not_found", "Dieses Ereignis gibt es nicht.", nil)
 		return
 	}
 	if s.ringOff(w) {
 		return
 	}
-	c, status, err := s.RequestContext(r.Context(), id)
+	c, status, err := s.requestContext(r.Context(), id)
 	if status == http.StatusNotFound {
 		problem(w, http.StatusNotFound, "not_found", "Dieses Ereignis gibt es nicht (mehr).", nil)
 		return
@@ -212,10 +213,10 @@ func (s *DashboardService) ringRange(q *query) (time.Time, time.Time) {
 		from = to.Add(-24 * time.Hour)
 	}
 	if !from.Before(to) {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/from", Detail: "from muss vor to liegen"})
+		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/from", Detail: "from muss vor to liegen"})
 	}
-	if s.Requests != nil {
-		if lo, _ := s.Requests.Window(now); from.Before(lo) {
+	if s.requestRing != nil {
+		if lo, _ := s.requestRing.Window(now); from.Before(lo) {
 			from = lo
 		}
 	}
@@ -229,7 +230,7 @@ func (s *DashboardService) getBotOverview(w http.ResponseWriter, r *http.Request
 	if q.failed(w) || s.ringOff(w) {
 		return
 	}
-	o, err := s.Requests.BotOverview(r.Context(), s.botDir(), site, from, to)
+	o, err := s.requestRing.BotOverview(r.Context(), s.botDirectory(), site, from, to)
 	if err != nil {
 		s.ringFailed(w, err)
 		return
@@ -237,8 +238,8 @@ func (s *DashboardService) getBotOverview(w http.ResponseWriter, r *http.Request
 	writeJSON(w, 200, o)
 }
 
-// botDir returns the bot directory (nil interface without one).
-func (s *DashboardService) botDir() reqring.BotDirectory {
+// botDirectory returns the bot directory (nil interface without one).
+func (s *DashboardService) botDirectory() reqring.BotDirectory {
 	if s.bots == nil {
 		return nil
 	}
@@ -260,26 +261,26 @@ func (s *DashboardService) listFalsePositiveHints(w http.ResponseWriter, r *http
 	if q.failed(w) || s.ringOff(w) {
 		return
 	}
-	st, err := s.Requests.Alerts(r.Context(), site, from, to)
+	st, err := s.requestRing.Alerts(r.Context(), site, from, to)
 	if err != nil {
 		s.ringFailed(w, err)
 		return
 	}
 	hints := s.hintsOf(r.Context(), st)
 	if site == "" || from.Before(s.now().Add(-23*time.Hour)) {
-		s.fp.store(site, hints, s.now())
+		s.falsePositives.store(site, hints, s.now())
 	}
-	writeJSON(w, 200, cr.FalsePositiveHintList{From: ts(from), To: ts(to), Items: hints})
+	writeJSON(w, 200, cr.FalsePositiveHintList{From: timeText(from), To: timeText(to), Items: hints})
 }
 
-// FalsePositiveHints is listFalsePositiveHints for the agent API (ADR-0006).
-func (s *DashboardService) FalsePositiveHints(ctx context.Context, site string, from, to time.Time) (cr.FalsePositiveHintList, error) {
+// falsePositiveHints is listFalsePositiveHints for the agent API (ADR-0006).
+func (s *DashboardService) falsePositiveHints(ctx context.Context, site string, from, to time.Time) (cr.FalsePositiveHintList, error) {
 	s.findModules()
-	st, err := s.Requests.Alerts(ctx, site, from, to)
+	st, err := s.requestRing.Alerts(ctx, site, from, to)
 	if err != nil {
 		return cr.FalsePositiveHintList{}, err
 	}
-	return cr.FalsePositiveHintList{From: ts(from), To: ts(to), Items: s.hintsOf(ctx, st)}, nil
+	return cr.FalsePositiveHintList{From: timeText(from), To: timeText(to), Items: s.hintsOf(ctx, st)}, nil
 }
 
 // hintsOf derives the hints of an alert scan.
@@ -288,7 +289,7 @@ func (s *DashboardService) hintsOf(ctx context.Context, st *reqring.AlertStats) 
 	if st == nil {
 		return out
 	}
-	v := s.view()
+	v := s.websitesView()
 	for key, p := range st.Pages {
 		site, path := reqring.SplitPageKey(key)
 		for rule, vis := range p.AlertVisitors {
@@ -344,7 +345,7 @@ func localRuleID(site, rule, path string) int64 {
 	return 1_000_000 + int64(h.Sum32()%9_000_000)
 }
 
-var targetRe = regexp.MustCompile(`^[A-Z_]+(:[^\x00-\x1F\x7F]{1,200})?$`)
+var targetPattern = regexp.MustCompile(`^[A-Z_]+(:[^\x00-\x1F\x7F]{1,200})?$`)
 
 // targetOf returns the matched variable of rule as the sample events
 // record it (match_shape.location, e.g. ARGS:comment) when they agree; ""
@@ -353,7 +354,7 @@ func (s *DashboardService) targetOf(ctx context.Context, evs [][16]byte, rule st
 	id, _ := strconv.Atoi(rule)
 	target := ""
 	for _, ev := range evs {
-		e, err := s.St.GetEvent(ctx, reqring.FormatUUIDBytes(ev))
+		e, err := s.store.GetEvent(ctx, reqring.FormatUUIDBytes(ev))
 		if err != nil || e == nil {
 			continue
 		}
@@ -375,7 +376,7 @@ func (s *DashboardService) targetOf(ctx context.Context, evs [][16]byte, rule st
 				continue
 			}
 			loc := m.MatchShape.Location
-			if !targetRe.MatchString(loc) || len(loc) > 256 {
+			if !targetPattern.MatchString(loc) || len(loc) > 256 {
 				return ""
 			}
 			if target != "" && target != loc {
@@ -387,22 +388,22 @@ func (s *DashboardService) targetOf(ctx context.Context, evs [][16]byte, rule st
 	return target
 }
 
-// fpCache keeps the hints of the last 24 h per website for
+// falsePositiveCache keeps the hints of the last 24 h per website for
 // AlertItem.possible_false_positive (refreshed in the background).
-type fpCache struct {
+type falsePositiveCache struct {
 	mu      sync.Mutex
-	entries map[string]fpEntry
+	entries map[string]cachedFalsePositives
 	running map[string]bool
 }
 
-type fpEntry struct {
+type cachedFalsePositives struct {
 	at  time.Time
 	set map[string]bool // rule \x00 path
 }
 
-const fpTTL = 5 * time.Minute
+const falsePositiveCacheTTL = 5 * time.Minute
 
-func (c *fpCache) store(site string, hints []cr.FalsePositiveHint, now time.Time) {
+func (c *falsePositiveCache) store(site string, hints []cr.FalsePositiveHint, now time.Time) {
 	set := map[string]bool{}
 	for _, h := range hints {
 		set[h.RuleID+"\x00"+h.Path] = true
@@ -410,23 +411,23 @@ func (c *fpCache) store(site string, hints []cr.FalsePositiveHint, now time.Time
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.entries == nil {
-		c.entries = map[string]fpEntry{}
+		c.entries = map[string]cachedFalsePositives{}
 	}
-	c.entries[site] = fpEntry{at: now, set: set}
+	c.entries[site] = cachedFalsePositives{at: now, set: set}
 }
 
 // possibleFalsePositives returns the hint set of a website for the alert
 // feed; a stale or missing set is refreshed in the background (the alert
 // feed never waits for a ring scan).
 func (s *DashboardService) possibleFalsePositives(site string) map[string]bool {
-	if s.Requests == nil {
+	if s.requestRing == nil {
 		return nil
 	}
 	now := s.now()
-	c := &s.fp
+	c := &s.falsePositives
 	c.mu.Lock()
 	e, ok := c.entries[site]
-	if (!ok || now.Sub(e.at) > fpTTL) && !c.running[site] {
+	if (!ok || now.Sub(e.at) > falsePositiveCacheTTL) && !c.running[site] {
 		if c.running == nil {
 			c.running = map[string]bool{}
 		}
@@ -440,7 +441,7 @@ func (s *DashboardService) possibleFalsePositives(site string) map[string]bool {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
 			to := s.now()
-			st, err := s.Requests.Alerts(ctx, site, to.Add(-24*time.Hour), to)
+			st, err := s.requestRing.Alerts(ctx, site, to.Add(-24*time.Hour), to)
 			if err != nil {
 				return
 			}

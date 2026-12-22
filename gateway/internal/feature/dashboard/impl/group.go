@@ -8,7 +8,7 @@ import (
 
 // The group of gateways in the dashboard (ADR-0010, contracts/
 // cluster.md): the mode this gateway runs in. The server only passes on
-// what the running node knows (Server.Group); a single gateway needs
+// what the running node knows (modules.ForDashboard.Group); a single gateway needs
 // nothing of the group for its answer.
 
 // maxErasureNodes bounds each list of ErasureNodes.

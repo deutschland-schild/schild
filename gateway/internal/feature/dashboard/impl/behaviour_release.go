@@ -9,10 +9,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-// ReleaseRequest releases a client.
-type ReleaseRequest struct {
+// releaseRequest releases a client.
+type releaseRequest struct {
 	IP       string `json:"ip"`
 	Scenario string `json:"scenario,omitempty"`
 	LimitID  string `json:"limit_id,omitempty"`
@@ -21,8 +22,8 @@ type ReleaseRequest struct {
 	Label    string `json:"label,omitempty"`
 }
 
-// ReleaseResult is what a release did.
-type ReleaseResult struct {
+// releaseResult is what a release did.
+type releaseResult struct {
 	IP               string   `json:"ip"`
 	BlocksEnded      int      `json:"blocks_ended"`
 	ExceptionUntil   *string  `json:"exception_until,omitempty"`
@@ -34,7 +35,7 @@ type ReleaseResult struct {
 // exception for a while, or an own IP for good. It is built before anything
 // ends, and holds what the audit entries and the answer name.
 type releasePlan struct {
-	req       ReleaseRequest
+	req       releaseRequest
 	ip        netip.Addr
 	now       time.Time
 	exception *store.Exception
@@ -42,28 +43,28 @@ type releasePlan struct {
 }
 
 // releaseInput validates the request of a release; false answers the problem.
-func (s *DashboardService) releaseInput(w http.ResponseWriter, req *ReleaseRequest) bool {
+func (s *DashboardService) releaseInput(w http.ResponseWriter, req *releaseRequest) bool {
 	if req.Allow == "" {
 		req.Allow = "none"
 	}
 	if req.TTL == "" {
 		req.TTL = "7d"
 	}
-	var fe []FieldError
+	var fe []dashboard.FieldError
 	if req.Allow != "none" && req.Allow != "exception" && req.Allow != "permanent" {
-		fe = append(fe, FieldError{Pointer: "/allow", Detail: "none, exception oder permanent"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/allow", Detail: "none, exception oder permanent"})
 	}
 	if req.TTL != "24h" && req.TTL != "7d" && req.TTL != "30d" {
-		fe = append(fe, FieldError{Pointer: "/ttl", Detail: "24h, 7d oder 30d"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/ttl", Detail: "24h, 7d oder 30d"})
 	}
 	if req.Scenario != "" && (&config.BehaviourScenarios{}).Get(req.Scenario) == nil {
-		fe = append(fe, FieldError{Pointer: "/scenario", Detail: "unbekanntes Szenario"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/scenario", Detail: "unbekanntes Szenario"})
 	}
 	if req.LimitID != "" && s.findLimit(req.LimitID) == nil {
-		fe = append(fe, FieldError{Pointer: "/limit_id", Detail: "unbekanntes Limit"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/limit_id", Detail: "unbekanntes Limit"})
 	}
 	if len(req.Label) > 64 {
-		fe = append(fe, FieldError{Pointer: "/label", Detail: "höchstens 64 Zeichen"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/label", Detail: "höchstens 64 Zeichen"})
 	}
 	if len(fe) > 0 {
 		invalid(w, "Diese Freigabe ist so nicht möglich.", fe...)
@@ -74,7 +75,7 @@ func (s *DashboardService) releaseInput(w http.ResponseWriter, req *ReleaseReque
 
 // releasePlanOf builds what the release sets next to the end of the blocks:
 // an exception for a while, or an own IP for good.
-func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req ReleaseRequest, ip netip.Addr, now time.Time) (*releasePlan, bool) {
+func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req releaseRequest, ip netip.Addr, now time.Time) (*releasePlan, bool) {
 	p := &releasePlan{req: req, ip: ip, now: now}
 	switch req.Allow {
 	case "exception":
@@ -98,7 +99,7 @@ func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req ReleaseReque
 
 // releaseException is the exception of a release: for the scenario or the
 // limit it names, for every behaviour source without one.
-func releaseException(req ReleaseRequest, ip netip.Addr, now time.Time) *store.Exception {
+func releaseException(req releaseRequest, ip netip.Addr, now time.Time) *store.Exception {
 	srcs := []string{"behaviour", "ratelimit"}
 	switch {
 	case req.Scenario != "":
@@ -124,8 +125,8 @@ func releaseLabel(label string) string {
 // client, in a group also of those that do not run on this node. A single
 // gateway notes no lift for a group, and still opens the transaction.
 func (s *DashboardService) releaseTx(ctx context.Context, r *http.Request, p *releasePlan, lifted []string) error {
-	return s.Audit.Tx(ctx, func(txCtx context.Context, rec *auditlog.Rec) error {
-		if err := s.St.NoteLifts(txCtx, p.now, lifted...); err != nil {
+	return s.audit.Tx(ctx, func(txCtx context.Context, rec *auditlog.Rec) error {
+		if err := s.store.NoteLifts(txCtx, p.now, lifted...); err != nil {
 			return err
 		}
 		s.recordReleaseLifts(r, lifted, p.ip, rec)
@@ -141,7 +142,7 @@ func (s *DashboardService) recordReleaseLifts(r *http.Request, lifted []string, 
 			continue
 		}
 		seen[incident] = true
-		e := s.entry(r, "block.lift", "releaseClient")
+		e := s.newAuditEntry(r, "block.lift", "releaseClient")
 		e.Subject, e.Incident, e.Before = incident, incident, map[string]any{"client": ip.String()}
 		rec.Add(e)
 	}
@@ -150,7 +151,7 @@ func (s *DashboardService) recordReleaseLifts(r *http.Request, lifted []string, 
 // recordRelease writes client.release with what the release set: the
 // exception, and the allowlist entry with its own audit entry.
 func (s *DashboardService) recordRelease(ctx context.Context, r *http.Request, p *releasePlan, rec *auditlog.Rec) error {
-	e := s.entry(r, "client.release", "releaseClient")
+	e := s.newAuditEntry(r, "client.release", "releaseClient")
 	state := map[string]any{"client": p.ip.String(), "allow": p.req.Allow}
 	if p.req.Scenario != "" {
 		state["scenario"] = p.req.Scenario
@@ -159,18 +160,18 @@ func (s *DashboardService) recordRelease(ctx context.Context, r *http.Request, p
 		state["limit_id"] = p.req.LimitID
 	}
 	if p.exception != nil {
-		state["until"] = ts(p.exception.Expires)
-		if err := s.St.AddException(ctx, *p.exception); err != nil {
+		state["until"] = timeText(p.exception.Expires)
+		if err := s.store.AddException(ctx, *p.exception); err != nil {
 			return err
 		}
 	}
 	e.After = state
 	rec.Add(e)
 	if p.allow != nil {
-		if err := s.St.AddAllow(ctx, p.allow); err != nil {
+		if err := s.store.AddAllow(ctx, p.allow); err != nil {
 			return err
 		}
-		e := s.entry(r, "allowlist.add", "releaseClient")
+		e := s.newAuditEntry(r, "allowlist.add", "releaseClient")
 		e.Subject, e.After = p.allow.ID, p.allow.AuditState()
 		rec.Add(e)
 	}
@@ -178,10 +179,10 @@ func (s *DashboardService) recordRelease(ctx context.Context, r *http.Request, p
 }
 
 // finishRelease applies what the committed change means in memory.
-func (s *DashboardService) finishRelease(ctx context.Context, p *releasePlan, res *ReleaseResult) {
+func (s *DashboardService) finishRelease(ctx context.Context, p *releasePlan, res *releaseResult) {
 	if p.exception != nil {
 		s.Releases.Add(p.ip, p.exception.Sources, p.exception.Expires)
-		res.ExceptionUntil, res.ExceptionSources = tsp(p.exception.Expires), p.exception.Sources
+		res.ExceptionUntil, res.ExceptionSources = timeTextOrNil(p.exception.Expires), p.exception.Sources
 	}
 	if p.allow != nil {
 		s.reloadAllow(ctx)
@@ -193,7 +194,7 @@ func (s *DashboardService) releaseClient(w http.ResponseWriter, r *http.Request)
 	if !s.behaviourAvailable(w) {
 		return
 	}
-	var req ReleaseRequest
+	var req releaseRequest
 	if !decode(w, r, &req) {
 		return
 	}
@@ -209,7 +210,7 @@ func (s *DashboardService) releaseClient(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	res := ReleaseResult{IP: ip.String()}
+	res := releaseResult{IP: ip.String()}
 	err := s.blocks().Release(ip, func(ended int, incidents []string) error {
 		res.BlocksEnded = ended
 		return s.releaseTx(ctx, r, plan, incidents)
@@ -220,8 +221,8 @@ func (s *DashboardService) releaseClient(w http.ResponseWriter, r *http.Request)
 	}
 	// After the transaction: what the change means in memory.
 	s.finishRelease(ctx, plan, &res)
-	if s.Log != nil {
-		s.Log.Info("client released in the dashboard", "ip", ip.String(), "blocks_ended", res.BlocksEnded, "allow", req.Allow)
+	if s.log != nil {
+		s.log.Info("client released in the dashboard", "ip", ip.String(), "blocks_ended", res.BlocksEnded, "allow", req.Allow)
 	}
 	writeJSON(w, 200, res)
 }

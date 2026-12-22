@@ -7,24 +7,25 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-func thresholdsView(t config.Thresholds) ScenarioThresholds {
-	return ScenarioThresholds{Count: t.Count, WindowS: t.WindowS, SlowCount: t.SlowCount, SlowWindowS: t.SlowWindowS, BaselineFactor: t.BaselineFactor}
+func thresholdsView(t config.Thresholds) scenarioThresholds {
+	return scenarioThresholds{Count: t.Count, WindowS: t.WindowS, SlowCount: t.SlowCount, SlowWindowS: t.SlowWindowS, BaselineFactor: t.BaselineFactor}
 }
 
-func (s *DashboardService) behaviourSettings(ctx context.Context) BehaviourSettings {
-	b := s.Config().Behaviour
+func (s *DashboardService) behaviourSettings(ctx context.Context) behaviourSettings {
+	b := s.config().Behaviour
 	in := s.rules().Rules()
-	out := BehaviourSettings{Presets: append([]string{}, b.Presets...), LearningUntil: tsp(in.LearningUntil),
+	out := behaviourSettings{Presets: append([]string{}, b.Presets...), LearningUntil: timeTextOrNil(in.LearningUntil),
 		BlockCapS: events.MaxBlockDefaultS, BlockStepsS: append([]int{}, events.LadderDefault...),
 		HostingBlockStepsS: append([]int{}, events.LadderHosting...), HostingBlockCapS: events.MaxBlockHostingS}
 	for _, x := range in.Scenarios {
-		out.Scenarios = append(out.Scenarios, ScenarioSetting{ID: x.ID, Mode: x.Mode, EffectiveMode: x.EffectiveMode, Recommended: config.ScenarioRecommended[x.ID],
+		out.Scenarios = append(out.Scenarios, scenarioSetting{ID: x.ID, Mode: x.Mode, EffectiveMode: x.EffectiveMode, Recommended: config.ScenarioRecommended[x.ID],
 			Thresholds: thresholdsView(x.Thresholds), Defaults: thresholdsView(x.Defaults), Hits24h: x.Hits, WouldBlock24h: x.WouldBlock, BlocksActive: x.BlocksRunning})
 	}
 	if s.InstalledAt != nil {
-		out.InstalledAt = tsp(s.InstalledAt(ctx))
+		out.InstalledAt = timeTextOrNil(s.InstalledAt(ctx))
 	}
 	return out
 }
@@ -42,7 +43,7 @@ func (s *DashboardService) updateBehaviourSettings(w http.ResponseWriter, r *htt
 	if !s.behaviourAvailable(w) {
 		return
 	}
-	var p BehaviourSettingsPatch
+	var p behaviourSettingsPatch
 	if !decode(w, r, &p) {
 		return
 	}
@@ -52,13 +53,13 @@ func (s *DashboardService) updateBehaviourSettings(w http.ResponseWriter, r *htt
 	}
 	for id, m := range modes {
 		if !behaviourModes[m] {
-			invalid(w, "Unbekannter Modus.", FieldError{Pointer: "/scenarios/" + id, Detail: "off, observe oder block"})
+			invalid(w, "Unbekannter Modus.", dashboard.FieldError{Pointer: "/scenarios/" + id, Detail: "off, observe oder block"})
 			return
 		}
 	}
 	var thresholds map[string]config.Thresholds
 	if p.Thresholds != nil {
-		var errs []FieldError
+		var errs []dashboard.FieldError
 		if thresholds, errs = p.Thresholds.asMap(); len(errs) > 0 {
 			invalid(w, "Diese Schwelle ist nicht möglich.", errs...)
 			return
@@ -69,13 +70,13 @@ func (s *DashboardService) updateBehaviourSettings(w http.ResponseWriter, r *htt
 		for _, l := range s.limitsInForce() {
 			preset[l.ID] = l.Source == "preset"
 		}
-		var errs []FieldError
+		var errs []dashboard.FieldError
 		for id, m := range p.PresetLimitModes {
 			switch {
 			case !preset[id]:
-				errs = append(errs, FieldError{Pointer: "/preset_limit_modes/" + id, Detail: "kein voreingestelltes Limit"})
+				errs = append(errs, dashboard.FieldError{Pointer: "/preset_limit_modes/" + id, Detail: "kein voreingestelltes Limit"})
 			case !behaviourModes[m]:
-				errs = append(errs, FieldError{Pointer: "/preset_limit_modes/" + id, Detail: "off, observe oder block"})
+				errs = append(errs, dashboard.FieldError{Pointer: "/preset_limit_modes/" + id, Detail: "off, observe oder block"})
 			}
 		}
 		if len(errs) > 0 {

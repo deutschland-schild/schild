@@ -14,11 +14,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-// RunningBlock is one address block that runs (FEAT-10).
-type RunningBlock struct {
+// runningBlock is one address block that runs (FEAT-10).
+type runningBlock struct {
 	Client    string `json:"client"`
 	Source    string `json:"source"` // scenario | agent
 	Scenario  string `json:"scenario,omitempty"`
@@ -37,8 +38,8 @@ type RunningBlock struct {
 	Firewall string `json:"firewall"` // off | stale | pending | banned
 }
 
-// BlockFirewall is the handoff to the host's firewall as a whole.
-type BlockFirewall struct {
+// blockListFirewall is the handoff to the host's firewall as a whole.
+type blockListFirewall struct {
 	State    string  `json:"state"` // off | stale | ok | error
 	Table    string  `json:"table"`
 	SyncedAt *string `json:"synced_at,omitempty"`
@@ -46,12 +47,12 @@ type BlockFirewall struct {
 	Error    string  `json:"error,omitempty"`
 }
 
-// BlockList is the answer of listBlocks.
-type BlockList struct {
-	GeneratedAt string         `json:"generated_at"`
-	Items       []RunningBlock `json:"items"`
-	Total       int            `json:"total"`
-	Firewall    BlockFirewall  `json:"firewall"`
+// blockList is the answer of listBlocks.
+type blockList struct {
+	GeneratedAt string            `json:"generated_at"`
+	Items       []runningBlock    `json:"items"`
+	Total       int               `json:"total"`
+	Firewall    blockListFirewall `json:"firewall"`
 }
 
 // maxBlockList bounds the rows of listBlocks.
@@ -64,10 +65,10 @@ func (s *DashboardService) listBlocks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	fw := BlockFirewall{State: "off", Table: firewall.Table}
+	fw := blockListFirewall{State: "off", Table: firewall.Table}
 	var banned map[string]bool
 	if rep, ok := s.firewallState(); ok {
-		at := ts(rep.At)
+		at := timeText(rep.At)
 		fw.SyncedAt, fw.Banned, fw.Error = &at, rep.Held, firewall.OneLine(rep.Error, 300)
 		if rep.Table != "" {
 			fw.Table = rep.Table
@@ -85,9 +86,9 @@ func (s *DashboardService) listBlocks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	run := s.blocks().Running()
-	out := BlockList{GeneratedAt: ts(now), Items: []RunningBlock{}, Total: len(run), Firewall: fw}
+	out := blockList{GeneratedAt: timeText(now), Items: []runningBlock{}, Total: len(run), Firewall: fw}
 	for _, b := range run[:min(len(run), maxBlockList)] {
-		rb := RunningBlock{Client: firewall.ClientOf(b.Key), Since: ts(b.Since), Until: ts(b.Until), DurationS: max(int(b.Duration/time.Second), 1),
+		rb := runningBlock{Client: firewall.ClientOf(b.Key), Since: timeText(b.Since), Until: timeText(b.Until), DurationS: max(int(b.Duration/time.Second), 1),
 			Level: max(b.Level, 1), NetClass: b.NetClass, Incident: b.Incident, Kept: b.Persisted, Firewall: blockFirewall(fw.State, banned, firewall.ClientOf(b.Key))}
 		if tok, ok := strings.CutPrefix(b.Scenario, modules.BlockByAgent); ok {
 			rb.Source, rb.TokenID = "agent", tok
@@ -119,8 +120,8 @@ func blockFirewall(state string, banned map[string]bool, client string) string {
 	return state
 }
 
-// BlockRequest is the body of createBlock (FEAT-10): an address blocked by hand.
-type BlockRequest struct {
+// blockRequest is the body of createBlock (FEAT-10): an address blocked by hand.
+type blockRequest struct {
 	Address   string `json:"address"`
 	DurationS int    `json:"duration_s"`
 	Reason    string `json:"reason"`
@@ -145,20 +146,20 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}
-	var req BlockRequest
+	var req blockRequest
 	if !decode(w, r, &req) {
 		return
 	}
 	ip, err := netip.ParseAddr(strings.TrimSpace(req.Address))
-	var errs []FieldError
+	var errs []dashboard.FieldError
 	if err != nil || ip.Zone() != "" {
-		errs = append(errs, FieldError{Pointer: "/address", Detail: "eine IPv4- oder IPv6-Adresse, kein Netz und kein Name"})
+		errs = append(errs, dashboard.FieldError{Pointer: "/address", Detail: "eine IPv4- oder IPv6-Adresse, kein Netz und kein Name"})
 	}
 	if !blockDurations[req.DurationS] {
-		errs = append(errs, FieldError{Pointer: "/duration_s", Detail: "1 Stunde, 24 Stunden oder 7 Tage"})
+		errs = append(errs, dashboard.FieldError{Pointer: "/duration_s", Detail: "1 Stunde, 24 Stunden oder 7 Tage"})
 	}
 	if !exceptionReason(req.Reason) {
-		errs = append(errs, FieldError{Pointer: "/reason", Detail: fmt.Sprintf("eine Zeile, höchstens %d Zeichen", contractapi.MaxReason)})
+		errs = append(errs, dashboard.FieldError{Pointer: "/reason", Detail: fmt.Sprintf("eine Zeile, höchstens %d Zeichen", contractapi.MaxReason)})
 	}
 	if len(errs) > 0 {
 		invalid(w, "So lässt sich die Adresse nicht sperren.", errs...)
@@ -202,23 +203,23 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 	s.core.ForBehaviour.Incident(&store.Incident{Incident: incident, EventID: id, Time: now, IP: ip.String(), Status: "blocked", Reason: "dashboard: " + reason,
 		Sources: []string{modules.BlockByHand}})
 	key := modules.BlockKey(ip)
-	until := ts(bi.Until)
+	until := timeText(bi.Until)
 	// The block runs in the engine and is kept by its writer, not by this
 	// call: the entry is written before the answer (contracts/audit.md
 	// section 4).
-	en := s.entry(r, "block.set", "createBlock")
+	en := s.newAuditEntry(r, "block.set", "createBlock")
 	en.Subject, en.Reason = incident, reason
 	en.After = map[string]any{"client": ip.String(), "duration_s": req.DurationS, "until": until, "effect": "block"}
-	if !s.written(w, s.Audit.Write(r.Context(), en)) {
+	if !s.auditEntryWritten(w, s.audit.Write(r.Context(), en)) {
 		return
 	}
-	if s.Events != nil {
+	if s.events != nil {
 		// The block applies to the TCP peer with this address: attribution tcp_peer.
-		s.Events.EmitWithID(id, events.BlockSet, now, events.AgentBlockSet{Actor: "dashboard", Effect: "block", Client: events.Client{IP: ip.String(), Attribution: "tcp_peer", Geo: geo},
+		s.events.EmitWithID(id, events.BlockSet, now, events.AgentBlockSet{Actor: "dashboard", Effect: "block", Client: events.Client{IP: ip.String(), Attribution: "tcp_peer", Geo: geo},
 			KeyBits: key.Bits(), DurationS: req.DurationS, Until: until, Persisted: bi.Persisted, Incident: incident, TargetKind: "address", Reason: reason},
 			eventlog.Index{IP: ip.String(), Country: geo.Country, ASN: geo.ASN, Outcome: "blocked", Incident: incident, Summary: "dashboard block"})
 	}
-	writeJSON(w, http.StatusOK, RunningBlock{Client: firewall.ClientOf(key), Source: "dashboard", Since: ts(now), Until: until, DurationS: req.DurationS, Level: 1,
+	writeJSON(w, http.StatusOK, runningBlock{Client: firewall.ClientOf(key), Source: "dashboard", Since: timeText(now), Until: until, DurationS: req.DurationS, Level: 1,
 		NetClass: geo.NetClass, Incident: incident, Kept: bi.Persisted, Firewall: s.firewallStateOf(firewall.ClientOf(key))})
 }
 

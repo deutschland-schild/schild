@@ -16,7 +16,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // agentStatus calls the agent API without a token: 401 while it listens,

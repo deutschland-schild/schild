@@ -12,10 +12,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-// PrivacySummary is what is stored about one IP.
-type PrivacySummary struct {
+// privacySummary is the answer of privacySearch: what is stored about one address.
+type privacySummary struct {
 	IP               string   `json:"ip"`
 	Events           int      `json:"events"`
 	Sessions         int      `json:"sessions"`
@@ -26,13 +27,13 @@ type PrivacySummary struct {
 	Allowlisted      bool     `json:"allowlisted"`
 }
 
-// PrivacyRequest names an IP.
-type PrivacyRequest struct {
+// privacyRequest is the body of privacyExport.
+type privacyRequest struct {
 	IP string `json:"ip"`
 }
 
-// PrivacyExport is the export.
-type PrivacyExport struct {
+// privacyExport is the answer of privacyExport.
+type privacyExport struct {
 	IP         string            `json:"ip"`
 	ExportedAt string            `json:"exported_at"`
 	Events     []json.RawMessage `json:"events"`
@@ -44,15 +45,15 @@ type PrivacyExport struct {
 	AuditTruncated bool `json:"audit_truncated,omitempty"`
 }
 
-// PrivacyDeleteRequest deletes by IP.
-type PrivacyDeleteRequest struct {
+// privacyDeleteRequest is the body of privacyDelete.
+type privacyDeleteRequest struct {
 	IP            string `json:"ip"`
 	Confirm       bool   `json:"confirm"` // set by the UI after its dialog, no password
 	KeepIncidents bool   `json:"keep_incidents"`
 }
 
-// PrivacyDeleteResult counts deletions.
-type PrivacyDeleteResult struct {
+// privacyDeleteResult is the answer of privacyDelete.
+type privacyDeleteResult struct {
 	IP                      string `json:"ip"`
 	DeletedEvents           int    `json:"deleted_events"`
 	DeletedSessions         int    `json:"deleted_sessions"`
@@ -65,7 +66,7 @@ type PrivacyDeleteResult struct {
 func parseIP(w http.ResponseWriter, v, pointer string) (netip.Addr, bool) {
 	a, err := netip.ParseAddr(strings.TrimSpace(v))
 	if err != nil || len(v) > 64 {
-		invalid(w, "Das ist keine gültige IP-Adresse.", FieldError{Pointer: pointer, Detail: "IPv4- oder IPv6-Adresse"})
+		invalid(w, "Das ist keine gültige IP-Adresse.", dashboard.FieldError{Pointer: pointer, Detail: "IPv4- oder IPv6-Adresse"})
 		return netip.Addr{}, false
 	}
 	return a.Unmap().WithZone(""), true
@@ -76,22 +77,22 @@ func (s *DashboardService) privacySearch(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	sum, err := s.St.SummarizeIP(r.Context(), ip.String())
+	sum, err := s.store.SummarizeIP(r.Context(), ip.String())
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
-	out := PrivacySummary{IP: ip.String(), Events: sum.Events, Sessions: sum.Sessions, Incidents: sum.Incidents,
-		FirstSeen: tsp(sum.FirstSeen), LastSeen: tsp(sum.LastSeen), Allowlisted: s.allowlisted(ip)}
+	out := privacySummary{IP: ip.String(), Events: sum.Events, Sessions: sum.Sessions, Incidents: sum.Incidents,
+		FirstSeen: timeTextOrNil(sum.FirstSeen), LastSeen: timeTextOrNil(sum.LastSeen), Allowlisted: s.allowlisted(ip)}
 	if !sum.Untruncated.IsZero() {
-		days := s.Config().Retention.RawIPDays
-		out.IPTruncatedAfter = tsp(sum.Untruncated.Add(time.Duration(days) * 24 * time.Hour))
+		days := s.config().Retention.RawIPDays
+		out.IPTruncatedAfter = timeTextOrNil(sum.Untruncated.Add(time.Duration(days) * 24 * time.Hour))
 	}
 	writeJSON(w, 200, out)
 }
 
 func (s *DashboardService) privacyExport(w http.ResponseWriter, r *http.Request) {
-	var req PrivacyRequest
+	var req privacyRequest
 	if !decode(w, r, &req) {
 		return
 	}
@@ -99,24 +100,24 @@ func (s *DashboardService) privacyExport(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	rows, err := s.St.EventsByIP(r.Context(), ip.String(), 100000)
+	rows, err := s.store.EventsByIP(r.Context(), ip.String(), 100000)
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
-	out := PrivacyExport{IP: ip.String(), ExportedAt: ts(s.now()), Events: []json.RawMessage{}}
+	out := privacyExport{IP: ip.String(), ExportedAt: timeText(s.now()), Events: []json.RawMessage{}}
 	for _, e := range rows {
 		out.Events = append(out.Events, json.RawMessage(e.Body))
 	}
-	if s.Requests != nil {
-		if out.Requests, err = s.Requests.ByIP(r.Context(), ip, 10000, s.now()); err != nil {
+	if s.requestRing != nil {
+		if out.Requests, err = s.requestRing.ByIP(r.Context(), ip, 10000, s.now()); err != nil {
 			s.internal(w, err)
 			return
 		}
 	}
 	// The audit entries that name the address belong to what is stored
 	// about it (contracts/audit.md section 7).
-	if out.Audit, err = s.Audit.Naming(r.Context(), ip.String(), auditlog.MaxPage+1); err != nil {
+	if out.Audit, err = s.audit.Naming(r.Context(), ip.String(), auditlog.MaxPage+1); err != nil {
 		s.internal(w, err)
 		return
 	}
@@ -124,9 +125,9 @@ func (s *DashboardService) privacyExport(w http.ResponseWriter, r *http.Request)
 		out.Audit, out.AuditTruncated = out.Audit[:auditlog.MaxPage], true
 	}
 	// That it happened and how much, not the content and not the address.
-	en := s.entry(r, "privacy.export", "privacyExport")
+	en := s.newAuditEntry(r, "privacy.export", "privacyExport")
 	en.After = map[string]any{"events": len(out.Events), "requests": len(out.Requests)}
-	if err := s.Audit.Write(r.Context(), en); err != nil {
+	if err := s.audit.Write(r.Context(), en); err != nil {
 		s.internal(w, err)
 		return
 	}
@@ -135,12 +136,12 @@ func (s *DashboardService) privacyExport(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request) {
-	var req PrivacyDeleteRequest
+	var req privacyDeleteRequest
 	if !decode(w, r, &req) {
 		return
 	}
 	if !req.Confirm {
-		invalid(w, "Bestätige das Löschen.", FieldError{Pointer: "/confirm", Detail: "muss true sein"})
+		invalid(w, "Bestätige das Löschen.", dashboard.FieldError{Pointer: "/confirm", Detail: "muss true sein"})
 		return
 	}
 	ip, ok := parseIP(w, req.IP, "/ip")
@@ -159,14 +160,14 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 	// they are until audit.keep_days (contracts/audit.md section 7).
 	var err error
 	erased := 0
-	if s.Requests != nil {
-		if erased, err = s.Requests.ForgetIP(r.Context(), ip); err != nil {
+	if s.requestRing != nil {
+		if erased, err = s.requestRing.ForgetIP(r.Context(), ip); err != nil {
 			s.internal(w, err)
 			return
 		}
 	}
 	incidents := 0
-	if sum, err := s.St.SummarizeIP(r.Context(), ip.String()); err == nil {
+	if sum, err := s.store.SummarizeIP(r.Context(), ip.String()); err == nil {
 		incidents = len(sum.Incidents)
 	}
 	// A single gateway names no lifts, and still ends the block that runs.
@@ -179,11 +180,11 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 	}
 	var res *store.DeleteResult
 	erase := func(lifts []string) error {
-		return s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) (err error) {
-			if res, err = s.St.DeleteIP(ctx, ip.String(), req.KeepIncidents, store.TruncateBody, lifts...); err != nil {
+		return s.audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) (err error) {
+			if res, err = s.store.DeleteIP(ctx, ip.String(), req.KeepIncidents, store.TruncateBody, lifts...); err != nil {
 				return err
 			}
-			en := s.entry(r, "privacy.erase", "privacyDelete")
+			en := s.newAuditEntry(r, "privacy.erase", "privacyDelete")
 			en.After = map[string]any{"events": res.Events, "incidents": incidents, "requests": erased, "blocks": max(len(lifts), running),
 				"allowlist": res.Allowlist, "keep_incidents": req.KeepIncidents}
 			rec.Add(en)
@@ -199,11 +200,11 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 		s.internal(w, err)
 		return
 	}
-	if xs, err := s.St.ActiveExceptions(r.Context(), s.now()); err == nil {
+	if xs, err := s.store.ActiveExceptions(r.Context(), s.now()); err == nil {
 		s.Releases.Load(xs)
 	}
 	s.reloadAllow(r.Context())
-	out := PrivacyDeleteResult{IP: ip.String(), DeletedEvents: res.Events, DeletedSessions: res.Sessions, DeletedAllowlistEntries: res.Allowlist, ErasedRequests: erased}
+	out := privacyDeleteResult{IP: ip.String(), DeletedEvents: res.Events, DeletedSessions: res.Sessions, DeletedAllowlistEntries: res.Allowlist, ErasedRequests: erased}
 	if s.Erased != nil {
 		out.Nodes = boundedNodes(s.Erased(r.Context(), ip, req.KeepIncidents))
 	}

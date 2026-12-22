@@ -26,7 +26,6 @@ var notYetInShape = []string{
 	"behaviour",
 	"bots",
 	"crawlers",
-	"dashboard",
 	"dynamic_routes",
 	"monitoring",
 	"servercheck",

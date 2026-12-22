@@ -15,8 +15,8 @@ import (
 // dashboardListener is the bound address of one config, and its server from Start
 // on.
 type dashboardListener struct {
-	ln  net.Listener
-	srv *http.Server
+	bound  net.Listener
+	server *http.Server
 }
 
 // listenDashboard binds listen.dashboard: TLS 1.3 with the certificate loader of
@@ -27,7 +27,7 @@ func listenDashboard(listen func(addr string) (net.Listener, error), addr string
 	if err := dashboard.CheckListenAddress(addr, tlsCfg); err != nil {
 		return nil, err
 	}
-	ln, err := listen(addr)
+	plain, err := listen(addr)
 	if err != nil {
 		return nil, fmt.Errorf("dashboard listener %s: %w", addr, err)
 	}
@@ -35,12 +35,12 @@ func listenDashboard(listen func(addr string) (net.Listener, error), addr string
 		if listenaddr.EveryInterface(addr) {
 			log.Warn("dashboard listening in plain HTTP on every interface (SCHILD_DASHBOARD_ANY_INTERFACE=1): you are responsible for keeping this port unreachable from outside (e.g. published on 127.0.0.1 of the host only)", "listen", addr)
 		}
-		return &dashboardListener{ln: ln}, nil
+		return &dashboardListener{bound: plain}, nil
 	}
-	tln, err := tlslisten.Wrap(ln, tlsCfg.CertFile, tlsCfg.KeyFile)
+	encrypted, err := tlslisten.Wrap(plain, tlsCfg.CertFile, tlsCfg.KeyFile)
 	if err != nil {
-		_ = ln.Close()
+		_ = plain.Close()
 		return nil, fmt.Errorf("dashboard listener %s: %w", addr, err)
 	}
-	return &dashboardListener{ln: tln}, nil
+	return &dashboardListener{bound: encrypted}, nil
 }

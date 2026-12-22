@@ -12,10 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-type AgentAPISwitch = dashboard.AgentAPISwitch
-
-// AgentAPIInput is the body of setAgentAPI: enabled, or reset true.
-type AgentAPIInput struct {
+// agentAPIInput is the body of setAgentAPI: enabled, or reset true.
+type agentAPIInput struct {
 	Enabled *bool `json:"enabled,omitempty"`
 	Reset   *bool `json:"reset,omitempty"`
 }
@@ -29,12 +27,12 @@ func (s *DashboardService) agentAPI() dashboard.SwitchesAgentAPI {
 	return m
 }
 
-func (s *DashboardService) agentAPIState(ctx context.Context) AgentAPISwitch {
+func (s *DashboardService) agentAPIState(ctx context.Context) dashboard.AgentAPISwitch {
 	if m := s.agentAPI(); m != nil {
 		return m.AgentAPISwitch(ctx)
 	}
-	c := s.Config().AgentAPI
-	return AgentAPISwitch{ConfigEnabled: c.On(), Source: "config", Listen: c.Listen}
+	c := s.config().AgentAPI
+	return dashboard.AgentAPISwitch{ConfigEnabled: c.On(), Source: "config", Listen: c.Listen}
 }
 
 // firewallState is the last report of `schild firewall run`; ok is false while
@@ -54,13 +52,13 @@ func (s *DashboardService) getAgentAPI(w http.ResponseWriter, r *http.Request) {
 // schild.yaml (FEAT-13, ADR-0007). Session and CSRF, no password: a token is still needed
 // for every call, and tokens come from the host only.
 func (s *DashboardService) setAgentAPI(w http.ResponseWriter, r *http.Request) {
-	var in AgentAPIInput
+	var in agentAPIInput
 	if !decode(w, r, &in) {
 		return
 	}
 	reset := in.Reset != nil && *in.Reset
 	if (in.Enabled == nil) == !reset || (in.Reset != nil && !reset) {
-		invalid(w, "Entweder enabled oder reset: true.", FieldError{Pointer: "/enabled", Detail: "genau eines von enabled und reset"})
+		invalid(w, "Entweder enabled oder reset: true.", dashboard.FieldError{Pointer: "/enabled", Detail: "genau eines von enabled und reset"})
 		return
 	}
 	m := s.agentAPI()
@@ -87,8 +85,8 @@ func (s *DashboardService) setAgentAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, st)
 }
 
-// AgentTokenInfo, AgentCall and AgentCallLog are listAgentCalls.
-type AgentTokenInfo struct {
+// agentToken, agentCall and agentCallLog are the answer of listAgentCalls.
+type agentToken struct {
 	ID         string  `json:"id"`
 	Scope      string  `json:"scope"`
 	Label      string  `json:"label,omitempty"`
@@ -98,7 +96,7 @@ type AgentTokenInfo struct {
 	LastUsedAt *string `json:"last_used_at"`
 }
 
-type AgentCall struct {
+type agentCall struct {
 	TokenID string `json:"token_id"`
 	Time    string `json:"time"`
 	Op      string `json:"op"`
@@ -107,23 +105,23 @@ type AgentCall struct {
 	Bytes   int64  `json:"bytes"`
 }
 
-type AgentCallLog struct {
-	Enabled    bool             `json:"enabled"`
-	LogDays    int              `json:"log_days"`
-	Tokens     []AgentTokenInfo `json:"tokens"`
-	Items      []AgentCall      `json:"items"`
-	NextCursor *string          `json:"next_cursor"`
+type agentCallLog struct {
+	Enabled    bool         `json:"enabled"`
+	LogDays    int          `json:"log_days"`
+	Tokens     []agentToken `json:"tokens"`
+	Items      []agentCall  `json:"items"`
+	NextCursor *string      `json:"next_cursor"`
 }
 
 var (
-	tokenIDRe = regexp.MustCompile(`^tok_[0-9a-f]{12}$`)
-	opRe      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
+	tokenIDPattern   = regexp.MustCompile(`^tok_[0-9a-f]{12}$`)
+	operationPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
 )
 
 func (s *DashboardService) listAgentCalls(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	from, to := q.time("from"), q.time("to")
-	token := q.str("token", 16, tokenIDRe)
+	token := q.str("token", 16, tokenIDPattern)
 	limit, cursor := q.limit(), q.cursor()
 	if q.failed(w) {
 		return
@@ -135,29 +133,29 @@ func (s *DashboardService) listAgentCalls(w http.ResponseWriter, r *http.Request
 	if from.IsZero() {
 		from = to.Add(-30 * 24 * time.Hour)
 	}
-	c := s.Config().AgentAPI
-	out := AgentCallLog{Enabled: s.agentAPIState(r.Context()).Enabled, LogDays: min(max(c.LogDays, 1), 90), Tokens: []AgentTokenInfo{}, Items: []AgentCall{}}
+	c := s.config().AgentAPI
+	out := agentCallLog{Enabled: s.agentAPIState(r.Context()).Enabled, LogDays: min(max(c.LogDays, 1), 90), Tokens: []agentToken{}, Items: []agentCall{}}
 	ctx := r.Context()
-	toks, err := s.St.ListAgentTokens(ctx)
+	toks, err := s.store.ListAgentTokens(ctx)
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
-	last, _ := s.St.LastAgentUse(ctx)
+	last, _ := s.store.LastAgentUse(ctx)
 	for _, t := range toks {
-		if len(out.Tokens) == 256 || !tokenIDRe.MatchString(t.ID) {
+		if len(out.Tokens) == 256 || !tokenIDPattern.MatchString(t.ID) {
 			continue
 		}
-		info := AgentTokenInfo{ID: t.ID, Scope: t.Scope, Label: t.Label, CreatedAt: ts(t.Created), ExpiresAt: ts(t.Expires), RevokedAt: tsp(t.RevokedAt)}
+		info := agentToken{ID: t.ID, Scope: t.Scope, Label: t.Label, CreatedAt: timeText(t.Created), ExpiresAt: timeText(t.Expires), RevokedAt: timeTextOrNil(t.RevokedAt)}
 		if len(info.Label) > 64 {
 			info.Label = info.Label[:64]
 		}
 		if u, ok := last[t.ID]; ok {
-			info.LastUsedAt = tsp(u)
+			info.LastUsedAt = timeTextOrNil(u)
 		}
 		out.Tokens = append(out.Tokens, info)
 	}
-	calls, seqs, err := s.St.AgentCallsInRange(ctx, from, to, token, cursor, limit+1)
+	calls, seqs, err := s.store.AgentCallsInRange(ctx, from, to, token, cursor, limit+1)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -167,10 +165,10 @@ func (s *DashboardService) listAgentCalls(w http.ResponseWriter, r *http.Request
 		out.NextCursor = nextCursor(seqs[len(seqs)-1])
 	}
 	for _, c := range calls {
-		if !tokenIDRe.MatchString(c.TokenID) || !opRe.MatchString(c.Op) {
+		if !tokenIDPattern.MatchString(c.TokenID) || !operationPattern.MatchString(c.Op) {
 			continue
 		}
-		out.Items = append(out.Items, AgentCall{TokenID: c.TokenID, Time: ts(c.Time), Op: c.Op, Status: min(max(c.Status, 100), 599), Rows: max(c.Rows, 0), Bytes: max(c.Bytes, 0)})
+		out.Items = append(out.Items, agentCall{TokenID: c.TokenID, Time: timeText(c.Time), Op: c.Op, Status: min(max(c.Status, 100), 599), Rows: max(c.Rows, 0), Bytes: max(c.Bytes, 0)})
 	}
 	writeJSON(w, 200, out)
 }

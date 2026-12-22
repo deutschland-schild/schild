@@ -32,7 +32,7 @@ func TestSitesAffectedOwnWindow(t *testing.T) {
 	if err := st.InsertEvents(ctx, rows); err != nil {
 		t.Fatal(err)
 	}
-	s := &DashboardService{St: st}
+	s := &DashboardService{store: st}
 	sa := s.SitesAffected(ctx, "203.0.113.7", "a.example", at)
 	if sa == nil || sa.Count != 2 || len(sa.Sites) != 2 || sa.Sites[0] != "a.example" || sa.Sites[1] != "c.example" {
 		t.Fatalf("%+v", sa)
@@ -67,7 +67,7 @@ func TestAnnotationBudget(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	bins, err := st.IncidentBins(ctx, "shop.example", from, to, to.Sub(from)/annIncidentBudget)
+	bins, err := st.IncidentBins(ctx, "shop.example", from, to, to.Sub(from)/annotationIncidentBudget)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestAnnotationBudget(t *testing.T) {
 	for _, b := range bins {
 		total += b.N
 	}
-	if total != 2005 || len(bins) > annIncidentBudget {
+	if total != 2005 || len(bins) > annotationIncidentBudget {
 		t.Fatalf("%d bins counting %d incidents", len(bins), total)
 	}
 	// Grouped markers carry the bin and the newest incident (contracts
@@ -85,13 +85,13 @@ func TestAnnotationBudget(t *testing.T) {
 	for i, a := range items {
 		b := bins[i]
 		if b.N == 1 {
-			if a.Count != 0 || a.Until != "" || a.Ref == "" || a.T != ts(b.Last) {
+			if a.Count != 0 || a.Until != "" || a.Ref == "" || a.T != timeText(b.Last) {
 				t.Fatalf("single incident marker %+v", a)
 			}
 			continue
 		}
 		grouped++
-		if a.Count != b.N || a.T != ts(b.Start) || a.Until != ts(b.End) || !b.Start.Before(b.End) || b.Last.Before(b.Start) || !b.Last.Before(b.End) {
+		if a.Count != b.N || a.T != timeText(b.Start) || a.Until != timeText(b.End) || !b.Start.Before(b.End) || b.Last.Before(b.Start) || !b.Last.Before(b.End) {
 			t.Fatalf("grouped marker %+v of bin %+v", a, b)
 		}
 		var newest string
@@ -104,14 +104,14 @@ func TestAnnotationBudget(t *testing.T) {
 		t.Fatal("no grouped marker")
 	}
 	for i := 0; i < 3; i++ {
-		items = append(items, websites.Annotation{T: ts(from.Add(time.Duration(i) * time.Hour)), Kind: websites.AnnRestart},
-			websites.Annotation{T: ts(from.Add(time.Duration(i)*time.Hour + time.Minute)), Kind: websites.AnnConfigChanged},
-			websites.Annotation{T: ts(from.Add(time.Duration(i)*time.Hour + 2*time.Minute)), Kind: websites.AnnMonitoringGap})
+		items = append(items, websites.Annotation{T: timeText(from.Add(time.Duration(i) * time.Hour)), Kind: websites.AnnRestart},
+			websites.Annotation{T: timeText(from.Add(time.Duration(i)*time.Hour + time.Minute)), Kind: websites.AnnConfigChanged},
+			websites.Annotation{T: timeText(from.Add(time.Duration(i)*time.Hour + 2*time.Minute)), Kind: websites.AnnMonitoringGap})
 	}
 	// A flood of 300 incident markers (as before the bins) still leaves
 	// every other kind in.
 	for i := 0; i < 300; i++ {
-		items = append(items, websites.Annotation{T: ts(from.Add(time.Duration(i) * time.Second)), Kind: websites.AnnIncident, Ref: fmt.Sprintf("X-%d", i)})
+		items = append(items, websites.Annotation{T: timeText(from.Add(time.Duration(i) * time.Second)), Kind: websites.AnnIncident, Ref: fmt.Sprintf("X-%d", i)})
 	}
 	out, truncated := budgetAnnotations(items)
 	if len(out) != websites.MaxAnnotations || !truncated {

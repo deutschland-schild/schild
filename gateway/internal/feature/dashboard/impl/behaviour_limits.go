@@ -11,10 +11,11 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-// RateLimitDraft is a limit for the dry run.
-type RateLimitDraft struct {
+// rateLimitDraft is a limit for the dry run.
+type rateLimitDraft struct {
 	Route   string   `json:"route"`
 	Methods []string `json:"methods,omitempty"`
 	Limit   int      `json:"limit"`
@@ -23,8 +24,8 @@ type RateLimitDraft struct {
 	Site    string   `json:"site,omitempty"`
 }
 
-// RateLimitInput creates or replaces an own limit.
-type RateLimitInput struct {
+// rateLimitInput creates or replaces an own limit.
+type rateLimitInput struct {
 	Route           string   `json:"route"`
 	Methods         []string `json:"methods,omitempty"`
 	Limit           int      `json:"limit"`
@@ -36,8 +37,8 @@ type RateLimitInput struct {
 	ConfirmSiteWide bool     `json:"confirm_site_wide,omitempty"`
 }
 
-// RateLimitDryRun is the Probelauf result.
-type RateLimitDryRun struct {
+// rateLimitDryRun is the Probelauf result.
+type rateLimitDryRun struct {
 	WindowH    int  `json:"window_h"`
 	Requests   int  `json:"requests"`
 	WouldLimit int  `json:"would_limit"`
@@ -45,8 +46,8 @@ type RateLimitDryRun struct {
 	Sampled    bool `json:"sampled"`
 }
 
-// RateLimit in the API.
-type RateLimit struct {
+// rateLimit in the API.
+type rateLimit struct {
 	ID              string   `json:"id"`
 	Label           string   `json:"label,omitempty"`
 	Route           string   `json:"route"`
@@ -65,14 +66,14 @@ type RateLimit struct {
 	Clients24h      int      `json:"clients_24h"`
 }
 
-// RateLimitPage is a page of limits.
-type RateLimitPage struct {
-	Items      []RateLimit `json:"items"`
+// rateLimitPage is a page of limits.
+type rateLimitPage struct {
+	Items      []rateLimit `json:"items"`
 	NextCursor *string     `json:"next_cursor"`
 }
 
-func limitView(l modules.LimitInForce) RateLimit {
-	return RateLimit{ID: l.ID, Label: l.Label, Route: l.Route, Methods: l.Methods, Limit: l.Limit, Per: l.Per, Burst: l.Burst, Mode: l.Mode, Site: l.Site,
+func limitView(l modules.LimitInForce) rateLimit {
+	return rateLimit{ID: l.ID, Label: l.Label, Route: l.Route, Methods: l.Methods, Limit: l.Limit, Per: l.Per, Burst: l.Burst, Mode: l.Mode, Site: l.Site,
 		Preset: l.Preset, Recommended: l.Recommended, ConfirmSiteWide: l.ConfirmSiteWide, Source: l.Source, Matched24h: l.Matched, Exceeded24h: l.Exceeded, Clients24h: l.Clients}
 }
 
@@ -86,7 +87,7 @@ func (s *DashboardService) listRateLimits(w http.ResponseWriter, r *http.Request
 	if c := r.URL.Query().Get("cursor"); c != "" {
 		n, err := strconv.Atoi(strings.TrimPrefix(c, "o"))
 		if err != nil || n < 0 || !strings.HasPrefix(c, "o") {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
+			q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
 		}
 		off = n
 	}
@@ -94,7 +95,7 @@ func (s *DashboardService) listRateLimits(w http.ResponseWriter, r *http.Request
 		return
 	}
 	all := s.limitsInForce()
-	page := RateLimitPage{Items: []RateLimit{}}
+	page := rateLimitPage{Items: []rateLimit{}}
 	for i := off; i < len(all) && len(page.Items) < limit; i++ {
 		page.Items = append(page.Items, limitView(all[i]))
 	}
@@ -106,47 +107,47 @@ func (s *DashboardService) listRateLimits(w http.ResponseWriter, r *http.Request
 }
 
 var (
-	routeInputRe = regexp.MustCompile(`^/[A-Za-z0-9._~!&'()+,;=:@%/*-]{0,255}$`)
-	siteInputRe  = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)*[A-Za-z0-9-]{1,63}$`)
-	limitMethods = map[string]bool{"GET": true, "HEAD": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "OPTIONS": true}
+	routeInputPattern = regexp.MustCompile(`^/[A-Za-z0-9._~!&'()+,;=:@%/*-]{0,255}$`)
+	siteInputPattern  = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)*[A-Za-z0-9-]{1,63}$`)
+	limitMethods      = map[string]bool{"GET": true, "HEAD": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "OPTIONS": true}
 )
 
 // checkDraft validates the fields a draft and an input share.
-func checkDraft(d RateLimitDraft) []FieldError {
-	var fe []FieldError
-	if !routeInputRe.MatchString(d.Route) {
-		fe = append(fe, FieldError{Pointer: "/route", Detail: "Pfad mit / am Anfang; * für einen Abschnitt, ** für beliebig viele"})
+func checkDraft(d rateLimitDraft) []dashboard.FieldError {
+	var fe []dashboard.FieldError
+	if !routeInputPattern.MatchString(d.Route) {
+		fe = append(fe, dashboard.FieldError{Pointer: "/route", Detail: "Pfad mit / am Anfang; * für einen Abschnitt, ** für beliebig viele"})
 	}
 	if d.Limit < 1 || d.Limit > 100000 {
-		fe = append(fe, FieldError{Pointer: "/limit", Detail: "1 bis 100000"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/limit", Detail: "1 bis 100000"})
 	}
 	if _, err := config.ParsePer(d.Per); err != nil {
-		fe = append(fe, FieldError{Pointer: "/per", Detail: "z. B. 10s, 1m, 1h (höchstens 24h)"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/per", Detail: "z. B. 10s, 1m, 1h (höchstens 24h)"})
 	}
 	if d.Burst < 0 || d.Burst > 100000 {
-		fe = append(fe, FieldError{Pointer: "/burst", Detail: "1 bis 100000"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/burst", Detail: "1 bis 100000"})
 	}
 	for i, m := range d.Methods {
 		if !limitMethods[m] {
-			fe = append(fe, FieldError{Pointer: "/methods/" + strconv.Itoa(i), Detail: "GET, HEAD, POST, PUT, PATCH, DELETE oder OPTIONS"})
+			fe = append(fe, dashboard.FieldError{Pointer: "/methods/" + strconv.Itoa(i), Detail: "GET, HEAD, POST, PUT, PATCH, DELETE oder OPTIONS"})
 		}
 	}
-	if d.Site != "" && (!siteInputRe.MatchString(d.Site) || len(d.Site) > 253) {
-		fe = append(fe, FieldError{Pointer: "/site", Detail: "Hostname, z. B. verein.example"})
+	if d.Site != "" && (!siteInputPattern.MatchString(d.Site) || len(d.Site) > 253) {
+		fe = append(fe, dashboard.FieldError{Pointer: "/site", Detail: "Hostname, z. B. verein.example"})
 	}
 	return fe
 }
 
-func (s *DashboardService) limitFromInput(w http.ResponseWriter, in RateLimitInput, id string) (config.RateLimit, bool) {
-	fe := checkDraft(RateLimitDraft{Route: in.Route, Methods: in.Methods, Limit: in.Limit, Per: in.Per, Burst: in.Burst, Site: in.Site})
+func (s *DashboardService) limitFromInput(w http.ResponseWriter, in rateLimitInput, id string) (config.RateLimit, bool) {
+	fe := checkDraft(rateLimitDraft{Route: in.Route, Methods: in.Methods, Limit: in.Limit, Per: in.Per, Burst: in.Burst, Site: in.Site})
 	if in.Mode != "" && in.Mode != config.BehaviourOff && in.Mode != config.BehaviourObserve && in.Mode != config.BehaviourBlock {
-		fe = append(fe, FieldError{Pointer: "/mode", Detail: "off, observe oder block"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/mode", Detail: "off, observe oder block"})
 	}
 	if len(in.Label) > 64 {
-		fe = append(fe, FieldError{Pointer: "/label", Detail: "höchstens 64 Zeichen"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/label", Detail: "höchstens 64 Zeichen"})
 	}
 	if config.SiteWideRoute(in.Route) && !in.ConfirmSiteWide {
-		fe = append(fe, FieldError{Pointer: "/confirm_site_wide", Detail: "Dieses Limit gilt für die ganze Website. Bestätige das ausdrücklich."})
+		fe = append(fe, dashboard.FieldError{Pointer: "/confirm_site_wide", Detail: "Dieses Limit gilt für die ganze Website. Bestätige das ausdrücklich."})
 	}
 	if len(fe) > 0 {
 		invalid(w, "Dieses Limit ist so nicht möglich.", fe...)
@@ -195,11 +196,11 @@ func (s *DashboardService) createRateLimit(w http.ResponseWriter, r *http.Reques
 	if !s.behaviourAvailable(w) {
 		return
 	}
-	var in RateLimitInput
+	var in rateLimitInput
 	if !decode(w, r, &in) {
 		return
 	}
-	l, ok := s.limitFromInput(w, in, "rl-"+randHex(4))
+	l, ok := s.limitFromInput(w, in, "rl-"+randomHex(4))
 	if !ok {
 		return
 	}
@@ -232,7 +233,7 @@ func (s *DashboardService) updateRateLimit(w http.ResponseWriter, r *http.Reques
 	if !s.behaviourAvailable(w) {
 		return
 	}
-	var in RateLimitInput
+	var in rateLimitInput
 	if !decode(w, r, &in) {
 		return
 	}
@@ -273,7 +274,7 @@ func (s *DashboardService) deleteRateLimit(w http.ResponseWriter, r *http.Reques
 const dryRunScan = 200000
 
 func (s *DashboardService) dryRunRateLimit(w http.ResponseWriter, r *http.Request) {
-	var d RateLimitDraft
+	var d rateLimitDraft
 	if !decode(w, r, &d) {
 		return
 	}
@@ -295,7 +296,7 @@ func (s *DashboardService) dryRunRateLimit(w http.ResponseWriter, r *http.Reques
 	if i := strings.IndexByte(prefix, '*'); i >= 0 {
 		prefix = prefix[:i]
 	}
-	rows, err := s.St.RequestsSince(r.Context(), s.now().Add(-24*time.Hour), prefix, dryRunScan)
+	rows, err := s.store.RequestsSince(r.Context(), s.now().Add(-24*time.Hour), prefix, dryRunScan)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -313,5 +314,5 @@ func (s *DashboardService) dryRunRateLimit(w http.ResponseWriter, r *http.Reques
 	})
 	// Unremarkable requests are stored as a sample (gate: EventsPerSecond,
 	// SampleRate), so the result is a lower bound.
-	writeJSON(w, 200, RateLimitDryRun{WindowH: 24, Requests: matching, WouldLimit: over, Clients: clients, Sampled: true})
+	writeJSON(w, 200, rateLimitDryRun{WindowH: 24, Requests: matching, WouldLimit: over, Clients: clients, Sampled: true})
 }

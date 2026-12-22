@@ -11,58 +11,56 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
-const (
-	cookieName = "schild_session"
-	apiPrefix  = "/api/v0"
-)
+const apiPrefix = "/api/v0"
 
-// Handler returns the dashboard handler (API, UI, health).
+// Handler has the API, the pages and the health checks. Of the API only the session, the
+// setup and the login answer without a session.
 func (s *DashboardService) Handler() http.Handler {
 	s.findModules()
 	mux := http.NewServeMux()
-	a := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.auth(h)) }
+	withSession := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.requireSession(h)) }
 	mux.HandleFunc("GET "+apiPrefix+"/auth/session", s.getSession)
-	mux.HandleFunc("POST "+apiPrefix+"/auth/setup", s.op("setupPassword", s.setup))
-	mux.HandleFunc("POST "+apiPrefix+"/auth/login", s.op("login", s.login))
-	a("POST "+apiPrefix+"/auth/logout", s.op("logout", s.logout))
-	a("POST "+apiPrefix+"/auth/password", s.op("changePassword", s.changePassword))
-	a("GET "+apiPrefix+"/overview", s.getOverview)
-	a("GET "+apiPrefix+"/group", s.getGroupStatus)
-	a("GET "+apiPrefix+"/events", s.listEvents)
-	a("GET "+apiPrefix+"/events/stream", s.streamEvents)
-	a("GET "+apiPrefix+"/events/{id}", s.getEvent)
-	a("GET "+apiPrefix+"/incidents/{incident}", s.getIncident)
-	a("POST "+apiPrefix+"/incidents/{incident}/export", s.op("exportIncident", s.exportIncident))
-	a("POST "+apiPrefix+"/incidents/{incident}/unblock", s.op("unblockIncident", s.unblock))
-	a("GET "+apiPrefix+"/rule-repositories", s.listRuleRepositories)
-	a("GET "+apiPrefix+"/rule-repositories/{repository}", s.getRuleRepository)
-	a("PATCH "+apiPrefix+"/rule-repositories/{repository}", s.op("updateRuleRepository", s.updateRuleRepository))
-	a("PATCH "+apiPrefix+"/rule-repositories/{repository}/settings", s.op("updateRuleRepositorySettings", s.updateRuleRepositorySettings))
-	a("POST "+apiPrefix+"/rule-repositories/{repository}/sync", s.op("syncRuleRepository", s.syncRuleRepository))
-	a("POST "+apiPrefix+"/rule-repositories/{repository}/reset", s.op("resetRuleRepository", s.resetRuleRepository))
-	a("GET "+apiPrefix+"/rule-exceptions", s.listRuleExceptions)
-	a("POST "+apiPrefix+"/rule-exceptions", s.op("createRuleException", s.createRuleException))
-	a("DELETE "+apiPrefix+"/rule-exceptions/{id}", s.op("removeRuleException", s.removeRuleException))
-	a("DELETE "+apiPrefix+"/rule-exceptions/{id}/rules/{rule}", s.op("removeRuleExceptionRule", s.removeRuleExceptionRule))
-	a("GET "+apiPrefix+"/rules", s.listRules)
-	a("GET "+apiPrefix+"/rules/{repository}/{rule}", s.getRule)
-	a("PATCH "+apiPrefix+"/rules/{repository}/{rule}", s.op("updateRule", s.updateRule))
-	a("GET "+apiPrefix+"/settings", s.getSettings)
-	a("PATCH "+apiPrefix+"/settings", s.op("updateSettings", s.patchSettings))
-	a("GET "+apiPrefix+"/privacy/search", s.privacySearch)
-	a("POST "+apiPrefix+"/privacy/export", s.op("privacyExport", s.privacyExport))
-	a("POST "+apiPrefix+"/privacy/delete", s.op("privacyDelete", s.privacyDelete))
-	a("GET "+apiPrefix+"/audit", s.listAudit)
-	s.behaviourRoutes(a)
-	s.distributedRoutes(a)
-	monitoring.Routes(s.Monitor, func(pattern string, h http.HandlerFunc) {
+	mux.HandleFunc("POST "+apiPrefix+"/auth/setup", s.asOperation("setupPassword", s.setup))
+	mux.HandleFunc("POST "+apiPrefix+"/auth/login", s.asOperation("login", s.login))
+	withSession("POST "+apiPrefix+"/auth/logout", s.asOperation("logout", s.logout))
+	withSession("POST "+apiPrefix+"/auth/password", s.asOperation("changePassword", s.changePassword))
+	withSession("GET "+apiPrefix+"/overview", s.getOverview)
+	withSession("GET "+apiPrefix+"/group", s.getGroupStatus)
+	withSession("GET "+apiPrefix+"/events", s.listEvents)
+	withSession("GET "+apiPrefix+"/events/stream", s.streamEvents)
+	withSession("GET "+apiPrefix+"/events/{id}", s.getEvent)
+	withSession("GET "+apiPrefix+"/incidents/{incident}", s.getIncident)
+	withSession("POST "+apiPrefix+"/incidents/{incident}/export", s.asOperation("exportIncident", s.exportIncident))
+	withSession("POST "+apiPrefix+"/incidents/{incident}/unblock", s.asOperation("unblockIncident", s.unblock))
+	withSession("GET "+apiPrefix+"/rule-repositories", s.listRuleRepositories)
+	withSession("GET "+apiPrefix+"/rule-repositories/{repository}", s.getRuleRepository)
+	withSession("PATCH "+apiPrefix+"/rule-repositories/{repository}", s.asOperation("updateRuleRepository", s.updateRuleRepository))
+	withSession("PATCH "+apiPrefix+"/rule-repositories/{repository}/settings", s.asOperation("updateRuleRepositorySettings", s.updateRuleRepositorySettings))
+	withSession("POST "+apiPrefix+"/rule-repositories/{repository}/sync", s.asOperation("syncRuleRepository", s.syncRuleRepository))
+	withSession("POST "+apiPrefix+"/rule-repositories/{repository}/reset", s.asOperation("resetRuleRepository", s.resetRuleRepository))
+	withSession("GET "+apiPrefix+"/rule-exceptions", s.listRuleExceptions)
+	withSession("POST "+apiPrefix+"/rule-exceptions", s.asOperation("createRuleException", s.createRuleException))
+	withSession("DELETE "+apiPrefix+"/rule-exceptions/{id}", s.asOperation("removeRuleException", s.removeRuleException))
+	withSession("DELETE "+apiPrefix+"/rule-exceptions/{id}/rules/{rule}", s.asOperation("removeRuleExceptionRule", s.removeRuleExceptionRule))
+	withSession("GET "+apiPrefix+"/rules", s.listRules)
+	withSession("GET "+apiPrefix+"/rules/{repository}/{rule}", s.getRule)
+	withSession("PATCH "+apiPrefix+"/rules/{repository}/{rule}", s.asOperation("updateRule", s.updateRule))
+	withSession("GET "+apiPrefix+"/settings", s.getSettings)
+	withSession("PATCH "+apiPrefix+"/settings", s.asOperation("updateSettings", s.patchSettings))
+	withSession("GET "+apiPrefix+"/privacy/search", s.privacySearch)
+	withSession("POST "+apiPrefix+"/privacy/export", s.asOperation("privacyExport", s.privacyExport))
+	withSession("POST "+apiPrefix+"/privacy/delete", s.asOperation("privacyDelete", s.privacyDelete))
+	withSession("GET "+apiPrefix+"/audit", s.listAudit)
+	s.behaviourRoutes(withSession)
+	s.distributedRoutes(withSession)
+	monitoring.Routes(s.monitor, func(pattern string, h http.HandlerFunc) {
 		if strings.HasSuffix(pattern, "/monitoring/stream") {
 			h = s.whileSession(h)
 		}
-		a(pattern, h)
+		withSession(pattern, h)
 	}, apiPrefix)
-	s.websiteRoutes(a)
-	s.moduleRoutes(a)
+	s.websiteRoutes(withSession)
+	s.moduleRoutes(withSession)
 	mux.HandleFunc(apiPrefix+"/", func(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "not_found", "Diese Schnittstelle gibt es nicht.", nil)
 	})
@@ -76,10 +74,10 @@ func (s *DashboardService) Handler() http.Handler {
 		_, _ = io.WriteString(w, "ok\n")
 	})
 	mux.Handle("/", webui.Handler())
-	return s.secure(s.checkHost(mux))
+	return s.withSecurityHeaders(s.checkHost(mux))
 }
 
-func (s *DashboardService) secure(next http.Handler) http.Handler {
+func (s *DashboardService) withSecurityHeaders(next http.Handler) http.Handler {
 	scripts := "'self'"
 	for _, h := range webui.InlineScriptHashes() {
 		scripts += " " + h
@@ -102,33 +100,33 @@ func (s *DashboardService) secure(next http.Handler) http.Handler {
 	})
 }
 
-// moduleRoutes registers the operations the modules bring.
-func (s *DashboardService) moduleRoutes(a func(string, http.HandlerFunc)) {
-	for _, m := range modules.All[dashboard.HasRoutes](s.core) {
-		for _, rt := range m.DashboardRoutes() {
-			h := s.moduleRoute(rt)
-			if unsafeMethod(rt.Method) {
-				h = s.op(rt.Operation, h)
+// moduleRoutes adds the operations of the other modules (dashboard.HasRoutes).
+func (s *DashboardService) moduleRoutes(handle func(string, http.HandlerFunc)) {
+	for _, module := range modules.All[dashboard.HasRoutes](s.core) {
+		for _, route := range module.DashboardRoutes() {
+			h := s.moduleRoute(route)
+			if unsafeMethod(route.Method) {
+				h = s.asOperation(route.Operation, h)
 			}
-			a(rt.Method+" "+apiPrefix+rt.Path, h)
+			handle(route.Method+" "+apiPrefix+route.Path, h)
 		}
 	}
 }
 
-func (s *DashboardService) moduleRoute(rt dashboard.Route) http.HandlerFunc {
+func (s *DashboardService) moduleRoute(route dashboard.Route) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var c dashboard.Call
-		if strings.Contains(rt.Path, "{website}") {
-			ws, ok := s.website(w, r)
+		var call dashboard.Call
+		if strings.Contains(route.Path, "{website}") {
+			website, ok := s.website(w, r)
 			if !ok {
 				return
 			}
-			c.Website = ws
+			call.Website = website
 		}
-		if se := sessionOf(r); se != nil {
-			c.User = se.User
+		if session := sessionOf(r); session != nil {
+			call.User = session.User
 		}
-		c.IP, c.Attribution = s.caller(r)
-		rt.Handler(w, r, c)
+		call.IP, call.Attribution = s.caller(r)
+		route.Handler(w, r, call)
 	}
 }
