@@ -6,7 +6,7 @@
 // signals. The request path only reads the compiled entries.
 //
 // It is the module schild.allowlist (caddymodule). Service is the module in one
-// config: it fills the list from schild.yaml and schild.db, and changes it. List
+// config: it fills the list from schild.yaml and schild.db, and changes it. AllowlistState
 // outlives a reload: the addresses of DynDNS names cannot be looked up while Caddy
 // waits for the new config.
 //

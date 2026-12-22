@@ -10,7 +10,7 @@ import (
 )
 
 // Service is the bot catalogue in one config: its switches, and the robots.txt
-// of the websites. All that lasts longer is in Learned.
+// of the websites. All that lasts longer is in BotsState.
 type Service struct {
 	*Engine
 	robots *Robots // nil: not observed
@@ -20,7 +20,7 @@ type Service struct {
 
 // NewService returns the bot catalogue of the config cfg. now is the clock for
 // the age of the ranges, nil: time.Now. It starts nothing.
-func NewService(cfg *config.Site, websites *sites.Registry, now func() time.Time, log *slog.Logger, learned *Learned) (*Service, error) {
+func NewService(cfg *config.Site, websites *sites.Registry, now func() time.Time, log *slog.Logger, learned *BotsState) (*Service, error) {
 	c, err := shippedCatalogue()
 	if err != nil {
 		return nil, err
@@ -37,7 +37,7 @@ func NewService(cfg *config.Site, websites *sites.Registry, now func() time.Time
 // mode there is no single upstream to ask (backends may be file servers or
 // FastCGI); the websites stay "unklar" there (nil). Only the monitoring shows
 // what comes of it.
-func robotsOf(cfg *config.Site, websites *sites.Registry, log *slog.Logger, learned *Learned) *Robots {
+func robotsOf(cfg *config.Site, websites *sites.Registry, log *slog.Logger, learned *BotsState) *Robots {
 	if !cfg.Monitoring.On() || cfg.CaddyIngress() || cfg.Upstream.URL == "" {
 		return nil
 	}
@@ -79,7 +79,7 @@ func (s *Service) Stop() {
 }
 
 // Learned is what the service shares with the one of the config before.
-func (s *Service) Learned() *Learned { return s.learned }
+func (s *Service) Learned() *BotsState { return s.learned }
 
 // Robots is the robots.txt observation, nil when it is off.
 func (s *Service) Robots() *Robots { return s.robots }

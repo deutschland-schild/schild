@@ -20,7 +20,7 @@ func init() {
 // outlives a reload, the rest of the module does not.
 var locks = caddy.NewUsagePool()
 
-type lock struct{ *accesslock.Lock }
+type lock struct{ *accesslock.AccessLockState }
 
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (lock) Destruct() error { return nil }
@@ -45,7 +45,7 @@ func (m *AccessLockModule) New(ctx context.Context, c modules.Core) (modules.Run
 		return nil, err
 	}
 	m.store = c.Store
-	return accesslock.NewService(c, l.(lock).Lock), nil
+	return accesslock.NewService(c, l.(lock).AccessLockState), nil
 }
 
 // Cleanup runs when the config ends or was refused. The last config that gives

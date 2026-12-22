@@ -7,10 +7,10 @@ import (
 	"time"
 )
 
-// Learned is what the gateway learned over the network. It outlives a reload:
+// BotsState is what the gateway learned over the network. It outlives a reload:
 // without it a real search engine would count as unverified until schild has
 // asked again. It is in memory only.
-type Learned struct {
+type BotsState struct {
 	ranges atomic.Pointer[rangeState] // of the build, or fetched since
 	names  *fcrdns                    // confirmed names of addresses
 	robots atomic.Pointer[map[string]*robotsSite]
@@ -19,11 +19,11 @@ type Learned struct {
 }
 
 // NewLearned knows nothing yet. now is the clock of the engine.
-func NewLearned(now func() time.Time) *Learned {
+func NewBotsState(now func() time.Time) *BotsState {
 	if now == nil {
 		now = time.Now
 	}
-	l := &Learned{names: newFCrDNS(now)}
+	l := &BotsState{names: newFCrDNS(now)}
 	// Not while the gateway starts.
 	first := time.Now().Add(time.Minute)
 	l.fetchRanges.next, l.fetchRobots.next = first, first

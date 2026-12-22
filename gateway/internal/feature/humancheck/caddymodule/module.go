@@ -21,7 +21,7 @@ func init() {
 // outlives a reload, the rest of the module does not.
 var gates = caddy.NewUsagePool()
 
-type gate struct{ *humancheck.Gate }
+type gate struct{ *humancheck.HumanCheckState }
 
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (gate) Destruct() error { return nil }
@@ -46,7 +46,7 @@ func (m *HumanCheckModule) New(ctx context.Context, c modules.Core) (modules.Run
 		return nil, err
 	}
 	m.store = c.Store
-	return humancheck.NewService(c, g.(gate).Gate), nil
+	return humancheck.NewService(c, g.(gate).HumanCheckState), nil
 }
 
 // Cleanup runs when the config ends or was refused. The last config that gives

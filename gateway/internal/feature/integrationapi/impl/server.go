@@ -52,7 +52,7 @@ type Server struct {
 	mux    *http.ServeMux
 	ops    map[string]operation // pattern -> operation
 	pseudo []byte
-	*Limits
+	*IntegrationAPIState
 	total chan struct{}
 	cache reportCache
 
@@ -99,8 +99,8 @@ func (s *Server) now() time.Time {
 // New returns the API of a gateway. It reads through the same stores as the
 // dashboard, with the website of the session in every query, and writes rule
 // exceptions and website manual blocks as the portal key.
-func New(c modules.Core, l *Limits) *Server {
-	return &Server{Limits: l, St: c.Store, Keys: portal_api_keys.New(c.Store), Monitor: c.Monitor, Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
+func New(c modules.Core, l *IntegrationAPIState) *Server {
+	return &Server{IntegrationAPIState: l, St: c.Store, Keys: portal_api_keys.New(c.Store), Monitor: c.Monitor, Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
 		Website: c.Website, Exceptions: c.Exceptions, Blocks: c.Blocks, core: c}
 }
 

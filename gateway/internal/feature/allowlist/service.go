@@ -18,12 +18,12 @@ const (
 	resolveEvery = 5 * time.Minute
 )
 
-// Service is the allowlist in one config: it fills List from schild.yaml and
+// Service is the allowlist in one config: it fills AllowlistState from schild.yaml and
 // schild.db, and changes the entries in schild.db.
 type Service struct {
-	*List
+	*AllowlistState
 	core modules.Core
-	// first: no config ran before this one, so List was just loaded and no
+	// first: no config ran before this one, so the state was just loaded and no
 	// name is resolved.
 	first bool
 	stops []func()
@@ -32,15 +32,15 @@ type Service struct {
 var _ modules.EditsAllowlist = (*Service)(nil)
 
 // Load returns the list of a gateway that starts, with its entries.
-func Load(ctx context.Context, core modules.Core) (*List, error) {
+func Load(ctx context.Context, core modules.Core) (*AllowlistState, error) {
 	l := New()
 	return l, NewService(core, l, true).Reload(ctx)
 }
 
 // NewService returns the allowlist of a config on the list of the gateway. It
 // leaves the list as it is: the config may still be refused.
-func NewService(core modules.Core, l *List, first bool) *Service {
-	return &Service{List: l, core: core, first: first}
+func NewService(core modules.Core, l *AllowlistState, first bool) *Service {
+	return &Service{AllowlistState: l, core: core, first: first}
 }
 
 // Start puts the entries of the config in force and starts to look for

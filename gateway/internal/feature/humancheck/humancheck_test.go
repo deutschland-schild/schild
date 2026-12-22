@@ -20,7 +20,7 @@ import (
 func TestInterstitialAndVerifyFlow(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	g := New()
-	st := g.State().Clone()
+	st := g.Current().Clone()
 	st.Entries["example.org"] = &Entry{
 		Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways, Difficulty: 2000, ClearanceTTLS: 1800},
 	}
@@ -137,7 +137,7 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 func TestNoJSContinueFlow(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	g := New()
-	st := g.State().Clone()
+	st := g.Current().Clone()
 	st.Entries["example.org"] = &Entry{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
 	g.Store(st)
 
@@ -193,7 +193,7 @@ func TestNoJSContinueFlow(t *testing.T) {
 func TestUnderAttackDisablesNoJSContinue(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	g := New()
-	st := g.State().Clone()
+	st := g.Current().Clone()
 	st.Entries["example.org"] = &Entry{
 		Policy: hc.Policy{
 			Website:    "example.org",
@@ -260,7 +260,7 @@ func asked(ip netip.Addr, now time.Time) modules.HumanCheckRequest {
 	return modules.HumanCheckRequest{GuardRequest: modules.GuardRequest{Website: "example.org", Client: ip, Time: now}}
 }
 
-func serveInterstitial(g *Gate, w http.ResponseWriter, r *http.Request, v Verdict, siteLabel string, now time.Time) bool {
+func serveInterstitial(g *HumanCheckState, w http.ResponseWriter, r *http.Request, v Verdict, siteLabel string, now time.Time) bool {
 	page, ok := g.interstitial(r, v, siteLabel, now)
 	if ok {
 		writeInterstitial(w, r, page)

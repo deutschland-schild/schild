@@ -38,7 +38,7 @@ const LocalID = "local"
 
 // Gateway holds the host state of one schild.
 type Gateway struct {
-	*Usage
+	*ServerCheckState
 	db    *sql.DB
 	cfg   func() *config.Site
 	log   *slog.Logger
@@ -70,7 +70,7 @@ type Options struct {
 	Log     *slog.Logger
 	Now     func() time.Time
 	// Usage of the limits; nil: a new one with DefaultLimits.
-	Usage *Usage
+	Usage *ServerCheckState
 }
 
 // New creates the tables and loads (or creates) the agent listener certificate
@@ -107,9 +107,9 @@ func newGateway(o Options) *Gateway {
 	}
 	u := o.Usage
 	if u == nil {
-		u = NewUsage(DefaultLimits)
+		u = NewServerCheckState(DefaultLimits)
 	}
-	return &Gateway{Usage: u, db: o.DB, cfg: o.Config, log: log.With("part", "hosts"), nowFn: o.Now,
+	return &Gateway{ServerCheckState: u, db: o.DB, cfg: o.Config, log: log.With("part", "hosts"), nowFn: o.Now,
 		badFiles: map[string]bool{}, CheckEnv: hostcheck.OSEnv{}}
 }
 

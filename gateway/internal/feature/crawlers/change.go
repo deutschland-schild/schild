@@ -28,15 +28,17 @@ type Change struct {
 }
 
 // Service is crawler control in one config: what the gate asks, and the
-// changes, which it stores. All that lasts longer is in Control.
+// changes, which it stores. All that lasts longer is in CrawlersState.
 type Service struct {
-	*Control
+	*CrawlersState
 	core modules.Core
 }
 
 // NewService returns the crawler control of a config, on the policies of the
 // gateway.
-func NewService(core modules.Core, c *Control) *Service { return &Service{Control: c, core: core} }
+func NewService(core modules.Core, c *CrawlersState) *Service {
+	return &Service{CrawlersState: c, core: core}
+}
 
 var _ modules.HasWebsiteSettings = (*Service)(nil)
 
@@ -45,14 +47,14 @@ var _ modules.HasWebsiteSettings = (*Service)(nil)
 func (s *Service) HasSettings(website string) bool { return s.Lookup(website) != nil }
 
 // Start takes the bot catalogue of this config. New does not: the module schild.bots
-// may be made after this one. Until then Control has the catalogue of the
+// may be made after this one. Until then CrawlersState has the catalogue of the
 // config before, which works the same.
 func (s *Service) Start() {
 	b, ok, err := modules.Find[modules.Bots](s.core)
 	if err != nil { // the gateway refuses such a config before it starts it
 		s.core.Log.Error("crawler policy", "err", err)
 	}
-	if !ok && len(s.State().Entries) > 0 {
+	if !ok && len(s.Current().Entries) > 0 {
 		s.core.Log.Warn("crawler policy: this build has no bot catalogue (module schild.bots), so the crawler rules block nothing")
 	}
 	if unknown := s.UseBots(b); len(unknown) > 0 {
@@ -67,8 +69,8 @@ func (s *Service) Stop() {}
 // counts in the metrics of the gateway. They are in force once a Service has
 // started, with its bot catalogue. Without a policy that blocks something
 // the gate pays one map lookup per request.
-func Load(ctx context.Context, core modules.Core) (*Control, error) {
-	st := NewState()
+func Load(ctx context.Context, core modules.Core) (*CrawlersState, error) {
+	st := NewPersistentCrawlersState()
 	raw, err := core.Store.Get(ctx, StoreKey)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -104,7 +106,7 @@ func (s *Service) SetPolicy(ctx context.Context, website string, next func(cur c
 	if w.Protection != websites.Protected {
 		return nil, &cc.FieldError{Field: "website", Msg: "not every request of this website runs through schild"}
 	}
-	cur := s.State()
+	cur := s.Current()
 	var old cc.Policy
 	if e := cur.Entries[website]; e != nil {
 		old = e.Policy.Clone()
@@ -136,7 +138,7 @@ func (s *Service) SetPolicy(ctx context.Context, website string, next func(cur c
 // store writes st, in which the policy of website went from old to p, with
 // its audit entry. What crawlers.set records: the policy as the API shows it,
 // and the preset it came from.
-func (s *Service) store(ctx context.Context, st *State, website string, old, p cc.Policy, c Change) error {
+func (s *Service) store(ctx context.Context, st *PersistentCrawlersState, website string, old, p cc.Policy, c Change) error {
 	raw, err := json.Marshal(st)
 	if err != nil {
 		return err

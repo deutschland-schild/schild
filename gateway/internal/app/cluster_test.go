@@ -1041,7 +1041,7 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 	// the time web-1 set was replaced by the group's, and web-2 never saw
 	// it (the test then waited a minute for nothing: issue #57).
 	b.h.WaitFor("both nodes run the browser check of the group, every field of it", func() bool {
-		x, y := humanCheck(t, a.h.App).State(), humanCheck(t, b.h.App).State()
+		x, y := humanCheck(t, a.h.App).Current(), humanCheck(t, b.h.App).Current()
 		if x == nil || y == nil {
 			return false
 		}
@@ -1049,7 +1049,7 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 		ys, yerr := json.Marshal(y)
 		return xerr == nil && yerr == nil && string(xs) == string(ys)
 	})
-	key := string(humanCheck(t, a.h.App).State().ClearanceKey)
+	key := string(humanCheck(t, a.h.App).Current().ClearanceKey)
 	// The keys age two days on both nodes; the background task is paused,
 	// so only a startup rotation could change them.
 	old := time.Now().UTC().Add(-48 * time.Hour)
@@ -1057,7 +1057,7 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the aged keys", func() bool {
-		st := humanCheck(t, b.h.App).State()
+		st := humanCheck(t, b.h.App).Current()
 		return st.KeysRotatedAt.Equal(old)
 	})
 	if err := b.h.Stop(); err != nil {
@@ -1065,7 +1065,7 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 	}
 	b.start(t)
 	// At its start web-2 runs the keys it held, never keys it made itself.
-	if got := string(humanCheck(t, b.h.App).State().ClearanceKey); got != key {
+	if got := string(humanCheck(t, b.h.App).Current().ClearanceKey); got != key {
 		t.Fatal("web-2 rotated the keys at its start, on its own")
 	}
 	// Now enable the task so the group rotates them once: both nodes end
@@ -1073,12 +1073,12 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 	app.SetHumanCheckKeysLook(time.Second)
 	for _, g := range []*groupNode{a, b} {
 		g.h.WaitFor(g.name+" runs the keys the group rotated", func() bool {
-			st := humanCheck(t, g.h.App).State()
+			st := humanCheck(t, g.h.App).Current()
 			return string(st.ClearanceKey) != key && string(st.PrevClearanceKey) == key
 		})
 	}
 	b.h.WaitFor("both nodes run the same new keys", func() bool {
-		return string(humanCheck(t, a.h.App).State().ClearanceKey) == string(humanCheck(t, b.h.App).State().ClearanceKey)
+		return string(humanCheck(t, a.h.App).Current().ClearanceKey) == string(humanCheck(t, b.h.App).Current().ClearanceKey)
 	})
 }
 

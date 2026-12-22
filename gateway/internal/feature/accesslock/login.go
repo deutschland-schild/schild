@@ -40,7 +40,7 @@ const (
 // elsewhere would not let the client in, so it is not even checked);
 // everything else goes back to the website. A wrong and an empty password
 // cost the same hash.
-func (l *Lock) Login(w http.ResponseWriter, r *http.Request, website string, client netip.Addr, allowlisted bool, now time.Time) int {
+func (l *AccessLockState) Login(w http.ResponseWriter, r *http.Request, website string, client netip.Addr, allowlisted bool, now time.Time) int {
 	e := l.Lookup(website)
 	if r.Method != http.MethodPost || e == nil || !e.Protection.Password || !e.Protection.AddressAllowed(client, allowlisted) {
 		return redirect(w, "/")
@@ -122,13 +122,13 @@ func redirect(w http.ResponseWriter, to string) int {
 	return http.StatusSeeOther
 }
 
-func (l *Lock) result(r string) {
+func (l *AccessLockState) result(r string) {
 	if l.OnResult != nil {
 		l.OnResult(r)
 	}
 }
 
-func (l *Lock) acquire() bool {
+func (l *AccessLockState) acquire() bool {
 	select {
 	case l.hashes <- struct{}{}:
 		return true
@@ -144,7 +144,7 @@ func (l *Lock) acquire() bool {
 	}
 }
 
-func (l *Lock) release() { <-l.hashes }
+func (l *AccessLockState) release() { <-l.hashes }
 
 // Prefix is the address prefix a login is counted and logged under: /24
 // for IPv4, /48 for IPv6; the zero prefix for an unknown address.

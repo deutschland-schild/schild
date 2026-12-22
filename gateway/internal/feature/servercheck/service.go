@@ -23,7 +23,7 @@ type Service struct {
 // NewService returns the server check of a config. A failure never refuses the
 // config: request handling and the baseline protection do not depend on it, the
 // Server section just stays empty.
-func NewService(ctx context.Context, core modules.Core, u *Usage) *Service {
+func NewService(ctx context.Context, core modules.Core, u *ServerCheckState) *Service {
 	cfg := core.Config()
 	o := Options{DB: core.Store.DB(), Config: func() *config.Site { return cfg }, DataDir: core.DataDir, Log: core.Log, Usage: u}
 	g, err := New(ctx, o)

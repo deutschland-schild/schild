@@ -19,13 +19,13 @@ func TestLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	load := func(inGroup bool) *State {
+	load := func(inGroup bool) *PersistentHumanCheckState {
 		t.Helper()
 		g, err := Load(t.Context(), modules.Core{Store: db, InGroup: inGroup})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return g.State()
+		return g.Current()
 	}
 	first := load(false)
 	key := string(first.ClearanceKey)
@@ -51,7 +51,7 @@ func TestLoad(t *testing.T) {
 
 func TestHasSettings(t *testing.T) {
 	g := New()
-	st := g.State().Clone()
+	st := g.Current().Clone()
 	st.Entries["example.org"] = &Entry{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
 	g.Store(st)
 	s := NewService(modules.Core{}, g)

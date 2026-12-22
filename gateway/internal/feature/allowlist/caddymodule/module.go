@@ -20,7 +20,7 @@ func init() {
 // by its database. It outlives a reload, the rest of the module does not.
 var lists = caddy.NewUsagePool()
 
-type list struct{ *allowlist.List }
+type list struct{ *allowlist.AllowlistState }
 
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (list) Destruct() error { return nil }
@@ -45,7 +45,7 @@ func (m *AllowlistModule) New(ctx context.Context, c modules.Core) (modules.Runn
 		return nil, err
 	}
 	m.store = c.Store
-	return allowlist.NewService(c, l.(list).List, !loaded), nil
+	return allowlist.NewService(c, l.(list).AllowlistState, !loaded), nil
 }
 
 // Cleanup runs when the config ends or was refused. The last config that gives

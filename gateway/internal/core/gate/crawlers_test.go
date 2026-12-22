@@ -40,7 +40,7 @@ var crawlerClock = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 
 // crawlerEnv is a gate in mode with a monitor and the crawler policy p on
 // shop.example (nil: no policy at all).
-func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Control, *monitoring.Monitor) {
+func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.CrawlersState, *monitoring.Monitor) {
 	t.Helper()
 	e := newEnv(t, mode)
 	e.g.siteID = func(string) string { return "shop.example" }
@@ -57,7 +57,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Contr
 	e.g.Monitor = m
 	c := crawlers.New(&bots.Service{Engine: eng}, time.Now())
 	if p != nil {
-		st := crawlers.NewState()
+		st := crawlers.NewPersistentCrawlersState()
 		st.Entries["shop.example"] = &crawlers.Entry{Policy: *p, Actor: cc.ActorDashboard}
 		if unk := c.Set(st); len(unk) > 0 {
 			t.Fatalf("unknown bots %v", unk)
@@ -68,7 +68,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Contr
 }
 
 // botID is the id of a bot in the catalogue c has.
-func botID(t *testing.T, c *crawlers.Control, name string) uint16 {
+func botID(t *testing.T, c *crawlers.CrawlersState, name string) uint16 {
 	t.Helper()
 	id, ok := c.Bots().BotID(name)
 	if !ok {
@@ -325,7 +325,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 		}
 	}
 	e.g.Behaviour = nil
-	hcg, st := humancheck.New(), humancheck.NewState(time.Now())
+	hcg, st := humancheck.New(), humancheck.NewPersistentHumanCheckState(time.Now())
 	st.Entries["shop.example"] = &humancheck.Entry{Policy: hc.Policy{Website: "shop.example", Mode: hc.ModeAlways}}
 	hcg.Store(st)
 	e.g.UseModules(Modules{Bots: e.g.mods.Load().Bots, Geo: e.g.mods.Load().Geo, HumanCheck: hcg})
@@ -363,7 +363,7 @@ func BenchmarkCrawlerCheck(b *testing.B) {
 	defer m.Close()
 	m.UseBots(eng)
 	c := crawlers.New(&bots.Service{Engine: eng}, time.Now())
-	st := crawlers.NewState()
+	st := crawlers.NewPersistentCrawlersState()
 	for _, w := range []string{"shop.example", "blog.example", "verein.example"} {
 		st.Entries[w] = &crawlers.Entry{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block}}
 	}

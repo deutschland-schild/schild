@@ -42,14 +42,16 @@ type Change struct {
 }
 
 // Service is the access lock in one config: what the gate asks, and the changes,
-// which it stores. All that lasts longer is in Lock.
+// which it stores. All that lasts longer is in AccessLockState.
 type Service struct {
-	*Lock
+	*AccessLockState
 	core modules.Core
 }
 
 // NewService returns the access lock of a config, on the lock of the gateway.
-func NewService(core modules.Core, l *Lock) *Service { return &Service{Lock: l, core: core} }
+func NewService(core modules.Core, l *AccessLockState) *Service {
+	return &Service{AccessLockState: l, core: core}
+}
 
 var _ modules.LocksWebsites = (*Service)(nil)
 
@@ -62,15 +64,15 @@ func (a *Service) HoldLocks() (release func()) {
 
 // LockedWebsites are the websites with an access lock or a maintenance mode.
 func (a *Service) LockedWebsites() []string {
-	st := a.State()
+	st := a.Current()
 	ids := slices.Collect(maps.Keys(st.Entries))
 	return slices.AppendSeq(ids, maps.Keys(st.Maintenance))
 }
 
 // Load returns the lock with the protections in schild.db. A gateway without
 // protections still gets one: it costs one map lookup per request.
-func Load(ctx context.Context, core modules.Core) (*Lock, error) {
-	st := NewState()
+func Load(ctx context.Context, core modules.Core) (*AccessLockState, error) {
+	st := NewPersistentAccessLockState()
 	raw, err := core.Store.Get(ctx, StoreKey)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -139,7 +141,7 @@ func (a *Service) SetAccess(ctx context.Context, website string, c Change) (*Ent
 		return nil, &access.FieldError{Field: "website", Msg: "not every request of this website runs through schild"}
 	}
 	now := time.Now().UTC()
-	cur := a.Lock.State()
+	cur := a.AccessLockState.Current()
 	old := cur.Entries[website]
 	hash := ""
 	switch {
@@ -178,7 +180,7 @@ func (a *Service) RemoveAccess(ctx context.Context, website, actor, user string)
 }
 
 func (a *Service) removeAccess(ctx context.Context, website, actor, user, reason string) (bool, error) {
-	cur := a.Lock.State()
+	cur := a.AccessLockState.Current()
 	old := cur.Entries[website]
 	if old == nil {
 		return false, nil
@@ -201,7 +203,7 @@ func (a *Service) removeAccess(ctx context.Context, website, actor, user, reason
 func (a *Service) SetMaintenance(ctx context.Context, website string, on bool, message, actor, user string) (*Maintenance, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	cur := a.Lock.State()
+	cur := a.AccessLockState.Current()
 	old := cur.Maintenance[website]
 	now := time.Now().UTC()
 	if !on {
@@ -276,7 +278,7 @@ func maintenanceState(m *Maintenance) map[string]any {
 // storeAccess writes next to schild.db with the entries of the change,
 // then swaps it in and rewrites the file for the front. Called with
 // mu held.
-func (a *Service) storeAccess(ctx context.Context, next *State, entries func(o auditlog.Origin) []auditlog.Entry) error {
+func (a *Service) storeAccess(ctx context.Context, next *PersistentAccessLockState, entries func(o auditlog.Origin) []auditlog.Entry) error {
 	raw, err := json.Marshal(next)
 	if err == nil {
 		err = a.core.Audit.Change(ctx, entries, func(ctx context.Context) error { return a.core.Store.Put(ctx, StoreKey, raw) })
@@ -284,7 +286,7 @@ func (a *Service) storeAccess(ctx context.Context, next *State, entries func(o a
 	if err != nil {
 		return fmt.Errorf("access lock not stored: %w", err)
 	}
-	a.Lock.Store(next)
+	a.AccessLockState.Store(next)
 	writeAccessActive(a.core, next)
 	return nil
 }
@@ -292,7 +294,7 @@ func (a *Service) storeAccess(ctx context.Context, next *State, entries func(o a
 // writeAccessActive writes <storage>/access/active.json for `schild front`.
 // A failure is logged: the gate holds the lock either way, only a front
 // with schild down would not know.
-func writeAccessActive(core modules.Core, st *State) {
+func writeAccessActive(core modules.Core, st *PersistentAccessLockState) {
 	if core.DataDir == "" {
 		return
 	}

@@ -27,14 +27,14 @@ func TestConfigsShareTheList(t *testing.T) {
 	defer st.Close()
 	core := modules.Core{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), BehaviourBlocks: noBlocks{},
 		Config: func() *config.Site { return &config.Site{} }}
-	newConfig := func() (*AllowlistModule, *allowlist.List) {
+	newConfig := func() (*AllowlistModule, *allowlist.AllowlistState) {
 		t.Helper()
 		m := new(AllowlistModule)
 		r, err := m.New(context.Background(), core)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return m, r.(*allowlist.Service).List
+		return m, r.(*allowlist.Service).AllowlistState
 	}
 	end := func(m *AllowlistModule) {
 		t.Helper()

@@ -170,9 +170,9 @@ func TestFixturesRoundTrip(t *testing.T) {
 		// FEAT-16: the audit log.
 		"listAudit": {"AuditPage", dashboard.AuditPage{}},
 		// ADR-0017 v1_cut: browser check ("Kurze Prüfung") and Under Attack.
-		"getHumanCheck":    {"HumanCheckState", humancheck.HumanCheckState{}},
-		"setHumanCheck":    {"HumanCheckState", humancheck.HumanCheckState{}},
-		"removeHumanCheck": {"HumanCheckState", humancheck.HumanCheckState{}},
+		"getHumanCheck":    {"HumanCheckState", humancheck.WebsiteHumanCheck{}},
+		"setHumanCheck":    {"HumanCheckState", humancheck.WebsiteHumanCheck{}},
+		"removeHumanCheck": {"HumanCheckState", humancheck.WebsiteHumanCheck{}},
 	}
 	files, _ := filepath.Glob("../../../../../contracts/api/fixtures/client/*.json")
 	if len(files) == 0 {

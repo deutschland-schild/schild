@@ -33,10 +33,10 @@ func (e *Entry) Expired(now time.Time) bool { return !e.Until.IsZero() && !now.B
 
 type snapshot struct{ entries []*Entry }
 
-// List is the hot-swappable allowlist of a gateway. It outlives a reload: the
+// AllowlistState is the hot-swappable allowlist of a gateway. It outlives a reload: the
 // addresses of DynDNS names cannot be read again at once, and a change made
 // through the instance of the config before has to be seen by the new one.
-type List struct {
+type AllowlistState struct {
 	cur      atomic.Pointer[snapshot]
 	mu       sync.Mutex // around changes of cur and hosts
 	hosts    map[string][]netip.Addr
@@ -47,11 +47,11 @@ type List struct {
 	websitesMu sync.Mutex   // one change of the entries under WebsitesKey at a time
 }
 
-var _ modules.Allowlist = (*List)(nil)
+var _ modules.Allowlist = (*AllowlistState)(nil)
 
 // New returns an empty list using the system resolver for DynDNS names.
-func New() *List {
-	l := &List{hosts: map[string][]netip.Addr{}}
+func New() *AllowlistState {
+	l := &AllowlistState{hosts: map[string][]netip.Addr{}}
 	l.Resolver = func(ctx context.Context, host string) ([]netip.Addr, error) {
 		return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	}
@@ -60,7 +60,7 @@ func New() *List {
 }
 
 // Set replaces all entries. Invalid entries are skipped and reported.
-func (l *List) Set(entries []store.AllowEntry) []error {
+func (l *AllowlistState) Set(entries []store.AllowEntry) []error {
 	var errs []error
 	snap := &snapshot{}
 	l.mu.Lock()
@@ -114,7 +114,7 @@ func compile(e store.AllowEntry) (*Entry, error) {
 
 // Match returns the strongest operator-level match that applies to addr ("" = none).
 // Website-scoped entries are not matched here; use MatchFor on request paths.
-func (l *List) Match(addr netip.Addr, now time.Time) (string, *Entry) {
+func (l *AllowlistState) Match(addr netip.Addr, now time.Time) (string, *Entry) {
 	level, entry, _ := l.MatchFor(addr, "", now)
 	return level, entry
 }
@@ -123,7 +123,7 @@ func (l *List) Match(addr netip.Addr, now time.Time) (string, *Entry) {
 // and reports whether the match came from a website-scoped entry. Operator entries
 // (Website == "") always take precedence and may carry bypass_waf; website entries
 // match only when website matches and are capped at no_block.
-func (l *List) MatchFor(addr netip.Addr, website string, now time.Time) (string, *Entry, bool) {
+func (l *AllowlistState) MatchFor(addr netip.Addr, website string, now time.Time) (string, *Entry, bool) {
 	addr = addr.Unmap()
 	opLevel, opMatch := "", (*Entry)(nil)
 	var siteMatch *Entry
@@ -165,7 +165,7 @@ func (l *List) MatchFor(addr netip.Addr, website string, now time.Time) (string,
 }
 
 // Allowed tells the gate, for each request, whether the client is an own address.
-func (l *List) Allowed(addr netip.Addr, website string, now time.Time) (level string, ofWebsite bool) {
+func (l *AllowlistState) Allowed(addr netip.Addr, website string, now time.Time) (level string, ofWebsite bool) {
 	level, _, ofWebsite = l.MatchFor(addr, website, now)
 	return level, ofWebsite
 }
@@ -174,7 +174,7 @@ func (l *List) Allowed(addr netip.Addr, website string, now time.Time) (level st
 // p. Unlike Match it also finds an entry inside p: an allowlisted address of
 // a blocked IPv6 /64 must keep the whole /64 out of the host's firewall, which
 // would drop it before the allowlist is asked.
-func (l *List) Overlaps(p netip.Prefix, now time.Time) bool {
+func (l *AllowlistState) Overlaps(p netip.Prefix, now time.Time) bool {
 	p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()).Masked()
 	if !p.IsValid() {
 		return false
@@ -195,11 +195,11 @@ func (l *List) Overlaps(p netip.Prefix, now time.Time) bool {
 	return false
 }
 
-func (l *List) Entries() []*Entry { return l.cur.Load().entries }
+func (l *AllowlistState) Entries() []*Entry { return l.cur.Load().entries }
 
 // RefreshDNS resolves every host entry (never in the request path). At a
 // reload two instances may do so at once, so each adds what it found.
-func (l *List) RefreshDNS(ctx context.Context) {
+func (l *AllowlistState) RefreshDNS(ctx context.Context) {
 	found := map[string][]netip.Addr{}
 	seen := map[string]bool{}
 	for _, e := range l.cur.Load().entries {

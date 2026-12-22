@@ -123,10 +123,10 @@ func TestSingleGatewayRotatesBrowserCheckKeysWhileItRuns(t *testing.T) {
 	clock := &testClock{t: time.Now().UTC()}
 	t.Cleanup(app.SetJobsClock(clock.now, 5*time.Millisecond))
 	h := apptest.New(t, apptest.Options{})
-	key := string(humanCheck(t, h.App).State().ClearanceKey)
+	key := string(humanCheck(t, h.App).Current().ClearanceKey)
 	// The first look finds young keys and changes nothing.
 	time.Sleep(200 * time.Millisecond)
-	if string(humanCheck(t, h.App).State().ClearanceKey) != key {
+	if string(humanCheck(t, h.App).Current().ClearanceKey) != key {
 		t.Fatal("young keys were rotated")
 	}
 	if err := h.App.AgeHumanCheckKeys(context.Background(), time.Now().UTC().Add(-48*time.Hour)); err != nil {
@@ -134,7 +134,7 @@ func TestSingleGatewayRotatesBrowserCheckKeysWhileItRuns(t *testing.T) {
 	}
 	clock.add(time.Hour + time.Second)
 	h.WaitFor("the keys are rotated", func() bool {
-		st := humanCheck(t, h.App).State()
+		st := humanCheck(t, h.App).Current()
 		return string(st.ClearanceKey) != key && string(st.PrevClearanceKey) == key
 	})
 }

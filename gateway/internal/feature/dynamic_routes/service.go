@@ -10,17 +10,17 @@ import (
 // Service is the module in one config: the look of every second. The routes
 // themselves outlive it.
 type Service struct {
-	*Routes
+	*DynamicRoutesState
 	stop func() // ends the look, nil before Start
 }
 
 // NewRoutes returns the routes of the gateway c is from. It reads nothing: a
 // routes.json that cannot be read refuses the calls and no config, and the notes
 // of the group are there only once the group runs.
-func NewRoutes(c modules.Core) *Routes { return &Routes{core: c} }
+func NewDynamicRoutesState(c modules.Core) *DynamicRoutesState { return &DynamicRoutesState{core: c} }
 
 // NewService returns the module of a config.
-func NewService(r *Routes) *Service { return &Service{Routes: r} }
+func NewService(r *DynamicRoutesState) *Service { return &Service{DynamicRoutesState: r} }
 
 // Start begins the look of every second.
 func (s *Service) Start() { s.stop = s.core.Loop("routes", s.loop) }

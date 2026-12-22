@@ -121,7 +121,7 @@ func TestLoginFormReadEnds(t *testing.T) {
 	defer func(d time.Duration) { formWait = d }(formWait)
 	formWait = 200 * time.Millisecond
 	l := New()
-	st := NewState()
+	st := NewPersistentAccessLockState()
 	st.Entries["a"] = &Entry{Protection: access.Protection{Website: "a", Scope: access.ScopeSite, Password: true}, Hash: passhash.Hash("secret")}
 	l.Store(st)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

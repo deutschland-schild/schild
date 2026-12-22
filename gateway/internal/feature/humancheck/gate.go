@@ -7,12 +7,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-var _ modules.HumanCheck = (*Gate)(nil)
+var _ modules.HumanCheck = (*HumanCheckState)(nil)
 
 const source = "human_check:"
 
 // Endpoint answers POST {prefix}verify and POST {prefix}continue.
-func (g *Gate) Endpoint(r *http.Request, q modules.GuardRequest) *modules.GuardAnswer {
+func (g *HumanCheckState) Endpoint(r *http.Request, q modules.GuardRequest) *modules.GuardAnswer {
 	action, ok := g.IsEndpoint(r.URL.Path)
 	if !ok {
 		return nil
@@ -26,7 +26,7 @@ func (g *Gate) Endpoint(r *http.Request, q modules.GuardRequest) *modules.GuardA
 // (ADR-0017 v1_cut) and returns the "Kurze Prüfung" interstitial when needed. A
 // request that passes loses the clearance cookie. Any internal error fails open
 // so visitors are never locked out.
-func (g *Gate) Challenge(r *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer {
+func (g *HumanCheckState) Challenge(r *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer {
 	v, active := g.Check(r, q)
 	if !active {
 		return nil

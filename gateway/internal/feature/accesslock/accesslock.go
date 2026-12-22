@@ -62,25 +62,26 @@ func IsMaintenance(p access.Protection) bool {
 	return p.Scope == access.ScopeSite && !p.Password && len(p.Addresses) == 0 && len(p.Except) == 0 && p.OwnNetworks
 }
 
-// State is everything stored: the session key of this gateway, the
-// protections and the maintenance modes by website id. A State in use is
-// never changed; Clone it.
-type State struct {
+// PersistentAccessLockState is what lies in schild.db: the session key of this
+// gateway, the protections and the maintenance modes by website id. The gateway reads it once, at its start, and keeps
+// a copy in memory for the gate. A change is written to schild.db first, then it
+// replaces the copy: a value in use is never changed, Clone it.
+type PersistentAccessLockState struct {
 	Key         []byte                  `json:"key"`
 	Entries     map[string]*Entry       `json:"entries"`
 	Maintenance map[string]*Maintenance `json:"maintenance,omitempty"`
 }
 
-// NewState returns an empty state with a fresh session key.
-func NewState() *State {
+// NewPersistentAccessLockState returns an empty state with a fresh session key.
+func NewPersistentAccessLockState() *PersistentAccessLockState {
 	k := make([]byte, access.KeyLen)
 	_, _ = rand.Read(k)
-	return &State{Key: k, Entries: map[string]*Entry{}}
+	return &PersistentAccessLockState{Key: k, Entries: map[string]*Entry{}}
 }
 
 // Clone copies s deep enough to change entries.
-func (s *State) Clone() *State {
-	c := &State{Key: append([]byte(nil), s.Key...), Entries: make(map[string]*Entry, len(s.Entries))}
+func (s *PersistentAccessLockState) Clone() *PersistentAccessLockState {
+	c := &PersistentAccessLockState{Key: append([]byte(nil), s.Key...), Entries: make(map[string]*Entry, len(s.Entries))}
 	for k, e := range s.Entries {
 		x := *e
 		c.Entries[k] = &x
@@ -96,7 +97,7 @@ func (s *State) Clone() *State {
 }
 
 // Active returns the record for the file `schild front` reads.
-func (s *State) Active() access.Active {
+func (s *PersistentAccessLockState) Active() access.Active {
 	a := access.Active{Version: 1}
 	for id, e := range s.Entries {
 		a.Protections = append(a.Protections, access.ActiveRecord{Website: id, Scope: e.Protection.Scope})
@@ -107,11 +108,11 @@ func (s *State) Active() access.Active {
 	return a
 }
 
-// Lock are the protections in force and the wrong passwords counted. It outlives
+// AccessLockState are the protections in force and the wrong passwords counted. It outlives
 // a reload of the config: the instance of the config before still answers
 // requests, and a lock set through one is in force for both.
-type Lock struct {
-	cur     atomic.Pointer[State]
+type AccessLockState struct {
+	cur     atomic.Pointer[PersistentAccessLockState]
 	mu      sync.Mutex // around changes
 	limiter *limiter
 	hashes  chan struct{}
@@ -132,20 +133,20 @@ const (
 	defHashWait = 2 * time.Second
 )
 
-func New() *Lock {
-	l := &Lock{limiter: newLimiter(), hashes: make(chan struct{}, hashSlots), HashWait: defHashWait}
-	l.cur.Store(&State{Entries: map[string]*Entry{}})
+func New() *AccessLockState {
+	l := &AccessLockState{limiter: newLimiter(), hashes: make(chan struct{}, hashSlots), HashWait: defHashWait}
+	l.cur.Store(&PersistentAccessLockState{Entries: map[string]*Entry{}})
 	return l
 }
 
 // Store swaps the state in; it is in force for the next request.
-func (l *Lock) Store(s *State) { l.cur.Store(s) }
+func (l *AccessLockState) Store(s *PersistentAccessLockState) { l.cur.Store(s) }
 
-// State returns the state in force. Do not change it.
-func (l *Lock) State() *State { return l.cur.Load() }
+// Current returns the copy in force. Do not change it.
+func (l *AccessLockState) Current() *PersistentAccessLockState { return l.cur.Load() }
 
 // Lookup returns the protection of website, nil without one.
-func (l *Lock) Lookup(website string) *Entry {
+func (l *AccessLockState) Lookup(website string) *Entry {
 	if l == nil {
 		return nil
 	}
@@ -157,7 +158,7 @@ func (l *Lock) Lookup(website string) *Entry {
 }
 
 // MaintenanceOf returns the maintenance mode of website, nil when it is off.
-func (l *Lock) MaintenanceOf(website string) *Maintenance {
+func (l *AccessLockState) MaintenanceOf(website string) *Maintenance {
 	if l == nil {
 		return nil
 	}
@@ -168,7 +169,7 @@ func (l *Lock) MaintenanceOf(website string) *Maintenance {
 // stopped is true when the website is in maintenance and the client is not
 // from an own network: the verdict is the maintenance page. It comes before
 // the login form and the protection of the website.
-func (l *Lock) CheckMaintenance(r *http.Request, website string, client netip.Addr, allowlisted bool) (v Verdict, stopped bool) {
+func (l *AccessLockState) CheckMaintenance(r *http.Request, website string, client netip.Addr, allowlisted bool) (v Verdict, stopped bool) {
 	m := l.MaintenanceOf(website)
 	if m == nil {
 		return Verdict{}, false
@@ -194,7 +195,7 @@ type Verdict struct {
 // protection. A request passes only when every spelling of its path
 // passes (the path as received and the path Caddy hands on, which differ
 // after a rewrite).
-func (l *Lock) Check(r *http.Request, website string, client netip.Addr, allowlisted bool, now time.Time) (Verdict, bool) {
+func (l *AccessLockState) Check(r *http.Request, website string, client netip.Addr, allowlisted bool, now time.Time) (Verdict, bool) {
 	e := l.Lookup(website)
 	if e == nil {
 		return Verdict{}, false

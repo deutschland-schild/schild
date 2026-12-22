@@ -7,12 +7,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-var _ modules.Guard = (*Lock)(nil)
+var _ modules.Guard = (*AccessLockState)(nil)
 
 // Guard answers a request to a locked website (FEAT-09): the login form at
 // LoginPath, or the maintenance, login or "Kein Zugriff" page. A request that
 // passes loses the session cookie before the WAF and the app.
-func (l *Lock) Guard(r *http.Request, q modules.GuardRequest) *modules.GuardAnswer {
+func (l *AccessLockState) Guard(r *http.Request, q modules.GuardRequest) *modules.GuardAnswer {
 	// Maintenance mode first (FEAT-09): it closes the whole website, the login
 	// form included, for everyone outside the own networks.
 	if v, stopped := l.CheckMaintenance(r, q.Website, q.Client, q.Own); stopped {

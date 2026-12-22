@@ -62,7 +62,7 @@ func (a *App) AgeHumanCheckKeys(ctx context.Context, at time.Time) error {
 	if err != nil {
 		return err
 	}
-	var st humancheck.State
+	var st humancheck.PersistentHumanCheckState
 	if err := json.Unmarshal(old, &st); err != nil {
 		return err
 	}

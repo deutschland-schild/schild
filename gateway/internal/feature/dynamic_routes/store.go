@@ -15,11 +15,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
-func (m *Routes) routesPath() string {
+func (m *DynamicRoutesState) routesPath() string {
 	return filepath.Join(m.core.DataDir, routesFileName)
 }
 
-func (m *Routes) routesHandoverPath() string {
+func (m *DynamicRoutesState) routesHandoverPath() string {
 	return filepath.Join(m.core.DataDir, routesHandoverFileName)
 }
 
@@ -33,7 +33,7 @@ type routesHandoverFile struct {
 // notes of the routes that were removed before their handover, once. A file
 // that is there and cannot be read is an error, and the next call reads
 // again: the view is never taken for empty then.
-func (m *Routes) ensureRoutesLocked() error {
+func (m *DynamicRoutesState) ensureRoutesLocked() error {
 	if m.loaded {
 		return nil
 	}
@@ -97,7 +97,7 @@ func routeNote(r routes.Route) string {
 // files still hold: the call that removed it stored the note and could not
 // write the files, or the gateway stopped between the two. Called after
 // the list of the handover was read.
-func (m *Routes) applyRouteCancelsLocked() {
+func (m *DynamicRoutesState) applyRouteCancelsLocked() {
 	for id, note := range m.cancelled {
 		r, ok := m.items[id]
 		if !ok || !m.handover[id] || routeNote(r) != note {
@@ -115,7 +115,7 @@ func (m *Routes) applyRouteCancelsLocked() {
 // forgetRouteCancelsLocked removes the notes of cluster.db once both files
 // are written without the routes they name: from then on the files say
 // what the notes said.
-func (m *Routes) forgetRouteCancelsLocked(node modules.GroupRoutes) {
+func (m *DynamicRoutesState) forgetRouteCancelsLocked(node modules.GroupRoutes) {
 	if len(m.cancelled) == 0 || m.fileStale || m.handoverStale || m.handoverErr != nil {
 		return
 	}
@@ -132,7 +132,7 @@ func (m *Routes) forgetRouteCancelsLocked(node modules.GroupRoutes) {
 // group without the file starts in a group for the first time with this
 // build: every route it holds is one it may have to hand over, and the
 // first look at the records takes off the list what the group knows.
-func (m *Routes) readRouteHandoverLocked() {
+func (m *DynamicRoutesState) readRouteHandoverLocked() {
 	m.handover, m.handoverErr = map[string]bool{}, nil
 	raw, err := os.ReadFile(m.routesHandoverPath())
 	switch {
@@ -165,7 +165,7 @@ func (m *Routes) readRouteHandoverLocked() {
 }
 
 // saveRouteHandoverLocked writes the list of the handover.
-func (m *Routes) saveRouteHandoverLocked() {
+func (m *DynamicRoutesState) saveRouteHandoverLocked() {
 	if m.handoverErr != nil {
 		return // never over a file that was not read
 	}
@@ -187,7 +187,7 @@ func (m *Routes) saveRouteHandoverLocked() {
 // setRouteHandoverLocked puts a route on the list of the handover or takes
 // it off. On a single gateway the list is kept only when there is one: a
 // gateway that never had a group needs none, all its routes are its own.
-func (m *Routes) setRouteHandoverLocked(id string, on bool) {
+func (m *DynamicRoutesState) setRouteHandoverLocked(id string, on bool) {
 	if m.handover[id] == on {
 		return
 	}
@@ -281,7 +281,7 @@ func routesFileOf(items map[string]routes.Route, order map[string]routeOrder, in
 }
 
 // saveRoutesLocked writes routes.json.
-func (m *Routes) saveRoutesLocked() error {
+func (m *DynamicRoutesState) saveRoutesLocked() error {
 	raw, err := routesFileOf(m.items, m.order, m.invalid)
 	if err == nil {
 		err = writeFileInPlace(m.routesPath(), raw)
@@ -309,7 +309,7 @@ func withoutInvalid(rows []invalidRoute, id string) (left, dropped []invalidRout
 // and then the call takes back what it loaded (changeRoute). It keeps the
 // common failures (a full or read-only disk, a store that takes no write)
 // from loading a route that is then refused.
-func (m *Routes) probeStoreLocked(id string, next map[string]routes.Route) error {
+func (m *DynamicRoutesState) probeStoreLocked(id string, next map[string]routes.Route) error {
 	if m.routesOfGroup() {
 		var err error
 		if f := testRouteStore.Load(); f != nil {
@@ -338,7 +338,7 @@ func (m *Routes) probeStoreLocked(id string, next map[string]routes.Route) error
 // it takes the rows of routes.json with that id that do not keep the bounds
 // of a route out of the file (point 8 at the top of routes.go). They were
 // never loaded and have no record, so the file is the only step.
-func (m *Routes) removeInvalidRouteLocked(id string) error {
+func (m *DynamicRoutesState) removeInvalidRouteLocked(id string) error {
 	left, dropped := withoutInvalid(m.invalid, id)
 	if len(dropped) == 0 {
 		return os.ErrNotExist
@@ -356,7 +356,7 @@ func (m *Routes) removeInvalidRouteLocked(id string) error {
 // cancelRouteHandoverLocked makes durable that the route old, which is on
 // the list of the handover, was removed by a call and is not handed over
 // (point 4 at the top of routes.go).
-func (m *Routes) cancelRouteHandoverLocked(old routes.Route) error {
+func (m *DynamicRoutesState) cancelRouteHandoverLocked(old routes.Route) error {
 	note := routeNote(old)
 	var err error
 	if f := testRouteStore.Load(); f != nil {
@@ -380,7 +380,7 @@ func (m *Routes) cancelRouteHandoverLocked(old routes.Route) error {
 // storeRouteLocked makes the change of one route durable and puts it into
 // the view, in one step under mu: the record first, in a group. Called
 // with mu held, after the load.
-func (m *Routes) storeRouteLocked(id string, r *routes.Route) error {
+func (m *DynamicRoutesState) storeRouteLocked(id string, r *routes.Route) error {
 	old, had := m.items[id]
 	if r == nil && !had {
 		// A record of the group removed the route during the load.
@@ -434,7 +434,7 @@ func (m *Routes) storeRouteLocked(id string, r *routes.Route) error {
 // recordRouteChangeLocked writes the durable step of a route change: the
 // record of the group (or the note that a route held before the group is not
 // handed over), and keeps the list of the handover in step.
-func (m *Routes) recordRouteChangeLocked(id string, r *routes.Route, old routes.Route, onHandover bool) error {
+func (m *DynamicRoutesState) recordRouteChangeLocked(id string, r *routes.Route, old routes.Route, onHandover bool) error {
 	if m.routesOfGroup() {
 		if r == nil && onHandover {
 			// The removal of a route this gateway held before it had a group
@@ -475,7 +475,7 @@ func (m *Routes) recordRouteChangeLocked(id string, r *routes.Route, old routes.
 
 // rollbackStoredRouteLocked takes back a route change that a single gateway
 // could not store in routes.json.
-func (m *Routes) rollbackStoredRouteLocked(id string, old routes.Route, had bool, oldOrder routeOrder, hadOrder bool) {
+func (m *DynamicRoutesState) rollbackStoredRouteLocked(id string, old routes.Route, had bool, oldOrder routeOrder, hadOrder bool) {
 	if had {
 		m.items[id] = old
 	} else {

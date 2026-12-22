@@ -100,13 +100,13 @@ type robotsState struct {
 // NewRobots observes the robots.txt of sites through fetch. Nothing is
 // fetched before Start (or Refresh).
 func NewRobots(sites []RobotsSite, fetch FetchFunc) *Robots {
-	r := newRobots(NewLearned(time.Now), func() []RobotsSite { return sites }, fetch)
+	r := newRobots(NewBotsState(time.Now), func() []RobotsSite { return sites }, fetch)
 	r.SetSites(sites)
 	return r
 }
 
 // newRobots goes on with the copies the instance of the config before has read.
-func newRobots(l *Learned, list func() []RobotsSite, fetch FetchFunc) *Robots {
+func newRobots(l *BotsState, list func() []RobotsSite, fetch FetchFunc) *Robots {
 	return &Robots{fetch: fetch, list: list, sites: &l.robots, due: &l.fetchRobots, now: time.Now, every: RobotsInterval, timeout: 10 * time.Second}
 }
 

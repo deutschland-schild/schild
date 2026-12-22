@@ -59,10 +59,10 @@ var DefaultLimits = Limits{
 	AgentRequests:     120,
 }
 
-// Usage is how much of the limits is used, and the check of this server that
+// ServerCheckState is how much of the limits is used, and the check of this server that
 // was asked for. It outlives a reload of the config: a sender must not get its
 // budget anew, and a second check must not start next to the first.
-type Usage struct {
+type ServerCheckState struct {
 	lim                Limits
 	sem                chan struct{}
 	limits             *limiter
@@ -75,8 +75,8 @@ type Usage struct {
 }
 
 // NewUsage returns the usage of a gateway nobody has called yet.
-func NewUsage(lim Limits) *Usage {
-	return &Usage{lim: lim, sem: make(chan struct{}, lim.VerifyConcurrency), limits: newLimiter(),
+func NewServerCheckState(lim Limits) *ServerCheckState {
+	return &ServerCheckState{lim: lim, sem: make(chan struct{}, lim.VerifyConcurrency), limits: newLimiter(),
 		bodies: &budget{max: lim.BodyBudget}, laneBodies: &budget{max: lim.LaneBudget}, conns: newConnCount(lim.MaxConns, lim.MaxConnsPerPeer)}
 }
 

@@ -83,7 +83,7 @@ func TestReloadKeepsTheBrowserCheck(t *testing.T) {
 			t.Fatal("the task has no solution")
 		}
 	}
-	verify := humanCheck(t, h.App).State().Prefix + "verify"
+	verify := humanCheck(t, h.App).Current().Prefix + "verify"
 	solution := url.Values{"token": {field(`name="token" value="([^"]+)"`)}, "number": {strconv.Itoa(number)}}
 	if resp, _ = visit("POST", "a.example", verify, "", solution); resp.StatusCode != http.StatusSeeOther || len(resp.Cookies()) != 1 {
 		t.Fatalf("the solution: %d, cookies %v", resp.StatusCode, resp.Cookies())

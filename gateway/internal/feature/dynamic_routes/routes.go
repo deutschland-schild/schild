@@ -205,13 +205,13 @@ type routeOrder struct {
 	origin string
 }
 
-// Routes holds the declarative routes of this gateway. See the top of this file
+// DynamicRoutesState holds the declarative routes of this gateway. See the top of this file
 // for what it guarantees and for the order of its locks.
 //
 // It outlives a reload as a whole. A call that sets a route reloads Caddy and
 // stores the route after that: by then another instance of the module runs, and
 // what it does to the routes has to wait for the same locks and see the change.
-type Routes struct {
+type DynamicRoutesState struct {
 	core modules.Core // what is taken from it is the gateway's, not that of a config
 
 	applyMu sync.Mutex
@@ -291,7 +291,7 @@ var errNoIngress = errors.New("ingress.caddyfile is not configured")
 // ListRoutes returns all declarative routes this gateway holds sorted by
 // ID. An error means that the routes are not known (routes.json or the
 // notes of cluster.db cannot be read): never an empty list then.
-func (m *Routes) ListRoutes() ([]routes.Route, error) {
+func (m *DynamicRoutesState) ListRoutes() ([]routes.Route, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.ensureRoutesLocked(); err != nil {
@@ -308,7 +308,7 @@ func (m *Routes) ListRoutes() ([]routes.Route, error) {
 
 // GetRoute returns one declarative route by ID. An error means that the
 // routes are not known, as for ListRoutes: never "no such route" then.
-func (m *Routes) GetRoute(id string) (routes.Route, bool, error) {
+func (m *DynamicRoutesState) GetRoute(id string) (routes.Route, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.ensureRoutesLocked(); err != nil {
@@ -322,7 +322,7 @@ func (m *Routes) GetRoute(id string) (routes.Route, bool, error) {
 // RouteConflicts names the routes this gateway holds and does not load,
 // sorted by id: at its last load a route whose record is earlier had one of
 // their hosts.
-func (m *Routes) RouteConflicts() []RouteConflict {
+func (m *DynamicRoutesState) RouteConflicts() []RouteConflict {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]RouteConflict, 0, len(m.lost))
@@ -334,21 +334,21 @@ func (m *Routes) RouteConflicts() []RouteConflict {
 }
 
 // group is the routes of the group, nil on a gateway that has none.
-func (m *Routes) group() modules.GroupRoutes { return m.core.GroupRoutes() }
+func (m *DynamicRoutesState) group() modules.GroupRoutes { return m.core.GroupRoutes() }
 
 // routesOfGroup reports whether this gateway has a group: its routes are
 // then the routes of the group, and a change is a record.
-func (m *Routes) routesOfGroup() bool {
+func (m *DynamicRoutesState) routesOfGroup() bool {
 	return m.group() != nil
 }
 
 // CaddyfileChanging reports a load on its way. A reload in between would take the
 // new route away again, and is refused.
-func (m *Routes) CaddyfileChanging() bool { return m.changing.Load() }
+func (m *DynamicRoutesState) CaddyfileChanging() bool { return m.changing.Load() }
 
 // Close ends the load that a record scheduled: no config uses the routes any
 // more.
-func (m *Routes) Close() {
+func (m *DynamicRoutesState) Close() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.stopTimer != nil {
@@ -360,7 +360,7 @@ func (m *Routes) Close() {
 // it durable: the record of the group, or routes.json on a single gateway.
 // A call that returns an error changed nothing (point 3 at the top of this
 // file).
-func (m *Routes) PutRoute(ctx context.Context, r routes.Route) error {
+func (m *DynamicRoutesState) PutRoute(ctx context.Context, r routes.Route) error {
 	if err := r.Validate(); err != nil {
 		return &RouteError{Code: RouteInvalid, Err: err}
 	}
@@ -369,12 +369,12 @@ func (m *Routes) PutRoute(ctx context.Context, r routes.Route) error {
 
 // DeleteRoute removes a declarative route: it loads the other routes, and
 // makes the removal durable as PutRoute does (in a group a tombstone).
-func (m *Routes) DeleteRoute(ctx context.Context, id string) error {
+func (m *DynamicRoutesState) DeleteRoute(ctx context.Context, id string) error {
 	return m.changeRoute(id, nil)
 }
 
 // changeRoute is PutRoute (r set) and DeleteRoute (r nil).
-func (m *Routes) changeRoute(id string, r *routes.Route) error {
+func (m *DynamicRoutesState) changeRoute(id string, r *routes.Route) error {
 	m.applyMu.Lock()
 	defer m.applyMu.Unlock()
 	m.mu.Lock()
