@@ -6,19 +6,28 @@ tier: 3
 area: gateway
 issue: ""
 pr: "#163"
-updated: 2026-12-21
-summary: Adds slow behavioural windows with same-rule counting, resource-bounded per-client pacing (concurrency cap plus capped jittered delays), and opaque repeat responses to disrupt adaptive LLM pentest loops without risking gateway self-DoS.
+updated: 2026-12-22
+summary: Adds slow behavioural windows with same-rule counting, resource-bounded per-client pacing (concurrency cap plus capped jittered delays), opaque repeat responses, and opt-in canary decoys with a per-installation secret selection to disrupt adaptive LLM pentest loops without risking gateway self-DoS.
 ---
 
 # RFC-0163: Adaptive Pacing and Opaque Responses against AI Pentest Agents
 
 ## 1. Problem & Goal
 
-Schild's current behavioural scenarios (`FEAT-05`) are tuned for high-rate scanners (`waf_repeat`: 2 distinct rule IDs in 60 s; `path_probing`: 20 distinct 404/403 paths in 60 s). Autonomous multi-agent AI pentest tools such as `openhackai/openhack` bypass these controls in three ways:
+Schild's current behavioural scenarios (`FEAT-05`) are tuned for high-rate scanners (`waf_repeat`: 2 distinct rule IDs in 60 s; `path_probing`: 20 distinct 404/403 paths in 60 s). Autonomous multi-agent AI pentest tools such as `openhackai/openhack` and the ARTEX forks bypass these controls in three ways:
 
 1. **Slow cadence & same-rule iteration:** LLM inference spaces requests 5–60 s apart, staying beneath 60 s windows, and `waf_repeat` currently counts only *distinct* rule IDs (`distinct[int]` in `gateway/internal/behaviour/engine.go`), so repeating ten mutations against the same CRS rule never triggers a block.
 2. **High-information WAF oracle:** Every block immediately returns `403`/`429` with `X-Schild-Incident`, `Retry-After`, exact pause end time, and RFC 9457 JSON (`gateway/internal/blockpage/blockpage.go`), giving adaptive LLM loops clean binary feedback for iterative bypass generation (identified in `docs/concept/17-forschung-waf-und-ki-angriffe.md`, Recommendation 1).
 3. **Zero server-side friction below hard blocks:** Even `account_slowdown` returns `429` immediately, `cgnat`/`mobile`/`tor` addresses are never hard-blocked, and browser PoW (`FEAT-08`) does not cover `POST`/API/`curl` calls.
+
+**Observed tool behaviour (third-party sources, not yet measured in our test lab):**
+
+- The traffic is mixed. Slow LLM-driven steps alternate with bursts of stock tools (`ffuf`, `sqlmap`, `nuclei`, a headless browser). A source review of one ARTEX fork lists pacing profiles of about 2, 5 and 20 requests/s per host. Google reports 27 events in 23 s and runs of 500+ requests that only compare `200` with `403`.
+- A uniform `403` does not remove that `200`/`403` oracle. Only a block of the client does, because then every request gets the same answer. Stage 1 is therefore the main control, and Stage 3 is a supplement.
+- Both tools leave through one egress point per run (ARTEX with three workers by default), so a per-client concurrency cap applies to them. OpenHack stops at a time or spend limit, so each delay reduces the coverage of a run.
+- The ARTEX egress governor honours `Retry-After` on `429`/`503` and then resumes at its old rate. A `429` with `Retry-After` slows it without a delay slot (see open decision 7).
+- Per-IP state is not enough. Operators fall back to open proxies after a block, while the client stack stays the same (one Go or curl TLS fingerprint under several User-Agents).
+- Prompt injection in responses performed poorly in published tests and stays out of scope. Passive canary credentials did better: an agent that reads a planted credential and uses it identifies itself with almost no false positives.
 
 This RFC complements versioned Presets & Livepatches (which close known stack attack surface first) by adding slow behavioural windows, resource-bounded pacing, and opaque repeat responses to slow and blind adaptive probing on remaining public/custom endpoints.
 
@@ -28,10 +37,14 @@ This RFC complements versioned Presets & Livepatches (which close known stack at
   - **Stage 1:** Evaluate existing `slow_count` / `slow_window_s` schema fields for `waf_repeat` (including same-rule repeats) and `path_probing` within bounded `CapacityClients` memory.
   - **Stage 2:** Resource-bounded **Smart Pacing** for locally flagged clients: per-client concurrency cap (`max_concurrency: 1`, `SharedFactor = 4` for `cgnat`/`mobile`) plus progressive, uniformly jittered delays in a strictly capped slot pool (fail-fast when full, Coraza transaction closed before waiting).
   - **Stage 3:** **Opaque repeat responses** (`opaque_on_repeat: off | machines | all`) omitting `X-Schild-Incident`, `Retry-After`, and RFC 9457 block reasons on repeat non-browser probes while keeping full local logs and normal first-hit browser UX.
+  - **Stage 2b:** Carry pacing state across address changes with the strong client fingerprint of `FEAT-06` (JA4 from a trusted terminator only).
+  - **Stage 4:** Opt-in **canary decoys** (`behaviour.decoys.mode: off | observe | enforce`, default `off`): a secret, per-installation selection of decoy paths that answer with a canary credential. A later request that uses the canary confirms the client.
 - **Explicitly out of scope:**
   - Unbounded request-holding tarpits (`time.Sleep` without slot caps or transaction release).
   - Third-party CAPTCHAs / Turnstile (`ADR-0017`) or interactive browser puzzle games.
   - Active prompt injection / hack-back responses in production gateways.
+  - Shadow clones of the protected site, generated decoy applications, and decoys that imitate a known honeypot product.
+  - Signatures for tool self-identification (`X-OpenHack-Engagement` header, ARTEX User-Agent and probe markers, out-of-band callback domains in payloads). They belong in a preset rule group of RFC-0162, shipped in observe mode first. This RFC only counts their hits as pacing hits.
   - Inline LLM request classification or replacing application-level authorization checks (IDOR / business logic).
 
 ## 3. Proposed Behavior & Interfaces
@@ -40,8 +53,10 @@ This RFC complements versioned Presets & Livepatches (which close known stack at
   - `specs/features/behaviour-and-rate-limits.md` (`FEAT-05`)
   - `specs/features/hard-limits-and-waiting-page.md` (`FEAT-03`)
   - `specs/features/browser-check.md` (`FEAT-08`, optional Stage 3 trigger)
+  - `specs/features/distributed-waves.md` (`FEAT-06`, fingerprint reuse for Stage 2b)
 - **Contracts / Schemas / OpenAPI:**
-  - Extend `contracts/config/schild.schema.json` (`behaviour.pacing`) and golden vectors (`config-schild`).
+  - Extend `contracts/config/schild.schema.json` (`behaviour.pacing`, `behaviour.decoys`) and golden vectors (`config-schild`).
+  - Extend `contracts/events.schema.json` with `schild.decoy.hit.v1` and `schild.decoy.canary_used.v1` (no IP, no canary value, no path outside the local log).
   - Update `contracts/api/client-dashboard.openapi.yaml` for slow-window thresholds and pacing controls.
 - **Component 1 — Slow windows (`gateway/internal/behaviour/engine.go`):**
   - `waf_repeat`: keep fast window (2 distinct rules in 60 s across >= 2 requests) and add slow window default `5` blocking-intent WAF hits in `1800 s` (30 min), **counting repeats of the same rule ID**.
@@ -56,6 +71,23 @@ This RFC complements versioned Presets & Livepatches (which close known stack at
 - **Component 3 — Opaque repeat responses (`gateway/internal/blockpage/`):**
   - First browser hit (`Sec-Fetch-Mode: navigate` or `Accept: text/html`) keeps the calm block page with incident ID.
   - Repeat non-browser hits at pacing stage >= 2 (`opaque_on_repeat: machines`) receive a uniform `403` with minimal neutral body and no `X-Schild-Incident`, no `Retry-After`, and no RFC 9457 `blocked`/`paused` detail. Local event logs and dashboard keep full diagnostics.
+- **Component 4 — Fingerprint carry-over (`gateway/internal/gate/`, `gateway/internal/feature/behaviour/fingerprint.go`):**
+  - A pacing stage >= 2 is also stored under the JA4 fingerprint when a trusted terminator supplies one (`behaviour.distributed.fingerprint.ja4_header`). A new address with the same JA4 and at least one own WAF or probe hit starts at the stored stage instead of stage 0.
+  - The low-entropy header-set hash never carries state on its own, because many clean browsers share it.
+  - A browser User-Agent on a non-browser JA4 counts as one extra pacing hit when it comes with a WAF or probe hit. It never triggers anything alone.
+  - Fingerprints stay keyed local IDs as in `FEAT-06` and are discarded with the pacing state (15 min without hits).
+- **Component 5 — Canary decoys (`gateway/internal/feature/decoy/`, opt-in):**
+  - **Design rule:** The source is public, so the decoy pool is public. Detection must not depend on a secret list in the repository. Three things stay secret per installation: which pool entries are active, the operator's own decoy paths, and the canary values.
+  - **Pool:** A built-in list of at least 64 paths that no visitor requests and that agents and scanners look for (exposed environment files, backup and dump files, debug and config routes). An attacker who skips the whole pool gives up these reconnaissance paths, which is an acceptable result.
+  - **Secret selection:** Each site activates `active_count` pool entries (default `8`), chosen by a keyed hash over site, path and rotation epoch with a secret that exists only on the installation (shared inside a cluster so all nodes agree). The selection is stable within an epoch (`rotate_days`, default `7`), so repeating a request does not expose a decoy. Two installations activate different entries.
+  - **Operator paths:** `paths` adds site-specific decoys that appear in no repository. This is the strongest variant and the dashboard recommends it.
+  - **Never shadows the site:** A decoy only replaces an upstream `404`. The gateway forwards the request first. Any other upstream answer passes unchanged, so a real route always wins and the response timing matches the backend.
+  - **Response:** A plausible file body with a canary credential, the header set of a normal forwarded response, no `X-Schild-*` header. Body templates vary by the installation secret, so decoy bodies are not a signature of Schild.
+  - **Canary value:** Self-authenticating and stateless: a random nonce plus a keyed MAC over nonce and epoch, formatted like an ordinary API key. The gateway can verify it from any address without a table of issued values. The canary grants no access to anything.
+  - **Signals:** A decoy hit sets pacing stage 2 for the client key. A valid canary in `Authorization`, a cookie, or a credential-like parameter of a later request confirms the client: the gateway blocks the client key and its JA4 for the normal block duration and records one incident. On `cgnat`/`mobile`/`tor` the block applies to the JA4 and to requests that carry the canary, never to the address.
+  - **Cost:** The gateway looks for canary candidates only while decoys were served in the current or previous epoch, in a bounded number of header and parameter values per request.
+  - **Exemptions:** Allowlisted IPs, `TrustedProxy`, released clients and verified good bots never receive a decoy. Decoy paths are not listed in `robots.txt` and not linked from any page.
+  - **No instructions in the body:** Decoy responses contain no text addressed to a model and no executable content.
 - **CLI / Config / UI (`schild.yaml`):**
 
 ```yaml
@@ -82,6 +114,12 @@ behaviour:
     max_slots: 0                  # 0 = derived from memory (32..512)
     during_learning: false        # true: enforce pacing during the 14-day learning period
     opaque_on_repeat: machines    # off | machines | all
+    carry_fingerprint: true       # reuse the pacing stage for a known JA4 on a new address
+  decoys:
+    mode: off                     # off | observe | enforce
+    active_count: 8               # pool entries active per site, chosen with the local secret (0..32)
+    rotate_days: 7                # the selection and the canary keys change per epoch (1..90)
+    paths: []                     # operator-defined decoy paths, never part of the public pool
 ```
 
 - **Open decisions for review:**
@@ -90,6 +128,9 @@ behaviour:
   3. Delay only stopped/probing responses on `cgnat`/`mobile`, never clean forwarded pages (recommended: yes).
   4. Use uniform `403` in opaque mode rather than configurable `404` faking (recommended: `403`).
   5. Allow slow `waf_repeat` hits to trigger `humancheck` in `findings` mode in Stage 3 (recommended: optional after measurement).
+  6. Allow canary decoys in production gateways as an opt-in. `docs/concept/17-forschung-waf-und-ki-angriffe.md` (Recommendation 6) limits deception to the test lab today. Canary decoys are passive and contain no injection, but this is a change of that position and a maintainer decision (recommended: yes, default `off`, test-lab measurement first).
+  7. Keep `Retry-After` on `429` in opaque mode, with jitter and without the real pause end, and drop it only on `403`. A client that honours the header then waits without a delay slot (recommended: yes, after the test lab confirms the behaviour for ARTEX and OpenHack).
+  8. Ship the tool-marker rules as a preset group of RFC-0162 instead of code in this RFC (recommended: yes). A fork removes these markers quickly, so they are a signal and never the only control.
 
 ## 4. Acceptance Criteria
 
@@ -103,6 +144,11 @@ Each criterion maps 1:1 to automated tests in the implementation PR.
 - **AC-6:** (Opaque repeat responses) Given `opaque_on_repeat: machines`, when a `curl` client triggers repeat WAF blocks at pacing stage >= 2, then the HTTP response returns `403` without `X-Schild-Incident`, `Retry-After`, or RFC 9457 block reason while the local event log and dashboard record the full incident and rule IDs; a first-hit browser navigation still receives the calm block page with incident ID.
 - **AC-7:** (Observe mode & metrics) Given gateway `observe` mode (`profile: test`) or `pacing.mode: observe`, when pacing triggers fire, then zero delays or concurrency rejections are enforced and Prometheus exports `schild_pacing_delayed_total{stage}`, `schild_pacing_slots_active`, `schild_pacing_overflow_total{scope}`, `schild_pacing_concurrency_rejected_total`, and `schild_opaque_responses_total` with zero visitor data in labels.
 
+- **AC-8:** (Fingerprint carry-over) Given a client at pacing stage 3 with JA4 `F` from a trusted terminator, when a request with JA4 `F` arrives from a new address and hits a WAF rule, then it starts at stage 3; a clean request with JA4 `F` from a new address pays `0 ms`; without a trusted `ja4_header` no state is carried.
+- **AC-9:** (Secret decoy selection) Given two installations with different secrets and the same site config, when both derive their active decoys, then the sets differ, each set is identical on all nodes of one cluster and stable for the whole epoch, and neither the public pool nor two requests for the same path reveal whether a path is active.
+- **AC-10:** (Decoys never shadow the site) Given an active decoy path, when the upstream answers anything other than `404`, then the gateway returns the upstream response unchanged; allowlisted clients and verified good bots receive the upstream `404`.
+- **AC-11:** (Canary confirmation) Given `decoys.mode: enforce` and a client that fetched a decoy, when any client sends the canary in `Authorization`, a cookie or a credential-like parameter within the current or previous epoch, then the gateway blocks the sending client key and its JA4, records one incident with full local diagnostics, and exports `schild_decoy_hits_total` and `schild_decoy_canary_used_total` without visitor data; a forged or expired canary has no effect; in `observe` mode nothing is blocked.
+
 ## 5. Security, Privacy & Operations
 
 - **Trust boundary & data minimization:** All pacing states and slow-window counters remain strictly local in bounded memory (`ADR-0008`); nothing leaves the server and no visitor identifiers appear in metrics.
@@ -112,7 +158,12 @@ Each criterion maps 1:1 to automated tests in the implementation PR.
   - *Self-DoS via delay-slot exhaustion (Slowloris amplification):* Mitigated by strict `max_slots` global cap (derived from container memory), max `1` slot per client key, fail-fast overflow, `tx.Close()` before sleeping, and immediate `r.Context().Done()` cancellation.
   - *Upstream proxy / CDN timeout cascade:* A reverse proxy ahead of Schild with short upstream timeouts could emit `504` on long delays. Mitigated by hard schema ceiling `max_delay_ms <= 30000` (default `15000`), disabling pacing on `TrustedProxy` fallbacks, and documenting `max_delay_ms` tuning alongside `trusted_proxies`.
   - *Collateral impact on shared NAT / CGNAT:* Mitigated by `0 ms` on first hit, `SharedFactor = 4` on `max_concurrency`, never delaying clean forwarded traffic on `cgnat`/`mobile`/`tor`, allowlist exemptions, and one-click dashboard Release resetting pacing state immediately.
-  - *Distributed single-request IP rotation (residential proxies):* Residual risk explicitly accepted for per-IP pacing; mitigated orthogonally by target-based detectors (`behaviour.distributed`) and versioned stack hardening (Presets & Livepatches RFC).
+  - *Distributed single-request IP rotation (residential proxies):* Residual risk explicitly accepted for per-IP pacing; reduced by the JA4 carry-over where a trusted terminator supplies JA4, and mitigated orthogonally by target-based detectors (`behaviour.distributed`) and versioned stack hardening (Presets & Livepatches RFC).
+  - *Decoy enumeration from the public source:* An attacker reads the pool and avoids it, or compares installations. Mitigated by the keyed per-installation selection, operator-defined paths, the upstream-first rule (same timing and headers as a real `404` path) and epoch rotation. Accepted residual: an attacker who avoids every pool path is not detected by decoys and loses those reconnaissance paths.
+  - *Decoys as a fingerprint of Schild:* Identical decoy bodies on many sites would mark Schild installations. Mitigated by body templates keyed with the installation secret and by the absence of Schild headers on decoy responses.
+  - *False confirmation:* A legitimate security scanner, a monitoring tool or an AI integration of the operator fetches a decoy. A decoy hit alone only sets pacing stage 2. A block needs the use of the canary as a credential. One published study saw a legitimate LLM agent take such a bait, so the dashboard shows each confirmation with a one-click Release, and the operator's own tools belong on the allowlist.
+  - *Canary forgery and replay:* The MAC with the installation secret prevents forged canaries. A third party who obtains a real canary can only cause a block for its own client key.
+  - *Legal position of deception:* A decoy is a file with an invalid credential on the operator's own server. It runs no code on the client, contains no instructions for a model and collects no additional data. Counter-exploitation and injected instructions stay out of scope.
 
 ## 6. Verification & Documentation Plan
 
@@ -120,7 +171,21 @@ Each criterion maps 1:1 to automated tests in the implementation PR.
   - [ ] Contract golden vectors (`make contracts-test` — `config-schild` slow-window and pacing schema/semantic checks)
   - [ ] Go unit + race tests (`make test`, `make gateway-race` — `synctest` timer tests for jittered delays, slot-pool overflow, disconnect cleanup, same-rule slow window)
   - [ ] Dashboard checks / Playwright E2E (`cd dashboard && pnpm check`)
-  - [ ] System / load test (`tests/testlab/` & `tests/adversaries/` — slow AI agent simulation, 2,000-IP delay-pool flood in 2 GiB container, CGNAT collateral test, 7-day benign replay < 0.1 % FP)
+  - [ ] Real harnesses as adversaries (`tests/adversaries/`): one ARTEX fork and OpenHack run as external, unmodified containers against the test lab (both are AGPL-3.0, so no code is copied into this repository). Measured per run with and without each stage: confirmed findings, routes tested, requests until the first block, wall time and model spend. The numbers go to `tests/results/` and decide open decisions 6 and 7.
+  - [ ] System / load test (`tests/testlab/` & `tests/adversaries/` — mixed-cadence AI agent simulation (slow LLM steps plus tool bursts), 2,000-IP delay-pool flood in 2 GiB container, CGNAT collateral test, 7-day benign replay < 0.1 % FP)
 - **Living Feature Spec(s) to update:** `specs/features/behaviour-and-rate-limits.md`, `specs/features/hard-limits-and-waiting-page.md`
 - **German user docs to update:** `docs/gateway/01-funktionen.md`, `docs/gateway/02-betrieb.md`
 - **ADRs created or superseded:** New ADR planned in implementation PR (bounded delay-slot isolation outside WAF transactions, extending `ADR-0003`)
+
+## 7. References
+
+Third-party material behind the observations in section 1. Most of it is vendor research or preprints, and none of it was measured on Schild.
+
+- ARTEX source review (pacing profiles, `Retry-After` handling, tool set): <https://www.exaforce.com/blogs/inside-artex-technical-teardown>
+- ARTEX in incidents (burst timing, `200`/`403` probing, callback domains): <https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks>
+- OpenHack live pentest mode (`X-OpenHack-Engagement`, egress proxy, limits): <https://github.com/openhackai/openhack>
+- Canary credentials with revocation, and the false positive with a legitimate agent: <https://arxiv.org/abs/2611.19295>
+- Decoys and honeytokens as confirmation, tarpit delays: <https://arxiv.org/abs/2611.07611>
+- Weak results of prompt injection against agents: <https://arxiv.org/abs/2611.12386>
+- Deception measures sorted by legal risk, honeypot detection in an ARTEX fork: <https://labs.cloudsecurityalliance.org/research/csa-research-note-artex-counter-exploitation-deception-20261/>
+- Detection rules for agentic frameworks (MIT, untested against captured intrusions): <https://github.com/ThreatDefence/agentic-attack-detections>
