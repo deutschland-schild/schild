@@ -12,9 +12,9 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
@@ -101,12 +101,18 @@ func (a *App) tableThing(class, id string, pk int, after func(ctx context.Contex
 // node takes them at its first sync: settings before what rests on them.
 func (a *App) sharedThings() []sharedThing {
 	site := objectCodec{depth: 2} // one entry per website, one per other field
-	return []sharedThing{
+	things := []sharedThing{
 		a.kvThing(dashLimitsKey, listCodec{id: "id"}, a.takeStoredSettings(dashLimitsKey)),
 		a.kvThing(overlayKey, objectCodec{depth: 8}, a.takeStoredSettings(overlayKey)),
 		a.kvThing(ownersKey, objectCodec{depth: 1}, nil),
 		a.kvThing(crawlers.StoreKey, site, a.takeCrawlers),
-		a.kvThing(accesslock.StoreKey, site, a.Access.TakeShared),
+	}
+	for _, m := range modules.All[modules.HasSharedValues](a.core()) {
+		for _, v := range m.SharedValues() {
+			things = append(things, a.kvThing(v.Key, objectCodec{depth: v.Depth}, v.Take))
+		}
+	}
+	return append(things,
 		a.firstOnce(a.kvThing(humancheck.StoreKey, site, a.takeHumanCheck)),
 		a.kvThing(ruleExceptionsKey, exceptionCodec{}, a.takeRuleExceptions),
 		a.kvThing(websiteAllowlistKey, listCodec{id: "id"}, a.takeWebsiteAllow),
@@ -154,7 +160,7 @@ func (a *App) sharedThings() []sharedThing {
 		}),
 		a.tableThing(contract.ClassLogins, "sessions", 1, nil),
 		a.tableThing(contract.ClassLogins, "agent_tokens", 1, nil),
-	}
+	)
 }
 
 // The first keys of the browser check are made by every node at its first

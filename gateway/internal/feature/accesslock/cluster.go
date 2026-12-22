@@ -3,11 +3,20 @@ package accesslock
 import (
 	"context"
 	"encoding/json"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// TakeShared takes the locks of the group in place of the stored ones: old is
+var _ modules.HasSharedValues = (*Service)(nil)
+
+// SharedValues are the locks and the maintenance modes of all websites.
+func (a *Service) SharedValues() []modules.SharedValue {
+	return []modules.SharedValue{{Key: StoreKey, Depth: 2, Take: a.takeShared}}
+}
+
+// takeShared takes the locks of the group in place of the stored ones: old is
 // what this node holds, v what the group has.
-func (a *Service) TakeShared(ctx context.Context, old, v []byte) error {
+func (a *Service) takeShared(ctx context.Context, old, v []byte) error {
 	st := NewState()
 	if len(v) > 0 {
 		if err := json.Unmarshal(v, st); err != nil {
