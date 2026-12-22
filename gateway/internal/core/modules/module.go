@@ -52,6 +52,11 @@ type Core struct {
 	DataDir string // storage.path
 	// InGroup: this gateway is one of a group (ADR-0010).
 	InGroup bool
+	// GroupRoutes returns the records of the routes of the group, nil without a
+	// group and before it runs: call it when they are needed, not in New.
+	GroupRoutes func() GroupRoutes
+	// Caddyfile is the Caddyfile this gateway runs.
+	Caddyfile RunningCaddyfile
 	// Config are the settings of the config the module was made for, with the
 	// changes made in the dashboard since.
 	Config func() *config.Site

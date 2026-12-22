@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,6 +50,30 @@ func TestCoreHasNoModules(t *testing.T) {
 		if got := status(t, "http://"+addr+path); got != want {
 			t.Errorf("%s: %d, want %d", path, got, want)
 		}
+	}
+}
+
+// TestRoutesWithoutTheirModule: the start is refused when the data directory
+// holds websites that only the module schild.dynamic_routes serves.
+func TestRoutesWithoutTheirModule(t *testing.T) {
+	dir, err := os.MkdirTemp("", "sc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	t.Setenv("SCHILD_DATA_DIR", dir)
+	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte(`[{"id": "shop", "hosts": ["shop.example"]}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n",
+		testport.Free(t), testport.Free(t), testport.Free(t), testport.Free(t))
+	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = caddy.Stop() })
+	if err := caddy.Load(cfg, true); err == nil || !strings.Contains(err.Error(), "schild.dynamic_routes") || !strings.Contains(err.Error(), "shop.example") {
+		t.Fatalf("got %v, want a refusal that names the module and the website", err)
 	}
 }
 

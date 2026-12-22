@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
-	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
@@ -309,16 +308,6 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 // event log, and the cluster callbacks when the cluster is enabled.
 func (a *App) newDashboard(cfg *config.Site) {
 	a.Dashboard = &dashboard.Server{St: a.Store, Gate: a.Gate, Core: a.core,
-		Routes: dashboard.RouteFuncs{
-			List: a.ListRoutes,
-			Get:  a.GetRoute,
-			Put: func(ctx context.Context, r routes.Route) error {
-				return a.PutRoute(ctx, r)
-			},
-			Delete: func(ctx context.Context, id string) error {
-				return a.DeleteRoute(ctx, id)
-			},
-		},
 		GeoSource: a.geoSource, Events: a.Events, Config: a.Config, Apply: a.Apply, SetupCode: a.setupCode,
 		Version: buildinfo.String(), CRSVersion: buildinfo.CRSVersion, Started: a.started, Log: a.log, UI: webui.Handler(),
 		ScriptHashes: webui.InlineScriptHashes(), ProxiesTooBroad: a.proxiesTooBroad, ProxyMissing: a.Gate.Proxies.Missing,

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -40,8 +42,9 @@ func (a *App) core() modules.Core { return a.coreOf(a.modules.Load()) }
 
 func (a *App) coreOf(set *moduleSet) modules.Core {
 	return modules.Core{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, BotsNow: a.opts.BotsNow,
-		InGroup: a.groupNodeID != "",
-		Started: a.started, Loop: a.moduleLoop, BehaviourBlocks: a,
+		InGroup: a.groupNodeID != "", GroupRoutes: a.groupRoutes,
+		Caddyfile: runningCaddyfile{a},
+		Started:   a.started, Loop: a.moduleLoop, BehaviourBlocks: a,
 		Listen:  a.opts.Listen,
 		Running: func() []modules.Running { return set.running },
 		Config: func() *config.Site {
@@ -57,6 +60,9 @@ func (a *App) coreOf(set *moduleSet) modules.Core {
 // not work yet: useModules puts them to work.
 func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, next *config.Site) (*moduleSet, error) {
 	if err := a.checkLockModule(ctx, from); err != nil {
+		return nil, err
+	}
+	if err := checkRoutesModule(a.dataDir, from); err != nil {
 		return nil, err
 	}
 	set := &moduleSet{ids: slices.Sorted(maps.Keys(from))}
@@ -226,6 +232,45 @@ func (a *App) checkLockModule(ctx context.Context, from map[string]modules.Modul
 	}
 	slices.Sort(locked)
 	return fmt.Errorf("the access lock or the maintenance mode is on for %s, and the module %s is not loaded, so nothing would enforce it: build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, name the module if the Caddy config lists its modules, or end the locks with a build that has the module (schild lock off WEBSITE)", strings.Join(slices.Compact(locked), ", "), locksModule)
+}
+
+// The routes in the data directory, as feature/dynamic_routes stores them. The
+// core knows the file by name for the same reason as the locks: without the
+// module their websites would be gone without a word.
+const (
+	routesFile   = "routes.json"
+	routesModule = "schild.dynamic_routes"
+)
+
+// checkRoutesModule refuses to start a gateway that has routes stored and no
+// module that serves them.
+func checkRoutesModule(dataDir string, from map[string]modules.Module) error {
+	if from[routesModule] != nil {
+		return nil
+	}
+	path := filepath.Join(dataDir, routesFile)
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("routes: %w", err)
+	}
+	var rows []struct {
+		ID    string   `json:"id"`
+		Hosts []string `json:"hosts"`
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return fmt.Errorf("routes: %s: %w", path, err)
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	var names []string
+	for _, r := range rows {
+		names = append(names, fmt.Sprintf("%s (route %s)", strings.Join(r.Hosts, ", "), r.ID))
+	}
+	return fmt.Errorf("%s holds websites that were added while the gateway ran: %s. The module %s is not loaded, so nothing would serve them: build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, name the module if the Caddy config lists its modules, or move the file away to run without these websites", path, strings.Join(names, "; "), routesModule)
 }
 
 func (s *moduleSet) start() {

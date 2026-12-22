@@ -12,13 +12,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
 // Every Caddyfile reaches the gateway in a Caddy config: from the adapter
-// (schild run, schild reload) or from a load of the routes (loadRoutes). The module schild checks it before Caddy starts the config
-// (CheckLoad), and puts it in force when the whole config runs (Apply).
+// (schild run, schild reload) or from a module that changes its additional
+// config (LoadAdditional). The module schild checks it before Caddy starts the
+// config (CheckLoad), and puts it in force when the whole config runs (Apply).
 
 // Caddyfile is the Caddyfile a Caddy config was made from, part of the JSON
 // of the app schild.
@@ -106,7 +108,11 @@ func (a *App) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress, erro
 			return nil, fmt.Errorf("ingress: %w. The running config stays", err)
 		}
 		// A route that was loaded a moment ago runs before routes.json has it.
-		ahead := a.routes.changing.Load() && additional != running.additional
+		module, ok, err := modules.Find[modules.ChangesCaddyfile](a.core())
+		if err != nil {
+			return nil, err
+		}
+		ahead := ok && module.CaddyfileChanging() && additional != running.additional
 		if additional != file.Additional || ahead {
 			return nil, errors.New("ingress: the routes changed since the command read them, run it again")
 		}

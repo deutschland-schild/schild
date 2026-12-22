@@ -1,5 +1,6 @@
-package app
-
+// Package dynamic_routes holds the websites that are added while the gateway
+// runs, over the dashboard API /api/v0/routes, in addition to the Caddyfile.
+//
 // The declarative routes of this gateway: the route API of the client
 // dashboard (listRoutes, getRoute, putRoute, deleteRoute) and, in a group,
 // the class routes (contracts/cluster.md section 5).
@@ -9,9 +10,9 @@ package app
 //  1. In a group the records are the state. What this gateway holds (items,
 //     routes.json) is its view of the records that are the state of the
 //     class. The view is built from them again and again: at the start,
-//     with every record taken (takeRoute), and by a look every second that
+//     with every record taken (TakeGroupRoute), and by a look every second that
 //     compares when the store changed, when a step failed, and every 30 s
-//     anyway (syncRoutes, rebuildRoutesLocked). This gateway's own records
+//     anyway (look, rebuildRoutesLocked). This gateway's own records
 //     count like any other. A view that differs for whatever reason (a stop
 //     between the commit of a record and its handler, a routes.json that
 //     was not written) is put right from the records.
@@ -43,7 +44,7 @@ package app
 //     the gateway runs without a group. They are no changes made by a
 //     call. Once the gateway is in step, each is written only when the
 //     group holds no record of its id, a tombstone included, in one step
-//     with that look (cluster.Node.PublishNew). A record of the group for
+//     with that look (modules.GroupRoutes.PublishNew). A record of the group for
 //     the id, a tombstone included, ends the handover of that route: the
 //     group's stands, and what this gateway held is kept in cluster.db
 //     (table replaced). A route that is neither on that list nor named by a
@@ -55,7 +56,7 @@ package app
 //     A route removed by a call while it is still on that list has no
 //     record, and gets none: a tombstone would remove the route another
 //     gateway may have set with the same id. Its removal is a note in
-//     cluster.db (cluster.Node.CancelNew), written only when the store
+//     cluster.db (modules.GroupRoutes.CancelNew), written only when the store
 //     holds no record of the id, in one step with that look. The call
 //     answers once the note is stored. While the note is there the store
 //     writes no handover of the id, and a start takes the route off the
@@ -63,7 +64,7 @@ package app
 //     both files are written without the route.
 //
 //  5. A gateway that was away longer than a removal is remembered drops its
-//     records of the class at its start (cluster.Node.Stale). When a member
+//     records of the class at its start (modules.GroupRoutes.Stale). When a member
 //     that is in step brought it in step, it takes the routes of the group
 //     whole and hands nothing over. When every gateway was away as long,
 //     they come in step as a new group, and each hands over what it holds.
@@ -86,7 +87,7 @@ package app
 //     doubles up to a minute, while the routes that run are not the view:
 //     after a load that failed, and after a start or a reload that read
 //     other routes. A start and a reload read routes.json and put the
-//     routes behind the Caddyfile themselves (additionalCaddyfile), so
+//     routes behind the Caddyfile themselves (Caddyfile), so
 //     there is no moment without them. A load of the routes puts them
 //     behind the Caddyfile that runs, as the gateway holds it in memory:
 //     a change of the file comes in with `schild reload` and not with the
@@ -102,7 +103,7 @@ package app
 //     longer upstream) is not loaded and not handed over, and it stays in
 //     the file as it is until a call sets or removes its id.
 //
-// Lock order: applyMu, then mu. The handler of the class (takeRoute) runs
+// Lock order: applyMu, then mu. The handler of the class (TakeGroupRoute) runs
 // in the goroutine of the sync, which holds the node's lock of one take at a
 // time (takeMu) and no other lock of the node. With mu held this file calls
 // the node only where the node takes its write or roster lock and gives it
@@ -110,7 +111,9 @@ package app
 // CancelledNew, ForgetCancelled, CanWrite, Keep, Synced, Stale); it never
 // calls what waits for a take (Resync, Take). Reading the Caddyfile and the
 // load itself take the lock of the ingress and run without mu: a load holds
-// that lock for as long as Caddy takes.
+// that lock for as long as Caddy takes. A load ends the config whose module
+// makes it: Service.Stop waits for no load, and New takes neither lock.
+package dynamic_routes
 
 import (
 	"context"
@@ -123,6 +126,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/routes"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
@@ -138,7 +142,7 @@ const (
 	// not put a load off for longer.
 	routeReloadLatest = time.Second
 	// routesLookEvery is how often a gateway looks whether its view, its
-	// files and the routes that run are what they have to be (syncRoutes).
+	// files and the routes that run are what they have to be (look).
 	routesLookEvery = time.Second
 	// routesCompareEvery is how often the view is compared with the records
 	// when nothing says that they changed.
@@ -177,9 +181,6 @@ type RouteError struct {
 func (e *RouteError) Error() string { return e.Err.Error() }
 func (e *RouteError) Unwrap() error { return e.Err }
 
-// RouteCode is the code, for a caller that cannot name the type.
-func (e *RouteError) RouteCode() string { return e.Code }
-
 // RouteCode is the code of err, "" when it has none.
 func RouteCode(err error) string {
 	var e *RouteError
@@ -204,9 +205,15 @@ type routeOrder struct {
 	origin string
 }
 
-// routeManager holds the declarative routes of this gateway. See the top of
-// this file for what it guarantees and for the order of its locks.
-type routeManager struct {
+// Routes holds the declarative routes of this gateway. See the top of this file
+// for what it guarantees and for the order of its locks.
+//
+// It outlives a reload as a whole. A call that sets a route reloads Caddy and
+// stores the route after that: by then another instance of the module runs, and
+// what it does to the routes has to wait for the same locks and see the change.
+type Routes struct {
+	core modules.Core // what is taken from it is the gateway's, not that of a config
+
 	applyMu sync.Mutex
 	mu      sync.Mutex
 
@@ -250,7 +257,8 @@ type routeManager struct {
 	stale bool
 
 	// What runs. loadedOK and loadedGen: the routes of items at gen are
-	// loaded. loadKnown: the start looked at the Caddyfile in force.
+	// loaded. loadKnown: this config looked at the Caddyfile in force
+	// (Service.loop, startLoad).
 	loadKnown bool
 	loadedOK  bool
 	loadedGen uint64
@@ -265,11 +273,8 @@ type routeManager struct {
 	// noIngressSaid: the log said that this gateway loads no routes.
 	noIngressSaid bool
 
-	// replaced: a reload put a Caddyfile in force, with the routes that
-	// routes.json held then: the look compares them with the view.
-	replaced atomic.Bool
 	// changing: a call loads routes, and routes.json holds them a moment
-	// later. A reload in between would take them away again (checkLoaded).
+	// later (CaddyfileChanging).
 	changing atomic.Bool
 }
 
@@ -283,47 +288,18 @@ type invalidRoute struct {
 // errNoIngress: this gateway runs no Caddyfile, so it loads no routes.
 var errNoIngress = errors.New("ingress.caddyfile is not configured")
 
-// testRouteLoad, in tests, takes the place of the load into Caddy for the
-// gateways it answers for (handled): a process runs one Caddy, so two
-// gateways of one test cannot both load routes.
-var testRouteLoad atomic.Pointer[func(a *App, all []routes.Route) (handled bool, err error)]
-
-// testRoutePublish, in tests, runs before a route record is written to the
-// group; its error is the error of the write.
-var testRoutePublish atomic.Pointer[func(a *App, id string, deleted bool) error]
-
-// testRouteStore, in tests, runs before the two other steps of a call that
-// touch cluster.db: step "probe" is the look before the load whether the
-// store takes a write, step "cancel" the note that a route is not handed
-// over. Its error is the error of the step.
-var testRouteStore atomic.Pointer[func(a *App, step, id string) error]
-
-// testRouteTake, in tests, runs when a record of a route another gateway
-// wrote reaches this one (takeRoute): with put false before the lock of the
-// routes is taken, when the record is in the store, and with put true after
-// the record was put into the view.
-var testRouteTake atomic.Pointer[func(a *App, id string, put bool)]
-
-// testRouteSwap, in tests, runs in a load of the routes after the routes to
-// load are decided and before the lock of the ingress is taken.
-var testRouteSwap atomic.Pointer[func(a *App)]
-
-// testRouteClock, in tests, gives the clock and the timer of the loads that
-// records schedule on a gateway (scheduleLoadLocked); nil for the real ones.
-var testRouteClock atomic.Pointer[func(a *App) (now func() time.Time, after func(d time.Duration, f func()) (stop func() bool))]
-
 // ListRoutes returns all declarative routes this gateway holds sorted by
 // ID. An error means that the routes are not known (routes.json or the
 // notes of cluster.db cannot be read): never an empty list then.
-func (a *App) ListRoutes() ([]routes.Route, error) {
-	a.routes.mu.Lock()
-	defer a.routes.mu.Unlock()
-	if err := a.ensureRoutesLocked(); err != nil {
-		ratelog.Error(a.log, "routes: "+err.Error())
+func (m *Routes) ListRoutes() ([]routes.Route, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.ensureRoutesLocked(); err != nil {
+		ratelog.Error(m.core.Log, "routes: "+err.Error())
 		return nil, err
 	}
-	out := make([]routes.Route, 0, len(a.routes.items))
-	for _, r := range a.routes.items {
+	out := make([]routes.Route, 0, len(m.items))
+	for _, r := range m.items {
 		out = append(out, r)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
@@ -332,76 +308,92 @@ func (a *App) ListRoutes() ([]routes.Route, error) {
 
 // GetRoute returns one declarative route by ID. An error means that the
 // routes are not known, as for ListRoutes: never "no such route" then.
-func (a *App) GetRoute(id string) (routes.Route, bool, error) {
-	a.routes.mu.Lock()
-	defer a.routes.mu.Unlock()
-	if err := a.ensureRoutesLocked(); err != nil {
-		ratelog.Error(a.log, "routes: "+err.Error())
+func (m *Routes) GetRoute(id string) (routes.Route, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.ensureRoutesLocked(); err != nil {
+		ratelog.Error(m.core.Log, "routes: "+err.Error())
 		return routes.Route{}, false, err
 	}
-	r, ok := a.routes.items[id]
+	r, ok := m.items[id]
 	return r, ok, nil
 }
 
 // RouteConflicts names the routes this gateway holds and does not load,
 // sorted by id: at its last load a route whose record is earlier had one of
 // their hosts.
-func (a *App) RouteConflicts() []RouteConflict {
-	a.routes.mu.Lock()
-	defer a.routes.mu.Unlock()
-	out := make([]RouteConflict, 0, len(a.routes.lost))
-	for _, c := range a.routes.lost {
+func (m *Routes) RouteConflicts() []RouteConflict {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]RouteConflict, 0, len(m.lost))
+	for _, c := range m.lost {
 		out = append(out, c)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
 }
 
+// group is the routes of the group, nil on a gateway that has none.
+func (m *Routes) group() modules.GroupRoutes { return m.core.GroupRoutes() }
+
 // routesOfGroup reports whether this gateway has a group: its routes are
 // then the routes of the group, and a change is a record.
-func (a *App) routesOfGroup() bool {
-	return a.Cluster != nil
+func (m *Routes) routesOfGroup() bool {
+	return m.group() != nil
+}
+
+// CaddyfileChanging implements modules.ChangesCaddyfile.
+func (m *Routes) CaddyfileChanging() bool { return m.changing.Load() }
+
+// Close ends the load that a record scheduled: no config uses the routes any
+// more.
+func (m *Routes) Close() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.stopTimer != nil {
+		m.stopTimer()
+	}
 }
 
 // PutRoute checks a route, loads it into Caddy without downtime and makes
 // it durable: the record of the group, or routes.json on a single gateway.
 // A call that returns an error changed nothing (point 3 at the top of this
 // file).
-func (a *App) PutRoute(ctx context.Context, r routes.Route) error {
+func (m *Routes) PutRoute(ctx context.Context, r routes.Route) error {
 	if err := r.Validate(); err != nil {
 		return &RouteError{Code: RouteInvalid, Err: err}
 	}
-	return a.changeRoute(r.ID, &r)
+	return m.changeRoute(r.ID, &r)
 }
 
 // DeleteRoute removes a declarative route: it loads the other routes, and
 // makes the removal durable as PutRoute does (in a group a tombstone).
-func (a *App) DeleteRoute(ctx context.Context, id string) error {
-	return a.changeRoute(id, nil)
+func (m *Routes) DeleteRoute(ctx context.Context, id string) error {
+	return m.changeRoute(id, nil)
 }
 
 // changeRoute is PutRoute (r set) and DeleteRoute (r nil).
-func (a *App) changeRoute(id string, r *routes.Route) error {
-	a.routes.applyMu.Lock()
-	defer a.routes.applyMu.Unlock()
-	a.routes.mu.Lock()
-	if err := a.ensureRoutesLocked(); err != nil {
-		a.routes.mu.Unlock()
+func (m *Routes) changeRoute(id string, r *routes.Route) error {
+	m.applyMu.Lock()
+	defer m.applyMu.Unlock()
+	m.mu.Lock()
+	if err := m.ensureRoutesLocked(); err != nil {
+		m.mu.Unlock()
 		return err
 	}
 	if r == nil {
-		if _, ok := a.routes.items[id]; !ok {
-			err := a.removeInvalidRouteLocked(id)
-			a.routes.mu.Unlock()
+		if _, ok := m.items[id]; !ok {
+			err := m.removeInvalidRouteLocked(id)
+			m.mu.Unlock()
 			return err
 		}
-	} else if err := a.sharedHostLocked(*r); err != nil {
-		a.routes.mu.Unlock()
+	} else if err := m.sharedHostLocked(*r); err != nil {
+		m.mu.Unlock()
 		return err
 	}
 	// The view with the change, as it would be loaded.
-	next := make(map[string]routes.Route, len(a.routes.items)+1)
-	for k, v := range a.routes.items {
+	next := make(map[string]routes.Route, len(m.items)+1)
+	for k, v := range m.items {
 		next[k] = v
 	}
 	if r == nil {
@@ -409,39 +401,39 @@ func (a *App) changeRoute(id string, r *routes.Route) error {
 	} else {
 		next[id] = *r
 	}
-	candidate, lost := resolveRoutes(next, a.routes.order)
-	readAt := a.routes.gen
-	err := a.probeStoreLocked(id, next)
-	a.routes.mu.Unlock()
+	candidate, lost := resolveRoutes(next, m.order)
+	readAt := m.gen
+	err := m.probeStoreLocked(id, next)
+	m.mu.Unlock()
 	if err != nil {
 		// Nothing was loaded: the call changed nothing at any moment.
 		return err
 	}
 
-	a.routes.changing.Store(true)
-	defer a.routes.changing.Store(false)
-	if err := a.loadRoutes(candidate); err != nil {
+	m.changing.Store(true)
+	defer m.changing.Store(false)
+	if err := m.loadRoutes(candidate); err != nil {
 		return err
 	}
 
-	a.routes.mu.Lock()
-	err = a.storeRouteLocked(id, r)
+	m.mu.Lock()
+	err = m.storeRouteLocked(id, r)
 	if err == nil {
 		// What runs is the view, unless a record came in during the load:
 		// that one scheduled a load of its own.
-		if a.routes.gen == readAt+1 {
-			a.routes.loadedOK, a.routes.loadedGen = true, a.routes.gen
-			a.routes.loadFails, a.routes.loadNext = 0, time.Time{}
-			a.noteLostRoutesLocked(lost)
+		if m.gen == readAt+1 {
+			m.loadedOK, m.loadedGen = true, m.gen
+			m.loadFails, m.loadNext = 0, time.Time{}
+			m.noteLostRoutesLocked(lost)
 		}
-		a.routes.mu.Unlock()
+		m.mu.Unlock()
 		return nil
 	}
-	a.routes.mu.Unlock()
+	m.mu.Unlock()
 	// Not durable: the routes of before run again, or the answer says that
 	// they do not yet.
-	if lerr := a.loadViewLocked(); lerr != nil {
-		a.log.Error("routes: a change that could not be stored was loaded, and the routes of before could not be loaded again; trying until they run", "id", id, "err", lerr)
+	if lerr := m.loadViewLocked(); lerr != nil {
+		m.core.Log.Error("routes: a change that could not be stored was loaded, and the routes of before could not be loaded again; trying until they run", "id", id, "err", lerr)
 		err = &RouteError{Code: RouteNotStored, Err: fmt.Errorf("%w. The change was loaded into Caddy, and the routes of before could not be loaded again (%v); the gateway tries until they run", err, lerr)}
 	}
 	return err

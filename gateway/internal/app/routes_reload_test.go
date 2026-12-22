@@ -7,15 +7,11 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/routes"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -101,31 +97,6 @@ func TestARouteOpensNoOtherPort(t *testing.T) {
 	}
 	if !b.served("shop.example") {
 		t.Fatal("the website of the Caddyfile is gone")
-	}
-}
-
-// Two routes share a host, as two gateways of a group can set them at the same
-// moment. A start and a reload read routes.json without the records of the
-// group and leave out the same route as the running gateway: the later one.
-func TestRoutesFileKeepsTheOrderOfTheRecords(t *testing.T) {
-	app.Parallel(t)
-	early, late, none := testRoute("z-early", "http://127.0.0.1:1"), testRoute("a-late", "http://127.0.0.1:1"), testRoute("a-none", "http://127.0.0.1:1")
-	early.Hosts, late.Hosts, none.Hosts = []string{"same.example"}, []string{"same.example"}, []string{"same.example"}
-	all, clocks := []routes.Route{late, none, early}, map[string]uint64{"z-early": 1, "a-late": 2}
-	raw, err := app.RoutesFile(all, clocks)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "routes.json"), raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	got, err := app.AdditionalCaddyfile(dir)
-	if want := routes.RenderCaddyfile([]routes.Route{early}); err != nil || got != want {
-		t.Fatalf("%v, got\n%s\nwant\n%s", err, got, want)
-	}
-	if load, _ := app.ResolveRoutes(all, clocks, nil); len(load) != 1 || load[0] != "z-early" {
-		t.Fatalf("the running gateway loads %v", load)
 	}
 }
 

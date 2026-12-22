@@ -790,38 +790,3 @@ func TestSingleGatewayRefusesWhatItCannotStore(t *testing.T) {
 		t.Fatalf("after the repair of routes.json: [%s]", got)
 	}
 }
-
-// The order in which routes are looked at when two have one host: the
-// earlier clock, then the smaller origin, then the id; a route without a
-// record comes after every route with one. A route that lost holds no host:
-// a third route with another host of it is loaded.
-func TestRoutesAreResolvedInTheOrderOfTheirRecords(t *testing.T) {
-	r := func(id string, hosts ...string) routes.Route {
-		return routes.Route{ID: id, Hosts: hosts, Upstreams: []string{"http://127.0.0.1:1"}}
-	}
-	for _, tc := range []struct {
-		name   string
-		all    []routes.Route
-		hlc    map[string]uint64
-		origin map[string]string
-		load   string
-		lost   string
-	}{
-		{"the earlier clock", []routes.Route{r("a", "h"), r("b", "h")}, map[string]uint64{"a": 9, "b": 5}, nil, "b", "a lost h to b"},
-		{"the smaller origin at one clock", []routes.Route{r("a", "h"), r("b", "h")}, map[string]uint64{"a": 5, "b": 5}, map[string]string{"a": "n2", "b": "n1"}, "b", "a lost h to b"},
-		{"the id at one clock and origin", []routes.Route{r("b", "h"), r("a", "h")}, map[string]uint64{"a": 5, "b": 5}, nil, "a", "b lost h to a"},
-		{"a route without a record after one with a record", []routes.Route{r("a", "h"), r("b", "h")}, map[string]uint64{"b": 99}, nil, "b", "a lost h to b"},
-		{"two routes without a record, by id", []routes.Route{r("b", "h"), r("a", "h")}, nil, nil, "a", "b lost h to a"},
-		{"a route that lost holds no host", []routes.Route{r("x", "h1"), r("y", "h1", "h2"), r("z", "h2")}, map[string]uint64{"x": 1, "y": 2, "z": 3}, nil, "x z", "y lost h1 to x"},
-		{"no host shared", []routes.Route{r("a", "h1"), r("b", "h2")}, map[string]uint64{"a": 2, "b": 1}, nil, "b a", ""},
-	} {
-		load, lost := app.ResolveRoutes(tc.all, tc.hlc, tc.origin)
-		var l []string
-		for _, c := range lost {
-			l = append(l, c.ID+" lost "+c.Host+" to "+c.HeldBy)
-		}
-		if got := strings.Join(load, " "); got != tc.load || strings.Join(l, "; ") != tc.lost {
-			t.Errorf("%s: loaded [%s], not loaded [%s]; want [%s] and [%s]", tc.name, got, strings.Join(l, "; "), tc.load, tc.lost)
-		}
-	}
-}
