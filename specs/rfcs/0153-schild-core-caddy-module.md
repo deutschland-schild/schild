@@ -105,8 +105,9 @@ gateway/
       verdict/ gate/             the shared language; the pipeline and its fixed order
       store/ auditlog/ eventlog/ SQLite, who changed what, request events
       sites/                     websites, host -> website
-      limits/                    resource limits, waiting page
-      jobs/ metrics/ memlimit/ diskbudget/
+      limits/                    connlimit/ (connections), waitpage/ (waiting page)
+      host_commands/             what `schild lock`, `schild status` and the others do in a running gateway
+      jobs/ metrics/ stats/ ratelog/ memlimit/ diskbudget/
     feature/                     every other module: one folder each, removable
       accesslock/      caddymodule/
       allowlist/       caddymodule/
@@ -127,8 +128,8 @@ gateway/
       agentapi/        caddymodule/
       integrationapi/  caddymodule/
       cluster/         caddymodule/
-    lib/                         libraries without state of their own: decide, clientip, useragent, pagekit, passhash, redact, ratelog, pathtpl, stats
-    host/                        other processes: schild-agent, server check CLI, firewall runner, logcheck
+    lib/                         libraries without state: blockpage, buildinfo, clientip, decide, pagekit, passhash, pathtpl, redact, useragent
+    host/                        other processes: schild-agent, server check CLI, firewall runner, logcheck, failopen (`schild front`)
 ```
 
   - **Inside a module folder** the logic is plain Go without Caddy. Files that plug into another module are named after it. Example `feature/accesslock/`:
@@ -233,6 +234,8 @@ gateway/
      - First a test that fails when `arch_test.go` or the import test of `schild-agent` names a package that does not exist. Without it these checks would pass after a move and check nothing.
      - `portalkeys` moves into `integrationapi/`. The agent API still imports it, as a named exception in `arch_test.go`, until phase 4.
      - `cluster` stays where it is and moves later.
+     - A package goes to `lib/` only when it keeps no state. With state it belongs to the core or to a module: `ratelog` and `stats` to the core.
+     - `caddymod` moves as a whole to `core/caddymodule`. It holds logic, the checks of a Caddyfile above all, which comes out in phase 4.
   4. **Phase 4 — Modules, one at a time:** move each module's wiring out of `internal/app` into its folder and add its `caddymodule/`: first the management interfaces, beginning with `integrationapi` as the pattern for the others, then the request stages, then the services (`geo`, `bots`, `monitoring`, `export`, `servercheck`). `caddyplugin/standard` grows with each module. The cluster comes last, when the open cluster branches are in, because it touches the same files. The import rules hold for a module from the commit that makes it one; AC-1 is due at the end of this phase.
      - Each API owns its keys, in a package below its folder: `integrationapi/portal_api_keys` and `agentapi/agent_api_keys` (or a file of `agentapi`, when it stays small). There is no shared package for keys: a portal key is exchanged for short sessions of one website, an agent key is sent with each call and has a scope.
      - A module brings its routes for another interface: `integrationapi` the routes `/portal-keys` of the agent API, `agentapi` the dashboard's list of keys and calls. The URLs stay.
@@ -333,7 +336,7 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 
 ## 7. Progress
 
-State of the branch `rfc/schild-core-caddy-module`. Phases 1 and 2 are built here; phases 3 to 5 follow after their review.
+State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here; phases 4 and 5 follow after their review.
 
 **Phase 1 — Caddy-first runtime**
 
@@ -351,6 +354,12 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 and 2 are built her
 - [x] `caddymod.Bind`, `BindConns`, `BindGroup`, `App.Run`; the tests of `internal/app` start through Caddy and the module
 - [x] The control socket
 - [x] The reload code of its own, `schild ingress reload` and `load`, and the stored copy `sent.caddyfile`. A start and a reload put the dynamic routes behind the Caddyfile
+
+**Phase 3 — Layout**
+
+- [x] A rule that names a package that is gone fails (`TestNamedPackagesExist`)
+- [x] `internal/core`, `internal/feature`, `internal/lib` and `internal/host`; no code changed but the counters of `clientip`, which went to the gate
+- [ ] `cluster`, when the open cluster branches are in
 
 **Around it**
 

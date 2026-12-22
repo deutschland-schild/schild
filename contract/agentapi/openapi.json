@@ -6492,7 +6492,7 @@
       "type": "integer"
      },
      "key": {
-      "description": "Path template, ISO country (ZZ unknown), AS number as decimal string, net_class, UAClass, method (OTHER for unknown), status class (2xx), site id, ReferrerKey, BrowserFamily, OSFamily, DeviceClass, BotCategory, rule id, client address or User-Agent. A gateway may cut longer keys below this limit at a UTF-8 boundary, ending them with \"…\" (informative: the gateway cuts at 128 bytes including the marker, gateway/internal/monitoring MaxTopKeyBytes, to bound metrics.db); keys that agree up to the cut count as one entry. Cut keys are valid keys. The metrics.db size bound as a function of the website count is documented in gateway/README.md (Size of metrics.db, monitoring.MetricsBoundBytes).",
+      "description": "Path template, ISO country (ZZ unknown), AS number as decimal string, net_class, UAClass, method (OTHER for unknown), status class (2xx), site id, ReferrerKey, BrowserFamily, OSFamily, DeviceClass, BotCategory, rule id, client address or User-Agent. A gateway may cut longer keys below this limit at a UTF-8 boundary, ending them with \"…\" (informative: the gateway cuts at 128 bytes including the marker, gateway/internal/feature/monitoring MaxTopKeyBytes, to bound metrics.db); keys that agree up to the cut count as one entry. Cut keys are valid keys. The metrics.db size bound as a function of the website count is documented in gateway/README.md (Size of metrics.db, monitoring.MetricsBoundBytes).",
       "maxLength": 512,
       "type": "string"
      },

@@ -25,7 +25,7 @@ A request **has a body** when its declared length is above 0 or unknown (chunked
 | `waf.body.max_waiting_bytes_per_network` | 256 MiB | waiting bytes per IPv4 /24 and IPv6 /48 (D44) |
 | `waf.body.max_waiting_bytes` | absent: a quarter of the memory, at least 32 MiB, at most 16 GiB, 256 MiB when the memory is unknown (op `waiting_limit`) | waiting bytes of the gateway (D44) |
 
-Memory is what `gateway/internal/memlimit` derived from: the container limit or the machine, or `GOMEMLIMIT` when the operator set it.
+Memory is what `gateway/internal/core/memlimit` derived from: the container limit or the machine, or `GOMEMLIMIT` when the operator set it.
 
 Net classes `cgnat` and `mobile` get four times the client and network limits (`SharedFactor`, as for the evaluation slots), so 32 and 128 by default. `tor` keeps the plain limits. Without a valid client address only the gateway-wide limits apply.
 

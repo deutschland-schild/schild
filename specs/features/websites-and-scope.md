@@ -41,7 +41,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 - **AC-1:** A setting, allowlist entry, block, or exception scoped to website A never alters request handling on website B.
 - **AC-2:** Operator/agent manual blocks take precedence over website-scoped own IPs, while operator own IPs beat manual blocks and website own IPs beat website manual blocks and rate limits (`TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks`).
-- **AC-3:** Route host resolution in `gateway/internal/hotpath/caddymod` matches Caddy's own matcher across fuzzed inputs (`FuzzResolveFollowsCaddy`).
+- **AC-3:** Route host resolution in `gateway/internal/core/caddymodule` matches Caddy's own matcher across fuzzed inputs (`FuzzResolveFollowsCaddy`).
 
 ## 5. Known Gaps & Non-Goals
 
@@ -51,7 +51,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/sites/`, `gateway/internal/feature/allowlist/`, `gateway/internal/feature/behaviour/siteblocks.go`, `gateway/internal/gate/gate.go`, `gateway/internal/app/routes.go`, `gateway/internal/management/dashboard/routes.go`
+- **Implementation:** `gateway/internal/core/sites/`, `gateway/internal/feature/allowlist/`, `gateway/internal/feature/behaviour/siteblocks.go`, `gateway/internal/core/gate/gate.go`, `gateway/internal/app/routes.go`, `gateway/internal/feature/dashboard/routes.go`
 - **Contracts:** `contract/websites/`, `contract/routes/`, `contracts/vectors/website-*`
-- **Tests:** `gateway/internal/gate/humancheck_test.go`, `gateway/internal/hotpath/caddymod` (`FuzzResolveFollowsCaddy`), `gateway/internal/app/routes*_test.go`
+- **Tests:** `gateway/internal/core/gate/humancheck_test.go`, `gateway/internal/core/caddymodule` (`FuzzResolveFollowsCaddy`), `gateway/internal/app/routes*_test.go`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

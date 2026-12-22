@@ -48,7 +48,7 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/behaviour/{engine,presets,ratelimit}.go`, `gateway/internal/gate/behaviour.go`
+- **Implementation:** `gateway/internal/feature/behaviour/{engine,presets,ratelimit}.go`, `gateway/internal/core/gate/behaviour.go`
 - **Contracts:** `contract/config/`, `contract/events/`
-- **Tests:** `gateway/internal/feature/behaviour/*_test.go`, `gateway/internal/gate/monitor_test.go`
+- **Tests:** `gateway/internal/feature/behaviour/*_test.go`, `gateway/internal/core/gate/monitor_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0004`](../adr/0004-unified-rule-repositories.md)

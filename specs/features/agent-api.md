@@ -49,7 +49,7 @@ Allows developer coding agents and host automation tools to work with the gatewa
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/management/agentapi/`, `gateway/cmd/schild/token.go`, `gateway/internal/app/agentswitch.go`
+- **Implementation:** `gateway/internal/feature/agentapi/`, `gateway/cmd/schild/token.go`, `gateway/internal/app/agentswitch.go`
 - **Contracts:** `contract/agentapi/`, `contracts/api/gateway-agent.openapi.yaml`
-- **Tests:** `gateway/internal/management/agentapi/*_test.go`, `contract/agentapi/*_test.go`
+- **Tests:** `gateway/internal/feature/agentapi/*_test.go`, `contract/agentapi/*_test.go`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

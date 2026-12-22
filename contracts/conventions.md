@@ -133,7 +133,7 @@ Every measurement writes `tests/results/<spec>.json` in the format of [results.s
 
 - Frontends live in `dashboard/` (pnpm workspace): `dashboard/apps/client-dashboard` and `dashboard/apps/lab-dashboard` (Vue 3, TypeScript, Vite, Tailwind v4, shadcn-vue). They talk only to the APIs in [api/](api/).
 - `make ui` runs `pnpm install --frozen-lockfile && pnpm -r build` in `dashboard/` and copies
-  - `dashboard/apps/client-dashboard/dist` -> `gateway/internal/webui/dist`
+  - `dashboard/apps/client-dashboard/dist` -> `gateway/internal/feature/dashboard/webui/dist`
   - `dashboard/apps/lab-dashboard/dist` -> `lab/internal/webui/dist`
 
   It is for local builds (`go run`, `make gateway-run`, `make build`) and the `schild-lab` image. The `schild` image does not use it: `gateway/Dockerfile` builds the gateway dashboard in a Node stage and stops without `index.html`, and its `.dockerignore` keeps the local `dist` out. `make build TAGS=release` refuses to build without a dashboard build.

@@ -27,18 +27,20 @@ python3 scripts/check-specs.py # validate specs/ frontmatter & structure
 
 ### Navigating `gateway/internal/`
 
-`gateway/internal/` is organized in strict layers — imports only point down, enforced automatically by [gateway/arch_test.go](gateway/arch_test.go) and [gateway/quality_test.go](gateway/quality_test.go):
+`gateway/internal/` is laid out by what a package is for (RFC-0153). The import boundaries are enforced by [gateway/arch_test.go](gateway/arch_test.go) and [gateway/quality_test.go](gateway/quality_test.go):
 
 | Layer | Path | Responsibility |
 | --- | --- | --- |
-| Verdict core | `gateway/internal/verdict` | Request-path interfaces (`Stage`, `Observer`, `Chain`, `Request`, `Verdict`). No internal imports |
-| Hot path | `gateway/internal/hotpath/*` | Request handling (`caddymod`, `waf`, `decide`, `clientip`, `connlimit`, `geo`, `pagekit`, `blockpage`, `waitpage`, `failopen`) |
-| Features | `gateway/internal/feature/*` | Self-contained protections (`accesslock`, `allowlist`, `behaviour`, `blockrules`, `crawlers`, `humancheck`) — no cross-feature imports |
-| Request gate | `gateway/internal/gate` | Runs the `verdict.Chain` for each HTTP request |
-| Management | `gateway/internal/management/*` | Operator & agent APIs on separate listeners (`dashboard` `/api/v0`, `agentapi` `/agent/v0`, `integrationapi`) |
+| Verdict core | `gateway/internal/core/verdict` | Request-path interfaces (`Stage`, `Observer`, `Chain`, `Request`, `Verdict`). No internal imports |
+| Request gate | `gateway/internal/core/gate` | Runs the `verdict.Chain` for each HTTP request |
+| Core | `gateway/internal/core/*` | What every feature needs: `caddymodule`, `store`, `auditlog`, `eventlog`, `sites`, `limits/connlimit`, `limits/waitpage`, `jobs`, `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, `host_commands` |
+| Protections | `gateway/internal/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck`: self-contained, no imports between them |
+| Other features | `gateway/internal/feature/*` | `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck`, `waf` (with `ruleset`), `waf_crowdsec` |
+| Management APIs | `gateway/internal/feature/*` | `dashboard` (`/api/v0`, with the embedded UI in `webui`), `agentapi` (`/agent/v0`), `integrationapi`: each on its own listener |
+| Libraries | `gateway/internal/lib/*` | Without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `redact`, `useragent` |
+| Host | `gateway/internal/host/*` | What runs outside the gateway: `hostagent`, `hostcheck`, `hostcli`, `hostsetup`, `nftfw`, `logcheck`, `failopen` |
+| Cluster | `gateway/internal/cluster` | Peers and signed changes in the background |
 | Wiring root | `gateway/internal/app` | Explicit composition (`App.New`), reload swaps, lifecycle loops, listeners |
-| Host & platform | `gateway/internal/host/*`, `gateway/internal/platform/*` | Host check, nftables, metrics, redaction, disk/memory budgets |
-| Supporting libs | `store`, `cluster`, `auditlog`, `eventlog`, `ruleset`, `hub`, `jobs`, `monitoring`, `reqring`, `sites`, `bots`, `control`, `ingressfile`, `agent`, `webui` | Storage, sync, logging, and embedded UI off the hot path |
 
 Start with [gateway/AGENTS.md](gateway/AGENTS.md) (10-second module map & invariants), [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) (design rationale), and [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) (practical coding rules).
 
