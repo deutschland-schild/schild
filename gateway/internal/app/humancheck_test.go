@@ -18,13 +18,13 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
 // humanCheck is the browser check of a gateway.
-func humanCheck(t testing.TB, a *app.App) *humancheck.Service {
+func humanCheck(t testing.TB, a *app.App) *humancheck.HumanCheckService {
 	t.Helper()
-	return app.RunningModule[*humancheck.Service](t, a)
+	return app.RunningModule[*humancheck.HumanCheckService](t, a)
 }
 
 // TestReloadKeepsTheBrowserCheck (RFC-0153): a reload makes the browser check

@@ -1,4 +1,4 @@
-package humancheck
+package impl
 
 import (
 	"bytes"
@@ -11,7 +11,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pagekit"
 )
 
-type interstitialData struct {
+// interstitialPage is what the page "Kurze Prüfung" shows and hands to its script.
+type interstitialPage struct {
 	SiteName    string
 	Prefix      string
 	Token       string
@@ -87,7 +88,7 @@ var (
 
 	interstitialCSP = "default-src 'none'; script-src " + scriptCSPHash + "; style-src 'unsafe-inline'; worker-src blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
-	interstitialTmpl = template.Must(template.New("hc").Parse(`<!doctype html>
+	interstitialTemplate = template.Must(template.New("hc").Parse(`<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -124,13 +125,10 @@ var (
 `))
 )
 
-// ScriptCSPHash returns the pinned CSP hash of the embedded PoW script.
-func ScriptCSPHash() string { return scriptCSPHash }
-
-func writeInterstitial(w http.ResponseWriter, r *http.Request, d interstitialData) {
-	d.Script = template.JS(inlineScript)
+func writeInterstitialPage(w http.ResponseWriter, r *http.Request, page interstitialPage) {
+	page.Script = template.JS(inlineScript)
 	var buf bytes.Buffer
-	if err := interstitialTmpl.Execute(&buf, d); err != nil {
+	if err := interstitialTemplate.Execute(&buf, page); err != nil {
 		pagekit.WriteSimple(w, r, hc.StatusChallenge, "Kurze Prüfung", "Bitte lade die Seite noch einmal neu.")
 		return
 	}

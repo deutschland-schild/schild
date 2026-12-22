@@ -1,4 +1,4 @@
-package humancheck
+package impl
 
 import (
 	"net/http"
@@ -14,10 +14,10 @@ import (
 // TestChallenge: what the gate gets for a page view of a website that asks for
 // the check, and what the website gets of the cookie.
 func TestChallenge(t *testing.T) {
-	g, now, ip := New(), time.Now(), netip.MustParseAddr("203.0.113.10")
-	st := g.Current().Clone()
-	st.Entries["example.org"] = &Entry{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
-	g.Store(st)
+	g, now, ip := NewHumanCheckState(), time.Now(), netip.MustParseAddr("203.0.113.10")
+	st := g.Current().clone()
+	st.Entries["example.org"] = &StoredHumanCheckPolicy{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
+	g.PutInForce(st)
 	view := func() *http.Request {
 		r := httptest.NewRequest("GET", "https://example.org/", nil)
 		r.Header.Set("Accept", "text/html")
@@ -28,8 +28,8 @@ func TestChallenge(t *testing.T) {
 		t.Fatalf("a visitor who did not pass: %+v", a)
 	}
 	w := httptest.NewRecorder()
-	if n := a.Write(w, view()); n != hc.StatusChallenge || w.Code != n || g.Counts().Served != 1 {
-		t.Errorf("the page: %d, written %d, counts %+v", n, w.Code, g.Counts())
+	if n := a.Write(w, view()); n != hc.StatusChallenge || w.Code != n || g.counts().Served != 1 {
+		t.Errorf("the page: %d, written %d, counts %+v", n, w.Code, g.counts())
 	}
 
 	r := view()
@@ -48,7 +48,7 @@ func TestChallenge(t *testing.T) {
 }
 
 func TestEndpoint(t *testing.T) {
-	g := New()
+	g := NewHumanCheckState()
 	q := asked(netip.MustParseAddr("203.0.113.10"), time.Now()).GuardRequest
 	for path, want := range map[string]string{"/": "", g.Current().Prefix: "", g.Current().Prefix + "verify": "human_check:verify", g.Current().Prefix + "continue": "human_check:continue"} {
 		got := ""
@@ -66,7 +66,7 @@ func TestEndpoint(t *testing.T) {
 
 // A website without a policy costs a request no allocation.
 func TestNoPolicyAllocatesNothing(t *testing.T) {
-	var g modules.HumanCheck = New()
+	var g modules.HumanCheck = NewHumanCheckState()
 	r, q := httptest.NewRequest("GET", "/", nil), asked(netip.MustParseAddr("203.0.113.10"), time.Now())
 	if n := testing.AllocsPerRun(100, func() {
 		if g.Endpoint(r, q.GuardRequest) != nil || g.Challenge(r, q) != nil {
