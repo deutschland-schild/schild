@@ -25,11 +25,12 @@ const websiteBlocksKey = "website_blocks_v1"
 // group may have changed it.
 func storedWebsiteBlocks(ctx context.Context, st *store.Store) ([]modules.WebsiteBlock, error) {
 	raw, err := st.Get(ctx, websiteBlocksKey)
-	if errors.Is(err, store.ErrNotFound) || len(raw) == 0 {
-		return nil, nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		// Not an empty list: the next change would store it over the real one.
 		return nil, err
+	}
+	if len(raw) == 0 {
+		return nil, nil
 	}
 	var list []modules.WebsiteBlock
 	if err := json.Unmarshal(raw, &list); err != nil {
