@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // ExportService takes records and hands them to the sinks:
@@ -165,7 +166,7 @@ func (e *ExportService) OnEventsStored(rows []*store.EventRow) {
 func (e *ExportService) ObservesRequests() bool { return len(e.workers) > 0 && e.cfg.Streams.Requests }
 
 // OnRequestServed queues a request, as OnEventsStored does with events.
-func (e *ExportService) OnRequestServed(r modules.ServedRequest) {
+func (e *ExportService) OnRequestServed(r monitoring.ServedRequest) {
 	if !e.ObservesRequests() {
 		return
 	}
@@ -303,7 +304,7 @@ func readSecretFile(path string) (string, error) {
 }
 
 var (
-	_ modules.SchildService    = (*ExportService)(nil)
-	_ modules.EventLogObserver = (*ExportService)(nil)
-	_ modules.RequestObserver  = (*ExportService)(nil)
+	_ modules.SchildService      = (*ExportService)(nil)
+	_ modules.EventLogObserver   = (*ExportService)(nil)
+	_ monitoring.RequestObserver = (*ExportService)(nil)
 )

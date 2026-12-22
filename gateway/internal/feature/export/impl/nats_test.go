@@ -20,8 +20,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 type publishedMsg struct {
@@ -222,7 +222,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 				Site:    "neos.example",
 				Outcome: "blocked_waf",
 			}})
-			d.OnRequestServed(modules.ServedRequest{
+			d.OnRequestServed(monitoring.ServedRequest{
 				Time:    time.Date(2026, 12, 17, 12, 30, 1, 0, time.UTC),
 				Client:  netip.MustParseAddr("198.51.100.12"),
 				Site:    "neos.example",
