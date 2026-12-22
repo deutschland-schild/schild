@@ -7,9 +7,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	cr "github.com/deutschland-schild/schild/contract/requests"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -80,59 +79,32 @@ func FromEventRow(node, ipMode string, r *store.EventRow) Record {
 	}
 }
 
-// FromRequestEntry converts a local request ring entry into an export Record.
-func FromRequestEntry(node, ipMode string, e *reqring.Entry) Record {
-	var method string
-	if int(e.Method) < len(reqring.Methods) {
-		method = reqring.Methods[e.Method]
-	}
-	var outcome string
-	if int(e.Outcome) < len(cr.Outcomes) {
-		outcome = cr.Outcomes[e.Outcome]
-	}
-	var country string
-	if e.Country[0] != 0 && e.Country[1] != 0 {
-		country = string(e.Country[:])
-	}
-	var rules []string
-	if e.NRules > 0 {
-		n := int(e.NRules)
-		if n > len(e.Rules) {
-			n = len(e.Rules)
-		}
-		rules = make([]string, n)
-		copy(rules, e.Rules[:n])
-	}
-	var ipStr string
-	if e.Client.IsValid() {
-		ipStr = FormatAddr(e.Client, ipMode)
-	}
-	path := redact.Path(e.RawPath)
-	host := strings.ToLower(strings.TrimRight(strings.TrimSpace(e.Host), "."))
-	ua := redact.UserAgent(e.UA)
-	summary := fmt.Sprintf("%s %s %d %s", method, path, e.Status, outcome)
+// FromRequest converts a served request into an export Record.
+func FromRequest(node, ipMode string, r modules.ServedRequest) Record {
+	path := redact.Path(r.RawPath)
+	t := r.Time.UTC()
 	return Record{
-		Time:         time.UnixMilli(e.T).UTC().Format(time.RFC3339Nano),
-		TimeUnixNano: time.UnixMilli(e.T).UTC().UnixNano(),
+		Time:         t.Format(time.RFC3339Nano),
+		TimeUnixNano: t.UnixNano(),
 		Node:         node,
 		Stream:       StreamRequest,
-		Site:         e.Site,
+		Site:         r.Site,
 		Type:         StreamRequest,
 		ShortType:    StreamRequest,
-		ID:           e.EventID,
-		IP:           ipStr,
-		Country:      country,
-		ASN:          e.ASN,
-		Method:       method,
-		Host:         host,
+		ID:           r.EventID,
+		IP:           FormatAddr(r.Client, ipMode),
+		Country:      r.Country,
+		ASN:          r.ASN,
+		Method:       r.Method,
+		Host:         strings.ToLower(strings.TrimRight(strings.TrimSpace(r.Host), ".")),
 		Path:         path,
-		Status:       int(e.Status),
-		Score:        int(e.Score),
-		Outcome:      outcome,
-		Rules:        rules,
-		UA:           ua,
-		BytesOut:     e.BytesOut,
-		Summary:      summary,
+		Status:       r.Status,
+		Score:        r.Score,
+		Outcome:      r.Outcome,
+		Rules:        r.Rules,
+		UA:           redact.UserAgent(r.UA),
+		BytesOut:     r.BytesOut,
+		Summary:      fmt.Sprintf("%s %s %d %s", r.Method, path, r.Status, r.Outcome),
 	}
 }
 

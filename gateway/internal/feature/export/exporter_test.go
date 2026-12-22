@@ -20,8 +20,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 func TestFormatIP(t *testing.T) {
@@ -125,10 +125,9 @@ func TestOTLPSink(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	d.Start(ctx)
+	d.Start()
 
-	d.EmitEvents([]*store.EventRow{{
+	d.TakeEvents([]*store.EventRow{{
 		ID:      "ev-1",
 		Time:    time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC),
 		Type:    "schild.request.blocked.v1",
@@ -144,18 +143,17 @@ func TestOTLPSink(t *testing.T) {
 		Rules:   []string{"942100"},
 		Summary: "SQLi blocked",
 	}})
-	d.EmitRequest(&reqring.Entry{
-		T:       time.Date(2026, 12, 17, 12, 0, 1, 0, time.UTC).UnixMilli(),
+	d.TakeRequest(modules.ServedRequest{
+		Time:    time.Date(2026, 12, 17, 12, 0, 1, 0, time.UTC),
 		Client:  netip.MustParseAddr("198.51.100.7"),
 		Site:    "shop.example",
 		Host:    "shop.example",
 		RawPath: "/index.html",
 		Status:  200,
-		Method:  0,
-		Outcome: 0,
+		Method:  "GET",
+		Outcome: "passed",
 	})
 
-	cancel()
 	sctx, scancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer scancel()
 	d.Close(sctx)
@@ -209,6 +207,7 @@ type blockingSink struct {
 }
 
 func (b *blockingSink) Name() string { return b.name }
+func (b *blockingSink) Connect()     {}
 func (b *blockingSink) Send(ctx context.Context, batch []Record) error {
 	select {
 	case <-b.block:
@@ -234,12 +233,11 @@ func TestDispatcherNonBlockingOverflow(t *testing.T) {
 	m := metrics.New()
 	bs := &blockingSink{name: "slow", block: make(chan struct{})}
 	d := NewWithSinks(cfg, "gw-1", m, nil, bs)
-	ctx, cancel := context.WithCancel(context.Background())
-	d.Start(ctx)
+	d.Start()
 
 	start := time.Now()
 	for i := 0; i < 100; i++ {
-		d.EmitEvents([]*store.EventRow{{
+		d.TakeEvents([]*store.EventRow{{
 			ID:      "ev",
 			Time:    time.Now(),
 			Type:    "schild.request.blocked.v1",
@@ -247,11 +245,10 @@ func TestDispatcherNonBlockingOverflow(t *testing.T) {
 		}})
 	}
 	if elapsed := time.Since(start); elapsed > 200*time.Millisecond {
-		t.Fatalf("EmitEvents blocked for %v", elapsed)
+		t.Fatalf("TakeEvents blocked for %v", elapsed)
 	}
 
 	close(bs.block)
-	cancel()
 	sctx, scancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer scancel()
 	d.Close(sctx)
@@ -287,10 +284,8 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	d.Start(ctx)
-	d.EmitEvents([]*store.EventRow{{ID: "1", Time: time.Now(), Type: "schild.request.blocked.v1"}})
-	cancel()
+	d.Start()
+	d.TakeEvents([]*store.EventRow{{ID: "1", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	sctx, scancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer scancel()
 	d.Close(sctx)
@@ -303,20 +298,20 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 	}
 }
 
-func TestFromRequestEntryRedactsPathAndNormalizesHost(t *testing.T) {
+func TestFromRequestRedactsPathAndNormalizesHost(t *testing.T) {
 	jwt := strings.Join([]string{"eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", "testonlysig123"}, ".")
 	token := strings.Repeat("9f8e7d6c", 5)
-	e := &reqring.Entry{
-		T:       time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC).UnixMilli(),
+	e := modules.ServedRequest{
+		Time:    time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC),
 		Site:    "shop",
 		Host:    "  Shop.Example.COM. ",
 		RawPath: "/users/alice@example.com/reset/" + token + "/jwt/" + jwt + "/orders/12345",
 		UA:      strings.Repeat("x", 1500),
-		Method:  0,
+		Method:  "GET",
 		Status:  200,
 		Client:  netip.MustParseAddr("203.0.113.42"),
 	}
-	rec := FromRequestEntry("gw-1", config.ExportIPTruncated, e)
+	rec := FromRequest("gw-1", config.ExportIPTruncated, e)
 	if rec.Host != "shop.example.com" {
 		t.Errorf("Host = %q, want %q", rec.Host, "shop.example.com")
 	}
@@ -374,4 +369,49 @@ func TestOTLPSinkRefusesRedirect(t *testing.T) {
 	if got := targetHits.Load(); got != 0 {
 		t.Fatalf("redirect target received %d requests, want 0", got)
 	}
+}
+
+// closingSink is a blockingSink that says when it is closed.
+type closingSink struct {
+	blockingSink
+	closed chan struct{}
+}
+
+func (c *closingSink) Close() error { close(c.closed); return nil }
+
+// TestCloseGivesUpOnASlowSink: Close returns when its time is over. What was not
+// sent is counted as dropped, and the worker ends and closes its sink.
+func TestCloseGivesUpOnASlowSink(t *testing.T) {
+	m := metrics.New()
+	sink := &closingSink{blockingSink: blockingSink{name: "slow", block: make(chan struct{})}, closed: make(chan struct{})}
+	d := NewWithSinks(config.Export{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, sink)
+	d.Start()
+	for range 9 {
+		d.TakeEvents([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	d.Close(ctx)
+	select {
+	case <-sink.closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the worker still runs after Close gave up")
+	}
+	if n := testutil.ToFloat64(m.ExportDropped.WithLabelValues("slow")); n != 9 {
+		t.Errorf("%v records counted as dropped, want 9", n)
+	}
+}
+
+// TestNoSinkDoesNothing: a config without a target takes nothing.
+func TestNoSinkDoesNothing(t *testing.T) {
+	d, err := New(config.Export{Streams: config.ExportStreams{Requests: true}}, "gw-1", metrics.New(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.WantsRequests() {
+		t.Error("requests are wanted without a target")
+	}
+	d.Start()
+	d.TakeEvents([]*store.EventRow{{ID: "ev"}})
+	d.Stop()
 }

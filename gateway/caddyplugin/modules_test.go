@@ -8,18 +8,26 @@ import (
 	"github.com/caddyserver/caddy/v2"
 )
 
-// The tests of this package run without the module schild.integrationapi:
-// package standard adds it. A schild.yaml that switches it on is refused
-// before anything starts, and the error names the module. That the core has no
-// module at all is a test of package coreonly.
+// The tests of this package run without the modules of these settings: package
+// standard adds them. A schild.yaml that switches one on is refused before
+// anything starts, and the error names the module. That the core has no module
+// at all is a test of package coreonly.
 func TestSettingOfAModuleThatIsNotBuiltIn(t *testing.T) {
-	if Modules()["schild.integrationapi"] != nil {
-		t.Fatal("the module is in the build of this test")
-	}
-	s := writeSite(t, "integration_api: {enabled: true}\n")
-	_, err := provisionSite(t, s.cfgPath)
-	if err == nil || !strings.Contains(err.Error(), "integration_api.enabled") || !strings.Contains(err.Error(), "schild.integrationapi") {
-		t.Fatalf("provision: %v, want an error that names the setting and the module", err)
+	for _, c := range []struct{ yaml, setting, module string }{
+		{"integration_api: {enabled: true}\n", "integration_api.enabled", "schild.integrationapi"},
+		{"export: {otlp: {enabled: true, endpoint: \"http://127.0.0.1:9/v1/logs\"}}\n", "export.otlp.enabled", "schild.export"},
+		{"export: {nats: {enabled: true, urls: [\"nats://127.0.0.1:9\"]}}\n", "export.nats.enabled", "schild.export"},
+	} {
+		t.Run(c.setting, func(t *testing.T) {
+			if Modules()[c.module] != nil {
+				t.Fatal("the module is in the build of this test")
+			}
+			s := writeSite(t, c.yaml)
+			_, err := provisionSite(t, s.cfgPath)
+			if err == nil || !strings.Contains(err.Error(), c.setting) || !strings.Contains(err.Error(), c.module) {
+				t.Fatalf("provision: %v, want an error that names the setting and the module", err)
+			}
+		})
 	}
 }
 

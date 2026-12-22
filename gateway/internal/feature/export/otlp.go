@@ -230,6 +230,9 @@ func (s *OTLPSink) buildPayload(batch []Record) otlpExportLogsRequest {
 	}
 }
 
+// Connect implements Sink: there is no connection to keep.
+func (s *OTLPSink) Connect() {}
+
 // Send encodes batch as gzip-compressed OTLP/HTTP JSON and POSTs it to endpoint.
 func (s *OTLPSink) Send(ctx context.Context, batch []Record) error {
 	raw, err := json.Marshal(s.buildPayload(batch))

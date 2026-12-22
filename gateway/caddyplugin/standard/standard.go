@@ -9,5 +9,6 @@ package standard
 import (
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin"                                 // the core
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/caddymodule"     // schild.accesslock
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/export/caddymodule"         // schild.export
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/caddymodule" // schild.integrationapi
 )

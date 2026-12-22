@@ -24,6 +24,10 @@ import (
 type moduleSet struct {
 	ids     []string
 	running []modules.Running
+	// takeEvents and takeRequests are those of running that want events and
+	// requests (module_listeners.go).
+	takeEvents   []modules.TakesEvents
+	takeRequests []modules.TakesRequests
 	// next are the settings of the config while it does not run yet.
 	next atomic.Pointer[config.Site]
 }
@@ -60,13 +64,21 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 		}
 		set.running = append(set.running, m)
 	}
+	set.takeEvents = modules.All[modules.TakesEvents](core)
+	for _, m := range modules.All[modules.TakesRequests](core) {
+		if m.WantsRequests() {
+			set.takeRequests = append(set.takeRequests, m)
+		}
+	}
 	return set, nil
 }
 
 // useModules puts set in place of the modules of the config before.
 func (a *App) useModules(set *moduleSet) {
 	set.next.Store(nil)
+	a.handover.Lock()
 	a.modules.Store(set)
+	a.handover.Unlock()
 	a.Gate.UseModules(gate.Modules{Guards: modules.All[modules.Guard](a.core())})
 }
 
@@ -165,9 +177,33 @@ func (s *moduleSet) start() {
 }
 
 func (s *moduleSet) stop() {
+	s.stopOthers()
+	s.stopListeners()
+}
+
+// stopOthers stops the modules that do not listen, stopListeners those that
+// take events or requests. When the gateway ends, events are still written in
+// between.
+func (s *moduleSet) stopOthers() {
 	for _, m := range s.running {
-		m.Stop()
+		if !listens(m) {
+			m.Stop()
+		}
 	}
+}
+
+func (s *moduleSet) stopListeners() {
+	for _, m := range s.running {
+		if listens(m) {
+			m.Stop()
+		}
+	}
+}
+
+func listens(m modules.Running) bool {
+	_, events := m.(modules.TakesEvents)
+	_, requests := m.(modules.TakesRequests)
+	return events || requests
 }
 
 // forIntegrationAPI is what the app does for the integration API in place of
