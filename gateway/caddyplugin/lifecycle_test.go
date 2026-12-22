@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
 // testSite is one schild.yaml for tests plus its directories.

@@ -24,7 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -89,7 +89,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	e.allow = allowlist.New()
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
 	_ = geo.WriteFixture(gp)
-	db, _ := geo.Open(gp)
+	db, _ := geo.OpenGeoDatabase(gp)
 	alsoUse(g, Modules{Allowlist: e.allow, Geo: db})
 	g.Events = e.ev
 	g.Counters = NewCounters()
@@ -137,7 +137,7 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 	t.Cleanup(func() { _ = st.Close() })
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
 	_ = geo.WriteFixture(gp)
-	geoReader, _ := geo.Open(gp)
+	geoReader, _ := geo.OpenGeoDatabase(gp)
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 
 	synctest.Test(t, func(t *testing.T) {

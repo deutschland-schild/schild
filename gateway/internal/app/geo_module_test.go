@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
 // blockedFrom is the country of the last blocked request of a gateway.
@@ -68,7 +68,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	if got := attack(); got != "ZZ" {
 		t.Fatalf("country of 127.0.0.1 %q, want none", got)
 	}
-	before := app.RunningModule[*geo.Service](t, h.App)
+	before := app.RunningModule[*geo.GeoService](t, h.App)
 	hosting := mustAddr("203.0.113.5")
 	if got := h.App.Dashboard.GeoOf(hosting); got.NetClass != "hosting" || app.NetClass(h.App, hosting) != "hosting" {
 		t.Fatalf("geo of %s: %+v", hosting, got)
@@ -132,7 +132,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	if _, err := h.Reload(); err != nil {
 		t.Fatal(err)
 	}
-	if _, bundled := geo.Found(other); bundled {
+	if _, bundled := geo.FindDatabaseFile(other); bundled {
 		t.Skip("a bundled geo database is installed on this machine")
 	}
 	if ov := h.App.Dashboard.Overview(t.Context()); ov.GeoDB != nil {

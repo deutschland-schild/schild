@@ -1,4 +1,4 @@
-package geo
+package impl
 
 import (
 	"bytes"
@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/maxmind/mmdbwriter/mmdbtype"
 )
 
@@ -106,8 +107,8 @@ type harness struct {
 	t    *testing.T
 	srv  *httptest.Server
 	prov *provider
-	u    *Updater
-	db   *DB
+	u    *databaseUpdater
+	db   *GeoDatabase
 	logs *logBuf
 }
 
@@ -127,9 +128,9 @@ func newHarness(t *testing.T, providerName string, databases []string) *harness 
 	}
 	g := config.Geo{DBPath: filepath.Join(root, "geo", "geo.mmdb"), Provider: providerName, TokenFile: tokFile, Database: databases, RefreshHours: 24}
 	var err error
-	var u *Updater
-	h.db, u, err = FromConfig(g, slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	if err == nil && h.db.Loaded() {
+	var u *databaseUpdater
+	h.db, u, err = openConfiguredDatabase(g, slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	if err == nil && h.db.isLoaded() {
 		t.Skip("a bundled geo database is installed on this machine")
 	}
 	h.u = u
@@ -139,7 +140,7 @@ func newHarness(t *testing.T, providerName string, databases []string) *harness 
 }
 
 func (h *harness) files() []string {
-	ents, _ := os.ReadDir(h.u.Dir)
+	ents, _ := os.ReadDir(h.u.directory)
 	var out []string
 	for _, e := range ents {
 		out = append(out, e.Name())
@@ -158,7 +159,7 @@ func (h *harness) wantFiles(want ...string) {
 
 func (h *harness) update(want string) {
 	h.t.Helper()
-	if got := h.u.Update(context.Background()); got != want {
+	if got := h.u.updateDatabases(context.Background()); got != want {
 		h.t.Fatalf("update: %q, want %q; log:\n%s", got, want, h.logs)
 	}
 	src := h.db.SourceInfo()
@@ -170,7 +171,7 @@ func (h *harness) update(want string) {
 func (h *harness) noSecrets() {
 	h.t.Helper()
 	ov, _ := json.Marshal(h.db.SourceInfo())
-	cfg, _ := json.Marshal(config.Geo{Provider: h.u.Provider, TokenFile: h.u.TokenFile, Database: h.u.Databases})
+	cfg, _ := json.Marshal(config.Geo{Provider: h.u.provider, TokenFile: h.u.tokenFile, Database: h.u.databaseNames})
 	for _, where := range []struct{ name, text string }{{"log", h.logs.String()}, {"overview", string(ov)}, {"config", string(cfg)}} {
 		for _, s := range []string{testIPInfoToken, testMMKey, testMMAccount + ":"} {
 			if strings.Contains(where.text, s) {
@@ -187,7 +188,7 @@ func TestIPInfoDownload(t *testing.T) {
 	if got := h.db.Lookup(probe); got.Country != "ZZ" {
 		t.Fatalf("before download: %+v", got)
 	}
-	if d := h.u.firstDelay(time.Now()); d != 0 {
+	if d := h.u.untilFirstDownload(time.Now()); d != 0 {
 		t.Fatalf("no database yet: first download after %v", d)
 	}
 	h.prov.set("/data/ipinfo_lite.mmdb", ipinfoLite(t, testBuild, nil))
@@ -201,7 +202,7 @@ func TestIPInfoDownload(t *testing.T) {
 		src.BuiltAt.Unix() != testBuild || src.RefreshedAt.IsZero() || src.LastError != "" {
 		t.Fatalf("source %+v", src)
 	}
-	if d := h.u.firstDelay(time.Now()); d < 23*time.Hour {
+	if d := h.u.untilFirstDownload(time.Now()); d < 23*time.Hour {
 		t.Fatalf("fresh database: next download after %v", d)
 	}
 	h.noSecrets()
@@ -215,7 +216,7 @@ func TestMaxMindDownload(t *testing.T) {
 	h.wantFiles("GeoLite2-Country.mmdb", "GeoLite2-ASN.mmdb")
 	for _, n := range testNets {
 		a := netip.MustParsePrefix(n.cidr).Addr().Next()
-		want := modules.GeoInfo{Country: n.country, ASN: n.asn, ASOrg: n.asOrg, NetClass: Classify(a, n.asOrg)}
+		want := modules.GeoInfo{Country: n.country, ASN: n.asn, ASOrg: n.asOrg, NetClass: guessNetClass(a, n.asOrg)}
 		if got := h.db.Lookup(a); got != want {
 			t.Errorf("%s: %+v want %+v", a, got, want)
 		}
@@ -271,16 +272,16 @@ func TestFailuresKeepLastGood(t *testing.T) {
 		cap     int64
 		want    string
 	}{
-		{"oversized", 0, false, ipinfoLite(t, testBuild+86400, nil), 1024, ErrTooLarge},
-		{"oversized chunked", 0, true, ipinfoLite(t, testBuild+86400, nil), 1024, ErrTooLarge},
-		{"broken", 0, false, []byte("<html>not a database</html>"), 0, ErrInvalidFormat},
-		{"truncated", 0, false, truncated, 0, ErrInvalidFormat},
-		{"sample does not map", 0, false, bytesOf(t, badCountry), 0, ErrSanity},
-		{"implausible build date", 0, false, bytesOf(t, old), 0, ErrSanity},
-		{"no sample address", 0, false, bytesOf(t, empty), 0, ErrSanity},
-		{"401", http.StatusUnauthorized, false, nil, 0, ErrTokenRejected},
-		{"403", http.StatusForbidden, false, nil, 0, ErrTokenRejected},
-		{"500", http.StatusInternalServerError, false, nil, 0, ErrDownload},
+		{"oversized", 0, false, ipinfoLite(t, testBuild+86400, nil), 1024, geo.DownloadErrorTooLarge},
+		{"oversized chunked", 0, true, ipinfoLite(t, testBuild+86400, nil), 1024, geo.DownloadErrorTooLarge},
+		{"broken", 0, false, []byte("<html>not a database</html>"), 0, geo.DownloadErrorInvalidFormat},
+		{"truncated", 0, false, truncated, 0, geo.DownloadErrorInvalidFormat},
+		{"sample does not map", 0, false, bytesOf(t, badCountry), 0, geo.DownloadErrorSanity},
+		{"implausible build date", 0, false, bytesOf(t, old), 0, geo.DownloadErrorSanity},
+		{"no sample address", 0, false, bytesOf(t, empty), 0, geo.DownloadErrorSanity},
+		{"401", http.StatusUnauthorized, false, nil, 0, geo.DownloadErrorTokenRejected},
+		{"403", http.StatusForbidden, false, nil, 0, geo.DownloadErrorTokenRejected},
+		{"500", http.StatusInternalServerError, false, nil, 0, geo.DownloadErrorFailed},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -326,15 +327,15 @@ func TestMaxMindArchiveFailures(t *testing.T) {
 	big := bytes.Repeat([]byte{0}, 4<<20)
 	h.prov.set(p, tarGz(t, "GeoLite2-Country", big))
 	h.u.maxBytes = 1 << 20
-	h.update(ErrTooLarge)
+	h.update(geo.DownloadErrorTooLarge)
 	h.u.maxBytes = 0
 	h.prov.set(p, tarGz(t, "Other", geoliteCountry(t, testBuild)))
-	h.update(ErrInvalidFormat)
+	h.update(geo.DownloadErrorInvalidFormat)
 	h.prov.set(p, []byte("not gzip"))
-	h.update(ErrInvalidFormat)
+	h.update(geo.DownloadErrorInvalidFormat)
 	// The ASN database where the country database is expected.
 	h.prov.set(p, tarGz(t, "GeoLite2-Country", geoliteASN(t, testBuild)))
-	h.update(ErrSanity)
+	h.update(geo.DownloadErrorSanity)
 	h.wantFiles("GeoLite2-Country.mmdb")
 	if h.db.Lookup(probe).Country != "US" {
 		t.Fatal("lost the last good database")
@@ -343,18 +344,18 @@ func TestMaxMindArchiveFailures(t *testing.T) {
 
 func TestTokenMissingAndMalformed(t *testing.T) {
 	h := newHarness(t, cgeo.MaxMind, []string{"GeoLite2-Country"})
-	if err := os.WriteFile(h.u.TokenFile, []byte(testMMKey+"\n"), 0o600); err != nil { // no account id
+	if err := os.WriteFile(h.u.tokenFile, []byte(testMMKey+"\n"), 0o600); err != nil { // no account id
 		t.Fatal(err)
 	}
-	h.update(ErrTokenMissing)
-	os.Remove(h.u.TokenFile)
-	h.update(ErrTokenMissing)
+	h.update(geo.DownloadErrorTokenMissing)
+	os.Remove(h.u.tokenFile)
+	h.update(geo.DownloadErrorTokenMissing)
 	if n := h.prov.requests.Load(); n != 0 {
 		t.Fatalf("%d requests without a token", n)
 	}
 	// Environment variable when no token_file is set.
-	h.u.TokenFile = ""
-	h.u.Getenv = func(k string) string {
+	h.u.tokenFile = ""
+	h.u.getenv = func(k string) string {
 		if k == config.GeoTokenEnv {
 			return testMMAccount + ":" + testMMKey
 		}
@@ -370,14 +371,14 @@ func TestTokenMissingAndMalformed(t *testing.T) {
 func TestTokenNeverLogged(t *testing.T) {
 	h := newHarness(t, cgeo.IPInfo, []string{"ipinfo_lite"})
 	h.srv.Close()
-	h.update(ErrDownload)
+	h.update(geo.DownloadErrorFailed)
 	h.noSecrets()
 	loop := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, r.URL.String(), http.StatusFound)
 	}))
 	defer loop.Close()
 	h.u.baseURL, h.u.client = loop.URL, loop.Client()
-	h.update(ErrDownload)
+	h.update(geo.DownloadErrorFailed)
 	h.noSecrets()
 	if !strings.Contains(h.logs.String(), "geo download failed") || strings.Contains(h.logs.String(), "/data/") {
 		t.Fatalf("expected scrubbed failure logs:\n%s", h.logs)
@@ -385,7 +386,7 @@ func TestTokenNeverLogged(t *testing.T) {
 	// The production client refuses redirects to plain http.
 	h.u.client = nil
 	h.u.baseURL = loop.URL
-	h.update(ErrDownload)
+	h.update(geo.DownloadErrorFailed)
 	h.noSecrets()
 }
 
@@ -396,7 +397,7 @@ func TestScrub(t *testing.T) {
 		"failed for s3cr3t+token/x",
 		"url ?license_key=abc&x=1 password=hunter2",
 	} {
-		got := scrub(errString(msg), tok)
+		got := withoutSecrets(errString(msg), tok)
 		if strings.Contains(got, "s3cr3t") || strings.Contains(got, "abc&") || strings.Contains(got, "hunter2") {
 			t.Errorf("scrub(%q) = %q", msg, got)
 		}
@@ -411,15 +412,15 @@ func (e errString) Error() string { return string(e) }
 // databases no longer configured go after the next swap (ADR-0011).
 func TestTempFilesCleaned(t *testing.T) {
 	h := newHarness(t, cgeo.IPInfo, []string{"ipinfo_lite"})
-	if err := os.MkdirAll(h.u.Dir, 0o755); err != nil {
+	if err := os.MkdirAll(h.u.directory, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{".ipinfo_lite.download-123", ".ipinfo_plus.download-9", "ipinfo_plus.mmdb"} {
-		if err := os.WriteFile(filepath.Join(h.u.Dir, f), []byte("stale"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(h.u.directory, f), []byte("stale"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	h.u.CleanTemps()
+	h.u.removeTemporaryFiles()
 	h.wantFiles("ipinfo_plus.mmdb")
 	h.prov.set("/data/ipinfo_lite.mmdb", ipinfoLite(t, testBuild, nil))
 	for i := 0; i < 3; i++ {
@@ -463,7 +464,7 @@ func TestRunDownloadsAtStart(t *testing.T) {
 	h.prov.set("/data/ipinfo_lite.mmdb", ipinfoLite(t, testBuild, nil))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	go func() { h.u.Run(ctx); close(done) }()
+	go func() { h.u.run(ctx); close(done) }()
 	deadline := time.Now().Add(10 * time.Second)
 	for h.db.Lookup(probe).Country != "US" {
 		if time.Now().After(deadline) {
@@ -483,7 +484,7 @@ func TestFallbackToBundled(t *testing.T) {
 	if err := WriteFixture(bundled); err != nil {
 		t.Fatal(err)
 	}
-	db, u, err := FromConfig(config.Geo{DBPath: bundled, Provider: cgeo.IPInfo, Database: []string{"ipinfo_lite"}, RefreshHours: 24}, nil)
+	db, u, err := openConfiguredDatabase(config.Geo{DBPath: bundled, Provider: cgeo.IPInfo, Database: []string{"ipinfo_lite"}, RefreshHours: 24}, nil)
 	if err != nil || u == nil {
 		t.Fatal(err)
 	}
@@ -494,11 +495,11 @@ func TestFallbackToBundled(t *testing.T) {
 	if src.Provider != "ipinfo" || len(src.Databases) != 0 || !src.Loaded {
 		t.Fatalf("%+v", src)
 	}
-	if u.Dir != filepath.Join(root, "geo", "ipinfo") {
-		t.Fatal(u.Dir)
+	if u.directory != filepath.Join(root, "geo", "ipinfo") {
+		t.Fatal(u.directory)
 	}
 	// dbip: no updater.
-	if _, u, _ := FromConfig(config.Geo{DBPath: bundled, Provider: cgeo.DBIP}, nil); u != nil {
+	if _, u, _ := openConfiguredDatabase(config.Geo{DBPath: bundled, Provider: cgeo.DBIP}, nil); u != nil {
 		t.Fatal("dbip must not download")
 	}
 }

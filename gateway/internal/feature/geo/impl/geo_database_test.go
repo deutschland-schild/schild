@@ -1,4 +1,4 @@
-package geo
+package impl
 
 import (
 	"net/netip"
@@ -13,7 +13,7 @@ func TestFixtureLookup(t *testing.T) {
 	if err := WriteFixture(p); err != nil {
 		t.Fatal(err)
 	}
-	db, err := Open(p)
+	db, err := OpenGeoDatabase(p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,11 +35,11 @@ func TestFixtureLookup(t *testing.T) {
 }
 
 func TestMissingDB(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "nope.mmdb"))
+	db, err := OpenGeoDatabase(filepath.Join(t.TempDir(), "nope.mmdb"))
 	if err == nil {
 		t.Skip("image geo db present on this machine")
 	}
-	if db.Loaded() {
+	if db.isLoaded() {
 		t.Fatal("should not be loaded")
 	}
 	if got := db.Lookup(netip.MustParseAddr("203.0.113.1")); got.Country != "ZZ" {
@@ -51,7 +51,7 @@ func TestClassify(t *testing.T) {
 	a := netip.MustParseAddr("203.0.113.1")
 	cases := map[string]string{"Hetzner Online GmbH": "hosting", "Deutsche Telekom AG": "residential", "Freie Universitaet Berlin": "education", "": "unknown", "Some Org": "unknown"}
 	for org, want := range cases {
-		if got := Classify(a, org); got != want {
+		if got := guessNetClass(a, org); got != want {
 			t.Errorf("%s: %s want %s", org, got, want)
 		}
 	}
