@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -30,7 +31,7 @@ func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslock.Lock) {
 	}
 	st.Entries["shop.example"] = en
 	l.Store(st)
-	e.g.Access = l
+	e.g.Guards = []modules.Guard{l}
 	return e, l
 }
 
