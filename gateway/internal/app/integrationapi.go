@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
@@ -18,29 +19,29 @@ import (
 func (a *App) newIntegrationAPI() *integrationapi.Server {
 	return &integrationapi.Server{St: a.Store, Keys: portal_api_keys.New(a.Store), Monitor: a.Monitor, Sites: a.Sites, Config: a.Config, Audit: a.Audit, Log: a.log,
 		Website: a.Dashboard.WebsiteDetail,
-		Exceptions: &integrationapi.ExceptionDeps{List: a.portalExceptions,
+		Exceptions: &modules.ExceptionDeps{List: a.portalExceptions,
 			Create: func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error) {
 				return a.createRuleExceptionBy(ctx, req, contractapi.SetByIntegration, keyID, label)
 			},
 			Remove: a.removePortalException},
-		Allowlist: &integrationapi.AllowlistDeps{
-			List: func(ctx context.Context, website string) []integrationapi.AllowlistEntryRecord {
+		Allowlist: &modules.AllowlistDeps{
+			List: func(ctx context.Context, website string) []modules.AllowlistEntryRecord {
 				list := a.portalAllowlistList(ctx, website)
-				out := make([]integrationapi.AllowlistEntryRecord, 0, len(list))
+				out := make([]modules.AllowlistEntryRecord, 0, len(list))
 				for _, e := range list {
-					out = append(out, integrationapi.AllowlistEntryRecord{
+					out = append(out, modules.AllowlistEntryRecord{
 						ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
 						Level: e.Level, Expires: e.Expires, SetBy: e.SetBy, CreatedAt: e.CreatedAt,
 					})
 				}
 				return out
 			},
-			Create: func(ctx context.Context, website, ip, cidr, host, label, expires, keyID, keyLabel, actor string) (integrationapi.AllowlistEntryRecord, error) {
+			Create: func(ctx context.Context, website, ip, cidr, host, label, expires, keyID, keyLabel, actor string) (modules.AllowlistEntryRecord, error) {
 				e, err := a.portalAllowlistAdd(ctx, website, ip, cidr, host, label, expires, keyID, keyLabel, actor)
 				if err != nil {
-					return integrationapi.AllowlistEntryRecord{}, err
+					return modules.AllowlistEntryRecord{}, err
 				}
-				return integrationapi.AllowlistEntryRecord{
+				return modules.AllowlistEntryRecord{
 					ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
 					Level: e.Level, Expires: e.Expires, SetBy: e.SetBy, CreatedAt: e.CreatedAt,
 				}, nil
@@ -48,11 +49,11 @@ func (a *App) newIntegrationAPI() *integrationapi.Server {
 			Remove: a.portalAllowlistRemove,
 			IsCap:  func(err error) bool { return errors.Is(err, errAllowlistCap) },
 		},
-		Blocks: &integrationapi.BlockDeps{
-			List: func(ctx context.Context, website string) []integrationapi.WebsiteBlock {
+		Blocks: &modules.BlockDeps{
+			List: func(ctx context.Context, website string) []modules.WebsiteBlock {
 				return integrationWebsiteBlocks(a.portalBlocksList(ctx, website))
 			},
-			Create: func(ctx context.Context, website, ip, cidr, reason string, dur time.Duration, keyID, keyLabel, actor string) (integrationapi.WebsiteBlock, error) {
+			Create: func(ctx context.Context, website, ip, cidr, reason string, dur time.Duration, keyID, keyLabel, actor string) (modules.WebsiteBlock, error) {
 				b, err := a.portalBlockCreate(ctx, website, ip, cidr, reason, dur, keyID, keyLabel, actor)
 				return integrationWebsiteBlock(b), err
 			},
@@ -60,11 +61,11 @@ func (a *App) newIntegrationAPI() *integrationapi.Server {
 			Release: a.portalBlockRelease,
 			IsCap:   func(err error) bool { return errors.Is(err, errBlockCap) },
 		},
-		Access: &integrationapi.AccessDeps{
-			Get: func(website string) (*integrationapi.AccessEntry, *integrationapi.AccessMaintenance) {
+		Access: &modules.AccessDeps{
+			Get: func(website string) (*modules.AccessEntry, *modules.AccessMaintenance) {
 				return integrationAccessEntry(a.AccessEntry(website)), integrationAccessMaintenance(a.MaintenanceOf(website))
 			},
-			SetAccess: func(ctx context.Context, website string, p access.Protection, password *string, removePassword bool, user string) (*integrationapi.AccessEntry, error) {
+			SetAccess: func(ctx context.Context, website string, p access.Protection, password *string, removePassword bool, user string) (*modules.AccessEntry, error) {
 				e, err := a.SetAccess(ctx, website, AccessChange{
 					Protection:     p,
 					Password:       password,
@@ -77,7 +78,7 @@ func (a *App) newIntegrationAPI() *integrationapi.Server {
 			RemoveAccess: func(ctx context.Context, website, user string) (bool, error) {
 				return a.RemoveAccess(ctx, website, contractapi.SetByIntegration, user)
 			},
-			SetMaintenance: func(ctx context.Context, website string, on bool, message, user string) (*integrationapi.AccessMaintenance, error) {
+			SetMaintenance: func(ctx context.Context, website string, on bool, message, user string) (*modules.AccessMaintenance, error) {
 				m, err := a.SetMaintenance(ctx, website, on, message, contractapi.SetByIntegration, user)
 				return integrationAccessMaintenance(m), err
 			},

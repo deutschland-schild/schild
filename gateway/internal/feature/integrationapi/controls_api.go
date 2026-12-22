@@ -4,48 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
-	"time"
-
-	"github.com/deutschland-schild/schild/contract/access"
 )
 
-// The features behind the integration API are reached through these
-// consumer-side DTOs and helpers: internal/app converts the gateway's
-// behaviour blocks, allowlist levels and access lock entries here, so the
-// API does not import internal/feature/*.
+// The features behind the integration API are reached through the types of
+// core/modules (temporary.go) and these helpers, so the API does not import
+// them.
 
 // AllowlistLevelNoBlock is the allowlist level of website-scoped own IPs
 // ("no_block").
 const AllowlistLevelNoBlock = "no_block"
-
-// WebsiteBlock is one website-scoped manual block (FEAT-10 / portal blocks).
-type WebsiteBlock struct {
-	ID         string    `json:"id"`
-	Website    string    `json:"website"`
-	IP         string    `json:"ip,omitempty"`
-	CIDR       string    `json:"cidr,omitempty"`
-	Reason     string    `json:"reason"`
-	Since      time.Time `json:"since"`
-	Until      time.Time `json:"until"`
-	SetBy      string    `json:"set_by"` // integration | dashboard
-	TokenID    string    `json:"token_id,omitempty"`
-	TokenLabel string    `json:"token_label,omitempty"`
-	Actor      string    `json:"actor,omitempty"`
-}
-
-// AccessEntry is the access protection of one website.
-type AccessEntry struct {
-	Protection access.Protection
-	UpdatedAt  time.Time
-	Actor      string
-}
-
-// AccessMaintenance is the maintenance mode of one website (FEAT-09).
-type AccessMaintenance struct {
-	Message   string
-	UpdatedAt time.Time
-	Actor     string
-}
 
 // ParseWebsitePrefix validates an IP or CIDR for a website-scoped entry:
 // exactly one of ip or cidr; IPv4 networks /24 or smaller, IPv6 /48 or

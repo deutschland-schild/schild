@@ -20,6 +20,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
@@ -40,13 +41,13 @@ type Server struct {
 	// Only its label, hosts, protection and status leave this API.
 	Website func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
 	// Exceptions: the rule exceptions (nil: their operations answer 404).
-	Exceptions *ExceptionDeps
+	Exceptions *modules.ExceptionDeps
 	// Allowlist: website-scoped own IPs (nil: their operations answer 404).
-	Allowlist *AllowlistDeps
+	Allowlist *modules.AllowlistDeps
 	// Blocks: website-scoped manual blocks and incident releases (nil: 404).
-	Blocks *BlockDeps
+	Blocks *modules.BlockDeps
 	// Access: per-website access protection and maintenance mode (nil: 404).
-	Access *AccessDeps
+	Access *modules.AccessDeps
 	// Audit is the audit log; nil in tests of a part.
 	Audit *auditlog.Log
 	Log   *slog.Logger
