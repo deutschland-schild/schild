@@ -94,8 +94,9 @@ in `internal/app`.
   (`internal/app/modules.go`), and the old ones stop after that. During a reload
   both have their port open (`SchildCore.Listen`, `modules.StopServer`).
 - *What survives a reload* is a small value called `...State` in a
-  `caddy.UsagePool` of the package `caddymodule`, mostly under the key of the
-  open database. Never keep more there.
+  `state_pool.StatePool` of the package `caddymodule`. The core gives it back
+  when the config ends ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9).
+  Never keep more there.
 - *What a module and the core know of each other* lies in `core/modules`, in a
   file named after the package it is a contract for: `agentapi.go` holds the
   routes a module adds to the agent API, `gate.go` a check that answers a request
