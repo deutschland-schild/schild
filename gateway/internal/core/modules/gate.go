@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/netip"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // What the gate and the modules that answer requests themselves know of each
@@ -23,16 +25,14 @@ type CrawlerControl interface {
 	// CrawlerPolicy returns the policy of a website, nil when it blocks
 	// nothing.
 	CrawlerPolicy(website string) CrawlerPolicy
-	// BotID returns the id in the bot catalogue of the crawler a User-Agent
-	// names, 0 for none. The gate asks monitoring instead when it is on.
-	BotID(userAgent string) uint16
 }
 
 // CrawlerPolicy is the policy of one website. The gate calls it for each
 // request: it takes no lock and allocates nothing.
 type CrawlerPolicy interface {
 	// Match names the rule that blocks a crawler, as the sources of a decision
-	// have it ("crawler:bot"); nil when it may pass. bot is its BotID; by the
+	// have it ("crawler:bot"); nil when it may pass. bot is its id in the bot
+	// catalogue (BotMatcher); by the
 	// address of the client the policy tells who only pretends to be it. The
 	// slice belongs to the module: do not change it.
 	Match(bot uint16, client netip.Addr) (sources []string)
@@ -90,6 +90,15 @@ type HumanCheckRequest struct {
 	AggressiveCrawlHit bool
 	// DistributedWave: the request belongs to a distributed attack that runs.
 	DistributedWave bool
+}
+
+// CountsRequests is the module that counts the requests (FEAT-11). In a reload
+// the instance of the config before counts its last ones: none is lost and none
+// counts twice.
+type CountsRequests interface {
+	// Record is told of every finished request, once. It never waits for a disk
+	// and keeps nothing of q.
+	Record(q monitoring.Request)
 }
 
 // Geo is the module that knows the country and the network of an address.

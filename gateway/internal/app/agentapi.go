@@ -27,7 +27,7 @@ func (a *App) newAgentAPI() *agentapi.Server {
 		Emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
 			a.Events.EmitWithID(id, typ, t, data, idx)
 		}, Incident: a.Gate.QueueIncident, FlushIncidents: a.Gate.FlushIncidents}
-	s := &agentapi.Server{Audit: a.Audit, St: a.Store, Events: a.Events, Monitor: a.Monitor, Blocks: blocks, IncidentBlock: a.agentIncidentBlock, Requests: a.Requests, Config: a.Config, Log: a.log, Sites: a.Sites,
+	s := &agentapi.Server{Audit: a.Audit, St: a.Store, Events: a.Events, Blocks: blocks, IncidentBlock: a.agentIncidentBlock, Config: a.Config, Log: a.log, Sites: a.Sites,
 		Websites: a.Dashboard.WebsiteList, Website: a.Dashboard.WebsiteDetail, SitesAffected: a.Dashboard.SitesAffected,
 		Exceptions: &agentapi.ExceptionDeps{List: a.listRuleExceptions, Create: a.createRuleException, Remove: a.removeRuleException},
 		Firewall:   &agentapi.FirewallDeps{Blocks: a.firewallBlocks},

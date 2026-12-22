@@ -68,6 +68,7 @@ func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFacto
 		{cfg.Export.NATS.Enabled, "export.nats.enabled", "schild.export"},
 		{cfg.Bots.FCrDNSOn(), "bots.verify.fcrdns", "schild.bots"},
 		{cfg.IntegrationAPI.Enabled, "integration_api.enabled", "schild.integrationapi"},
+		{cfg.Monitoring.On(), "monitoring.enabled", "schild.monitoring"},
 	} {
 		if need.on && loaded[need.module] == nil {
 			return fmt.Errorf("%s is true, and the module %s is not loaded: "+loadIt+", or set %s to false", need.setting, need.module, need.setting)

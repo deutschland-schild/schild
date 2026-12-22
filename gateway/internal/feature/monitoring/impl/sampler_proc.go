@@ -1,0 +1,70 @@
+package impl
+
+import (
+	"bytes"
+	"os"
+	"runtime"
+	"runtime/metrics"
+	"strings"
+
+	"golang.org/x/sys/unix"
+)
+
+// ---------------------------------------------------------------- process
+
+func (s *sampler) process(out *sample, dt float64) {
+	p := &out.snap.Process
+	p.StartedAt = ts(s.cfg.Started)
+	p.Version = trimTo(s.cfg.Version, 64)
+	metrics.Read(s.mets)
+	if v := s.mets[0].Value; v.Kind() == metrics.KindUint64 {
+		p.HeapBytes = int64(v.Uint64())
+	}
+	if v := s.mets[1].Value; v.Kind() == metrics.KindUint64 {
+		p.Goroutines = int64(v.Uint64())
+	}
+	if v := s.mets[2].Value; v.Kind() == metrics.KindFloat64Histogram {
+		p.GCPauseP99MS = histQuantile(v.Float64Histogram(), 0.99) * 1000
+	}
+	cores := float64(runtime.NumCPU())
+	var cpuSec float64
+	if s.cfg.Linux {
+		if b, err := s.read("proc/self/stat"); err == nil {
+			if i := bytes.LastIndexByte(b, ')'); i > 0 {
+				f := strings.Fields(string(b[i+2:]))
+				if len(f) > 21 {
+					cpuSec = (f64(f[11]) + f64(f[12])) / 100
+					p.Threads = int64(f64(f[17]))
+					p.RSSBytes = int64(f64(f[21])) * int64(os.Getpagesize())
+				}
+			}
+		}
+		if es, err := os.ReadDir(s.path("proc/self/fd")); err == nil {
+			p.OpenFiles = int64(len(es))
+		}
+	} else {
+		var ru unix.Rusage
+		if unix.Getrusage(unix.RUSAGE_SELF, &ru) == nil {
+			cpuSec = float64(ru.Utime.Sec) + float64(ru.Utime.Usec)/1e6 + float64(ru.Stime.Sec) + float64(ru.Stime.Usec)/1e6
+			p.RSSBytes = int64(ru.Maxrss) // bytes on macOS
+		}
+		p.Threads = int64(runtime.GOMAXPROCS(0))
+	}
+	var rl unix.Rlimit
+	if unix.Getrlimit(unix.RLIMIT_NOFILE, &rl) == nil {
+		p.OpenFilesLimit = int64(rl.Cur)
+	}
+	if s.p.ok && dt > 0 && s.p.procCPU > 0 {
+		p.CPUUsage = ratio((cpuSec-s.p.procCPU)/dt, cores)
+	}
+	s.p.procCPU = cpuSec
+	out.gauges["process.cpu_usage"] = p.CPUUsage
+	out.gauges["process.rss"] = float64(p.RSSBytes)
+	out.gauges["process.heap"] = float64(p.HeapBytes)
+	out.gauges["process.goroutines"] = float64(p.Goroutines)
+	out.gauges["process.gc_pause_p99"] = p.GCPauseP99MS
+	out.gauges["process.open_files"] = float64(p.OpenFiles)
+	if !s.cfg.Linux || !s.cfg.Host {
+		out.now.CPUUsage = ptr(p.CPUUsage)
+	}
+}

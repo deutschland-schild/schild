@@ -224,17 +224,13 @@ func (a *App) openStored(ctx context.Context) error {
 	return nil
 }
 
-// wireManagement builds the dashboard server, the host agents, the
-// monitoring and behaviour state, the modules, and the agent and integration
-// APIs the dashboard reports from.
+// wireManagement builds the dashboard server, the host agents, the modules, and
+// the agent and integration APIs the dashboard reports from.
 func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	a.newDashboard(cfg)
 	if err := a.wireDashboardHosts(ctx, cfg); err != nil {
 		return err
 	}
-	a.Monitor = a.newMonitor(cfg)
-	a.Gate.Monitor = a.Monitor
-	a.Dashboard.Monitor = a.Monitor
 	a.wireDashboardSources()
 	a.AgentAPI = a.newAgentAPI()
 	a.AgentAPI.ModuleRoutes, a.Dashboard.ModuleRoutes = a.agentRoutes, a.dashboardRoutes
@@ -243,6 +239,7 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 		return err
 	}
 	a.useModules(ctx, set)
+	a.showMonitoring(set)
 	localRules := ""
 	if set.rules != nil {
 		// Once: the rules are the same through every reload.
@@ -255,9 +252,6 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	// Once: a reload replaces the modules these ask. Nothing is written or
 	// served before Start.
 	a.Events.OnWritten = a.eventsWritten
-	if a.Requests != nil {
-		a.Requests.OnLocal = a.requestServed
-	}
 	// FEAT-10: what `schild firewall run` said in its last call.
 	a.Dashboard.FirewallState = a.AgentAPI.Firewall.State
 	a.loadAgentSwitch(ctx)
@@ -306,8 +300,8 @@ func (a *App) wireDashboardHosts(ctx context.Context, cfg *config.Site) error {
 	return nil
 }
 
-// wireDashboardSources attaches the rule exceptions, the request
-// ring, the bot catalogue and the sites to the dashboard.
+// wireDashboardSources attaches the rule exceptions, the bot catalogue and the
+// sites to the dashboard.
 func (a *App) wireDashboardSources() {
 	a.Dashboard.Exceptions = a.listRuleExceptions
 	a.Dashboard.CreateException = func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {
@@ -318,7 +312,6 @@ func (a *App) wireDashboardSources() {
 		ok, err := a.removeRuleException(ctx, key, rules, "", "", "")
 		return ok, dashboardRefusal(err)
 	}
-	a.Dashboard.Requests = a.Requests
 	if a.Config().Monitoring.On() {
 		a.Dashboard.Bots = a.botDirectory
 	}

@@ -125,7 +125,7 @@ func TestGatewayWithoutCrawlerControl(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel() // before Stop, which waits for the loops
 	a.Loops(ctx)
-	if a.Monitor.BotID(uaGPTBot) == 0 {
+	if id, _ := a.GateBots().MatchUA(uaGPTBot); id == 0 {
 		t.Error("the bot catalogue is gone with crawler control")
 	}
 	w := httptest.NewRecorder()

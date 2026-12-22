@@ -109,7 +109,7 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 	// sampled like unremarkable ones: the hit itself is its own event, and a
 	// flood from a blocked address must not flood the event store.
 	emitted := g.eventEmitted(ri, outcome, now, set)
-	if g.Monitor != nil {
+	if ri.mods.Monitoring != nil {
 		g.record(r, ri, dur, emitted)
 	}
 	if g.Metrics != nil {

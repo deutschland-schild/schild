@@ -4,7 +4,6 @@ import (
 	"net/netip"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	cr "github.com/deutschland-schild/schild/contract/requests"
 )
 
@@ -90,23 +89,4 @@ func WBReasonIndex(s string) uint8 {
 		}
 	}
 	return 0
-}
-
-// stopped reports whether schild stopped the request (the "stopped" of the
-// monitoring counters; fail_closed is not stopped).
-func stopped(o uint8) bool {
-	return o == OutBlockedWAF || o == OutBlockedBehaviour || o == OutRateLimited || o == OutRejectedLimit || o == OutBlockedCrawler
-}
-
-// alert reports whether a record is a WAF alert (detection): blocked by the
-// WAF or would have been.
-// A would_block of the crawler policy alone is no alert (FEAT-07).
-func alert(r *Rec) bool {
-	return (r.Outcome == OutBlockedWAF || r.Outcome == OutWouldBlock) && !r.Crawler
-}
-
-// browserFwd: the record makes its client a visitor (contract
-// monitoring.Visitor): a browser request schild forwarded.
-func browserFwd(r *Rec) bool {
-	return int(r.BotCat) == len(cm.BotCategories)-1 && !r.HasBot && (r.Outcome == OutPassed || r.Outcome == OutWouldBlock)
 }

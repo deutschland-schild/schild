@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -150,7 +151,7 @@ func TestRequestsTag(t *testing.T) {
 	expect(t, h, "GET", "/monitoring/series?metric=traffic.requests&"+rng+"&filter=path:/kontakt&filter=method:POST", nil, 200, "SeriesResult")
 
 	// Privacy: no replayed address, /24 or /64 in any ring file.
-	h.App.Requests.Flush()
+	h.App.Requests.(*request_ring.Ring).Flush()
 	dir := filepath.Join(h.Dir, "data", reqring.Dir)
 	files, _ := filepath.Glob(filepath.Join(dir, "*"))
 	if len(files) == 0 {

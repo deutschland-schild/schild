@@ -29,7 +29,9 @@ func (a *App) checkStorageBudget() {
 		return
 	}
 	prev := a.budget.Swap(&f)
-	a.Monitor.SetStorageBudget(f.Hint())
+	if a.Monitor != nil {
+		a.Monitor.SetStorageBudget(f.Hint())
+	}
 	if prev != nil && prev.Verdict == f.Verdict {
 		return
 	}
@@ -45,18 +47,8 @@ func (a *App) checkStorageBudget() {
 	}
 }
 
-// storageBudgetLoop checks the budget at start and once an hour, and reads
-// the state of the audit log for its two hints at start and every
-// auditStatusEvery.
+// storageBudgetLoop checks the budget at start and once an hour.
 func (a *App) storageBudgetLoop(ctx context.Context) {
 	a.checkStorageBudget()
-	a.checkAuditStatus(ctx)
-	n := 0
-	every(ctx, auditStatusEvery, func() {
-		a.checkAuditStatus(ctx)
-		if n++; time.Duration(n)*auditStatusEvery >= time.Hour {
-			n = 0
-			a.checkStorageBudget()
-		}
-	})
+	every(ctx, time.Hour, a.checkStorageBudget)
 }

@@ -19,10 +19,10 @@ func TestAuditStatusHandedToMonitor(t *testing.T) {
 		t.Skip("monitoring is off in this harness")
 	}
 	deadline := time.Now().Add(5 * time.Second)
-	for h.App.Monitor.AuditStatus() == nil && time.Now().Before(deadline) {
+	for h.App.MonitorImpl().AuditStatus() == nil && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
-	s := h.App.Monitor.AuditStatus()
+	s := h.App.MonitorImpl().AuditStatus()
 	if s == nil {
 		t.Fatal("no state of the audit log after the start")
 	}

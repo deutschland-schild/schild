@@ -200,7 +200,7 @@ func (s *Server) getRequestContext(w http.ResponseWriter, r *http.Request) {
 				site = ""
 			}
 		}
-		for _, p := range s.Monitor.Strip(site, from, to) {
+		for _, p := range s.Monitor.Group().Strip(site, from, to) {
 			if len(out.SiteStrip) == agentMaxStrip {
 				break
 			}

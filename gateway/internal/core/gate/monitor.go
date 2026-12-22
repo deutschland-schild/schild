@@ -12,10 +12,10 @@ import (
 
 // record hands one finished request to the monitor (FEAT-11 counting point:
 // every request that reached the handler, forwarded or stopped). The
-// monitoring.Req lives on this stack frame; nothing here allocates for a
-// request without a detection.
+// monitoring.Request lives on the stack; nothing here allocates for a request
+// without a detection.
 func (g *Gate) record(r *http.Request, ri *reqInfo, dur time.Duration, emitted bool) {
-	q := monitoring.Req{R: r, Status: ri.status, BytesIn: ri.body.n, BytesOut: ri.sw.bytes, Total: dur, UpstreamDur: ri.upstreamDur,
+	q := monitoring.Request{R: r, Status: ri.status, BytesIn: ri.body.n, BytesOut: ri.sw.bytes, Total: dur, UpstreamDur: ri.upstreamDur,
 		Client: ri.client.IP, Country: ri.geo.Country, ASN: ri.geo.ASN, ASOrg: ri.geo.ASOrg, NetClass: ri.geo.NetClass}
 	if q.Status == 0 {
 		q.Status = http.StatusOK
@@ -50,7 +50,7 @@ func (g *Gate) record(r *http.Request, ri *reqInfo, dur time.Duration, emitted b
 	q.Pin = emitted && (ri.incident != "" && !ri.joined && !ri.stopped || q.WouldBlock && !ri.crawlerOnly)
 	q.Timed = ri.timed
 	q.Rechecked = ri.rechecked
-	g.Monitor.Record(&q)
+	ri.mods.Monitoring.Record(q)
 }
 
 func classOf(ri *reqInfo) monitoring.Class {
@@ -95,11 +95,9 @@ func classOf(ri *reqInfo) monitoring.Class {
 // RecordPanic counts a request whose handler panicked and was answered 503
 // by the Caddy adapter (fail_closed_by.panic).
 func (g *Gate) RecordPanic(r *http.Request) {
-	if g.Monitor == nil {
-		return
+	if m := g.mods.Load().Monitoring; m != nil {
+		m.Record(monitoring.Request{R: r, Class: monitoring.FailPanic, Status: http.StatusServiceUnavailable})
 	}
-	q := monitoring.Req{R: r, Class: monitoring.FailPanic, Status: http.StatusServiceUnavailable}
-	g.Monitor.Record(&q)
 }
 
 // topRules keeps up to 3 distinct matched rule ids, highest severity

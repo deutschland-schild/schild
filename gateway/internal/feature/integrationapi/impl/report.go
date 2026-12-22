@@ -202,11 +202,7 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 // buildReport reads the report of a website from the monitoring rings and
 // marshals it. ok is false when the query failed and the answer was written.
 func (s *Server) buildReport(w http.ResponseWriter, r *http.Request, website, compare string, filters []string, from, to time.Time, cut bool, now time.Time) (body []byte, ok bool) {
-	nodes, err := s.Monitor.Nodes("")
-	if err != nil {
-		s.queryFailed(w, err)
-		return nil, false
-	}
+	nodes := s.numbers()
 	out := Report{Website: website, GeneratedAt: ts(now), From: ts(from), To: ts(to), DataFromCut: cut, Filters: filters, Markers: []Marker{}, Lists: []List{}}
 	if out.Filters == nil {
 		out.Filters = []string{}
@@ -224,7 +220,7 @@ func (s *Server) buildReport(w http.ResponseWriter, r *http.Request, website, co
 	for _, by := range reportDims {
 		out.Lists = append(out.Lists, s.list(nodes, by, from, to, website, nil, 10, now))
 	}
-	body, err = json.Marshal(out)
+	body, err := json.Marshal(out)
 	if err != nil {
 		Problem(w, http.StatusInternalServerError, "internal", "")
 		return nil, false
@@ -344,11 +340,7 @@ func (s *Server) getBreakdown(w http.ResponseWriter, r *http.Request) {
 	if !ok || s.monitoringOff(w) {
 		return
 	}
-	nodes, err := s.Monitor.Nodes("")
-	if err != nil {
-		s.queryFailed(w, err)
-		return
-	}
+	nodes := s.numbers()
 	b, err := nodes.Breakdown(by, from, to, c.Website, filters, top, now)
 	if err != nil {
 		s.queryFailed(w, err)
@@ -389,11 +381,7 @@ func (s *Server) getRealtime(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	nodes, err := s.Monitor.Nodes("")
-	if err != nil {
-		s.queryFailed(w, err)
-		return
-	}
+	nodes := s.numbers()
 	rt, err := nodes.Realtime(c.Website, now)
 	if err != nil {
 		s.queryFailed(w, err)

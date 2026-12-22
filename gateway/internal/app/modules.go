@@ -29,6 +29,8 @@ type moduleSet struct {
 	gate    gate.Modules  // those the gate asks
 	bots    modules.Bots  // the bot catalogue, nil without its module
 	rules   modules.Rules // schild.waf, nil without it
+	// monitoring is schild.monitoring, nil without it.
+	monitoring modules.Monitoring
 	// takeEvents and takeRequests are those of running that want events and
 	// requests (module_listeners.go).
 	takeEvents   []modules.EventLogObserver
@@ -54,7 +56,7 @@ func (a *App) coreOf(set *moduleSet) modules.SchildCore {
 			return a.Config()
 		},
 		ForIntegrationAPI: a.forIntegrationAPI(), ForWAF: a.forWAF(),
-		ForBehaviour: modules.ForBehaviour{Released: a.Gate.Exceptions, Incident: a.Gate.QueueIncident}}
+		ForBehaviour: modules.ForBehaviour{Released: a.Gate.Exceptions, Incident: a.Gate.QueueIncident}, ForMonitoring: a.forMonitoring()}
 }
 
 // makeModules makes the modules of a config with the settings next. They do
@@ -116,6 +118,14 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.SchildSer
 	if set.rules != nil { // a nil pointer is no nil interface
 		set.gate.WAF = set.rules
 	}
+	if set.monitoring, _, err = modules.Find[modules.Monitoring](core); err != nil {
+		return nil, err
+	}
+	if set.monitoring != nil {
+		if n := set.monitoring.Numbers(); n != nil {
+			set.gate.Monitoring = n
+		}
+	}
 	set.takeEvents = modules.All[modules.EventLogObserver](core)
 	for _, m := range modules.All[modules.RequestObserver](core) {
 		if m.ObservesRequests() {
@@ -134,7 +144,6 @@ func (a *App) useModules(ctx context.Context, set *moduleSet) {
 	a.modules.Store(set)
 	a.handover.Unlock()
 	a.Gate.UseModules(set.gate)
-	a.useBots(set.bots)
 }
 
 // checkSameModules refuses a reload that changes which modules run.
@@ -307,14 +316,16 @@ func (s *moduleSet) start() {
 func (s *moduleSet) stop() {
 	s.stopOthers()
 	s.stopListeners()
+	s.stopMonitoring()
 }
 
 // stopOthers stops the modules that do not listen, stopListeners those that
-// take events or requests. When the gateway ends, events are still written in
-// between.
+// take events or requests, and stopMonitoring the one that counts. When the
+// gateway ends, events are still written after the first, and everything else
+// has ended before the last: it closes the files the numbers go to.
 func (s *moduleSet) stopOthers() {
 	for _, m := range s.running {
-		if !listens(m) {
+		if _, counts := m.(modules.Monitoring); !counts && !listens(m) {
 			m.Stop()
 		}
 	}
@@ -323,6 +334,14 @@ func (s *moduleSet) stopOthers() {
 func (s *moduleSet) stopListeners() {
 	for _, m := range s.running {
 		if listens(m) {
+			m.Stop()
+		}
+	}
+}
+
+func (s *moduleSet) stopMonitoring() {
+	for _, m := range s.running {
+		if _, counts := m.(modules.Monitoring); counts {
 			m.Stop()
 		}
 	}
@@ -337,7 +356,7 @@ func listens(m modules.SchildService) bool {
 // forIntegrationAPI is what the app does for the integration API in place of
 // features that are no modules yet. TEMPORARY, see modules.ForIntegrationAPI.
 func (a *App) forIntegrationAPI() modules.ForIntegrationAPI {
-	return modules.ForIntegrationAPI{Monitor: a.Monitor, Website: a.Dashboard.WebsiteDetail,
+	return modules.ForIntegrationAPI{Website: a.Dashboard.WebsiteDetail,
 		Exceptions: &modules.ExceptionDeps{List: a.portalExceptions,
 			Create: func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error) {
 				return a.createRuleExceptionBy(ctx, req, contractapi.SetByIntegration, keyID, label)

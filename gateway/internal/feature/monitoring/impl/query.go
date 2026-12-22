@@ -1,0 +1,494 @@
+package impl
+
+import (
+	"encoding/base64"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+)
+
+// DefaultSite is the one implicit site of a gateway without website records (FEAT-04).
+const DefaultSite = "default"
+
+// ---------------------------------------------------------------- now
+
+// Now returns MonitoringNow from memory.
+func (m *Monitor) Now(site string, now time.Time) (monitoring.MonitoringNow, error) {
+	sel, err := m.selectSite(site)
+	if err != nil {
+		return monitoring.MonitoringNow{}, err
+	}
+	if !sel.whole {
+		return m.siteNow(sel, now), nil
+	}
+	m.mu.Lock()
+	var c [nCounters]int64
+	var h [nHist][cm.HistogramBuckets]int64
+	var u hll
+	var c10 int64
+	n := 0
+	newest := int64(0)
+	for i := 0; i < m.winN; i++ {
+		newest = max(newest, m.window[i].sec)
+	}
+	for i := 0; i < m.winN; i++ {
+		w := &m.window[i]
+		if w.sec <= newest-60 {
+			continue
+		}
+		n++
+		for k, v := range w.c {
+			c[k] += v
+		}
+		for p := range w.hist {
+			for k, v := range w.hist[p] {
+				h[p][k] += v
+			}
+		}
+		u.merge(&w.unique)
+		if w.sec > newest-10 {
+			c10 += w.c[cRequests]
+		}
+	}
+	hints := append(m.hints.list(now), m.siteHintList(now, -1)...)
+	m.mu.Unlock()
+	share := func(a, b int64) *float64 {
+		if b == 0 {
+			return nil
+		}
+		v := float64(a) / float64(b)
+		return &v
+	}
+	tn := monitoring.TrafficNow{
+		WindowS: 60, RequestsPerS: float64(c[cRequests]) / 60, RequestsPerS10s: float64(c10) / 10,
+		StoppedShare: share(c[cStopped], c[cRequests]), WouldBlockShare: share(c[cWouldBlock], c[cRequests]), FailClosed: c[cFailClosed],
+		UpstreamErrorShare: share(c[cUpstreamErrors]+c[cUpstreamTimeouts], c[cForwarded]),
+		LatencyTotalP50MS:  quantileOf(&h[hTotal], 0.5), LatencyTotalP95MS: quantileOf(&h[hTotal], 0.95),
+		LatencyOverheadP95MS: quantileOf(&h[hOverhead], 0.95), LatencyUpstreamP95MS: quantileOf(&h[hUpstream], 0.95),
+		BytesInPerS: float64(c[cBytesIn]) / 60, BytesOutPerS: float64(c[cBytesOut]) / 60,
+	}
+	if n > 0 {
+		e := u.estimate()
+		tn.ClientsUnique = &e
+	}
+	out := monitoring.MonitoringNow{GeneratedAt: ts(now), StartedAt: ts(m.started), Site: site, Traffic: tn, Hints: hints}
+	if s := m.last.Load(); s != nil {
+		sn := s.now
+		out.Server = &sn
+	}
+	return out, nil
+}
+
+// Snapshot returns the latest full host sample.
+func (m *Monitor) Snapshot(now time.Time) ServerSnapshot {
+	s := m.last.Load()
+	if s == nil {
+		m.Sample(now)
+		s = m.last.Load()
+	}
+	snap := s.snap
+	snap.GeneratedAt = ts(now)
+	return snap
+}
+
+// ---------------------------------------------------------------- catalogue
+
+// Catalogue returns every metric with its availability here.
+func (m *Monitor) Catalogue(now time.Time) cm.MetricCatalogue {
+	c := cm.NewCatalogue(m.rings)
+	for i, r := range m.rings {
+		if t := m.store.oldest(r, now); t != nil {
+			s := ts(*t)
+			c.Resolutions[i].Oldest = &s
+		}
+	}
+	s := m.last.Load()
+	env := Environment{OSFamily: "other"}
+	unav := map[string]string{}
+	if s != nil {
+		env = s.snap.Environment
+		for _, u := range s.snap.Unavailable {
+			unav[u.Area] = u.Reason
+		}
+	}
+	area := func(id string) string {
+		switch {
+		case strings.HasPrefix(id, "server.cpu"):
+			return "cpu"
+		case strings.HasPrefix(id, "server.load"):
+			return "load"
+		case strings.HasPrefix(id, "server.memory"), id == "server.swap_used":
+			return "memory"
+		case id == "server.disk_read_bytes", id == "server.disk_write_bytes", id == "server.disk_busy":
+			return "disk_io"
+		case strings.HasPrefix(id, "server.disk"):
+			return "mounts"
+		case strings.HasPrefix(id, "server.net"):
+			return "interfaces"
+		case strings.HasPrefix(id, "server.tcp"):
+			return "tcp"
+		case id == "server.conntrack_used_ratio":
+			return "conntrack"
+		case id == "server.files_open_ratio":
+			return "files"
+		case strings.HasPrefix(id, "container."):
+			return "container"
+		}
+		return ""
+	}
+	for i := range c.Metrics {
+		mi := &c.Metrics[i]
+		a := area(mi.ID)
+		if a == "" {
+			continue
+		}
+		if r, ok := unav[a]; ok {
+			mi.Available, mi.Reason = false, r
+		} else if a == "container" && !env.Container {
+			mi.Available, mi.Reason = false, "not_present"
+		} else if s == nil {
+			mi.Available, mi.Reason = false, "not_present"
+		}
+	}
+	return c
+}
+
+// ---------------------------------------------------------------- series
+
+// valueOf extracts one value of a metric from a bucket (nil = no data).
+func valueOf(b *cm.MetricBucket, q cm.Query, object string, step float64) *float64 {
+	id := q.Metric.ID
+	conv := func(v float64) *float64 {
+		if q.Stat == cm.Rate {
+			v /= step
+		}
+		return &v
+	}
+	if field, ok := strings.CutPrefix(id, "traffic."); ok {
+		switch q.Metric.Kind {
+		case cm.Counter:
+			v, ok := trafficField(&b.Traffic, field)
+			if !ok {
+				return nil
+			}
+			return conv(float64(v))
+		case cm.Histogram:
+			var h *cm.LatencyHistogram
+			switch field {
+			case "latency_total":
+				h = &b.Latency.Total
+			case "latency_overhead":
+				h = &b.Latency.Overhead
+			default:
+				h = &b.Latency.Upstream
+			}
+			counts := map[int]int64{}
+			for k, v := range h.Counts {
+				i, _ := strconv.Atoi(k)
+				counts[i] = v
+			}
+			qv := map[cm.Stat]float64{cm.P50: 0.5, cm.P95: 0.95, cm.P99: 0.99}[q.Stat]
+			v, ok := cm.Quantile(counts, qv)
+			if !ok {
+				return nil
+			}
+			return &v
+		case cm.Estimate:
+			p := b.Clients.Unique
+			if field == "clients_new" {
+				p = b.Clients.New
+			}
+			if p == nil {
+				return nil
+			}
+			v := float64(*p)
+			return &v
+		}
+		return nil
+	}
+	vals := &b.Values
+	if object != "" {
+		vals = nil
+		for i := range b.Objects {
+			if b.Objects[i].Object == object {
+				vals = &b.Objects[i].Values
+				break
+			}
+		}
+		if vals == nil {
+			return nil
+		}
+	}
+	if q.Metric.Kind == cm.Counter {
+		v, ok := vals.Counters[id]
+		if !ok {
+			return nil
+		}
+		return conv(v)
+	}
+	g, ok := vals.Gauges[id]
+	if !ok {
+		return nil
+	}
+	switch q.Stat {
+	case cm.Min:
+		return &g.Min
+	case cm.Max:
+		return &g.Max
+	}
+	return &g.Avg
+}
+
+// trafficField selects the traffic counter named f, split by category to
+// keep the field lookup flat.
+func trafficField(t *cm.TrafficCounters, f string) (int64, bool) {
+	if v, ok := trafficSwitchField(t, f); ok {
+		return v, true
+	}
+	return trafficLimitsField(t, f)
+}
+
+// trafficSwitchField maps the plain traffic counters (requests through
+// detections) by field name.
+func trafficSwitchField(t *cm.TrafficCounters, f string) (int64, bool) {
+	switch f {
+	case "requests":
+		return t.Requests, true
+	case "forwarded":
+		return t.Forwarded, true
+	case "stopped":
+		return t.Stopped, true
+	case "blocked_waf":
+		return t.BlockedWAF, true
+	case "blocked_behaviour":
+		return t.BlockedBehaviour, true
+	case "rate_limited":
+		return t.RateLimited, true
+	case "rejected_limit":
+		return t.RejectedLimit, true
+	case "challenged":
+		return t.Challenged, true
+	case "blocked_crawler":
+		return t.BlockedCrawler, true
+	case "fail_closed":
+		return t.FailClosed, true
+	case "fail_closed_waf_busy":
+		return t.FailClosedBy.WAFBusy, true
+	case "fail_closed_waf_timeout":
+		return t.FailClosedBy.WAFTimeout, true
+	case "waiting_page_shown":
+		return t.WaitingPageShown, true
+	case "would_block":
+		return t.WouldBlock, true
+	case "would_rate_limit":
+		return t.WouldRateLimit, true
+	case "page_views":
+		return t.PageViews, true
+	case "detections":
+		return t.Detections, true
+	}
+	return 0, false
+}
+
+// trafficLimitsField maps the status class, upstream and byte counters.
+func trafficLimitsField(t *cm.TrafficCounters, f string) (int64, bool) {
+	switch f {
+	case "status_1xx":
+		return t.Status.S1xx, true
+	case "status_2xx":
+		return t.Status.S2xx, true
+	case "status_3xx":
+		return t.Status.S3xx, true
+	case "status_4xx":
+		return t.Status.S4xx, true
+	case "status_5xx":
+		return t.Status.S5xx, true
+	case "upstream_errors":
+		return t.UpstreamErrors, true
+	case "upstream_timeouts":
+		return t.UpstreamTimeouts, true
+	case "bytes_in":
+		return t.BytesIn, true
+	case "bytes_out":
+		return t.BytesOut, true
+	}
+	return 0, false
+}
+
+// ---------------------------------------------------------------- breakdown
+
+// Breakdown answers getTrafficBreakdown.
+func (m nodeView) Breakdown(by string, from, to time.Time, site string, filters []string, top int, now time.Time) (monitoring.TrafficBreakdown, error) {
+	sel, err := m.selectSite(site)
+	if err != nil {
+		return monitoring.TrafficBreakdown{}, &monitoring.ErrInvalid{Param: "site", Msg: "unknown site"}
+	}
+	fs, err := monitoring.ParseFilters(filters)
+	if err != nil {
+		return monitoring.TrafficBreakdown{}, err
+	}
+	ringDim, err := validateBreakdown(by, from, to)
+	if err != nil {
+		return monitoring.TrafficBreakdown{}, err
+	}
+	if len(fs) > 0 || ringDim {
+		// Two dimensions at once, and addresses and User-Agents at all
+		// (FEAT-11), come from the request ring within its window,
+		// else 409 filter_unavailable.
+		return m.breakdownRing(by, from, to, site, sel, fs, top, now)
+	}
+	win, err := m.breakdownRange(sel, from, to, now)
+	if err != nil {
+		return monitoring.TrafficBreakdown{}, err
+	}
+	parts := breakdownParts(by, sel)
+	agg := newBreakdownAgg(m, by, sel)
+	cov := coverage{step: win.ring.Step}
+	if err := m.readBreakdownBuckets(win, parts, sel, by, &cov, agg.add); err != nil {
+		return monitoring.TrafficBreakdown{}, err
+	}
+	items := agg.items()
+	tot := breakdownTotals(agg.total, by)
+	items, other := breakdownTop(items, tot, top)
+	out := monitoring.TrafficBreakdown{By: by, From: ts(from), To: ts(to), Resolution: string(win.ring.Resolution), Site: site, Exact: !agg.estimated, Partial: m.incomplete(&cov, win.end), GapKind: m.gapKind(&cov, win.end), Source: "rings", Total: tot, Items: items, Other: other}
+	if by == "bot_category" || by == "ua_class" {
+		v := m.BotVerification()
+		out.BotVerification = &v
+	}
+	return out, nil
+}
+
+func topList(t *cm.BucketTop, by string) []cm.TopEntry {
+	switch by {
+	case "path":
+		return t.Path
+	case "asn":
+		return t.ASN
+	case "country":
+		return t.Country
+	case "net_class":
+		return t.NetClass
+	case "ua_class":
+		return t.UAClass
+	case "method":
+		return t.Method
+	case "referrer":
+		return t.Referrer
+	case "browser":
+		return t.Browser
+	case "os":
+		return t.OS
+	case "device":
+		return t.Device
+	case "bot_category":
+		return t.BotCategory
+	case "rule":
+		return t.Rule
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------- buckets
+
+// OwnGen is a number that moves whenever this gateway wrote a bucket of its
+// own into its store. While it stands, Buckets answers the same question
+// with the same buckets (a caller may keep the answer; what the retention
+// deletes meanwhile is old and never asked for anew).
+func (m *Monitor) OwnGen() uint64 { return m.store.gen.Load() }
+
+// Buckets answers listMetricBuckets: oldest first by cursor.
+func (m *Monitor) Buckets(res string, from time.Time, cursor string, limit int, now time.Time) (cm.MetricBucketPage, error) {
+	var ring cm.Ring
+	found := false
+	for _, r := range m.rings {
+		if string(r.Resolution) == res {
+			ring, found = r, true
+		}
+	}
+	if !found {
+		return cm.MetricBucketPage{}, &monitoring.ErrInvalid{Param: "resolution", Msg: "10s, 1m or 10m"}
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	limit = min(limit, 500)
+	start := from
+	if cursor != "" {
+		b, err := base64.RawURLEncoding.DecodeString(cursor)
+		n, err2 := strconv.ParseInt(string(b), 10, 64)
+		if err != nil || err2 != nil {
+			return cm.MetricBucketPage{}, &monitoring.ErrInvalid{Param: "cursor", Msg: "bad cursor"}
+		}
+		start = time.Unix(n, 0)
+	}
+	if o := ring.Oldest(now); start.IsZero() || start.Before(o) {
+		start = o
+	}
+	start = ring.Start(start)
+	end := start.Add(time.Duration(limit-1) * ring.Step)
+	if cur := ring.Start(now); end.After(cur) {
+		end = cur
+	}
+	page := cm.MetricBucketPage{Resolution: ring.Resolution, Items: []cm.MetricBucket{}}
+	if err := m.store.read(ring, start, end, readAll, func(t time.Time, b *cm.MetricBucket) {
+		if len(page.Items) < limit {
+			page.Items = append(page.Items, *b)
+		}
+	}); err != nil {
+		return page, err
+	}
+	next := end.Add(ring.Step)
+	if !next.After(ring.Start(now)) || len(page.Items) == limit {
+		c := base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(next.Unix(), 10)))
+		page.NextCursor = &c
+	}
+	return page, nil
+}
+
+// ---------------------------------------------------------------- stream
+
+// Subscribe registers a live subscriber; it receives the ticks after
+// lastID (at most the last 300 s) first. ok false: too many subscribers.
+func (m *Monitor) Subscribe(lastID int64) (ch chan []byte, replay [][]byte, cancel func(), ok bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.subs) >= cm.MaxStreamSubscribers {
+		return nil, nil, nil, false
+	}
+	ch = make(chan []byte, 8)
+	m.subs[ch] = struct{}{}
+	if lastID > 0 {
+		var es []liveEntry
+		for _, e := range m.live {
+			if e.data != nil && e.sec > lastID {
+				es = append(es, e)
+			}
+		}
+		sort.Slice(es, func(i, j int) bool { return es[i].sec < es[j].sec })
+		for _, e := range es {
+			replay = append(replay, e.data)
+		}
+	}
+	return ch, replay, func() {
+		m.mu.Lock()
+		delete(m.subs, ch)
+		m.mu.Unlock()
+	}, true
+}
+
+// TickID returns the Unix second of a serialised tick (its SSE id).
+func TickID(data []byte) string {
+	i := strings.Index(string(data), `"t":"`)
+	if i < 0 {
+		return ""
+	}
+	t, err := time.Parse(time.RFC3339, string(data[i+5:i+25]))
+	if err != nil {
+		return ""
+	}
+	return strconv.FormatInt(t.Unix(), 10)
+}

@@ -23,18 +23,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 const prefix = contract.Prefix
 
 type Server struct {
-	St      *store.Store
-	Keys    *portal_api_keys.Store
-	Monitor *monitoring.Monitor
-	Sites   *sites.Registry
-	Config  func() *config.Site
+	St     *store.Store
+	Keys   *portal_api_keys.Store
+	Sites  *sites.Registry
+	Config func() *config.Site
 	// Website returns the detail of a website as the dashboard shows it.
 	// Only its label, hosts, protection and status leave this API.
 	Website func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
@@ -98,7 +96,7 @@ func (s *Server) now() time.Time {
 // dashboard, with the website of the session in every query, and writes rule
 // exceptions and website manual blocks as the portal key.
 func New(c modules.SchildCore, l *IntegrationAPIState) *Server {
-	return &Server{IntegrationAPIState: l, St: c.Store, Keys: portal_api_keys.New(c.Store), Monitor: c.Monitor, Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
+	return &Server{IntegrationAPIState: l, St: c.Store, Keys: portal_api_keys.New(c.Store), Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
 		Website: c.Website, Exceptions: c.Exceptions, core: c}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"fmt"
+	"hash/maphash"
 	"net/http"
 	"net/netip"
 	"strings"
@@ -61,6 +62,7 @@ type Engine struct {
 	set   []int16    // bot id -> range set index (-1 none)
 	rdns  [][]string // bot id -> lower-case rdns suffixes
 	ids   map[string]uint16
+	known uaCache
 	now   func() time.Time
 	opt   bots.Options
 	fetch bool
@@ -132,7 +134,7 @@ func newEngine(c *bots.Catalogue, cfg config.Bots, now func() time.Time, learned
 	if len(c.Bots) > 1<<15 {
 		return nil, fmt.Errorf("bot catalogue: %d bots", len(c.Bots))
 	}
-	e := &Engine{cat: c, m: newMatcher(c), now: now, learned: learned, ids: map[string]uint16{},
+	e := &Engine{cat: c, m: newMatcher(c), now: now, learned: learned, ids: map[string]uint16{}, known: uaCache{seed: maphash.MakeSeed()},
 		opt:   bots.Options{Ranges: cfg.RangesOn(), FCrDNS: cfg.FCrDNSOn()},
 		fetch: cfg.FetchOn(), sources: rangesrc.Sources, every: 24 * time.Hour, client: rangesrc.HTTPClient(30 * time.Second)}
 	setIdx := map[string]int{}

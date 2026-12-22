@@ -124,6 +124,10 @@ func (e *Engine) MatchLower(b []byte) (id uint16, category int) {
 // the entry's category, else likely_automated or likely_browser
 // (contract/bots Match). It does not allocate.
 func (e *Engine) MatchUA(ua string) (id uint16, category int) {
+	return e.known.get(ua, e.match)
+}
+
+func (e *Engine) match(ua string) (id uint16, category int) {
 	var buf [bots.MaxUABytes]byte
 	n := copy(buf[:], ua)
 	b := buf[:n]

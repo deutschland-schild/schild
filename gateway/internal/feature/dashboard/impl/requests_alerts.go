@@ -171,7 +171,7 @@ func (s *Server) getRuleAlerts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	bd, err := s.Monitor.Breakdown("rule", from, to, site, nil, 64, now)
+	bd, err := s.Monitor.Group().Breakdown("rule", from, to, site, nil, 64, now)
 	if err != nil {
 		s.monitoringFailed(w, err)
 		return
@@ -298,7 +298,7 @@ func (s *Server) getPageAlerts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	bd, err := s.Monitor.Breakdown("path", from, to, site, nil, 100, now)
+	bd, err := s.Monitor.Group().Breakdown("path", from, to, site, nil, 100, now)
 	if err != nil {
 		s.monitoringFailed(w, err)
 		return

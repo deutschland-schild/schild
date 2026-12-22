@@ -38,8 +38,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 // Options of a run.
@@ -130,9 +128,9 @@ type App struct {
 	// are appended to behaviour.rate_limits and validated with the file.
 	dashLimits []config.RateLimit
 	// Monitor is traffic and server monitoring (FEAT-11); nil when off.
-	Monitor *monitoring.Monitor
+	Monitor modules.Numbers
 	// Requests is the request ring (FEAT-11); nil when off.
-	Requests *reqring.Ring
+	Requests modules.Requests
 	// AgentAPI is the agent API (FEAT-11). It is always built; whether its
 	// listener is open is the switch (FEAT-13, ADR-0007, agentSwitch).
 	AgentAPI *agentapi.Server

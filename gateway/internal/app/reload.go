@@ -201,6 +201,7 @@ func (a *App) replaceModules(ctx context.Context, set *moduleSet) {
 	a.useModules(ctx, set)
 	set.start()
 	old.stopOthers()
+	old.stopMonitoring() // the new one goes on with the files
 	a.startLoop(a.loopsCtx, "modules-stop", func(context.Context) { old.stopListeners() })
 }
 

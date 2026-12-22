@@ -6,7 +6,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // What the integration API needs from other features.
@@ -17,8 +16,6 @@ import (
 
 // ForIntegrationAPI is that part of Core.
 type ForIntegrationAPI struct {
-	// Monitor is traffic monitoring, nil when it is off.
-	Monitor *monitoring.Monitor
 	// Website returns the detail of a website as the dashboard shows it.
 	Website    func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
 	Exceptions *ExceptionDeps

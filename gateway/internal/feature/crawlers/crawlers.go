@@ -130,32 +130,19 @@ type CrawlersState struct {
 	since  time.Time
 }
 
-// BotID returns the catalogue entry a User-Agent names (0: none) from a
-// small cache of recent user agents. It does not allocate.
-func (c *CrawlersState) BotID(ua string) uint16 {
-	s := c.cur.Load()
-	if s.bots == nil {
-		return 0
-	}
-	return s.ua.id(ua)
-}
-
-// snapshot is what is in force, replaced as a whole: the bot ids in tables and
-// ua are those of bots.
+// snapshot is what is in force, replaced as a whole: the bot ids in tables are
+// those of bots.
 type snapshot struct {
 	state  *PersistentCrawlersState
 	tables map[string]*Table // only websites whose policy blocks something
 	bots   modules.Bots      // the bot catalogue, nil without one
-	// ua caches the bot id of recent user agents for a gate without a
-	// monitor (the monitor has its own cache, shared with the record).
-	ua *uaCache
 }
 
 // New returns a control without policies for the bot catalogue b (its ids and
 // categories). nil: no catalogue, and nothing is blocked until UseBots.
 func New(b modules.Bots, now time.Time) *CrawlersState {
 	c := &CrawlersState{counts: map[string]*Counts{}, since: now.UTC()}
-	c.cur.Store(&snapshot{state: NewPersistentCrawlersState(), tables: map[string]*Table{}, bots: b, ua: newUACache(b)})
+	c.cur.Store(&snapshot{state: NewPersistentCrawlersState(), tables: map[string]*Table{}, bots: b})
 	return c
 }
 
@@ -198,8 +185,7 @@ func (c *CrawlersState) Lookup(website string) *Table {
 func (c *CrawlersState) Set(s *PersistentCrawlersState) (unknown []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	cur := c.cur.Load()
-	return c.swap(s, cur.bots, cur.ua)
+	return c.swap(s, c.Bots())
 }
 
 // UseBots compiles the policies in force for the bot catalogue b, nil for none:
@@ -208,10 +194,10 @@ func (c *CrawlersState) Set(s *PersistentCrawlersState) (unknown []string) {
 func (c *CrawlersState) UseBots(b modules.Bots) (unknown []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.swap(c.Current(), b, newUACache(b))
+	return c.swap(c.Current(), b)
 }
 
-func (c *CrawlersState) swap(s *PersistentCrawlersState, b modules.Bots, ua *uaCache) (unknown []string) {
+func (c *CrawlersState) swap(s *PersistentCrawlersState, b modules.Bots) (unknown []string) {
 	tables := map[string]*Table{}
 	if b == nil {
 		c.cur.Store(&snapshot{state: s, tables: tables})
@@ -230,7 +216,7 @@ func (c *CrawlersState) swap(s *PersistentCrawlersState, b modules.Bots, ua *uaC
 		}
 		tables[site] = t
 	}
-	c.cur.Store(&snapshot{state: s, tables: tables, bots: b, ua: ua})
+	c.cur.Store(&snapshot{state: s, tables: tables, bots: b})
 	return unknown
 }
 

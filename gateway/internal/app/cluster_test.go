@@ -622,7 +622,7 @@ func requestsOf(t *testing.T, g *groupNode, ip string) int {
 	if g.h.App.Requests == nil {
 		t.Fatal("no request ring")
 	}
-	g.h.App.Requests.Flush()
+	g.h.App.Ring().Flush()
 	recs, err := g.h.App.Requests.ByIP(context.Background(), netip.MustParseAddr(ip), 50, time.Now())
 	if err != nil {
 		t.Fatal(err)
