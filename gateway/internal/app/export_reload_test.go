@@ -1,0 +1,200 @@
+//go:build !release
+
+package app_test
+
+import (
+	"compress/gzip"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+)
+
+// logTarget is an OTLP target. got counts the records by their schild.id,
+// requests by their path.
+type logTarget struct {
+	*httptest.Server
+	mu  sync.Mutex
+	got map[string]int
+}
+
+func newLogTarget(t *testing.T) *logTarget {
+	l := &logTarget{got: map[string]int{}}
+	l.Server = httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		var body struct {
+			ResourceLogs []struct {
+				ScopeLogs []struct {
+					LogRecords []struct {
+						Attributes []struct {
+							Key   string
+							Value struct{ StringValue string }
+						}
+					}
+				}
+			}
+		}
+		z, err := gzip.NewReader(r.Body)
+		if err == nil {
+			err = json.NewDecoder(z).Decode(&body)
+		}
+		if err != nil {
+			t.Errorf("a target got no OTLP: %v", err)
+			return
+		}
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		for _, rec := range body.ResourceLogs[0].ScopeLogs[0].LogRecords {
+			attr := map[string]string{}
+			for _, a := range rec.Attributes {
+				attr[a.Key] = a.Value.StringValue
+			}
+			if attr["schild.stream"] == "request" {
+				l.got[attr["url.path"]]++
+			} else {
+				l.got[attr["schild.id"]]++
+			}
+		}
+	}))
+	t.Cleanup(l.Close)
+	return l
+}
+
+func (l *logTarget) count(id string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.got[id]
+}
+
+func exportTo(l *logTarget) string {
+	// The interval is longer than the test: a record arrives because the queue
+	// is sent at the end of its instance.
+	return fmt.Sprintf("export: {streams: {requests: true}, flush_interval_ms: 60000, otlp: {enabled: true, endpoint: %q}}\n", l.URL+"/v1/logs")
+}
+
+func emit(a *app.App) string {
+	return a.Events.Emit(events.AccessLogin, time.Now(), events.AccessLoginData{Website: "default", AddressPrefix: "198.51.100.0/24"}, eventlog.Index{})
+}
+
+// TestReloadSwapsTheExport (RFC-0153): a reload sends events and requests to the
+// new target. Each goes to one of the two, also those that are written while the
+// reload runs, and the last ones arrive when the gateway ends.
+func TestReloadSwapsTheExport(t *testing.T) {
+	first, second := newLogTarget(t), newLogTarget(t)
+	h := apptest.New(t, apptest.Options{Listeners: true, Extra: exportTo(first)})
+	path := filepath.Join(h.Dir, "schild.yaml")
+	reload := func(old, next string) {
+		t.Helper()
+		b, err := os.ReadFile(path)
+		if err != nil || !strings.Contains(string(b), old) {
+			t.Fatalf("%v: the file has no %q", err, old)
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(string(b), old, next, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.Reload(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	visit := func(path string) {
+		t.Helper()
+		if resp := h.Visit("GET", path, "198.51.100.7", "", ""); resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: %d", path, resp.StatusCode)
+		}
+	}
+
+	before := emit(h.App)
+	h.App.Events.Flush(t.Context())
+	visit("/before")
+
+	// Events and requests all the time while the target changes.
+	var during []string
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			p := fmt.Sprintf("/during/%d", i)
+			during = append(during, emit(h.App), p)
+			h.App.Events.Flush(t.Context())
+			h.Visit("GET", p, "198.51.100.7", "", "")
+		}
+	}()
+	reload(exportTo(first), exportTo(second))
+	time.Sleep(50 * time.Millisecond)
+	close(stop)
+	<-done
+	after := emit(h.App)
+	h.App.Events.Flush(t.Context())
+	visit("/after")
+
+	for _, id := range []string{before, "/before"} {
+		if first.count(id) != 1 {
+			t.Errorf("%s did not reach the target of its time once: %d", id, first.count(id))
+		}
+	}
+	// Off, and nothing goes out. The target before gets what it has queued.
+	reload(exportTo(second), "export: {otlp: {enabled: false}}\n")
+	for _, id := range []string{after, "/after"} {
+		if first.count(id) != 0 || second.count(id) != 1 {
+			t.Errorf("%s after the reload: %d and %d times, want 0 and 1", id, first.count(id), second.count(id))
+		}
+	}
+	t.Logf("%d records during the reload", len(during))
+	for _, id := range during {
+		if n := first.count(id) + second.count(id); n != 1 {
+			t.Errorf("%s arrived %d times", id, n)
+		}
+	}
+	off := emit(h.App)
+	h.App.Events.Flush(t.Context())
+	reload("export: {otlp: {enabled: false}}\n", exportTo(second))
+	// Written when the gateway already stops.
+	last := emit(h.App)
+	if err := h.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if first.count(off)+second.count(off) != 0 || second.count(last) != 1 {
+		t.Errorf("written while off: %d times, the last event: %d times, want 0 and 1", first.count(off)+second.count(off), second.count(last))
+	}
+}
+
+// TestReloadRefusesABrokenExport: the target before stays when the new one
+// cannot work.
+func TestReloadRefusesABrokenExport(t *testing.T) {
+	target := newLogTarget(t)
+	h := apptest.New(t, apptest.Options{Listeners: true, Extra: exportTo(target)})
+	path := filepath.Join(h.Dir, "schild.yaml")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := strings.Replace(string(b), "otlp: {enabled: true,", "otlp: {enabled: true, bearer_token_file: /nowhere/token,", 1)
+	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Reload(); err == nil || !strings.Contains(err.Error(), "bearer_token_file") {
+		t.Fatalf("reload: %v, want an error that names bearer_token_file", err)
+	}
+	id := emit(h.App)
+	if err := h.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if target.count(id) != 1 {
+		t.Errorf("an event after the refused reload arrived %d times", target.count(id))
+	}
+}

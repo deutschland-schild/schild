@@ -27,7 +27,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/webui"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -118,14 +117,6 @@ func (a *App) prepareServices(ctx context.Context, cfg *config.Site) error {
 		a.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
 	}
 	a.Events.Sites = a.Sites
-	if cfg.Export.Enabled() {
-		exp, err := export.New(cfg.Export, a.eventNode(cfg), a.Metrics, a.log)
-		if err != nil {
-			return err
-		}
-		a.Exporter = exp
-		a.Events.OnWritten = exp.EmitEvents
-	}
 	// Test lab evaluation: mirror local events as an NDJSON file for the
 	// evaluator. Never in release builds (the file is outside retention).
 	if dir := os.Getenv("SCHILD_EVENTS_NDJSON_DIR"); dir != "" {
@@ -328,6 +319,12 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 		return err
 	}
 	a.useModules(set)
+	// Once: a reload replaces the modules these ask. Nothing is written or
+	// served before Start.
+	a.Events.OnWritten = a.eventsWritten
+	if a.Requests != nil {
+		a.Requests.OnLocal = a.requestServed
+	}
 	// FEAT-10: what `schild firewall run` said in its last call.
 	a.Dashboard.FirewallState = a.AgentAPI.Firewall.State
 	a.loadAgentSwitch(ctx)
@@ -411,9 +408,6 @@ func (a *App) wireDashboardSources() {
 		return ok, dashboardRefusal(err)
 	}
 	a.Dashboard.Requests = a.Requests
-	if a.Exporter != nil && a.Requests != nil {
-		a.Requests.OnLocal = a.Exporter.EmitRequest
-	}
 	if a.botDir.e != nil { // only with the monitoring
 		a.Dashboard.Bots = a.botDir
 	}

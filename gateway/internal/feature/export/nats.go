@@ -72,19 +72,20 @@ func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSin
 		opts = append(opts, nats.RootCAs(cfg.CAFile))
 	}
 
-	s := &NATSSink{
+	return &NATSSink{
 		cfg:     cfg,
 		node:    node,
 		log:     log,
 		opts:    opts,
 		urlList: strings.Join(cfg.URLs, ","),
-	}
-	// Best-effort initial connect; if the broker is temporarily unreachable,
-	// Send() will connect on demand without blocking gateway startup.
+	}, nil
+}
+
+// Connect implements Sink.
+func (s *NATSSink) Connect() {
 	if err := s.ensureConnected(); err != nil {
-		ratelog.Warn(log, "nats export initial connect failed (will retry on send)", "err", err)
+		ratelog.Warn(s.log, "nats export initial connect failed (will retry on send)", "err", err)
 	}
-	return s, nil
 }
 
 // Name implements Sink.

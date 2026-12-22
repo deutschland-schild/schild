@@ -20,8 +20,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 type publishedMsg struct {
@@ -211,10 +211,9 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}
-			ctx, cancel := context.WithCancel(context.Background())
-			d.Start(ctx)
+			d.Start()
 
-			d.EmitEvents([]*store.EventRow{{
+			d.TakeEvents([]*store.EventRow{{
 				ID:      "ev-99",
 				Time:    time.Date(2026, 12, 17, 12, 30, 0, 0, time.UTC),
 				Type:    "schild.request.blocked.v1",
@@ -222,15 +221,14 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 				Site:    "neos.example",
 				Outcome: "blocked_waf",
 			}})
-			d.EmitRequest(&reqring.Entry{
-				T:       time.Date(2026, 12, 17, 12, 30, 1, 0, time.UTC).UnixMilli(),
+			d.TakeRequest(modules.ServedRequest{
+				Time:    time.Date(2026, 12, 17, 12, 30, 1, 0, time.UTC),
 				Client:  netip.MustParseAddr("198.51.100.12"),
 				Site:    "neos.example",
 				RawPath: "/neos/login",
 				Status:  200,
 			})
 
-			cancel()
 			sctx, scancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer scancel()
 			d.Close(sctx)
@@ -272,4 +270,41 @@ func TestNATSSinkStartsWhenBrokerDown(t *testing.T) {
 		t.Fatalf("NewNATSSink should not fail startup when broker is down: %v", err)
 	}
 	_ = s.Close()
+}
+
+// TestNATSConnectsAtStart: a config may still be refused after New, so New opens
+// no connection.
+func TestNATSConnectsAtStart(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	accepted := make(chan struct{}, 8)
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			accepted <- struct{}{}
+			_ = c.Close()
+		}
+	}()
+	d, err := New(config.Export{NATS: config.NATSExport{Enabled: true, URLs: []string{"nats://" + ln.Addr().String()}, TimeoutMS: 500}}, "gw-1", metrics.New(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-accepted:
+		t.Error("New connects")
+	case <-time.After(100 * time.Millisecond):
+	}
+	d.Start()
+	defer d.Stop()
+	select {
+	case <-accepted:
+	case <-time.After(5 * time.Second):
+		t.Error("Start does not connect")
+	}
 }

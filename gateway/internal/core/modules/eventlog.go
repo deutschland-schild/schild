@@ -1,0 +1,17 @@
+package modules
+
+import "github.com/deutschland-schild/schild/gateway/internal/core/store"
+
+// What the event log and the modules that follow it know of each other.
+
+// TakesEvents is a module that gets the events this gateway writes, never those
+// of the other gateways of a group.
+//
+// During a reload every batch goes to one instance: to the old one until the new
+// config takes over, then to the new one, even before its Start. No batch comes
+// after Stop: when the gateway ends, the module stops after the last one.
+type TakesEvents interface {
+	// TakeEvents gets a batch when it is stored. It must not wait, and must
+	// not change the rows.
+	TakeEvents(rows []*store.EventRow)
+}

@@ -44,7 +44,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -131,7 +130,6 @@ type App struct {
 	Allow     *allowlist.List
 	Geo       *geo.DB
 	Events    *eventlog.Log
-	Exporter  *export.Dispatcher
 	Metrics   *metrics.Metrics
 	Dashboard *dashboard.Server
 	// Hosts is the server check and agents (FEAT-16); nil without host_check.
@@ -178,7 +176,11 @@ type App struct {
 	AgentAPI *agentapi.Server
 	// modules are those of the config that runs (modules.go).
 	modules atomic.Pointer[moduleSet]
-	agent   agentSwitch
+	// handover is held for reading while modules get events or a request, and
+	// for writing while a reload replaces them: so an instance gets nothing
+	// after its Stop, and nothing is lost in between.
+	handover sync.RWMutex
+	agent    agentSwitch
 	// blockOps feeds the writer of kept behaviour blocks (FEAT-05 amendment);
 	// blockWriterDone is closed when the writer returned (the app's context
 	// ended), so a flush after that returns instead of waiting for goroutine

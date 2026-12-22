@@ -121,7 +121,7 @@ func (a *App) stop() {
 		_ = s.Shutdown(ctx)
 	}
 	a.stopAgentAPI()
-	a.modules.Load().stop()
+	a.modules.Load().stopOthers()
 	// Before the loops end: they write events and summaries.
 	a.Events.Flush(ctx)
 	a.flushSummaries(ctx)
@@ -132,6 +132,7 @@ func (a *App) stop() {
 	if !a.waitLoops(5 * time.Second) {
 		a.log.Warn("background loops still running at shutdown; closing the stores anyway")
 	}
+	a.modules.Load().stopListeners() // the last event is written
 	a.cleanupComponents()
 	if a.Cluster != nil {
 		a.Cluster.Close()

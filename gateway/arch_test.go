@@ -33,6 +33,7 @@ var (
 		"internal/feature/behaviour",
 		"internal/feature/blocks",
 		"internal/feature/crawlers",
+		"internal/feature/export",
 		"internal/feature/humancheck",
 	}
 	// hotPathPackages must reach neither the store nor the management APIs.
@@ -67,6 +68,7 @@ var (
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
 	modulePackages = []string{
 		"internal/feature/accesslock",
+		"internal/feature/export",
 		"internal/feature/integrationapi",
 	}
 	// notYetModules lie in internal/feature and keep no import rule yet.
@@ -74,7 +76,6 @@ var (
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
 		"internal/feature/bots",
-		"internal/feature/export",
 		"internal/feature/monitoring",
 		"internal/feature/servercheck",
 		"internal/feature/waf_crowdsec",

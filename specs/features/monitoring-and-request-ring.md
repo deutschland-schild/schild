@@ -29,7 +29,7 @@ Provides real-time and historical traffic/server visibility without external APM
   - Startup/preflight refuses if `retention.max_size_mb` (+10% + WALs) + `MetricsBoundBytes` + `monitoring.requests.max_size_mb` exceeds filesystem total capacity.
   - Hourly runtime check raises `storage_budget` and `disk_fill_projection` (<14 days left) health hints.
 - **Prometheus listener (`listen.metrics`, default `127.0.0.1:9101`):** Serves `/metrics` (zero visitor-identifying labels), `/healthz`, and `/readyz`.
-- **Optional external event/request export (`gateway/internal/feature/export`, `RFC-0145`):** Off by default (`export:` in `schild.yaml`). Fans out locally written events (`eventlog.OnWritten`) and optional local requests (`reqring.OnLocal`) via bounded non-blocking queues to **OTLP/HTTP** (gzip JSON) and/or **NATS** (Core / JetStream). Defaults to `ip_mode: truncated` (IPv4 `/24`, IPv6 `/48`), requires file-based secrets (`*_file`), never re-exports cluster-replicated peer records, and exposes `schild_export_{sent,dropped,errors}_total` and `schild_export_queue_len` metrics.
+- **Optional external event/request export (`gateway/internal/feature/export`, Caddy module `schild.export`, `RFC-0145`):** Off by default (`export:` in `schild.yaml`). Fans out locally written events (`eventlog.OnWritten`) and optional local requests (`reqring.OnLocal`) via bounded non-blocking queues to **OTLP/HTTP** (gzip JSON) and/or **NATS** (Core / JetStream). Defaults to `ip_mode: truncated` (IPv4 `/24`, IPv6 `/48`), requires file-based secrets (`*_file`), never re-exports cluster-replicated peer records, and exposes `schild_export_{sent,dropped,errors}_total` and `schild_export_queue_len` metrics. A reload takes over `export`: every record goes to the old or to the new target, and the old one gets what is queued for it, for at most 5 s. A build without the module refuses a `schild.yaml` that enables a sink.
 
 ## 3. Interfaces & Configuration
 
@@ -50,7 +50,7 @@ Provides real-time and historical traffic/server visibility without external APM
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/monitoring/`, `gateway/internal/feature/monitoring/reqring/`, `gateway/internal/feature/export/`, `gateway/internal/feature/geo/`, `gateway/internal/core/diskbudget/`, `gateway/internal/core/metrics/`, `gateway/internal/lib/redact/`
+- **Implementation:** `gateway/internal/feature/monitoring/`, `gateway/internal/feature/monitoring/reqring/`, `gateway/internal/feature/export/`, `gateway/internal/feature/export/caddymodule/` (Caddy module `schild.export`), `gateway/internal/core/modules/{eventlog,reqring}.go` (what the module gets), `gateway/internal/app/module_listeners.go`, `gateway/internal/feature/geo/`, `gateway/internal/core/diskbudget/`, `gateway/internal/core/metrics/`, `gateway/internal/lib/redact/`
 - **Contracts:** `contract/monitoring/`, `contract/requests/`, `contract/storage/`, `contract/geo/`, `contract/config/export.go`
-- **Tests:** `gateway/internal/feature/monitoring/*_test.go`, `gateway/internal/feature/monitoring/reqring/*_test.go`, `gateway/internal/feature/export/*_test.go`, `gateway/internal/core/diskbudget/*_test.go`
+- **Tests:** `gateway/internal/feature/monitoring/*_test.go`, `gateway/internal/feature/monitoring/reqring/*_test.go`, `gateway/internal/feature/export/*_test.go`, `gateway/internal/app/{export_reload,module_listeners_internal}_test.go`, `gateway/internal/core/diskbudget/*_test.go`
 - **Related ADRs & RFCs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md), [`RFC-0145`](../rfcs/0145-event-export.md)

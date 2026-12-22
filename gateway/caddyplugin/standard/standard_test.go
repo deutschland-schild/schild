@@ -14,7 +14,7 @@ import (
 // This build holds every module, and no DNS provider: one of the operator's
 // own would clash with it.
 func TestModulesOfTheStandardBuild(t *testing.T) {
-	want := []string{"schild.accesslock", "schild.integrationapi"}
+	want := []string{"schild.accesslock", "schild.export", "schild.integrationapi"}
 	if got := slices.Sorted(maps.Keys(caddyplugin.Modules())); !slices.Equal(got, want) {
 		t.Errorf("modules %v, want %v", got, want)
 	}

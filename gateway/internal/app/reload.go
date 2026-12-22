@@ -29,6 +29,7 @@ var liveKeys = []string{
 	"allowlist",
 	"audit.keep_days",
 	"behaviour",
+	"export",
 	"integration_api",
 	"listen.proxy",
 	"mode",

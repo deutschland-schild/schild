@@ -165,6 +165,9 @@ func (l *Log) Ingest(ctx context.Context, rows []*store.EventRow) error {
 	return nil
 }
 
+// Node is the name of this gateway in the events this log writes.
+func (l *Log) Node() string { return l.node }
+
 // Source is the CloudEvents source of the events this log writes.
 func (l *Log) Source() string { return "schild://" + l.node }
 
