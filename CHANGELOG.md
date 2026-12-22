@@ -31,7 +31,7 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 ### Operation
 
 - `schild reload` takes changes of `schild.yaml` and of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
-- For now a reload takes over `allowlist`, `behaviour`, `waiting_page`, `listen.proxy`, `upstream.url`, `upstream.timeout_ms`, `audit.keep_days`, `retention.max_size_mb` and `retention.summaries_days`. A change of any other key (other listen addresses, trusted proxies, limits, geo, cluster and more) is refused by name and needs a restart.
+- For now a reload takes over `allowlist`, `behaviour`, `integration_api`, `waiting_page`, `listen.proxy`, `upstream.url`, `upstream.timeout_ms`, `audit.keep_days`, `retention.max_size_mb` and `retention.summaries_days`. A change of any other key (other listen addresses, trusted proxies, limits, geo, cluster and more) is refused by name and needs a restart.
 - `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away. A listen address in the Caddyfile may change with it, without a restart.
 - A website on an address that schild opens for itself (dashboard, metrics, health, agent API, integration API, cluster) is refused at start, reload and `schild validate`, and the error names both. Before, the start ended with "address already in use".
 - Fixed: after the first website set over `/api/v0/routes`, a change of the Caddyfile was not served any more, and `schild reload` reported success. A start and a reload now always read `ingress.caddyfile` and add these websites to it, without a moment in which they are not served.

@@ -28,7 +28,7 @@ func TestGuards(t *testing.T) {
 			return status
 		}}
 	}
-	e.g.Guards = []modules.Guard{
+	e.g.UseModules(Modules{Guards: []modules.Guard{
 		guardFunc(func(*http.Request) *modules.GuardAnswer { return nil }),
 		guardFunc(func(r *http.Request) *modules.GuardAnswer {
 			switch r.URL.Path {
@@ -45,7 +45,7 @@ func TestGuards(t *testing.T) {
 			}
 			return nil
 		}),
-	}
+	}})
 	for _, c := range []struct {
 		path   string
 		status int

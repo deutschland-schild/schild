@@ -1,8 +1,8 @@
 package impl
 
 import (
+	"context"
 	"errors"
-	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -12,8 +12,8 @@ import (
 
 // listener is the listener of this API (ADR-0009).
 type listener struct {
-	mu  sync.Mutex
-	srv *http.Server
+	mu   sync.Mutex
+	stop func()
 }
 
 // Start opens the listener when integration_api.enabled. It has its own
@@ -23,7 +23,7 @@ type listener struct {
 // logged and never stops the gateway.
 func (s *Server) Start() {
 	c := s.cfg()
-	if !c.Enabled {
+	if !c.Enabled || s.core.Listen == nil {
 		return
 	}
 	s.listener.mu.Lock()
@@ -32,7 +32,7 @@ func (s *Server) Start() {
 	fail := func(err error) {
 		s.Log.Error("integration API listener not started (request handling is not affected)", "addr", addr, "err", err)
 	}
-	ln, err := net.Listen("tcp", addr)
+	ln, err := s.core.Listen(addr)
 	if err != nil {
 		fail(err)
 		return
@@ -48,21 +48,41 @@ func (s *Server) Start() {
 	}
 	srv := &http.Server{Addr: addr, Handler: s.Handler(addr), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
 		WriteTimeout: 60 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10}
-	s.listener.srv = srv
+	stopped := make(chan struct{})
+	s.listener.stop = func() {
+		// The port is free at once. Calls on their way get their answer.
+		close(stopped)
+		_ = ln.Close()
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), stopWait)
+			defer cancel()
+			_ = srv.Shutdown(ctx)
+			_ = srv.Close()
+		}()
+	}
 	go func() {
-		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		err := srv.Serve(ln)
+		select {
+		case <-stopped:
+			return
+		default:
+		}
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			s.Log.Error("integration API listener stopped (request handling is not affected)", "addr", addr, "err", err)
 		}
 	}()
 	s.Log.Info("integration API listening (portal keys from `schild portal add`)", "addr", addr, "openapi", scheme+"://"+addr+"/integration/v0/openapi.json")
 }
 
+// stopWait is how long calls on their way may take after Stop.
+const stopWait = 10 * time.Second
+
 // Stop closes the listener.
 func (s *Server) Stop() {
 	s.listener.mu.Lock()
 	defer s.listener.mu.Unlock()
-	if s.listener.srv != nil {
-		_ = s.listener.srv.Close()
-		s.listener.srv = nil
+	if s.listener.stop != nil {
+		s.listener.stop()
+		s.listener.stop = nil
 	}
 }

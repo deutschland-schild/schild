@@ -8,24 +8,56 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 func init() {
-	caddy.RegisterModule(Module{})
+	caddy.RegisterModule(new(Module))
 }
 
+// locks holds the access lock of each running gateway, by its database. It
+// outlives a reload, the rest of the module does not.
+var locks = caddy.NewUsagePool()
+
+type lock struct{ *accesslock.Lock }
+
+// Destruct implements caddy.Destructor.
+func (lock) Destruct() error { return nil }
+
 // Module is the Caddy module schild.accesslock.
-type Module struct{}
+type Module struct {
+	store *store.Store // the key in locks, nil before New
+}
 
 // CaddyModule implements caddy.Module.
-func (Module) CaddyModule() caddy.ModuleInfo {
+func (*Module) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.accesslock", New: func() caddy.Module { return new(Module) }}
 }
 
 // New implements modules.Module.
-func (Module) New(ctx context.Context, c modules.Core) (modules.Running, error) {
-	return accesslock.Open(ctx, c)
+func (m *Module) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+	l, _, err := locks.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
+		l, err := accesslock.Load(ctx, c)
+		return lock{l}, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	m.store = c.Store
+	return accesslock.NewService(c, l.(lock).Lock), nil
 }
 
-var _ modules.Module = (*Module)(nil)
+// Cleanup implements caddy.CleanerUpper.
+func (m *Module) Cleanup() error {
+	if m.store == nil {
+		return nil
+	}
+	_, err := locks.Delete(m.store)
+	return err
+}
+
+var (
+	_ modules.Module     = (*Module)(nil)
+	_ caddy.CleanerUpper = (*Module)(nil)
+)

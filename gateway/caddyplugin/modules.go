@@ -1,7 +1,11 @@
 package caddyplugin
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
+	"net"
+	"strings"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -21,18 +25,54 @@ func Modules() map[string]modules.Module {
 	return found
 }
 
-// checkModules refuses a schild.yaml that switches on a module this Caddy was
-// built without.
-func checkModules(cfg *config.Site) error {
-	built := Modules()
+// loadModules has Caddy load the modules as guests of the app.
+func (a *App) loadModules(ctx caddy.Context) error {
+	if a.ModulesRaw == nil {
+		a.ModulesRaw = caddy.ModuleMap{}
+		for id := range Modules() {
+			a.ModulesRaw[strings.TrimPrefix(id, "schild.")] = json.RawMessage("{}")
+		}
+	}
+	loaded, err := ctx.LoadModule(a, "ModulesRaw")
+	if err != nil {
+		return fmt.Errorf("schild: %w", err)
+	}
+	a.modules = map[string]modules.Module{}
+	for name, guest := range loaded.(map[string]any) {
+		m, ok := guest.(modules.Module)
+		if !ok {
+			return fmt.Errorf("schild: schild.%s is no module of Schild", name)
+		}
+		a.modules["schild."+name] = m
+	}
+	return nil
+}
+
+// listen opens a TCP listener for a module. Two configs may listen on the same
+// address: during a reload the old one still does.
+func listen(addr string) (net.Listener, error) {
+	na, err := caddy.ParseNetworkAddress(addr)
+	if err != nil {
+		return nil, err
+	}
+	ln, err := na.Listen(context.Background(), 0, net.ListenConfig{})
+	if err != nil {
+		return nil, err
+	}
+	return ln.(net.Listener), nil
+}
+
+// checkModules refuses a schild.yaml that switches on a module that is not
+// loaded.
+func checkModules(cfg *config.Site, loaded map[string]modules.Module) error {
 	for _, need := range []struct {
 		on              bool
 		setting, module string
 	}{
 		{cfg.IntegrationAPI.Enabled, "integration_api.enabled", "schild.integrationapi"},
 	} {
-		if need.on && built[need.module] == nil {
-			return fmt.Errorf("%s is true, and this Caddy was built without the module %s: build it with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, or set %s to false", need.setting, need.module, need.setting)
+		if need.on && loaded[need.module] == nil {
+			return fmt.Errorf("%s is true, and the module %s is not loaded: build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, name the module if the Caddy config lists its modules, or set %s to false", need.setting, need.module, need.setting)
 		}
 	}
 	return nil

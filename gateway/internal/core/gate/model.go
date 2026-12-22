@@ -60,6 +60,16 @@ type Counters struct {
 	Latency stats.Latency
 }
 
+// Modules are the modules the gate asks for each request.
+type Modules struct {
+	// Guards answer requests themselves, asked in this order.
+	Guards []modules.Guard
+}
+
+// UseModules puts the modules of a config in place of those of the config
+// before. A request keeps the ones it began with.
+func (g *Gate) UseModules(m Modules) { g.mods.Store(&m) }
+
 // NewCounters returns empty counters.
 func NewCounters() *Counters {
 	return &Counters{Hits: stats.NewHits()}
@@ -115,9 +125,8 @@ type Gate struct {
 	// Sites resolves the website of an incident (v0.5, FEAT-04) and the
 	// website name of the waiting page (FEAT-03).
 	Sites *sites.Registry
-	// Guards are the modules that answer requests themselves, asked in this
-	// order.
-	Guards []modules.Guard
+	// mods are the modules of the config that runs (UseModules).
+	mods atomic.Pointer[Modules]
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut); nil disables it.
 	HumanCheck *humancheck.Gate
 	// Crawlers is the crawler policy of the websites (FEAT-07); nil
@@ -150,24 +159,25 @@ type Gate struct {
 }
 
 type reqInfo struct {
-	start     time.Time
-	eventID   string
-	requestID string // X-Request-Id of a trusted proxy, else the event id
+	mods         *Modules
+	start        time.Time
+	eventID      string
+	requestID    string // X-Request-Id of a trusted proxy, else the event id
 	client       clientip.Result
 	geo          geo.Info
 	allow        string
 	allowWebsite bool
 	analysis     *waf.Analysis
-	wafTime   time.Duration
-	limit     *waf.LimitError
-	decision  decide.Output
-	hits      []decide.Hit
-	status    int
-	incident  string
-	mode      string
-	sampled   bool
-	params    []string
-	evaluated bool
+	wafTime      time.Duration
+	limit        *waf.LimitError
+	decision     decide.Output
+	hits         []decide.Hit
+	status       int
+	incident     string
+	mode         string
+	sampled      bool
+	params       []string
+	evaluated    bool
 	// FEAT-05
 	breq      *behaviour.Request
 	stopped   bool // answered by a behaviour block or a rate limit

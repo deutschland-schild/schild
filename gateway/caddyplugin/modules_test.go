@@ -1,6 +1,7 @@
 package caddyplugin
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -30,7 +31,54 @@ func TestCoreRunsWithoutModules(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = caddy.Stop() })
 	g := running(s.dataDir())
-	if g == nil || len(g.AgentAPI.Routes) != 0 {
+	if g == nil || len(g.AgentAPI.ModuleRoutes()) != 0 {
 		t.Fatalf("gateway %v, want one without routes of modules", g)
+	}
+}
+
+// TestModulesOfTheConfig: a Caddy config can list the modules to run. Without
+// a list all of the build run. An unknown name is refused, and so is a reload
+// that changes the list; the running config stays.
+func TestModulesOfTheConfig(t *testing.T) {
+	s := writeSite(t, "")
+	load := func(list string) error {
+		var cfg map[string]any
+		if err := json.Unmarshal(siteConfig(t, s.cfgPath, nil), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		if list != "" {
+			cfg["apps"].(map[string]any)["schild"].(map[string]any)["modules"] = json.RawMessage(list)
+		}
+		b, err := json.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return caddy.Load(b, true)
+	}
+	t.Cleanup(func() { _ = caddy.Stop() })
+	if err := load(`{"no_such_thing": {}}`); err == nil || !strings.Contains(err.Error(), "schild.no_such_thing") {
+		t.Fatalf("an unknown module: %v", err)
+	}
+	if err := load(`{}`); err != nil {
+		t.Fatal(err)
+	}
+	g := running(s.dataDir())
+	if n := len(g.Dashboard.ModuleRoutes()); n != 0 {
+		t.Fatalf("a config with an empty list has %d routes of modules", n)
+	}
+	if err := load(""); err == nil || !strings.Contains(err.Error(), "schild.accesslock") {
+		t.Fatalf("a reload that adds a module: %v", err)
+	}
+	if running(s.dataDir()) != g || stopped(g) {
+		t.Fatal("the refused reload ended the gateway")
+	}
+	if err := caddy.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if err := load(""); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(running(s.dataDir()).Dashboard.ModuleRoutes()); n == 0 {
+		t.Fatal("a config without a list does not run the modules of the build")
 	}
 }

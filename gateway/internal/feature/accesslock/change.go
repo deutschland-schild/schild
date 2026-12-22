@@ -41,23 +41,15 @@ type Change struct {
 	Actor, User    string
 }
 
-// Service is the access lock of a running gateway: the lock the gate asks,
-// and the changes to it, which it stores.
+// Service is the access lock in one config: what the gate asks, and the changes,
+// which it stores. All that lasts longer is in Lock.
 type Service struct {
 	*Lock
 	core modules.Core
-	mu   sync.Mutex // around changes
 }
 
-// Open loads the protections from schild.db. A gateway without protections
-// still gets the lock: it costs one map lookup per request.
-func Open(ctx context.Context, core modules.Core) (*Service, error) {
-	a := &Service{Lock: New(), core: core}
-	if err := a.load(ctx); err != nil {
-		return nil, err
-	}
-	return a, nil
-}
+// NewService returns the access lock of a config, on the lock of the gateway.
+func NewService(core modules.Core, l *Lock) *Service { return &Service{Lock: l, core: core} }
 
 var _ modules.LocksWebsites = (*Service)(nil)
 
@@ -74,16 +66,18 @@ func (a *Service) LockedWebsites() []string {
 	return slices.AppendSeq(ids, maps.Keys(st.Maintenance))
 }
 
-func (a *Service) load(ctx context.Context) error {
+// Load returns the lock with the protections in schild.db. A gateway without
+// protections still gets one: it costs one map lookup per request.
+func Load(ctx context.Context, core modules.Core) (*Lock, error) {
 	st := NewState()
-	raw, err := a.core.Store.Get(ctx, StoreKey)
+	raw, err := core.Store.Get(ctx, StoreKey)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 	case err != nil:
-		return fmt.Errorf("access lock: %w", err)
+		return nil, fmt.Errorf("access lock: %w", err)
 	default:
 		if err := json.Unmarshal(raw, st); err != nil {
-			return fmt.Errorf("access lock: %w", err)
+			return nil, fmt.Errorf("access lock: %w", err)
 		}
 		if st.Entries == nil {
 			st.Entries = map[string]*Entry{}
@@ -104,29 +98,30 @@ func (a *Service) load(ctx context.Context) error {
 		}
 		if moved {
 			if b, err := json.Marshal(st); err == nil {
-				if err := a.core.Store.Put(ctx, StoreKey, b); err != nil {
-					return fmt.Errorf("access lock: %w", err)
+				if err := core.Store.Put(ctx, StoreKey, b); err != nil {
+					return nil, fmt.Errorf("access lock: %w", err)
 				}
 			}
 		}
 	}
-	a.Lock.Store(st)
-	a.Lock.OnResult = func(r string) { a.core.Metrics.AccessLogins.WithLabelValues(r).Inc() }
-	a.Lock.OnLogin = func(website string, p netip.Prefix, now time.Time) {
+	l := New()
+	l.Store(st)
+	l.OnResult = func(r string) { core.Metrics.AccessLogins.WithLabelValues(r).Inc() }
+	l.OnLogin = func(website string, p netip.Prefix, now time.Time) {
 		if p.IsValid() {
-			a.core.Events.Emit(events.AccessLogin, now, events.AccessLoginData{Website: website, AddressPrefix: p.String()},
+			core.Events.Emit(events.AccessLogin, now, events.AccessLoginData{Website: website, AddressPrefix: p.String()},
 				eventlog.Index{Site: website, Summary: "access login " + website})
 		}
 	}
-	a.Lock.OnLockout = func(website string, p netip.Prefix, until time.Time) {
+	l.OnLockout = func(website string, p netip.Prefix, until time.Time) {
 		if p.IsValid() {
-			a.core.Events.Emit(events.AccessPrefixLocked, time.Now(), events.AccessPrefixLockedData{Website: website, AddressPrefix: p.String(), Until: until.UTC().Format(time.RFC3339)},
+			core.Events.Emit(events.AccessPrefixLocked, time.Now(), events.AccessPrefixLockedData{Website: website, AddressPrefix: p.String(), Until: until.UTC().Format(time.RFC3339)},
 				eventlog.Index{Site: website, Summary: "access login locked for " + p.String()})
 		}
-		a.core.Log.Warn("access lock: too many wrong passwords, prefix locked out", "website", website, "prefix", p.String(), "until", until)
+		core.Log.Warn("access lock: too many wrong passwords, prefix locked out", "website", website, "prefix", p.String(), "until", until)
 	}
-	a.writeAccessActive()
-	return nil
+	writeAccessActive(core, st)
+	return l, nil
 }
 
 // SetAccess sets or changes the protection of a website. It is in force
@@ -289,19 +284,19 @@ func (a *Service) storeAccess(ctx context.Context, next *State, entries func(o a
 		return fmt.Errorf("access lock not stored: %w", err)
 	}
 	a.Lock.Store(next)
-	a.writeAccessActive()
+	writeAccessActive(a.core, next)
 	return nil
 }
 
 // writeAccessActive writes <storage>/access/active.json for `schild front`.
 // A failure is logged: the gate holds the lock either way, only a front
 // with schild down would not know.
-func (a *Service) writeAccessActive() {
-	if a.core.DataDir == "" {
+func writeAccessActive(core modules.Core, st *State) {
+	if core.DataDir == "" {
 		return
 	}
-	if err := access.WriteActive(a.core.DataDir, a.Lock.State().Active()); err != nil {
-		a.core.Log.Error("access lock: file for schild front not written", "err", err)
+	if err := access.WriteActive(core.DataDir, st.Active()); err != nil {
+		core.Log.Error("access lock: file for schild front not written", "err", err)
 	}
 }
 

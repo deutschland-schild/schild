@@ -32,6 +32,6 @@ func (a *Service) takeShared(ctx context.Context, old, v []byte) error {
 		return err
 	}
 	a.Lock.Store(st)
-	a.writeAccessActive()
+	writeAccessActive(a.core, st)
 	return nil
 }

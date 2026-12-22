@@ -68,7 +68,7 @@ Mit Docker Compose stellst du `docker compose exec schild` vor beide Befehle und
 
 Ohne Neustart übernimmt Schild diese Schlüssel:
 
-- `allowlist`, `behaviour` und `waiting_page`
+- `allowlist`, `behaviour`, `integration_api` und `waiting_page`
 - `listen.proxy`, `upstream.url` und `upstream.timeout_ms`
 - `audit.keep_days`, `retention.max_size_mb` und `retention.summaries_days`
 

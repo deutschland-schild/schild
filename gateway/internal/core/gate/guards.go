@@ -11,7 +11,7 @@ import (
 // one did. Like a rate limit such an answer is no incident and its event is
 // sampled.
 func (g *Gate) guarded(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
-	for _, m := range g.Guards {
+	for _, m := range ri.mods.Guards {
 		a := m.Guard(r, modules.GuardRequest{Website: g.reqSite(r, ri), Client: ri.client.IP, Own: ri.allow != "", Time: ri.start})
 		if a == nil {
 			continue

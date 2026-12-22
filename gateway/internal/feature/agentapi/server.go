@@ -65,8 +65,8 @@ type Server struct {
 	Rules *RuleDeps
 	// Crawlers: crawler control (FEAT-07); nil: it answers 404.
 	Crawlers *CrawlerDeps
-	// Routes are the routes modules add to this API.
-	Routes []modules.AgentRoute
+	// ModuleRoutes are the routes modules add to this API, nil without any.
+	ModuleRoutes func() []modules.AgentRoute
 	// Audit is the audit log (FEAT-16); nil in tests of a part: a change
 	// happens without an entry.
 	Audit *auditlog.Log
@@ -191,8 +191,10 @@ func (s *Server) init() {
 		h("POST "+prefix+"/rules/test", contractapi.OpTestRequest, s.testRequest)
 		h("GET "+prefix+"/crawlers", "getAgentCrawlers", s.getCrawlers)
 		h("POST "+prefix+"/crawlers", contractapi.OpSetCrawlers, s.setCrawlers)
-		for _, r := range s.Routes {
-			h(r.Method+" "+prefix+r.Path, r.Operation, withScope(r))
+		if s.ModuleRoutes != nil {
+			for _, r := range s.ModuleRoutes() {
+				h(r.Method+" "+prefix+r.Path, r.Operation, s.moduleRoute(r))
+			}
 		}
 		h("POST "+prefix+"/firewall/sync", contractapi.OpSyncFirewall, s.syncFirewall)
 		h("GET "+prefix+"/audit", OpListAudit, s.listAudit)
@@ -203,15 +205,22 @@ func (s *Server) init() {
 	})
 }
 
-// withScope is the handler of a route of a module, for tokens of its scope.
-func withScope(route modules.AgentRoute) http.HandlerFunc {
+// moduleRoute is the handler of a route of a module, for tokens of its scope. A
+// reload makes the modules anew, so every call asks the module that runs then.
+func (s *Server) moduleRoute(route modules.AgentRoute) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 		if ci == nil || ci.token == nil || ci.token.Scope != route.Scope {
 			Problem(w, http.StatusForbidden, contractapi.CodeScopeRequired, route.NoScope)
 			return
 		}
-		route.Handler(w, r)
+		for _, now := range s.ModuleRoutes() {
+			if now.Method == route.Method && now.Path == route.Path {
+				now.Handler(w, r)
+				return
+			}
+		}
+		Problem(w, http.StatusNotFound, "not_found", "Not part of this gateway.")
 	}
 }
 

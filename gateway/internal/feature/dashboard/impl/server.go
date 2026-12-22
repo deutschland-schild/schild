@@ -83,7 +83,7 @@ type Server struct {
 	Repos *ruleset.Registry
 	// ModuleRoutes are the operations of the modules (dashboard.HasRoutes).
 	// TEMPORARY: the dashboard collects them itself once it is a module.
-	ModuleRoutes []dashboard.Route
+	ModuleRoutes func() []dashboard.Route
 	// Routes is the declarative cluster route API (ClassRoutes).
 	Routes RouteFuncs
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut).

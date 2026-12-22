@@ -86,9 +86,10 @@ the Caddy-style `init()` calls because they only register with Caddy.
 **Modules.** A feature that a build can leave out is a Caddy module
 `schild.<name>`; `integrationapi` and `accesslock` are the first (RFC-0153,
 phase 4).
-`caddyplugin` finds the modules of the build and hands them to `App.New`, which
-gives each one the `modules.Core` and starts and stops it with the gateway. A
-reload does not touch it. What two modules know of each other lies in
+The Caddy app `schild` loads them as its guests with every config, a reload
+included: the new instances take the place of the old ones once Caddy has started
+the config (`internal/app/modules.go`). What must outlive that is a small value in
+a `caddy.UsagePool` of the package `caddymodule`. Never keep more there. What two modules know of each other lies in
 `core/modules`, in a file named after the package it is a contract for:
 `agentapi.go` holds the routes a module adds to the agent API, `gate.go` a check
 that answers a request itself. The routes of the dashboard and the integration

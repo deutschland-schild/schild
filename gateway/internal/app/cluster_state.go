@@ -12,7 +12,6 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
@@ -107,10 +106,8 @@ func (a *App) sharedThings() []sharedThing {
 		a.kvThing(ownersKey, objectCodec{depth: 1}, nil),
 		a.kvThing(crawlers.StoreKey, site, a.takeCrawlers),
 	}
-	for _, m := range modules.All[modules.HasSharedValues](a.core()) {
-		for _, v := range m.SharedValues() {
-			things = append(things, a.kvThing(v.Key, objectCodec{depth: v.Depth}, v.Take))
-		}
+	for _, v := range a.sharedValues() {
+		things = append(things, a.kvThing(v.Key, objectCodec{depth: v.Depth}, a.takeModuleValue(v.Key)))
 	}
 	return append(things,
 		a.firstOnce(a.kvThing(humancheck.StoreKey, site, a.takeHumanCheck)),

@@ -42,6 +42,13 @@ type credLimit struct {
 	inFlight int
 }
 
+// Limits counts the calls and the changes. It outlives a reload of the config,
+// so that a reload gives nobody a new budget.
+type Limits struct {
+	limits limiter
+	writes writeBudget
+}
+
 // limiter bounds the calls per portal key and per session. Entries without
 // a call in the last minute are dropped, so a portal that opens a session
 // per visit leaves nothing behind.
