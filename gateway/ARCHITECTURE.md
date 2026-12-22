@@ -98,14 +98,17 @@ in `internal/app`.
   when the config ends ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9).
   Never keep more there.
 - *What a module and the core know of each other* lies in `core/modules`, in a
-  file named after the package it is a contract for: `agentapi.go` holds the
-  routes a module adds to the agent API, `gate.go` a check that answers a request
+  file named after the package it is a contract for: `gate.go` holds a check that answers a request
   itself, `cluster.go` what a module shares with the group, `app.go` what a
-  reload asks it. The routes of the dashboard and the integration API have their
-  contract in `feature/dashboard` and `feature/integrationapi`.
+  reload asks it.
+- *What only modules need of each other* lies in the folder of the one that offers
+  it: `feature/dashboard`, `feature/agentapi` and `feature/integrationapi` hold the
+  routes others add, `feature/behaviour` the blocks, `feature/geo` the source of the
+  databases, `feature/servercheck` the card of the servers. `TestCoreHoldsOnlyItsOwnContracts`
+  refuses such a type in `core/modules`.
 - *Every module has the same parts:* the folder is its contract, or only a package
   comment when it has none, `impl/` holds the code, and `caddymodule/` registers
-  it. The modules that are older than this rule move one by one (RFC-0153).
+  it. `waf_crowdsec` does not have it yet (RFC-0153).
 - *Finding each other.* A module says what it brings by implementing these
   interfaces. `modules.All` finds every module that does, `modules.Find` the one.
 - *Without its module* a feature that `schild.yaml` switches on refuses the start
@@ -190,6 +193,6 @@ gateways and measure time windows, so they run in `gateway-test` as
 | Lifecycle interfaces | [internal/app/lifecycle.go](internal/app/lifecycle.go) |
 | Wiring root | [internal/app/doc.go](internal/app/doc.go) |
 | Caddy module and ingress | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
-| WAF engine and rule sets | [internal/feature/waf/impl/engine/waf.go](internal/feature/waf/impl/engine/waf.go) |
-| One feature, start to finish | [internal/feature/crawlers/crawlers.go](internal/feature/crawlers/crawlers.go) |
+| WAF engine and rule sets | [internal/feature/waf/impl/engine/instance.go](internal/feature/waf/impl/engine/instance.go) |
+| One feature, start to finish | [internal/feature/crawlers/impl/crawlers_service.go](internal/feature/crawlers/impl/crawlers_service.go) |
 | Boundaries and ratchets | [arch_test.go](arch_test.go), [quality_test.go](quality_test.go) |
