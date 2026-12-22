@@ -248,7 +248,7 @@ func (s *Server) getBotOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	var dir reqring.BotDirectory
 	if s.Bots != nil {
-		dir = s.Bots
+		dir = s.Bots()
 	}
 	o, err := s.Requests.BotOverview(r.Context(), dir, site, from, to)
 	if err != nil {

@@ -72,6 +72,7 @@ func checkModules(cfg *config.Site, loaded map[string]modules.Module) error {
 	}{
 		{cfg.Export.OTLP.Enabled, "export.otlp.enabled", "schild.export"},
 		{cfg.Export.NATS.Enabled, "export.nats.enabled", "schild.export"},
+		{cfg.Bots.FCrDNSOn(), "bots.verify.fcrdns", "schild.bots"},
 		{cfg.IntegrationAPI.Enabled, "integration_api.enabled", "schild.integrationapi"},
 	} {
 		if need.on && loaded[need.module] == nil {

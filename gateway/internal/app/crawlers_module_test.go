@@ -16,6 +16,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
@@ -114,7 +115,9 @@ func TestGatewayWithoutCrawlerControl(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true})
+	mods := caddyplugin.Modules()
+	delete(mods, "schild.crawlers")
+	a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: mods})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,8 +125,8 @@ func TestGatewayWithoutCrawlerControl(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel() // before Stop, which waits for the loops
 	a.Loops(ctx)
-	if a.Gate.Bots == nil {
-		t.Error("the gate has no bot catalogue")
+	if a.Monitor.BotID(uaGPTBot) == 0 {
+		t.Error("the bot catalogue is gone with crawler control")
 	}
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/", nil)

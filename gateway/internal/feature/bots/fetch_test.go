@@ -67,7 +67,7 @@ func TestRangesFetch(t *testing.T) {
 	}
 
 	// The loop runs with Start and stops with Close.
-	e.every = time.Millisecond
+	e.every, e.learned.fetchRanges.next = time.Millisecond, time.Now()
 	ctx, cancel := context.WithCancel(context.Background())
 	e.Start(ctx)
 	time.Sleep(20 * time.Millisecond)

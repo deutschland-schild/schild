@@ -10,7 +10,7 @@ import (
 )
 
 func TestControlInspectAsVerdictStage(t *testing.T) {
-	c := New(nil, time.Now())
+	c := New(engine(t), time.Now())
 	if c.StageID() != "crawlers" {
 		t.Fatalf("StageID: want crawlers, got %q", c.StageID())
 	}

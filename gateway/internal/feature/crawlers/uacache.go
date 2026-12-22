@@ -4,7 +4,8 @@ import (
 	"hash/maphash"
 	"sync/atomic"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/contract/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // uaCache remembers the bot id of recent user agents in a direct-mapped
@@ -14,7 +15,7 @@ import (
 // the gate when monitoring is off.
 type uaCache struct {
 	seed  maphash.Seed
-	eng   *bots.Engine
+	bots  modules.BotMatcher
 	slots [uaSlots]atomic.Uint64
 }
 
@@ -23,7 +24,9 @@ const (
 	uaValid = 1 << 16
 )
 
-func newUACache(e *bots.Engine) *uaCache { return &uaCache{seed: maphash.MakeSeed(), eng: e} }
+func newUACache(b modules.BotMatcher) *uaCache {
+	return &uaCache{seed: maphash.MakeSeed(), bots: b}
+}
 
 func (c *uaCache) id(ua string) uint16 {
 	if len(ua) > bots.MaxUABytes {
@@ -38,7 +41,7 @@ func (c *uaCache) id(ua string) uint16 {
 	if v := slot.Load(); v&uaValid != 0 && v>>24<<24 == tag {
 		return uint16(v)
 	}
-	id, _ := c.eng.MatchUA(ua)
+	id, _ := c.bots.MatchUA(ua)
 	slot.Store(tag | uaValid | uint64(id))
 	return id
 }

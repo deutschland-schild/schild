@@ -25,7 +25,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -72,6 +71,9 @@ type Modules struct {
 	// Geo knows the country and the network of an address, nil without its
 	// module.
 	Geo modules.Geo
+	// Bots tells who a client claims to be and whether that is true. nil
+	// without its module: then nobody is verified and nobody an impersonator.
+	Bots modules.BotMatcher
 }
 
 // UseModules puts the modules of a config in place of those of the config
@@ -133,8 +135,6 @@ type Gate struct {
 	Sites *sites.Registry
 	// mods are the modules of the config that runs (UseModules).
 	mods atomic.Pointer[Modules]
-	// Bots is the bot catalogue and its verification. TEMPORARY: until bots is a module.
-	Bots *bots.Engine
 
 	// waitingOff is waiting_page.enabled false (FEAT-03; the default is on).
 	waitingOff atomic.Bool

@@ -26,6 +26,7 @@ type moduleSet struct {
 	ids     []string
 	running []modules.Running
 	gate    gate.Modules // those the gate asks
+	bots    modules.Bots // the bot catalogue, nil without its module
 	// takeEvents and takeRequests are those of running that want events and
 	// requests (module_listeners.go).
 	takeEvents   []modules.TakesEvents
@@ -38,7 +39,7 @@ type moduleSet struct {
 func (a *App) core() modules.Core { return a.coreOf(a.modules.Load()) }
 
 func (a *App) coreOf(set *moduleSet) modules.Core {
-	return modules.Core{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, Bots: a.botEngine,
+	return modules.Core{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, BotsNow: a.opts.BotsNow,
 		InGroup: a.groupNodeID != "",
 		Started: a.started, Loop: a.moduleLoop, BehaviourBlocks: a,
 		Listen:  a.opts.Listen,
@@ -82,6 +83,10 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 	if set.gate.Allowlist, _, err = modules.Find[modules.Allowlist](core); err != nil {
 		return nil, err
 	}
+	if set.bots, _, err = modules.Find[modules.Bots](core); err != nil {
+		return nil, err
+	}
+	set.gate.Bots = set.bots
 	set.takeEvents = modules.All[modules.TakesEvents](core)
 	for _, m := range modules.All[modules.TakesRequests](core) {
 		if m.WantsRequests() {
@@ -98,6 +103,7 @@ func (a *App) useModules(set *moduleSet) {
 	a.modules.Store(set)
 	a.handover.Unlock()
 	a.Gate.UseModules(set.gate)
+	a.useBots(set.bots)
 }
 
 // checkSameModules refuses a reload that changes which modules run.

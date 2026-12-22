@@ -32,6 +32,7 @@ var (
 		"internal/feature/allowlist",
 		"internal/feature/behaviour",
 		"internal/feature/blocks",
+		"internal/feature/bots",
 		"internal/feature/crawlers",
 		"internal/feature/export",
 		"internal/feature/geo",
@@ -71,6 +72,7 @@ var (
 	modulePackages = []string{
 		"internal/feature/accesslock",
 		"internal/feature/allowlist",
+		"internal/feature/bots",
 		"internal/feature/crawlers",
 		"internal/feature/export",
 		"internal/feature/geo",
@@ -82,7 +84,6 @@ var (
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
-		"internal/feature/bots",
 		"internal/feature/monitoring",
 		"internal/feature/waf_crowdsec",
 	}
@@ -224,7 +225,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // "importer -> imported". TEMPORARY: never add one without a line that says
 // when it goes.
 var moduleImportsForNow = map[string]string{
-	"internal/feature/crawlers -> internal/feature/bots":                  "when bots is a module",
+	"internal/apptest -> internal/feature/bots":                           "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
 	"internal/feature/integrationapi/impl -> internal/feature/monitoring": "when monitoring is a module",
 	"cmd/schild -> internal/feature/allowlist":                            "when the module brings the commands `schild allow`",
 	"cmd/schild -> internal/feature/geo":                                  "when the module brings its lines of `schild preflight` and the command `schild geo-fixture`",

@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 )
 
@@ -21,7 +20,7 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	core := modules.Core{Store: st, Metrics: metrics.New(), Bots: bots.Default(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	core := modules.Core{Store: st, Metrics: metrics.New(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	load := func() (*Module, *crawlers.Control) {
 		t.Helper()
 		m := new(Module)

@@ -206,7 +206,7 @@ func TestRobotsStart(t *testing.T) {
 		h.ServeHTTP(w, req)
 		return w.Result(), nil
 	})
-	r.delay = 10 * time.Millisecond
+	r.due.next = time.Now().Add(10 * time.Millisecond)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	r.Start(ctx)

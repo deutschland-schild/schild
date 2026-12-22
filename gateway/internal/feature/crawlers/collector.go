@@ -16,8 +16,12 @@ func Collector(c *Control) prometheus.Collector { return collector{c} }
 func (x collector) Describe(ch chan<- *prometheus.Desc) { ch <- descRequests }
 
 func (x collector) Collect(ch chan<- prometheus.Metric) {
+	known := x.c.Bots()
+	if known == nil {
+		return
+	}
 	for _, n := range x.c.Totals() {
-		b := x.c.eng.Bot(n.Bot)
+		b := known.Bot(n.Bot)
 		if b == nil {
 			continue
 		}

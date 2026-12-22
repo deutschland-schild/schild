@@ -89,8 +89,8 @@ func (s *Server) ringFilter(q *query) reqring.Filter {
 	}
 	if v := q.str("bot", 48, botIDRe); v != "" {
 		f.Bot = 1 << 20 // unknown bot: matches nothing
-		if s.Bots != nil {
-			if id, ok := s.Bots.BotID(v); ok {
+		if dir := s.botDir(); dir != nil {
+			if id, ok := dir.BotID(v); ok {
 				f.Bot = int(id)
 			}
 		}
@@ -242,7 +242,7 @@ func (s *Server) botDir() reqring.BotDirectory {
 	if s.Bots == nil {
 		return nil
 	}
-	return s.Bots
+	return s.Bots()
 }
 
 // ---------------------------------------------------------------- false positives

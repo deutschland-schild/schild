@@ -1,0 +1,210 @@
+//go:build !release
+
+package app_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	cc "github.com/deutschland-schild/schild/contract/crawlers"
+	cr "github.com/deutschland-schild/schild/contract/requests"
+	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+)
+
+const uaGooglebot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+
+// noGoogle is no address of Google.
+var noGoogle = netip.MustParseAddr("203.0.113.50")
+
+// TestReloadOfBots (RFC-0153): the section bots of schild.yaml comes with a
+// reload, and everybody who asks the catalogue asks the new instance: the gate,
+// the monitoring, crawler control and the pages.
+func TestReloadOfBots(t *testing.T) {
+	const on, off = "bots: {ranges_fetch: false}\n", "bots: {ranges_fetch: false, verify: {ranges: false}}\n"
+	h := apptest.New(t, apptest.Options{Listeners: true, Extra: on})
+	h.Login()
+	website := h.App.Sites.View().Websites()[0].ID
+	if _, err := policies(t, h.App).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers.Change{Actor: cc.ActorDashboard}); err != nil {
+		t.Fatal(err)
+	}
+	// A client that says it is Googlebot: an impersonator by the address ranges,
+	// and only a claim without them.
+	check := func(when string, ranges bool) *bots.Service {
+		t.Helper()
+		status, verdict := http.StatusOK, reqring.VerifClaimed
+		if ranges {
+			status, verdict = http.StatusForbidden, reqring.VerifMismatch
+		}
+		s := app.RunningModule[*bots.Service](t, h.App)
+		if h.App.GateBots() != s {
+			t.Errorf("%s: the gate asks another catalogue", when)
+		}
+		if got := h.App.Monitor.ClassifyBot(uaGooglebot, noGoogle).Verification; got != verdict {
+			t.Errorf("%s: the monitoring says %d, want %d", when, got, verdict)
+		}
+		if got := h.App.Monitor.BotVerification(); got != ranges {
+			t.Errorf("%s: bot verification %v", when, got)
+		}
+		req, _ := http.NewRequest("GET", h.Proxy.URL+"/", nil)
+		req.Header.Set("X-Forwarded-For", noGoogle.String())
+		req.Header.Set("User-Agent", uaGooglebot)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != status {
+			t.Errorf("%s: crawler control answers %d, want %d", when, resp.StatusCode, status)
+		}
+		now := time.Now().UTC()
+		code, b := h.API("GET", "/requests/bots?from="+now.Add(-time.Hour).Format(time.RFC3339)+"&to="+now.Format(time.RFC3339), nil)
+		var o cr.BotOverview
+		if err := json.Unmarshal(b, &o); code != 200 || err != nil || o.Verification.Ranges != ranges {
+			t.Errorf("%s: the page about bots: %d %v %+v", when, code, err, o.Verification)
+		}
+		return s
+	}
+	before := check("at the start", true)
+	path := filepath.Join(h.Dir, "schild.yaml")
+	b, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(b), on) {
+		t.Fatalf("%v: the file has no %q", err, on)
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(string(b), on, off, 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if check("after the reload", false) == before {
+		t.Fatal("the reload kept the instance of the config before")
+	}
+	// A request that began before the reload still holds the old instance.
+	id, _ := before.MatchUA(uaGooglebot)
+	if got := before.Verify(id, noGoogle); got != bots.VerMismatch {
+		t.Errorf("the old instance says %d", got)
+	}
+}
+
+// TestRobotsOfBots: a request to a path the robots.txt of the website asks a bot
+// not to read counts on the page about bots, and the list of requests names the
+// bot, after a reload too.
+func TestRobotsOfBots(t *testing.T) {
+	h := apptest.New(t, apptest.Options{Listeners: true, Extra: "bots: {ranges_fetch: false}\n"})
+	h.Login()
+	website := h.App.Sites.View().Websites()[0].ID
+	h.Backend.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "User-agent: GPTBot\nDisallow: /private\n")
+	})
+	r := app.RunningModule[*bots.Service](t, h.App).Robots()
+	r.SetSites([]bots.RobotsSite{{ID: website}})
+	r.Refresh(t.Context())
+
+	get := func(path string) []byte {
+		now := time.Now().UTC()
+		_, b := h.API("GET", path+"?from="+now.Add(-time.Hour).Format(time.RFC3339)+"&to="+now.Add(time.Minute).Format(time.RFC3339), nil)
+		return b
+	}
+	disallowed := func() (n int64) {
+		t.Helper()
+		b := get("/requests/bots")
+		var o cr.BotOverview
+		if err := json.Unmarshal(b, &o); err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range o.Bots {
+			if e.ID == "gptbot" && e.Robots != nil {
+				n = e.Robots.DisallowedRequests
+			}
+		}
+		return n
+	}
+	for want := int64(1); want <= 2; want++ {
+		req, _ := http.NewRequest("GET", h.Proxy.URL+"/private/x", nil)
+		req.Header.Set("User-Agent", uaGPTBot)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		h.WaitFor("the request on the page about bots", func() bool { return disallowed() == want })
+		if n := strings.Count(string(get("/requests")), `"gptbot"`); n != int(want) {
+			t.Errorf("%d requests name the bot, want %d", n, want)
+		}
+		if _, err := h.Reload(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestGatewayWithoutBots: a build without the module knows no bot. Crawler rules
+// stay stored and block nothing, a request that calls itself a bot is no
+// visitor, and the pages have an empty catalogue.
+func TestGatewayWithoutBots(t *testing.T) {
+	h := apptest.New(t, apptest.Options{})
+	website := h.App.Sites.View().Websites()[0].ID
+	blockTraining(t, policies(t, h.App), website)
+	if err := h.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	mods := caddyplugin.Modules()
+	delete(mods, "schild.bots")
+	a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: mods})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Stop()
+	if err := a.Start(); err != nil {
+		t.Fatal(err)
+	}
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("User-Agent", uaGPTBot)
+	a.Gate.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") })).ServeHTTP(w, r)
+	if w.Code != 200 || w.Body.String() != "app ok" {
+		t.Errorf("GPTBot: %d %s", w.Code, w.Body)
+	}
+	if got := a.Monitor.ClassifyBot(uaGooglebot, noGoogle); got.ID != 0 || got.Verification != reqring.VerifNone {
+		t.Errorf("the monitoring knows a bot: %+v", got)
+	}
+	if a.Monitor.BotVerification() {
+		t.Error("the monitoring says that bots are verified")
+	}
+	if e := policies(t, a).Entry(website); e == nil || e.Policy.Categories["ai_training"] != cc.Block {
+		t.Errorf("the stored policy: %+v", e)
+	}
+	tok, now := contractapi.NewToken(), time.Now().UTC()
+	if err := a.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
+		Label: "agent", Created: now, Expires: now.Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{
+		"/agent/v0/requests/bots": `"catalogue_version":"2000-01-01.0"`,
+		"/agent/v0/crawlers":      `"ai_training":"block"`,
+	} {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Host = agentListen
+		r.Header.Set("Authorization", "Bearer "+tok)
+		w := httptest.NewRecorder()
+		a.AgentAPI.Handler(agentListen).ServeHTTP(w, r)
+		if b := strings.ReplaceAll(w.Body.String(), " ", ""); w.Code != 200 || !strings.Contains(b, want) {
+			t.Errorf("%s: %d %s, want %s", path, w.Code, w.Body, want)
+		}
+	}
+}

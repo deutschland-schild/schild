@@ -15,7 +15,6 @@ import (
 	"golang.org/x/net/publicsuffix"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
@@ -113,8 +112,9 @@ type recorder struct {
 	seen   *seenFilter
 	tpl    tplCache
 	dom    domainCache
-	ua     *uaCache
-	bots   *bots.Engine // bot catalogue and verification (FEAT-07, FEAT-11)
+	// ua holds the bot catalogue (FEAT-07, FEAT-11) with the cache of its
+	// answers. A reload replaces both (UseBots).
+	ua atomic.Pointer[uaCache]
 	// sites resolves the website of a request (FEAT-04); nil: no per-website
 	// counters.
 	sites *sites.Registry
@@ -122,13 +122,9 @@ type recorder struct {
 	ring *reqring.Ring
 }
 
-func newRecorder(now time.Time) *recorder {
-	return newRecorderWithSites(now, sites.Slots, cm.SiteTopK)
-}
-
 func newRecorderWithSites(now time.Time, slots, siteTopK int) *recorder {
-	r := &recorder{seed: maphash.MakeSeed(), seen: newSeenFilter(now.Unix() / 86400), bots: bots.Default()}
-	r.ua = newUACache(r.bots)
+	r := &recorder{seed: maphash.MakeSeed(), seen: newSeenFilter(now.Unix() / 86400)}
+	r.ua.Store(newUACache(noBots{}))
 	for i := range r.shards {
 		r.shards[i].cur = newAccum(true, 2*cm.TopK, slots)
 		r.shards[i].old = newAccum(true, 2*cm.TopK, slots)
@@ -187,12 +183,13 @@ type recFacts struct {
 func (rc *recorder) classify(q *Req) recFacts {
 	r := q.R
 	var f recFacts
-	f.ua = rc.ua.classify(r.UserAgent())
+	known := rc.ua.Load()
+	f.ua = known.classify(r.UserAgent())
 	// FEAT-11: bot entry, category and verification of this request (bot
 	// is what the request ring records).
-	f.bot = BotInfo{ID: f.ua.id, Category: uint8(f.ua.bot), Verification: rc.bots.Verify(f.ua.id, q.Client)}
+	f.bot = BotInfo{ID: f.ua.id, Category: uint8(f.ua.bot), Verification: known.bots.Verify(f.ua.id, q.Client)}
 	f.uaClass = f.ua.class
-	if f.bot.Verification == bots.VerVerified {
+	if f.bot.Verification == reqring.VerifVerified {
 		f.uaClass = uaBotVerified
 	}
 	f.refKey, f.refLabel = referrerKey(r.Header.Get("Referer"), r.Host, rc.dom.registrable, rc.sites)

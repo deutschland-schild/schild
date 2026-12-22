@@ -104,8 +104,7 @@ func (m *matcher) scan(b []byte) (id uint16, auto bool) {
 var mozilla = []byte("mozilla/")
 
 // MatchLower is MatchUA for a User-Agent that is already cut to its first
-// 512 bytes and ASCII lower-cased (the monitoring classifier lower-cases
-// once for all its checks). It does not allocate.
+// 512 bytes and ASCII lower-cased. It does not allocate.
 func (e *Engine) MatchLower(b []byte) (id uint16, category int) {
 	if len(b) > bots.MaxUABytes {
 		b = b[:bots.MaxUABytes]

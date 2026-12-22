@@ -11,6 +11,8 @@
 // API and the group. Control outlives a reload: the policies in force and the
 // counts. The state lives in schild.db under StoreKey.
 //
-// It never imports internal/app or another feature, but for the bot catalogue
-// (TEMPORARY, until bots is a module). See gateway/ARCHITECTURE.md.
+// Who a client is it asks the module schild.bots. Without it the policies stay
+// stored and block nothing.
+//
+// It never imports internal/app or another feature. See gateway/ARCHITECTURE.md.
 package crawlers
