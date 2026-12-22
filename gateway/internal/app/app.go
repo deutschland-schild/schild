@@ -618,7 +618,7 @@ func (a *App) Run(ctx context.Context) error {
 	case <-ctx.Done():
 	case <-a.drainCh:
 	}
-	a.leaveTraffic()
+	a.DrainTraffic()
 	a.log.Info("schild stopping")
 	return nil
 }

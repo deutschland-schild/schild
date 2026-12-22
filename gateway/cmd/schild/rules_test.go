@@ -12,6 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
 )
 
 // The host command syncs rules.d of the running gateway (ADR-0003, ADR-0004), and says
@@ -26,11 +27,7 @@ func TestRulesSyncRunningGateway(t *testing.T) {
 	defer release()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	srv, err := h.App.ServeControl(ctx, data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
+	controltest.Serve(t, data, h.App.Control)
 	dir := filepath.Join(h.Dir, "rules.d")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)

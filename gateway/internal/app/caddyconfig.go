@@ -9,13 +9,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
 )
-
-// AdminSocketPath is the socket of Caddy's admin API below the data
-// directory: `schild reload` and the host commands reach the gateway there.
-func AdminSocketPath(dataDir string) string { return filepath.Join(dataDir, "caddy-admin.sock") }
 
 // CaddyConfig turns the schild.yaml body, read from path, into the Caddy JSON
 // that serves it (`--adapter schild`): the site listeners of proxy mode or of
@@ -46,7 +43,7 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 		return nil, warnings, err
 	}
 	m["admin"] = map[string]any{
-		"listen": "unix/" + AdminSocketPath(dataDir) + "|0600",
+		"listen": "unix/" + control.SocketPath(dataDir) + "|0600",
 		// The files of the operator are the configuration. A stored copy
 		// would be a second one.
 		"config": map[string]any{"persist": false},

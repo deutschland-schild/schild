@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
@@ -29,13 +30,7 @@ func TestCrowdsecResetRunningGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	srv, err := h.App.ServeControl(ctx, data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
+	controltest.Serve(t, data, h.App.Control)
 	var out bytes.Buffer
 	if err := resetCrowdsec(context.Background(), "test-node", data, "deploy", &out); err != nil {
 		t.Fatal(err)

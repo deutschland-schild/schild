@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/verify"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
@@ -161,20 +162,7 @@ func TestResetPasswordRunningGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	srv, err := h.App.ServeControl(ctx, data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
-	for p, want := range map[string]os.FileMode{filepath.Dir(srv.Path()): 0o700, srv.Path(): 0o600} {
-		fi, err := os.Stat(p)
-		if err != nil || fi.Mode().Perm() != want {
-			t.Fatalf("%s: mode %v, want %v (%v)", p, fi.Mode().Perm(), want, err)
-		}
-	}
-
+	controltest.Serve(t, data, h.App.Control)
 	r, err := resetPassword(context.Background(), "test-node", data, "deploy")
 	if err != nil {
 		t.Fatal(err)
@@ -340,13 +328,7 @@ func TestSetupCodeCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	srv, err := h.App.ServeControl(ctx, data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
+	controltest.Serve(t, data, h.App.Control)
 
 	for range 2 { // asking does not use the code up
 		code, err := setupCode(context.Background(), data, "deploy")

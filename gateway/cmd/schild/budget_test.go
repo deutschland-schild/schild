@@ -15,7 +15,7 @@ import (
 func TestPreflightStorageBudget(t *testing.T) {
 	good := writeStandalone(t, "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\n\timport schild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	data := t.TempDir()
-	if err := cmdRun([]string{"-check", "-config", good, "-data", data}); err != nil {
+	if err := cmdPreflight([]string{"-config", good, "-data", data}); err != nil {
 		t.Fatalf("default budget refused: %v", err)
 	}
 	prev := budgetCheck
@@ -29,11 +29,15 @@ func TestPreflightStorageBudget(t *testing.T) {
 		in.FSTotalBytes, in.FSAvailBytes = 20_000_000_000, 15_000_000_000
 		return diskbudget.Figures{Path: dir, TotalBytes: in.FSTotalBytes, AvailBytes: in.FSAvailBytes, BudgetResult: storage.Budget(in)}, nil
 	}
-	for _, args := range [][]string{{"-check", "-config", good, "-data", data}, {"-config", good, "-data", data}} {
-		err := cmdRun(args)
+	t.Setenv("SCHILD_DATA_DIR", data)
+	for name, check := range map[string]func() error{
+		"preflight": func() error { return cmdPreflight([]string{"-config", good, "-data", data}) },
+		"run":       func() error { return prepareRun(good) },
+	} {
+		err := check()
 		var ce *contract.Error
 		if !errors.As(err, &ce) || ce.Code != contract.CodeConfig || ce.Pointer != "/retention/max_size_mb" {
-			t.Errorf("%v: %v", args, err)
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 	if gotWebsites != 1 {

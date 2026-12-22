@@ -215,15 +215,18 @@ const markInStep = "in_step"
 // Drain takes this node out of traffic and stops it, like SIGTERM.
 func (a *App) Drain() { a.drainOnce.Do(func() { close(a.drainCh) }) }
 
+// DrainRequested is closed by Drain: the process is to stop.
+func (a *App) DrainRequested() <-chan struct{} { return a.drainCh }
+
 // Draining reports whether the node left traffic.
 func (a *App) Draining() bool { return a.draining.Load() }
 
-// leaveTraffic is the first part of a stop in a group: the readiness answer
+// DrainTraffic is the first part of a stop in a group: the readiness answer
 // turns to 503 and the node serves on for cluster.drain.delay_s, so the
 // balancer sees it and sends new connections elsewhere before a single one
 // is refused. Then the stop goes on; Caddy ends idle connections and lets
 // running requests finish within cluster.drain.grace_s.
-func (a *App) leaveTraffic() {
+func (a *App) DrainTraffic() {
 	cfg := a.Config()
 	if !cfg.Cluster.Enabled || a.opts.NoListeners {
 		return
