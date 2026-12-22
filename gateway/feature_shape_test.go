@@ -23,7 +23,6 @@ import (
 // TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
-	"accesslock",
 	"behaviour",
 	"bots",
 	"crawlers",

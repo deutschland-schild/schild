@@ -24,7 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 
 	// Register Hetzner DNS for the tests that adapt `acme_dns hetzner`;
 	// the production binary registers it in cmd/schild so xcaddy builds stay free
@@ -334,7 +334,7 @@ func firstHTTPBlock(t *testing.T, servers, otherHTTP3 string) {
 func TestIngressReloadKeepsAccessLock(t *testing.T) {
 	b := newReloadBench(t, block("intern.example", "www.intern.example")+block("shop.example"))
 	pw := "korrekt-pferd-batterie"
-	if _, err := locks(t, b.App).SetAccess(context.Background(), "intern.example", accesslock.Change{
+	if _, err := locks(t, b.App).SetAccess(context.Background(), "intern.example", accesslock.AccessLockChange{
 		Protection: access.Protection{Website: "intern.example", Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +385,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 	lock := func(b *reloadBench, id string) {
 		t.Helper()
 		pw := "korrekt-pferd-batterie"
-		if _, err := locks(t, b.App).SetAccess(context.Background(), id, accesslock.Change{
+		if _, err := locks(t, b.App).SetAccess(context.Background(), id, accesslock.AccessLockChange{
 			Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 			t.Fatal(err)
 		}

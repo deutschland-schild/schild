@@ -1,0 +1,352 @@
+package impl
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"net/netip"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
+)
+
+// AccessLockService has the access locks and maintenance modes of all websites in one
+// config: what the gate asks, and the changes, which it stores. All that lasts longer is in
+// AccessLockState.
+type AccessLockService struct {
+	*AccessLockState
+
+	// dependencies
+	core modules.SchildCore
+}
+
+// AccessLockChange is one change of the access lock of a website (FEAT-09).
+type AccessLockChange struct {
+	Protection access.Protection
+	// Password: a new shared password; nil keeps the stored one.
+	Password       *string
+	RemovePassword bool
+	Actor, User    string
+}
+
+// Who set a lock.
+const (
+	setByDashboard = "dashboard"
+	setByCLI       = "cli"
+)
+
+var errUnknownWebsite = errors.New("unknown website")
+
+func NewAccessLockService(core modules.SchildCore, state *AccessLockState) *AccessLockService {
+	return &AccessLockService{AccessLockState: state, core: core}
+}
+
+// LoadAccessLockState returns the state with what lies in schild.db. A gateway without
+// protections has one as well: it costs one map lookup per request.
+func LoadAccessLockState(ctx context.Context, core modules.SchildCore) (*AccessLockState, error) {
+	stored := NewPersistentAccessLockState()
+	raw, err := core.Store.Get(ctx, StoreKey)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+	case err != nil:
+		return nil, fmt.Errorf("access lock: %w", err)
+	default:
+		if err := json.Unmarshal(raw, stored); err != nil {
+			return nil, fmt.Errorf("access lock: %w", err)
+		}
+		if stored.Entries == nil {
+			stored.Entries = map[string]*StoredAccessProtection{}
+		}
+		// FEAT-09: what the maintenance switch stored as a protection before is
+		// the maintenance mode now. Same effect, and the website is free for a
+		// protection of its own.
+		moved := false
+		for website, protection := range stored.Entries {
+			if isMaintenanceStoredAsProtection(protection.Protection) {
+				if stored.Maintenance == nil {
+					stored.Maintenance = map[string]*StoredMaintenance{}
+				}
+				stored.Maintenance[website] = &StoredMaintenance{Message: protection.Protection.Message, UpdatedAt: protection.UpdatedAt, Actor: protection.Actor, User: protection.User}
+				delete(stored.Entries, website)
+				moved = true
+			}
+		}
+		if moved {
+			if b, err := json.Marshal(stored); err == nil {
+				if err := core.Store.Put(ctx, StoreKey, b); err != nil {
+					return nil, fmt.Errorf("access lock: %w", err)
+				}
+			}
+		}
+	}
+	state := NewAccessLockState()
+	state.PutInForce(stored)
+	state.OnLoginResult = func(result string) { core.Metrics.AccessLogins.WithLabelValues(result).Inc() }
+	state.onLogin = func(website string, prefix netip.Prefix, now time.Time) {
+		if prefix.IsValid() {
+			core.Events.Emit(events.AccessLogin, now, events.AccessLoginData{Website: website, AddressPrefix: prefix.String()},
+				eventlog.Index{Site: website, Summary: "access login " + website})
+		}
+	}
+	state.onLockout = func(website string, prefix netip.Prefix, until time.Time) {
+		if prefix.IsValid() {
+			core.Events.Emit(events.AccessPrefixLocked, time.Now(), events.AccessPrefixLockedData{Website: website, AddressPrefix: prefix.String(), Until: until.UTC().Format(time.RFC3339)},
+				eventlog.Index{Site: website, Summary: "access login locked for " + prefix.String()})
+		}
+		core.Log.Warn("access lock: too many wrong passwords, prefix locked out", "website", website, "prefix", prefix.String(), "until", until)
+	}
+	writeActiveProtections(core, stored)
+	return state, nil
+}
+
+// Start has nothing to do: no work runs in the background.
+func (a *AccessLockService) Start() {}
+
+func (a *AccessLockService) Stop() {}
+
+// HoldLocks lets a reload finish before a lock changes: nobody locks a website that
+// the reload takes away.
+func (a *AccessLockService) HoldLocks() (release func()) {
+	a.changeLock.Lock()
+	return sync.OnceFunc(a.changeLock.Unlock)
+}
+
+// LockedWebsites are the websites with an access lock or a maintenance mode.
+func (a *AccessLockService) LockedWebsites() []string {
+	inForce := a.Current()
+	websites := slices.Collect(maps.Keys(inForce.Entries))
+	return slices.AppendSeq(websites, maps.Keys(inForce.Maintenance))
+}
+
+// SetAccess sets or changes the protection of a website. It is in force
+// before it returns and every session of the website ends. A validation
+// error is an *access.FieldError.
+func (a *AccessLockService) SetAccess(ctx context.Context, website string, change AccessLockChange) (*StoredAccessProtection, error) {
+	a.changeLock.Lock()
+	defer a.changeLock.Unlock()
+	site, ok := a.core.Sites.View().Website(website)
+	if !ok {
+		return nil, errUnknownWebsite
+	}
+	if site.Protection != websites.Protected {
+		return nil, &access.FieldError{Field: "website", Msg: "not every request of this website runs through schild"}
+	}
+	now := time.Now().UTC()
+	current := a.AccessLockState.Current()
+	old := current.Entries[website]
+	hash := ""
+	switch {
+	case change.Password != nil:
+		if n := len(*change.Password); n < access.MinPasswordLen || n > access.MaxPasswordLen {
+			return nil, &access.FieldError{Field: "password", Msg: "8 to 128 characters"}
+		}
+		hash = passhash.Hash(*change.Password)
+	case change.RemovePassword:
+	case old != nil:
+		hash = old.Hash
+	}
+	protection := change.Protection
+	protection.Website, protection.Password = website, hash != ""
+	if err := protection.CheckShape(); err != nil {
+		return nil, err
+	}
+	next := current.Clone()
+	stored := &StoredAccessProtection{Protection: protection, Hash: hash, Epoch: newEpoch(old), UpdatedAt: now, Actor: change.Actor, User: change.User}
+	next.Entries[website] = stored
+	if err := a.storeAndPutInForce(ctx, next, auditlog.One("access_lock.set", website, website, auditedProtection(old), auditedProtection(stored))); err != nil {
+		return nil, err
+	}
+	a.core.Events.Emit(events.AccessProtectionSet, now, events.AccessProtectionChange{Website: website, Scope: protection.Scope, Paths: protection.Paths, Except: protection.Except,
+		Password: protection.Password, Addresses: len(protection.Addresses), OwnNetworks: protection.OwnNetworks, Actor: change.Actor, User: change.User},
+		eventlog.Index{Site: website, Summary: "access lock " + protection.Scope + " set on " + website})
+	a.core.Log.Info("access lock set", "website", website, "scope", protection.Scope, "actor", change.Actor)
+	return stored, nil
+}
+
+// RemoveAccess ends the protection of a website; false when there was none.
+func (a *AccessLockService) RemoveAccess(ctx context.Context, website, actor, user string) (bool, error) {
+	a.changeLock.Lock()
+	defer a.changeLock.Unlock()
+	return a.removeAccess(ctx, website, actor, user, "removed")
+}
+
+func (a *AccessLockService) removeAccess(ctx context.Context, website, actor, user, reason string) (bool, error) {
+	current := a.AccessLockState.Current()
+	old := current.Entries[website]
+	if old == nil {
+		return false, nil
+	}
+	next := current.Clone()
+	delete(next.Entries, website)
+	if err := a.storeAndPutInForce(ctx, next, auditlog.One("access_lock.remove", website, website, auditedProtection(old), nil)); err != nil {
+		return false, err
+	}
+	a.core.Events.Emit(events.AccessProtectionRemoved, time.Now(), events.AccessProtectionEnded{Website: website, Scope: old.Protection.Scope, Actor: actor, User: user, Reason: reason},
+		eventlog.Index{Site: website, Summary: "access lock on " + website + " " + reason})
+	a.core.Log.Info("access lock ended", "website", website, "reason", reason, "actor", actor)
+	return true, nil
+}
+
+// SetMaintenance switches the maintenance mode of a website on (or changes
+// its text) or off (FEAT-09). It is in force before it returns and leaves the
+// protection of the website as it is. A validation error is an
+// *access.FieldError.
+func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, on bool, message, actor, user string) (*StoredMaintenance, error) {
+	a.changeLock.Lock()
+	defer a.changeLock.Unlock()
+	current := a.AccessLockState.Current()
+	old := current.Maintenance[website]
+	now := time.Now().UTC()
+	if !on {
+		if old == nil {
+			return nil, nil
+		}
+		next := current.Clone()
+		delete(next.Maintenance, website)
+		if err := a.storeAndPutInForce(ctx, next, auditlog.One("maintenance.set", website, website, auditedMaintenance(old), auditedMaintenance(nil))); err != nil {
+			return nil, err
+		}
+		a.core.Events.Emit(events.AccessProtectionRemoved, now, events.AccessProtectionEnded{Website: website, Scope: access.ScopeSite, Actor: actor, User: user, Reason: "removed"},
+			eventlog.Index{Site: website, Summary: "maintenance mode off for " + website})
+		a.core.Log.Info("maintenance mode off", "website", website, "actor", actor)
+		return nil, nil
+	}
+	site, ok := a.core.Sites.View().Website(website)
+	if !ok {
+		return nil, errUnknownWebsite
+	}
+	if site.Protection != websites.Protected {
+		return nil, &access.FieldError{Field: "website", Msg: "not every request of this website runs through schild"}
+	}
+	maintenance := &StoredMaintenance{Message: message, UpdatedAt: now, Actor: actor, User: user}
+	if err := maintenance.protection(website).CheckShape(); err != nil {
+		return nil, err
+	}
+	next := current.Clone()
+	if next.Maintenance == nil {
+		next.Maintenance = map[string]*StoredMaintenance{}
+	}
+	next.Maintenance[website] = maintenance
+	if err := a.storeAndPutInForce(ctx, next, auditlog.One("maintenance.set", website, website, auditedMaintenance(old), auditedMaintenance(maintenance))); err != nil {
+		return nil, err
+	}
+	if old == nil {
+		a.core.Events.Emit(events.AccessProtectionSet, now, events.AccessProtectionChange{Website: website, Scope: access.ScopeSite, OwnNetworks: true, Actor: actor, User: user},
+			eventlog.Index{Site: website, Summary: "maintenance mode on for " + website})
+		a.core.Log.Info("maintenance mode on", "website", website, "actor", actor)
+	}
+	return maintenance, nil
+}
+
+// storeAndPutInForce writes next to schild.db with the audit entries of the change first,
+// and the file for the front last. Called with changeLock held.
+func (a *AccessLockService) storeAndPutInForce(ctx context.Context, next *PersistentAccessLockState, auditEntries func(o auditlog.Origin) []auditlog.Entry) error {
+	raw, err := json.Marshal(next)
+	if err == nil {
+		err = a.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return a.core.Store.Put(ctx, StoreKey, raw) })
+	}
+	if err != nil {
+		return fmt.Errorf("access lock not stored: %w", err)
+	}
+	a.AccessLockState.PutInForce(next)
+	writeActiveProtections(a.core, next)
+	return nil
+}
+
+// SharedValues are the locks and the maintenance modes of all websites.
+func (a *AccessLockService) SharedValues() []modules.SharedValue {
+	return []modules.SharedValue{{Key: StoreKey, Depth: 2, Take: a.takeShared}}
+}
+
+// takeShared takes the locks of the group in place of the stored ones: old is
+// what this node holds, value what the group has.
+func (a *AccessLockService) takeShared(ctx context.Context, old, value []byte) error {
+	shared := NewPersistentAccessLockState()
+	if len(value) > 0 {
+		if err := json.Unmarshal(value, shared); err != nil {
+			return err
+		}
+	}
+	if shared.Entries == nil {
+		shared.Entries = map[string]*StoredAccessProtection{}
+	}
+	a.changeLock.Lock()
+	defer a.changeLock.Unlock()
+	if err := a.core.Store.Swap(ctx, StoreKey, old, value); err != nil {
+		return err
+	}
+	a.AccessLockState.PutInForce(shared)
+	writeActiveProtections(a.core, shared)
+	return nil
+}
+
+// writeActiveProtections writes <storage>/access/active.json for `schild front`.
+// A failure is logged: the gate holds the lock either way, only a front
+// with schild down would not know.
+func writeActiveProtections(core modules.SchildCore, inForce *PersistentAccessLockState) {
+	if core.DataDir == "" {
+		return
+	}
+	if err := access.WriteActive(core.DataDir, inForce.activeProtections()); err != nil {
+		core.Log.Error("access lock: file for schild front not written", "err", err)
+	}
+}
+
+// newEpoch returns a random epoch other than the one of old.
+func newEpoch(old *StoredAccessProtection) uint64 {
+	var random [8]byte
+	for {
+		_, _ = rand.Read(random[:])
+		epoch := binary.BigEndian.Uint64(random[:])
+		if old == nil || epoch != old.Epoch {
+			return epoch
+		}
+	}
+}
+
+// auditedProtection is what access_lock.set and access_lock.remove record of a
+// protection. The password stands there by its hash, which the audit log
+// never records: it shows that the password changed, not what it is.
+func auditedProtection(stored *StoredAccessProtection) map[string]any {
+	if stored == nil {
+		return nil
+	}
+	audited := auditlog.AsMap(stored.Protection)
+	delete(audited, "website")
+	delete(audited, "password")
+	if stored.Hash != "" {
+		audited["password"] = stored.Hash
+	}
+	return audited
+}
+
+// auditedMaintenance is what maintenance.set records.
+func auditedMaintenance(maintenance *StoredMaintenance) map[string]any {
+	if maintenance == nil {
+		return map[string]any{"on": false}
+	}
+	audited := map[string]any{"on": true}
+	if maintenance.Message != "" {
+		audited["message"] = maintenance.Message
+	}
+	return audited
+}
+
+var (
+	_ modules.SchildService   = (*AccessLockService)(nil)
+	_ modules.LocksWebsites   = (*AccessLockService)(nil)
+	_ modules.HasSharedValues = (*AccessLockService)(nil)
+)
