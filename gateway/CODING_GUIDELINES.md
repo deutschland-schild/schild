@@ -128,6 +128,12 @@ The life of a service:
 3. `Start` connects and starts the background work.
 4. `Stop` ends it within a fixed time, and sends or stores what is left.
 
+State that has to survive a reload, such as `GeoState`, lies in a `caddy.UsagePool` in `caddymodule`. The old and the new config exist at the same time, and the new one finds the state with the same key. That key is always the store: it stays the same in a reload, and every gateway has its own. `feature/geo` is the model, a test checks the three steps:
+
+1. `Build` takes the state: `geoStates.LoadOrStore(c.Store, impl.NewGeoState())`. `LoadOrNew` is for a state that costs something to make, or can fail.
+2. `Build` remembers the key: `m.store = c.Store`.
+3. `Cleanup` gives it back: `geoStates.Delete(m.store)`. The last config closes the state.
+
 What to check, in this order:
 
 1. The three folders, as a move of its own that changes nothing else.

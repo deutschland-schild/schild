@@ -99,6 +99,62 @@ func TestInterfaceGuardsAreLast(t *testing.T) {
 	}
 }
 
+// TestStateIsKeyedByTheStore: what outlives a reload lies in a caddy.UsagePool, one value
+// for each running gateway. With another key a reload may not find the state of the config
+// before, or two gateways share one. A state that is not given back is never closed.
+func TestStateIsKeyedByTheStore(t *testing.T) {
+	const rule = "(CODING_GUIDELINES.md, section 8)"
+	pools := 0
+	for _, file := range parseGateway(t).files {
+		if file.isTest || !strings.HasPrefix(file.folder, "internal/") {
+			continue
+		}
+		for _, pool := range file.usagePools() {
+			pools++
+			if !strings.HasPrefix(file.folder, "internal/feature/") || filepath.Base(file.folder) != "caddymodule" {
+				t.Errorf("%s: the pool %s belongs into the caddymodule of a feature %s", file.path, pool, rule)
+				continue
+			}
+			var taken, remembered, givenBack bool
+			for _, decl := range file.syntax.Decls {
+				function, ok := decl.(*ast.FuncDecl)
+				if !ok || function.Recv == nil {
+					continue
+				}
+				receiver := nameOfFirst(function.Recv)
+				coreStore := parameterOfType(function, "SchildCore") + ".Store"
+				ast.Inspect(function, func(node ast.Node) bool {
+					switch node := node.(type) {
+					case *ast.AssignStmt:
+						if selectorText(node.Lhs[0]) == receiver+".store" && selectorText(node.Rhs[0]) == coreStore {
+							remembered = true
+						}
+					case *ast.CallExpr:
+						switch selectorText(node.Fun) {
+						case pool + ".LoadOrNew", pool + ".LoadOrStore":
+							taken = true
+							if selectorText(node.Args[0]) != coreStore {
+								t.Errorf("%s: the key of %s has to be the Store of the SchildCore %s", file.position(node), pool, rule)
+							}
+						case pool + ".Delete":
+							if function.Name.Name == "Cleanup" && selectorText(node.Args[0]) == receiver+".store" {
+								givenBack = true
+							}
+						}
+					}
+					return true
+				})
+			}
+			if !taken || !remembered || !givenBack {
+				t.Errorf("%s: %s needs three steps: LoadOrStore or LoadOrNew with c.Store, m.store = c.Store, and Delete(m.store) in Cleanup %s", file.path, pool, rule)
+			}
+		}
+	}
+	if pools == 0 {
+		t.Error("no caddy.UsagePool found: the test does not see them any more")
+	}
+}
+
 // TestNoPackageNamedAfterAPattern: a folder says what is in it (CODING_GUIDELINES.md,
 // section 6).
 func TestNoPackageNamedAfterAPattern(t *testing.T) {
@@ -451,6 +507,52 @@ func guardsOf(decl ast.Decl) []*ast.ValueSpec {
 		}
 	}
 	return guards
+}
+
+// usagePools are the names of the package variables made with caddy.NewUsagePool.
+func (f *sourceFile) usagePools() []string {
+	var pools []string
+	for _, decl := range f.syntax.Decls {
+		general, ok := decl.(*ast.GenDecl)
+		if !ok || general.Tok != token.VAR {
+			continue
+		}
+		for _, spec := range general.Specs {
+			value := spec.(*ast.ValueSpec)
+			for i, made := range value.Values {
+				if call, ok := made.(*ast.CallExpr); ok && selectorText(call.Fun) == "caddy.NewUsagePool" {
+					pools = append(pools, value.Names[i].Name)
+				}
+			}
+		}
+	}
+	return pools
+}
+
+func nameOfFirst(fields *ast.FieldList) string {
+	if len(fields.List) == 0 || len(fields.List[0].Names) == 0 {
+		return ""
+	}
+	return fields.List[0].Names[0].Name
+}
+
+func parameterOfType(function *ast.FuncDecl, name string) string {
+	for _, field := range function.Type.Params.List {
+		if typeName(field.Type) == name && len(field.Names) > 0 {
+			return field.Names[0].Name
+		}
+	}
+	return ""
+}
+
+// selectorText is "a.B" for the expression a.B, and "" for any other.
+func selectorText(expression ast.Expr) string {
+	if selector, ok := expression.(*ast.SelectorExpr); ok {
+		if name, ok := selector.X.(*ast.Ident); ok {
+			return name.Name + "." + selector.Sel.Name
+		}
+	}
+	return ""
 }
 
 // typeName is T for T, *T, (*T), T[X] and pkg.T.
