@@ -1,7 +1,6 @@
 package impl
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/netip"
@@ -12,20 +11,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
-
-func withReason(ctx context.Context, reason string) context.Context {
-	if reason == "" {
-		return ctx
-	}
-	if o, ok := auditlog.OriginOf(ctx); ok {
-		o.Reason = reason
-		return auditlog.WithOrigin(ctx, o)
-	}
-	return ctx
-}
 
 // ------------------------------------------------------ exception suggestion
 
@@ -364,7 +352,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := callerOf(r)
-	ctx := withReason(r.Context(), req.Reason)
+	ctx := integrationapi.WithReason(r.Context(), req.Reason)
 	blk, err := s.Blocks.Create(ctx, c.session.Website, req.IP, req.CIDR, req.Reason, time.Duration(req.DurationS)*time.Second, c.key.ID, c.key.Label, c.session.Actor)
 	if err != nil {
 		if s.Blocks.IsCap != nil && s.Blocks.IsCap(err) {
@@ -432,7 +420,7 @@ func (s *Server) releaseBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := callerOf(r).session
-	ctx := withReason(r.Context(), req.Reason)
+	ctx := integrationapi.WithReason(r.Context(), req.Reason)
 	found, released, err := s.Blocks.Release(ctx, c.Website, incident, req.Reason)
 	if err != nil {
 		Problem(w, http.StatusInternalServerError, "internal", "Could not release block.")
@@ -540,7 +528,7 @@ func (s *Server) setAccess(w http.ResponseWriter, r *http.Request) {
 	c := callerOf(r).session
 	ctx := r.Context()
 	if req.Reason != "" {
-		ctx = withReason(ctx, req.Reason)
+		ctx = integrationapi.WithReason(ctx, req.Reason)
 	}
 	p := access.Protection{
 		Website:     c.Website,
@@ -604,7 +592,7 @@ func (s *Server) setMaintenance(w http.ResponseWriter, r *http.Request) {
 	c := callerOf(r).session
 	ctx := r.Context()
 	if req.Reason != "" {
-		ctx = withReason(ctx, req.Reason)
+		ctx = integrationapi.WithReason(ctx, req.Reason)
 	}
 	m, err := s.Access.SetMaintenance(ctx, c.Website, req.Enabled, req.Message, c.Actor)
 	if err != nil {

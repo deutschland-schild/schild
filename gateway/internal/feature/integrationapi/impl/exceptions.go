@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/netip"
 	"strconv"
-	"strings"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
@@ -13,6 +12,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
 // client is what a session sees of a client address: its network (/24,
@@ -93,10 +93,7 @@ func (s *Server) listExceptions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
-// reasonOK: a reason is 1 to 300 bytes of text without control characters.
-func reasonOK(s string) bool {
-	return s != "" && strings.TrimSpace(s) == s && len(s) <= contractapi.MaxReason && contractapi.Sanitize(s, contractapi.MaxReason) == s
-}
+func reasonOK(s string) bool { return integrationapi.ReasonOK(s) }
 
 // budget takes one change out of the budgets of the website and of the
 // gateway.

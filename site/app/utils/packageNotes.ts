@@ -63,6 +63,7 @@ export const packageNotes: Record<string, string> = {
   'lib/pagekit': 'Shares layout and styling across pages served by the gateway.',
   'lib/passhash': 'Hashes and verifies dashboard passwords.',
   'lib/pathtpl': 'Converts concrete request paths into reusable path templates.',
+  'lib/problem': 'Writes API errors as problem details (RFC 9457).',
   'lib/redact': 'Removes sensitive values before local storage.',
   'lib/useragent': 'Reduces a User-Agent header to broad fields such as the browser family.',
   'tools/sitepages': 'Renders the gateway’s visitor pages for documentation screenshots.',

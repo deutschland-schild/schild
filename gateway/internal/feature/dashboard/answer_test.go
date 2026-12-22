@@ -1,4 +1,4 @@
-package impl
+package dashboard
 
 import (
 	"bytes"
@@ -14,7 +14,7 @@ import (
 
 // TestDecodeBodyDeadline: a body that stalls is cut off after
 // bodyReadTimeout, and the deadline ends with the body, so a handler that
-// works on after decode keeps its request context.
+// works on after Decode keeps its request context.
 func TestDecodeBodyDeadline(t *testing.T) {
 	old := bodyReadTimeout
 	bodyReadTimeout = 200 * time.Millisecond
@@ -22,7 +22,7 @@ func TestDecodeBodyDeadline(t *testing.T) {
 	ctxErr := make(chan error, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var v map[string]any
-		if !decode(w, r, &v) {
+		if !Decode(w, r, &v) {
 			return
 		}
 		time.Sleep(3 * bodyReadTimeout)

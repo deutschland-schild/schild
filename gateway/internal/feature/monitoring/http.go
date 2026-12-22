@@ -10,39 +10,18 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
 )
 
 // HTTP handlers of the seven monitoring operations. The dashboard (session
 // auth, /api/v0) and the agent API (bearer token, /agent/v0) register the
 // same handlers under their prefix; authentication is the caller's.
 
-type fieldError struct {
-	Pointer string `json:"pointer"`
-	Detail  string `json:"detail"`
-}
-
-type problemBody struct {
-	Type   string       `json:"type"`
-	Title  string       `json:"title"`
-	Status int          `json:"status"`
-	Detail string       `json:"detail,omitempty"`
-	Code   string       `json:"code"`
-	Errors []fieldError `json:"errors,omitempty"`
-}
-
-var problemTitles = map[string]string{"invalid": "Invalid input", "monitoring_off": "Monitoring off", "too_many_points": "Too many points",
-	"rate_limited": "Too many subscribers", "internal": "Internal error"}
+type fieldError = problem.FieldError
 
 // Problem writes an RFC 9457 problem with a stable code.
 func Problem(w http.ResponseWriter, status int, code, detail string, errs ...fieldError) {
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	t := problemTitles[code]
-	if t == "" {
-		t = http.StatusText(status)
-	}
-	_ = json.NewEncoder(w).Encode(problemBody{Type: "https://schild.invalid/problems/" + code, Title: t, Status: status, Detail: detail, Code: code, Errors: errs})
+	problem.Write(w, status, code, detail, errs...)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
