@@ -19,11 +19,11 @@ const (
 
 // SharedGenericIDs are the keys of the store this gateway shares without
 // registration.
-func (a *App) SharedGenericIDs() []string {
-	a.sharedMu.Lock()
-	defer a.sharedMu.Unlock()
+func (s *ClusterState) SharedGenericIDs() []string {
+	s.sharedMu.Lock()
+	defer s.sharedMu.Unlock()
 	var out []string
-	for id := range a.sharedGeneric {
+	for id := range s.sharedGeneric {
 		out = append(out, id)
 	}
 	return out
@@ -35,15 +35,15 @@ func (a *App) SharedGenericIDs() []string {
 // group holds after that. Two gateways held at once and released one after
 // the other have both committed and both published before either hears of
 // the other.
-func (a *App) HoldRuleExceptionSync() (release func()) {
-	a.sharedMu.Lock()
+func (s *ClusterState) HoldRuleExceptionSync() (release func()) {
+	s.sharedMu.Lock()
 	return func() {
-		for _, t := range a.shared {
+		for _, t := range s.shared {
 			if t.id == ruleExceptionsKey {
-				a.syncThing(context.Background(), t, true)
+				s.syncThing(context.Background(), t, true)
 			}
 		}
-		a.sharedMu.Unlock()
+		s.sharedMu.Unlock()
 	}
 }
 

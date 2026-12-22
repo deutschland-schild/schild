@@ -68,12 +68,13 @@ func (a *App) controlSetupCode(ctx context.Context, actor auditlog.Actor) host_c
 
 // controlDrain is `schild cluster drain` on the control path.
 func (a *App) controlDrain(ctx context.Context, actor auditlog.Actor) host_commands.Response {
-	if a.Cluster == nil {
+	node := a.groupRecords()
+	if node == nil {
 		return host_commands.Response{Error: "this gateway is no node of a group; stop it with systemctl stop schild"}
 	}
 	// The drain cannot fail and cannot be taken back, so its entry is
 	// written first: without the entry the node stays in traffic.
-	if err := a.Audit.Write(ctx, auditlog.Entry{Action: "cluster.drain", Operation: "cli:cluster drain", Actor: actor, Subject: a.Cluster.ID()}); err != nil {
+	if err := a.Audit.Write(ctx, auditlog.Entry{Action: "cluster.drain", Operation: "cli:cluster drain", Actor: actor, Subject: node.ID()}); err != nil {
 		a.log.Error("drain refused: audit entry not written", "err", err)
 		return host_commands.Response{Error: "the node stays in traffic, because the audit entry could not be written: " + err.Error()}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/netip"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
@@ -58,10 +59,14 @@ func (a *App) forDashboard() modules.ForDashboard {
 	}
 	if a.Config().Cluster.Enabled {
 		// Without cluster.enabled the dashboard answers "single" by itself.
-		d.Group, d.ClusterReasons, d.Erased = a.GroupStatus, a.clusterReasons, a.erasedInGroup
+		d.Group = func() modules.GroupStatus { return a.Group().Status() }
+		d.ClusterReasons = func() []string { return a.Group().Reasons() }
+		d.Erased = func(ctx context.Context, ip netip.Addr, keepIncidents bool) *modules.ErasureNodes {
+			return a.Group().Erased(ctx, ip, keepIncidents)
+		}
 		d.MemberName = func() string {
-			if node := a.Cluster; node != nil {
-				return node.Name()
+			if r := a.groupRecords(); r != nil {
+				return r.Name()
 			}
 			return ""
 		}

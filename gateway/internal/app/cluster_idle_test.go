@@ -17,13 +17,13 @@ import (
 func TestIdleNodeLeavesItsSharedStateAlone(t *testing.T) {
 	// Not parallel: the test counts the work of an idle node in a window of real time.
 	a, b := pair(t)
-	a.h.WaitFor("both nodes are in service", func() bool { return a.h.App.InService() && b.h.App.InService() })
+	a.h.WaitFor("both nodes are in service", func() bool { return a.h.App.Group().InService() && b.h.App.Group().InService() })
 	// The first sync, its writes and what follows them have to be through.
 	// That took 8 s on most machines and longer under the race detector in
 	// CI, where a node was then counted while it still worked. So the test
 	// waits until neither node worked for 4 s.
 	work := func() int64 {
-		return a.h.App.SharedRounds() + a.h.App.StateHashesComputed() + b.h.App.SharedRounds() + b.h.App.StateHashesComputed()
+		return stateOf(a.h).SharedRounds() + stateOf(a.h).StateHashesComputed() + stateOf(b.h).SharedRounds() + stateOf(b.h).StateHashesComputed()
 	}
 	time.Sleep(8 * time.Second)
 	last, since := work(), time.Now()
@@ -44,11 +44,11 @@ func TestIdleNodeLeavesItsSharedStateAlone(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	var r0, h0 [2]int64
 	for i, g := range nodes {
-		r0[i], h0[i] = g.h.App.SharedRounds(), g.h.App.StateHashesComputed()
+		r0[i], h0[i] = stateOf(g.h).SharedRounds(), stateOf(g.h).StateHashesComputed()
 	}
 	time.Sleep(idle)
 	for i, g := range nodes {
-		rounds, hashes := g.h.App.SharedRounds()-r0[i], g.h.App.StateHashesComputed()-h0[i]
+		rounds, hashes := stateOf(g.h).SharedRounds()-r0[i], stateOf(g.h).StateHashesComputed()-h0[i]
 		t.Logf("%s idle for %s: %d rounds of the shared things, %d hashes", g.name, idle, rounds, hashes)
 		if rounds > 8 {
 			t.Errorf("%s: the loop of the shared things worked %d times in %s of idling", g.name, rounds, idle)
@@ -66,7 +66,7 @@ func TestIdleNodeLeavesItsSharedStateAlone(t *testing.T) {
 func TestChangeAndCommandLineWriteStillLeaveQuickly(t *testing.T) {
 	// Not parallel: the test has an upper bound for how long a change takes.
 	a, b := pair(t)
-	a.h.WaitFor("both nodes are in service", func() bool { return a.h.App.InService() && b.h.App.InService() })
+	a.h.WaitFor("both nodes are in service", func() bool { return a.h.App.Group().InService() && b.h.App.Group().InService() })
 	time.Sleep(3 * time.Second)
 	ctx := context.Background()
 
@@ -111,10 +111,10 @@ func TestChangeAndCommandLineWriteStillLeaveQuickly(t *testing.T) {
 func TestStateIsHashedAgainWhenABlockNearsItsEnd(t *testing.T) {
 	app.Parallel(t)
 	a, b := pair(t)
-	a.h.WaitFor("both nodes are in service", func() bool { return a.h.App.InService() && b.h.App.InService() })
+	a.h.WaitFor("both nodes are in service", func() bool { return a.h.App.Group().InService() && b.h.App.Group().InService() })
 	a.block("203.0.113.77", "S-ENDS-SOON", 14*time.Second)
 	b.h.WaitFor("web-2 holds the block", func() bool { return b.blocked("203.0.113.77") == "S-ENDS-SOON" })
-	with := func(g *groupNode) string { return g.h.App.StateHashes()["blocks"] }
+	with := func(g *groupNode) string { return stateOf(g.h).StateHashes()["blocks"] }
 	a.h.WaitFor("both hash the block", func() bool { return with(a) != "" && with(a) == with(b) })
 	held := with(a)
 	// Within its last five seconds the block leaves the hash on both.

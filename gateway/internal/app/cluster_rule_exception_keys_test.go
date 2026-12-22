@@ -104,7 +104,7 @@ func settled(t *testing.T, nodes []*groupNode, what, want string) {
 // of the other, then lets first hand over first.
 func atTheSameMoment(t *testing.T, a, b, first *groupNode, onA, onB func()) {
 	t.Helper()
-	releaseA, releaseB := a.h.App.HoldRuleExceptionSync(), b.h.App.HoldRuleExceptionSync()
+	releaseA, releaseB := stateOf(a.h).HoldRuleExceptionSync(), stateOf(b.h).HoldRuleExceptionSync()
 	done := false
 	release := func() {
 		if done {
@@ -313,7 +313,7 @@ func TestRemovalOnOneGatewayAndChangeOnTheOther(t *testing.T) {
 func startWebsites(t *testing.T, g *groupNode) {
 	t.Helper()
 	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Caddyfile: threeWebsites, Extra: g.clusterYAML()})
-	if g.h.App.Cluster == nil {
+	if nodeOf(g.h) == nil {
 		t.Fatalf("%s: no cluster node", g.name)
 	}
 }
@@ -404,7 +404,7 @@ func TestGroupTakesOverTheExceptionsOfTheEarlierBuild(t *testing.T) {
 
 	// One after the other: web-1 runs this build alone first.
 	startWebsites(t, a)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	const want = "/plain[941100] /split[941100,941160] /twice[941100]"
 	if got := listed(a); got != want {
 		t.Fatalf("web-1 lists %s after its upgrade, want %s", got, want)
@@ -432,7 +432,7 @@ func TestGroupTakesOverTheExceptionsOfTheEarlierBuild(t *testing.T) {
 	inService(t, a, b)
 	settled(t, nodes, "both gateways upgraded", "/late[941100] "+want)
 	for _, g := range nodes {
-		for _, id := range g.h.App.SharedGenericIDs() {
+		for _, id := range stateOf(g.h).SharedGenericIDs() {
 			if id == app.RuleExceptionsKey || id == app.RuleExceptionsV2Key {
 				t.Errorf("%s shares %s as a key of the store without its codec", g.name, id)
 			}
@@ -442,7 +442,7 @@ func TestGroupTakesOverTheExceptionsOfTheEarlierBuild(t *testing.T) {
 		if n := replacedRows(t, g, "settings/"); n != 0 {
 			t.Errorf("%s gave up %d entries at the upgrade", g.name, n)
 		}
-		recs, err := g.h.App.Cluster.State(contract.ClassSettings)
+		recs, err := nodeOf(g.h).State(contract.ClassSettings)
 		if err != nil {
 			t.Fatal(err)
 		}

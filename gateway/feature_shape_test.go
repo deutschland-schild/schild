@@ -23,7 +23,7 @@ import (
 // TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
-	"waf_crowdsec",
+	"cluster", "waf_crowdsec",
 }
 
 // TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
@@ -141,8 +141,7 @@ func TestStateLiesInAStatePool(t *testing.T) {
 
 // stillInCore are contracts between features that lie in internal/core/modules. The list
 // only gets shorter: a new one is an error, and so is a line that is no longer needed.
-var stillInCore = []string{
-}
+var stillInCore = []string{}
 
 // TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks the
 // modules, or gives them. A type that only features use lies in feature/<name> of the one

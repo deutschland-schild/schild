@@ -63,14 +63,14 @@ func (sg *secretGroup) move(t *testing.T, g *groupNode) {
 		t.Fatal(err)
 	}
 	sg.start(t, g, sg.newSecret)
-	if g.h.App.Cluster == nil {
+	if nodeOf(g.h) == nil {
 		t.Fatalf("%s: no cluster node after the move", g.name)
 	}
 }
 
 func held(t *testing.T, g *groupNode, class string) int {
 	t.Helper()
-	recs, err := g.h.App.Cluster.State(class)
+	recs, err := nodeOf(g.h).State(class)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestNewGroupSecretKeepsCertificates(t *testing.T) {
 	}
 	sg.move(t, a)
 	for _, g := range []*groupNode{a, b} {
-		g.h.WaitFor(g.name+" is in step with the other", func() bool { return g.h.App.Cluster.Synced() })
+		g.h.WaitFor(g.name+" is in step with the other", func() bool { return nodeOf(g.h).Synced() })
 		if !both(g) || held(t, g, contract.ClassCertificates) != before {
 			t.Errorf("%s after both moved: files %v, %d certificate records (before %d)", g.name, both(g), held(t, g, contract.ClassCertificates), before)
 		}
@@ -207,7 +207,7 @@ func TestUnusableNewSecretLeavesTheOldGroup(t *testing.T) {
 	a, b := sg.a, sg.b
 	a.block("203.0.113.200", "S-OLD", 15*time.Minute)
 	b.h.WaitFor("web-2 holds the block", func() bool { return b.blocked("203.0.113.200") == "S-OLD" })
-	group := b.h.App.Cluster.Group()
+	group := nodeOf(b.h).Group()
 	dir := b.clusterDir()
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)
@@ -240,7 +240,7 @@ func TestUnusableNewSecretLeavesTheOldGroup(t *testing.T) {
 		}
 	}
 	sg.start(t, b, sg.oldSecret)
-	if b.h.App.Cluster == nil || b.h.App.Cluster.Group() != group {
+	if nodeOf(b.h) == nil || nodeOf(b.h).Group() != group {
 		t.Fatal("with the old file the node is not back in its group")
 	}
 	a.block("203.0.113.201", "S-BACK", 15*time.Minute)

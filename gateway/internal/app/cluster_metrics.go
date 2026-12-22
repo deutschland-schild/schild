@@ -61,7 +61,7 @@ type metricsAnswer struct {
 }
 
 type groupMetrics struct {
-	a *App
+	state *ClusterState
 	// seen is the hash of the newest buckets stored per member and ring, so
 	// a bucket asked for again while it is fresh is written only when it
 	// changed.
@@ -106,7 +106,7 @@ func (g *groupMetrics) cursor(key string) int64 {
 	if v, ok := g.cur[key]; ok {
 		return v
 	}
-	v, _ := strconv.ParseInt(g.a.Cluster.Mark(key), 10, 64)
+	v, _ := strconv.ParseInt(g.state.node.Mark(key), 10, 64)
 	g.cur[key] = v
 	if v > 0 {
 		// What the store holds counts as saved now; a cursor the store
@@ -125,7 +125,7 @@ func (g *groupMetrics) setCursor(key string, v int64, now time.Time) {
 	}
 	g.mu.Unlock()
 	if save {
-		_ = g.a.Cluster.SetMark(key, strconv.FormatInt(v, 10))
+		_ = g.state.node.SetMark(key, strconv.FormatInt(v, 10))
 	}
 }
 
@@ -133,7 +133,7 @@ func (g *groupMetrics) setCursor(key string, v int64, now time.Time) {
 // stand: every member asks the same question within the same ten seconds,
 // and each answer used to read the store.
 func (g *groupMetrics) answer(q metricsQuestion, now time.Time, make func() ([]byte, error)) ([]byte, error) {
-	gen := g.a.Monitor.OwnGen()
+	gen := g.state.numbers.OwnGen()
 	g.amu.Lock()
 	if g.answersGen != gen || g.answers == nil {
 		g.answers, g.answersGen = map[metricsQuestion]keptAnswer{}, gen
@@ -160,27 +160,27 @@ func (g *groupMetrics) answer(q metricsQuestion, now time.Time, make func() ([]b
 
 // startGroupMetrics answers the members' questions for this node's buckets
 // and pulls theirs.
-func (a *App) startGroupMetrics(ctx context.Context) {
-	if a.Monitor == nil {
+func (s *ClusterState) startGroupMetrics(ctx context.Context) {
+	if s.numbers == nil {
 		return
 	}
-	node := a.Cluster
-	a.Monitor.SetSelf(node.ID(), node.Name())
-	g := &groupMetrics{a: a, seen: map[string][sha256.Size]byte{}, cur: map[string]int64{}, saved: map[string]time.Time{}}
-	a.groupMetrics = g
+	node := s.node
+	s.numbers.SetSelf(node.ID(), node.Name())
+	g := &groupMetrics{state: s, seen: map[string][sha256.Size]byte{}, cur: map[string]int64{}, saved: map[string]time.Time{}}
+	s.groupMetrics = g
 	g.openNodes()
 	node.OnAsk(askMetrics, func(_ string, body []byte) ([]byte, error) {
 		var q metricsQuestion
 		if err := json.Unmarshal(body, &q); err != nil {
 			return nil, err
 		}
-		return g.answer(q, time.Now(), func() ([]byte, error) { return a.metricsAnswer(q) })
+		return g.answer(q, time.Now(), func() ([]byte, error) { return s.metricsAnswer(q) })
 	})
-	a.goLoop(ctx, "cluster-metrics", tick(metricsEvery, func() { g.round(ctx) }))
+	s.loop("cluster-metrics", tick(metricsEvery, func() { g.round(ctx) }))
 }
 
 // metricsAnswer reads this node's own buckets for a member's question.
-func (a *App) metricsAnswer(q metricsQuestion) ([]byte, error) {
+func (s *ClusterState) metricsAnswer(q metricsQuestion) ([]byte, error) {
 	{
 		var from time.Time
 		if q.From > 0 {
@@ -193,7 +193,7 @@ func (a *App) metricsAnswer(q metricsQuestion) ([]byte, error) {
 		now := time.Now()
 		cursor, size := "", 0
 		for walk := 0; walk < metricsWalk; walk++ {
-			page, err := a.Monitor.Buckets(q.Res, from, cursor, 500, now)
+			page, err := s.numbers.Buckets(q.Res, from, cursor, 500, now)
 			if err != nil {
 				return nil, err
 			}
@@ -229,7 +229,7 @@ func (a *App) metricsAnswer(q metricsQuestion) ([]byte, error) {
 
 // round asks every member this node reaches for its new buckets.
 func (g *groupMetrics) round(ctx context.Context) {
-	node := g.a.Cluster
+	node := g.state.node
 	if node.Removed() {
 		return
 	}
@@ -244,7 +244,7 @@ func (g *groupMetrics) round(ctx context.Context) {
 // openNodes opens the history of every gateway of the group and drops the
 // history of members that were removed.
 func (g *groupMetrics) openNodes() {
-	st, err := g.a.Cluster.Live()
+	st, err := g.state.node.Live()
 	if err != nil || st == nil {
 		return // keep what is open: a failed read is no removal
 	}
@@ -255,7 +255,7 @@ func (g *groupMetrics) openNodes() {
 		}
 		members[m.ID] = m.Member.Name
 	}
-	g.a.Monitor.OpenNodes(members)
+	g.state.numbers.OpenNodes(members)
 }
 
 func stepOf(res cm.Resolution) time.Duration {
@@ -272,7 +272,7 @@ func stepOf(res cm.Resolution) time.Duration {
 // cursor and stores them. The cursor is the start of the newest bucket
 // stored; buckets that ended within metricsFresh are asked for again.
 func (g *groupMetrics) pull(ctx context.Context, peer string, res cm.Resolution) {
-	a := g.a
+	s := g.state
 	key := "metrics:" + string(res) + ":" + peer
 	step := stepOf(res)
 	for round := 0; round < metricsRounds && ctx.Err() == nil; round++ {
@@ -287,7 +287,7 @@ func (g *groupMetrics) pull(ctx context.Context, peer string, res cm.Resolution)
 		}
 		q, _ := json.Marshal(metricsQuestion{Res: string(res), From: from})
 		actx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		raw, err := a.Cluster.Ask(actx, peer, askMetrics, q)
+		raw, err := s.node.Ask(actx, peer, askMetrics, q)
 		cancel()
 		if err != nil {
 			return
@@ -327,8 +327,8 @@ func (g *groupMetrics) pull(ctx context.Context, peer string, res cm.Resolution)
 			}
 		}
 		if len(items) > 0 {
-			if _, err := a.Monitor.PutNodeBuckets(peer, a.Cluster.PeerName(peer), res, items, now); err != nil {
-				ratelog.Warn(a.log, "cluster: the metric buckets of another node could not be stored", "from", a.Cluster.PeerName(peer), "err", err)
+			if _, err := s.numbers.PutNodeBuckets(peer, s.node.PeerName(peer), res, items, now); err != nil {
+				ratelog.Warn(s.core.Log, "cluster: the metric buckets of another node could not be stored", "from", s.node.PeerName(peer), "err", err)
 				return
 			}
 		}

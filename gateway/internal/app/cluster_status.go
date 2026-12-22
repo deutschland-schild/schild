@@ -147,9 +147,9 @@ func groupConfigVersion(raw []byte, localRules string) string {
 
 // startGroupVersions tells the other gateways this node's versions and
 // keeps what they tell.
-func (a *App) startGroupVersions(ctx context.Context) {
-	a.groupVersions.told = map[string]toldVersions{}
-	a.Cluster.OnTell(tellConfig, func(from string, body []byte) {
+func (s *ClusterState) startGroupVersions(ctx context.Context) {
+	s.groupVersions.told = map[string]toldVersions{}
+	s.node.OnTell(tellConfig, func(from string, body []byte) {
 		var v nodeVersions
 		if len(body) > 2048 || json.Unmarshal(body, &v) != nil || !hexText(v.Config, 64) || len(v.Version) > maxVersionText {
 			return
@@ -158,12 +158,12 @@ func (a *App) startGroupVersions(ctx context.Context) {
 		v.State = cleanState(v.State)
 		v.StateAt = cleanStatePoints(v.StateAt)
 		// Compared now, at the moment the word describes.
-		defer a.noteMemberState(context.Background(), from, v.State, v.StateAt)
-		a.groupVersions.mu.Lock()
-		defer a.groupVersions.mu.Unlock()
+		defer s.noteMemberState(context.Background(), from, v.State, v.StateAt)
+		s.groupVersions.mu.Lock()
+		defer s.groupVersions.mu.Unlock()
 		// The mesh takes a Tell from members only; the map is bounded all
 		// the same.
-		if _, ok := a.groupVersions.told[from]; !ok && len(a.groupVersions.told) >= 4*clusterMaxGateways {
+		if _, ok := s.groupVersions.told[from]; !ok && len(s.groupVersions.told) >= 4*clusterMaxGateways {
 			return
 		}
 		told := toldVersions{nodeVersions: v, at: time.Now()}
@@ -174,52 +174,52 @@ func (a *App) startGroupVersions(ctx context.Context) {
 		}
 		// Kept in the store too, for `schild cluster status`: when it moved
 		// by a second or more, and once a minute at least.
-		if prev, ok := a.groupVersions.told[from]; told.hasSkew && (!ok || !prev.hasSkew || told.at.Sub(prev.noted) > time.Minute || absDur(told.skew-prev.notedSkew) >= time.Second) {
-			if a.Cluster.NoteClock(from, told.skew) == nil {
+		if prev, ok := s.groupVersions.told[from]; told.hasSkew && (!ok || !prev.hasSkew || told.at.Sub(prev.noted) > time.Minute || absDur(told.skew-prev.notedSkew) >= time.Second) {
+			if s.node.NoteClock(from, told.skew) == nil {
 				told.noted, told.notedSkew = told.at, told.skew
 			}
 		} else if ok {
 			told.noted, told.notedSkew = prev.noted, prev.notedSkew
 		}
-		a.groupVersions.told[from] = told
+		s.groupVersions.told[from] = told
 	})
-	a.goLoop(ctx, "cluster-versions", tick(configTellEvery, func() {
-		if a.Cluster.Removed() {
+	s.loop("cluster-versions", tick(configTellEvery, func() {
+		if s.node.Removed() {
 			return
 		}
-		a.watchState(ctx)
-		a.tellVersions(ctx)
-		a.groupVersions.mu.Lock()
-		for id := range a.groupVersions.told {
-			if !a.Cluster.IsMember(id) {
-				delete(a.groupVersions.told, id)
+		s.watchState(ctx)
+		s.tellVersions(ctx)
+		s.groupVersions.mu.Lock()
+		for id := range s.groupVersions.told {
+			if !s.node.IsMember(id) {
+				delete(s.groupVersions.told, id)
 			}
 		}
-		a.groupVersions.mu.Unlock()
+		s.groupVersions.mu.Unlock()
 	}))
 }
 
 // tellVersions tells the gateways this node reaches its versions and how
 // it is doing.
-func (a *App) tellVersions(ctx context.Context) {
-	node := a.Cluster
-	if node == nil || node.Removed() {
+func (s *ClusterState) tellVersions(ctx context.Context) {
+	node := s.node
+	if !s.running.Load() || node.Removed() {
 		return
 	}
-	body, err := json.Marshal(a.ownVersions())
+	body, err := json.Marshal(s.ownVersions())
 	if err != nil {
 		return
 	}
 	node.Tell(ctx, tellConfig, body)
 }
 
-// setDraining marks this node as leaving traffic and says so to the group
+// Leave marks this node as leaving traffic and says so to the group
 // at once: the loop that tells every five seconds may have ended by then.
-func (a *App) setDraining() {
-	a.draining.Store(true)
+func (s *ClusterState) Leave() {
+	s.draining.Store(true)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	a.tellVersions(ctx)
+	s.tellVersions(ctx)
 }
 
 const clusterMaxGateways = 16
@@ -232,14 +232,14 @@ func hexText(s string, n int) bool {
 	return err == nil
 }
 
-func (a *App) ownVersions() nodeVersions {
+func (s *ClusterState) ownVersions() nodeVersions {
 	now := time.Now()
-	v := nodeVersions{Version: buildinfo.String(), Vitals: a.ownVitals(now), Now: now.UTC().Format(time.RFC3339Nano)}
-	if p := a.groupConfig.Load(); p != nil {
+	v := nodeVersions{Version: buildinfo.String(), Vitals: s.ownVitals(now), Now: now.UTC().Format(time.RFC3339Nano)}
+	if p := s.groupConfig.Load(); p != nil {
 		v.Config = *p
 	}
-	a.stateWatch.mu.Lock()
-	if own := a.stateWatch.own; own != nil {
+	s.stateWatch.mu.Lock()
+	if own := s.stateWatch.own; own != nil {
 		v.State = make(map[string]string, len(own.hashes))
 		for class, h := range own.hashes {
 			v.State[class] = h
@@ -249,25 +249,25 @@ func (a *App) ownVersions() nodeVersions {
 			v.StateAt[key] = p
 		}
 	}
-	a.stateWatch.mu.Unlock()
+	s.stateWatch.mu.Unlock()
 	return v
 }
 
 // ownVitals is how this node is doing right now: whether the balancer may
 // send it traffic, and the numbers of the last minute. Read from the
 // monitor of this node; nothing of it is stored or decided on.
-func (a *App) ownVitals(now time.Time) *modules.GroupVitals {
-	v := &modules.GroupVitals{At: stamp(now), Service: "not_ready", StartedAt: stamp(a.started)}
+func (s *ClusterState) ownVitals(now time.Time) *modules.GroupVitals {
+	v := &modules.GroupVitals{At: stamp(now), Service: "not_ready", StartedAt: stamp(s.core.Started)}
 	switch {
-	case a.draining.Load():
+	case s.draining.Load():
 		v.Service = "draining"
-	case a.Gate != nil && a.Gate.Ready():
+	case s.core.ForCluster.Ready():
 		v.Service = "ready"
 	}
-	if a.Monitor == nil {
+	if s.numbers == nil {
 		return v
 	}
-	n, err := a.Monitor.Now("", now)
+	n, err := s.numbers.Now("", now)
 	if err != nil {
 		return v
 	}
@@ -312,19 +312,17 @@ func cleanVitals(v *modules.GroupVitals, now time.Time) *modules.GroupVitals {
 	return &out
 }
 
-// GroupStatus is what the dashboard shows of the mode this gateway runs in
+// Status is what the dashboard shows of the mode this gateway runs in
 // (getGroupStatus). A gateway without cluster.enabled never comes here.
-func (a *App) GroupStatus() modules.GroupStatus {
+func (s *ClusterState) Status() modules.GroupStatus {
 	now := time.Now()
-	node := a.Cluster
-	if node == nil {
-		// cluster.enabled and no node: only before the loops start. A
-		// gateway whose node cannot run does not start (openCluster).
+	node := s.node
+	if !s.running.Load() { // only before Start
 		return modules.GroupStatus{Mode: "single", State: "no_group", GeneratedAt: stamp(now)}
 	}
 	st, err := node.Live()
 	if err != nil {
-		a.log.Warn("cluster: status not read", "err", err)
+		s.core.Log.Warn("cluster: status not read", "err", err)
 		st = nil
 	}
 	out := modules.GroupStatus{Mode: "group", GeneratedAt: stamp(now), Group: node.Group(),
@@ -333,12 +331,12 @@ func (a *App) GroupStatus() modules.GroupStatus {
 		out.State = "interrupted"
 		return out
 	}
-	own := a.ownVersions()
-	told := a.toldSnapshot()
-	members, others, reached, differing := a.groupMemberRows(st, own, told, now)
+	own := s.ownVersions()
+	told := s.toldSnapshot()
+	members, others, reached, differing := s.groupMemberRows(st, own, told, now)
 	out.Members = members
-	out.State = a.groupState(node, others, reached, now)
-	a.fillGroupShared(&out, st, own, differing)
+	out.State = s.groupState(node, others, reached, now)
+	s.fillGroupShared(&out, st, own, differing)
 	return out
 }
 
@@ -346,7 +344,7 @@ func (a *App) GroupStatus() modules.GroupStatus {
 // last, bounded to what the dashboard shows. others counts every member but
 // this node, reached those it reaches (in step). differing names the gateways
 // whose configuration differs from that of this node.
-func (a *App) groupMemberRows(st *cluster.Status, own nodeVersions, told map[string]toldVersions, now time.Time) (members []modules.GroupMember, others, reached int, differing []string) {
+func (s *ClusterState) groupMemberRows(st *cluster.Status, own nodeVersions, told map[string]toldVersions, now time.Time) (members []modules.GroupMember, others, reached int, differing []string) {
 	gateways, removed := []modules.GroupMember{}, []modules.GroupMember{}
 	for _, m := range st.Members {
 		row := modules.GroupMember{ID: m.ID, Name: m.Member.Name, Role: m.Member.Role, Address: m.Member.Address,
@@ -372,7 +370,7 @@ func (a *App) groupMemberRows(st *cluster.Status, own nodeVersions, told map[str
 		default:
 			row.State = "ok"
 		}
-		if a.fillMemberTold(&row, m.ID, own, told, now) {
+		if s.fillMemberTold(&row, m.ID, own, told, now) {
 			differing = append(differing, row.Name)
 		}
 		if row.State == "ok" {
@@ -389,7 +387,7 @@ func (a *App) groupMemberRows(st *cluster.Status, own nodeVersions, told map[str
 
 // fillMemberTold fills what another gateway told this node of itself into the
 // row of a member. True says its configuration differs from that of this node.
-func (a *App) fillMemberTold(row *modules.GroupMember, id string, own nodeVersions, told map[string]toldVersions, now time.Time) bool {
+func (s *ClusterState) fillMemberTold(row *modules.GroupMember, id string, own nodeVersions, told map[string]toldVersions, now time.Time) bool {
 	v, ok := told[id]
 	if !ok {
 		row.Config = "unknown"
@@ -403,7 +401,7 @@ func (a *App) fillMemberTold(row *modules.GroupMember, id string, own nodeVersio
 		ms := v.skew.Milliseconds()
 		row.ClockSkewMS = &ms
 	}
-	row.SharedState = a.memberState(id, v.State, row.State == "ok" && now.Sub(v.at) < vitalsFresh, now)
+	row.SharedState = s.memberState(id, v.State, row.State == "ok" && now.Sub(v.at) < vitalsFresh, now)
 	row.Config = "unknown"
 	if now.Sub(v.at) < configFresh && own.Config != "" {
 		row.Config = "same"
@@ -417,12 +415,12 @@ func (a *App) fillMemberTold(row *modules.GroupMember, id string, own nodeVersio
 
 // groupState is how the group stands as this node sees it: how many of the
 // other members it reaches, and whether it is in step itself.
-func (a *App) groupState(node *cluster.Node, others, reached int, now time.Time) string {
+func (s *ClusterState) groupState(node *cluster.Node, others, reached int, now time.Time) string {
 	switch {
 	case node.Removed():
 		return "removed"
 	case others > 0 && reached == 0:
-		if !node.Synced() && now.Sub(a.started) < firstSyncWait() {
+		if !node.Synced() && now.Sub(s.core.Started) < firstSyncWait() {
 			return "syncing"
 		}
 		return "interrupted"
@@ -437,8 +435,8 @@ func (a *App) groupState(node *cluster.Node, others, reached int, now time.Time)
 
 // fillGroupShared adds what the group holds in common, how far the records
 // of the others have come, and the hint on a configuration that differs.
-func (a *App) fillGroupShared(out *modules.GroupStatus, st *cluster.Status, own nodeVersions, differing []string) {
-	out.Shared = &modules.GroupShared{Blocks: a.groupBlockCount(), Settings: st.Records[contract.ClassSettings], Access: st.Records[contract.ClassAccess],
+func (s *ClusterState) fillGroupShared(out *modules.GroupStatus, st *cluster.Status, own nodeVersions, differing []string) {
+	out.Shared = &modules.GroupShared{Blocks: s.groupBlockCount(), Settings: st.Records[contract.ClassSettings], Access: st.Records[contract.ClassAccess],
 		Logins: st.Records[contract.ClassLogins]}
 	out.Counters = &modules.GroupCounters{Taken: st.Counters["applied"], Refused: st.Counters["rejected"], Deferred: st.Counters["deferred"], Unread: st.Counters["unread"]}
 	out.Replaced = &st.Replaced
@@ -456,25 +454,25 @@ func (a *App) fillGroupShared(out *modules.GroupStatus, st *cluster.Status, own 
 }
 
 // toldSnapshot copies what the others told this node.
-func (a *App) toldSnapshot() map[string]toldVersions {
-	a.groupVersions.mu.Lock()
-	defer a.groupVersions.mu.Unlock()
-	told := make(map[string]toldVersions, len(a.groupVersions.told))
-	for id, v := range a.groupVersions.told {
+func (s *ClusterState) toldSnapshot() map[string]toldVersions {
+	s.groupVersions.mu.Lock()
+	defer s.groupVersions.mu.Unlock()
+	told := make(map[string]toldVersions, len(s.groupVersions.told))
+	for id, v := range s.groupVersions.told {
 		told[id] = v
 	}
 	return told
 }
 
-// erasedInGroup tells the group that an address was erased here, waits a
+// Erased tells the group that an address was erased here, waits a
 // moment for the gateways to say they hold the erasure and names them.
-func (a *App) erasedInGroup(ctx context.Context, ip netip.Addr, keepIncidents bool) *modules.ErasureNodes {
-	node := a.Cluster
-	if node == nil {
+func (s *ClusterState) Erased(ctx context.Context, ip netip.Addr, keepIncidents bool) *modules.ErasureNodes {
+	node := s.node
+	if !s.running.Load() {
 		return nil
 	}
 	out := &modules.ErasureNodes{Reached: []string{node.Name()}, Open: []string{}}
-	seq := a.publishErasure(ip, keepIncidents)
+	seq := s.publishErasure(ip, keepIncidents)
 	if seq == 0 {
 		// Not handed over (the log says so): no other node holds it.
 		_, open := node.Acked(^uint64(0))
@@ -488,26 +486,26 @@ func (a *App) erasedInGroup(ctx context.Context, ip netip.Addr, keepIncidents bo
 	return out
 }
 
-// clusterReasons are the baseline reasons of the overview that come from
+// Reasons are the baseline reasons of the overview that come from
 // the group: a gateway this node does not reach, a configuration that
 // differs, a clock that is off. Hints for the operator; nothing is decided
 // by them.
-func (a *App) clusterReasons() []string {
-	if a.Cluster == nil {
+func (s *ClusterState) Reasons() []string {
+	if !s.running.Load() {
 		return nil
 	}
-	st := a.GroupStatus()
+	st := s.Status()
 	var out []string
 	if st.State == "degraded" || st.State == "interrupted" {
 		out = append(out, "cluster_peers_unreachable")
 	}
-	if a.clockOut.Load() {
+	if s.clockOut.Load() {
 		out = append(out, "cluster_clock_out_of_service")
 	}
-	if a.stateDiffers(time.Now()) {
+	if s.stateDiffers(time.Now()) {
 		out = append(out, "cluster_state_differs")
 	}
-	if a.warmFailed.Load() {
+	if s.warmFailed.Load() {
 		out = append(out, "cluster_counts_not_taken")
 	}
 	if st.Config != nil && len(st.Config.Differing) > 0 {
@@ -520,6 +518,12 @@ func (a *App) clusterReasons() []string {
 		}
 	}
 	return out
+}
+
+// SetConfig keeps the version of the configuration for the others.
+func (s *ClusterState) SetConfig(schildYAML []byte, localRules string) {
+	version := groupConfigVersion(schildYAML, localRules)
+	s.groupConfig.Store(&version)
 }
 
 // stamp writes a time as the dashboard API does; stampPtr is nil for the zero time.

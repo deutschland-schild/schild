@@ -229,10 +229,13 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	}
 	a.logConfigChange(ctx, a.started, "", cfg)
 	a.auditConfigApplied(ctx, cfg)
+	// The port of the mesh is held from here on.
+	if err := a.openCluster(cfg); err != nil {
+		return err
+	}
 	a.setConfigHash(localRules)
 	// Once: a reload replaces the modules these ask. Nothing is written or
 	// served before Start.
 	a.Events.OnWritten = a.eventsWritten
-	a.followSharedKeys()
 	return nil
 }

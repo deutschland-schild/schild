@@ -4,11 +4,11 @@ package app
 
 // DataAsks is how many questions this node asked the members for events,
 // incidents and requests since its start (cluster_data.go).
-func (a *App) DataAsks() int64 {
-	if a.groupData == nil {
+func (s *ClusterState) DataAsks() int64 {
+	if s.groupData == nil {
 		return 0
 	}
-	return a.groupData.asks.Load()
+	return s.groupData.asks.Load()
 }
 
 // StartAsBuildBefore makes every node started from now on speak as the

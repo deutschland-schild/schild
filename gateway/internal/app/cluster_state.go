@@ -4,11 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/netip"
-	"reflect"
 	"slices"
 	"time"
 
@@ -92,13 +90,13 @@ var firstSync = struct{ first, last []string }{
 const acceptedID = "host_accepted"
 
 // sharedThings lists what the group shares and names, in the order of firstSync.
-func (a *App) sharedThings() []sharedThing {
+func (s *ClusterState) sharedThings() []sharedThing {
 	var things []sharedThing
-	for _, v := range a.sharedValues() {
-		things = append(things, a.valueThing(v))
+	for _, v := range s.sharedValues() {
+		things = append(things, s.valueThing(v))
 	}
-	for _, t := range a.sharedTables() {
-		things = append(things, a.tableThing(t))
+	for _, t := range s.sharedTables() {
+		things = append(things, s.tableThing(t))
 	}
 	place := func(t sharedThing) int {
 		if i := slices.Index(firstSync.first, t.key()); i >= 0 {
@@ -110,9 +108,39 @@ func (a *App) sharedThings() []sharedThing {
 	return things
 }
 
+// sharedValues are what the core and the modules that run now share, the modules by
+// their id.
+func (s *ClusterState) sharedValues() []modules.SharedValue {
+	out := s.core.ForCluster.Shares.SharedValues()
+	for _, m := range modules.All[modules.HasSharedValues](s.core) {
+		out = append(out, m.SharedValues()...)
+	}
+	return out
+}
+
+// sharedTables: that of a module takes the place of the one the core lists.
+func (s *ClusterState) sharedTables() []modules.SharedTable {
+	out := s.core.ForCluster.Shares.SharedTables()
+	for _, m := range modules.All[modules.HasSharedTables](s.core) {
+		for _, t := range m.SharedTables() {
+			out = append(slices.DeleteFunc(out, func(of modules.SharedTable) bool { return of.Name == t.Name }), t)
+		}
+	}
+	return out
+}
+
+func (s *ClusterState) sharedValue(key string) (v modules.SharedValue, ok bool) {
+	for _, v := range s.sharedValues() {
+		if v.Key == key {
+			return v, true
+		}
+	}
+	return v, false
+}
+
 // valueThing is a shared value. A reload makes the modules anew, so each call
 // asks for the value of the one that runs.
-func (a *App) valueThing(v modules.SharedValue) sharedThing {
+func (s *ClusterState) valueThing(v modules.SharedValue) sharedThing {
 	var codec entryCodec = objectCodec{depth: v.Depth}
 	switch {
 	case v.ListID != "":
@@ -122,10 +150,10 @@ func (a *App) valueThing(v modules.SharedValue) sharedThing {
 	case v.Whole:
 		codec = wholeCodec{}
 	}
-	t := a.kvThing(v.Key, codec, nil)
+	t := s.kvThing(v.Key, codec, nil)
 	if v.Read != nil {
 		t.read = func(ctx context.Context) ([]byte, error) {
-			if now, ok := a.sharedValue(v.Key); ok {
+			if now, ok := s.sharedValue(v.Key); ok {
 				return now.Read(ctx)
 			}
 			return nil, nil
@@ -133,17 +161,17 @@ func (a *App) valueThing(v modules.SharedValue) sharedThing {
 	}
 	if v.Take != nil {
 		t.write = func(ctx context.Context, old, value []byte) error {
-			return a.takeSharedValue(ctx, v.Key, old, value)
+			return s.takeSharedValue(ctx, v.Key, old, value)
 		}
 	}
 	if v.OnceForGroup {
-		t = a.firstOnce(t)
+		t = s.firstOnce(t)
 	}
 	return t
 }
 
-func (a *App) takeSharedValue(ctx context.Context, key string, old, value []byte) error {
-	v, ok := a.sharedValue(key)
+func (s *ClusterState) takeSharedValue(ctx context.Context, key string, old, value []byte) error {
+	v, ok := s.sharedValue(key)
 	if !ok {
 		return fmt.Errorf("no module takes %s", key)
 	}
@@ -152,13 +180,13 @@ func (a *App) takeSharedValue(ctx context.Context, key string, old, value []byte
 
 // kvThing is a value of the kv table. write is nil when storing it is all there
 // is to do.
-func (a *App) kvThing(id string, codec entryCodec, write func(ctx context.Context, old, v []byte) error) sharedThing {
+func (s *ClusterState) kvThing(id string, codec entryCodec, write func(ctx context.Context, old, v []byte) error) sharedThing {
 	if write == nil {
-		write = func(ctx context.Context, old, v []byte) error { return a.Store.Swap(ctx, id, old, v) }
+		write = func(ctx context.Context, old, v []byte) error { return s.core.Store.Swap(ctx, id, old, v) }
 	}
 	return sharedThing{class: contract.ClassSettings, id: id, codec: codec, write: write,
 		read: func(ctx context.Context) ([]byte, error) {
-			v, err := a.Store.Get(ctx, id)
+			v, err := s.core.Store.Get(ctx, id)
 			if errors.Is(err, store.ErrNotFound) {
 				return nil, nil
 			}
@@ -167,14 +195,14 @@ func (a *App) kvThing(id string, codec entryCodec, write func(ctx context.Contex
 }
 
 // tableThing is a shared table. The module that runs is asked as for a value.
-func (a *App) tableThing(t modules.SharedTable) sharedThing {
+func (s *ClusterState) tableThing(t modules.SharedTable) sharedThing {
 	return sharedThing{class: t.Class, id: t.Name, codec: tableCodec{pk: store.SharedKeyColumns(t.Name)},
-		read: func(ctx context.Context) ([]byte, error) { return a.Store.DumpShared(ctx, t.Name) },
+		read: func(ctx context.Context) ([]byte, error) { return s.core.Store.DumpShared(ctx, t.Name) },
 		write: func(ctx context.Context, old, v []byte) error {
-			if err := a.Store.SwapShared(ctx, t.Name, old, v); err != nil {
+			if err := s.core.Store.SwapShared(ctx, t.Name, old, v); err != nil {
 				return err
 			}
-			for _, now := range a.sharedTables() {
+			for _, now := range s.sharedTables() {
 				if now.Name == t.Name && now.Taken != nil {
 					now.Taken(ctx)
 				}
@@ -201,8 +229,8 @@ var (
 )
 
 // firstOnce marks a thing as made once for the group (see above).
-func (a *App) firstOnce(t sharedThing) sharedThing {
-	t.hold = a.holdFirstKeys
+func (s *ClusterState) firstOnce(t sharedThing) sharedThing {
+	t.hold = s.holdFirstKeys
 	t.first = func(entry string) bool {
 		// Not the policy of a website. The map of the policies is an entry
 		// of its own while it is empty, and every node makes that one at
@@ -217,163 +245,48 @@ func (a *App) firstOnce(t sharedThing) sharedThing {
 // holdFirstKeys reports whether this node keeps back a thing it never
 // brought in step. Called with sharedMu held, from the loop of the shared
 // things only.
-func (a *App) holdFirstKeys() bool {
-	node := a.Cluster
+func (s *ClusterState) holdFirstKeys() bool {
+	node := s.node
 	now := time.Now()
-	if a.firstKeysSince.IsZero() {
-		a.firstKeysSince = now
+	if s.firstKeysSince.IsZero() {
+		s.firstKeysSince = now
 	}
 	_, lead := node.Jobs()
 	if !lead.Leads() {
-		a.firstKeysLead = time.Time{}
-		return now.Sub(a.firstKeysSince) < firstKeysWait
+		s.firstKeysLead = time.Time{}
+		return now.Sub(s.firstKeysSince) < firstKeysWait
 	}
-	if a.firstKeysLead.IsZero() {
-		a.firstKeysLead = now
+	if s.firstKeysLead.IsZero() {
+		s.firstKeysLead = now
 	}
-	return now.Sub(a.firstKeysLead) < firstKeysSettle
-}
-
-// reloadSharedRules runs under sharedMu. Once the store has accepted the
-// change, subsequent rounds see identical records. Retry activation separately
-// from replication and always rebuild from the latest state.
-func (a *App) reloadSharedRules(ctx context.Context) {
-	if a.rules() == nil {
-		return
-	}
-	crs, err := a.rules().ReloadShared(ctx)
-	a.Metrics.BaselineProtection.Set(boolf(crs))
-	if err != nil {
-		a.sharedRuleRetry = time.Now().Add(sharedSafety)
-		ratelog.Error(a.log, "cluster: rule activation failed, retry scheduled", "err", err)
-		return
-	}
-	a.sharedRuleRetry = time.Time{}
-}
-
-// takeStoredSettings stores the settings overlay or the dashboard's rate
-// limits of another node and applies both, validated with this node's
-// schild.yaml as at the start. A value that does not fit this node's file
-// is not stored: the node keeps its settings and says so.
-func (a *App) takeStoredSettings(id string) func(ctx context.Context, old, v []byte) error {
-	return func(ctx context.Context, old, v []byte) error {
-		a.mu.Lock()
-		ov, dash := a.overlay, a.dashLimits
-		switch id {
-		case overlayKey:
-			ov = map[string]any{}
-			if len(v) > 0 {
-				if err := json.Unmarshal(v, &ov); err != nil {
-					a.mu.Unlock()
-					return err
-				}
-			}
-		case dashLimitsKey:
-			dash = nil
-			if len(v) > 0 {
-				if err := json.Unmarshal(v, &dash); err != nil {
-					a.mu.Unlock()
-					return err
-				}
-			}
-		}
-		next, err := a.mergedWith(ov, dash)
-		if err != nil {
-			a.mu.Unlock()
-			return fmt.Errorf("settings of the group do not fit the schild.yaml of this node (config drift): %w", err)
-		}
-		if err := a.Store.Swap(ctx, id, old, v); err != nil {
-			a.mu.Unlock()
-			return err
-		}
-		prev := a.Config()
-		a.overlay, a.dashLimits = ov, dash
-		a.cfg.Store(next)
-		a.applyRuntime(ctx, prev, next)
-		a.mu.Unlock()
-		// States and CRS settings of the rule repositories need the rules
-		// built again; the registry takes its own lock, so after ours.
-		if !reflect.DeepEqual(prev.Rules, next.Rules) {
-			a.reloadSharedRules(ctx)
-		}
-		return nil
-	}
-}
-
-// takeRuleExceptions builds the rules with the grants of the group, then
-// stores them. A build that fails leaves the running rules and the stored
-// grants.
-//
-// Nothing is settled here. A grant is one rule of one exception and an
-// entry of its own (nameGrant), so what two gateways set for one value
-// at the same moment are different entries unless they name the same rule,
-// and then both say the same: that rule is off for that value. The record
-// with the later clock names who took it off and why.
-func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
-	next, dropped, err := readExceptionGrants(v)
-	if err != nil {
-		return err
-	}
-	if dropped > 0 {
-		// nameGrant lets none in, so this is a value written past it.
-		return fmt.Errorf("%d entries of the group are no grant of a rule exception", dropped)
-	}
-	a.exceptionsMu.Lock()
-	defer a.exceptionsMu.Unlock()
-	view, nums, err := a.exceptionNums.numbered(next)
-	if err != nil {
-		return err
-	}
-	text, err := renderRuleExceptions(view)
-	if err != nil {
-		return err
-	}
-	if err := a.buildExceptions(text); err != nil {
-		return fmt.Errorf("the rules did not build with the exceptions of the group: %w", err)
-	}
-	wrote := !nums.same(a.exceptionNums)
-	if wrote {
-		err = a.putExceptionNumbers(ctx, nums)
-	}
-	if err == nil {
-		err = a.Store.Swap(ctx, ruleExceptionsKey, old, v)
-	}
-	if err != nil {
-		a.keepExceptionNumbers(ctx, wrote)
-		if old, rerr := renderRuleExceptions(a.exceptions); rerr == nil {
-			_ = a.buildExceptions(old)
-		}
-		return err
-	}
-	a.grants, a.exceptions, a.exceptionNums = next, view, nums
-	return nil
+	return now.Sub(s.firstKeysLead) < firstKeysSettle
 }
 
 // startSharedState wires the shared things and erasures into the node.
-func (a *App) startSharedState(ctx context.Context) {
-	a.shared = a.sharedThings()
-	a.sharedPending = map[string]map[string]pendingEntry{}
-	a.sharedMarks = map[string]map[string]string{}
-	a.sharedBase = map[string]map[string]string{}
+func (s *ClusterState) startSharedState(ctx context.Context) {
+	s.shared = s.sharedThings()
+	s.sharedPending = map[string]map[string]pendingEntry{}
+	s.sharedMarks = map[string]map[string]string{}
+	s.sharedBase = map[string]map[string]string{}
 	for _, class := range []string{contract.ClassSettings, contract.ClassAccess, contract.ClassLogins} {
-		a.Cluster.On(class, a.noteShared)
+		s.node.On(class, s.noteShared)
 	}
-	a.Cluster.On(contract.ClassErasure, func(rec *contract.Record) { a.takeErasure(context.Background(), rec) })
-	a.Cluster.On(contract.ClassRoutes, a.takeGroupRoute)
+	s.node.On(contract.ClassErasure, func(rec *contract.Record) { s.takeErasure(context.Background(), rec) })
+	s.node.On(contract.ClassRoutes, s.takeGroupRoute)
 	// Before the mesh runs: see migrateMarks.
-	a.sharedMu.Lock()
-	for _, t := range append(append([]sharedThing{}, a.shared...), a.genericThings(ctx, false)...) {
+	s.sharedMu.Lock()
+	for _, t := range append(append([]sharedThing{}, s.shared...), s.genericThings(ctx, false)...) {
 		var local map[string][]byte
 		if blob, err := t.read(ctx); err == nil {
 			local, _ = t.codec.split(blob)
 		}
-		a.migrateMarks(t, a.marksOf(t), local)
+		s.migrateMarks(t, s.marksOf(t), local)
 	}
-	a.sharedMu.Unlock()
-	a.storeWatch = a.Store.Watch()
-	a.goLoop(ctx, "cluster-state", func(ctx context.Context) {
-		defer a.storeWatch.Close()
-		tick(sharedLookEvery, func() { a.syncShared(ctx) })(ctx)
+	s.sharedMu.Unlock()
+	s.storeWatch = s.core.Store.Watch()
+	s.loop("cluster-state", func(ctx context.Context) {
+		defer s.storeWatch.Close()
+		tick(sharedLookEvery, func() { s.syncShared(ctx) })(ctx)
 	})
 }
 
@@ -385,12 +298,12 @@ func (a *App) startSharedState(ctx context.Context) {
 // removal's tombstone, and handed over again it would bring the entry back
 // on every node. What it gives up is kept in cluster.db (table replaced).
 // Called with sharedMu held, once per thing, at the first round in step.
-func (a *App) takeGroupThing(ctx context.Context, t sharedThing, blob []byte, local map[string][]byte) {
-	node := a.Cluster
+func (s *ClusterState) takeGroupThing(ctx context.Context, t sharedThing, blob []byte, local map[string][]byte) {
+	node := s.node
 	recs, err := node.State(t.class)
 	if err != nil {
-		a.sharedCaught[t.key()] = false
-		a.sharedDue.Store(true)
+		s.sharedCaught[t.key()] = false
+		s.sharedDue.Store(true)
 		return
 	}
 	group := groupEntries(t, recs)
@@ -398,26 +311,26 @@ func (a *App) takeGroupThing(ctx context.Context, t sharedThing, blob []byte, lo
 	if len(set)+len(del) > 0 {
 		next, err := t.codec.join(blob, set, del)
 		if err == nil {
-			if a.sharedBeforeWrite != nil {
-				a.sharedBeforeWrite(t.key())
+			if s.sharedBeforeWrite != nil {
+				s.sharedBeforeWrite(t.key())
 			}
 			err = t.write(ctx, blob, next)
 		}
 		if errors.Is(err, store.ErrChanged) {
 			// The value changed on this node meanwhile: once more with the
 			// next round, from what it holds then.
-			a.sharedCaught[t.key()] = false
-			a.sharedDue.Store(true)
+			s.sharedCaught[t.key()] = false
+			s.sharedDue.Store(true)
 			return
 		}
 		if err != nil {
-			ratelog.Error(a.log, "cluster: this node was away too long and the group's value was not applied; it keeps its own and hands none of it over", "thing", t.key(), "err", err)
+			ratelog.Error(s.core.Log, "cluster: this node was away too long and the group's value was not applied; it keeps its own and hands none of it over", "thing", t.key(), "err", err)
 		} else {
 			// Kept after the write, as syncThing does: only what was given up.
 			for k, cur := range gone {
 				_ = node.Keep(t.key()+" "+k, cur)
 			}
-			a.log.Warn("cluster: this node was away too long and took the group's value; what it held is kept in cluster.db (table replaced)", "thing", t.key(), "taken", len(set), "dropped", len(del))
+			s.core.Log.Warn("cluster: this node was away too long and took the group's value; what it held is kept in cluster.db (table replaced)", "thing", t.key(), "taken", len(set), "dropped", len(del))
 		}
 		if blob, err = t.read(ctx); err == nil {
 			if l, err := t.codec.split(blob); err == nil {
@@ -425,13 +338,13 @@ func (a *App) takeGroupThing(ctx context.Context, t sharedThing, blob []byte, lo
 			}
 		}
 	}
-	a.sharedMarks[t.key()], a.sharedBase[t.key()] = make(map[string]string, len(local)), make(map[string]string, len(local))
+	s.sharedMarks[t.key()], s.sharedBase[t.key()] = make(map[string]string, len(local)), make(map[string]string, len(local))
 	for k, v := range local {
-		a.setMark(t, k, v)
+		s.setMark(t, k, v)
 	}
-	a.saveMarks(t)
-	a.sharedDue.Store(true)
-	a.stateGen.Add(1)
+	s.saveMarks(t)
+	s.sharedDue.Store(true)
+	s.stateGen.Add(1)
 }
 
 // groupEntries collects the entries the group holds of a thing.
@@ -482,21 +395,18 @@ func groupChanges(t sharedThing, local, group map[string][]byte) (set map[string
 // GDPR), after this node erased it. The record stays 31 days, so a node
 // that was away erases too, and is gone with the address after that.
 // It returns the sequence number of the record; 0: not handed over.
-func (a *App) publishErasure(ip netip.Addr, keepIncidents bool) uint64 {
-	node := a.Cluster
-	if node == nil {
-		return 0
-	}
+func (s *ClusterState) publishErasure(ip netip.Addr, keepIncidents bool) uint64 {
+	node := s.node
 	e := contract.Erasure{IP: ip.String(), KeepIncidents: keepIncidents, Node: node.Name()}
-	a.erased.note(ip, time.Now())
+	s.erased.note(ip, time.Now())
 	rec, err := node.Publish(contract.ClassErasure, e.IP, &e, false, time.Now().Add(contract.ErasureKeepS*time.Second))
 	if err != nil {
-		a.log.Error("cluster: erasure not handed to the group: erase the address on every other node by hand", "err", err)
+		s.core.Log.Error("cluster: erasure not handed to the group: erase the address on every other node by hand", "err", err)
 		return 0
 	}
 	// The block records of the client leave the store of this node. The
 	// dashboard noted their lifts and forgot the client in the engine.
-	if b := a.groupBlocks(); b != nil {
+	if b := s.groupBlocks(); b != nil {
 		b.TakeErasure(ip, rec)
 	}
 	return rec.Seq
@@ -505,7 +415,7 @@ func (a *App) publishErasure(ip netip.Addr, keepIncidents bool) uint64 {
 // takeErasure erases an address another node erased: events, incidents,
 // sessions, allowlist entries, exceptions, the running block and the
 // requests of the address, as the dashboard does on its own node.
-func (a *App) takeErasure(ctx context.Context, rec *contract.Record) {
+func (s *ClusterState) takeErasure(ctx context.Context, rec *contract.Record) {
 	e, err := contract.DecodeErasure(rec)
 	if err != nil {
 		return
@@ -516,25 +426,12 @@ func (a *App) takeErasure(ctx context.Context, rec *contract.Record) {
 	}
 	// Noted first: a request of the address that a member hands over from
 	// now on is not stored (cluster_data.go).
-	a.erased.note(ip, contract.HLCTime(rec.HLC))
+	s.erased.note(ip, contract.HLCTime(rec.HLC))
 	// The blocks from before the erasure end with it, on this node and in
 	// its records; no lift is written for that, the node that erased wrote
 	// them. Before the store is touched: they end also when that fails.
-	if b := a.groupBlocks(); b != nil {
+	if b := s.groupBlocks(); b != nil {
 		b.TakeErasure(ip, rec)
 	}
-	if _, err := a.Store.DeleteIP(ctx, e.IP, e.KeepIncidents, store.TruncateBody); err != nil {
-		a.log.Error("cluster: an address erased on another node was not erased here", "from", e.Node, "err", err)
-		return
-	}
-	if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-		a.Gate.Exceptions.Load(xs)
-	}
-	a.reloadAllowlist(ctx)
-	if a.Requests != nil {
-		if _, err := a.Requests.ForgetIP(ctx, ip); err != nil {
-			a.log.Error("cluster: requests of an address erased on another node were not erased here", "from", e.Node, "err", err)
-		}
-	}
-	a.log.Debug("cluster: erased an address that was erased on a node of the group", "from", e.Node)
+	s.core.ForCluster.Erase(ctx, ip, e)
 }

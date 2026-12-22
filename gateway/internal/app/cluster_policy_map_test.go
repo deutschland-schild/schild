@@ -118,17 +118,17 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 			}
 
 			held.start(t)
-			held.h.WaitFor("the mesh of web-1 listens", func() bool { return held.h.App.Cluster.Addr() != "" })
+			held.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(held.h).Addr() != "" })
 			if e := humanCheck(t, held.h.App).Lookup(website); e == nil || e.Policy.Mode != hc.ModeAlways {
 				t.Fatalf("web-1 lost its policy at the restart: %s", humanCheckOf(t, held, website))
 			}
 			fresh.start(t)
-			if lower := fresh.h.App.Cluster.ID() < held.h.App.Cluster.ID(); lower != tc.freshIsKeeper {
-				t.Fatalf("the node keys were not taken: fresh %s, held %s", fresh.h.App.Cluster.ID(), held.h.App.Cluster.ID())
+			if lower := nodeOf(fresh.h).ID() < nodeOf(held.h).ID(); lower != tc.freshIsKeeper {
+				t.Fatalf("the node keys were not taken: fresh %s, held %s", nodeOf(fresh.h).ID(), nodeOf(held.h).ID())
 			}
 			for _, g := range nodes {
 				g := g
-				g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.InService() })
+				g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.Group().InService() })
 			}
 			// The first keys were handed over: both run one set.
 			sameKeys := func() bool {
@@ -161,7 +161,7 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 			}
 			// No record of the empty map is left next to the policy.
 			for _, g := range nodes {
-				if v, origin := g.h.App.SharedEntryRecord(humancheck.StoreKey, `["entries"]`); origin != "" {
+				if v, origin := stateOf(g.h).SharedEntryRecord(humancheck.StoreKey, `["entries"]`); origin != "" {
 					t.Errorf("%s holds a record of the whole map (%s) next to the policy of a website", g.name, v)
 				}
 			}
@@ -177,12 +177,12 @@ func TestFirstWebsitePolicyOfAGroupReachesTheOtherNode(t *testing.T) {
 	a, b := pair(t)
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.InService() })
+		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.Group().InService() })
 	}
 	// The group holds the empty map, as a new group does.
 	b.h.WaitFor("the group holds the empty map of the policies", func() bool {
 		for _, g := range []*groupNode{a, b} {
-			if v, _ := g.h.App.SharedEntryRecord(humancheck.StoreKey, `["entries"]`); v != "{}" {
+			if v, _ := stateOf(g.h).SharedEntryRecord(humancheck.StoreKey, `["entries"]`); v != "{}" {
 				return false
 			}
 		}
@@ -223,7 +223,7 @@ func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	for _, g := range nodes {
 		g := g
-		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.InService() })
+		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.Group().InService() })
 	}
 	ctx := context.Background()
 	website := a.h.App.Sites.View().Websites()[0].ID
@@ -262,8 +262,8 @@ func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
 	}
 	settle("the removal of the last policy did not reach both nodes", held(false))
 	// Both hold the same record of the map, whichever it is.
-	va, _ := a.h.App.SharedEntryRecord(humancheck.StoreKey, `["entries"]`)
-	vb, _ := b.h.App.SharedEntryRecord(humancheck.StoreKey, `["entries"]`)
+	va, _ := stateOf(a.h).SharedEntryRecord(humancheck.StoreKey, `["entries"]`)
+	vb, _ := stateOf(b.h).SharedEntryRecord(humancheck.StoreKey, `["entries"]`)
 	if va != vb {
 		t.Errorf("the nodes hold different records of the empty map: web-1 %q, web-2 %q\n%s\n%s", va, vb, humanCheckOf(t, a, website), humanCheckOf(t, b, website))
 	}

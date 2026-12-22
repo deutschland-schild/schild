@@ -76,20 +76,17 @@ func clockMajority(skews []time.Duration) (group []time.Duration, odd bool) {
 
 // reachedClocks are the clock differences of the gateways this node reaches
 // and heard of lately.
-func (a *App) reachedClocks(now time.Time) []time.Duration {
-	if f := a.testClocks.Load(); f != nil {
+func (s *ClusterState) reachedClocks(now time.Time) []time.Duration {
+	if f := s.testClocks.Load(); f != nil {
 		return (*f)()
 	}
-	node := a.Cluster
-	if node == nil {
-		return nil
-	}
+	node := s.node
 	reach := node.Reachable()
-	a.groupVersions.mu.Lock()
-	defer a.groupVersions.mu.Unlock()
+	s.groupVersions.mu.Lock()
+	defer s.groupVersions.mu.Unlock()
 	var out []time.Duration
 	for _, id := range reach {
-		if v, ok := a.groupVersions.told[id]; ok && v.hasSkew && now.Sub(v.at) < clockSkewFresh {
+		if v, ok := s.groupVersions.told[id]; ok && v.hasSkew && now.Sub(v.at) < clockSkewFresh {
 			out = append(out, v.skew)
 		}
 	}
@@ -97,26 +94,26 @@ func (a *App) reachedClocks(now time.Time) []time.Duration {
 }
 
 // startClockWatch takes the node out of traffic while its clock is the odd
-// one (inService reads clockOut), says so in the log and notes it for
+// one (InService reads clockOut), says so in the log and notes it for
 // `schild cluster status`.
-func (a *App) startClockWatch(ctx context.Context) {
+func (s *ClusterState) startClockWatch(ctx context.Context) {
 	var noted time.Time
-	a.goLoop(ctx, "cluster-clock", tick(clockLook, func() {
-		node := a.Cluster
-		if node == nil || node.Removed() {
-			a.clockOut.Store(false)
+	s.loop("cluster-clock", tick(clockLook, func() {
+		node := s.node
+		if node.Removed() {
+			s.clockOut.Store(false)
 			return
 		}
 		now := time.Now()
-		skews := a.reachedClocks(now)
+		skews := s.reachedClocks(now)
 		group, odd := clockMajority(skews)
-		was := a.clockOut.Swap(odd)
+		was := s.clockOut.Swap(odd)
 		switch {
 		case odd && !was:
-			a.log.Error("cluster: the clock of this node is a minute or more off the clocks of most other gateways, which agree with each other: it leaves traffic until its clock is right (set it by NTP)",
+			s.core.Log.Error("cluster: the clock of this node is a minute or more off the clocks of most other gateways, which agree with each other: it leaves traffic until its clock is right (set it by NTP)",
 				"difference", (-group[len(group)/2]).Round(time.Second).String(), "agree", len(group), "gateways", len(skews))
 		case !odd && was:
-			a.log.Info("cluster: the clock of this node agrees with the group again, it takes traffic")
+			s.core.Log.Info("cluster: the clock of this node agrees with the group again, it takes traffic")
 		}
 		// Noted while it lasts, and once when it ends.
 		if odd != was || (odd && now.Sub(noted) > time.Minute) {

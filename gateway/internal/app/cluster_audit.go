@@ -75,7 +75,7 @@ type auditNews struct {
 // and returns the count. It reads two rows at most plus the entries stored
 // since the last look. A look that is running is not waited for.
 func (g *groupData) auditNewsCount() int64 {
-	l := g.a.Audit
+	l := g.state.core.Audit
 	s := &g.audit
 	if l == nil || g.asBuildBefore() || !s.mu.TryLock() {
 		return s.n.Load()
@@ -111,22 +111,22 @@ func (g *groupData) auditNewsCount() int64 {
 // startAudit answers the members that ask for the audit log. A node that
 // speaks as the build before this one does not know the kind.
 func (g *groupData) startAudit() {
-	a := g.a
-	if a.Audit == nil || g.asBuildBefore() {
+	s := g.state
+	if s.core.Audit == nil || g.asBuildBefore() {
 		return
 	}
-	a.Cluster.OnAsk(askAudit, func(from string, body []byte) ([]byte, error) {
+	s.node.OnAsk(askAudit, func(from string, body []byte) ([]byte, error) {
 		var q auditQuestion
 		if err := json.Unmarshal(body, &q); err != nil {
 			return nil, err
 		}
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		epoch, err := a.Audit.Epoch(actx)
+		epoch, err := s.core.Audit.Epoch(actx)
 		if err != nil {
 			return nil, err
 		}
-		rows, next, err := a.Audit.After(actx, max(q.After, 0))
+		rows, next, err := s.core.Audit.After(actx, max(q.After, 0))
 		if err != nil {
 			return nil, err
 		}
@@ -140,7 +140,7 @@ func (g *groupData) startAudit() {
 // wantsAudit reports whether this node has to ask a member for its audit
 // log now. It is called after wants, which notes another run of the member.
 func (g *groupData) wantsAudit(peer string, now time.Time) bool {
-	if g.a.Audit == nil || g.asBuildBefore() {
+	if g.state.core.Audit == nil || g.asBuildBefore() {
 		return false
 	}
 	h := g.heads
@@ -165,14 +165,14 @@ func (g *groupData) wantsAudit(peer string, now time.Time) bool {
 // has more after these, whether it answered and all of it was stored, and
 // whether it does not know the kind.
 func (g *groupData) pullAudit(ctx context.Context, peer string) (more, ok, unknown bool) {
-	a := g.a
+	s := g.state
 	key := "audit:" + peer
 	for batch := 0; batch < 4 && ctx.Err() == nil; batch++ {
 		epoch, after := g.cursor(key)
 		q, _ := json.Marshal(auditQuestion{After: after})
 		g.countAuditAsk()
 		actx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		raw, err := a.Cluster.Ask(actx, peer, askAudit, q)
+		raw, err := s.node.Ask(actx, peer, askAudit, q)
 		cancel()
 		if err != nil {
 			var status *cluster.StatusError
@@ -185,7 +185,7 @@ func (g *groupData) pullAudit(ctx context.Context, peer string) (more, ok, unkno
 		if ans.Epoch != epoch {
 			// Another audit.db of the member than last time: its places
 			// start anew.
-			_ = a.Cluster.SetMark(key, ans.Epoch+":0")
+			_ = s.node.SetMark(key, ans.Epoch+":0")
 			if after != 0 {
 				continue
 			}
@@ -193,16 +193,16 @@ func (g *groupData) pullAudit(ctx context.Context, peer string) (more, ok, unkno
 		// What a member hands over is input from outside: Import checks
 		// every entry, skips what is too old here and stores no id twice.
 		ictx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		_, err = a.Audit.Import(ictx, ans.Rows[:min(len(ans.Rows), auditlog.AskBatch)])
+		_, err = s.core.Audit.Import(ictx, ans.Rows[:min(len(ans.Rows), auditlog.AskBatch)])
 		cancel()
 		if err != nil {
-			ratelog.Warn(a.log, "cluster: audit entries of another node not stored, asked for again", "from", a.Cluster.PeerName(peer), "err", err)
+			ratelog.Warn(s.core.Log, "cluster: audit entries of another node not stored, asked for again", "from", s.node.PeerName(peer), "err", err)
 			return false, false, false
 		}
 		if ans.Next <= after {
 			return false, true, false
 		}
-		_ = a.Cluster.SetMark(key, ans.Epoch+":"+strconv.FormatInt(ans.Next, 10))
+		_ = s.node.SetMark(key, ans.Epoch+":"+strconv.FormatInt(ans.Next, 10))
 		if len(ans.Rows) < auditlog.AskBatch && len(raw) < auditAnswerFull {
 			return false, true, false
 		}

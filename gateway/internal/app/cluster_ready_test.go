@@ -37,7 +37,7 @@ func TestReturningNodeDropsTheBlockOfAnErasedAddressBeforeItIsInStep(t *testing.
 	}
 	time.Sleep(time.Second) // web-1 told the group
 	b.start(t)
-	b.h.WaitFor("web-2 is in step", func() bool { return b.h.App.Cluster.Synced() })
+	b.h.WaitFor("web-2 is in step", func() bool { return nodeOf(b.h).Synced() })
 	if got := b.blocked(ip); got != "" {
 		t.Errorf("in step with the group, web-2 still blocks the erased address (%s)", got)
 		b.h.WaitFor("web-2 drops it later", func() bool { return b.blocked(ip) == "" })
@@ -63,18 +63,18 @@ func TestFreshNodeThatReachesNoMemberStaysOutOfTraffic(t *testing.T) {
 	}
 	// The named peer is an address nothing listens on.
 	h := apptest.New(t, apptest.Options{Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q]}\n", apptest.FreeAddr(t), secretFile, apptest.FreeAddr(t))})
-	if h.App.Cluster == nil {
+	if nodeOf(h) == nil {
 		t.Fatal("no cluster node")
 	}
 	time.Sleep(1500 * time.Millisecond)
-	if h.App.InService() {
+	if h.App.Group().InService() {
 		t.Fatal("a node that never reached its group answers ready")
 	}
 	// It orders no certificate either: the lock of an order waits until the
 	// node knows what the group holds (finding F6 of the lab measurement).
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
-	if err := h.App.WaitInStep(ctx); err == nil {
+	if err := stateOf(h).WaitInStep(ctx); err == nil {
 		t.Fatal("a node that never reached its group may take the lock of a certificate order")
 	}
 }
@@ -130,7 +130,7 @@ func TestNodeNotInStepListensAndAnswers503(t *testing.T) {
 func TestNodeThatRestartsAloneListensDuringTheWait(t *testing.T) {
 	t.Cleanup(app.SetFirstSyncWait(3 * time.Second))
 	a, b := pair(t)
-	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.InService() })
+	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
 	if err := a.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -186,8 +186,8 @@ func TestNodeThatWasInStepServesAloneAfterTheWait(t *testing.T) {
 	const wait = 3 * time.Second
 	t.Cleanup(app.SetFirstSyncWait(wait))
 	a, b := pair(t)
-	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.InService() })
-	if err := b.h.App.WaitInStep(context.Background()); err != nil {
+	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
+	if err := stateOf(b.h).WaitInStep(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.h.Stop(); err != nil {
@@ -198,10 +198,10 @@ func TestNodeThatWasInStepServesAloneAfterTheWait(t *testing.T) {
 	}
 	begun := time.Now()
 	b.start(t)
-	if early := b.h.App.InService(); early && time.Since(begun) < wait {
+	if early := b.h.App.Group().InService(); early && time.Since(begun) < wait {
 		t.Fatal("web-2 answers ready before the wait although it reached nobody")
 	}
-	b.h.WaitFor("web-2 serves alone after the wait", func() bool { return b.h.App.InService() })
+	b.h.WaitFor("web-2 serves alone after the wait", func() bool { return b.h.App.Group().InService() })
 	if since := time.Since(begun); since < wait {
 		t.Fatalf("web-2 serves alone after %s, before the wait of %s", since, wait)
 	}
@@ -212,11 +212,11 @@ func TestNodeThatWasInStepServesAloneAfterTheWait(t *testing.T) {
 // handler, and no handler is added once the mesh runs.
 func TestEveryClusterHandlerIsRegisteredBeforeTheMeshRuns(t *testing.T) {
 	var before []string
-	undo := app.SetBeforeMesh(func(a *app.App) {
-		if a.Cluster.Addr() != "" {
+	undo := app.SetBeforeMesh(func(s *app.ClusterState) {
+		if s.Node().Addr() != "" {
 			t.Error("the mesh runs before the handlers are registered")
 		}
-		before = a.Cluster.Registered()
+		before = s.Node().Registered()
 	})
 	nodes := newGroup(t, "web-1")
 	nodes[0].start(t)
@@ -227,9 +227,9 @@ func TestEveryClusterHandlerIsRegisteredBeforeTheMeshRuns(t *testing.T) {
 		}
 	}
 	g := nodes[0]
-	g.h.WaitFor("the mesh listens", func() bool { return g.h.App.Cluster.Addr() != "" })
+	g.h.WaitFor("the mesh listens", func() bool { return nodeOf(g.h).Addr() != "" })
 	time.Sleep(300 * time.Millisecond)
-	if after := g.h.App.Cluster.Registered(); !slices.Equal(after, before) {
+	if after := nodeOf(g.h).Registered(); !slices.Equal(after, before) {
 		t.Errorf("handlers registered after the mesh started:\nbefore %v\nafter  %v", before, after)
 	}
 }

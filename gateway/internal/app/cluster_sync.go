@@ -39,90 +39,88 @@ const maxEntryPublishes = 500
 // syncShared brings every shared thing in step with the group: it puts the
 // entries other nodes changed into the value, and publishes the entries
 // that changed on this node.
-func (a *App) syncShared(ctx context.Context) {
-	node := a.Cluster
-	if node == nil || node.Removed() {
+func (s *ClusterState) syncShared(ctx context.Context) {
+	node := s.node
+	if node.Removed() {
 		return
 	}
 	// The look comes before the reading: what is written while this round
 	// reads is seen by the next look.
-	if a.storeWatch == nil || a.storeWatch.Changed(ctx) {
-		a.stateGen.Add(1)
-		a.sharedDue.Store(true)
+	if s.storeWatch == nil || s.storeWatch.Changed(ctx) {
+		s.stateGen.Add(1)
+		s.sharedDue.Store(true)
 	}
-	a.sharedMu.Lock()
-	defer a.sharedMu.Unlock()
+	s.sharedMu.Lock()
+	defer s.sharedMu.Unlock()
 	synced := node.Synced()
 	now := time.Now()
-	if !a.sharedRuleRetry.IsZero() && !now.Before(a.sharedRuleRetry) {
-		a.reloadSharedRules(ctx)
-	}
-	if !a.sharedDue.Swap(false) && len(a.sharedPending) == 0 && a.sharedRepair == nil && synced == a.sharedWasSynced && now.Sub(a.sharedRan) < sharedSafety {
+	s.core.ForCluster.RetryRules(ctx)
+	if !s.sharedDue.Swap(false) && len(s.sharedPending) == 0 && s.sharedRepair == nil && synced == s.sharedWasSynced && now.Sub(s.sharedRan) < sharedSafety {
 		return
 	}
-	a.sharedRan, a.sharedWasSynced = now, synced
-	a.sharedRounds.Add(1)
-	repair := a.sharedRepair
-	a.sharedRepair = nil
-	for _, t := range a.shared {
+	s.sharedRan, s.sharedWasSynced = now, synced
+	s.sharedRounds.Add(1)
+	repair := s.sharedRepair
+	s.sharedRepair = nil
+	for _, t := range s.shared {
 		if repair[t.class] {
-			a.repairThing(ctx, t)
+			s.repairThing(ctx, t)
 		}
-		a.syncThing(ctx, t, synced)
+		s.syncThing(ctx, t, synced)
 	}
 	// Every other key of the store, shared without registration.
-	for _, t := range a.genericThings(ctx, synced) {
+	for _, t := range s.genericThings(ctx, synced) {
 		if repair[t.class] {
-			a.repairThing(ctx, t)
+			s.repairThing(ctx, t)
 		}
-		a.syncThing(ctx, t, synced)
+		s.syncThing(ctx, t, synced)
 	}
 	if synced {
 		// Noted in the node's store, not only in memory: after a restart
 		// that finds no member it decides whether the node may serve alone.
-		if !a.inStepNoted.Swap(true) && node.Mark(markInStep) == "" {
+		if !s.inStepNoted.Swap(true) && node.Mark(markInStep) == "" {
 			_ = node.SetMark(markInStep, "1")
 		}
-		a.sharedApplied.Store(true)
+		s.sharedApplied.Store(true)
 	}
 }
 
 // syncThing is syncShared for one thing. Called with sharedMu held.
-func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
+func (s *ClusterState) syncThing(ctx context.Context, t sharedThing, synced bool) {
 	blob, err := t.read(ctx)
 	if err != nil {
-		a.sharedDue.Store(true) // read again with the next look
+		s.sharedDue.Store(true) // read again with the next look
 		return
 	}
 	local, err := t.codec.split(blob)
 	if err != nil {
-		ratelog.Warn(a.log, "cluster: a value of this node is not read as entries, it is not shared", "thing", t.key(), "err", err)
+		ratelog.Warn(s.core.Log, "cluster: a value of this node is not read as entries, it is not shared", "thing", t.key(), "err", err)
 		return
 	}
-	marks := a.marksOf(t)
-	base := a.sharedBase[t.key()]
-	a.migrateMarks(t, marks, local)
+	marks := s.marksOf(t)
+	base := s.sharedBase[t.key()]
+	s.migrateMarks(t, marks, local)
 	// changed: the state of this node changed. savedBase: only a mark for
 	// 0.1.0-alpha.15 did, which is stored and nothing more.
 	changed, savedBase := false, false
 
 	// What other nodes changed since the last round.
-	pending := a.sharedPending[t.key()]
-	pending, stop := a.catchUpThing(ctx, t, blob, local, marks, pending, synced)
+	pending := s.sharedPending[t.key()]
+	pending, stop := s.catchUpThing(ctx, t, blob, local, marks, pending, synced)
 	if stop {
 		return
 	}
-	delete(a.sharedPending, t.key())
+	delete(s.sharedPending, t.key())
 
 	deferred := map[string]bool{} // entries that wait for the next round
-	a.reconcilePending(t, local, marks, pending, deferred)
+	s.reconcilePending(t, local, marks, pending, deferred)
 	dropPendingAlreadyMarked(t, marks, pending)
 	if len(pending) > 0 {
-		a.addRemovalParents(t, local, pending)
+		s.addRemovalParents(t, local, pending)
 	}
 	if len(pending) > 0 {
 		var applied bool
-		blob, local, applied, stop = a.applyPendingEntries(ctx, t, blob, local, marks, pending)
+		blob, local, applied, stop = s.applyPendingEntries(ctx, t, blob, local, marks, pending)
 		if stop {
 			return
 		}
@@ -131,26 +129,26 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 
 	// What changed on this node. Before its first sync a node publishes
 	// nothing: it does not know yet what the group holds.
-	synced = a.holdOwnFirstKeys(t, local, marks, synced)
+	synced = s.holdOwnFirstKeys(t, local, marks, synced)
 	if synced {
-		name := a.Cluster.Name()
-		sent, published, baseSaved := a.publishLocalSets(t, name, local, marks, base, deferred)
+		name := s.node.Name()
+		sent, published, baseSaved := s.publishLocalSets(t, name, local, marks, base, deferred)
 		changed = changed || published
 		savedBase = savedBase || baseSaved
-		if a.publishLocalRemovals(t, name, local, marks, deferred, sent) {
+		if s.publishLocalRemovals(t, name, local, marks, deferred, sent) {
 			changed = true
 		}
 	}
 	if savedBase && !changed {
-		a.saveMarks(t)
+		s.saveMarks(t)
 	}
 	if changed {
-		a.saveMarks(t)
+		s.saveMarks(t)
 		// What this round wrote is looked at once more: the value it stored
 		// may differ from what it was handed (a node validates and may keep
 		// its own), and the state of the node changed for the fingerprint.
-		a.sharedDue.Store(true)
-		a.stateGen.Add(1)
+		s.sharedDue.Store(true)
+		s.stateGen.Add(1)
 	}
 }
 
@@ -159,21 +157,21 @@ func (a *App) syncThing(ctx context.Context, t sharedThing, synced bool) {
 // both hold is the group's; what this node held of it is kept. stop is true
 // when the round ends here (the node takes the group's state as a whole, or
 // the records of the group were not read).
-func (a *App) catchUpThing(ctx context.Context, t sharedThing, blob []byte, local map[string][]byte, marks map[string]string, pending map[string]pendingEntry, synced bool) (map[string]pendingEntry, bool) {
-	if !synced || a.sharedCaught[t.key()] {
+func (s *ClusterState) catchUpThing(ctx context.Context, t sharedThing, blob []byte, local map[string][]byte, marks map[string]string, pending map[string]pendingEntry, synced bool) (map[string]pendingEntry, bool) {
+	if !synced || s.sharedCaught[t.key()] {
 		return pending, false
 	}
-	if a.sharedCaught == nil {
-		a.sharedCaught = map[string]bool{}
+	if s.sharedCaught == nil {
+		s.sharedCaught = map[string]bool{}
 	}
-	node := a.Cluster
+	node := s.node
 	if node.TakesGroupState() {
-		a.sharedCaught[t.key()] = true
-		delete(a.sharedPending, t.key())
-		a.takeGroupThing(ctx, t, blob, local)
+		s.sharedCaught[t.key()] = true
+		delete(s.sharedPending, t.key())
+		s.takeGroupThing(ctx, t, blob, local)
 		return pending, true
 	}
-	recs, err := a.classState(t)
+	recs, err := s.classState(t)
 	if err != nil {
 		// Not read. The thing counts as taken only once the records
 		// were read: marked as taken here, a record this node received
@@ -181,18 +179,18 @@ func (a *App) catchUpThing(ctx context.Context, t sharedThing, blob []byte, loca
 		// and the round went on to publish what this node holds over
 		// records it had not looked at. Nothing of this round is applied
 		// or published, and what was noted stays noted.
-		a.sharedDue.Store(true)
-		ratelog.Warn(a.log, "cluster: the records of the group were not read at the first round in step, the thing waits", "thing", t.key(), "err", err)
+		s.sharedDue.Store(true)
+		ratelog.Warn(s.core.Log, "cluster: the records of the group were not read at the first round in step, the thing waits", "thing", t.key(), "err", err)
 		return pending, true
 	}
-	a.sharedCaught[t.key()] = true
-	return a.initialGroupEntries(t, pending, recs, local, marks), false
+	s.sharedCaught[t.key()] = true
+	return s.initialGroupEntries(t, pending, recs, local, marks), false
 }
 
 // initialGroupEntries adds the entries the group holds and this node never
 // saw to pending.
-func (a *App) initialGroupEntries(t sharedThing, pending map[string]pendingEntry, recs []*contract.Record, local map[string][]byte, marks map[string]string) map[string]pendingEntry {
-	nodeID := a.Cluster.ID()
+func (s *ClusterState) initialGroupEntries(t sharedThing, pending map[string]pendingEntry, recs []*contract.Record, local map[string][]byte, marks map[string]string) map[string]pendingEntry {
+	nodeID := s.node.ID()
 	for _, rec := range recs {
 		if thing, ok := contract.ThingOf(rec.Class, rec.ID); !ok || thing != t.id {
 			continue
@@ -263,20 +261,20 @@ func (t sharedThing) recordIsNews(rec *contract.Record, nodeID, k string, p pend
 // with the loser for half a minute, until the repair). So every noted entry
 // is looked up: the record that is the state of the entry now decides, by
 // the clocks, not by which note came first.
-func (a *App) reconcilePending(t sharedThing, local map[string][]byte, marks map[string]string, pending map[string]pendingEntry, deferred map[string]bool) {
-	self := a.Cluster.ID()
+func (s *ClusterState) reconcilePending(t sharedThing, local map[string][]byte, marks map[string]string, pending map[string]pendingEntry, deferred map[string]bool) {
+	self := s.node.ID()
 	for k, p := range pending {
-		rec, err := a.entryRecord(t, k)
+		rec, err := s.entryRecord(t, k)
 		if err != nil {
 			// Not read, so nothing says whether the note still names the
 			// state of the entry. Applied on trust, a note of a record that
 			// lost meanwhile put an old value over the one the group holds.
 			// The entry waits for the next round and its lookup, and nothing
 			// of it is published in this one.
-			a.deferEntry(t, k, p)
+			s.deferEntry(t, k, p)
 			delete(pending, k)
 			deferred[k] = true
-			ratelog.Warn(a.log, "cluster: the record of an entry was not read, the entry waits", "thing", t.key(), "err", err)
+			ratelog.Warn(s.core.Log, "cluster: the record of an entry was not read, the entry waits", "thing", t.key(), "err", err)
 			continue
 		}
 		if rec == nil {
@@ -348,7 +346,7 @@ func dropPendingAlreadyMarked(t sharedThing, marks map[string]string, pending ma
 // effect: an object that still holds entries on this node keeps them, against
 // an empty object and against any other value (objectCodec.join), so the
 // removal of one entry never installs a value over the entries next to it.
-func (a *App) addRemovalParents(t sharedThing, local map[string][]byte, pending map[string]pendingEntry) {
+func (s *ClusterState) addRemovalParents(t sharedThing, local map[string][]byte, pending map[string]pendingEntry) {
 	pc, ok := t.codec.(interface{ parents(key string) []string })
 	if !ok {
 		return
@@ -364,14 +362,14 @@ func (a *App) addRemovalParents(t sharedThing, local map[string][]byte, pending 
 			if _, here := local[pk]; here {
 				continue
 			}
-			rec, err := a.entryRecord(t, pk)
+			rec, err := s.entryRecord(t, pk)
 			if err != nil {
 				// Not read. Applied now, the removal left this node without
 				// the object the group holds, until the repair. It waits for
 				// the next round and its lookup.
-				a.deferEntry(t, k, p)
+				s.deferEntry(t, k, p)
 				delete(pending, k)
-				ratelog.Warn(a.log, "cluster: the record of an object was not read, the removal of its entry waits", "thing", t.key(), "err", err)
+				ratelog.Warn(s.core.Log, "cluster: the record of an object was not read, the removal of its entry waits", "thing", t.key(), "err", err)
 				break
 			}
 			if rec == nil || rec.Deleted {
@@ -388,7 +386,7 @@ func (a *App) addRemovalParents(t sharedThing, local map[string][]byte, pending 
 // node and writes it. It returns the value and entries read back after the
 // write. stop is true when the round ends here: the value changed on this node
 // meanwhile, or it was not read back.
-func (a *App) applyPendingEntries(ctx context.Context, t sharedThing, blob []byte, local map[string][]byte, marks map[string]string, pending map[string]pendingEntry) ([]byte, map[string][]byte, bool, bool) {
+func (s *ClusterState) applyPendingEntries(ctx context.Context, t sharedThing, blob []byte, local map[string][]byte, marks map[string]string, pending map[string]pendingEntry) ([]byte, map[string][]byte, bool, bool) {
 	set, del := map[string][]byte{}, []string{}
 	from := ""
 	for k, p := range pending {
@@ -404,13 +402,13 @@ func (a *App) applyPendingEntries(ctx context.Context, t sharedThing, blob []byt
 	// leaves with this round. Marked as in step, it stayed on this node, a
 	// value no record holds, until the repair put the value of the group
 	// back over it.
-	stored, err := a.writeJoined(ctx, t, blob, set, del)
+	stored, err := s.writeJoined(ctx, t, blob, set, del)
 	if errors.Is(err, store.ErrChanged) {
 		// The value changed on this node while this round put it together.
 		// Nothing is written and nothing is noted: the entries wait, and the
 		// next round reads the value anew.
-		a.requeuePending(t, pending)
-		a.sharedDue.Store(true)
+		s.requeuePending(t, pending)
+		s.sharedDue.Store(true)
 		return blob, local, false, true
 	}
 	if err != nil {
@@ -418,25 +416,25 @@ func (a *App) applyPendingEntries(ctx context.Context, t sharedThing, blob []byt
 		// same: its own value of them must not go to the group as if it were
 		// a new change.
 		stored = local
-		ratelog.Error(a.log, "cluster: a change of another node was not applied, this node keeps its own", "thing", t.key(), "from", from, "err", err)
+		ratelog.Error(s.core.Log, "cluster: a change of another node was not applied, this node keeps its own", "thing", t.key(), "from", from, "err", err)
 	} else {
 		// Any local entry never brought in step yet that is replaced by the
 		// group's value is kept in cluster.db (table replaced). So is an entry
 		// under a legacy mark that fits neither side (migrateMarks): it changed
 		// here, and nothing says whether the group's value is later.
-		a.keepReplacedEntries(t, local, marks, pending)
-		a.log.Info("cluster: took a change of another node", "thing", t.key(), "from", from, "entries", len(pending))
+		s.keepReplacedEntries(t, local, marks, pending)
+		s.core.Log.Info("cluster: took a change of another node", "thing", t.key(), "from", from, "entries", len(pending))
 	}
-	blob, local, err = a.rereadThing(ctx, t)
+	blob, local, err = s.rereadThing(ctx, t)
 	if err != nil {
-		a.sharedDue.Store(true)
+		s.sharedDue.Store(true)
 		return blob, local, false, true
 	}
 	for k := range pending {
 		if v, ok := stored[k]; ok {
-			a.setMark(t, k, v)
+			s.setMark(t, k, v)
 		} else {
-			a.dropMark(t, k)
+			s.dropMark(t, k)
 		}
 	}
 	return blob, local, true, false
@@ -444,15 +442,15 @@ func (a *App) applyPendingEntries(ctx context.Context, t sharedThing, blob []byt
 
 // writeJoined joins set and del into the value, splits the result for the
 // marks, and writes the value.
-func (a *App) writeJoined(ctx context.Context, t sharedThing, blob []byte, set map[string][]byte, del []string) (map[string][]byte, error) {
+func (s *ClusterState) writeJoined(ctx context.Context, t sharedThing, blob []byte, set map[string][]byte, del []string) (map[string][]byte, error) {
 	next, err := t.codec.join(blob, set, del)
 	var stored map[string][]byte
 	if err == nil {
 		stored, err = t.codec.split(next)
 	}
 	if err == nil {
-		if a.sharedBeforeWrite != nil {
-			a.sharedBeforeWrite(t.key())
+		if s.sharedBeforeWrite != nil {
+			s.sharedBeforeWrite(t.key())
 		}
 		err = t.write(ctx, blob, next)
 	}
@@ -460,7 +458,7 @@ func (a *App) writeJoined(ctx context.Context, t sharedThing, blob []byte, set m
 }
 
 // rereadThing reads back the value of a thing after a write.
-func (a *App) rereadThing(ctx context.Context, t sharedThing) ([]byte, map[string][]byte, error) {
+func (s *ClusterState) rereadThing(ctx context.Context, t sharedThing) ([]byte, map[string][]byte, error) {
 	blob, err := t.read(ctx)
 	if err != nil {
 		return blob, nil, err
@@ -472,8 +470,8 @@ func (a *App) rereadThing(ctx context.Context, t sharedThing) ([]byte, map[strin
 // keepReplacedEntries keeps in cluster.db (table replaced) any local entry
 // never brought in step yet that is replaced by the group's value, and a
 // removal under a legacy mark that fits neither side.
-func (a *App) keepReplacedEntries(t sharedThing, local map[string][]byte, marks map[string]string, pending map[string]pendingEntry) {
-	node := a.Cluster
+func (s *ClusterState) keepReplacedEntries(t sharedThing, local map[string][]byte, marks map[string]string, pending map[string]pendingEntry) {
+	node := s.node
 	for k, p := range pending {
 		cur, here := local[k]
 		if m, seen := marks[k]; seen && legacyMark(m) && !here && p.v != nil {
@@ -484,9 +482,9 @@ func (a *App) keepReplacedEntries(t sharedThing, local map[string][]byte, marks 
 			// a row without a value, under the name of the entry and
 			// removedSuffix.
 			if kerr := node.Keep(t.key()+" "+k+removedSuffix, []byte{}); kerr == nil {
-				a.log.Warn("cluster: this node had removed an entry and takes the group's value of it; the removal is noted in cluster.db (table replaced), remove the entry again if it is to go", "thing", t.key(), "entry", k)
+				s.core.Log.Warn("cluster: this node had removed an entry and takes the group's value of it; the removal is noted in cluster.db (table replaced), remove the entry again if it is to go", "thing", t.key(), "entry", k)
 			} else {
-				a.log.Error("cluster: this node had removed an entry and took the group's value of it, and the removal could not be noted in cluster.db (table replaced); remove the entry again if it is to go", "thing", t.key(), "entry", k, "err", kerr)
+				s.core.Log.Error("cluster: this node had removed an entry and took the group's value of it, and the removal could not be noted in cluster.db (table replaced); remove the entry again if it is to go", "thing", t.key(), "entry", k, "err", kerr)
 			}
 			continue
 		}
@@ -495,9 +493,9 @@ func (a *App) keepReplacedEntries(t sharedThing, local map[string][]byte, marks 
 		}
 		if here && (p.v == nil || !t.same(k, cur, p.v)) {
 			if kerr := node.Keep(t.key()+" "+k, cur); kerr == nil {
-				a.log.Warn("cluster: this node takes the group's value of an entry both held; its own is kept in cluster.db (table replaced)", "thing", t.key(), "entry", k)
+				s.core.Log.Warn("cluster: this node takes the group's value of an entry both held; its own is kept in cluster.db (table replaced)", "thing", t.key(), "entry", k)
 			} else {
-				a.log.Error("cluster: this node took the group's value of an entry both held, and its own could not be kept in cluster.db (table replaced)", "thing", t.key(), "entry", k, "err", kerr)
+				s.core.Log.Error("cluster: this node took the group's value of an entry both held, and its own could not be kept in cluster.db (table replaced)", "thing", t.key(), "entry", k, "err", kerr)
 			}
 		}
 	}
@@ -505,13 +503,13 @@ func (a *App) keepReplacedEntries(t sharedThing, local map[string][]byte, marks 
 
 // requeuePending puts the entries of a round back among the notes, for the
 // next round. A note that arrived meanwhile stands.
-func (a *App) requeuePending(t sharedThing, pending map[string]pendingEntry) {
-	if a.sharedPending[t.key()] == nil {
-		a.sharedPending[t.key()] = map[string]pendingEntry{}
+func (s *ClusterState) requeuePending(t sharedThing, pending map[string]pendingEntry) {
+	if s.sharedPending[t.key()] == nil {
+		s.sharedPending[t.key()] = map[string]pendingEntry{}
 	}
 	for k, p := range pending {
-		if _, newer := a.sharedPending[t.key()][k]; !newer {
-			a.sharedPending[t.key()][k] = p
+		if _, newer := s.sharedPending[t.key()][k]; !newer {
+			s.sharedPending[t.key()][k] = p
 		}
 	}
 }
@@ -525,8 +523,8 @@ func (a *App) requeuePending(t sharedThing, pending map[string]pendingEntry) {
 // changes later (the rotation of the keys, run once for the group) leaves at
 // once. Each of them, not one: they arrive one by one, and a node that took
 // the first and then handed over the rest of its own mixed two sets of keys.
-func (a *App) holdOwnFirstKeys(t sharedThing, local map[string][]byte, marks map[string]string, synced bool) bool {
-	if !synced || t.hold == nil || a.firstKeysDone || len(local) == 0 {
+func (s *ClusterState) holdOwnFirstKeys(t sharedThing, local map[string][]byte, marks map[string]string, synced bool) bool {
+	if !synced || t.hold == nil || s.firstKeysDone || len(local) == 0 {
 		return synced
 	}
 	own := false
@@ -537,17 +535,17 @@ func (a *App) holdOwnFirstKeys(t sharedThing, local map[string][]byte, marks map
 		}
 	}
 	if own && t.hold() {
-		a.sharedDue.Store(true)
+		s.sharedDue.Store(true)
 		return false
 	}
-	a.firstKeysDone = true
+	s.firstKeysDone = true
 	return synced
 }
 
 // publishLocalSets hands over the entries of this node that changed since the
 // last round. It returns how many entries were published and whether the marks
 // changed or only the base of a 0.1.0-alpha.15 mark did.
-func (a *App) publishLocalSets(t sharedThing, name string, local map[string][]byte, marks map[string]string, base map[string]string, deferred map[string]bool) (sent int, changed, savedBase bool) {
+func (s *ClusterState) publishLocalSets(t sharedThing, name string, local map[string][]byte, marks map[string]string, base map[string]string, deferred map[string]bool) (sent int, changed, savedBase bool) {
 	for k, v := range local {
 		if deferred[k] {
 			continue
@@ -566,27 +564,27 @@ func (a *App) publishLocalSets(t sharedThing, name string, local map[string][]by
 		}
 		// The record that is the state of the entry says the same already:
 		// nothing changed here.
-		if a.localMatchesRecord(t, k, v) {
-			a.setMark(t, k, v)
+		if s.localMatchesRecord(t, k, v) {
+			s.setMark(t, k, v)
 			changed = true
 			continue
 		}
 		if sent >= maxEntryPublishes {
-			a.sharedDue.Store(true) // the rest with the next look
+			s.sharedDue.Store(true) // the rest with the next look
 			break
 		}
 		if len(k) > contract.MaxEntryKey || len(v) > contract.MaxData/4*3-2048 {
-			ratelog.Warn(a.log, "cluster: an entry is too large to share, it holds on this node only", "thing", t.key(), "bytes", len(v))
-			a.setMark(t, k, v)
+			ratelog.Warn(s.core.Log, "cluster: an entry is too large to share, it holds on this node only", "thing", t.key(), "bytes", len(v))
+			s.setMark(t, k, v)
 			changed = true
 			continue
 		}
-		if _, err := a.Cluster.Publish(t.class, contract.EntryID(t.id, k), contract.NewValue(k, v, name), false, time.Time{}); err != nil {
-			ratelog.Warn(a.log, "cluster: change not handed to the group (it holds on this node)", "thing", t.key(), "err", err)
-			a.sharedDue.Store(true)
+		if _, err := s.node.Publish(t.class, contract.EntryID(t.id, k), contract.NewValue(k, v, name), false, time.Time{}); err != nil {
+			ratelog.Warn(s.core.Log, "cluster: change not handed to the group (it holds on this node)", "thing", t.key(), "err", err)
+			s.sharedDue.Store(true)
 			break
 		}
-		a.setMark(t, k, v)
+		s.setMark(t, k, v)
 		changed = true
 		sent++
 	}
@@ -595,8 +593,8 @@ func (a *App) publishLocalSets(t sharedThing, name string, local map[string][]by
 
 // localMatchesRecord reports whether the record that is the state of entry k
 // already says v.
-func (a *App) localMatchesRecord(t sharedThing, k string, v []byte) bool {
-	rec, err := a.entryRecord(t, k)
+func (s *ClusterState) localMatchesRecord(t sharedThing, k string, v []byte) bool {
+	rec, err := s.entryRecord(t, k)
 	if err != nil || rec == nil || rec.Deleted {
 		return false
 	}
@@ -606,23 +604,23 @@ func (a *App) localMatchesRecord(t sharedThing, k string, v []byte) bool {
 
 // publishLocalRemovals hands tombstones for entries that are gone on this node
 // to the group.
-func (a *App) publishLocalRemovals(t sharedThing, name string, local map[string][]byte, marks map[string]string, deferred map[string]bool, sent int) bool {
+func (s *ClusterState) publishLocalRemovals(t sharedThing, name string, local map[string][]byte, marks map[string]string, deferred map[string]bool, sent int) bool {
 	changed := false
 	for k := range marks {
 		if _, ok := local[k]; ok || deferred[k] {
 			continue
 		}
 		if sent >= maxEntryPublishes {
-			a.sharedDue.Store(true)
+			s.sharedDue.Store(true)
 			break
 		}
 		// Gone on this node: a tombstone, so it is gone on every node.
-		if _, err := a.Cluster.Publish(t.class, contract.EntryID(t.id, k), &contract.Value{K: k, Node: name}, true, time.Now().Add(entryTombstoneKeep)); err != nil {
-			ratelog.Warn(a.log, "cluster: removal not handed to the group (it holds on this node)", "thing", t.key(), "err", err)
-			a.sharedDue.Store(true)
+		if _, err := s.node.Publish(t.class, contract.EntryID(t.id, k), &contract.Value{K: k, Node: name}, true, time.Now().Add(entryTombstoneKeep)); err != nil {
+			ratelog.Warn(s.core.Log, "cluster: removal not handed to the group (it holds on this node)", "thing", t.key(), "err", err)
+			s.sharedDue.Store(true)
 			break
 		}
-		a.dropMark(t, k)
+		s.dropMark(t, k)
 		changed = true
 		sent++
 	}
@@ -631,9 +629,9 @@ func (a *App) publishLocalRemovals(t sharedThing, name string, local map[string]
 
 // classState returns the records of the class of a thing as this node
 // holds them.
-func (a *App) classState(t sharedThing) ([]*contract.Record, error) {
-	if a.sharedState != nil {
-		return a.sharedState(t.key())
+func (s *ClusterState) classState(t sharedThing) ([]*contract.Record, error) {
+	if s.sharedState != nil {
+		return s.sharedState(t.key())
 	}
-	return a.Cluster.State(t.class)
+	return s.node.State(t.class)
 }

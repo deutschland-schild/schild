@@ -45,7 +45,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 	a, b, c := nodes[0], nodes[1], nodes[2]
 	c.extra = "audit: {keep_days: 1}\n"
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	holds := func(g *groupNode, subject string, n int) {
 		t.Helper()
@@ -133,16 +133,16 @@ func TestGroupAuditAsksANodeOfTheBuildBeforeWithoutHarm(t *testing.T) {
 	undo := app.StartAsBuildBefore()
 	a.start(t)
 	undo()
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	b.writeAudit(t, "al_1", time.Time{})
-	b.h.WaitFor("web-2 asked web-1 for its audit log", func() bool { return b.h.App.AuditAsks() >= 1 })
-	asked := b.h.App.AuditAsks()
+	b.h.WaitFor("web-2 asked web-1 for its audit log", func() bool { return stateOf(b.h).AuditAsks() >= 1 })
+	asked := stateOf(b.h).AuditAsks()
 	time.Sleep(4 * time.Second)
-	if more := b.h.App.AuditAsks() - asked; more > 1 {
+	if more := stateOf(b.h).AuditAsks() - asked; more > 1 {
 		t.Errorf("web-2 asked a member that does not know the kind %d times in 4 s", more)
 	}
-	if n := a.h.App.AuditAsks(); n != 0 {
+	if n := stateOf(a.h).AuditAsks(); n != 0 {
 		t.Errorf("the node of the build before asked for the audit log %d times", n)
 	}
 	// The events of the older node still arrive.

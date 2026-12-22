@@ -49,7 +49,7 @@ func upgradeScene(t *testing.T) (a, b *groupNode) {
 	b.h.WaitFor("web-2 holds the value", func() bool { return kvOf(b, upgradeKey) != "" })
 	a.h.WaitFor("web-1 noted the value as in step", func() bool {
 		var m map[string]string
-		_ = json.Unmarshal([]byte(a.h.App.Cluster.Mark("entries:settings/"+upgradeKey)), &m)
+		_ = json.Unmarshal([]byte(nodeOf(a.h).Mark("entries:settings/"+upgradeKey)), &m)
 		return len(m) == 2
 	})
 	if err := a.h.Stop(); err != nil {
@@ -109,7 +109,7 @@ func offline(t *testing.T, g *groupNode, v string) {
 // changed after it wrote the value in another order of fields.
 func replay(t *testing.T, g *groupNode, entry, v string) {
 	t.Helper()
-	if _, err := g.h.App.Cluster.Publish(contract.ClassSettings, contract.EntryID(upgradeKey, entry), contract.NewValue(entry, []byte(v), g.name), false, time.Time{}); err != nil {
+	if _, err := nodeOf(g.h).Publish(contract.ClassSettings, contract.EntryID(upgradeKey, entry), contract.NewValue(entry, []byte(v), g.name), false, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -170,7 +170,7 @@ func receivedNotApplied(t *testing.T, a, b *groupNode, winner string) {
 	a.start(t)
 	inService(t, a)
 	n := 0
-	a.h.App.BeforeSharedWrite(func(thing string) {
+	stateOf(a.h).BeforeSharedWrite(func(thing string) {
 		if thing != "settings/"+upgradeKey {
 			return
 		}
@@ -184,8 +184,8 @@ func receivedNotApplied(t *testing.T, a, b *groupNode, winner string) {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 holds the record of web-2", func() bool {
-		v, origin := a.h.App.SharedEntryRecord(upgradeKey, upgradeEntry)
-		return v == winner && origin == b.h.App.Cluster.ID()
+		v, origin := stateOf(a.h).SharedEntryRecord(upgradeKey, upgradeEntry)
+		return v == winner && origin == nodeOf(b.h).ID()
 	})
 	if err := a.h.Stop(); err != nil {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func TestUpgradeTakesARecordItReceivedBeforeItStopped(t *testing.T) {
 	a.start(t)
 	inService(t, a)
 	upgradeEnds(t, a, b, `{"a":`+winner+`,"c":{"y":1,"x":2}}`)
-	if v, origin := a.h.App.SharedEntryRecord(upgradeKey, upgradeEntry); v != winner || origin != b.h.App.Cluster.ID() {
+	if v, origin := stateOf(a.h).SharedEntryRecord(upgradeKey, upgradeEntry); v != winner || origin != nodeOf(b.h).ID() {
 		t.Errorf("the record of the entry is %s of %s, not the one web-2 wrote", v, origin)
 	}
 }
@@ -280,8 +280,8 @@ func TestMarksStayReadableForTheEarlierRelease(t *testing.T) {
 		t.Errorf("web-1 does not hold the notes 0.1.0-alpha.15 reads: %v, want %v", got, want)
 	}
 	// web-2 took the entries; its notes are hashes of bytes too.
-	b.h.WaitFor("web-2 noted the value as in step", func() bool { return len(b.h.App.MarksForEarlierRelease(upgradeKey)) == 2 })
-	for k, m := range b.h.App.MarksForEarlierRelease(upgradeKey) {
+	b.h.WaitFor("web-2 noted the value as in step", func() bool { return len(stateOf(b.h).MarksForEarlierRelease(upgradeKey)) == 2 })
+	for k, m := range stateOf(b.h).MarksForEarlierRelease(upgradeKey) {
 		if len(m) != 64 {
 			t.Errorf("web-2 holds a note of %s that 0.1.0-alpha.15 does not read: %s", k, m)
 		}
@@ -306,7 +306,7 @@ func TestUpgradeAfterARollbackGoesByTheNotesOfTheEarlierRelease(t *testing.T) {
 	a.start(t)
 	inService(t, a)
 	upgradeEnds(t, a, b, `{"a":`+winner+`,"c":{"y":1,"x":2}}`)
-	if v, origin := a.h.App.SharedEntryRecord(upgradeKey, upgradeEntry); v != winner || origin != b.h.App.Cluster.ID() {
+	if v, origin := stateOf(a.h).SharedEntryRecord(upgradeKey, upgradeEntry); v != winner || origin != nodeOf(b.h).ID() {
 		t.Errorf("the record of the entry is %s of %s, not the one web-2 wrote", v, origin)
 	}
 }
@@ -322,14 +322,14 @@ func TestStartTakesARecordAfterTheRecordsWereNotRead(t *testing.T) {
 	receivedNotApplied(t, a, b, winner)
 	offline(t, a, upgradeStart)
 	var failed func() int
-	a.beforeLoops = func(x *app.App) { failed = x.FailClassState("settings/"+upgradeKey, 1) }
+	a.beforeLoops = func(x *app.App) { failed = x.State().FailClassState("settings/"+upgradeKey, 1) }
 	a.start(t)
 	inService(t, a)
 	upgradeEnds(t, a, b, `{"a":`+winner+`,"c":{"y":1,"x":2}}`)
 	if n := failed(); n != 1 {
 		t.Fatalf("the read of the records failed %d times, not once: the test did not reach the round it is about", n)
 	}
-	if n := a.h.App.StateRepairs(); n != 0 {
+	if n := stateOf(a.h).StateRepairs(); n != 0 {
 		t.Errorf("web-1 needed %d repairs", n)
 	}
 }

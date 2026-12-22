@@ -27,7 +27,7 @@ func TestEveryRouteRecordAGatewayWritesPassesTheReader(t *testing.T) {
 	a, b := gws[0], gws[1]
 	soloRoutes(t, a, testRoute("old", "http://127.0.0.1:9001"))
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a.groupNode, b.groupNode)
 
@@ -36,7 +36,7 @@ func TestEveryRouteRecordAGatewayWritesPassesTheReader(t *testing.T) {
 	// holds the same record: its mesh took it.
 	read := func(kind string, writer, other *routeGateway, id string, removal bool) *contract.Record {
 		t.Helper()
-		node := writer.h.App.Cluster
+		node := nodeOf(writer.h)
 		var rec *contract.Record
 		writer.h.WaitFor("the record of "+id+" ("+kind+") on "+writer.name, func() bool {
 			r, err := node.Get(contract.ClassRoutes, id)
@@ -76,7 +76,7 @@ func TestEveryRouteRecordAGatewayWritesPassesTheReader(t *testing.T) {
 			t.Errorf("%s: the data of the record has %d bytes, more than %d (%v)", kind, len(p), routes.MaxEncodedLen, err)
 		}
 		other.h.WaitFor(other.name+" took the record of "+id+" ("+kind+")", func() bool {
-			r, err := other.h.App.Cluster.Get(contract.ClassRoutes, id)
+			r, err := nodeOf(other.h).Get(contract.ClassRoutes, id)
 			return err == nil && r != nil && r.Origin == rec.Origin && r.Seq == rec.Seq
 		})
 		return rec

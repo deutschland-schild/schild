@@ -19,7 +19,7 @@ import (
 )
 
 func sharedStateOf(g *groupNode, member string) map[string]string {
-	for _, m := range g.h.App.GroupStatus().Members {
+	for _, m := range g.h.App.Group().Status().Members {
 		if m.Name == member {
 			return m.SharedState
 		}
@@ -66,8 +66,8 @@ func TestNodesInStepHaveTheSameStateHashes(t *testing.T) {
 	// It stays that way: no difference is named and nothing is repaired.
 	time.Sleep(12 * time.Second)
 	for _, g := range []*groupNode{a, b} {
-		if g.h.App.StateDiffers() || g.h.App.StateRepairs() != 0 || slices.Contains(g.h.App.ClusterReasons(), "cluster_state_differs") {
-			t.Fatalf("%s names a difference or repaired although the nodes are in step (repairs %d)", g.name, g.h.App.StateRepairs())
+		if stateOf(g.h).StateDiffers() || stateOf(g.h).StateRepairs() != 0 || slices.Contains(g.h.App.Group().Reasons(), "cluster_state_differs") {
+			t.Fatalf("%s names a difference or repaired although the nodes are in step (repairs %d)", g.name, stateOf(g.h).StateRepairs())
 		}
 	}
 }
@@ -84,21 +84,21 @@ func TestANodeThatDidNotApplyAChangeIsFoundAndRepaired(t *testing.T) {
 	b.h.WaitFor("web-2 holds the value of web-1", func() bool { return sameJSON(kvOf(b, "future_repair_v1"), `{"mode":"group"}`) })
 	a.h.WaitFor("web-1 sees the same state on web-2", func() bool { return allSame(sharedStateOf(a, b.name)) })
 
-	if err := b.h.App.BreakSharedKey(ctx, "future_repair_v1", []byte(`{"mode":"only-here"}`)); err != nil {
+	if err := stateOf(b.h).BreakSharedKey(ctx, "future_repair_v1", []byte(`{"mode":"only-here"}`)); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 shows that the settings of web-2 differ", func() bool { return sharedStateOf(a, b.name)["settings"] == "differs" })
 	if st := sharedStateOf(a, b.name); st["blocks"] != "same" || st["logins"] != "same" {
 		t.Errorf("only the settings differ, shown: %v", st)
 	}
-	b.h.WaitFor("the overview of web-2 names the difference", func() bool { return slices.Contains(b.h.App.ClusterReasons(), "cluster_state_differs") })
+	b.h.WaitFor("the overview of web-2 names the difference", func() bool { return slices.Contains(b.h.App.Group().Reasons(), "cluster_state_differs") })
 	b.h.WaitFor("web-2 holds the group's value again", func() bool { return sameJSON(kvOf(b, "future_repair_v1"), `{"mode":"group"}`) })
 	if got := kvOf(a, "future_repair_v1"); !sameJSON(got, `{"mode":"group"}`) {
 		t.Fatalf("the repair changed the value of the node that was right: %s", got)
 	}
 	for _, g := range []*groupNode{a, b} {
 		g.h.WaitFor(g.name+" names no difference any more", func() bool {
-			return !g.h.App.StateDiffers() && allSame(sharedStateOf(g, map[bool]string{true: b.name, false: a.name}[g == a]))
+			return !stateOf(g.h).StateDiffers() && allSame(sharedStateOf(g, map[bool]string{true: b.name, false: a.name}[g == a]))
 		})
 	}
 }
@@ -117,7 +117,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 	}
 	for _, g := range nodes {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
 	}
 	ctx := context.Background()
 	stop := make(chan struct{})
@@ -174,7 +174,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 	end := time.Now().Add(20 * time.Second)
 	for time.Now().Before(end) {
 		for _, g := range nodes {
-			for _, m := range g.h.App.GroupStatus().Members {
+			for _, m := range g.h.App.Group().Status().Members {
 				if m.Name == g.name {
 					continue
 				}
@@ -186,7 +186,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 					}
 				}
 			}
-			if g.h.App.StateDiffers() || slices.Contains(g.h.App.ClusterReasons(), "cluster_state_differs") {
+			if stateOf(g.h).StateDiffers() || slices.Contains(g.h.App.Group().Reasons(), "cluster_state_differs") {
 				differs["overview of "+g.name]++
 			}
 		}
@@ -199,7 +199,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 	}
 	repairs := int64(0)
 	for _, g := range nodes {
-		repairs += g.h.App.StateRepairs()
+		repairs += stateOf(g.h).StateRepairs()
 	}
 	t.Logf("member views by class during the stream: %v", seen)
 	// The nodes could be compared in between: the stream must not turn
@@ -257,7 +257,7 @@ func TestNodeAwayLongerThanATombstoneDoesNotBringARemovedEntryBack(t *testing.T)
 	// ... and web-2 was last in step before that.
 	execCluster(t, b.clusterDir(), `UPDATE meta SET v = ? WHERE k = 'mark:in_step_at'`, fmt.Sprint(time.Now().Add(-31*24*time.Hour).UnixMilli()))
 	b.start(t)
-	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.InService() })
+	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
 	b.h.WaitFor("web-2 dropped the entry the group removed", func() bool { return !allowed(b, gone) && allowed(b, kept) })
 	// Long enough for a difference to be repaired twice.
 	time.Sleep(8 * time.Second)

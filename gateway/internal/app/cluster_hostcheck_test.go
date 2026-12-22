@@ -81,9 +81,9 @@ func TestGroupHostCheckSyncAndAccept(t *testing.T) {
 	a.extra += "\nhost_check:\n  report_dir: " + dirA + "\n"
 	b.extra += "\nhost_check:\n  report_dir: " + dirB + "\n"
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
-	a.h.WaitFor("the nodes reach each other", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
+	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 
 	ctx := context.Background()
 	writeGatewayCheckReport(t, dirB, "web-2", "11111111-2222-4333-8444-555555555555")
@@ -91,7 +91,7 @@ func TestGroupHostCheckSyncAndAccept(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bID := b.h.App.Cluster.ID()
+	bID := nodeOf(b.h).ID()
 	a.h.WaitFor("web-1 pulls web-2 server-check report", func() bool {
 		d, err := serverCheck(a.h).Host(ctx, bID)
 		return err == nil && d != nil && d.Report != nil && d.Host.Counts.Medium == 1
@@ -138,9 +138,9 @@ func TestGroupKeepsAcceptedFindingsWithoutHostCheck(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "reports")
 	a.extra += "\nhost_check:\n  report_dir: " + dir + "\n"
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
-	a.h.WaitFor("the nodes reach each other", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
+	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 
 	ctx := context.Background()
 	writeGatewayCheckReport(t, dir, "web-1", "11111111-2222-4333-8444-666666666666")
@@ -151,8 +151,8 @@ func TestGroupKeepsAcceptedFindingsWithoutHostCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 stores the acceptance", func() bool {
-		v, err := serverCheck(b.h).DumpClusterAccepted(ctx, b.h.App.Cluster.ID())
-		return err == nil && strings.Contains(string(v), a.h.App.Cluster.ID()+"|ports.public_listener")
+		v, err := serverCheck(b.h).DumpClusterAccepted(ctx, nodeOf(b.h).ID())
+		return err == nil && strings.Contains(string(v), nodeOf(a.h).ID()+"|ports.public_listener")
 	})
 	time.Sleep(3 * time.Second) // a removal would arrive within about a second
 	d, err := serverCheck(a.h).Host(ctx, "local")

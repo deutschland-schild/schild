@@ -18,7 +18,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -69,7 +68,7 @@ func (a *App) coreOf(set *moduleSet) modules.SchildCore {
 		},
 		ForIntegrationAPI: a.forIntegrationAPI(), ForWAF: a.forWAF(),
 		ForBehaviour: modules.ForBehaviour{Released: a.Gate.Exceptions, Incident: a.Gate.QueueIncident}, ForMonitoring: a.forMonitoring(),
-		ForAgentAPI: a.forAgentAPI(), ForDashboard: a.forDashboard}
+		ForAgentAPI: a.forAgentAPI(), ForDashboard: a.forDashboard, ForCluster: a.forCluster()}
 }
 
 // makeModules makes the modules of a config with the settings next. They do
@@ -172,31 +171,6 @@ func (a *App) checkSameModules(from map[string]modules.SchildServiceFactory) err
 		return nil
 	}
 	return fmt.Errorf("a reload cannot change which modules run yet (now %s, then %s): restart schild to apply it, or take the change back", strings.Join(now, ", "), strings.Join(next, ", "))
-}
-
-// hostReports is the module with the reports of the server check now; ok is
-// false in a build without it.
-func (a *App) hostReports() (m modules.HostReports, ok bool) {
-	m, ok, err := modules.Find[modules.HostReports](a.core())
-	if err != nil {
-		ratelog.Error(a.log, "server check", "err", err)
-	}
-	return m, ok
-}
-
-// followSharedKeys hands a value that another gateway of the group changed to the
-// module that runs then. Called once: a reload keeps which modules there are.
-func (a *App) followSharedKeys() {
-	for _, m := range modules.All[modules.FollowsSharedKey](a.core()) {
-		key := m.SharedKey()
-		a.OnSharedKey(key, func(ctx context.Context, value []byte) {
-			for _, m := range modules.All[modules.FollowsSharedKey](a.core()) {
-				if m.SharedKey() == key {
-					m.FollowShared(ctx, value)
-				}
-			}
-		})
-	}
 }
 
 // groupJobs are the jobs of the modules that run now, by their name.

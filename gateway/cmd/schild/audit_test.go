@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
@@ -590,7 +591,7 @@ func TestAuditClusterDrain(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", apptest.FreeAddr(t), secretFile)})
-	if h.App.Cluster == nil {
+	if nodeOf(h) == nil {
 		t.Fatal("the harness is no node of a group")
 	}
 	data, _ := serveControl(t, h)
@@ -600,7 +601,7 @@ func TestAuditClusterDrain(t *testing.T) {
 			t.Fatalf("drain: %+v, %v", resp, err)
 		}
 	})
-	if e.Class != "change" || e.Subject.Kind != "node" || e.Subject.ID != h.App.Cluster.ID() || len(e.Change.Fields) != 0 {
+	if e.Class != "change" || e.Subject.Kind != "node" || e.Subject.ID != nodeOf(h).ID() || len(e.Change.Fields) != 0 {
 		t.Fatalf("cluster drain: %s", e.raw)
 	}
 }
@@ -989,4 +990,13 @@ func TestAuditCheck(t *testing.T) {
 	if !strings.Contains(out, "entries "+es[1].ID+" to "+es[2].ID+" are missing (2)") {
 		t.Fatalf("the hole is not named:\n%s", out)
 	}
+}
+
+// nodeOf is the node of a gateway in its group, nil without one.
+func nodeOf(h *apptest.Harness) *cluster.Node {
+	g := h.App.Group()
+	if g == nil {
+		return nil
+	}
+	return g.Records().(*cluster.Node)
 }

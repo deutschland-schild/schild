@@ -59,7 +59,7 @@ func (m *member) start(t *testing.T) {
 	t.Helper()
 	m.h = apptest.New(t, apptest.Options{Dir: m.dir, Extra: fmt.Sprintf("cluster: {enabled: true, name: %q, listen: %q, secret_file: %q, peers: [%q, %q]}\n",
 		m.name, m.addr, m.secretFile, m.peers[0], m.peers[1])})
-	if m.h.App.Cluster == nil {
+	if nodeOf(m.h) == nil {
 		t.Fatalf("%s: no cluster node", m.name)
 	}
 }
@@ -70,7 +70,7 @@ func (m *member) start(t *testing.T) {
 func (m *member) status(t *testing.T) modules.GroupStatus {
 	t.Helper()
 	if m.name != "web-1" {
-		return m.h.App.GroupStatus()
+		return m.h.App.Group().Status()
 	}
 	return decode[modules.GroupStatus](t, expect(t, m.h, "GET", "/group", nil, 200, "GroupStatus"))
 }
@@ -101,7 +101,7 @@ func groupPair(t *testing.T) (a, b *member) {
 	a.peers, b.peers = [2]string{a.addr, b.addr}, [2]string{a.addr, b.addr}
 	a.start(t)
 	a.h.Login()
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	return a, b
 }
@@ -116,7 +116,7 @@ func TestGroupStatusOfAPair(t *testing.T) {
 	a.h.WaitFor("web-2 told web-1 its versions", func() bool { return of(a.status(t), "web-2").Config == "differs" })
 
 	st := a.status(t)
-	if st.Mode != "group" || st.Group != a.h.App.Cluster.Group() || st.Node == nil || st.Node.Name != "web-1" || st.Node.Role != "gateway" || st.Node.ID != a.h.App.Cluster.ID() {
+	if st.Mode != "group" || st.Group != nodeOf(a.h).Group() || st.Node == nil || st.Node.Name != "web-1" || st.Node.Role != "gateway" || st.Node.ID != nodeOf(a.h).ID() {
 		t.Fatalf("%+v", st)
 	}
 	if len(st.Members) != 2 || st.Members[0].Name != "web-1" || st.Members[0].State != "self" || st.Members[0].Version == "" || st.Members[0].Config != "same" {
@@ -175,4 +175,13 @@ func TestGroupStatusOfAPair(t *testing.T) {
 		st := a.status(t)
 		return st.State == "active" && of(st, "web-2").State == "removed" && of(st, "web-2").LastOut == nil
 	})
+}
+
+// nodeOf is the node of a gateway in its group, nil without one.
+func nodeOf(h *apptest.Harness) *cluster.Node {
+	g := h.App.Group()
+	if g == nil {
+		return nil
+	}
+	return g.Records().(*cluster.Node)
 }

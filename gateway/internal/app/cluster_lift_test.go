@@ -45,7 +45,7 @@ func TestBlockLiftedOnAnotherNodeAMomentLaterEndsForTheCluster(t *testing.T) {
 	}
 	for _, g := range nodes {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
 	}
 	const n = 120
 	rng := rand.New(rand.NewSource(27))

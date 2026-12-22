@@ -36,13 +36,13 @@ func TestNoteOfARecordThatLostIsNotApplied(t *testing.T) {
 	}
 	a.h.WaitFor("web-1 holds the value web-2 set", func() bool { return sameJSON(kvOf(a, key), `{"mode":"won"}`) })
 	b.h.WaitFor("the record of web-2 is the state", func() bool {
-		v, origin := b.h.App.SharedEntryRecord(key, `o["mode"]`)
-		return v == `"won"` && origin == b.h.App.Cluster.ID()
+		v, origin := stateOf(b.h).SharedEntryRecord(key, `o["mode"]`)
+		return v == `"won"` && origin == nodeOf(b.h).ID()
 	})
 	// The note of a record that lost against it, as the handler left it.
-	rounds := b.h.App.SharedRounds()
-	b.h.App.NoteSharedEntry(key, `o["mode"]`, []byte(`"lost"`))
-	b.h.WaitFor("web-2 looked at the note", func() bool { return b.h.App.SharedRounds() > rounds })
+	rounds := stateOf(b.h).SharedRounds()
+	stateOf(b.h).NoteSharedEntry(key, `o["mode"]`, []byte(`"lost"`))
+	b.h.WaitFor("web-2 looked at the note", func() bool { return stateOf(b.h).SharedRounds() > rounds })
 	if got := kvOf(b, key); !sameJSON(got, `{"mode":"won"}`) {
 		t.Fatalf("web-2 applied the value of a record that lost: %s", got)
 	}
@@ -69,7 +69,7 @@ func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
 	ctx := context.Background()
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
 	}
 	const keys, fields = 6, 60
 	value := func(name string) []byte {
@@ -107,15 +107,15 @@ func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
 			}
 			for f := 0; f < fields; f++ {
 				name := fmt.Sprintf("f%02d", f)
-				ra, _ := a.h.App.SharedEntryRecord(key, `o["`+name+`"]`)
-				rb, _ := b.h.App.SharedEntryRecord(key, `o["`+name+`"]`)
+				ra, _ := stateOf(a.h).SharedEntryRecord(key, `o["`+name+`"]`)
+				rb, _ := stateOf(b.h).SharedEntryRecord(key, `o["`+name+`"]`)
 				if ra == "" || ra != rb {
 					return fmt.Sprintf("%s.%s: records %q and %q", key, name, ra, rb)
 				}
 				if want := strings.Trim(ra, `"`); va[name] != want || vb[name] != want {
 					entry := `o["` + name + `"]`
 					return fmt.Sprintf("%s.%s: the record says %s, web-1 holds %s, web-2 holds %s\nweb-1: %s\nweb-2: %s", key, name, want, va[name], vb[name],
-						a.h.App.SharedEntryState(key, entry), b.h.App.SharedEntryState(key, entry))
+						stateOf(a.h).SharedEntryState(key, entry), stateOf(b.h).SharedEntryState(key, entry))
 				}
 			}
 		}
@@ -130,7 +130,7 @@ func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
 	if d := agree(); d != "" {
 		t.Fatalf("after two nodes wrote the same entries at once: %s", d)
 	}
-	if n := a.h.App.StateRepairs() + b.h.App.StateRepairs(); n != 0 {
+	if n := stateOf(a.h).StateRepairs() + stateOf(b.h).StateRepairs(); n != 0 {
 		t.Fatalf("%d repairs ran", n)
 	}
 }
@@ -146,13 +146,13 @@ func TestChangeWhileAValueOfTheGroupIsWrittenLeaves(t *testing.T) {
 	ctx := context.Background()
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
 	}
 	const key = "future_meanwhile_v1"
 	var once sync.Once
 	// The reload runs after web-1 stored the value of web-2 and before it
 	// reads the value back.
-	a.h.App.OnSharedKey(key, func(ctx context.Context, v []byte) {
+	stateOf(a.h).OnSharedKey(key, func(ctx context.Context, v []byte) {
 		once.Do(func() {
 			if err := a.h.App.Store.Put(ctx, key, []byte(`{"mode":"meanwhile"}`)); err != nil {
 				t.Error(err)
@@ -166,7 +166,7 @@ func TestChangeWhileAValueOfTheGroupIsWrittenLeaves(t *testing.T) {
 		g := g
 		g.h.WaitFor(g.name+" holds the change web-1 made meanwhile", func() bool { return sameJSON(kvOf(g, key), `{"mode":"meanwhile"}`) })
 	}
-	if n := a.h.App.StateRepairs() + b.h.App.StateRepairs(); n != 0 {
+	if n := stateOf(a.h).StateRepairs() + stateOf(b.h).StateRepairs(); n != 0 {
 		t.Fatalf("%d repairs ran", n)
 	}
 }
@@ -183,11 +183,11 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	a, b := pair(t)
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
 	}
 	hand := func(entry, value string) {
 		t.Helper()
-		if _, err := a.h.App.Cluster.Publish(contract.ClassSettings, contract.EntryID(humancheck.StoreKey, entry),
+		if _, err := nodeOf(a.h).Publish(contract.ClassSettings, contract.EntryID(humancheck.StoreKey, entry),
 			contract.NewValue(entry, []byte(value), a.name), false, time.Time{}); err != nil {
 			t.Fatal(err)
 		}
@@ -205,7 +205,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	// Several looks of the loop later the rest of web-2 is still its own.
 	time.Sleep(1500 * time.Millisecond)
 	for _, entry := range []string{`["challenge_key"]`, `["clearance_key"]`, `["keys_rotated_at"]`} {
-		if _, origin := b.h.App.SharedEntryRecord(humancheck.StoreKey, entry); origin != "" {
+		if _, origin := stateOf(b.h).SharedEntryRecord(humancheck.StoreKey, entry); origin != "" {
 			t.Errorf("web-2 handed over %s of its own keys", entry)
 		}
 	}
@@ -222,13 +222,13 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	// used to hand over its own here, the one record of a second writer.
 	const policies = `["entries"]`
 	time.Sleep(1500 * time.Millisecond)
-	if _, origin := b.h.App.SharedEntryRecord(humancheck.StoreKey, policies); origin != "" {
+	if _, origin := stateOf(b.h).SharedEntryRecord(humancheck.StoreKey, policies); origin != "" {
 		t.Errorf("web-2 handed over its own empty map of the policies (the record is of %s)", origin)
 	}
 	hand(policies, `{}`)
 	b.h.WaitFor("web-2 holds the map of the policies of web-1", func() bool {
-		_, origin := b.h.App.SharedEntryRecord(humancheck.StoreKey, policies)
-		return origin == a.h.App.Cluster.ID()
+		_, origin := stateOf(b.h).SharedEntryRecord(humancheck.StoreKey, policies)
+		return origin == nodeOf(a.h).ID()
 	})
 }
 
@@ -273,13 +273,13 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 	}
 	wg.Wait()
 	for _, g := range nodes {
-		if g.h.App.Cluster == nil {
+		if nodeOf(g.h) == nil {
 			t.Fatalf("%s: no cluster node", g.name)
 		}
 	}
 	for _, g := range nodes {
 		g := g
-		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.InService() })
+		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.Group().InService() })
 	}
 	// Every node ends with the same keys.
 	nodes[0].h.WaitFor("the three nodes run the same keys", func() bool {
@@ -298,7 +298,7 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 	// handed on its own keys: either way it is one writer, never a mix.
 	writer := ""
 	for _, g := range nodes {
-		recs, err := g.h.App.Cluster.State(contract.ClassSettings)
+		recs, err := nodeOf(g.h).State(contract.ClassSettings)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -320,7 +320,7 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 		}
 	}
 	for _, g := range nodes {
-		if n := g.h.App.StateRepairs(); n != 0 {
+		if n := stateOf(g.h).StateRepairs(); n != 0 {
 			t.Errorf("%s repaired %d times", g.name, n)
 		}
 	}

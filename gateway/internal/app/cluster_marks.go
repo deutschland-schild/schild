@@ -17,7 +17,7 @@ type pendingEntry struct {
 // noteShared notes an entry another node published. It runs in the
 // goroutine of the sync and only notes: the loop puts the entries of a
 // thing into its value together, so ten changed rows are one write.
-func (a *App) noteShared(rec *contract.Record) {
+func (s *ClusterState) noteShared(rec *contract.Record) {
 	v, err := contract.DecodeValue(rec)
 	if err != nil {
 		return
@@ -26,7 +26,7 @@ func (a *App) noteShared(rec *contract.Record) {
 	if !ok {
 		return
 	}
-	if rec.Class == contract.ClassSettings && retiredSettings[thing] {
+	if rec.Class == contract.ClassSettings && s.core.ForCluster.Retired[thing] {
 		return // a thing of an older build: this one keeps the record and does nothing with it
 	}
 	p := pendingEntry{node: v.Node}
@@ -37,12 +37,12 @@ func (a *App) noteShared(rec *contract.Record) {
 		}
 		p.v = val
 	}
-	a.sharedMu.Lock()
-	if a.sharedPending[rec.Class+"/"+thing] == nil {
-		a.sharedPending[rec.Class+"/"+thing] = map[string]pendingEntry{}
+	s.sharedMu.Lock()
+	if s.sharedPending[rec.Class+"/"+thing] == nil {
+		s.sharedPending[rec.Class+"/"+thing] = map[string]pendingEntry{}
 	}
-	a.sharedPending[rec.Class+"/"+thing][v.K] = p
-	a.sharedMu.Unlock()
+	s.sharedPending[rec.Class+"/"+thing][v.K] = p
+	s.sharedMu.Unlock()
 }
 
 // marks returns what this node last brought in step with the group of a
@@ -78,16 +78,16 @@ func (a *App) noteShared(rec *contract.Record) {
 // gateway of the earlier version ran on this directory meanwhile and brought
 // the entry in step anew: its mark is the later one, and it is read as a
 // legacy mark, as after an upgrade.
-func (a *App) marksOf(t sharedThing) map[string]string {
-	if m, ok := a.sharedMarks[t.key()]; ok {
+func (s *ClusterState) marksOf(t sharedThing) map[string]string {
+	if m, ok := s.sharedMarks[t.key()]; ok {
 		return m
 	}
 	base := map[string]string{}
-	if raw := a.Cluster.Mark(marksV1 + t.key()); raw != "" {
+	if raw := s.node.Mark(marksV1 + t.key()); raw != "" {
 		_ = json.Unmarshal([]byte(raw), &base)
 	}
 	v2 := map[string]markV2{}
-	if raw := a.Cluster.Mark(marksV2 + t.key()); raw != "" {
+	if raw := s.node.Mark(marksV2 + t.key()); raw != "" {
 		_ = json.Unmarshal([]byte(raw), &v2)
 	}
 	m := make(map[string]string, len(base))
@@ -104,7 +104,7 @@ func (a *App) marksOf(t sharedThing) map[string]string {
 			m[k] = b
 		}
 	}
-	a.sharedMarks[t.key()], a.sharedBase[t.key()] = m, base
+	s.sharedMarks[t.key()], s.sharedBase[t.key()] = m, base
 	return m
 }
 
@@ -126,15 +126,15 @@ type markV2 struct {
 
 // setMark notes that this node brought entry k of t in step while it held v.
 // Called with sharedMu held, after marksOf.
-func (a *App) setMark(t sharedThing, k string, v []byte) {
-	a.sharedMarks[t.key()][k] = t.mark(k, v)
-	a.sharedBase[t.key()][k] = sum(v)
+func (s *ClusterState) setMark(t sharedThing, k string, v []byte) {
+	s.sharedMarks[t.key()][k] = t.mark(k, v)
+	s.sharedBase[t.key()][k] = sum(v)
 }
 
 // dropMark forgets the mark of an entry that is gone.
-func (a *App) dropMark(t sharedThing, k string) {
-	delete(a.sharedMarks[t.key()], k)
-	delete(a.sharedBase[t.key()], k)
+func (s *ClusterState) dropMark(t sharedThing, k string) {
+	delete(s.sharedMarks[t.key()], k)
+	delete(s.sharedBase[t.key()], k)
 }
 
 // markForm starts a mark that says how it was made: the hash of the entry
@@ -183,11 +183,11 @@ func (t sharedThing) marked(k, m string, v []byte) bool {
 
 // entryRecord returns the record that is the state of an entry of a thing,
 // nil when there is none.
-func (a *App) entryRecord(t sharedThing, k string) (*contract.Record, error) {
-	if a.sharedGet != nil {
-		return a.sharedGet(t.key(), k)
+func (s *ClusterState) entryRecord(t sharedThing, k string) (*contract.Record, error) {
+	if s.sharedGet != nil {
+		return s.sharedGet(t.key(), k)
 	}
-	return a.Cluster.Get(t.class, contract.EntryID(t.id, k))
+	return s.node.Get(t.class, contract.EntryID(t.id, k))
 }
 
 // entryValue returns what a record says of its entry: the value, nil for a
@@ -222,7 +222,7 @@ func entryValue(rec *contract.Record) (p pendingEntry, ok bool) {
 // here and in the group, and syncThing keeps what this node held when the
 // group's value replaces it. local is nil when the value was not read.
 // Called with sharedMu held.
-func (a *App) migrateMarks(t sharedThing, marks map[string]string, local map[string][]byte) {
+func (s *ClusterState) migrateMarks(t sharedThing, marks map[string]string, local map[string][]byte) {
 	changed := false
 	for k, m := range marks {
 		if !legacyMark(m) {
@@ -233,7 +233,7 @@ func (a *App) migrateMarks(t sharedThing, marks map[string]string, local map[str
 			changed = true
 			continue
 		}
-		rec, err := a.entryRecord(t, k)
+		rec, err := s.entryRecord(t, k)
 		if err != nil || rec == nil || rec.Deleted {
 			continue
 		}
@@ -243,7 +243,7 @@ func (a *App) migrateMarks(t sharedThing, marks map[string]string, local map[str
 		}
 	}
 	if changed {
-		a.saveMarks(t)
+		s.saveMarks(t)
 	}
 }
 
@@ -251,8 +251,8 @@ func (a *App) migrateMarks(t sharedThing, marks map[string]string, local map[str
 // place first: a stop between the two writes leaves marks of the new form
 // that do not fit the old place, and those are read as legacy marks, which
 // say what this node holds.
-func (a *App) saveMarks(t sharedThing) {
-	marks, base := a.sharedMarks[t.key()], a.sharedBase[t.key()]
+func (s *ClusterState) saveMarks(t sharedThing) {
+	marks, base := s.sharedMarks[t.key()], s.sharedBase[t.key()]
 	v1, v2 := make(map[string]string, len(marks)), make(map[string]markV2, len(marks))
 	for k, m := range marks {
 		b, ok := base[k]
@@ -269,27 +269,27 @@ func (a *App) saveMarks(t sharedThing) {
 	}
 	raw, err := json.Marshal(v1)
 	if err == nil {
-		err = a.Cluster.SetMark(marksV1+t.key(), string(raw))
+		err = s.node.SetMark(marksV1+t.key(), string(raw))
 	}
 	if err == nil {
 		if raw, err = json.Marshal(v2); err == nil {
-			err = a.Cluster.SetMark(marksV2+t.key(), string(raw))
+			err = s.node.SetMark(marksV2+t.key(), string(raw))
 		}
 	}
 	if err != nil {
-		a.log.Warn("cluster: marks not written", "thing", t.key(), "err", err)
+		s.core.Log.Warn("cluster: marks not written", "thing", t.key(), "err", err)
 	}
 }
 
 // deferEntry puts an entry of another node back among the notes, for the
 // next round. A note that arrived meanwhile stands. Called with sharedMu
 // held.
-func (a *App) deferEntry(t sharedThing, k string, p pendingEntry) {
-	if a.sharedPending[t.key()] == nil {
-		a.sharedPending[t.key()] = map[string]pendingEntry{}
+func (s *ClusterState) deferEntry(t sharedThing, k string, p pendingEntry) {
+	if s.sharedPending[t.key()] == nil {
+		s.sharedPending[t.key()] = map[string]pendingEntry{}
 	}
-	if _, newer := a.sharedPending[t.key()][k]; !newer {
-		a.sharedPending[t.key()][k] = p
+	if _, newer := s.sharedPending[t.key()][k]; !newer {
+		s.sharedPending[t.key()][k] = p
 	}
-	a.sharedDue.Store(true)
+	s.sharedDue.Store(true)
 }

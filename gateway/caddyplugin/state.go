@@ -107,8 +107,8 @@ func (a *App) hold() error {
 	}
 	a.st = v.(*state)
 	a.gateway.Gate, a.gateway.Conns = a.st.app.Gate, a.st.app.Conns
-	if g := a.st.app.GroupFiles; g != nil { // a nil pointer is no nil interface
-		a.gateway.Group = g
+	if g := a.st.app.Group(); g != nil && g.Files() != nil {
+		a.gateway.Group = g.Files()
 	}
 	return nil
 }

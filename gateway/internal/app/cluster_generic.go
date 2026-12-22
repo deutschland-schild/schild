@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
@@ -21,7 +22,7 @@ import (
 // A key nobody registered is cut by the shape of its value (autoCodec). Its
 // owner sees a change of another node in the store at once; an owner that
 // keeps the value in memory registers a reload next to where it reads the
-// key (App.OnSharedKey).
+// key (ClusterState.onSharedKey).
 
 // maxGenericThings bounds the keys shared without registration.
 const maxGenericThings = 256
@@ -186,30 +187,35 @@ func (autoCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte,
 	return blob, nil
 }
 
-// OnSharedKey registers what brings a key of the store into force after
+// onSharedKey registers what brings a key of the store into force after
 // another node of the group changed it: called with the new value (empty:
 // removed) after it was stored. A feature that keeps a value of the store
 // in memory calls this once, next to where it reads the key. Without a
 // reload the value is in the store all the same.
-func (a *App) OnSharedKey(key string, reload func(ctx context.Context, v []byte)) {
-	a.sharedHooksMu.Lock()
-	defer a.sharedHooksMu.Unlock()
-	if a.sharedHooks == nil {
-		a.sharedHooks = map[string]func(context.Context, []byte){}
+func (s *ClusterState) onSharedKey(key string, reload func(ctx context.Context, v []byte)) {
+	s.sharedHooksMu.Lock()
+	defer s.sharedHooksMu.Unlock()
+	if s.sharedHooks == nil {
+		s.sharedHooks = map[string]func(context.Context, []byte){}
 	}
-	a.sharedHooks[key] = reload
+	s.sharedHooks[key] = reload
 }
 
-func (a *App) genericThing(id string) sharedThing {
-	return a.kvThing(id, autoCodec{}, func(ctx context.Context, old, v []byte) error {
-		if err := a.Store.Swap(ctx, id, old, v); err != nil {
+func (s *ClusterState) genericThing(id string) sharedThing {
+	return s.kvThing(id, autoCodec{}, func(ctx context.Context, old, v []byte) error {
+		if err := s.core.Store.Swap(ctx, id, old, v); err != nil {
 			return err
 		}
-		a.sharedHooksMu.Lock()
-		reload := a.sharedHooks[id]
-		a.sharedHooksMu.Unlock()
+		s.sharedHooksMu.Lock()
+		reload := s.sharedHooks[id]
+		s.sharedHooksMu.Unlock()
 		if reload != nil {
 			reload(ctx, v)
+		}
+		for _, f := range modules.All[modules.FollowsSharedKey](s.core) {
+			if f.SharedKey() == id {
+				f.FollowShared(ctx, v)
+			}
 		}
 		return nil
 	})
@@ -218,15 +224,15 @@ func (a *App) genericThing(id string) sharedThing {
 // genericSeed sets up the two notes of the keys shared without registration
 // on their first call: the things this build names, and the keys this node
 // shared before, as far as the mark says.
-func (a *App) genericSeed() {
+func (s *ClusterState) genericSeed() {
 	// Named in a build without the server check too: it is no key of the store
 	// there, and taken for one it would be removed for the whole group.
-	a.sharedNamed = map[string]bool{contract.ClassSettings + "/" + acceptedID: true}
-	for _, t := range a.shared {
-		a.sharedNamed[t.key()] = true
+	s.sharedNamed = map[string]bool{contract.ClassSettings + "/" + acceptedID: true}
+	for _, t := range s.shared {
+		s.sharedNamed[t.key()] = true
 	}
-	a.sharedGeneric = map[string]bool{}
-	raw := a.Cluster.Mark(markGenericThings)
+	s.sharedGeneric = map[string]bool{}
+	raw := s.node.Mark(markGenericThings)
 	if raw == "" {
 		return
 	}
@@ -240,8 +246,8 @@ func (a *App) genericSeed() {
 		// (rule_exceptions_v3, while other gateways already ran
 		// this build) as a key of the store. Kept, the thing
 		// would be shared twice, once without its codec.
-		if !retiredSettings[id] && !a.sharedNamed[contract.ClassSettings+"/"+id] {
-			a.sharedGeneric[id] = true
+		if !s.core.ForCluster.Retired[id] && !s.sharedNamed[contract.ClassSettings+"/"+id] {
+			s.sharedGeneric[id] = true
 		}
 	}
 }
@@ -249,69 +255,69 @@ func (a *App) genericSeed() {
 // addGenericKey notes one key of the store as shared without registration,
 // unless it is named, retired or per node. A key that cannot be shared is
 // named with its reason, at most once per round.
-func (a *App) addGenericKey(id string) {
-	if a.sharedGeneric[id] || a.sharedNamed[contract.ClassSettings+"/"+id] || retiredSettings[id] {
+func (s *ClusterState) addGenericKey(id string) {
+	if s.sharedGeneric[id] || s.sharedNamed[contract.ClassSettings+"/"+id] || s.core.ForCluster.Retired[id] {
 		return
 	}
 	if !contract.SettingKey(id) {
 		if _, perNode := contract.PerNodeSettings[id]; !perNode {
-			ratelog.Warn(a.log, "cluster: a key of the store has a name that cannot be shared (lower-case letters, digits and _, at most 64); it holds on this node only", "key", id)
+			ratelog.Warn(s.core.Log, "cluster: a key of the store has a name that cannot be shared (lower-case letters, digits and _, at most 64); it holds on this node only", "key", id)
 		}
 		return
 	}
-	if len(a.sharedGeneric) >= maxGenericThings {
-		ratelog.Warn(a.log, "cluster: too many keys of the store to share; a key holds on this node only", "key", id, "max", maxGenericThings)
+	if len(s.sharedGeneric) >= maxGenericThings {
+		ratelog.Warn(s.core.Log, "cluster: too many keys of the store to share; a key holds on this node only", "key", id, "max", maxGenericThings)
 		return
 	}
-	a.sharedGeneric[id] = true
+	s.sharedGeneric[id] = true
 }
 
 // addGenericKeys notes every key of this node's store that is shared without
 // registration, and every key another node sent for one.
-func (a *App) addGenericKeys(ctx context.Context) {
-	if keys, err := a.Store.Keys(ctx); err == nil {
+func (s *ClusterState) addGenericKeys(ctx context.Context) {
+	if keys, err := s.core.Store.Keys(ctx); err == nil {
 		for _, k := range keys {
-			a.addGenericKey(k)
+			s.addGenericKey(k)
 		}
 	}
 	prefix := contract.ClassSettings + "/"
-	for k := range a.sharedPending {
+	for k := range s.sharedPending {
 		if strings.HasPrefix(k, prefix) {
-			a.addGenericKey(k[len(prefix):])
+			s.addGenericKey(k[len(prefix):])
 		}
 	}
 }
 
 // addGenericFromGroup notes the keys the group holds and this node never
 // heard of. It reads the group's records once, at the first round in step.
-func (a *App) addGenericFromGroup(synced bool) {
+func (s *ClusterState) addGenericFromGroup(synced bool) {
 	// Once in step: what the group holds and this node never heard of.
-	if !synced || a.sharedGenericCaught {
+	if !synced || s.sharedGenericCaught {
 		return
 	}
-	a.sharedGenericCaught = true
-	recs, err := a.Cluster.State(contract.ClassSettings)
+	s.sharedGenericCaught = true
+	recs, err := s.node.State(contract.ClassSettings)
 	if err != nil {
 		return
 	}
 	for _, rec := range recs {
 		if thing, ok := contract.ThingOf(rec.Class, rec.ID); ok {
-			a.addGenericKey(thing)
+			s.addGenericKey(thing)
 		}
 	}
 }
 
 // genericIDs returns the keys shared without registration in a fixed order,
 // and notes the keys this node has shared so far when one was added.
-func (a *App) genericIDs(before int) []string {
-	ids := make([]string, 0, len(a.sharedGeneric))
-	for id := range a.sharedGeneric {
+func (s *ClusterState) genericIDs(before int) []string {
+	ids := make([]string, 0, len(s.sharedGeneric))
+	for id := range s.sharedGeneric {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
 	if len(ids) != before {
 		if raw, err := json.Marshal(ids); err == nil {
-			_ = a.Cluster.SetMark(markGenericThings, string(raw))
+			_ = s.node.SetMark(markGenericThings, string(raw))
 		}
 	}
 	return ids
@@ -321,17 +327,17 @@ func (a *App) genericIDs(before int) []string {
 // registration: what the store holds, what another node sent, and what this
 // node shared before (a key removed here is removed for the group). Called
 // with sharedMu held.
-func (a *App) genericThings(ctx context.Context, synced bool) []sharedThing {
-	if a.sharedNamed == nil {
-		a.genericSeed()
+func (s *ClusterState) genericThings(ctx context.Context, synced bool) []sharedThing {
+	if s.sharedNamed == nil {
+		s.genericSeed()
 	}
-	before := len(a.sharedGeneric)
-	a.addGenericKeys(ctx)
-	a.addGenericFromGroup(synced)
-	ids := a.genericIDs(before)
+	before := len(s.sharedGeneric)
+	s.addGenericKeys(ctx)
+	s.addGenericFromGroup(synced)
+	ids := s.genericIDs(before)
 	out := make([]sharedThing, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, a.genericThing(id))
+		out = append(out, s.genericThing(id))
 	}
 	return out
 }

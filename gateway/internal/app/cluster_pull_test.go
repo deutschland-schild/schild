@@ -17,12 +17,12 @@ import (
 func TestIdleGroupAsksAlmostNothing(t *testing.T) {
 	// Not parallel: the test counts the questions of an idle group in a window of real time.
 	a, b := pair(t)
-	a.h.WaitFor("the nodes reach each other", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
+	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 	// The first words and the pulls they set off are through.
 	time.Sleep(4 * time.Second)
-	a0, b0 := a.h.App.DataAsks(), b.h.App.DataAsks()
+	a0, b0 := stateOf(a.h).DataAsks(), stateOf(b.h).DataAsks()
 	time.Sleep(5 * time.Second)
-	da, db := a.h.App.DataAsks()-a0, b.h.App.DataAsks()-b0
+	da, db := stateOf(a.h).DataAsks()-a0, stateOf(b.h).DataAsks()-b0
 	// Five idle seconds were 15 questions per node before. A safety pull
 	// may fall into them: three questions.
 	if da > 3 || db > 3 {
@@ -39,14 +39,14 @@ func TestIdleGroupAsksAlmostNothing(t *testing.T) {
 	if d := time.Since(start); d > 3*time.Second {
 		t.Errorf("the requests and events of web-1 took %s to reach web-2", d.Round(10*time.Millisecond))
 	}
-	if b.h.App.DataAsks() == b0+db {
+	if stateOf(b.h).DataAsks() == b0+db {
 		t.Error("web-2 holds the data of web-1 without having asked for it")
 	}
 	// And then it is quiet again.
 	time.Sleep(4 * time.Second)
-	a1, b1 := a.h.App.DataAsks(), b.h.App.DataAsks()
+	a1, b1 := stateOf(a.h).DataAsks(), stateOf(b.h).DataAsks()
 	time.Sleep(4 * time.Second)
-	if da, db := a.h.App.DataAsks()-a1, b.h.App.DataAsks()-b1; da > 3 || db > 3 {
+	if da, db := stateOf(a.h).DataAsks()-a1, stateOf(b.h).DataAsks()-b1; da > 3 || db > 3 {
 		t.Errorf("idle again for 4 s, web-1 asked %d times and web-2 %d times", da, db)
 	}
 }

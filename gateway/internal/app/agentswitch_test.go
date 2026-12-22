@@ -216,12 +216,12 @@ func TestPartOfTheAgentAPISwitchChangesNothing(t *testing.T) {
 	b.h.Login()
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
 	}
 	hand := func(field, value string) {
 		t.Helper()
 		entry := `o["` + field + `"]`
-		if _, err := a.h.App.Cluster.Publish(contract.ClassSettings, contract.EntryID("agent_api_v1", entry),
+		if _, err := nodeOf(a.h).Publish(contract.ClassSettings, contract.EntryID("agent_api_v1", entry),
 			contract.NewValue(entry, []byte(value), a.name), false, time.Time{}); err != nil {
 			t.Fatal(err)
 		}

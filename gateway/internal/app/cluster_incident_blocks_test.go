@@ -29,7 +29,7 @@ import (
 // recordIDs are the ids of the records of a class a node holds, sorted.
 func recordIDs(t *testing.T, g *groupNode, class string) []string {
 	t.Helper()
-	recs, err := g.h.App.Cluster.State(class)
+	recs, err := nodeOf(g.h).State(class)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func inService(t *testing.T, nodes ...*groupNode) {
 	t.Helper()
 	for _, g := range nodes {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
 	}
 }
 
@@ -378,7 +378,7 @@ func TestLiftBeforeTheBlockRecordKeepsTheBlockFromStarting(t *testing.T) {
 		g.h.WaitFor(g.name+" ended the block", func() bool { return g.blocked(ip1) == "" && holds(t, g, contract.ClassIncidentBlocks) })
 	}
 	for _, g := range nodes {
-		if _, err := g.h.App.Cluster.Take(raw1); err != nil {
+		if _, err := nodeOf(g.h).Take(raw1); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -398,7 +398,7 @@ func TestLiftBeforeTheBlockRecordKeepsTheBlockFromStarting(t *testing.T) {
 	if got := c.blocked(ip2); got != "" {
 		t.Fatalf("web-3 runs %q before it was handed the block record", got)
 	}
-	if _, err := c.h.App.Cluster.Take(raw2); err != nil {
+	if _, err := nodeOf(c.h).Take(raw2); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(time.Second)
@@ -639,7 +639,7 @@ func TestBlockRecordWithALaterClockDoesNotBeatItsLift(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the lift", func() bool { return holds(t, b, contract.ClassLifts, x) })
-	lifts, err := b.h.App.Cluster.State(contract.ClassLifts)
+	lifts, err := nodeOf(b.h).State(contract.ClassLifts)
 	if err != nil || len(lifts) != 1 {
 		t.Fatal(err, len(lifts))
 	}
@@ -701,14 +701,14 @@ func TestOneReleaseIsOneLiftOfOneNode(t *testing.T) {
 	nodes[2].h.WaitFor("the short block is over", func() bool { return nodes[2].blocked(short) == "" && nodes[0].blocked(short) == "" })
 	time.Sleep(2 * time.Second)
 	for _, g := range nodes {
-		lifts, err := g.h.App.Cluster.State(contract.ClassLifts)
+		lifts, err := nodeOf(g.h).State(contract.ClassLifts)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(lifts) != 1 || lifts[0].ID != x || lifts[0].Origin != nodes[1].h.App.Cluster.ID() {
+		if len(lifts) != 1 || lifts[0].ID != x || lifts[0].Origin != nodeOf(nodes[1].h).ID() {
 			t.Errorf("%s holds %d lifts, want the one of %s written by web-2", g.name, len(lifts), x)
 			for _, l := range lifts {
-				t.Logf("%s: lift of %s by %s", g.name, l.ID, g.h.App.Cluster.PeerName(l.Origin))
+				t.Logf("%s: lift of %s by %s", g.name, l.ID, nodeOf(g.h).PeerName(l.Origin))
 			}
 		}
 	}
@@ -717,7 +717,7 @@ func TestOneReleaseIsOneLiftOfOneNode(t *testing.T) {
 	for _, g := range nodes {
 		for _, raw := range rawRecords(t, g, "class = ?", contract.ClassLifts) {
 			var rec contract.Record
-			if json.Unmarshal(raw, &rec) != nil || rec.Origin != nodes[1].h.App.Cluster.ID() {
+			if json.Unmarshal(raw, &rec) != nil || rec.Origin != nodeOf(nodes[1].h).ID() {
 				t.Errorf("%s holds a lift signed by another node than web-2", g.name)
 			}
 		}
@@ -769,7 +769,7 @@ func TestHashOfBlocksIsTheSameOnEveryNode(t *testing.T) {
 			held := g.h.App.BlockHeld
 			return holds(t, g, contract.ClassIncidentBlocks, x, y, z) && held(x) && held(y) && held(z)
 		})
-		if got, want := g.h.App.HashedBlocks(), []string{x, y, z}; !slices.Equal(got, want) {
+		if got, want := stateOf(g.h).HashedBlocks(), []string{x, y, z}; !slices.Equal(got, want) {
 			t.Errorf("%s hashes the blocks %v, want %v: every block held", g.name, got, want)
 		}
 	}
@@ -783,7 +783,7 @@ func TestHashOfBlocksIsTheSameOnEveryNode(t *testing.T) {
 		g.h.WaitFor(g.name+" holds the block that is left", func() bool {
 			return holds(t, g, contract.ClassIncidentBlocks, y) && holds(t, g, contract.ClassLifts, x, z)
 		})
-		if got, want := g.h.App.HashedBlocks(), []string{y}; !slices.Equal(got, want) {
+		if got, want := stateOf(g.h).HashedBlocks(), []string{y}; !slices.Equal(got, want) {
 			t.Errorf("%s hashes the blocks %v after the lifts, want %v: no lifted block", g.name, got, want)
 		}
 	}
@@ -795,13 +795,13 @@ func TestHashOfBlocksIsTheSameOnEveryNode(t *testing.T) {
 			g, other := g, other
 			g.h.WaitFor(g.name+" sees the same blocks on "+other.name, func() bool { return sharedStateOf(g, other.name)["blocks"] == "same" })
 		}
-		if n := g.h.App.GroupStatus().Shared.Blocks; n != 1 {
+		if n := g.h.App.Group().Status().Shared.Blocks; n != 1 {
 			t.Errorf("%s shows %d shared blocks, want the one that is not lifted", g.name, n)
 		}
 	}
 	time.Sleep(8 * time.Second)
 	for _, g := range nodes {
-		if g.h.App.StateDiffers() || slices.Contains(g.h.App.ClusterReasons(), "cluster_state_differs") {
+		if stateOf(g.h).StateDiffers() || slices.Contains(g.h.App.Group().Reasons(), "cluster_state_differs") {
 			t.Errorf("%s names a difference although the blocks settled", g.name)
 		}
 	}

@@ -24,7 +24,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	for i := 0; i < 25; i++ {
 		a.h.Visit("GET", "/", "203.0.113.180", "", "")
 	}
-	idA := a.h.App.Cluster.ID()
+	idA := nodeOf(a.h).ID()
 	requests := func(v monitoring.NodeView) float64 {
 		now := time.Now()
 		res, err := v.Series(monitoring.SeriesQuery{Metrics: []string{"traffic.requests:rate"}, From: now.Add(-2 * time.Minute), To: now, Resolution: "10s"}, now)
@@ -43,7 +43,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	deadline := time.Now().Add(40 * time.Second)
 	var theirs monitoring.NodeView
 	for {
-		b.h.App.PullGroupMetrics(context.Background())
+		stateOf(b.h).PullGroupMetrics(context.Background())
 		if !b.h.App.MonitorImpl().NodeNewest(idA, cm.Res10s).IsZero() {
 			v, err := b.h.App.Monitor.Nodes(idA)
 			if err != nil {
@@ -58,7 +58,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	own, err := b.h.App.Monitor.Nodes(b.h.App.Cluster.ID())
+	own, err := b.h.App.Monitor.Nodes(nodeOf(b.h).ID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 		t.Fatalf("web-2 names web-1 as partial right after it took its buckets: %+v", sc.PartialNodes)
 	}
 	a.h.WaitFor("web-1 holds buckets of web-2, which had no visitor, and names nobody", func() bool {
-		a.h.App.PullGroupMetrics(context.Background())
+		stateOf(a.h).PullGroupMetrics(context.Background())
 		v, err := a.h.App.Monitor.Nodes("")
 		if err != nil {
 			return false
@@ -91,8 +91,8 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 		return s != nil && len(s.Nodes) == 2 && len(s.PartialNodes) == 0
 	})
 	// A node hands over what it measured itself, never what it holds of others.
-	a.h.App.PullGroupMetrics(context.Background())
-	if v, err := a.h.App.Monitor.Nodes(b.h.App.Cluster.ID()); err == nil && requests(v) >= 25 {
+	stateOf(a.h).PullGroupMetrics(context.Background())
+	if v, err := a.h.App.Monitor.Nodes(nodeOf(b.h).ID()); err == nil && requests(v) >= 25 {
 		t.Fatal("web-2 handed the buckets of web-1 back to it as its own")
 	}
 }

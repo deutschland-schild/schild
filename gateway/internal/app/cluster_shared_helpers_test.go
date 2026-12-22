@@ -81,7 +81,7 @@ func staysOnBoth(t *testing.T, nodes []*groupNode, key, what string, cond func(g
 // store: the gateway that wrote it and its number there.
 func recordOf(g *groupNode, key, entry string) string {
 	g.h.T.Helper()
-	rec, err := g.h.App.Cluster.Get(contract.ClassSettings, contract.EntryID(key, entry))
+	rec, err := nodeOf(g.h).Get(contract.ClassSettings, contract.EntryID(key, entry))
 	if err != nil {
 		g.h.T.Fatalf("%s does not read the record of %s %s: %v", g.name, key, entry, err)
 	}
@@ -100,12 +100,12 @@ func websitesPair(t *testing.T) (a, b *groupNode) {
 	a, b = nodes[0], nodes[1]
 	start := func(g *groupNode) {
 		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Caddyfile: threeWebsites, Extra: g.clusterYAML()})
-		if g.h.App.Cluster == nil {
+		if nodeOf(g.h) == nil {
 			t.Fatalf("%s: no cluster node", g.name)
 		}
 	}
 	start(a)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	start(b)
 	inService(t, a, b)
 	return a, b

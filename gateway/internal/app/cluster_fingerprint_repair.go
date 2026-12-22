@@ -10,7 +10,7 @@ import (
 // holds of the thing, the group's records and the marks of what it brought
 // in step.
 type thingRepair struct {
-	a       *App
+	state   *ClusterState
 	t       sharedThing
 	local   map[string][]byte
 	marks   map[string]string
@@ -23,10 +23,10 @@ type thingRepair struct {
 // may have changed it since.
 func (r *thingRepair) queue(k string, p pendingEntry) {
 	key := r.t.key()
-	pending := r.a.sharedPending[key]
+	pending := r.state.sharedPending[key]
 	if pending == nil {
 		pending = map[string]pendingEntry{}
-		r.a.sharedPending[key] = pending
+		r.state.sharedPending[key] = pending
 	}
 	if _, queued := pending[k]; !queued {
 		pending[k] = p
@@ -63,7 +63,7 @@ func (r *thingRepair) repairEntry(rec *contract.Record) {
 	}
 	// The mark must not call the group's value "no news".
 	if marked && r.t.marked(v.K, mark, val) {
-		r.a.dropMark(r.t, v.K)
+		r.state.dropMark(r.t, v.K)
 		r.changed = true
 	}
 	r.queue(v.K, pendingEntry{v: val, node: v.Node})
@@ -74,7 +74,7 @@ func (r *thingRepair) repairEntry(rec *contract.Record) {
 func (r *thingRepair) repairGone() {
 	for k, cur := range r.local {
 		if !r.seen[k] && r.t.marked(k, r.marks[k], cur) {
-			r.a.dropMark(r.t, k)
+			r.state.dropMark(r.t, k)
 			r.changed = true
 		}
 	}
@@ -83,7 +83,7 @@ func (r *thingRepair) repairGone() {
 // repairThing notes, for one thing, every entry whose value on this node is
 // not the group's although this node believes it is in step, so the next
 // round applies the group's. Called with sharedMu held.
-func (a *App) repairThing(ctx context.Context, t sharedThing) {
+func (s *ClusterState) repairThing(ctx context.Context, t sharedThing) {
 	blob, err := t.read(ctx)
 	if err != nil {
 		return
@@ -92,11 +92,11 @@ func (a *App) repairThing(ctx context.Context, t sharedThing) {
 	if err != nil {
 		return
 	}
-	recs, err := a.Cluster.State(t.class)
+	recs, err := s.node.State(t.class)
 	if err != nil {
 		return
 	}
-	r := &thingRepair{a: a, t: t, local: local, marks: a.marksOf(t), seen: map[string]bool{}}
+	r := &thingRepair{state: s, t: t, local: local, marks: s.marksOf(t), seen: map[string]bool{}}
 	for _, rec := range recs {
 		if thing, ok := contract.ThingOf(rec.Class, rec.ID); !ok || thing != t.id {
 			continue
@@ -105,6 +105,6 @@ func (a *App) repairThing(ctx context.Context, t sharedThing) {
 	}
 	r.repairGone()
 	if r.changed {
-		a.saveMarks(t)
+		s.saveMarks(t)
 	}
 }

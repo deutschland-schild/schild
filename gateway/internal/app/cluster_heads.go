@@ -138,9 +138,9 @@ func (h *headsState) pullOf(peer string) *peerPull {
 
 // ownHeads is what this node says of itself right now.
 func (g *groupData) ownHeads() heads {
-	h := heads{Boot: g.heads.boot, Store: g.a.Store.OwnGen() + g.auditNewsCount()}
-	if g.a.Requests != nil {
-		h.Requests = g.a.Requests.ServedNext()
+	h := heads{Boot: g.heads.boot, Store: g.state.core.Store.OwnGen() + g.auditNewsCount()}
+	if g.state.requests != nil {
+		h.Requests = g.state.requests.ServedNext()
 	}
 	return h
 }
@@ -156,7 +156,7 @@ func safetyOf(peer string) time.Duration {
 // tellHeadsRound tells the members that have not asked for what this node
 // holds now.
 func (g *groupData) tellHeadsRound(ctx context.Context) {
-	node := g.a.Cluster
+	node := g.state.node
 	if node.Removed() || g.asBuildBefore() {
 		return
 	}
@@ -167,7 +167,7 @@ func (g *groupData) tellHeadsRound(ctx context.Context) {
 	h.mu.Lock()
 	for _, peer := range node.Reachable() {
 		s := h.seenOf(peer)
-		behind := !s.eOK || !s.iOK || s.events != cur.Store || s.incidents != cur.Store || (g.a.Requests != nil && (!s.rOK || s.requests != cur.Requests))
+		behind := !s.eOK || !s.iOK || s.events != cur.Store || s.incidents != cur.Store || (g.state.requests != nil && (!s.rOK || s.requests != cur.Requests))
 		if !behind || now.Before(s.expect) || now.Sub(s.told) < headsRepeat {
 			continue
 		}
@@ -255,7 +255,7 @@ func (g *groupData) pullPeer(ctx context.Context, peer string) {
 	h := g.heads
 	// Requests first: their answer carries the member's heads, which may
 	// say that events and incidents moved too.
-	if wantR && g.a.Requests != nil {
+	if wantR && g.state.requests != nil {
 		before := g.toldOf(peer)
 		got, drained, ansHeads, ok := g.pullRequests(ctx, peer)
 		h.mu.Lock()
@@ -322,7 +322,7 @@ func (g *groupData) pullPeer(ctx context.Context, peer string) {
 func (g *groupData) pullRound(ctx context.Context, only map[string]bool) {
 	sem := make(chan struct{}, pullWorkers)
 	var wg sync.WaitGroup
-	for _, peer := range g.a.Cluster.Reachable() {
+	for _, peer := range g.state.node.Reachable() {
 		if only != nil && !only[peer] {
 			continue
 		}
@@ -333,7 +333,7 @@ func (g *groupData) pullRound(ctx context.Context, only map[string]bool) {
 				// A panic here must not take the process with it; the loop
 				// that started the round goes on.
 				if p := recover(); p != nil {
-					g.a.log.Error("cluster: pull from a member crashed (request handling is not affected)", "panic", p)
+					g.state.core.Log.Error("cluster: pull from a member crashed (request handling is not affected)", "panic", p)
 				}
 				<-sem
 				wg.Done()
@@ -360,7 +360,7 @@ func (g *groupData) pullLoop(ctx context.Context) {
 			if round++; round%30 == 0 {
 				// An event of an erased address may have come from a node that
 				// had not erased yet.
-				g.a.reapplyErasures(ctx, 10*time.Minute)
+				g.state.reapplyErasures(ctx, 10*time.Minute)
 			}
 		case <-h.wake:
 			h.mu.Lock()

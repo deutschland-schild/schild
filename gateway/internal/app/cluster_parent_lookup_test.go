@@ -36,23 +36,23 @@ func TestRemovalOfTheLastPolicyWaitsForTheRecordOfTheMap(t *testing.T) {
 	})
 	// Both gateways said that the map is no entry of its own any more.
 	onBoth(t, nodes, humancheck.StoreKey, "a record of the whole map is left next to the policy", func(g *groupNode) bool {
-		_, origin := g.h.App.SharedEntryRecord(humancheck.StoreKey, entries)
-		return origin == "" && g.h.App.SharedWork("settings/"+humancheck.StoreKey) == 0
+		_, origin := stateOf(g.h).SharedEntryRecord(humancheck.StoreKey, entries)
+		return origin == "" && stateOf(g.h).SharedWork("settings/"+humancheck.StoreKey) == 0
 	})
 	// The record of the empty map, of a gateway that held no policy.
-	if _, err := a.h.App.Cluster.Publish(contract.ClassSettings, contract.EntryID(humancheck.StoreKey, entries), contract.NewValue(entries, []byte(`{}`), a.name), false, time.Time{}); err != nil {
+	if _, err := nodeOf(a.h).Publish(contract.ClassSettings, contract.EntryID(humancheck.StoreKey, entries), contract.NewValue(entries, []byte(`{}`), a.name), false, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	// web-2 took it, and it said nothing there: web-2 holds a policy.
 	b.h.WaitFor("web-2 took the record of the empty map", func() bool {
-		v, _ := b.h.App.SharedEntryRecord(humancheck.StoreKey, entries)
-		return v == "{}" && b.h.App.SharedWork("settings/"+humancheck.StoreKey) == 0
+		v, _ := stateOf(b.h).SharedEntryRecord(humancheck.StoreKey, entries)
+		return v == "{}" && stateOf(b.h).SharedWork("settings/"+humancheck.StoreKey) == 0
 	})
 	if e := humanCheck(t, b.h.App).Lookup(website); e == nil {
 		t.Fatalf("the empty map replaced the policy of web-2: %s", humanCheckOf(t, b, website))
 	}
 
-	failed := b.h.App.FailEntryLookups("settings/"+humancheck.StoreKey, entries, 1)
+	failed := stateOf(b.h).FailEntryLookups("settings/"+humancheck.StoreKey, entries, 1)
 	if err := humanCheck(t, a.h.App).RemovePolicy(ctx, website); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestRemovalOfTheLastPolicyWaitsForTheRecordOfTheMap(t *testing.T) {
 			t.Errorf("%s still runs the policy: %s", g.name, humanCheckOf(t, g, website))
 		}
 	}
-	if n := b.h.App.StateRepairs(); n != 0 {
+	if n := stateOf(b.h).StateRepairs(); n != 0 {
 		t.Errorf("web-2 needed %d repairs", n)
 	}
 }

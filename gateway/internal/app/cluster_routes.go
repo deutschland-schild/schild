@@ -13,22 +13,22 @@ import (
 
 // takeGroupRoute tells the module with the routes that another gateway wrote
 // one. A build without it keeps the record in cluster.db and hands it on.
-func (a *App) takeGroupRoute(rec *contract.Record) {
-	m, ok, err := modules.Find[modules.TakesGroupRoutes](a.core())
+func (s *ClusterState) takeGroupRoute(rec *contract.Record) {
+	m, ok, err := modules.Find[modules.TakesGroupRoutes](s.core)
 	if err != nil {
-		ratelog.Error(a.log, "routes of the group", "err", err)
+		ratelog.Error(s.core.Log, "routes of the group", "err", err)
 	}
 	if ok {
 		m.TakeGroupRoute(rec)
 	}
 }
 
-// groupRoutes is modules.SchildCore.GroupRoutes.
-func (a *App) groupRoutes() modules.GroupRoutes {
-	if a.Cluster == nil {
-		return nil // no nil pointer in the interface
+// Routes are the records of the class routes.
+func (s *ClusterState) Routes() modules.GroupRoutes {
+	if !s.running.Load() {
+		return nil
 	}
-	return groupRoutes{a.Cluster}
+	return groupRoutes{s.node}
 }
 
 // groupRoutes is the node for the module with the routes: only their records. The

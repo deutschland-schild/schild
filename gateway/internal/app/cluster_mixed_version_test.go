@@ -189,14 +189,14 @@ func TestMixedVersionRollbackKeepsAnUnsentEdit(t *testing.T) {
 	a, b := nodes[0], nodes[1]
 	dir := mixedDirs(t, nodes)
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a, b)
 	if err := a.h.App.Store.Put(ctx, key, []byte(start)); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the value", func() bool { return kvOf(b, key) != "" })
-	a.h.WaitFor("web-1 noted the value as in step", func() bool { return len(a.h.App.MarksForEarlierRelease(key)) == 2 })
+	a.h.WaitFor("web-1 noted the value as in step", func() bool { return len(stateOf(a.h).MarksForEarlierRelease(key)) == 2 })
 	if err := a.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestMixedVersionRollbackKeepsAnUnsentEdit(t *testing.T) {
 	if err := solo.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.h.App.Cluster.Publish(contract.ClassSettings, contract.EntryID(key, entry), contract.NewValue(entry, []byte(`{"z":1,"b":2}`), b.name), false, time.Time{}); err != nil {
+	if _, err := nodeOf(b.h).Publish(contract.ClassSettings, contract.EntryID(key, entry), contract.NewValue(entry, []byte(`{"z":1,"b":2}`), b.name), false, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	// web-1 comes back on the earlier release.

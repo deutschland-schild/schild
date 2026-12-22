@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -39,29 +40,30 @@ const (
 	hubLook     = 2 * time.Second
 )
 
-func (a *App) hubOfGroup() hubIndex {
-	if p := a.hubShare.Load(); p != nil {
+func (s *ClusterState) hubOfGroup() hubIndex {
+	if p := s.hubShare.Load(); p != nil {
 		return *p
 	}
 	return nil
 }
 
 // startGroupHub shares the hub index with the group.
-func (a *App) startGroupHub(ctx context.Context) {
-	if a.rules() == nil {
+func (s *ClusterState) startGroupHub(ctx context.Context) {
+	rules, _, _ := modules.Find[modules.Rules](s.core)
+	if rules == nil {
 		return
 	}
-	hub := a.rules().Hub()
-	if a.hubShare.Load() == nil {
+	hub := rules.Hub()
+	if s.hubShare.Load() == nil {
 		var h hubIndex = hub
-		a.hubShare.Store(&h)
+		s.hubShare.Store(&h)
 	}
 	// A reset of the rules holds for the group: the node that was reset
 	// writes when under a key of the store, which is shared like every
 	// other, and each node that takes it resets too (hub/share.go).
 	hub.SetOnReset(func(at time.Time) {
-		if err := a.Store.Put(context.Background(), hubResetKey, []byte(at.UTC().Format(time.RFC3339))); err != nil {
-			a.log.Warn("cluster: the reset of the hub rules was not noted for the group; it holds on this node", "err", err)
+		if err := s.core.Store.Put(context.Background(), hubResetKey, []byte(at.UTC().Format(time.RFC3339))); err != nil {
+			s.core.Log.Warn("cluster: the reset of the hub rules was not noted for the group; it holds on this node", "err", err)
 		}
 	})
 	follow := func(ctx context.Context, v []byte) {
@@ -70,21 +72,21 @@ func (a *App) startGroupHub(ctx context.Context) {
 			return
 		}
 		if err := hub.ResetOfGroup(ctx, at); err != nil {
-			a.log.Warn("cluster: the hub rules were reset on another node; this node could not follow", "err", err)
+			s.core.Log.Warn("cluster: the hub rules were reset on another node; this node could not follow", "err", err)
 		}
 	}
-	a.OnSharedKey(hubResetKey, follow)
-	if v, err := a.Store.Get(ctx, hubResetKey); err == nil {
+	s.onSharedKey(hubResetKey, follow)
+	if v, err := s.core.Store.Get(ctx, hubResetKey); err == nil {
 		follow(ctx, v)
 	}
-	node := a.Cluster
+	node := s.node
 	var taking atomic.Bool
 	node.OnAsk(askHubIndex, func(_ string, body []byte) ([]byte, error) {
 		var q ruleset.IndexInfo
 		if err := json.Unmarshal(body, &q); err != nil {
 			return nil, err
 		}
-		info, gz, ok := a.hubOfGroup().SharedIndex()
+		info, gz, ok := s.hubOfGroup().SharedIndex()
 		if !ok || info.Digest != q.Digest {
 			return []byte{}, nil // it moved on; the asker hears of the new one
 		}
@@ -92,7 +94,7 @@ func (a *App) startGroupHub(ctx context.Context) {
 	})
 	node.OnTell(tellHub, func(from string, body []byte) {
 		var in ruleset.IndexInfo
-		if json.Unmarshal(body, &in) != nil || !a.hubOfGroup().WantsIndex(in) {
+		if json.Unmarshal(body, &in) != nil || !s.hubOfGroup().WantsIndex(in) {
 			return
 		}
 		// One at a time, and not in the goroutine of the mesh: taking an
@@ -109,17 +111,17 @@ func (a *App) startGroupHub(ctx context.Context) {
 			if err != nil || len(gz) == 0 {
 				return
 			}
-			if err := a.hubOfGroup().TakeIndex(ctx, in, gz); err != nil {
-				ratelog.Warn(a.log, "cluster: hub rules of another node not taken, this node keeps its own and asks the hub itself", "from", node.PeerName(from), "err", err)
+			if err := s.hubOfGroup().TakeIndex(ctx, in, gz); err != nil {
+				ratelog.Warn(s.core.Log, "cluster: hub rules of another node not taken, this node keeps its own and asks the hub itself", "from", node.PeerName(from), "err", err)
 				return
 			}
-			a.log.Info("cluster: took the hub rules another node downloaded", "from", node.PeerName(from), "index", in.Digest)
+			s.core.Log.Info("cluster: took the hub rules another node downloaded", "from", node.PeerName(from), "index", in.Digest)
 		}()
 	})
 	var last string
 	var said time.Time
-	a.goLoop(ctx, "cluster-hub", tick(hubLook, func() {
-		info, _, ok := a.hubOfGroup().SharedIndex()
+	s.loop("cluster-hub", tick(hubLook, func() {
+		info, _, ok := s.hubOfGroup().SharedIndex()
 		if !ok || node.Removed() {
 			return
 		}

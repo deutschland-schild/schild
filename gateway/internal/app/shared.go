@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
+	"fmt"
+	"reflect"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
 // coreShares is what the core shares with the group, said as a module says it.
@@ -77,37 +79,130 @@ func nameGrant(item []byte) (name string, valid bool, err error) {
 	return contractapi.GrantEntryKey(*g.Key, *g.Rule), valid, nil
 }
 
-// sharedValues are what the core and the modules that run now share, the modules by
-// their id.
-func (a *App) sharedValues() []modules.SharedValue {
-	out := coreShares{a}.SharedValues()
-	for _, m := range modules.All[modules.HasSharedValues](a.core()) {
-		out = append(out, m.SharedValues()...)
+// ruleRetryAfter is when rules that did not build with what the group sent are built
+// again.
+var ruleRetryAfter = 15 * time.Second
+
+// reloadSharedRules runs in the sync of the group. Once the store has accepted the
+// change, subsequent rounds see identical records. Retry activation separately
+// from replication and always rebuild from the latest state.
+func (a *App) reloadSharedRules(ctx context.Context) {
+	if a.rules() == nil {
+		return
 	}
-	return out
+	crs, err := a.rules().ReloadShared(ctx)
+	a.Metrics.BaselineProtection.Set(boolf(crs))
+	if err != nil {
+		a.ruleRetry = time.Now().Add(ruleRetryAfter)
+		ratelog.Error(a.log, "cluster: rule activation failed, retry scheduled", "err", err)
+		return
+	}
+	a.ruleRetry = time.Time{}
 }
 
-// sharedTables: that of a module takes the place of the one the core lists.
-func (a *App) sharedTables() []modules.SharedTable {
-	out := coreShares{a}.SharedTables()
-	for _, m := range modules.All[modules.HasSharedTables](a.core()) {
-		for _, t := range m.SharedTables() {
-			out = append(slices.DeleteFunc(out, func(of modules.SharedTable) bool { return of.Name == t.Name }), t)
+// retrySharedRules builds the rules again that did not build, once it is time.
+func (a *App) retrySharedRules(ctx context.Context) {
+	if !a.ruleRetry.IsZero() && !time.Now().Before(a.ruleRetry) {
+		a.reloadSharedRules(ctx)
+	}
+}
+
+// takeStoredSettings stores the settings overlay or the dashboard's rate
+// limits of another node and applies both, validated with this node's
+// schild.yaml as at the start. A value that does not fit this node's file
+// is not stored: the node keeps its settings and says so.
+func (a *App) takeStoredSettings(id string) func(ctx context.Context, old, v []byte) error {
+	return func(ctx context.Context, old, v []byte) error {
+		a.mu.Lock()
+		ov, dash := a.overlay, a.dashLimits
+		switch id {
+		case overlayKey:
+			ov = map[string]any{}
+			if len(v) > 0 {
+				if err := json.Unmarshal(v, &ov); err != nil {
+					a.mu.Unlock()
+					return err
+				}
+			}
+		case dashLimitsKey:
+			dash = nil
+			if len(v) > 0 {
+				if err := json.Unmarshal(v, &dash); err != nil {
+					a.mu.Unlock()
+					return err
+				}
+			}
 		}
-	}
-	return out
-}
-
-func (a *App) sharedValue(key string) (v modules.SharedValue, ok bool) {
-	for _, v := range a.sharedValues() {
-		if v.Key == key {
-			return v, true
+		next, err := a.mergedWith(ov, dash)
+		if err != nil {
+			a.mu.Unlock()
+			return fmt.Errorf("settings of the group do not fit the schild.yaml of this node (config drift): %w", err)
 		}
+		if err := a.Store.Swap(ctx, id, old, v); err != nil {
+			a.mu.Unlock()
+			return err
+		}
+		prev := a.Config()
+		a.overlay, a.dashLimits = ov, dash
+		a.cfg.Store(next)
+		a.applyRuntime(ctx, prev, next)
+		a.mu.Unlock()
+		// States and CRS settings of the rule repositories need the rules
+		// built again; the registry takes its own lock, so after ours.
+		if !reflect.DeepEqual(prev.Rules, next.Rules) {
+			a.reloadSharedRules(ctx)
+		}
+		return nil
 	}
-	return v, false
 }
 
-var (
-	_ modules.HasSharedValues = coreShares{}
-	_ modules.HasSharedTables = coreShares{}
-)
+// takeRuleExceptions builds the rules with the grants of the group, then
+// stores them. A build that fails leaves the running rules and the stored
+// grants.
+//
+// Nothing is settled here. A grant is one rule of one exception and an
+// entry of its own (nameGrant), so what two gateways set for one value
+// at the same moment are different entries unless they name the same rule,
+// and then both say the same: that rule is off for that value. The record
+// with the later clock names who took it off and why.
+func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
+	next, dropped, err := readExceptionGrants(v)
+	if err != nil {
+		return err
+	}
+	if dropped > 0 {
+		// nameGrant lets none in, so this is a value written past it.
+		return fmt.Errorf("%d entries of the group are no grant of a rule exception", dropped)
+	}
+	a.exceptionsMu.Lock()
+	defer a.exceptionsMu.Unlock()
+	view, nums, err := a.exceptionNums.numbered(next)
+	if err != nil {
+		return err
+	}
+	text, err := renderRuleExceptions(view)
+	if err != nil {
+		return err
+	}
+	if err := a.buildExceptions(text); err != nil {
+		return fmt.Errorf("the rules did not build with the exceptions of the group: %w", err)
+	}
+	wrote := !nums.same(a.exceptionNums)
+	if wrote {
+		err = a.putExceptionNumbers(ctx, nums)
+	}
+	if err == nil {
+		err = a.Store.Swap(ctx, ruleExceptionsKey, old, v)
+	}
+	if err != nil {
+		a.keepExceptionNumbers(ctx, wrote)
+		if old, rerr := renderRuleExceptions(a.exceptions); rerr == nil {
+			_ = a.buildExceptions(old)
+		}
+		return err
+	}
+	a.grants, a.exceptions, a.exceptionNums = next, view, nums
+	return nil
+}
+
+var _ modules.SharesOfCore = coreShares{}
