@@ -1,0 +1,481 @@
+package gateway_test
+
+import (
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The rules of CODING_GUIDELINES.md, section 8, as far as a test can read them from
+// the source. feature/export is the model.
+
+// notYetInShape are the features that still look different.
+//
+// TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
+// The test fails for one that has it and is still listed, so the list only shrinks.
+var notYetInShape = []string{
+	"accesslock",
+	"agentapi",
+	"allowlist",
+	"behaviour",
+	"bots",
+	"crawlers",
+	"dashboard",
+	"dynamic_routes",
+	"geo",
+	"humancheck",
+	"integrationapi",
+	"monitoring",
+	"servercheck",
+	"waf",
+	"waf_crowdsec",
+}
+
+// TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
+// the list still lacks.
+func TestFeatureShape(t *testing.T) {
+	source := parseGateway(t)
+	folders, err := filepath.Glob("internal/feature/*")
+	if err != nil || len(folders) == 0 {
+		t.Fatalf("internal/feature: %v, %d folders", err, len(folders))
+	}
+	var names []string
+	for _, folder := range folders {
+		name := filepath.Base(folder)
+		names = append(names, name)
+		t.Run(name, func(t *testing.T) {
+			problems := source.featureProblems(name)
+			if !slices.Contains(notYetInShape, name) {
+				for _, problem := range problems {
+					t.Errorf("%s: %s (CODING_GUIDELINES.md, section 8)", name, problem)
+				}
+				return
+			}
+			if len(problems) == 0 {
+				t.Errorf("%s has the shape: take it off the list notYetInShape", name)
+			}
+			for _, problem := range problems {
+				t.Logf("still to do: %s", problem)
+			}
+		})
+	}
+	for _, name := range notYetInShape {
+		if !slices.Contains(names, name) {
+			t.Errorf("notYetInShape names %s, and there is no such feature", name)
+		}
+	}
+}
+
+// TestInterfaceGuardsAreLast holds for the whole gateway, not only for features.
+func TestInterfaceGuardsAreLast(t *testing.T) {
+	guards := 0
+	for _, file := range parseGateway(t).files {
+		if file.isTest {
+			continue
+		}
+		var first ast.Decl
+		for _, decl := range file.syntax.Decls {
+			switch {
+			case len(guardsOf(decl)) > 0:
+				guards++
+				if first == nil {
+					first = decl
+				}
+			case first != nil:
+				t.Errorf("%s: an interface guard stands before other code, move it to the end of the file (CODING_GUIDELINES.md, section 7)", file.position(first))
+				first = nil
+			}
+		}
+	}
+	if guards == 0 {
+		t.Error("no interface guard found: the test does not see them any more")
+	}
+}
+
+// TestNoPackageNamedAfterAPattern: a folder says what is in it (CODING_GUIDELINES.md,
+// section 6).
+func TestNoPackageNamedAfterAPattern(t *testing.T) {
+	forbidden := []string{"common", "dto", "dtos", "helper", "helpers", "manager", "managers", "misc", "model", "models", "service", "services", "types", "util", "utils"}
+	for _, file := range parseGateway(t).files {
+		if name := filepath.Base(file.folder); slices.Contains(forbidden, name) {
+			t.Errorf("%s: %q does not say what is in the package (CODING_GUIDELINES.md, section 6)", file.path, name)
+		}
+	}
+}
+
+// TestPackageNotesAreComplete: the package browser of the website has a line for
+// every package below internal.
+func TestPackageNotesAreComplete(t *testing.T) {
+	const notes = "../site/app/utils/packageNotes.ts"
+	text, err := os.ReadFile(notes)
+	if os.IsNotExist(err) {
+		t.Skip("the gateway without the website")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	noted := map[string]bool{}
+	for _, match := range regexp.MustCompile(`(?m)^  '?([a-z0-9_/]+)'?: '`).FindAllStringSubmatch(string(text), -1) {
+		noted[match[1]] = true
+	}
+	packages := map[string]bool{}
+	for _, file := range parseGateway(t).files {
+		if name, below := strings.CutPrefix(file.folder, "internal/"); below && !file.isTest {
+			packages[name] = true
+		}
+	}
+	for name := range packages {
+		if !noted[name] {
+			t.Errorf("%s has no line for the package %s", notes, name)
+		}
+	}
+	for name := range noted {
+		if !packages[name] {
+			t.Errorf("%s has a line for %s, and there is no such package", notes, name)
+		}
+	}
+}
+
+type gatewaySource struct {
+	files []*sourceFile
+	// used are the names that code in another folder takes from a package, as
+	// "internal/lib/redact.Path".
+	used map[string]bool
+}
+
+type sourceFile struct {
+	path, folder string
+	isTest       bool
+	syntax       *ast.File
+	positions    *token.FileSet
+}
+
+func (f *sourceFile) position(node ast.Node) string { return f.positions.Position(node.Pos()).String() }
+
+func parseGateway(t *testing.T) *gatewaySource {
+	t.Helper()
+	source := &gatewaySource{used: map[string]bool{}}
+	positions := token.NewFileSet()
+	for _, root := range []string{"internal", "caddyplugin", "cmd"} {
+		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
+				return err
+			}
+			syntax, err := parser.ParseFile(positions, path, nil, parser.ParseComments)
+			if err != nil {
+				return err
+			}
+			path = filepath.ToSlash(path)
+			file := &sourceFile{path: path, folder: filepath.ToSlash(filepath.Dir(path)), isTest: strings.HasSuffix(path, "_test.go"), syntax: syntax, positions: positions}
+			source.files = append(source.files, file)
+			source.addUsedNames(file)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return source
+}
+
+func (s *gatewaySource) addUsedNames(file *sourceFile) {
+	imported := map[string]string{}
+	for _, spec := range file.syntax.Imports {
+		folder, ours := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix)
+		if !ours || folder == file.folder {
+			continue
+		}
+		name := filepath.Base(folder)
+		if spec.Name != nil {
+			name = spec.Name.Name
+		}
+		imported[name] = folder
+	}
+	ast.Inspect(file.syntax, func(node ast.Node) bool {
+		if selector, ok := node.(*ast.SelectorExpr); ok {
+			if name, ok := selector.X.(*ast.Ident); ok && imported[name.Name] != "" {
+				s.used[imported[name.Name]+"."+selector.Sel.Name] = true
+			}
+		}
+		return true
+	})
+}
+
+// code are the files of a folder without the tests, and of those below it too when
+// deep is set.
+func (s *gatewaySource) code(folder string, deep bool) []*sourceFile {
+	var files []*sourceFile
+	for _, file := range s.files {
+		if !file.isTest && (file.folder == folder || deep && strings.HasPrefix(file.folder, folder+"/")) {
+			files = append(files, file)
+		}
+	}
+	return files
+}
+
+func (s *gatewaySource) featureProblems(name string) []string {
+	folder := "internal/feature/" + name
+	var problems []string
+	for _, part := range []string{folder, folder + "/impl", folder + "/caddymodule"} {
+		files := s.code(part, false)
+		if len(files) == 0 {
+			problems = append(problems, "there is no package "+part)
+		} else if !slices.ContainsFunc(files, func(f *sourceFile) bool { return f.syntax.Doc != nil }) {
+			problems = append(problems, "no package comment in "+part)
+		}
+	}
+	problems = append(problems, s.factoryAndServiceProblems(name, folder)...)
+	for _, file := range s.code(folder, true) {
+		problems = append(problems, file.genericTypeNames()...)
+		problems = append(problems, file.orderProblems()...)
+		if file.folder != folder+"/caddymodule" { // Caddy takes the factory, by its registration
+			problems = append(problems, s.needlesslyExported(file)...)
+		}
+	}
+	return problems
+}
+
+func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string {
+	var registered []string
+	var id, factoryGuard bool
+	built := map[string]bool{} // what Build calls of impl
+	for _, file := range s.code(folder+"/caddymodule", false) {
+		ast.Inspect(file.syntax, func(node ast.Node) bool {
+			switch node := node.(type) {
+			case *ast.CallExpr:
+				if selector, ok := node.Fun.(*ast.SelectorExpr); ok && selector.Sel.Name == "RegisterModule" && len(node.Args) == 1 {
+					if made, ok := node.Args[0].(*ast.CallExpr); ok && len(made.Args) == 1 {
+						registered = append(registered, typeName(made.Args[0]))
+					}
+				}
+			case *ast.BasicLit:
+				id = id || node.Value == `"schild.`+name+`"`
+			case *ast.FuncDecl:
+				if node.Name.Name == "Build" && node.Recv != nil {
+					ast.Inspect(node, func(inner ast.Node) bool {
+						if selector, ok := inner.(*ast.SelectorExpr); ok && typeName(selector.X) == "impl" {
+							built[selector.Sel.Name] = true
+						}
+						return true
+					})
+				}
+			}
+			return true
+		})
+	}
+	var problems []string
+	prefix := ""
+	if len(registered) == 1 {
+		prefix, _ = strings.CutSuffix(registered[0], "ServiceFactory")
+	}
+	if !strings.EqualFold(prefix, strings.ReplaceAll(name, "_", "")) {
+		return append(problems, fmt.Sprintf("caddymodule registers %q, it has to be one type, <Name>ServiceFactory", registered))
+	}
+	if !id {
+		problems = append(problems, "the ID of the Caddy module is not schild."+name)
+	}
+	service := prefix + "Service"
+	if !built["New"+service] {
+		problems = append(problems, "Build does not call impl.New"+service)
+	}
+	for _, file := range s.code(folder+"/caddymodule", false) {
+		factoryGuard = factoryGuard || file.hasGuard("SchildServiceFactory", registered[0])
+	}
+	if !factoryGuard {
+		problems = append(problems, fmt.Sprintf("no guard: var _ modules.SchildServiceFactory = (*%s)(nil)", registered[0]))
+	}
+	var hasType, hasConstructor, serviceGuard bool
+	for _, file := range s.code(folder+"/impl", false) {
+		hasType = hasType || file.declares(service)
+		hasConstructor = hasConstructor || file.declares("New"+service)
+		serviceGuard = serviceGuard || file.hasGuard("SchildService", service)
+	}
+	if !hasType || !hasConstructor {
+		problems = append(problems, fmt.Sprintf("impl has no type %s with a New%s", service, service))
+	} else if !serviceGuard {
+		problems = append(problems, fmt.Sprintf("no guard: var _ modules.SchildService = (*%s)(nil)", service))
+	}
+	return problems
+}
+
+func (f *sourceFile) genericTypeNames() []string {
+	var problems []string
+	for _, spec := range f.types() {
+		if slices.Contains([]string{"Answer", "Data", "Entry", "Info", "Manager", "Service", "Verdict"}, spec.Name.Name) {
+			problems = append(problems, fmt.Sprintf("%s: the type name %s alone says nothing", f.position(spec), spec.Name.Name))
+		}
+	}
+	return problems
+}
+
+// orderProblems: a type comes first, then the functions that build it, then its
+// methods. Only what lies in one file is compared.
+func (f *sourceFile) orderProblems() []string {
+	var problems []string
+	declared, firstMethod := map[string]token.Pos{}, map[string]token.Pos{}
+	for _, spec := range f.types() {
+		declared[spec.Name.Name] = spec.Pos()
+	}
+	for _, decl := range f.syntax.Decls {
+		if function, ok := decl.(*ast.FuncDecl); ok && function.Recv != nil {
+			receiver := typeName(function.Recv.List[0].Type)
+			if firstMethod[receiver] == token.NoPos {
+				firstMethod[receiver] = function.Pos()
+			}
+			if declared[receiver] > function.Pos() {
+				problems = append(problems, fmt.Sprintf("%s: the method %s comes before its type %s", f.position(function), function.Name.Name, receiver))
+			}
+		}
+	}
+	for _, decl := range f.syntax.Decls {
+		function, ok := decl.(*ast.FuncDecl)
+		if !ok || function.Recv != nil || function.Type.Results == nil || !strings.HasPrefix(strings.ToLower(function.Name.Name), "new") {
+			continue
+		}
+		result := typeName(function.Type.Results.List[0].Type)
+		if declared[result] > function.Pos() {
+			problems = append(problems, fmt.Sprintf("%s: %s comes before its type %s", f.position(function), function.Name.Name, result))
+		}
+		if method := firstMethod[result]; method != token.NoPos && method < function.Pos() {
+			problems = append(problems, fmt.Sprintf("%s: %s comes after the methods of %s", f.position(function), function.Name.Name, result))
+		}
+	}
+	return problems
+}
+
+// needlesslyExported looks at types, functions, variables and constants. Methods and
+// fields are left out: an interface, or an encoder such as JSON, can need them
+// without naming them. A type is needed as well when something exported mentions it.
+func (s *gatewaySource) needlesslyExported(file *sourceFile) []string {
+	mentioned := map[string]bool{}
+	for _, other := range s.code(file.folder, false) {
+		for _, decl := range other.syntax.Decls {
+			switch decl := decl.(type) {
+			case *ast.FuncDecl:
+				if decl.Name.IsExported() {
+					addNames(mentioned, decl.Type)
+				}
+			case *ast.GenDecl:
+				for _, spec := range decl.Specs {
+					switch spec := spec.(type) {
+					case *ast.TypeSpec:
+						if spec.Name.IsExported() {
+							addNames(mentioned, spec.Type)
+						}
+					case *ast.ValueSpec:
+						if spec.Names[0].IsExported() && spec.Type != nil {
+							addNames(mentioned, spec.Type)
+						}
+					}
+				}
+			}
+		}
+	}
+	var problems []string
+	check := func(name *ast.Ident, isType bool) {
+		if name.IsExported() && !s.used[file.folder+"."+name.Name] && !(isType && mentioned[name.Name]) {
+			problems = append(problems, fmt.Sprintf("%s: %s is exported, and no other package uses it", file.position(name), name.Name))
+		}
+	}
+	for _, decl := range file.syntax.Decls {
+		switch decl := decl.(type) {
+		case *ast.FuncDecl:
+			if decl.Recv == nil {
+				check(decl.Name, false)
+			}
+		case *ast.GenDecl:
+			for _, spec := range decl.Specs {
+				switch spec := spec.(type) {
+				case *ast.TypeSpec:
+					check(spec.Name, true)
+				case *ast.ValueSpec:
+					for _, name := range spec.Names {
+						check(name, false)
+					}
+				}
+			}
+		}
+	}
+	return problems
+}
+
+func (f *sourceFile) types() []*ast.TypeSpec {
+	var types []*ast.TypeSpec
+	for _, decl := range f.syntax.Decls {
+		if general, ok := decl.(*ast.GenDecl); ok {
+			for _, spec := range general.Specs {
+				if spec, ok := spec.(*ast.TypeSpec); ok {
+					types = append(types, spec)
+				}
+			}
+		}
+	}
+	return types
+}
+
+// declares reports whether the file has a type or a function of that name.
+func (f *sourceFile) declares(name string) bool {
+	return slices.ContainsFunc(f.types(), func(spec *ast.TypeSpec) bool { return spec.Name.Name == name }) ||
+		slices.ContainsFunc(f.syntax.Decls, func(decl ast.Decl) bool {
+			function, ok := decl.(*ast.FuncDecl)
+			return ok && function.Recv == nil && function.Name.Name == name
+		})
+}
+
+func (f *sourceFile) hasGuard(interfaceName, guarded string) bool {
+	return slices.ContainsFunc(f.syntax.Decls, func(decl ast.Decl) bool {
+		return slices.ContainsFunc(guardsOf(decl), func(spec *ast.ValueSpec) bool {
+			conversion, ok := spec.Values[0].(*ast.CallExpr)
+			return ok && typeName(spec.Type) == interfaceName && typeName(conversion.Fun) == guarded
+		})
+	})
+}
+
+// guardsOf returns the interface guards of a declaration: var _ I = (*T)(nil).
+func guardsOf(decl ast.Decl) []*ast.ValueSpec {
+	general, ok := decl.(*ast.GenDecl)
+	if !ok || general.Tok != token.VAR {
+		return nil
+	}
+	var guards []*ast.ValueSpec
+	for _, spec := range general.Specs {
+		if value := spec.(*ast.ValueSpec); value.Names[0].Name == "_" && value.Type != nil && len(value.Values) == 1 {
+			guards = append(guards, value)
+		}
+	}
+	return guards
+}
+
+// typeName is T for T, *T, (*T), T[X] and pkg.T.
+func typeName(expression ast.Expr) string {
+	switch expression := expression.(type) {
+	case *ast.Ident:
+		return expression.Name
+	case *ast.StarExpr:
+		return typeName(expression.X)
+	case *ast.ParenExpr:
+		return typeName(expression.X)
+	case *ast.IndexExpr:
+		return typeName(expression.X)
+	case *ast.SelectorExpr:
+		return expression.Sel.Name
+	}
+	return ""
+}
+
+func addNames(names map[string]bool, node ast.Node) {
+	ast.Inspect(node, func(node ast.Node) bool {
+		if name, ok := node.(*ast.Ident); ok {
+			names[name.Name] = true
+		}
+		return true
+	})
+}
