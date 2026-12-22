@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 // GeoService is the geo database of one config:
@@ -174,5 +175,5 @@ func (*GeoState) Destruct() error { return nil }
 var (
 	_ modules.SchildService = (*GeoService)(nil)
 	_ modules.Geo           = (*GeoService)(nil)
-	_ modules.HasGeoSource  = (*GeoService)(nil)
+	_ geo.HasDatabaseSource = (*GeoService)(nil)
 )

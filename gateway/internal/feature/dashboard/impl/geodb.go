@@ -3,7 +3,7 @@ package impl
 import (
 	"encoding/json"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 // NullTime is an optional timestamp that is sent as null when empty.
@@ -18,17 +18,17 @@ func (t NullTime) MarshalJSON() ([]byte, error) {
 }
 
 // geoSource describes the geo database that runs; the zero value: none.
-func (s *DashboardService) geoSource() modules.GeoSource {
-	if g, ok := s.geo.(modules.HasGeoSource); ok {
+func (s *DashboardService) geoSource() geo.DatabaseSource {
+	if g, ok := s.geo.(geo.HasDatabaseSource); ok {
 		return g.SourceInfo()
 	}
-	return modules.GeoSource{}
+	return geo.DatabaseSource{}
 }
 
 // geoDB is Overview.geo_db: "Geo-Daten: <provider>, Stand <built_at>" and,
 // with a downloading provider (FEAT-11), the refresh state. Nil when the
 // bundled database is missing and nothing downloads.
-func geoDB(s modules.GeoSource) *GeoDB {
+func geoDB(s geo.DatabaseSource) *GeoDB {
 	if !s.Loaded && !s.Downloads {
 		return nil
 	}
