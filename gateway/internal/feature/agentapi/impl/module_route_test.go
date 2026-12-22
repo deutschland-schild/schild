@@ -4,17 +4,17 @@ import (
 	"testing"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 )
 
 // A route of a module without a scope is for every token that reads, and only
 // when it reads itself.
 func TestMayCall(t *testing.T) {
-	read, write := modules.AgentRoute{Method: "GET"}, modules.AgentRoute{Method: "POST"}
-	scoped := modules.AgentRoute{Method: "GET", Scope: contractapi.ScopePortalWrite}
+	read, write := agentapi.Route{Method: "GET"}, agentapi.Route{Method: "POST"}
+	scoped := agentapi.Route{Method: "GET", Scope: contractapi.ScopePortalWrite}
 	for _, c := range []struct {
 		scope string
-		route modules.AgentRoute
+		route agentapi.Route
 		want  bool
 	}{
 		{contractapi.ScopeAgentRead, read, true},

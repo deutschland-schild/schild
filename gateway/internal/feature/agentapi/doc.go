@@ -1,9 +1,17 @@
-// Package agentapi is the agent API of `schild run` (FEAT-11,
-// contracts/api/gateway-agent.openapi.yaml, FEAT-11, FEAT-13): a dedicated
-// loopback listener with bearer tokens only, /agent/v0, described by its own
-// OpenAPI document at /agent/v0/openapi.json (FEAT-13). It reads; the only
-// writes are those of contractapi.WriteOperations, each for tokens with its
-// write scope: rule repositories and rules (ADR-0004), single blocks (FEAT-13), rule
-// exceptions (ADR-0006) and the crawler policy (FEAT-07). Session cookies are never
-// accepted here and tokens never on the dashboard listener.
+// Package agentapi is the agent API: programs on this server read what schild
+// sees and change what their token allows:
+//
+//   - status, numbers, requests, events and incidents (e.g. an incident with the
+//     pseudonym of its client)
+//   - rule repositories and rules, exceptions, and a test of a sample request
+//   - blocks of single clients, and their handoff to the firewall of the host
+//   - what other modules add (e.g. the crawler policy, the portal keys)
+//
+// It has a listener of its own, on loopback unless schild runs in a container,
+// and takes bearer tokens only: never the session of the dashboard, and the
+// dashboard takes no token. Every token has one scope. What it may write is in
+// contractapi.WriteOperations; everything else only reads. The API describes
+// itself at /agent/v0/openapi.json (contracts/api/gateway-agent.openapi.yaml).
+//
+// A module adds its own operations with HasRoutes.
 package agentapi

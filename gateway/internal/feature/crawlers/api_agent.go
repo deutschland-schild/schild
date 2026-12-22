@@ -13,13 +13,13 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
 )
 
 // AgentRoutes are the operations of crawler control in the agent API.
-func (s *Service) AgentRoutes() []modules.AgentRoute {
-	return []modules.AgentRoute{
+func (s *Service) AgentRoutes() []agentapi.Route {
+	return []agentapi.Route{
 		{Method: "GET", Path: "/crawlers", Operation: "getAgentCrawlers", Handler: s.agentGet},
 		{Method: "POST", Path: "/crawlers", Operation: contractapi.OpSetCrawlers, Handler: s.agentSet, Writes: true,
 			Scope:   contractapi.ScopeCrawlersWrite,
@@ -175,4 +175,4 @@ func validReason(s string) bool {
 	return true
 }
 
-var _ modules.HasAgentRoutes = (*Service)(nil)
+var _ agentapi.HasRoutes = (*Service)(nil)

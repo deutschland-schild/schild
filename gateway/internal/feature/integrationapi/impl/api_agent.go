@@ -12,8 +12,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
@@ -23,12 +23,12 @@ const maxAgentBody = 1 << 10
 // AgentRoutes are the routes of this module in the agent API: the rights of
 // the portal keys, and since when a website shows its data (ADR-0009). They
 // are there with the listener of this API closed too.
-func (s *Server) AgentRoutes() []modules.AgentRoute {
-	route := func(method, path, op string, h http.HandlerFunc) modules.AgentRoute {
-		return modules.AgentRoute{Method: method, Path: path, Operation: op, Handler: h, Writes: method != http.MethodGet, Scope: contractapi.ScopePortalWrite,
+func (s *Server) AgentRoutes() []agentapi.Route {
+	route := func(method, path, op string, h http.HandlerFunc) agentapi.Route {
+		return agentapi.Route{Method: method, Path: path, Operation: op, Handler: h, Writes: method != http.MethodGet, Scope: contractapi.ScopePortalWrite,
 			NoScope: "This token may not manage portal keys. Create one on the host: schild token add --scope portal:write --expires 90d --label NAME"}
 	}
-	return []modules.AgentRoute{
+	return []agentapi.Route{
 		route("GET", "/portal-keys", "listAgentPortalKeys", s.listPortalKeys),
 		route("PUT", "/portal-keys/{key}/websites/{website}", contractapi.OpSetPortalKeyWebsite, s.setPortalKeyWebsite),
 		route("DELETE", "/portal-keys/{key}/websites/{website}", contractapi.OpResetPortalKeyWebsite, s.resetPortalKeyWebsite),

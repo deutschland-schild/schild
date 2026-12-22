@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
@@ -151,7 +152,7 @@ func (s *AgentAPIService) findModules() {
 // route is one operation of this API.
 type route struct {
 	pattern, op string
-	// writes: see modules.AgentRoute.
+	// writes: see agentapi.Route.
 	writes bool
 	serve  http.HandlerFunc
 }
@@ -233,9 +234,9 @@ func (s *AgentAPIService) moduleRoutes() {
 	}
 }
 
-func (s *AgentAPIService) routesOfModules() []modules.AgentRoute {
-	var out []modules.AgentRoute
-	for _, m := range modules.All[modules.HasAgentRoutes](s.core) {
+func (s *AgentAPIService) routesOfModules() []agentapi.Route {
+	var out []agentapi.Route
+	for _, m := range modules.All[agentapi.HasRoutes](s.core) {
 		out = append(out, m.AgentRoutes()...)
 	}
 	return out
@@ -243,7 +244,7 @@ func (s *AgentAPIService) routesOfModules() []modules.AgentRoute {
 
 // mayCall reports whether a token with scope may call a route of a module. A
 // write without a scope is a mistake of the module: nobody may call it.
-func mayCall(scope string, route modules.AgentRoute) bool {
+func mayCall(scope string, route agentapi.Route) bool {
 	if route.Scope == "" {
 		return route.Method == http.MethodGet && !route.Writes && contractapi.CanRead(scope)
 	}
@@ -251,7 +252,7 @@ func mayCall(scope string, route modules.AgentRoute) bool {
 }
 
 // moduleRoute is the handler of a route of a module, for tokens of its scope.
-func moduleRoute(route modules.AgentRoute) http.HandlerFunc {
+func moduleRoute(route agentapi.Route) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 		if ci == nil || ci.token == nil || !mayCall(ci.token.Scope, route) {
