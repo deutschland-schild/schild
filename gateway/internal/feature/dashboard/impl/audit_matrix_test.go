@@ -28,6 +28,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
@@ -1248,7 +1249,7 @@ func agentCall(h *apptest.Harness, method, path, token, body string) *httptest.R
 		r.Header.Set("Content-Type", "application/json")
 	}
 	w := httptest.NewRecorder()
-	h.App.AgentAPI.Handler(agentListen).ServeHTTP(w, r)
+	apptest.Module[*agentapi.AgentAPIService](h).Handler(agentListen).ServeHTTP(w, r)
 	return w
 }
 

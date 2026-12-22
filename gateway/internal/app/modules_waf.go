@@ -8,7 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // What the app and the module schild.waf do for each other.
@@ -60,14 +59,6 @@ func (a *App) rules() modules.Rules {
 		return set.rules
 	}
 	return nil // not wired yet
-}
-
-// wafInstance is the instance that inspects requests now, nil without one.
-func (a *App) wafInstance() waf.Instance {
-	if r := a.rules(); r != nil {
-		return r.Instance()
-	}
-	return nil
 }
 
 // buildExceptions puts rule exceptions into the rules that run. Without the

@@ -25,7 +25,7 @@ const maxAgentBody = 1 << 10
 // are there with the listener of this API closed too.
 func (s *Server) AgentRoutes() []modules.AgentRoute {
 	route := func(method, path, op string, h http.HandlerFunc) modules.AgentRoute {
-		return modules.AgentRoute{Method: method, Path: path, Operation: op, Handler: h, Scope: contractapi.ScopePortalWrite,
+		return modules.AgentRoute{Method: method, Path: path, Operation: op, Handler: h, Writes: method != http.MethodGet, Scope: contractapi.ScopePortalWrite,
 			NoScope: "This token may not manage portal keys. Create one on the host: schild token add --scope portal:write --expires 90d --label NAME"}
 	}
 	return []modules.AgentRoute{

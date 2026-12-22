@@ -14,7 +14,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -35,7 +34,7 @@ import (
 // liftFlushWait is the longest a lift waits for the row of its block.
 const liftFlushWait = 2 * time.Second
 
-// BlockDeps is what the block writes need from the gateway. nil on Server: the
+// BlockDeps is what the block writes need from the gateway. nil on AgentAPIService: the
 // two operations answer 404.
 type BlockDeps struct {
 	// Blocks are those of the config that runs, nil in a build without the
@@ -54,8 +53,35 @@ type BlockDeps struct {
 	// FlushIncidents stores what Incident queued, until ctx ends.
 	FlushIncidents func(ctx context.Context)
 
-	mu     sync.Mutex
-	writes map[string][]time.Time // token id -> changing calls in the window
+	*blockWrites
+}
+
+func (s *AgentAPIService) blockDeps() *BlockDeps {
+	c := s.core
+	return &BlockDeps{blockWrites: &s.AgentAPIState.blocks,
+		Blocks: s.runningBlocks,
+		Mode:   c.ForAgentAPI.Mode,
+		Own: func(ip netip.Addr) bool {
+			ip = ip.Unmap()
+			return ip.IsValid() && c.ForAgentAPI.OwnAddresses()(netip.PrefixFrom(ip, ip.BitLen()))
+		},
+		Released: c.ForAgentAPI.Released,
+		NetClass: func(ip netip.Addr) string {
+			if g, ok, _ := modules.Find[modules.Geo](c); ok {
+				return g.Lookup(ip).NetClass
+			}
+			return modules.UnknownGeo.NetClass
+		},
+		Emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
+			c.Events.EmitWithID(id, typ, t, data, idx)
+		},
+		Incident: c.ForBehaviour.Incident, FlushIncidents: c.ForAgentAPI.FlushIncidents}
+}
+
+// runningBlocks is the module schild.behaviour, nil in a build without it.
+func (s *AgentAPIService) runningBlocks() modules.Blocks {
+	b, _, _ := modules.Find[modules.Blocks](s.core) // two are refused with their config
+	return b
 }
 
 // budget is the state of the limits of tok at now, with the window trimmed.
@@ -165,7 +191,7 @@ type evidence struct {
 }
 
 // resolved reads the address of an event row into e.
-func (s *Server) resolved(e *evidence, row *store.EventRow, ip string, at time.Time) {
+func (s *AgentAPIService) resolved(e *evidence, row *store.EventRow, ip string, at time.Time) {
 	d := s.Blocks
 	e.target.Exists = true
 	e.eventID = row.ID
@@ -199,7 +225,7 @@ func (s *Server) resolved(e *evidence, row *store.EventRow, ip string, at time.T
 
 // findTarget looks up the named target. A store error is an error; a name
 // nothing stands behind leaves Exists false.
-func (s *Server) findTarget(ctx context.Context, n contractapi.BlockTargetName) (*evidence, error) {
+func (s *AgentAPIService) findTarget(ctx context.Context, n contractapi.BlockTargetName) (*evidence, error) {
 	e := &evidence{}
 	switch {
 	case n.EventID != "":
@@ -303,9 +329,9 @@ func setBlockBudgetHeaders(w http.ResponseWriter, b contractapi.BlockBudget) {
 	w.Header().Set("X-Block-Cap-Running", strconv.Itoa(s.Running))
 }
 
-func (s *Server) hasBlocks() bool { return s.Blocks != nil && s.Blocks.Blocks() != nil }
+func (s *AgentAPIService) hasBlocks() bool { return s.Blocks != nil && s.Blocks.Blocks() != nil }
 
-func (s *Server) listBlocks(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
 	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 	if ci == nil {
 		Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
@@ -379,7 +405,7 @@ func (s *Server) listBlocks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, contractapi.BlockList{Items: items, Total: total, Budget: budgetStatus(b)})
 }
 
-func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 	if ci == nil {
 		Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
@@ -480,7 +506,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 // answerRunning answers with the block that stands.
-func (s *Server) answerRunning(w http.ResponseWriter, res contractapi.BlockResult, bi modules.Block) {
+func (s *AgentAPIService) answerRunning(w http.ResponseWriter, res contractapi.BlockResult, bi modules.Block) {
 	until := ts(bi.Until)
 	res.Until, res.Incident, res.Persisted = &until, bi.Incident, bi.Persisted
 	res.DurationS = min(max(int(bi.Duration/time.Second), contractapi.MinBlockS), events.MaxBlockHostingS)
@@ -513,7 +539,7 @@ func keyBits(ip netip.Addr) int {
 // runs, so its row is what is late. It is written first, because the end of the
 // block marks that row and a row that comes later would stay blocked for good.
 // Should it not come (a full queue), the block can still be lifted.
-func (s *Server) incidentToLift(ctx context.Context, id string) (*store.Incident, error) {
+func (s *AgentAPIService) incidentToLift(ctx context.Context, id string) (*store.Incident, error) {
 	in, err := s.St.GetIncident(ctx, id)
 	if !errors.Is(err, store.ErrNotFound) || !s.blockLives(id) {
 		return in, err
@@ -530,12 +556,12 @@ func (s *Server) incidentToLift(ctx context.Context, id string) (*store.Incident
 }
 
 // blockLives reports whether the block of an incident runs here or in the group.
-func (s *Server) blockLives(incident string) bool {
+func (s *AgentAPIService) blockLives(incident string) bool {
 	_, live := s.Blocks.Blocks().OfIncident(incident)
 	return live
 }
 
-func (s *Server) liftBlock(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 	if ci == nil {
 		Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")

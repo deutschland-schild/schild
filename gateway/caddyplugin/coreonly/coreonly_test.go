@@ -30,8 +30,8 @@ const (
 
 // TestCoreHasNoModules: the plugin without package standard registers no
 // module. It does not start with a rule repository on, as each is by default:
-// nothing would inspect the requests. The same holds for the behaviour rules and
-// the rate limits. With all of them off it serves the website without rules.
+// nothing would inspect the requests. The same holds for the behaviour rules,
+// the rate limits, the monitoring and the agent API. With all of them off it serves the website without rules.
 func TestCoreHasNoModules(t *testing.T) {
 	if n := len(caddyplugin.Modules()); n != 0 {
 		t.Fatalf("%d modules in the core", n)
@@ -85,7 +85,12 @@ func TestCoreHasNoModules(t *testing.T) {
 			t.Fatalf("%q: %v, want an error that names %s and the module", behaviour, err, on)
 		}
 	}
-	if err := load(site + rulesOff + behaviourOff); err != nil {
+	// The agent API is on by default too. Its switch lies in schild.db, so this
+	// is the last check.
+	if err := load(site + rulesOff + behaviourOff); err == nil || !strings.Contains(err.Error(), "agent_api.enabled") || !strings.Contains(err.Error(), "schild.agentapi") {
+		t.Fatalf("%v, want an error that names agent_api.enabled and the module", err)
+	}
+	if err := load(strings.Replace(site, "agent_api: {", "agent_api: {enabled: false, ", 1) + rulesOff + behaviourOff); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]int{"/hello": 200, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E": 200} {

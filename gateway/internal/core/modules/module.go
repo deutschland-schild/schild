@@ -89,4 +89,5 @@ type SchildCore struct {
 	ForWAF        ForWAF
 	ForBehaviour  ForBehaviour
 	ForMonitoring ForMonitoring
+	ForAgentAPI   ForAgentAPI
 }

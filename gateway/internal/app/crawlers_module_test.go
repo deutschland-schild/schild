@@ -146,7 +146,7 @@ func TestGatewayWithoutCrawlerControl(t *testing.T) {
 		r.Host = agentListen
 		r.Header.Set("Authorization", "Bearer "+tok)
 		w := httptest.NewRecorder()
-		a.AgentAPI.Handler(agentListen).ServeHTTP(w, r)
+		agentAPIOf(t, a).Handler(agentListen).ServeHTTP(w, r)
 		return w.Code, w.Body.String()
 	}
 	for _, c := range []struct {

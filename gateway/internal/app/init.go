@@ -224,16 +224,14 @@ func (a *App) openStored(ctx context.Context) error {
 	return nil
 }
 
-// wireManagement builds the dashboard server, the host agents, the modules, and
-// the agent and integration APIs the dashboard reports from.
+// wireManagement builds the dashboard server, the host agents and the modules.
 func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	a.newDashboard(cfg)
 	if err := a.wireDashboardHosts(ctx, cfg); err != nil {
 		return err
 	}
 	a.wireDashboardSources()
-	a.AgentAPI = a.newAgentAPI()
-	a.AgentAPI.ModuleRoutes, a.Dashboard.ModuleRoutes = a.agentRoutes, a.dashboardRoutes
+	a.Dashboard.ModuleRoutes = a.dashboardRoutes
 	set, err := a.makeModules(ctx, a.opts.Modules, nil)
 	if err != nil {
 		return err
@@ -243,7 +241,7 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	localRules := ""
 	if set.rules != nil {
 		// Once: the rules are the same through every reload.
-		a.Dashboard.Repos, a.AgentAPI.Repos = set.rules, set.rules
+		a.Dashboard.Repos = set.rules
 		localRules = set.rules.LocalText()
 	}
 	a.logConfigChange(ctx, a.started, "", cfg)
@@ -252,12 +250,7 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	// Once: a reload replaces the modules these ask. Nothing is written or
 	// served before Start.
 	a.Events.OnWritten = a.eventsWritten
-	// FEAT-10: what `schild firewall run` said in its last call.
-	a.Dashboard.FirewallState = a.AgentAPI.Firewall.State
-	a.loadAgentSwitch(ctx)
-	a.OnSharedKey(agentAPIStoreKey, a.followAgentSwitch)
-	a.Dashboard.AgentAPI = a.agentAPIState
-	a.Dashboard.SetAgentAPI = a.setAgentAPI
+	a.followSharedKeys()
 	return nil
 }
 

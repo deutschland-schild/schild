@@ -36,7 +36,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
@@ -131,16 +130,12 @@ type App struct {
 	Monitor modules.Numbers
 	// Requests is the request ring (FEAT-11); nil when off.
 	Requests modules.Requests
-	// AgentAPI is the agent API (FEAT-11). It is always built; whether its
-	// listener is open is the switch (FEAT-13, ADR-0007, agentSwitch).
-	AgentAPI *agentapi.Server
 	// modules are those of the config that runs (modules.go).
 	modules atomic.Pointer[moduleSet]
 	// handover is held for reading while modules get events, and for writing while
 	// a reload replaces them: so an instance gets nothing after its Stop, and
 	// nothing is lost in between.
 	handover sync.RWMutex
-	agent    agentSwitch
 	// Sites are the websites of this gateway (v0.5, FEAT-04).
 	Sites *sites.Registry
 	// budget is the last disk budget check (ADR-0011).

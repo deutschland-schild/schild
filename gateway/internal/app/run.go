@@ -26,8 +26,8 @@ type runState struct {
 }
 
 // Start starts the background loops and opens the management listeners
-// (metrics, health, dashboard, agent API, integration API). The site
-// listeners belong to Caddy.
+// (metrics, health, dashboard). The site listeners belong to Caddy, those of the
+// modules to them.
 //
 // A listener address that cannot be bound fails the start. The caller calls
 // Stop then as well: it ends whatever was started and closes the store. Start
@@ -79,7 +79,6 @@ func (a *App) openListeners(ctx context.Context, cfg *config.Site) error {
 			return err
 		}
 	}
-	a.startAgentAPI(ctx)
 	return nil
 }
 
@@ -119,7 +118,6 @@ func (a *App) stop() {
 	for _, s := range a.run.servers {
 		_ = s.Shutdown(ctx)
 	}
-	a.stopAgentAPI()
 	a.modules.Load().stopOthers()
 	// Before the loops end: they write events and summaries.
 	a.Events.Flush(ctx)

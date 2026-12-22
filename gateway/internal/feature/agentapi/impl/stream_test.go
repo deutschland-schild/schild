@@ -43,7 +43,7 @@ func openStream(t *testing.T, ctx context.Context, srv *httptest.Server, tok str
 // stream that the token opened before.
 func TestStreamEndsWithToken(t *testing.T) {
 	a := newAgent(t, "")
-	agentapi.SetStreamCheck(a.h.App.AgentAPI, 50*time.Millisecond)
+	agentapi.SetStreamCheck(serverOf(a.h), 50*time.Millisecond)
 	srv := httptest.NewServer(a.srv)
 	defer srv.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

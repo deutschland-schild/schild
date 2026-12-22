@@ -26,7 +26,7 @@ const (
 func blockAgent(t *testing.T, mode, extra string) *apptestAgent {
 	t.Helper()
 	h := apptest.New(t, apptest.Options{Mode: mode, Extra: "agent_api:\n  enabled: true\n  requests_per_minute: 600\n" + extra})
-	return &apptestAgent{h: h, srv: h.App.AgentAPI.Handler(listen), t: t}
+	return &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
 }
 
 // incidentOf has the client send a request the WAF stops and returns its
@@ -153,7 +153,7 @@ func TestAgentBlockRefusals(t *testing.T) {
 		t.Errorf("content type: %d", w.Code)
 	}
 	// Every call is in the log, refused ones too.
-	a.srv = a.h.App.AgentAPI.Handler(listen)
+	a.srv = serverOf(a.h).Handler(listen)
 	calls := a.calls(read)
 	if len(calls) == 0 || calls[len(calls)-1].Status != 403 {
 		t.Fatalf("call log: %+v", calls)
@@ -294,7 +294,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	var queued []*store.Incident
-	a.h.App.AgentAPI.Blocks.Incident = func(in *store.Incident) { queued = append(queued, in) }
+	serverOf(a.h).Blocks.Incident = func(in *store.Incident) { queued = append(queued, in) }
 	release := func(context.Context) {
 		for _, in := range queued {
 			if err := a.h.App.Store.InsertIncident(t.Context(), in); err != nil {
@@ -303,7 +303,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 		}
 		queued = nil
 	}
-	a.h.App.AgentAPI.Blocks.FlushIncidents = release
+	serverOf(a.h).Blocks.FlushIncidents = release
 	res := decodeResult(t, a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600)).Body.Bytes())
 	w := a.do("POST", "/agent/v0/incidents/"+res.Incident+"/lift", tok, "application/json", `{"reason":"false alarm"}`)
 	if w.Code != 200 {
@@ -324,7 +324,7 @@ func TestAgentLiftWithoutRow(t *testing.T) {
 	a := blockAgent(t, "autoblock", "")
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
-	a.h.App.AgentAPI.Blocks.Incident = func(*store.Incident) {}
+	serverOf(a.h).Blocks.Incident = func(*store.Incident) {}
 	res := decodeResult(t, a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600)).Body.Bytes())
 	w := a.do("POST", "/agent/v0/incidents/"+res.Incident+"/lift", tok, "application/json", `{"reason":"false alarm"}`)
 	if w.Code != 200 {

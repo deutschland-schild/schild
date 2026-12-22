@@ -25,6 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
@@ -295,7 +296,7 @@ func (g *groupNode) agentCall(t *testing.T, method, path, body string) *httptest
 	r.Header.Set("Authorization", "Bearer "+tok)
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	g.h.App.AgentAPI.Handler(agentListen).ServeHTTP(w, r)
+	apptest.Module[*agentapi.AgentAPIService](g.h).Handler(agentListen).ServeHTTP(w, r)
 	return w
 }
 

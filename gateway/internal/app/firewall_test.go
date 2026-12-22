@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -40,6 +41,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 		Gate: gate.New(gate.Settings{Resolver: res}),
 	}
 	a.modules.Store(&moduleSet{running: []modules.SchildService{allowlist.NewService(modules.SchildCore{}, al, true), engineBlocks{e: eng}}})
+	api := agentapi.NewAgentAPIService(a.core(), new(agentapi.AgentAPIState))
 
 	addBlock := func(ip string, dur time.Duration, inc string) {
 		eng.SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip),
@@ -57,7 +59,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	addBlock("2001:db8:1:3::99", 15*time.Minute, "inc-v6")
 	addBlock("203.0.113.1", 15*time.Minute, "inc-short")
 
-	got := a.firewallBlocks()
+	got := api.Firewall.Blocks()
 	var clients []string
 	for _, b := range got {
 		clients = append(clients, b.Client)
@@ -71,7 +73,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	for i := 0; i < firewall.MaxBlocks+5; i++ {
 		addBlock(fmt.Sprintf("198.18.%d.%d", i/250, i%250+1), 7*24*time.Hour, "inc-long")
 	}
-	got = a.firewallBlocks()
+	got = api.Firewall.Blocks()
 	if len(got) != firewall.MaxBlocks {
 		t.Fatalf("got %d blocks, want %d", len(got), firewall.MaxBlocks)
 	}
@@ -90,7 +92,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	if !slices.IsSortedFunc(got, func(x, y firewall.Block) int { return strings.Compare(x.Client, y.Client) }) {
 		t.Fatal("blocks are not sorted by client")
 	}
-	if again := a.firewallBlocks(); firewall.Revision(again) != firewall.Revision(got) {
+	if again := api.Firewall.Blocks(); firewall.Revision(again) != firewall.Revision(got) {
 		t.Fatal("the cut differs between two calls: the revision would never settle")
 	}
 }

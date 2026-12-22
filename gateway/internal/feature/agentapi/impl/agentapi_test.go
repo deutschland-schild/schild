@@ -22,6 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 )
 
 const listen = "127.0.0.1:8789"
@@ -76,6 +77,11 @@ func validate(t *testing.T, doc, name string, body []byte) {
 	}
 }
 
+// serverOf is the agent API of the gateway that runs now.
+func serverOf(h *apptest.Harness) *agentapi.AgentAPIService {
+	return apptest.Module[*agentapi.AgentAPIService](h)
+}
+
 type agent struct {
 	t     *testing.T
 	h     *apptest.Harness
@@ -85,10 +91,7 @@ type agent struct {
 
 func newAgent(t *testing.T, extra string) *agent {
 	h := apptest.New(t, apptest.Options{Extra: "agent_api:\n  enabled: true\n" + extra})
-	if h.App.AgentAPI == nil {
-		t.Fatal("agent API not created")
-	}
-	a := &agent{t: t, h: h, srv: h.App.AgentAPI.Handler(listen)}
+	a := &agent{t: t, h: h, srv: serverOf(h).Handler(listen)}
 	a.token = a.addToken(contractapi.ScopeAgentRead, 90*24*time.Hour)
 	return a
 }
@@ -193,6 +196,24 @@ func TestAgentAPIAuthAndBoundaries(t *testing.T) {
 	}
 }
 
+// TestAgentStatusNamesTheLimitsOfTheGate: the settings in the status are what the
+// gate works with, not what schild.yaml says.
+func TestAgentStatusNamesTheLimitsOfTheGate(t *testing.T) {
+	a := newAgent(t, "")
+	lim := a.h.App.Gate.EvalLimits()
+	lim.MaxConcurrent, lim.QueueWait = 7, 1234*time.Millisecond
+	a.h.App.Gate.SetEvalLimits(lim)
+	var st struct {
+		Settings agentapi.Settings `json:"settings"`
+	}
+	if err := json.Unmarshal(a.get("/agent/v0/status"), &st); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.Settings.WAF; got.MaxConcurrentEvals != 7 || got.QueueWaitMS != 1234 {
+		t.Errorf("limits of the evaluation: %+v", got)
+	}
+}
+
 func TestAgentAPIReadsWithoutAddresses(t *testing.T) {
 	a := newAgent(t, "")
 	ip := "203.0.113.57"
@@ -267,7 +288,7 @@ func TestAgentAPIReadsWithoutAddresses(t *testing.T) {
 	if code, b, _ := a.do("GET", "/agent/v0/requests/bots", a.token, "", nil); code != 200 || !strings.Contains(string(b), `"catalogue_version"`) {
 		t.Errorf("bots: %d %s", code, b)
 	}
-	a.h.App.AgentAPI.Flush(context.Background())
+	serverOf(a.h).Flush(context.Background())
 	calls, err := a.h.App.Store.ListAgentCalls(context.Background(), contractapi.TokenID(a.token), 50)
 	if err != nil || len(calls) < 6 {
 		t.Fatalf("call log: %v %d", err, len(calls))
@@ -287,7 +308,7 @@ func TestAgentAPIReadsWithoutAddresses(t *testing.T) {
 // observe carries would_block_reason on its agent event.
 func TestAgentEventWouldBlockReason(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe", Extra: "agent_api:\n  enabled: true\n"})
-	a := &agent{t: t, h: h, srv: h.App.AgentAPI.Handler(listen)}
+	a := &agent{t: t, h: h, srv: serverOf(h).Handler(listen)}
 	a.token = a.addToken(contractapi.ScopeAgentRead, 24*time.Hour)
 	if r := h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "203.0.113.57", "", ""); r.StatusCode != 200 {
 		t.Fatalf("observe: %d", r.StatusCode)
@@ -330,7 +351,7 @@ func TestAgentAPIRateLimit(t *testing.T) {
 			t.Fatalf("refused call %d: %d", i, code)
 		}
 	}
-	a.h.App.AgentAPI.Flush(context.Background())
+	serverOf(a.h).Flush(context.Background())
 	calls, err := a.h.App.Store.ListAgentCalls(context.Background(), contractapi.TokenID(a.token), 1000)
 	if err != nil {
 		t.Fatal(err)

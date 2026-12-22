@@ -13,10 +13,11 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
-// RuleDeps are the request test (FEAT-13), implemented by the app.
+// RuleDeps are what the request test asks (FEAT-13).
 type RuleDeps struct {
 	// Hosts of a website; false for an unknown id.
 	Hosts func(website string) ([]string, bool)
@@ -28,6 +29,28 @@ type RuleDeps struct {
 	// the gateway (contract/rules, FEAT-02, FEAT-04); nil: crs and local block, crowdsec
 	// only detects.
 	Effect func(website, repository string, id int) rules.Rule
+}
+
+func (s *AgentAPIService) ruleDeps() *RuleDeps {
+	c := s.core
+	rulesOf := func() modules.Rules {
+		m, _, _ := modules.Find[modules.Rules](c) // two are refused with their config
+		return m
+	}
+	return &RuleDeps{Mode: c.ForAgentAPI.Mode,
+		WAF: func() waf.Instance {
+			if m := rulesOf(); m != nil {
+				return m.Instance()
+			}
+			return nil
+		},
+		Hosts: func(id string) ([]string, bool) {
+			w, ok := c.Sites.View().Website(id)
+			return w.Hosts, ok
+		},
+		Effect: func(website, repository string, id int) rules.Rule {
+			return rulesOf().Effect(website, repository, id, c.ForAgentAPI.Mode(), time.Now())
+		}}
 }
 
 // probeBudget bounds the evaluation of one sample, probeSlots the samples at once.
@@ -46,7 +69,7 @@ var sampleHeaders = map[string]string{
 	"Accept-Language": "de-DE,de;q=0.9",
 }
 
-func (s *Server) testRequest(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) testRequest(w http.ResponseWriter, r *http.Request) {
 	var inst waf.Instance
 	if s.Rules != nil {
 		inst = s.Rules.WAF()

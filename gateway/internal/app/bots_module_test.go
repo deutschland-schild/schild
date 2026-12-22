@@ -214,7 +214,7 @@ func TestGatewayWithoutBots(t *testing.T) {
 		r.Host = agentListen
 		r.Header.Set("Authorization", "Bearer "+tok)
 		w := httptest.NewRecorder()
-		a.AgentAPI.Handler(agentListen).ServeHTTP(w, r)
+		agentAPIOf(t, a).Handler(agentListen).ServeHTTP(w, r)
 		if b := strings.ReplaceAll(w.Body.String(), " ", ""); w.Code != 200 || !strings.Contains(b, want) {
 			t.Errorf("%s: %d %s, want %s", path, w.Code, w.Body, want)
 		}

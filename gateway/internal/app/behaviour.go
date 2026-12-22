@@ -24,13 +24,6 @@ func (a *App) tellSettings(ctx context.Context, set *moduleSet, c *config.Site) 
 	}
 }
 
-// behaviourBlocks are the blocks of clients, nil in a build without the module
-// schild.behaviour.
-func (a *App) behaviourBlocks() modules.Blocks {
-	b, _, _ := modules.Find[modules.Blocks](a.core()) // makeModules refuses two
-	return b
-}
-
 // SetInstalledAt moves the first-start date (tests, migrations) and
 // re-applies the behaviour configuration (FEAT-06 learning period).
 func (a *App) SetInstalledAt(ctx context.Context, t time.Time) error {

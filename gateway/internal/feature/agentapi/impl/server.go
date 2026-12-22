@@ -15,7 +15,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -29,62 +28,54 @@ import (
 
 const prefix = "/agent/v0"
 
-// Server serves the agent API.
-type Server struct {
-	St      *store.Store
-	Events  *eventlog.Log
-	Monitor monitoring.Monitor
-	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
+// AgentAPIService is the agent API of one config: its routes and its listener.
+type AgentAPIService struct {
+	// dependencies
+	core   modules.SchildCore
+	St     *store.Store
+	Events *eventlog.Log
+	Sites  *sites.Registry
+	Audit  *auditlog.Log
+	Config func() *config.Site
+	log    *slog.Logger
+	pages  modules.AgentPages
+	// Exceptions are the rule exceptions (ADR-0006).
+	Exceptions modules.AgentExceptions
+	Blocks     *BlockDeps
+	Firewall   *FirewallDeps
+	Rules      *RuleDeps
+	// Of other modules, taken when the routes are made. Each is nil in a build
+	// without the module: Monitor and Requests with monitoring off as well.
+	Monitor  monitoring.Monitor
 	Requests reqring.Requests
-	// Bots returns the bot catalogue (FEAT-07, FEAT-11) of the config that runs
-	// for getBotOverview, nil for none (nil: none).
-	Bots func() reqring.BotDirectory
-	// Overview returns the dashboard Overview (getAgentStatus).
-	Overview func(ctx context.Context) any
-	Config   func() *config.Site
-	// Settings returns the read-only AgentSettings.
-	Settings func(ctx context.Context) Settings
-	Log      *slog.Logger
-	Now      func() time.Time
-	// v0.5 (FEAT-04): the websites (same handlers as the client dashboard).
-	Sites         *sites.Registry
-	Websites      func(now time.Time) websites.List
-	Website       func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
-	SitesAffected func(ctx context.Context, ip, site string, t time.Time) *websites.SitesAffected
-	// Repos are the rule repositories (ADR-0004), the same service as the
-	// dashboard's; nil: their operations answer 404.
-	Repos modules.RuleRepositories
-	// Blocks: the block writes (FEAT-13); nil: they answer 404.
-	Blocks *BlockDeps
-	// Exceptions: rule exceptions (ADR-0006); nil: they answer 404.
-	Exceptions *ExceptionDeps
-	// Firewall: the handoff of the blocks to the host's firewall (FEAT-10).
-	Firewall *FirewallDeps
-	// Hints returns the possible false positives (ADR-0006).
-	Hints func(ctx context.Context, site string, from, to time.Time) (any, error)
-	// Rules: the rule list and the request test (FEAT-13); nil: they answer 404.
-	Rules *RuleDeps
-	// ModuleRoutes are the routes modules add to this API, nil without any.
-	ModuleRoutes func() []modules.AgentRoute
-	// Audit is the audit log (FEAT-16); nil in tests of a part: a change
-	// happens without an entry.
-	Audit *auditlog.Log
-	// IncidentBlock is the timed block behind an incident (nil: none).
-	IncidentBlock func(ctx context.Context, in *store.Incident) *contractapi.IncidentBlock
+	Repos    modules.RuleRepositories
+	Bots     reqring.BotDirectory
 
-	once   sync.Once
+	// instantiated
+	once   sync.Once // around mux, writes and key
 	mux    *http.ServeMux
+	writes *writeTable
 	key    []byte
-	limits sync.Map // token id -> *tokenLimit
-	calls  chan store.AgentCall
-	// refused counts 429s per token and minute; written as one row each.
-	refusedMu sync.Mutex
-	refused   map[refusedKey]int
 	// streamCheck overrides streamRecheck (tests).
 	streamCheck time.Duration
-	// eventSubs tracks open /events/stream SSE subscribers.
-	eventSubsMu sync.Mutex
-	eventSubs   int
+
+	// state
+	*AgentAPIState
+	listener listener
+	stopLog  func() // nil before Start
+	stopOnce sync.Once
+	stopping chan struct{} // closed by Stop
+}
+
+// NewAgentAPIService returns the agent API of a config. It counts on in st, which a reload
+// hands from one config to the next.
+func NewAgentAPIService(c modules.SchildCore, st *AgentAPIState) *AgentAPIService {
+	s := &AgentAPIService{core: c, St: c.Store, Events: c.Events, Sites: c.Sites, Audit: c.Audit, Config: c.Config, log: c.Log,
+		pages: c.ForAgentAPI.Pages, Exceptions: c.ForAgentAPI.Exceptions,
+		AgentAPIState: st, stopping: make(chan struct{})}
+	s.Blocks, s.Rules = s.blockDeps(), s.ruleDeps()
+	s.Firewall = &FirewallDeps{Blocks: s.firewallBlocks, firewallReports: &st.firewall}
+	return s
 }
 
 type refusedKey struct {
@@ -100,14 +91,9 @@ type callInfo struct {
 	rows  int
 }
 
-func (s *Server) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
-}
+func (s *AgentAPIService) now() time.Time { return time.Now().UTC() }
 
-func (s *Server) cfg() *config.Site { return s.Config() }
+func (s *AgentAPIService) cfg() *config.Site { return s.Config() }
 
 // Problem writes a problem with a stable code.
 func Problem(w http.ResponseWriter, status int, code, detail string) {
@@ -122,9 +108,9 @@ func writeJSON(w http.ResponseWriter, v any) {
 	_ = enc.Encode(v)
 }
 
-func (s *Server) init() {
+// init makes the routes, when all modules of the config are there.
+func (s *AgentAPIService) init() {
 	s.once.Do(func() {
-		s.calls = make(chan store.AgentCall, 1024)
 		k, err := s.St.PseudonymKey(context.Background())
 		if err != nil {
 			// Without the stored key pseudonyms still work, only not across restarts.
@@ -132,107 +118,146 @@ func (s *Server) init() {
 			_, _ = rand.Read(k)
 		}
 		s.key = k
-		mux := http.NewServeMux()
-		h := func(pattern, op string, f http.HandlerFunc) {
-			if _, write := contractapi.WriteOperations[op]; write {
-				registerWrite(pattern, op)
-			}
-			mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-				if c, ok := r.Context().Value(ctxKey{}).(*callInfo); ok {
-					c.op = op
-					// A write carries the origin of its change: the code
-					// that stores it notes the audit entry there.
-					if _, write := contractapi.WriteOperations[op]; write && auditedWrite(op) {
-						r = r.WithContext(auditlog.WithOrigin(r.Context(), origin(r, c.token, op)))
-					}
-				}
-				f(w, r)
-			})
-		}
-		h("GET "+prefix+"/status", "getAgentStatus", s.getStatus)
-		h("GET "+prefix+"/openapi.json", contractapi.OpOpenAPI, func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write(contractapi.OpenAPI)
-		})
-		ops := map[string]string{"/monitoring/now": "getMonitoringNow", "/monitoring/stream": "streamMonitoring", "/monitoring/series": "queryMetricSeries",
-			"/monitoring/traffic/breakdown": "getTrafficBreakdown", "/monitoring/server": "getServerSnapshot", "/monitoring/catalogue": "getMetricCatalogue",
-			"/monitoring/buckets": "listMetricBuckets"}
-		monitoring.Routes(s.Monitor, func(pattern string, f http.HandlerFunc) {
-			path := strings.TrimPrefix(strings.TrimPrefix(pattern, "GET "), prefix)
-			h(pattern, ops[path], f)
-		}, prefix)
-		h("GET "+prefix+"/events", "listAgentEvents", s.listEvents)
-		h("GET "+prefix+"/events/stream", "streamAgentEvents", s.streamEvents)
-		h("GET "+prefix+"/events/{id}", "getAgentEvent", s.getEvent)
-		h("GET "+prefix+"/incidents", "listAgentIncidents", s.listIncidents)
-		h("GET "+prefix+"/incidents/{incident}", "getAgentIncident", s.getIncident)
-		h("GET "+prefix+"/websites", "listWebsites", s.listWebsites)
-		h("GET "+prefix+"/websites/{website}", "getWebsite", s.getWebsite)
-		// v0.5 (FEAT-11): the request ring (409 requests_off without it).
-		h("GET "+prefix+"/requests", "queryRequests", s.queryRequests)
-		h("GET "+prefix+"/requests/context/{event_id}", "getRequestContext", s.getRequestContext)
-		h("GET "+prefix+"/requests/bots", "getBotOverview", s.getBotOverview)
-		h("GET "+prefix+"/rule-repositories", "listAgentRuleRepositories", s.listRepositories)
-		h("GET "+prefix+"/rule-repositories/{repository}", "getAgentRuleRepository", s.getRepository)
-		h("PATCH "+prefix+"/rule-repositories/{repository}", contractapi.OpUpdateRuleRepository, s.updateRepository)
-		h("POST "+prefix+"/rule-repositories/{repository}/sync", contractapi.OpSyncRuleRepository, s.syncRepository)
-		h("POST "+prefix+"/rule-repositories/{repository}/reset", contractapi.OpResetRuleRepository, s.resetRepository)
-		h("GET "+prefix+"/rules/{repository}/{rule}", "getAgentRule", s.getRule)
-		h("PATCH "+prefix+"/rules/{repository}/{rule}", contractapi.OpUpdateRule, s.updateRule)
-		h("GET "+prefix+"/blocks", "listAgentBlocks", s.listBlocks)
-		h("POST "+prefix+"/blocks", contractapi.OpCreateBlock, s.createBlock)
-		h("POST "+prefix+"/incidents/{incident}/lift", contractapi.OpLiftBlock, s.liftBlock)
-		h("GET "+prefix+"/exceptions", "listAgentExceptions", s.listExceptions)
-		h("POST "+prefix+"/exceptions", contractapi.OpCreateException, s.createException)
-		h("POST "+prefix+"/exceptions/{id}/remove", contractapi.OpRemoveException, s.removeException)
-		h("GET "+prefix+"/requests/false-positives", "listAgentFalsePositiveHints", s.listHints)
-		h("GET "+prefix+"/rules", "listAgentRules", s.listRules)
-		h("POST "+prefix+"/rules/test", contractapi.OpTestRequest, s.testRequest)
-		var added []modules.AgentRoute
-		if s.ModuleRoutes != nil {
-			added = s.ModuleRoutes()
-		}
-		for _, r := range added {
-			h(r.Method+" "+prefix+r.Path, r.Operation, s.moduleRoute(r))
-		}
-		if !hasCrawlers(added) {
-			h("GET "+prefix+"/crawlers", "getAgentCrawlers", s.noCrawlers)
-			h("POST "+prefix+"/crawlers", contractapi.OpSetCrawlers, s.noCrawlers)
-		}
-		h("POST "+prefix+"/firewall/sync", contractapi.OpSyncFirewall, s.syncFirewall)
-		h("GET "+prefix+"/audit", OpListAudit, s.listAudit)
-		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		s.findModules()
+		s.mux, s.writes = http.NewServeMux(), newWriteTable()
+		s.ownRoutes()
+		s.moduleRoutes()
+		s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 			Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
 		})
-		s.mux = mux
 	})
+}
+
+func (s *AgentAPIService) findModules() {
+	// Two of a kind are refused with their config.
+	if m, ok, _ := modules.Find[modules.Monitoring](s.core); ok {
+		// A nil *T in an interface is not nil, so each is looked at.
+		if n := m.Numbers(); n != nil {
+			s.Monitor = n
+		}
+		if r := m.Requests(); r != nil {
+			s.Requests = r
+		}
+	}
+	if m, ok, _ := modules.Find[modules.Rules](s.core); ok {
+		s.Repos = m
+	}
+	if m, ok, _ := modules.Find[modules.Bots](s.core); ok && s.cfg().Monitoring.On() {
+		s.Bots = m
+	}
+}
+
+// route is one operation of this API.
+type route struct {
+	pattern, op string
+	// writes: see modules.AgentRoute.
+	writes bool
+	serve  http.HandlerFunc
+}
+
+func (s *AgentAPIService) handle(rt route) {
+	if rt.writes {
+		s.writes.add(rt)
+	}
+	s.mux.HandleFunc(rt.pattern, func(w http.ResponseWriter, r *http.Request) {
+		if c, ok := r.Context().Value(ctxKey{}).(*callInfo); ok {
+			c.op = rt.op
+			// The code that stores a change notes its audit entry with the
+			// origin.
+			if rt.writes && auditedWrite(rt.op) {
+				r = r.WithContext(auditlog.WithOrigin(r.Context(), origin(r, c.token, rt.op)))
+			}
+		}
+		rt.serve(w, r)
+	})
+}
+
+func (s *AgentAPIService) ownRoutes() {
+	h := func(pattern, op string, f http.HandlerFunc) {
+		_, writes := contractapi.WriteOperations[op]
+		s.handle(route{pattern, op, writes, f})
+	}
+	h("GET "+prefix+"/status", "getAgentStatus", s.getStatus)
+	h("GET "+prefix+"/openapi.json", contractapi.OpOpenAPI, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(contractapi.OpenAPI)
+	})
+	ops := map[string]string{"/monitoring/now": "getMonitoringNow", "/monitoring/stream": "streamMonitoring", "/monitoring/series": "queryMetricSeries",
+		"/monitoring/traffic/breakdown": "getTrafficBreakdown", "/monitoring/server": "getServerSnapshot", "/monitoring/catalogue": "getMetricCatalogue",
+		"/monitoring/buckets": "listMetricBuckets"}
+	monitoring.Routes(s.Monitor, func(pattern string, f http.HandlerFunc) {
+		path := strings.TrimPrefix(strings.TrimPrefix(pattern, "GET "), prefix)
+		h(pattern, ops[path], f)
+	}, prefix)
+	h("GET "+prefix+"/events", "listAgentEvents", s.listEvents)
+	h("GET "+prefix+"/events/stream", "streamAgentEvents", s.streamEvents)
+	h("GET "+prefix+"/events/{id}", "getAgentEvent", s.getEvent)
+	h("GET "+prefix+"/incidents", "listAgentIncidents", s.listIncidents)
+	h("GET "+prefix+"/incidents/{incident}", "getAgentIncident", s.getIncident)
+	h("GET "+prefix+"/websites", "listWebsites", s.listWebsites)
+	h("GET "+prefix+"/websites/{website}", "getWebsite", s.getWebsite)
+	// v0.5 (FEAT-11): the request ring (409 requests_off without it).
+	h("GET "+prefix+"/requests", "queryRequests", s.queryRequests)
+	h("GET "+prefix+"/requests/context/{event_id}", "getRequestContext", s.getRequestContext)
+	h("GET "+prefix+"/requests/bots", "getBotOverview", s.getBotOverview)
+	h("GET "+prefix+"/rule-repositories", "listAgentRuleRepositories", s.listRepositories)
+	h("GET "+prefix+"/rule-repositories/{repository}", "getAgentRuleRepository", s.getRepository)
+	h("PATCH "+prefix+"/rule-repositories/{repository}", contractapi.OpUpdateRuleRepository, s.updateRepository)
+	h("POST "+prefix+"/rule-repositories/{repository}/sync", contractapi.OpSyncRuleRepository, s.syncRepository)
+	h("POST "+prefix+"/rule-repositories/{repository}/reset", contractapi.OpResetRuleRepository, s.resetRepository)
+	h("GET "+prefix+"/rules/{repository}/{rule}", "getAgentRule", s.getRule)
+	h("PATCH "+prefix+"/rules/{repository}/{rule}", contractapi.OpUpdateRule, s.updateRule)
+	h("GET "+prefix+"/blocks", "listAgentBlocks", s.listBlocks)
+	h("POST "+prefix+"/blocks", contractapi.OpCreateBlock, s.createBlock)
+	h("POST "+prefix+"/incidents/{incident}/lift", contractapi.OpLiftBlock, s.liftBlock)
+	h("GET "+prefix+"/exceptions", "listAgentExceptions", s.listExceptions)
+	h("POST "+prefix+"/exceptions", contractapi.OpCreateException, s.createException)
+	h("POST "+prefix+"/exceptions/{id}/remove", contractapi.OpRemoveException, s.removeException)
+	h("GET "+prefix+"/requests/false-positives", "listAgentFalsePositiveHints", s.listHints)
+	h("GET "+prefix+"/rules", "listAgentRules", s.listRules)
+	h("POST "+prefix+"/rules/test", contractapi.OpTestRequest, s.testRequest)
+	h("POST "+prefix+"/firewall/sync", contractapi.OpSyncFirewall, s.syncFirewall)
+	h("GET "+prefix+"/audit", OpListAudit, s.listAudit)
+}
+
+// moduleRoutes adds the routes of the modules of this config.
+func (s *AgentAPIService) moduleRoutes() {
+	added := s.routesOfModules()
+	for _, r := range added {
+		s.handle(route{r.Method + " " + prefix + r.Path, r.Operation, r.Writes, moduleRoute(r)})
+	}
+	if !hasCrawlers(added) {
+		s.handle(route{"GET " + prefix + "/crawlers", "getAgentCrawlers", false, s.noCrawlers})
+		s.handle(route{"POST " + prefix + "/crawlers", contractapi.OpSetCrawlers, true, s.noCrawlers})
+	}
+}
+
+func (s *AgentAPIService) routesOfModules() []modules.AgentRoute {
+	var out []modules.AgentRoute
+	for _, m := range modules.All[modules.HasAgentRoutes](s.core) {
+		out = append(out, m.AgentRoutes()...)
+	}
+	return out
 }
 
 // mayCall reports whether a token with scope may call a route of a module. A
 // write without a scope is a mistake of the module: nobody may call it.
 func mayCall(scope string, route modules.AgentRoute) bool {
 	if route.Scope == "" {
-		return route.Method == http.MethodGet && contractapi.CanRead(scope)
+		return route.Method == http.MethodGet && !route.Writes && contractapi.CanRead(scope)
 	}
 	return scope == route.Scope
 }
 
-// moduleRoute is the handler of a route of a module, for tokens of its scope. A
-// reload makes the modules anew, so every call asks the module that runs then.
-func (s *Server) moduleRoute(route modules.AgentRoute) http.HandlerFunc {
+// moduleRoute is the handler of a route of a module, for tokens of its scope.
+func moduleRoute(route modules.AgentRoute) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 		if ci == nil || ci.token == nil || !mayCall(ci.token.Scope, route) {
 			Problem(w, http.StatusForbidden, contractapi.CodeScopeRequired, route.NoScope)
 			return
 		}
-		for _, now := range s.ModuleRoutes() {
-			if now.Method == route.Method && now.Path == route.Path {
-				now.Handler(w, r)
-				return
-			}
-		}
-		Problem(w, http.StatusNotFound, "not_found", "Not part of this gateway.")
+		route.Handler(w, r)
 	}
 }
 
@@ -244,7 +269,7 @@ func requestsOff(w http.ResponseWriter, _ *http.Request) {
 }
 
 // Handler returns the agent API handler for a listener on addr.
-func (s *Server) Handler(addr string) http.Handler {
+func (s *AgentAPIService) Handler(addr string) http.Handler {
 	s.init()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.serve(w, r, addr) })
 }
@@ -267,7 +292,7 @@ func hostOK(host, addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-func (s *Server) serve(w http.ResponseWriter, r *http.Request, addr string) {
+func (s *AgentAPIService) serve(w http.ResponseWriter, r *http.Request, addr string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if r.Header.Get("Origin") != "" || !hostOK(r.Host, addr) {
@@ -278,7 +303,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, addr string) {
 		Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
 		return
 	}
-	isWrite := isWriteCall(r)
+	isWrite := s.isWriteCall(r)
 	// The request test posts a sample and changes nothing (FEAT-13): it is a read.
 	isTest := r.Method == http.MethodPost && r.URL.Path == prefix+"/rules/test"
 	if !isWrite && !isTest && r.Method != http.MethodGet {
@@ -300,7 +325,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, addr string) {
 	}
 	writeOp := ""
 	if isWrite {
-		writeOp = opOfWrite(r)
+		writeOp = s.writes.op(r)
 	}
 	release, retry := s.admit(tok)
 	if release == nil {
@@ -325,7 +350,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, addr string) {
 	ci := &callInfo{token: tok}
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, ci))
 	if strings.HasSuffix(r.URL.Path, "/monitoring/stream") || strings.HasSuffix(r.URL.Path, "/events/stream") {
-		// The token's expiry ends the stream (s.now may be a test clock).
+		// The token's expiry ends the stream.
 		ctx, cancel := context.WithTimeout(r.Context(), tok.Expires.Sub(s.now()))
 		defer cancel()
 		r = r.WithContext(ctx)
@@ -360,8 +385,9 @@ const streamRecheck = 15 * time.Second
 // endWhenRevoked cancels an open stream once its token no longer
 // authenticates. The token was checked when the stream began; revocation
 // with `schild token revoke` only writes the store, so the stream reads it
-// again every streamRecheck (the expiry ends it through its deadline).
-func (s *Server) endWhenRevoked(ctx context.Context, cancel context.CancelFunc, r *http.Request) {
+// again every streamRecheck (the expiry ends it through its deadline). Stop ends
+// it too: the client goes on with the config that runs then.
+func (s *AgentAPIService) endWhenRevoked(ctx context.Context, cancel context.CancelFunc, r *http.Request) {
 	every := s.streamCheck
 	if every <= 0 {
 		every = streamRecheck
@@ -372,6 +398,9 @@ func (s *Server) endWhenRevoked(ctx context.Context, cancel context.CancelFunc, 
 		select {
 		case <-ctx.Done():
 			return
+		case <-s.stopping:
+			cancel()
+			return
 		case <-t.C:
 			if _, ok := s.authenticate(r); !ok {
 				cancel()
@@ -381,7 +410,7 @@ func (s *Server) endWhenRevoked(ctx context.Context, cancel context.CancelFunc, 
 	}
 }
 
-func (s *Server) authenticate(r *http.Request) (*store.AgentToken, bool) {
+func (s *AgentAPIService) authenticate(r *http.Request) (*store.AgentToken, bool) {
 	a := r.Header.Get("Authorization")
 	tok, ok := strings.CutPrefix(a, "Bearer ")
 	if !ok || !contractapi.ValidToken(tok) {
@@ -405,7 +434,7 @@ type tokenLimit struct {
 
 // admit applies requests_per_minute and max_concurrent of the token; nil
 // release means refused (retry after seconds).
-func (s *Server) admit(t *store.AgentToken) (release func(), retry int) {
+func (s *AgentAPIService) admit(t *store.AgentToken) (release func(), retry int) {
 	c := s.cfg().AgentAPI
 	v, _ := s.limits.LoadOrStore(t.ID, &tokenLimit{})
 	l := v.(*tokenLimit)
@@ -437,34 +466,34 @@ func (s *Server) admit(t *store.AgentToken) (release func(), retry int) {
 
 // countRefused aggregates a refused call (429) of a token: at most one
 // call log row per token and minute, however many calls were refused.
-func (s *Server) countRefused(tokenID string) {
+func (s *AgentAPIService) countRefused(tokenID string) {
 	m := s.now().Unix() / 60
-	s.refusedMu.Lock()
-	if s.refused == nil {
-		s.refused = map[refusedKey]int{}
+	s.refused.mu.Lock()
+	defer s.refused.mu.Unlock()
+	if s.refused.n == nil {
+		s.refused.n = map[refusedKey]int{}
 	}
-	s.refused[refusedKey{tokenID, m}]++
-	s.refusedMu.Unlock()
+	s.refused.n[refusedKey{tokenID, m}]++
 }
 
 // takeRefused returns the aggregated refusals of finished minutes (all with
 // all set) as call log rows.
-func (s *Server) takeRefused(all bool) []store.AgentCall {
+func (s *AgentAPIService) takeRefused(all bool) []store.AgentCall {
 	cur := s.now().Unix() / 60
-	s.refusedMu.Lock()
-	defer s.refusedMu.Unlock()
+	s.refused.mu.Lock()
+	defer s.refused.mu.Unlock()
 	var out []store.AgentCall
-	for k, n := range s.refused {
+	for k, n := range s.refused.n {
 		if !all && k.minute >= cur {
 			continue
 		}
 		out = append(out, store.AgentCall{TokenID: k.token, Time: time.Unix(k.minute*60, 0).UTC(), Op: "rate_limited", Status: http.StatusTooManyRequests, Count: n})
-		delete(s.refused, k)
+		delete(s.refused.n, k)
 	}
 	return out
 }
 
-func (s *Server) logCall(c store.AgentCall) {
+func (s *AgentAPIService) logCall(c store.AgentCall) {
 	if c.Op == "" {
 		c.Op = "unknown"
 	}
@@ -475,8 +504,7 @@ func (s *Server) logCall(c store.AgentCall) {
 }
 
 // Run writes the call log and prunes it (agent_api.log_days).
-func (s *Server) Run(ctx context.Context) {
-	s.init()
+func (s *AgentAPIService) Run(ctx context.Context) {
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
 	prune := time.NewTicker(time.Hour)
@@ -487,8 +515,8 @@ func (s *Server) Run(ctx context.Context) {
 		if len(batch) == 0 {
 			return
 		}
-		if err := s.St.LogAgentCalls(context.Background(), batch); err != nil && s.Log != nil {
-			ratelog.Warn(s.Log, "agent API call log", "err", err)
+		if err := s.St.LogAgentCalls(context.Background(), batch); err != nil {
+			ratelog.Warn(s.log, "agent API call log", "err", err)
 		}
 		batch = batch[:0]
 	}
@@ -519,8 +547,7 @@ func (s *Server) Run(ctx context.Context) {
 }
 
 // Flush writes queued call log entries (tests).
-func (s *Server) Flush(ctx context.Context) {
-	s.init()
+func (s *AgentAPIService) Flush(ctx context.Context) {
 	var batch []store.AgentCall
 	for {
 		select {
@@ -538,50 +565,6 @@ func (s *Server) Flush(ctx context.Context) {
 
 // ---------------------------------------------------------------- status
 
-// Settings are the read-only AgentSettings.
-type Settings struct {
-	Profile          string            `json:"profile"`
-	ConfigSHA256     string            `json:"config_sha256"`
-	Retention        RetentionSettings `json:"retention"`
-	WAF              WAFSettings       `json:"waf"`
-	Behaviour        BehaviourSettings `json:"behaviour"`
-	Monitoring       MonitorSettings   `json:"monitoring"`
-	AllowlistEntries int               `json:"allowlist_entries"`
-}
-
-// RetentionSettings of AgentSettings.
-type RetentionSettings struct {
-	RawIPDays     int `json:"raw_ip_days"`
-	EventsDays    int `json:"events_days"`
-	MaxSizeMB     int `json:"max_size_mb"`
-	SummariesDays int `json:"summaries_days"`
-}
-
-// WAFSettings of AgentSettings (effective evaluation limits).
-type WAFSettings struct {
-	CRSEnabled              bool `json:"crs_enabled"`
-	ParanoiaLevel           int  `json:"paranoia_level"`
-	InboundAnomalyThreshold int  `json:"inbound_anomaly_threshold"`
-	EvalTimeoutMS           int  `json:"eval_timeout_ms"`
-	MaxConcurrentEvals      int  `json:"max_concurrent_evals"`
-	QueueWaitMS             int  `json:"queue_wait_ms"`
-}
-
-// BehaviourSettings of AgentSettings.
-type BehaviourSettings struct {
-	Scenarios            map[string]string `json:"scenarios"`
-	ScenariosRecommended map[string]string `json:"scenarios_recommended"`
-	RateLimits           int               `json:"rate_limits"`
-	LearningUntil        *string           `json:"learning_until,omitempty"`
-}
-
-// MonitorSettings of AgentSettings.
-type MonitorSettings struct {
-	Enabled bool                  `json:"enabled"`
-	Host    bool                  `json:"host"`
-	Keep    config.MonitoringKeep `json:"keep"`
-}
-
 type status struct {
 	NodeName string                `json:"node_name"`
 	Overview any                   `json:"overview"`
@@ -589,10 +572,10 @@ type status struct {
 	Token    contractapi.TokenInfo `json:"token"`
 }
 
-func (s *Server) getStatus(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) getStatus(w http.ResponseWriter, r *http.Request) {
 	ci := r.Context().Value(ctxKey{}).(*callInfo)
 	t := ci.token
-	writeJSON(w, status{NodeName: s.cfg().NodeName, Overview: s.Overview(r.Context()), Settings: s.Settings(r.Context()),
+	writeJSON(w, status{NodeName: s.cfg().NodeName, Overview: s.pages.Overview(r.Context()), Settings: s.settings(r.Context()),
 		Token: contractapi.TokenInfo{ID: t.ID, Scope: t.Scope, Label: t.Label, ExpiresAt: ts(t.Expires)}})
 }
 
@@ -600,7 +583,7 @@ func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
 // siteParam reads the site filter (v0.5, FEAT-04): a website id of this
 // gateway; anything else is 400 invalid.
-func (s *Server) siteParam(w http.ResponseWriter, r *http.Request) (string, bool) {
+func (s *AgentAPIService) siteParam(w http.ResponseWriter, r *http.Request) (string, bool) {
 	v := r.URL.Query().Get("site")
 	if v == "" {
 		return "", true
@@ -616,24 +599,24 @@ func (s *Server) siteParam(w http.ResponseWriter, r *http.Request) (string, bool
 	return v, true
 }
 
-func (s *Server) listWebsites(w http.ResponseWriter, r *http.Request) {
-	if s.Websites == nil {
+func (s *AgentAPIService) listWebsites(w http.ResponseWriter, r *http.Request) {
+	if s.pages.Websites == nil {
 		Problem(w, http.StatusNotFound, "not_found", "No websites.")
 		return
 	}
-	l := s.Websites(s.now())
+	l := s.pages.Websites(s.now())
 	if c, ok := r.Context().Value(ctxKey{}).(*callInfo); ok {
 		c.rows = len(l.Websites)
 	}
 	writeJSON(w, l)
 }
 
-func (s *Server) getWebsite(w http.ResponseWriter, r *http.Request) {
-	if s.Website == nil {
+func (s *AgentAPIService) getWebsite(w http.ResponseWriter, r *http.Request) {
+	if s.pages.Website == nil {
 		Problem(w, http.StatusNotFound, "not_found", "No such website.")
 		return
 	}
-	d, ok := s.Website(r.Context(), r.PathValue("website"), s.now())
+	d, ok := s.pages.Website(r.Context(), r.PathValue("website"), s.now())
 	if !ok {
 		Problem(w, http.StatusNotFound, "not_found", "No such website.")
 		return

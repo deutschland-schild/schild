@@ -66,24 +66,22 @@ func (s *Server) listBlocks(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	fw := BlockFirewall{State: "off", Table: firewall.Table}
 	var banned map[string]bool
-	if s.FirewallState != nil {
-		if rep, ok := s.FirewallState(); ok {
-			at := ts(rep.At)
-			fw.SyncedAt, fw.Banned, fw.Error = &at, rep.Held, firewall.OneLine(rep.Error, 300)
-			if rep.Table != "" {
-				fw.Table = rep.Table
-			}
-			switch {
-			case now.Sub(rep.At) > firewall.Stale:
-				fw.State = "stale"
-			case rep.Error != "":
-				fw.State = "error"
-			default:
-				fw.State = "ok"
-				// What the firewall applied, by the revision it names; after a
-				// restart of the gateway that revision is unknown: pending.
-				banned = rep.Clients
-			}
+	if rep, ok := s.firewallState(); ok {
+		at := ts(rep.At)
+		fw.SyncedAt, fw.Banned, fw.Error = &at, rep.Held, firewall.OneLine(rep.Error, 300)
+		if rep.Table != "" {
+			fw.Table = rep.Table
+		}
+		switch {
+		case now.Sub(rep.At) > firewall.Stale:
+			fw.State = "stale"
+		case rep.Error != "":
+			fw.State = "error"
+		default:
+			fw.State = "ok"
+			// What the firewall applied, by the revision it names; after a
+			// restart of the gateway that revision is unknown: pending.
+			banned = rep.Clients
 		}
 	}
 	run := s.blocks().Running()
@@ -228,10 +226,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 
 // firewallStateOf is the firewall state of one client now, as listBlocks says it.
 func (s *Server) firewallStateOf(client string) string {
-	if s.FirewallState == nil {
-		return "off"
-	}
-	rep, ok := s.FirewallState()
+	rep, ok := s.firewallState()
 	switch {
 	case !ok:
 		return "off"

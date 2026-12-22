@@ -2,7 +2,8 @@ package impl
 
 import (
 	"net/http"
-	"sync"
+	"slices"
+	"strings"
 	"time"
 	"unicode"
 
@@ -19,25 +20,52 @@ type FirewallDeps struct {
 	// Wait bounds a call (default firewall.Wait).
 	Wait time.Duration
 
-	mu     sync.Mutex
-	report firewall.Report
-	// sent remembers the clients of the last answers by revision, so that a
-	// report of what was applied names the clients the table holds.
-	sent  map[string]map[string]bool
-	order []string
+	*firewallReports
 }
 
 // maxRevisions the gateway remembers for reports.
 const maxRevisions = 8
 
-// State returns the firewall's last report; ok false before its first call.
-func (d *FirewallDeps) State() (firewall.Report, bool) {
-	if d == nil {
-		return firewall.Report{}, false
+func (s *AgentAPIService) FirewallState() (last firewall.Report, ok bool) {
+	f := &s.AgentAPIState.firewall
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.last, !f.last.At.IsZero()
+}
+
+// firewallBlocks are the blocks that run, for `schild firewall run` (FEAT-10):
+// every client key with its end, sorted by client. Keys that share an address
+// with the allowlist, a trusted proxy or this host are left out: the firewall
+// drops before schild is asked, so there the allowlist could not win (FEAT-13).
+// Above firewall.MaxBlocks the ones ending last are left out (they still run
+// in schild); among blocks with the same end the client decides, so the cut
+// and with it the revision are the same at every call.
+func (s *AgentAPIService) firewallBlocks() []firewall.Block {
+	blocks := s.runningBlocks()
+	if blocks == nil {
+		return nil
 	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.report, !d.report.At.IsZero()
+	run := blocks.Running()
+	own := s.core.ForAgentAPI.OwnAddresses()
+	out := make([]firewall.Block, 0, len(run))
+	for _, b := range run {
+		if own(b.Key) {
+			continue
+		}
+		out = append(out, firewall.Block{Client: firewall.ClientOf(b.Key), Until: b.Until.UTC().Truncate(time.Second), Incident: b.Incident})
+	}
+	byClient := func(x, y firewall.Block) int { return strings.Compare(x.Client, y.Client) }
+	if len(out) > firewall.MaxBlocks {
+		slices.SortFunc(out, func(x, y firewall.Block) int {
+			if c := x.Until.Compare(y.Until); c != 0 {
+				return c
+			}
+			return byClient(x, y)
+		})
+		out = out[:firewall.MaxBlocks]
+	}
+	slices.SortFunc(out, byClient)
+	return out
 }
 
 func (d *FirewallDeps) remember(rev string, blocks []firewall.Block) {
@@ -65,7 +93,7 @@ func (d *FirewallDeps) record(req firewall.SyncRequest, at time.Time) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	clients, ok := d.sent[req.Applied]
-	d.report = firewall.Report{At: at, Applied: req.Applied, Held: req.Held, Table: req.Table, Version: req.Version, Error: req.Error, Clients: clients, Complete: ok}
+	d.last = firewall.Report{At: at, Applied: req.Applied, Held: req.Held, Table: req.Table, Version: req.Version, Error: req.Error, Clients: clients, Complete: ok}
 }
 
 func (d *FirewallDeps) answer() firewall.SyncResponse {
@@ -78,7 +106,7 @@ func (d *FirewallDeps) answer() firewall.SyncResponse {
 
 // syncFirewall answers `schild firewall run`: a long poll that returns the
 // blocks that run as soon as they differ from what the firewall applied.
-func (s *Server) syncFirewall(w http.ResponseWriter, r *http.Request) {
+func (s *AgentAPIService) syncFirewall(w http.ResponseWriter, r *http.Request) {
 	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 	if ci == nil {
 		Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
@@ -120,6 +148,10 @@ func (s *Server) syncFirewall(w http.ResponseWriter, r *http.Request) {
 			select {
 			case <-r.Context().Done():
 				return
+			case <-s.stopping:
+				// Answered as after the whole wait: the next call goes to the
+				// config that runs then.
+				break wait
 			case <-deadline.C:
 				break wait
 			case <-tick.C:
