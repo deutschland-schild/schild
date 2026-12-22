@@ -15,65 +15,23 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
-// OTLPSink pushes gzip-compressed OpenTelemetry OTLP/HTTP JSON log batches
+// otlpSink pushes gzip-compressed OpenTelemetry OTLP/HTTP JSON log batches
 // (ExportLogsServiceRequest) using Go's standard library only. Works natively
 // with VictoriaLogs (/insert/opentelemetry/v1/logs), Grafana Loki (/otlp/v1/logs),
 // and the OpenTelemetry Collector (/v1/logs).
-type OTLPSink struct {
+type otlpSink struct {
+	// dependencies
 	endpoint           string
 	node               string
-	bearerToken        string
 	basicUser          string
-	basicPass          string
 	headers            map[string]string
 	resourceAttributes map[string]string
-	client             *http.Client
-}
 
-// NewOTLPSink validates file-based credentials and builds the OTLP/HTTP sink.
-func NewOTLPSink(cfg config.OTLPExport, node string) (*OTLPSink, error) {
-	s := &OTLPSink{
-		endpoint: cfg.Endpoint,
-		node:     node,
-		client: &http.Client{
-			Timeout: cfg.Timeout(),
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
-	}
-	if len(cfg.Headers) > 0 {
-		s.headers = make(map[string]string, len(cfg.Headers))
-		for k, v := range cfg.Headers {
-			s.headers[k] = v
-		}
-	}
-	if len(cfg.ResourceAttributes) > 0 {
-		s.resourceAttributes = make(map[string]string, len(cfg.ResourceAttributes))
-		for k, v := range cfg.ResourceAttributes {
-			s.resourceAttributes[k] = v
-		}
-	}
-	if cfg.BearerTokenFile != "" {
-		tok, err := ReadSecretFile(cfg.BearerTokenFile)
-		if err != nil {
-			return nil, fmt.Errorf("bearer_token_file: %w", err)
-		}
-		s.bearerToken = tok
-	}
-	if cfg.BasicAuth.Username != "" {
-		pass, err := ReadSecretFile(cfg.BasicAuth.PasswordFile)
-		if err != nil {
-			return nil, fmt.Errorf("basic_auth.password_file: %w", err)
-		}
-		s.basicUser = cfg.BasicAuth.Username
-		s.basicPass = pass
-	}
-	return s, nil
+	// instantiated
+	bearerToken string // from its file, as basicPass
+	basicPass   string
+	client      *http.Client
 }
-
-// Name names the target in the log and the metrics.
-func (s *OTLPSink) Name() string { return "otlp" }
 
 type otlpExportLogsRequest struct {
 	ResourceLogs []otlpResourceLogs `json:"resourceLogs"`
@@ -115,28 +73,52 @@ type otlpAnyValue struct {
 	IntValue    *string `json:"intValue,omitempty"`
 }
 
-func otlpStr(k, v string) otlpKeyValue {
-	return otlpKeyValue{Key: k, Value: otlpAnyValue{StringValue: &v}}
-}
-
-func otlpInt(k string, v int64) otlpKeyValue {
-	s := strconv.FormatInt(v, 10)
-	return otlpKeyValue{Key: k, Value: otlpAnyValue{IntValue: &s}}
-}
-
-func otlpSeverity(outcome string) (int, string) {
-	switch {
-	case strings.HasPrefix(outcome, "blocked_"),
-		outcome == "rate_limited",
-		outcome == "rejected_limit",
-		outcome == "fail_closed":
-		return 13, "WARN" // SEVERITY_NUMBER_WARN
-	default:
-		return 9, "INFO" // SEVERITY_NUMBER_INFO
+// newOTLPSink validates file-based credentials and builds the OTLP/HTTP sink.
+func newOTLPSink(cfg config.OTLPExport, node string) (*otlpSink, error) {
+	s := &otlpSink{
+		endpoint: cfg.Endpoint,
+		node:     node,
+		client: &http.Client{
+			Timeout: cfg.Timeout(),
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
 	}
+	if len(cfg.Headers) > 0 {
+		s.headers = make(map[string]string, len(cfg.Headers))
+		for k, v := range cfg.Headers {
+			s.headers[k] = v
+		}
+	}
+	if len(cfg.ResourceAttributes) > 0 {
+		s.resourceAttributes = make(map[string]string, len(cfg.ResourceAttributes))
+		for k, v := range cfg.ResourceAttributes {
+			s.resourceAttributes[k] = v
+		}
+	}
+	if cfg.BearerTokenFile != "" {
+		tok, err := readSecretFile(cfg.BearerTokenFile)
+		if err != nil {
+			return nil, fmt.Errorf("bearer_token_file: %w", err)
+		}
+		s.bearerToken = tok
+	}
+	if cfg.BasicAuth.Username != "" {
+		pass, err := readSecretFile(cfg.BasicAuth.PasswordFile)
+		if err != nil {
+			return nil, fmt.Errorf("basic_auth.password_file: %w", err)
+		}
+		s.basicUser = cfg.BasicAuth.Username
+		s.basicPass = pass
+	}
+	return s, nil
 }
 
-func (s *OTLPSink) buildPayload(batch []Record) otlpExportLogsRequest {
+// Name names the target in the log and the metrics.
+func (s *otlpSink) Name() string { return "otlp" }
+
+func (s *otlpSink) buildPayload(batch []record) otlpExportLogsRequest {
 	resAttrs := []otlpKeyValue{
 		otlpStr("service.name", "schild-gateway"),
 		otlpStr("host.name", s.node),
@@ -231,10 +213,10 @@ func (s *OTLPSink) buildPayload(batch []Record) otlpExportLogsRequest {
 }
 
 // Connect has nothing to do: each batch is an HTTP request of its own.
-func (s *OTLPSink) Connect() {}
+func (s *otlpSink) Connect() {}
 
 // Send encodes batch as gzip-compressed OTLP/HTTP JSON and POSTs it to endpoint.
-func (s *OTLPSink) Send(ctx context.Context, batch []Record) (sent int, err error) {
+func (s *otlpSink) Send(ctx context.Context, batch []record) (sent int, err error) {
 	raw, err := json.Marshal(s.buildPayload(batch))
 	if err != nil {
 		return 0, err
@@ -280,7 +262,28 @@ func (s *OTLPSink) Send(ctx context.Context, batch []Record) (sent int, err erro
 }
 
 // Close gives the idle connections back.
-func (s *OTLPSink) Close() error {
+func (s *otlpSink) Close() error {
 	s.client.CloseIdleConnections()
 	return nil
+}
+
+func otlpStr(k, v string) otlpKeyValue {
+	return otlpKeyValue{Key: k, Value: otlpAnyValue{StringValue: &v}}
+}
+
+func otlpInt(k string, v int64) otlpKeyValue {
+	s := strconv.FormatInt(v, 10)
+	return otlpKeyValue{Key: k, Value: otlpAnyValue{IntValue: &s}}
+}
+
+func otlpSeverity(outcome string) (int, string) {
+	switch {
+	case strings.HasPrefix(outcome, "blocked_"),
+		outcome == "rate_limited",
+		outcome == "rejected_limit",
+		outcome == "fail_closed":
+		return 13, "WARN" // SEVERITY_NUMBER_WARN
+	default:
+		return 9, "INFO" // SEVERITY_NUMBER_INFO
+	}
 }

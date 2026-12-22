@@ -12,14 +12,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
-// Stream names carried in Record.Stream.
+// Stream names carried in record.Stream.
 const (
-	StreamEvent   = "event"
-	StreamRequest = "request"
+	streamEvent   = "event"
+	streamRequest = "request"
 )
 
-// Record is the flat JSON payload exported to NATS and mapped to OTLP logRecords.
-type Record struct {
+// record is the flat JSON payload exported to NATS and mapped to OTLP logRecords.
+type record struct {
 	Time         string   `json:"time"`
 	TimeUnixNano int64    `json:"-"`
 	Node         string   `json:"node"`
@@ -44,8 +44,8 @@ type Record struct {
 	Summary      string   `json:"summary,omitempty"`
 }
 
-// FromEventRow converts a local eventlog row into an export Record.
-func FromEventRow(node, ipMode string, r *store.EventRow) Record {
+// recordOfEvent converts a local eventlog row into an export record.
+func recordOfEvent(node, ipMode string, r *store.EventRow) record {
 	rules := r.Rules
 	if len(rules) > 0 {
 		rules = append([]string(nil), rules...)
@@ -54,16 +54,16 @@ func FromEventRow(node, ipMode string, r *store.EventRow) Record {
 	if summary == "" {
 		summary = fmt.Sprintf("%s %s %s (%s)", r.Type, r.Method, r.Path, r.Outcome)
 	}
-	return Record{
+	return record{
 		Time:         r.Time.UTC().Format(time.RFC3339Nano),
 		TimeUnixNano: r.Time.UTC().UnixNano(),
 		Node:         node,
-		Stream:       StreamEvent,
+		Stream:       streamEvent,
 		Site:         r.Site,
 		Type:         r.Type,
-		ShortType:    ShortEventType(r.Type),
+		ShortType:    shortEventType(r.Type),
 		ID:           r.ID,
-		IP:           FormatIP(r.IP, ipMode),
+		IP:           formatIP(r.IP, ipMode),
 		Country:      r.Country,
 		ASN:          r.ASN,
 		Method:       r.Method,
@@ -79,20 +79,20 @@ func FromEventRow(node, ipMode string, r *store.EventRow) Record {
 	}
 }
 
-// FromRequest converts a served request into an export Record.
-func FromRequest(node, ipMode string, r modules.ServedRequest) Record {
+// recordOfRequest converts a served request into an export record.
+func recordOfRequest(node, ipMode string, r modules.ServedRequest) record {
 	path := redact.Path(r.RawPath)
 	t := r.Time.UTC()
-	return Record{
+	return record{
 		Time:         t.Format(time.RFC3339Nano),
 		TimeUnixNano: t.UnixNano(),
 		Node:         node,
-		Stream:       StreamRequest,
+		Stream:       streamRequest,
 		Site:         r.Site,
-		Type:         StreamRequest,
-		ShortType:    StreamRequest,
+		Type:         streamRequest,
+		ShortType:    streamRequest,
 		ID:           r.EventID,
-		IP:           FormatAddr(r.Client, ipMode),
+		IP:           formatAddr(r.Client, ipMode),
 		Country:      r.Country,
 		ASN:          r.ASN,
 		Method:       r.Method,
@@ -108,8 +108,8 @@ func FromRequest(node, ipMode string, r modules.ServedRequest) Record {
 	}
 }
 
-// FormatIP applies ip_mode (truncated, full, none) to a string IP address.
-func FormatIP(raw, mode string) string {
+// formatIP applies ip_mode (truncated, full, none) to a string IP address.
+func formatIP(raw, mode string) string {
 	if raw == "" || mode == config.ExportIPNone {
 		return ""
 	}
@@ -120,11 +120,11 @@ func FormatIP(raw, mode string) string {
 		}
 		return ""
 	}
-	return FormatAddr(addr, mode)
+	return formatAddr(addr, mode)
 }
 
-// FormatAddr applies ip_mode (truncated, full, none) to a parsed netip.Addr.
-func FormatAddr(addr netip.Addr, mode string) string {
+// formatAddr applies ip_mode (truncated, full, none) to a parsed netip.Addr.
+func formatAddr(addr netip.Addr, mode string) string {
 	if !addr.IsValid() || mode == config.ExportIPNone {
 		return ""
 	}
@@ -144,9 +144,9 @@ func FormatAddr(addr netip.Addr, mode string) string {
 	return p.Masked().String()
 }
 
-// ShortEventType turns a CloudEvents type like "schild.request.blocked.v1"
+// shortEventType turns a CloudEvents type like "schild.request.blocked.v1"
 // into a clean NATS subject suffix like "request.blocked".
-func ShortEventType(evType string) string {
+func shortEventType(evType string) string {
 	s := strings.TrimPrefix(evType, "schild.")
 	if idx := strings.LastIndex(s, ".v"); idx > 0 {
 		suffix := s[idx+2:]

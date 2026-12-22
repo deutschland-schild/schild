@@ -15,23 +15,27 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
-// NATSSink publishes JSON records to NATS (Core NATS or JetStream).
+// natsSink publishes JSON records to NATS (Core NATS or JetStream).
 // Connection failures at startup never block the gateway from starting; the
 // worker connects lazily on Send and relies on nats.go's auto-reconnect.
-type NATSSink struct {
-	cfg     config.NATSExport
-	node    string
-	log     *slog.Logger
+type natsSink struct {
+	// dependencies
+	cfg  config.NATSExport
+	node string
+	log  *slog.Logger
+
+	// instantiated
 	opts    []nats.Option
 	urlList string
 
-	mu sync.Mutex
+	// state
+	mu sync.Mutex // for nc and js
 	nc *nats.Conn
 	js jetstream.JetStream
 }
 
-// NewNATSSink validates file-based credentials and builds the NATS sink.
-func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSink, error) {
+// newNATSSink validates file-based credentials and builds the NATS sink.
+func newNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*natsSink, error) {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -49,7 +53,7 @@ func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSin
 		}),
 	}
 	if cfg.CredsFile != "" {
-		if _, err := ReadSecretFile(cfg.CredsFile); err != nil {
+		if _, err := readSecretFile(cfg.CredsFile); err != nil {
 			return nil, fmt.Errorf("creds_file: %w", err)
 		}
 		opts = append(opts, nats.UserCredentials(cfg.CredsFile))
@@ -62,7 +66,7 @@ func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSin
 		opts = append(opts, opt)
 	}
 	if cfg.TokenFile != "" {
-		tok, err := ReadSecretFile(cfg.TokenFile)
+		tok, err := readSecretFile(cfg.TokenFile)
 		if err != nil {
 			return nil, fmt.Errorf("token_file: %w", err)
 		}
@@ -72,7 +76,7 @@ func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSin
 		opts = append(opts, nats.RootCAs(cfg.CAFile))
 	}
 
-	return &NATSSink{
+	return &natsSink{
 		cfg:     cfg,
 		node:    node,
 		log:     log,
@@ -83,16 +87,16 @@ func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSin
 
 // Connect connects at the start, so that a wrong address is in the log before the
 // first event.
-func (s *NATSSink) Connect() {
+func (s *natsSink) Connect() {
 	if err := s.ensureConnected(); err != nil {
 		ratelog.Warn(s.log, "nats export initial connect failed (will retry on send)", "err", err)
 	}
 }
 
 // Name names the target in the log and the metrics.
-func (s *NATSSink) Name() string { return "nats" }
+func (s *natsSink) Name() string { return "nats" }
 
-func (s *NATSSink) ensureConnected() error {
+func (s *natsSink) ensureConnected() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.nc != nil && !s.nc.IsClosed() {
@@ -115,24 +119,24 @@ func (s *NATSSink) ensureConnected() error {
 	return nil
 }
 
-func (s *NATSSink) Subject(rec Record) string {
+func (s *natsSink) subject(rec record) string {
 	prefix := s.cfg.SubjectPrefix
 	if prefix == "" {
 		prefix = config.DefaultNATSSubjectPrefix
 	}
-	if rec.Stream == StreamRequest {
+	if rec.Stream == streamRequest {
 		return prefix + ".requests"
 	}
 	short := rec.ShortType
 	if short == "" {
-		short = ShortEventType(rec.Type)
+		short = shortEventType(rec.Type)
 	}
 	return prefix + ".events." + short
 }
 
 // Send publishes every record in batch as JSON to NATS. JetStream confirms each
 // one, Core NATS only the whole batch.
-func (s *NATSSink) Send(ctx context.Context, batch []Record) (sent int, err error) {
+func (s *natsSink) Send(ctx context.Context, batch []record) (sent int, err error) {
 	if err := s.ensureConnected(); err != nil {
 		return 0, err
 	}
@@ -152,7 +156,7 @@ func (s *NATSSink) Send(ctx context.Context, batch []Record) (sent int, err erro
 				return i, err
 			}
 			pctx, cancel := context.WithTimeout(ctx, s.cfg.Timeout())
-			_, err = js.Publish(pctx, s.Subject(rec), payload)
+			_, err = js.Publish(pctx, s.subject(rec), payload)
 			cancel()
 			if err != nil {
 				return i, err
@@ -166,7 +170,7 @@ func (s *NATSSink) Send(ctx context.Context, batch []Record) (sent int, err erro
 		if err != nil {
 			return 0, err
 		}
-		if err := nc.Publish(s.Subject(rec), payload); err != nil {
+		if err := nc.Publish(s.subject(rec), payload); err != nil {
 			return 0, err
 		}
 	}
@@ -177,7 +181,7 @@ func (s *NATSSink) Send(ctx context.Context, batch []Record) (sent int, err erro
 }
 
 // Close drains and closes the NATS connection.
-func (s *NATSSink) Close() error {
+func (s *natsSink) Close() error {
 	s.mu.Lock()
 	nc := s.nc
 	s.nc = nil

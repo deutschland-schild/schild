@@ -232,7 +232,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 
 			sctx, scancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer scancel()
-			d.Close(sctx)
+			d.close(sctx)
 
 			msgs := srv.Messages()
 			if len(msgs) != 2 {
@@ -244,7 +244,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 			if msgs[1].Subject != "schild.prod.requests" {
 				t.Fatalf("request subject = %q, want schild.prod.requests", msgs[1].Subject)
 			}
-			var rec Record
+			var rec record
 			if err := json.Unmarshal(msgs[0].Payload, &rec); err != nil {
 				t.Fatalf("unmarshal event: %v", err)
 			}
@@ -266,7 +266,7 @@ func TestNATSSinkStartsWhenBrokerDown(t *testing.T) {
 		SubjectPrefix: "schild",
 		TimeoutMS:     500,
 	}
-	s, err := NewNATSSink(cfg, "gw-1", nil)
+	s, err := newNATSSink(cfg, "gw-1", nil)
 	if err != nil {
 		t.Fatalf("NewNATSSink should not fail startup when broker is down: %v", err)
 	}
