@@ -1,5 +1,4 @@
-// Package caddymodule registers the export with Caddy. A build that does not
-// import it sends no events and no requests to other systems.
+// Package caddymodule registers the export with Caddy, as schild.export.
 package caddymodule
 
 import (

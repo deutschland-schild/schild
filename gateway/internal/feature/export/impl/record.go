@@ -12,13 +12,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
-// Stream names carried in record.Stream.
+// The values of record.Stream.
 const (
 	streamEvent   = "event"
 	streamRequest = "request"
 )
 
-// record is the flat JSON payload exported to NATS and mapped to OTLP logRecords.
+// record is one event or one request. NATS gets it as this JSON, OTLP as
+// attributes of a log record.
 type record struct {
 	Time         string   `json:"time"`
 	TimeUnixNano int64    `json:"-"`
@@ -44,7 +45,6 @@ type record struct {
 	Summary      string   `json:"summary,omitempty"`
 }
 
-// recordOfEvent converts a local eventlog row into an export record.
 func recordOfEvent(node, ipMode string, r *store.EventRow) record {
 	rules := r.Rules
 	if len(rules) > 0 {
@@ -79,7 +79,8 @@ func recordOfEvent(node, ipMode string, r *store.EventRow) record {
 	}
 }
 
-// recordOfRequest converts a served request into an export record.
+// recordOfRequest takes tokens and e-mail addresses out of the path, and cuts the
+// user agent to 1024 bytes.
 func recordOfRequest(node, ipMode string, r modules.ServedRequest) record {
 	path := redact.Path(r.RawPath)
 	t := r.Time.UTC()
@@ -108,7 +109,6 @@ func recordOfRequest(node, ipMode string, r modules.ServedRequest) record {
 	}
 }
 
-// formatIP applies ip_mode (truncated, full, none) to a string IP address.
 func formatIP(raw, mode string) string {
 	if raw == "" || mode == config.ExportIPNone {
 		return ""
@@ -123,7 +123,11 @@ func formatIP(raw, mode string) string {
 	return formatAddr(addr, mode)
 }
 
-// formatAddr applies ip_mode (truncated, full, none) to a parsed netip.Addr.
+// formatAddr returns the address as ip_mode wants it:
+//
+//   - truncated (default): the network, /24 for IPv4 and /48 for IPv6
+//   - full: the address
+//   - none: ""
 func formatAddr(addr netip.Addr, mode string) string {
 	if !addr.IsValid() || mode == config.ExportIPNone {
 		return ""
@@ -132,7 +136,6 @@ func formatAddr(addr netip.Addr, mode string) string {
 	if mode == config.ExportIPFull {
 		return addr.String()
 	}
-	// Default: truncated (/24 for IPv4, /48 for IPv6).
 	bits := 24
 	if addr.Is6() {
 		bits = 48
@@ -144,8 +147,8 @@ func formatAddr(addr netip.Addr, mode string) string {
 	return p.Masked().String()
 }
 
-// shortEventType turns a CloudEvents type like "schild.request.blocked.v1"
-// into a clean NATS subject suffix like "request.blocked".
+// shortEventType makes the end of a NATS subject from an event type
+// (e.g. request.blocked from schild.request.blocked.v1).
 func shortEventType(evType string) string {
 	s := strings.TrimPrefix(evType, "schild.")
 	if idx := strings.LastIndex(s, ".v"); idx > 0 {

@@ -15,10 +15,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
-// otlpSink pushes gzip-compressed OpenTelemetry OTLP/HTTP JSON log batches
-// (ExportLogsServiceRequest) using Go's standard library only. Works natively
-// with VictoriaLogs (/insert/opentelemetry/v1/logs), Grafana Loki (/otlp/v1/logs),
-// and the OpenTelemetry Collector (/v1/logs).
+// otlpSink sends each batch as one HTTP request (OTLP logs, JSON, gzip). It works with:
+//
+//   - OpenTelemetry Collector (/v1/logs)
+//   - Grafana Loki (/otlp/v1/logs)
+//   - VictoriaLogs (/insert/opentelemetry/v1/logs)
 type otlpSink struct {
 	// dependencies
 	endpoint           string
@@ -73,7 +74,7 @@ type otlpAnyValue struct {
 	IntValue    *string `json:"intValue,omitempty"`
 }
 
-// newOTLPSink validates file-based credentials and builds the OTLP/HTTP sink.
+// newOTLPSink reads the credentials from their files.
 func newOTLPSink(cfg config.OTLPExport, node string) (*otlpSink, error) {
 	s := &otlpSink{
 		endpoint: cfg.Endpoint,
@@ -115,7 +116,6 @@ func newOTLPSink(cfg config.OTLPExport, node string) (*otlpSink, error) {
 	return s, nil
 }
 
-// Name names the target in the log and the metrics.
 func (s *otlpSink) Name() string { return "otlp" }
 
 func (s *otlpSink) buildPayload(batch []record) otlpExportLogsRequest {
@@ -215,7 +215,6 @@ func (s *otlpSink) buildPayload(batch []record) otlpExportLogsRequest {
 // Connect has nothing to do: each batch is an HTTP request of its own.
 func (s *otlpSink) Connect() {}
 
-// Send encodes batch as gzip-compressed OTLP/HTTP JSON and POSTs it to endpoint.
 func (s *otlpSink) Send(ctx context.Context, batch []record) (sent int, err error) {
 	raw, err := json.Marshal(s.buildPayload(batch))
 	if err != nil {
@@ -261,7 +260,6 @@ func (s *otlpSink) Send(ctx context.Context, batch []record) (sent int, err erro
 	return len(batch), nil
 }
 
-// Close gives the idle connections back.
 func (s *otlpSink) Close() error {
 	s.client.CloseIdleConnections()
 	return nil

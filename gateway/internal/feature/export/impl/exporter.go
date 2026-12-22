@@ -17,12 +17,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
-// RecordExporter sends the events of this gateway, and its requests when the config
-// asks for them, to each configured sink. Every sink has a queue and a worker of
-// its own, so a slow one delays neither the requests nor the other sinks.
+// RecordExporter takes records and hands them to the sinks:
 //
-// It lives as long as its config. A reload makes a new one for the new sinks,
-// and the old one sends what it has queued in Stop.
+//   - New reads the config and the secrets, and opens no connection
+//   - Start connects and starts one worker per sink
+//   - Stop sends what is still queued, for stopWait at most
+//
+// It lives as long as its config. A reload makes a new one.
 type RecordExporter struct {
 	// dependencies
 	cfg     config.Export
@@ -45,7 +46,7 @@ type RecordExporter struct {
 	closed bool
 }
 
-// sink delivers a batch of records to one external destination.
+// sink is one target, such as an OTLP endpoint or a NATS server.
 type sink interface {
 	Name() string
 	// Connect opens a connection that Send would open otherwise. It logs a
@@ -67,8 +68,8 @@ type worker struct {
 	log     *slog.Logger
 }
 
-// New builds a RecordExporter from schild.yaml's export section. Without an enabled
-// sink it does nothing. It opens no connection before Start.
+// New fails when a secret cannot be read. Without an enabled target the
+// RecordExporter does nothing.
 func New(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger) (*RecordExporter, error) {
 	if log == nil {
 		log = slog.Default()
@@ -131,7 +132,6 @@ var (
 	_ modules.TakesRequests = (*RecordExporter)(nil)
 )
 
-// Start launches one background worker goroutine per sink.
 func (e *RecordExporter) Start() {
 	if !e.started.CompareAndSwap(false, true) {
 		return

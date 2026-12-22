@@ -15,9 +15,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
-// natsSink publishes JSON records to NATS (Core NATS or JetStream).
-// Connection failures at startup never block the gateway from starting; the
-// worker connects lazily on Send and relies on nats.go's auto-reconnect.
+// natsSink publishes each record as a JSON message:
+//
+//   - events to <subject_prefix>.events.<type> (e.g. schild.events.request.blocked)
+//   - requests to <subject_prefix>.requests
+//
+// With jetstream on, the server confirms every message, otherwise only the batch.
+// A server that is down does not keep the gateway from starting: Send tries to
+// connect again.
 type natsSink struct {
 	// dependencies
 	cfg  config.NATSExport
@@ -34,7 +39,7 @@ type natsSink struct {
 	js jetstream.JetStream
 }
 
-// newNATSSink validates file-based credentials and builds the NATS sink.
+// newNATSSink reads the credentials from their files. It does not connect.
 func newNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*natsSink, error) {
 	if log == nil {
 		log = slog.Default()
@@ -93,7 +98,6 @@ func (s *natsSink) Connect() {
 	}
 }
 
-// Name names the target in the log and the metrics.
 func (s *natsSink) Name() string { return "nats" }
 
 func (s *natsSink) ensureConnected() error {
@@ -134,8 +138,6 @@ func (s *natsSink) subject(rec record) string {
 	return prefix + ".events." + short
 }
 
-// Send publishes every record in batch as JSON to NATS. JetStream confirms each
-// one, Core NATS only the whole batch.
 func (s *natsSink) Send(ctx context.Context, batch []record) (sent int, err error) {
 	if err := s.ensureConnected(); err != nil {
 		return 0, err
@@ -180,7 +182,6 @@ func (s *natsSink) Send(ctx context.Context, batch []record) (sent int, err erro
 	return len(batch), nil
 }
 
-// Close drains and closes the NATS connection.
 func (s *natsSink) Close() error {
 	s.mu.Lock()
 	nc := s.nc
