@@ -6,7 +6,7 @@
 #      called that your Caddy container mounts at /data ("docker volume ls"):
 #        CADDYFILE=/path/to/your/Caddyfile
 #        CADDY_DATA_VOLUME=caddy_data
-#   2. docker compose run --rm --no-deps schild ingress validate -adapt-only
+#   2. docker compose run --rm --no-deps schild ingress validate --adapt-only
 #      lists your sites and the lines your Caddyfile still needs
 #      ("import schild" in every site that reaches a backend). Add them.
 #      Nothing is copied yet (--no-deps).

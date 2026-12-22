@@ -143,6 +143,7 @@ Check and stop
 
   schild version
   systemctl status schild
+  sudo systemctl reload schild     (applies a changed schild.yaml or Caddyfile)
   sudo systemctl disable --now schild
 
 Verify the download

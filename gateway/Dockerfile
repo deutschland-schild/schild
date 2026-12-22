@@ -28,7 +28,8 @@
 # writes the files of the release tarball (the same binary as in the image).
 #
 # Run it locked down. schild writes only below /var/lib/schild (events,
-# metrics, Caddy storage and the temp files of request bodies), so the root
+# metrics, Caddy storage, the admin socket caddy-admin.sock and the temp files
+# of request bodies), so the volume has to be writable, but the root
 # file system can be read-only and no capability is needed for the proxy port:
 #
 #   docker run -d --name schild --read-only --cap-drop ALL \

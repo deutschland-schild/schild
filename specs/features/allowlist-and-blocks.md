@@ -29,7 +29,7 @@ Prevents operators from ever locking themselves out, provides one unified list o
 
 ## 3. Interfaces & Configuration
 
-- **CLI:** `schild allow IP|CIDR|HOST|--mine [-ttl ..] [-level ..]`, `schild allow list|rm ID`, `schild firewall run|status|off`.
+- **CLI:** `schild allow IP|CIDR|HOST|--mine [--ttl ..] [--level ..]`, `schild allow list|rm ID`, `schild firewall run|status|off`.
 - **APIs:** Dashboard `/api/v0/allowlist*`, `/api/v0/blocks*`; Agent `POST /agent/v0/blocks`, `POST /agent/v0/incidents/{incident}/lift`, `POST /agent/v0/firewall/sync`; Integration `/integration/v0/allowlist*`, `/integration/v0/blocks*`.
 - **Contracts:** [`contracts/agent-block.schema.json`](../../contracts/agent-block.schema.json), `contract/firewall/`, `contract/agentapi/`.
 

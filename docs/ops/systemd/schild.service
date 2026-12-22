@@ -12,8 +12,8 @@
 #   sudo systemctl daemon-reload && sudo systemctl enable --now schild
 #
 # schild runs as the unprivileged user "schild" and writes only below
-# /var/lib/schild (events, metrics, Caddy storage, temp files of request
-# bodies). It reads /etc/schild (the user schild must be able to read
+# /var/lib/schild (events, metrics, Caddy storage, the admin socket, temp files
+# of request bodies). It reads /etc/schild (the user schild must be able to read
 # schild.yaml) and, if present, the geo data in /usr/share/schild/geo.
 # Everything else is read-only or hidden.
 #
@@ -46,6 +46,10 @@ Type=simple
 User=schild
 Group=schild
 ExecStart=/usr/local/bin/schild run --config /etc/schild/schild.yaml
+# systemctl reload schild: applies a changed schild.yaml or Caddyfile without
+# a restart, through the admin socket /var/lib/schild/caddy-admin.sock. A
+# config schild refuses changes nothing, and the reload fails with the reason.
+ExecReload=/usr/local/bin/schild reload --config /etc/schild/schild.yaml
 Restart=on-failure
 RestartSec=5s
 # A stop has to wait for the drain: in a cluster schild first leaves traffic

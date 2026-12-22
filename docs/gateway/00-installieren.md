@@ -261,10 +261,10 @@ CADDY_DATA_VOLUME=caddy_data
 EOF
 ```
 
-Lass Schild dein Caddyfile prüfen, trag die fehlenden Zeilen ein und wiederhole den Befehl, bis die Ausgabe `result: PASS (Caddyfile)` meldet. Mit `--no-deps` und `-adapt-only` sieht der Befehl nur das Caddyfile an und kopiert noch nichts:
+Lass Schild dein Caddyfile prüfen, trag die fehlenden Zeilen ein und wiederhole den Befehl, bis die Ausgabe `result: PASS (Caddyfile)` meldet. Mit `--no-deps` und `--adapt-only` sieht der Befehl nur das Caddyfile an und kopiert noch nichts:
 
 ```bash
-docker compose run --rm --no-deps schild ingress validate -adapt-only
+docker compose run --rm --no-deps schild ingress validate --adapt-only
 ```
 
 Der nächste Befehl kopiert Caddys Zertifikate in Schilds Volume und prüft alles zusammen: Caddyfile, Kopie und Dateirechte. Endet er mit `result: PASS`, hältst du deinen Caddy-Container an und startest Schild:
