@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -51,7 +51,7 @@ func TestReloadOfBots(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, Extra: on})
 	h.Login()
 	website := h.App.Sites.View().Websites()[0].ID
-	if _, err := policies(t, h.App).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers.Change{Actor: cc.ActorDashboard}); err != nil {
+	if _, err := policies(t, h.App).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 		t.Fatal(err)
 	}
 	// A client that says it is Googlebot: an impersonator by the address ranges,
@@ -198,7 +198,7 @@ func TestGatewayWithoutBots(t *testing.T) {
 	if a.MonitorImpl().BotVerification() {
 		t.Error("the monitoring says that bots are verified")
 	}
-	if e := policies(t, a).Entry(website); e == nil || e.Policy.Categories["ai_training"] != cc.Block {
+	if e := policies(t, a).StoredPolicyOf(website); e == nil || e.Policy.Categories["ai_training"] != cc.Block {
 		t.Errorf("the stored policy: %+v", e)
 	}
 	tok, now := contractapi.NewToken(), time.Now().UTC()

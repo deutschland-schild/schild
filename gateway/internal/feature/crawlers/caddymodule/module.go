@@ -1,5 +1,4 @@
-// Package caddymodule registers crawler control with Caddy. A build that does
-// not import it has no crawler policies.
+// Package caddymodule registers the crawler control with Caddy, as schild.crawlers.
 package caddymodule
 
 import (
@@ -9,32 +8,30 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 )
 
 func init() {
-	caddy.RegisterModule(new(CrawlersModule))
+	caddy.RegisterModule(new(CrawlersServiceFactory))
 }
 
-// controls holds the policies in force and the counts of each running gateway,
-// by its database. They outlive a reload, the rest of the module does not.
-var controls = state_pool.New[*crawlers.CrawlersState]()
+var crawlersStates = state_pool.New[*impl.CrawlersState]()
 
-type CrawlersModule struct{}
+// CrawlersServiceFactory is the Caddy module schild.crawlers. Caddy makes an empty one for
+// every config, and Build makes the CrawlersService that runs.
+type CrawlersServiceFactory struct{}
 
 // CaddyModule gives the module its name in the config, schild.crawlers.
-func (*CrawlersModule) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.crawlers", New: func() caddy.Module { return new(CrawlersModule) }}
+func (*CrawlersServiceFactory) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.crawlers", New: func() caddy.Module { return new(CrawlersServiceFactory) }}
 }
 
-// Build makes crawler control for one config. The policies in force and the counts
-// come from the config before.
-func (*CrawlersModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state, err := controls.TakeOrLoad(c, func() (*crawlers.CrawlersState, error) { return crawlers.Load(ctx, c) })
+func (*CrawlersServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state, err := crawlersStates.TakeOrLoad(c, func() (*impl.CrawlersState, error) { return impl.LoadCrawlersState(ctx, c) })
 	if err != nil {
 		return nil, err
 	}
-	return crawlers.NewService(c, state), nil
+	return impl.NewCrawlersService(c, state), nil
 }
 
-var _ modules.SchildServiceFactory = (*CrawlersModule)(nil)
+var _ modules.SchildServiceFactory = (*CrawlersServiceFactory)(nil)

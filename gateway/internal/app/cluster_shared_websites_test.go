@@ -15,7 +15,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
@@ -40,7 +40,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 
 	set := func(g *groupNode, website string) {
 		t.Helper()
-		if _, err := policies(t, g.h.App).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.Change{Actor: cc.ActorDashboard}); err != nil {
+		if _, err := policies(t, g.h.App).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := locks(t, g.h.App).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
@@ -64,7 +64,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 	// held names the websites a gateway holds a policy for, per map.
 	held := func(g *groupNode) string {
 		var c, p, h []string
-		for w, e := range policies(t, g.h.App).Current().Entries {
+		for w, e := range policies(t, g.h.App).CurrentPolicies().Entries {
 			if len(e.Policy.Categories) > 0 {
 				c = append(c, w)
 			}
@@ -138,7 +138,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	if _, err := locks(t, a.h.App).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := policies(t, a.h.App).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.Change{Actor: cc.ActorDashboard}); err != nil {
+	if _, err := policies(t, a.h.App).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 		t.Fatal(err)
 	}
 	// A key of the store nobody registered, cut into its fields; the fields
