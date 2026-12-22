@@ -1,6 +1,6 @@
 # Gateway Coding Guidelines
 
-Practical rules for keeping `gateway/` readable, predictable, and maintainable for both human developers and AI agents. The structural rules below, except the one on names, are enforced automatically by [arch_test.go](arch_test.go) during `go test ./...` / `make gateway-test`.
+Practical rules for keeping `gateway/` readable, predictable, and maintainable for both human developers and AI agents. The structural rules in sections 1 to 3, except the one on names, are enforced automatically by [arch_test.go](arch_test.go) during `go test ./...` / `make gateway-test`.
 
 ## 1. Package boundaries
 
@@ -11,7 +11,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 ## 2. Explicit wiring & lifecycle (Caddy-inspired, without `init()` magic)
 
-- **No `init()` in `internal/app` or `internal/feature/*`:** Wire components explicitly in `app.New` so every dependency is traceable with "Go to Definition".
+- **No `init()` in `internal/app` or `internal/feature/*`:** Only the packages `caddymodule` have one, to register with Caddy. Wire components explicitly in `app.New` so every dependency is traceable with "Go to Definition".
 - **Use `app` lifecycle interfaces:** New background loops implement `LoopRunner` (or `Starter`), runtime-reloaded components implement `Reloadable`, and resources with shutdown work implement `Cleaner`. Avoid adding ad-hoc goroutines or `Close()` calls directly to `app.go`.
 - **Build new → validate → swap → cleanup:** Runtime config changes build an immutable new instance, validate it, swap it atomically, and clean up the old one. Long-lived counters and learning state live outside the reloadable snapshot.
 - **Return routes, don't import management servers:** When exposing management endpoints from a feature, return `[]Route` (inspired by Caddy's `AdminRouter`) instead of importing `dashboard` or `agentapi`.
@@ -25,6 +25,51 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 ## 4. Keep files & PRs small and human-reviewable
 
 - **One responsibility per file:** Do not append unrelated helpers to `app.go`.
-- **Comments explain *why*, not *what*:** Skip boilerplate docstrings that merely restate the function name. Never write "X implements Y": the compiler checks that. Say briefly why the method exists.
 - **Contracts first:** Any change to config, OpenAPI, or wire payloads starts in `contracts/` and passes `make contracts-test`.
 - **Tests live next to the code:** Every new module or `Component` ships with focused unit tests in the same package.
+- **Changing a test keeps what it checks:** Compare the assertions before and after. When the behaviour changes on purpose, say so in the commit message.
+- **Commits a person can review:** One commit for each functional change; notation, renames, moves and pure documentation get their own. Every commit builds.
+
+## 5. Comments
+
+We follow [antirez on code comments](https://antirez.com/news/124). Three kinds are what we aim for:
+
+- **Design comments**, at the top of a package or file: how it works, why this way, and which simpler or obvious way does not work.
+- **Why comments**, at the line or method: what a reader cannot see from the code, such as who calls it and when, what goes wrong without it, or what outlives a reload.
+- **Guide comments**, inside longer functions: one short line for each section, so that a reader finds the place without reading everything.
+
+What we leave out:
+
+- **Trivial comments:** Reading it takes as long as reading the code. `// Entries returns the entries.` goes. A method whose name says everything needs no comment.
+- **"X implements Y":** The compiler checks that. Say briefly why the method exists.
+- **Old code in comments:** Git has it.
+- **Comments that assume the reader knows Caddy:** Say what Caddy does at that point.
+
+A doc comment stays when it adds a fact: `nil without one`, the unit, or the API operation a type is the answer of. Something temporary says `TEMPORARY` and what ends it.
+
+```go
+// Bad
+// Cleanup implements caddy.CleanerUpper.
+
+// Good
+// Cleanup runs when the config ends or was refused. The last config that gives
+// the lock back ends it.
+```
+
+## 6. Names
+
+- **Name the thing, not its technical role:** A type is named after what it is in the domain. `Service`, `Manager`, `Entry`, `Data`, `Info`, `State`, `Answer` or `Verdict` alone say nothing. Existing ones change step by step.
+- **One word, one meaning:** Before you use a word, look at what it means elsewhere in the code. The German [glossary](../docs/brand/01-marke.md#glossar) names the terms users see.
+- **Different things get different types,** even when both are the result of a check. Similar names are no reason to merge them.
+- **Caddy modules have their full name:** `caddy.RegisterModule(new(AccessLockModule))`, not `new(Module)`. The receiver is short: `m`.
+- **A file in `internal/core/modules` is named after the package it is a contract for.**
+
+## 7. Shape of the code
+
+- **Deep modules** (Ousterhout, *A Philosophy of Software Design*): a small interface with a lot behind it. A module makes sense on its own, and calls rarely cross its boundary.
+- **Shorter argument lists are a good sign.** A refactoring that adds arguments, or worse a boolean, probably cuts at the wrong place.
+- **Two variants are one `if` at the top,** each branch readable from start to end, not many small conditions along the way.
+- **Caddy's own mechanism first:** Before you write your own registry, list of instances, flag parsing or lifecycle, look at how Caddy and its modules do it.
+- **State lives as long as one config.** What has to survive a reload is small and lies in a `caddy.UsagePool`.
+- **Types instead of `any`:** Modules find each other through Go interfaces, not through names of commands.
+- **Delete unused code.**

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rules for AI coding agents and human contributors working in this repository. Folder rules add to these: [docs/AGENTS.md](docs/AGENTS.md) for documentation, [DEVELOPMENT.md](DEVELOPMENT.md#rules-for-agents) for the code.
+Rules for AI coding agents and human contributors working in this repository. Folder rules add to these: [docs/AGENTS.md](docs/AGENTS.md) for documentation, [DEVELOPMENT.md](DEVELOPMENT.md#rules-for-agents) for the code, [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) for comments, names and style in Go.
 
 ## Layout
 

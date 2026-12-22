@@ -4,7 +4,9 @@ Rules for contributors and coding agents working in `gateway/`. The root
 [AGENTS.md](../AGENTS.md) and [DEVELOPMENT.md](../DEVELOPMENT.md) stay in
 force: no push without a go, English identifiers, `git commit -s`, nothing
 private in files. This file is the module map; the why is in
-[ARCHITECTURE.md](ARCHITECTURE.md).
+[ARCHITECTURE.md](ARCHITECTURE.md). Read
+[CODING_GUIDELINES.md](CODING_GUIDELINES.md) before you write code: comments,
+names and the shape of the code.
 
 ## 1. Ten-second mental model
 
