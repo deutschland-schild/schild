@@ -135,7 +135,7 @@ directory. Every Caddy config that uses the directory holds one reference:
   before `schild` has started waits for it, up to 10 seconds, then it is
   answered 503.
 - `gateway/caddyplugin` registers the app module `schild` (`schild`).
-  Its `Provision` only checks; its `Start` builds the instance with `app.New`
+  Its `Provision` only checks (the schild.yaml, its certificates, the database); its `Start` builds the instance with `app.New`
   and opens the listeners Schild owns (dashboard, metrics, health, agent API, integration API). The
   site listeners stay with Caddy. Its `Cleanup` calls `UsagePool.Delete`; the
   pool's `Destruct` is `App.Stop`.

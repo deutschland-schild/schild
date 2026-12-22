@@ -7,11 +7,13 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // states holds the running gateway of each data directory. The key is the
@@ -54,13 +56,13 @@ func (a *App) open(path string) error {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	inst.dataDir = app.DataDir(inst.site, "")
-	if g := running(inst.dataDir); g != nil {
-		if err = ready(g); err == nil {
-			a.change, err = g.CheckSite(path, inst.cfg)
-		}
-		if err != nil {
-			return fmt.Errorf("schild: %s: %w", path, err)
-		}
+	if g := running(inst.dataDir); g == nil {
+		err = store.Check(filepath.Join(inst.dataDir, "schild.db"))
+	} else if err = ready(g); err == nil {
+		a.change, err = g.CheckSite(path, inst.cfg)
+	}
+	if err != nil {
+		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	a.inst = inst
 	if a.change != nil {
