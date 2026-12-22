@@ -218,7 +218,7 @@ class Node:
 
     def start(self):
         self.started_at = now()
-        self.proc = subprocess.Popen([self.lab.bin, "run", "-config", self.cfg], stdout=open(self.log, "ab"),
+        self.proc = subprocess.Popen([self.lab.bin, "run", "--config", self.cfg], stdout=open(self.log, "ab"),
                                      stderr=subprocess.STDOUT, cwd=self.dir)
         self.lab.procs.append(self.proc)
         return self

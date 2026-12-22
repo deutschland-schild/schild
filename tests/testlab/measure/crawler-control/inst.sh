@@ -10,7 +10,7 @@ export PW=schild-m29-TESTONLY-pw
 wait_ready() { for i in $(seq 1 ${2:-200}); do curl -sf -m 1 http://127.0.0.1:$1/readyz >/dev/null 2>&1 && return 0; sleep 0.1; done; return 1; }
 run_schild() {
   local D=$1 L=$2 env=()
-  env ${env[@]+"${env[@]}"} SCHILD_ALLOW_TEST_KEYS=1 ${GOMEMLIMIT:+GOMEMLIMIT=$GOMEMLIMIT} ${GOGC:+GOGC=$GOGC} ${SCHILD_BIN:-$B/schild} run -config "$D/schild.yaml" > "$L" 2>&1 &
+  env ${env[@]+"${env[@]}"} SCHILD_ALLOW_TEST_KEYS=1 ${GOMEMLIMIT:+GOMEMLIMIT=$GOMEMLIMIT} ${GOGC:+GOGC=$GOGC} ${SCHILD_BIN:-$B/schild} run --config "$D/schild.yaml" > "$L" 2>&1 &
   echo $! > "$D/schild.pid"
   disown
 }

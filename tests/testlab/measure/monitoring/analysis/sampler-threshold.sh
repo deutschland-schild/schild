@@ -2,7 +2,7 @@
 # TEST ONLY: sampler cost just under the 20 000-socket scan threshold (19 800 sockets).
 C=m21-samp2
 docker rm -f $C >/dev/null 2>&1
-docker run -d --name $C --network m21net --ip 10.231.36.61 --cpus 2 --memory 1g -e SCHILD_LOG_LEVEL=warn m21d36-run:local /m/schild-linux run -config /m/schild-on.yaml -data /m/data-on >/dev/null
+docker run -d --name $C --network m21net --ip 10.231.36.61 --cpus 2 --memory 1g -e SCHILD_LOG_LEVEL=warn -e SCHILD_DATA_DIR=/m/data-on m21d36-run:local /m/schild-linux run --config /m/schild-on.yaml >/dev/null
 sleep 8
 TOK=$(docker exec $C /m/schild-linux token add --scope agent:read --expires 1d --label s -config /m/schild-on.yaml 2>/dev/null | head -1)
 docker exec -d $C /m/spec21-linux sockets -n ${N:-9900} -hold 150s

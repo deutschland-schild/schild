@@ -21,7 +21,7 @@ if ! docker ps --format '{{.Names}}' | grep -q '^abc-k-backend$'; then
 fi
 docker rm -f -v $C >/dev/null 2>&1
 docker run -d --name $C --network $NET --ip 10.231.97.42 --cpus 4 --memory 1g -e SCHILD_ALLOW_TEST_KEYS=1 \
-  -e SCHILD_LOG_FORMAT=json -e SCHILD_LOG_LEVEL=warn $IMG run -config /m/schild-$MODE.yaml >/dev/null
+  -e SCHILD_LOG_FORMAT=json -e SCHILD_LOG_LEVEL=warn $IMG run --config /m/schild-$MODE.yaml >/dev/null
 sleep 6
 rss() { docker run --rm --pid container:$C $TOOL sh -c 'grep VmRSS /proc/1/status | tr -s " \t" " "; grep oom_kill /sys/fs/cgroup/memory.events 2>/dev/null' 2>/dev/null | tr '\n' ' '; }
 echo "start: $(rss) | load $(uptime | sed 's/.*averages: //')"

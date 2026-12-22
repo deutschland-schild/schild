@@ -8,9 +8,9 @@ mkdir -p $D && cp $U/Caddyfile $U/schild.yaml $D/ && cd $D
 /tmp/m21d36/bin/spec21 geo -out geo.mmdb -table geo.json
 /tmp/m21d36/bin/spec21 backend -listen 127.0.0.1:19399 & echo $! > backend.pid
 # first start creates schild.db; then the installation is dated 30 days back (older than learning_days 14)
-/tmp/m21d36/bin/schild-ui2 run -config $D/schild.yaml & echo $! > schild.pid; sleep 4; kill $(cat schild.pid); sleep 2
+/tmp/m21d36/bin/schild-ui2 run --config $D/schild.yaml & echo $! > schild.pid; sleep 4; kill $(cat schild.pid); sleep 2
 sqlite3 data/schild.db "update kv set v='2026-09-29T12:00:00Z' where k='installed_at_v1'"
-/tmp/m21d36/bin/schild-ui2 run -config $D/schild.yaml & echo $! > schild.pid; sleep 4
+/tmp/m21d36/bin/schild-ui2 run --config $D/schild.yaml & echo $! > schild.pid; sleep 4
 curl -s -X POST -H 'Content-Type: application/json' -d '{"password":"schild-d36-messung-TESTONLY"}' http://127.0.0.1:19388/api/v0/auth/setup
 node $U/traffic.mjs -target http://127.0.0.1:19390 -minutes 34 -log $D/traffic-log.jsonl > traffic.out &
 # minute 12-16: extra spike on shop; minute 18.5: ladder via longblocks.mjs; minute 24-31: slow blog; minute 26: restart (kill PID, start again)

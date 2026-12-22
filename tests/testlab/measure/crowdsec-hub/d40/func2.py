@@ -38,14 +38,14 @@ r = sh(f'{B}/schild', 'dashboard', 'reset-password', '-config', f'{D}/schild.yam
 m = re.search(r'setup code: (\S+)', r.stdout + r.stderr)
 code = m.group(1) if m else None
 env = dict(base, SCHILD_ALLOW_TEST_KEYS='1')
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=env, stdout=open(f'{D}/run2.log', 'w'), stderr=subprocess.STDOUT)
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=env, stdout=open(f'{D}/run2.log', 'w'), stderr=subprocess.STDOUT)
 wait(36388)
 time.sleep(0.3)
 r13 = {'no code': setup({'password': PW}, 36388)[0], 'wrong': setup({'password': PW, 'setup_code': 'AAAA-BBBB-CCCC'}, 36388)[0], 'right, 2 fails before': setup({'password': PW, 'setup_code': code}, 36388)}
 r13['again, password set'] = setup({'password': PW, 'setup_code': code}, 36388)[0]
 p.terminate()
 p.wait(10)
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=env, stdout=open(f'{D}/run3.log', 'w'), stderr=subprocess.STDOUT)
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=env, stdout=open(f'{D}/run3.log', 'w'), stderr=subprocess.STDOUT)
 wait(36388)
 time.sleep(0.3)
 r13['after restart, first run gone'] = sh('curl', '-s', 'http://127.0.0.1:36388/api/v0/auth/session').stdout[:80]
@@ -136,7 +136,7 @@ upstream:
 storage:
   path: {D}/data
 ''')
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=env, stdout=open(f'{D}/run.log', 'w'), stderr=subprocess.STDOUT)
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=env, stdout=open(f'{D}/run.log', 'w'), stderr=subprocess.STDOUT)
 wait(36488)
 time.sleep(0.3)
 res['2.2_upgrade_proxy_listener'] = tunnel(36480)
@@ -148,7 +148,7 @@ D = '/tmp/m26/i/in2'
 sh('bash', INST, 'stop', 'in2', env=e)
 y = open(f'{D}/Caddyfile').read().replace('reverse_proxy 127.0.0.1:36599', 'reverse_proxy 127.0.0.1:36499')
 open(f'{D}/Caddyfile', 'w').write(y)
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=env, stdout=open(f'{D}/run.log', 'w'), stderr=subprocess.STDOUT)
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=env, stdout=open(f'{D}/run.log', 'w'), stderr=subprocess.STDOUT)
 wait(36588)
 time.sleep(0.3)
 res['2.2_upgrade_ingress'] = tunnel(36590)
@@ -157,8 +157,8 @@ p.terminate()
 p.wait(10)
 
 # ---- schild run on a refused Caddyfile
-r = sh('timeout', '10', f'{B}/schild', 'run', '-config', '/tmp/m26/d40/iv/r01-v01/schild.yaml', env=env) if False else None
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', '/tmp/m26/d40/iv/r01-v01/schild.yaml'], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+r = sh('timeout', '10', f'{B}/schild', 'run', '--config', '/tmp/m26/d40/iv/r01-v01/schild.yaml', env=env) if False else None
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', '/tmp/m26/d40/iv/r01-v01/schild.yaml'], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 try:
     o, _ = p.communicate(timeout=8)
     res['run_refused_shape'] = {'exit': p.returncode, 'out': o[-200:]}
@@ -199,7 +199,7 @@ site_key:
   private_key_file: {D}/site.key
 ''')
 open(f'{D}/schild.yaml', 'w').write(y)
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=dict(env, SCHILD_CROWDSEC_HUB_URL='http://127.0.0.1:9/none'), stdout=open(f'{D}/run-net.log', 'w'), stderr=subprocess.STDOUT)
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=dict(env, SCHILD_CROWDSEC_HUB_URL='http://127.0.0.1:9/none'), stdout=open(f'{D}/run-net.log', 'w'), stderr=subprocess.STDOUT)
 ready = wait(36288)
 r32 = {'ready': ready}
 if not ready:

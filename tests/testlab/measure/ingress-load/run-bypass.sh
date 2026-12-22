@@ -14,7 +14,7 @@ python3 -I $H/echo_backend.py 18081 $LOG & e1=$!
 python3 -I $H/echo_backend.py 18082 $LOG & e2=$!
 sleep 0.5
 [ -f "$WORK/$n.yaml" ] || { echo "== $n (no config)"; kill $e1 $e2; exit 0; }
-rm -rf "$WORK/data"; "$BIN" run -config "$WORK/$n.yaml" > "$WORK/$n.run.log" 2>&1 & pid=$!
+rm -rf "$WORK/data"; "$BIN" run --config "$WORK/$n.yaml" > "$WORK/$n.run.log" 2>&1 & pid=$!
 up=0; for i in $(seq 1 80); do curl -s -o /dev/null -m 1 http://127.0.0.1:18080/ && { up=1; break; }; kill -0 $pid 2>/dev/null || break; sleep 0.2; done
 echo "== $n (started=$up)"
 if [ $up = 1 ]; then

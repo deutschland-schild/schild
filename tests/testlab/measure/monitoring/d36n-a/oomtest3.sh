@@ -7,7 +7,7 @@
 MODE=${1:-on}; N=${2:-65536}
 C=d36n-mem-$MODE
 docker rm -f $C >/dev/null 2>&1
-docker run -d --name $C --network d36n-net --ip 10.231.37.42 --cpus 4 --memory 1g -e SCHILD_LOG_FORMAT=json -e SCHILD_LOG_LEVEL=warn d36n-run:local /m/schild-linux run -config /m/schild-$MODE.yaml -data /m/data-$MODE >/dev/null
+docker run -d --name $C --network d36n-net --ip 10.231.37.42 --cpus 4 --memory 1g -e SCHILD_LOG_FORMAT=json -e SCHILD_LOG_LEVEL=warn -e SCHILD_DATA_DIR=/m/data-$MODE d36n-run:local /m/schild-linux run --config /m/schild-$MODE.yaml >/dev/null
 sleep 5
 docker run --rm --name d36n-load-oom --network d36n-net --cpuset-cpus 4-7 d36n-run:local /m/spec21-linux flood -target http://10.231.37.42:18090 -host shop.test -n $N -workers 32 -paths $N -pathlen 32768 -uas $N -refs $N -addrs 50000 -spread > longpath32-$MODE-1g.json 2>&1 &
 i=0

@@ -16,7 +16,7 @@ backend)
   nohup "$MEASURE_BIN" backend -listen 127.0.0.1:22699 >"$W/backend.log" 2>&1 &
   echo $! >"$W/backend.pid" ;;
 start)
-  SCHILD_LOG_FORMAT=json nohup "$BIN" run -config "$I/schild.yaml" >>"$W/$INST.log" 2>&1 &
+  SCHILD_LOG_FORMAT=json nohup "$BIN" run --config "$I/schild.yaml" >>"$W/$INST.log" 2>&1 &
   echo $! >"$W/$INST.pid"
   for i in $(seq 1 100); do
     curl -fsS -o /dev/null http://127.0.0.1:$MPORT/readyz 2>/dev/null && { echo "ready after ${i}x0.2s pid $(cat "$W/$INST.pid")"; exit 0; }

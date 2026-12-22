@@ -84,12 +84,12 @@ EOF
 $B/spec21 geo -out geo.mmdb -table geo.json > geo.out 2>&1
 nohup $B/spec21 backend -listen 127.0.0.1:${P}99 > backend.log 2>&1 & echo $! > backend.pid
 # first start creates schild.db; date the installation back (older than learning_days), second start
-SCHILD_ALLOW_TEST_KEYS=1 nohup $B/schild run -config $D/schild.yaml > schild-0.log 2>&1 & echo $! > schild.pid
+SCHILD_ALLOW_TEST_KEYS=1 nohup $B/schild run --config $D/schild.yaml > schild-0.log 2>&1 & echo $! > schild.pid
 sleep 6; kill $(cat schild.pid); while kill -0 $(cat schild.pid) 2>/dev/null; do sleep 0.2; done
 sqlite3 data/schild.db "update kv set v='2026-09-29T12:00:00Z' where k='installed_at_v1'"
 $B/schild token add --scope agent:read --expires 7d --label abend-$NAME -config $D/schild.yaml > tok.out 2>&1
 head -1 tok.out | tr -d '\n' > token
-SCHILD_ALLOW_TEST_KEYS=1 nohup $B/schild run -config $D/schild.yaml > schild-1.log 2>&1 & echo $! > schild.pid
+SCHILD_ALLOW_TEST_KEYS=1 nohup $B/schild run --config $D/schild.yaml > schild-1.log 2>&1 & echo $! > schild.pid
 sleep 6
 curl -s -X POST -H 'Content-Type: application/json' -d "{\"password\":\"$PW\"}" http://127.0.0.1:${P}88/api/v0/auth/setup; echo
 echo "instance $NAME ready, schild pid $(cat schild.pid), backend pid $(cat backend.pid)"

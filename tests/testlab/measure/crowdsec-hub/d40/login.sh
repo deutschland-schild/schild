@@ -25,7 +25,7 @@ cp "$1" "$T/schild"; cp "$2" "$T/floodtool"
 cat > "$T/inner.sh" <<'EOF'
 #!/bin/sh
 cd /m26
-SCHILD_ALLOW_TEST_KEYS=1 ./schild run -config /m26/schild.yaml > schild.log 2>&1 &
+SCHILD_ALLOW_TEST_KEYS=1 ./schild run --config /m26/schild.yaml > schild.log 2>&1 &
 until wget -q -O /dev/null http://127.0.0.1:8788/readyz; do sleep 0.2; done
 ./floodtool setup -port 8788 -keys ${KEYS:-12000} > flood.txt 2>&1
 ps -o rss,comm | grep schild >> flood.txt

@@ -3,7 +3,7 @@
 cd /m26
 mkdir -p out
 caddy file-server --listen 127.0.0.1:8099 --root /m26/www > out/backend.log 2>&1 &
-SCHILD_ALLOW_TEST_KEYS=1 ./$1 run -config /m26/schild.yaml > out/schild.log 2>&1 &
+SCHILD_ALLOW_TEST_KEYS=1 ./$1 run --config /m26/schild.yaml > out/schild.log 2>&1 &
 P=$!
 i=0
 until wget -q -O /dev/null http://127.0.0.1:8788/readyz; do i=$((i+1)); [ $i -gt 100 ] && break; sleep 0.2; done
@@ -19,7 +19,7 @@ F=$(date -u -d @$(($(date +%s)-900)) +%Y-%m-%dT%H:%M:%SZ)
 E=$(date -u -d @$(($(date +%s)+60)) +%Y-%m-%dT%H:%M:%SZ)
 wget -q -O out/events.json --header "Authorization: Bearer $T" "http://127.0.0.1:8789/agent/v0/events?from=$F&to=$E&limit=5"
 grep -c . out/schild.log > out/loglines.txt
-grep -E '"level":"(WARN|ERROR)"' out/schild.log > out/warn.txt
+grep -E '"level":"(warn|error)"' out/schild.log > out/warn.txt
 grep -i 'crowdsec' out/schild.log > out/hub-lines.txt
 kill $P
 sleep 1

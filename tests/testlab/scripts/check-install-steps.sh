@@ -53,7 +53,7 @@ start_gateway() {
     # The gateway as the container runs it: uid/gid 65532, no extra groups.
     systemd-run --quiet --unit proof-gateway --uid 65532 --gid 65532 \
       -E SCHILD_DATA_DIR="$data" -E SCHILD_HOST_CHECK_TRIGGER="$req" -E HOME="$data" \
-      "$schild" run -config "$cfg"
+      "$schild" run --config "$cfg"
   else
     systemctl restart schild
   fi

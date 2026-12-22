@@ -4,7 +4,7 @@
 U=$(cd "$(dirname "$0")" && pwd); D=/tmp/d36n/d; B=/tmp/d36n/bin
 cd $D
 at() { local now; while true; do now=$(date +%H:%M:%S); [[ "$now" < "$1" ]] || break; sleep 1; done; echo "$(date +%T) $2" >> $D/timeline.log; }
-start_schild() { (nohup $B/schild run -config $D/schild.yaml > $D/schild-$1.log 2>&1 & echo $! > $D/schild.pid); echo "$(date +%T) started schild pid $(cat $D/schild.pid)" >> $D/timeline.log; }
+start_schild() { (nohup $B/schild run --config $D/schild.yaml > $D/schild-$1.log 2>&1 & echo $! > $D/schild.pid); echo "$(date +%T) started schild pid $(cat $D/schild.pid)" >> $D/timeline.log; }
 W1=${W1:-15:31:00}; R1=${R1:-15:35:00}; E1=${E1:-15:37:00}
 W2=${W2:-15:51:00}; R2=${R2:-15:55:00}; E2=${E2:-15:57:00}
 LB=${LB:-15:42:00}

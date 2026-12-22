@@ -74,7 +74,7 @@ def run(lab):
                   "stopped %s, ready after %s s; %s" % (gone, rdy and round(rdy, 2), diff_snaps(names, snaps)), kill="weakens")
         cross("v.roll", mixed)
         time.sleep(3.0)
-        errs = {x.name: [re.sub(r'^.*?"msg":', "", l)[:200] for l in x.loglines(r'"level":"(ERROR|WARN)"', m)] for x, m in zip(nodes, mark)}
+        errs = {x.name: [re.sub(r'^.*?"msg":', "", l)[:200] for l in x.loglines(r'(?i)"level":"(error|warn)"', m)] for x, m in zip(nodes, mark)}
         counts = held(lab, ds)
         steps.append({"node": nd.name, "ready_s": rdy, "log_warn_error": {k: len(v) for k, v in errs.items()}, "log_examples": {k: sorted(set(v))[:3] for k, v in errs.items() if v},
                       "requests_held": counts, "group_state": [gstatus(d).get("state") for d in ds]})

@@ -5,7 +5,7 @@
 # Then the same binary with --network host (the Docker VM's namespace).
 C=m21-samp
 docker rm -f $C >/dev/null 2>&1
-docker run -d --name $C --network m21net --ip 10.231.36.60 --cpus 2 --memory 1g -e SCHILD_LOG_LEVEL=warn m21d36-run:local /m/schild-linux run -config /m/schild-on.yaml -data /m/data-on >/dev/null
+docker run -d --name $C --network m21net --ip 10.231.36.60 --cpus 2 --memory 1g -e SCHILD_LOG_LEVEL=warn -e SCHILD_DATA_DIR=/m/data-on m21d36-run:local /m/schild-linux run --config /m/schild-on.yaml >/dev/null
 sleep 8
 TOK=$(docker exec $C /m/schild-linux token add --scope agent:read --expires 1d --label samp -config /m/schild-on.yaml 2>/dev/null | head -1)
 snap() { docker exec $C curl -s -H "Authorization: Bearer $TOK" http://127.0.0.1:18789/agent/v0/monitoring/server; }
@@ -22,7 +22,7 @@ a=$(cpu); for i in 1 2 3 4 5 6; do snap >> server-bridge-sock.jsonl; echo >> ser
 echo "with 50000 sockets 60 s: process CPU $(( (b-a)*10 )) ms"
 docker rm -f $C >/dev/null 2>&1
 echo "== host network namespace"
-docker run -d --name $C --network host --cpus 2 --memory 1g -e SCHILD_LOG_LEVEL=warn m21d36-run:local /m/schild-linux run -config /m/schild-host.yaml -data /m/data-host >/dev/null
+docker run -d --name $C --network host --cpus 2 --memory 1g -e SCHILD_LOG_LEVEL=warn -e SCHILD_DATA_DIR=/m/data-host m21d36-run:local /m/schild-linux run --config /m/schild-host.yaml >/dev/null
 sleep 8
 TOK=$(docker exec $C /m/schild-linux token add --scope agent:read --expires 1d --label samp -config /m/schild-host.yaml 2>/dev/null | head -1)
 sleep 20

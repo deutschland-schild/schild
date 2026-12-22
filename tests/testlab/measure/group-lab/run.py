@@ -357,7 +357,7 @@ def s1(lab):
         bad_cf = re.sub(r"\t\t\tproxy_protocol \{.*?\n\t\t\t\}\n", block, good, flags=re.S)
         n1.put("/etc/schild/Caddyfile.bad", bad_cf)
         n1.put("/etc/schild/bad.yaml", n1.get(Node.CFG).replace("/etc/schild/Caddyfile", "/etc/schild/Caddyfile.bad"))
-        rc, out = n1.run("schild run -check -config /etc/schild/bad.yaml 2>&1 | tail -3")
+        rc, out = n1.run("schild preflight -config /etc/schild/bad.yaml 2>&1 | tail -3")
         rc2, out2 = n1.run("schild ingress validate -config /etc/schild/bad.yaml 2>&1 | grep -i -E 'REFUSE|proxy|result' | head -4")
         refused = "REFUSE" in out + out2 or "refuse" in (out + out2).lower()
         cid = {"no allow list": "1.18", "allow 0.0.0.0/0": "1.19", "allow list with fallback_policy use": "1.20"}[label]

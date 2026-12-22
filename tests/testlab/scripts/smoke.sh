@@ -17,7 +17,7 @@ compose=("$docker" compose -p "schild-testlab-$profile" -f "$root/tests/testlab/
 case $profile in t0) sites="api";; t1) sites="api shop";; *) echo "unknown profile $profile"; exit 2;; esac
 mkdir -p "$root/tests/results/runs/smoke-$profile"
 for site in $sites; do
-  code=$("${compose[@]}" logs --no-color "schild-$site" 2>/dev/null | grep -o '"setup_code":"[^"]*"' | tail -1 | cut -d'"' -f4 || true)
+  code=$("${compose[@]}" logs --no-color "schild-$site" 2>&1 | grep -o '"setup_code":"[^"]*"' | tail -1 | cut -d'"' -f4 || true)
   var="SMOKE_SETUP_CODE_$(tr '[:lower:]-' '[:upper:]_' <<<"$site")"
   export "$var=$code"
 done

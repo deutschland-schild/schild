@@ -12,7 +12,7 @@ for rep in $(seq 1 $REPS); do
   for rps in 1000 5000; do
     for mode in $order; do
       docker rm -f m21-cpu >/dev/null 2>&1
-      docker run -d --name m21-cpu --network m21net --ip 10.231.36.50 --cpuset-cpus 0-5 -e SCHILD_LOG_FORMAT=json -e SCHILD_LOG_LEVEL=warn m21d36-run:local /m/schild-linux run -config /m/schild-$mode.yaml -data /m/data-$mode >/dev/null
+      docker run -d --name m21-cpu --network m21net --ip 10.231.36.50 --cpuset-cpus 0-5 -e SCHILD_LOG_FORMAT=json -e SCHILD_LOG_LEVEL=warn -e SCHILD_DATA_DIR=/m/data-$mode m21d36-run:local /m/schild-linux run --config /m/schild-$mode.yaml >/dev/null
       sleep 6
       docker run --rm --network m21net --cpuset-cpus 6-9 m21d36-run:local /m/spec21-linux flood -n 0 -target http://10.231.36.50:18090 -host shop.test -duration 15s -rps $rps -workers 64 -paths 40 -addrs 5000 >/dev/null 2>&1
       u0=$(docker exec m21-cpu sh -c "awk '/usage_usec/{print \$2}' /sys/fs/cgroup/cpu.stat")

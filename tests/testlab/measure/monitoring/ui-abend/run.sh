@@ -18,11 +18,11 @@ setup)
   (cd $D && $B/spec21 geo -out geo.mmdb -table geo.json) && cp $D/geo.mmdb $O/
   (nohup $B/spec21 backend -listen 127.0.0.1:23099 > $W/backend.log 2>&1 & echo $! > $W/backend.pid)
   for X in $D $O; do
-    (cd $X; nohup $B/schild run -config $X/schild.yaml > $X/schild-1.log 2>&1 & echo $! > $X/schild.pid); sleep 5
+    (cd $X; nohup $B/schild run --config $X/schild.yaml > $X/schild-1.log 2>&1 & echo $! > $X/schild.pid); sleep 5
     kill $(cat $X/schild.pid); while kill -0 $(cat $X/schild.pid) 2>/dev/null; do sleep 0.2; done
     # installation older than learning_days 14
     sqlite3 $X/data/schild.db "update kv set v='2026-09-29T12:00:00Z' where k='installed_at_v1'"
-    (cd $X; nohup $B/schild run -config $X/schild.yaml > $X/schild-2.log 2>&1 & echo $! > $X/schild.pid); sleep 5
+    (cd $X; nohup $B/schild run --config $X/schild.yaml > $X/schild-2.log 2>&1 & echo $! > $X/schild.pid); sleep 5
   done
   curl -s -X POST -H 'Content-Type: application/json' -d "{\"password\":\"$PW\"}" http://127.0.0.1:23088/api/v0/auth/setup; echo
   curl -s -X POST -H 'Content-Type: application/json' -d "{\"password\":\"$PW\"}" http://127.0.0.1:23078/api/v0/auth/setup; echo
@@ -37,7 +37,7 @@ timeline)
   (nohup node $U/traffic.mjs -target http://127.0.0.1:23080 -attackonly -arate 2 -minutes 3 -seed 7303 -log $O/wave-log.jsonl > $O/wave.out 2>&1 & echo $! > $W/offwave.pid)
   at $K1 "SIGKILL schild pid $(cat $D/schild.pid)"
   kill -KILL $(cat $D/schild.pid); sleep 3
-  (cd $D; nohup $B/schild run -config $D/schild.yaml > $D/schild-3.log 2>&1 & echo $! > $D/schild.pid)
+  (cd $D; nohup $B/schild run --config $D/schild.yaml > $D/schild-3.log 2>&1 & echo $! > $D/schild.pid)
   echo "$(date +%T) started schild pid $(cat $D/schild.pid)" >> $W/timeline.log
   at $LB "longblocks"
   node $U/longblocks.mjs -dash http://127.0.0.1:23088 -target http://127.0.0.1:23090 -out $D/longblocks.json > $D/longblocks.out 2>&1

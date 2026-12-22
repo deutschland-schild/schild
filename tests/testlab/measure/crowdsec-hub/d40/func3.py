@@ -17,7 +17,7 @@ def sh(*a, **k):
 
 
 env = dict(os.environ, SCHILD_ALLOW_TEST_KEYS='1', SCHILD_CROWDSEC_HUB_URL='http://127.0.0.1:9/none')
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=env, stdout=open(f'{D}/run-3.log', 'w'), stderr=subprocess.STDOUT)
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=env, stdout=open(f'{D}/run-3.log', 'w'), stderr=subprocess.STDOUT)
 for _ in range(150):
     if sh('curl', '-sf', '-m', '1', 'http://127.0.0.1:36288/readyz').returncode == 0:
         break
