@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/impl"
 )
 
 // Two configs at the same time, as during a reload, have the same routes and the
@@ -18,14 +18,14 @@ func TestRoutesLiveAsLongAsAConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	load := func() (end func(), state *dynamic_routes.DynamicRoutesState) {
+	load := func() (end func(), state *impl.DynamicRoutesState) {
 		t.Helper()
 		c, end := test_config.New(t, modules.SchildCore{Store: st})
-		s, err := new(DynamicRoutesModule).Build(t.Context(), c)
+		s, err := new(DynamicRoutesServiceFactory).Build(t.Context(), c)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return end, s.(*dynamic_routes.Service).DynamicRoutesState
+		return end, s.(*impl.DynamicRoutesService).DynamicRoutesState
 	}
 	endFirst, a := load()
 	endSecond, b := load()

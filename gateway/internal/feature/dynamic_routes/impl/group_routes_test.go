@@ -1,4 +1,4 @@
-package dynamic_routes
+package impl
 
 import (
 	"os"
@@ -59,7 +59,7 @@ func TestRoutesFileKeepsTheOrderOfTheRecords(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "routes.json"), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Caddyfile(dir)
+	got, err := CaddyfileOfStoredRoutes(dir)
 	if want := routes.RenderCaddyfile([]routes.Route{early}); err != nil || got != want {
 		t.Fatalf("%v, got\n%s\nwant\n%s", err, got, want)
 	}

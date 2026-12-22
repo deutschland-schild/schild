@@ -1,0 +1,75 @@
+package impl
+
+import (
+	"context"
+	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+)
+
+// DynamicRoutesService looks every second whether the routes, their files and what Caddy
+// runs fit together, as long as one config runs. The routes lie in DynamicRoutesState,
+// which outlives a reload.
+type DynamicRoutesService struct {
+	*DynamicRoutesState
+
+	// state
+	stopLooking func() // nil before Start
+}
+
+func NewDynamicRoutesService(state *DynamicRoutesState) *DynamicRoutesService {
+	return &DynamicRoutesService{DynamicRoutesState: state}
+}
+
+func (s *DynamicRoutesService) Start() { s.stopLooking = s.core.Loop("routes", s.lookEverySecond) }
+
+// Stop ends the look. It waits for a look, never for a load: the
+// load of a call or of the look is what ends this config, so it returns only
+// after Stop did.
+func (s *DynamicRoutesService) Stop() {
+	if s.stopLooking != nil {
+		s.stopLooking()
+	}
+}
+
+func (s *DynamicRoutesService) lookEverySecond(ctx context.Context) {
+	// The config that starts read routes.json, and the view may have changed
+	// since: look what runs.
+	s.viewLock.Lock()
+	s.loadKnown = false
+	s.viewLock.Unlock()
+	ticker := time.NewTicker(routesLookEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if s.look() {
+				s.load(ctx)
+			}
+		}
+	}
+}
+
+// load loads the routes and waits for it, or until ctx ends: the load then goes
+// on without this config (Stop).
+func (s *DynamicRoutesService) load(ctx context.Context) {
+	loaded := make(chan struct{})
+	stop := s.core.Loop("routes", func(context.Context) {
+		s.applyRoutes()
+		close(loaded)
+	})
+	select {
+	case <-loaded:
+		stop()
+	case <-ctx.Done():
+		go stop()
+	}
+}
+
+var (
+	_ modules.SchildService    = (*DynamicRoutesService)(nil)
+	_ modules.ChangesCaddyfile = (*DynamicRoutesService)(nil)
+	_ modules.TakesGroupRoutes = (*DynamicRoutesService)(nil)
+)

@@ -1,4 +1,4 @@
-package dynamic_routes
+package impl
 
 import (
 	"encoding/json"
@@ -15,7 +15,7 @@ import (
 // The reads answer 503 when the gateway does not know its routes (its
 // routes.json cannot be read), never an empty list or "not found"
 // (contracts/cluster.md section 5, routes, "Files that cannot be read").
-func (s *Service) DashboardRoutes() []dashboard.Route {
+func (s *DynamicRoutesService) DashboardRoutes() []dashboard.Route {
 	return []dashboard.Route{
 		{Method: "GET", Path: "/routes", Operation: "listRoutes", Handler: s.listRoutes},
 		{Method: "GET", Path: "/routes/{id}", Operation: "getRoute", Handler: s.getRoute},
@@ -24,7 +24,7 @@ func (s *Service) DashboardRoutes() []dashboard.Route {
 	}
 }
 
-func (s *Service) listRoutes(w http.ResponseWriter, _ *http.Request, _ dashboard.Call) {
+func (s *DynamicRoutesService) listRoutes(w http.ResponseWriter, _ *http.Request, _ dashboard.Call) {
 	list, err := s.ListRoutes()
 	if err != nil {
 		routeProblem(w, err)
@@ -33,41 +33,41 @@ func (s *Service) listRoutes(w http.ResponseWriter, _ *http.Request, _ dashboard
 	dashboard.WriteJSON(w, http.StatusOK, map[string][]routes.Route{"routes": list})
 }
 
-func (s *Service) getRoute(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+func (s *DynamicRoutesService) getRoute(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
 	id := r.PathValue("id")
-	rt, ok, err := s.GetRoute(id)
+	route, found, err := s.GetRoute(id)
 	if err != nil {
 		routeProblem(w, err)
 		return
 	}
-	if !ok {
+	if !found {
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Route nicht gefunden.", nil)
 		return
 	}
-	dashboard.WriteJSON(w, http.StatusOK, rt)
+	dashboard.WriteJSON(w, http.StatusOK, route)
 }
 
-func (s *Service) putRoute(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	var rt routes.Route
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&rt); err != nil {
+func (s *DynamicRoutesService) putRoute(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	var route routes.Route
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&route); err != nil {
 		dashboard.WriteProblem(w, http.StatusBadRequest, "bad_request", "Ungültiges JSON: "+err.Error(), nil)
 		return
 	}
 	id := r.PathValue("id")
-	if rt.ID == "" {
-		rt.ID = id
-	} else if rt.ID != id {
+	if route.ID == "" {
+		route.ID = id
+	} else if route.ID != id {
 		dashboard.WriteProblem(w, http.StatusBadRequest, "bad_request", "route.id muss mit der URL übereinstimmen.", nil)
 		return
 	}
-	if err := s.PutRoute(r.Context(), rt); err != nil {
+	if err := s.PutRoute(r.Context(), route); err != nil {
 		routeProblem(w, err)
 		return
 	}
-	dashboard.WriteJSON(w, http.StatusOK, rt)
+	dashboard.WriteJSON(w, http.StatusOK, route)
 }
 
-func (s *Service) deleteRoute(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+func (s *DynamicRoutesService) deleteRoute(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
 	id := r.PathValue("id")
 	if err := s.DeleteRoute(r.Context(), id); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -101,4 +101,4 @@ func routeProblem(w http.ResponseWriter, err error) {
 	}
 }
 
-var _ dashboard.HasRoutes = (*Service)(nil)
+var _ dashboard.HasRoutes = (*DynamicRoutesService)(nil)

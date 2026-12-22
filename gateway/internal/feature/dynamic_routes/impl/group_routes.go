@@ -1,4 +1,4 @@
-package dynamic_routes
+package impl
 
 import (
 	"encoding/json"
@@ -44,7 +44,7 @@ func (m *DynamicRoutesState) handOverRoute(r routes.Route) (*contract.Record, er
 }
 
 // resolveRoutes decides which of the routes are loaded (point 6 at the top
-// of routes.go): in the order of their records, a route is loaded unless a
+// of dynamic_routes_state.go): in the order of their records, a route is loaded unless a
 // route before it that is loaded has one of its hosts.
 func resolveRoutes(items map[string]routes.Route, order map[string]routeOrder) (load []routes.Route, lost map[string]RouteConflict) {
 	ids := routesInOrder(items, order)
@@ -102,17 +102,17 @@ func (m *DynamicRoutesState) sharedHostLocked(r routes.Route) error {
 	for _, h := range r.Hosts {
 		hosts[h] = true
 	}
-	ids := make([]string, 0, len(m.items))
-	for id := range m.items {
+	ids := make([]string, 0, len(m.view))
+	for id := range m.view {
 		if id != r.ID {
 			ids = append(ids, id)
 		}
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
-		for _, h := range m.items[id].Hosts {
+		for _, h := range m.view[id].Hosts {
 			if hosts[h] {
-				return &RouteError{Code: RouteHostTaken, Err: fmt.Errorf("host %q is claimed by both route %q and %q; a host belongs to one route", h, id, r.ID)}
+				return &routeError{Code: RouteHostTaken, Err: fmt.Errorf("host %q is claimed by both route %q and %q; a host belongs to one route", h, id, r.ID)}
 			}
 		}
 	}
@@ -138,7 +138,7 @@ func (m *DynamicRoutesState) putRouteRecordLocked(rec *contract.Record) (changed
 		}
 		m.invalid, m.fileStale = left, true
 	}
-	old, had := m.items[rec.ID]
+	old, had := m.view[rec.ID]
 	if m.handover[rec.ID] {
 		if had && (rt == nil || !reflect.DeepEqual(old, *rt)) {
 			m.keepRouteLocked(old, "the group holds a record of this id")
@@ -150,16 +150,16 @@ func (m *DynamicRoutesState) putRouteRecordLocked(rec *contract.Record) (changed
 		if !had {
 			return false
 		}
-		delete(m.items, rec.ID)
-		m.gen++
+		delete(m.view, rec.ID)
+		m.viewVersion++
 		return true
 	}
 	o := routeOrder{hlc: rec.HLC, origin: rec.Origin}
 	if had && reflect.DeepEqual(old, *rt) && m.order[rec.ID] == o {
 		return false
 	}
-	m.items[rec.ID], m.order[rec.ID] = *rt, o
-	m.gen++
+	m.view[rec.ID], m.order[rec.ID] = *rt, o
+	m.viewVersion++
 	return true
 }
 
@@ -186,8 +186,8 @@ func (m *DynamicRoutesState) TakeGroupRoute(rec *contract.Record) {
 		(*f)(m.core.DataDir, rec.ID, false)
 		defer (*f)(m.core.DataDir, rec.ID, true)
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.viewLock.Lock()
+	defer m.viewLock.Unlock()
 	if err := m.ensureRoutesLocked(); err != nil {
 		ratelog.Error(m.core.Log, "routes: a record of the group is not put in: "+err.Error())
 		return
@@ -211,7 +211,7 @@ func (m *DynamicRoutesState) TakeGroupRoute(rec *contract.Record) {
 }
 
 // rebuildRoutesLocked builds the view from the records that are the state
-// of the class (points 1, 4 and 5 at the top of routes.go) and reports
+// of the class (points 1, 4 and 5 at the top of dynamic_routes_state.go) and reports
 // whether it changed.
 func (m *DynamicRoutesState) rebuildRoutesLocked(node modules.GroupRoutes) (changed bool, err error) {
 	recs, err := node.State()
@@ -242,14 +242,14 @@ func (m *DynamicRoutesState) rebuildRoutesLocked(node modules.GroupRoutes) (chan
 	if !m.inStepSeen {
 		m.noteInStepRoutesLocked(node, known)
 	}
-	for id, r := range m.items {
+	for id, r := range m.view {
 		if known[id] || m.handover[id] {
 			continue
 		}
 		m.keepRouteLocked(r, "the group holds no record of it, and it is no route this gateway set before it had a group")
-		delete(m.items, id)
+		delete(m.view, id)
 		delete(m.order, id)
-		m.gen++
+		m.viewVersion++
 		changed = true
 	}
 	return changed, nil
@@ -257,7 +257,7 @@ func (m *DynamicRoutesState) rebuildRoutesLocked(node modules.GroupRoutes) (chan
 
 // noteInStepRoutesLocked sets up the list of the handover when this gateway
 // first looks at its routes in step with its group (points 4 and 5 at the top
-// of routes.go).
+// of dynamic_routes_state.go).
 func (m *DynamicRoutesState) noteInStepRoutesLocked(node modules.GroupRoutes, known map[string]bool) {
 	m.inStepSeen = true
 	switch {
@@ -270,7 +270,7 @@ func (m *DynamicRoutesState) noteInStepRoutesLocked(node modules.GroupRoutes, kn
 	case node.Stale():
 		// Every gateway was away as long: a new group, and each hands
 		// over what it holds.
-		for id := range m.items {
+		for id := range m.view {
 			if !known[id] {
 				m.setRouteHandoverLocked(id, true)
 			}
@@ -296,7 +296,7 @@ func (m *DynamicRoutesState) handOverRoutesLocked(now time.Time) {
 		if failed >= routesHandoverFailsPerLook {
 			break
 		}
-		r, ok := m.items[id]
+		r, ok := m.view[id]
 		if !ok {
 			m.setRouteHandoverLocked(id, false)
 			continue
@@ -321,7 +321,7 @@ func (m *DynamicRoutesState) handOverRoutesLocked(now time.Time) {
 		switch {
 		case err == nil:
 			m.order[id] = routeOrder{hlc: rec.HLC, origin: rec.Origin}
-			m.gen++
+			m.viewVersion++
 			m.fileStale = true // the order of the file
 			m.setRouteHandoverLocked(id, false)
 			written++
@@ -374,7 +374,7 @@ func (m *DynamicRoutesState) handoverBatchLocked() []string {
 
 // syncGroupRoutesLocked rebuilds the view when the records of the group may
 // have changed and hands over the routes this gateway held before it had a
-// group. Called with mu held.
+// group. Called with viewLock held.
 func (m *DynamicRoutesState) syncGroupRoutesLocked(node modules.GroupRoutes, now time.Time) {
 	gen := node.Gen()
 	inStep := node.Synced()
@@ -397,7 +397,7 @@ func (m *DynamicRoutesState) syncGroupRoutesLocked(node modules.GroupRoutes, now
 
 // saveStaleRouteFilesLocked writes the view and the handover list when they
 // are behind, and drops the notes of removed routes once both are written.
-// Called with mu held.
+// Called with viewLock held.
 func (m *DynamicRoutesState) saveStaleRouteFilesLocked() {
 	if m.fileStale {
 		if err := m.saveRoutesLocked(); err != nil {
@@ -418,8 +418,8 @@ func (m *DynamicRoutesState) saveStaleRouteFilesLocked() {
 // not what runs, and applyRoutes is due.
 func (m *DynamicRoutesState) look() (load bool) {
 	now := time.Now()
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.viewLock.Lock()
+	defer m.viewLock.Unlock()
 	if err := m.ensureRoutesLocked(); err != nil {
 		ratelog.Error(m.core.Log, "routes: "+err.Error())
 		return false
@@ -429,5 +429,5 @@ func (m *DynamicRoutesState) look() (load bool) {
 	}
 	m.saveStaleRouteFilesLocked()
 	m.knowLoadLocked()
-	return (!m.loadedOK || m.loadedGen != m.gen) && m.waitingSince.IsZero() && !now.Before(m.loadNext)
+	return (!m.loadedOK || m.loadedVersion != m.viewVersion) && m.waitingSince.IsZero() && !now.Before(m.loadNext)
 }
