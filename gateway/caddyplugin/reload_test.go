@@ -62,7 +62,7 @@ rules:
 // acquire leaves no pool reference behind.
 func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 	site := writeSite(t, "")
-	u1, err := shared.acquire(caddy.Context{}, site.cfgPath)
+	u1, err := shared.acquire(loadInstance(site.cfgPath))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 	if err := os.WriteFile(badPath, []byte("listen: [unterminated\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := shared.acquire(caddy.Context{}, badPath); err == nil {
+	if _, err := shared.acquire(loadInstance(badPath)); err == nil {
 		t.Fatal("acquire of an invalid config succeeded")
 	}
 	if !s1.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
@@ -115,7 +115,7 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 	if err := os.WriteFile(badListen, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := shared.acquire(caddy.Context{}, badListen); err == nil {
+	if _, err := shared.acquire(loadInstance(badListen)); err == nil {
 		t.Fatal("acquire with busy dashboard listener succeeded")
 	}
 	// The old session was stopped for the swap and the previous config's
@@ -155,14 +155,14 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 // returns the reference count to zero and stops the session.
 func TestFailedValidateReleasesPoolHold(t *testing.T) {
 	site := writeSite(t, "")
-	if _, err := shared.acquire(caddy.Context{}, filepath.Join(site.dir, "missing.yaml")); err == nil {
+	if _, err := shared.acquire(loadInstance(filepath.Join(site.dir, "missing.yaml"))); err == nil {
 		t.Fatal("acquire of a missing config succeeded")
 	}
 	if len(shared.current) != 0 {
 		t.Fatalf("current index changed after failed acquire: %d", len(shared.current))
 	}
 
-	u, err := shared.acquire(caddy.Context{}, site.cfgPath)
+	u, err := shared.acquire(loadInstance(site.cfgPath))
 	if err != nil {
 		t.Fatal(err)
 	}

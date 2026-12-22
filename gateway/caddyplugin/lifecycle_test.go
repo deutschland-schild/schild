@@ -73,7 +73,7 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 	site := writeSite(t, "")
 	before := runtime.NumGoroutine()
 
-	u1, err := shared.acquire(caddy.Context{}, site.cfgPath)
+	u1, err := shared.acquire(loadInstance(site.cfgPath))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 	if n, ok := shared.pool.References(key); !ok || n != 1 {
 		t.Fatalf("pool references after first Acquire: %d %v", n, ok)
 	}
-	u2, err := shared.acquire(caddy.Context{}, site.cfgPath)
+	u2, err := shared.acquire(loadInstance(site.cfgPath))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 func TestUsagePoolReplaceOnChangedConfig(t *testing.T) {
 	site := writeSite(t, "")
 	before := runtime.NumGoroutine()
-	u1, err := shared.acquire(caddy.Context{}, site.cfgPath)
+	u1, err := shared.acquire(loadInstance(site.cfgPath))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestUsagePoolReplaceOnChangedConfig(t *testing.T) {
 	_, _ = f.WriteString("\n# changed\n")
 	_ = f.Close()
 
-	u2, err := shared.acquire(caddy.Context{}, site.cfgPath)
+	u2, err := shared.acquire(loadInstance(site.cfgPath))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func TestUsagePoolReplaceOnChangedConfig(t *testing.T) {
 // this package (no Acquire, no pool change).
 func TestBindModeUnaffected(t *testing.T) {
 	site := writeSite(t, "")
-	u, err := shared.acquire(caddy.Context{}, site.cfgPath)
+	u, err := shared.acquire(loadInstance(site.cfgPath))
 	if err != nil {
 		t.Fatal(err)
 	}
