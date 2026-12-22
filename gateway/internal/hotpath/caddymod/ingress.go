@@ -22,7 +22,7 @@ type IngressOptions struct {
 	// Caddyfile is the absolute path of the operator's Caddyfile.
 	Caddyfile string
 	// Body, when not nil, is the text to use in place of the file's
-	// (`schild ingress load`). Imports stay relative to Caddyfile.
+	// (the Caddyfile with the dynamic routes). Imports stay relative to Caddyfile.
 	Body []byte
 	// Storage is ingress.storage: the Caddy storage root for certificates
 	// and ACME state. It wins over a storage option in the Caddyfile.
@@ -204,7 +204,7 @@ func hardenAdaptedIngress(m map[string]any, raw []byte, ing *Ingress, o IngressO
 		return errors.New("caddyfile: acme_server is not available under schild: a gateway obtains certificates and issues none (Caddy's ACME server parses keys and tokens that its clients send, through a library with known flaws, GHSA-mgcc-cww5-fp2q)")
 	}
 	if a, ok := m["admin"].(map[string]any); ok && a["disabled"] != true {
-		ing.Check.Warnings = append(ing.Check.Warnings, "the admin option of the Caddyfile is ignored: the Caddy admin API stays disabled under schild (changes of the Caddyfile: schild ingress reload)")
+		ing.Check.Warnings = append(ing.Check.Warnings, "the admin option of the Caddyfile is ignored: the Caddy admin API stays disabled under schild (changes of the Caddyfile: schild reload)")
 	}
 	if w := trustedProxiesWarning(raw, o.TrustedProxies); w != "" {
 		ing.Check.Warnings = append(ing.Check.Warnings, w)

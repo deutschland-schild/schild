@@ -142,14 +142,14 @@ func TestRouteCallIsRefusedWhenItsRecordIsNotWritten(t *testing.T) {
 	a.loads.FailPublish(1 << 20)
 	_, n := a.loads.Last()
 	tried := a.loads.Attempts()
-	_, err := a.h.App.PutRoute(ctx, testRoute("shop", "http://127.0.0.1:9011"))
+	err := a.h.App.PutRoute(ctx, testRoute("shop", "http://127.0.0.1:9011"))
 	refused("a change whose record is not written", err)
 	if _, after := a.loads.Last(); after != n+2 {
 		t.Fatalf("web-1 loaded %d times for the refused change, want 2: the change, and the routes of before again", after-n)
 	}
-	_, err = a.h.App.PutRoute(ctx, testRoute("blog", "http://127.0.0.1:9002"))
+	err = a.h.App.PutRoute(ctx, testRoute("blog", "http://127.0.0.1:9002"))
 	refused("a new route whose record is not written", err)
-	_, err = a.h.App.DeleteRoute(ctx, "shop")
+	err = a.h.App.DeleteRoute(ctx, "shop")
 	refused("a removal whose record is not written", err)
 	if got := b.held(); got != first {
 		t.Fatalf("web-2 holds [%s] after three refused calls on web-1", got)
@@ -529,7 +529,7 @@ func TestTwoRoutesWithOneHostSetOnTwoGateways(t *testing.T) {
 		written := false
 		a.loads.BeforePublish(func(string) {
 			once.Do(func() {
-				_, err := b.h.App.PutRoute(ctx, early)
+				err := b.h.App.PutRoute(ctx, early)
 				if err != nil {
 					return
 				}
@@ -551,7 +551,7 @@ func TestTwoRoutesWithOneHostSetOnTwoGateways(t *testing.T) {
 				written = true
 			})
 		})
-		_, err := a.h.App.PutRoute(ctx, late)
+		err := a.h.App.PutRoute(ctx, late)
 		a.loads.BeforePublish(nil)
 		if err != nil || !written {
 			t.Fatalf("two routes with one host at the same moment: web-1 %v, web-2 wrote its record first: %v", err, written)
@@ -589,16 +589,16 @@ func TestTwoRoutesWithOneHostSetOnTwoGateways(t *testing.T) {
 	// A call is refused for a route that shares a host with a route held.
 	third := testRoute("third", "http://127.0.0.1:9004")
 	third.Hosts = late.Hosts
-	if _, err := a.h.App.PutRoute(ctx, third); app.RouteCode(err) != app.RouteHostTaken {
+	if err := a.h.App.PutRoute(ctx, third); app.RouteCode(err) != app.RouteHostTaken {
 		t.Fatalf("a third route with the host: %v, want a refusal with the code %s", err, app.RouteHostTaken)
 	}
-	if _, err := b.h.App.PutRoute(ctx, testRoute("a-late", "http://127.0.0.1:9011")); app.RouteCode(err) != app.RouteHostTaken {
+	if err := b.h.App.PutRoute(ctx, testRoute("a-late", "http://127.0.0.1:9011")); app.RouteCode(err) != app.RouteHostTaken {
 		t.Fatalf("a change of the route that lost, with the host still: %v, want a refusal with the code %s", err, app.RouteHostTaken)
 	}
 
 	// The first way out: the route that lost gets another host.
 	late.Hosts = []string{"elsewhere.example"}
-	if _, err := b.h.App.PutRoute(ctx, late); err != nil {
+	if err := b.h.App.PutRoute(ctx, late); err != nil {
 		t.Fatalf("the route that lost, with another host: %v", err)
 	}
 	// set is routes as held and loaded say them: sorted.
@@ -752,11 +752,11 @@ func TestSingleGatewayRefusesWhatItCannotStore(t *testing.T) {
 	const first = "shop>http://127.0.0.1:9001"
 
 	unblock := blockRoutesFile(t, dir)
-	_, err := s.h.App.PutRoute(ctx, testRoute("blog", "http://127.0.0.1:9002"))
+	err := s.h.App.PutRoute(ctx, testRoute("blog", "http://127.0.0.1:9002"))
 	if app.RouteCode(err) != app.RouteNotStored {
 		t.Fatalf("a route whose file is not written: %v, want a refusal with the code %s", err, app.RouteNotStored)
 	}
-	_, err = s.h.App.DeleteRoute(ctx, "shop")
+	err = s.h.App.DeleteRoute(ctx, "shop")
 	if app.RouteCode(err) != app.RouteNotStored {
 		t.Fatalf("a removal whose file is not written: %v, want a refusal with the code %s", err, app.RouteNotStored)
 	}
@@ -773,10 +773,10 @@ func TestSingleGatewayRefusesWhatItCannotStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	s = solo()
-	if _, err := s.h.App.PutRoute(ctx, testRoute("blog", "http://127.0.0.1:9002")); app.RouteCode(err) != app.RouteUnreadable {
+	if err := s.h.App.PutRoute(ctx, testRoute("blog", "http://127.0.0.1:9002")); app.RouteCode(err) != app.RouteUnreadable {
 		t.Fatalf("a route while routes.json cannot be read: %v, want a refusal with the code %s", err, app.RouteUnreadable)
 	}
-	if _, err := s.h.App.DeleteRoute(ctx, "shop"); app.RouteCode(err) != app.RouteUnreadable {
+	if err := s.h.App.DeleteRoute(ctx, "shop"); app.RouteCode(err) != app.RouteUnreadable {
 		t.Fatalf("a removal while routes.json cannot be read: %v, want a refusal with the code %s", err, app.RouteUnreadable)
 	}
 	look(s)

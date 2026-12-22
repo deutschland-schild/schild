@@ -25,7 +25,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/ingressfile"
 )
 
 // Exit codes of `schild check` and `schild-agent check` (documented in
@@ -93,13 +92,7 @@ func Check(prog string, args []string) int {
 			fmt.Fprintln(os.Stderr, prog+":", err)
 			return ExitCheckError
 		}
-		// The Caddyfile in force: one sent with schild ingress load is in
-		// the data directory (FEAT-01).
-		data := os.Getenv("SCHILD_DATA_DIR")
-		if data == "" {
-			data = cfg.Storage.Path
-		}
-		caddy = ingressfile.InForce(data, cfg.Ingress.Caddyfile)
+		caddy = cfg.Ingress.Caddyfile
 		if h := cfg.HostCheck; h != nil {
 			if h.ReportDir != "" {
 				reportDir = h.ReportDir

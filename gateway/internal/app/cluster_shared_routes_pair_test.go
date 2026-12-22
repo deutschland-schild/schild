@@ -62,14 +62,14 @@ func testRoute(id, upstream string) routes.Route {
 
 func (g *routeGateway) put(t *testing.T, id, upstream string) {
 	t.Helper()
-	if _, err := g.h.App.PutRoute(context.Background(), testRoute(id, upstream)); err != nil {
+	if err := g.h.App.PutRoute(context.Background(), testRoute(id, upstream)); err != nil {
 		t.Errorf("%s: put %s: %v", g.name, id, err)
 	}
 }
 
 func (g *routeGateway) del(t *testing.T, id string) {
 	t.Helper()
-	if _, err := g.h.App.DeleteRoute(context.Background(), id); err != nil {
+	if err := g.h.App.DeleteRoute(context.Background(), id); err != nil {
 		t.Errorf("%s: delete %s: %v", g.name, id, err)
 	}
 }
@@ -404,7 +404,7 @@ func soloRoutes(t *testing.T, g *routeGateway, set ...routes.Route) {
 	t.Helper()
 	solo := apptest.New(t, apptest.Options{Dir: g.dir})
 	for _, r := range set {
-		if _, err := solo.App.PutRoute(context.Background(), r); err != nil {
+		if err := solo.App.PutRoute(context.Background(), r); err != nil {
 			t.Fatalf("%s alone: put %s: %v", g.name, r.ID, err)
 		}
 	}

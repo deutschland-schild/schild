@@ -19,32 +19,33 @@ func (a *App) PrepareIngress() (*caddymod.Ingress, error) {
 	return IngressFor(a.Config(), a.dataDir)
 }
 
-// IngressFor adapts and checks the Caddyfile in force for cfg: the one
-// `schild ingress load` sent, when the data directory holds one, else the
-// file of cfg. The default storage root is <dataDir>/caddy.
+// IngressFor adapts and checks the Caddyfile of cfg with the routes of the
+// data directory. The default storage root is <dataDir>/caddy.
 func IngressFor(cfg *config.Site, dataDir string) (*caddymod.Ingress, error) {
-	sent, err := SentCaddyfile(dataDir)
-	if err != nil {
-		return nil, err
-	}
-	return ingressFor(cfg, dataDir, sent)
+	ing, _, err := IngressForCommand(cfg, dataDir)
+	return ing, err
 }
 
 // IngressForCommand is IngressFor for a command that only checks (schild
-// ingress validate, schild preflight). The user of such a command may have
-// no access to the data directory. Then it checks the file of cfg, and note
-// says that it could not look for a sent Caddyfile. The gateway itself
-// never does that: it uses IngressFor.
+// ingress validate, schild preflight). note says what it could not look at,
+// for example because its user has no access to the data directory.
 func IngressForCommand(cfg *config.Site, dataDir string) (ing *caddymod.Ingress, note string, err error) {
-	sent, err := SentCaddyfile(dataDir)
-	if errors.Is(err, os.ErrPermission) {
-		note = "no access to the data directory " + dataDir + ", so this checks " + cfg.Ingress.Caddyfile + ". If a Caddyfile was sent with schild ingress load, that one is in force and is not checked here: run the command as the user of schild or as root"
-		sent, err = nil, nil
-	}
-	if err != nil {
+	additional, err := additionalFor(cfg, dataDir)
+	if errors.Is(err, errKeptCaddyfile) {
 		return nil, "", err
 	}
-	ing, err = ingressFor(cfg, dataDir, sent)
+	if err != nil {
+		note = err.Error()
+	}
+	if additional == "" {
+		ing, err = ingressFor(cfg, dataDir, nil)
+		return ing, note, err
+	}
+	text, err := os.ReadFile(cfg.Ingress.Caddyfile)
+	if err != nil {
+		return nil, note, err
+	}
+	ing, err = ingressFor(cfg, dataDir, withAdditional(text, additional))
 	return ing, note, err
 }
 

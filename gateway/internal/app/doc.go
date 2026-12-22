@@ -8,7 +8,7 @@
 //   - settings.go, stored.go: config overlays, runtime Apply, and WAF eval limits
 //   - agentapi.go, agentswitch.go, integrationapi.go, control.go: management API wiring
 //   - audit.go, audit_system.go, audithints.go: audit log wiring
-//   - routes.go, ingressreload.go, sites.go: Caddyfile routes and atomic ingress reloads
+//   - routes.go, ingress.go, ingressload.go, sites.go: the Caddyfile that runs, its checks and the routes behind it
 //   - access.go, behaviour.go, blocks.go, bots.go, crawlers.go, exceptions.go,
 //     firewall.go, hosts.go, humancheck.go, localrules.go, monitoring.go,
 //     rulestate.go, sitecontrols.go: feature adapters wired into App

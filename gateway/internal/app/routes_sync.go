@@ -47,22 +47,7 @@ func (a *App) handOverRoute(r routes.Route) (*contract.Record, error) {
 // of routes.go): in the order of their records, a route is loaded unless a
 // route before it that is loaded has one of its hosts.
 func resolveRoutes(items map[string]routes.Route, order map[string]routeOrder) (load []routes.Route, lost map[string]RouteConflict) {
-	ids := make([]string, 0, len(items))
-	for id := range items {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool {
-		x, y := order[ids[i]], order[ids[j]]
-		switch {
-		case (x.hlc == 0) != (y.hlc == 0):
-			return y.hlc == 0
-		case x.hlc != y.hlc:
-			return x.hlc < y.hlc
-		case x.origin != y.origin:
-			return x.origin < y.origin
-		}
-		return ids[i] < ids[j]
-	})
+	ids := routesInOrder(items, order)
 	owner := map[string]string{}
 	load = make([]routes.Route, 0, len(ids))
 	for _, id := range ids {
@@ -87,6 +72,28 @@ func resolveRoutes(items map[string]routes.Route, order map[string]routeOrder) (
 		load = append(load, r)
 	}
 	return load, lost
+}
+
+// routesInOrder is the ids of items in the order of their records, routes
+// without a record last, by id.
+func routesInOrder(items map[string]routes.Route, order map[string]routeOrder) []string {
+	ids := make([]string, 0, len(items))
+	for id := range items {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		x, y := order[ids[i]], order[ids[j]]
+		switch {
+		case (x.hlc == 0) != (y.hlc == 0):
+			return y.hlc == 0
+		case x.hlc != y.hlc:
+			return x.hlc < y.hlc
+		case x.origin != y.origin:
+			return x.origin < y.origin
+		}
+		return ids[i] < ids[j]
+	})
+	return ids
 }
 
 // sharedHostLocked names another route of the view that has a host of r.
@@ -315,6 +322,7 @@ func (a *App) handOverRoutesLocked(now time.Time) {
 		case err == nil:
 			a.routes.order[id] = routeOrder{hlc: rec.HLC, origin: rec.Origin}
 			a.routes.gen++
+			a.routes.fileStale = true // the order of the file
 			a.setRouteHandoverLocked(id, false)
 			written++
 			continue
@@ -420,10 +428,10 @@ func (a *App) syncRoutes() {
 		a.syncGroupRoutesLocked(node, now)
 	}
 	a.saveStaleRouteFilesLocked()
-	a.knowLoadLocked()
 	if a.routes.replaced.Swap(false) {
-		a.routes.loadedOK = false
+		a.routes.loadKnown = false
 	}
+	a.knowLoadLocked()
 	load := (!a.routes.loadedOK || a.routes.loadedGen != a.routes.gen) && a.routes.waitingSince.IsZero() && !now.Before(a.routes.loadNext)
 	a.routes.mu.Unlock()
 	if load {

@@ -2,10 +2,12 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
@@ -78,18 +80,26 @@ func checkOwnListeners(cfg *config.Site, cfgJSON []byte) error {
 	return nil
 }
 
-// configFromCaddyfile is the config of the Caddyfile in force, checked, with
-// the website of each site block.
+// configFromCaddyfile is the config of the Caddyfile and the additional config
+// behind it, checked, with the website of each site block.
 func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, *Caddyfile, []string, error) {
-	text, sent, err := CaddyfileInForce(cfg, dataDir)
-	if err != nil {
+	var warnings []string
+	additional, err := additionalFor(cfg, dataDir)
+	if errors.Is(err, errKeptCaddyfile) {
 		return nil, nil, nil, fmt.Errorf("ingress: %w", err)
 	}
-	var warnings []string
-	if sent {
-		warnings = append(warnings, "the Caddyfile sent with schild ingress load is in force, "+cfg.Ingress.Caddyfile+" was not read. schild ingress reload --file goes back to the file")
+	if err != nil {
+		warnings = append(warnings, err.Error())
 	}
-	n, err := readCaddyfile(cfg, dataDir, nil, text)
+	text, err := os.ReadFile(cfg.Ingress.Caddyfile)
+	if err != nil {
+		return nil, nil, warnings, fmt.Errorf("ingress: %w", err)
+	}
+	if !utf8.Valid(text) {
+		// It travels as JSON, which would replace such a byte.
+		return nil, nil, warnings, fmt.Errorf("ingress: %s is not valid UTF-8", cfg.Ingress.Caddyfile)
+	}
+	n, err := readCaddyfile(cfg, dataDir, nil, text, additional)
 	if n.ing != nil {
 		warnings = append(warnings, n.ing.Check.Warnings...)
 	}
@@ -98,6 +108,12 @@ func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, *Cad
 	}
 	for _, p := range caddymod.DNSTokenProblems(n.ing.JSON) {
 		warnings = append(warnings, p+"; schild serves the certificates it holds and obtains or renews none that needs this token")
+	}
+	if n.view.Err != nil {
+		warnings = append(warnings, "a Caddyfile block is no website (dropped), the other websites stay: "+n.view.Err.Error())
+	}
+	if left := websiteSettingsLeft(cfg, n.view); len(left) > 0 {
+		warnings = append(warnings, "schild.yaml has settings under websites for "+strings.Join(left, ", ")+", and no website has that id, so they apply to no website. A website is named by the first host of its block: keep that host first, or change the id in schild.yaml")
 	}
 	var m map[string]any
 	err = json.Unmarshal(n.ing.JSON, &m)

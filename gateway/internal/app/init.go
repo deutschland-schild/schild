@@ -344,12 +344,10 @@ func (a *App) newDashboard(cfg *config.Site) {
 			List: a.ListRoutes,
 			Get:  a.GetRoute,
 			Put: func(ctx context.Context, r routes.Route) error {
-				_, err := a.PutRoute(ctx, r)
-				return err
+				return a.PutRoute(ctx, r)
 			},
 			Delete: func(ctx context.Context, id string) error {
-				_, err := a.DeleteRoute(ctx, id)
-				return err
+				return a.DeleteRoute(ctx, id)
 			},
 		},
 		Geo: a.Geo, Events: a.Events, Config: a.Config, Apply: a.Apply, ReloadAllow: a.ReloadAllow, SetupCode: a.setupCode,

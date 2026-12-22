@@ -84,15 +84,14 @@ package app
 //     record taken schedules a load 150 ms later, at the latest 1 s after
 //     the first record that waits. The look loads again, with a wait that
 //     doubles up to a minute, while the routes that run are not the view:
-//     after a load that failed, after a start whose Caddyfile holds other
-//     routes, after `schild ingress load` or a reload put another Caddyfile
-//     in force. The routes are put behind the Caddyfile that runs, as the
-//     gateway holds it in memory, without the routes schild wrote behind
-//     it. That text is read and the new one put in force under the lock of
-//     the ingress, so a load of the routes never puts back a Caddyfile that
-//     another load replaced in between. What schild wrote is known by the
-//     digest in its header line and by nothing else: a text that only looks
-//     like it stays part of the Caddyfile.
+//     after a load that failed, and after a start or a reload that read
+//     other routes. A start and a reload read routes.json and put the
+//     routes behind the Caddyfile themselves (additionalCaddyfile), so
+//     there is no moment without them. A load of the routes puts them
+//     behind the Caddyfile that runs, as the gateway holds it in memory:
+//     a change of the file comes in with `schild reload` and not with the
+//     next route. When a reload came in between, the load is refused and
+//     the look tries again.
 //
 //  8. A routes.json or a routes-handover.json that is there and cannot be
 //     read is an error and never an empty list. While routes.json is
@@ -169,7 +168,7 @@ const (
 )
 
 // RouteError is a refusal of PutRoute or DeleteRoute that is not a refusal
-// of the load (IngressError) and not "no such route" (os.ErrNotExist).
+// of the load and not "no such route" (os.ErrNotExist).
 type RouteError struct {
 	Code string
 	Err  error
@@ -264,14 +263,14 @@ type routeManager struct {
 	// lost is what the last load left out (point 6), by route id.
 	lost map[string]RouteConflict
 	// noIngressSaid: the log said that this gateway loads no routes.
-	// strangeSaid: it said that the Caddyfile holds route blocks that are
-	// not this gateway's.
 	noIngressSaid bool
-	strangeSaid   bool
 
-	// replaced: a call that is no load of the routes put a Caddyfile in
-	// force (swapIngressOf), so the routes may not run any more.
+	// replaced: a reload put a Caddyfile in force, with the routes that
+	// routes.json held then: the look compares them with the view.
 	replaced atomic.Bool
+	// changing: a call loads routes, and routes.json holds them a moment
+	// later. A reload in between would take them away again (checkLoaded).
+	changing atomic.Bool
 }
 
 // invalidRoute is a row of routes.json that does not keep the bounds of a
@@ -368,39 +367,37 @@ func (a *App) routesOfGroup() bool {
 // it durable: the record of the group, or routes.json on a single gateway.
 // A call that returns an error changed nothing (point 3 at the top of this
 // file).
-func (a *App) PutRoute(ctx context.Context, r routes.Route) (IngressReload, error) {
+func (a *App) PutRoute(ctx context.Context, r routes.Route) error {
 	if err := r.Validate(); err != nil {
-		return IngressReload{}, &RouteError{Code: RouteInvalid, Err: err}
+		return &RouteError{Code: RouteInvalid, Err: err}
 	}
 	return a.changeRoute(r.ID, &r)
 }
 
 // DeleteRoute removes a declarative route: it loads the other routes, and
 // makes the removal durable as PutRoute does (in a group a tombstone).
-func (a *App) DeleteRoute(ctx context.Context, id string) (IngressReload, error) {
+func (a *App) DeleteRoute(ctx context.Context, id string) error {
 	return a.changeRoute(id, nil)
 }
 
 // changeRoute is PutRoute (r set) and DeleteRoute (r nil).
-func (a *App) changeRoute(id string, r *routes.Route) (IngressReload, error) {
+func (a *App) changeRoute(id string, r *routes.Route) error {
 	a.routes.applyMu.Lock()
 	defer a.routes.applyMu.Unlock()
 	a.routes.mu.Lock()
 	if err := a.ensureRoutesLocked(); err != nil {
 		a.routes.mu.Unlock()
-		return IngressReload{}, err
+		return err
 	}
-	// Before the first load: which blocks of the Caddyfile are schild's.
-	a.knowLoadLocked()
 	if r == nil {
 		if _, ok := a.routes.items[id]; !ok {
 			err := a.removeInvalidRouteLocked(id)
 			a.routes.mu.Unlock()
-			return IngressReload{}, err
+			return err
 		}
 	} else if err := a.sharedHostLocked(*r); err != nil {
 		a.routes.mu.Unlock()
-		return IngressReload{}, err
+		return err
 	}
 	// The view with the change, as it would be loaded.
 	next := make(map[string]routes.Route, len(a.routes.items)+1)
@@ -418,12 +415,13 @@ func (a *App) changeRoute(id string, r *routes.Route) (IngressReload, error) {
 	a.routes.mu.Unlock()
 	if err != nil {
 		// Nothing was loaded: the call changed nothing at any moment.
-		return IngressReload{}, err
+		return err
 	}
 
-	res, err := a.loadRoutes(candidate)
-	if err != nil {
-		return res, err
+	a.routes.changing.Store(true)
+	defer a.routes.changing.Store(false)
+	if err := a.loadRoutes(candidate); err != nil {
+		return err
 	}
 
 	a.routes.mu.Lock()
@@ -437,7 +435,7 @@ func (a *App) changeRoute(id string, r *routes.Route) (IngressReload, error) {
 			a.noteLostRoutesLocked(lost)
 		}
 		a.routes.mu.Unlock()
-		return res, nil
+		return nil
 	}
 	a.routes.mu.Unlock()
 	// Not durable: the routes of before run again, or the answer says that
@@ -446,5 +444,5 @@ func (a *App) changeRoute(id string, r *routes.Route) (IngressReload, error) {
 		a.log.Error("routes: a change that could not be stored was loaded, and the routes of before could not be loaded again; trying until they run", "id", id, "err", lerr)
 		err = &RouteError{Code: RouteNotStored, Err: fmt.Errorf("%w. The change was loaded into Caddy, and the routes of before could not be loaded again (%v); the gateway tries until they run", err, lerr)}
 	}
-	return IngressReload{}, err
+	return err
 }

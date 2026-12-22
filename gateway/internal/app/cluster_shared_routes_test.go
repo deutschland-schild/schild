@@ -34,7 +34,7 @@ func TestGroupSharesRoutes(t *testing.T) {
 	inService(t, nodes...)
 	// A reload is refused until the ingress of the start runs.
 	a.h.WaitFor("the ingress of web-1 runs", func() bool {
-		_, err := a.h.App.ReloadIngress(false)
+		_, err := a.h.Reload()
 		return err == nil
 	})
 	ctx := context.Background()
@@ -43,13 +43,13 @@ func TestGroupSharesRoutes(t *testing.T) {
 	}
 	put := func(r routes.Route) {
 		t.Helper()
-		if _, err := a.h.App.PutRoute(ctx, r); err != nil {
+		if err := a.h.App.PutRoute(ctx, r); err != nil {
 			t.Fatalf("put %s: %v", r.ID, err)
 		}
 	}
 	del := func(id string) {
 		t.Helper()
-		if _, err := a.h.App.DeleteRoute(ctx, id); err != nil {
+		if err := a.h.App.DeleteRoute(ctx, id); err != nil {
 			t.Fatalf("delete %s: %v", id, err)
 		}
 	}

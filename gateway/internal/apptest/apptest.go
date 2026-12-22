@@ -63,7 +63,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/ingressfile"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
@@ -110,9 +109,8 @@ type Options struct {
 	// real listeners (sites, dashboard, metrics) on free ports instead of
 	// in-process handlers.
 	Listeners bool
-	// SentCaddyfile is a Caddyfile in the data directory before the start,
-	// as `schild ingress load` leaves it (FEAT-01); {port} and {backend} as in
-	// Caddyfile.
+	// SentCaddyfile is a Caddyfile an older version kept in the data
+	// directory; {port} and {backend} as in Caddyfile.
 	SentCaddyfile string
 	// Dir reuses a directory (restart tests).
 	Dir string
@@ -320,17 +318,20 @@ func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log 
 
 // Reload is `schild reload`: the adapter reads schild.yaml and the Caddyfile
 // again, and Caddy loads the config.
-func (h *Harness) Reload() error {
+func (h *Harness) Reload() (warnings []string, err error) {
 	path := filepath.Join(h.Dir, "schild.yaml")
 	body, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
+	cfg, said, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
+	for _, w := range said {
+		warnings = append(warnings, w.Message)
+	}
 	if err != nil {
-		return err
+		return warnings, err
 	}
-	return caddy.Load(cfg, true)
+	return warnings, caddy.Load(cfg, true)
 }
 
 // yaml is schild.yaml: the plain proxy to the backend, or a Caddyfile.
@@ -350,7 +351,7 @@ func (h *Harness) yaml(o Options, dashAddr, metricsAddr string) string {
 			t.Fatal(err)
 		}
 		if o.SentCaddyfile != "" {
-			sent := ingressfile.SentPath(filepath.Join(h.Dir, "data"))
+			sent := filepath.Join(h.Dir, "data", "ingress", "sent.caddyfile")
 			text := strings.NewReplacer("{backend}", strings.TrimPrefix(h.Backend.URL, "http://"), "{port}", port).Replace(o.SentCaddyfile)
 			if err := os.MkdirAll(filepath.Dir(sent), 0o700); err != nil {
 				t.Fatal(err)

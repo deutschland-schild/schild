@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"os"
 	"sort"
 	"time"
 
@@ -79,14 +80,14 @@ func deriveWebsites(cfg *config.Site, dataDir string, prev *sites.View) *sites.V
 	if !cfg.CaddyIngress() {
 		return deriveWebsitesOf(cfg, dataDir, prev, nil)
 	}
-	sent, err := SentCaddyfile(dataDir)
-	if err != nil {
-		v := sites.NewView(websites.Input{Mode: websites.ModeProxy})
-		v.Source = websites.SourceCaddyfile
-		v.Err = err
-		return v
+	// A Caddyfile that cannot be read is named by the reading below, and
+	// routes that cannot be read by the look of the routes.
+	text, _ := os.ReadFile(cfg.Ingress.Caddyfile)
+	additional, _ := additionalCaddyfile(dataDir)
+	if len(text) == 0 {
+		return deriveWebsitesOf(cfg, dataDir, prev, nil)
 	}
-	return deriveWebsitesOf(cfg, dataDir, prev, sent)
+	return deriveWebsitesOf(cfg, dataDir, prev, withAdditional(text, additional))
 }
 
 // deriveWebsitesOf is deriveWebsites with body in place of the Caddyfile's

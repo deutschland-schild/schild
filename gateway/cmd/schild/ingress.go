@@ -33,7 +33,6 @@ func checkIngress(cfg *config.Site, dataDir string, print bool) error {
 		if note != "" {
 			fmt.Printf("  NOTE      %s\n", note)
 		}
-		printSentInForce(cfg, dataDir)
 		printIngress(cfg, ing, err)
 	}
 	if err != nil {
@@ -119,6 +118,9 @@ func cmdIngress(args []string) error {
 	if len(args) > 0 && args[0] == "reload" {
 		return errors.New("ingress: schild ingress reload is gone, use schild reload")
 	}
+	if len(args) > 0 && args[0] == "load" {
+		return errors.New("ingress: schild ingress load is gone: write the Caddyfile that ingress.caddyfile names, then run schild reload")
+	}
 	if len(args) == 0 || args[0] != "validate" {
 		return errors.New("ingress: schild ingress validate [--config FILE] [--adapt-only]")
 	}
@@ -143,7 +145,6 @@ func cmdIngress(args []string) error {
 	if note != "" {
 		fmt.Printf("  NOTE      %s\n", note)
 	}
-	printSentInForce(cfg, dataDir)
 	fprintIngressReport(os.Stdout, cfg, ing, err)
 	if err != nil {
 		return reportedError{err}
@@ -290,12 +291,4 @@ func localChecks(cfg *config.Site, dataDir string) []string {
 		}
 	}
 	return out
-}
-
-// printSentInForce says which Caddyfile a check looked at when it is not the
-// file of schild.yaml (schild ingress load, FEAT-01).
-func printSentInForce(cfg *config.Site, dataDir string) {
-	if sent, _ := app.SentCaddyfile(dataDir); sent != nil {
-		fmt.Printf("  NOTE      the Caddyfile sent with schild ingress load is in force and checked here (%s), not %s; schild ingress reload --file goes back to the file\n", app.SentCaddyfilePath(dataDir), cfg.Ingress.Caddyfile)
-	}
 }
