@@ -21,6 +21,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
 
+// Who set a lock.
+const (
+	setByDashboard = "dashboard"
+	setByCLI       = "cli"
+)
+
 // ErrWebsite: the website is unknown here.
 var ErrWebsite = errors.New("unknown website")
 
@@ -300,3 +306,8 @@ func newEpoch(old *Entry) uint64 {
 		}
 	}
 }
+
+// Start and Stop make the lock a module: it has nothing that runs by itself.
+func (a *Service) Start() {}
+
+func (a *Service) Stop() {}

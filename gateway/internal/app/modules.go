@@ -7,10 +7,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // core is what a module gets from this gateway.
@@ -23,12 +22,18 @@ func (a *App) core() modules.Core {
 func (a *App) newModules() {
 	core := a.core()
 	core.ForIntegrationAPI = a.forIntegrationAPI()
+	// TEMPORARY: until the access lock is registered as a module.
+	a.modules = append(a.modules, a.Access)
 	for _, id := range slices.Sorted(maps.Keys(a.opts.Modules)) {
 		a.modules = append(a.modules, a.opts.Modules[id].New(core))
 	}
-	// TEMPORARY: the agent API collects them itself once it is a module.
+	// TEMPORARY: the agent API and the dashboard collect them themselves once
+	// they are modules.
 	for _, m := range modules.All[modules.HasAgentRoutes](core) {
 		a.AgentAPI.Routes = append(a.AgentAPI.Routes, m.AgentRoutes()...)
+	}
+	for _, m := range modules.All[dashboard.HasRoutes](core) {
+		a.Dashboard.ModuleRoutes = append(a.Dashboard.ModuleRoutes, m.DashboardRoutes()...)
 	}
 }
 
@@ -89,28 +94,6 @@ func (a *App) forIntegrationAPI() modules.ForIntegrationAPI {
 			Remove:  a.portalBlockRemove,
 			Release: a.portalBlockRelease,
 			IsCap:   func(err error) bool { return errors.Is(err, errBlockCap) },
-		},
-		Access: &modules.AccessDeps{
-			Get: func(website string) (*modules.AccessEntry, *modules.AccessMaintenance) {
-				return integrationAccessEntry(a.Access.Lookup(website)), integrationAccessMaintenance(a.Access.MaintenanceOf(website))
-			},
-			SetAccess: func(ctx context.Context, website string, p access.Protection, password *string, removePassword bool, user string) (*modules.AccessEntry, error) {
-				e, err := a.Access.SetAccess(ctx, website, accesslock.Change{
-					Protection:     p,
-					Password:       password,
-					RemovePassword: removePassword,
-					Actor:          contractapi.SetByIntegration,
-					User:           user,
-				})
-				return integrationAccessEntry(e), err
-			},
-			RemoveAccess: func(ctx context.Context, website, user string) (bool, error) {
-				return a.Access.RemoveAccess(ctx, website, contractapi.SetByIntegration, user)
-			},
-			SetMaintenance: func(ctx context.Context, website string, on bool, message, user string) (*modules.AccessMaintenance, error) {
-				m, err := a.Access.SetMaintenance(ctx, website, on, message, contractapi.SetByIntegration, user)
-				return integrationAccessMaintenance(m), err
-			},
 		},
 	}
 }

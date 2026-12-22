@@ -12,7 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 func websiteID(t *testing.T, h *apptest.Harness) string {
@@ -55,7 +55,7 @@ func TestAccessProtectionDashboard(t *testing.T) {
 		t.Fatalf("set: %d %s", code, body)
 	}
 	validate(t, "AccessProtectionState", body)
-	var st dashboard.AccessProtectionState
+	var st accesslock.AccessProtectionState
 	_ = json.Unmarshal(body, &st)
 	if st.Protection == nil || !st.Protection.Password || st.Protection.Actor != "dashboard" {
 		t.Fatalf("state: %s", body)
@@ -153,10 +153,10 @@ func TestMaintenanceMode(t *testing.T) {
 	if code, body := h.API("PUT", accessPath, map[string]any{"scope": "paths", "paths": []string{"/wp-admin/*"}, "password": "korrekt-pferd", "own_networks": false}); code != 200 {
 		t.Fatalf("protection: %d %s", code, body)
 	}
-	state := func(b []byte) dashboard.AccessProtectionState {
+	state := func(b []byte) accesslock.AccessProtectionState {
 		t.Helper()
 		validate(t, "AccessProtectionState", b)
-		var st dashboard.AccessProtectionState
+		var st accesslock.AccessProtectionState
 		if err := json.Unmarshal(b, &st); err != nil {
 			t.Fatal(err)
 		}

@@ -8,7 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
 // Who changed a setting of a website.
@@ -39,30 +38,6 @@ func (a *App) AccessList() []host_commands.AccessInfo {
 		return out[i].Maintenance && !out[j].Maintenance
 	})
 	return out
-}
-
-// dashboardAccess connects the dashboard with the access lock.
-func (a *App) dashboardAccess() dashboard.AccessFuncs {
-	return dashboard.AccessFuncs{
-		Entry: func(website string) *dashboard.AccessEntry { return dashboardAccessEntry(a.Access.Lookup(website)) },
-		Set: func(ctx context.Context, website string, in dashboard.AccessProtectionInput, user string) (*dashboard.AccessEntry, error) {
-			e, err := a.Access.SetAccess(ctx, website, accesslock.Change{Protection: access.Protection{Scope: in.Scope, Paths: in.Paths, Except: in.Except,
-				Addresses: in.Addresses, OwnNetworks: in.OwnNetworks, Message: in.Message},
-				Password: in.Password, RemovePassword: in.RemovePassword, Actor: AccessByDashboard, User: user})
-			return dashboardAccessEntry(e), err
-		},
-		Remove: func(ctx context.Context, website, user string) error {
-			_, err := a.Access.RemoveAccess(ctx, website, AccessByDashboard, user)
-			return err
-		},
-		Maintenance: func(website string) *dashboard.AccessMaintenance {
-			return dashboardAccessMaintenance(a.Access.MaintenanceOf(website))
-		},
-		SetMaintenance: func(ctx context.Context, website string, on bool, message, user string) (*dashboard.AccessMaintenance, error) {
-			m, err := a.Access.SetMaintenance(ctx, website, on, message, AccessByDashboard, user)
-			return dashboardAccessMaintenance(m), err
-		},
-	}
 }
 
 // accessControl answers the access operations of the control socket.

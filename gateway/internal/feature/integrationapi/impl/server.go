@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -44,13 +45,12 @@ type Server struct {
 	Allowlist *modules.AllowlistDeps
 	// Blocks: website-scoped manual blocks and incident releases (nil: 404).
 	Blocks *modules.BlockDeps
-	// Access: per-website access protection and maintenance mode (nil: 404).
-	Access *modules.AccessDeps
 	// Audit is the audit log; nil in tests of a part.
 	Audit *auditlog.Log
 	Log   *slog.Logger
 	Now   func() time.Time
 
+	core   modules.Core
 	once   sync.Once
 	mux    *http.ServeMux
 	ops    map[string]operation // pattern -> operation
@@ -79,6 +79,8 @@ type operation struct {
 	// anyOf: the session needs at least one of these capabilities.
 	anyOf []string
 	write bool
+	// change is the audit action of an operation a module brings.
+	change string
 }
 
 type ctxKey struct{}
@@ -100,11 +102,10 @@ func (s *Server) now() time.Time {
 
 // New returns the API of a gateway. It reads through the same stores as the
 // dashboard, with the website of the session in every query, and writes rule
-// exceptions, website own IPs, website manual blocks and access protection as
-// the portal key.
+// exceptions, website own IPs and website manual blocks as the portal key.
 func New(c modules.Core) *Server {
 	return &Server{St: c.Store, Keys: portal_api_keys.New(c.Store), Monitor: c.Monitor, Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
-		Website: c.Website, Exceptions: c.Exceptions, Allowlist: c.Allowlist, Blocks: c.Blocks, Access: c.Access}
+		Website: c.Website, Exceptions: c.Exceptions, Allowlist: c.Allowlist, Blocks: c.Blocks, core: c}
 }
 
 func (s *Server) cfg() *config.IntegrationAPI { return &s.Config().IntegrationAPI }
@@ -146,10 +147,6 @@ const (
 	OpCreateBlock          = "createBlock"
 	OpRemoveBlock          = "removeBlock"
 	OpReleaseBlock         = "releaseBlock"
-	OpGetAccess            = "getAccess"
-	OpSetAccess            = "setAccess"
-	OpRemoveAccess         = "removeAccess"
-	OpSetMaintenance       = "setMaintenance"
 	OpListChanges          = "listChanges"
 )
 
@@ -217,7 +214,7 @@ func (s *Server) refused(r *http.Request, c *caller) {
 	if c != nil && c.key != nil {
 		call.Actor = auditlog.Integration(c.key.ID, c.key.Label, "", "")
 		if c.op.write {
-			if a := writeAction[c.op.id]; a != "" {
+			if a := cmp.Or(c.op.change, writeAction[c.op.id]); a != "" {
 				call.Action, call.Operation = a, auditlog.WayIntegration+":"+c.op.id
 			}
 		}
@@ -225,7 +222,7 @@ func (s *Server) refused(r *http.Request, c *caller) {
 	s.Audit.Refused(call)
 }
 
-// writeAction is the audit action of a write operation.
+// writeAction is the audit action of the write operations of this package.
 var writeAction = map[string]string{
 	OpCreateException:      "rule_exception.set",
 	OpRemoveException:      "rule_exception.remove",
@@ -234,9 +231,6 @@ var writeAction = map[string]string{
 	OpCreateBlock:          "block.set",
 	OpRemoveBlock:          "block.lift",
 	OpReleaseBlock:         "block.lift",
-	OpSetAccess:            "access_lock.set",
-	OpRemoveAccess:         "access_lock.remove",
-	OpSetMaintenance:       "maintenance.set",
 }
 
 // serve guards a call of the API and runs the operation the route names:

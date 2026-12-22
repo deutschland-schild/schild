@@ -30,6 +30,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
@@ -80,8 +81,9 @@ type Server struct {
 	// Repos are the rule repositories (ADR-0004), the same service as the agent
 	// API's; nil answers 404.
 	Repos *ruleset.Registry
-	// Access is the access lock of the websites (FEAT-09).
-	Access AccessFuncs
+	// ModuleRoutes are the operations of the modules (dashboard.HasRoutes).
+	// TEMPORARY: the dashboard collects them itself once it is a module.
+	ModuleRoutes []dashboard.Route
 	// Routes is the declarative cluster route API (ClassRoutes).
 	Routes RouteFuncs
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut).
@@ -263,6 +265,7 @@ func (s *Server) Handler() http.Handler {
 	}, apiPrefix)
 	s.websiteRoutes(a)
 	s.routeEndpoints(a)
+	s.moduleRoutes(a)
 	mux.HandleFunc(apiPrefix+"/", func(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "not_found", "Diese Schnittstelle gibt es nicht.", nil)
 	})
