@@ -9,9 +9,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-// Rec is one decoded record. Strings of records decoded from a segment are
+// ringRecord is one decoded record. Strings of records decoded from a segment are
 // shared with the segment's dictionary (no allocation per record).
-type Rec struct {
+type ringRecord struct {
 	T          int64 // unix ms
 	Site       string
 	Host       string
@@ -47,7 +47,7 @@ type Rec struct {
 	IP         netip.Addr // invalid: erased
 	UA         string     // "": none sent, or erased
 	// Seq: the number of a request this node served itself in a group
-	// (Entry.Seq); 0 none, a request of another node, or erased.
+	// (RequestEntry.Seq); 0 none, a request of another node, or erased.
 	Seq  uint64
 	tail int // offset of the trailer in the payload
 }
@@ -83,13 +83,13 @@ const (
 
 var errCorrupt = errors.New("reqring: corrupt record")
 
-// maxStr bounds a dictionary string (paths are cut at 512 bytes before).
-const maxStr = 1024
+// maxRecordText bounds a dictionary string (paths are cut at 512 bytes before).
+const maxRecordText = 1024
 
-// appendRec encodes the payload of a record. ids are the dictionary ids
+// appendRecord encodes the payload of a record. ids are the dictionary ids
 // (site, host, path, referrer, visitor, rules...) for a segment file; with
 // ids nil the strings and the visitor key are inline (memory ring).
-func appendRec(b []byte, r *Rec, base int64, ids *recIDs) []byte {
+func appendRecord(b []byte, r *ringRecord, base int64, ids *recordTextIDs) []byte {
 	b = binary.AppendVarint(b, r.T-base)
 	if ids != nil {
 		b = binary.AppendUvarint(b, uint64(ids.site))
@@ -171,26 +171,26 @@ func appendRec(b []byte, r *Rec, base int64, ids *recIDs) []byte {
 	return b
 }
 
-type recIDs struct {
+type recordTextIDs struct {
 	site, host, path, ref, visitor uint32
 	rules                          [3]uint32
 }
 
 func appendStr(b []byte, s string) []byte {
-	if len(s) > maxStr {
-		s = s[:maxStr]
+	if len(s) > maxRecordText {
+		s = s[:maxRecordText]
 	}
 	b = binary.AppendUvarint(b, uint64(len(s)))
 	return append(b, s...)
 }
 
-// reader decodes a payload.
-type reader struct {
+// recordReader decodes a payload.
+type recordReader struct {
 	b   []byte
 	err bool
 }
 
-func (r *reader) uvarint() uint64 {
+func (r *recordReader) uvarint() uint64 {
 	v, n := binary.Uvarint(r.b)
 	if n <= 0 {
 		r.err = true
@@ -201,7 +201,7 @@ func (r *reader) uvarint() uint64 {
 	return v
 }
 
-func (r *reader) varint() int64 {
+func (r *recordReader) varint() int64 {
 	v, n := binary.Varint(r.b)
 	if n <= 0 {
 		r.err = true
@@ -212,7 +212,7 @@ func (r *reader) varint() int64 {
 	return v
 }
 
-func (r *reader) byte() byte {
+func (r *recordReader) byte() byte {
 	if len(r.b) < 1 {
 		r.err = true
 		return 0
@@ -222,7 +222,7 @@ func (r *reader) byte() byte {
 	return c
 }
 
-func (r *reader) bytes(n int) []byte {
+func (r *recordReader) bytes(n int) []byte {
 	if len(r.b) < n {
 		r.err = true
 		r.b = nil
@@ -235,29 +235,29 @@ func (r *reader) bytes(n int) []byte {
 
 // str reads an inline string; intern turns it into a string (the memory
 // ring interns nothing and copies).
-func (r *reader) str() string {
+func (r *recordReader) str() string {
 	n := r.uvarint()
-	if n > maxStr {
+	if n > maxRecordText {
 		r.err = true
 		return ""
 	}
 	return string(r.bytes(int(n)))
 }
 
-// dict resolves dictionary ids of a segment.
-type dict [nDict][]string
+// segmentTexts resolves dictionary ids of a segment.
+type segmentTexts [nDict][]string
 
-func (d *dict) get(kind int, id uint64) (string, bool) {
+func (d *segmentTexts) get(kind int, id uint64) (string, bool) {
 	if id >= uint64(len(d[kind])) {
 		return "", false
 	}
 	return d[kind][id], true
 }
 
-// decodeRec decodes a payload into r; d nil: inline strings.
-func decodeRec(p []byte, base int64, d *dict, r *Rec) error {
-	rd := reader{b: p}
-	*r = Rec{}
+// decodeRecord decodes a payload into r; d nil: inline strings.
+func decodeRecord(p []byte, base int64, d *segmentTexts, r *ringRecord) error {
+	rd := recordReader{b: p}
+	*r = ringRecord{}
 	r.T = base + rd.varint()
 	if d != nil {
 		var ok [5]bool
@@ -315,7 +315,7 @@ func decodeRec(p []byte, base int64, d *dict, r *Rec) error {
 	}
 	r.Dur = rd.byte()
 	r.BytesOut = uint32(rd.uvarint())
-	if rd.err || int(r.Outcome) > int(reqring.OutBlockedCrawler) || int(r.Method) >= len(reqring.Methods) || int(r.NetClass) >= len(reqring.NetClasses) {
+	if rd.err || int(r.Outcome) > int(reqring.OutcomeBlockedCrawler) || int(r.Method) >= len(reqring.Methods) || int(r.NetClass) >= len(reqring.NetClasses) {
 		return errCorrupt
 	}
 	r.tail = len(p) - len(rd.b)

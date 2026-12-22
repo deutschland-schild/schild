@@ -15,7 +15,7 @@ import (
 
 // wireSample makes n requests as a website sees them: a few hosts and user
 // agents, many clients and paths.
-func wireSample(n int) []reqring.Entry {
+func wireSample(n int) []reqring.RequestEntry {
 	rnd := rand.New(rand.NewSource(27))
 	uas := []string{
 		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -24,13 +24,13 @@ func wireSample(n int) []reqring.Entry {
 		"curl/8.9.1",
 	}
 	hosts := []string{"shop.example", "verein.example", "blog.example"}
-	rows := make([]reqring.Entry, n)
+	rows := make([]reqring.RequestEntry, n)
 	t := int64(1795000000000)
 	for i := range rows {
 		t += int64(rnd.Intn(3))
 		h := hosts[rnd.Intn(len(hosts))]
 		id := rnd.Intn(5000)
-		e := reqring.Entry{T: t, Seq: uint64(1000 + i), Client: netip.AddrFrom4([4]byte{203, 0, byte(rnd.Intn(255)), byte(rnd.Intn(255))}), Site: h, Host: h,
+		e := reqring.RequestEntry{T: t, Seq: uint64(1000 + i), Client: netip.AddrFrom4([4]byte{203, 0, byte(rnd.Intn(255)), byte(rnd.Intn(255))}), Site: h, Host: h,
 			RawPath: fmt.Sprintf("/produkte/%d/bild-%d.jpg", id, rnd.Intn(9)), Template: "/produkte/{n}/{slug}", UA: uas[rnd.Intn(len(uas))],
 			Status: 200, BytesOut: uint32(rnd.Intn(200000)), ASN: 3320, Country: [2]byte{'D', 'E'}, NetClass: 0, UAClass: 1, Browser: 2, OS: 3, Device: 1, Dur: uint8(rnd.Intn(40)),
 			PageView: rnd.Intn(4) == 0}
@@ -40,7 +40,7 @@ func wireSample(n int) []reqring.Entry {
 		case 1:
 			e.Client = netip.MustParseAddr("2001:db8::17")
 		case 2:
-			e.Status, e.Outcome, e.Score, e.NRules, e.EventID = 403, reqring.OutBlockedWAF, 15, 2, "0195f3c2-7b1e-7c3a-9d11-5a4b3c2d1e0f"
+			e.Status, e.Outcome, e.Score, e.NRules, e.EventID = 403, reqring.OutcomeBlockedWAF, 15, 2, "0195f3c2-7b1e-7c3a-9d11-5a4b3c2d1e0f"
 			e.Rules[0], e.Rules[1] = "942100", "949110"
 			e.Pin = true
 		case 3:
@@ -54,7 +54,7 @@ func wireSample(n int) []reqring.Entry {
 func TestWireKeepsEveryField(t *testing.T) {
 	rows := wireSample(3000)
 	// Every field once with a value of its own.
-	rows[0] = reqring.Entry{T: 5, Seq: 9, Client: netip.MustParseAddr("192.0.2.7"), Site: "s", Host: "h", RawPath: "/p", Template: "/t", Referrer: "r", UA: "u", EventID: "e",
+	rows[0] = reqring.RequestEntry{T: 5, Seq: 9, Client: netip.MustParseAddr("192.0.2.7"), Site: "s", Host: "h", RawPath: "/p", Template: "/t", Referrer: "r", UA: "u", EventID: "e",
 		Rules: [3]string{"1", "2", "3"}, NRules: 3, Score: 65535, Status: 599, BytesOut: 1<<32 - 1, ASN: 1<<32 - 1, Country: [2]byte{'A', 'T'}, Method: 9, Outcome: 7, WBReason: 3, NetClass: 10,
 		UAClass: 4, Browser: 5, OS: 6, Device: 7, BotCat: 8, Verif: 4, Bot: 65535, Dur: 255, PageView: true, Crawler: true, Pin: true}
 	b := reqring.AppendEntries(nil, rows)
@@ -126,24 +126,24 @@ func TestWireRefusesABadBlock(t *testing.T) {
 // queue only, and what did not fit in time is reported, so the caller asks
 // for it again.
 func TestAddForeignWaitNeverDropsAndLeavesRoomForOwnRequests(t *testing.T) {
-	r, err := New(Config{StoragePath: t.TempDir()})
+	r, err := NewRequestRing(RequestRingConfig{StoragePath: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer r.Close()
-	rows := wireSample(ChanSize)
+	rows := wireSample(writerQueueSize)
 	// The writer does not run: the queue fills to its half and no further.
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
 	placed := r.AddForeignWait(ctx, rows)
 	cancel()
-	if placed != ChanSize/2 {
-		t.Fatalf("with a writer that stands still %d requests were handed over, want %d (half the queue)", placed, ChanSize/2)
+	if placed != writerQueueSize/2 {
+		t.Fatalf("with a writer that stands still %d requests were handed over, want %d (half the queue)", placed, writerQueueSize/2)
 	}
-	if waiting, _ := r.Backlog(); waiting != ChanSize/2 {
-		t.Fatalf("%d requests wait, want %d", waiting, ChanSize/2)
+	if waiting, _ := r.Backlog(); waiting != writerQueueSize/2 {
+		t.Fatalf("%d requests wait, want %d", waiting, writerQueueSize/2)
 	}
 	// The other half is free for what this node serves itself.
-	for i := 0; i < ChanSize/2; i++ {
+	for i := 0; i < writerQueueSize/2; i++ {
 		r.Add(&rows[i])
 	}
 	if r.Dropped() != 0 {
@@ -171,12 +171,12 @@ func TestAddForeignWaitNeverDropsAndLeavesRoomForOwnRequests(t *testing.T) {
 func BenchmarkTransfer(b *testing.B) {
 	for _, form := range []string{"json", "block"} {
 		b.Run(form, func(b *testing.B) {
-			src, err := New(Config{StoragePath: b.TempDir()})
+			src, err := NewRequestRing(RequestRingConfig{StoragePath: b.TempDir()})
 			if err != nil {
 				b.Fatal(err)
 			}
 			defer src.Close()
-			dst, err := New(Config{StoragePath: b.TempDir()})
+			dst, err := NewRequestRing(RequestRingConfig{StoragePath: b.TempDir()})
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -197,7 +197,7 @@ func BenchmarkTransfer(b *testing.B) {
 			for i := 0; i < b.N; i++ {
 				after := first - 1
 				for moved := 0; moved < n; {
-					var got []reqring.Entry
+					var got []reqring.RequestEntry
 					if form == "json" {
 						part, _, next := src.Served(after, 2000, 1<<20)
 						raw, _ := json.Marshal(part)
@@ -253,7 +253,7 @@ func BenchmarkWire(b *testing.B) {
 	b.Run("decode/json", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
-			var out []reqring.Entry
+			var out []reqring.RequestEntry
 			_ = json.Unmarshal(js, &out)
 		}
 		b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/float64(len(rows)), "ns/request")

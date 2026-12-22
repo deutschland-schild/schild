@@ -72,7 +72,7 @@ func bump(t *testing.T, root, p, from, to string) {
 
 func TestSamplerReadsProcAndSaysWhatIsVisible(t *testing.T) {
 	root := fixtureRoot(t)
-	s := newSampler(SamplerConfig{Root: root, Linux: true, Host: true, Started: time.Now()})
+	s := newHostSampler(HostSamplerConfig{Root: root, Linux: true, Host: true, Started: time.Now()})
 	t0 := time.Unix(1_800_000_000, 0)
 	first := s.take(t0)
 	if first.snap.CPU == nil || first.snap.CPU.Cores != 2 {
@@ -126,13 +126,13 @@ func TestSamplerReadsProcAndSaysWhatIsVisible(t *testing.T) {
 	if s2.now.Disk == nil || s2.now.CPUUsage == nil || *s2.now.Cores != 2 {
 		t.Errorf("server now %+v", s2.now)
 	}
-	snap.GeneratedAt = ts(time.Now())
+	snap.GeneratedAt = timestamp(time.Now())
 	b, _ := json.Marshal(snap)
 	validate(t, "ServerSnapshot", b)
 }
 
 func TestSamplerWithoutProc(t *testing.T) {
-	s := newSampler(SamplerConfig{Root: t.TempDir(), Linux: false, Host: true, Started: time.Now()})
+	s := newHostSampler(HostSamplerConfig{Root: t.TempDir(), Linux: false, Host: true, Started: time.Now()})
 	snap := s.take(time.Now()).snap
 	if snap.CPU != nil || snap.Memory != nil || snap.Environment.OSFamily != "other" {
 		t.Errorf("not linux: %+v", snap)
@@ -169,7 +169,7 @@ func TestSamplerTCPManySocketsUsesSockstat(t *testing.T) {
 	// A /proc/net/tcp that must not be read: a directory fails any read.
 	_ = os.Remove(filepath.Join(root, "proc/net/tcp"))
 	_ = os.MkdirAll(filepath.Join(root, "proc/net/tcp/x"), 0o755)
-	s := newSampler(SamplerConfig{Root: root, Linux: true, Host: true, Started: time.Now()})
+	s := newHostSampler(HostSamplerConfig{Root: root, Linux: true, Host: true, Started: time.Now()})
 	tcp := s.take(time.Now()).snap.TCP
 	if tcp == nil || tcp.Source != "sockstat" || tcp.Listen != nil || tcp.Established != 50005 || tcp.TimeWait != 200 || tcp.InUse == nil || *tcp.InUse != 50005 || *tcp.Orphan != 3 {
 		t.Fatalf("tcp %+v", tcp)
@@ -183,7 +183,7 @@ func TestSamplerTCPManySocketsUsesSockstat(t *testing.T) {
 	// Few sockets: per-state scan of /proc/net/tcp.
 	root = fixtureRoot(t)
 	writeFile(t, root, "proc/net/sockstat", "TCP: inuse 2 orphan 0 tw 1 alloc 3 mem 1\n")
-	s = newSampler(SamplerConfig{Root: root, Linux: true, Host: true, Started: time.Now()})
+	s = newHostSampler(HostSamplerConfig{Root: root, Linux: true, Host: true, Started: time.Now()})
 	tcp = s.take(time.Now()).snap.TCP
 	if tcp.Source != "proc" || tcp.Listen == nil || *tcp.Listen != 1 || tcp.Established != 1 || tcp.TimeWait != 1 {
 		t.Fatalf("tcp %+v", tcp)
@@ -197,7 +197,7 @@ func TestSamplerTCPManySocketsUsesSockstat(t *testing.T) {
 func TestSamplerTCPScanBounded(t *testing.T) {
 	root := fixtureRoot(t)
 	writeFile(t, root, "proc/net/sockstat", "TCP: inuse 19800 orphan 0 tw 0 alloc 19800 mem 900\n")
-	s := newSampler(SamplerConfig{Root: root, Linux: true, Host: true, Started: time.Now()})
+	s := newHostSampler(HostSamplerConfig{Root: root, Linux: true, Host: true, Started: time.Now()})
 	if tcp := s.take(time.Now()).snap.TCP; tcp.Source != "sockstat" {
 		t.Fatalf("19800 sockets: source %s", tcp.Source)
 	}
@@ -206,11 +206,11 @@ func TestSamplerTCPScanBounded(t *testing.T) {
 	}
 	// Under the threshold, but the last scans were slow: sockstat.
 	writeFile(t, root, "proc/net/sockstat", "TCP: inuse 4000 orphan 0 tw 0 alloc 4000 mem 900\n")
-	s.p.tcpNsPerSocket = 5000 // 5 µs: 4000 sockets would take 20 ms
+	s.previous.tcpNsPerSocket = 5000 // 5 µs: 4000 sockets would take 20 ms
 	if tcp := s.take(time.Now()).snap.TCP; tcp.Source != "sockstat" {
 		t.Fatalf("slow scan: source %s", tcp.Source)
 	}
-	s.p.tcpNsPerSocket = 1000
+	s.previous.tcpNsPerSocket = 1000
 	if tcp := s.take(time.Now()).snap.TCP; tcp.Source != "proc" {
 		t.Fatalf("fast scan: source %s", tcp.Source)
 	}
@@ -276,7 +276,7 @@ func TestSamplerNetNamespace(t *testing.T) {
 	for _, c := range cases {
 		root := fixtureRoot(t)
 		c.setup(root)
-		s := newSampler(SamplerConfig{Root: root, Linux: true, Host: true, Started: time.Now()})
+		s := newHostSampler(HostSamplerConfig{Root: root, Linux: true, Host: true, Started: time.Now()})
 		t0 := time.Unix(1_800_000_000, 0)
 		s.take(t0)
 		snap := s.take(t0.Add(10 * time.Second)).snap
@@ -314,14 +314,14 @@ func TestOverlayRootAndVolumeOnOneDiskAreOneMount(t *testing.T) {
 	other := disk
 	other.bfree, other.bavail, other.ffree = disk.bfree-1, disk.bavail-1, disk.ffree-1
 
-	setup := func(cfg SamplerConfig) (*sampler, string, map[string]fsStat) {
+	setup := func(cfg HostSamplerConfig) (*hostSampler, string, map[string]fsStat) {
 		root := fixtureRoot(t)
 		if err := os.WriteFile(filepath.Join(root, "proc/self/mountinfo"), []byte(info), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		cfg.Root, cfg.Linux, cfg.Host, cfg.Started, cfg.StoragePath = root, true, true, time.Now(), "/var/lib/schild"
 		st := map[string]fsStat{"/": disk, "/data/caddy": disk, "/srv/data": other}
-		s := newSampler(cfg)
+		s := newHostSampler(cfg)
 		s.statfs = func(p string) (fsStat, error) {
 			rel, err := filepath.Rel(root, p)
 			if err != nil {
@@ -335,7 +335,7 @@ func TestOverlayRootAndVolumeOnOneDiskAreOneMount(t *testing.T) {
 		}
 		return s, root, st
 	}
-	points := func(o *sample) string {
+	points := func(o *hostSample) string {
 		var l []string
 		for _, m := range o.snap.Mounts {
 			l = append(l, m.Mount)
@@ -344,7 +344,7 @@ func TestOverlayRootAndVolumeOnOneDiskAreOneMount(t *testing.T) {
 	}
 	t0 := time.Unix(1_800_000_000, 0)
 
-	s, root, st := setup(SamplerConfig{})
+	s, root, st := setup(HostSamplerConfig{})
 	if got := points(s.take(t0)); got != "/ /srv/data" {
 		t.Fatalf("mounts %q, want one for the shared disk and the second disk", got)
 	}
@@ -363,7 +363,7 @@ func TestOverlayRootAndVolumeOnOneDiskAreOneMount(t *testing.T) {
 	}
 
 	// A write between the first two calls of all: the next try tells.
-	s, _, _ = setup(SamplerConfig{})
+	s, _, _ = setup(HostSamplerConfig{})
 	inner, calls := s.statfs, 0
 	s.statfs = func(p string) (fsStat, error) {
 		v, err := inner(p)
@@ -377,7 +377,7 @@ func TestOverlayRootAndVolumeOnOneDiskAreOneMount(t *testing.T) {
 	}
 
 	// A volume on a disk of its own stays, also one of the same size.
-	s, _, st = setup(SamplerConfig{})
+	s, _, st = setup(HostSamplerConfig{})
 	st["/data/caddy"] = other
 	if got := points(s.take(t0)); got != "/ /data/caddy /srv/data" {
 		t.Errorf("mounts with a volume on another disk %q", got)
@@ -385,7 +385,7 @@ func TestOverlayRootAndVolumeOnOneDiskAreOneMount(t *testing.T) {
 
 	// Under load the values never match again, and the mount stays away: near
 	// each other in every sample, or far apart in two samples in a row only.
-	s, _, st = setup(SamplerConfig{})
+	s, _, st = setup(HostSamplerConfig{})
 	s.take(t0)
 	near, far := disk, disk
 	near.bfree -= 64 << 20 / disk.bsize
@@ -402,7 +402,7 @@ func TestOverlayRootAndVolumeOnOneDiskAreOneMount(t *testing.T) {
 	resized := disk
 	resized.blocks++
 	for name, v := range map[string]fsStat{"free space": far, "size": resized} {
-		s, _, st = setup(SamplerConfig{})
+		s, _, st = setup(HostSamplerConfig{})
 		s.take(t0)
 		st["/data/caddy"] = v
 		for i, want := range []string{"/ /srv/data", "/ /srv/data", "/ /data/caddy /srv/data", "/ /data/caddy /srv/data"} {
@@ -413,7 +413,7 @@ func TestOverlayRootAndVolumeOnOneDiskAreOneMount(t *testing.T) {
 	}
 
 	// The operator's own list is not changed.
-	s, _, _ = setup(SamplerConfig{Mounts: []string{"/", "/data/caddy"}})
+	s, _, _ = setup(HostSamplerConfig{Mounts: []string{"/", "/data/caddy"}})
 	if got := points(s.take(t0)); got != "/ /data/caddy" {
 		t.Errorf("configured mounts %q", got)
 	}

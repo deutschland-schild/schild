@@ -1,14 +1,3 @@
-// Package monitoring is what the others know of the traffic and server
-// monitoring (FEAT-11): what the gate tells it of a request, and the numbers the
-// dashboard and the APIs read. The module schild.monitoring holds them
-// (modules.Monitoring); a gateway without it, or with monitoring.enabled false,
-// has no Monitor.
-//
-// The bounds of metrics.db are here too: the disk budget adds them up before
-// there is a module (budget.go).
-//
-// Aggregates only: no IP address, client key, keyed hash or sketch is ever
-// returned.
 package monitoring
 
 import (

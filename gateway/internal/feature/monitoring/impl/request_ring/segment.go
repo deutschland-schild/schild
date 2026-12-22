@@ -26,17 +26,17 @@ import (
 // its own and retention deletes whole files.
 
 const (
-	magicRaw  = "SRQ1"
-	magicZ    = "SRQZ"
-	version   = 1
-	rawHeader = 4 + 1 + 1 + 1 + 8
-	zHeader   = rawHeader + 8 + 8 + 4
-	kindSeg   = 0
-	kindPin   = 1
+	magicRaw     = "SRQ1"
+	magicClosed  = "SRQZ"
+	version      = 1
+	rawHeader    = 4 + 1 + 1 + 1 + 8
+	closedHeader = rawHeader + 8 + 8 + 4
+	kindSampled  = 0
+	kindPinned   = 1
 )
 
-// fileInfo describes one segment file. Fields change under Ring.mu.
-type fileInfo struct {
+// segmentFile describes one segment file. Fields change under RequestRing.filesLock.
+type segmentFile struct {
 	path  string
 	kind  byte
 	level uint8 // sampling level: the segment keeps visitors with a key below 2^(64-level)
@@ -48,30 +48,30 @@ type fileInfo struct {
 	open  bool // written by the writer (raw)
 	raw   bool // the file is in raw form (open, or closed and not compressed yet)
 	gone  bool // deleted
-	// seqMin, seqMax: the range of Rec.Seq in the file (0, 0: none of this
+	// seqMin, seqMax: the range of ringRecord.Seq in the file (0, 0: none of this
 	// node's own requests). seqKnown is false for a file of an earlier run
 	// that the index of ranges does not name; it is read once then.
 	seqMin, seqMax uint64
 	seqKnown       bool
 }
 
-func (f *fileInfo) rate() float64 { return 1 / float64(uint64(1)<<f.level) }
+func (f *segmentFile) rate() float64 { return 1 / float64(uint64(1)<<f.level) }
 
-func fileName(kind byte, start int64, ext string) string {
+func segmentFileName(kind byte, start int64, ext string) string {
 	p := "seg-"
-	if kind == kindPin {
+	if kind == kindPinned {
 		p = "pin-"
 	}
 	return p + strconv.FormatInt(start, 10) + ext
 }
 
-// parseName returns kind, start and whether the file is raw.
-func parseName(name string) (kind byte, start int64, raw, ok bool) {
+// parseSegmentFileName returns kind, start and whether the file is raw.
+func parseSegmentFileName(name string) (kind byte, start int64, raw, ok bool) {
 	switch {
 	case strings.HasPrefix(name, "seg-"):
-		kind = kindSeg
+		kind = kindSampled
 	case strings.HasPrefix(name, "pin-"):
-		kind = kindPin
+		kind = kindPinned
 	default:
 		return 0, 0, false, false
 	}
@@ -97,9 +97,9 @@ func putHeader(b []byte, magic string, kind byte, level uint8, start int64) []by
 	return binary.BigEndian.AppendUint64(b, uint64(start))
 }
 
-// segWriter appends to an open segment.
-type segWriter struct {
-	info *fileInfo
+// segmentWriter appends to an open segment.
+type segmentWriter struct {
+	info *segmentFile
 	f    *os.File
 	w    *bufio.Writer
 	ids  [nDict]map[string]uint32
@@ -115,13 +115,13 @@ const (
 	maxDictBytes   = 8 << 20
 )
 
-func createSeg(dir string, kind byte, level uint8, start int64) (*segWriter, error) {
-	p := filepath.Join(dir, fileName(kind, start, ".raw"))
+func createSegment(dir string, kind byte, level uint8, start int64) (*segmentWriter, error) {
+	p := filepath.Join(dir, segmentFileName(kind, start, ".raw"))
 	f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, err
 	}
-	s := &segWriter{info: &fileInfo{path: p, kind: kind, level: level, start: start, min: start, max: start, open: true, raw: true, seqKnown: true},
+	s := &segmentWriter{info: &segmentFile{path: p, kind: kind, level: level, start: start, min: start, max: start, open: true, raw: true, seqKnown: true},
 		f: f, w: bufio.NewWriterSize(f, 64<<10)}
 	for i := range s.ids {
 		s.ids[i] = map[string]uint32{}
@@ -137,7 +137,7 @@ func createSeg(dir string, kind byte, level uint8, start int64) (*segWriter, err
 	return s, nil
 }
 
-func (s *segWriter) full() bool {
+func (s *segmentWriter) full() bool {
 	if s.dsz > maxDictBytes {
 		return true
 	}
@@ -151,9 +151,9 @@ func (s *segWriter) full() bool {
 
 // id returns the dictionary id of v, writing a dictionary frame first when
 // v is new in this segment.
-func (s *segWriter) id(kind int, v string) uint32 {
-	if len(v) > maxStr {
-		v = v[:maxStr]
+func (s *segmentWriter) id(kind int, v string) uint32 {
+	if len(v) > maxRecordText {
+		v = v[:maxRecordText]
 	}
 	m := s.ids[kind]
 	if id, ok := m[v]; ok {
@@ -163,14 +163,14 @@ func (s *segWriter) id(kind int, v string) uint32 {
 }
 
 // idBytes is id for a byte key (no conversion allocation on a hit).
-func (s *segWriter) idBytes(kind int, v []byte) uint32 {
+func (s *segmentWriter) idBytes(kind int, v []byte) uint32 {
 	if id, ok := s.ids[kind][string(v)]; ok {
 		return id
 	}
 	return s.add(kind, string(v))
 }
 
-func (s *segWriter) add(kind int, v string) uint32 {
+func (s *segmentWriter) add(kind int, v string) uint32 {
 	m := s.ids[kind]
 	id := uint32(len(m))
 	m[strings.Clone(v)] = id
@@ -184,8 +184,8 @@ func (s *segWriter) add(kind int, v string) uint32 {
 }
 
 // write appends one record.
-func (s *segWriter) write(r *Rec) error {
-	var ids recIDs
+func (s *segmentWriter) write(r *ringRecord) error {
+	var ids recordTextIDs
 	ids.site = s.id(dictSite, r.Site)
 	ids.host = s.id(dictHost, r.Host)
 	ids.path = s.id(dictPath, r.Path)
@@ -194,7 +194,7 @@ func (s *segWriter) write(r *Rec) error {
 	for i := uint8(0); i < r.NRules && i < 3; i++ {
 		ids.rules[i] = s.id(dictRule, r.Rules[i])
 	}
-	p := appendRec(s.buf[:0], r, s.info.start, &ids)
+	p := appendRecord(s.buf[:0], r, s.info.start, &ids)
 	var hdr [1 + binary.MaxVarintLen64]byte
 	hdr[0] = frameRec
 	hn := 1 + binary.PutUvarint(hdr[1:], uint64(len(p)))
@@ -210,7 +210,7 @@ func (s *segWriter) write(r *Rec) error {
 }
 
 // anchor writes a pin anchor (event id, visitor, time).
-func (s *segWriter) anchor(ev [16]byte, visitor [8]byte, t int64) {
+func (s *segmentWriter) anchor(ev [16]byte, visitor [8]byte, t int64) {
 	vid := s.idBytes(dictVisitor, visitor[:])
 	s.buf = append(s.buf[:0], frameAnchor)
 	s.buf = append(s.buf, ev[:]...)
@@ -220,17 +220,15 @@ func (s *segWriter) anchor(ev [16]byte, visitor [8]byte, t int64) {
 	s.size += int64(n)
 }
 
-func (s *segWriter) flush() error { return s.w.Flush() }
+func (s *segmentWriter) flush() error { return s.w.Flush() }
 
-func (s *segWriter) close() error {
+func (s *segmentWriter) close() error {
 	err := s.w.Flush()
 	if e := s.f.Close(); err == nil {
 		err = e
 	}
 	return err
 }
-
-// ---------------------------------------------------------------- reading
 
 // frameVisitor is called per frame of a segment.
 type frameVisitor struct {
@@ -243,7 +241,7 @@ type frameVisitor struct {
 // walkFrames decodes frames from b into d until the end or the first
 // incomplete frame (a raw file can end in the middle of a frame). It
 // returns the number of bytes of whole frames.
-func walkFrames(b []byte, start int64, d *dict, v frameVisitor) (int, error) {
+func walkFrames(b []byte, start int64, d *segmentTexts, v frameVisitor) (int, error) {
 	off, idx := 0, 0
 	for off < len(b) {
 		t := b[off]
@@ -258,8 +256,8 @@ func walkFrames(b []byte, start int64, d *dict, v frameVisitor) (int, error) {
 				return off, nil
 			}
 			end := off + 2 + k + int(n)
-			if n > maxStr || end > len(b) {
-				if n > maxStr {
+			if n > maxRecordText || end > len(b) {
+				if n > maxRecordText {
 					return off, errCorrupt
 				}
 				return off, nil
@@ -294,7 +292,7 @@ func walkFrames(b []byte, start int64, d *dict, v frameVisitor) (int, error) {
 			}
 			var ev [16]byte
 			copy(ev[:], b[off+1:off+17])
-			rd := reader{b: b[off+17:]}
+			rd := recordReader{b: b[off+17:]}
 			vid := rd.uvarint()
 			dt := rd.varint()
 			if rd.err {
@@ -325,11 +323,11 @@ func readFrames(path string) (frames []byte, kind byte, level uint8, start int64
 	switch string(raw[:4]) {
 	case magicRaw:
 		return raw[rawHeader:], kind, level, start, nil
-	case magicZ:
-		if len(raw) < zHeader {
+	case magicClosed:
+		if len(raw) < closedHeader {
 			return nil, 0, 0, 0, errCorrupt
 		}
-		out, err := io.ReadAll(io.LimitReader(flate.NewReader(bytes.NewReader(raw[zHeader:])), maxFrameBytes))
+		out, err := io.ReadAll(io.LimitReader(flate.NewReader(bytes.NewReader(raw[closedHeader:])), maxFrameBytes))
 		if err != nil {
 			return nil, 0, 0, 0, fmt.Errorf("reqring: %s: %w", filepath.Base(path), err)
 		}
@@ -342,34 +340,34 @@ func readFrames(path string) (frames []byte, kind byte, level uint8, start int64
 // before; this only guards against a damaged file).
 const maxFrameBytes = 1 << 30
 
-// zInfo reads the header of a closed segment.
-func zInfo(path string) (*fileInfo, error) {
+// openClosedSegment reads the header of a closed segment.
+func openClosedSegment(path string) (*segmentFile, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	var h [zHeader]byte
+	var h [closedHeader]byte
 	if _, err := io.ReadFull(f, h[:]); err != nil {
 		return nil, errCorrupt
 	}
-	if string(h[:4]) != magicZ || h[4] != version {
+	if string(h[:4]) != magicClosed || h[4] != version {
 		return nil, errCorrupt
 	}
 	st, err := f.Stat()
 	if err != nil {
 		return nil, err
 	}
-	return &fileInfo{path: path, kind: h[5], level: h[6], start: int64(binary.BigEndian.Uint64(h[7:15])),
+	return &segmentFile{path: path, kind: h[5], level: h[6], start: int64(binary.BigEndian.Uint64(h[7:15])),
 		min: int64(binary.BigEndian.Uint64(h[15:23])), max: int64(binary.BigEndian.Uint64(h[23:31])),
 		count: int(binary.BigEndian.Uint32(h[31:35])), size: st.Size()}, nil
 }
 
-// compressFile turns a raw segment into a closed one (header with the time
+// compressSegment turns a raw segment into a closed one (header with the time
 // range and count, flate frames) next to it, removes the raw file and
 // returns the new info. A raw file that ends in a partial frame (a crash)
 // keeps its whole frames.
-func compressFile(rawPath string) (*fileInfo, error) {
+func compressSegment(rawPath string) (*segmentFile, error) {
 	frames, kind, level, start, err := readFrames(rawPath)
 	if err != nil {
 		return nil, err
@@ -397,7 +395,7 @@ func compressFile(rawPath string) (*fileInfo, error) {
 		mn, mx = start, start
 	}
 	zPath := strings.TrimSuffix(rawPath, ".raw") + ".z"
-	if err := writeZ(zPath, frames, kind, level, start, mn, mx, count); err != nil {
+	if err := writeClosedSegment(zPath, frames, kind, level, start, mn, mx, count); err != nil {
 		return nil, err
 	}
 	os.Remove(rawPath)
@@ -405,19 +403,19 @@ func compressFile(rawPath string) (*fileInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &fileInfo{path: zPath, kind: kind, level: level, start: start, min: mn, max: mx, count: count, size: st.Size()}, nil
+	return &segmentFile{path: zPath, kind: kind, level: level, start: start, min: mn, max: mx, count: count, size: st.Size()}, nil
 }
 
-// writeZ writes a closed segment through a temp file: written, synced,
+// writeClosedSegment writes a closed segment through a temp file: written, synced,
 // then renamed over zPath, so a crash leaves the old file or the new one,
 // never a torn one (the raw file is removed after this returns).
-func writeZ(zPath string, frames []byte, kind byte, level uint8, start, mn, mx int64, count int) error {
+func writeClosedSegment(zPath string, frames []byte, kind byte, level uint8, start, mn, mx int64, count int) error {
 	tmp := zPath + ".tmp"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
-	h := putHeader(nil, magicZ, kind, level, start)
+	h := putHeader(nil, magicClosed, kind, level, start)
 	h = binary.BigEndian.AppendUint64(h, uint64(mn))
 	h = binary.BigEndian.AppendUint64(h, uint64(mx))
 	h = binary.BigEndian.AppendUint32(h, uint32(count))

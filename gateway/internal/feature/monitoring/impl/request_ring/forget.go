@@ -14,7 +14,7 @@ import (
 
 // ByIP returns the records of an address over the whole ring and the pinned
 // context, newest first (FEAT-11, FEAT-12).
-func (r *Ring) ByIP(ctx context.Context, ip netip.Addr, limit int, now time.Time) ([]cr.Record, error) {
+func (r *RequestRing) ByIP(ctx context.Context, ip netip.Addr, limit int, now time.Time) ([]cr.Record, error) {
 	f := reqring.AnyFilter()
 	f.IP = ip.Unmap().WithZone("")
 	lo, _ := r.Window(now)
@@ -57,21 +57,21 @@ func (r *Ring) ByIP(ctx context.Context, ip netip.Addr, limit int, now time.Time
 
 // pinnedMatching reads the pinned context segments. They hold more than a
 // query sees: sampled requests and anything older than keep_hours (FEAT-12, FEAT-11).
-func (r *Ring) pinnedMatching(ctx context.Context, f *reqring.Filter) ([]cr.Record, error) {
-	if err := r.wait(ctx); err != nil {
+func (r *RequestRing) pinnedMatching(ctx context.Context, f *reqring.Filter) ([]cr.Record, error) {
+	if err := r.lockForQuery(ctx); err != nil {
 		return nil, err
 	}
-	defer r.unlock()
+	defer r.unlockAfterQuery()
 	r.Flush()
-	bn := r.bots()
+	bn := r.currentBotNames()
 	var out []cr.Record
-	for _, fi := range r.snapshot(kindPin, 0, 1<<62-1) {
+	for _, fi := range r.snapshot(kindPinned, 0, 1<<62-1) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		_ = r.load(&fi, func(_ int, x *Rec) bool {
+		_ = r.load(&fi, func(_ int, x *ringRecord) bool {
 			if x.matches(f) {
-				out = append(out, wire(x, bn))
+				out = append(out, wireRecord(x, bn))
 			}
 			return true
 		})
@@ -83,9 +83,9 @@ func (r *Ring) pinnedMatching(ctx context.Context, f *reqring.Filter) ([]cr.Reco
 // the memory ring (privacy/delete, FEAT-11). The records stay with their visitor key. It returns how
 // many it changed. Open segments are closed first, so only closed files change,
 // and a query reads the old or the new file, never a mix.
-func (r *Ring) ForgetIP(ctx context.Context, ip netip.Addr) (int, error) {
-	r.forgetMu.Lock()
-	defer r.forgetMu.Unlock()
+func (r *RequestRing) ForgetIP(ctx context.Context, ip netip.Addr) (int, error) {
+	r.forgetLock.Lock()
+	defer r.forgetLock.Unlock()
 	ip = ip.Unmap().WithZone("")
 	r.forgetServed(ip)
 	if !r.beforeStart(func() {
@@ -94,21 +94,21 @@ func (r *Ring) ForgetIP(ctx context.Context, ip netip.Addr) (int, error) {
 	}) {
 		c := make(chan struct{})
 		select {
-		case r.forgetReq <- c:
+		case r.forgetRequests <- c:
 			<-c
 		case <-r.done:
 		}
 	}
-	r.mu.Lock()
-	files := append([]*fileInfo(nil), r.files...)
-	r.mu.Unlock()
+	r.filesLock.Lock()
+	files := append([]*segmentFile(nil), r.files...)
+	r.filesLock.Unlock()
 	erased := 0
 	for _, fi := range files {
 		n, err := r.scrubFile(ctx, fi, ip)
 		if err != nil {
 			return erased, err
 		}
-		if fi.kind == kindSeg { // a pinned copy is the same request
+		if fi.kind == kindSampled { // a pinned copy is the same request
 			erased += n
 		}
 	}
@@ -117,24 +117,24 @@ func (r *Ring) ForgetIP(ctx context.Context, ip netip.Addr) (int, error) {
 
 // closeOpen closes the open segments, empties the memory ring and the
 // visitor key cache, both keyed by or holding addresses (writer goroutine).
-func (r *Ring) closeOpen() {
-	for _, s := range []**segWriter{&r.seg, &r.pin} {
+func (r *RequestRing) closeOpen() {
+	for _, s := range []**segmentWriter{&r.openSampled, &r.openPinned} {
 		if *s != nil {
-			r.closeSeg(*s)
+			r.closeSegment(*s)
 			*s = nil
 		}
 	}
-	r.mem.clear()
-	clear(r.vkeys)
+	r.memory.clear()
+	clear(r.visitorKeys)
 }
 
 // scrubFile waits for the closer, then rewrites a segment that holds ip.
-func (r *Ring) scrubFile(ctx context.Context, fi *fileInfo, ip netip.Addr) (int, error) {
+func (r *RequestRing) scrubFile(ctx context.Context, fi *segmentFile, ip netip.Addr) (int, error) {
 	for {
-		r.mu.Lock()
+		r.filesLock.Lock()
 		gone, raw, open := fi.gone, fi.raw, fi.open
 		path, kind, level, start, mn, mx, count := fi.path, fi.kind, fi.level, fi.start, fi.min, fi.max, fi.count
-		r.mu.Unlock()
+		r.filesLock.Unlock()
 		if gone || open {
 			return 0, nil
 		}
@@ -156,10 +156,10 @@ func (r *Ring) scrubFile(ctx context.Context, fi *fileInfo, ip netip.Addr) (int,
 			return 0, err
 		}
 		n := 0
-		var d dict
-		var rec Rec
+		var d segmentTexts
+		var rec ringRecord
 		if _, err := walkFrames(frames, start, &d, frameVisitor{rec: func(_ int, p []byte) bool {
-			if decodeRec(p, start, &d, &rec) == nil && rec.IP == ip {
+			if decodeRecord(p, start, &d, &rec) == nil && rec.IP == ip {
 				clear(p[rec.tail:])
 				n++
 			}
@@ -171,11 +171,11 @@ func (r *Ring) scrubFile(ctx context.Context, fi *fileInfo, ip netip.Addr) (int,
 			return 0, nil
 		}
 		tmp := strings.TrimSuffix(path, ".z") + ".scrub.tmp"
-		if err := writeZ(tmp, frames, kind, level, start, mn, mx, count); err != nil {
+		if err := writeClosedSegment(tmp, frames, kind, level, start, mn, mx, count); err != nil {
 			return 0, err
 		}
-		r.mu.Lock()
-		defer r.mu.Unlock()
+		r.filesLock.Lock()
+		defer r.filesLock.Unlock()
 		if fi.gone { // deleted by retention meanwhile
 			os.Remove(tmp)
 			return 0, nil
@@ -185,7 +185,7 @@ func (r *Ring) scrubFile(ctx context.Context, fi *fileInfo, ip netip.Addr) (int,
 			return 0, err
 		}
 		if st, err := os.Stat(path); err == nil {
-			r.bytes += st.Size() - fi.size
+			r.fileBytes += st.Size() - fi.size
 			fi.size = st.Size()
 		}
 		return n, nil

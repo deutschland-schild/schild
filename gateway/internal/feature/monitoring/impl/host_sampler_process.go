@@ -10,20 +10,18 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// ---------------------------------------------------------------- process
-
-func (s *sampler) process(out *sample, dt float64) {
+func (s *hostSampler) process(out *hostSample, dt float64) {
 	p := &out.snap.Process
-	p.StartedAt = ts(s.cfg.Started)
+	p.StartedAt = timestamp(s.cfg.Started)
 	p.Version = trimTo(s.cfg.Version, 64)
-	metrics.Read(s.mets)
-	if v := s.mets[0].Value; v.Kind() == metrics.KindUint64 {
+	metrics.Read(s.runtimeMetrics)
+	if v := s.runtimeMetrics[0].Value; v.Kind() == metrics.KindUint64 {
 		p.HeapBytes = int64(v.Uint64())
 	}
-	if v := s.mets[1].Value; v.Kind() == metrics.KindUint64 {
+	if v := s.runtimeMetrics[1].Value; v.Kind() == metrics.KindUint64 {
 		p.Goroutines = int64(v.Uint64())
 	}
-	if v := s.mets[2].Value; v.Kind() == metrics.KindFloat64Histogram {
+	if v := s.runtimeMetrics[2].Value; v.Kind() == metrics.KindFloat64Histogram {
 		p.GCPauseP99MS = histQuantile(v.Float64Histogram(), 0.99) * 1000
 	}
 	cores := float64(runtime.NumCPU())
@@ -33,9 +31,9 @@ func (s *sampler) process(out *sample, dt float64) {
 			if i := bytes.LastIndexByte(b, ')'); i > 0 {
 				f := strings.Fields(string(b[i+2:]))
 				if len(f) > 21 {
-					cpuSec = (f64(f[11]) + f64(f[12])) / 100
-					p.Threads = int64(f64(f[17]))
-					p.RSSBytes = int64(f64(f[21])) * int64(os.Getpagesize())
+					cpuSec = (parseFloatOrZero(f[11]) + parseFloatOrZero(f[12])) / 100
+					p.Threads = int64(parseFloatOrZero(f[17]))
+					p.RSSBytes = int64(parseFloatOrZero(f[21])) * int64(os.Getpagesize())
 				}
 			}
 		}
@@ -54,10 +52,10 @@ func (s *sampler) process(out *sample, dt float64) {
 	if unix.Getrlimit(unix.RLIMIT_NOFILE, &rl) == nil {
 		p.OpenFilesLimit = int64(rl.Cur)
 	}
-	if s.p.ok && dt > 0 && s.p.procCPU > 0 {
-		p.CPUUsage = ratio((cpuSec-s.p.procCPU)/dt, cores)
+	if s.previous.ok && dt > 0 && s.previous.procCPU > 0 {
+		p.CPUUsage = ratio((cpuSec-s.previous.procCPU)/dt, cores)
 	}
-	s.p.procCPU = cpuSec
+	s.previous.procCPU = cpuSec
 	out.gauges["process.cpu_usage"] = p.CPUUsage
 	out.gauges["process.rss"] = float64(p.RSSBytes)
 	out.gauges["process.heap"] = float64(p.HeapBytes)

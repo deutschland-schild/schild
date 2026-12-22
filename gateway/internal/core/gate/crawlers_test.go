@@ -48,7 +48,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

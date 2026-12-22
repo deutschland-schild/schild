@@ -36,7 +36,7 @@ func (o *requestObservers) use(c modules.SchildCore) {
 
 // requestServed runs while the request is served: without an observer it takes no
 // lock and allocates nothing.
-func (o *requestObservers) requestServed(e reqring.Entry) {
+func (o *requestObservers) requestServed(e reqring.RequestEntry) {
 	if observers := o.current.Load(); observers == nil || len(*observers) == 0 {
 		return
 	}
@@ -48,7 +48,7 @@ func (o *requestObservers) requestServed(e reqring.Entry) {
 	}
 }
 
-func servedRequest(e *reqring.Entry) monitoring.ServedRequest {
+func servedRequest(e *reqring.RequestEntry) monitoring.ServedRequest {
 	r := monitoring.ServedRequest{Time: time.UnixMilli(e.T), Client: e.Client, Site: e.Site, Host: e.Host, RawPath: e.RawPath, UA: e.UA,
 		Status: int(e.Status), Score: int(e.Score), EventID: e.EventID, ASN: e.ASN, BytesOut: e.BytesOut,
 		Rules: append([]string(nil), e.Rules[:min(int(e.NRules), len(e.Rules))]...)}

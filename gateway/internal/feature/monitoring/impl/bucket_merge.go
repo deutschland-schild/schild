@@ -119,7 +119,7 @@ func mergeClients(dst, src *cm.BucketClients) {
 }
 
 func mergeValues(dst, src cm.MetricValues) cm.MetricValues {
-	var a valuesAgg
+	var a mergedValues
 	a.add(&dst)
 	a.add(&src)
 	return a.wire()

@@ -14,13 +14,13 @@ import (
 // Classification of a request for the breakdown dimensions. Everything here
 // runs on the request path: no allocation for the common case.
 
-// uaCache remembers the classification of recent user agents in a small
+// userAgentCache remembers the classification of recent user agents in a small
 // direct-mapped table keyed by a keyed hash of the first 512 bytes (32 KiB,
 // fixed). Lock-free: one atomic word per slot holds a 40-bit tag of the hash
 // and the packed classification; a race only costs a re-classification.
-type uaCache struct {
+type userAgentCache struct {
 	seed  maphash.Seed
-	bots  Bots // the ids in slots are those of this catalogue
+	bots  BotCatalogue // the ids in slots are those of this catalogue
 	slots [uaCacheSlots]atomic.Uint64
 }
 
@@ -29,7 +29,9 @@ const (
 	uaValid      = 1 << 23
 )
 
-func newUACache(b Bots) *uaCache { return &uaCache{seed: maphash.MakeSeed(), bots: b} }
+func newUserAgentCache(b BotCatalogue) *userAgentCache {
+	return &userAgentCache{seed: maphash.MakeSeed(), bots: b}
+}
 
 // packUA packs a classification into the 23 bits below uaValid. Bit 0 says
 // which form: a catalogue bot keeps only its id (bits 1..16; category and
@@ -42,7 +44,7 @@ func packUA(i uaclass.Info) uint64 {
 	return uint64(i.Class)<<1 | uint64(i.Browser)<<4 | uint64(i.OS)<<8 | uint64(i.Device)<<11 | uint64(i.Bot)<<14
 }
 
-func (c *uaCache) unpackUA(v uint64) uaclass.Info {
+func (c *userAgentCache) unpackUA(v uint64) uaclass.Info {
 	if v&1 != 0 {
 		id := uint16(v >> 1)
 		return uaclass.OfBot(id, c.bots.Category(id))
@@ -50,7 +52,7 @@ func (c *uaCache) unpackUA(v uint64) uaclass.Info {
 	return uaclass.Info{Class: int(v >> 1 & 7), Browser: int(v >> 4 & 15), OS: int(v >> 8 & 7), Device: int(v >> 11 & 7), Bot: int(v >> 14 & 15)}
 }
 
-func (c *uaCache) classify(ua string) uaclass.Info {
+func (c *userAgentCache) classify(ua string) uaclass.Info {
 	if ua == "" {
 		return uaclass.Classify(c.bots, ua)
 	}

@@ -1,10 +1,3 @@
-// Package reqring is what the others know of the request ring (contracts v0.5,
-// FEAT-11, FEAT-07): the single requests of the last hours or days, for the
-// drill-down, the combined filters, the "Kontext" around an incident and the bot
-// overview. The module schild.monitoring keeps them (modules.Monitoring).
-//
-// The gateways of a group exchange requests, so the form on the wire belongs to
-// the contract as well (wire.go).
 package reqring
 
 import (

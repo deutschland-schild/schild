@@ -19,22 +19,26 @@ import (
 )
 
 // SetBots sets the bot names used for the wire form (nil: bot ids "bot-<n>").
-func (r *Ring) SetBots(b reqring.BotNames) { r.mu.Lock(); r.botNames = b; r.mu.Unlock() }
+func (r *RequestRing) SetBots(b reqring.BotNames) {
+	r.filesLock.Lock()
+	r.botNames = b
+	r.filesLock.Unlock()
+}
 
-func (r *Ring) bots() reqring.BotNames {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+func (r *RequestRing) currentBotNames() reqring.BotNames {
+	r.filesLock.Lock()
+	defer r.filesLock.Unlock()
 	return r.botNames
 }
 
-// wait takes the query lock, waiting for a running query: the list, the
+// lockForQuery takes the query lock, waiting for a running query: the list, the
 // aggregates of the dashboard panels and the background scan of the
-// false-positive hints queue up instead of failing; ErrBusy after maxWait.
-func (r *Ring) wait(ctx context.Context) error {
-	t := time.NewTimer(maxWait)
+// false-positive hints queue up instead of failing; ErrBusy after maxQueryWait.
+func (r *RequestRing) lockForQuery(ctx context.Context) error {
+	t := time.NewTimer(maxQueryWait)
 	defer t.Stop()
 	select {
-	case r.qsem <- struct{}{}:
+	case r.queryLock <- struct{}{}:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
@@ -43,29 +47,29 @@ func (r *Ring) wait(ctx context.Context) error {
 	}
 }
 
-func (r *Ring) unlock() { <-r.qsem }
+func (r *RequestRing) unlockAfterQuery() { <-r.queryLock }
 
-// maxWait for the query lock.
-const maxWait = 20 * time.Second
+// maxQueryWait for the query lock.
+const maxQueryWait = 20 * time.Second
 
 // Window reports the time the ring may answer: [now - keep_hours, now].
-func (r *Ring) Window(now time.Time) (time.Time, time.Time) {
+func (r *RequestRing) Window(now time.Time) (time.Time, time.Time) {
 	return now.Add(-time.Duration(r.cfg.KeepHours) * time.Hour), now
 }
 
 // Covers reports whether [from, to) lies within keep_hours of now.
-func (r *Ring) Covers(from, to, now time.Time) bool {
+func (r *RequestRing) Covers(from, to, now time.Time) bool {
 	lo, _ := r.Window(now)
 	return !from.Before(lo.Add(-time.Minute)) && from.Before(to)
 }
 
 // Oldest is the time of the oldest record kept (zero when empty).
-func (r *Ring) Oldest() time.Time {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+func (r *RequestRing) Oldest() time.Time {
+	r.filesLock.Lock()
+	defer r.filesLock.Unlock()
 	var o int64
 	for _, f := range r.files {
-		if f.kind == kindSeg && f.count > 0 && (o == 0 || f.min < o) {
+		if f.kind == kindSampled && f.count > 0 && (o == 0 || f.min < o) {
 			o = f.min
 		}
 	}
@@ -77,12 +81,12 @@ func (r *Ring) Oldest() time.Time {
 
 // coveredFrom is the start of the oldest segment kept (ms; 0 none): from
 // then on a missing record was sampled out or dropped, not expired.
-func (r *Ring) coveredFrom() int64 {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+func (r *RequestRing) coveredFrom() int64 {
+	r.filesLock.Lock()
+	defer r.filesLock.Unlock()
 	var o int64
 	for _, f := range r.files {
-		if f.kind == kindSeg && (o == 0 || min(f.start, f.min) < o) {
+		if f.kind == kindSampled && (o == 0 || min(f.start, f.min) < o) {
 			o = min(f.start, f.min)
 		}
 	}
@@ -90,10 +94,10 @@ func (r *Ring) coveredFrom() int64 {
 }
 
 // snapshot copies the infos of files of a kind overlapping [from, to] ms.
-func (r *Ring) snapshot(kind byte, from, to int64) []fileInfo {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var out []fileInfo
+func (r *RequestRing) snapshot(kind byte, from, to int64) []segmentFile {
+	r.filesLock.Lock()
+	defer r.filesLock.Unlock()
+	var out []segmentFile
 	for _, f := range r.files {
 		if f.kind != kind || f.gone {
 			continue
@@ -118,11 +122,11 @@ func (r *Ring) snapshot(kind byte, from, to int64) []fileInfo {
 
 // load decodes the records of a file and calls fn with each in file order;
 // fn returns false to stop. A file deleted meanwhile counts as empty.
-func (r *Ring) load(fi *fileInfo, fn func(idx int, rec *Rec) bool) error {
+func (r *RequestRing) load(fi *segmentFile, fn func(idx int, rec *ringRecord) bool) error {
 	return r.loadAnchors(fi, fn, nil)
 }
 
-func (r *Ring) loadAnchors(fi *fileInfo, fn func(idx int, rec *Rec) bool, anchor func(ev [16]byte, visitor [8]byte, t int64)) error {
+func (r *RequestRing) loadAnchors(fi *segmentFile, fn func(idx int, rec *ringRecord) bool, anchor func(ev [16]byte, visitor [8]byte, t int64)) error {
 	frames, start, err := openFileFrames(fi)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -130,11 +134,11 @@ func (r *Ring) loadAnchors(fi *fileInfo, fn func(idx int, rec *Rec) bool, anchor
 	if err != nil {
 		return err
 	}
-	var d dict
-	var rec Rec
+	var d segmentTexts
+	var rec ringRecord
 	_, err = walkFrames(frames, start, &d, frameVisitor{
 		rec: func(idx int, p []byte) bool {
-			if decodeRec(p, start, &d, &rec) != nil {
+			if decodeRecord(p, start, &d, &rec) != nil {
 				return true
 			}
 			if !fn(idx, &rec) {
@@ -149,7 +153,7 @@ func (r *Ring) loadAnchors(fi *fileInfo, fn func(idx int, rec *Rec) bool, anchor
 
 // openFileFrames reads the frames of fi; a compressed file whose .raw file is
 // missing is read as its .z sibling ("compressed meanwhile").
-func openFileFrames(fi *fileInfo) ([]byte, int64, error) {
+func openFileFrames(fi *segmentFile) ([]byte, int64, error) {
 	frames, _, _, start, err := readFrames(fi.path)
 	if err != nil && fi.raw && errors.Is(err, os.ErrNotExist) {
 		// compressed meanwhile
@@ -160,7 +164,7 @@ func openFileFrames(fi *fileInfo) ([]byte, int64, error) {
 
 // anchorVisitor builds the frame visitor that reports the visitor key of an
 // anchor frame from the dictionary; nil without an anchor callback.
-func anchorVisitor(d *dict, anchor func(ev [16]byte, visitor [8]byte, t int64)) func(ev [16]byte, vid uint64, t int64) {
+func anchorVisitor(d *segmentTexts, anchor func(ev [16]byte, visitor [8]byte, t int64)) func(ev [16]byte, vid uint64, t int64) {
 	return func(ev [16]byte, vid uint64, t int64) {
 		if anchor == nil {
 			return
@@ -173,8 +177,6 @@ func anchorVisitor(d *dict, anchor func(ev [16]byte, visitor [8]byte, t int64)) 
 	}
 }
 
-// ---------------------------------------------------------------- filters
-
 // rawMatchesTemplate reports whether a real (redacted) path has the path
 // template tpl (FEAT-11: the top lists show templates, the records real paths).
 // The segment count is compared first, so most records skip the templating.
@@ -182,12 +184,12 @@ func rawMatchesTemplate(path, tpl string) bool {
 	return strings.Count(path, "/") == strings.Count(tpl, "/") && pathtpl.Template(path) == tpl
 }
 
-func (r *Rec) matches(f *reqring.Filter) bool {
+func (r *ringRecord) matches(f *reqring.Filter) bool {
 	return r.matchesDimensions(f) && r.matchesTaxonomy(f) && r.matchesVisitor(f)
 }
 
 // matchesDimensions compares the site, path and rule dimensions.
-func (r *Rec) matchesDimensions(f *reqring.Filter) bool {
+func (r *ringRecord) matchesDimensions(f *reqring.Filter) bool {
 	if f.Site != "" && r.Site != f.Site {
 		return false
 	}
@@ -207,7 +209,7 @@ func (r *Rec) matchesDimensions(f *reqring.Filter) bool {
 }
 
 // matchesTaxonomy compares the outcome, status class and country dimensions.
-func (r *Rec) matchesTaxonomy(f *reqring.Filter) bool {
+func (r *ringRecord) matchesTaxonomy(f *reqring.Filter) bool {
 	if f.Outcome >= 0 && int(r.Outcome) != f.Outcome {
 		return false
 	}
@@ -221,7 +223,7 @@ func (r *Rec) matchesTaxonomy(f *reqring.Filter) bool {
 }
 
 // matchesVisitor compares the bot and visitor dimensions.
-func (r *Rec) matchesVisitor(f *reqring.Filter) bool {
+func (r *ringRecord) matchesVisitor(f *reqring.Filter) bool {
 	if f.BotCategory >= 0 && int(r.BotCat) != f.BotCategory {
 		return false
 	}
@@ -243,21 +245,14 @@ func (r *Rec) matchesVisitor(f *reqring.Filter) bool {
 	return true
 }
 
-func countryOf(r *Rec) string {
+func countryOf(r *ringRecord) string {
 	if r.Country[0] < 'A' || r.Country[0] > 'Z' || r.Country[1] < 'A' || r.Country[1] > 'Z' {
 		return "ZZ"
 	}
 	return string(r.Country[:])
 }
 
-// ---------------------------------------------------------------- wire form
-
-// Wire turns a record into the RequestRecord of the API.
-func (r *Ring) Wire(x *Rec) cr.Record {
-	return wire(x, r.bots())
-}
-
-func wire(x *Rec, bn reqring.BotNames) cr.Record {
+func wireRecord(x *ringRecord, bn reqring.BotNames) cr.Record {
 	out := cr.Record{T: reqring.FormatMs(x.T), Site: x.Site, Host: x.Host, Path: x.Path, PathKind: "template", Method: reqring.Methods[x.Method],
 		Status: int(x.Status), Outcome: cr.Outcomes[x.Outcome], AnomalyScore: int(x.Score), Country: countryOf(x), ASN: x.ASN,
 		NetClass: reqring.NetClasses[x.NetClass&15], Browser: pick(cm.BrowserFamilies, x.Browser), OS: pick(cm.OSFamilies, x.OS),
@@ -310,37 +305,35 @@ func pick(list []string, i uint8) string {
 	return list[len(list)-1]
 }
 
-// ---------------------------------------------------------------- queryRequests
-
-type cursor struct {
+type pageCursor struct {
 	start int64
 	idx   int
 }
 
-func parseCursor(s string) (cursor, bool) {
+func parsePageCursor(s string) (pageCursor, bool) {
 	a, b, ok := strings.Cut(s, ".")
 	if !ok {
-		return cursor{}, false
+		return pageCursor{}, false
 	}
 	st, err1 := strconv.ParseInt(a, 36, 64)
 	i, err2 := strconv.ParseInt(b, 36, strconv.IntSize) // the index is an int
 	if err1 != nil || err2 != nil || st <= 0 || i < 0 {
-		return cursor{}, false
+		return pageCursor{}, false
 	}
-	return cursor{st, int(i)}, true
+	return pageCursor{st, int(i)}, true
 }
 
-func (c cursor) String() string {
+func (c pageCursor) String() string {
 	return strconv.FormatInt(c.start, 36) + "." + strconv.FormatInt(int64(c.idx), 36)
 }
 
-// queryPage is the state of one queryRequests page scan: the ring, the page
+// recordPage is the state of one queryRequests page scan: the ring, the page
 // being filled, the files of the range newest first, the scanned record
 // count and the bot names of the wire form.
-type queryPage struct {
-	r       *Ring
+type recordPage struct {
+	r       *RequestRing
 	page    *cr.Page
-	files   []fileInfo
+	files   []segmentFile
 	p       reqring.QueryParams
 	bn      reqring.BotNames
 	scanned int
@@ -349,15 +342,15 @@ type queryPage struct {
 // Query answers queryRequests: matching records newest first (by segment,
 // then by order within it), at most MaxScan records read per call, then
 // scan_capped with a cursor.
-func (r *Ring) Query(ctx context.Context, p reqring.QueryParams, now time.Time) (cr.Page, error) {
+func (r *RequestRing) Query(ctx context.Context, p reqring.QueryParams, now time.Time) (cr.Page, error) {
 	p, cur, err := r.queryParams(p, now)
 	if err != nil {
 		return cr.Page{}, err
 	}
-	if err := r.wait(ctx); err != nil {
+	if err := r.lockForQuery(ctx); err != nil {
 		return cr.Page{}, err
 	}
-	defer r.unlock()
+	defer r.unlockAfterQuery()
 	r.Flush()
 	q := r.newQueryPage(p)
 	if err := q.scan(ctx, cur); err != nil {
@@ -367,7 +360,7 @@ func (r *Ring) Query(ctx context.Context, p reqring.QueryParams, now time.Time) 
 }
 
 // queryParams applies the defaults and validates the parameters of a query.
-func (r *Ring) queryParams(p reqring.QueryParams, now time.Time) (reqring.QueryParams, cursor, error) {
+func (r *RequestRing) queryParams(p reqring.QueryParams, now time.Time) (reqring.QueryParams, pageCursor, error) {
 	if p.MaxWindow <= 0 {
 		p.MaxWindow = cr.MaxQueryWindow
 	}
@@ -378,19 +371,19 @@ func (r *Ring) queryParams(p reqring.QueryParams, now time.Time) (reqring.QueryP
 		p.Limit = 50
 	}
 	if !p.From.Before(p.To) {
-		return p, cursor{}, &reqring.ErrInvalid{Param: "from", Msg: "from muss vor to liegen"}
+		return p, pageCursor{}, &reqring.ErrInvalid{Param: "from", Msg: "from muss vor to liegen"}
 	}
 	if p.To.Sub(p.From) > p.MaxWindow {
-		return p, cursor{}, &reqring.ErrInvalid{Param: "from", Msg: fmt.Sprintf("höchstens %s auf einmal", hoursText(p.MaxWindow))}
+		return p, pageCursor{}, &reqring.ErrInvalid{Param: "from", Msg: fmt.Sprintf("höchstens %s auf einmal", hoursText(p.MaxWindow))}
 	}
 	if lo, _ := r.Window(now); p.From.Before(lo.Add(-time.Minute)) {
-		return p, cursor{}, &reqring.ErrInvalid{Param: "from", Msg: "nur die letzten " + hoursText(time.Duration(r.cfg.KeepHours)*time.Hour)}
+		return p, pageCursor{}, &reqring.ErrInvalid{Param: "from", Msg: "nur die letzten " + hoursText(time.Duration(r.cfg.KeepHours)*time.Hour)}
 	}
-	var cur cursor
+	var cur pageCursor
 	if p.Cursor != "" {
-		c, ok := parseCursor(p.Cursor)
+		c, ok := parsePageCursor(p.Cursor)
 		if !ok {
-			return p, cursor{}, &reqring.ErrInvalid{Param: "cursor", Msg: "unbekannter Cursor"}
+			return p, pageCursor{}, &reqring.ErrInvalid{Param: "cursor", Msg: "unbekannter Cursor"}
 		}
 		cur = c
 	}
@@ -399,22 +392,22 @@ func (r *Ring) queryParams(p reqring.QueryParams, now time.Time) (reqring.QueryP
 
 // newQueryPage prepares the page of one query: the files of the range,
 // newest first, and the page header with the covered-from mark.
-func (r *Ring) newQueryPage(p reqring.QueryParams) *queryPage {
+func (r *RequestRing) newQueryPage(p reqring.QueryParams) *recordPage {
 	from, to := p.From.UnixMilli(), p.To.UnixMilli()
-	files := r.snapshot(kindSeg, from, to)
+	files := r.snapshot(kindSampled, from, to)
 	sort.Slice(files, func(i, j int) bool { return files[i].start > files[j].start })
 	page := cr.Page{From: reqring.FormatMs(from), To: reqring.FormatMs(to), Items: []cr.Record{}, SampleRate: 1, KeepHours: r.cfg.KeepHours}
 	if c := r.coveredFrom(); c > 0 {
 		k := reqring.FormatMs(c)
 		page.KeptFrom = &k
 	}
-	return &queryPage{r: r, page: &page, files: files, p: p, bn: r.bots()}
+	return &recordPage{r: r, page: &page, files: files, p: p, bn: r.currentBotNames()}
 }
 
 // scan walks the files newest first and fills the page: matching records
 // up to the limit, or the scan cap and the continuation cursor. A
 // cancelled context ends the scan with its error.
-func (q *queryPage) scan(ctx context.Context, cur cursor) error {
+func (q *recordPage) scan(ctx context.Context, cur pageCursor) error {
 	from, to := q.p.From.UnixMilli(), q.p.To.UnixMilli()
 	for fi := range q.files {
 		f := &q.files[fi]
@@ -435,7 +428,7 @@ func (q *queryPage) scan(ctx context.Context, cur cursor) error {
 		if q.scanRecords(fi, f, recs, lo, from, to) {
 			return nil
 		}
-		cur = cursor{}
+		cur = pageCursor{}
 	}
 	q.page.Scanned = q.scanned
 	return nil
@@ -443,13 +436,13 @@ func (q *queryPage) scan(ctx context.Context, cur cursor) error {
 
 // fileRecords decodes the records of f up to the cursor; ok is false when
 // the file cannot be read (skipped, like an empty file).
-func (q *queryPage) fileRecords(f *fileInfo, cur cursor) ([]Rec, bool) {
-	var recs []Rec
+func (q *recordPage) fileRecords(f *segmentFile, cur pageCursor) ([]ringRecord, bool) {
+	var recs []ringRecord
 	hi := -1
 	if cur.start == f.start {
 		hi = cur.idx
 	}
-	err := q.r.load(f, func(idx int, x *Rec) bool {
+	err := q.r.load(f, func(idx int, x *ringRecord) bool {
 		if hi >= 0 && idx >= hi {
 			return false
 		}
@@ -465,19 +458,19 @@ func (q *queryPage) fileRecords(f *fileInfo, cur cursor) ([]Rec, bool) {
 // scanRecords matches the records of f (index lo..len-1, newest first) and
 // appends them to the page; true means the page is full or scan-capped and
 // the scan is done.
-func (q *queryPage) scanRecords(fi int, f *fileInfo, recs []Rec, lo int, from, to int64) bool {
+func (q *recordPage) scanRecords(fi int, f *segmentFile, recs []ringRecord, lo int, from, to int64) bool {
 	for i := len(recs) - 1; i >= lo; i-- {
 		x := &recs[i]
 		q.scanned++
 		if x.T < from || x.T >= to || !x.matches(&q.p.Filter) {
 			continue
 		}
-		q.page.Items = append(q.page.Items, wire(x, q.bn))
+		q.page.Items = append(q.page.Items, wireRecord(x, q.bn))
 		if len(q.page.Items) == q.p.Limit {
 			if i > 0 || fi < len(q.files)-1 {
-				c := cursor{f.start, i}.String()
+				c := pageCursor{f.start, i}.String()
 				if i == 0 {
-					c = cursor{nextStart(q.files, fi), 1 << 30}.String()
+					c = pageCursor{nextStart(q.files, fi), 1 << 30}.String()
 				}
 				q.page.NextCursor = &c
 			}
@@ -497,13 +490,13 @@ func (q *queryPage) scanRecords(fi int, f *fileInfo, recs []Rec, lo int, from, t
 }
 
 // capCursor sets the scan-capped continuation cursor at start/idx.
-func (q *queryPage) capCursor(start int64, idx int) {
-	c := cursor{start, idx}.String()
+func (q *recordPage) capCursor(start int64, idx int) {
+	c := pageCursor{start, idx}.String()
 	q.page.NextCursor, q.page.ScanCapped = &c, true
 	q.page.Scanned = q.scanned
 }
 
-func nextStart(files []fileInfo, i int) int64 {
+func nextStart(files []segmentFile, i int) int64 {
 	if i+1 < len(files) {
 		return files[i+1].start
 	}

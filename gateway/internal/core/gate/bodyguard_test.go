@@ -208,7 +208,7 @@ func TestBodyNetworkShare(t *testing.T) {
 // A shared address never gets a 429 (FEAT-05), and four times the place.
 func TestBodySharedAddress(t *testing.T) {
 	e, h := bodyEnv(t, decide.ModeObserve)
-	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

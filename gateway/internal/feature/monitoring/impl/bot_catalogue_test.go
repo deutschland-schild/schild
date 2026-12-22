@@ -32,10 +32,10 @@ func googleAddr(t *testing.T) netip.Addr {
 
 const googlebotUA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 
-// newRecorder is a recorder with the bot catalogue of the build.
-func newRecorder(now time.Time) *recorder {
-	r := newRecorderWithSites(now, sites.Slots, cm.SiteTopK)
-	r.ua.Store(newUACache(bots.SharedBotDetector()))
+// newTestRecorder is a recorder with the bot catalogue of the build.
+func newTestRecorder(now time.Time) *recorder {
+	r := newRecorder(now, sites.Slots, cm.SiteTopK)
+	r.userAgents.Store(newUserAgentCache(bots.SharedBotDetector()))
 	return r
 }
 
@@ -46,7 +46,7 @@ func uaClassCounts(rc *recorder) [6]int64 {
 	var out [6]int64
 	for i := range rc.shards {
 		for c := range out {
-			out[c] += rc.shards[i].cur.dims.uaClass[c][0]
+			out[c] += rc.shards[i].cur.dimensions.uaClass[c][0]
 		}
 	}
 	return out
@@ -66,12 +66,12 @@ func TestRecordBotVerification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &Monitor{rec: newRecorder(now)}
+	m := &Monitor{recorder: newTestRecorder(now)}
 	m.UseBots(e)
-	if m.rec.ua.Load().bots != Bots(e) {
+	if m.recorder.userAgents.Load().bots != BotCatalogue(e) {
 		t.Fatal("UseBots")
 	}
-	rc := m.rec
+	rc := m.recorder
 	in, out := googleAddr(t), netip.MustParseAddr("192.0.2.10")
 	q := monitoring.Request{R: newReq("/", googlebotUA, ""), Class: monitoring.Forwarded, Status: 200, Client: in}
 	rc.record(&q)
@@ -98,7 +98,7 @@ func TestRecordBotVerification(t *testing.T) {
 
 // Recording a verified bot request (address in the range) does not allocate.
 func TestRecordVerifiedBotDoesNotAllocate(t *testing.T) {
-	rc := newRecorder(time.Now())
+	rc := newTestRecorder(time.Now())
 	q := monitoring.Request{R: newReq("/robots.txt", googlebotUA, ""), Class: monitoring.Forwarded, Status: 200, Timed: true, Client: googleAddr(t), Country: "US", ASN: 15169, ASOrg: "Google LLC", NetClass: "hosting"}
 	for i := 0; i < len(rc.shards)*2; i++ {
 		rc.record(&q)
@@ -111,7 +111,7 @@ func TestRecordVerifiedBotDoesNotAllocate(t *testing.T) {
 // Without a bot catalogue nobody is named or verified. What calls itself a bot
 // is no browser all the same, so the number of visitors stays right.
 func TestWithoutBots(t *testing.T) {
-	m := &Monitor{rec: newRecorder(time.Now())}
+	m := &Monitor{recorder: newTestRecorder(time.Now())}
 	in := googleAddr(t)
 	m.ClassifyBot(googlebotUA, in) // now in the cache
 	if !m.BotVerification() {
@@ -143,8 +143,8 @@ func TestWithoutBots(t *testing.T) {
 	r := newReq("/", chromeUA, "")
 	m.UseBots(nil)
 	q := monitoring.Request{R: r, Class: monitoring.Forwarded, Status: 200, Client: in}
-	m.rec.record(&q)
-	if n := testing.AllocsPerRun(1000, func() { m.rec.record(&q) }); n != 0 {
+	m.recorder.record(&q)
+	if n := testing.AllocsPerRun(1000, func() { m.recorder.record(&q) }); n != 0 {
 		t.Errorf("record without a catalogue allocates %.1f times", n)
 	}
 }

@@ -33,7 +33,7 @@ func (c *clock) add(d time.Duration) {
 	c.mu.Unlock()
 }
 
-func newTestRing(t *testing.T, cfg Config) (*Ring, *clock) {
+func newTestRing(t *testing.T, cfg RequestRingConfig) (*RequestRing, *clock) {
 	t.Helper()
 	c := &clock{t: time.Date(2026, 10, 29, 10, 0, 1, 0, time.UTC)}
 	if cfg.StoragePath == "" {
@@ -42,7 +42,7 @@ func newTestRing(t *testing.T, cfg Config) (*Ring, *clock) {
 	if cfg.Now == nil {
 		cfg.Now = c.now
 	}
-	r, err := New(cfg)
+	r, err := NewRequestRing(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,22 +51,22 @@ func newTestRing(t *testing.T, cfg Config) (*Ring, *clock) {
 }
 
 // step processes waiting entries and runs the housekeeping (not started).
-func (r *Ring) step(now time.Time) {
+func (r *RequestRing) step(now time.Time) {
 	r.drain()
 	r.housekeep(now)
 }
 
-func entry(c *clock, ip string, path string) reqring.Entry {
+func entry(c *clock, ip string, path string) reqring.RequestEntry {
 	a := netip.MustParseAddr(ip)
-	return reqring.Entry{T: c.now().UnixMilli(), Client: a, Site: "example.org", Host: "example.org:443", RawPath: path + "/", Template: path,
-		Referrer: "_direct", Status: 200, BytesOut: 1234, ASN: 64500, Country: [2]byte{'D', 'E'}, Method: 0, Outcome: reqring.OutPassed,
+	return reqring.RequestEntry{T: c.now().UnixMilli(), Client: a, Site: "example.org", Host: "example.org:443", RawPath: path + "/", Template: path,
+		Referrer: "_direct", Status: 200, BytesOut: 1234, ASN: 64500, Country: [2]byte{'D', 'E'}, Method: 0, Outcome: reqring.OutcomePassed,
 		Browser: 0, OS: 0, Device: 0, BotCat: 12, Dur: 20, PageView: true}
 }
 
 func TestVisitorKeyMatchesContract(t *testing.T) {
-	r, c := newTestRing(t, Config{})
+	r, c := newTestRing(t, RequestRingConfig{})
 	k := bytes.Repeat([]byte{7}, 32)
-	r.mac, r.keyDay = hmac.New(sha256.New, k), c.now().Unix()/86400
+	r.visitorKeyMAC, r.visitorKeyDay = hmac.New(sha256.New, k), c.now().Unix()/86400
 	for _, ip := range []string{"203.0.113.9", "2001:db8:1:2:3:4:5:6", "::ffff:198.51.100.1"} {
 		a := netip.MustParseAddr(ip)
 		v := r.visitorKey(a, c.now())
@@ -90,14 +90,14 @@ func TestVisitorKeyMatchesContract(t *testing.T) {
 }
 
 func TestRoundTripAndQuery(t *testing.T) {
-	r, c := newTestRing(t, Config{})
+	r, c := newTestRing(t, RequestRingConfig{})
 	ev := msg.NewID()
 	e := entry(c, "203.0.113.9", "/login")
-	e.EventID, e.Outcome, e.Score, e.Rules, e.NRules, e.Status, e.WBReason = ev, reqring.OutWouldBlock, 8, [3]string{"942100", "941100", ""}, 2, 302, reqring.WBReasonIndex("gateway_observe")
+	e.EventID, e.Outcome, e.Score, e.Rules, e.NRules, e.Status, e.WBReason = ev, reqring.OutcomeWouldBlock, 8, [3]string{"942100", "941100", ""}, 2, 302, reqring.WouldBlockReasonIndex("gateway_observe")
 	r.Add(&e)
 	c.add(time.Second)
 	e2 := entry(c, "198.51.100.7", "/")
-	e2.Bot, e2.Verif, e2.BotCat = 3, reqring.VerifMismatch, 0
+	e2.Bot, e2.Verif, e2.BotCat = 3, reqring.VerificationMismatch, 0
 	r.Add(&e2)
 	r.Flush()
 	now := c.now()
@@ -139,7 +139,7 @@ func TestRoundTripAndQuery(t *testing.T) {
 }
 
 func TestQueryPagingAndScanCap(t *testing.T) {
-	r, c := newTestRing(t, Config{})
+	r, c := newTestRing(t, RequestRingConfig{})
 	for i := 0; i < 300; i++ {
 		e := entry(c, fmt.Sprintf("203.0.113.%d", i%200), fmt.Sprintf("/p/%d", i))
 		e.Template = fmt.Sprintf("/p/%d", i)
@@ -183,16 +183,16 @@ func TestQueryPagingAndScanCap(t *testing.T) {
 // One query at a time: the list waits for a running query instead of
 // failing, and gives up with its context.
 func TestOneQueryAtATime(t *testing.T) {
-	r, c := newTestRing(t, Config{})
+	r, c := newTestRing(t, RequestRingConfig{})
 	now := c.now()
 	p := reqring.QueryParams{From: now.Add(-time.Hour), To: now, Filter: reqring.AnyFilter()}
-	r.qsem <- struct{}{}
+	r.queryLock <- struct{}{}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	if _, err := r.Query(ctx, p, now); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("held lock: %v", err)
 	}
-	time.AfterFunc(50*time.Millisecond, r.unlock)
+	time.AfterFunc(50*time.Millisecond, r.unlockAfterQuery)
 	if _, err := r.Query(context.Background(), p, now); err != nil {
 		t.Fatalf("after the running query: %v", err)
 	}
@@ -205,7 +205,7 @@ var replayIPs = []string{"203.0.113.9", "198.51.100.77", "192.0.2.200", "2001:db
 // decompressed, for the addresses, their /24 and /64 networks in text and
 // binary form: 0 hits (kill_if).
 func TestNoAddressTextOnDisk(t *testing.T) {
-	r, c := newTestRing(t, Config{RawPath: func(string) bool { return true }})
+	r, c := newTestRing(t, RequestRingConfig{RawPath: func(string) bool { return true }})
 	for round := 0; round < 3; round++ {
 		for i, ip := range replayIPs {
 			e := entry(c, ip, "/search")
@@ -213,7 +213,7 @@ func TestNoAddressTextOnDisk(t *testing.T) {
 			e.RawPath = "/search/x"
 			e.EventID = msg.NewID()
 			e.Pin = i == 0
-			e.Outcome = reqring.OutBlockedWAF
+			e.Outcome = reqring.OutcomeBlockedWAF
 			r.Add(&e)
 			c.add(time.Second)
 		}
@@ -263,11 +263,11 @@ func TestNoAddressTextOnDisk(t *testing.T) {
 
 // drainClosing compresses what the writer handed to the closer (tests
 // without Start).
-func (r *Ring) drainClosing() {
+func (r *RequestRing) drainClosing() {
 	for {
 		select {
 		case fi := <-r.closing:
-			r.closeFile(fi)
+			r.compressClosed(fi)
 		default:
 			return
 		}
@@ -275,7 +275,7 @@ func (r *Ring) drainClosing() {
 }
 
 func TestRotationCompressionRetention(t *testing.T) {
-	r, c := newTestRing(t, Config{KeepHours: 1})
+	r, c := newTestRing(t, RequestRingConfig{KeepHours: 1})
 	for i := 0; i < 8; i++ {
 		e := entry(c, "203.0.113.9", "/")
 		r.Add(&e)
@@ -284,7 +284,7 @@ func TestRotationCompressionRetention(t *testing.T) {
 		r.step(c.now())
 		r.drainClosing()
 	}
-	r.mu.Lock()
+	r.filesLock.Lock()
 	n, zs := len(r.files), 0
 	for _, f := range r.files {
 		if !f.raw {
@@ -294,7 +294,7 @@ func TestRotationCompressionRetention(t *testing.T) {
 			t.Errorf("file older than keep_hours kept: %s", f.path)
 		}
 	}
-	r.mu.Unlock()
+	r.filesLock.Unlock()
 	if n == 0 || n > 7 || zs == 0 {
 		t.Fatalf("files %d closed %d", n, zs)
 	}
@@ -309,7 +309,7 @@ func TestRotationCompressionRetention(t *testing.T) {
 // sampled segment holds every request of the visitors it keeps.
 func TestCapAndConsistentSampling(t *testing.T) {
 	const capBytes = 600 << 10
-	r, c := newTestRing(t, Config{KeepHours: 1, MaxBytes: capBytes})
+	r, c := newTestRing(t, RequestRingConfig{KeepHours: 1, MaxBytes: capBytes})
 	var maxSeen int64
 	for seg := 0; seg < 10; seg++ {
 		for i := 0; i < 6000; i++ {
@@ -322,9 +322,9 @@ func TestCapAndConsistentSampling(t *testing.T) {
 				r.housekeep(c.now())
 				r.drainClosing()
 				r.retain(c.now())
-				r.mu.Lock()
-				maxSeen = max(maxSeen, r.bytes)
-				r.mu.Unlock()
+				r.filesLock.Lock()
+				maxSeen = max(maxSeen, r.fileBytes)
+				r.filesLock.Unlock()
 			}
 		}
 		// Each visitor sends a second request in the same segment.
@@ -337,9 +337,9 @@ func TestCapAndConsistentSampling(t *testing.T) {
 		r.step(c.now())
 		r.drainClosing()
 		r.retain(c.now())
-		r.mu.Lock()
-		maxSeen = max(maxSeen, r.bytes)
-		r.mu.Unlock()
+		r.filesLock.Lock()
+		maxSeen = max(maxSeen, r.fileBytes)
+		r.filesLock.Unlock()
 	}
 	if maxSeen > capBytes+(64<<10) {
 		t.Fatalf("ring reached %d bytes, cap %d", maxSeen, capBytes)
@@ -352,16 +352,16 @@ func TestCapAndConsistentSampling(t *testing.T) {
 	}
 	// Consistency: in every sampled segment a visitor with "/again" also
 	// has its first request.
-	r.mu.Lock()
-	files := append([]*fileInfo(nil), r.files...)
-	r.mu.Unlock()
+	r.filesLock.Lock()
+	files := append([]*segmentFile(nil), r.files...)
+	r.filesLock.Unlock()
 	checked := 0
 	for _, f := range files {
-		if f.level == 0 || f.kind != kindSeg {
+		if f.level == 0 || f.kind != kindSampled {
 			continue
 		}
 		first, again := map[[8]byte]bool{}, map[[8]byte]bool{}
-		_ = r.load(f, func(_ int, x *Rec) bool {
+		_ = r.load(f, func(_ int, x *ringRecord) bool {
 			if x.Path == "/again" {
 				again[x.Visitor] = true
 			} else {
@@ -382,8 +382,8 @@ func TestCapAndConsistentSampling(t *testing.T) {
 }
 
 func TestPinnedContext(t *testing.T) {
-	r, c := newTestRing(t, Config{})
-	r.level = maxLevel // sample almost everything away
+	r, c := newTestRing(t, RequestRingConfig{})
+	r.sampleLevel = maxLevel // sample almost everything away
 	ip := "203.0.113.50"
 	for _, p := range []string{"/", "/login", "/account"} {
 		e := entry(c, ip, p)
@@ -392,7 +392,7 @@ func TestPinnedContext(t *testing.T) {
 	}
 	ev := msg.NewID()
 	e := entry(c, ip, "/account/edit")
-	e.EventID, e.Pin, e.Outcome, e.Status = ev, true, reqring.OutBlockedWAF, 403
+	e.EventID, e.Pin, e.Outcome, e.Status = ev, true, reqring.OutcomeBlockedWAF, 403
 	r.Add(&e)
 	evT := c.now()
 	c.add(30 * time.Second)
@@ -402,7 +402,7 @@ func TestPinnedContext(t *testing.T) {
 	r.Add(&other)
 	r.Flush()
 	// Push the memory ring out of the window.
-	r.mem.expire(c.now().Add(time.Hour).UnixMilli())
+	r.memory.expire(c.now().Add(time.Hour).UnixMilli())
 	ctx, err := r.Context(context.Background(), ev, evT, c.now())
 	if err != nil {
 		t.Fatal(err)
@@ -431,8 +431,8 @@ func TestPinnedContext(t *testing.T) {
 // the millisecond of the alert is part of the pinned context, and the alert
 // is in it once.
 func TestPinnedContextSameMillisecond(t *testing.T) {
-	r, c := newTestRing(t, Config{})
-	r.level = maxLevel
+	r, c := newTestRing(t, RequestRingConfig{})
+	r.sampleLevel = maxLevel
 	ip := "203.0.113.51"
 	e := entry(c, ip, "/")
 	r.Add(&e)
@@ -441,11 +441,11 @@ func TestPinnedContextSameMillisecond(t *testing.T) {
 	r.Add(&e)
 	ev := msg.NewID()
 	e = entry(c, ip, "/kontakt/senden")
-	e.EventID, e.Pin, e.Outcome, e.Status = ev, true, reqring.OutBlockedWAF, 403
+	e.EventID, e.Pin, e.Outcome, e.Status = ev, true, reqring.OutcomeBlockedWAF, 403
 	r.Add(&e)
 	evT := c.now()
 	r.Flush()
-	r.mem.expire(c.now().Add(time.Hour).UnixMilli())
+	r.memory.expire(c.now().Add(time.Hour).UnixMilli())
 	ctx, err := r.Context(context.Background(), ev, evT, c.now())
 	if err != nil {
 		t.Fatal(err)
@@ -463,11 +463,11 @@ func TestPinnedContextSameMillisecond(t *testing.T) {
 // after keep_hours, the ordinary segments do not, and privacy/export still
 // finds it. PinKeepHours ends it.
 func TestPinnedContextOutlivesTheRing(t *testing.T) {
-	r, c := newTestRing(t, Config{KeepHours: 1, PinKeepHours: 24})
+	r, c := newTestRing(t, RequestRingConfig{KeepHours: 1, PinKeepHours: 24})
 	ip := "203.0.113.51"
 	ev := msg.NewID()
 	e := entry(c, ip, "/account/edit")
-	e.EventID, e.Pin, e.Outcome, e.Status = ev, true, reqring.OutBlockedWAF, 403
+	e.EventID, e.Pin, e.Outcome, e.Status = ev, true, reqring.OutcomeBlockedWAF, 403
 	r.Add(&e)
 	evT := c.now()
 	r.Flush()
@@ -479,13 +479,13 @@ func TestPinnedContextOutlivesTheRing(t *testing.T) {
 		}
 	}
 	step(3 * time.Hour)
-	r.mu.Lock()
+	r.filesLock.Lock()
 	for _, f := range r.files {
-		if f.kind == kindSeg && f.max < c.now().Add(-time.Hour).UnixMilli() {
+		if f.kind == kindSampled && f.max < c.now().Add(-time.Hour).UnixMilli() {
 			t.Errorf("segment older than keep_hours kept: %s", f.path)
 		}
 	}
-	r.mu.Unlock()
+	r.filesLock.Unlock()
 	got, err := r.Context(context.Background(), ev, evT, c.now())
 	if err != nil || got.State != "complete" || got.Anchor == nil {
 		t.Fatalf("%v %+v", err, got)
@@ -506,22 +506,22 @@ func TestPinnedContextOutlivesTheRing(t *testing.T) {
 }
 
 func TestPinsPerHourCapped(t *testing.T) {
-	r, c := newTestRing(t, Config{})
-	for i := 0; i < MaxPinsPerHour+30; i++ {
+	r, c := newTestRing(t, RequestRingConfig{})
+	for i := 0; i < maxPinsPerHour+30; i++ {
 		e := entry(c, fmt.Sprintf("203.0.113.%d", i%250), "/x")
 		e.EventID, e.Pin = msg.NewID(), true
 		r.Add(&e)
 		r.drain()
 	}
-	if got := r.Stats().Pinned; got != MaxPinsPerHour {
+	if got := r.Stats().Pinned; got != maxPinsPerHour {
 		t.Fatalf("pinned %d", got)
 	}
 }
 
 func TestDropWhenFull(t *testing.T) {
-	r, c := newTestRing(t, Config{})
+	r, c := newTestRing(t, RequestRingConfig{})
 	e := entry(c, "203.0.113.9", "/")
-	for i := 0; i < ChanSize+10; i++ {
+	for i := 0; i < writerQueueSize+10; i++ {
 		r.Add(&e)
 	}
 	if r.Dropped() != 10 {
@@ -530,13 +530,13 @@ func TestDropWhenFull(t *testing.T) {
 }
 
 func TestAddDoesNotAllocate(t *testing.T) {
-	r, c := newTestRing(t, Config{})
+	r, c := newTestRing(t, RequestRingConfig{})
 	e := entry(c, "203.0.113.9", "/")
 	e.EventID = msg.NewID()
 	n := testing.AllocsPerRun(1000, func() {
 		r.Add(&e)
 		select {
-		case <-r.ch:
+		case <-r.waiting:
 		default:
 		}
 	})
@@ -547,7 +547,7 @@ func TestAddDoesNotAllocate(t *testing.T) {
 
 func TestRecoveryAfterCrash(t *testing.T) {
 	dir := t.TempDir()
-	r, c := newTestRing(t, Config{StoragePath: dir})
+	r, c := newTestRing(t, RequestRingConfig{StoragePath: dir})
 	for i := 0; i < 50; i++ {
 		e := entry(c, "203.0.113.9", "/")
 		r.Add(&e)
@@ -562,7 +562,7 @@ func TestRecoveryAfterCrash(t *testing.T) {
 	f.Write([]byte{frameRec, 40, 1, 2})
 	f.Close()
 	os.WriteFile(filepath.Join(r.dir, "seg-1.z.tmp"), []byte("x"), 0o600)
-	r2, err := New(Config{StoragePath: dir, Now: c.now})
+	r2, err := NewRequestRing(RequestRingConfig{StoragePath: dir, Now: c.now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -581,7 +581,7 @@ func TestRecoveryAfterCrash(t *testing.T) {
 // files: the segment is indexed once, its records are read once.
 func TestRecoveryRawAndZ(t *testing.T) {
 	dir := t.TempDir()
-	r, c := newTestRing(t, Config{StoragePath: dir})
+	r, c := newTestRing(t, RequestRingConfig{StoragePath: dir})
 	for i := 0; i < 50; i++ {
 		e := entry(c, "203.0.113.9", "/")
 		r.Add(&e)
@@ -595,13 +595,13 @@ func TestRecoveryRawAndZ(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := compressFile(raws[0]); err != nil {
+	if _, err := compressSegment(raws[0]); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(raws[0], raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r2, err := New(Config{StoragePath: dir, Now: c.now})
+	r2, err := NewRequestRing(RequestRingConfig{StoragePath: dir, Now: c.now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -617,7 +617,7 @@ func TestRecoveryRawAndZ(t *testing.T) {
 }
 
 func TestStartClose(t *testing.T) {
-	r, c := newTestRing(t, Config{})
+	r, c := newTestRing(t, RequestRingConfig{})
 	r.Start(context.Background())
 	e := entry(c, "203.0.113.9", "/")
 	r.Add(&e)
@@ -634,7 +634,7 @@ func TestStartClose(t *testing.T) {
 }
 
 func TestCutPathAndHost(t *testing.T) {
-	if normHost("Example.ORG.:8443") != "example.org" || normHost("[2001:db8::1]:443") != "[2001:db8::1]" || normHost("a\x01b") != "" {
+	if normalizedHost("Example.ORG.:8443") != "example.org" || normalizedHost("[2001:db8::1]:443") != "[2001:db8::1]" || normalizedHost("a\x01b") != "" {
 		t.Fatal("host")
 	}
 	long := strings.Repeat("ä", 400)
@@ -650,12 +650,12 @@ func TestCutPathAndHost(t *testing.T) {
 // 48 h share of the cap, and a page names the window and the oldest kept
 // segment.
 func TestLongKeepWindow(t *testing.T) {
-	r, c := newTestRing(t, Config{KeepHours: 14 * 24, MaxBytes: 288 << 20})
-	if b := r.slotBudget(); b != 1<<20 {
+	r, c := newTestRing(t, RequestRingConfig{KeepHours: 14 * 24, MaxBytes: 288 << 20})
+	if b := r.segmentBudget(); b != 1<<20 {
 		t.Fatalf("slot budget %d, want 1 MiB", b)
 	}
-	if short, _ := newTestRing(t, Config{KeepHours: 12, MaxBytes: 72 << 20}); short.slotBudget() != 1<<20 {
-		t.Fatalf("short ring budget %d", short.slotBudget())
+	if short, _ := newTestRing(t, RequestRingConfig{KeepHours: 12, MaxBytes: 72 << 20}); short.segmentBudget() != 1<<20 {
+		t.Fatalf("short ring budget %d", short.segmentBudget())
 	}
 	start := c.now()
 	e := entry(c, "203.0.113.9", "/")

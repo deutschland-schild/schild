@@ -15,9 +15,95 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 )
 
-// Internals are schild's own queues and stores (SchildInternals), read at
+// Monitor makes buckets of the counted requests and the samples of the server, stores
+// them and answers questions about them. It outlives a reload.
+type Monitor struct {
+	// dependencies
+	cfg MonitorConfig
+	log *slog.Logger
+
+	// instantiated
+	recorder *recorder
+	store    *ringStore
+	sampler  *hostSampler
+	rings    []cm.Ring
+	started  time.Time
+
+	// state
+	nodes nodeSet // the other members of a group
+	// sampleMu serialises Sample: the sampler keeps the previous reading
+	// for its rates, and Snapshot samples on the HTTP goroutine until the
+	// sampler loop's first sample is there.
+	sampleMu sync.Mutex
+
+	mu              sync.Mutex
+	currentSecond   *trafficAccumulator // used anew each second
+	sinceStart      *trafficAccumulator // for Prometheus
+	open10s         *trafficAccumulator
+	open1m          *trafficAccumulator
+	open10m         *trafficAccumulator
+	values10s       *hostValues
+	values1m        *hostValues
+	values10m       *hostValues
+	window          [60]secondCounts // rolling 60 s for MonitoringNow
+	windowPos       int
+	windowFilled    int
+	lastHour        [360]tenSecondCounts // rolling hour of 10 s steps for hints
+	lastHourPos     int
+	lastHourFilled  int
+	liveTicks       [cm.LiveRingSeconds]liveTickEntry
+	liveTicksPos    int
+	liveSubscribers map[chan []byte]struct{}
+	partial         [3]bool
+	// runLost: the process before this one stopped hard (run state
+	// "running" at start), so the part of the first buckets before the
+	// start may miss answered requests (gap_kind lost, else restart).
+	runLost bool
+	// resumedBucket is the stored row of the 10 min bucket this process started
+	// in (a minute checkpoint or a shutdown write of the process before);
+	// checkpoints and the final write of that bucket add it (resume).
+	resumedBucket       *cm.MetricBucket
+	resumedBucketStart  time.Time
+	lastSec             int64
+	hints               *healthHints
+	siteHistories       siteHistories
+	eventsDroppedPoints []dropPoint
+	lastEventsDropped   int64
+	ticked              bool // a second was closed (flush has something to write)
+	// diskHintInputs: storage_budget and disk_fill_projection inputs (ADR-0011).
+	diskHintInputs diskHintInputs
+	// auditHintInputs: audit_stuck and audit_size inputs (contracts/audit.md).
+	auditHintInputs auditHintInputs
+
+	lastSample atomic.Pointer[hostSample]
+	writes     chan bucketWrite
+	degraded   atomic.Int64 // unix second of the last skipped sample or write
+	closeOnce  sync.Once
+	cancel     context.CancelFunc
+	done       chan struct{}
+}
+
+type MonitorConfig struct {
+	StoragePath string
+	Keep        config.MonitoringKeep
+	Websites    config.MonitoringWebsites
+	Sampler     HostSamplerConfig
+	// Internals: full false is the cheap per-second part (queue, slots);
+	// full true adds the store sizes (every 10 s).
+	Internals func(full bool) GatewayInternals
+	Log       *slog.Logger
+	// Sites maps requests to websites (FEAT-04): per-website counters in every
+	// ring, top lists in the 10 min ring. nil: no per-website numbers.
+	Sites *sites.Registry
+	// RequestRing is the request ring (FEAT-11); nil: off. The recorder hands
+	// every request to it; filters the rings cannot answer within its
+	// window come from it.
+	RequestRing *request_ring.RequestRing
+}
+
+// GatewayInternals are schild's own queues and stores (SchildInternals), read at
 // every host sample.
-type Internals struct {
+type GatewayInternals struct {
 	EventQueueUsed, EventQueueCapacity int64
 	// EventsDroppedTotal is a counter since process start.
 	EventsDroppedTotal          int64
@@ -28,112 +114,30 @@ type Internals struct {
 	StoreCapUnreachable bool
 }
 
-// Config of the monitor.
-type Config struct {
-	StoragePath string
-	Keep        config.MonitoringKeep
-	Websites    config.MonitoringWebsites
-	Sampler     SamplerConfig
-	// Internals: full false is the cheap per-second part (queue, slots);
-	// full true adds the store sizes (every 10 s).
-	Internals func(full bool) Internals
-	Log       *slog.Logger
-	// Sites maps requests to websites (FEAT-04): per-website counters in every
-	// ring, top lists in the 10 min ring. nil: no per-website numbers.
-	Sites *sites.Registry
-	// Requests is the request ring (FEAT-11); nil: off. The recorder hands
-	// every request to it; filters the rings cannot answer within its
-	// window come from it.
-	Requests *request_ring.Ring
-}
-
-// Monitor collects, aggregates, stores and serves the monitoring data.
-type Monitor struct {
-	cfg   Config
-	rec   *recorder
-	store *ringStore
-	// nodes: the ring stores of the other members of a group (nodes.go).
-	nodes   nodeSet
-	sampler *sampler
-	// sampleMu serialises Sample: the sampler keeps the previous reading
-	// for its rates, and Snapshot samples on the HTTP goroutine until the
-	// sampler loop's first sample is there.
-	sampleMu sync.Mutex
-	rings    []cm.Ring
-	started  time.Time
-	log      *slog.Logger
-
-	mu      sync.Mutex
-	sec     *accum // scratch per second
-	total   *accum // since start (Prometheus)
-	a10     *accum
-	a1m     *accum
-	a10m    *accum
-	v10     *valAgg
-	v1m     *valAgg
-	v10m    *valAgg
-	window  [60]secStat // rolling 60 s for MonitoringNow
-	winPos  int
-	winN    int
-	tenS    [360]tenStat // rolling hour of 10 s steps for hints
-	tenPos  int
-	tenN    int
-	live    [cm.LiveRingSeconds]liveEntry
-	livePos int
-	subs    map[chan []byte]struct{}
-	partial [3]bool
-	// runLost: the process before this one stopped hard (run state
-	// "running" at start), so the part of the first buckets before the
-	// start may miss answered requests (gap_kind lost, else restart).
-	runLost bool
-	// base10m is the stored row of the 10 min bucket this process started
-	// in (a minute checkpoint or a shutdown write of the process before);
-	// checkpoints and the final write of that bucket add it (resume).
-	base10m   *cm.MetricBucket
-	baseStart time.Time
-	lastSec   int64
-	hints     *hintState
-	site      siteState
-	dropped   []dropPoint
-	lastDrop  int64
-	ticked    bool // a second was closed (flush has something to write)
-	// disk: storage_budget and disk_fill_projection inputs (ADR-0011).
-	disk diskState
-	// audit: audit_stuck and audit_size inputs (contracts/audit.md).
-	audit auditState
-
-	last      atomic.Pointer[sample]
-	writes    chan writeJob
-	degraded  atomic.Int64 // unix second of the last skipped sample or write
-	closeOnce sync.Once
-	cancel    context.CancelFunc
-	done      chan struct{}
-}
-
-type secStat struct {
+type secondCounts struct {
 	sec    int64
 	c      [nCounters]int64
 	hist   [nHist][cm.HistogramBuckets]int64
-	unique hll
+	unique clientSketch
 }
 
-type tenStat struct {
+type tenSecondCounts struct {
 	sec int64
 	c   [nCounters]int64
 	up  [cm.HistogramBuckets]int64
 }
 
-type liveEntry struct {
+type liveTickEntry struct {
 	sec  int64
 	data []byte
 }
 
-type writeJob struct {
+type bucketWrite struct {
 	ring  cm.Ring
 	start time.Time
 	b     cm.MetricBucket
 	// replace: the bucket replaces the stored row (the 10 min ring, whose
-	// earlier part is already in b, see base10m); else a partial bucket is
+	// earlier part is already in b, see resumedBucket); else a partial bucket is
 	// merged with a stored row of the same start (putMerging).
 	replace bool
 	// checkpoint: a minute checkpoint of the 10 min bucket in progress.
@@ -145,8 +149,8 @@ type dropPoint struct {
 	n  int64
 }
 
-// New opens metrics.db and returns a monitor; Start runs it.
-func New(cfg Config, now time.Time) (*Monitor, error) {
+// NewMonitor opens metrics.db and returns a monitor; Start runs it.
+func NewMonitor(cfg MonitorConfig, now time.Time) (*Monitor, error) {
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
 	}
@@ -169,32 +173,32 @@ func New(cfg Config, now time.Time) (*Monitor, error) {
 	case config.SiteTopListsSmall:
 		siteTopK = 4
 	}
-	m := &Monitor{cfg: cfg, rec: newRecorderWithSites(now, slots, siteTopK), store: st, rings: rings, started: now.UTC(), log: cfg.Log,
-		sec: newAccum(false, 0, slots), total: newAccum(false, 0, slots), a10: newAccum(false, 0, slots), a1m: newAccum(true, 2*cm.TopK, slots), a10m: newAccum(true, 2*cm.TopK, slots),
-		v10: newValAgg(), v1m: newValAgg(), v10m: newValAgg(), subs: map[chan []byte]struct{}{}, partial: [3]bool{true, true, true},
-		hints: newHintState(), writes: make(chan writeJob, 64), done: make(chan struct{})}
-	m.a10m.siteTop = siteTopK > 0
-	m.a10m.siteTopK = siteTopK
-	m.a10m.siteTopActiveCap = cfg.Websites.TopListsActiveCap
-	m.site.ensure(slots)
-	m.rec.sites = cfg.Sites
-	m.rec.ring = cfg.Requests
-	m.site.dayNum = now.Unix() / 86400
+	m := &Monitor{cfg: cfg, recorder: newRecorder(now, slots, siteTopK), store: st, rings: rings, started: now.UTC(), log: cfg.Log,
+		currentSecond: newTrafficAccumulator(false, 0, slots), sinceStart: newTrafficAccumulator(false, 0, slots), open10s: newTrafficAccumulator(false, 0, slots), open1m: newTrafficAccumulator(true, 2*cm.TopK, slots), open10m: newTrafficAccumulator(true, 2*cm.TopK, slots),
+		values10s: newHostValues(), values1m: newHostValues(), values10m: newHostValues(), liveSubscribers: map[chan []byte]struct{}{}, partial: [3]bool{true, true, true},
+		hints: newHealthHints(), writes: make(chan bucketWrite, 64), done: make(chan struct{})}
+	m.open10m.siteTop = siteTopK > 0
+	m.open10m.siteTopK = siteTopK
+	m.open10m.siteTopActiveCap = cfg.Websites.TopListsActiveCap
+	m.siteHistories.ensure(slots)
+	m.recorder.sites = cfg.Sites
+	m.recorder.requestRing = cfg.RequestRing
+	m.siteHistories.dayNum = now.Unix() / 86400
 	if cfg.Sampler.Started.IsZero() {
 		cfg.Sampler.Started = now
 	}
 	cfg.Sampler.StoragePath = cfg.StoragePath
-	m.sampler = newSampler(cfg.Sampler)
+	m.sampler = newHostSampler(cfg.Sampler)
 	m.runLost = st.swapRunState(runStateRunning) == runStateRunning
 	st.addStart(now, !m.runLost)
 	m.lastSec = now.Unix()
 	// Resume the 10 min bucket in progress from its stored row (minute
 	// checkpoint or shutdown write).
 	r := rings[2]
-	m.baseStart = r.Start(now)
-	if err := st.read(r, m.baseStart, m.baseStart, readAll, func(t time.Time, b *cm.MetricBucket) {
-		if t.Equal(m.baseStart) {
-			m.base10m = b
+	m.resumedBucketStart = r.Start(now)
+	if err := st.read(r, m.resumedBucketStart, m.resumedBucketStart, readAll, func(t time.Time, b *cm.MetricBucket) {
+		if t.Equal(m.resumedBucketStart) {
+			m.resumedBucket = b
 		}
 	}); err != nil {
 		ratelog.Warn(m.log, "monitoring: metrics.db read of the bucket in progress failed", "err", err)
@@ -202,13 +206,10 @@ func New(cfg Config, now time.Time) (*Monitor, error) {
 	return m, nil
 }
 
-// Rings returns the configured rings.
-func (m *Monitor) Rings() []cm.Ring { return m.rings }
-
 // Started is the process start the monitor knows.
 func (m *Monitor) Started() time.Time { return m.started }
 
 // Record counts one finished request.
 func (m *Monitor) Record(q monitoring.Request) {
-	m.rec.record(&q)
+	m.recorder.record(&q)
 }

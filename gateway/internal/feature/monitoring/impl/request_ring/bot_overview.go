@@ -14,8 +14,8 @@ import (
 // BotOverview answers getBotOverview: requests and bytes per bot category
 // and per catalogue bot, last seen, verification counts and the robots.txt
 // behaviour (observation only). dir may be nil (no catalogue loaded).
-func (r *Ring) BotOverview(ctx context.Context, dir reqring.BotDirectory, site string, from, to time.Time) (cr.BotOverview, error) {
-	sc, err := r.Bots(ctx, site, from, to)
+func (r *RequestRing) BotOverview(ctx context.Context, dir reqring.BotDirectory, site string, from, to time.Time) (cr.BotOverview, error) {
+	sc, err := r.scanBots(ctx, site, from, to)
 	if err != nil {
 		return cr.BotOverview{}, err
 	}
@@ -35,7 +35,7 @@ func (r *Ring) BotOverview(ctx context.Context, dir reqring.BotDirectory, site s
 		out.CatalogueVersion = "2000-01-01.0" // no catalogue loaded
 	}
 	for c, v := range sc.Categories {
-		out.Categories = append(out.Categories, cr.CategoryEntry{Category: pick(cm.BotCategories, c), Requests: round(v[0]), BytesOut: round(v[1]), Bots: int(v[2])})
+		out.Categories = append(out.Categories, cr.CategoryEntry{Category: pick(cm.BotCategories, c), Requests: roundToInt(v[0]), BytesOut: roundToInt(v[1]), Bots: int(v[2])})
 	}
 	sort.Slice(out.Categories, func(i, j int) bool {
 		if out.Categories[i].Requests != out.Categories[j].Requests {
@@ -45,17 +45,17 @@ func (r *Ring) BotOverview(ctx context.Context, dir reqring.BotDirectory, site s
 	})
 	robotsKnown := dir != nil && (site == "" || dir.RobotsFetched(site))
 	for id, b := range sc.Bots {
-		e := cr.BotEntry{ID: botName(dir, id), Name: botName(dir, id), Category: pick(cm.BotCategories, b.Category), Requests: round(b.Requests),
-			BytesOut: round(b.BytesOut), LastSeen: reqring.FormatMs(b.LastSeen),
-			Verification: cr.BotCounts{Verified: round(b.Verif[reqring.VerifVerified]), Claimed: round(b.Verif[reqring.VerifClaimed] + b.Verif[reqring.VerifNone]),
-				Mismatch: round(b.Verif[reqring.VerifMismatch]), UnknownStale: round(b.Verif[reqring.VerifUnknownStale])},
-			Blocked: round(b.Blocked), WouldBlock: round(b.WouldBlock)}
+		e := cr.BotEntry{ID: botName(dir, id), Name: botName(dir, id), Category: pick(cm.BotCategories, b.Category), Requests: roundToInt(b.Requests),
+			BytesOut: roundToInt(b.BytesOut), LastSeen: reqring.FormatMs(b.LastSeen),
+			Verification: cr.BotCounts{Verified: roundToInt(b.Verif[reqring.VerificationVerified]), Claimed: roundToInt(b.Verif[reqring.VerificationClaimed] + b.Verif[reqring.VerificationNone]),
+				Mismatch: roundToInt(b.Verif[reqring.VerificationMismatch]), UnknownStale: roundToInt(b.Verif[reqring.VerificationUnknownStale])},
+			Blocked: roundToInt(b.Blocked), WouldBlock: roundToInt(b.WouldBlock)}
 		e.Operator = "unbekannt"
 		if dir != nil {
 			if cb := dir.Bot(id); cb != nil {
 				e.ID, e.Name, e.Operator, e.Category = cb.ID, cb.Name, cb.Operator, cb.Category
 				if cb.RobotsToken != "" {
-					rb := &cr.Robots{Token: cb.RobotsToken, DisallowedRequests: round(b.Disallowed), Respects: "unclear"}
+					rb := &cr.Robots{Token: cb.RobotsToken, DisallowedRequests: roundToInt(b.Disallowed), Respects: "unclear"}
 					if b.RobotsRead > 0 {
 						s := reqring.FormatMs(b.RobotsRead)
 						rb.ReadAt = &s
@@ -81,4 +81,4 @@ func (r *Ring) BotOverview(ctx context.Context, dir reqring.BotDirectory, site s
 	return out, nil
 }
 
-func round(v float64) int64 { return int64(math.Round(v)) }
+func roundToInt(v float64) int64 { return int64(math.Round(v)) }

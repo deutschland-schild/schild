@@ -11,10 +11,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
-// DefaultSite is the one implicit site of a gateway without website records (FEAT-04).
-const DefaultSite = "default"
-
-// ---------------------------------------------------------------- now
+// defaultSite is the one implicit site of a gateway without website records (FEAT-04).
+const defaultSite = "default"
 
 // Now returns MonitoringNow from memory.
 func (m *Monitor) Now(site string, now time.Time) (monitoring.MonitoringNow, error) {
@@ -28,14 +26,14 @@ func (m *Monitor) Now(site string, now time.Time) (monitoring.MonitoringNow, err
 	m.mu.Lock()
 	var c [nCounters]int64
 	var h [nHist][cm.HistogramBuckets]int64
-	var u hll
+	var u clientSketch
 	var c10 int64
 	n := 0
 	newest := int64(0)
-	for i := 0; i < m.winN; i++ {
+	for i := 0; i < m.windowFilled; i++ {
 		newest = max(newest, m.window[i].sec)
 	}
-	for i := 0; i < m.winN; i++ {
+	for i := 0; i < m.windowFilled; i++ {
 		w := &m.window[i]
 		if w.sec <= newest-60 {
 			continue
@@ -75,8 +73,8 @@ func (m *Monitor) Now(site string, now time.Time) (monitoring.MonitoringNow, err
 		e := u.estimate()
 		tn.ClientsUnique = &e
 	}
-	out := monitoring.MonitoringNow{GeneratedAt: ts(now), StartedAt: ts(m.started), Site: site, Traffic: tn, Hints: hints}
-	if s := m.last.Load(); s != nil {
+	out := monitoring.MonitoringNow{GeneratedAt: timestamp(now), StartedAt: timestamp(m.started), Site: site, Traffic: tn, Hints: hints}
+	if s := m.lastSample.Load(); s != nil {
 		sn := s.now
 		out.Server = &sn
 	}
@@ -85,29 +83,27 @@ func (m *Monitor) Now(site string, now time.Time) (monitoring.MonitoringNow, err
 
 // Snapshot returns the latest full host sample.
 func (m *Monitor) Snapshot(now time.Time) ServerSnapshot {
-	s := m.last.Load()
+	s := m.lastSample.Load()
 	if s == nil {
 		m.Sample(now)
-		s = m.last.Load()
+		s = m.lastSample.Load()
 	}
 	snap := s.snap
-	snap.GeneratedAt = ts(now)
+	snap.GeneratedAt = timestamp(now)
 	return snap
 }
 
-// ---------------------------------------------------------------- catalogue
-
-// Catalogue returns every metric with its availability here.
-func (m *Monitor) Catalogue(now time.Time) cm.MetricCatalogue {
+// catalogue returns every metric with its availability here.
+func (m *Monitor) catalogue(now time.Time) cm.MetricCatalogue {
 	c := cm.NewCatalogue(m.rings)
 	for i, r := range m.rings {
 		if t := m.store.oldest(r, now); t != nil {
-			s := ts(*t)
+			s := timestamp(*t)
 			c.Resolutions[i].Oldest = &s
 		}
 	}
-	s := m.last.Load()
-	env := Environment{OSFamily: "other"}
+	s := m.lastSample.Load()
+	env := EnvironmentSnapshot{OSFamily: "other"}
 	unav := map[string]string{}
 	if s != nil {
 		env = s.snap.Environment
@@ -156,8 +152,6 @@ func (m *Monitor) Catalogue(now time.Time) cm.MetricCatalogue {
 	}
 	return c
 }
-
-// ---------------------------------------------------------------- series
 
 // valueOf extracts one value of a metric from a bucket (nil = no data).
 func valueOf(b *cm.MetricBucket, q cm.Query, object string, step float64) *float64 {
@@ -319,8 +313,6 @@ func trafficLimitsField(t *cm.TrafficCounters, f string) (int64, bool) {
 	return 0, false
 }
 
-// ---------------------------------------------------------------- breakdown
-
 // Breakdown answers getTrafficBreakdown.
 func (m nodeView) Breakdown(by string, from, to time.Time, site string, filters []string, top int, now time.Time) (monitoring.TrafficBreakdown, error) {
 	sel, err := m.selectSite(site)
@@ -346,7 +338,7 @@ func (m nodeView) Breakdown(by string, from, to time.Time, site string, filters 
 		return monitoring.TrafficBreakdown{}, err
 	}
 	parts := breakdownParts(by, sel)
-	agg := newBreakdownAgg(m, by, sel)
+	agg := newBreakdownSums(m, by, sel)
 	cov := coverage{step: win.ring.Step}
 	if err := m.readBreakdownBuckets(win, parts, sel, by, &cov, agg.add); err != nil {
 		return monitoring.TrafficBreakdown{}, err
@@ -354,7 +346,7 @@ func (m nodeView) Breakdown(by string, from, to time.Time, site string, filters 
 	items := agg.items()
 	tot := breakdownTotals(agg.total, by)
 	items, other := breakdownTop(items, tot, top)
-	out := monitoring.TrafficBreakdown{By: by, From: ts(from), To: ts(to), Resolution: string(win.ring.Resolution), Site: site, Exact: !agg.estimated, Partial: m.incomplete(&cov, win.end), GapKind: m.gapKind(&cov, win.end), Source: "rings", Total: tot, Items: items, Other: other}
+	out := monitoring.TrafficBreakdown{By: by, From: timestamp(from), To: timestamp(to), Resolution: string(win.ring.Resolution), Site: site, Exact: !agg.estimated, Partial: m.incomplete(&cov, win.end), GapKind: m.gapKind(&cov, win.end), Source: "rings", Total: tot, Items: items, Other: other}
 	if by == "bot_category" || by == "ua_class" {
 		v := m.BotVerification()
 		out.BotVerification = &v
@@ -391,8 +383,6 @@ func topList(t *cm.BucketTop, by string) []cm.TopEntry {
 	}
 	return nil
 }
-
-// ---------------------------------------------------------------- buckets
 
 // OwnGen is a number that moves whenever this gateway wrote a bucket of its
 // own into its store. While it stands, Buckets answers the same question
@@ -449,21 +439,19 @@ func (m *Monitor) Buckets(res string, from time.Time, cursor string, limit int, 
 	return page, nil
 }
 
-// ---------------------------------------------------------------- stream
-
 // Subscribe registers a live subscriber; it receives the ticks after
 // lastID (at most the last 300 s) first. ok false: too many subscribers.
 func (m *Monitor) Subscribe(lastID int64) (ch chan []byte, replay [][]byte, cancel func(), ok bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.subs) >= cm.MaxStreamSubscribers {
+	if len(m.liveSubscribers) >= cm.MaxStreamSubscribers {
 		return nil, nil, nil, false
 	}
 	ch = make(chan []byte, 8)
-	m.subs[ch] = struct{}{}
+	m.liveSubscribers[ch] = struct{}{}
 	if lastID > 0 {
-		var es []liveEntry
-		for _, e := range m.live {
+		var es []liveTickEntry
+		for _, e := range m.liveTicks {
 			if e.data != nil && e.sec > lastID {
 				es = append(es, e)
 			}
@@ -475,13 +463,13 @@ func (m *Monitor) Subscribe(lastID int64) (ch chan []byte, replay [][]byte, canc
 	}
 	return ch, replay, func() {
 		m.mu.Lock()
-		delete(m.subs, ch)
+		delete(m.liveSubscribers, ch)
 		m.mu.Unlock()
 	}, true
 }
 
-// TickID returns the Unix second of a serialised tick (its SSE id).
-func TickID(data []byte) string {
+// tickID returns the Unix second of a serialised tick (its SSE id).
+func tickID(data []byte) string {
 	i := strings.Index(string(data), `"t":"`)
 	if i < 0 {
 		return ""

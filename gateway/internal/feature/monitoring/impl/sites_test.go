@@ -38,7 +38,7 @@ func siteReq(host, path string) *http.Request {
 }
 
 func TestRecordPerSiteDoesNotAllocate(t *testing.T) {
-	rc := newRecorder(time.Now())
+	rc := newTestRecorder(time.Now())
 	rc.sites = testSites(t)
 	q := monitoring.Request{R: siteReq("www.shop.example.org", "/warenkorb"), Class: monitoring.Forwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond,
 		Client: netip.MustParseAddr("192.0.2.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: "residential"}
@@ -69,8 +69,8 @@ func siteTrafficMix(m *Monitor) {
 
 func TestMonitorPerWebsite(t *testing.T) {
 	now := time.Now().UTC().Truncate(10 * time.Minute).Add(-30 * time.Minute)
-	m, err := New(Config{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+		Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestMonitorPerWebsite(t *testing.T) {
 	if !n.HasData || n.Now == nil || n.Now.RequestsPerS != 0.2 || n.Window.Requests != 60 || n.Window.Status5xx != 60 {
 		t.Fatalf("verein numbers %+v %+v", n.Now, n.Window)
 	}
-	req, stopped, _, vis := m.Recent(m.view().SlotOf("shop.example.org"), 5*time.Minute, end)
+	req, stopped, _, vis := m.recentOfSite(m.view().SlotOf("shop.example.org"), 5*time.Minute, end)
 	if req != 30*6 || stopped != 30 || vis == nil || *vis != 2 { // the blocked client is no visitor
 		t.Fatalf("recent: %d %d %v", req, stopped, vis)
 	}
@@ -232,8 +232,8 @@ func TestMonitorPerWebsite(t *testing.T) {
 // over the steps its ring has so far (MonitoringNow: window_s is 60).
 func TestSiteNowInItsFirstMinute(t *testing.T) {
 	now := time.Now().UTC().Truncate(10 * time.Minute).Add(-30 * time.Minute)
-	m, err := New(Config{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+		Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +265,7 @@ func TestSeriesMergesAndMarksPartial(t *testing.T) {
 	ring := m.rings[2]
 	for i := 0; i < 2016; i += 7 {
 		start := end.Add(-time.Duration(i+1) * ring.Step)
-		b := cm.MetricBucket{T: ts(start), Resolution: ring.Resolution, StepS: 600, Traffic: cm.TrafficCounters{Requests: 600}, Sites: []cm.SiteTraffic{},
+		b := cm.MetricBucket{T: timestamp(start), Resolution: ring.Resolution, StepS: 600, Traffic: cm.TrafficCounters{Requests: 600}, Sites: []cm.SiteTraffic{},
 			Latency: cm.BucketLatency{Total: emptyHist(), Overhead: emptyHist(), Upstream: emptyHist()}}
 		if err := m.store.put(ring, start, &b); err != nil {
 			t.Fatal(err)

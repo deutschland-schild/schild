@@ -12,30 +12,28 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 )
 
-// ---------------------------------------------------------------- space-saving
-
 // topEntry is one counted key of a space-saving table.
 type topEntry struct {
 	key, label                    string
 	req, stopped, would, det, err int64
 }
 
-// MaxTopKeyBytes bounds a key and a label of a top list (FEAT-04 fix round 1,
+// maxTopKeyBytes bounds a key and a label of a top list (FEAT-04 fix round 1,
 // finding B.4.6): a longer one keeps its first bytes (cut at a UTF-8
-// boundary) and ends with TruncMarker, at most MaxTopKeyBytes in all. The
+// boundary) and ends with truncationMarker, at most maxTopKeyBytes in all. The
 // contract allows keys up to 512 bytes; 64 (128 until FEAT-04 fix round 2:
 // with 32 websites metrics.db reached 1.4 times its documented size)
 // keeps the worst case of
 // metrics.db (random long paths, referrers, AS names) near the realistic
 // one. Two keys that share the first bytes are counted as one.
-const MaxTopKeyBytes = 64
+const maxTopKeyBytes = 64
 
-// TruncMarker ends a cut key or label.
-const TruncMarker = "\u2026"
+// truncationMarker ends a cut key or label.
+const truncationMarker = "\u2026"
 
-// truncKey cuts s to MaxTopKeyBytes with the marker (allocates).
+// truncKey cuts s to maxTopKeyBytes with the marker (allocates).
 func truncKey(s string) string {
-	var buf [MaxTopKeyBytes]byte
+	var buf [maxTopKeyBytes]byte
 	return string(appendTrunc(buf[:0], s))
 }
 
@@ -47,12 +45,12 @@ func unsafeTruncKey(buf []byte, s string) string {
 }
 
 func appendTrunc(dst []byte, s string) []byte {
-	n := MaxTopKeyBytes - len(TruncMarker)
+	n := maxTopKeyBytes - len(truncationMarker)
 	for n > 0 && !utf8.RuneStart(s[n]) {
 		n--
 	}
 	dst = append(dst, s[:n]...)
-	return append(dst, TruncMarker...)
+	return append(dst, truncationMarker...)
 }
 
 // topTable is a space-saving table with a fixed capacity: an existing key
@@ -82,8 +80,8 @@ func (t *topTable) reset() {
 // add counts n requests (stopped, would, det of them) for key; base is the
 // overcount of the incoming value (merges of other tables).
 func (t *topTable) add(key, label string, n, stopped, would, det, base int64) {
-	var buf [MaxTopKeyBytes]byte
-	if len(key) > MaxTopKeyBytes {
+	var buf [maxTopKeyBytes]byte
+	if len(key) > maxTopKeyBytes {
 		// A long key is counted under its first bytes plus the marker
 		// (the map lookup of string(bytes) does not allocate).
 		key = unsafeTruncKey(buf[:0], key)
@@ -100,7 +98,7 @@ func (t *topTable) add(key, label string, n, stopped, would, det, base int64) {
 		}
 		return
 	}
-	if len(label) > MaxTopKeyBytes {
+	if len(label) > maxTopKeyBytes {
 		label = truncKey(label)
 	}
 	if len(t.entries) < t.cap {
@@ -168,15 +166,13 @@ func (t *topTable) top(k int, withDet bool) []cm.TopEntry {
 	return out
 }
 
-// ---------------------------------------------------------------- HyperLogLog
-
 const hllP = 10
 const hllM = 1 << hllP
 
-// hll is a HyperLogLog sketch with precision 10 (±3.3 %).
-type hll [hllM]uint8
+// clientSketch is a HyperLogLog sketch with precision 10 (±3.3 %).
+type clientSketch [hllM]uint8
 
-func (h *hll) add(x uint64) {
+func (h *clientSketch) add(x uint64) {
 	i := x >> (64 - hllP)
 	r := uint8(bits.LeadingZeros64(x<<hllP|1<<(hllP-1)) + 1)
 	if r > h[i] {
@@ -184,7 +180,7 @@ func (h *hll) add(x uint64) {
 	}
 }
 
-func (h *hll) merge(o *hll) {
+func (h *clientSketch) merge(o *clientSketch) {
 	for i, v := range o {
 		if v > h[i] {
 			h[i] = v
@@ -192,9 +188,9 @@ func (h *hll) merge(o *hll) {
 	}
 }
 
-func (h *hll) reset() { *h = hll{} }
+func (h *clientSketch) reset() { *h = clientSketch{} }
 
-func (h *hll) empty() bool {
+func (h *clientSketch) empty() bool {
 	for _, v := range h {
 		if v != 0 {
 			return false
@@ -204,7 +200,7 @@ func (h *hll) empty() bool {
 }
 
 // estimate returns the cardinality estimate (linear counting for small sets).
-func (h *hll) estimate() int64 {
+func (h *clientSketch) estimate() int64 {
 	sum := 0.0
 	zeros := 0
 	for _, v := range h {
@@ -221,8 +217,6 @@ func (h *hll) estimate() int64 {
 	}
 	return int64(math.Round(e))
 }
-
-// ---------------------------------------------------------------- Bloom filters
 
 // bloomBits per daily filter (1 MiB): about 1 % false positives at 870 000
 // clients a day with 7 hash functions.

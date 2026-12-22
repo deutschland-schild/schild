@@ -48,7 +48,7 @@ func TestMonitorCountsObservedRateLimits(t *testing.T) {
 	}
 	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: "1m", Burst: 2, Mode: config.BehaviourObserve}}
 	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
-	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestMonitorCountsPanics(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	e.g.RecordPanic(r) // monitoring off
-	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

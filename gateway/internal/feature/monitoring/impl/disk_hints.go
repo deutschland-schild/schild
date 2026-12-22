@@ -15,18 +15,8 @@ import (
 // in with SetStorageBudget, and disk_fill_projection, computed here from the
 // existing 10 min ring of server.disk_used (no new sampling).
 
-const (
-	// projectionEvery: the projection is recomputed at most once an hour
-	// (the daily minima of complete days are cached, so a refresh reads at
-	// most the days not cached yet).
-	projectionEvery = time.Hour
-	// dayCompleteAfter: a UTC day is cached once its last 10 min bucket was
-	// surely written (the writer is asynchronous).
-	dayCompleteAfter = 15 * time.Minute
-)
-
-// diskState holds the inputs of the ADR-0011 disk hints.
-type diskState struct {
+// diskHintInputs holds the inputs of the ADR-0011 disk hints.
+type diskHintInputs struct {
 	budget atomic.Pointer[monitoring.StorageBudget]
 	proj   atomic.Pointer[map[string]storage.ProjectionResult]
 
@@ -37,15 +27,25 @@ type diskState struct {
 	days map[int64]map[string]storage.Day
 }
 
+const (
+	// projectionEvery: the projection is recomputed at most once an hour
+	// (the daily minima of complete days are cached, so a refresh reads at
+	// most the days not cached yet).
+	projectionEvery = time.Hour
+	// dayCompleteAfter: a UTC day is cached once its last 10 min bucket was
+	// surely written (the writer is asynchronous).
+	dayCompleteAfter = 15 * time.Minute
+)
+
 // SetStorageBudget sets the storage_budget hint (at start and once an hour).
 func (m *Monitor) SetStorageBudget(b monitoring.StorageBudget) {
-	m.disk.budget.Store(&b)
+	m.diskHintInputs.budget.Store(&b)
 }
 
 // Projections returns the last disk_fill_projection results per mount
 // (only mounts with a hint; nil before the first refresh).
 func (m *Monitor) Projections() map[string]storage.ProjectionResult {
-	if p := m.disk.proj.Load(); p != nil {
+	if p := m.diskHintInputs.proj.Load(); p != nil {
 		return *p
 	}
 	return nil
@@ -56,14 +56,14 @@ func (m *Monitor) Projections() map[string]storage.ProjectionResult {
 // goroutine, outside mu). Complete days are read from metrics.db once and
 // cached.
 func (m *Monitor) refreshProjection(now time.Time) {
-	d := &m.disk
+	d := &m.diskHintInputs
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if now.Before(d.next) {
 		return
 	}
 	d.next = now.Add(projectionEvery)
-	s := m.last.Load()
+	s := m.lastSample.Load()
 	if s == nil || len(s.snap.Mounts) == 0 {
 		d.proj.Store(nil)
 		return
@@ -147,11 +147,11 @@ func (m *Monitor) dailyMinima(from, to time.Time) map[int64]map[string]storage.D
 
 // diskHints sets storage_budget and disk_fill_projection from the inputs
 // above (every 10 s from evaluate, mu held; no I/O).
-func (st *hintState) diskHints(m *Monitor, now time.Time) {
-	if b := m.disk.budget.Load(); b != nil {
+func (st *healthHints) diskHints(m *Monitor, now time.Time) {
+	if b := m.diskHintInputs.budget.Load(); b != nil {
 		st.set(now, b.Active, 0, cm.HintStorageBudget, "notice", b.Path, b.Value, b.Threshold)
 	}
-	if p := m.disk.proj.Load(); p != nil {
+	if p := m.diskHintInputs.proj.Load(); p != nil {
 		for mount, r := range *p {
 			if r.Hint && r.Level != nil && r.DaysLeft != nil {
 				st.set(now, true, 0, cm.HintDiskFillProjection, *r.Level, mount, float64(*r.DaysLeft), storage.ProjectionHintDays)

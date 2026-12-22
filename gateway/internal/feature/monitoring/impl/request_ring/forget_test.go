@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-func ipRequests(t *testing.T, r *Ring, now time.Time, ip string) int {
+func ipRequests(t *testing.T, r *RequestRing, now time.Time, ip string) int {
 	t.Helper()
 	f := reqring.AnyFilter()
 	f.IP = netip.MustParseAddr(ip)
@@ -32,7 +32,7 @@ func ipRequests(t *testing.T, r *Ring, now time.Time, ip string) int {
 
 // The User-Agent is kept as sent (FEAT-11), without control characters.
 func TestUserAgentFilterAsSent(t *testing.T) {
-	r, c := newTestRing(t, Config{})
+	r, c := newTestRing(t, RequestRingConfig{})
 	for _, ua := range []string{"Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)", "curl/8.0", "x\tmail me@example.org"} {
 		e := entry(c, "203.0.113.9", "/")
 		e.UA = ua
@@ -54,7 +54,7 @@ func TestUserAgentFilterAsSent(t *testing.T) {
 }
 
 func TestAddressRoundTripAndFilter(t *testing.T) {
-	r, c := newTestRing(t, Config{})
+	r, c := newTestRing(t, RequestRingConfig{})
 	for _, ip := range []string{"203.0.113.9", "2001:db8::1", "::ffff:198.51.100.7", "203.0.113.9"} {
 		e := entry(c, ip, "/")
 		r.Add(&e)
@@ -76,25 +76,25 @@ func TestAddressRoundTripAndFilter(t *testing.T) {
 // A record ends with its address and user agent; an erased trailer reads as
 // none, a record without the trailer is corrupt.
 func TestRecordTrailer(t *testing.T) {
-	rec := Rec{T: 5, Site: "s", IP: netip.MustParseAddr("203.0.113.9"), UA: "bingbot/2.0"}
-	b := appendRec(nil, &rec, 0, nil)
-	var got Rec
-	if err := decodeRec(b, 0, nil, &got); err != nil || got.IP != rec.IP || got.UA != rec.UA {
+	rec := ringRecord{T: 5, Site: "s", IP: netip.MustParseAddr("203.0.113.9"), UA: "bingbot/2.0"}
+	b := appendRecord(nil, &rec, 0, nil)
+	var got ringRecord
+	if err := decodeRecord(b, 0, nil, &got); err != nil || got.IP != rec.IP || got.UA != rec.UA {
 		t.Fatalf("%v %v %q", err, got.IP, got.UA)
 	}
 	tail := got.tail
-	if err := decodeRec(b[:tail], 0, nil, &got); err != errCorrupt {
+	if err := decodeRecord(b[:tail], 0, nil, &got); err != errCorrupt {
 		t.Fatalf("without trailer: %v", err)
 	}
 	clear(b[tail:]) // erased
-	if err := decodeRec(b, 0, nil, &got); err != nil || got.IP.IsValid() || got.UA != "" {
+	if err := decodeRecord(b, 0, nil, &got); err != nil || got.IP.IsValid() || got.UA != "" {
 		t.Fatalf("%v %v %q", err, got.IP, got.UA)
 	}
 }
 
 func TestForgetIP(t *testing.T) {
 	dir := t.TempDir()
-	r, c := newTestRing(t, Config{StoragePath: dir})
+	r, c := newTestRing(t, RequestRingConfig{StoragePath: dir})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	r.Start(ctx)
@@ -145,7 +145,7 @@ func TestForgetIP(t *testing.T) {
 // TestPathFilterMatchesRealPaths: FEAT-11, records keep real paths, the top lists
 // show templates, and a template from a top list finds its real paths.
 func TestPathFilterMatchesRealPaths(t *testing.T) {
-	r, c := newTestRing(t, Config{RawPath: func(string) bool { return true }})
+	r, c := newTestRing(t, RequestRingConfig{RawPath: func(string) bool { return true }})
 	for _, p := range []string{"/blog/erster-beitrag", "/blog/zweiter-beitrag", "/kontakt"} {
 		e := entry(c, "203.0.113.9", "/")
 		e.RawPath = p
@@ -173,7 +173,7 @@ func TestPathFilterMatchesRealPaths(t *testing.T) {
 // each keep their effect: none brings back an address another one erased.
 func TestForgetIPConcurrent(t *testing.T) {
 	dir := t.TempDir()
-	r, c := newTestRing(t, Config{StoragePath: dir})
+	r, c := newTestRing(t, RequestRingConfig{StoragePath: dir})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	r.Start(ctx)
@@ -212,7 +212,7 @@ func TestForgetIPConcurrent(t *testing.T) {
 		}
 	}
 	// The writer's visitor key cache is keyed by address and goes too.
-	if n := len(r.vkeys); n != 0 {
+	if n := len(r.visitorKeys); n != 0 {
 		t.Errorf("visitor key cache keeps %d addresses", n)
 	}
 }
@@ -222,7 +222,7 @@ func TestForgetIPConcurrent(t *testing.T) {
 func TestStartNextToTheWork(t *testing.T) {
 	const ip = "203.0.113.9"
 	for range 50 {
-		r, c := newTestRing(t, Config{StoragePath: t.TempDir()})
+		r, c := newTestRing(t, RequestRingConfig{StoragePath: t.TempDir()})
 		for range 20 {
 			e := entry(c, ip, "/")
 			r.Add(&e)
@@ -248,7 +248,7 @@ func TestStartNextToTheWork(t *testing.T) {
 func TestAddForeignWaitUntilTheEnd(t *testing.T) {
 	for i := range 40 {
 		dir := t.TempDir()
-		r, _ := newTestRing(t, Config{StoragePath: dir, Now: time.Now})
+		r, _ := newTestRing(t, RequestRingConfig{StoragePath: dir, Now: time.Now})
 		if i%2 == 0 {
 			r.Start(context.Background())
 		}

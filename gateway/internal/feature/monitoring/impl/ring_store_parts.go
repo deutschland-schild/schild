@@ -12,7 +12,7 @@ import (
 )
 
 // storeLayout 3: the gateway core per ring row, website cores and top lists
-// as part rows (codecparts.go). A ring of another layout starts over.
+// as part rows (bucket_codec_parts.go). A ring of another layout starts over.
 const storeLayout = 3
 
 func partTable(r cm.Resolution) string { return tableOf(r) + "_part" }

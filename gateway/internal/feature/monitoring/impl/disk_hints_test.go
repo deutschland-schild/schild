@@ -17,7 +17,7 @@ var projNow = time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 
 func newDiskMonitor(t *testing.T) *Monitor {
 	t.Helper()
-	m, err := New(Config{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, projNow)
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, projNow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func replay(t testing.TB, m *Monitor, mount string, used func(t time.Time) (int6
 			continue
 		}
 		f := float64(v)
-		b := &cm.MetricBucket{T: ts(at), Resolution: r.Resolution, StepS: int(r.Step.Seconds()), Sites: []cm.SiteTraffic{},
+		b := &cm.MetricBucket{T: timestamp(at), Resolution: r.Resolution, StepS: int(r.Step.Seconds()), Sites: []cm.SiteTraffic{},
 			Objects: []cm.ObjectValues{{Object: mount, Kind: "mount", Values: cm.MetricValues{Gauges: map[string]cm.GaugeStats{
 				"server.disk_used": {Avg: f, Min: f, Max: f}}}}}}
 		if err := putTx(tx, r, r.Slot(at), at.Unix(), b); err != nil {
@@ -55,7 +55,7 @@ func replay(t testing.TB, m *Monitor, mount string, used func(t time.Time) (int6
 }
 
 func setMount(m *Monitor, mount string, total, used int64) {
-	m.last.Store(&sample{at: projNow, snap: ServerSnapshot{Mounts: []MountSnapshot{{Mount: mount, SizeBytes: total, UsedBytes: used}}}})
+	m.lastSample.Store(&hostSample{at: projNow, snap: ServerSnapshot{Mounts: []MountSnapshot{{Mount: mount, SizeBytes: total, UsedBytes: used}}}})
 }
 
 // utcDay: index of the UTC day of at in the projection window (0 = the
@@ -189,7 +189,7 @@ func TestProjectionCachedHourly(t *testing.T) {
 		t.Errorf("after an hour: %+v", p)
 	}
 	// No longer a hint once the mount is gone from the sample.
-	m.last.Store(&sample{at: projNow})
+	m.lastSample.Store(&hostSample{at: projNow})
 	m.refreshProjection(projNow.Add(2 * time.Hour))
 	if len(m.Projections()) != 0 {
 		t.Errorf("%+v", m.Projections())
@@ -219,7 +219,7 @@ func TestStorageBudgetHint(t *testing.T) {
 // BenchmarkProjectionRefresh: the first refresh after a start reads 7 days
 // of the 10 min ring (1008 buckets).
 func BenchmarkProjectionRefresh(b *testing.B) {
-	m, err := New(Config{StoragePath: b.TempDir()}, projNow)
+	m, err := NewMonitor(MonitorConfig{StoragePath: b.TempDir()}, projNow)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -228,8 +228,8 @@ func BenchmarkProjectionRefresh(b *testing.B) {
 	setMount(m, "/", 100*gib, 80*gib)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		m.disk.next = time.Time{}
-		m.disk.days = nil
+		m.diskHintInputs.next = time.Time{}
+		m.diskHintInputs.days = nil
 		m.refreshProjection(projNow)
 	}
 }

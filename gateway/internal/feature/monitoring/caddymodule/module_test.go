@@ -223,7 +223,7 @@ func TestCleanupInAnyOrder(t *testing.T) {
 			take := func() int {
 				ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 				defer cancel()
-				return ring.AddForeignWait(ctx, []reqring.Entry{{T: time.Now().UnixMilli(), Client: netip.MustParseAddr(visitor), Site: "default", Host: "shop.example", RawPath: "/", Template: "/", Status: 200}})
+				return ring.AddForeignWait(ctx, []reqring.RequestEntry{{T: time.Now().UnixMilli(), Client: netip.MustParseAddr(visitor), Site: "default", Host: "shop.example", RawPath: "/", Template: "/", Status: 200}})
 			}
 			read := func() error {
 				_, err := m.Numbers().Buckets("1m", time.Now().Add(-time.Hour), "", 1, time.Now())
@@ -248,7 +248,7 @@ func TestCleanupInAnyOrder(t *testing.T) {
 			if take() != 0 {
 				t.Error("the ring takes a request that nobody writes")
 			}
-			again, err := request_ring.New(request_ring.Config{StoragePath: c.DataDir})
+			again, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: c.DataDir})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -297,7 +297,7 @@ func aTick(t *testing.T, n modules.Numbers) {
 
 func inRing(t *testing.T, r modules.Requests) int {
 	t.Helper()
-	r.(*request_ring.Ring).Flush()
+	r.(*request_ring.RequestRing).Flush()
 	got, err := r.ByIP(t.Context(), netip.MustParseAddr(visitor), 100, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -309,7 +309,7 @@ func inRing(t *testing.T, r modules.Requests) int {
 func counted(t *testing.T, dir string) (n int64) {
 	t.Helper()
 	now := time.Now()
-	m, err := impl.New(impl.Config{StoragePath: dir, Log: slog.New(slog.DiscardHandler)}, now)
+	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: dir, Log: slog.New(slog.DiscardHandler)}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ var goroutine = regexp.MustCompile(`^goroutine (\d+) `)
 func monitoringLoops() (ids []string) {
 	buf := make([]byte, 16<<20)
 	for g := range strings.SplitSeq(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
-		for _, f := range []string{"impl.(*Monitor).writer(", "impl.(*Monitor).samplerLoop(", "impl.(*Monitor).tickLoop(", "request_ring.(*Ring).run("} {
+		for _, f := range []string{"impl.(*Monitor).writer(", "impl.(*Monitor).samplerLoop(", "impl.(*Monitor).tickLoop(", "request_ring.(*RequestRing).run("} {
 			if m := goroutine.FindStringSubmatch(g); m != nil && strings.Contains(g, f) {
 				ids = append(ids, m[1])
 			}

@@ -62,7 +62,7 @@ const (
 	// In the compact form (cluster_heads.go) an answer holds up to
 	// requestsBlockBatch entries and requestsBlockBytes of their strings: a
 	// node that is behind catches up in fewer, fuller calls. Less than half
-	// of what waits for the writer at most (reqring.ChanSize), so a full
+	// of what waits for the writer of the request ring at most, so a full
 	// answer always fits behind the check of the backlog.
 	requestsBlockBatch = 4096
 	requestsBlockBytes = 2 << 20
@@ -116,9 +116,9 @@ type requestsAnswer struct {
 	Epoch string `json:"epoch"`
 	// First is the lowest number that cannot have left the answering node
 	// with a deleted segment, Next the cursor for the following question.
-	First uint64          `json:"first"`
-	Next  uint64          `json:"next"`
-	Rows  []reqring.Entry `json:"rows"`
+	First uint64                 `json:"first"`
+	Next  uint64                 `json:"next"`
+	Rows  []reqring.RequestEntry `json:"rows"`
 	// Heads: how far the answering node's own data went (cluster_heads.go).
 	Heads *heads `json:"heads,omitempty"`
 }
@@ -207,7 +207,7 @@ func (a *App) startGroupData(ctx context.Context) {
 			own := g.ownHeads()
 			rows, first, next := a.Requests.Served(q.After, limit, size)
 			if rows == nil {
-				rows = []reqring.Entry{}
+				rows = []reqring.RequestEntry{}
 			}
 			now := time.Now()
 			g.noteAsked(from, func(s *peerSeen) {
@@ -366,7 +366,7 @@ func (g *groupData) countMissed(peer string, after, first uint64) {
 
 // takeRequests filters an answer down to the requests this node stores, in
 // place: the answer is no longer needed whole after this.
-func (g *groupData) takeRequests(rows []reqring.Entry, now time.Time) []reqring.Entry {
+func (g *groupData) takeRequests(rows []reqring.RequestEntry, now time.Time) []reqring.RequestEntry {
 	take := rows[:0]
 	for i := range rows {
 		if g.takesRequest(&rows[i], now) {
@@ -378,7 +378,7 @@ func (g *groupData) takeRequests(rows []reqring.Entry, now time.Time) []reqring.
 
 // placeRequests hands the request ring over to its writer, waiting at most
 // requestsPlace for it: what did not fit comes again in a later answer.
-func (g *groupData) placeRequests(ctx context.Context, take []reqring.Entry) int {
+func (g *groupData) placeRequests(ctx context.Context, take []reqring.RequestEntry) int {
 	pctx, cancel := context.WithTimeout(ctx, requestsPlace)
 	placed := g.a.Requests.AddForeignWait(pctx, take)
 	cancel()
@@ -394,7 +394,7 @@ func (g *groupData) markRequests(key, epoch string, next uint64) {
 // it goes on after the last request that was handed over. Without numbers (a
 // member of an earlier draft) the rest of the answer is lost, as it always
 // was.
-func resumeAt(after, ansNext uint64, take []reqring.Entry, placed int) uint64 {
+func resumeAt(after, ansNext uint64, take []reqring.RequestEntry, placed int) uint64 {
 	if placed > 0 && take[placed-1].Seq > after {
 		return take[placed-1].Seq
 	}
@@ -416,7 +416,7 @@ const (
 // its fields within their bounds, its time within what the ring keeps, and
 // its address not erased since (an erased address must not come back with a
 // request that was on its way).
-func (g *groupData) takesRequest(e *reqring.Entry, now time.Time) bool {
+func (g *groupData) takesRequest(e *reqring.RequestEntry, now time.Time) bool {
 	a := g.a
 	if !e.Client.IsValid() || len(e.Host) > maxForeignHost || len(e.RawPath) > maxForeignPath || len(e.Template) > maxForeignPath ||
 		len(e.Site) > maxForeignHost || len(e.Referrer) > maxForeignText || len(e.UA) > maxForeignText || len(e.EventID) > 64 {

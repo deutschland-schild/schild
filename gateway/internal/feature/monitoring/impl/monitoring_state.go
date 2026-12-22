@@ -28,25 +28,27 @@ import (
 // What a config brings is in MonitoringService: this one asks the modules of the config
 // that runs (use).
 type MonitoringState struct {
-	monitor *Monitor           // nil: off, or metrics.db cannot be opened
-	ring    *request_ring.Ring // nil: off, or its directory cannot be used
+	// instantiated
+	monitor *Monitor                  // nil: off, or metrics.db cannot be opened
+	ring    *request_ring.RequestRing // nil: off, or its directory cannot be used
 
+	// state
 	core atomic.Pointer[modules.SchildCore] // of the config that runs
 	bots atomic.Pointer[modules.Bots]       // its bot catalogue, nil without one
 
 	observers requestObservers
 
-	// mu guards the count of the configs that are started. The files close with
+	// lifecycleLock guards the count of the configs that are started. The files close with
 	// the last one: a config that follows starts before the one before it stops.
-	mu        sync.Mutex
-	started   int
-	ran       bool // a config was started, so the last stop closes the files
-	stopAudit func()
+	lifecycleLock  sync.Mutex
+	startedConfigs int
+	everStarted    bool // a config was started, so the last stop closes the files
+	stopAudit      func()
 }
 
-// Open opens the files of the monitoring as the settings want it. It never
+// OpenMonitoringState opens the files of the monitoring as the settings want it. It never
 // fails: requests are served without the numbers too, and the log says why.
-func Open(c modules.SchildCore) *MonitoringState {
+func OpenMonitoringState(c modules.SchildCore) *MonitoringState {
 	s := &MonitoringState{}
 	s.core.Store(&c)
 	cfg := c.Config()
@@ -55,14 +57,14 @@ func Open(c modules.SchildCore) *MonitoringState {
 		return s
 	}
 	s.ring = s.openRing(cfg)
-	m, err := New(Config{
+	m, err := NewMonitor(MonitorConfig{
 		StoragePath: c.DataDir,
 		Sites:       c.Sites,
-		Requests:    s.ring,
+		RequestRing: s.ring,
 		Keep:        cfg.Monitoring.Keep,
 		Websites:    cfg.Monitoring.Websites,
 		Log:         c.Log,
-		Sampler: SamplerConfig{Linux: runtime.GOOS == "linux", Host: cfg.Monitoring.HostOn(), Mounts: cfg.Monitoring.Mounts,
+		Sampler: HostSamplerConfig{Linux: runtime.GOOS == "linux", Host: cfg.Monitoring.HostOn(), Mounts: cfg.Monitoring.Mounts,
 			Interfaces: cfg.Monitoring.Interfaces, Started: c.Started, Version: "schild " + buildinfo.Version, OS: s.hostOS()},
 		Internals: s.internals(),
 	}, time.Now())
@@ -75,14 +77,14 @@ func Open(c modules.SchildCore) *MonitoringState {
 		return s
 	}
 	s.monitor = m
-	if err := c.Metrics.Reg.Register(m.Collector()); err != nil {
+	if err := c.Metrics.Reg.Register(m.prometheusCollector()); err != nil {
 		c.Log.Warn("monitoring: prometheus collector not registered", "err", err)
 	}
 	return s
 }
 
 // openRing opens the request ring below storage.path, nil without one.
-func (s *MonitoringState) openRing(cfg *config.Site) *request_ring.Ring {
+func (s *MonitoringState) openRing(cfg *config.Site) *request_ring.RequestRing {
 	c := s.core.Load()
 	if !cfg.Monitoring.RequestsOn() {
 		c.Log.Info("monitoring.requests off: no single requests kept")
@@ -91,8 +93,8 @@ func (s *MonitoringState) openRing(cfg *config.Site) *request_ring.Ring {
 	rq := cfg.Monitoring.Requests
 	// The ring holds addresses (FEAT-11): raw_ip_days bounds it like the events.
 	keep := min(rq.KeepHours, cfg.Retention.RawIPDays*24)
-	r, err := request_ring.New(request_ring.Config{StoragePath: c.DataDir, KeepHours: keep, PinKeepHours: min(cfg.Retention.EventsDays, cfg.Retention.RawIPDays) * 24,
-		MaxBytes: int64(rq.MaxSizeMB) << 20, Log: c.Log, Robots: s.robotsDisallowed, OnLocal: s.observers.requestServed,
+	r, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: c.DataDir, KeepHours: keep, PinKeepHours: min(cfg.Retention.EventsDays, cfg.Retention.RawIPDays) * 24,
+		MaxBytes: int64(rq.MaxSizeMB) << 20, Log: c.Log, RobotsDisallowed: s.robotsDisallowed, OnServedHere: s.observers.requestServed,
 		// FEAT-11: every record keeps the real (redacted) path.
 		RawPath: func(string) bool { return true }})
 	if err != nil {
@@ -108,12 +110,12 @@ func (s *MonitoringState) robotsDisallowed(site string, bot uint16, path string)
 }
 
 // internals reads schild's own queues and stores.
-func (s *MonitoringState) internals() func(full bool) Internals {
+func (s *MonitoringState) internals() func(full bool) GatewayInternals {
 	var storeBytes atomic.Int64
 	storeBytes.Store(s.core.Load().Store.SizeBytes())
-	return func(full bool) Internals {
+	return func(full bool) GatewayInternals {
 		c := s.core.Load()
-		var in Internals
+		var in GatewayInternals
 		used, capacity := c.Events.Queue()
 		in.EventQueueUsed, in.EventQueueCapacity = int64(used), int64(capacity)
 		in.EventsDroppedTotal = c.Events.Dropped()
@@ -154,10 +156,10 @@ func (s *MonitoringState) use(c modules.SchildCore) error {
 // loops run from the first start to the last stop, which writes what is left
 // and closes the files.
 func (s *MonitoringState) start() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.started, s.ran = s.started+1, true
-	if s.started > 1 || s.monitor == nil {
+	s.lifecycleLock.Lock()
+	defer s.lifecycleLock.Unlock()
+	s.startedConfigs, s.everStarted = s.startedConfigs+1, true
+	if s.startedConfigs > 1 || s.monitor == nil {
 		return
 	}
 	s.monitor.Start(context.Background())
@@ -168,9 +170,9 @@ func (s *MonitoringState) start() {
 }
 
 func (s *MonitoringState) stop() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.started--; s.started > 0 {
+	s.lifecycleLock.Lock()
+	defer s.lifecycleLock.Unlock()
+	if s.startedConfigs--; s.startedConfigs > 0 {
 		return
 	}
 	if s.stopAudit != nil {
@@ -182,9 +184,9 @@ func (s *MonitoringState) stop() {
 // Destruct closes the files when no config was ever started, and does nothing
 // otherwise: the last stop closes them.
 func (s *MonitoringState) Destruct() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.ran {
+	s.lifecycleLock.Lock()
+	defer s.lifecycleLock.Unlock()
+	if !s.everStarted {
 		s.close()
 	}
 	return nil

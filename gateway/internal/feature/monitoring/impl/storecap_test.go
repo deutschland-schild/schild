@@ -21,10 +21,10 @@ func TestHintStoreCapUnreachable(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Minute).Add(-time.Hour)
 	var unreachable atomic.Bool
 	unreachable.Store(true)
-	m, err := New(Config{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
-		Internals: func(bool) Internals {
-			return Internals{EventQueueCapacity: 8192, EvalSlotsMax: 16, StoreBytes: 120 << 20, StoreMaxBytes: 100 << 20, StoreCapUnreachable: unreachable.Load()}
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+		Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
+		Internals: func(bool) GatewayInternals {
+			return GatewayInternals{EventQueueCapacity: 8192, EvalSlotsMax: 16, StoreBytes: 120 << 20, StoreMaxBytes: 100 << 20, StoreCapUnreachable: unreachable.Load()}
 		},
 	}, now.Add(-time.Second))
 	if err != nil {

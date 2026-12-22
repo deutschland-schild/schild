@@ -5,21 +5,21 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-// stopped reports whether schild stopped the request (the "stopped" of the
+// isStopped reports whether schild stopped the request (the "stopped" of the
 // monitoring counters; fail_closed is not stopped).
-func stopped(o uint8) bool {
-	return o == reqring.OutBlockedWAF || o == reqring.OutBlockedBehaviour || o == reqring.OutRateLimited || o == reqring.OutRejectedLimit || o == reqring.OutBlockedCrawler
+func isStopped(o uint8) bool {
+	return o == reqring.OutcomeBlockedWAF || o == reqring.OutcomeBlockedBehaviour || o == reqring.OutcomeRateLimited || o == reqring.OutcomeRejectedLimit || o == reqring.OutcomeBlockedCrawler
 }
 
-// alert reports whether a record is a WAF alert (detection): blocked by the
+// isWAFAlert reports whether a record is a WAF alert (detection): blocked by the
 // WAF or would have been.
 // A would_block of the crawler policy alone is no alert (FEAT-07).
-func alert(r *Rec) bool {
-	return (r.Outcome == reqring.OutBlockedWAF || r.Outcome == reqring.OutWouldBlock) && !r.Crawler
+func isWAFAlert(r *ringRecord) bool {
+	return (r.Outcome == reqring.OutcomeBlockedWAF || r.Outcome == reqring.OutcomeWouldBlock) && !r.Crawler
 }
 
-// browserFwd: the record makes its client a visitor (contract
+// isForwardedBrowser: the record makes its client a visitor (contract
 // monitoring.Visitor): a browser request schild forwarded.
-func browserFwd(r *Rec) bool {
-	return int(r.BotCat) == len(cm.BotCategories)-1 && !r.HasBot && (r.Outcome == reqring.OutPassed || r.Outcome == reqring.OutWouldBlock)
+func isForwardedBrowser(r *ringRecord) bool {
+	return int(r.BotCat) == len(cm.BotCategories)-1 && !r.HasBot && (r.Outcome == reqring.OutcomePassed || r.Outcome == reqring.OutcomeWouldBlock)
 }

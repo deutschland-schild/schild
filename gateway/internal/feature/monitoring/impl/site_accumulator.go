@@ -15,80 +15,80 @@ import (
 // sums the rest). A slot is allocated the first time it counts and then
 // reset in place, so the request path allocates per slot once per buffer.
 
-// siteAcc collects one website in one interval.
-type siteAcc struct {
-	c      [nCounters]int64
-	hist   [nHist][cm.HistogramBuckets]int64
-	unique hll // visitors (FEAT-04 amendment)
-	fresh  hll
-	bots   hll      // bot clients
-	top    *siteTop // per-shard and 10 min accumulators only
+// siteAccumulator collects one website in one interval.
+type siteAccumulator struct {
+	counters   [nCounters]int64
+	histograms [nHist][cm.HistogramBuckets]int64
+	unique     clientSketch // visitors (FEAT-04 amendment)
+	fresh      clientSketch
+	bots       clientSketch  // bot clients
+	top        *siteTopLists // per-shard and 10 min accumulators only
 }
 
-// siteTop are the per-website top lists: path, asn, country, referrer and
+// siteTopLists are the per-website top lists: path, asn, country, referrer and
 // rule space-saving (cm.SiteTopK), the small enums exact.
-type siteTop struct {
-	netClass [11]dimCount
-	uaClass  [6]dimCount
-	method   [10]dimCount
-	browser  [9]dimCount
-	os       [8]dimCount
-	device   [5]dimCount
-	bot      [13]dimCount
+type siteTopLists struct {
+	netClass [11]dimensionCount
+	uaClass  [6]dimensionCount
+	method   [10]dimensionCount
+	browser  [9]dimensionCount
+	os       [8]dimensionCount
+	device   [5]dimensionCount
+	bot      [13]dimensionCount
 
-	path, asn, country, ref, rule *topTable
+	path, asn, country, referrer, rule *topTable
 }
 
-func newSiteTop(k int) *siteTop {
+func newSiteTopLists(k int) *siteTopLists {
 	if k <= 0 {
 		k = cm.SiteTopK
 	}
 	capK := 2 * k
-	return &siteTop{path: newTopTable(capK), asn: newTopTable(capK), country: newTopTable(capK), ref: newTopTable(capK), rule: newTopTable(capK)}
+	return &siteTopLists{path: newTopTable(capK), asn: newTopTable(capK), country: newTopTable(capK), referrer: newTopTable(capK), rule: newTopTable(capK)}
 }
 
-func (t *siteTop) reset() {
-	t.netClass, t.uaClass, t.method = [11]dimCount{}, [6]dimCount{}, [10]dimCount{}
-	t.browser, t.os, t.device, t.bot = [9]dimCount{}, [8]dimCount{}, [5]dimCount{}, [13]dimCount{}
+func (t *siteTopLists) reset() {
+	t.netClass, t.uaClass, t.method = [11]dimensionCount{}, [6]dimensionCount{}, [10]dimensionCount{}
+	t.browser, t.os, t.device, t.bot = [9]dimensionCount{}, [8]dimensionCount{}, [5]dimensionCount{}, [13]dimensionCount{}
 	t.path.reset()
 	t.asn.reset()
 	t.country.reset()
-	t.ref.reset()
+	t.referrer.reset()
 	t.rule.reset()
 }
 
-func (t *siteTop) merge(o *siteTop) {
-	addDims(t.netClass[:], o.netClass[:])
-	addDims(t.uaClass[:], o.uaClass[:])
-	addDims(t.method[:], o.method[:])
-	addDims(t.browser[:], o.browser[:])
-	addDims(t.os[:], o.os[:])
-	addDims(t.device[:], o.device[:])
-	addDims(t.bot[:], o.bot[:])
+func (t *siteTopLists) merge(o *siteTopLists) {
+	addDimensionCounts(t.netClass[:], o.netClass[:])
+	addDimensionCounts(t.uaClass[:], o.uaClass[:])
+	addDimensionCounts(t.method[:], o.method[:])
+	addDimensionCounts(t.browser[:], o.browser[:])
+	addDimensionCounts(t.os[:], o.os[:])
+	addDimensionCounts(t.device[:], o.device[:])
+	addDimensionCounts(t.bot[:], o.bot[:])
 	t.path.merge(o.path)
 	t.asn.merge(o.asn)
 	t.country.merge(o.country)
-	t.ref.merge(o.ref)
+	t.referrer.merge(o.referrer)
 	t.rule.merge(o.rule)
 }
 
-func (t *siteTop) wire(k int) *cm.BucketTop {
+func (t *siteTopLists) wire(k int) *cm.BucketTop {
 	if k <= 0 {
 		k = cm.SiteTopK
 	}
 	return &cm.BucketTop{
-		Path: t.path.top(k, true), ASN: t.asn.top(k, false), Country: t.country.top(k, false), Referrer: t.ref.top(k, false), Rule: t.rule.top(k, false),
-		NetClass: dimTop(t.netClass[:], listKey(reqring.NetClasses)), UAClass: dimTop(t.uaClass[:], listKey(cm.UAClasses)), Method: dimTop(t.method[:], listKey(reqring.Methods)),
-		Browser: dimTop(t.browser[:], listKey(cm.BrowserFamilies)), OS: dimTop(t.os[:], listKey(cm.OSFamilies)), Device: dimTop(t.device[:], listKey(cm.DeviceClasses)),
-		BotCategory: dimTop(t.bot[:], listKey(cm.BotCategories)),
+		Path: t.path.top(k, true), ASN: t.asn.top(k, false), Country: t.country.top(k, false), Referrer: t.referrer.top(k, false), Rule: t.rule.top(k, false),
+		NetClass: dimensionTopList(t.netClass[:], listKey(reqring.NetClasses)), UAClass: dimensionTopList(t.uaClass[:], listKey(cm.UAClasses)), Method: dimensionTopList(t.method[:], listKey(reqring.Methods)),
+		Browser: dimensionTopList(t.browser[:], listKey(cm.BrowserFamilies)), OS: dimensionTopList(t.os[:], listKey(cm.OSFamilies)), Device: dimensionTopList(t.device[:], listKey(cm.DeviceClasses)),
+		BotCategory: dimensionTopList(t.bot[:], listKey(cm.BotCategories)),
 	}
 }
 
-func (s *siteAcc) used() bool { return s != nil && s.c[cRequests] > 0 }
+func (s *siteAccumulator) used() bool { return s != nil && s.counters[cRequests] > 0 }
 
-func (s *siteAcc) reset() {
-	s.c = [nCounters]int64{}
-	s.hist = [nHist][cm.HistogramBuckets]int64{}
+func (s *siteAccumulator) reset() {
+	s.counters = [nCounters]int64{}
+	s.histograms = [nHist][cm.HistogramBuckets]int64{}
 	s.unique.reset()
 	s.fresh.reset()
 	s.bots.reset()
@@ -97,13 +97,13 @@ func (s *siteAcc) reset() {
 	}
 }
 
-func (s *siteAcc) merge(o *siteAcc) {
-	for i, v := range o.c {
-		s.c[i] += v
+func (s *siteAccumulator) merge(o *siteAccumulator) {
+	for i, v := range o.counters {
+		s.counters[i] += v
 	}
-	for p := range o.hist {
-		for i, v := range o.hist[p] {
-			s.hist[p][i] += v
+	for p := range o.histograms {
+		for i, v := range o.histograms[p] {
+			s.histograms[p][i] += v
 		}
 	}
 	s.unique.merge(&o.unique)
@@ -115,20 +115,20 @@ func (s *siteAcc) merge(o *siteAcc) {
 }
 
 // siteSlot returns slot i of a, allocating it on first use.
-func (a *accum) siteSlot(i int) *siteAcc {
+func (a *trafficAccumulator) siteSlot(i int) *siteAccumulator {
 	if i < 0 {
 		return nil
 	}
 	if i >= len(a.sites) {
-		grown := make([]*siteAcc, i+1)
+		grown := make([]*siteAccumulator, i+1)
 		copy(grown, a.sites)
 		a.sites = grown
 	}
 	s := a.sites[i]
 	if s == nil {
-		s = &siteAcc{}
+		s = &siteAccumulator{}
 		if a.siteTop {
-			s.top = newSiteTop(a.siteTopK)
+			s.top = newSiteTopLists(a.siteTopK)
 		}
 		a.sites[i] = s
 	}
@@ -137,7 +137,7 @@ func (a *accum) siteSlot(i int) *siteAcc {
 
 // siteBuckets returns the wire traffic of every slot with requests
 // (MetricBucket.sites, FEAT-04); day are the day-long estimates per slot.
-func (a *accum) siteBuckets(v *sites.View, day []hll) []cm.SiteTraffic {
+func (a *trafficAccumulator) siteBuckets(v *sites.View, day []clientSketch) []cm.SiteTraffic {
 	out := []cm.SiteTraffic{}
 	if v == nil {
 		return out
@@ -153,7 +153,7 @@ func (a *accum) siteBuckets(v *sites.View, day []hll) []cm.SiteTraffic {
 		var active []slotReq
 		for i, s := range a.sites {
 			if s.used() && s.top != nil && v.SlotName(i) != "" {
-				active = append(active, slotReq{slot: i, reqs: s.c[cRequests]})
+				active = append(active, slotReq{slot: i, reqs: s.counters[cRequests]})
 			}
 		}
 		if len(active) > a.siteTopActiveCap {
@@ -177,8 +177,8 @@ func (a *accum) siteBuckets(v *sites.View, day []hll) []cm.SiteTraffic {
 		if name == "" {
 			continue
 		}
-		st := cm.SiteTraffic{Site: name, Traffic: trafficOf(&s.c)}
-		st.Latency = &cm.BucketLatency{Total: histOf(&s.hist[hTotal]), Overhead: histOf(&s.hist[hOverhead]), Upstream: histOf(&s.hist[hUpstream])}
+		st := cm.SiteTraffic{Site: name, Traffic: wireCounters(&s.counters)}
+		st.Latency = &cm.BucketLatency{Total: wireHistogram(&s.histograms[hTotal]), Overhead: wireHistogram(&s.histograms[hOverhead]), Upstream: wireHistogram(&s.histograms[hUpstream])}
 		u, n, bt := s.unique.estimate(), s.fresh.estimate(), s.bots.estimate()
 		st.Clients = &cm.BucketClients{Unique: &u, New: &n, Bots: &bt}
 		if i < len(day) {
@@ -275,10 +275,10 @@ func histRequest(h *[nHist][cm.HistogramBuckets]int64, q *monitoring.Request) {
 		return
 	}
 	total := q.Total
-	h[hTotal][cm.BucketOf(ms(total))]++
+	h[hTotal][cm.BucketOf(milliseconds(total))]++
 	if q.Class == monitoring.Forwarded {
-		h[hUpstream][cm.BucketOf(ms(q.UpstreamDur))]++
+		h[hUpstream][cm.BucketOf(milliseconds(q.UpstreamDur))]++
 		total -= q.UpstreamDur
 	}
-	h[hOverhead][cm.BucketOf(ms(total))]++
+	h[hOverhead][cm.BucketOf(milliseconds(total))]++
 }

@@ -15,14 +15,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-// ---------------------------------------------------------------- KPIs
-
 // scanMatched calls fn for every record of the range whose site and filter
 // set see it; the caller holds the query lock. It is the shared opening of
 // the scans that count records rather than derive keys.
-func (r *Ring) scanMatched(ctx context.Context, site string, from, to int64, fs []reqring.DimFilter, fn func(x *Rec, w float64)) (scanInfo, error) {
-	k := newKeyer()
-	return r.aggScan(ctx, from, to, func(x *Rec, w float64) {
+func (r *RequestRing) scanMatched(ctx context.Context, site string, from, to int64, fs []reqring.DimensionFilter, fn func(x *ringRecord, w float64)) (scanInfo, error) {
+	k := newDimensionKeys()
+	return r.scanRecords(ctx, from, to, func(x *ringRecord, w float64) {
 		if site != "" && x.Site != site || !k.match(fs, x) {
 			return
 		}
@@ -30,11 +28,11 @@ func (r *Ring) scanMatched(ctx context.Context, site string, from, to int64, fs 
 	})
 }
 
-// hll is a small HyperLogLog (p = 12) over visitor keys, which are already
+// visitorSketch is a small HyperLogLog (p = 12) over visitor keys, which are already
 // uniformly random.
-type hll [1 << 12]uint8
+type visitorSketch [1 << 12]uint8
 
-func (h *hll) add(v [8]byte) {
+func (h *visitorSketch) add(v [8]byte) {
 	x := uint64(v[0])<<56 | uint64(v[1])<<48 | uint64(v[2])<<40 | uint64(v[3])<<32 | uint64(v[4])<<24 | uint64(v[5])<<16 | uint64(v[6])<<8 | uint64(v[7])
 	i := x >> 52
 	rho := uint8(bits.LeadingZeros64(x<<12|1<<11)) + 1
@@ -43,7 +41,7 @@ func (h *hll) add(v [8]byte) {
 	}
 }
 
-func (h *hll) estimate() float64 {
+func (h *visitorSketch) estimate() float64 {
 	m := float64(len(h))
 	sum, zeros := 0.0, 0
 	for _, r := range h {
@@ -63,26 +61,26 @@ func (h *hll) estimate() float64 {
 // monitoring rings cannot combine). Visitors: distinct visitor keys of
 // browser requests schild forwarded, per UTC day, summed (FEAT-04; always a
 // Näherungswert).
-func (r *Ring) Kpis(ctx context.Context, site string, from, to time.Time, fs []reqring.DimFilter) (websites.KpiSet, error) {
-	if err := r.wait(ctx); err != nil {
+func (r *RequestRing) Kpis(ctx context.Context, site string, from, to time.Time, fs []reqring.DimensionFilter) (websites.KpiSet, error) {
+	if err := r.lockForQuery(ctx); err != nil {
 		return websites.KpiSet{}, err
 	}
-	defer r.unlock()
+	defer r.unlockAfterQuery()
 	var counts [5]float64 // requests, stopped, would_block, page views, 5xx
 	var hist [cm.HistogramBuckets]float64
-	days := map[int64]*hll{}
+	days := map[int64]*visitorSketch{}
 	// Consistent sampling: count only visitors every segment of the range
 	// keeps (those below the highest level), then scale by 2^level.
 	var lv uint8
-	for _, f := range r.snapshot(kindSeg, from.UnixMilli(), to.UnixMilli()) {
+	for _, f := range r.snapshot(kindSampled, from.UnixMilli(), to.UnixMilli()) {
 		lv = max(lv, f.level)
 	}
-	info, err := r.scanMatched(ctx, site, from.UnixMilli(), to.UnixMilli(), fs, func(x *Rec, w float64) {
+	info, err := r.scanMatched(ctx, site, from.UnixMilli(), to.UnixMilli(), fs, func(x *ringRecord, w float64) {
 		counts[0] += w
-		if stopped(x.Outcome) {
+		if isStopped(x.Outcome) {
 			counts[1] += w
 		}
-		if x.Outcome == reqring.OutWouldBlock {
+		if x.Outcome == reqring.OutcomeWouldBlock {
 			counts[2] += w
 		}
 		if x.PageView {
@@ -92,11 +90,11 @@ func (r *Ring) Kpis(ctx context.Context, site string, from, to time.Time, fs []r
 			counts[4] += w
 		}
 		hist[min(int(x.Dur), cm.HistogramBuckets-1)] += w
-		if browserFwd(x) && keep(x.Visitor, lv) {
+		if isForwardedBrowser(x) && inSample(x.Visitor, lv) {
 			d := x.T / 86_400_000
 			h := days[d]
 			if h == nil {
-				h = new(hll)
+				h = new(visitorSketch)
 				days[d] = h
 			}
 			h.add(x.Visitor)
@@ -110,7 +108,7 @@ func (r *Ring) Kpis(ctx context.Context, site string, from, to time.Time, fs []r
 
 // kpiSet assembles the KPI row from the scan totals, the latency histogram
 // and the per-day visitor sketches; counts[4] (5xx) is the error rate.
-func kpiSet(from time.Time, info scanInfo, lv uint8, counts [5]float64, hist *[cm.HistogramBuckets]float64, days map[int64]*hll) websites.KpiSet {
+func kpiSet(from time.Time, info scanInfo, lv uint8, counts [5]float64, hist *[cm.HistogramBuckets]float64, days map[int64]*visitorSketch) websites.KpiSet {
 	partial := from.UnixMilli() < info.covered || info.covered == 0
 	exact := info.exact()
 	val := func(v float64, ex bool) websites.KpiValue {
@@ -139,10 +137,8 @@ func kpiSet(from time.Time, info scanInfo, lv uint8, counts [5]float64, hist *[c
 	return out
 }
 
-// ---------------------------------------------------------------- breakdown
-
-// Breakdown is a breakdown from the ring.
-type Breakdown struct {
+// RingBreakdown is a breakdown from the ring.
+type RingBreakdown struct {
 	Items   []cm.TopEntry
 	Total   [3]int64 // requests, stopped, would_block
 	Other   [3]int64
@@ -159,48 +155,48 @@ var aiLabels = func() map[string]string {
 	return m
 }()
 
-// bdDims are the dimensions one breakdown scan fills.
-var bdDims = []string{"path", "country", "asn", "net_class", "ua_class", "method", "status_class", "site", "referrer", "browser", "os", "device", "bot_category", "rule"}
+// breakdownDimensions are the dimensions one breakdown scan fills.
+var breakdownDimensions = []string{"path", "country", "asn", "net_class", "ua_class", "method", "status_class", "site", "referrer", "browser", "os", "device", "bot_category", "rule"}
 
-type bdAcc struct{ req, stop, would, det float64 }
+type breakdownCounts struct{ req, stop, would, det float64 }
 
-func (a *bdAcc) add(x *Rec, w float64) {
+func (a *breakdownCounts) add(x *ringRecord, w float64) {
 	a.req += w
-	if stopped(x.Outcome) {
+	if isStopped(x.Outcome) {
 		a.stop += w
 	}
-	if x.Outcome == reqring.OutWouldBlock {
+	if x.Outcome == reqring.OutcomeWouldBlock {
 		a.would += w
 	}
-	if alert(x) {
+	if isWAFAlert(x) {
 		a.det += w
 	}
 }
 
-// maxBdKeys bounds the entries of one dimension per scan; the rest is
+// maxBreakdownKeys bounds the entries of one dimension per scan; the rest is
 // "other".
-const maxBdKeys = 1 << 14
+const maxBreakdownKeys = 1 << 14
 
-// maxUAKey bounds a user_agent key (TopEntry.key, FilterExpr value): a cut
+// maxUserAgentKey bounds a user_agent key (TopEntry.key, FilterExpr value): a cut
 // key is a part of the User-Agent, so its filter still matches (FEAT-11).
-const maxUAKey = 512
+const maxUserAgentKey = 512
 
-// bdEntry is one cached breakdown scan: every dimension under one filter
+// cachedBreakdown is one cached breakdown scan: every dimension under one filter
 // set, so the panels of a filtered website view cost one scan.
-type bdEntry struct {
+type cachedBreakdown struct {
 	key  string
 	at   time.Time
-	dims map[string]map[string]*bdAcc
-	ips  map[netip.Addr]*bdAcc // by=ip (FEAT-11), keyed by address to spare a string per record
-	tot  [2]bdAcc              // all, rule (detections)
+	dims map[string]map[string]*breakdownCounts
+	ips  map[netip.Addr]*breakdownCounts // by=ip (FEAT-11), keyed by address to spare a string per record
+	tot  [2]breakdownCounts              // all, rule (detections)
 	info scanInfo
 	from int64
 }
 
-// bdTTL: a cached breakdown scan answers for this long.
-const bdTTL = 30 * time.Second
+// breakdownCacheTTL: a cached breakdown scan answers for this long.
+const breakdownCacheTTL = 30 * time.Second
 
-func bdKey(site string, from, to time.Time, fs []reqring.DimFilter) string {
+func breakdownCacheKey(site string, from, to time.Time, fs []reqring.DimensionFilter) string {
 	var b strings.Builder
 	b.WriteString(site)
 	b.WriteByte(0)
@@ -217,17 +213,17 @@ func bdKey(site string, from, to time.Time, fs []reqring.DimFilter) string {
 }
 
 // Breakdown answers getTrafficBreakdown under filters from the ring.
-func (r *Ring) Breakdown(ctx context.Context, by, site string, from, to time.Time, fs []reqring.DimFilter, top int) (Breakdown, error) {
+func (r *RequestRing) Breakdown(ctx context.Context, by, site string, from, to time.Time, fs []reqring.DimensionFilter, top int) (RingBreakdown, error) {
 	if top <= 0 {
 		top = 20
 	}
 	e, err := r.breakdownScan(ctx, site, from, to, fs)
 	if err != nil {
-		return Breakdown{}, err
+		return RingBreakdown{}, err
 	}
 	m := e.dims[by]
 	if by == "ip" {
-		m = make(map[string]*bdAcc, len(e.ips))
+		m = make(map[string]*breakdownCounts, len(e.ips))
 		for a, acc := range e.ips {
 			m[a.String()] = acc
 		}
@@ -236,7 +232,7 @@ func (r *Ring) Breakdown(ctx context.Context, by, site string, from, to time.Tim
 	if by == "rule" {
 		tot = e.tot[1]
 	}
-	out := Breakdown{Exact: e.info.exact(), Partial: e.from < e.info.covered || e.info.covered == 0, Items: []cm.TopEntry{}}
+	out := RingBreakdown{Exact: e.info.exact(), Partial: e.from < e.info.covered || e.info.covered == 0, Items: []cm.TopEntry{}}
 	for key, a := range m {
 		it := cm.TopEntry{Key: key, Requests: int64(math.Round(a.req)), Stopped: int64(math.Round(a.stop)), WouldBlock: int64(math.Round(a.would))}
 		if by == "rule" {
@@ -272,27 +268,27 @@ func (r *Ring) Breakdown(ctx context.Context, by, site string, from, to time.Tim
 	return out, nil
 }
 
-func (r *Ring) breakdownScan(ctx context.Context, site string, from, to time.Time, fs []reqring.DimFilter) (*bdEntry, error) {
-	key := bdKey(site, from, to, fs)
+func (r *RequestRing) breakdownScan(ctx context.Context, site string, from, to time.Time, fs []reqring.DimensionFilter) (*cachedBreakdown, error) {
+	key := breakdownCacheKey(site, from, to, fs)
 	now := time.Now()
-	if e := r.cachedBreakdown(key, now); e != nil {
+	if e := r.breakdownFromCache(key, now); e != nil {
 		return e, nil
 	}
-	if err := r.wait(ctx); err != nil {
+	if err := r.lockForQuery(ctx); err != nil {
 		return nil, err
 	}
-	defer r.unlock()
+	defer r.unlockAfterQuery()
 	// Another panel may have filled the cache while this one waited.
-	if e := r.cachedBreakdown(key, now); e != nil {
+	if e := r.breakdownFromCache(key, now); e != nil {
 		return e, nil
 	}
-	k := newKeyer()
-	e := &bdEntry{key: key, at: now, dims: map[string]map[string]*bdAcc{}, ips: map[netip.Addr]*bdAcc{}, from: from.UnixMilli()}
-	for _, d := range bdDims {
-		e.dims[d] = map[string]*bdAcc{}
+	k := newDimensionKeys()
+	e := &cachedBreakdown{key: key, at: now, dims: map[string]map[string]*breakdownCounts{}, ips: map[netip.Addr]*breakdownCounts{}, from: from.UnixMilli()}
+	for _, d := range breakdownDimensions {
+		e.dims[d] = map[string]*breakdownCounts{}
 	}
-	e.dims["user_agent"] = map[string]*bdAcc{}
-	info, err := r.aggScan(ctx, from.UnixMilli(), to.UnixMilli(), func(x *Rec, w float64) {
+	e.dims["user_agent"] = map[string]*breakdownCounts{}
+	info, err := r.scanRecords(ctx, from.UnixMilli(), to.UnixMilli(), func(x *ringRecord, w float64) {
 		if site != "" && x.Site != site || !k.match(fs, x) {
 			return
 		}
@@ -306,13 +302,13 @@ func (r *Ring) breakdownScan(ctx context.Context, site string, from, to time.Tim
 	return e, nil
 }
 
-// cachedBreakdown returns the scan of key when a cached one is still fresh
+// breakdownFromCache returns the scan of key when a cached one is still fresh
 // at now. The caller holds the query lock or waits for it.
-func (r *Ring) cachedBreakdown(key string, now time.Time) *bdEntry {
-	r.bdMu.Lock()
-	defer r.bdMu.Unlock()
-	for _, e := range r.bdCache {
-		if e.key == key && now.Sub(e.at) < bdTTL {
+func (r *RequestRing) breakdownFromCache(key string, now time.Time) *cachedBreakdown {
+	r.breakdownCacheLock.Lock()
+	defer r.breakdownCacheLock.Unlock()
+	for _, e := range r.breakdownCache {
+		if e.key == key && now.Sub(e.at) < breakdownCacheTTL {
 			return e
 		}
 	}
@@ -321,48 +317,48 @@ func (r *Ring) cachedBreakdown(key string, now time.Time) *bdEntry {
 
 // storeBreakdown appends a scan to the cache, keeping the four newest
 // entries (the panels of one website view).
-func (r *Ring) storeBreakdown(e *bdEntry) {
-	r.bdMu.Lock()
-	r.bdCache = append(r.bdCache, e)
-	if len(r.bdCache) > 4 {
-		r.bdCache = r.bdCache[len(r.bdCache)-4:]
+func (r *RequestRing) storeBreakdown(e *cachedBreakdown) {
+	r.breakdownCacheLock.Lock()
+	r.breakdownCache = append(r.breakdownCache, e)
+	if len(r.breakdownCache) > 4 {
+		r.breakdownCache = r.breakdownCache[len(r.breakdownCache)-4:]
 	}
-	r.bdMu.Unlock()
+	r.breakdownCacheLock.Unlock()
 }
 
 // addRecord counts one record of a breakdown scan in its dimension entries.
-func (e *bdEntry) addRecord(k *keyer, x *Rec, w float64) {
+func (e *cachedBreakdown) addRecord(k *dimensionKeys, x *ringRecord, w float64) {
 	t := &e.tot[0]
 	t.req += w
-	if stopped(x.Outcome) {
+	if isStopped(x.Outcome) {
 		t.stop += w
 	}
-	if x.Outcome == reqring.OutWouldBlock {
+	if x.Outcome == reqring.OutcomeWouldBlock {
 		t.would += w
 	}
-	for _, d := range bdDims[:len(bdDims)-1] {
+	for _, d := range breakdownDimensions[:len(breakdownDimensions)-1] {
 		if key := k.key(d, x); key != "" {
-			addBdKey(e.dims[d], key, x, w)
+			addBreakdownKey(e.dims[d], key, x, w)
 		}
 	}
 	e.addIP(x, w)
 	if x.UA != "" {
-		addBdKey(e.dims["user_agent"], uaKey(x.UA), x, w)
+		addBreakdownKey(e.dims["user_agent"], userAgentKey(x.UA), x, w)
 	}
-	if alert(x) {
+	if isWAFAlert(x) {
 		e.addAlert(x, w)
 	}
 }
 
 // addIP counts a record in the by=ip dimension, bounded like the string
 // dimensions.
-func (e *bdEntry) addIP(x *Rec, w float64) {
+func (e *cachedBreakdown) addIP(x *ringRecord, w float64) {
 	if !x.IP.IsValid() {
 		return
 	}
 	a := e.ips[x.IP]
-	if a == nil && len(e.ips) < maxBdKeys {
-		a = &bdAcc{}
+	if a == nil && len(e.ips) < maxBreakdownKeys {
+		a = &breakdownCounts{}
 		e.ips[x.IP] = a
 	}
 	if a != nil {
@@ -371,51 +367,49 @@ func (e *bdEntry) addIP(x *Rec, w float64) {
 }
 
 // addAlert counts an alerting record in the rule total and its rule entries.
-func (e *bdEntry) addAlert(x *Rec, w float64) {
+func (e *cachedBreakdown) addAlert(x *ringRecord, w float64) {
 	rt := &e.tot[1]
 	rt.req += w
-	if x.Outcome == reqring.OutBlockedWAF {
+	if x.Outcome == reqring.OutcomeBlockedWAF {
 		rt.stop += w
 	} else {
 		rt.would += w
 	}
 	for i := uint8(0); i < x.NRules; i++ {
-		addBdKey(e.dims["rule"], x.Rules[i], x, w)
+		addBreakdownKey(e.dims["rule"], x.Rules[i], x, w)
 	}
 }
 
-// addBdKey adds a record to the entry of key in a dimension map, bounded by
-// maxBdKeys; the rest is "other".
-func addBdKey(m map[string]*bdAcc, key string, x *Rec, w float64) {
+// addBreakdownKey adds a record to the entry of key in a dimension map, bounded by
+// maxBreakdownKeys; the rest is "other".
+func addBreakdownKey(m map[string]*breakdownCounts, key string, x *ringRecord, w float64) {
 	a := m[key]
 	if a == nil {
-		if len(m) >= maxBdKeys {
+		if len(m) >= maxBreakdownKeys {
 			return // bounded; the rest is "other"
 		}
-		a = &bdAcc{}
+		a = &breakdownCounts{}
 		m[key] = a
 	}
 	a.add(x, w)
 }
 
-// ---------------------------------------------------------------- series
-
-// SeriesPoint counts of one step.
-type SeriesPoint struct {
+// RingSeriesPoint counts of one step.
+type RingSeriesPoint struct {
 	Requests, Stopped, WouldBlock, Detections, PageViews float64
 	N                                                    int
 }
 
 // Series answers request counters per step under filters: points[i] covers
 // [first + i*step, first + (i+1)*step).
-func (r *Ring) Series(ctx context.Context, site string, first time.Time, step time.Duration, n int, fs []reqring.DimFilter) ([]SeriesPoint, bool, error) {
-	if err := r.wait(ctx); err != nil {
+func (r *RequestRing) Series(ctx context.Context, site string, first time.Time, step time.Duration, n int, fs []reqring.DimensionFilter) ([]RingSeriesPoint, bool, error) {
+	if err := r.lockForQuery(ctx); err != nil {
 		return nil, false, err
 	}
-	defer r.unlock()
-	pts := make([]SeriesPoint, n)
+	defer r.unlockAfterQuery()
+	pts := make([]RingSeriesPoint, n)
 	f0, st := first.UnixMilli(), step.Milliseconds()
-	info, err := r.scanMatched(ctx, site, f0, f0+int64(n)*st, fs, func(x *Rec, w float64) {
+	info, err := r.scanMatched(ctx, site, f0, f0+int64(n)*st, fs, func(x *ringRecord, w float64) {
 		i := int((x.T - f0) / st)
 		if i < 0 || i >= n {
 			return
@@ -423,13 +417,13 @@ func (r *Ring) Series(ctx context.Context, site string, first time.Time, step ti
 		p := &pts[i]
 		p.N++
 		p.Requests += w
-		if stopped(x.Outcome) {
+		if isStopped(x.Outcome) {
 			p.Stopped += w
 		}
-		if x.Outcome == reqring.OutWouldBlock {
+		if x.Outcome == reqring.OutcomeWouldBlock {
 			p.WouldBlock += w
 		}
-		if alert(x) {
+		if isWAFAlert(x) {
 			p.Detections += w
 		}
 		if x.PageView {

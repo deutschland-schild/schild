@@ -19,7 +19,7 @@ const nowLag = 20 * time.Second
 // Hints and the host sample are those of this gateway and absent for
 // another member.
 func (v nodeView) Now(site string, now time.Time) (monitoring.MonitoringNow, error) {
-	if !v.Merged() && !v.Foreign() {
+	if !v.addsUpNodes() && !v.isOtherNode() {
 		out, err := v.Monitor.Now(site, now)
 		if err == nil {
 			out.Cluster = v.Scope(now.Add(-time.Minute), now, now)
@@ -30,8 +30,8 @@ func (v nodeView) Now(site string, now time.Time) (monitoring.MonitoringNow, err
 	if err != nil {
 		return monitoring.MonitoringNow{}, err
 	}
-	out := monitoring.MonitoringNow{GeneratedAt: ts(now), Site: site, Traffic: monitoring.TrafficNow{WindowS: 60}, Hints: []cm.HealthHint{}}
-	if !v.Foreign() {
+	out := monitoring.MonitoringNow{GeneratedAt: timestamp(now), Site: site, Traffic: monitoring.TrafficNow{WindowS: 60}, Hints: []cm.HealthHint{}}
+	if !v.isOtherNode() {
 		local, lerr := v.Monitor.Now(site, now)
 		if lerr != nil {
 			return monitoring.MonitoringNow{}, lerr
@@ -46,7 +46,7 @@ func (v nodeView) Now(site string, now time.Time) (monitoring.MonitoringNow, err
 		return out, nil
 	}
 	parts := readSeries
-	parts.only = onlyOf(sel)
+	parts.only = siteToRead(sel)
 	if !sel.whole {
 		parts.core = coreSites
 	}
@@ -113,7 +113,7 @@ func trafficNowOf(sum *cm.MetricBucket, newest int64) monitoring.TrafficNow {
 // lag); nil on a single gateway, whose numbers come from memory.
 func (m *Monitor) GroupSitesNow(now time.Time) map[string]*monitoring.TrafficNow {
 	v := m.group()
-	if !v.Merged() {
+	if !v.addsUpNodes() {
 		return nil
 	}
 	ring := v.rings[0]

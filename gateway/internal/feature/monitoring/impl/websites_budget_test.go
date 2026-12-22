@@ -72,7 +72,7 @@ func TestSiteTopListsActiveCapAndHighMaxTracked(t *testing.T) {
 		t.Fatalf("OtherSlot() = %d, want 64", v.OtherSlot())
 	}
 
-	a := newAccum(true, 2*cm.TopK, v.Slots())
+	a := newTrafficAccumulator(true, 2*cm.TopK, v.Slots())
 	a.siteTop = true
 	a.siteTopK = 4
 	a.siteTopActiveCap = 3
@@ -80,7 +80,7 @@ func TestSiteTopListsActiveCapAndHighMaxTracked(t *testing.T) {
 	// Record traffic for 5 sites with distinct request counts.
 	for i := range 5 {
 		s := a.siteSlot(i)
-		s.c[cRequests] = int64((i + 1) * 10)
+		s.counters[cRequests] = int64((i + 1) * 10)
 		s.top.path.add("/index.html", "/index.html", int64((i+1)*10), 0, 0, 0, 0)
 	}
 

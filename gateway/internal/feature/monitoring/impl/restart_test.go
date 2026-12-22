@@ -17,8 +17,8 @@ func TestRestartKeepsBucketInProgress(t *testing.T) {
 	dir := t.TempDir()
 	base := time.Now().UTC().Truncate(10 * time.Minute).Add(-2 * time.Hour)
 	open := func(started time.Time) *Monitor {
-		m, err := New(Config{StoragePath: dir, Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-			Sampler: SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
+		m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+			Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -162,8 +162,8 @@ func TestHardKillKpisFromMinutes(t *testing.T) {
 	dir := t.TempDir()
 	base := time.Now().UTC().Truncate(10 * time.Minute).Add(-2 * time.Hour)
 	open := func(started time.Time) *Monitor {
-		m, err := New(Config{StoragePath: dir, Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-			Sampler: SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
+		m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+			Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -221,8 +221,8 @@ func TestHardKillBreakdownSeriesFromMinutes(t *testing.T) {
 	dir := t.TempDir()
 	base := time.Now().UTC().Truncate(10 * time.Minute).Add(-2 * time.Hour)
 	open := func(started time.Time) *Monitor {
-		m, err := New(Config{StoragePath: dir, Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-			Sampler: SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
+		m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+			Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -322,8 +322,8 @@ func TestMinuteCheckpoint(t *testing.T) {
 		dir := t.TempDir()
 		base := time.Now().UTC().Truncate(10 * time.Minute).Add(-3 * time.Hour)
 		open := func(started time.Time) *Monitor {
-			m, err := New(Config{StoragePath: dir, Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-				Sampler: SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
+			m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+				Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
 			if err != nil {
 				t.Fatal(err)
 			}

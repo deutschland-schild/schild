@@ -24,42 +24,42 @@ import (
 // swap never waits for a merge.
 type shard struct {
 	mu  sync.Mutex
-	cur *accum
-	old *accum
+	cur *trafficAccumulator
+	old *trafficAccumulator
 	_   [40]byte // keep shards on separate cache lines
 }
 
 const nShards = 16
 
-// recorder is the request path part of the monitor.
+// recorder counts requests while they are served.
 type recorder struct {
-	shards [nShards]shard
-	next   atomic.Uint32
-	seed   maphash.Seed
-	seen   *seenFilter
-	tpl    tplCache
-	dom    domainCache
-	// ua holds the bot catalogue (FEAT-07, FEAT-11) with the cache of its
+	// instantiated
+	shards             [nShards]shard
+	nextShard          atomic.Uint32
+	seed               maphash.Seed
+	seenClients        *seenFilter
+	pathTemplates      pathTemplateCache
+	registrableDomains registrableDomainCache
+	// userAgents holds the bot catalogue (FEAT-07, FEAT-11) with the cache of its
 	// answers. A reload replaces both (UseBots).
-	ua atomic.Pointer[uaCache]
-	// sites resolves the website of a request (FEAT-04); nil: no per-website
-	// counters.
-	sites *sites.Registry
-	// ring is the request ring (FEAT-11); nil: off.
-	ring *request_ring.Ring
+	userAgents atomic.Pointer[userAgentCache]
+
+	// dependencies, set by NewMonitor
+	sites       *sites.Registry           // nil: no counters for each website (FEAT-04)
+	requestRing *request_ring.RequestRing // nil: off (FEAT-11)
 }
 
-func newRecorderWithSites(now time.Time, slots, siteTopK int) *recorder {
-	r := &recorder{seed: maphash.MakeSeed(), seen: newSeenFilter(now.Unix() / 86400)}
-	r.ua.Store(newUACache(noBots{}))
+func newRecorder(now time.Time, slots, siteTopK int) *recorder {
+	r := &recorder{seed: maphash.MakeSeed(), seenClients: newSeenFilter(now.Unix() / 86400)}
+	r.userAgents.Store(newUserAgentCache(noBotCatalogue{}))
 	for i := range r.shards {
-		r.shards[i].cur = newAccum(true, 2*cm.TopK, slots)
-		r.shards[i].old = newAccum(true, 2*cm.TopK, slots)
+		r.shards[i].cur = newTrafficAccumulator(true, 2*cm.TopK, slots)
+		r.shards[i].old = newTrafficAccumulator(true, 2*cm.TopK, slots)
 		r.shards[i].cur.siteTop, r.shards[i].old.siteTop = siteTopK > 0, siteTopK > 0
 		r.shards[i].cur.siteTopK, r.shards[i].old.siteTopK = siteTopK, siteTopK
 	}
-	r.tpl.init()
-	r.dom.init()
+	r.pathTemplates.init()
+	r.registrableDomains.init()
 	return r
 }
 
@@ -81,51 +81,51 @@ func (rc *recorder) clientHash(a netip.Addr) (uint64, bool) {
 	return maphash.Bytes(rc.seed, b[:]), true
 }
 
-// recFacts is one classified request, held on the stack of record. It carries
+// classifiedRequest is one classified request, held on the stack of record. It carries
 // only value fields (indices, flags, the tally counters) and strings that
 // point into the request: a helper that takes it never needs it on the heap.
-type recFacts struct {
-	ua        uaclass.Info
-	bot       BotInfo
-	uaClass   int
-	refKey    string
-	refLabel  string
-	ep        string
-	path      string
-	ci, nc    int    // country and net class index
-	mi, si    int    // method and status index
-	h         uint64 // keyed client hash
-	slot      int
-	siteID    string
-	stopped   int64 // 1 when the request was stopped by the gateway
-	would     int64 // 1 when it was forwarded but would have been blocked
-	det       int64 // 1 when the WAF detection is counted
-	visitor   bool
-	botClient bool
-	fresh     bool
-	pageView  bool
+type classifiedRequest struct {
+	ua                          uaclass.Info
+	bot                         botClassification
+	uaClass                     int
+	refKey                      string
+	refLabel                    string
+	escapedPath                 string
+	pathTemplate                string
+	countryIndex, netClassIndex int    // country and net class index
+	methodIndex, statusIndex    int    // method and status index
+	clientHash                  uint64 // keyed client hash
+	siteSlot                    int
+	siteID                      string
+	stopped                     int64 // 1 when the request was stopped by the gateway
+	wouldBlock                  int64 // 1 when it was forwarded but would have been blocked
+	detection                   int64 // 1 when the WAF detection is counted
+	visitor                     bool
+	botClient                   bool
+	newVisitor                  bool
+	pageView                    bool
 }
 
-// classify builds the recFacts of one request (the ring gets its own copy).
-func (rc *recorder) classify(q *monitoring.Request) recFacts {
+// classify builds the classifiedRequest of one request (the ring gets its own copy).
+func (rc *recorder) classify(q *monitoring.Request) classifiedRequest {
 	r := q.R
-	var f recFacts
-	known := rc.ua.Load()
+	var f classifiedRequest
+	known := rc.userAgents.Load()
 	f.ua = known.classify(r.UserAgent())
 	// FEAT-11: bot entry, category and verification of this request (bot
 	// is what the request ring records).
-	f.bot = BotInfo{ID: f.ua.ID, Category: uint8(f.ua.Bot), Verification: known.bots.Verify(f.ua.ID, q.Client)}
+	f.bot = botClassification{ID: f.ua.ID, Category: uint8(f.ua.Bot), Verification: known.bots.Verify(f.ua.ID, q.Client)}
 	f.uaClass = f.ua.Class
-	if f.bot.Verification == reqring.VerifVerified {
+	if f.bot.Verification == reqring.VerificationVerified {
 		f.uaClass = uaclass.ClassBotVerified
 	}
-	f.refKey, f.refLabel = referrerKey(r.Header.Get("Referer"), r.Host, rc.dom.registrable, rc.sites)
-	f.ep = r.URL.EscapedPath()
-	f.path = rc.tpl.template(f.ep)
-	f.ci, f.nc = countryIndex(q.Country), netClassIndex(q.NetClass)
-	f.mi, f.si = methodIndex(r.Method), statusIndex(q.Status)
+	f.refKey, f.refLabel = referrerKey(r.Header.Get("Referer"), r.Host, rc.registrableDomains.registrable, rc.sites)
+	f.escapedPath = r.URL.EscapedPath()
+	f.pathTemplate = rc.pathTemplates.template(f.escapedPath)
+	f.countryIndex, f.netClassIndex = countryIndex(q.Country), netClassIndex(q.NetClass)
+	f.methodIndex, f.statusIndex = methodIndex(r.Method), statusIndex(q.Status)
 	h, hasClient := rc.clientHash(q.Client)
-	f.h = h
+	f.clientHash = h
 	// FEAT-04 amendment (contract/monitoring.Visitor): only a browser request
 	// schild forwarded makes its client a visitor (unique, new, unique_day);
 	// every non-browser request counts its client as a bot client. Stopped
@@ -133,15 +133,15 @@ func (rc *recorder) classify(q *monitoring.Request) recFacts {
 	browser := f.ua.Class == uaclass.ClassBrowser && f.ua.Bot == uaclass.BotLikelyBrowser
 	f.visitor = hasClient && browser && q.Class == monitoring.Forwarded
 	f.botClient = hasClient && !browser
-	f.fresh = f.visitor && !rc.seen.seen(h)
-	f.pageView = q.Class == monitoring.Forwarded && r.Method == http.MethodGet && f.si == 1 && f.ua.Bot == uaclass.BotLikelyBrowser && isDocument(r)
-	f.stopped, f.would = classTally(q.Class, q.WouldBlock)
+	f.newVisitor = f.visitor && !rc.seenClients.seen(h)
+	f.pageView = q.Class == monitoring.Forwarded && r.Method == http.MethodGet && f.statusIndex == 1 && f.ua.Bot == uaclass.BotLikelyBrowser && isDocument(r)
+	f.stopped, f.wouldBlock = classTally(q.Class, q.WouldBlock)
 	if q.Detection {
-		f.det = 1
+		f.detection = 1
 	}
-	f.slot = sites.NoSlot
+	f.siteSlot = sites.NoSlot
 	if rc.sites != nil {
-		f.siteID, f.slot = rc.sites.Resolve(r.Host)
+		f.siteID, f.siteSlot = rc.sites.Resolve(r.Host)
 	}
 	return f
 }
@@ -163,44 +163,44 @@ func classTally(class monitoring.Class, wouldBlock bool) (stopped, would int64) 
 
 func (rc *recorder) record(q *monitoring.Request) {
 	f := rc.classify(q)
-	s := &rc.shards[rc.next.Add(1)%nShards]
+	s := &rc.shards[rc.nextShard.Add(1)%nShards]
 	s.mu.Lock()
 	rc.countShard(s.cur, q, &f)
 	s.mu.Unlock()
-	if rc.ring != nil {
-		rc.toRing(q, f.ep, f.path, f.siteID, f.refKey, f.ua, f.bot, f.ci, f.nc, f.mi, f.pageView)
+	if rc.requestRing != nil {
+		rc.addToRequestRing(q, f.escapedPath, f.pathTemplate, f.siteID, f.refKey, f.ua, f.bot, f.countryIndex, f.netClassIndex, f.methodIndex, f.pageView)
 	}
 }
 
 // countShard adds one request to the gateway-level and the website-level
 // parts of a shard accumulator (the caller holds the shard lock).
-func (rc *recorder) countShard(a *accum, q *monitoring.Request, f *recFacts) {
-	countRequest(&a.c, q, f.si, f.would, f.det, f.pageView)
-	histRequest(&a.hist, q)
-	countDims(&a.dims, f)
+func (rc *recorder) countShard(a *trafficAccumulator, q *monitoring.Request, f *classifiedRequest) {
+	countRequest(&a.counters, q, f.statusIndex, f.wouldBlock, f.detection, f.pageView)
+	histRequest(&a.histograms, q)
+	countDims(&a.dimensions, f)
 	a.countClients(f)
-	a.path.add(f.path, "", 1, f.stopped, f.would, f.det, 0)
+	a.path.add(f.pathTemplate, "", 1, f.stopped, f.wouldBlock, f.detection, 0)
 	if q.ASN != 0 {
-		a.asn.add(asnKey(q.ASN), q.ASOrg, 1, f.stopped, f.would, 0, 0)
+		a.asn.add(asnKey(q.ASN), q.ASOrg, 1, f.stopped, f.wouldBlock, 0, 0)
 	}
-	a.ref.add(f.refKey, f.refLabel, 1, f.stopped, f.would, 0, 0)
+	a.referrer.add(f.refKey, f.refLabel, 1, f.stopped, f.wouldBlock, 0, 0)
 	if q.Detection {
 		addRules(a.rule, q.Rules, f)
 	}
-	if f.slot >= 0 {
-		countSite(a.siteSlot(f.slot), q, f)
+	if f.siteSlot >= 0 {
+		countSite(a.siteSlot(f.siteSlot), q, f)
 	}
 }
 
 // countDims counts the fixed-size gateway dimensions; the website top lists
-// use the same rules in siteTop.incDims.
-func countDims(d *dims, f *recFacts) {
-	inc := func(x *dimCount) { x[0]++; x[1] += f.stopped; x[2] += f.would }
-	inc(&d.country[f.ci])
-	inc(&d.netClass[f.nc])
+// use the same rules in siteTopLists.incDims.
+func countDims(d *dimensionCounts, f *classifiedRequest) {
+	inc := func(x *dimensionCount) { x[0]++; x[1] += f.stopped; x[2] += f.wouldBlock }
+	inc(&d.country[f.countryIndex])
+	inc(&d.netClass[f.netClassIndex])
 	inc(&d.uaClass[f.uaClass])
-	inc(&d.method[f.mi])
-	inc(&d.status[f.si])
+	inc(&d.method[f.methodIndex])
+	inc(&d.status[f.statusIndex])
 	inc(&d.browser[f.ua.Browser])
 	inc(&d.os[f.ua.OS])
 	inc(&d.device[f.ua.Device])
@@ -209,39 +209,39 @@ func countDims(d *dims, f *recFacts) {
 
 // countClients records the client in the visitor (unique, fresh) or the bot
 // client estimate of the gateway accumulator.
-func (a *accum) countClients(f *recFacts) {
+func (a *trafficAccumulator) countClients(f *classifiedRequest) {
 	if f.visitor {
-		a.unique.add(f.h)
-		if f.fresh {
-			a.fresh.add(f.h)
+		a.unique.add(f.clientHash)
+		if f.newVisitor {
+			a.fresh.add(f.clientHash)
 		}
 	} else if f.botClient {
-		a.bots.add(f.h)
+		a.bots.add(f.clientHash)
 	}
 }
 
-// countSite counts the website part of a request (FEAT-04). siteAcc has neither
+// countSite counts the website part of a request (FEAT-04). siteAccumulator has neither
 // dims nor a gateway country top list; the small enums and the top lists are
-// mirrored in siteTop.
-func countSite(st *siteAcc, q *monitoring.Request, f *recFacts) {
-	countRequest(&st.c, q, f.si, f.would, f.det, f.pageView)
-	histRequest(&st.hist, q)
+// mirrored in siteTopLists.
+func countSite(st *siteAccumulator, q *monitoring.Request, f *classifiedRequest) {
+	countRequest(&st.counters, q, f.statusIndex, f.wouldBlock, f.detection, f.pageView)
+	histRequest(&st.histograms, q)
 	if f.visitor {
-		st.unique.add(f.h)
-		if f.fresh {
-			st.fresh.add(f.h)
+		st.unique.add(f.clientHash)
+		if f.newVisitor {
+			st.fresh.add(f.clientHash)
 		}
 	} else if f.botClient {
-		st.bots.add(f.h)
+		st.bots.add(f.clientHash)
 	}
 	if t := st.top; t != nil {
 		t.incDims(f)
-		t.path.add(f.path, "", 1, f.stopped, f.would, f.det, 0)
+		t.path.add(f.pathTemplate, "", 1, f.stopped, f.wouldBlock, f.detection, 0)
 		if q.ASN != 0 {
-			t.asn.add(asnKey(q.ASN), q.ASOrg, 1, f.stopped, f.would, 0, 0)
+			t.asn.add(asnKey(q.ASN), q.ASOrg, 1, f.stopped, f.wouldBlock, 0, 0)
 		}
-		t.country.add(countryCode(f.ci), "", 1, f.stopped, f.would, 0, 0)
-		t.ref.add(f.refKey, f.refLabel, 1, f.stopped, f.would, 0, 0)
+		t.country.add(countryCode(f.countryIndex), "", 1, f.stopped, f.wouldBlock, 0, 0)
+		t.referrer.add(f.refKey, f.refLabel, 1, f.stopped, f.wouldBlock, 0, 0)
 		if q.Detection {
 			addRules(t.rule, q.Rules, f)
 		}
@@ -249,11 +249,11 @@ func countSite(st *siteAcc, q *monitoring.Request, f *recFacts) {
 }
 
 // incDims counts the fixed-size per-website dimensions of a request.
-func (t *siteTop) incDims(f *recFacts) {
-	inc := func(x *dimCount) { x[0]++; x[1] += f.stopped; x[2] += f.would }
-	inc(&t.netClass[f.nc])
+func (t *siteTopLists) incDims(f *classifiedRequest) {
+	inc := func(x *dimensionCount) { x[0]++; x[1] += f.stopped; x[2] += f.wouldBlock }
+	inc(&t.netClass[f.netClassIndex])
 	inc(&t.uaClass[f.uaClass])
-	inc(&t.method[f.mi])
+	inc(&t.method[f.methodIndex])
 	inc(&t.browser[f.ua.Browser])
 	inc(&t.os[f.ua.OS])
 	inc(&t.device[f.ua.Device])
@@ -261,29 +261,29 @@ func (t *siteTop) incDims(f *recFacts) {
 }
 
 // addRules counts the rule ids of a WAF detection.
-func addRules(rule *topTable, ids []string, f *recFacts) {
+func addRules(rule *topTable, ids []string, f *classifiedRequest) {
 	for _, id := range ids {
-		rule.add(id, "", 1, f.stopped, f.would, 0, 0)
+		rule.add(id, "", 1, f.stopped, f.wouldBlock, 0, 0)
 	}
 }
 
-// toRing hands the request to the request ring (FEAT-11): the entry lives on
+// addToRequestRing hands the request to the request ring (FEAT-11): the entry lives on
 // this stack frame and is copied into the writer's channel (no allocation).
-func (rc *recorder) toRing(q *monitoring.Request, ep, path, siteID, refKey string, ua uaclass.Info, bot BotInfo, ci, nc, mi int, pageView bool) {
+func (rc *recorder) addToRequestRing(q *monitoring.Request, ep, path, siteID, refKey string, ua uaclass.Info, bot botClassification, ci, nc, mi int, pageView bool) {
 	t := q.Start
 	if t.IsZero() {
 		t = time.Now().Add(-q.Total)
 	}
-	e := reqring.Entry{T: t.UnixMilli(), Client: q.Client, Site: siteID, Host: q.R.Host, UA: q.R.UserAgent(), RawPath: ep, Template: path,
+	e := reqring.RequestEntry{T: t.UnixMilli(), Client: q.Client, Site: siteID, Host: q.R.Host, UA: q.R.UserAgent(), RawPath: ep, Template: path,
 		Referrer: refKey, EventID: q.EventID, Rules: q.RingRules, NRules: q.NRingRules, Status: uint16(min(max(q.Status, 0), 999)),
 		ASN: q.ASN, Method: uint8(mi), NetClass: uint8(nc), UAClass: uint8(ua.Class), Browser: uint8(ua.Browser), OS: uint8(ua.OS),
-		Device: uint8(ua.Device), BotCat: bot.Category, Bot: bot.ID, Verif: bot.Verification, PageView: pageView, Pin: q.Pin, Dur: uint8(cm.BucketOf(ms(q.Total))),
-		Score: uint16(min(max(q.Score, 0), 10000)), BytesOut: uint32(min(max(q.BytesOut, 0), math.MaxUint32)), WBReason: reqring.WBReasonIndex(q.WBReason),
+		Device: uint8(ua.Device), BotCat: bot.Category, Bot: bot.ID, Verif: bot.Verification, PageView: pageView, Pin: q.Pin, Dur: uint8(cm.BucketOf(milliseconds(q.Total))),
+		Score: uint16(min(max(q.Score, 0), 10000)), BytesOut: uint32(min(max(q.BytesOut, 0), math.MaxUint32)), WBReason: reqring.WouldBlockReasonIndex(q.WBReason),
 		Outcome: ringOutcome(q), Crawler: q.Crawler}
 	if ci < nCountries-1 {
 		e.Country = [2]byte{byte('A' + ci/26), byte('A' + ci%26)}
 	}
-	rc.ring.Add(&e)
+	rc.requestRing.Add(&e)
 }
 
 // ringOutcome maps the class of a request to its RequestOutcome.
@@ -291,24 +291,24 @@ func ringOutcome(q *monitoring.Request) uint8 {
 	switch q.Class {
 	case monitoring.Forwarded:
 		if q.WouldBlock {
-			return reqring.OutWouldBlock
+			return reqring.OutcomeWouldBlock
 		}
-		return reqring.OutPassed
+		return reqring.OutcomePassed
 	case monitoring.BlockedWAF:
-		return reqring.OutBlockedWAF
+		return reqring.OutcomeBlockedWAF
 	case monitoring.BlockedBehaviour, monitoring.Challenged:
-		return reqring.OutBlockedBehaviour
+		return reqring.OutcomeBlockedBehaviour
 	case monitoring.RateLimited:
-		return reqring.OutRateLimited
+		return reqring.OutcomeRateLimited
 	case monitoring.RejectedLimit:
-		return reqring.OutRejectedLimit
+		return reqring.OutcomeRejectedLimit
 	case monitoring.BlockedCrawler:
-		return reqring.OutBlockedCrawler
+		return reqring.OutcomeBlockedCrawler
 	}
-	return reqring.OutFailClosed
+	return reqring.OutcomeFailClosed
 }
 
-func ms(d time.Duration) float64 { return float64(d) / 1e6 }
+func milliseconds(d time.Duration) float64 { return float64(d) / 1e6 }
 
 // isDocument: Sec-Fetch-Dest document, or without it an Accept naming text/html.
 func isDocument(r *http.Request) bool {
@@ -350,7 +350,7 @@ func formatUint(n uint32) string {
 
 // swap hands the per-second accumulator of every shard to fn and resets it
 // afterwards; the request path keeps counting into the other buffer.
-func (rc *recorder) swap(fn func(*accum)) {
+func (rc *recorder) swap(fn func(*trafficAccumulator)) {
 	for i := range rc.shards {
 		s := &rc.shards[i]
 		s.mu.Lock()
@@ -413,16 +413,16 @@ func (t *boundedCache[V]) get(k string, compute func(string) V) V {
 	return v
 }
 
-// tplCache caches path templates (pathtpl allocates).
-type tplCache struct{ c boundedCache[string] }
+// pathTemplateCache caches path templates (pathtpl allocates).
+type pathTemplateCache struct{ c boundedCache[string] }
 
-func (t *tplCache) init() { t.c.init() }
+func (t *pathTemplateCache) init() { t.c.init() }
 
 // tplInputMax: a longer path is templated from its first bytes only; the
 // template itself is cut at pathtpl.MaxLen anyway.
 const tplInputMax = 2 * pathtpl.MaxLen
 
-func (t *tplCache) template(p string) string {
+func (t *pathTemplateCache) template(p string) string {
 	if p == "" || p == "/" {
 		return "/"
 	}
@@ -432,12 +432,12 @@ func (t *tplCache) template(p string) string {
 	return t.c.get(p, pathtpl.Template)
 }
 
-// domainCache caches registrable domains of referrer hosts ("" = none).
-type domainCache struct{ c boundedCache[string] }
+// registrableDomainCache caches registrable domains of referrer hosts ("" = none).
+type registrableDomainCache struct{ c boundedCache[string] }
 
-func (d *domainCache) init() { d.c.init() }
+func (d *registrableDomainCache) init() { d.c.init() }
 
-func (d *domainCache) registrable(h string) string {
+func (d *registrableDomainCache) registrable(h string) string {
 	return d.c.get(h, func(h string) string {
 		r, err := publicsuffix.EffectiveTLDPlusOne(h)
 		if err != nil {

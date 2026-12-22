@@ -45,33 +45,31 @@ const siteSection = 0x80
 
 var errCodec = errors.New("metrics.db: bad bucket encoding")
 
-// ---------------------------------------------------------------- writer
+type bucketEncoder struct{ b []byte }
 
-type wbuf struct{ b []byte }
-
-func (w *wbuf) byte1(v byte)  { w.b = append(w.b, v) }
-func (w *wbuf) uv(v uint64)   { w.b = binary.AppendUvarint(w.b, v) }
-func (w *wbuf) iv(v int64)    { w.b = binary.AppendVarint(w.b, v) }
-func (w *wbuf) f64(v float64) { w.b = binary.LittleEndian.AppendUint64(w.b, math.Float64bits(v)) }
-func (w *wbuf) str(s string)  { w.uv(uint64(len(s))); w.b = append(w.b, s...) }
-func (w *wbuf) bool1(v bool) {
+func (w *bucketEncoder) byte1(v byte) { w.b = append(w.b, v) }
+func (w *bucketEncoder) uv(v uint64)  { w.b = binary.AppendUvarint(w.b, v) }
+func (w *bucketEncoder) iv(v int64)   { w.b = binary.AppendVarint(w.b, v) }
+func (w *bucketEncoder) f64(v float64) {
+	w.b = binary.LittleEndian.AppendUint64(w.b, math.Float64bits(v))
+}
+func (w *bucketEncoder) str(s string) { w.uv(uint64(len(s))); w.b = append(w.b, s...) }
+func (w *bucketEncoder) bool1(v bool) {
 	if v {
 		w.byte1(1)
 	} else {
 		w.byte1(0)
 	}
 }
-func (w *wbuf) bytes() []byte { return w.b }
-func (w *wbuf) reset()        { w.b = w.b[:0] }
-func (w *wbuf) traffic(t *cm.TrafficCounters) {
+func (w *bucketEncoder) bytes() []byte { return w.b }
+func (w *bucketEncoder) reset()        { w.b = w.b[:0] }
+func (w *bucketEncoder) traffic(t *cm.TrafficCounters) {
 	for _, p := range trafficSlots(t) {
 		w.iv(*p)
 	}
 }
 
-// ---------------------------------------------------------------- reader
-
-type rbuf struct {
+type bucketDecoder struct {
 	b   []byte
 	bad bool
 	// intern shares the strings that repeat across buckets (metric ids,
@@ -79,7 +77,7 @@ type rbuf struct {
 	intern map[string]string
 }
 
-func (r *rbuf) byte1() byte {
+func (r *bucketDecoder) byte1() byte {
 	if len(r.b) < 1 {
 		r.bad = true
 		return 0
@@ -89,7 +87,7 @@ func (r *rbuf) byte1() byte {
 	return v
 }
 
-func (r *rbuf) uv() uint64 {
+func (r *bucketDecoder) uv() uint64 {
 	v, n := binary.Uvarint(r.b)
 	if n <= 0 {
 		r.bad = true
@@ -100,7 +98,7 @@ func (r *rbuf) uv() uint64 {
 	return v
 }
 
-func (r *rbuf) iv() int64 {
+func (r *bucketDecoder) iv() int64 {
 	v, n := binary.Varint(r.b)
 	if n <= 0 {
 		r.bad = true
@@ -111,7 +109,7 @@ func (r *rbuf) iv() int64 {
 	return v
 }
 
-func (r *rbuf) f64() float64 {
+func (r *bucketDecoder) f64() float64 {
 	if len(r.b) < 8 {
 		r.bad = true
 		r.b = nil
@@ -122,7 +120,7 @@ func (r *rbuf) f64() float64 {
 	return v
 }
 
-func (r *rbuf) str() string {
+func (r *bucketDecoder) str() string {
 	n := r.uv()
 	if n > uint64(len(r.b)) {
 		r.bad = true
@@ -135,7 +133,7 @@ func (r *rbuf) str() string {
 }
 
 // istr reads a string that repeats across buckets.
-func (r *rbuf) istr() string {
+func (r *bucketDecoder) istr() string {
 	n := r.uv()
 	if n > uint64(len(r.b)) {
 		r.bad = true
@@ -161,7 +159,7 @@ func (r *rbuf) istr() string {
 // takes at least one byte). Callers allocate n items of their in-memory
 // size, so a corrupt blob can still cost up to a few hundred times its
 // length (an inflated blob is at most 8 MiB, inflate).
-func (r *rbuf) count() int {
+func (r *bucketDecoder) count() int {
 	n := r.uv()
 	if n > uint64(len(r.b)) {
 		r.bad = true
@@ -171,7 +169,7 @@ func (r *rbuf) count() int {
 	return int(n)
 }
 
-func (r *rbuf) traffic(t *cm.TrafficCounters) {
+func (r *bucketDecoder) traffic(t *cm.TrafficCounters) {
 	for _, p := range trafficSlots(t) {
 		*p = r.iv()
 	}
@@ -186,8 +184,6 @@ func trafficSlots(t *cm.TrafficCounters) [30]*int64 {
 		&t.Status.S5xx, &t.UpstreamErrors, &t.UpstreamTimeouts, &t.BytesIn, &t.BytesOut,
 		&t.WaitingPageShown, &t.Rechecked, &t.FailClosedBy.BodyBusy, &t.BlockedCrawler}
 }
-
-// ---------------------------------------------------------------- flate
 
 // flateLevel keeps blob sizes and encode cost where they were before the
 // compress/flate encoder of Go 1.27: BestSpeed there grows the top lists of a
@@ -223,9 +219,7 @@ func inflate(dst *bytes.Buffer, blob []byte) error {
 	return err
 }
 
-// ---------------------------------------------------------------- core
-
-func encodeHist(w *wbuf, h *cm.LatencyHistogram) {
+func encodeHist(w *bucketEncoder, h *cm.LatencyHistogram) {
 	w.str(h.Scheme)
 	w.bool1(h.Counts != nil)
 	keys := sortedKeys(h.Counts)
@@ -236,7 +230,7 @@ func encodeHist(w *wbuf, h *cm.LatencyHistogram) {
 	}
 }
 
-func decodeHist(r *rbuf) cm.LatencyHistogram {
+func decodeHist(r *bucketDecoder) cm.LatencyHistogram {
 	h := cm.LatencyHistogram{Scheme: r.istr()}
 	hasMap := r.byte1() == 1
 	n := r.count()
@@ -253,7 +247,7 @@ func decodeHist(r *rbuf) cm.LatencyHistogram {
 	return h
 }
 
-func encodeValues(w *wbuf, v *cm.MetricValues) {
+func encodeValues(w *bucketEncoder, v *cm.MetricValues) {
 	flags := byte(0)
 	if v.Counters != nil {
 		flags |= 1
@@ -279,7 +273,7 @@ func encodeValues(w *wbuf, v *cm.MetricValues) {
 	}
 }
 
-func decodeValues(r *rbuf) cm.MetricValues {
+func decodeValues(r *bucketDecoder) cm.MetricValues {
 	var v cm.MetricValues
 	flags := r.byte1()
 	n := r.count()
@@ -307,7 +301,7 @@ func decodeValues(r *rbuf) cm.MetricValues {
 	return v
 }
 
-func encodeClients(w *wbuf, c *cm.BucketClients) {
+func encodeClients(w *bucketEncoder, c *cm.BucketClients) {
 	cl := byte(0)
 	if c.Unique != nil {
 		cl |= 1
@@ -329,7 +323,7 @@ func encodeClients(w *wbuf, c *cm.BucketClients) {
 	}
 }
 
-func decodeClients(r *rbuf) cm.BucketClients {
+func decodeClients(r *bucketDecoder) cm.BucketClients {
 	var c cm.BucketClients
 	cl := r.byte1()
 	for i, p := range []**int64{&c.Unique, &c.New, &c.UniqueDay, &c.Bots} {
@@ -343,7 +337,7 @@ func decodeClients(r *rbuf) cm.BucketClients {
 
 // encodeCore encodes every field of the bucket but the top lists.
 func encodeCore(b *cm.MetricBucket) []byte {
-	var w wbuf
+	var w bucketEncoder
 	w.byte1(codecVersion)
 	w.str(b.T)
 	w.str(string(b.Resolution))
@@ -430,7 +424,7 @@ func decodeCore(blob []byte, parts coreParts, scratch *bytes.Buffer, intern map[
 	if err := inflate(scratch, blob); err != nil {
 		return nil, err
 	}
-	r := &rbuf{b: scratch.Bytes(), intern: intern}
+	r := &bucketDecoder{b: scratch.Bytes(), intern: intern}
 	if r.byte1() != codecVersion {
 		return nil, errCodec
 	}
@@ -484,8 +478,6 @@ func decodeCore(blob []byte, parts coreParts, scratch *bytes.Buffer, intern map[
 	return b, nil
 }
 
-// ---------------------------------------------------------------- top lists
-
 // topDims are the lists of BucketTop by dimension name, in section order.
 // Appending is fine; reordering breaks stored buckets.
 var topDims = []string{"path", "asn", "country", "net_class", "ua_class", "method", "referrer", "browser", "os", "device", "bot_category", "rule"}
@@ -520,7 +512,7 @@ func topField(t *cm.BucketTop, dim string) *[]cm.TopEntry {
 	return nil
 }
 
-func encodeEntries(w *wbuf, es []cm.TopEntry) {
+func encodeEntries(w *bucketEncoder, es []cm.TopEntry) {
 	w.uv(uint64(len(es)))
 	for i := range es {
 		e := &es[i]
@@ -534,7 +526,7 @@ func encodeEntries(w *wbuf, es []cm.TopEntry) {
 	}
 }
 
-func decodeEntries(r *rbuf) []cm.TopEntry {
+func decodeEntries(r *bucketDecoder) []cm.TopEntry {
 	n := r.count()
 	if n == 0 {
 		return nil
@@ -562,7 +554,7 @@ func encodeTop(t *cm.BucketTop, sites []cm.SiteTraffic) []byte {
 	if t != nil {
 		out[1] = 1 // the gateway-wide lists exist (maybe all empty)
 	}
-	var w wbuf
+	var w bucketEncoder
 	section := func(i int, site string, es []cm.TopEntry) {
 		if len(es) == 0 {
 			return
@@ -609,7 +601,7 @@ func decodeTop(b *cm.MetricBucket, blob []byte, sel topSel, scratch *bytes.Buffe
 	if len(blob) == 0 {
 		return nil
 	}
-	r := &rbuf{b: blob[1:]}
+	r := &bucketDecoder{b: blob[1:]}
 	if blob[0] != topVersion {
 		return errCodec
 	}
@@ -656,7 +648,7 @@ func decodeTop(b *cm.MetricBucket, blob []byte, sel topSel, scratch *bytes.Buffe
 		if err := inflate(scratch, z); err != nil {
 			return err
 		}
-		er := &rbuf{b: scratch.Bytes()}
+		er := &bucketDecoder{b: scratch.Bytes()}
 		es := decodeEntries(er)
 		if er.bad {
 			return errCodec

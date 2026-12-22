@@ -34,7 +34,7 @@ func RingsFor(k config.MonitoringKeep) []cm.Ring {
 // keeps, 63-character referrer labels, random AS names, every list full,
 // and a host with 17 mounts, 17 devices and 16 interfaces with long names
 // (the sampler keeps at most 16 mounts and 16 interfaces); top list keys
-// and labels cut at MaxTopKeyBytes (64). Measured / bound:
+// and labels cut at maxTopKeyBytes (64). Measured / bound:
 //
 //	gateway  10 s 5 215 / 6 KiB   1 min 17 558 / 20 KiB   10 min 19 469 / 22 KiB
 //	website  10 s   160 / 192 B   1 min    310 / 384 B    10 min  4 225 / 5 KiB

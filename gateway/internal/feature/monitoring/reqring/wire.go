@@ -44,8 +44,8 @@ const (
 	wireMaxDict = 1 << 16
 )
 
-// ErrWire is a block that is cut short or breaks a bound.
-var ErrWire = errors.New("reqring: bad block of requests")
+// errWire is a block that is cut short or breaks a bound.
+var errWire = errors.New("reqring: bad block of requests")
 
 type wireDict struct {
 	ids map[string]uint64
@@ -65,7 +65,7 @@ func (d *wireDict) put(dst []byte, s string) []byte {
 
 // AppendEntries appends rows as a block to dst. An entry without a valid
 // address is left out (an erased one is never handed on).
-func AppendEntries(dst []byte, rows []Entry) []byte {
+func AppendEntries(dst []byte, rows []RequestEntry) []byte {
 	n := 0
 	for i := range rows {
 		if rows[i].Client.IsValid() {
@@ -232,16 +232,16 @@ func (r *wireReader) ref() string {
 }
 
 // ReadEntries reads a block of at most max entries from b. It returns
-// ErrWire for a block that is cut short, holds more entries, or breaks a
+// errWire for a block that is cut short, holds more entries, or breaks a
 // bound; nothing of such a block is returned.
-func ReadEntries(b []byte, max int) ([]Entry, error) {
+func ReadEntries(b []byte, max int) ([]RequestEntry, error) {
 	r := wireReader{s: string(b)}
 	n := r.uvarint()
 	// An entry is at least 30 bytes: a count the block cannot hold is a lie.
 	if r.bad || n > uint64(max) || n > uint64(len(b)/30+1) {
-		return nil, ErrWire
+		return nil, errWire
 	}
-	rows := make([]Entry, n)
+	rows := make([]RequestEntry, n)
 	var t int64
 	var seq uint64
 	for i := range rows {
@@ -301,11 +301,11 @@ func ReadEntries(b []byte, max int) ([]Entry, error) {
 		e.Bot = uint16(bot)
 		e.PageView, e.Crawler, e.Pin = flags&wirePageView != 0, flags&wireCrawler != 0, flags&wirePin != 0
 		if r.bad {
-			return nil, ErrWire
+			return nil, errWire
 		}
 	}
 	if r.off != len(r.s) {
-		return nil, ErrWire
+		return nil, errWire
 	}
 	return rows, nil
 }
