@@ -301,3 +301,44 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 - **Architecture docs to update:** `gateway/ARCHITECTURE.md` (layout, import rules, how modules find each other)
 - **German user docs to update:** `docs/gateway/` (installation, Caddyfile setup, moving from `schild.yaml` to a Caddyfile, reload commands, `xcaddy` guide)
 - **ADRs created or superseded:** Supersede `specs/adr/0014-embedded-caddy-ingress-runtime.md` with a new ADR documenting the Caddy-first runtime and Schild as a set of Caddy modules.
+
+## 7. Progress
+
+State of the branch `rfc/schild-core-caddy-module`. Phases 1 and 2 are built here; phases 3 to 5 follow after their review.
+
+**Phase 1 — Caddy-first runtime**
+
+- [x] One `Start` and `Stop` for the binary and the plugin
+- [x] `--adapter schild`, with the admin API on a mode-`0600` socket in the data directory
+- [x] State keyed by the data directory; a reload keeps it, a failed reload changes nothing
+- [x] Logging through Caddy
+- [x] Host commands on the admin socket (`admin.api.schild`), server side
+- [ ] Every load of a Caddyfile goes through Caddy and is checked by the `schild` module (`schild reload`, `schild ingress reload|load`, the routes of the cluster)
+- [ ] `cmd/schild` on `caddycmd.Main()`: `--config` and `--adapter` filled in, the data directory and the gateway lock before Caddy opens its admin socket, memory limit, preflight, `SIGHUP`, leaving traffic at a stop
+- [ ] `Validate()` checks the config Caddy runs, not only the Caddyfile (AC-4, AC-13)
+
+**Phase 2 — Remove the dual path**
+
+- [ ] `caddymod.Bind`, `BindConns`, `BindGroup`
+- [ ] The control socket
+- [ ] The reload code of its own; `sent.caddyfile` stays until open question 1 is answered
+
+**Around it**
+
+- [ ] systemd unit, container image, quickstart, release scripts
+- [ ] Test lab
+- [ ] User docs, migration notes, changelog
+- [ ] Feature specs, `ARCHITECTURE.md`, new ADR in place of ADR-0014
+
+**The command line after phase 1** (a clean cut: the old forms are refused, not translated)
+
+| Before | After |
+| --- | --- |
+| `schild run [-config FILE]` | `schild run [--config FILE]` |
+| `schild run -data DIR` | `SCHILD_DATA_DIR=DIR schild run …` |
+| `schild run -check` | `schild preflight [-config FILE]` |
+| restart after a change of `schild.yaml` | `schild reload [--config FILE]` (a setting that only a start reads is refused by name) |
+| `<data>/control/schild.sock` | `<data>/caddy-admin.sock` |
+| log lines on stdout | log lines of Caddy on stderr, logger `schild` |
+
+Caddy takes the file and its adapter from flags only, so the binary `schild` completes `run`, `start`, `reload`, `validate` and `adapt`: without `--config` it is `$SCHILD_CONFIG`, else `/etc/schild/schild.yaml`, and a `.yaml` or `.yml` file gets `--adapter schild`. Flags that are given stay as they are. A Caddy built with `xcaddy` needs both flags. `SIGTERM` stops and `SIGHUP` reads `rules.d` again, as before. All host commands keep their names and flags.
