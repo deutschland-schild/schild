@@ -44,6 +44,9 @@ func freshZone(tld string) string { return fmt.Sprintf("z%d.%s", zoneRuns.Add(1)
 
 // testRoot writes the root of the test CA and returns its files and a pool.
 func testRoot(t *testing.T, dir string) (cert, key string, pool *x509.CertPool) {
+	// The ACME server module keeps its database below the data directory of
+	// Caddy, which is in the home directory of the user without this.
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Helper()
 	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
