@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -33,16 +34,15 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	if err != nil {
 		return nil, nil, err
 	}
+	var m map[string]any
 	if cfg.CaddyIngress() {
-		cfgJSON, warnings, err = ingressConfig(cfg, dataDir)
+		// The Caddyfile of the operator holds the sites and the log.
+		m, warnings, err = configFromCaddyfile(cfg, dataDir)
 	} else {
-		cfgJSON, err = proxyConfig(cfg, dataDir)
+		// No Caddyfile: one site in front of upstream.url, and the log.
+		m, err = configFromUpstream(cfg, dataDir)
 	}
 	if err != nil {
-		return nil, warnings, err
-	}
-	var m map[string]any
-	if err := json.Unmarshal(cfgJSON, &m); err != nil {
 		return nil, warnings, err
 	}
 	m["admin"] = map[string]any{
@@ -61,9 +61,9 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	return cfgJSON, warnings, err
 }
 
-// ingressConfig is the config of the Caddyfile in force, checked, with the
-// website of each site block.
-func ingressConfig(cfg *config.Site, dataDir string) ([]byte, []string, error) {
+// configFromCaddyfile is the config of the Caddyfile in force, checked, with
+// the website of each site block.
+func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, []string, error) {
 	text, sent, err := CaddyfileInForce(cfg, dataDir)
 	if err != nil {
 		return nil, nil, fmt.Errorf("ingress: %w", err)
@@ -92,12 +92,45 @@ func ingressConfig(cfg *config.Site, dataDir string) ([]byte, []string, error) {
 	if err != nil {
 		return nil, warnings, fmt.Errorf("ingress: %w", err)
 	}
-	return bound, warnings, nil
+	var m map[string]any
+	err = json.Unmarshal(bound, &m)
+	return m, warnings, err
 }
 
-// proxyConfig is the config of proxy mode: listen.proxy in front of
+// configFromUpstream is the config without a Caddyfile: the site of
+// upstream.url, and a log on stderr with one level for schild and one for
+// Caddy, which says little at its default WARN.
+func configFromUpstream(cfg *config.Site, dataDir string) (map[string]any, error) {
+	site, err := upstreamSite(cfg, dataDir)
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]any
+	if err := json.Unmarshal(site, &m); err != nil {
+		return nil, err
+	}
+	encoder := map[string]any{"format": "json"}
+	if strings.EqualFold(os.Getenv("SCHILD_LOG_FORMAT"), "text") {
+		encoder["format"] = "console"
+	}
+	m["logging"] = map[string]any{"logs": map[string]any{
+		"default": map[string]any{"level": logLevel("SCHILD_CADDY_LOG_LEVEL", "WARN"), "encoder": encoder, "exclude": []string{"schild"}},
+		"schild":  map[string]any{"level": logLevel("SCHILD_LOG_LEVEL", "INFO"), "encoder": encoder, "include": []string{"schild"}},
+	}}
+	return m, nil
+}
+
+// logLevel is the log level in the environment variable name.
+func logLevel(name, unset string) string {
+	if v := os.Getenv(name); v != "" {
+		return strings.ToUpper(v)
+	}
+	return unset
+}
+
+// upstreamSite is the one site without a Caddyfile: listen.proxy in front of
 // upstream.url.
-func proxyConfig(cfg *config.Site, dataDir string) ([]byte, error) {
+func upstreamSite(cfg *config.Site, dataDir string) ([]byte, error) {
 	resolver, err := clientip.New(cfg.Ingress.TrustedProxies, cfg.Ingress.ClientIPHeaders)
 	if err != nil {
 		return nil, err
@@ -111,5 +144,5 @@ func proxyConfig(cfg *config.Site, dataDir string) ([]byte, error) {
 		grace = cfg.Cluster.Drain.Grace()
 	}
 	return caddymod.BuildConfig(caddymod.Options{Listen: cfg.Listen.Proxy, Upstream: cfg.Upstream.URL, UpstreamTimeout: time.Duration(cfg.Upstream.TimeoutMS) * time.Millisecond,
-		TrustedProxies: trusted, DataDir: dataDir, LogLevel: os.Getenv("SCHILD_CADDY_LOG_LEVEL"), Grace: grace})
+		TrustedProxies: trusted, DataDir: dataDir, Grace: grace})
 }

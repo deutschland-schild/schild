@@ -68,7 +68,7 @@ func (a *App) startCaddy(cfg *config.Site) error {
 			"version", buildinfo.String(), "caddy", caddymod.CaddyVersion())
 		return nil
 	}
-	proxy, err := proxyConfig(cfg, a.dataDir)
+	proxy, err := upstreamSite(cfg, a.dataDir)
 	if err == nil {
 		err = caddymod.Load(proxy)
 	}
