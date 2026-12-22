@@ -36,7 +36,8 @@ func (s *Service) Start() {}
 
 func (s *Service) Stop() {}
 
-// HasSettings implements modules.HasWebsiteSettings.
+// HasSettings reports whether a website has a policy that a reload could leave
+// behind.
 func (s *Service) HasSettings(website string) bool { return s.Lookup(website) != nil }
 
 // Load returns the check with the state in schild.db, which it makes at the

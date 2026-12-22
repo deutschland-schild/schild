@@ -22,7 +22,7 @@ var lists = caddy.NewUsagePool()
 
 type list struct{ *allowlist.List }
 
-// Destruct implements caddy.Destructor.
+// Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (list) Destruct() error { return nil }
 
 // AllowlistModule is the Caddy module schild.allowlist.
@@ -30,12 +30,13 @@ type AllowlistModule struct {
 	store *store.Store // the key in lists, nil before New
 }
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the module its name in the config, schild.allowlist.
 func (*AllowlistModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.allowlist", New: func() caddy.Module { return new(AllowlistModule) }}
 }
 
-// New implements modules.Module.
+// New makes the allowlist of one config. The addresses of DynDNS names that are
+// already known come from the config before.
 func (m *AllowlistModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
 	l, loaded, err := lists.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		l, err := allowlist.Load(ctx, c)
@@ -48,7 +49,8 @@ func (m *AllowlistModule) New(ctx context.Context, c modules.Core) (modules.Runn
 	return allowlist.NewService(c, l.(list).List, !loaded), nil
 }
 
-// Cleanup implements caddy.CleanerUpper.
+// Cleanup runs when the config ends or was refused. The last config that gives
+// the list back ends it.
 func (m *AllowlistModule) Cleanup() error {
 	if m.store == nil {
 		return nil

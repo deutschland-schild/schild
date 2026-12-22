@@ -23,7 +23,7 @@ var gates = caddy.NewUsagePool()
 
 type gate struct{ *humancheck.Gate }
 
-// Destruct implements caddy.Destructor.
+// Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (gate) Destruct() error { return nil }
 
 // HumanCheckModule is the Caddy module schild.humancheck.
@@ -31,12 +31,13 @@ type HumanCheckModule struct {
 	store *store.Store // the key in gates, nil before New
 }
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the module its name in the config, schild.humancheck.
 func (*HumanCheckModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.humancheck", New: func() caddy.Module { return new(HumanCheckModule) }}
 }
 
-// New implements modules.Module.
+// New makes the browser check of one config. The keys, the policies in force and
+// the solutions already used come from the config before.
 func (m *HumanCheckModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
 	g, _, err := gates.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		g, err := humancheck.Load(ctx, c)
@@ -49,7 +50,8 @@ func (m *HumanCheckModule) New(ctx context.Context, c modules.Core) (modules.Run
 	return humancheck.NewService(c, g.(gate).Gate), nil
 }
 
-// Cleanup implements caddy.CleanerUpper.
+// Cleanup runs when the config ends or was refused. The last config that gives
+// the keys and solutions back ends them.
 func (m *HumanCheckModule) Cleanup() error {
 	if m.store == nil {
 		return nil

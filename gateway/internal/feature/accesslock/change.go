@@ -53,7 +53,8 @@ func NewService(core modules.Core, l *Lock) *Service { return &Service{Lock: l, 
 
 var _ modules.LocksWebsites = (*Service)(nil)
 
-// HoldLocks implements modules.LocksWebsites.
+// HoldLocks lets a reload finish before a lock changes: nobody locks a website that
+// the reload takes away.
 func (a *Service) HoldLocks() (release func()) {
 	a.mu.Lock()
 	return sync.OnceFunc(a.mu.Unlock)

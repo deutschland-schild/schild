@@ -14,7 +14,7 @@ func init() {
 // and gives the Caddy JSON that serves it (app.CaddyConfig).
 type adapter struct{}
 
-// Adapt implements caddyconfig.Adapter.
+// Adapt is called by Caddy when it reads a schild.yaml.
 func (adapter) Adapt(body []byte, options map[string]any) ([]byte, []caddyconfig.Warning, error) {
 	file, _ := options["filename"].(string)
 	cfg, warnings, err := app.CaddyConfig(resolveConfigPath(file), body)

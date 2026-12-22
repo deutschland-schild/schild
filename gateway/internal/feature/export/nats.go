@@ -81,14 +81,15 @@ func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSin
 	}, nil
 }
 
-// Connect implements Sink.
+// Connect connects at the start, so that a wrong address is in the log before the
+// first event.
 func (s *NATSSink) Connect() {
 	if err := s.ensureConnected(); err != nil {
 		ratelog.Warn(s.log, "nats export initial connect failed (will retry on send)", "err", err)
 	}
 }
 
-// Name implements Sink.
+// Name names the target in the log and the metrics.
 func (s *NATSSink) Name() string { return "nats" }
 
 func (s *NATSSink) ensureConnected() error {

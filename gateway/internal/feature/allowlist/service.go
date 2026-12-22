@@ -141,7 +141,8 @@ func (s *Service) Reload(ctx context.Context) error {
 	return nil
 }
 
-// NewEntry implements modules.EditsAllowlist.
+// NewEntry checks an address another module wants to add, and returns the entry to
+// store. It stores nothing.
 func (s *Service) NewEntry(ip netip.Addr, label, ttl string, now time.Time) (*store.AllowEntry, bool) {
 	e, errs := Validate(Input{IP: ip.String(), Label: label, Level: modules.AllowNoBlock, TTL: ttl}, now)
 	return e, len(errs) == 0

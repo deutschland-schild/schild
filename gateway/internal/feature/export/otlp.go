@@ -72,7 +72,7 @@ func NewOTLPSink(cfg config.OTLPExport, node string) (*OTLPSink, error) {
 	return s, nil
 }
 
-// Name implements Sink.
+// Name names the target in the log and the metrics.
 func (s *OTLPSink) Name() string { return "otlp" }
 
 type otlpExportLogsRequest struct {
@@ -230,7 +230,7 @@ func (s *OTLPSink) buildPayload(batch []Record) otlpExportLogsRequest {
 	}
 }
 
-// Connect implements Sink: there is no connection to keep.
+// Connect has nothing to do: each batch is an HTTP request of its own.
 func (s *OTLPSink) Connect() {}
 
 // Send encodes batch as gzip-compressed OTLP/HTTP JSON and POSTs it to endpoint.
@@ -279,7 +279,7 @@ func (s *OTLPSink) Send(ctx context.Context, batch []Record) error {
 	return nil
 }
 
-// Close implements Sink.
+// Close gives the idle connections back.
 func (s *OTLPSink) Close() error {
 	s.client.CloseIdleConnections()
 	return nil

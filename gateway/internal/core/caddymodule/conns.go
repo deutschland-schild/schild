@@ -46,7 +46,7 @@ type ConnWrapper struct {
 // not yet looked whether its server stops.
 var afterActive func()
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the wrapper a name below caddy.listeners, where Caddy looks for it.
 func (ConnWrapper) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "caddy.listeners." + connWrapperName, New: func() caddy.Module { return new(ConnWrapper) }}
 }
@@ -110,7 +110,8 @@ func limitStreams() func(context.Context, net.Conn) context.Context {
 	}
 }
 
-// WrapListener implements caddy.ListenerWrapper.
+// WrapListener puts the limits of connections (ADR-0003) in front of the listener of a
+// server.
 func (w *ConnWrapper) WrapListener(ln net.Listener) net.Listener {
 	ln = keepSocket(ln, w.ka, w.fresh)
 	if w.gateway != nil {
@@ -130,7 +131,7 @@ type startListener struct {
 	closed    chan struct{}
 }
 
-// Accept implements net.Listener.
+// Accept waits for the start of the gateway, then takes connections within its limits.
 func (l *startListener) Accept() (net.Conn, error) {
 	select {
 	case <-l.gateway.Started:
@@ -143,7 +144,7 @@ func (l *startListener) Accept() (net.Conn, error) {
 	return l.gateway.Conns.Listen(l.Listener, l.proxied).Accept()
 }
 
-// Close implements net.Listener.
+// Close also ends an Accept that still waits for the start.
 func (l *startListener) Close() error {
 	l.closeOnce.Do(func() { close(l.closed) })
 	return l.Listener.Close()
@@ -157,12 +158,12 @@ const requestSeenName = "schild_request_seen"
 // may keep its place (ADR-0003).
 type RequestSeen struct{}
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the handler a name below http.handlers, where Caddy looks for it.
 func (RequestSeen) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "http.handlers." + requestSeenName, New: func() caddy.Module { return new(RequestSeen) }}
 }
 
-// ServeHTTP implements caddyhttp.MiddlewareHandler.
+// ServeHTTP notes the request and passes it on.
 func (RequestSeen) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) error {
 	connlimit.Served(r.Context())
 	return next.ServeHTTP(w, r)

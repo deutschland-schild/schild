@@ -159,7 +159,8 @@ func (d *Dispatcher) TakeEvents(rows []*store.EventRow) {
 	d.mu.RUnlock()
 }
 
-// WantsRequests implements modules.TakesRequests.
+// WantsRequests reports whether the config exports requests too. Otherwise nobody
+// has to hand them over.
 func (d *Dispatcher) WantsRequests() bool { return len(d.workers) > 0 && d.cfg.Streams.Requests }
 
 // TakeRequest enqueues one local request non-blockingly.

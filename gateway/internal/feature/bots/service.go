@@ -49,7 +49,8 @@ func robotsOf(cfg *config.Site, websites *sites.Registry, log *slog.Logger, lear
 	return newRobots(learned, func() []RobotsSite { return RobotsSitesOf(websites.View().Websites()) }, fetch)
 }
 
-// Start implements modules.Running.
+// Start begins to fetch address ranges and robots.txt files, as far as the config
+// allows it.
 func (s *Service) Start() {
 	if s.opt.FCrDNS {
 		s.log.Info("bots.verify.fcrdns on: claimed bot addresses are sent to the resolver for reverse lookups")
@@ -65,7 +66,7 @@ func (s *Service) Start() {
 	}
 }
 
-// Stop implements modules.Running. The catalogue still answers after it.
+// Stop ends the fetching. The catalogue still answers: requests on their way ask it.
 func (s *Service) Stop() {
 	if s.cancel == nil {
 		return
@@ -83,13 +84,13 @@ func (s *Service) Learned() *Learned { return s.learned }
 // Robots is the robots.txt observation, nil when it is off.
 func (s *Service) Robots() *Robots { return s.robots }
 
-// BotID implements modules.BotDirectory.
+// BotID returns the id of a bot by its name in the catalogue.
 func (s *Service) BotID(name string) (uint16, bool) {
 	id := s.ID(name)
 	return id, id != 0
 }
 
-// BotName implements modules.BotDirectory.
+// BotName returns the name of a bot in the catalogue, "" for an unknown id.
 func (s *Service) BotName(id uint16) string {
 	if b := s.Bot(id); b != nil {
 		return b.ID
@@ -97,13 +98,13 @@ func (s *Service) BotName(id uint16) string {
 	return ""
 }
 
-// RobotsFetched implements modules.BotDirectory.
+// RobotsFetched reports whether the robots.txt of a website is known.
 func (s *Service) RobotsFetched(website string) bool {
 	return s.robots != nil && !s.robots.FetchedAt(website).IsZero()
 }
 
-// RobotsDisallowed implements modules.BotDirectory: false also when nobody
-// knows.
+// RobotsDisallowed reports whether the robots.txt of a website asks the bot not to
+// read path: false also when nobody knows.
 func (s *Service) RobotsDisallowed(website string, bot uint16, path string) bool {
 	if s.robots == nil {
 		return false

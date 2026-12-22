@@ -177,7 +177,7 @@ func (m *Routes) keepRouteLocked(r routes.Route, why string) {
 	m.core.Log.Warn("routes: this gateway gives up a route it held; a copy is in cluster.db (table replaced)", "id", r.ID, "why", why)
 }
 
-// TakeGroupRoute implements modules.TakesGroupRoutes: it notes that another gateway wrote the record rec of a route. It
+// TakeGroupRoute notes that another gateway wrote the record rec of a route. It
 // does not put in rec as it came: it puts in the record that is the state
 // of the route at that moment, which may be a later one of this gateway or
 // of a third. Then it schedules the load.

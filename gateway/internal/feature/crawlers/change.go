@@ -40,8 +40,8 @@ func NewService(core modules.Core, c *Control) *Service { return &Service{Contro
 
 var _ modules.HasWebsiteSettings = (*Service)(nil)
 
-// HasSettings implements modules.HasWebsiteSettings: a policy that blocks
-// nothing is no setting anybody would miss.
+// HasSettings reports whether a website has a policy that a reload could leave
+// behind. One that blocks nothing does not count: nobody would miss it.
 func (s *Service) HasSettings(website string) bool { return s.Lookup(website) != nil }
 
 // Start takes the bot catalogue of this config. New does not: the module schild.bots
@@ -60,7 +60,7 @@ func (s *Service) Start() {
 	}
 }
 
-// Stop implements modules.Running: nothing runs by itself.
+// Stop has nothing to end: nothing runs by itself.
 func (s *Service) Stop() {}
 
 // Load returns the control with the policies in schild.db, and shows its

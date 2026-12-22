@@ -23,7 +23,7 @@ var learned = caddy.NewUsagePool()
 
 type memory struct{ *bots.Learned }
 
-// Destruct implements caddy.Destructor.
+// Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (memory) Destruct() error { return nil }
 
 // BotsModule is the Caddy module schild.bots.
@@ -31,12 +31,13 @@ type BotsModule struct {
 	store *store.Store // the key in learned, nil before New
 }
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the module its name in the config, schild.bots.
 func (*BotsModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.bots", New: func() caddy.Module { return new(BotsModule) }}
 }
 
-// New implements modules.Module.
+// New makes the bot catalogue of one config. What was learned over the network
+// comes from the config before.
 func (m *BotsModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	l, _, err := learned.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		return memory{bots.NewLearned(c.BotsNow)}, nil
@@ -52,7 +53,8 @@ func (m *BotsModule) New(_ context.Context, c modules.Core) (modules.Running, er
 	return s, nil
 }
 
-// Cleanup implements caddy.CleanerUpper.
+// Cleanup runs when the config ends or was refused. The last config that gives
+// what was learned back ends it.
 func (m *BotsModule) Cleanup() error {
 	if m.store == nil {
 		return nil

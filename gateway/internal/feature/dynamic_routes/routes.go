@@ -342,7 +342,8 @@ func (m *Routes) routesOfGroup() bool {
 	return m.group() != nil
 }
 
-// CaddyfileChanging implements modules.ChangesCaddyfile.
+// CaddyfileChanging reports a load on its way. A reload in between would take the
+// new route away again, and is refused.
 func (m *Routes) CaddyfileChanging() bool { return m.changing.Load() }
 
 // Close ends the load that a record scheduled: no config uses the routes any

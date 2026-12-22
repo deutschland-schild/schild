@@ -65,7 +65,7 @@ func unitOf(key string) (id string, dir bool) {
 // file storage.
 func localOnly(key string) bool { return key == "locks" || strings.HasPrefix(key, "locks/") }
 
-// Changed implements caddymodule.GroupFiles.
+// Changed notes a changed file. A loop publishes it to the group shortly after.
 func (g *groupFiles) Changed(key string) {
 	if localOnly(key) || !contract.CleanPath(key) {
 		return
@@ -76,7 +76,7 @@ func (g *groupFiles) Changed(key string) {
 	g.mu.Unlock()
 }
 
-// ChangedNow implements caddymodule.GroupFiles.
+// ChangedNow publishes a challenge token and waits up to two seconds for the others.
 func (g *groupFiles) ChangedNow(ctx context.Context, key string) {
 	if localOnly(key) || !contract.CleanPath(key) {
 		return
@@ -89,7 +89,7 @@ func (g *groupFiles) ChangedNow(ctx context.Context, key string) {
 	}
 }
 
-// Lock implements caddymodule.GroupFiles.
+// Lock takes a lock for the whole group.
 //
 // The lock of an order is not taken before this node knows what the group
 // holds: a node that just started would find no certificate in its storage,
@@ -113,7 +113,7 @@ func (g *groupFiles) Lock(ctx context.Context, name string) error {
 	return g.node.Lock(ctx, name)
 }
 
-// Unlock implements caddymodule.GroupFiles. What this node stored under the
+// Unlock gives the lock of the group back. What this node stored under the
 // lock goes to the group before the lock does, so the next holder finds it.
 func (g *groupFiles) Unlock(ctx context.Context, name string) {
 	g.flush(true)

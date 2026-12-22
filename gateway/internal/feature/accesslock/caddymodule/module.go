@@ -22,7 +22,7 @@ var locks = caddy.NewUsagePool()
 
 type lock struct{ *accesslock.Lock }
 
-// Destruct implements caddy.Destructor.
+// Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (lock) Destruct() error { return nil }
 
 // AccessLockModule is the Caddy module schild.accesslock.
@@ -30,12 +30,13 @@ type AccessLockModule struct {
 	store *store.Store // the key in locks, nil before New
 }
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the module its name in the config, schild.accesslock.
 func (*AccessLockModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.accesslock", New: func() caddy.Module { return new(AccessLockModule) }}
 }
 
-// New implements modules.Module.
+// New makes the access lock of one config. The protections in force and the wrong
+// passwords counted come from the config before.
 func (m *AccessLockModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
 	l, _, err := locks.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		l, err := accesslock.Load(ctx, c)
@@ -48,7 +49,8 @@ func (m *AccessLockModule) New(ctx context.Context, c modules.Core) (modules.Run
 	return accesslock.NewService(c, l.(lock).Lock), nil
 }
 
-// Cleanup implements caddy.CleanerUpper.
+// Cleanup runs when the config ends or was refused. The last config that gives
+// the lock back ends it.
 func (m *AccessLockModule) Cleanup() error {
 	if m.store == nil {
 		return nil

@@ -172,19 +172,19 @@ type Handler struct {
 	gateway *Gateway
 }
 
-// CaddyModule implements caddy.Module.
+// CaddyModule gives the handler a name below http.handlers, where Caddy looks for it.
 func (Handler) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "http.handlers.schild", New: func() caddy.Module { return new(Handler) }}
 }
 
-// Provision implements caddy.Provisioner. A config without a gateway is
+// Provision finds the gateway of the config. A config without one is
 // refused: a handler without a gate would inspect no request.
 func (h *Handler) Provision(ctx caddy.Context) (err error) {
 	h.gateway, err = siteGateway(ctx, h.Config)
 	return err
 }
 
-// ServeHTTP implements caddyhttp.MiddlewareHandler. A panic anywhere below
+// ServeHTTP lets the gate check the request. A panic anywhere below
 // (gate or later handlers) answers this one request with 503 and never stops
 // the server (ADR-0014); http.ErrAbortHandler keeps its meaning.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) (err error) {
