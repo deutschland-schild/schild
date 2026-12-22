@@ -192,12 +192,16 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	return nil
 }
 
-// replaceModules starts the modules of a new config and stops the old ones.
+// replaceModules starts the modules of a new config and stops the old ones. It
+// does not wait for those that take events or requests: they may still have some
+// to send, and get nothing new. The end of the gateway waits for them, as for
+// every loop.
 func (a *App) replaceModules(set *moduleSet) {
 	old := a.modules.Load()
 	a.useModules(set)
 	set.start()
-	old.stop()
+	old.stopOthers()
+	a.startLoop(a.loopsCtx, "modules-stop", func(context.Context) { old.stopListeners() })
 }
 
 func (c *SiteChange) applyCaddyfile(ctx context.Context) {

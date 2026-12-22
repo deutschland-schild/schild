@@ -73,7 +73,38 @@ func TestReloadWaitsForABatchOnItsWay(t *testing.T) {
 	close(old.finish)
 	<-given
 	<-replaced
-	if !old.stopped.Load() {
+	if !a.waitLoops(5*time.Second) || !old.stopped.Load() {
 		t.Error("the old module still runs")
+	}
+}
+
+// slowSender is a module that sends what it has in Stop, until finish is closed.
+type slowSender struct {
+	finish chan struct{}
+}
+
+func (*slowSender) Start()                       {}
+func (s *slowSender) Stop()                      { <-s.finish }
+func (*slowSender) TakeEvents([]*store.EventRow) {}
+
+// TestReloadDoesNotWaitForASlowSender: a target that does not answer holds up no
+// reload. The end of the gateway waits for what is still being sent.
+func TestReloadDoesNotWaitForASlowSender(t *testing.T) {
+	old := &slowSender{finish: make(chan struct{})}
+	a := &App{Gate: new(gate.Gate)}
+	a.modules.Store(&moduleSet{running: []modules.Running{old}, takeEvents: []modules.TakesEvents{old}})
+	replaced := make(chan struct{})
+	go func() { a.replaceModules(new(moduleSet)); close(replaced) }()
+	select {
+	case <-replaced:
+	case <-time.After(5 * time.Second):
+		t.Error("the reload waits for the old module")
+	}
+	if a.waitLoops(50 * time.Millisecond) {
+		t.Error("the gateway would end while the old module still sends")
+	}
+	close(old.finish)
+	if !a.waitLoops(5 * time.Second) {
+		t.Error("the old module does not end")
 	}
 }
