@@ -322,7 +322,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 and 2 are built her
 
 - [x] `caddymod.Bind`, `BindConns`, `BindGroup`, `App.Run`; the tests of `internal/app` start through Caddy and the module
 - [x] The control socket
-- [ ] The reload code of its own; `sent.caddyfile` stays until open question 1 is answered
+- [x] The reload code of its own, as far as `schild ingress reload|load`, the routes of a group and `sent.caddyfile` do not need it. The rest goes with open question 1
 
 **Around it**
 

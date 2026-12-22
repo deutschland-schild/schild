@@ -3,7 +3,7 @@ id: FEAT-01
 title: Ingress, Proxy Mode, Live Reload & Readiness
 domain: core
 status: live
-updated: 2026-12-20
+updated: 2026-12-22
 summary: Runs schild as an embedded Caddy v2 ingress (default) or HTTP reverse proxy with live Caddyfile reloads, Hetzner DNS ACME, fail-open front proxy, and dedicated readiness listener.
 ---
 
@@ -39,10 +39,10 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 ## 4. Invariants & Acceptance Criteria
 
 - **AC-1:** A Caddyfile reaching `reverse_proxy` or `php_fastcgi` without an unconditional `schild` directive (and not in `unprotected_sites`) is refused by `schild run`, `preflight`, and `ingress validate`.
-- **AC-2:** `schild ingress reload` / `load` swaps routes on Linux without resetting active connections and refuses changes that would drop an active access lock or maintenance page.
+- **AC-2:** `schild ingress reload` / `load` swaps routes on Linux without resetting active connections and refuses changes that would drop an active access lock or maintenance page. `schild reload` refuses them too.
 - **AC-3:** `listen.health` answers `200`/`503` identically with or without PROXY protocol v1/v2 headers.
 - **AC-4:** `schild front` fails open strictly on `ECONNREFUSED` when no access lock is active and returns `503` on timeout or active/unreadable lock state.
-- **AC-5:** A Caddy built with `gateway/caddyplugin` serves sites with the `schild` directive (`schild` or `schild { config <path> }`); `caddy reload` keeps the instance and takes a changed schild.yaml over, a config whose site blocks name two schild.yaml is refused, and the instance stops when the directive leaves the config, without leaking goroutines, listeners or SQLite handles; a gate bound with `caddymod.Bind` (the standalone binary) is unaffected.
+- **AC-5:** A Caddy built with `gateway/caddyplugin` serves sites with the `schild` directive (`schild` or `schild { config <path> }`); `caddy reload` keeps the instance and takes a changed schild.yaml over, a config whose site blocks name two schild.yaml is refused, and the instance stops when the directive leaves the config, without leaking goroutines, listeners or SQLite handles.
 
 ## 5. Known Gaps & Non-Goals
 
@@ -52,7 +52,7 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/hotpath/caddymod/`, `gateway/caddyplugin/`, `gateway/internal/app/run.go`, `gateway/internal/hotpath/clientip/`, `gateway/internal/hotpath/failopen/`, `gateway/internal/ingressfile/`, `gateway/internal/app/ingressreload.go`, `gateway/cmd/schild/`
+- **Implementation:** `gateway/internal/hotpath/caddymod/`, `gateway/caddyplugin/`, `gateway/internal/app/run.go`, `gateway/internal/hotpath/clientip/`, `gateway/internal/hotpath/failopen/`, `gateway/internal/ingressfile/`, `gateway/internal/app/ingressload.go`, `gateway/internal/app/ingressreload.go`, `gateway/cmd/schild/`
 - **Contracts:** `contract/ingress/`, `contracts/vectors/ingress-order/`
-- **Tests:** `gateway/internal/hotpath/caddymod/*_test.go`, `gateway/caddyplugin/*_test.go`, `gateway/internal/hotpath/failopen/*_test.go`, `gateway/internal/app/ingressreload_test.go`
+- **Tests:** `gateway/internal/hotpath/caddymod/*_test.go`, `gateway/caddyplugin/*_test.go`, `gateway/internal/hotpath/failopen/*_test.go`, `gateway/caddyplugin/ingressload_test.go`, `gateway/internal/app/ingressreload_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0014`](../adr/0014-embedded-caddy-ingress-runtime.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md)

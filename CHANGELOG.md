@@ -27,6 +27,8 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 
 - `schild reload` takes changes of `schild.yaml` and of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
 - For now a reload takes over `allowlist`, `behaviour`, `waiting_page`, `listen.proxy`, `upstream.url`, `upstream.timeout_ms`, `audit.keep_days`, `retention.max_size_mb` and `retention.summaries_days`. A change of any other key (other listen addresses, trusted proxies, limits, geo, cluster and more) is refused by name and needs a restart.
+- `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away, as `schild ingress reload` does. A listen address in the Caddyfile may change with it, without a restart.
+- A website on an address that schild opens for itself (dashboard, metrics, health, agent API, integration API, cluster) is refused at start, reload and `schild validate`, and the error names both. Before, the start ended with "address already in use".
 - `schild ingress reload` and `schild ingress load` stay as they are.
 - The docs write the flags of all commands with two dashes. The host commands still take one.
 

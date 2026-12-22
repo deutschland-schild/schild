@@ -22,7 +22,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
   - Runs at the very top of `internal/gate` (right after allowlist lookup) so nothing of a locked website reaches the backend or WAF without authorization.
 - **Maintenance mode:** Independent switch per website alongside the access lock; serves a calm `503` maintenance page with optional custom message to visitors while still letting own networks through when configured.
 - **Fail-closed lock file (`<storage>/access/active.json`):** Written at startup and on every lock/maintenance change so external front proxies (`schild front`, nginx/Caddy templates) refuse fail-open (`503`) whenever any lock is active or the marker file is unreadable.
-- **Reload safety:** `schild ingress reload` / `load` refuses any Caddyfile change that would remove a website or host currently under an active access lock or maintenance mode (`website_locked`).
+- **Reload safety:** `schild ingress reload` / `load` and `schild reload` refuse any Caddyfile change that would remove a website or host currently under an active access lock or maintenance mode (`website_locked`).
 
 ## 3. Interfaces & Configuration
 
