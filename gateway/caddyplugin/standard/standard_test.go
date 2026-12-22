@@ -1,0 +1,26 @@
+package standard
+
+import (
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/caddyserver/caddy/v2"
+
+	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+)
+
+// This build holds every module, and no DNS provider: one of the operator's
+// own would clash with it.
+func TestModulesOfTheStandardBuild(t *testing.T) {
+	want := []string{"schild.integrationapi"}
+	if got := slices.Sorted(maps.Keys(caddyplugin.Modules())); !slices.Equal(got, want) {
+		t.Errorf("modules %v, want %v", got, want)
+	}
+	for _, id := range caddy.Modules() {
+		if strings.HasPrefix(id, "dns.providers.") {
+			t.Errorf("the standard build registers %s", id)
+		}
+	}
+}
