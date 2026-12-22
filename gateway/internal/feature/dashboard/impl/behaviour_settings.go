@@ -9,8 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
-// ---------------------------------------------------------------- settings
-
 func thresholdsView(t config.Thresholds) ScenarioThresholds {
 	return ScenarioThresholds{Count: t.Count, WindowS: t.WindowS, SlowCount: t.SlowCount, SlowWindowS: t.SlowWindowS, BaselineFactor: t.BaselineFactor}
 }

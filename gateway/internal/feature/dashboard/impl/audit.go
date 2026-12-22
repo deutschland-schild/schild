@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/netip"
 	"regexp"
 
 	"github.com/deutschland-schild/schild/contract/audit"
@@ -32,6 +33,15 @@ func (s *DashboardService) from(r *http.Request) string {
 		return ""
 	}
 	return ip.String()
+}
+
+func (s *DashboardService) caller(r *http.Request) (netip.Addr, string) {
+	res := s.ClientOf(r)
+	attr := res.Attribution
+	if res.IP.IsLoopback() {
+		attr = "localhost"
+	}
+	return res.IP, attr
 }
 
 // entry starts the entry of an operation of the dashboard API.

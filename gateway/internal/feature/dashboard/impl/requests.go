@@ -245,8 +245,6 @@ func (s *DashboardService) botDir() reqring.BotDirectory {
 	return s.bots
 }
 
-// ---------------------------------------------------------------- false positives
-
 // Thresholds of a "möglicher Fehlalarm": at least fpMinClients visitors hit
 // by the rule on the page, and at least fpShare of them otherwise normal
 // visitors (page views, 2xx answers, a browser, no alert of another rule).

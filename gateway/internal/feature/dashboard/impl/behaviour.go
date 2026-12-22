@@ -272,8 +272,6 @@ func (s *DashboardService) behaviourAvailable(w http.ResponseWriter) bool {
 	return true
 }
 
-// ---------------------------------------------------------------- hits
-
 var scenarioIDs = config.ScenarioIDs
 
 // dropChallenge shows a hit of an event written before FEAT-05 without the old

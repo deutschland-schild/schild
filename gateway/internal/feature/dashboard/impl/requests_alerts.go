@@ -12,8 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-// ---------------------------------------------------------------- alerts
-
 // alertRange reads from, to and top of the alert operations; detections
 // come from the monitoring rings over the whole range (up to 14 d).
 func (s *DashboardService) alertRange(q *query) (time.Time, time.Time, int) {

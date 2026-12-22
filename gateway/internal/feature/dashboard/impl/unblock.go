@@ -16,6 +16,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
+// UnblockRequest unblocks an incident.
+type UnblockRequest struct {
+	FalsePositive bool   `json:"false_positive"`
+	AllowIP       bool   `json:"allow_ip"`
+	AllowTTL      string `json:"allow_ttl"`
+	Note          string `json:"note"`
+}
+
 // unblockPlan is the resolved state of one release of an incident: the
 // client it is for, what goes into the transaction and what the answer needs.
 type unblockPlan struct {

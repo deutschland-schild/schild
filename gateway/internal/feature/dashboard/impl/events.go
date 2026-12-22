@@ -1,169 +1,61 @@
 package impl
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/netip"
-	"regexp"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 
-// ---------------------------------------------------------------- query helpers
-
-type query struct {
-	r    *http.Request
-	errs []FieldError
+// Geo of an event.
+type Geo struct {
+	Country  string `json:"country"`
+	City     string `json:"city,omitempty"`
+	ASN      uint32 `json:"asn"`
+	ASOrg    string `json:"as_org,omitempty"`
+	NetClass string `json:"net_class"`
 }
 
-func (q *query) str(name string, max int, re *regexp.Regexp) string {
-	v := q.r.URL.Query().Get(name)
-	if v == "" {
-		return ""
-	}
-	if len(v) > max || (re != nil && !re.MatchString(v)) {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/" + name, Detail: "ungültiger Wert"})
-		return ""
-	}
-	return v
+// EventSummary is one list row.
+type EventSummary struct {
+	ID        string   `json:"id"`
+	Time      string   `json:"time"`
+	Type      string   `json:"type"`
+	Outcome   string   `json:"outcome,omitempty"`
+	IP        string   `json:"ip,omitempty"`
+	Geo       *Geo     `json:"geo,omitempty"`
+	Method    string   `json:"method,omitempty"`
+	Host      string   `json:"host,omitempty"`
+	Path      string   `json:"path,omitempty"`
+	Status    *int     `json:"status,omitempty"`
+	Score     *int     `json:"score,omitempty"`
+	Rules     []string `json:"rules,omitempty"`
+	Incident  string   `json:"incident,omitempty"`
+	SessionID string   `json:"session_id,omitempty"`
+	Site      string   `json:"site,omitempty"`
+	// WouldBlockReason: why a would_block request
+	// was passed; only with outcome would_block.
+	WouldBlockReason string `json:"would_block_reason,omitempty"`
+	Summary          string `json:"summary,omitempty"`
 }
 
-func (q *query) enum(name string, allowed ...string) string {
-	v := q.r.URL.Query().Get(name)
-	if v == "" {
-		return ""
-	}
-	for _, a := range allowed {
-		if v == a {
-			return v
-		}
-	}
-	q.errs = append(q.errs, FieldError{Pointer: "#/query/" + name, Detail: "erlaubt: " + strings.Join(allowed, ", ")})
-	return ""
+// EventPage is a page of events.
+type EventPage struct {
+	Items         []EventSummary `json:"items"`
+	NextCursor    *string        `json:"next_cursor"`
+	TotalEstimate *int           `json:"total_estimate,omitempty"`
 }
 
-var tsRe = regexp.MustCompile(`^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z$`)
-
-func (q *query) time(name string) time.Time {
-	v := q.r.URL.Query().Get(name)
-	if v == "" {
-		return time.Time{}
-	}
-	t, err := time.Parse(time.RFC3339Nano, v)
-	if err != nil || !tsRe.MatchString(v) {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/" + name, Detail: "Zeit im Format 2026-10-26T12:00:00Z"})
-	}
-	return t
+// EventDetail is one event.
+type EventDetail struct {
+	Event   json.RawMessage `json:"event"`
+	Related []EventSummary  `json:"related,omitempty"`
 }
-
-func (q *query) limit() int {
-	v := q.r.URL.Query().Get("limit")
-	if v == "" {
-		return 50
-	}
-	n, err := strconv.Atoi(v)
-	if err != nil || n < 1 || n > 500 {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/limit", Detail: "1 bis 500"})
-		return 50
-	}
-	return n
-}
-
-func (q *query) cursor() int64 {
-	v := q.r.URL.Query().Get("cursor")
-	if len(v) > 256 {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
-		return 0
-	}
-	n, err := store.ParseCursor(v)
-	if err != nil {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
-	}
-	return n
-}
-
-func (q *query) failed(w http.ResponseWriter) bool {
-	if len(q.errs) == 0 {
-		return false
-	}
-	invalid(w, "Einige Filter sind ungültig.", q.errs...)
-	return true
-}
-
-func nextCursor(n int64) *string {
-	if n == 0 {
-		return nil
-	}
-	c := store.FormatCursor(n)
-	return &c
-}
-
-var (
-	typeRe    = regexp.MustCompile(`^schild\.[a-z]+\.[a-z_]+\.v1$`)
-	countryRe = regexp.MustCompile(`^[A-Z]{2}$`)
-	uuidRe    = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	incRe     = regexp.MustCompile(`^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$`)
-)
-
-var outcomes = []string{decide.Passed, decide.Logged, decide.Blocked, decide.WouldBlock}
-
-func (q *query) eventFilter() store.EventFilter {
-	f := store.EventFilter{
-		Type: q.str("type", 64, typeRe), IP: q.str("ip", 64, nil), Country: q.str("country", 2, countryRe),
-		Path: q.str("path", 512, nil), Rule: q.str("rule", 32, nil), Outcome: q.enum("outcome", outcomes...),
-		Session: q.str("session", 40, nil), Q: q.str("q", 200, nil),
-	}
-	if v := q.r.URL.Query().Get("asn"); v != "" {
-		n, err := strconv.ParseUint(v, 10, 32)
-		if err != nil {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/asn", Detail: "Zahl ab 0"})
-		} else {
-			a := uint32(n)
-			f.ASN = &a
-		}
-	}
-	if f.IP != "" {
-		if strings.Contains(f.IP, "/") {
-			if _, err := netip.ParsePrefix(f.IP); err != nil {
-				q.errs = append(q.errs, FieldError{Pointer: "#/query/ip", Detail: "IP-Adresse oder Bereich"})
-			}
-		} else if _, err := netip.ParseAddr(f.IP); err != nil {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/ip", Detail: "IP-Adresse oder Bereich"})
-		}
-	}
-	return f
-}
-
-var methodRe = regexp.MustCompile(`^[A-Z]{1,16}$`)
-
-// breakdownFilters reads the listEvents filters a breakdown row links to
-// (FEAT-04 amendment 2026-10-29): net_class, method (OTHER = every method
-// outside the method breakdown) and ua_class (the monitoring
-// classification of the stored user agent, request events only).
-func (q *query) breakdownFilters(f *store.EventFilter, uaClass func(ua string) string) {
-	f.NetClass = q.enum("net_class", reqring.NetClasses...)
-	if m := q.str("method", 16, methodRe); m == "OTHER" {
-		f.OtherMethods = reqring.Methods[:len(reqring.Methods)-1] // without OTHER itself
-	} else {
-		f.Method = m
-	}
-	if c := q.enum("ua_class", cm.UAClasses...); c != "" {
-		f.Match = func(e *store.EventRow) bool { return e.Method != "" && uaClass(e.UA) == c }
-	}
-}
-
-// ---------------------------------------------------------------- events
 
 type eventBody struct {
 	Data struct {
@@ -258,163 +150,4 @@ func (s *DashboardService) getEvent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, d)
-}
-
-func (s *DashboardService) caller(r *http.Request) (netip.Addr, string) {
-	res := s.ClientOf(r)
-	attr := res.Attribution
-	if res.IP.IsLoopback() {
-		attr = "localhost"
-	}
-	return res.IP, attr
-}
-
-// ---------------------------------------------------------------- privacy
-
-func parseIP(w http.ResponseWriter, v, pointer string) (netip.Addr, bool) {
-	a, err := netip.ParseAddr(strings.TrimSpace(v))
-	if err != nil || len(v) > 64 {
-		invalid(w, "Das ist keine gültige IP-Adresse.", FieldError{Pointer: pointer, Detail: "IPv4- oder IPv6-Adresse"})
-		return netip.Addr{}, false
-	}
-	return a.Unmap().WithZone(""), true
-}
-
-func (s *DashboardService) privacySearch(w http.ResponseWriter, r *http.Request) {
-	ip, ok := parseIP(w, r.URL.Query().Get("ip"), "#/query/ip")
-	if !ok {
-		return
-	}
-	sum, err := s.St.SummarizeIP(r.Context(), ip.String())
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	out := PrivacySummary{IP: ip.String(), Events: sum.Events, Sessions: sum.Sessions, Incidents: sum.Incidents,
-		FirstSeen: tsp(sum.FirstSeen), LastSeen: tsp(sum.LastSeen), Allowlisted: s.allowlisted(ip)}
-	if !sum.Untruncated.IsZero() {
-		days := s.Config().Retention.RawIPDays
-		out.IPTruncatedAfter = tsp(sum.Untruncated.Add(time.Duration(days) * 24 * time.Hour))
-	}
-	writeJSON(w, 200, out)
-}
-
-func (s *DashboardService) privacyExport(w http.ResponseWriter, r *http.Request) {
-	var req PrivacyRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	ip, ok := parseIP(w, req.IP, "/ip")
-	if !ok {
-		return
-	}
-	rows, err := s.St.EventsByIP(r.Context(), ip.String(), 100000)
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	out := PrivacyExport{IP: ip.String(), ExportedAt: ts(s.now()), Events: []json.RawMessage{}}
-	for _, e := range rows {
-		out.Events = append(out.Events, json.RawMessage(e.Body))
-	}
-	if s.Requests != nil {
-		if out.Requests, err = s.Requests.ByIP(r.Context(), ip, 10000, s.now()); err != nil {
-			s.internal(w, err)
-			return
-		}
-	}
-	// The audit entries that name the address belong to what is stored
-	// about it (contracts/audit.md section 7).
-	if out.Audit, err = s.Audit.Naming(r.Context(), ip.String(), auditlog.MaxPage+1); err != nil {
-		s.internal(w, err)
-		return
-	}
-	if len(out.Audit) > auditlog.MaxPage {
-		out.Audit, out.AuditTruncated = out.Audit[:auditlog.MaxPage], true
-	}
-	// That it happened and how much, not the content and not the address.
-	en := s.entry(r, "privacy.export", "privacyExport")
-	en.After = map[string]any{"events": len(out.Events), "requests": len(out.Requests)}
-	if err := s.Audit.Write(r.Context(), en); err != nil {
-		s.internal(w, err)
-		return
-	}
-	w.Header().Set("Content-Disposition", `attachment; filename="schild-export-`+strings.NewReplacer(":", "-", ".", "-").Replace(ip.String())+`.json"`)
-	writeJSON(w, 200, out)
-}
-
-func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request) {
-	var req PrivacyDeleteRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	if !req.Confirm {
-		invalid(w, "Bestätige das Löschen.", FieldError{Pointer: "/confirm", Detail: "muss true sein"})
-		return
-	}
-	ip, ok := parseIP(w, req.IP, "/ip")
-	if !ok {
-		return
-	}
-	// Art. 17 also lifts a running block, kept ones included (FEAT-05
-	// amendment). The blocks a group holds of this client end with the
-	// erasure: their lifts are noted in the transaction that erases, and no
-	// block of the group starts between that and the end of the block here.
-	//
-	// The request ring is erased first: it is a store of its own, and the
-	// entry of the erasure, written with the erasure of schild.db, names
-	// how much went there too. The entry holds numbers and no address
-	// (privacy.erase); the audit entries that name the address stay as
-	// they are until audit.keep_days (contracts/audit.md section 7).
-	var err error
-	erased := 0
-	if s.Requests != nil {
-		if erased, err = s.Requests.ForgetIP(r.Context(), ip); err != nil {
-			s.internal(w, err)
-			return
-		}
-	}
-	incidents := 0
-	if sum, err := s.St.SummarizeIP(r.Context(), ip.String()); err == nil {
-		incidents = len(sum.Incidents)
-	}
-	// A single gateway names no lifts, and still ends the block that runs.
-	running := 0
-	blocks := s.blocks()
-	if blocks != nil {
-		if _, ok := blocks.RunningFor(ip); ok {
-			running = 1
-		}
-	}
-	var res *store.DeleteResult
-	erase := func(lifts []string) error {
-		return s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) (err error) {
-			if res, err = s.St.DeleteIP(ctx, ip.String(), req.KeepIncidents, store.TruncateBody, lifts...); err != nil {
-				return err
-			}
-			en := s.entry(r, "privacy.erase", "privacyDelete")
-			en.After = map[string]any{"events": res.Events, "incidents": incidents, "requests": erased, "blocks": max(len(lifts), running),
-				"allowlist": res.Allowlist, "keep_incidents": req.KeepIncidents}
-			rec.Add(en)
-			return nil
-		})
-	}
-	if blocks != nil {
-		err = blocks.Erase(ip, erase)
-	} else {
-		err = erase(nil)
-	}
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	if xs, err := s.St.ActiveExceptions(r.Context(), s.now()); err == nil {
-		s.Releases.Load(xs)
-	}
-	s.reloadAllow(r.Context())
-	out := PrivacyDeleteResult{IP: ip.String(), DeletedEvents: res.Events, DeletedSessions: res.Sessions, DeletedAllowlistEntries: res.Allowlist, ErasedRequests: erased}
-	if s.Erased != nil {
-		out.Nodes = boundedNodes(s.Erased(r.Context(), ip, req.KeepIncidents))
-	}
-	writeJSON(w, 200, out)
 }

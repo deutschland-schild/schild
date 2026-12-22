@@ -7,12 +7,19 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
-// ---------------------------------------------------------------- rules
+// The rule repositories and their rules (ADR-0004): the types of internal/feature/waf/ruleset,
+// served unchanged by both APIs.
+type (
+	RuleRepository     = ruleset.RepositoryView
+	RuleRepositoryList = ruleset.RepositoryList
+	Rule               = ruleset.Rule
+	RuleDetail         = ruleset.RuleDetail
+	RulePage           = ruleset.RulePage
+)
 
 // The rule repositories and their rules (ADR-0004): the same service as the agent
 // API, with session and CSRF token, no password on any change.
@@ -219,29 +226,4 @@ func (s *DashboardService) updateRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, d)
-}
-
-// ---------------------------------------------------------------- settings
-
-func (s *DashboardService) settingsView() Settings {
-	c := s.Config()
-	return Settings{Profile: c.Profile,
-		Retention: SettingsRetention{RawIPDays: c.Retention.RawIPDays, EventsDays: c.Retention.EventsDays, MaxSizeMB: c.Retention.MaxSizeMB, SummariesDays: c.Retention.SummariesDays}}
-}
-
-func (s *DashboardService) getSettings(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, s.settingsView())
-}
-
-func (s *DashboardService) patchSettings(w http.ResponseWriter, r *http.Request) {
-	var p modules.SettingsPatch
-	if !decode(w, r, &p) {
-		return
-	}
-	ctx := s.origin(r, "updateSettings")
-	if _, err := s.Apply(ctx, p); err != nil {
-		invalid(w, "Diese Einstellung ist nicht möglich: "+err.Error())
-		return
-	}
-	writeJSON(w, 200, s.settingsView())
 }

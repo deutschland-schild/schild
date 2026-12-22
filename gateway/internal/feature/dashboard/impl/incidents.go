@@ -6,11 +6,14 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/events"
+	cr "github.com/deutschland-schild/schild/contract/requests"
+	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
@@ -18,7 +21,45 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-// ---------------------------------------------------------------- incidents
+// Incident is a block with its incident number.
+type Incident struct {
+	Incident       string       `json:"incident"`
+	Status         string       `json:"status"`
+	Time           string       `json:"time"`
+	Request        EventSummary `json:"request"`
+	Reason         string       `json:"reason,omitempty"`
+	UnblockedAt    *string      `json:"unblocked_at"`
+	AllowlistEntry *string      `json:"allowlist_entry"`
+	// v0.5 (FEAT-04): the website of the blocked request and the websites the
+	// client touched; the block itself is gateway-wide.
+	Site          string                  `json:"site,omitempty"`
+	SitesAffected *websites.SitesAffected `json:"sites_affected,omitempty"`
+	// Count, FirstSeen and LastSeen (v0.5, ADR-0011): the blocked requests of an
+	// aggregated incident (per client, rule key and UTC minute); Request is
+	// the first of them.
+	Count     int64  `json:"count,omitempty"`
+	FirstSeen string `json:"first_seen,omitempty"`
+	LastSeen  string `json:"last_seen,omitempty"`
+	// Block (FEAT-04 amendment 2026-10-29) is the timed block behind a
+	// behaviour incident: how long and why. nil for a single request the
+	// WAF blocked.
+	Block *BehaviourBlock `json:"block,omitempty"`
+}
+
+// IncidentExport is the download of one incident (FEAT-12, FEAT-11).
+type IncidentExport struct {
+	Incident   Incident          `json:"incident"`
+	ExportedAt string            `json:"exported_at"`
+	Events     []json.RawMessage `json:"events"`
+	Truncated  bool              `json:"truncated"`
+	Context    *cr.Context       `json:"context,omitempty"`
+}
+
+// IncidentPage is listIncidents.
+type IncidentPage struct {
+	Items      []Incident `json:"items"`
+	NextCursor *string    `json:"next_cursor"`
+}
 
 func (s *DashboardService) incidentView(ctx context.Context, in *store.Incident) Incident {
 	v := Incident{Incident: in.Incident, Status: in.Status, Time: ts(in.Time), Reason: in.Reason,
@@ -271,4 +312,51 @@ func (s *DashboardService) exportIncident(w http.ResponseWriter, r *http.Request
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="schild-incident-`+in.Incident+`.json"`)
 	writeJSON(w, 200, out)
+}
+
+func (s *DashboardService) listIncidents(w http.ResponseWriter, r *http.Request) {
+	q := &query{r: r}
+	from, to := q.time("from"), q.time("to")
+	status := q.enum("status", "blocked", "unblocked")
+	site := s.siteParam(q)
+	limit := q.limit()
+	now := s.now()
+	if to.IsZero() {
+		to = now.Add(time.Second)
+	}
+	if from.IsZero() {
+		from = to.Add(-7 * 24 * time.Hour)
+	}
+	if !from.Before(to) || to.Sub(from) > 31*24*time.Hour {
+		q.errs = append(q.errs, FieldError{Pointer: "#/query/from", Detail: "höchstens 31 Tage, from vor to"})
+	}
+	var bms int64
+	var bid string
+	if c := r.URL.Query().Get("cursor"); c != "" {
+		ms, id, ok := strings.Cut(strings.TrimPrefix(c, "i"), "_")
+		n, err := strconv.ParseInt(ms, 10, 64)
+		if !ok || err != nil || !strings.HasPrefix(c, "i") || !incRe.MatchString(id) {
+			q.errs = append(q.errs, FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
+		}
+		bms, bid = n, id
+	}
+	if q.failed(w) {
+		return
+	}
+	rows, err := s.St.IncidentsInRange(r.Context(), from, to, store.IncidentFilter{Site: site, Status: status}, bms, bid, limit+1)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	page := IncidentPage{Items: []Incident{}}
+	if len(rows) > limit {
+		rows = rows[:limit]
+		last := rows[len(rows)-1]
+		c := "i" + strconv.FormatInt(last.Time.UnixMilli(), 10) + "_" + last.Incident
+		page.NextCursor = &c
+	}
+	for _, in := range rows {
+		page.Items = append(page.Items, s.incidentView(r.Context(), in))
+	}
+	writeJSON(w, 200, page)
 }

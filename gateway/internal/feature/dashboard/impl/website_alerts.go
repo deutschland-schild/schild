@@ -22,8 +22,6 @@ import (
 // v0.5 (FEAT-04): the alert feed of one website and the reason of a hit that
 // was only observed (would_block / would_rate_limit).
 
-// ---------------------------------------------------------------- alerts
-
 var alertFilterDims = map[string]bool{"path": true, "country": true, "net_class": true, "asn": true, "rule": true, "bot_category": true}
 
 // alertQuery is the validated query of listAlerts: range, limit and the one

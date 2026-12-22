@@ -15,10 +15,7 @@ import (
 )
 
 // v0.5 (FEAT-04): the website-first dashboard - listWebsites, getWebsite, the
-// website overview (KPIs, Echtzeit, annotations, Letzte Alarme). The
-// annotations, incident list and agent API call log live in
-// website_pages.go, the alert feed and its would-block reasons in
-// website_alerts.go.
+// website overview (KPIs, Echtzeit, annotations, Letzte Alarme).
 
 func (s *DashboardService) websiteRoutes(a func(string, http.HandlerFunc)) {
 	a("GET "+apiPrefix+"/websites", s.listWebsites)
@@ -117,8 +114,6 @@ func contains(l []string, x string) bool {
 	}
 	return false
 }
-
-// ---------------------------------------------------------------- list
 
 // serverState is this gateway for the status rules and runs_on.
 func (s *DashboardService) serverState(now time.Time) (websites.Server, websites.ServerHealth) {
@@ -299,8 +294,6 @@ func (s *DashboardService) getWebsite(w http.ResponseWriter, r *http.Request) {
 	d, _ := s.WebsiteDetail(r.Context(), r.PathValue("website"), s.now())
 	writeJSON(w, 200, d)
 }
-
-// ---------------------------------------------------------------- overview
 
 func (s *DashboardService) monitoringOff(w http.ResponseWriter) bool {
 	if s.Monitor == nil {

@@ -12,11 +12,11 @@
 package impl
 
 import (
-	"io"
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/netip"
-	"strings"
 	"sync"
 	"time"
 
@@ -27,7 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/webui"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
@@ -83,6 +83,19 @@ type DashboardService struct {
 	stopping chan struct{} // closed by EndCalls or Stop
 }
 
+// DashboardState is what a reload must not lose: the attempts to log in, the
+// password checks that run, and since when each reason of the overview holds.
+// During a reload two configs work on it. The sessions lie in schild.db.
+type DashboardState struct {
+	mu           sync.Mutex
+	reasonsSince map[string]time.Time
+	// loginFails holds the password and setup code attempts per key (see
+	// attempt): failed ones and the ones still being checked.
+	loginFails map[string][]time.Time
+	// hashes bounds the password checks running at once (maxHashes).
+	hashes chan struct{}
+}
+
 // NewDashboardService makes the dashboard of a config and binds its address, so
 // that an address it cannot have refuses the config. It counts on in st, which a
 // reload hands from one config to the next.
@@ -98,6 +111,11 @@ func NewDashboardService(c modules.SchildCore, st *DashboardState) (*DashboardSe
 		}
 	}
 	return s, nil
+}
+
+// NewDashboardState returns the state of a gateway that starts.
+func NewDashboardState() *DashboardState {
+	return &DashboardState{reasonsSince: map[string]time.Time{}, loginFails: map[string][]time.Time{}, hashes: make(chan struct{}, maxHashes)}
 }
 
 // findModules takes what the dashboard shows of other modules, when all modules
@@ -134,11 +152,6 @@ func (s *DashboardService) geoOf(ip netip.Addr) events.Geo {
 	return events.Geo{Country: g.Country, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
 }
 
-const (
-	cookieName = "schild_session"
-	apiPrefix  = "/api/v0"
-)
-
 func (s *DashboardService) now() time.Time {
 	if s.Now != nil {
 		return s.Now().UTC()
@@ -146,91 +159,56 @@ func (s *DashboardService) now() time.Time {
 	return time.Now().UTC()
 }
 
-// Handler returns the dashboard handler (API, UI, health).
-func (s *DashboardService) Handler() http.Handler {
-	s.findModules()
-	mux := http.NewServeMux()
-	a := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.auth(h)) }
-	mux.HandleFunc("GET "+apiPrefix+"/auth/session", s.getSession)
-	mux.HandleFunc("POST "+apiPrefix+"/auth/setup", s.op("setupPassword", s.setup))
-	mux.HandleFunc("POST "+apiPrefix+"/auth/login", s.op("login", s.login))
-	a("POST "+apiPrefix+"/auth/logout", s.op("logout", s.logout))
-	a("POST "+apiPrefix+"/auth/password", s.op("changePassword", s.changePassword))
-	a("GET "+apiPrefix+"/overview", s.getOverview)
-	a("GET "+apiPrefix+"/group", s.getGroupStatus)
-	a("GET "+apiPrefix+"/events", s.listEvents)
-	a("GET "+apiPrefix+"/events/stream", s.streamEvents)
-	a("GET "+apiPrefix+"/events/{id}", s.getEvent)
-	a("GET "+apiPrefix+"/incidents/{incident}", s.getIncident)
-	a("POST "+apiPrefix+"/incidents/{incident}/export", s.op("exportIncident", s.exportIncident))
-	a("POST "+apiPrefix+"/incidents/{incident}/unblock", s.op("unblockIncident", s.unblock))
-	a("GET "+apiPrefix+"/rule-repositories", s.listRuleRepositories)
-	a("GET "+apiPrefix+"/rule-repositories/{repository}", s.getRuleRepository)
-	a("PATCH "+apiPrefix+"/rule-repositories/{repository}", s.op("updateRuleRepository", s.updateRuleRepository))
-	a("PATCH "+apiPrefix+"/rule-repositories/{repository}/settings", s.op("updateRuleRepositorySettings", s.updateRuleRepositorySettings))
-	a("POST "+apiPrefix+"/rule-repositories/{repository}/sync", s.op("syncRuleRepository", s.syncRuleRepository))
-	a("POST "+apiPrefix+"/rule-repositories/{repository}/reset", s.op("resetRuleRepository", s.resetRuleRepository))
-	a("GET "+apiPrefix+"/rule-exceptions", s.listRuleExceptions)
-	a("POST "+apiPrefix+"/rule-exceptions", s.op("createRuleException", s.createRuleException))
-	a("DELETE "+apiPrefix+"/rule-exceptions/{id}", s.op("removeRuleException", s.removeRuleException))
-	a("DELETE "+apiPrefix+"/rule-exceptions/{id}/rules/{rule}", s.op("removeRuleExceptionRule", s.removeRuleExceptionRule))
-	a("GET "+apiPrefix+"/rules", s.listRules)
-	a("GET "+apiPrefix+"/rules/{repository}/{rule}", s.getRule)
-	a("PATCH "+apiPrefix+"/rules/{repository}/{rule}", s.op("updateRule", s.updateRule))
-	a("GET "+apiPrefix+"/settings", s.getSettings)
-	a("PATCH "+apiPrefix+"/settings", s.op("updateSettings", s.patchSettings))
-	a("GET "+apiPrefix+"/privacy/search", s.privacySearch)
-	a("POST "+apiPrefix+"/privacy/export", s.op("privacyExport", s.privacyExport))
-	a("POST "+apiPrefix+"/privacy/delete", s.op("privacyDelete", s.privacyDelete))
-	a("GET "+apiPrefix+"/audit", s.listAudit)
-	s.behaviourRoutes(a)
-	s.distributedRoutes(a)
-	monitoring.Routes(s.Monitor, func(pattern string, h http.HandlerFunc) {
-		if strings.HasSuffix(pattern, "/monitoring/stream") {
-			h = s.whileSession(h)
-		}
-		a(pattern, h)
-	}, apiPrefix)
-	s.websiteRoutes(a)
-	s.moduleRoutes(a)
-	mux.HandleFunc(apiPrefix+"/", func(w http.ResponseWriter, r *http.Request) {
-		problem(w, http.StatusNotFound, "not_found", "Diese Schnittstelle gibt es nicht.", nil)
-	})
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok\n") })
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		if !s.Ready() {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = io.WriteString(w, "not ready\n")
+// Start serves the dashboard on the address NewDashboardService bound.
+func (s *DashboardService) Start() {
+	l := s.listener
+	if l == nil {
+		return
+	}
+	dashboard.WarnExposed(s.Log, s.Config())
+	l.srv = &http.Server{Addr: s.Listen, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	go func() {
+		err := l.srv.Serve(l.ln)
+		select {
+		case <-s.stopping:
 			return
+		default:
 		}
-		_, _ = io.WriteString(w, "ok\n")
-	})
-	mux.Handle("/", webui.Handler())
-	return s.secure(s.checkHost(mux))
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			s.Log.Error("listener stopped (request handling is not affected)", "listener", "dashboard", "addr", s.Listen, "err", err)
+		}
+	}()
 }
 
-func (s *DashboardService) secure(next http.Handler) http.Handler {
-	scripts := "'self'"
-	for _, h := range webui.InlineScriptHashes() {
-		scripts += " " + h
+// EndCalls waits for the calls that run (modules.AnswersCalls).
+func (s *DashboardService) EndCalls(ctx context.Context) {
+	s.endStreams()
+	if l := s.listener; l != nil && l.srv != nil {
+		_ = l.srv.Shutdown(ctx)
 	}
-	csp := "default-src 'self'; script-src " + scripts + "; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
-		"object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("Content-Security-Policy", csp)
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("X-Frame-Options", "DENY")
-		h.Set("Cross-Origin-Opener-Policy", "same-origin")
-		h.Set("Cross-Origin-Resource-Policy", "same-origin")
-		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()")
-		if strings.HasPrefix(r.URL.Path, apiPrefix) {
-			h.Set("Cache-Control", "no-store")
-		}
-		next.ServeHTTP(w, r)
-	})
 }
+
+// Stop ends the listener. Calls on their way get their answer; the live streams
+// end, and the browser opens them again.
+func (s *DashboardService) Stop() {
+	s.endStreams()
+	if l := s.listener; l != nil && l.srv != nil {
+		modules.StopServer(l.ln, l.srv)
+	}
+}
+
+func (s *DashboardService) endStreams() { s.stopOnce.Do(func() { close(s.stopping) }) }
+
+// Discard gives back the address of a config that was refused before Start. After
+// Start it does nothing.
+func (s *DashboardService) Discard() {
+	if l := s.listener; l != nil && l.srv == nil {
+		_ = l.ln.Close()
+	}
+}
+
+// Destruct has nothing to close. A StatePool takes only states that have it.
+func (*DashboardState) Destruct() error { return nil }
 
 var (
 	_ modules.SchildService = (*DashboardService)(nil)
