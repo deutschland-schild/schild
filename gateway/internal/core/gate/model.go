@@ -27,7 +27,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -69,6 +68,9 @@ type Modules struct {
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut),
 	// nil without the module.
 	HumanCheck modules.HumanCheck
+	// Geo knows the country and the network of an address, nil without its
+	// module.
+	Geo modules.Geo
 }
 
 // UseModules puts the modules of a config in place of those of the config
@@ -109,7 +111,6 @@ type Gate struct {
 	Rules      RuleEffects // the rule repositories (ADR-0004); nil: every repository blocks, a crowdsec match only logs
 	SiteBlocks *behaviour.WebsiteBlockList
 	Allow      *allowlist.List
-	Geo        *geo.DB
 	Events     *eventlog.Log
 	Counters   *Counters
 	Metrics    *metrics.Metrics
@@ -166,7 +167,7 @@ type reqInfo struct {
 	eventID      string
 	requestID    string // X-Request-Id of a trusted proxy, else the event id
 	client       clientip.Result
-	geo          geo.Info
+	geo          modules.GeoInfo
 	allow        string
 	allowWebsite bool
 	analysis     *waf.Analysis

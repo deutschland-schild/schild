@@ -22,9 +22,10 @@ Provides real-time and historical traffic/server visibility without external APM
 - **Local request ring (`gateway/internal/feature/monitoring/reqring`):**
   - Stores individual requests (redacted real path, full IP, full User-Agent, status, latency, rules, geo) in bounded local segments (`monitoring.requests.max_size_mb`, `keep_hours` default `720` capped by `retention.raw_ip_days * 24` = **14 days / 336 h** by default).
   - Pins context around incidents for `min(events_days, raw_ip_days)` days.
-- **Local GeoIP (`gateway/internal/feature/geo`):**
+- **Local GeoIP (`gateway/internal/feature/geo`, Caddy module `schild.geo`):**
   - Default image embeds pinned DB-IP Lite (country + ASN, CC BY 4.0) with AS-org net-class heuristic (`hosting`, `education`, etc.).
   - Optional BYOK enrichment (`geo.provider: ipinfo | maxmind`, `geo.token_file` or `SCHILD_GEO_TOKEN`, `geo.refresh_hours` = 24): downloads database locally over HTTPS with zero visitor data sent outbound.
+  - A reload takes over `geo`. The updater of the new config waits until the one before has ended, and after a failed download a reload with the same `geo` settings tries no sooner than an hour after the failure. In a build without the module every address is unknown (`ZZ`, net class `unknown`, also for `100.64.0.0/10`), and a `schild.yaml` with a downloading `geo.provider` is refused.
 - **Disk budget & fill projection (`gateway/internal/core/diskbudget`):**
   - Startup/preflight refuses if `retention.max_size_mb` (+10% + WALs) + `MetricsBoundBytes` + `monitoring.requests.max_size_mb` exceeds filesystem total capacity.
   - Hourly runtime check raises `storage_budget` and `disk_fill_projection` (<14 days left) health hints.
@@ -50,7 +51,7 @@ Provides real-time and historical traffic/server visibility without external APM
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/monitoring/`, `gateway/internal/feature/monitoring/reqring/`, `gateway/internal/feature/export/`, `gateway/internal/feature/export/caddymodule/` (Caddy module `schild.export`), `gateway/internal/core/modules/{eventlog,reqring}.go` (what the module gets), `gateway/internal/app/module_listeners.go`, `gateway/internal/feature/geo/`, `gateway/internal/core/diskbudget/`, `gateway/internal/core/metrics/`, `gateway/internal/lib/redact/`
+- **Implementation:** `gateway/internal/feature/monitoring/`, `gateway/internal/feature/monitoring/reqring/`, `gateway/internal/feature/export/`, `gateway/internal/feature/export/caddymodule/` (Caddy module `schild.export`), `gateway/internal/core/modules/{eventlog,reqring}.go` (what the module gets), `gateway/internal/app/module_listeners.go`, `gateway/internal/feature/geo/`, `gateway/internal/feature/geo/caddymodule/` (Caddy module `schild.geo`), `gateway/internal/core/modules/{gate,dashboard}.go` (what the gate and the overview ask it), `gateway/internal/app/geo.go`, `gateway/internal/core/diskbudget/`, `gateway/internal/core/metrics/`, `gateway/internal/lib/redact/`
 - **Contracts:** `contract/monitoring/`, `contract/requests/`, `contract/storage/`, `contract/geo/`, `contract/config/export.go`
-- **Tests:** `gateway/internal/feature/monitoring/*_test.go`, `gateway/internal/feature/monitoring/reqring/*_test.go`, `gateway/internal/feature/export/*_test.go`, `gateway/internal/app/{export_reload,module_listeners_internal}_test.go`, `gateway/internal/core/diskbudget/*_test.go`
+- **Tests:** `gateway/internal/feature/monitoring/*_test.go`, `gateway/internal/feature/monitoring/reqring/*_test.go`, `gateway/internal/feature/export/*_test.go`, `gateway/internal/feature/geo/*_test.go`, `gateway/internal/app/{export_reload,geo_module,module_listeners_internal}_test.go`, `gateway/internal/core/diskbudget/*_test.go`
 - **Related ADRs & RFCs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md), [`RFC-0145`](../rfcs/0145-event-export.md)

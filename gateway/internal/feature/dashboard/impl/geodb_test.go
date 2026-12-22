@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
@@ -16,7 +17,7 @@ import (
 // Overview.geo_db.
 func TestGeoDBMatchesContract(t *testing.T) {
 	built := time.Date(2026, 10, 24, 0, 0, 0, 0, time.UTC)
-	cases := map[string]geo.Source{
+	cases := map[string]modules.GeoSource{
 		"dbip": {Provider: "dbip", Loaded: true, Source: "DB-IP Lite", BuiltAt: built},
 		"ipinfo before first download": {Provider: "ipinfo", Downloads: true, Loaded: true, Source: "DB-IP Lite", BuiltAt: built,
 			LastError: geo.ErrTokenRejected, LastErrorAt: built},
@@ -37,7 +38,7 @@ func TestGeoDBMatchesContract(t *testing.T) {
 			t.Errorf("%s: want null refreshed_at: %s", name, b)
 		}
 	}
-	if dashboard.GeoDBOf(geo.Source{}) != nil {
+	if dashboard.GeoDBOf(modules.GeoSource{}) != nil {
 		t.Fatal("no database, no download: geo_db must be absent")
 	}
 }

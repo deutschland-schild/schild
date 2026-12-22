@@ -25,7 +25,7 @@ func (s *Server) reasons(now time.Time) []string {
 	case "detect":
 		out = append(out, "crs_detect")
 	}
-	if src, built, ok := s.Geo.Status(); !ok || src == "" || now.Sub(built) > 60*24*time.Hour {
+	if g := s.geoSource(); !g.Loaded || g.Source == "" || now.Sub(g.BuiltAt) > 60*24*time.Hour {
 		out = append(out, "geo_db_old")
 	}
 	if s.ProxiesTooBroad {
@@ -123,7 +123,7 @@ func (s *Server) Overview(ctx context.Context) Overview {
 		ov.Counters24h.P95OverheadMS = &v
 	}
 	ov.Rules = OverviewRules{CRSVersion: s.CRSVersion}
-	ov.GeoDB = geoDB(s.Geo.SourceInfo())
+	ov.GeoDB = geoDB(s.geoSource())
 	if s.Servers != nil {
 		ov.Servers = s.Servers(ctx)
 	}

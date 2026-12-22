@@ -72,6 +72,9 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 	if set.gate.Crawlers, _, err = modules.Find[modules.CrawlerControl](core); err != nil {
 		return nil, err
 	}
+	if set.gate.Geo, _, err = modules.Find[modules.Geo](core); err != nil {
+		return nil, err
+	}
 	if set.gate.HumanCheck, _, err = modules.Find[modules.HumanCheck](core); err != nil {
 		return nil, err
 	}

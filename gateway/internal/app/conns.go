@@ -1,8 +1,6 @@
 package app
 
 import (
-	"net/netip"
-
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
@@ -21,13 +19,8 @@ func (a *App) newConnLimiter(cfg *config.Site, resolver *clientip.Resolver, requ
 		a.log.Warn("waf.connections is below waf.requests: clients on HTTP/1.1 meet the connection limit first and get a closed connection, not a page")
 	}
 	return connlimit.New(connlimit.Options{Limits: lim, Trusted: resolver.Trusted, Log: a.log,
-		NetClass: func(ip netip.Addr) string {
-			if a.Geo == nil {
-				return ""
-			}
-			return a.Geo.Lookup(ip).NetClass
-		},
-		Open:    a.Metrics.ConnectionsOpen.Add,
-		Refused: func(scope string) { a.Metrics.ConnsRefused.WithLabelValues(scope).Inc() },
-		Evicted: func(scope string) { a.Metrics.ConnsEvicted.WithLabelValues(scope).Inc() }})
+		NetClass: a.netClass,
+		Open:     a.Metrics.ConnectionsOpen.Add,
+		Refused:  func(scope string) { a.Metrics.ConnsRefused.WithLabelValues(scope).Inc() },
+		Evicted:  func(scope string) { a.Metrics.ConnsEvicted.WithLabelValues(scope).Inc() }})
 }

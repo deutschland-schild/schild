@@ -12,11 +12,11 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -252,10 +252,9 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 	if v := r.Header.Get("X-Request-Id"); v != "" && requestIDRe.MatchString(v) && ri.client.Peer.IsValid() && set.Resolver.Trusted(ri.client.Peer) {
 		ri.requestID = v
 	}
-	if g.Geo != nil {
-		ri.geo = g.Geo.Lookup(ri.client.IP)
-	} else {
-		ri.geo = geo.Unknown
+	ri.geo = modules.UnknownGeo
+	if m := ri.mods.Geo; m != nil {
+		ri.geo = m.Lookup(ri.client.IP)
 	}
 	if g.Allow != nil {
 		ri.allow, _, ri.allowWebsite = g.Allow.MatchFor(ri.client.IP, g.reqSite(r, ri), ri.start)

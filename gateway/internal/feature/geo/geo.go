@@ -18,24 +18,13 @@ import (
 	"time"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
 // ImageDir is where the image ships the geo database (outside the data
 // volume, so mounting /var/lib/schild does not hide it).
 const ImageDir = "/usr/share/schild/geo"
-
-// Info is the local view of an address (events.Geo without the JSON tags).
-type Info struct {
-	Country  string
-	City     string
-	ASN      uint32
-	ASOrg    string
-	NetClass string
-}
-
-// Unknown is returned when nothing is known.
-var Unknown = Info{Country: "ZZ", NetClass: "unknown"}
 
 type record struct {
 	Country struct {
@@ -79,6 +68,8 @@ func (c *dbs) close() {
 
 // DB is a hot-swappable geo database.
 type DB struct {
+	// cur is not closed when another takes its place: a request may still look
+	// something up in it. The files are unmapped once nobody holds it.
 	cur  atomic.Pointer[dbs]
 	mu   sync.Mutex
 	path string
@@ -86,7 +77,7 @@ type DB struct {
 	provider  string
 	dir       string
 	databases []string
-	refresh   atomic.Pointer[refreshState]
+	refresh   *atomic.Pointer[refreshState]
 }
 
 // refreshState is the outcome of the last download (memory only).
@@ -97,9 +88,9 @@ type refreshState struct {
 
 // Open loads the country database at path (and asn.mmdb next to it). If
 // path does not exist, ImageDir/country.mmdb is tried. A missing database is
-// not fatal: lookups return Unknown and Status reports it.
+// not fatal: lookups return modules.UnknownGeo and SourceInfo reports it.
 func Open(path string) (*DB, error) {
-	d := &DB{path: path}
+	d := &DB{path: path, refresh: new(atomic.Pointer[refreshState])}
 	err := d.Reload()
 	return d, err
 }
@@ -109,7 +100,8 @@ func Open(path string) (*DB, error) {
 // bundled DB-IP database at path is used, so lookups never get worse than
 // without a token.
 func OpenProvider(provider, dir string, databases []string, path string) (*DB, error) {
-	d := &DB{path: path, provider: provider, dir: dir, databases: append([]string(nil), databases...)}
+	d := &DB{path: path, provider: provider, dir: dir, databases: append([]string(nil), databases...),
+		refresh: new(atomic.Pointer[refreshState])}
 	err := d.Reload()
 	return d, err
 }
@@ -179,7 +171,7 @@ func (d *DB) Reload() error {
 	n := &dbs{paths: paths, mtimes: mt}
 	c, err := maxminddb.Open(cp)
 	if err != nil {
-		d.swap(nil)
+		d.cur.Store(nil)
 		return fmt.Errorf("geo: %w", err)
 	}
 	n.country = c
@@ -191,7 +183,7 @@ func (d *DB) Reload() error {
 		n.source = desc
 	}
 	n.builtAt = time.Unix(int64(c.Metadata.BuildEpoch), 0).UTC()
-	d.swap(n)
+	d.cur.Store(n)
 	return nil
 }
 
@@ -216,57 +208,19 @@ func (d *DB) reloadProvider(names, paths []string) error {
 	}
 	n.source = strings.Join(names, ", ")
 	n.optional = optionalFields(d.provider, n.readers)
-	d.swap(n)
+	d.cur.Store(n)
 	return nil
-}
-
-func (d *DB) swap(n *dbs) {
-	old := d.cur.Swap(n)
-	if old != nil {
-		// Readers may still use the old mmap for an in-flight lookup; close later.
-		go func() {
-			time.Sleep(10 * time.Second)
-			old.close()
-		}()
-	}
 }
 
 // Loaded reports whether a database is available.
 func (d *DB) Loaded() bool { return d != nil && d.cur.Load() != nil }
 
-// Status describes the loaded database for the overview.
-func (d *DB) Status() (source string, builtAt time.Time, ok bool) {
-	if d == nil {
-		return "", time.Time{}, false
-	}
-	c := d.cur.Load()
-	if c == nil {
-		return "", time.Time{}, false
-	}
-	return c.source, c.builtAt, true
-}
-
-// Source is the geo source for the dashboard overview (Overview.geo_db).
-// It never contains the token.
-type Source struct {
-	Provider       string    // schild.yaml geo.provider
-	Loaded         bool      // a database is in use
-	Source         string    // description of the database in use
-	BuiltAt        time.Time // build date of the database (oldest of a set)
-	Databases      []string  // downloaded databases in use; empty while the bundled one is used
-	OptionalFields []string  // paid-tier fields the databases provide
-	Downloads      bool      // provider downloads (ipinfo, maxmind)
-	RefreshedAt    time.Time // last successful download (zero: none yet)
-	LastError      string    // Overview.geo_db.last_error code of the last failed download
-	LastErrorAt    time.Time
-}
-
 // SourceInfo reports the geo source.
-func (d *DB) SourceInfo() Source {
+func (d *DB) SourceInfo() modules.GeoSource {
 	if d == nil {
-		return Source{}
+		return modules.GeoSource{}
 	}
-	s := Source{Provider: d.provider, Downloads: d.provider != ""}
+	s := modules.GeoSource{Provider: d.provider, Downloads: d.provider != ""}
 	if s.Provider == "" {
 		s.Provider = cgeo.DBIP
 	}
@@ -289,12 +243,12 @@ func (d *DB) SourceInfo() Source {
 }
 
 // Lookup returns what is known about addr.
-func (d *DB) Lookup(addr netip.Addr) Info {
+func (d *DB) Lookup(addr netip.Addr) modules.GeoInfo {
 	addr = addr.Unmap()
 	if !addr.IsValid() {
-		return Unknown
+		return modules.UnknownGeo
 	}
-	info := Unknown
+	info := modules.UnknownGeo
 	if d != nil {
 		if c := d.cur.Load(); c != nil && c.provider != "" {
 			n, mapped := lookupNorm(c.provider, c.readers, lookupAddr(addr))

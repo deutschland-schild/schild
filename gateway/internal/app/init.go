@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +12,6 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/contract/rules"
@@ -27,7 +25,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/webui"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -133,9 +130,9 @@ func (a *App) prepareServices(ctx context.Context, cfg *config.Site) error {
 	return nil
 }
 
-// buildEngines wires the request path: client address resolver, geo
-// database, memory and body limits, the gate, its evaluation limits and the
-// per-request engines behaviour and allowlist.
+// buildEngines wires the request path: client address resolver, memory and
+// body limits, the gate, its evaluation limits and the per-request engines
+// behaviour and allowlist.
 func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	resolver, err := a.newGateEnv(cfg)
 	if err != nil {
@@ -153,7 +150,6 @@ func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 		return err
 	}
 	a.Gate.Engine = a.Engine
-	a.Gate.Geo = a.Geo
 	a.Gate.Events = a.Events
 	a.Gate.Metrics = a.Metrics
 	a.Gate.Log = a.log
@@ -164,9 +160,8 @@ func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	return a.newBehaviour(ctx)
 }
 
-// newGateEnv sets up the engine, the client address resolver and the geo
-// database, and returns the resolver the gate and the connection limiter
-// share.
+// newGateEnv sets up the engine and the client address resolver, and returns
+// the resolver the gate and the connection limiter share.
 func (a *App) newGateEnv(cfg *config.Site) (*clientip.Resolver, error) {
 	a.Engine = &waf.Engine{}
 	resolver, err := clientip.New(cfg.Ingress.TrustedProxies, cfg.Ingress.ClientIPHeaders)
@@ -179,16 +174,6 @@ func (a *App) newGateEnv(cfg *config.Site) (*clientip.Resolver, error) {
 		// counts as its TCP peer until it is fixed.
 		a.proxiesTooBroad = true
 		a.log.Error("ingress.trusted_proxies is too broad: forwarding headers are ignored, every client counts as its TCP peer", "ranges", strings.Join(broad, ","))
-	}
-	a.Geo, a.GeoUpdater, err = geo.FromConfig(cfg.Geo, a.log)
-	if err != nil {
-		if _, ok := geo.Found(cfg.Geo.DBPath); !ok {
-			// No file at all is the normal state of an installation from the
-			// tarball: a note, in the words of `schild preflight`.
-			a.log.Info(geo.MissingNote(cfg.Geo))
-		} else {
-			a.log.Warn("geo database not loaded: country and network of an address stay unknown, everything else works", "err", err)
-		}
 	}
 	return resolver, nil
 }
@@ -249,7 +234,7 @@ func (a *App) newBehaviour(ctx context.Context) error {
 }
 
 // openRules builds the WAF composer and the rule repositories, loads the
-// allowlist, the kept blocks and the stored exceptions, and creates the
+// allowlist and the stored exceptions, and creates the
 // first-run setup code when no user exists yet.
 func (a *App) openRules(ctx context.Context, cfg *config.Site) error {
 	baseWAF := waf.Config{BodyLimit: int64(cfg.WAF.RequestBodyLimitBytes), ArgsLimit: waf.DefaultLimits.Args}
@@ -279,7 +264,6 @@ func (a *App) openRules(ctx context.Context, cfg *config.Site) error {
 	if err := a.ReloadAllow(ctx); err != nil {
 		return err
 	}
-	a.restoreBlocks(ctx)
 	if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
 		a.Gate.Exceptions.Load(xs)
 	}
@@ -318,6 +302,7 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 		return err
 	}
 	a.useModules(set)
+	a.restoreBlocks(ctx) // asks the geo module
 	// Once: a reload replaces the modules these ask. Nothing is written or
 	// served before Start.
 	a.Events.OnWritten = a.eventsWritten
@@ -348,7 +333,7 @@ func (a *App) newDashboard(cfg *config.Site) {
 				return a.DeleteRoute(ctx, id)
 			},
 		},
-		Geo: a.Geo, Events: a.Events, Config: a.Config, Apply: a.Apply, ReloadAllow: a.ReloadAllow, SetupCode: a.setupCode,
+		GeoSource: a.geoSource, Events: a.Events, Config: a.Config, Apply: a.Apply, ReloadAllow: a.ReloadAllow, SetupCode: a.setupCode,
 		Version: buildinfo.String(), CRSVersion: buildinfo.CRSVersion, Started: a.started, Log: a.log, UI: webui.Handler(),
 		ScriptHashes: webui.InlineScriptHashes(), ProxiesTooBroad: a.proxiesTooBroad, ProxyMissing: a.Gate.Proxies.Missing,
 		Listen: cfg.Listen.Dashboard, SettingsDropped: a.SettingsDropped, Audit: a.Audit}
@@ -408,14 +393,4 @@ func (a *App) wireDashboardSources() {
 		a.Dashboard.Bots = a.botDir
 	}
 	a.Dashboard.Sites = a.Sites
-}
-
-// geoOf looks up an address for the dashboard; without a geo database
-// every address is unknown.
-func (a *App) geoOf(ip netip.Addr) events.Geo {
-	if a.Geo == nil {
-		return events.Geo{Country: "ZZ", NetClass: "unknown"}
-	}
-	g := a.Geo.Lookup(ip)
-	return events.Geo{Country: g.Country, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
 }

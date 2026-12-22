@@ -1,0 +1,226 @@
+package geo
+
+import (
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/config"
+	cgeo "github.com/deutschland-schild/schild/contract/geo"
+)
+
+func waitFor(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("waited too long: %s", what)
+		}
+	}
+}
+
+// reloads are the services of one directory, as a reload makes them.
+type reloads struct {
+	t      *testing.T
+	shared *Shared
+	srv    *httptest.Server
+	logs   *logBuf
+	cfg    config.Geo
+}
+
+func newReloads(t *testing.T, answer http.HandlerFunc) *reloads {
+	t.Helper()
+	r := &reloads{t: t, shared: NewShared(), srv: httptest.NewServer(answer), logs: &logBuf{}}
+	t.Cleanup(r.srv.Close)
+	root := t.TempDir()
+	token := filepath.Join(root, "token")
+	if err := os.WriteFile(token, []byte(testIPInfoToken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.cfg = config.Geo{DBPath: filepath.Join(root, "geo", "geo.mmdb"), Provider: cgeo.IPInfo, TokenFile: token, Database: []string{"ipinfo_lite"}, RefreshHours: 24}
+	return r
+}
+
+func (r *reloads) load(cfg config.Geo) *Service {
+	s := NewService(cfg, r.shared, slog.New(slog.NewTextHandler(r.logs, nil)))
+	if s.updater != nil {
+		s.updater.baseURL, s.updater.client = r.srv.URL, r.srv.Client()
+	}
+	r.t.Cleanup(s.Stop)
+	return s
+}
+
+// TestUpdatersTakeTurns: in a reload the new instance starts before the old one
+// stops. Its updater waits for the old one: it neither downloads at the same
+// time nor deletes the file the old one is writing. A download the reload
+// stopped is no failure of the provider, so the new instance starts at once.
+func TestUpdatersTakeTurns(t *testing.T) {
+	db := ipinfoLite(t, testBuild, nil)
+	var requests, running atomic.Int64
+	r := newReloads(t, func(w http.ResponseWriter, req *http.Request) {
+		if running.Add(1) > 1 {
+			t.Error("two updaters download at once")
+		}
+		defer running.Add(-1)
+		if requests.Add(1) > 1 {
+			_, _ = w.Write(db)
+			return
+		}
+		_, _ = w.Write(db[:100])
+		w.(http.Flusher).Flush()
+		<-req.Context().Done() // the first download hangs
+	})
+	temps := func() int {
+		found, _ := filepath.Glob(filepath.Join(ProviderDir(r.cfg), ".*"+tempMarker+"*"))
+		return len(found)
+	}
+	before, after := r.load(r.cfg), r.load(r.cfg)
+	before.Start()
+	waitFor(t, "the first download", func() bool { return temps() == 1 })
+	after.Start()
+	time.Sleep(100 * time.Millisecond) // time for a mistake
+	if n := requests.Load(); n != 1 || temps() != 1 {
+		t.Fatalf("%d requests and %d temp files while the old instance downloads, want 1 and 1", n, temps())
+	}
+	before.Stop()
+	waitFor(t, "the download of the new instance", func() bool { return after.Lookup(probe).Country == "US" })
+	if src := after.SourceInfo(); src.LastError != "" || len(src.Databases) != 1 {
+		t.Errorf("source %+v", src)
+	}
+	if n := temps(); n != 0 {
+		t.Errorf("%d temp files left", n)
+	}
+}
+
+// TestDownloadOfTheInstanceBefore: a file the old instance brought after the
+// new one was made is in use in the new one, without another download.
+func TestDownloadOfTheInstanceBefore(t *testing.T) {
+	var requests atomic.Int64
+	r := newReloads(t, func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		_, _ = w.Write(ipinfoLite(t, testBuild, nil))
+	})
+	before, after := r.load(r.cfg), r.load(r.cfg)
+	before.Start()
+	waitFor(t, "the download", func() bool { return before.Lookup(probe).Country == "US" })
+	if got := after.Lookup(probe).Country; got != "ZZ" {
+		t.Fatalf("the new instance knows %s before its start", got)
+	}
+	after.Start()
+	before.Stop()
+	waitFor(t, "the new instance", func() bool { return after.Lookup(probe).Country == "US" })
+	if n := requests.Load(); n != 1 {
+		t.Errorf("%d downloads, want 1", n)
+	}
+	// A late request of the old config still gets an answer.
+	runtime.GC()
+	if got := before.Lookup(probe).Country; got != "US" {
+		t.Errorf("the old instance knows %s after Stop", got)
+	}
+}
+
+// TestFailureOutlivesAReload: the overview still names the failure after a
+// reload, and the reload asks the provider no sooner. Other settings are a new
+// try.
+func TestFailureOutlivesAReload(t *testing.T) {
+	var requests atomic.Int64
+	r := newReloads(t, func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		http.Error(w, "no", http.StatusForbidden)
+	})
+	before := r.load(r.cfg)
+	before.Start()
+	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == ErrTokenRejected })
+	after := r.load(r.cfg)
+	after.Start()
+	before.Stop()
+	time.Sleep(100 * time.Millisecond) // time for a mistake
+	if src := after.SourceInfo(); src.LastError != ErrTokenRejected || src.LastErrorAt.IsZero() {
+		t.Errorf("source after a reload %+v", src)
+	}
+	if n := requests.Load(); n != 1 {
+		t.Errorf("%d requests after a reload, want 1", n)
+	}
+	other := r.cfg
+	other.RefreshHours = 12
+	changed := r.load(other)
+	changed.Start()
+	after.Stop()
+	waitFor(t, "a try with the new settings", func() bool { return requests.Load() == 2 })
+}
+
+// TestMissingDatabaseIsNotedOnce: the start says that there is no database or
+// a broken one, a reload does not repeat it.
+func TestMissingDatabaseIsNotedOnce(t *testing.T) {
+	r := newReloads(t, http.NotFound)
+	if _, ok := Found(r.cfg.DBPath); ok {
+		t.Skip("a bundled geo database is installed on this machine")
+	}
+	r.cfg = config.Geo{DBPath: r.cfg.DBPath, Provider: cgeo.DBIP}
+	const missing, broken = "no geo database at", "geo database not loaded"
+	reload := func(what string, wantMissing, wantBroken int) {
+		t.Helper()
+		s := r.load(r.cfg)
+		if log := r.logs.String(); strings.Count(log, missing)+strings.Count(log, broken) > wantMissing+wantBroken {
+			t.Errorf("%s: a config that did not start is in the log:\n%s", what, log)
+		}
+		s.Start()
+		s.Stop()
+		if log := r.logs.String(); strings.Count(log, missing) != wantMissing || strings.Count(log, broken) != wantBroken {
+			t.Errorf("%s: want %d and %d notes:\n%s", what, wantMissing, wantBroken, log)
+		}
+	}
+	reload("start", 1, 0)
+	reload("reload", 1, 0)
+	if err := os.MkdirAll(filepath.Dir(r.cfg.DBPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(r.cfg.DBPath, []byte("no database"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reload("broken file", 1, 1)
+	reload("reload with it", 1, 1)
+	if err := WriteFixture(r.cfg.DBPath); err != nil {
+		t.Fatal(err)
+	}
+	reload("good file", 1, 1)
+	if err := os.Remove(r.cfg.DBPath); err != nil {
+		t.Fatal(err)
+	}
+	reload("missing again", 2, 1)
+}
+
+// TestSwapDoesNotUnmapUnderALookup: a lookup that began before the file was
+// replaced ends in the database it began with.
+func TestSwapDoesNotUnmapUnderALookup(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "geo.mmdb")
+	if err := WriteFixture(p); err != nil {
+		t.Fatal(err)
+	}
+	db, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := db.cur.Load() // what a lookup has in its hands
+	if err := os.Chtimes(p, time.Time{}, time.Unix(1000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if db.cur.Load() == held {
+		t.Fatal("the changed file was not opened")
+	}
+	runtime.GC()
+	var r record
+	if err := held.country.Lookup(netip.MustParseAddr("203.0.113.42")).Decode(&r); err != nil || r.Country.ISOCode != "NL" {
+		t.Errorf("the replaced database: %v %+v", err, r)
+	}
+}

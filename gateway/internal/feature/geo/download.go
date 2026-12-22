@@ -159,7 +159,8 @@ func (u *Updater) httpClient() *http.Client {
 // the last good database stays in use.
 func (u *Updater) Run(ctx context.Context) {
 	u.CleanTemps()
-	t := time.NewTimer(u.firstDelay(time.Now()))
+	now := time.Now()
+	t := time.NewTimer(max(u.firstDelay(now), u.untilRetry(now)))
 	defer t.Stop()
 	for {
 		select {
@@ -190,6 +191,16 @@ func (u *Updater) firstDelay(now time.Time) time.Duration {
 		return u.refresh()
 	}
 	return max(oldest.Add(u.refresh()).Sub(now), 0)
+}
+
+// untilRetry is how long a failure before a reload still holds back the next
+// download: a reload asks the provider no sooner than the loop would have.
+func (u *Updater) untilRetry(now time.Time) time.Duration {
+	r := u.DB.refresh.Load()
+	if r == nil {
+		return 0
+	}
+	return r.lastErrorAt.Add(min(u.refresh(), retryAfter)).Sub(now)
 }
 
 // CleanTemps removes download temp files (stale from a crash, ADR-0011).
@@ -300,9 +311,12 @@ func (u *Updater) token() (string, *dlErr) {
 // overview); databases that succeeded are swapped in either way.
 func (u *Updater) Update(ctx context.Context) string {
 	code := u.update(ctx)
-	if code == "" {
+	switch {
+	case code == "":
 		u.DB.refresh.Store(nil)
-	} else {
+	case ctx.Err() != nil:
+		// A reload or the end of the gateway stopped it, not the provider.
+	default:
 		u.DB.refresh.Store(&refreshState{lastError: code, lastErrorAt: time.Now().UTC()})
 	}
 	return code
