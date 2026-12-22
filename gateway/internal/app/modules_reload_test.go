@@ -40,6 +40,9 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 		if _, err := h.Reload(); err != nil {
 			t.Fatal(err)
 		}
+		// The old instance closed the idle connections. A client that calls
+		// within microseconds may not have noticed yet, with any server.
+		http.DefaultClient.CloseIdleConnections()
 	}
 	key, _ := addPortalKey(t, h, "portal-a", []string{"a.example"}, contract.CapAccessWrite)
 	p := &portal{t: t, base: "http://" + addr + contract.Prefix, called: map[string]bool{}}

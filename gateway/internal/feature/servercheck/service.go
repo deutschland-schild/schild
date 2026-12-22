@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"sync"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -98,15 +97,8 @@ func (s *Service) startListener() {
 	ln = &limitListener{ln, s.conns}
 	stopped := make(chan struct{})
 	s.stop = append(s.stop, func() {
-		// The port is free at once. Reports on their way get their answer.
 		close(stopped)
-		_ = ln.Close()
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), stopWait)
-			defer cancel()
-			_ = srv.Shutdown(ctx)
-			_ = srv.Close()
-		}()
+		modules.StopServer(ln, srv)
 	})
 	go func() {
 		defer func() {
@@ -123,9 +115,6 @@ func (s *Service) startListener() {
 		}
 	}()
 }
-
-// stopWait is how long reports on their way may take after Stop.
-const stopWait = 10 * time.Second
 
 // Stop closes the listener and ends the loop.
 func (s *Service) Stop() {
