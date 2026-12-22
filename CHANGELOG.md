@@ -40,6 +40,7 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 - Fixed: a gateway without `host_check` took the accepted findings of the server check away from the other gateways of its group.
 - The dashboard API answers `GET` and `PUT /agent-api` with `source` in place of `state_source`. Several schemas of the dashboard and the integration API have new names; their fields are the same.
 - The docs write the flags of all commands with two dashes. The host commands still take one.
+- `schild_export_dropped_total` no longer counts records that JetStream had confirmed before the rest of their batch failed. They are in `schild_export_sent_total`.
 
 ### Upgrade
 

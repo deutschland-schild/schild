@@ -208,16 +208,16 @@ type blockingSink struct {
 
 func (b *blockingSink) Name() string { return b.name }
 func (b *blockingSink) Connect()     {}
-func (b *blockingSink) Send(ctx context.Context, batch []Record) error {
+func (b *blockingSink) Send(ctx context.Context, batch []Record) (int, error) {
 	select {
 	case <-b.block:
 	case <-ctx.Done():
-		return ctx.Err()
+		return 0, ctx.Err()
 	}
 	b.mu.Lock()
 	b.sent += len(batch)
 	b.mu.Unlock()
-	return nil
+	return len(batch), nil
 }
 func (b *blockingSink) Close() error { return nil }
 
@@ -355,7 +355,7 @@ func TestOTLPSinkRefusesRedirect(t *testing.T) {
 	}
 	defer func() { _ = sink.Close() }()
 
-	err = sink.Send(context.Background(), []Record{{
+	_, err = sink.Send(context.Background(), []Record{{
 		Time:         time.Now().UTC().Format(time.RFC3339Nano),
 		TimeUnixNano: time.Now().UTC().UnixNano(),
 		Node:         "gw-1",

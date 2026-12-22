@@ -234,24 +234,24 @@ func (s *OTLPSink) buildPayload(batch []Record) otlpExportLogsRequest {
 func (s *OTLPSink) Connect() {}
 
 // Send encodes batch as gzip-compressed OTLP/HTTP JSON and POSTs it to endpoint.
-func (s *OTLPSink) Send(ctx context.Context, batch []Record) error {
+func (s *OTLPSink) Send(ctx context.Context, batch []Record) (sent int, err error) {
 	raw, err := json.Marshal(s.buildPayload(batch))
 	if err != nil {
-		return err
+		return 0, err
 	}
 	var body bytes.Buffer
 	gz := gzip.NewWriter(&body)
 	if _, err := gz.Write(raw); err != nil {
 		_ = gz.Close()
-		return err
+		return 0, err
 	}
 	if err := gz.Close(); err != nil {
-		return err
+		return 0, err
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint, &body)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Content-Encoding", "gzip")
@@ -266,7 +266,7 @@ func (s *OTLPSink) Send(ctx context.Context, batch []Record) error {
 
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer func() {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
@@ -274,9 +274,9 @@ func (s *OTLPSink) Send(ctx context.Context, batch []Record) error {
 	}()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
-		return fmt.Errorf("otlp HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(snippet)))
+		return 0, fmt.Errorf("otlp HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(snippet)))
 	}
-	return nil
+	return len(batch), nil
 }
 
 // Close gives the idle connections back.
