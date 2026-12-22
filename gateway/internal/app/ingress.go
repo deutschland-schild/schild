@@ -177,7 +177,8 @@ func (a *App) settingsLeft(cur, next *sites.View) []string {
 		if _, ok := next.Website(w.ID); ok {
 			continue
 		}
-		if a.HumanCheck != nil && a.HumanCheck.Lookup(w.ID) != nil || a.Crawlers != nil && a.Crawlers.Lookup(w.ID) != nil {
+		if a.HumanCheck != nil && a.HumanCheck.Lookup(w.ID) != nil || slices.ContainsFunc(modules.All[modules.HasWebsiteSettings](a.core()),
+			func(m modules.HasWebsiteSettings) bool { return m.HasSettings(w.ID) }) {
 			out = append(out, w.ID)
 		}
 	}

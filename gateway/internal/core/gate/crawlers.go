@@ -4,15 +4,15 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-// Crawler control (FEAT-07): the crawler policy of the request's
-// website. A request whose User-Agent names a crawler the policy blocks is
-// answered 403 before behaviour, admission and the WAF; in observe mode, or
-// from an allowlisted address, it goes on and is recorded as would_block.
-// No incident: its event is sampled like a rate limit.
+// Crawler control (FEAT-07): the crawler policy of the request's website,
+// which the module schild.crawlers keeps. A request whose User-Agent names a
+// crawler the policy blocks is answered 403 before behaviour, admission and
+// the WAF; in observe mode, or from an allowlisted address, it goes on and is
+// recorded as would_block. No incident: its event is sampled like a rate
+// limit.
 
 // States of reqInfo.crawler.
 const (
@@ -20,14 +20,6 @@ const (
 	crawlerWould
 	crawlerBlocked
 )
-
-// crawlerSources name the rule in the sources of a decision (fixed slices,
-// so a hit does not allocate).
-var crawlerSources = [...][]string{
-	crawlers.RuleBot:          {"crawler:bot"},
-	crawlers.RuleCategory:     {"crawler:category"},
-	crawlers.RuleImpersonator: {"crawler:impersonator"},
-}
 
 // crawlerBody is the answer to a blocked crawler: short, plain, for a
 // machine.
@@ -37,16 +29,16 @@ const crawlerBody = "This website does not allow this crawler.\n"
 // reports whether it answered the request. Without a policy that blocks
 // something it costs one map lookup.
 func (g *Gate) crawlerStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
-	t := g.Crawlers.Lookup(g.reqSite(r, ri))
-	if t == nil {
+	policy := ri.mods.Crawlers.CrawlerPolicy(g.reqSite(r, ri))
+	if policy == nil {
 		return false
 	}
-	id := g.crawlerBotID(r.UserAgent())
-	rule := t.Rule(id, ri.client.IP)
-	if rule == crawlers.RuleNone {
+	id := g.crawlerBotID(r.UserAgent(), ri)
+	sources := policy.Match(id, ri.client.IP)
+	if sources == nil {
 		return false
 	}
-	ri.crawlerRule = rule
+	ri.crawlerSources = sources
 	switch {
 	case ri.mode == decide.ModeObserve:
 		ri.crawler, ri.crawlerReason = crawlerWould, decide.ReasonGatewayObserve
@@ -56,14 +48,14 @@ func (g *Gate) crawlerStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) 
 		ri.crawler = crawlerBlocked
 	}
 	if ri.crawler == crawlerWould {
-		t.Add(id, crawlers.OutWouldBlock)
+		policy.Count(id, false)
 		return false
 	}
-	t.Add(id, crawlers.OutBlocked)
+	policy.Count(id, true)
 	ri.stopped = true
 	g.drain(w, r, ri)
 	ri.status = http.StatusForbidden
-	ri.decision = decide.Output{Outcome: decide.Blocked, Status: ri.status, Sources: crawlerSources[rule]}
+	ri.decision = decide.Output{Outcome: decide.Blocked, Status: ri.status, Sources: sources}
 	h := w.Header()
 	h.Set("Content-Type", "text/plain; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
@@ -79,11 +71,11 @@ func (g *Gate) crawlerStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) 
 // crawlerBotID is the catalogue entry a User-Agent names: from the
 // monitor's UA cache when monitoring is on (the record then hits the same
 // slot), else from the cache of crawler control.
-func (g *Gate) crawlerBotID(ua string) uint16 {
+func (g *Gate) crawlerBotID(ua string, ri *reqInfo) uint16 {
 	if g.Monitor != nil {
 		return g.Monitor.BotID(ua)
 	}
-	return g.Crawlers.BotID(ua)
+	return ri.mods.Crawlers.BotID(ua)
 }
 
 // reqSite is the website of the request, looked up once for the access
@@ -106,6 +98,6 @@ func crawlerOutcome(ri *reqInfo) bool {
 	}
 	ri.decision.Outcome = decide.WouldBlock
 	ri.decision.WouldBlockReason = ri.crawlerReason
-	ri.decision.Sources = crawlerSources[ri.crawlerRule]
+	ri.decision.Sources = ri.crawlerSources
 	return true
 }

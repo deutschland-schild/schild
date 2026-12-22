@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
 // Module is a feature of the build. Its package caddymodule registers it with
@@ -56,6 +57,9 @@ type Core struct {
 	// listen on. nil: this gateway opens none (tests).
 	Listen func(addr string) (net.Listener, error)
 	Log    *slog.Logger
+	// Bots is the bot catalogue and its verification. TEMPORARY: until bots is
+	// a module.
+	Bots *bots.Engine
 	// Running are the modules of the same config, for All and Find.
 	Running func() []Running
 	ForIntegrationAPI

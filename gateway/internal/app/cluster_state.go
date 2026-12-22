@@ -14,7 +14,6 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
@@ -104,7 +103,6 @@ func (a *App) sharedThings() []sharedThing {
 		a.kvThing(dashLimitsKey, listCodec{id: "id"}, a.takeStoredSettings(dashLimitsKey)),
 		a.kvThing(overlayKey, objectCodec{depth: 8}, a.takeStoredSettings(overlayKey)),
 		a.kvThing(ownersKey, objectCodec{depth: 1}, nil),
-		a.kvThing(crawlers.StoreKey, site, a.takeCrawlers),
 	}
 	for _, v := range a.sharedValues() {
 		things = append(things, a.kvThing(v.Key, objectCodec{depth: v.Depth}, a.takeModuleValue(v.Key)))
@@ -272,25 +270,6 @@ func (a *App) takeStoredSettings(id string) func(ctx context.Context, old, v []b
 		}
 		return nil
 	}
-}
-
-func (a *App) takeCrawlers(ctx context.Context, old, v []byte) error {
-	st := crawlers.NewState()
-	if len(v) > 0 {
-		if err := json.Unmarshal(v, st); err != nil {
-			return err
-		}
-	}
-	if st.Entries == nil {
-		st.Entries = map[string]*crawlers.Entry{}
-	}
-	a.crawlersMu.Lock()
-	defer a.crawlersMu.Unlock()
-	if err := a.Store.Swap(ctx, crawlers.StoreKey, old, v); err != nil {
-		return err
-	}
-	a.Crawlers.Set(st)
-	return nil
 }
 
 // takeHumanCheck takes the browser check of the group: its policies and the

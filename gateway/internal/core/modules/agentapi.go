@@ -19,7 +19,8 @@ type AgentRoute struct {
 	// Operation is the operation id of contracts/api/gateway-agent.openapi.yaml.
 	Operation string
 	// Scope is the one scope a token needs for it. Another token gets the
-	// answer 403 with NoScope.
+	// answer 403 with NoScope. Empty, for a GET only: every token that may
+	// read. Of a write, auditlog.OriginOf names the token that calls.
 	Scope, NoScope string
 	Handler        http.HandlerFunc
 }

@@ -1,6 +1,13 @@
 package app
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+)
+
+// SettingsLeft names the websites with settings that next does not have.
+func (a *App) SettingsLeft(next *sites.View) []string { return a.settingsLeft(a.Sites.View(), next) }
 
 // RunningModule returns the module of a gateway that has the type T.
 func RunningModule[T any](t testing.TB, a *App) T {

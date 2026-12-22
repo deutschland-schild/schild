@@ -32,7 +32,6 @@ func (s *Server) websiteRoutes(a func(string, http.HandlerFunc)) {
 	a("PUT "+apiPrefix+"/agent-api", s.op("setAgentAPI", s.setAgentAPI))
 	a("GET "+apiPrefix+"/agent-api/calls", s.listAgentCalls)
 	s.humanCheckRoutes(a)
-	s.crawlerRoutes(a)
 	// The request ring (FEAT-11); without it every operation answers 409
 	// requests_off, so the UI can tell "not here" from "not found".
 	s.requestRoutes(a)

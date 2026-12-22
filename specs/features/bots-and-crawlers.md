@@ -3,7 +3,7 @@ id: FEAT-07
 title: Bot Classification, Verification & Crawler Control
 domain: protection
 status: partial
-updated: 2026-12-19
+updated: 2026-12-22
 summary: Classifies bots from an embedded catalogue across 11 categories, verifies published IP ranges (and opt-in fcrDNS), detects impersonators, and enforces per-website allow/block crawler policies.
 ---
 
@@ -45,7 +45,7 @@ Gives website operators visibility and deterministic per-website control over se
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/bots/`, `gateway/internal/feature/crawlers/`, `gateway/internal/core/gate/crawlers.go`, `gateway/internal/app/bots.go`, `dashboard/apps/client-dashboard/src/views/WebsiteCrawlersView.vue`
+- **Implementation:** `gateway/internal/feature/bots/`, `gateway/internal/feature/crawlers/` (the Caddy module `schild.crawlers`; a build without it blocks no crawler, and the agent API answers 404 `not_found`), `gateway/internal/core/gate/crawlers.go`, `gateway/internal/app/bots.go`, `dashboard/apps/client-dashboard/src/views/WebsiteCrawlersView.vue`
 - **Contracts:** `contract/bots/`, `contract/crawlers/`
-- **Tests:** `gateway/internal/feature/bots/*_test.go` (`FuzzMatchEqualsContract`), `gateway/internal/core/gate/crawlers_test.go`
+- **Tests:** `gateway/internal/feature/bots/*_test.go` (`FuzzMatchEqualsContract`), `gateway/internal/feature/crawlers/*_test.go`, `gateway/internal/core/gate/crawlers_test.go`, `gateway/internal/app/crawlers_module_test.go` (reload, a build without the module)
 - **Related ADRs:** [`ADR-0001`](../adr/0001-contracts-first-dual-crosscheck.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

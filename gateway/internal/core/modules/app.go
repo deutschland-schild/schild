@@ -12,3 +12,9 @@ type LocksWebsites interface {
 	// called. A reload holds them, so none is set for a website it takes away.
 	HoldLocks() (release func())
 }
+
+// HasWebsiteSettings is a module with settings that follow the name of a website.
+type HasWebsiteSettings interface {
+	// HasSettings reports whether the website has any.
+	HasSettings(website string) bool
+}

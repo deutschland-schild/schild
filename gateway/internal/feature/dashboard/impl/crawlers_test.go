@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
@@ -75,20 +75,20 @@ func TestCrawlerStaleBotID(t *testing.T) {
 	if code, body := h2.API("PUT", path, st.Policy); code != 200 {
 		t.Fatalf("dashboard round trip: %d %s", code, body)
 	}
-	// inherit for the dropped id, as the agent API runs it.
-	req := cc.SetRequest{Website: id, Bot: "dropped-bot", Action: cc.ActionInherit, Reason: "the catalogue dropped it"}
-	if _, err := h2.App.SetCrawlers(context.Background(), id, func(cur cc.Policy) (cc.Policy, error) { return req.Apply(cur, h2.App.Crawlers.Known) },
-		app.CrawlerChange{Actor: cc.ActorAgent, TokenID: "tok_000000000003", TokenLabel: "agent", Reason: req.Reason}); err != nil {
-		t.Fatalf("inherit for the dropped id: %v", err)
+	// inherit for the dropped id through the agent API.
+	tok := agentToken(t, h2, contractapi.ScopeCrawlersWrite, "agent")
+	change := func(action string) int {
+		return agentCall(h2, "POST", "/agent/v0/crawlers", tok, fmt.Sprintf(`{"website":%q,"bot":"dropped-bot","action":%q,"reason":"the catalogue dropped it"}`, id, action)).Code
+	}
+	if code := change(cc.ActionInherit); code != 200 {
+		t.Fatalf("inherit for the dropped id: %d", code)
 	}
 	// New rules for unknown ids stay refused.
 	if code, body := h2.API("PUT", path, map[string]any{"bots": map[string]string{"dropped-bot": "block"}}); code != 400 {
 		t.Fatalf("new unknown id: %d %s", code, body)
 	}
-	req = cc.SetRequest{Website: id, Bot: "dropped-bot", Action: cc.Block, Reason: "x"}
-	if _, err := h2.App.SetCrawlers(context.Background(), id, func(cur cc.Policy) (cc.Policy, error) { return req.Apply(cur, h2.App.Crawlers.Known) },
-		app.CrawlerChange{Actor: cc.ActorAgent, TokenID: "tok_000000000003", TokenLabel: "agent", Reason: req.Reason}); err == nil {
-		t.Fatal("block for an unknown id accepted")
+	if code := change(cc.Block); code != 400 {
+		t.Fatalf("block for an unknown id: %d, want 400", code)
 	}
 	if c := crawlerVisit(t, h2, uaClaudeBot, "198.51.100.62"); c != 403 {
 		t.Fatalf("claudebot after the changes: %d", c)

@@ -4,6 +4,7 @@ package agentapi_test
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 )
 
 // FEAT-07: crawler control through the agent API.
@@ -45,6 +47,31 @@ func crawlerVisit(t *testing.T, a *apptestAgent, ua, ip string) int {
 }
 
 const uaGPTBot = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)"
+
+// storedPolicies are the policies in schild.db, none before the first change.
+func storedPolicies(t *testing.T, a *apptestAgent) *crawlers.State {
+	t.Helper()
+	st := crawlers.NewState()
+	raw, err := a.h.App.Store.Get(t.Context(), crawlers.StoreKey)
+	if errors.Is(err, store.ErrNotFound) {
+		return st
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, st); err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+// export:read reads the buckets of the export, not the crawler policy.
+func TestAgentCrawlersNeedAReadToken(t *testing.T) {
+	a := crawlerAgent(t)
+	if w := a.do("GET", crawlersPath, a.token(contractapi.ScopeExportRead, ""), "", ""); w.Code != 403 {
+		t.Fatalf("a token of the export: %d %s", w.Code, w.Body)
+	}
+}
 
 func TestAgentCrawlersScope(t *testing.T) {
 	a := crawlerAgent(t)
@@ -121,7 +148,7 @@ func TestAgentCrawlersScope(t *testing.T) {
 		t.Fatalf("read: %.400s", w.Body)
 	}
 	// The stored policy survives as the app keeps it in schild.db.
-	if e := a.h.App.Crawlers.Entry("shop.example"); e == nil || e.Policy.Impersonators != cc.Block || e.TokenLabel != "Site-Agent" {
+	if e := storedPolicies(t, a).Entries["shop.example"]; e == nil || e.Policy.Impersonators != cc.Block || e.TokenLabel != "Site-Agent" {
 		t.Fatalf("entry %+v", e)
 	}
 }
@@ -147,8 +174,11 @@ func TestAgentCrawlersRefusals(t *testing.T) {
 	if w := a.do("GET", crawlersPath+"?site=nope.example", write, "", ""); w.Code != 404 {
 		t.Errorf("unknown site: %d", w.Code)
 	}
-	if e := a.h.App.Crawlers.Entry("shop.example"); e != nil {
+	if e := storedPolicies(t, a).Entries["shop.example"]; e != nil {
 		t.Fatalf("a refused write stored %+v", e)
+	}
+	if w := a.do("GET", crawlersPath+"?site=shop.example", write, "", ""); !strings.Contains(w.Body.String(), `"actor":null`) {
+		t.Fatalf("a refused write is in force: %s", w.Body)
 	}
 	// A bot rule set and taken back with inherit.
 	if w := a.do("POST", crawlersPath, write, "application/json", `{"website":"shop.example","bot":"gptbot","action":"block","reason":"x"}`); w.Code != 200 {

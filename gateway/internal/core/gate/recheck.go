@@ -261,7 +261,7 @@ func combine(evals []evalRec) (*reqInfo, *http.Request) {
 		}
 		c.wouldRL = c.wouldRL || x.wouldRL
 		if c.crawler == crawlerNone && x.crawler != crawlerNone {
-			c.crawler, c.crawlerRule, c.crawlerReason = x.crawler, x.crawlerRule, x.crawlerReason
+			c.crawler, c.crawlerSources, c.crawlerReason = x.crawler, x.crawlerSources, x.crawlerReason
 		}
 	}
 	if res.Outcome == cm.OutcomeWouldBlock && c.decision.Outcome != decide.WouldBlock {

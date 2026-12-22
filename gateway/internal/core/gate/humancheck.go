@@ -53,9 +53,9 @@ func (g *Gate) humanCheckStop(w http.ResponseWriter, r *http.Request, ri *reqInf
 			if g.Monitor != nil {
 				bi := g.Monitor.ClassifyBot(ua, ip)
 				goodBot = bi.ID != 0 && bi.Verification == bots.VerVerified && isGoodBotCategory(bi.Category)
-			} else if g.Crawlers != nil && g.Crawlers.Engine() != nil {
-				if id, cat := g.Crawlers.Engine().MatchUA(ua); id != 0 {
-					goodBot = g.Crawlers.Engine().Verify(id, ip) == bots.VerVerified && isGoodBotCategory(uint8(cat))
+			} else if g.Bots != nil {
+				if id, cat := g.Bots.MatchUA(ua); id != 0 {
+					goodBot = g.Bots.Verify(id, ip) == bots.VerVerified && isGoodBotCategory(uint8(cat))
 				}
 			}
 		}

@@ -95,8 +95,6 @@ type Server struct {
 	CreateException func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error)
 	// RemoveException with rules takes only those out (ADR-0006).
 	RemoveException func(ctx context.Context, key string, rules []string) (bool, error)
-	// Crawlers is crawler control of the websites (FEAT-07).
-	Crawlers CrawlerFuncs
 	// Behaviour is FEAT-05 (v0.4); nil disables the behaviour operations.
 	Behaviour BehaviourAPI
 	// BehaviourDefaults are the built-in defaults of the scenarios and

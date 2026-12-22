@@ -5,8 +5,8 @@
 // and one byte, takes no lock and allocates nothing. It also counts per
 // website, bot and outcome what the rules did since the start.
 //
-// The state lives in schild.db (StoreKey); the app loads it, changes it and
-// swaps the compiled tables in with Set.
+// The state lives in schild.db (StoreKey). Load reads it, a Service changes it
+// and swaps the compiled tables in with Set.
 package crawlers
 
 import (
@@ -112,10 +112,14 @@ func (t *Table) Rule(id uint16, a netip.Addr) uint8 {
 	return t.act[id]
 }
 
-// Control holds the compiled tables of every website.
+// Control holds the compiled tables of every website and the counts. It
+// outlives a reload of the config: the instance of the config before still
+// answers requests, and a policy set through one is in force for both.
 type Control struct {
 	eng *bots.Engine
 	cur atomic.Pointer[snapshot]
+	// changes is held from reading the state to storing the next one.
+	changes sync.Mutex
 
 	mu     sync.Mutex
 	counts map[string]*Counts

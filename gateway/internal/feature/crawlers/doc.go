@@ -6,7 +6,11 @@
 // pointer, one map entry and one byte: no lock, no allocation. It also counts
 // per website, bot and outcome what the rules did since the start.
 //
-// The state lives in schild.db under StoreKey; the app loads it, changes it
-// and swaps the compiled tables in with Set. It never imports internal/app or
-// another feature. See gateway/ARCHITECTURE.md.
+// It is the module schild.crawlers (caddymodule). Service is the module in one
+// config: the changes, and what it adds to the gate, the dashboard, the agent
+// API and the group. Control outlives a reload: the policies in force and the
+// counts. The state lives in schild.db under StoreKey.
+//
+// It never imports internal/app or another feature, but for the bot catalogue
+// (TEMPORARY, until bots is a module). See gateway/ARCHITECTURE.md.
 package crawlers
