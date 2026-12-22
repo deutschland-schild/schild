@@ -1,8 +1,9 @@
-package impl
+package database_record
 
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"math/rand"
 	"net"
 	"net/netip"
@@ -10,10 +11,13 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strconv"
+	"strings"
 	"testing"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
 	"github.com/maxmind/mmdbwriter/mmdbtype"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
@@ -47,7 +51,7 @@ func checkSame(t *testing.T, label, provider string, readers []*maxminddb.Reader
 }
 
 func TestTypedMatchesContractOnVectors(t *testing.T) {
-	root := filepath.Join("..", "..", "..", "..", "..", "contracts", "vectors", "geo-map")
+	root := filepath.Join("..", "..", "..", "..", "..", "..", "contracts", "vectors", "geo-map")
 	files, _ := filepath.Glob(filepath.Join(root, "*", "*.json"))
 	if len(files) == 0 {
 		t.Fatal("no geo-map vectors")
@@ -178,19 +182,19 @@ func TestTypedMatchesContractRandom(t *testing.T) {
 // TestProvidersMapToSameFields: IPinfo Lite and MaxMind GeoLite2 test
 // databases give the same gateway records.
 func TestProvidersMapToSameFields(t *testing.T) {
-	ipi := []*maxminddb.Reader{reader(t, ipinfoLite(t, testBuild, nil))}
-	mm := []*maxminddb.Reader{reader(t, geoliteCountry(t, testBuild)), reader(t, geoliteASN(t, testBuild))}
-	for _, n := range testNets {
-		ip, _, _ := net.ParseCIDR(n.cidr)
+	ipi := []*maxminddb.Reader{test_databases.OpenReader(t, test_databases.IPInfoLite(t, test_databases.BuiltAt, nil))}
+	mm := []*maxminddb.Reader{test_databases.OpenReader(t, test_databases.GeoLite2Country(t, test_databases.BuiltAt)), test_databases.OpenReader(t, test_databases.GeoLite2ASN(t, test_databases.BuiltAt))}
+	for _, n := range test_databases.Networks {
+		ip, _, _ := net.ParseCIDR(n.CIDR)
 		ip[len(ip)-1] |= 7
 		a, _ := netip.AddrFromSlice(ip)
 		la := addressInDatabase(a)
 		ni, oki := lookupRecord(cgeo.IPInfo, ipi, la)
 		nm, okm := lookupRecord(cgeo.MaxMind, mm, la)
 		gi, gm := geoInfoFromRecord(a, ni, oki), geoInfoFromRecord(a, nm, okm)
-		want := modules.GeoInfo{Country: n.country, ASN: n.asn, ASOrg: n.asOrg, NetClass: guessNetClass(a, n.asOrg)}
+		want := modules.GeoInfo{Country: n.Country, ASN: n.ASN, ASOrg: n.ASOrg, NetClass: guessNetClass(a, n.ASOrg)}
 		if gi != want || gm != want {
-			t.Errorf("%s: ipinfo %+v maxmind %+v want %+v", n.cidr, gi, gm, want)
+			t.Errorf("%s: ipinfo %+v maxmind %+v want %+v", n.CIDR, gi, gm, want)
 		}
 		for _, rs := range []struct {
 			p string
@@ -199,18 +203,18 @@ func TestProvidersMapToSameFields(t *testing.T) {
 			want, err := lookupGenericRecord(rs.p, rs.r, la)
 			got, _ := lookupRecord(rs.p, rs.r, la)
 			if err != nil || !reflect.DeepEqual(got.contractRecord(), want) {
-				t.Errorf("%s %s: typed %+v contract %+v (%v)", rs.p, n.cidr, got.contractRecord(), want, err)
+				t.Errorf("%s %s: typed %+v contract %+v (%v)", rs.p, n.CIDR, got.contractRecord(), want, err)
 			}
 		}
 	}
 }
 
 func TestOptionalFieldsAndNetClass(t *testing.T) {
-	mm := []*maxminddb.Reader{reader(t, geoliteCountry(t, testBuild)), reader(t, geoliteASN(t, testBuild)), reader(t, anonymousIP(t, testBuild))}
-	if got := optionalFieldsOf(cgeo.MaxMind, mm); !reflect.DeepEqual(got, []string{"is_vpn", "is_proxy", "is_tor", "is_hosting"}) {
+	mm := []*maxminddb.Reader{test_databases.OpenReader(t, test_databases.GeoLite2Country(t, test_databases.BuiltAt)), test_databases.OpenReader(t, test_databases.GeoLite2ASN(t, test_databases.BuiltAt)), test_databases.OpenReader(t, test_databases.AnonymousIP(t, test_databases.BuiltAt))}
+	if got := OptionalFieldsOf(cgeo.MaxMind, mm); !reflect.DeepEqual(got, []string{"is_vpn", "is_proxy", "is_tor", "is_hosting"}) {
 		t.Fatalf("maxmind optional %v", got)
 	}
-	if got := optionalFieldsOf(cgeo.MaxMind, mm[:2]); len(got) != 0 {
+	if got := OptionalFieldsOf(cgeo.MaxMind, mm[:2]); len(got) != 0 {
 		t.Fatalf("geolite optional %v", got)
 	}
 	a := netip.MustParseAddr("203.0.113.9")
@@ -218,8 +222,8 @@ func TestOptionalFieldsAndNetClass(t *testing.T) {
 	if got := geoInfoFromRecord(a, n, ok); got.NetClass != "vpn" || got.Country != "NL" {
 		t.Fatalf("anonymous ip: %+v", got)
 	}
-	ipi := []*maxminddb.Reader{reader(t, ipinfoLite(t, testBuild, mmdbtype.Map{"is_mobile": mmdbtype.Bool(true), "carrier_name": mmdbtype.String("Example Mobil")}))}
-	if got := optionalFieldsOf(cgeo.IPInfo, ipi); !reflect.DeepEqual(got, []string{"is_mobile", "carrier"}) {
+	ipi := []*maxminddb.Reader{test_databases.OpenReader(t, test_databases.IPInfoLite(t, test_databases.BuiltAt, mmdbtype.Map{"is_mobile": mmdbtype.Bool(true), "carrier_name": mmdbtype.String("Example Mobil")}))}
+	if got := OptionalFieldsOf(cgeo.IPInfo, ipi); !reflect.DeepEqual(got, []string{"is_mobile", "carrier"}) {
 		t.Fatalf("ipinfo optional %v", got)
 	}
 	n, ok = lookupRecord(cgeo.IPInfo, ipi, a)
@@ -228,58 +232,11 @@ func TestOptionalFieldsAndNetClass(t *testing.T) {
 	}
 }
 
-// The benchmarks compare the bundled database with downloaded ones, these on the typed
-// way and on that through geo.Map.
-func benchDB(b *testing.B, provider string, files map[string][]byte, order []string) *GeoDatabase {
-	dir := b.TempDir()
-	for name, data := range files {
-		if err := os.WriteFile(filepath.Join(dir, name+".mmdb"), data, 0o644); err != nil {
-			b.Fatal(err)
-		}
-	}
-	db, err := openDownloadedDatabases(provider, dir, order, filepath.Join(dir, "none.mmdb"))
-	if err != nil {
-		b.Fatal(err)
-	}
-	return db
-}
-
+// The benchmarks of geo.Map, to compare with those of GeoDatabase.
 var benchAddr = netip.MustParseAddr("198.51.100.7")
 
-func BenchmarkLookupDBIP(b *testing.B) {
-	p := filepath.Join(b.TempDir(), "geo.mmdb")
-	if err := WriteFixture(p); err != nil {
-		b.Fatal(err)
-	}
-	db, err := OpenGeoDatabase(p)
-	if err != nil {
-		b.Fatal(err)
-	}
-	b.ReportAllocs()
-	for b.Loop() {
-		_ = db.Lookup(benchAddr)
-	}
-}
-
-func BenchmarkLookupIPInfoLite(b *testing.B) {
-	db := benchDB(b, cgeo.IPInfo, map[string][]byte{"ipinfo_lite": ipinfoLite(b, testBuild, nil)}, []string{"ipinfo_lite"})
-	b.ReportAllocs()
-	for b.Loop() {
-		_ = db.Lookup(benchAddr)
-	}
-}
-
-func BenchmarkLookupMaxMindGeoLite2(b *testing.B) {
-	db := benchDB(b, cgeo.MaxMind, map[string][]byte{"GeoLite2-Country": geoliteCountry(b, testBuild), "GeoLite2-ASN": geoliteASN(b, testBuild)},
-		[]string{"GeoLite2-Country", "GeoLite2-ASN"})
-	b.ReportAllocs()
-	for b.Loop() {
-		_ = db.Lookup(benchAddr)
-	}
-}
-
 func BenchmarkLookupIPInfoLiteGenericMap(b *testing.B) {
-	rs := []*maxminddb.Reader{reader(b, ipinfoLite(b, testBuild, nil))}
+	rs := []*maxminddb.Reader{test_databases.OpenReader(b, test_databases.IPInfoLite(b, test_databases.BuiltAt, nil))}
 	ip := benchAddr
 	b.ReportAllocs()
 	for b.Loop() {
@@ -289,11 +246,73 @@ func BenchmarkLookupIPInfoLiteGenericMap(b *testing.B) {
 }
 
 func BenchmarkLookupMaxMindGeoLite2GenericMap(b *testing.B) {
-	rs := []*maxminddb.Reader{reader(b, geoliteCountry(b, testBuild)), reader(b, geoliteASN(b, testBuild))}
+	rs := []*maxminddb.Reader{test_databases.OpenReader(b, test_databases.GeoLite2Country(b, test_databases.BuiltAt)), test_databases.OpenReader(b, test_databases.GeoLite2ASN(b, test_databases.BuiltAt))}
 	ip := benchAddr
 	b.ReportAllocs()
 	for b.Loop() {
 		r, _ := lookupGenericRecord(cgeo.MaxMind, rs, ip)
 		_ = geoInfoFromRecord(benchAddr, normalizeContractRecord(r), true)
 	}
+}
+
+// toMMDB converts a decoded JSON value (numbers as json.Number) to an MMDB
+// value; ok is false for what MMDB cannot hold (null, out of range numbers).
+func toMMDB(v any) (mmdbtype.DataType, bool) {
+	switch x := v.(type) {
+	case nil:
+		return nil, false
+	case bool:
+		return mmdbtype.Bool(x), true
+	case string:
+		return mmdbtype.String(x), true
+	case json.Number:
+		s := string(x)
+		if strings.ContainsAny(s, ".eE") {
+			f, err := strconv.ParseFloat(s, 64)
+			return mmdbtype.Float64(f), err == nil
+		}
+		if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+			switch {
+			case n >= 0 && n <= math.MaxUint32:
+				return mmdbtype.Uint32(n), true
+			case n >= 0:
+				return mmdbtype.Uint64(n), true
+			case n >= math.MinInt32:
+				return mmdbtype.Int32(n), true
+			}
+			return nil, false
+		}
+		if n, err := strconv.ParseUint(s, 10, 64); err == nil {
+			return mmdbtype.Uint64(n), true
+		}
+		return nil, false
+	case []any:
+		out := mmdbtype.Slice{}
+		for _, e := range x {
+			d, ok := toMMDB(e)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, d)
+		}
+		return out, true
+	case map[string]any:
+		out := mmdbtype.Map{}
+		for k, e := range x {
+			d, ok := toMMDB(e)
+			if !ok {
+				return nil, false
+			}
+			out[mmdbtype.String(k)] = d
+		}
+		return out, true
+	}
+	return nil, false
+}
+
+// singleRecordDB holds rec for 8.8.8.0/24.
+func singleRecordDB(t testing.TB, rec mmdbtype.Map) *maxminddb.Reader {
+	w := test_databases.NewWriter(t, "test", test_databases.BuiltAt)
+	test_databases.Insert(t, w, "8.8.8.0/24", rec)
+	return test_databases.OpenReader(t, test_databases.BytesOf(t, w))
 }
