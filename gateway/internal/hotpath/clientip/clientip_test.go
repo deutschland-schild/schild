@@ -6,7 +6,6 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestResolve(t *testing.T) {
@@ -156,38 +155,5 @@ func TestIgnoredForwardFromPrivatePeer(t *testing.T) {
 	broad, _ := New([]string{"0.0.0.0/0"}, nil)
 	if broad.Resolve(req("172.18.0.1:40000", "203.0.113.9")).Ignored {
 		t.Error("a too broad list has its own hint")
-	}
-}
-
-func TestWatchMissing(t *testing.T) {
-	var w Watch
-	now := time.Unix(1_800_000_000, 0)
-	for range 19 {
-		w.Note(now, true)
-	}
-	if w.Missing(now) {
-		t.Fatal("19 requests are not enough")
-	}
-	w.Note(now, true)
-	if !w.Missing(now) {
-		t.Fatal("20 of 20 requests should count")
-	}
-	for range 21 {
-		w.Note(now, false)
-	}
-	if w.Missing(now) {
-		t.Fatal("20 of 41 is less than half")
-	}
-	// The previous slot still counts, the one before it no longer.
-	later := now.Add(10 * time.Minute)
-	if w.Missing(later) {
-		t.Fatal("still less than half in the window")
-	}
-	var v Watch
-	for range 30 {
-		v.Note(now, true)
-	}
-	if !v.Missing(now.Add(10*time.Minute)) || v.Missing(now.Add(25*time.Minute)) {
-		t.Fatal("the window is the current and the previous 10 minutes")
 	}
 }

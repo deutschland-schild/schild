@@ -100,7 +100,7 @@ type Gate struct {
 	Metrics    *metrics.Metrics
 	Exceptions *Exceptions
 	// Proxies notices a proxy in front that is not trusted (FEAT-01).
-	Proxies clientip.Watch
+	Proxies proxyWatch
 	Log     *slog.Logger
 	Now     func() time.Time
 	// TestHook runs inside the timed WAF phases (tests only).
