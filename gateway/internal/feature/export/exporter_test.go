@@ -36,7 +36,7 @@ func TestFormatIP(t *testing.T) {
 		{"", config.ExportIPFull, ""},
 	}
 	for _, tc := range cases {
-		if got := FormatIP(tc.raw, tc.mode); got != tc.want {
+		if got := formatIP(tc.raw, tc.mode); got != tc.want {
 			t.Errorf("FormatIP(%q, %q) = %q, want %q", tc.raw, tc.mode, got, tc.want)
 		}
 	}
@@ -51,7 +51,7 @@ func TestShortEventType(t *testing.T) {
 		"":                              "unknown",
 	}
 	for in, want := range cases {
-		if got := ShortEventType(in); got != want {
+		if got := shortEventType(in); got != want {
 			t.Errorf("ShortEventType(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -156,7 +156,7 @@ func TestOTLPSink(t *testing.T) {
 
 	sctx, scancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer scancel()
-	d.Close(sctx)
+	d.close(sctx)
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -191,7 +191,7 @@ func TestOTLPSink(t *testing.T) {
 		t.Fatalf("event record = %+v attrs=%v", allRecords[0], evAttrs)
 	}
 	reqAttrs := attrMap(allRecords[1].Attributes)
-	if allRecords[1].SeverityText != "INFO" || reqAttrs["schild.stream"] != StreamRequest || reqAttrs["client.address"] != "198.51.100.0/24" {
+	if allRecords[1].SeverityText != "INFO" || reqAttrs["schild.stream"] != streamRequest || reqAttrs["client.address"] != "198.51.100.0/24" {
 		t.Fatalf("request record = %+v attrs=%v", allRecords[1], reqAttrs)
 	}
 	if sent := testutil.ToFloat64(m.ExportSent.WithLabelValues("otlp")); sent != 2 {
@@ -208,7 +208,7 @@ type blockingSink struct {
 
 func (b *blockingSink) Name() string { return b.name }
 func (b *blockingSink) Connect()     {}
-func (b *blockingSink) Send(ctx context.Context, batch []Record) (int, error) {
+func (b *blockingSink) Send(ctx context.Context, batch []record) (int, error) {
 	select {
 	case <-b.block:
 	case <-ctx.Done():
@@ -251,7 +251,7 @@ func TestExporterNonBlockingOverflow(t *testing.T) {
 	close(bs.block)
 	sctx, scancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer scancel()
-	d.Close(sctx)
+	d.close(sctx)
 
 	dropped := testutil.ToFloat64(m.ExportDropped.WithLabelValues("slow"))
 	if dropped == 0 {
@@ -288,7 +288,7 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 	d.TakeEvents([]*store.EventRow{{ID: "1", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	sctx, scancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer scancel()
-	d.Close(sctx)
+	d.close(sctx)
 
 	if errs := testutil.ToFloat64(m.ExportErrors.WithLabelValues("otlp")); errs < 1 {
 		t.Fatalf("schild_export_errors_total = %v, want >= 1", errs)
@@ -298,7 +298,7 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 	}
 }
 
-func TestFromRequestRedactsPathAndNormalizesHost(t *testing.T) {
+func TestRecordOfRequestRedactsPathAndNormalizesHost(t *testing.T) {
 	jwt := strings.Join([]string{"eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", "testonlysig123"}, ".")
 	token := strings.Repeat("9f8e7d6c", 5)
 	e := modules.ServedRequest{
@@ -311,7 +311,7 @@ func TestFromRequestRedactsPathAndNormalizesHost(t *testing.T) {
 		Status:  200,
 		Client:  netip.MustParseAddr("203.0.113.42"),
 	}
-	rec := FromRequest("gw-1", config.ExportIPTruncated, e)
+	rec := recordOfRequest("gw-1", config.ExportIPTruncated, e)
 	if rec.Host != "shop.example.com" {
 		t.Errorf("Host = %q, want %q", rec.Host, "shop.example.com")
 	}
@@ -344,7 +344,7 @@ func TestOTLPSinkRefusesRedirect(t *testing.T) {
 	}))
 	defer redirector.Close()
 
-	sink, err := NewOTLPSink(config.OTLPExport{
+	sink, err := newOTLPSink(config.OTLPExport{
 		Enabled:   true,
 		Endpoint:  redirector.URL + "/v1/logs",
 		Headers:   map[string]string{"X-Api-Key": "super-secret"},
@@ -355,11 +355,11 @@ func TestOTLPSinkRefusesRedirect(t *testing.T) {
 	}
 	defer func() { _ = sink.Close() }()
 
-	_, err = sink.Send(context.Background(), []Record{{
+	_, err = sink.Send(context.Background(), []record{{
 		Time:         time.Now().UTC().Format(time.RFC3339Nano),
 		TimeUnixNano: time.Now().UTC().UnixNano(),
 		Node:         "gw-1",
-		Stream:       StreamEvent,
+		Stream:       streamEvent,
 		Type:         "schild.request.blocked.v1",
 		Summary:      "blocked",
 	}})
@@ -379,7 +379,7 @@ type closingSink struct {
 
 func (c *closingSink) Close() error { close(c.closed); return nil }
 
-// TestCloseGivesUpOnASlowSink: Close returns when its time is over. What was not
+// TestCloseGivesUpOnASlowSink: close returns when its time is over. What was not
 // sent is counted as dropped, and the worker ends and closes its sink.
 func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	m := metrics.New()
@@ -391,7 +391,7 @@ func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	d.Close(ctx)
+	d.close(ctx)
 	select {
 	case <-sink.closed:
 	case <-time.After(5 * time.Second):

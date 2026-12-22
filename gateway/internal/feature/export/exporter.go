@@ -17,56 +17,72 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
-// Exporter sends the events of this gateway, and its requests when the config
+// RecordExporter sends the events of this gateway, and its requests when the config
 // asks for them, to each configured sink. Every sink has a queue and a worker of
 // its own, so a slow one delays neither the requests nor the other sinks.
 //
 // It lives as long as its config. A reload makes a new one for the new sinks,
 // and the old one sends what it has queued in Stop.
-type Exporter struct {
-	// Given to New, and never changed.
+type RecordExporter struct {
+	// dependencies
 	cfg     config.Export
 	node    string
 	metrics *metrics.Metrics
 	log     *slog.Logger
 
-	// Made in New.
+	// instantiated
 	workers []*worker // one per sink
-	// sending ends with giveUp, when Close does not wait any longer.
+	// sending ends with giveUp, when close does not wait any longer.
 	sending context.Context
 	giveUp  context.CancelFunc
 
-	// What changes while it runs.
+	// state
 	started atomic.Bool
 	wg      sync.WaitGroup // the running workers
-	// mu keeps Close from closing a queue somebody is writing to, which would
-	// panic. Writers share it, and Close has it only while it closes the queues.
+	// mu keeps close from closing a queue somebody is writing to, which would
+	// panic. Writers share it, and close has it only while it closes the queues.
 	mu     sync.RWMutex
 	closed bool
 }
 
-var (
-	_ modules.Running       = (*Exporter)(nil)
-	_ modules.TakesEvents   = (*Exporter)(nil)
-	_ modules.TakesRequests = (*Exporter)(nil)
-)
+// sink delivers a batch of records to one external destination.
+type sink interface {
+	Name() string
+	// Connect opens a connection that Send would open otherwise. It logs a
+	// failure, and Send tries again.
+	Connect()
+	// Send delivers the records in their order. After an error, sent is how
+	// many from the front of batch have arrived for sure.
+	Send(ctx context.Context, batch []record) (sent int, err error)
+	Close() error
+}
 
-// New builds an Exporter from schild.yaml's export section. Without an enabled
+// worker sends what is in the queue of one sink, in batches.
+type worker struct {
+	sink    sink
+	ch      chan record
+	batch   int
+	flush   time.Duration
+	metrics *metrics.Metrics
+	log     *slog.Logger
+}
+
+// New builds a RecordExporter from schild.yaml's export section. Without an enabled
 // sink it does nothing. It opens no connection before Start.
-func New(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger) (*Exporter, error) {
+func New(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger) (*RecordExporter, error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	var sinks []Sink
+	var sinks []sink
 	if cfg.OTLP.Enabled {
-		osink, err := NewOTLPSink(cfg.OTLP, node)
+		osink, err := newOTLPSink(cfg.OTLP, node)
 		if err != nil {
 			return nil, fmt.Errorf("export.otlp: %w", err)
 		}
 		sinks = append(sinks, osink)
 	}
 	if cfg.NATS.Enabled {
-		ns, err := NewNATSSink(cfg.NATS, node, log)
+		ns, err := newNATSSink(cfg.NATS, node, log)
 		if err != nil {
 			return nil, fmt.Errorf("export.nats: %w", err)
 		}
@@ -76,7 +92,7 @@ func New(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger) (
 }
 
 // newWithSinks is New for sinks that exist already, those of a test for example.
-func newWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger, sinks ...Sink) *Exporter {
+func newWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger, sinks ...sink) *RecordExporter {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -89,7 +105,7 @@ func newWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.
 		bSize = config.DefaultExportBatchSize
 	}
 	flush := cfg.FlushInterval()
-	e := &Exporter{
+	e := &RecordExporter{
 		cfg:     cfg,
 		node:    node,
 		metrics: m,
@@ -99,7 +115,7 @@ func newWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.
 	for _, s := range sinks {
 		e.workers = append(e.workers, &worker{
 			sink:    s,
-			ch:      make(chan Record, qSize),
+			ch:      make(chan record, qSize),
 			batch:   bSize,
 			flush:   flush,
 			metrics: m,
@@ -109,8 +125,14 @@ func newWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.
 	return e
 }
 
+var (
+	_ modules.Running       = (*RecordExporter)(nil)
+	_ modules.TakesEvents   = (*RecordExporter)(nil)
+	_ modules.TakesRequests = (*RecordExporter)(nil)
+)
+
 // Start launches one background worker goroutine per sink.
-func (e *Exporter) Start() {
+func (e *RecordExporter) Start() {
 	if !e.started.CompareAndSwap(false, true) {
 		return
 	}
@@ -125,7 +147,7 @@ func (e *Exporter) Start() {
 
 // TakeEvents queues events. It never waits for a sink: what does not fit into a
 // queue is dropped and counted.
-func (e *Exporter) TakeEvents(rows []*store.EventRow) {
+func (e *RecordExporter) TakeEvents(rows []*store.EventRow) {
 	if len(e.workers) == 0 || !e.cfg.EventsEnabled() || len(rows) == 0 {
 		return
 	}
@@ -138,18 +160,18 @@ func (e *Exporter) TakeEvents(rows []*store.EventRow) {
 		if r == nil {
 			continue
 		}
-		rec := FromEventRow(e.node, e.cfg.IPMode, r)
+		rec := recordOfEvent(e.node, e.cfg.IPMode, r)
 		e.enqueue(rec)
 	}
 	e.mu.RUnlock()
 }
 
-// WantsRequests reports whether the config exports requests too. Otherwise nobody
-// has to hand them over.
-func (e *Exporter) WantsRequests() bool { return len(e.workers) > 0 && e.cfg.Streams.Requests }
+// WantsRequests reports whether served requests are sent at all, that is, whether
+// streams.requests is on and there is a sink. If not, TakeRequest drops them.
+func (e *RecordExporter) WantsRequests() bool { return len(e.workers) > 0 && e.cfg.Streams.Requests }
 
 // TakeRequest queues a request, as TakeEvents does with events.
-func (e *Exporter) TakeRequest(r modules.ServedRequest) {
+func (e *RecordExporter) TakeRequest(r modules.ServedRequest) {
 	if !e.WantsRequests() {
 		return
 	}
@@ -158,13 +180,13 @@ func (e *Exporter) TakeRequest(r modules.ServedRequest) {
 		e.mu.RUnlock()
 		return
 	}
-	rec := FromRequest(e.node, e.cfg.IPMode, r)
+	rec := recordOfRequest(e.node, e.cfg.IPMode, r)
 	e.enqueue(rec)
 	e.mu.RUnlock()
 }
 
 // enqueue puts rec into the queue of every sink that has room. e.mu is held.
-func (e *Exporter) enqueue(rec Record) {
+func (e *RecordExporter) enqueue(rec record) {
 	for _, w := range e.workers {
 		select {
 		case w.ch <- rec:
@@ -182,18 +204,17 @@ func (e *Exporter) enqueue(rec Record) {
 // stopWait is how long Stop waits for the sinks.
 const stopWait = 5 * time.Second
 
-// Stop sends what is queued, for stopWait at most. Only the end of the gateway
-// waits for it, a reload does not.
-func (e *Exporter) Stop() {
+// Stop sends what is queued, for stopWait at most.
+func (e *RecordExporter) Stop() {
 	ctx, cancel := context.WithTimeout(context.Background(), stopWait)
 	defer cancel()
-	e.Close(ctx)
+	e.close(ctx)
 }
 
-// Close stops accepting new records and drains queued batches until ctx
+// close stops accepting new records and drains queued batches until ctx
 // expires. What is left then is dropped and counted. Each worker closes its sink
 // when it ends.
-func (e *Exporter) Close(ctx context.Context) {
+func (e *RecordExporter) close(ctx context.Context) {
 	e.mu.Lock()
 	if e.closed {
 		e.mu.Unlock()
@@ -217,27 +238,6 @@ func (e *Exporter) Close(ctx context.Context) {
 	}
 }
 
-// Sink delivers a batch of records to one external destination.
-type Sink interface {
-	Name() string
-	// Connect opens a connection that Send would open otherwise. It logs a
-	// failure, and Send tries again.
-	Connect()
-	// Send delivers the records in their order. After an error, sent is how
-	// many from the front of batch have arrived for sure.
-	Send(ctx context.Context, batch []Record) (sent int, err error)
-	Close() error
-}
-
-type worker struct {
-	sink    Sink
-	ch      chan Record
-	batch   int
-	flush   time.Duration
-	metrics *metrics.Metrics
-	log     *slog.Logger
-}
-
 // run sends until the queue is closed and empty. When ctx ends it drops the rest.
 func (w *worker) run(ctx context.Context) {
 	defer func() {
@@ -248,7 +248,7 @@ func (w *worker) run(ctx context.Context) {
 	w.sink.Connect()
 	tick := time.NewTicker(w.flush)
 	defer tick.Stop()
-	buf := make([]Record, 0, w.batch)
+	buf := make([]record, 0, w.batch)
 	name := w.sink.Name()
 
 	flush := func() {
@@ -294,9 +294,9 @@ func (w *worker) run(ctx context.Context) {
 	}
 }
 
-// ReadSecretFile reads a single secret value from path and trims surrounding
+// readSecretFile reads a single secret value from path and trims surrounding
 // whitespace/newlines. Fails if the file cannot be read or is empty.
-func ReadSecretFile(path string) (string, error) {
+func readSecretFile(path string) (string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
