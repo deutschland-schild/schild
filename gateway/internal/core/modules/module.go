@@ -4,6 +4,7 @@
 package modules
 
 import (
+	"context"
 	"log/slog"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -17,9 +18,10 @@ import (
 // Module is a feature of the build. Its package caddymodule registers it with
 // Caddy as schild.<name>, and package caddyplugin finds it there.
 type Module interface {
-	// New makes the feature for a gateway that is about to start. It opens
-	// nothing.
-	New(Core) Running
+	// New makes the feature for a gateway that is about to start, and loads
+	// what the feature has stored. It opens no listener. An error stops the
+	// gateway from starting.
+	New(ctx context.Context, c Core) (Running, error)
 }
 
 // Running is a module in a gateway. It lives as long as the gateway: a reload

@@ -2,6 +2,7 @@ package caddyplugin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -19,7 +20,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/caddymodule" // the module schild.accesslock
 )
 
 // ingressSite is a gateway that runs from a schild.yaml with a Caddyfile, as
@@ -115,15 +117,26 @@ func (s *ingressSite) lock(website string) {
 	lockWebsite(s.t, s.app, website)
 }
 
+// lockCommand is a command of `schild lock`.
+func lockCommand(ctx context.Context, a *app.App, req host_commands.Request) error {
+	if resp := a.Control(ctx, req); !resp.OK {
+		return errors.New(resp.Error)
+	}
+	return nil
+}
+
+func unlockWebsite(ctx context.Context, a *app.App, website string) error {
+	return lockCommand(ctx, a, host_commands.Request{Op: host_commands.OpAccessRemove, Website: website})
+}
+
 func lockWebsite(t *testing.T, a *app.App, website string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		pw := "correct horse battery"
-		_, err := a.Access.SetAccess(ctx, website, accesslock.Change{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "test"})
-		done <- err
+		done <- lockCommand(ctx, a, host_commands.Request{Op: host_commands.OpAccessSet, Website: website,
+			Access: &host_commands.AccessSet{Scope: access.ScopeSite, Password: "correct horse battery"}})
 	}()
 	select {
 	case err := <-done:
@@ -261,7 +274,7 @@ func TestLoadsAtTheSameTime(t *testing.T) {
 		wg.Go(func() {
 			_ = s.app.PutRoute(t.Context(), s.route(fmt.Sprintf("x%d.example.test", i)))
 		})
-		wg.Go(func() { _, _ = s.app.Access.RemoveAccess(t.Context(), "a.example.test", "test", "") })
+		wg.Go(func() { _ = unlockWebsite(t.Context(), s.app, "a.example.test") })
 	}
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()

@@ -3,6 +3,8 @@
 package caddymodule
 
 import (
+	"context"
+
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -22,6 +24,8 @@ func (Module) CaddyModule() caddy.ModuleInfo {
 }
 
 // New implements modules.Module.
-func (Module) New(c modules.Core) modules.Running { return integrationapi.New(c) }
+func (Module) New(_ context.Context, c modules.Core) (modules.Running, error) {
+	return integrationapi.New(c), nil
+}
 
 var _ modules.Module = (*Module)(nil)

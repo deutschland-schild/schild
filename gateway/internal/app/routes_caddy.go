@@ -32,7 +32,7 @@ func (a *App) loadRoutes(all []routes.Route) error {
 	// runs. The module schild holds it for its own check: it is
 	// given back before Caddy loads, and a config that came in between makes
 	// this load fail (Caddyfile.Replaces).
-	unlock := a.Access.Hold()
+	unlock := a.holdLocks()
 	defer unlock()
 	running := a.ingress.now()
 	if running.json == nil || a.Draining() {

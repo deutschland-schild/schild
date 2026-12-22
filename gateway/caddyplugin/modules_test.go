@@ -7,12 +7,13 @@ import (
 	"github.com/caddyserver/caddy/v2"
 )
 
-// The tests of this package run in a Caddy with the core alone: package
-// standard adds the modules. A schild.yaml that switches one on is refused
-// before anything starts, and the error names the module.
+// The tests of this package run without the module schild.integrationapi:
+// package standard adds it. A schild.yaml that switches it on is refused
+// before anything starts, and the error names the module. That the core has no
+// module at all is a test of package coreonly.
 func TestSettingOfAModuleThatIsNotBuiltIn(t *testing.T) {
-	if n := len(Modules()); n != 0 {
-		t.Fatalf("%d modules in the core", n)
+	if Modules()["schild.integrationapi"] != nil {
+		t.Fatal("the module is in the build of this test")
 	}
 	s := writeSite(t, "integration_api: {enabled: true}\n")
 	_, err := provisionSite(t, s.cfgPath)
@@ -21,7 +22,7 @@ func TestSettingOfAModuleThatIsNotBuiltIn(t *testing.T) {
 	}
 }
 
-// Without the setting the core runs without the module.
+// Without the setting the gateway runs without the module.
 func TestCoreRunsWithoutModules(t *testing.T) {
 	s := writeSite(t, "integration_api: {enabled: false}\n")
 	if err := caddy.Load(siteConfig(t, s.cfgPath, nil), true); err != nil {

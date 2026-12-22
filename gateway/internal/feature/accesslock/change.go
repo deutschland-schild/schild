@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
+	"slices"
 	"sync"
 	"time"
 
@@ -57,11 +59,19 @@ func Open(ctx context.Context, core modules.Core) (*Service, error) {
 	return a, nil
 }
 
-// Hold keeps every change of the lock waiting until release is called. A
-// reload holds it, so no lock is set for a website it takes away.
-func (a *Service) Hold() (release func()) {
+var _ modules.LocksWebsites = (*Service)(nil)
+
+// HoldLocks implements modules.LocksWebsites.
+func (a *Service) HoldLocks() (release func()) {
 	a.mu.Lock()
 	return sync.OnceFunc(a.mu.Unlock)
+}
+
+// LockedWebsites are the websites with an access lock or a maintenance mode.
+func (a *Service) LockedWebsites() []string {
+	st := a.State()
+	ids := slices.Collect(maps.Keys(st.Entries))
+	return slices.AppendSeq(ids, maps.Keys(st.Maintenance))
 }
 
 func (a *Service) load(ctx context.Context) error {

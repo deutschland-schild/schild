@@ -66,6 +66,7 @@ var (
 	// modulePackages are the features that are modules: a build can leave
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
 	modulePackages = []string{
+		"internal/feature/accesslock",
 		"internal/feature/integrationapi",
 	}
 	// notYetModules lie in internal/feature and keep no import rule yet.
@@ -222,12 +223,16 @@ var moduleImportsForNow = map[string]string{
 }
 
 // TestModuleImports: a module can be left out of a build. Nobody imports it
-// but its own packages and the list of a build (its contract stays), it imports no other feature
-// and not the app, and it speaks to Caddy in its package caddymodule only.
+// but its own packages and the list of a build; its contract is there for all.
+// The module imports of other features the contracts only, not the app, and
+// speaks to Caddy in its package caddymodule only.
 func TestModuleImports(t *testing.T) {
 	used := map[string]bool{}
 	for _, root := range []string{"internal", "caddyplugin", "cmd"} {
 		walkNonTestGoFiles(t, root, func(path, pkgRel string, file *ast.File) {
+			if strings.HasPrefix(pkgRel, "internal/tools/") {
+				return // programs for the build, no part of the gateway
+			}
 			own, inModule := oneOf(modulePackages, pkgRel)
 			for _, imp := range file.Imports {
 				target, err := strconv.Unquote(imp.Path.Value)
@@ -250,7 +255,7 @@ func TestModuleImports(t *testing.T) {
 					t.Errorf("%s: %s is a module, a build can leave it out", path, target)
 				}
 				_, toApp := oneOf([]string{appPackage}, target)
-				if inModule && (toApp || strings.HasPrefix(target, "internal/feature/") && !strings.HasPrefix(target+"/", own+"/")) {
+				if inModule && (toApp || strings.HasPrefix(target, "internal/feature/") && !strings.HasPrefix(target+"/", own+"/") && !slices.Contains(contractPackages, target)) {
 					t.Errorf("%s: the module %s must not import %s", path, own, target)
 				}
 			}

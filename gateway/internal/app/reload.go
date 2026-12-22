@@ -69,7 +69,7 @@ func (a *App) CheckLoad(path string, body []byte, file *Caddyfile, ownSites bool
 	if err != nil {
 		return nil, err
 	}
-	c.unlock = a.Access.Hold()
+	c.unlock = a.holdLocks()
 	switch {
 	case file != nil:
 		if c.routes = file.Replaces != ""; c.routes {
