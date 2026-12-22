@@ -78,6 +78,9 @@ type Modules struct {
 	// Behaviour holds the scenarios over several requests, the rate limits and
 	// the blocks of clients (FEAT-04 to FEAT-06), nil without its module.
 	Behaviour modules.Behaviour
+	// Monitoring counts every finished request (FEAT-11). nil: its module is not
+	// in the build, or monitoring.enabled is false.
+	Monitoring modules.CountsRequests
 }
 
 // UseModules puts the modules of a config in place of those of the config
@@ -122,8 +125,6 @@ type Gate struct {
 	TestHook func(phase string)
 	// Summary counts every request into hourly summaries without IPs.
 	Summary func(outcome, country string, t time.Time)
-	// Monitor counts every finished request (FEAT-11); nil disables it.
-	Monitor *monitoring.Monitor
 	// Sites resolves the website of an incident (v0.5, FEAT-04) and the
 	// website name of the waiting page (FEAT-03).
 	Sites *sites.Registry

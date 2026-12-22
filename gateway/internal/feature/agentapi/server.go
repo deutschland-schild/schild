@@ -5,8 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"log/slog"
 	"net"
 	"net/http"
@@ -18,12 +16,15 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
 )
 
 const prefix = "/agent/v0"
@@ -32,9 +33,9 @@ const prefix = "/agent/v0"
 type Server struct {
 	St      *store.Store
 	Events  *eventlog.Log
-	Monitor *monitoring.Monitor
+	Monitor monitoring.Monitor
 	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
-	Requests *reqring.Ring
+	Requests reqring.Requests
 	// Bots returns the bot catalogue (FEAT-07, FEAT-11) of the config that runs
 	// for getBotOverview, nil for none (nil: none).
 	Bots func() reqring.BotDirectory
@@ -110,7 +111,7 @@ func (s *Server) cfg() *config.Site { return s.Config() }
 
 // Problem writes a problem with a stable code.
 func Problem(w http.ResponseWriter, status int, code, detail string) {
-	monitoring.Problem(w, status, code, detail)
+	problem.Write(w, status, code, detail)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -156,7 +157,7 @@ func (s *Server) init() {
 		ops := map[string]string{"/monitoring/now": "getMonitoringNow", "/monitoring/stream": "streamMonitoring", "/monitoring/series": "queryMetricSeries",
 			"/monitoring/traffic/breakdown": "getTrafficBreakdown", "/monitoring/server": "getServerSnapshot", "/monitoring/catalogue": "getMetricCatalogue",
 			"/monitoring/buckets": "listMetricBuckets"}
-		s.Monitor.Routes(func(pattern string, f http.HandlerFunc) {
+		monitoring.Routes(s.Monitor, func(pattern string, f http.HandlerFunc) {
 			path := strings.TrimPrefix(strings.TrimPrefix(pattern, "GET "), prefix)
 			h(pattern, ops[path], f)
 		}, prefix)

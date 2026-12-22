@@ -291,7 +291,7 @@ func New(t testing.TB, o Options) *Harness {
 func needed() map[string]modules.SchildServiceFactory {
 	all := caddyplugin.Modules()
 	only := map[string]modules.SchildServiceFactory{}
-	for _, id := range []string{"schild.waf", "schild.behaviour"} {
+	for _, id := range []string{"schild.waf", "schild.behaviour", "schild.monitoring"} {
 		only[id] = all[id]
 	}
 	return only
@@ -450,12 +450,6 @@ func (h *Harness) Stop() error {
 	time.Sleep(50 * time.Millisecond)
 	// Without listeners nothing calls App.Stop; end what it would end, so no writer of the request ring or the
 	// metrics store is still busy when the test removes its temp directory.
-	if h.App.Requests != nil {
-		_ = h.App.Requests.Close()
-	}
-	if h.App.Monitor != nil {
-		_ = h.App.Monitor.Close()
-	}
 	for _, m := range h.App.RunningModules() {
 		m.Stop()
 	}

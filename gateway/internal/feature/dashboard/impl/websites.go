@@ -272,7 +272,7 @@ func (s *Server) WebsiteDetail(ctx context.Context, id string, now time.Time) (w
 	srv, health := s.serverState(now)
 	d := websites.Detail{GeneratedAt: ts(now), Website: s.summary(v, w, srv, health, now, s.groupSitesNow(now))}
 	if s.Monitor != nil && w.Tracked && w.Protection != websites.Unprotected {
-		if tc, cov, err := s.Monitor.TotalsCovered(id, now.Add(-24*time.Hour), now, now); err == nil && tc != nil {
+		if tc, cov, err := s.Monitor.Group().TotalsCovered(id, now.Add(-24*time.Hour), now, now); err == nil && tc != nil {
 			d.Traffic24h = tc
 			d.Traffic24hPartial = cov.Partial
 			if !cov.Since.IsZero() {

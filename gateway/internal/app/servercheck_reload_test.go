@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
@@ -156,7 +157,16 @@ func TestMonitoringNamesTheSystemOfTheReport(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "reports")
 	writeGatewayCheckReport(t, dir, "web-1", "11111111-2222-4333-8444-777777777777")
 	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + dir + "\n"})
-	if o := h.App.HostOS(); o == nil || o.Name != "Debian GNU/Linux 12 (bookworm)" || o.Source != "host_report" {
+	m := h.App.MonitorImpl()
+	// The first sample may come before the server check has read the reports. The
+	// monitoring asks again after 10 s.
+	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		m.Sample(time.Now())
+		if o := m.Snapshot(time.Now()).OS; o != nil && o.Source == "host_report" {
+			break
+		}
+	}
+	if o := m.Snapshot(time.Now()).OS; o == nil || o.Name != "Debian GNU/Linux 12 (bookworm)" || o.Source != "host_report" {
 		t.Errorf("the system of this server: %+v", o)
 	}
 }
@@ -186,7 +196,7 @@ func TestWithoutTheServerCheckModule(t *testing.T) {
 	if s := a.Dashboard.Servers(t.Context()); s != nil {
 		t.Errorf("Server card without the module: %+v", s)
 	}
-	if o := a.HostOS(); o != nil {
+	if o := a.MonitorImpl().Snapshot(time.Now()).OS; o != nil && o.Source != "uname" {
 		t.Errorf("a report without the module: %+v", o)
 	}
 	if ids := a.SharedThingIDs()["settings"]; slices.Contains(ids, "host_accepted") {

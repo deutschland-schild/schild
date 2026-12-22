@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -29,13 +29,13 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := monitoring.New(monitoring.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
 	m.UseBots(eng)
-	e.g.Monitor = m
+	alsoUse(e.g, Modules{Monitoring: m, Bots: eng})
 
 	hcg := humancheck.New()
 	st := humancheck.NewPersistentHumanCheckState(time.Now())

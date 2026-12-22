@@ -7,8 +7,10 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 // What the group of gateways (ADR-0010) and the modules that share a value or
@@ -177,6 +179,44 @@ type SharesBlocks interface {
 	GroupBlocks(now time.Time) (incidents []string, ends time.Time)
 	// GroupBlockCount is how many this gateway holds.
 	GroupBlockCount() int
+}
+
+// SharesMetrics is the module with the numbers of the monitoring, in buckets of
+// 10 s, 1 min and 10 min. Every gateway keeps those of every other one.
+type SharesMetrics interface {
+	// SetSelf names this gateway among the nodes of its group.
+	SetSelf(id, name string)
+	// OpenNodes opens the history of the members, id to name, and removes that of
+	// every other gateway.
+	OpenNodes(members map[string]string)
+	// Buckets returns the buckets this gateway counted itself, from a time on or
+	// from the cursor of the page before. OwnGen moves with each of them.
+	Buckets(resolution string, from time.Time, cursor string, limit int, now time.Time) (cm.MetricBucketPage, error)
+	OwnGen() uint64
+	// PutNodeBuckets stores those of another gateway and returns the start of the
+	// newest one it took.
+	PutNodeBuckets(id, name string, res cm.Resolution, items []cm.MetricBucket, now time.Time) (newest time.Time, err error)
+}
+
+// SharesRequests is the module with the single requests. A gateway of a group
+// numbers those it serves, and the others ask for what came after the last one
+// they have.
+type SharesRequests interface {
+	// Tee starts the numbers, and keeps the newest max requests in memory for the
+	// others.
+	Tee(max, maxBytes int)
+	// Served returns the requests after a number, the lowest number that can
+	// still be had, and the number to ask with next.
+	Served(after uint64, limit, maxBytes int) (rows []reqring.Entry, first, next uint64)
+	// ServedNext is the number the next request gets. ServedEpoch names the run
+	// of numbers: with another one they begin anew.
+	ServedNext() uint64
+	ServedEpoch() string
+	// AddForeignWait stores requests of another gateway, in order, and waits while
+	// the disk is behind. It returns how many it took before ctx ended. Backlog is
+	// how many wait for the disk, and how many fit.
+	AddForeignWait(ctx context.Context, rows []reqring.Entry) int
+	Backlog() (waiting, room int)
 }
 
 // SharesCounts is the module that counts requests for the whole group. The

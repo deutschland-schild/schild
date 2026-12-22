@@ -1,0 +1,202 @@
+package impl
+
+import (
+	"context"
+	"runtime"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
+)
+
+// MonitoringState is the counting of one gateway. All of it outlives a reload,
+// because two of it would count wrong or destroy files:
+//
+//   - The Monitor has the buckets in progress, the minute and the hour behind the
+//     live view, and the pages that follow it. A new one would start each of them
+//     at zero and mark the buckets as cut. It has metrics.db open and notes in it
+//     whether schild ended in order, so a second one would take the first for a
+//     crash. The rates of the server are the difference to the reading before.
+//   - The ring appends to segments that one writer owns, numbers the requests for
+//     the group, and has the key of the day behind the visitor keys, which is
+//     never stored: with a new one every visitor of today is another one.
+//
+// What a config brings is in MonitoringService: this one asks the modules of the config
+// that runs (use).
+type MonitoringState struct {
+	monitor *Monitor           // nil: off, or metrics.db cannot be opened
+	ring    *request_ring.Ring // nil: off, or its directory cannot be used
+
+	core atomic.Pointer[modules.SchildCore] // of the config that runs
+	bots atomic.Pointer[modules.Bots]       // its bot catalogue, nil without one
+
+	// mu guards the count of the configs that are started. The files close with
+	// the last one: a config that follows starts before the one before it stops.
+	mu        sync.Mutex
+	started   int
+	ran       bool // a config was started, so the last stop closes the files
+	stopAudit func()
+}
+
+// Open opens the files of the monitoring as the settings want it. It never
+// fails: requests are served without the numbers too, and the log says why.
+func Open(c modules.SchildCore) *MonitoringState {
+	s := &MonitoringState{}
+	s.core.Store(&c)
+	cfg := c.Config()
+	if !cfg.Monitoring.On() {
+		c.Log.Info("monitoring.enabled false: no counters, no host sampler, no metrics.db")
+		return s
+	}
+	s.ring = s.openRing(cfg)
+	m, err := New(Config{
+		StoragePath: c.DataDir,
+		Sites:       c.Sites,
+		Requests:    s.ring,
+		Keep:        cfg.Monitoring.Keep,
+		Websites:    cfg.Monitoring.Websites,
+		Log:         c.Log,
+		Sampler: SamplerConfig{Linux: runtime.GOOS == "linux", Host: cfg.Monitoring.HostOn(), Mounts: cfg.Monitoring.Mounts,
+			Interfaces: cfg.Monitoring.Interfaces, Started: c.Started, Version: "schild " + buildinfo.Version, OS: s.hostOS()},
+		Internals: s.internals(),
+	}, time.Now())
+	if err != nil {
+		c.Log.Error("monitoring not started (request handling is not affected)", "err", err)
+		if s.ring != nil {
+			_ = s.ring.Close()
+			s.ring = nil
+		}
+		return s
+	}
+	s.monitor = m
+	if err := c.Metrics.Reg.Register(m.Collector()); err != nil {
+		c.Log.Warn("monitoring: prometheus collector not registered", "err", err)
+	}
+	return s
+}
+
+// openRing opens the request ring below storage.path, nil without one.
+func (s *MonitoringState) openRing(cfg *config.Site) *request_ring.Ring {
+	c := s.core.Load()
+	if !cfg.Monitoring.RequestsOn() {
+		c.Log.Info("monitoring.requests off: no single requests kept")
+		return nil
+	}
+	rq := cfg.Monitoring.Requests
+	// The ring holds addresses (FEAT-11): raw_ip_days bounds it like the events.
+	keep := min(rq.KeepHours, cfg.Retention.RawIPDays*24)
+	r, err := request_ring.New(request_ring.Config{StoragePath: c.DataDir, KeepHours: keep, PinKeepHours: min(cfg.Retention.EventsDays, cfg.Retention.RawIPDays) * 24,
+		MaxBytes: int64(rq.MaxSizeMB) << 20, Log: c.Log, Robots: s.robotsDisallowed, OnLocal: c.ForMonitoring.Served,
+		// FEAT-11: every record keeps the real (redacted) path.
+		RawPath: func(string) bool { return true }})
+	if err != nil {
+		c.Log.Error("request ring not started (request handling is not affected)", "err", err)
+		return nil
+	}
+	return r
+}
+
+func (s *MonitoringState) robotsDisallowed(site string, bot uint16, path string) bool {
+	b := s.bots.Load()
+	return b != nil && (*b).RobotsDisallowed(site, bot, path)
+}
+
+// internals reads schild's own queues and stores.
+func (s *MonitoringState) internals() func(full bool) Internals {
+	var storeBytes atomic.Int64
+	storeBytes.Store(s.core.Load().Store.SizeBytes())
+	return func(full bool) Internals {
+		c := s.core.Load()
+		var in Internals
+		used, capacity := c.Events.Queue()
+		in.EventQueueUsed, in.EventQueueCapacity = int64(used), int64(capacity)
+		in.EventsDroppedTotal = c.Events.Dropped()
+		in.EvalSlotsUsed, in.EvalSlotsMax = c.ForMonitoring.EvalSlots()
+		if full {
+			storeBytes.Store(c.Store.SizeBytes())
+		}
+		in.StoreBytes = storeBytes.Load()
+		in.StoreMaxBytes = int64(c.Config().Retention.MaxSizeMB) << 20
+		in.StoreCapUnreachable = c.ForMonitoring.StoreCapUnreachable()
+		return in
+	}
+}
+
+// use puts the modules of a config in place of those of the config before.
+func (s *MonitoringState) use(c modules.SchildCore) error {
+	bots, ok, err := modules.Find[modules.Bots](c)
+	if err != nil {
+		return err
+	}
+	s.core.Store(&c)
+	if ok {
+		s.bots.Store(&bots)
+	} else {
+		s.bots.Store(nil)
+	}
+	if s.monitor != nil {
+		s.monitor.UseBots(bots)
+	}
+	if s.ring != nil {
+		s.ring.SetBots(bots)
+	}
+	return nil
+}
+
+// start is called for each config that starts, stop for each that stops. The
+// loops run from the first start to the last stop, which writes what is left
+// and closes the files.
+func (s *MonitoringState) start() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.started, s.ran = s.started+1, true
+	if s.started > 1 || s.monitor == nil {
+		return
+	}
+	s.monitor.Start(context.Background())
+	if s.ring != nil {
+		s.ring.Start(context.Background())
+	}
+	s.stopAudit = s.core.Load().Loop("audit-hints", s.watchAudit)
+}
+
+func (s *MonitoringState) stop() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.started--; s.started > 0 {
+		return
+	}
+	if s.stopAudit != nil {
+		s.stopAudit()
+	}
+	s.close()
+}
+
+// CloseUnstarted closes the files when no config was ever started, and does
+// nothing otherwise: the last stop closes them, and it may still be to come.
+func (s *MonitoringState) CloseUnstarted() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.ran {
+		s.close()
+	}
+}
+
+func (s *MonitoringState) close() {
+	log := s.core.Load().Log
+	// The ring first: it takes from the monitor.
+	if s.ring != nil {
+		if err := s.ring.Close(); err != nil {
+			log.Warn("component cleanup", "component", "reqring", "err", err)
+		}
+	}
+	if s.monitor != nil {
+		if err := s.monitor.Close(); err != nil {
+			log.Warn("component cleanup", "component", "monitor", "err", err)
+		}
+	}
+}

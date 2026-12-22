@@ -24,13 +24,6 @@ type LoopRunner interface {
 	Run(ctx context.Context)
 }
 
-// Starter is implemented by components whose Start method spawns its own
-// background work and returns immediately.
-type Starter interface {
-	Component
-	Start(ctx context.Context)
-}
-
 // Reloadable is implemented by components that react to runtime configuration
 // changes. Implementations follow build-new -> validate -> swap -> cleanup.
 type Reloadable interface {
@@ -66,25 +59,6 @@ func newLoopComponent(name string, run func(context.Context)) LoopRunner {
 	return loopComponent{name: name, run: run}
 }
 
-type starterComponent struct {
-	name  string
-	start func(context.Context)
-	close func() error
-}
-
-func (s starterComponent) Name() string              { return s.name }
-func (s starterComponent) Start(ctx context.Context) { s.start(ctx) }
-func (s starterComponent) Cleanup() error {
-	if s.close == nil {
-		return nil
-	}
-	return s.close()
-}
-
-func newStarterComponent(name string, start func(context.Context), closeFn func() error) Component {
-	return starterComponent{name: name, start: start, close: closeFn}
-}
-
 type cleanerComponent struct {
 	name  string
 	close func() error
@@ -105,15 +79,12 @@ func (a *App) registerComponent(c Component) {
 	a.components = append(a.components, c)
 }
 
-// startComponents launches every registered LoopRunner via goLoop and every
-// Starter via Start(ctx) in registration order.
+// startComponents launches every registered LoopRunner via goLoop in
+// registration order.
 func (a *App) startComponents(ctx context.Context) {
 	for _, c := range a.components {
 		if r, ok := c.(LoopRunner); ok {
 			a.goLoop(ctx, r.Name(), r.Run)
-		}
-		if s, ok := c.(Starter); ok {
-			s.Start(ctx)
 		}
 	}
 }
@@ -169,12 +140,6 @@ func (a *App) registerDefaultComponents() {
 			a.mirror.Close()
 			return nil
 		}))
-	}
-	if a.Monitor != nil {
-		a.registerComponent(newStarterComponent("monitor", a.Monitor.Start, a.Monitor.Close))
-	}
-	if a.Requests != nil {
-		a.registerComponent(newStarterComponent("reqring", a.Requests.Start, a.Requests.Close))
 	}
 	a.registerComponent(newLoopComponent("storage-budget", a.storageBudgetLoop))
 }

@@ -49,6 +49,7 @@ var (
 		"internal/lib/decide",
 		"internal/host/failopen",
 		"internal/feature/geo",
+		"internal/feature/monitoring",
 		"internal/lib/pagekit",
 		"internal/feature/waf",
 		"internal/core/limits/waitpage",
@@ -59,6 +60,7 @@ var (
 	notHotPath = []string{
 		"internal/feature/behaviour/caddymodule",
 		"internal/feature/behaviour/impl",
+		"internal/feature/monitoring/caddymodule",
 		"internal/feature/waf/caddymodule",
 		"internal/feature/waf/impl",
 		"internal/feature/waf/impl/registry",
@@ -75,6 +77,8 @@ var (
 	contractPackages = []string{
 		"internal/feature/dashboard",
 		"internal/feature/integrationapi",
+		"internal/feature/monitoring",
+		"internal/feature/monitoring/reqring",
 		"internal/feature/waf",
 		"internal/feature/waf/ruleset",
 	}
@@ -91,6 +95,7 @@ var (
 		"internal/feature/geo",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
+		"internal/feature/monitoring",
 		"internal/feature/servercheck",
 		"internal/feature/waf",
 	}
@@ -98,7 +103,6 @@ var (
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
-		"internal/feature/monitoring",
 		"internal/feature/waf_crowdsec",
 	}
 )
@@ -235,7 +239,6 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // when it goes.
 var moduleImportsForNow = map[string]string{
 	"internal/apptest -> internal/feature/bots":                           "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
-	"internal/feature/integrationapi/impl -> internal/feature/monitoring": "when monitoring is a module",
 	"cmd/schild -> internal/feature/allowlist":                            "when the module brings the commands `schild allow`",
 	"cmd/schild -> internal/feature/geo":                                  "when the module brings its lines of `schild preflight` and the command `schild geo-fixture`",
 	"internal/apptest -> internal/feature/geo":                            "when the database for tests is a package of its own",

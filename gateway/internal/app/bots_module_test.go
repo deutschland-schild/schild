@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	contractbots "github.com/deutschland-schild/schild/contract/bots"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
@@ -30,6 +31,17 @@ const uaGooglebot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.
 
 // noGoogle is no address of Google.
 var noGoogle = netip.MustParseAddr("203.0.113.50")
+
+// lastRequest is the newest request of a client in the request ring.
+func lastRequest(t *testing.T, a *app.App, client netip.Addr) cr.Record {
+	t.Helper()
+	a.Ring().Flush()
+	got, err := a.Requests.ByIP(t.Context(), client, 1, time.Now())
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%d requests of %s: %v", len(got), client, err)
+	}
+	return got[0]
+}
 
 // TestReloadOfBots (RFC-0153): the section bots of schild.yaml comes with a
 // reload, and everybody who asks the catalogue asks the new instance: the gate,
@@ -54,10 +66,7 @@ func TestReloadOfBots(t *testing.T) {
 		if h.App.GateBots() != s {
 			t.Errorf("%s: the gate asks another catalogue", when)
 		}
-		if got := h.App.Monitor.ClassifyBot(uaGooglebot, noGoogle).Verification; got != verdict {
-			t.Errorf("%s: the monitoring says %d, want %d", when, got, verdict)
-		}
-		if got := h.App.Monitor.BotVerification(); got != ranges {
+		if got := h.App.MonitorImpl().BotVerification(); got != ranges {
 			t.Errorf("%s: bot verification %v", when, got)
 		}
 		req, _ := http.NewRequest("GET", h.Proxy.URL+"/", nil)
@@ -70,6 +79,9 @@ func TestReloadOfBots(t *testing.T) {
 		_ = resp.Body.Close()
 		if resp.StatusCode != status {
 			t.Errorf("%s: crawler control answers %d, want %d", when, resp.StatusCode, status)
+		}
+		if got := lastRequest(t, h.App, noGoogle).Verification; got != contractbots.Verifications[verdict-1] {
+			t.Errorf("%s: the monitoring says %q, want %q", when, got, contractbots.Verifications[verdict-1])
 		}
 		now := time.Now().UTC()
 		code, b := h.API("GET", "/requests/bots?from="+now.Add(-time.Hour).Format(time.RFC3339)+"&to="+now.Format(time.RFC3339), nil)
@@ -180,10 +192,10 @@ func TestGatewayWithoutBots(t *testing.T) {
 	if w.Code != 200 || w.Body.String() != "app ok" {
 		t.Errorf("GPTBot: %d %s", w.Code, w.Body)
 	}
-	if got := a.Monitor.ClassifyBot(uaGooglebot, noGoogle); got.ID != 0 || got.Verification != reqring.VerifNone {
+	if got := lastRequest(t, a, netip.MustParseAddr("192.0.2.1")); got.Bot != "" || got.Verification != "" {
 		t.Errorf("the monitoring knows a bot: %+v", got)
 	}
-	if a.Monitor.BotVerification() {
+	if a.MonitorImpl().BotVerification() {
 		t.Error("the monitoring says that bots are verified")
 	}
 	if e := policies(t, a).Entry(website); e == nil || e.Policy.Categories["ai_training"] != cc.Block {

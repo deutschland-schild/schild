@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -609,12 +610,20 @@ func TestHotPathDoesNotAllocate(t *testing.T) {
 	uas = append(uas, strings.Repeat("x", 2000)+"Googlebot")
 	g, _ := e.MatchUA(botUAs[0])
 	a4, a6 := netip.MustParseAddr("66.249.66.1"), netip.MustParseAddr("2001:4860:4801:10::1")
-	i := 0
-	if n := testing.AllocsPerRun(2000, func() {
-		e.MatchUA(uas[i%len(uas)])
-		i++
-	}); n != 0 {
-		t.Errorf("MatchUA allocates %v", n)
+	const runs = 2000
+	// A user agent nobody sent before is matched, any other comes from the cache.
+	unseen := make([]string, runs+1) // AllocsPerRun calls once more to warm up
+	for i := range unseen {
+		unseen[i] = strconv.Itoa(i) + " " + uas[i%len(uas)]
+	}
+	for what, list := range map[string][]string{"at a miss": unseen, "at a hit": uas} {
+		i := 0
+		if n := testing.AllocsPerRun(runs, func() {
+			e.MatchUA(list[i%len(list)])
+			i++
+		}); n != 0 {
+			t.Errorf("MatchUA allocates %v %s", n, what)
+		}
 	}
 	if n := testing.AllocsPerRun(2000, func() { e.Verify(g, a4); e.Verify(g, a6) }); n != 0 {
 		t.Errorf("Verify allocates %v", n)
@@ -626,15 +635,39 @@ func TestHotPathDoesNotAllocate(t *testing.T) {
 	}
 }
 
+// The cache answers what the match answers, at a miss and at a hit.
+func TestUACache(t *testing.T) {
+	e := Default()
+	long := "Mozilla/5.0 " + strings.Repeat("a", 600) + " GPTBot/1.2"
+	for _, ua := range append([]string{"", "curl/8.5.0", long, "Googlebot-Image/1.0"}, append(browserUAs, botUAs...)...) {
+		id, category := e.match(ua)
+		for range 2 {
+			if gotID, got := e.MatchUA(ua); gotID != id || got != category {
+				t.Fatalf("%.40q: bot %d of category %d, want %d of %d", ua, gotID, got, id, category)
+			}
+		}
+	}
+}
+
+// BenchmarkMatchUABrowser and BenchmarkMatchUABot measure the match itself, as the
+// first request with a user agent does it.
 func BenchmarkMatchUABrowser(b *testing.B) {
 	e := Default()
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		e.MatchUA(browserUAs[i%len(browserUAs)])
+		e.match(browserUAs[i%len(browserUAs)])
 	}
 }
 
 func BenchmarkMatchUABot(b *testing.B) {
+	e := Default()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		e.match(botUAs[i%len(botUAs)])
+	}
+}
+
+func BenchmarkMatchUACached(b *testing.B) {
 	e := Default()
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {

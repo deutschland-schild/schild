@@ -64,10 +64,6 @@ func (g *Gate) goodBot(r *http.Request, ri *reqInfo) bool {
 	if !ip.IsValid() || ua == "" {
 		return false
 	}
-	if g.Monitor != nil {
-		bi := g.Monitor.ClassifyBot(ua, ip)
-		return bi.ID != 0 && bi.Verification == modules.BotVerified && isGoodBotCategory(bi.Category)
-	}
 	known := ri.mods.Bots
 	if known == nil {
 		return false

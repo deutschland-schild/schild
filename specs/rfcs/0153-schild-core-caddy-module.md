@@ -286,7 +286,7 @@ gateway/
      - *All code of the group lies in one module,* `schild.cluster`: `internal/cluster`, `internal/app/cluster*.go`, the certificate storage of the group and what other features hold of its protocol today. A feature only says which of its values are shared. How the module looks inside, its contract, and what of it outlives a reload are open.
      - What `dynamic_routes` knows of the group (handing a route over, stale routes, notes of cancelled ones) moves to the cluster module. `dynamic_routes` keeps storing, removing and what changed.
      - `behaviour` and `blocks` are one module, `schild.behaviour`: the scenarios, the rate limits and every block of a client or for a website, whoever set it. The gate would have to ask two modules about one client otherwise, and a release has to end the block and forget the counters in one step. The gate meets the module three times in a request and gets one type back when the request must stop, `modules.Refusal`. The other modules follow with this type. The handover to the firewall stays in the app for now.
-     - To settle: `gate`, `diskbudget` and the APIs use `monitoring`. A part of it may belong to the core.
+     - `monitoring` is one module, `schild.monitoring`: the numbers, the server samples and the request ring. The gate reports a finished request in one call. The core keeps only the calculation of the file sizes for the disk budget, in the contract. Which bot a User-Agent names is asked of `schild.bots` alone. The protocol of the group stays with the cluster.
      - Each API owns its keys, in a package below its folder: `integrationapi/portal_api_keys` and `agentapi/agent_api_keys` (or a file of `agentapi`, when it stays small). There is no shared package for keys: a portal key is exchanged for short sessions of one website, an agent key is sent with each call and has a scope.
      - A module brings its routes for another interface: `integrationapi` the routes `/portal-keys` of the agent API, `agentapi` the dashboard's list of keys and calls. The URLs stay.
      - *Order:* first every move (`monitoring`, `agentapi`, `dashboard`, `cluster`, the rest of `internal/app`), then what splits or renames further: the rule repositories as modules, the names of types, the pages of `waf` and `behaviour`.
@@ -450,7 +450,9 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] `behaviour` with `blocks`: `schild.behaviour`. Without it the gateway starts only with every scenario, detector and rate limit off and no block for a website stored
 - [ ] `behaviour`: its routes out of the dashboard (`modules.BehaviourRules`), and its settings out of `internal/app`
 - [ ] TO DISCUSS: the two older bugs found with `behaviour` (list "TODO", "Older bugs")
-- [ ] `monitoring`; then `agentapi` and `dashboard`; the cluster last
+- [x] `monitoring`: `schild.monitoring`. Without it the gateway starts only with `monitoring.enabled: false`
+- [ ] `agentapi` and `dashboard`; the cluster last
+- [ ] `monitoring`: `SchildCore.ForMonitoring` goes, when the gate and the disk budget are asked another way
 - [ ] What is left of `internal/app` to the top level of `internal/core`
 - [ ] The dashboard shows a missing module and does not let anyone switch it on. Settings stored in `schild.db` for `crawlers`, `humancheck` or `allowlist` have no effect today when the module is missing, and nothing says so
 - [ ] Every module tested in a build of the core and what it needs (AC-7), and a picture of which module needs which

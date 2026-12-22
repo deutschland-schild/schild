@@ -83,6 +83,7 @@ type SchildCore struct {
 	// Services are those of the same config, for All and Find.
 	Services func() []SchildService
 	ForIntegrationAPI
-	ForWAF       ForWAF
-	ForBehaviour ForBehaviour
+	ForWAF        ForWAF
+	ForBehaviour  ForBehaviour
+	ForMonitoring ForMonitoring
 }

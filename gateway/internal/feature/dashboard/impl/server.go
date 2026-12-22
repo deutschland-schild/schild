@@ -120,13 +120,13 @@ type Server struct {
 	// ApplyDistributed switches FEAT-06 detectors (settings overlay).
 	ApplyDistributed func(ctx context.Context, detectors map[string]string, thresholds map[string]config.DetectorThresholds) (*config.Site, error)
 	// Monitor is FEAT-11 (v0.4 tag monitoring); nil answers 409 monitoring_off.
-	Monitor *monitoring.Monitor
+	Monitor monitoring.Monitor
 	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
-	Requests *reqring.Ring
+	Requests reqring.Requests
 	// Bots returns the bot catalogue and verification (FEAT-07, FEAT-11) of the
 	// config that runs, nil for none; nil: none.
 	Bots func() reqring.BotDirectory
-	// UAClass is the class of a user agent in the monitoring (monitoring.UAClass).
+	// UAClass is the class of a user agent in the monitoring (uaclass.Name).
 	UAClass func(ua string) string
 	// fp caches the possible false positives per website (AlertItem).
 	fp fpCache
@@ -209,7 +209,7 @@ func (s *Server) Handler() http.Handler {
 	a("GET "+apiPrefix+"/audit", s.listAudit)
 	s.behaviourRoutes(a)
 	s.distributedRoutes(a)
-	s.Monitor.Routes(func(pattern string, h http.HandlerFunc) {
+	monitoring.Routes(s.Monitor, func(pattern string, h http.HandlerFunc) {
 		if strings.HasSuffix(pattern, "/monitoring/stream") {
 			h = s.whileSession(h)
 		}

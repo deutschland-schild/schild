@@ -132,6 +132,7 @@ func (a *App) stop() {
 		a.log.Warn("background loops still running at shutdown; closing the stores anyway")
 	}
 	a.modules.Load().stopListeners() // the last event is written
+	a.modules.Load().stopMonitoring()
 	a.cleanupComponents()
 	if a.Cluster != nil {
 		a.Cluster.Close()

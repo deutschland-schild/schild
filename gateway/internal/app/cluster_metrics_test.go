@@ -44,7 +44,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	var theirs monitoring.NodeView
 	for {
 		b.h.App.PullGroupMetrics(context.Background())
-		if !b.h.App.Monitor.NodeNewest(idA, cm.Res10s).IsZero() {
+		if !b.h.App.MonitorImpl().NodeNewest(idA, cm.Res10s).IsZero() {
 			v, err := b.h.App.Monitor.Nodes(idA)
 			if err != nil {
 				t.Fatal(err)

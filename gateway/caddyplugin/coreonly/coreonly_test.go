@@ -22,8 +22,9 @@ import (
 )
 
 const (
-	rulesOff     = "rules: {crs: {state: off}, crowdsec: {state: off}, local: {state: off}}\n"
-	behaviourOff = "behaviour: {preset_limits: off, scenarios: {login_bruteforce: {mode: off}, credential_stuffing: {mode: off}, path_probing: {mode: off}, aggressive_crawl: {mode: off}, waf_repeat: {mode: off}}, " +
+	monitoringOff = "monitoring: {enabled: false}\n"
+	rulesOff      = "rules: {crs: {state: off}, crowdsec: {state: off}, local: {state: off}}\n"
+	behaviourOff  = "behaviour: {preset_limits: off, scenarios: {login_bruteforce: {mode: off}, credential_stuffing: {mode: off}, path_probing: {mode: off}, aggressive_crawl: {mode: off}, waf_repeat: {mode: off}}, " +
 		"distributed: {detectors: {route_wave: {mode: off}, account_wave: {mode: off}, shape_wave: {mode: off}, fingerprint_cluster: {mode: off}, inconsistency: {mode: off}}}}\n"
 )
 
@@ -53,6 +54,10 @@ func TestCoreHasNoModules(t *testing.T) {
 	}
 	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: %q}\n",
 		testport.Free(t), addr, testport.Free(t), testport.Free(t), backend.URL)
+	if err := load(site + rulesOff + behaviourOff); err == nil || !strings.Contains(err.Error(), "monitoring.enabled") || !strings.Contains(err.Error(), "schild.monitoring") {
+		t.Fatalf("%v, want an error that names monitoring.enabled and the module", err)
+	}
+	site += monitoringOff
 	t.Cleanup(func() { _ = caddy.Stop() })
 	for rules, on := range map[string]string{
 		"": "rules.crs.state, rules.crowdsec.state, rules.local.state",
@@ -102,7 +107,7 @@ func TestRoutesWithoutTheirModule(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte(`[{"id": "shop", "hosts": ["shop.example"]}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff+behaviourOff,
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff+behaviourOff+monitoringOff,
 		testport.Free(t), testport.Free(t), testport.Free(t), testport.Free(t))
 	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err != nil {

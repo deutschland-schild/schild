@@ -20,17 +20,16 @@ import (
 	"testing/synctest"
 	"time"
 
-	dto "github.com/prometheus/client_model/go"
-
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
+	dto "github.com/prometheus/client_model/go"
 )
 
 // openBody is a request whose body stays open until close.
@@ -209,12 +208,12 @@ func TestBodyNetworkShare(t *testing.T) {
 // A shared address never gets a 429 (FEAT-05), and four times the place.
 func TestBodySharedAddress(t *testing.T) {
 	e, h := bodyEnv(t, decide.ModeObserve)
-	m, err := monitoring.New(monitoring.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	e.g.Monitor = m
+	alsoUse(e.g, Modules{Monitoring: m})
 	s := e.g.Settings()
 	s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1, 4
 	e.g.SetSettings(s)

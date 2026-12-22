@@ -21,9 +21,7 @@ func (g *Gate) behaviourRequest(r *http.Request, ri *reqInfo) modules.BehaviourR
 	if ua == "" {
 		return q
 	}
-	if g.Monitor != nil {
-		q.FalseBot = g.Monitor.ClassifyBot(ua, ip).Verification == modules.BotMismatch
-	} else if known := ri.mods.Bots; known != nil {
+	if known := ri.mods.Bots; known != nil {
 		if id, _ := known.MatchUA(ua); id != 0 {
 			q.FalseBot = known.Verify(id, ip) == modules.BotMismatch
 		}

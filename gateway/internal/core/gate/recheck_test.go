@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -19,14 +19,14 @@ import (
 // Recheck, as the Caddy adapter does: nested (rewrite between two schild
 // handlers) or sequential (an error goes back to Caddy, handle_errors
 // evaluates again).
-func recheckEnv(t *testing.T, mode string) (*tenv, *monitoring.Monitor) {
+func recheckEnv(t *testing.T, mode string) (*tenv, *impl.Monitor) {
 	e := newEnv(t, mode)
-	m, err := monitoring.New(monitoring.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	e.g.Monitor = m
+	alsoUse(e.g, Modules{Monitoring: m})
 	return e, m
 }
 

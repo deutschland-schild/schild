@@ -4,7 +4,6 @@ import (
 	"math/rand/v2"
 	"net/netip"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -160,25 +159,6 @@ func TestUnknownBotsSkipped(t *testing.T) {
 	}
 }
 
-// The cache of crawler control answers what the catalogue match answers.
-func TestUACache(t *testing.T) {
-	e := engine(t)
-	c := New(e, clock)
-	long := "Mozilla/5.0 " + strings.Repeat("a", 600) + " GPTBot/1.2"
-	for _, ua := range []string{"", "Mozilla/5.0 (compatible; GPTBot/1.2)", "curl/8.5.0", "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0", long, "Googlebot-Image/1.0"} {
-		want, _ := e.MatchUA(ua)
-		for i := 0; i < 2; i++ { // miss, then hit
-			if got := c.BotID(ua); got != want {
-				t.Fatalf("%.40q: %d, want %d", ua, got, want)
-			}
-		}
-	}
-	ua := "Mozilla/5.0 (compatible; GPTBot/1.2)"
-	if n := testing.AllocsPerRun(100, func() { _ = c.BotID(ua) }); n != 0 {
-		t.Fatalf("%.1f allocations", n)
-	}
-}
-
 // Counts survive a change of the policy and are kept per website.
 func TestCountsCarryOver(t *testing.T) {
 	e := engine(t)
@@ -222,7 +202,7 @@ func other(t *testing.T) modules.Bots {
 }
 
 // Policies need a bot catalogue to block. They follow the one of the config that
-// runs, with their tables and the cache of user agents.
+// runs, with their tables.
 func TestUseBots(t *testing.T) {
 	const ua = "Mozilla/5.0 (compatible; GPTBot/1.2)"
 	a := netip.MustParseAddr("203.0.113.50")
@@ -231,8 +211,8 @@ func TestUseBots(t *testing.T) {
 	st.Entries["w"] = &Entry{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block, "gone-bot": cc.Block}}}
 	without := func() {
 		t.Helper()
-		if unknown := c.Set(st); unknown != nil || c.Lookup("w") != nil || c.BotID(ua) != 0 || c.Known("gptbot") {
-			t.Errorf("without a catalogue: unknown %v, table %v, id %d", unknown, c.Lookup("w"), c.BotID(ua))
+		if unknown := c.Set(st); unknown != nil || c.Lookup("w") != nil || c.Known("gptbot") {
+			t.Errorf("without a catalogue: unknown %v, table %v", unknown, c.Lookup("w"))
 		}
 		if p := c.Entry("w").Policy; len(p.Bots) != 2 {
 			t.Errorf("the policy lost rules: %+v", p)
@@ -246,7 +226,7 @@ func TestUseBots(t *testing.T) {
 		if unknown := c.UseBots(b); !slices.Equal(unknown, []string{"gone-bot"}) {
 			t.Errorf("unknown %v", unknown)
 		}
-		id := c.BotID(ua)
+		id, _ := b.MatchUA(ua)
 		if want, _ := b.BotID("gptbot"); id != want || c.Lookup("w").Rule(id, a) != RuleBot {
 			t.Errorf("GPTBot has the id %d, want %d, rule %d", id, want, c.Lookup("w").Rule(id, a))
 		}
@@ -255,10 +235,10 @@ func TestUseBots(t *testing.T) {
 	if len(ids) != 2 {
 		t.Fatal("both catalogues have the same id, the test shows nothing")
 	}
-	// Straight from one catalogue to another, with a warm cache.
+	// Straight from one catalogue to another.
 	c.UseBots(engine(t))
-	if want, _ := engine(t).BotID("gptbot"); c.BotID(ua) != want {
-		t.Errorf("the cache answers with an id of the catalogue before")
+	if id, _ := engine(t).BotID("gptbot"); c.Lookup("w").Rule(id, a) != RuleBot {
+		t.Errorf("the table has the ids of the catalogue before")
 	}
 }
 

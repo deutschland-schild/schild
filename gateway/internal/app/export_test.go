@@ -16,7 +16,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	monitoringimpl "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -199,8 +200,13 @@ func (a *App) SharesStoreKey(id string) bool {
 	return bare.sharedGeneric[id]
 }
 
-// HostOS returns the system of this server as the monitoring reads it.
-func (a *App) HostOS() *monitoring.HostOS { return a.hostOS()() }
+// MonitorImpl and Ring are the monitoring behind Monitor and Requests.
+func (a *App) MonitorImpl() *monitoringimpl.Monitor { return a.Monitor.(*monitoringimpl.Monitor) }
+
+func (a *App) Ring() *request_ring.Ring { return a.Requests.(*request_ring.Ring) }
+
+// SetCapUnreachable says whether schild.db stays above its limit.
+func (a *App) SetCapUnreachable(is bool) { a.capUnreachable.Store(is) }
 
 // OrderLock reports whether a lock of the certificate storage waits for the
 // node to be in step (cluster_files.go).

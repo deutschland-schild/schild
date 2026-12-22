@@ -171,7 +171,7 @@ func (s *Server) RequestContext(ctx context.Context, eventID string) (cr.Context
 		if _, ok := s.view().Website(site); !ok {
 			site = ""
 		}
-		c.SiteStrip = s.Monitor.Strip(site, from, to)
+		c.SiteStrip = s.Monitor.Group().Strip(site, from, to)
 		if sa := s.SitesAffected(ctx, e.IP, e.Site, e.Time); sa != nil {
 			c.SitesAffected = &cr.SitesAffected{Sites: sa.Sites, Count: sa.Count, Total: sa.Total}
 		}
@@ -318,7 +318,7 @@ func (s *Server) hintsOf(ctx context.Context, st *reqring.AlertStats) []cr.False
 				}
 			}
 			h := cr.FalsePositiveHint{RuleID: rule, Path: path, Target: target, Detections: round(p.Rules[rule]), ClientsHit: int64(len(vis)),
-				ClientsInSession: int64(inSession), Since: reqring.FormatMs(p.FirstAlertOf(rule)), Site: site, Exception: ex}
+				ClientsInSession: int64(inSession), Since: reqring.FormatMs(p.AlertFirst[rule]), Site: site, Exception: ex}
 			if h.Detections < 1 {
 				h.Detections = 1
 			}

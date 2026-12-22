@@ -17,7 +17,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -319,12 +319,12 @@ func TestBackendCannotFakeWaitingMarker(t *testing.T) {
 func TestWaitingPageUnderLoadSkipsWAF(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
 	g := e.g
-	m, err := monitoring.New(monitoring.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	g.Monitor = m
+	alsoUse(g, Modules{Monitoring: m})
 	s := g.Settings()
 	s.EvalTimeout = time.Minute
 	g.SetSettings(s)

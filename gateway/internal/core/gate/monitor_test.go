@@ -3,19 +3,21 @@ package gate
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // liveCounters closes the current second and returns its counters.
-func liveCounters(t *testing.T, m *monitoring.Monitor) cm.TrafficCounters {
+func liveCounters(t *testing.T, m *impl.Monitor) cm.TrafficCounters {
 	t.Helper()
 	ch, _, cancel, ok := m.Subscribe(0)
 	if !ok {
@@ -46,12 +48,12 @@ func TestMonitorCountsObservedRateLimits(t *testing.T) {
 	}
 	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: "1m", Burst: 2, Mode: config.BehaviourObserve}}
 	useBehaviour(e.g, behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
-	m, err := monitoring.New(monitoring.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	e.g.Monitor = m
+	alsoUse(e.g, Modules{Monitoring: m})
 	for i := 0; i < 10; i++ {
 		if r := e.do(t, "GET", "/search", "", "", nil); r.StatusCode != 200 {
 			t.Fatalf("request %d: %d", i, r.StatusCode)
@@ -59,6 +61,23 @@ func TestMonitorCountsObservedRateLimits(t *testing.T) {
 	}
 	c := liveCounters(t, m)
 	if c.Requests != 10 || c.Forwarded != 10 || c.WouldRateLimit != 8 || c.RateLimited != 0 {
+		t.Fatalf("counters: %+v", c)
+	}
+}
+
+// A request whose handler panicked never reaches record: it counts all the same.
+func TestMonitorCountsPanics(t *testing.T) {
+	e := newEnv(t, decide.ModeAutoblock)
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	e.g.RecordPanic(r) // monitoring off
+	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+	alsoUse(e.g, Modules{Monitoring: m})
+	e.g.RecordPanic(r)
+	if c := liveCounters(t, m); c.Requests != 1 || c.FailClosedBy.Panic != 1 {
 		t.Fatalf("counters: %+v", c)
 	}
 }

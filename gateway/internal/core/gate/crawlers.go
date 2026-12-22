@@ -30,10 +30,10 @@ const crawlerBody = "This website does not allow this crawler.\n"
 // something it costs one map lookup.
 func (g *Gate) crawlerStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
 	policy := ri.mods.Crawlers.CrawlerPolicy(g.reqSite(r, ri))
-	if policy == nil {
+	if policy == nil || ri.mods.Bots == nil {
 		return false
 	}
-	id := g.crawlerBotID(r.UserAgent(), ri)
+	id, _ := ri.mods.Bots.MatchUA(r.UserAgent())
 	sources := policy.Match(id, ri.client.IP)
 	if sources == nil {
 		return false
@@ -66,16 +66,6 @@ func (g *Gate) crawlerStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) 
 	}
 	g.finish(r, ri)
 	return true
-}
-
-// crawlerBotID is the catalogue entry a User-Agent names: from the
-// monitor's UA cache when monitoring is on (the record then hits the same
-// slot), else from the cache of crawler control.
-func (g *Gate) crawlerBotID(ua string, ri *reqInfo) uint16 {
-	if g.Monitor != nil {
-		return g.Monitor.BotID(ua)
-	}
-	return ri.mods.Crawlers.BotID(ua)
 }
 
 // reqSite is the website of the request, looked up once for the access

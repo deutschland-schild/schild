@@ -54,7 +54,7 @@ func useEngine(g *Gate, inst *engine.Instance) {
 }
 
 // alsoUse is UseModules that keeps the modules most tests need: the WAF, the
-// allowlist, the geo lookup and the bot catalogue of g, unless m has its own.
+// allowlist, the geo lookup, the bot catalogue and the monitoring of g, unless m has its own.
 func alsoUse(g *Gate, m Modules) {
 	now := g.mods.Load()
 	m.WAF = now.WAF
@@ -70,6 +70,16 @@ func alsoUse(g *Gate, m Modules) {
 	if m.Bots == nil {
 		m.Bots = now.Bots
 	}
+	if m.Monitoring == nil {
+		m.Monitoring = now.Monitoring
+	}
+	g.UseModules(m)
+}
+
+// withoutMonitoring is g with monitoring.enabled false.
+func withoutMonitoring(g *Gate) {
+	m := *g.mods.Load()
+	m.Monitoring = nil
 	g.UseModules(m)
 }
 

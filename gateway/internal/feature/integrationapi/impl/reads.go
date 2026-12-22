@@ -13,6 +13,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -142,8 +143,22 @@ func (s *Server) filters(w http.ResponseWriter, r *http.Request) ([]string, bool
 	return fs, true
 }
 
+// numbers is the history of every gateway of the group, nil without the module
+// schild.monitoring and while monitoring.enabled is false.
+func (s *Server) numbers() monitoring.NodeView {
+	m, ok, _ := modules.Find[modules.Monitoring](s.core) // two are refused with their config
+	if !ok {
+		return nil
+	}
+	n := m.Numbers()
+	if n == nil {
+		return nil
+	}
+	return n.Group()
+}
+
 func (s *Server) monitoringOff(w http.ResponseWriter) bool {
-	if s.Monitor == nil {
+	if s.numbers() == nil {
 		Problem(w, http.StatusConflict, "monitoring_off", "This gateway keeps no numbers (monitoring.enabled: false).")
 		return true
 	}

@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -40,7 +40,7 @@ var crawlerClock = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 
 // crawlerEnv is a gate in mode with a monitor and the crawler policy p on
 // shop.example (nil: no policy at all).
-func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.CrawlersState, *monitoring.Monitor) {
+func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.CrawlersState, *impl.Monitor) {
 	t.Helper()
 	e := newEnv(t, mode)
 	e.g.siteID = func(string) string { return "shop.example" }
@@ -48,13 +48,13 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := monitoring.New(monitoring.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
 	m.UseBots(eng)
-	e.g.Monitor = m
+	alsoUse(e.g, Modules{Monitoring: m})
 	c := crawlers.New(&bots.Service{Engine: eng}, time.Now())
 	if p != nil {
 		st := crawlers.NewPersistentCrawlersState()
@@ -216,10 +216,11 @@ func TestCrawlerWouldBlockSampled(t *testing.T) {
 	}
 }
 
-// With monitoring off the gate takes the bot id from crawler control.
+// With monitoring off the gate knows the crawlers all the same: it asks the bot
+// catalogue.
 func TestCrawlerWithoutMonitor(t *testing.T) {
 	e, c, _ := crawlerEnv(t, decide.ModeAutoblock, &cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block})
-	e.g.Monitor = nil
+	withoutMonitoring(e.g)
 	if r := crawlerReq(e, t, uaGPTBot, otherIP); r.StatusCode != 403 {
 		t.Fatalf("gptbot: %d", r.StatusCode)
 	}
@@ -233,8 +234,11 @@ func TestCrawlerWithoutMonitor(t *testing.T) {
 		t.Fatalf("browser: %d", r.StatusCode)
 	}
 	a := netip.MustParseAddr(otherIP)
-	c.BotID(uaGPTBot)
-	if n := testing.AllocsPerRun(200, func() { _ = c.Lookup("shop.example").Rule(c.BotID(uaGPTBot), a) }); n != 0 {
+	known := c.Bots()
+	if n := testing.AllocsPerRun(200, func() {
+		id, _ := known.MatchUA(uaGPTBot)
+		_ = c.Lookup("shop.example").Rule(id, a)
+	}); n != 0 {
 		t.Fatalf("%.1f allocations", n)
 	}
 }
@@ -247,16 +251,18 @@ func TestCrawlerHeadNoBody(t *testing.T) {
 	}
 }
 
-// The request path: CrawlerPolicy, BotID and Match do not allocate.
+// The request path: CrawlerPolicy, MatchUA and Match do not allocate.
 func TestCrawlerHotPathNoAlloc(t *testing.T) {
-	_, c, m := crawlerEnv(t, decide.ModeAutoblock, &cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block})
+	_, c, _ := crawlerEnv(t, decide.ModeAutoblock, &cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block})
+	known := c.Bots()
 	a := netip.MustParseAddr(otherIP)
 	for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
-		m.BotID(ua) // fill the UA cache
+		known.MatchUA(ua) // fill the UA cache
 		var asked modules.CrawlerControl = c
 		n := testing.AllocsPerRun(200, func() {
 			t := asked.CrawlerPolicy("shop.example")
-			_ = t.Match(m.BotID(ua), a)
+			id, _ := known.MatchUA(ua)
+			_ = t.Match(id, a)
 			_ = asked.CrawlerPolicy("other.example")
 		})
 		if n != 0 {
@@ -269,15 +275,17 @@ func TestCrawlerHotPathNoAlloc(t *testing.T) {
 // one that only would be blocked included. With monitoring off too.
 func TestCrawlerStopNoAlloc(t *testing.T) {
 	e, c, _ := crawlerEnv(t, decide.ModeObserve, blockTraining())
-	for _, monitor := range []*monitoring.Monitor{e.g.Monitor, nil} {
-		e.g.Monitor = monitor
+	for _, monitor := range []bool{true, false} {
+		if !monitor {
+			withoutMonitoring(e.g)
+		}
 		for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
 			r := httptest.NewRequest("GET", "/", nil)
 			r.Header.Set("User-Agent", ua)
 			ri := &reqInfo{mods: e.g.mods.Load(), mode: decide.ModeObserve, client: clientip.Result{IP: netip.MustParseAddr(otherIP)}}
 			e.g.crawlerStop(nil, r, ri) // fill the caches
 			if n := testing.AllocsPerRun(200, func() { e.g.crawlerStop(nil, r, ri) }); n != 0 {
-				t.Errorf("monitor %v, %q: %.1f allocations", monitor != nil, ua, n)
+				t.Errorf("monitor %v, %q: %.1f allocations", monitor, ua, n)
 			}
 			if hit := ri.crawler == crawlerWould; hit != (ua == uaGPTBot) {
 				t.Errorf("%q: would be blocked %v", ua, hit)
@@ -313,7 +321,7 @@ func TestCrawlerSources(t *testing.T) {
 // engine passes the browser check.
 func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	e, _, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
-	e.g.Monitor = nil
+	withoutMonitoring(e.g)
 	alsoUse(e.g, Modules{})
 	useBehaviour(e.g, behaviour.New(behaviour.Config{Behaviour: config.Behaviour{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()}))
 	for ip, want := range map[string]bool{googleIP: false, otherIP: true} {
@@ -356,12 +364,6 @@ func BenchmarkCrawlerCheck(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	m, err := monitoring.New(monitoring.Config{StoragePath: b.TempDir(), Log: quiet}, time.Now())
-	if err != nil {
-		b.Fatal(err)
-	}
-	defer m.Close()
-	m.UseBots(eng)
 	c := crawlers.New(&bots.Service{Engine: eng}, time.Now())
 	st := crawlers.NewPersistentCrawlersState()
 	for _, w := range []string{"shop.example", "blog.example", "verein.example"} {
@@ -370,25 +372,12 @@ func BenchmarkCrawlerCheck(b *testing.B) {
 	c.Set(st)
 	a := netip.MustParseAddr(otherIP)
 	for _, tc := range []struct{ name, ua string }{{"browser", uaFirefox}, {"gptbot", uaGPTBot}, {"googlebot", uaGooglebot}} {
-		m.BotID(tc.ua)
 		b.Run(tc.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
 				if t := c.Lookup("shop.example"); t != nil {
-					_ = t.Rule(m.BotID(tc.ua), a)
-				}
-			}
-		})
-	}
-	// monitoring.enabled false: the bot id comes from the cache of crawler
-	// control (measurement 1, finding 2).
-	for _, tc := range []struct{ name, ua string }{{"browser", uaFirefox}, {"gptbot", uaGPTBot}, {"googlebot", uaGooglebot}} {
-		c.BotID(tc.ua)
-		b.Run("no-monitor-"+tc.name, func(b *testing.B) {
-			b.ReportAllocs()
-			for i := 0; i < b.N; i++ {
-				if t := c.Lookup("shop.example"); t != nil {
-					_ = t.Rule(c.BotID(tc.ua), a)
+					id, _ := eng.MatchUA(tc.ua)
+					_ = t.Rule(id, a)
 				}
 			}
 		})
@@ -397,7 +386,8 @@ func BenchmarkCrawlerCheck(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
 			if t := c.Lookup("other.example"); t != nil {
-				_ = t.Rule(m.BotID(uaFirefox), a)
+				id, _ := eng.MatchUA(uaFirefox)
+				_ = t.Rule(id, a)
 			}
 		}
 	})
