@@ -5,6 +5,7 @@ import (
 
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -14,21 +15,10 @@ import (
 // against the OpenAPI component schemas.
 
 // Problem is RFC 9457 problem details.
-type Problem struct {
-	Type     string       `json:"type"`
-	Title    string       `json:"title"`
-	Status   int          `json:"status"`
-	Detail   string       `json:"detail,omitempty"`
-	Instance string       `json:"instance,omitempty"`
-	Code     string       `json:"code,omitempty"`
-	Errors   []FieldError `json:"errors,omitempty"`
-}
+type Problem = dashboard.Problem
 
 // FieldError points at an invalid input field.
-type FieldError struct {
-	Pointer string `json:"pointer"`
-	Detail  string `json:"detail"`
-}
+type FieldError = dashboard.FieldError
 
 // Session is the auth state.
 type Session struct {

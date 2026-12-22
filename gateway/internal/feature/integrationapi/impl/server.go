@@ -1,12 +1,9 @@
 package impl
 
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"encoding/json"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -23,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -113,14 +111,13 @@ func (s *Server) cfg() *config.IntegrationAPI { return &s.Config().IntegrationAP
 
 // Problem writes an RFC 9457 problem with a stable code.
 func Problem(w http.ResponseWriter, status int, code, detail string) {
-	monitoring.Problem(w, status, code, detail)
+	integrationapi.Problem(w, status, code, detail)
 }
 
-func writeJSON(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	enc := json.NewEncoder(w)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(v)
+func writeJSON(w http.ResponseWriter, v any) { integrationapi.WriteJSON(w, v) }
+
+func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	return integrationapi.ReadBody(w, r, v)
 }
 
 func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
@@ -471,19 +468,4 @@ func (s *Server) pseudonymKey(website string) []byte {
 	m := hmac.New(sha256.New, s.pseudo)
 	m.Write([]byte("schild-integration-website-v1\x00" + website))
 	return m.Sum(nil)
-}
-
-func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
-	body, err := io.ReadAll(io.LimitReader(r.Body, contract.MaxBody+1))
-	if err != nil || len(body) > contract.MaxBody || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-		Problem(w, http.StatusBadRequest, "invalid", "Send application/json, at most 4 KiB.")
-		return false
-	}
-	dec := json.NewDecoder(bytes.NewReader(body))
-	dec.DisallowUnknownFields()
-	if dec.Decode(v) != nil {
-		Problem(w, http.StatusBadRequest, "invalid", "The body is not valid JSON of this operation, or it holds a field the operation does not know.")
-		return false
-	}
-	return true
 }
