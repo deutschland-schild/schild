@@ -9,10 +9,10 @@ const panel = ref<Panel>('parts')
 const sections = ['Overview', 'Modules', 'Gateway internals'] as const
 const internalPath = ref<string | null>(null)
 const packageFor: Record<string, string> = {
-  Gateway: 'app', Gate: 'gate', Proxy: 'hotpath/caddymod', Caddy: 'hotpath/caddymod',
+  Gateway: 'app', Gate: 'core/gate', Proxy: 'core/caddymodule', Caddy: 'core/caddymodule',
   Browser: 'feature/humancheck', 'Rate limits': 'feature/behaviour', Access: 'feature/accesslock',
-  WAF: 'hotpath/waf', Dashboard: 'management/dashboard', 'Agent API': 'management/agentapi',
-  Crawler: 'feature/crawlers', 'Portal API': 'management/integrationapi', Cluster: 'cluster',
+  WAF: 'feature/waf', Dashboard: 'feature/dashboard', 'Agent API': 'feature/agentapi',
+  Crawler: 'feature/crawlers', 'Portal API': 'feature/integrationapi', Cluster: 'cluster',
 }
 const groupSummary: Record<string, string> = {
   Visitor: 'Who sends requests to your site?',
