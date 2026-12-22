@@ -1,4 +1,4 @@
-package crawlers
+package impl
 
 import (
 	"bytes"
@@ -18,86 +18,86 @@ import (
 )
 
 // AgentRoutes are the operations of crawler control in the agent API.
-func (s *Service) AgentRoutes() []agentapi.Route {
+func (s *CrawlersService) AgentRoutes() []agentapi.Route {
 	return []agentapi.Route{
-		{Method: "GET", Path: "/crawlers", Operation: "getAgentCrawlers", Handler: s.agentGet},
-		{Method: "POST", Path: "/crawlers", Operation: contractapi.OpSetCrawlers, Handler: s.agentSet, Writes: true,
+		{Method: "GET", Path: "/crawlers", Operation: "getAgentCrawlers", Handler: s.agentGetPolicies},
+		{Method: "POST", Path: "/crawlers", Operation: contractapi.OpSetCrawlers, Handler: s.agentSetPolicy, Writes: true,
 			Scope:   contractapi.ScopeCrawlersWrite,
 			NoScope: "This token may not change the crawler policy. Create one on the host: schild token add --scope crawlers:write --expires 90d --label NAME"},
 	}
 }
 
 // agentPolicy is one website of getAgentCrawlers.
-func (s *Service) agentPolicy(website string) cc.AgentPolicy {
+func (s *CrawlersService) agentPolicy(website string) cc.AgentPolicy {
 	out := cc.AgentPolicy{Website: website, Policy: cc.Policy{}.Wire(), Crawlers: []cc.BotCount{}}
-	var p cc.Policy
-	if x := s.Entry(website); x != nil {
-		p = x.Policy
-		out.Policy = p.Wire()
-		u, actor := ts(x.UpdatedAt), x.Actor
-		out.UpdatedAt, out.Actor = &u, &actor
+	var policy cc.Policy
+	if stored := s.StoredPolicyOf(website); stored != nil {
+		policy = stored.Policy
+		out.Policy = policy.Wire()
+		updatedAt, actor := formatTime(stored.UpdatedAt), stored.Actor
+		out.UpdatedAt, out.Actor = &updatedAt, &actor
 	}
-	known := s.Bots()
-	if known == nil {
+	botCatalogue := s.BotCatalogue()
+	if botCatalogue == nil {
 		return out
 	}
-	counts := map[uint16]Count{}
-	for _, c := range s.Counts(website) {
-		counts[c.Bot] = c
+	counts := map[uint16]BotOutcomeCounts{}
+	for _, count := range s.OutcomesOf(website) {
+		counts[count.Bot] = count
 	}
 	named := map[uint16]bool{}
-	for id := range p.Bots {
-		if n, ok := known.BotID(id); ok {
-			named[n] = true
+	for id := range policy.Bots {
+		if number, ok := botCatalogue.BotID(id); ok {
+			named[number] = true
 		}
 	}
-	for id := 1; id <= known.NumBots(); id++ {
-		b := known.Bot(uint16(id))
-		c, hit := counts[uint16(id)]
-		rule := cc.RuleFor(p, b.ID, b.Category, "")
-		if !hit && !named[uint16(id)] {
+	for id := 1; id <= botCatalogue.NumBots(); id++ {
+		bot := botCatalogue.Bot(uint16(id))
+		count, counted := counts[uint16(id)]
+		rule := cc.RuleFor(policy, bot.ID, bot.Category, "")
+		if !counted && !named[uint16(id)] {
 			continue
 		}
 		action := cc.Allow
 		if rule != cc.RuleNone {
 			action = cc.Block
 		}
-		out.Crawlers = append(out.Crawlers, cc.BotCount{Bot: b.ID, Name: b.Name, Category: b.Category, Rule: action, Blocked: int64(c.Blocked), WouldBlock: int64(c.WouldBlock)})
+		out.Crawlers = append(out.Crawlers, cc.BotCount{Bot: bot.ID, Name: bot.Name, Category: bot.Category, Rule: action, Blocked: int64(count.Blocked), WouldBlock: int64(count.WouldBlock)})
 	}
 	sort.SliceStable(out.Crawlers, func(i, j int) bool {
-		x, y := out.Crawlers[i], out.Crawlers[j]
-		if x.Blocked+x.WouldBlock != y.Blocked+y.WouldBlock {
-			return x.Blocked+x.WouldBlock > y.Blocked+y.WouldBlock
+		stored, y := out.Crawlers[i], out.Crawlers[j]
+		if stored.Blocked+stored.WouldBlock != y.Blocked+y.WouldBlock {
+			return stored.Blocked+stored.WouldBlock > y.Blocked+y.WouldBlock
 		}
-		return x.Bot < y.Bot
+		return stored.Bot < y.Bot
 	})
 	return out
 }
 
-// agentGet is getAgentCrawlers: every website of this gateway, or one.
-func (s *Service) agentGet(w http.ResponseWriter, r *http.Request) {
-	out := cc.AgentList{Since: ts(s.Since()), Items: []cc.AgentPolicy{}}
-	var ids []string
+// agentGetPolicies is getAgentCrawlers: every website of this gateway, or one.
+func (s *CrawlersService) agentGetPolicies(w http.ResponseWriter, r *http.Request) {
+	out := cc.AgentList{Since: formatTime(s.CountingSince()), Items: []cc.AgentPolicy{}}
+	var websites []string
 	if site := r.URL.Query().Get("site"); site != "" {
 		if _, ok := s.core.Sites.View().Website(site); !ok {
 			problem.Write(w, http.StatusNotFound, "not_found", "No website with this id; see listWebsites.")
 			return
 		}
-		ids = []string{site}
+		websites = []string{site}
 	} else {
 		for _, x := range s.core.Sites.View().Websites() {
-			ids = append(ids, x.ID)
+			websites = append(websites, x.ID)
 		}
-		sort.Strings(ids)
+		sort.Strings(websites)
 	}
-	for _, id := range ids {
-		out.Items = append(out.Items, s.agentPolicy(id))
+	for _, website := range websites {
+		out.Items = append(out.Items, s.agentPolicy(website))
 	}
 	writeAgentJSON(w, out)
 }
 
-// agentSet is setAgentCrawlers.
-func (s *Service) agentSet(w http.ResponseWriter, r *http.Request) {
+// agentSetPolicy is setAgentCrawlers.
+func (s *CrawlersService) agentSetPolicy(w http.ResponseWriter, r *http.Request) {
 	var req cc.SetRequest
 	if !readAgentBody(w, r, &req) {
 		return
@@ -108,19 +108,19 @@ func (s *Service) agentSet(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Reason = contractapi.Sanitize(req.Reason, contractapi.MaxReason)
 	// The agent API put the token that calls into the origin of the change.
-	o, _ := auditlog.OriginOf(r.Context())
-	_, err := s.SetPolicy(r.Context(), req.Website, func(cur cc.Policy) (cc.Policy, error) { return req.Apply(cur, s.Known) },
-		Change{Preset: req.Preset, Actor: cc.ActorAgent, TokenID: o.Actor.ID, TokenLabel: o.Actor.Label, Reason: req.Reason})
-	var fe *cc.FieldError
+	origin, _ := auditlog.OriginOf(r.Context())
+	_, err := s.SetPolicy(r.Context(), req.Website, func(cur cc.Policy) (cc.Policy, error) { return req.Apply(cur, s.isKnownBot) },
+		PolicyChange{Preset: req.Preset, Actor: cc.ActorAgent, TokenID: origin.Actor.ID, TokenLabel: origin.Actor.Label, Reason: req.Reason})
+	var fieldError *cc.FieldError
 	switch {
-	case errors.Is(err, ErrWebsite):
+	case errors.Is(err, errUnknownWebsite):
 		problem.Write(w, http.StatusNotFound, "not_found", "No website with this id; see listWebsites.")
 		return
-	case errors.As(err, &fe) && fe.Field == "website":
+	case errors.As(err, &fieldError) && fieldError.Field == "website":
 		problem.Write(w, http.StatusConflict, "conflict", "Not every request of this website runs through schild; a crawler rule would not hold everywhere.")
 		return
-	case errors.As(err, &fe):
-		problem.Write(w, http.StatusBadRequest, "invalid", fe.Error())
+	case errors.As(err, &fieldError):
+		problem.Write(w, http.StatusBadRequest, "invalid", fieldError.Error())
 		return
 	case err != nil:
 		problem.Write(w, http.StatusInternalServerError, "internal", "The crawler policy could not be stored. Nothing changed.")
@@ -175,4 +175,4 @@ func validReason(s string) bool {
 	return true
 }
 
-var _ agentapi.HasRoutes = (*Service)(nil)
+var _ agentapi.HasRoutes = (*CrawlersService)(nil)

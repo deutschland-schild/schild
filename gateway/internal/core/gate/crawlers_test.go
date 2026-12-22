@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -55,11 +55,11 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 	t.Cleanup(func() { _ = m.Close() })
 	m.UseBots(eng)
 	alsoUse(e.g, Modules{Monitoring: m})
-	c := crawlers.New(&bots.Service{Engine: eng}, time.Now())
+	c := crawlers.NewCrawlersState(&bots.Service{Engine: eng}, time.Now())
 	if p != nil {
 		st := crawlers.NewPersistentCrawlersState()
-		st.Entries["shop.example"] = &crawlers.Entry{Policy: *p, Actor: cc.ActorDashboard}
-		if unk := c.Set(st); len(unk) > 0 {
+		st.Entries["shop.example"] = &crawlers.StoredPolicy{Policy: *p, Actor: cc.ActorDashboard}
+		if unk := c.ReplacePolicies(st); len(unk) > 0 {
 			t.Fatalf("unknown bots %v", unk)
 		}
 	}
@@ -70,7 +70,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 // botID is the id of a bot in the catalogue c has.
 func botID(t *testing.T, c *crawlers.CrawlersState, name string) uint16 {
 	t.Helper()
-	id, ok := c.Bots().BotID(name)
+	id, ok := c.BotCatalogue().BotID(name)
 	if !ok {
 		t.Fatalf("no bot %s", name)
 	}
@@ -105,7 +105,7 @@ func TestCrawlerBlockedInAutoblock(t *testing.T) {
 	if cnt.BlockedCrawler != 1 || cnt.Stopped != 1 || cnt.Detections != 0 || cnt.WouldBlock != 0 || !cnt.Check() {
 		t.Fatalf("counters: %+v", cnt)
 	}
-	got := c.Counts("shop.example")
+	got := c.OutcomesOf("shop.example")
 	if len(got) != 1 || got[0].Bot != botID(t, c, "gptbot") || got[0].Blocked != 1 || got[0].WouldBlock != 0 {
 		t.Fatalf("crawler counts: %+v", got)
 	}
@@ -131,7 +131,7 @@ func TestCrawlerObserveOnlyRecords(t *testing.T) {
 	if cnt.WouldBlock != 3 || cnt.Forwarded != 3 || cnt.BlockedCrawler != 0 || cnt.Detections != 0 || !cnt.Check() {
 		t.Fatalf("counters: %+v", cnt)
 	}
-	if got := c.Counts("shop.example"); len(got) != 1 || got[0].WouldBlock != 3 || got[0].Blocked != 0 {
+	if got := c.OutcomesOf("shop.example"); len(got) != 1 || got[0].WouldBlock != 3 || got[0].Blocked != 0 {
 		t.Fatalf("crawler counts: %+v", got)
 	}
 }
@@ -142,7 +142,7 @@ func TestCrawlerAllowlistedOnlyRecords(t *testing.T) {
 	if r := crawlerReq(e, t, uaGPTBot, otherIP); r.StatusCode != 200 {
 		t.Fatalf("allowlisted: %d", r.StatusCode)
 	}
-	if got := c.Counts("shop.example"); len(got) != 1 || got[0].WouldBlock != 1 {
+	if got := c.OutcomesOf("shop.example"); len(got) != 1 || got[0].WouldBlock != 1 {
 		t.Fatalf("crawler counts: %+v", got)
 	}
 }
@@ -234,10 +234,10 @@ func TestCrawlerWithoutMonitor(t *testing.T) {
 		t.Fatalf("browser: %d", r.StatusCode)
 	}
 	a := netip.MustParseAddr(otherIP)
-	known := c.Bots()
+	known := c.BotCatalogue()
 	if n := testing.AllocsPerRun(200, func() {
 		id, _ := known.MatchUA(uaGPTBot)
-		_ = c.Lookup("shop.example").Rule(id, a)
+		_ = c.CompiledPolicyOf("shop.example").BlockingRule(id, a)
 	}); n != 0 {
 		t.Fatalf("%.1f allocations", n)
 	}
@@ -254,7 +254,7 @@ func TestCrawlerHeadNoBody(t *testing.T) {
 // The request path: CrawlerPolicy, MatchUA and Match do not allocate.
 func TestCrawlerHotPathNoAlloc(t *testing.T) {
 	_, c, _ := crawlerEnv(t, decide.ModeAutoblock, &cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block})
-	known := c.Bots()
+	known := c.BotCatalogue()
 	a := netip.MustParseAddr(otherIP)
 	for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
 		known.MatchUA(ua) // fill the UA cache
@@ -292,7 +292,7 @@ func TestCrawlerStopNoAlloc(t *testing.T) {
 			}
 		}
 	}
-	if got := c.Counts("shop.example"); len(got) != 1 || got[0].WouldBlock == 0 || got[0].Blocked != 0 {
+	if got := c.OutcomesOf("shop.example"); len(got) != 1 || got[0].WouldBlock == 0 || got[0].Blocked != 0 {
 		t.Errorf("counts %+v", got)
 	}
 }
@@ -364,20 +364,20 @@ func BenchmarkCrawlerCheck(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	c := crawlers.New(&bots.Service{Engine: eng}, time.Now())
+	c := crawlers.NewCrawlersState(&bots.Service{Engine: eng}, time.Now())
 	st := crawlers.NewPersistentCrawlersState()
 	for _, w := range []string{"shop.example", "blog.example", "verein.example"} {
-		st.Entries[w] = &crawlers.Entry{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block}}
+		st.Entries[w] = &crawlers.StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block}}
 	}
-	c.Set(st)
+	c.ReplacePolicies(st)
 	a := netip.MustParseAddr(otherIP)
 	for _, tc := range []struct{ name, ua string }{{"browser", uaFirefox}, {"gptbot", uaGPTBot}, {"googlebot", uaGooglebot}} {
 		b.Run(tc.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
-				if t := c.Lookup("shop.example"); t != nil {
+				if t := c.CompiledPolicyOf("shop.example"); t != nil {
 					id, _ := eng.MatchUA(tc.ua)
-					_ = t.Rule(id, a)
+					_ = t.BlockingRule(id, a)
 				}
 			}
 		})
@@ -385,9 +385,9 @@ func BenchmarkCrawlerCheck(b *testing.B) {
 	b.Run("no-policy", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
-			if t := c.Lookup("other.example"); t != nil {
+			if t := c.CompiledPolicyOf("other.example"); t != nil {
 				id, _ := eng.MatchUA(uaFirefox)
-				_ = t.Rule(id, a)
+				_ = t.BlockingRule(id, a)
 			}
 		}
 	})

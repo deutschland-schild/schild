@@ -21,20 +21,20 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 )
 
 const uaGPTBot = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)"
 
 // policies is the crawler control of a gateway.
-func policies(t testing.TB, a *app.App) *crawlers.Service {
+func policies(t testing.TB, a *app.App) *crawlers.CrawlersService {
 	t.Helper()
-	return app.RunningModule[*crawlers.Service](t, a)
+	return app.RunningModule[*crawlers.CrawlersService](t, a)
 }
 
-func blockTraining(t *testing.T, s *crawlers.Service, website string) {
+func blockTraining(t *testing.T, s *crawlers.CrawlersService, website string) {
 	t.Helper()
-	if _, err := s.SetPolicy(t.Context(), website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.Change{Actor: cc.ActorDashboard}); err != nil {
+	if _, err := s.SetPolicy(t.Context(), website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -76,13 +76,13 @@ func TestReloadKeepsCrawlerPolicies(t *testing.T) {
 	blockTraining(t, before, "b.example")
 	visit("b.example", 403)
 	blockTraining(t, after, "a.example")
-	if before.Entry("a.example").UpdatedAt != after.Entry("a.example").UpdatedAt {
+	if before.StoredPolicyOf("a.example").UpdatedAt != after.StoredPolicyOf("a.example").UpdatedAt {
 		t.Error("the old instance does not see a change made through the new one")
 	}
-	if got := after.Counts("a.example"); len(got) != 1 || got[0].Blocked != 2 {
+	if got := after.OutcomesOf("a.example"); len(got) != 1 || got[0].Blocked != 2 {
 		t.Errorf("counts of a.example %+v, want 2 blocked", got)
 	}
-	if !after.Since().Equal(before.Since()) {
+	if !after.CountingSince().Equal(before.CountingSince()) {
 		t.Error("the counts begin anew")
 	}
 	_, m := get(t, "http://"+h.MetricsAddr+"/metrics", nil)

@@ -1,4 +1,4 @@
-package crawlers
+package impl
 
 import (
 	"math/rand/v2"
@@ -16,7 +16,7 @@ import (
 
 var clock = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 
-// ruleName returns the contract name of a rule of a table.
+// ruleName returns the contract name of a rule of a CompiledPolicy.
 func ruleName(r uint8) string {
 	names := [...]string{cc.RuleNone, cc.RuleBot, cc.RuleCategory, cc.RuleImpersonator}
 	if int(r) >= len(names) {
@@ -34,16 +34,16 @@ func engine(t testing.TB) *bots.Service {
 	return &bots.Service{Engine: e}
 }
 
-func control(t testing.TB, p cc.Policy) (*CrawlersState, *Table) {
+func control(t testing.TB, p cc.Policy) (*CrawlersState, *CompiledPolicy) {
 	t.Helper()
-	c := New(engine(t), clock)
+	c := NewCrawlersState(engine(t), clock)
 	st := NewPersistentCrawlersState()
-	st.Entries["shop.example"] = &Entry{Policy: p}
-	c.Set(st)
-	return c, c.Lookup("shop.example")
+	st.Entries["shop.example"] = &StoredPolicy{Policy: p}
+	c.ReplacePolicies(st)
+	return c, c.CompiledPolicyOf("shop.example")
 }
 
-// The compiled table answers exactly what contract/crawlers.RuleFor says,
+// The compiled policy answers exactly what contract/crawlers.RuleFor says,
 // for every catalogue bot, under random policies.
 func TestTableMatchesContract(t *testing.T) {
 	e := engine(t)
@@ -67,22 +67,22 @@ func TestTableMatchesContract(t *testing.T) {
 		if rng.IntN(2) == 0 {
 			p.Impersonators = cc.Block
 		}
-		c := New(e, clock)
+		c := NewCrawlersState(e, clock)
 		st := NewPersistentCrawlersState()
-		st.Entries["w"] = &Entry{Policy: p}
-		c.Set(st)
-		tb := c.Lookup("w")
+		st.Entries["w"] = &StoredPolicy{Policy: p}
+		c.ReplacePolicies(st)
+		tb := c.CompiledPolicyOf("w")
 		if (tb != nil) != p.Blocks() {
 			t.Fatalf("table %v, blocks %v (%+v)", tb != nil, p.Blocks(), p)
 		}
 		for id := 1; id <= e.NumBots(); id++ {
 			b := e.Bot(uint16(id))
 			want := cc.RuleFor(p, b.ID, b.Category, bots.VerificationName(e.Verify(uint16(id), a)))
-			if got := ruleName(tb.Rule(uint16(id), a)); got != want {
+			if got := ruleName(tb.BlockingRule(uint16(id), a)); got != want {
 				t.Fatalf("round %d, %s (%s): %s, want %s", round, b.ID, b.Category, got, want)
 			}
 		}
-		if tb.Rule(0, a) != RuleNone {
+		if tb.BlockingRule(0, a) != ruleNone {
 			t.Fatal("no catalogue entry is never blocked")
 		}
 	}
@@ -98,63 +98,63 @@ func TestOverridePrecedence(t *testing.T) {
 		a    netip.Addr
 		want uint8
 	}{
-		{"gptbot", other, RuleImpersonator}, // allowed, but outside OpenAI's ranges
-		{"ccbot", other, RuleImpersonator},  // its category blocks, and it is outside its ranges
-		{"claudebot", other, RuleCategory},  // no ranges: never an impersonator
-		{"bingbot", other, RuleImpersonator},
-		{"googlebot", google, RuleNone},
-		{"googlebot", other, RuleImpersonator},
-		{"chatgpt-user", other, RuleImpersonator},
+		{"gptbot", other, ruleImpersonator}, // allowed, but outside OpenAI's ranges
+		{"ccbot", other, ruleImpersonator},  // its category blocks, and it is outside its ranges
+		{"claudebot", other, ruleCategory},  // no ranges: never an impersonator
+		{"bingbot", other, ruleImpersonator},
+		{"googlebot", google, ruleNone},
+		{"googlebot", other, ruleImpersonator},
+		{"chatgpt-user", other, ruleImpersonator},
 	} {
-		if got := tb.Rule(e.ID(tc.bot), tc.a); got != tc.want {
+		if got := tb.BlockingRule(e.ID(tc.bot), tc.a); got != tc.want {
 			t.Errorf("%s from %s: %s, want %s", tc.bot, tc.a, ruleName(got), ruleName(tc.want))
 		}
 	}
 	_, tb = control(t, cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Bots: map[string]string{"gptbot": cc.Allow, "bingbot": cc.Block}})
-	for bot, want := range map[string]uint8{"gptbot": RuleNone, "ccbot": RuleCategory, "bingbot": RuleBot, "googlebot": RuleNone} {
-		if got := tb.Rule(e.ID(bot), other); got != want {
+	for bot, want := range map[string]uint8{"gptbot": ruleNone, "ccbot": ruleCategory, "bingbot": ruleBot, "googlebot": ruleNone} {
+		if got := tb.BlockingRule(e.ID(bot), other); got != want {
 			t.Errorf("%s: %s, want %s", bot, ruleName(got), ruleName(want))
 		}
 	}
 }
 
-// A policy that only allows compiles to no table: the gate does nothing.
+// A policy that only allows compiles to nothing: the gate does nothing.
 func TestNoTableWithoutBlock(t *testing.T) {
 	for _, p := range []cc.Policy{{}, {Categories: map[string]string{"ai_training": cc.Allow}}, {Bots: map[string]string{"gptbot": cc.Allow}, Impersonators: cc.Allow},
 		{Bots: map[string]string{"gone-from-catalogue": cc.Block}}} {
 		c, tb := control(t, p)
-		if tb != nil || c.Lookup("other.example") != nil || c.CrawlerPolicy("shop.example") != nil {
+		if tb != nil || c.CompiledPolicyOf("other.example") != nil || c.CrawlerPolicy("shop.example") != nil {
 			t.Errorf("%+v: table", p)
 		}
 	}
 	var c *CrawlersState
-	if c.Lookup("x") != nil {
+	if c.CompiledPolicyOf("x") != nil {
 		t.Error("nil control")
 	}
 }
 
 func TestUnknownBotsSkipped(t *testing.T) {
-	c := New(engine(t), clock)
+	c := NewCrawlersState(engine(t), clock)
 	st := NewPersistentCrawlersState()
-	st.Entries["w"] = &Entry{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Bots: map[string]string{"gone-bot": cc.Allow}}}
-	if unk := c.Set(st); len(unk) != 1 || unk[0] != "gone-bot" {
+	st.Entries["w"] = &StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Bots: map[string]string{"gone-bot": cc.Allow}}}
+	if unk := c.ReplacePolicies(st); len(unk) != 1 || unk[0] != "gone-bot" {
 		t.Fatalf("unknown %v", unk)
 	}
-	if c.Lookup("w") == nil {
+	if c.CompiledPolicyOf("w") == nil {
 		t.Fatal("the rest of the policy holds")
 	}
 	// The state in force no longer holds the id, so a change of the policy
 	// passes the catalogue check; the caller's state is not changed.
-	if _, ok := c.Entry("w").Policy.Bots["gone-bot"]; ok {
+	if _, ok := c.StoredPolicyOf("w").Policy.Bots["gone-bot"]; ok {
 		t.Fatal("unknown id still in force")
 	}
-	if err := c.Entry("w").Policy.Check(c.Known); err != nil {
+	if err := c.StoredPolicyOf("w").Policy.Check(c.isKnownBot); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := st.Entries["w"].Policy.Bots["gone-bot"]; !ok {
 		t.Fatal("Set changed its argument")
 	}
-	if unk := c.Set(c.Current()); unk != nil {
+	if unk := c.ReplacePolicies(c.CurrentPolicies()); unk != nil {
 		t.Fatalf("pruned twice: %v", unk)
 	}
 }
@@ -164,25 +164,25 @@ func TestCountsCarryOver(t *testing.T) {
 	e := engine(t)
 	c, tb := control(t, cc.Policy{Categories: map[string]string{"ai_training": cc.Block}})
 	id := e.ID("gptbot")
-	tb.Add(id, OutBlocked)
-	tb.Add(id, OutBlocked)
-	tb.Add(id, OutWouldBlock)
-	tb.Add(0, 7) // ignored
-	st := c.Current().Clone()
+	tb.add(id, outcomeBlocked)
+	tb.add(id, outcomeBlocked)
+	tb.add(id, outcomeWouldBlock)
+	tb.add(0, 7) // ignored
+	st := c.CurrentPolicies().clone()
 	st.Entries["shop.example"].Policy.Impersonators = cc.Block
-	st.Entries["blog.example"] = &Entry{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block}}}
-	c.Set(st)
-	c.Lookup("shop.example").Add(id, OutBlocked)
-	c.Lookup("blog.example").Add(id, OutBlocked)
-	got := c.Counts("shop.example")
+	st.Entries["blog.example"] = &StoredPolicy{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block}}}
+	c.ReplacePolicies(st)
+	c.CompiledPolicyOf("shop.example").add(id, outcomeBlocked)
+	c.CompiledPolicyOf("blog.example").add(id, outcomeBlocked)
+	got := c.OutcomesOf("shop.example")
 	if len(got) != 1 || got[0].Bot != id || got[0].Blocked != 3 || got[0].WouldBlock != 1 {
 		t.Fatalf("shop counts %+v", got)
 	}
-	tot := c.Totals()
+	tot := c.totalOutcomes()
 	if len(tot) != 1 || tot[0].Blocked != 4 || tot[0].WouldBlock != 1 {
 		t.Fatalf("totals %+v", tot)
 	}
-	if c.Counts("none.example") != nil {
+	if c.OutcomesOf("none.example") != nil {
 		t.Fatal("counts of a website without policy")
 	}
 }
@@ -206,29 +206,29 @@ func other(t *testing.T) modules.Bots {
 func TestUseBots(t *testing.T) {
 	const ua = "Mozilla/5.0 (compatible; GPTBot/1.2)"
 	a := netip.MustParseAddr("203.0.113.50")
-	c := New(nil, clock)
+	c := NewCrawlersState(nil, clock)
 	st := NewPersistentCrawlersState()
-	st.Entries["w"] = &Entry{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block, "gone-bot": cc.Block}}}
+	st.Entries["w"] = &StoredPolicy{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block, "gone-bot": cc.Block}}}
 	without := func() {
 		t.Helper()
-		if unknown := c.Set(st); unknown != nil || c.Lookup("w") != nil || c.Known("gptbot") {
-			t.Errorf("without a catalogue: unknown %v, table %v", unknown, c.Lookup("w"))
+		if unknown := c.ReplacePolicies(st); unknown != nil || c.CompiledPolicyOf("w") != nil || c.isKnownBot("gptbot") {
+			t.Errorf("without a catalogue: unknown %v, table %v", unknown, c.CompiledPolicyOf("w"))
 		}
-		if p := c.Entry("w").Policy; len(p.Bots) != 2 {
+		if p := c.StoredPolicyOf("w").Policy; len(p.Bots) != 2 {
 			t.Errorf("the policy lost rules: %+v", p)
 		}
 	}
 	without()
 	ids := map[uint16]bool{}
 	for _, b := range []modules.Bots{engine(t), other(t)} {
-		c.UseBots(nil)
+		c.useBotCatalogue(nil)
 		without()
-		if unknown := c.UseBots(b); !slices.Equal(unknown, []string{"gone-bot"}) {
+		if unknown := c.useBotCatalogue(b); !slices.Equal(unknown, []string{"gone-bot"}) {
 			t.Errorf("unknown %v", unknown)
 		}
 		id, _ := b.MatchUA(ua)
-		if want, _ := b.BotID("gptbot"); id != want || c.Lookup("w").Rule(id, a) != RuleBot {
-			t.Errorf("GPTBot has the id %d, want %d, rule %d", id, want, c.Lookup("w").Rule(id, a))
+		if want, _ := b.BotID("gptbot"); id != want || c.CompiledPolicyOf("w").BlockingRule(id, a) != ruleBot {
+			t.Errorf("GPTBot has the id %d, want %d, rule %d", id, want, c.CompiledPolicyOf("w").BlockingRule(id, a))
 		}
 		ids[id] = true
 	}
@@ -236,16 +236,16 @@ func TestUseBots(t *testing.T) {
 		t.Fatal("both catalogues have the same id, the test shows nothing")
 	}
 	// Straight from one catalogue to another.
-	c.UseBots(engine(t))
-	if id, _ := engine(t).BotID("gptbot"); c.Lookup("w").Rule(id, a) != RuleBot {
+	c.useBotCatalogue(engine(t))
+	if id, _ := engine(t).BotID("gptbot"); c.CompiledPolicyOf("w").BlockingRule(id, a) != ruleBot {
 		t.Errorf("the table has the ids of the catalogue before")
 	}
 }
 
 func TestStateClone(t *testing.T) {
 	st := NewPersistentCrawlersState()
-	st.Entries["w"] = &Entry{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}}}
-	c := st.Clone()
+	st.Entries["w"] = &StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}}}
+	c := st.clone()
 	c.Entries["w"].Policy.Categories["seo_tool"] = cc.Block
 	if len(st.Entries["w"].Policy.Categories) != 1 {
 		t.Fatal("clone shares the policy")
@@ -260,6 +260,6 @@ func BenchmarkRule(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		_ = tb.Rule(id, a)
+		_ = tb.BlockingRule(id, a)
 	}
 }

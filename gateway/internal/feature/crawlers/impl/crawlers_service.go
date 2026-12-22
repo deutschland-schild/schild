@@ -1,0 +1,162 @@
+package impl
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"time"
+
+	cc "github.com/deutschland-schild/schild/contract/crawlers"
+	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+)
+
+// CrawlersService is the crawler control of one config:
+//
+//   - Start takes the bot catalogue of the config
+//   - SetPolicy changes the policy of a website, for the dashboard and the agent API
+//   - takeShared takes the policies of the group
+//
+// The gate asks the embedded CrawlersState, which outlives a reload.
+type CrawlersService struct {
+	*CrawlersState
+	core modules.SchildCore
+}
+
+// PolicyChange is who changes a policy and why. Preset is the preset it came from, "" for none.
+type PolicyChange struct {
+	Preset                           string
+	Actor, User, TokenID, TokenLabel string
+	Reason                           string
+}
+
+// errUnknownWebsite: this gateway has no such website.
+var errUnknownWebsite = errors.New("unknown website")
+
+func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *CrawlersService {
+	return &CrawlersService{CrawlersState: state, core: core}
+}
+
+// Start takes the bot catalogue of this config. NewCrawlersService does not: the module
+// schild.bots may be made after this one. Until then CrawlersState has the catalogue of
+// the config before, which works the same.
+func (s *CrawlersService) Start() {
+	botCatalogue, found, err := modules.Find[modules.Bots](s.core)
+	if err != nil { // the gateway refuses such a config before it starts it
+		s.core.Log.Error("crawler policy", "err", err)
+	}
+	if !found && len(s.CurrentPolicies().Entries) > 0 {
+		s.core.Log.Warn("crawler policy: this build has no bot catalogue (module schild.bots), so the crawler rules block nothing")
+	}
+	if unknown := s.useBotCatalogue(botCatalogue); len(unknown) > 0 {
+		s.core.Log.Warn("crawler policy: rules for bots the catalogue no longer knows are dropped; the next change stores the policy without them", "bots", unknown)
+	}
+}
+
+// Stop has nothing to end: nothing runs by itself.
+func (s *CrawlersService) Stop() {}
+
+// HasSettings reports whether a website has a policy that a reload could leave
+// behind. One that blocks nothing does not count: nobody would miss it.
+func (s *CrawlersService) HasSettings(website string) bool { return s.CompiledPolicyOf(website) != nil }
+
+// SetPolicy changes the policy of a website. next gets the stored policy and returns the
+// new one, which is in force before SetPolicy returns. A validation error is a
+// *cc.FieldError; its Field "website" means that not every request of the website runs
+// through schild.
+func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next func(current cc.Policy) (cc.Policy, error), change PolicyChange) (*StoredPolicy, error) {
+	s.changeLock.Lock()
+	defer s.changeLock.Unlock()
+	known, ok := s.core.Sites.View().Website(website)
+	if !ok {
+		return nil, errUnknownWebsite
+	}
+	if known.Protection != websites.Protected {
+		return nil, &cc.FieldError{Field: "website", Msg: "not every request of this website runs through schild"}
+	}
+	current := s.CurrentPolicies()
+	var old cc.Policy
+	if stored := current.Entries[website]; stored != nil {
+		old = stored.Policy.Clone()
+	}
+	policy, err := next(old)
+	if err != nil {
+		return nil, err
+	}
+	if err := policy.Check(s.isKnownBot); err != nil {
+		return nil, err
+	}
+	policy = policy.Normalize()
+	now := time.Now().UTC()
+	changed := current.clone()
+	stored := &StoredPolicy{Policy: policy, UpdatedAt: now, Actor: change.Actor, User: change.User, TokenID: change.TokenID, TokenLabel: change.TokenLabel}
+	changed.Entries[website] = stored
+	if err := s.store(ctx, changed, website, old, policy, change); err != nil {
+		return nil, fmt.Errorf("crawler policy not stored: %w", err)
+	}
+	s.ReplacePolicies(changed)
+	wire := policy.Wire()
+	s.core.Events.Emit(events.CrawlerPolicySet, now, events.CrawlerPolicyChange{Website: website, Categories: wire.Categories, Bots: wire.Bots,
+		Impersonators: wire.Impersonators, Preset: change.Preset, Actor: change.Actor, User: change.User, TokenID: change.TokenID, TokenLabel: change.TokenLabel, Reason: change.Reason},
+		eventlog.Index{Site: website, Summary: "crawler policy of " + website + " set"})
+	s.core.Log.Info("crawler policy set", "website", website, "actor", change.Actor, "blocks", policy.Blocks(), "preset", change.Preset)
+	return stored, nil
+}
+
+// store writes policies, in which the one of website went from old to policy, with its
+// audit entry crawlers.set: the policy as the API shows it, and the preset it came from.
+func (s *CrawlersService) store(ctx context.Context, policies *PersistentCrawlersState, website string, old, policy cc.Policy, change PolicyChange) error {
+	value, err := json.Marshal(policies)
+	if err != nil {
+		return err
+	}
+	before, after := auditlog.AsMap(old.Wire()), auditlog.AsMap(policy.Wire())
+	// A preset that leaves the policy as it is changes nothing.
+	if change.Preset != "" && !reflect.DeepEqual(before, after) {
+		after["preset"] = change.Preset
+	}
+	auditEntries := func(origin auditlog.Origin) []auditlog.Entry {
+		if origin.Reason == "" {
+			origin.Reason = change.Reason
+		}
+		return auditlog.One("crawlers.set", website, website, before, after)(origin)
+	}
+	return s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.core.Store.Put(ctx, StoreKey, value) })
+}
+
+// SharedValues are the policies of all websites.
+func (s *CrawlersService) SharedValues() []modules.SharedValue {
+	return []modules.SharedValue{{Key: StoreKey, Depth: 2, Take: s.takeShared}}
+}
+
+// takeShared takes the policies of the group in place of the stored ones: old is what
+// this node holds, shared what the group has.
+func (s *CrawlersService) takeShared(ctx context.Context, old, shared []byte) error {
+	policies := NewPersistentCrawlersState()
+	if len(shared) > 0 {
+		if err := json.Unmarshal(shared, policies); err != nil {
+			return err
+		}
+	}
+	if policies.Entries == nil {
+		policies.Entries = map[string]*StoredPolicy{}
+	}
+	s.changeLock.Lock()
+	defer s.changeLock.Unlock()
+	if err := s.core.Store.Swap(ctx, StoreKey, old, shared); err != nil {
+		return err
+	}
+	s.ReplacePolicies(policies)
+	return nil
+}
+
+var (
+	_ modules.SchildService      = (*CrawlersService)(nil)
+	_ modules.HasWebsiteSettings = (*CrawlersService)(nil)
+	_ modules.HasSharedValues    = (*CrawlersService)(nil)
+)
