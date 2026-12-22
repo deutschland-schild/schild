@@ -21,7 +21,7 @@ func TestLoad(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	load := func(inGroup bool) *PersistentHumanCheckState {
 		t.Helper()
-		g, err := Load(t.Context(), modules.Core{Store: db, InGroup: inGroup})
+		g, err := Load(t.Context(), modules.SchildCore{Store: db, InGroup: inGroup})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -54,7 +54,7 @@ func TestHasSettings(t *testing.T) {
 	st := g.Current().Clone()
 	st.Entries["example.org"] = &Entry{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
 	g.Store(st)
-	s := NewService(modules.Core{}, g)
+	s := NewService(modules.SchildCore{}, g)
 	if !s.HasSettings("example.org") || s.HasSettings("other.example") {
 		t.Error("the websites with a policy are not named")
 	}

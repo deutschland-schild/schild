@@ -30,12 +30,12 @@ func startService(t *testing.T) (*Service, *fakeCaddy) {
 	caddy := &fakeCaddy{end: func() {}}
 	cfg := &config.Site{}
 	cfg.Ingress.Caddyfile = "Caddyfile"
-	s := NewService(NewDynamicRoutesState(modules.Core{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy,
+	s := NewService(NewDynamicRoutesState(modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy,
 		GroupRoutes: func() modules.GroupRoutes { return nil }, Config: func() *config.Site { return cfg }, Loop: loop}))
 	return s, caddy
 }
 
-// loop is modules.Core.Loop.
+// loop is modules.SchildCore.Loop.
 func loop(_ string, f func(context.Context)) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	ended := make(chan struct{})

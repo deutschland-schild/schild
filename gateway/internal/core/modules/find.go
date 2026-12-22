@@ -7,11 +7,11 @@ import (
 )
 
 // All returns the modules of the gateway that are a T, an interface of a
-// contract. Call it in Start or later: in New the other modules may not exist
+// contract. Call it in Start or later: in Build the other modules may not exist
 // yet.
-func All[T any](c Core) []T {
+func All[T any](c SchildCore) []T {
 	var found []T
-	for _, m := range c.Running() {
+	for _, m := range c.Services() {
 		if t, ok := m.(T); ok {
 			found = append(found, t)
 		}
@@ -22,7 +22,7 @@ func All[T any](c Core) []T {
 // Find returns the one module that is a T. ok is false when the build has
 // none. More than one is an error: a build then has two modules for one job,
 // and which of them answers must not be left to their order.
-func Find[T any](c Core) (found T, ok bool, err error) {
+func Find[T any](c SchildCore) (found T, ok bool, err error) {
 	all := All[T](c)
 	switch len(all) {
 	case 0:

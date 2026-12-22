@@ -29,7 +29,7 @@ func (counted) Destruct() error { return nil }
 
 // IntegrationAPIModule is the Caddy module schild.integrationapi.
 type IntegrationAPIModule struct {
-	store *store.Store // the key in limits, nil before New
+	store *store.Store // the key in limits, nil before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.integrationapi.
@@ -37,9 +37,9 @@ func (*IntegrationAPIModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.integrationapi", New: func() caddy.Module { return new(IntegrationAPIModule) }}
 }
 
-// New makes the integration API of one config. The calls and changes already counted
+// Build makes the integration API of one config. The calls and changes already counted
 // come from the config before, so a reload gives nobody a new limit.
-func (m *IntegrationAPIModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
+func (m *IntegrationAPIModule) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	l, _ := limits.LoadOrStore(c.Store, counted{new(integrationapi.IntegrationAPIState)})
 	m.store = c.Store
 	return integrationapi.New(c, l.(counted).IntegrationAPIState), nil
@@ -56,6 +56,6 @@ func (m *IntegrationAPIModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*IntegrationAPIModule)(nil)
-	_ caddy.CleanerUpper = (*IntegrationAPIModule)(nil)
+	_ modules.SchildServiceFactory = (*IntegrationAPIModule)(nil)
+	_ caddy.CleanerUpper           = (*IntegrationAPIModule)(nil)
 )

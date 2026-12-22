@@ -14,7 +14,7 @@ import (
 // tellSettings hands the settings to the modules of set that prepare them.
 // Called with a.mu held, or before anything else runs.
 func (a *App) tellSettings(ctx context.Context, set *moduleSet, c *config.Site) {
-	take := modules.All[modules.TakesSettings](modules.Core{Running: func() []modules.Running { return set.running }})
+	take := modules.All[modules.TakesSettings](modules.SchildCore{Services: func() []modules.SchildService { return set.running }})
 	if len(take) == 0 {
 		return
 	}

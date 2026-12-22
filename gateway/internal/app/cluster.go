@@ -251,7 +251,7 @@ var testGroupHashKey *[16]byte
 // prepareCluster runs before the modules are made: a node set up by
 // configuration lets itself into its group (cluster.secret_file), and the
 // modules get the key of the group for their hashes, so the nodes can
-// merge what they count (modules.Core.GroupHashKey). A node that cannot be set
+// merge what they count (modules.SchildCore.GroupHashKey). A node that cannot be set
 // up stops the start: with cluster.enabled a gateway never runs alone.
 func (a *App) prepareCluster(cfg *config.Site) error {
 	if !cfg.Cluster.Enabled {
@@ -312,7 +312,7 @@ func (a *App) groupBlockCount() int {
 	return 0
 }
 
-// groupRecords is modules.Core.GroupRecords.
+// groupRecords is modules.SchildCore.GroupRecords.
 func (a *App) groupRecords() modules.GroupRecords {
 	if a.Cluster == nil { // a nil pointer is no nil interface
 		return nil

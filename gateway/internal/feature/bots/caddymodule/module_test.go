@@ -20,11 +20,11 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	core := modules.Core{Store: st, Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	core := modules.SchildCore{Store: st, Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	load := func() (*BotsModule, *bots.BotsState) {
 		t.Helper()
 		m := new(BotsModule)
-		s, err := m.New(t.Context(), core)
+		s, err := m.Build(t.Context(), core)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +53,7 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 	if d == a {
 		t.Error("what is learned outlived the last config")
 	}
-	// Caddy cleans up a module whose config was refused before New ran too.
+	// Caddy cleans up a module whose config was refused before Build ran too.
 	end(new(BotsModule))
 }
 

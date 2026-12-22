@@ -25,28 +25,28 @@ import (
 // it in the place of the old one when Caddy has started the config.
 type moduleSet struct {
 	ids     []string
-	running []modules.Running
+	running []modules.SchildService
 	gate    gate.Modules  // those the gate asks
 	bots    modules.Bots  // the bot catalogue, nil without its module
 	rules   modules.Rules // schild.waf, nil without it
 	// takeEvents and takeRequests are those of running that want events and
 	// requests (module_listeners.go).
-	takeEvents   []modules.TakesEvents
-	takeRequests []modules.TakesRequests
+	takeEvents   []modules.EventLogObserver
+	takeRequests []modules.RequestObserver
 	// next are the settings of the config while it does not run yet.
 	next atomic.Pointer[config.Site]
 }
 
 // core is what the modules of this gateway get now.
-func (a *App) core() modules.Core { return a.coreOf(a.modules.Load()) }
+func (a *App) core() modules.SchildCore { return a.coreOf(a.modules.Load()) }
 
-func (a *App) coreOf(set *moduleSet) modules.Core {
-	return modules.Core{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, BotsNow: a.opts.BotsNow,
+func (a *App) coreOf(set *moduleSet) modules.SchildCore {
+	return modules.SchildCore{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, BotsNow: a.opts.BotsNow,
 		InGroup: a.groupNodeID != "", GroupRoutes: a.groupRoutes, GroupRecords: a.groupRecords, GroupHashKey: a.groupHashKey,
 		Caddyfile: runningCaddyfile{a},
 		Started:   a.started, Loop: a.moduleLoop,
-		Listen:  a.opts.Listen,
-		Running: func() []modules.Running { return set.running },
+		Listen:   a.opts.Listen,
+		Services: func() []modules.SchildService { return set.running },
 		Config: func() *config.Site {
 			if next := set.next.Load(); next != nil {
 				return next
@@ -59,7 +59,7 @@ func (a *App) coreOf(set *moduleSet) modules.Core {
 
 // makeModules makes the modules of a config with the settings next. They do
 // not work yet: useModules puts them to work.
-func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, next *config.Site) (*moduleSet, error) {
+func (a *App) makeModules(ctx context.Context, from map[string]modules.SchildServiceFactory, next *config.Site) (*moduleSet, error) {
 	if err := a.checkLockModule(ctx, from); err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 	set.next.Store(next)
 	core := a.coreOf(set)
 	for _, id := range set.ids {
-		m, err := from[id].New(ctx, core)
+		m, err := from[id].Build(ctx, core)
 		if err != nil {
 			return nil, fmt.Errorf("module %s: %w", id, err)
 		}
@@ -116,9 +116,9 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 	if set.rules != nil { // a nil pointer is no nil interface
 		set.gate.WAF = set.rules
 	}
-	set.takeEvents = modules.All[modules.TakesEvents](core)
-	for _, m := range modules.All[modules.TakesRequests](core) {
-		if m.WantsRequests() {
+	set.takeEvents = modules.All[modules.EventLogObserver](core)
+	for _, m := range modules.All[modules.RequestObserver](core) {
+		if m.ObservesRequests() {
 			set.takeRequests = append(set.takeRequests, m)
 		}
 	}
@@ -141,7 +141,7 @@ func (a *App) useModules(ctx context.Context, set *moduleSet) {
 //
 // TEMPORARY: the dashboard, the agent API and the group ask for the routes and
 // the values of the modules once, at the start (RFC-0153, phase 4).
-func (a *App) checkSameModules(from map[string]modules.Module) error {
+func (a *App) checkSameModules(from map[string]modules.SchildServiceFactory) error {
 	now, next := a.modules.Load().ids, slices.Sorted(maps.Keys(from))
 	if slices.Equal(now, next) {
 		return nil
@@ -233,7 +233,7 @@ const (
 
 // checkLockModule refuses to start a gateway that has locks stored and no
 // module that enforces them (RFC-0153, AC-11).
-func (a *App) checkLockModule(ctx context.Context, from map[string]modules.Module) error {
+func (a *App) checkLockModule(ctx context.Context, from map[string]modules.SchildServiceFactory) error {
 	if from[locksModule] != nil {
 		return nil
 	}
@@ -269,7 +269,7 @@ const (
 
 // checkRoutesModule refuses to start a gateway that has routes stored and no
 // module that serves them.
-func checkRoutesModule(dataDir string, from map[string]modules.Module) error {
+func checkRoutesModule(dataDir string, from map[string]modules.SchildServiceFactory) error {
 	if from[routesModule] != nil {
 		return nil
 	}
@@ -328,9 +328,9 @@ func (s *moduleSet) stopListeners() {
 	}
 }
 
-func listens(m modules.Running) bool {
-	_, events := m.(modules.TakesEvents)
-	_, requests := m.(modules.TakesRequests)
+func listens(m modules.SchildService) bool {
+	_, events := m.(modules.EventLogObserver)
+	_, requests := m.(modules.RequestObserver)
 	return events || requests
 }
 

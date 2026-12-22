@@ -17,23 +17,26 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
-// Module is a feature of the build. Its package caddymodule registers it with
-// Caddy as schild.<name>, and the Caddy app schild loads it as its guest: with
-// every config anew, a reload included.
-type Module interface {
-	// New makes the feature for a config, and loads what the feature has
+// SchildServiceFactory builds the service of one feature. It is the Caddy module
+// of the feature: its package caddymodule registers it as schild.<name>, and the
+// Caddy app schild loads it as its guest, with every config anew, a reload
+// included. Building and running are two objects, because a config can still be
+// refused after its services were built.
+type SchildServiceFactory interface {
+	// Build makes the service for a config, and loads what the feature has
 	// stored. It starts nothing: the config may still be refused, and at a
 	// reload the instance of the config before is the one that works. An error
 	// refuses the config.
 	//
 	// What has to outlive a reload, such as a count of wrong passwords, the
-	// module takes from a caddy.UsagePool under the key Core.Store, and gives
+	// module takes from a caddy.UsagePool under the key SchildCore.Store, and gives
 	// back in Cleanup. Keep that small, everything else is made anew.
-	New(ctx context.Context, c Core) (Running, error)
+	Build(ctx context.Context, c SchildCore) (SchildService, error)
 }
 
-// Running is a Module at work for one config. During a reload two configs have one.
-type Running interface {
+// SchildService is a feature at work for one config. During a reload two configs
+// have one.
+type SchildService interface {
 	// Start starts the background work and the listeners, when Caddy has
 	// started the whole config. The instance of the config before still runs.
 	Start()
@@ -42,8 +45,8 @@ type Running interface {
 	Stop()
 }
 
-// Core is what a module gets from the gateway.
-type Core struct {
+// SchildCore is what a service gets from the gateway.
+type SchildCore struct {
 	Store   *store.Store
 	Audit   *auditlog.Log
 	Events  *eventlog.Log
@@ -53,7 +56,7 @@ type Core struct {
 	// InGroup: this gateway is one of a group (ADR-0010).
 	InGroup bool
 	// GroupRoutes returns the records of the routes of the group, nil without a
-	// group and before it runs: call it when they are needed, not in New.
+	// group and before it runs: call it when they are needed, not in Build.
 	GroupRoutes func() GroupRoutes
 	// GroupRecords is GroupRoutes for the records of the other classes.
 	GroupRecords func() GroupRecords
@@ -77,8 +80,8 @@ type Core struct {
 	// BotsNow is the clock for the age of the published address ranges of bots.
 	// nil: time.Now. Tests set it to the day of the ranges in the build.
 	BotsNow func() time.Time
-	// Running are the modules of the same config, for All and Find.
-	Running func() []Running
+	// Services are those of the same config, for All and Find.
+	Services func() []SchildService
 	ForIntegrationAPI
 	ForWAF       ForWAF
 	ForBehaviour ForBehaviour

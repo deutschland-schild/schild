@@ -39,7 +39,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	a := &App{
 		Gate: gate.New(gate.Settings{Resolver: res}),
 	}
-	a.modules.Store(&moduleSet{running: []modules.Running{allowlist.NewService(modules.Core{}, al, true), engineBlocks{e: eng}}})
+	a.modules.Store(&moduleSet{running: []modules.SchildService{allowlist.NewService(modules.SchildCore{}, al, true), engineBlocks{e: eng}}})
 
 	addBlock := func(ip string, dur time.Duration, inc string) {
 		eng.SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip),

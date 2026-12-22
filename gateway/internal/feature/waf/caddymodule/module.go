@@ -31,7 +31,7 @@ func (p pooled) Destruct() error {
 
 // WAFModule is the Caddy module schild.waf.
 type WAFModule struct {
-	store *store.Store // the key in opened, nil before New
+	store *store.Store // the key in opened, nil before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.waf.
@@ -39,9 +39,9 @@ func (*WAFModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.waf", New: func() caddy.Module { return new(WAFModule) }}
 }
 
-// New makes the WAF of one config. The first one compiles the rules, the next
+// Build makes the WAF of one config. The first one compiles the rules, the next
 // take them over as they are.
-func (m *WAFModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *WAFModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	r, _, err := opened.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		r, err := impl.Open(ctx, c)
 		return pooled{r}, err
@@ -64,6 +64,6 @@ func (m *WAFModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*WAFModule)(nil)
-	_ caddy.CleanerUpper = (*WAFModule)(nil)
+	_ modules.SchildServiceFactory = (*WAFModule)(nil)
+	_ caddy.CleanerUpper           = (*WAFModule)(nil)
 )

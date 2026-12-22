@@ -26,7 +26,7 @@ type lock struct{ *accesslock.AccessLockState }
 func (lock) Destruct() error { return nil }
 
 type AccessLockModule struct {
-	store *store.Store // the key in locks, nil before New
+	store *store.Store // the key in locks, nil before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.accesslock.
@@ -34,9 +34,9 @@ func (*AccessLockModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.accesslock", New: func() caddy.Module { return new(AccessLockModule) }}
 }
 
-// New makes the access lock of one config. The protections in force and the wrong
+// Build makes the access lock of one config. The protections in force and the wrong
 // passwords counted come from the config before.
-func (m *AccessLockModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *AccessLockModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	l, _, err := locks.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		l, err := accesslock.Load(ctx, c)
 		return lock{l}, err
@@ -59,6 +59,6 @@ func (m *AccessLockModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*AccessLockModule)(nil)
-	_ caddy.CleanerUpper = (*AccessLockModule)(nil)
+	_ modules.SchildServiceFactory = (*AccessLockModule)(nil)
+	_ caddy.CleanerUpper           = (*AccessLockModule)(nil)
 )

@@ -31,12 +31,12 @@ type Change struct {
 // changes, which it stores. All that lasts longer is in CrawlersState.
 type Service struct {
 	*CrawlersState
-	core modules.Core
+	core modules.SchildCore
 }
 
 // NewService returns the crawler control of a config, on the policies of the
 // gateway.
-func NewService(core modules.Core, c *CrawlersState) *Service {
+func NewService(core modules.SchildCore, c *CrawlersState) *Service {
 	return &Service{CrawlersState: c, core: core}
 }
 
@@ -69,7 +69,7 @@ func (s *Service) Stop() {}
 // counts in the metrics of the gateway. They are in force once a Service has
 // started, with its bot catalogue. Without a policy that blocks something
 // the gate pays one map lookup per request.
-func Load(ctx context.Context, core modules.Core) (*CrawlersState, error) {
+func Load(ctx context.Context, core modules.SchildCore) (*CrawlersState, error) {
 	st := NewPersistentCrawlersState()
 	raw, err := core.Store.Get(ctx, StoreKey)
 	switch {

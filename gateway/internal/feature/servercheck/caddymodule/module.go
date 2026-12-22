@@ -26,7 +26,7 @@ type usage struct{ *servercheck.ServerCheckState }
 func (usage) Destruct() error { return nil }
 
 type ServerCheckModule struct {
-	store *store.Store // the key in usages, nil before New
+	store *store.Store // the key in usages, nil before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.servercheck.
@@ -34,9 +34,9 @@ func (*ServerCheckModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.servercheck", New: func() caddy.Module { return new(ServerCheckModule) }}
 }
 
-// New makes the server check of one config. The used limits of the agent listener
+// Build makes the server check of one config. The used limits of the agent listener
 // come from the config before, so a reload gives nobody new ones.
-func (m *ServerCheckModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *ServerCheckModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	u, _ := usages.LoadOrStore(c.Store, usage{servercheck.NewServerCheckState(servercheck.DefaultLimits)})
 	m.store = c.Store
 	return servercheck.NewService(ctx, c, u.(usage).ServerCheckState), nil
@@ -53,6 +53,6 @@ func (m *ServerCheckModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*ServerCheckModule)(nil)
-	_ caddy.CleanerUpper = (*ServerCheckModule)(nil)
+	_ modules.SchildServiceFactory = (*ServerCheckModule)(nil)
+	_ caddy.CleanerUpper           = (*ServerCheckModule)(nil)
 )

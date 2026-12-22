@@ -33,7 +33,7 @@ func (h held) Destruct() error {
 }
 
 type DynamicRoutesModule struct {
-	store *store.Store // the key in pool, nil before New
+	store *store.Store // the key in pool, nil before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.dynamic_routes.
@@ -47,9 +47,9 @@ func (*DynamicRoutesModule) Caddyfile(dataDir string) (string, error) {
 	return dynamic_routes.Caddyfile(dataDir)
 }
 
-// New makes the routes module of one config. The routes themselves come from the
+// Build makes the routes module of one config. The routes themselves come from the
 // config before.
-func (m *DynamicRoutesModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
+func (m *DynamicRoutesModule) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	r, _, err := pool.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		return held{dynamic_routes.NewDynamicRoutesState(c)}, nil
 	})
@@ -71,7 +71,7 @@ func (m *DynamicRoutesModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module       = (*DynamicRoutesModule)(nil)
-	_ modules.HasCaddyfile = (*DynamicRoutesModule)(nil)
-	_ caddy.CleanerUpper   = (*DynamicRoutesModule)(nil)
+	_ modules.SchildServiceFactory = (*DynamicRoutesModule)(nil)
+	_ modules.HasCaddyfile         = (*DynamicRoutesModule)(nil)
+	_ caddy.CleanerUpper           = (*DynamicRoutesModule)(nil)
 )

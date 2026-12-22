@@ -20,12 +20,12 @@ func TestConfigsShareTheList(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	core := modules.Core{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), Running: func() []modules.Running { return nil },
+	core := modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), Services: func() []modules.SchildService { return nil },
 		Config: func() *config.Site { return &config.Site{} }}
 	newConfig := func() (*AllowlistModule, *allowlist.AllowlistState) {
 		t.Helper()
 		m := new(AllowlistModule)
-		r, err := m.New(context.Background(), core)
+		r, err := m.Build(context.Background(), core)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,5 +51,5 @@ func TestConfigsShareTheList(t *testing.T) {
 		t.Error("the list outlived its gateway")
 	}
 	end(later)
-	end(new(AllowlistModule)) // of a config that was refused before New
+	end(new(AllowlistModule)) // of a config that was refused before Build
 }

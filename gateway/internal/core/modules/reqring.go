@@ -8,17 +8,17 @@ import (
 // What the request ring of the monitoring and the modules that follow it know
 // of each other.
 
-// TakesRequests is a module that gets the requests this gateway served, never
+// RequestObserver is a service that gets the requests this gateway served, never
 // those of the other gateways of a group. Without the request ring
 // (monitoring.requests) it gets none. Which instance gets a request in a reload
-// is as for TakesEvents.
-type TakesRequests interface {
-	// WantsRequests is asked once per config, before Start. After false the
+// is as for EventLogObserver.
+type RequestObserver interface {
+	// ObservesRequests is asked once per config, before Start. After false the
 	// module gets none, and they cost nothing.
-	WantsRequests() bool
-	// TakeRequest is called while the request is served. It must not wait, and
+	ObservesRequests() bool
+	// OnRequestServed is called while the request is served. It must not wait, and
 	// must not change r.Rules.
-	TakeRequest(r ServedRequest)
+	OnRequestServed(r ServedRequest)
 }
 
 // ServedRequest is a finished request as the visitor sent it: whoever stores it

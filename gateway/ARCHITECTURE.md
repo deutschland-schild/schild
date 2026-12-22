@@ -92,7 +92,7 @@ in `internal/app`.
   config, a reload included. All are made first, then all are started. The new
   instances take the place of the old ones once Caddy has started the config
   (`internal/app/modules.go`), and the old ones stop after that. During a reload
-  both have their port open (`Core.Listen`, `modules.StopServer`).
+  both have their port open (`SchildCore.Listen`, `modules.StopServer`).
 - *What survives a reload* is a small value called `...State` in a
   `caddy.UsagePool` of the package `caddymodule`, mostly under the key of the
   open database. Never keep more there.

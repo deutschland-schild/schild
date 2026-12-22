@@ -27,7 +27,7 @@ type WAFState struct {
 	*registry.Registry
 	Engine   *engine.Engine
 	Composer *registry.Composer
-	core     modules.Core
+	core     modules.SchildCore
 
 	mu    sync.Mutex
 	users int    // the configs that run
@@ -35,7 +35,7 @@ type WAFState struct {
 }
 
 // Open loads the repositories and builds the first WAF.
-func Open(ctx context.Context, c modules.Core) (*WAFState, error) {
+func Open(ctx context.Context, c modules.SchildCore) (*WAFState, error) {
 	cfg := c.Config()
 	base := engine.Config{BodyLimit: int64(cfg.WAF.RequestBodyLimitBytes), ArgsLimit: waf.DefaultLimits.Args}
 	var err error
@@ -159,8 +159,8 @@ type Service struct {
 }
 
 var (
-	_ modules.Running = (*Service)(nil)
-	_ modules.Rules   = (*Service)(nil)
+	_ modules.SchildService = (*Service)(nil)
+	_ modules.Rules         = (*Service)(nil)
 )
 
 func NewService(s *WAFState) *Service { return &Service{WAFState: s} }

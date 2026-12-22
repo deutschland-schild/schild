@@ -26,7 +26,7 @@ type list struct{ *allowlist.AllowlistState }
 func (list) Destruct() error { return nil }
 
 type AllowlistModule struct {
-	store *store.Store // the key in lists, nil before New
+	store *store.Store // the key in lists, nil before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.allowlist.
@@ -34,9 +34,9 @@ func (*AllowlistModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.allowlist", New: func() caddy.Module { return new(AllowlistModule) }}
 }
 
-// New makes the allowlist of one config. The addresses of DynDNS names that are
+// Build makes the allowlist of one config. The addresses of DynDNS names that are
 // already known come from the config before.
-func (m *AllowlistModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *AllowlistModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	l, loaded, err := lists.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		l, err := allowlist.Load(ctx, c)
 		return list{l}, err
@@ -59,6 +59,6 @@ func (m *AllowlistModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*AllowlistModule)(nil)
-	_ caddy.CleanerUpper = (*AllowlistModule)(nil)
+	_ modules.SchildServiceFactory = (*AllowlistModule)(nil)
+	_ caddy.CleanerUpper           = (*AllowlistModule)(nil)
 )

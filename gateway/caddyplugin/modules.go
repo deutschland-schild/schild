@@ -18,7 +18,7 @@ import (
 
 // Modules returns the modules of Schild this Caddy was built with, by the ID
 // they have in Caddy.
-func Modules() map[string]modules.Module { return caddymodule.Modules() }
+func Modules() map[string]modules.SchildServiceFactory { return caddymodule.Modules() }
 
 // loadModules has Caddy load the modules as guests of the app.
 func (a *App) loadModules(ctx caddy.Context) error {
@@ -32,9 +32,9 @@ func (a *App) loadModules(ctx caddy.Context) error {
 	if err != nil {
 		return fmt.Errorf("schild: %w", err)
 	}
-	a.modules = map[string]modules.Module{}
+	a.modules = map[string]modules.SchildServiceFactory{}
 	for name, guest := range loaded.(map[string]any) {
-		m, ok := guest.(modules.Module)
+		m, ok := guest.(modules.SchildServiceFactory)
 		if !ok {
 			return fmt.Errorf("schild: schild.%s is no module of Schild", name)
 		}
@@ -59,7 +59,7 @@ func listen(addr string) (net.Listener, error) {
 
 // checkModules refuses a schild.yaml that switches on a module that is not
 // loaded.
-func checkModules(cfg *config.Site, loaded map[string]modules.Module) error {
+func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
 	for _, need := range []struct {
 		on              bool
 		setting, module string

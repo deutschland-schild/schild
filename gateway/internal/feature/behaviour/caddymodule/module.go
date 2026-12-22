@@ -27,7 +27,7 @@ type pooled struct{ *impl.BehaviourState }
 func (pooled) Destruct() error { return nil }
 
 type BehaviourModule struct {
-	store *store.Store // the key in states, nil before New
+	store *store.Store // the key in states, nil before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.behaviour.
@@ -35,9 +35,9 @@ func (*BehaviourModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.behaviour", New: func() caddy.Module { return new(BehaviourModule) }}
 }
 
-// New makes the rules of one config. The blocks and counters come from the
+// Build makes the rules of one config. The blocks and counters come from the
 // config before.
-func (m *BehaviourModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *BehaviourModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	s, _, err := states.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		return pooled{impl.Open(ctx, c)}, nil
 	})
@@ -59,6 +59,6 @@ func (m *BehaviourModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*BehaviourModule)(nil)
-	_ caddy.CleanerUpper = (*BehaviourModule)(nil)
+	_ modules.SchildServiceFactory = (*BehaviourModule)(nil)
+	_ caddy.CleanerUpper           = (*BehaviourModule)(nil)
 )

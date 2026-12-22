@@ -212,7 +212,7 @@ type routeOrder struct {
 // stores the route after that: by then another instance of the module runs, and
 // what it does to the routes has to wait for the same locks and see the change.
 type DynamicRoutesState struct {
-	core modules.Core // what is taken from it is the gateway's, not that of a config
+	core modules.SchildCore // what is taken from it is the gateway's, not that of a config
 
 	applyMu sync.Mutex
 	mu      sync.Mutex

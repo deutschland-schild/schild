@@ -11,25 +11,24 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(ExportModule))
+	caddy.RegisterModule(new(ExportServiceFactory))
 }
 
-// ExportModule is the Caddy module schild.export. Nothing of it outlives a reload:
-// the old instance sends what it has queued when it stops.
-type ExportModule struct{}
+// ExportServiceFactory is the Caddy module schild.export. Caddy makes an empty one for
+// every config, and Build makes the RecordExporter that runs.
+type ExportServiceFactory struct{}
 
 // CaddyModule gives the module its name in the config, schild.export.
-func (*ExportModule) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.export", New: func() caddy.Module { return new(ExportModule) }}
+func (*ExportServiceFactory) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.export", New: func() caddy.Module { return new(ExportServiceFactory) }}
 }
 
-// New makes the export of one config, with a connection of its own to each target.
-func (*ExportModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
-	d, err := impl.New(c.Config().Export, c.Events.Node(), c.Metrics, c.Log)
+func (*ExportServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	e, err := impl.New(c.Config().Export, c.Events.Node(), c.Metrics, c.Log)
 	if err != nil {
-		return nil, err
+		return nil, err // not e: a nil pointer is no nil interface
 	}
-	return d, nil
+	return e, nil
 }
 
-var _ modules.Module = (*ExportModule)(nil)
+var _ modules.SchildServiceFactory = (*ExportServiceFactory)(nil)

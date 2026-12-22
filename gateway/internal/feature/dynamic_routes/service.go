@@ -17,7 +17,9 @@ type Service struct {
 // NewRoutes returns the routes of the gateway c is from. It reads nothing: a
 // routes.json that cannot be read refuses the calls and no config, and the notes
 // of the group are there only once the group runs.
-func NewDynamicRoutesState(c modules.Core) *DynamicRoutesState { return &DynamicRoutesState{core: c} }
+func NewDynamicRoutesState(c modules.SchildCore) *DynamicRoutesState {
+	return &DynamicRoutesState{core: c}
+}
 
 // NewService returns the module of a config.
 func NewService(r *DynamicRoutesState) *Service { return &Service{DynamicRoutesState: r} }
@@ -71,7 +73,7 @@ func (s *Service) load(ctx context.Context) {
 }
 
 var (
-	_ modules.Running          = (*Service)(nil)
+	_ modules.SchildService    = (*Service)(nil)
 	_ modules.ChangesCaddyfile = (*Service)(nil)
 	_ modules.TakesGroupRoutes = (*Service)(nil)
 )

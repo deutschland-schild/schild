@@ -27,7 +27,7 @@ type gate struct{ *humancheck.HumanCheckState }
 func (gate) Destruct() error { return nil }
 
 type HumanCheckModule struct {
-	store *store.Store // the key in gates, nil before New
+	store *store.Store // the key in gates, nil before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.humancheck.
@@ -35,9 +35,9 @@ func (*HumanCheckModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.humancheck", New: func() caddy.Module { return new(HumanCheckModule) }}
 }
 
-// New makes the browser check of one config. The keys, the policies in force and
+// Build makes the browser check of one config. The keys, the policies in force and
 // the solutions already used come from the config before.
-func (m *HumanCheckModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *HumanCheckModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	g, _, err := gates.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		g, err := humancheck.Load(ctx, c)
 		return gate{g}, err
@@ -60,6 +60,6 @@ func (m *HumanCheckModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*HumanCheckModule)(nil)
-	_ caddy.CleanerUpper = (*HumanCheckModule)(nil)
+	_ modules.SchildServiceFactory = (*HumanCheckModule)(nil)
+	_ caddy.CleanerUpper           = (*HumanCheckModule)(nil)
 )

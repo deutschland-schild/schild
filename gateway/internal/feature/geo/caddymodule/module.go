@@ -26,7 +26,7 @@ type directory struct{ *geo.GeoState }
 func (directory) Destruct() error { return nil }
 
 type GeoModule struct {
-	dir string // the key in directories, "" before New
+	dir string // the key in directories, "" before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.geo.
@@ -34,9 +34,9 @@ func (*GeoModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.geo", New: func() caddy.Module { return new(GeoModule) }}
 }
 
-// New opens the geo database for one config. Whether a download runs, and when the
+// Build opens the geo database for one config. Whether a download runs, and when the
 // last one failed, comes from the config before.
-func (m *GeoModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
+func (m *GeoModule) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	g := c.Config().Geo
 	dir := geo.ProviderDir(g)
 	d, _, err := directories.LoadOrNew(dir, func() (caddy.Destructor, error) { return directory{geo.NewGeoState()}, nil })
@@ -58,6 +58,6 @@ func (m *GeoModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*GeoModule)(nil)
-	_ caddy.CleanerUpper = (*GeoModule)(nil)
+	_ modules.SchildServiceFactory = (*GeoModule)(nil)
+	_ caddy.CleanerUpper           = (*GeoModule)(nil)
 )

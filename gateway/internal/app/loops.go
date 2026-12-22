@@ -37,7 +37,7 @@ func (a *App) startLoop(ctx context.Context, name string, f func(context.Context
 	return done
 }
 
-// moduleLoop is modules.Core.Loop.
+// moduleLoop is modules.SchildCore.Loop.
 func (a *App) moduleLoop(name string, f func(context.Context)) (stop func()) {
 	ctx, cancel := context.WithCancel(a.loopsCtx)
 	ended := a.startLoop(ctx, name, f)

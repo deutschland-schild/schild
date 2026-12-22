@@ -24,7 +24,7 @@ import (
 
 // testCore is what the service gets, with an agent in schild.yaml and the agent
 // listener on a free port.
-func testCore(t *testing.T) (modules.Core, string) {
+func testCore(t *testing.T) (modules.SchildCore, string) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -46,7 +46,7 @@ func testCore(t *testing.T) (modules.Core, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return modules.Core{Store: st, DataDir: dir, Log: testLog(), Config: func() *config.Site { return cfg },
+	return modules.SchildCore{Store: st, DataDir: dir, Log: testLog(), Config: func() *config.Site { return cfg },
 		Listen: func(addr string) (net.Listener, error) { return net.Listen("tcp", addr) }}, addr
 }
 

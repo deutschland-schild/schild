@@ -224,12 +224,12 @@ func (a *App) behaviour() *impl.Behaviour {
 func (a *App) Engine() *behaviour.Engine { return a.behaviour().Engine }
 
 // appOf is the gateway a module got c from.
-func appOf(c modules.Core) *App { return c.Caddyfile.(runningCaddyfile).a }
+func appOf(c modules.SchildCore) *App { return c.Caddyfile.(runningCaddyfile).a }
 
 // SetTestBlockRuns sets what runs right after a block of a record started on
 // a node, and returns how to take it back.
 func SetTestBlockRuns(f func(a *App, incident string)) (undo func()) {
-	g := func(c modules.Core, incident string) { f(appOf(c), incident) }
+	g := func(c modules.SchildCore, incident string) { f(appOf(c), incident) }
 	impl.TestBlockRuns.Store(&g)
 	return func() { impl.TestBlockRuns.Store(nil) }
 }
@@ -244,7 +244,7 @@ func SetWarmRetry(d time.Duration) (undo func()) {
 // SetTestLiftWrite makes f run before a node writes a lift to its group; an
 // error of f is the error of the write.
 func SetTestLiftWrite(f func(a *App, incident string) error) (undo func()) {
-	g := func(c modules.Core, incident string) error { return f(appOf(c), incident) }
+	g := func(c modules.SchildCore, incident string) error { return f(appOf(c), incident) }
 	impl.TestLiftWrite.Store(&g)
 	return func() { impl.TestLiftWrite.Store(nil) }
 }
@@ -252,7 +252,7 @@ func SetTestLiftWrite(f func(a *App, incident string) error) (undo func()) {
 // SetTestClientBlocks makes f run while a node releases or erases an
 // address, after it read the blocks of the client and before it acts.
 func SetTestClientBlocks(f func(a *App, done bool)) (undo func()) {
-	g := func(c modules.Core, done bool) { f(appOf(c), done) }
+	g := func(c modules.SchildCore, done bool) { f(appOf(c), done) }
 	impl.TestClientBlocks.Store(&g)
 	return func() { impl.TestClientBlocks.Store(nil) }
 }

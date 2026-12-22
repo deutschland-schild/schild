@@ -40,7 +40,7 @@ func TestSettingsLeftByTheModules(t *testing.T) {
 		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: hosts})
 	}
 	a := &App{Gate: gate.New(gate.Settings{})}
-	a.modules.Store(&moduleSet{running: []modules.Running{settingsOf{"kept.example"}, settingsOf{"shop.example"}}})
+	a.modules.Store(&moduleSet{running: []modules.SchildService{settingsOf{"kept.example"}, settingsOf{"shop.example"}}})
 	for from, want := range map[string][]string{"shop.example": {"shop.example"}, "kept.example": nil, "other.example": nil} {
 		if got := a.settingsLeft(view(from), view("kept.example")); !slices.Equal(got, want) {
 			t.Errorf("%s goes: %v, want %v", from, got, want)

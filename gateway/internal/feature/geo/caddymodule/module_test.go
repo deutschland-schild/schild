@@ -19,11 +19,11 @@ func TestStateLivesAsLongAsAConfig(t *testing.T) {
 	if err := geo.WriteFixture(site.Geo.DBPath); err != nil {
 		t.Fatal(err)
 	}
-	core := modules.Core{Config: func() *config.Site { return site }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	core := modules.SchildCore{Config: func() *config.Site { return site }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	load := func() (*GeoModule, *geo.Service) {
 		t.Helper()
 		m := new(GeoModule)
-		s, err := m.New(t.Context(), core)
+		s, err := m.Build(t.Context(), core)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,6 +51,6 @@ func TestStateLivesAsLongAsAConfig(t *testing.T) {
 	uses(1)
 	end(second)
 	uses(0)
-	// Caddy cleans up a module whose config was refused before New ran too.
+	// Caddy cleans up a module whose config was refused before Build ran too.
 	end(new(GeoModule))
 }

@@ -24,7 +24,7 @@ func additionalCaddyfile(dataDir string) (string, error) {
 }
 
 // caddyfileModule is the one module of build with such config, nil for none.
-func caddyfileModule(build map[string]modules.Module) (modules.HasCaddyfile, error) {
+func caddyfileModule(build map[string]modules.SchildServiceFactory) (modules.HasCaddyfile, error) {
 	var found modules.HasCaddyfile
 	for _, m := range build {
 		h, ok := m.(modules.HasCaddyfile)

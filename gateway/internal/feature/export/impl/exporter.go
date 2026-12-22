@@ -127,9 +127,9 @@ func newWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.
 }
 
 var (
-	_ modules.Running       = (*RecordExporter)(nil)
-	_ modules.TakesEvents   = (*RecordExporter)(nil)
-	_ modules.TakesRequests = (*RecordExporter)(nil)
+	_ modules.SchildService    = (*RecordExporter)(nil)
+	_ modules.EventLogObserver = (*RecordExporter)(nil)
+	_ modules.RequestObserver  = (*RecordExporter)(nil)
 )
 
 func (e *RecordExporter) Start() {
@@ -145,9 +145,9 @@ func (e *RecordExporter) Start() {
 	}
 }
 
-// TakeEvents queues events. It never waits for a sink: what does not fit into a
+// OnEventsStored queues events. It never waits for a sink: what does not fit into a
 // queue is dropped and counted.
-func (e *RecordExporter) TakeEvents(rows []*store.EventRow) {
+func (e *RecordExporter) OnEventsStored(rows []*store.EventRow) {
 	if len(e.workers) == 0 || !e.cfg.EventsEnabled() || len(rows) == 0 {
 		return
 	}
@@ -166,13 +166,13 @@ func (e *RecordExporter) TakeEvents(rows []*store.EventRow) {
 	e.mu.RUnlock()
 }
 
-// WantsRequests reports whether served requests are sent at all, that is, whether
-// streams.requests is on and there is a sink. If not, TakeRequest drops them.
-func (e *RecordExporter) WantsRequests() bool { return len(e.workers) > 0 && e.cfg.Streams.Requests }
+// ObservesRequests reports whether served requests are sent at all, that is, whether
+// streams.requests is on and there is a sink. If not, OnRequestServed drops them.
+func (e *RecordExporter) ObservesRequests() bool { return len(e.workers) > 0 && e.cfg.Streams.Requests }
 
-// TakeRequest queues a request, as TakeEvents does with events.
-func (e *RecordExporter) TakeRequest(r modules.ServedRequest) {
-	if !e.WantsRequests() {
+// OnRequestServed queues a request, as OnEventsStored does with events.
+func (e *RecordExporter) OnRequestServed(r modules.ServedRequest) {
+	if !e.ObservesRequests() {
 		return
 	}
 	e.mu.RLock()

@@ -4,7 +4,7 @@ import "net/http"
 
 // What the agent API and the modules that add to it know of each other.
 
-// HasAgentRoutes is a Running with routes in the agent API.
+// HasAgentRoutes is a SchildService with routes in the agent API.
 type HasAgentRoutes interface {
 	AgentRoutes() []AgentRoute
 }

@@ -47,7 +47,7 @@ type slowListener struct {
 
 func (*slowListener) Start()  {}
 func (l *slowListener) Stop() { l.stopped.Store(true) }
-func (l *slowListener) TakeEvents([]*store.EventRow) {
+func (l *slowListener) OnEventsStored([]*store.EventRow) {
 	close(l.busy)
 	<-l.finish
 }
@@ -57,7 +57,7 @@ func (l *slowListener) TakeEvents([]*store.EventRow) {
 func TestReloadWaitsForABatchOnItsWay(t *testing.T) {
 	old := &slowListener{busy: make(chan struct{}), finish: make(chan struct{})}
 	a := &App{Gate: new(gate.Gate)}
-	a.modules.Store(&moduleSet{running: []modules.Running{old}, takeEvents: []modules.TakesEvents{old}})
+	a.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
 	given, replaced := make(chan struct{}), make(chan struct{})
 	go func() { a.eventsWritten(nil); close(given) }()
 	<-old.busy
@@ -83,16 +83,16 @@ type slowSender struct {
 	finish chan struct{}
 }
 
-func (*slowSender) Start()                       {}
-func (s *slowSender) Stop()                      { <-s.finish }
-func (*slowSender) TakeEvents([]*store.EventRow) {}
+func (*slowSender) Start()                           {}
+func (s *slowSender) Stop()                          { <-s.finish }
+func (*slowSender) OnEventsStored([]*store.EventRow) {}
 
 // TestReloadDoesNotWaitForASlowSender: a target that does not answer holds up no
 // reload. The end of the gateway waits for what is still being sent.
 func TestReloadDoesNotWaitForASlowSender(t *testing.T) {
 	old := &slowSender{finish: make(chan struct{})}
 	a := &App{Gate: new(gate.Gate)}
-	a.modules.Store(&moduleSet{running: []modules.Running{old}, takeEvents: []modules.TakesEvents{old}})
+	a.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
 	replaced := make(chan struct{})
 	go func() { a.replaceModules(t.Context(), new(moduleSet)); close(replaced) }()
 	select {

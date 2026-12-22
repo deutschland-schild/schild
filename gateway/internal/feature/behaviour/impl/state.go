@@ -32,7 +32,7 @@ type websiteBlocks struct {
 }
 
 // Open returns the state of a gateway that starts.
-func Open(ctx context.Context, core modules.Core) *BehaviourState {
+func Open(ctx context.Context, core modules.SchildCore) *BehaviourState {
 	if core.GroupHashKey != nil {
 		// Before the engine: its tables spread their entries by these hashes.
 		behaviour.SetHashKey(*core.GroupHashKey)

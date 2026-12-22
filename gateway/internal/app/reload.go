@@ -76,7 +76,7 @@ type SiteChange struct {
 // for the config. It changes nothing. Until
 // Discard nobody sets an access lock or a maintenance mode, so none is set for
 // a website the config takes away.
-func (a *App) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, from map[string]modules.Module) (*SiteChange, error) {
+func (a *App) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, from map[string]modules.SchildServiceFactory) (*SiteChange, error) {
 	if err := a.checkSameModules(from); err != nil {
 		return nil, err
 	}

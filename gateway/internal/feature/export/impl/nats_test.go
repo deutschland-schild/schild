@@ -214,7 +214,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 			}
 			d.Start()
 
-			d.TakeEvents([]*store.EventRow{{
+			d.OnEventsStored([]*store.EventRow{{
 				ID:      "ev-99",
 				Time:    time.Date(2026, 12, 17, 12, 30, 0, 0, time.UTC),
 				Type:    "schild.request.blocked.v1",
@@ -222,7 +222,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 				Site:    "neos.example",
 				Outcome: "blocked_waf",
 			}})
-			d.TakeRequest(modules.ServedRequest{
+			d.OnRequestServed(modules.ServedRequest{
 				Time:    time.Date(2026, 12, 17, 12, 30, 1, 0, time.UTC),
 				Client:  netip.MustParseAddr("198.51.100.12"),
 				Site:    "neos.example",
@@ -323,7 +323,7 @@ func TestJetStreamCountsWhatArrived(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 5 {
-		e.TakeEvents([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
+		e.OnEventsStored([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	}
 	e.Start()
 	e.Stop()
