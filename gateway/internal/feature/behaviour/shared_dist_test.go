@@ -35,7 +35,7 @@ func (g *group) spread(n int, fp string, talk bool) {
 		rq := req(g.c, fmt.Sprintf("198.18.%d.%d", i/250, i%250+1), "residential", "POST", "/wp-login.php")
 		rq.UserAgent = rotatingUAs[i%len(rotatingUAs)]
 		rq.Fingerprint, rq.FPKind, rq.Inconsistent = fp, FPHeaders, true
-		if v := e.Check(rq); !v.Block && !v.RateLimited {
+		if v := check(e, rq); !v.blocked && !v.RateLimited {
 			e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}, HasUser: true, UserHash: HashUser(fmt.Sprintf("victim%d@example.org", i))})
 		}
 		g.c.add(50 * time.Millisecond)
@@ -110,7 +110,7 @@ func TestGroupDetectsAWaveSpreadOverItsNodes(t *testing.T) {
 		limited := 0
 		for j := 0; j < 15; j++ {
 			rq := req(g.c, fmt.Sprintf("203.0.113.%d", j+1), "residential", "POST", "/wp-login.php")
-			if v := e.Check(rq); v.RateLimited && v.LimitID == "distributed" {
+			if v := check(e, rq); v.RateLimited && v.LimitID == "distributed" {
 				limited++
 			}
 		}
@@ -205,11 +205,11 @@ func TestGroupAccountSlowdown(t *testing.T) {
 	g.tell()
 	for i, e := range g.engs {
 		rq := req(g.c, "198.18.9.9", "residential", "POST", "/wp-login.php")
-		if v := e.AccountWait(rq, user); !v.RateLimited {
+		if v := e.AccountWait(rq, user); !v.Stops() {
 			t.Errorf("node %d lets an attempt on the attacked account pass at once", i)
 		}
 		// Another account is not slowed down.
-		if v := e.AccountWait(rq, HashUser("kasse@verein.example")); v.RateLimited {
+		if v := e.AccountWait(rq, HashUser("kasse@verein.example")); v.Stops() {
 			t.Errorf("node %d slows down an account nobody attacked", i)
 		}
 	}

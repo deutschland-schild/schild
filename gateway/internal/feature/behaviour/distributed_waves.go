@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -255,9 +255,9 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 			id = derivedID("schild-wave-again", id)
 		}
 	}
-	w := &Wave{ID: id, Detector: detector, Host: h, Route: t.route, Response: detectorResponse[detector], Mode: c.dist.mode[detector], Action: action,
+	w := &Wave{Wave: modules.Wave{ID: id, Detector: detector, Host: h, Route: t.route, Response: detectorResponse[detector], Mode: c.dist.mode[detector], Action: action,
 		Started: now, Senders: t.senders, Count: t.count, Threshold: max(t.threshold, 1), WindowS: max(t.window, 1), Baseline: round2(t.baseline),
-		Fingerprint: t.fp, FPKind: t.fpKind, UserAgents: t.uas, RequestSig: t.sig, WAFRules: t.rules, clusterFPs: map[string]bool{}, strongCluster: t.strong}
+		Fingerprint: t.fp, FPKind: t.fpKind, UserAgents: t.uas, RequestSig: t.sig, WAFRules: t.rules}, clusterFPs: map[string]bool{}, strongCluster: t.strong}
 	if action == config.DistributedObserve {
 		w.Reason = e.distReason(c, now)
 		w.Until = now.Add(mins).Truncate(time.Second) // cooldown reference only
@@ -278,8 +278,8 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 	d.mu.Unlock()
 	e.stats.add("wave:"+detector, now, 1)
 	if w.Incident != "" && e.Sink.Incident != nil {
-		e.Sink.Incident(&store.Incident{Incident: w.Incident, EventID: w.ID, Time: now.UTC(), Status: "blocked", Host: w.Host,
-			Reason: "distributed shape_block " + t.sig, Sources: []string{"distributed:shape"}})
+		e.Sink.Incident(Incident{Incident: w.Incident, EventID: w.ID, Time: now.UTC(), Host: w.Host,
+			Reason: "distributed shape_block " + t.sig, Source: ShapeSource})
 	}
 	e.emitWave(w, r.Time)
 }
@@ -398,13 +398,13 @@ func (e *Engine) endWave(w *Wave, at time.Time, reason string) {
 
 // EndWave ends a running response early (operator). ok is false when the
 // wave is unknown; active false when it was not running.
-func (e *Engine) EndWave(id string) (w Wave, ok, active bool) {
+func (e *Engine) EndWave(id string) (w modules.Wave, ok, active bool) {
 	now := e.now()
 	e.d.mu.Lock()
 	defer e.d.mu.Unlock()
 	x := e.d.waves[id]
 	if x == nil {
-		return Wave{}, false, false
+		return modules.Wave{}, false, false
 	}
 	if !x.Active(now) {
 		return x.copy(), true, false
@@ -419,20 +419,19 @@ func (e *Engine) EndWave(id string) (w Wave, ok, active bool) {
 	return x.copy(), true, true
 }
 
-func (w *Wave) copy() Wave {
-	c := *w
-	c.clusterFPs = nil
+func (w *Wave) copy() modules.Wave {
+	c := w.Wave
 	c.WAFRules = append([]int(nil), w.WAFRules...)
 	return c
 }
 
 // WaveByID returns the in-memory state of a wave (lost on restart).
-func (e *Engine) WaveByID(id string) (Wave, bool) {
+func (e *Engine) WaveByID(id string) (modules.Wave, bool) {
 	e.d.mu.Lock()
 	defer e.d.mu.Unlock()
 	w := e.d.waves[id]
 	if w == nil {
-		return Wave{}, false
+		return modules.Wave{}, false
 	}
 	return w.copy(), true
 }

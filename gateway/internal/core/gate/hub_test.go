@@ -253,15 +253,16 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 			b.Scenarios.Get(id).Mode = config.BehaviourObserve
 		}
 		b.Scenarios.Get(config.ScenarioWAFRepeat).Mode = config.BehaviourBlock
-		e.g.Behaviour = behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-365 * 24 * time.Hour)})
+		eng := behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-365 * 24 * time.Hour)})
+		useBehaviour(e.g, eng)
 		var triggered atomic.Int64
-		e.g.Behaviour.Sink = behaviour.Sink{
+		eng.Sink = behaviour.Sink{
 			Emit: func(_, typ string, _ time.Time, _ any, _ eventlog.Index) {
 				if typ == events.BehaviourTriggered {
 					triggered.Add(1)
 				}
 			},
-			Incident: func(*store.Incident) {},
+			Incident: func(behaviour.Incident) {},
 		}
 		for range 10 {
 			c := e.sendFrom("203.0.113.5", "GET", hubAttack, "", "", nil)

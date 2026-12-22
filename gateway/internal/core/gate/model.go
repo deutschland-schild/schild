@@ -23,7 +23,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -76,6 +75,9 @@ type Modules struct {
 	// WAF inspects the requests (FEAT-02). nil: its module is not in the
 	// build, and requests pass only while Gate.RulesOff says so.
 	WAF modules.WAF
+	// Behaviour holds the scenarios over several requests, the rate limits and
+	// the blocks of clients (FEAT-04 to FEAT-06), nil without its module.
+	Behaviour modules.Behaviour
 }
 
 // UseModules puts the modules of a config in place of those of the config
@@ -108,7 +110,6 @@ type Gate struct {
 	// RulesOff reports that the operator switched every rule repository off.
 	// Only then may a request pass without Modules.WAF; nil: never.
 	RulesOff   func() bool
-	SiteBlocks *behaviour.WebsiteBlockList
 	Events     *eventlog.Log
 	Counters   *Counters
 	Metrics    *metrics.Metrics
@@ -121,9 +122,6 @@ type Gate struct {
 	TestHook func(phase string)
 	// Summary counts every request into hourly summaries without IPs.
 	Summary func(outcome, country string, t time.Time)
-	// Behaviour is FEAT-05 (scenarios over several requests, rate limits);
-	// nil disables it. Local only.
-	Behaviour *behaviour.Engine
 	// Monitor counts every finished request (FEAT-11); nil disables it.
 	Monitor *monitoring.Monitor
 	// Sites resolves the website of an incident (v0.5, FEAT-04) and the
@@ -178,15 +176,9 @@ type reqInfo struct {
 	params       []string
 	evaluated    bool
 	// FEAT-05
-	breq      *behaviour.Request
-	stopped   bool // answered by a behaviour block or a rate limit
+	watched   modules.WatchedRequest // nil: the behaviour module does not follow it
+	stopped   bool                   // answered by a module
 	forwarded bool
-	resp      behaviour.Response
-	userHash  uint64
-	hasUser   bool
-	// FEAT-06
-	shape      string
-	shapeRules []int
 	// Monitoring (FEAT-11): the response writer and body counter live in the
 	// request info, so counting adds no allocation.
 	sw          statusWriter

@@ -10,6 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	behaviour "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"
 )
 
@@ -35,7 +36,7 @@ func TestStartRefusesRulesThatTakeTheBodyAway(t *testing.T) {
 			t.Fatal(err)
 		}
 		a, err := app.New(context.Background(), app.Options{ConfigPath: p, NoListeners: true,
-			Modules: map[string]modules.Module{"schild.waf": new(caddymodule.WAFModule)}})
+			Modules: map[string]modules.Module{"schild.waf": new(caddymodule.WAFModule), "schild.behaviour": new(behaviour.BehaviourModule)}})
 		if err == nil || !strings.Contains(err.Error(), "not allowed in operator rules") {
 			t.Errorf("%s: started, err = %v", rule, err)
 		}

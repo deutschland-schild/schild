@@ -33,7 +33,7 @@ func TestLocksNeedTheModule(t *testing.T) {
 			if err := h.Stop(); err != nil {
 				t.Fatal(err)
 			}
-			a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: apptest.WAF(t), NoListeners: true})
+			a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: apptest.NeededModules(t), NoListeners: true})
 			if a != nil {
 				defer a.Stop()
 			}

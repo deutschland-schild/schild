@@ -5,16 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/netip"
 	"sync/atomic"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // A node that starts takes the running counts of its group before it serves
-// (behaviour/warm.go, ADR-0010): the per-second counts tell it only what
+// (feature/behaviour/warm.go, ADR-0010): the per-second counts tell it only what
 // the others count from now on, and without what they hold already a client
 // one failed login short of a block would start anew on it.
 //
@@ -76,7 +76,7 @@ type warmQuestion struct {
 type warmAnswerPage struct {
 	// Next is the cursor of the page after this one; below zero: the last.
 	Next  int             `json:"next"`
-	State *behaviour.Warm `json:"state"`
+	State json.RawMessage `json:"state"`
 }
 
 // errWarmUnknown: the member runs a build that does not know the question.
@@ -90,7 +90,10 @@ func (a *App) startWarm(ctx context.Context) {
 		if err := json.Unmarshal(body, &q); err != nil {
 			return nil, err
 		}
-		page, next := a.Behaviour.WarmPage(q.Cursor)
+		page, next, err := a.groupCounts().AllCounts(q.Cursor) // startCounts found it
+		if err != nil {
+			return nil, err
+		}
 		out, err := json.Marshal(warmAnswerPage{Next: next, State: page})
 		if err == nil && len(out) > warmAnswer {
 			err = errors.New("cluster: a page of the running state is too large")
@@ -240,13 +243,13 @@ func (a *App) warmTake(ctx context.Context) bool {
 func (a *App) takeWarm(ctx context.Context, peer string, raise bool) error {
 	ctx, cancel := context.WithTimeout(ctx, warmDeadline)
 	defer cancel()
-	skip := func(k behaviour.Key) bool {
+	skip := func(k netip.Prefix) bool {
 		// An address erased in the group must not come back with the state
 		// of a member that had not erased yet.
 		at, erased := a.erased.at(k.Addr())
 		return erased && k.Bits() == k.Addr().BitLen() && time.Since(at) < 10*time.Minute
 	}
-	var states []*behaviour.Warm
+	var states [][]byte
 	totalBytes := 0
 	for cursor, pages := 0, 0; cursor >= 0; pages++ {
 		if pages >= warmMaxPages {
@@ -276,8 +279,8 @@ func (a *App) takeWarm(ctx context.Context, peer string, raise bool) error {
 		}
 		cursor = ans.Next
 	}
-	for _, st := range states {
-		a.Behaviour.ApplyWarm(st, raise, skip)
+	if err := a.groupCounts().TakeAllCounts(states, raise, skip); err != nil {
+		return err
 	}
 	a.warmFailed.Store(false)
 	return nil

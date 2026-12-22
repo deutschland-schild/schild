@@ -86,7 +86,7 @@ func TestCredentialStuffingFiresAtTheThresholdNotBefore(t *testing.T) {
 		ip := fmt.Sprintf("198.51.%d.%d", 100+trial/250, trial%250+1)
 		login := func(user int) {
 			rq := req(c, ip, "residential", "POST", "/wp-login.php")
-			e.Check(rq)
+			check(e, rq)
 			e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}, HasUser: true, UserHash: HashUser(fmt.Sprintf("t%d-user%d@example.org", trial, user))})
 			c.add(30 * time.Second) // slow, so login_bruteforce does not fire first
 		}

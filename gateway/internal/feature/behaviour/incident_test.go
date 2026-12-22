@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // A node of a group draws no incident number it knows already: in the group
@@ -55,7 +56,7 @@ func TestDetectorDrawsItsIncidentOnlyForANewBlock(t *testing.T) {
 	// The fifth failure, observed twice without a look at the block between
 	// them: the second one meets the block the first one set.
 	r := req(c, ip, "hosting", "POST", "/wp-login.php")
-	e.Check(r)
+	check(e, r)
 	e.Observe(r, Outcome{Forwarded: true, Response: Response{Status: 200}})
 	bi, ok := e.ActiveBlock(netip.MustParseAddr(ip))
 	if !ok || bi.Incident != "AAAA-AAA3" || draws != 2 || asked != 2 {
@@ -84,8 +85,8 @@ func TestBlockKeepsWhoDecidedIt(t *testing.T) {
 	e.Sink.Persist = func(ab events.ActiveBlock) { own = append(own, ab) }
 	e.Sink.PersistTaken = func(ab events.ActiveBlock) { taken = append(taken, ab) }
 	apply := func(ip, incident string, d time.Duration, isTaken bool) Key {
-		key, bits := KeyOf(netip.MustParseAddr(ip))
-		if !e.ApplyBlock(key, bits, BlockInfo{Scenario: DashboardSource, Since: c.t, Until: c.t.Add(d), Level: 1, Incident: incident, NetClass: "hosting", Duration: d, Taken: isTaken}) {
+		key, _ := KeyOf(netip.MustParseAddr(ip))
+		if !e.ApplyBlock(modules.Block{Key: key, Scenario: modules.BlockByHand, Since: c.t, Until: c.t.Add(d), Level: 1, Incident: incident, NetClass: "hosting", Duration: d, Taken: isTaken}) {
 			t.Fatalf("block of %s not applied", ip)
 		}
 		return key
@@ -93,7 +94,7 @@ func TestBlockKeepsWhoDecidedIt(t *testing.T) {
 	apply("203.0.113.1", "AAAA-AAA2", 15*time.Minute, true)
 	apply("203.0.113.2", "AAAA-AAA3", 48*time.Hour, true)
 	apply("203.0.113.3", "AAAA-AAA4", 48*time.Hour, false)
-	e.SetAgentBlock(AgentBlock{IP: netip.MustParseAddr("203.0.113.4"), Source: DashboardSource, NetClass: "hosting", Duration: 48 * time.Hour, Incident: "AAAA-AAA5", Time: c.t})
+	e.SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr("203.0.113.4"), By: modules.BlockByHand, NetClass: "hosting", Duration: 48 * time.Hour, Time: c.t}, "AAAA-AAA5")
 	want := map[string]bool{"AAAA-AAA2": true, "AAAA-AAA3": true, "AAAA-AAA4": false, "AAAA-AAA5": false}
 	for _, rb := range e.RunningBlocks() {
 		if rb.Taken != want[rb.Incident] {
@@ -141,8 +142,8 @@ func TestBlockRoomAndDropIncident(t *testing.T) {
 	e.Sink.Unpersist = func(k string) { gone = append(gone, k) }
 	e.Sink.Ended = func(string, time.Time) { ended++ }
 	addr := func(i int) netip.Addr { return netip.AddrFrom4([4]byte{198, 18, byte(i >> 8), byte(i)}) }
-	first, bits := KeyOf(addr(1))
-	e.ApplyBlock(first, bits, BlockInfo{Scenario: DashboardSource, Since: c.t, Until: c.t.Add(48 * time.Hour), Level: 1, Incident: "AAAA-AAA2", NetClass: "hosting",
+	first, _ := KeyOf(addr(1))
+	e.ApplyBlock(modules.Block{Key: first, Scenario: modules.BlockByHand, Since: c.t, Until: c.t.Add(48 * time.Hour), Level: 1, Incident: "AAAA-AAA2", NetClass: "hosting",
 		Duration: 48 * time.Hour, Taken: true})
 	room := e.BlockRoom()
 	if !room(first) {

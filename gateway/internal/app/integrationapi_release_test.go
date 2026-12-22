@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"net/netip"
 	"strings"
 	"testing"
@@ -15,7 +16,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 )
 
@@ -31,7 +31,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	sess := p.session(key, "a.example", "u-hoster-a", contract.CapBlocksRelease)
 
 	ctx, now := context.Background(), time.Now().UTC()
-	block := func(n int, incident, ip, source, token, reason string, sources ...string) {
+	block := func(n int, incident, ip, by, reason string, sources ...string) {
 		t.Helper()
 		event := fmt.Sprintf("11111111-2222-4333-8444-%012d", n)
 		if err := h.App.Store.InsertEvents(ctx, []*store.EventRow{{ID: event, Time: now, Type: "request.blocked", IP: ip, Host: "a.example", Path: "/",
@@ -42,8 +42,8 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 			Sources: sources, Site: "a.example"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, created := h.App.Behaviour.SetAgentBlock(behaviour.AgentBlock{IP: netip.MustParseAddr(ip), Source: source, TokenID: token, NetClass: "hosting",
-			Duration: 15 * time.Minute, Incident: incident, EventID: event, Time: time.Now()}); !created {
+		if _, created := h.App.Engine().SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: "hosting",
+			Duration: 15 * time.Minute, EventID: event, Time: time.Now()}, incident); !created {
 			t.Fatalf("block of %s not set", ip)
 		}
 	}
@@ -71,15 +71,15 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 		return strings.Join(out, "\n")
 	}
 
-	block(1, "K7QM-2D41", "203.0.113.41", behaviour.DashboardSource, "", "dashboard: scanner", behaviour.DashboardSource)
-	block(2, "K7QM-2D42", "203.0.113.42", "", "tok1", "agent night-watch: scanner", behaviour.AgentSource+"tok1")
-	block(3, "K7QM-2D43", "203.0.113.43", "scan", "", "scan", "behaviour:scan")
+	block(1, "K7QM-2D41", "203.0.113.41", modules.BlockByHand, "dashboard: scanner", modules.BlockByHand)
+	block(2, "K7QM-2D42", "203.0.113.42", modules.BlockByAgent+"tok1", "agent night-watch: scanner", modules.BlockByAgent+"tok1")
+	block(3, "K7QM-2D43", "203.0.113.43", "scan", "scan", "behaviour:scan")
 
 	for _, manual := range []string{"K7QM-2D41", "K7QM-2D42"} {
 		if release(manual) {
 			t.Errorf("%s: a block set by hand or by an agent was released", manual)
 		}
-		if !h.App.Behaviour.IncidentRunning(manual) {
+		if !h.App.Engine().IncidentRunning(manual) {
 			t.Errorf("%s: the block does not run any more", manual)
 		}
 	}
@@ -90,7 +90,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	if !release("K7QM-2D43") {
 		t.Error("the automatic block was not released")
 	}
-	if h.App.Behaviour.IncidentRunning("K7QM-2D43") {
+	if h.App.Engine().IncidentRunning("K7QM-2D43") {
 		t.Error("the automatic block still runs")
 	}
 	if l := lifts(); !strings.Contains(l, "K7QM-2D43") || !strings.Contains(l, "customer asked") || strings.Contains(l, "K7QM-2D41") || strings.Contains(l, "K7QM-2D42") {

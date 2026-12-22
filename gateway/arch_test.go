@@ -31,7 +31,6 @@ var (
 		"internal/feature/accesslock",
 		"internal/feature/allowlist",
 		"internal/feature/behaviour",
-		"internal/feature/blocks",
 		"internal/feature/bots",
 		"internal/feature/crawlers",
 		"internal/feature/dynamic_routes",
@@ -42,6 +41,7 @@ var (
 	}
 	// hotPathPackages must reach neither the store nor the management APIs.
 	hotPathPackages = []string{
+		"internal/feature/behaviour",
 		"internal/lib/blockpage",
 		"internal/core/caddymodule",
 		"internal/lib/clientip",
@@ -54,8 +54,11 @@ var (
 		"internal/core/limits/waitpage",
 	}
 	// notHotPath lie below one of the hotPathPackages and are not on the hot
-	// path: the rule repositories load and store their rules in the background.
+	// path: the rule repositories load and store their rules in the background,
+	// and the blocks of clients are stored there.
 	notHotPath = []string{
+		"internal/feature/behaviour/caddymodule",
+		"internal/feature/behaviour/impl",
 		"internal/feature/waf/caddymodule",
 		"internal/feature/waf/impl",
 		"internal/feature/waf/impl/registry",
@@ -80,6 +83,7 @@ var (
 	modulePackages = []string{
 		"internal/feature/accesslock",
 		"internal/feature/allowlist",
+		"internal/feature/behaviour",
 		"internal/feature/bots",
 		"internal/feature/crawlers",
 		"internal/feature/dynamic_routes",

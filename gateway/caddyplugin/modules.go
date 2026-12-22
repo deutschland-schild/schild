@@ -79,7 +79,10 @@ func checkModules(cfg *config.Site, loaded map[string]modules.Module) error {
 	if cfg.HostCheck != nil && loaded["schild.servercheck"] == nil {
 		return errors.New("host_check is set, and the module schild.servercheck is not loaded: " + loadIt + ", or take host_check out of schild.yaml")
 	}
-	return app.CheckRulesModule(cfg, loaded)
+	if err := app.CheckRulesModule(cfg, loaded); err != nil {
+		return err
+	}
+	return app.CheckBehaviourModule(cfg, loaded)
 }
 
 const loadIt = app.LoadModule

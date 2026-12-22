@@ -2,10 +2,12 @@ package behaviour
 
 import (
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 func TestLiftKeepsCountersAndLadder(t *testing.T) {
@@ -46,7 +48,7 @@ func TestAgentBlockKeepsTheLadder(t *testing.T) {
 	e.blocks.with(key, true, func(b *blockState) {
 		*b = blockState{until: now.Add(-time.Minute).UnixNano(), lastUntil: now.Add(-time.Minute).UnixNano(), level: 2, scenario: "waf_repeat"}
 	})
-	if _, created := e.SetAgentBlock(AgentBlock{IP: ip, TokenID: "t1", NetClass: "residential", Duration: time.Hour, Incident: "AAAA-CCCC", Time: now}); !created {
+	if _, created := e.SetAgentBlock(modules.NewBlock{Client: ip, By: modules.BlockByAgent + "t1", NetClass: "residential", Duration: time.Hour, Time: now}, "AAAA-CCCC"); !created {
 		t.Fatal("not created")
 	}
 	e.blocks.with(key, false, func(b *blockState) {
@@ -54,11 +56,11 @@ func TestAgentBlockKeepsTheLadder(t *testing.T) {
 			t.Fatalf("%+v", b)
 		}
 	})
-	if _, created := e.SetAgentBlock(AgentBlock{IP: ip, TokenID: "t1", Duration: 2 * time.Hour, Incident: "AAAA-DDDD", Time: now}); created {
+	if _, created := e.SetAgentBlock(modules.NewBlock{Client: ip, By: modules.BlockByAgent + "t1", Duration: 2 * time.Hour, Time: now}, "AAAA-DDDD"); created {
 		t.Fatal("a running block was replaced")
 	}
-	if n := e.AgentBlocks(); n != 1 {
-		t.Fatalf("agent blocks %d", n)
+	if run := e.RunningBlocks(); len(run) != 1 || !strings.HasPrefix(run[0].Scenario, modules.BlockByAgent) {
+		t.Fatalf("agent blocks %+v", run)
 	}
 }
 
@@ -71,7 +73,7 @@ func TestRestoreKeepsAgentBlocks(t *testing.T) {
 		t.Fatalf("restored %d, dropped %v", n, drop)
 	}
 	bi, ok := e.ActiveBlock(netip.MustParseAddr("203.0.113.5"))
-	if !ok || bi.Scenario != "agent:tok-1" || BlockSource(bi.Scenario) != "agent:tok-1" {
+	if !ok || bi.Scenario != "agent:tok-1" || bi.Source() != "agent:tok-1" {
 		t.Fatalf("%+v", bi)
 	}
 	over := ab

@@ -21,15 +21,12 @@ import (
 // newAgentAPI returns the agent API (FEAT-11, FEAT-13). Its own listener starts
 // in Run when the switch is on (FEAT-13, ADR-0007).
 func (a *App) newAgentAPI() *agentapi.Server {
-	blocks := &agentapi.BlockDeps{Engine: agentapiBlockEngine{e: a.Behaviour}, Mode: func() string { return a.Gate.Settings().Mode }, Own: a.ownAddress,
+	blocks := &agentapi.BlockDeps{Blocks: a.behaviourBlocks, Mode: func() string { return a.Gate.Settings().Mode }, Own: a.ownAddress,
 		Released: func(ip netip.Addr) bool { return a.Gate.Exceptions.Running(ip, time.Now()) },
 		NetClass: a.netClass,
 		Emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
 			a.Events.EmitWithID(id, typ, t, data, idx)
 		}, Incident: a.Gate.QueueIncident, FlushIncidents: a.Gate.FlushIncidents}
-	if a.Config().Cluster.Enabled {
-		blocks.Held, blocks.Lift = a.groupHolds, a.endIncident
-	}
 	s := &agentapi.Server{Audit: a.Audit, St: a.Store, Events: a.Events, Monitor: a.Monitor, Blocks: blocks, IncidentBlock: a.agentIncidentBlock, Requests: a.Requests, Config: a.Config, Log: a.log, Sites: a.Sites,
 		Websites: a.Dashboard.WebsiteList, Website: a.Dashboard.WebsiteDetail, SitesAffected: a.Dashboard.SitesAffected,
 		Exceptions: &agentapi.ExceptionDeps{List: a.listRuleExceptions, Create: a.createRuleException, Remove: a.removeRuleException},

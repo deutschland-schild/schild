@@ -7,20 +7,14 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // KeyOf returns the client key of addr (IPv4 /32 or IPv6 /64) and its prefix
 // length.
 func KeyOf(addr netip.Addr) (Key, int) {
-	addr = addr.Unmap()
-	if !addr.IsValid() {
-		return Key{}, 0
-	}
-	if addr.Is4() {
-		return netip.PrefixFrom(addr, 32), 32
-	}
-	p, _ := addr.WithZone("").Prefix(64)
-	return p, 64
+	k := modules.BlockKey(addr)
+	return k, max(k.Bits(), 0)
 }
 
 // ParseClientKey parses the client key of a block record (IPv4 address or the
@@ -34,23 +28,15 @@ func ParseClientKey(s string, bits int) (Key, bool) {
 	return k, k.IsValid() && b == bits && k.Addr() == a.Unmap()
 }
 
-// BlockSource returns the decision source string for a block's scenario field.
-func BlockSource(scenario string) string {
-	if strings.HasPrefix(scenario, AgentSource) || scenario == DashboardSource {
-		return scenario
-	}
-	return "behaviour:" + scenario
-}
-
 // IsExcepted reports whether an operator exception covers the block source for
 // key at now. A manual dashboard block decided by this node itself runs even
 // under an exception.
 func IsExcepted(key Key, scenario string, own bool, hasException func(addr netip.Addr, source string, now time.Time) bool, now time.Time) bool {
-	if hasException == nil || (own && scenario == DashboardSource) {
+	if hasException == nil || (own && scenario == modules.BlockByHand) {
 		return false
 	}
 	addr := key.Addr()
-	return hasException(addr, "behaviour", now) || hasException(addr, BlockSource(scenario), now)
+	return hasException(addr, "behaviour", now) || hasException(addr, modules.BlockSource(scenario), now)
 }
 
 // DecodeBlockRecord decodes an incident_blocks cluster record into a Block.

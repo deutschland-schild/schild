@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"errors"
 	"net/http"
 	"net/netip"
 	"strings"
@@ -128,21 +129,30 @@ func (s *Server) toBlockEntry(c *contract.Claims, b modules.WebsiteBlock) BlockE
 	}
 }
 
+// blocks are the blocks of the config that runs, nil in a build without the
+// module schild.behaviour.
+func (s *Server) blocks() modules.WebsiteBlocks {
+	b, _, _ := modules.Find[modules.WebsiteBlocks](s.core) // two are refused with their config
+	return b
+}
+
 func (s *Server) listBlocks(w http.ResponseWriter, r *http.Request) {
-	if s.Blocks == nil {
+	blocks := s.blocks()
+	if blocks == nil {
 		Problem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
 	}
 	c := callerOf(r).session
 	out := BlockList{Items: []BlockEntry{}, Max: contract.MaxBlocksPerWebsite}
-	for _, b := range s.Blocks.List(r.Context(), c.Website) {
+	for _, b := range blocks.BlocksOfWebsite(r.Context(), c.Website) {
 		out.Items = append(out.Items, s.toBlockEntry(c, b))
 	}
 	writeJSON(w, out)
 }
 
 func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
-	if s.Blocks == nil {
+	blocks := s.blocks()
+	if blocks == nil {
 		Problem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
 	}
@@ -180,9 +190,10 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	c := callerOf(r)
 	ctx := integrationapi.WithReason(r.Context(), req.Reason)
-	blk, err := s.Blocks.Create(ctx, c.session.Website, req.IP, req.CIDR, req.Reason, time.Duration(req.DurationS)*time.Second, c.key.ID, c.key.Label, c.session.Actor)
+	blk, err := blocks.AddWebsiteBlock(ctx, modules.WebsiteBlock{Website: c.session.Website, IP: req.IP, CIDR: req.CIDR, Reason: req.Reason,
+		TokenID: c.key.ID, TokenLabel: c.key.Label, Actor: c.session.Actor}, time.Duration(req.DurationS)*time.Second)
 	if err != nil {
-		if s.Blocks.IsCap != nil && s.Blocks.IsCap(err) {
+		if errors.Is(err, modules.ErrTooManyBlocks) {
 			Problem(w, http.StatusConflict, contract.CodeBlockCap, "This website already holds the maximum of 50 manual blocks.")
 			return
 		}
@@ -194,7 +205,8 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) removeBlock(w http.ResponseWriter, r *http.Request) {
-	if s.Blocks == nil {
+	blocks := s.blocks()
+	if blocks == nil {
 		Problem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
 	}
@@ -207,7 +219,7 @@ func (s *Server) removeBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := callerOf(r).session
-	found, own, err := s.Blocks.Remove(r.Context(), c.Website, id)
+	found, own, err := blocks.RemoveWebsiteBlock(r.Context(), c.Website, id)
 	if err != nil {
 		Problem(w, http.StatusInternalServerError, "internal", "Could not remove manual block.")
 		return
@@ -224,7 +236,8 @@ func (s *Server) removeBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) releaseBlock(w http.ResponseWriter, r *http.Request) {
-	if s.Blocks == nil {
+	blocks := s.blocks()
+	if blocks == nil {
 		Problem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
 	}
@@ -248,7 +261,7 @@ func (s *Server) releaseBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	c := callerOf(r).session
 	ctx := integrationapi.WithReason(r.Context(), req.Reason)
-	found, released, err := s.Blocks.Release(ctx, c.Website, incident, req.Reason)
+	found, released, err := blocks.ReleaseIncident(ctx, c.Website, incident)
 	if err != nil {
 		Problem(w, http.StatusInternalServerError, "internal", "Could not release block.")
 		return

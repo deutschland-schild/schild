@@ -65,7 +65,7 @@ func TestDistributedEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The app set its login form cookie for a real visitor earlier.
-	h.App.Behaviour.LearnCookies("shop.example", []string{"wordpress_test_cookie"})
+	engine(h).LearnCookies("shop.example", []string{"wordpress_test_cookie"})
 
 	limited := 0
 	for i := 0; i < 400; i++ {

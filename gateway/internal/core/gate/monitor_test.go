@@ -45,7 +45,7 @@ func TestMonitorCountsObservedRateLimits(t *testing.T) {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
 	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: "1m", Burst: 2, Mode: config.BehaviourObserve}}
-	e.g.Behaviour = behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+	useBehaviour(e.g, behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
 	m, err := monitoring.New(monitoring.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)

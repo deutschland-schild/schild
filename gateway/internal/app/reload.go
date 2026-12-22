@@ -181,7 +181,7 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	if c.modules != nil {
 		// After the settings: the new modules read them, the old ones may
 		// still answer requests on their way.
-		defer a.replaceModules(c.modules)
+		defer a.replaceModules(ctx, c.modules)
 	}
 	if reflect.DeepEqual(prev, next) {
 		return nil
@@ -196,9 +196,9 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 // does not wait for those that take events or requests: they may still have some
 // to send, and get nothing new. The end of the gateway waits for them, as for
 // every loop.
-func (a *App) replaceModules(set *moduleSet) {
+func (a *App) replaceModules(ctx context.Context, set *moduleSet) {
 	old := a.modules.Load()
-	a.useModules(set)
+	a.useModules(ctx, set)
 	set.start()
 	old.stopOthers()
 	a.startLoop(a.loopsCtx, "modules-stop", func(context.Context) { old.stopListeners() })

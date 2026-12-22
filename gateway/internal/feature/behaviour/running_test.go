@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // The list of FEAT-10: blocks of the table and kept ones, each once, ended ones
@@ -22,7 +23,7 @@ func TestRunningBlocks(t *testing.T) {
 	}
 	put("198.51.100.7", -10*time.Minute, 5*time.Minute, "waf_repeat")
 	put("198.51.100.8", -time.Hour, -time.Minute, "path_probing")
-	put("2001:db8:1:2::9", -time.Minute, time.Hour, AgentSource+"tok_1")
+	put("2001:db8:1:2::9", -time.Minute, time.Hour, modules.BlockByAgent+"tok_1")
 	// A kept block that is not in the table any more (after a restart).
 	k6, _ := KeyOf(netip.MustParseAddr("203.0.113.5"))
 	e.putLong(k6, longBlock{ab: events.ActiveBlock{ClientKey: "203.0.113.5", KeyBits: 32, Source: "behaviour:aggressive_crawl", Level: 2, DurationS: 172800,
@@ -31,7 +32,7 @@ func TestRunningBlocks(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("%d blocks: %+v", len(got), got)
 	}
-	if got[0].Key.String() != "2001:db8:1:2::/64" || got[0].Scenario != AgentSource+"tok_1" {
+	if got[0].Key.String() != "2001:db8:1:2::/64" || got[0].Scenario != modules.BlockByAgent+"tok_1" {
 		t.Errorf("newest first: %+v", got[0])
 	}
 	if got[1].Key.String() != "198.51.100.7/32" || got[1].Scenario != "waf_repeat" {

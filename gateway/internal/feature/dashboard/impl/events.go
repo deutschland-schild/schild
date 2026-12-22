@@ -408,14 +408,15 @@ func (s *Server) privacyDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	// A single gateway names no lifts, and still ends the block that runs.
 	running := 0
-	if s.Behaviour != nil {
-		if _, ok := s.Behaviour.ActiveBlock(ip); ok {
+	blocks := s.blocks()
+	if blocks != nil {
+		if _, ok := blocks.RunningFor(ip); ok {
 			running = 1
 		}
 	}
 	var res *store.DeleteResult
 	erase := func(lifts []string) error {
-		err := s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) (err error) {
+		return s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) (err error) {
 			if res, err = s.St.DeleteIP(ctx, ip.String(), req.KeepIncidents, TruncateBody, lifts...); err != nil {
 				return err
 			}
@@ -425,13 +426,9 @@ func (s *Server) privacyDelete(w http.ResponseWriter, r *http.Request) {
 			rec.Add(en)
 			return nil
 		})
-		if err == nil && s.Behaviour != nil {
-			s.Behaviour.Forget(ip)
-		}
-		return err
 	}
-	if s.ClientBlocks != nil {
-		err = s.ClientBlocks(ip, erase)
+	if blocks != nil {
+		err = blocks.Erase(ip, erase)
 	} else {
 		err = erase(nil)
 	}

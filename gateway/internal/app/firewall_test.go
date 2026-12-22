@@ -37,20 +37,16 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	})
 
 	a := &App{
-		Behaviour: eng,
-		Gate:      gate.New(gate.Settings{Resolver: res}),
+		Gate: gate.New(gate.Settings{Resolver: res}),
 	}
-	a.modules.Store(&moduleSet{running: []modules.Running{allowlist.NewService(modules.Core{}, al, true)}})
+	a.modules.Store(&moduleSet{running: []modules.Running{allowlist.NewService(modules.Core{}, al, true), engineBlocks{e: eng}}})
 
 	addBlock := func(ip string, dur time.Duration, inc string) {
-		eng.SetAgentBlock(behaviour.AgentBlock{
-			IP:       netip.MustParseAddr(ip),
-			Source:   behaviour.DashboardSource,
+		eng.SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip),
+			By:       modules.BlockByHand,
 			NetClass: "hosting",
 			Duration: dur,
-			Incident: inc,
-			Time:     now,
-		})
+			Time:     now}, inc)
 	}
 
 	// A trusted proxy, an allowlisted address and the /64 of an allowlisted
@@ -98,3 +94,14 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 		t.Fatal("the cut differs between two calls: the revision would never settle")
 	}
 }
+
+// engineBlocks is the module schild.behaviour as far as the firewall asks it.
+type engineBlocks struct {
+	modules.Blocks
+	e *behaviour.Engine
+}
+
+func (engineBlocks) Start() {}
+func (engineBlocks) Stop()  {}
+
+func (b engineBlocks) Running() []modules.Block { return b.e.RunningBlocks() }

@@ -1,14 +1,16 @@
-// Package behaviour implements FEAT-05: fixed scenarios over several requests
-// (login_bruteforce, credential_stuffing, path_probing, aggressive_crawl,
-// waf_repeat) and per-route token-bucket rate limits, decided locally at
-// HTTP level.
+// Package behaviour is the engine of the module schild.behaviour: fixed
+// scenarios over several requests of a client, rate limits per route (FEAT-05)
+// and detectors of attacks from many addresses (FEAT-06).
+//
+// It is asked for every request, so all of it is in memory and it knows neither
+// HTTP nor schild.db: the package requests hands it what it judges by, and
+// the package impl stores and shares what must outlive it. An Engine is the
+// settings of one config on an EngineState, which a reload hands on; during a
+// reload two engines work on one state.
 //
 // Guarantees:
-//   - Everything stays on this server. Counters, sketches and blocks live in
-//     memory; hits are local events (schild.behaviour.triggered.v1,
-//     schild.ratelimit.exceeded.v1). Nothing here leaves the server.
-//   - Bounded memory: every table has a fixed capacity with eviction, so a
-//     flood of distinct addresses cannot grow it (see Capacity*).
+//   - Every table has a fixed capacity with eviction, so a flood of distinct
+//     addresses cannot grow it (see Capacity*).
 //   - No request body is stored. Login failures are read from the status
 //     code, redirect target and cookie names of the app's answer; a user
 //     name is only hashed (keyed per process, or per group in a cluster).
@@ -35,7 +37,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // Capacities of the in-memory tables (entries). With every sub-state in use
@@ -166,9 +168,12 @@ type Request struct {
 	StrongFP     bool
 	Inconsistent bool
 	CookieNames  []string
-	// Except reports whether the operator excepted this IP from a source
+	// Released are the clients the operator excepted from a source
 	// ("behaviour", "behaviour:<scenario>", "ratelimit", "ratelimit:<id>").
-	Except func(source string) bool
+	Released modules.ReleasedClients
+	// Received is Time before the request; Time moves to its end for Observe. A
+	// release counts from here. Zero: Time.
+	Received time.Time
 
 	// login is the login route of the request as ResolveLogin found it with
 	// the body at hand; resolved tells that it ran.
@@ -176,7 +181,16 @@ type Request struct {
 	resolved bool
 }
 
-func (r *Request) except(src string) bool { return r.Except != nil && r.Except(src) }
+func (r *Request) except(src string) bool {
+	if r.Released == nil {
+		return false
+	}
+	at := r.Received
+	if at.IsZero() {
+		at = r.Time
+	}
+	return r.Released.Has(r.IP, src, at)
+}
 
 // Outcome is what happened after the request.
 type Outcome struct {
@@ -195,29 +209,35 @@ type Outcome struct {
 	ShapeRules []int
 }
 
-// Verdict of Check.
-type Verdict struct {
-	// Block: the client key is blocked by a scenario (403 + block page).
-	Block    bool
-	Scenario string
-	Until    time.Time
-	Incident string
-	// RateLimited: answer 429 with Retry-After.
-	RateLimited bool
-	LimitID     string
-	RetryAfter  time.Duration
+// RateLimitHit is a request over a rate limit, or over a limit a wave put on its
+// route. The zero value is none.
+type RateLimitHit struct {
+	LimitID    string
+	RetryAfter time.Duration
 	// WaveID names the wave (FEAT-06) whose route_tighten answered.
 	WaveID string
-	// WouldRateLimit: a rate limit of the route was exceeded but not
-	// enforced (mode observe, gateway observe, learning or an exemption);
-	// the request goes on and counts as would_rate_limit (FEAT-11).
-	WouldRateLimit bool
+	// Observed: the limit was exceeded but not enforced (mode observe, gateway
+	// observe, learning or an exemption). It is not named then; the request goes
+	// on and counts as would_rate_limit (FEAT-11).
+	Observed bool
+}
+
+// Stops reports whether the request is answered with 429.
+func (h RateLimitHit) Stops() bool { return h.LimitID != "" }
+
+// Incident is what a block tells the store of the request that caused it.
+type Incident struct {
+	Incident, EventID string
+	Time              time.Time
+	IP, Host          string
+	Reason            string
+	Source            string
 }
 
 // Sink receives local events and incidents (never blocking).
 type Sink struct {
 	Emit     func(id, typ string, t time.Time, data any, idx eventlog.Index)
-	Incident func(*store.Incident)
+	Incident func(Incident)
 	// Persist keeps a block over PersistOver (schild.db, FEAT-05 amendment);
 	// Unpersist removes the kept block of a client key (released, deleted
 	// under Art. 17, allowlisted). Both must not block the caller.
@@ -256,8 +276,18 @@ type compiled struct {
 	dist    *distCompiled
 }
 
-// Engine holds all counters. Safe for concurrent use.
+// Engine applies the settings of one config to what was counted. Safe for
+// concurrent use. During a reload two engines work on one EngineState: a client
+// that is one failed login short of a block with the old one is so with the new
+// one.
 type Engine struct {
+	*EngineState
+	cfg atomic.Pointer[compiled]
+}
+
+// EngineState is all that is counted and all that runs: no part of it is a
+// setting. It outlives a reload.
+type EngineState struct {
 	Sink Sink
 	Now  func() time.Time
 	// KnownHost, when set, restricts per-site state (crawl baselines, site
@@ -265,7 +295,6 @@ type Engine struct {
 	// website hosts so arbitrary Host headers cannot evict real sites.
 	KnownHost func(host string) bool
 
-	cfg      atomic.Pointer[compiled]
 	clients  *table[Key, clientState]
 	buckets  *table[bucketKey, bucket]
 	blocks   *table[Key, blockState]
@@ -283,9 +312,19 @@ type Engine struct {
 	known atomic.Pointer[func(incident string) bool]
 }
 
-// New returns an engine with cfg.
-func New(cfg Config) *Engine {
-	e := &Engine{Now: time.Now,
+// New returns an engine with cfg that has counted nothing.
+func New(cfg Config) *Engine { return NewEngine(NewEngineState(), cfg) }
+
+// NewEngine returns an engine with cfg that goes on with what st has.
+func NewEngine(st *EngineState, cfg Config) *Engine {
+	e := &Engine{EngineState: st}
+	e.SetConfig(cfg)
+	return e
+}
+
+// NewEngineState returns empty tables.
+func NewEngineState() *EngineState {
+	e := &EngineState{Now: time.Now,
 		clients:  newTable[Key, clientState](CapacityClients, hashKey),
 		buckets:  newTable[bucketKey, bucket](CapacityBuckets, func(k bucketKey) uint64 { return hashKey(k.key) ^ uint64(k.limit)*0x9e3779b97f4a7c15 }),
 		blocks:   newTable[Key, blockState](CapacityBlocks, hashKey),
@@ -300,7 +339,6 @@ func New(cfg Config) *Engine {
 		now := e.now().UnixNano()
 		return func(b *blockState) bool { return b.until <= now }
 	}
-	e.SetConfig(cfg)
 	return e
 }
 
@@ -431,7 +469,7 @@ func loginOf(c *compiled, r *Request) *loginRoute {
 // drops the name right away.
 func HashUser(name string) uint64 { return hashString(strings.ToLower(strings.TrimSpace(name))) }
 
-func (e *Engine) now() time.Time {
+func (e *EngineState) now() time.Time {
 	if e.Now != nil {
 		return e.Now()
 	}

@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
-	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
@@ -43,9 +42,9 @@ func (a *App) core() modules.Core { return a.coreOf(a.modules.Load()) }
 
 func (a *App) coreOf(set *moduleSet) modules.Core {
 	return modules.Core{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, BotsNow: a.opts.BotsNow,
-		InGroup: a.groupNodeID != "", GroupRoutes: a.groupRoutes,
+		InGroup: a.groupNodeID != "", GroupRoutes: a.groupRoutes, GroupRecords: a.groupRecords, GroupHashKey: a.groupHashKey,
 		Caddyfile: runningCaddyfile{a},
-		Started:   a.started, Loop: a.moduleLoop, BehaviourBlocks: a,
+		Started:   a.started, Loop: a.moduleLoop,
 		Listen:  a.opts.Listen,
 		Running: func() []modules.Running { return set.running },
 		Config: func() *config.Site {
@@ -54,7 +53,8 @@ func (a *App) coreOf(set *moduleSet) modules.Core {
 			}
 			return a.Config()
 		},
-		ForIntegrationAPI: a.forIntegrationAPI(), ForWAF: a.forWAF()}
+		ForIntegrationAPI: a.forIntegrationAPI(), ForWAF: a.forWAF(),
+		ForBehaviour: modules.ForBehaviour{Released: a.Gate.Exceptions, Incident: a.Gate.QueueIncident}}
 }
 
 // makeModules makes the modules of a config with the settings next. They do
@@ -71,6 +71,12 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 		cfg = a.Config()
 	}
 	if err := CheckRulesModule(cfg, from); err != nil {
+		return nil, err
+	}
+	if err := CheckBehaviourModule(cfg, from); err != nil {
+		return nil, err
+	}
+	if err := a.checkWebsiteBlocks(ctx, from); err != nil {
 		return nil, err
 	}
 	set := &moduleSet{ids: slices.Sorted(maps.Keys(from))}
@@ -97,6 +103,9 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 	if set.gate.Allowlist, _, err = modules.Find[modules.Allowlist](core); err != nil {
 		return nil, err
 	}
+	if set.gate.Behaviour, _, err = modules.Find[modules.Behaviour](core); err != nil {
+		return nil, err
+	}
 	if set.bots, _, err = modules.Find[modules.Bots](core); err != nil {
 		return nil, err
 	}
@@ -116,8 +125,10 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 	return set, nil
 }
 
-// useModules puts set in place of the modules of the config before.
-func (a *App) useModules(set *moduleSet) {
+// useModules puts set in place of the modules of the config before. Called as
+// tellSettings.
+func (a *App) useModules(ctx context.Context, set *moduleSet) {
+	a.tellSettings(ctx, set, a.Config())
 	set.next.Store(nil)
 	a.handover.Lock()
 	a.modules.Store(set)
@@ -331,18 +342,5 @@ func (a *App) forIntegrationAPI() modules.ForIntegrationAPI {
 			Create: func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error) {
 				return a.createRuleExceptionBy(ctx, req, contractapi.SetByIntegration, keyID, label)
 			},
-			Remove: a.removePortalException},
-		Blocks: &modules.BlockDeps{
-			List: func(ctx context.Context, website string) []modules.WebsiteBlock {
-				return integrationWebsiteBlocks(a.portalBlocksList(ctx, website))
-			},
-			Create: func(ctx context.Context, website, ip, cidr, reason string, dur time.Duration, keyID, keyLabel, actor string) (modules.WebsiteBlock, error) {
-				b, err := a.portalBlockCreate(ctx, website, ip, cidr, reason, dur, keyID, keyLabel, actor)
-				return integrationWebsiteBlock(b), err
-			},
-			Remove:  a.portalBlockRemove,
-			Release: a.portalBlockRelease,
-			IsCap:   func(err error) bool { return errors.Is(err, errBlockCap) },
-		},
-	}
+			Remove: a.removePortalException}}
 }

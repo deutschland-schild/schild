@@ -110,15 +110,13 @@ func TestHumanCheckMoments(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	e.g.siteID = func(string) string { return "shop.example" }
 	const blocked, limited = "203.0.113.60", "100.64.1.1" // the second is cgnat
-	sb := behaviour.NewWebsiteBlockList()
-	sb.Set([]behaviour.WebsiteBlock{{ID: "wb-1", Website: "shop.example", IP: blocked}})
-	e.g.SiteBlocks = sb
 	b := config.Behaviour{PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
 	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourObserve}}
-	e.g.Behaviour = behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+	useBehaviour(e.g, behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}),
+		modules.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: blocked})
 
 	var asked []modules.HumanCheckRequest
 	check := humanCheckFunc(func(_ *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer {
@@ -176,7 +174,6 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	}
 	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourBlock}}
 	beh := behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
-	e.g.Behaviour = beh
 
 	al := allowlist.New()
 	opIP := netip.MustParseAddr("203.0.113.10")
@@ -192,16 +189,12 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	alsoUse(e.g, Modules{Allowlist: al})
 
 	// Website-scoped manual block on siteIPFree should be beaten by its website own IP.
-	sb := behaviour.NewWebsiteBlockList()
-	sb.Set([]behaviour.WebsiteBlock{
-		{ID: "wb-1", Website: "shop.example", IP: siteIPFree.String()},
-	})
-	e.g.SiteBlocks = sb
+	useBehaviour(e.g, beh, modules.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: siteIPFree.String()})
 
 	// Operator manual blocks on both opIP and siteIP.
 	now := time.Now()
-	beh.SetAgentBlock(behaviour.AgentBlock{IP: opIP, Source: behaviour.DashboardSource, Duration: time.Hour, Incident: "OP11-OP11", Time: now})
-	beh.SetAgentBlock(behaviour.AgentBlock{IP: siteIP, Source: behaviour.DashboardSource, Duration: time.Hour, Incident: "ST22-ST22", Time: now})
+	beh.SetAgentBlock(modules.NewBlock{Client: opIP, By: modules.BlockByHand, Duration: time.Hour, Time: now}, "OP11-OP11")
+	beh.SetAgentBlock(modules.NewBlock{Client: siteIP, By: modules.BlockByHand, Duration: time.Hour, Time: now}, "ST22-ST22")
 
 	// 1. Operator own IP beats operator manual block.
 	if res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": opIP.String()}); res.StatusCode != http.StatusOK {

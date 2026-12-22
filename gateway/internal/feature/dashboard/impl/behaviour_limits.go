@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // RateLimitDraft is a limit for the dry run.
@@ -70,10 +71,9 @@ type RateLimitPage struct {
 	NextCursor *string     `json:"next_cursor"`
 }
 
-func (s *Server) limitView(l *BehaviourLimit) RateLimit {
-	ex, cl := s.Behaviour.LimitCounts24h(l.ID)
+func limitView(l modules.LimitInForce) RateLimit {
 	return RateLimit{ID: l.ID, Label: l.Label, Route: l.Route, Methods: l.Methods, Limit: l.Limit, Per: l.Per, Burst: l.Burst, Mode: l.Mode, Site: l.Site,
-		Preset: l.Preset, Recommended: l.Recommended, ConfirmSiteWide: l.ConfirmSiteWide, Source: l.Source, Matched24h: s.Behaviour.LimitMatched24h(l.ID), Exceeded24h: ex, Clients24h: cl}
+		Preset: l.Preset, Recommended: l.Recommended, ConfirmSiteWide: l.ConfirmSiteWide, Source: l.Source, Matched24h: l.Matched, Exceeded24h: l.Exceeded, Clients24h: l.Clients}
 }
 
 func (s *Server) listRateLimits(w http.ResponseWriter, r *http.Request) {
@@ -93,10 +93,10 @@ func (s *Server) listRateLimits(w http.ResponseWriter, r *http.Request) {
 	if q.failed(w) {
 		return
 	}
-	all := s.Behaviour.Limits()
+	all := s.limitsInForce()
 	page := RateLimitPage{Items: []RateLimit{}}
 	for i := off; i < len(all) && len(page.Items) < limit; i++ {
-		page.Items = append(page.Items, s.limitView(all[i]))
+		page.Items = append(page.Items, limitView(all[i]))
 	}
 	if off+limit < len(all) {
 		c := "o" + strconv.Itoa(off+limit)
@@ -175,10 +175,10 @@ func (s *Server) saveLimits(w http.ResponseWriter, r *http.Request, limits []con
 	return true
 }
 
-func (s *Server) findLimit(id string) *BehaviourLimit {
-	for _, l := range s.Behaviour.Limits() {
+func (s *Server) findLimit(id string) *modules.LimitInForce {
+	for _, l := range s.limitsInForce() {
 		if l.ID == id {
-			return l
+			return &l
 		}
 	}
 	return nil
@@ -207,7 +207,7 @@ func (s *Server) createRateLimit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if cl := s.findLimit(l.ID); cl != nil {
-		writeJSON(w, http.StatusCreated, s.limitView(cl))
+		writeJSON(w, http.StatusCreated, limitView(*cl))
 		return
 	}
 	s.internal(w, errors.New("rate limit not applied"))
@@ -250,7 +250,7 @@ func (s *Server) updateRateLimit(w http.ResponseWriter, r *http.Request) {
 	if !s.saveLimits(w, r, ls) {
 		return
 	}
-	writeJSON(w, 200, s.limitView(s.findLimit(id)))
+	writeJSON(w, 200, limitView(*s.findLimit(id)))
 }
 
 func (s *Server) deleteRateLimit(w http.ResponseWriter, r *http.Request) {
@@ -281,11 +281,12 @@ func (s *Server) dryRunRateLimit(w http.ResponseWriter, r *http.Request) {
 		invalid(w, "Dieses Limit ist so nicht möglich.", fe...)
 		return
 	}
-	if s.CompileLimit == nil {
+	rules := s.rules()
+	if rules == nil {
 		problem(w, http.StatusServiceUnavailable, "unavailable", "Diese Einstellung lässt sich hier nicht ändern.", nil)
 		return
 	}
-	l, err := s.CompileLimit(config.RateLimit{Route: d.Route, Methods: d.Methods, Limit: d.Limit, Per: d.Per, Burst: d.Burst, Site: d.Site})
+	try, err := rules.TryLimit(config.RateLimit{Route: d.Route, Methods: d.Methods, Limit: d.Limit, Per: d.Per, Burst: d.Burst, Site: d.Site})
 	if err != nil {
 		invalid(w, "Dieses Limit ist so nicht möglich: "+err.Error())
 		return
@@ -299,7 +300,7 @@ func (s *Server) dryRunRateLimit(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	matching, over, clients := l.DryRun(func(yield func(time.Time, netip.Addr, string, string, string) bool) {
+	matching, over, clients := try(func(yield func(time.Time, netip.Addr, string, string, string) bool) {
 		for _, x := range rows {
 			ip, err := netip.ParseAddr(x.IP)
 			if err != nil {

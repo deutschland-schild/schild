@@ -14,6 +14,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 const (
@@ -37,11 +38,6 @@ const (
 	ReleasesMax = 4096
 	// ErasurePruneInterval is how often expired erasures are pruned.
 	ErasurePruneInterval = time.Minute
-
-	// AgentSource is the prefix of a block set via the agent API.
-	AgentSource = "agent:"
-	// DashboardSource is the source of a block set manually in the dashboard.
-	DashboardSource = "dashboard"
 )
 
 // Key is the client key used for blocks: IPv4 /32 or IPv6 /64.
@@ -70,22 +66,6 @@ type Block struct {
 type Erasure struct {
 	At    time.Time
 	Until time.Time
-}
-
-// RunningBlock is a snapshot of a block currently running in the local engine,
-// passed into State.Reconcile.
-type RunningBlock struct {
-	Key      Key
-	Bits     int
-	Scenario string
-	Since    time.Time
-	Until    time.Time
-	Level    int
-	Incident string
-	EventID  string
-	NetClass string
-	Duration time.Duration
-	Taken    bool
 }
 
 // HoldAction describes what the caller must do after State.Hold evaluates an
@@ -140,7 +120,7 @@ type ReconcileOptions struct {
 	LiftNoted        func(incident string) bool
 	HasAnyExceptions bool
 	HasException     func(addr netip.Addr, source string, now time.Time) bool
-	Running          []RunningBlock
+	Running          []modules.Block
 }
 
 // PublishCandidate is a locally decided running block ready to be published to

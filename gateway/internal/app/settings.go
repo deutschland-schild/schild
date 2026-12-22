@@ -34,9 +34,20 @@ func (a *App) merged(ov map[string]any) (*config.Site, error) {
 }
 
 // mergedWith merges the overlay and appends the dashboard rate limits to
-// behaviour.rate_limits, then validates everything like schild.yaml.
+// behaviour.rate_limits, then validates everything like schild.yaml. A build
+// without the module schild.behaviour refuses what would need it, whether a
+// person here or another gateway of the group sets it.
 func (a *App) mergedWith(ov map[string]any, dash []config.RateLimit) (*config.Site, error) {
-	return mergeConfig(a.base, ov, dash)
+	next, err := mergeConfig(a.base, ov, dash)
+	if err != nil {
+		return nil, err
+	}
+	if set := a.modules.Load(); set != nil {
+		if err := checkBehaviour(next, set.gate.Behaviour != nil); err != nil {
+			return nil, err
+		}
+	}
+	return next, nil
 }
 
 func cloneMap(m map[string]any) map[string]any {
@@ -98,7 +109,7 @@ func (a *App) applyRuntime(ctx context.Context, prev, next *config.Site) {
 	s.Mode = next.Mode
 	a.Gate.SetSettings(s)
 	a.Gate.SetWaitingPage(next.WaitingPage.On())
-	a.Behaviour.SetConfig(a.behaviourConfig(next))
+	a.tellSettings(ctx, a.modules.Load(), next)
 	if err := a.applyComponents(ctx, next); err != nil {
 		a.log.Warn("apply component config", "err", err)
 	}

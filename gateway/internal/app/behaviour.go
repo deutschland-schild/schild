@@ -4,41 +4,31 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// behaviourConfig builds the behaviour engine configuration (FEAT-05).
-func (a *App) behaviourConfig(c *config.Site) behaviour.Config {
-	dash := map[string]bool{}
-	for _, l := range a.dashLimits {
-		dash[l.ID] = true
+// tellSettings hands the settings to the modules of set that prepare them.
+// Called with a.mu held, or before anything else runs.
+func (a *App) tellSettings(ctx context.Context, set *moduleSet, c *config.Site) {
+	take := modules.All[modules.TakesSettings](modules.Core{Running: func() []modules.Running { return set.running }})
+	if len(take) == 0 {
+		return
 	}
-	return behaviour.Config{Behaviour: c.Behaviour, Dashboard: dash, GatewayObserve: c.Mode == "observe",
-		InstalledAt: a.InstalledAt(context.Background())}
+	s := modules.Settings{Site: c, DashboardLimits: a.dashLimits, InstalledAt: a.InstalledAt(ctx)}
+	for _, m := range take {
+		m.UseSettings(ctx, s)
+	}
 }
 
-// knownSiteHost reports whether h belongs to a configured website. When any
-// website is a catch-all without explicit hosts (proxy mode without
-// site_hosts), every host is accepted; otherwise arbitrary Host headers are
-// ignored so they cannot evict real sites from behaviour's per-site tables.
-func (a *App) knownSiteHost(h string) bool {
-	if a.Sites == nil {
-		return true
-	}
-	v := a.Sites.View()
-	if v == nil {
-		return true
-	}
-	for _, w := range v.Websites() {
-		if len(w.Hosts) == 0 {
-			return true
-		}
-	}
-	return v.OwnHost(h)
+// behaviourBlocks are the blocks of clients, nil in a build without the module
+// schild.behaviour.
+func (a *App) behaviourBlocks() modules.Blocks {
+	b, _, _ := modules.Find[modules.Blocks](a.core()) // makeModules refuses two
+	return b
 }
 
 // SetInstalledAt moves the first-start date (tests, migrations) and
@@ -47,7 +37,9 @@ func (a *App) SetInstalledAt(ctx context.Context, t time.Time) error {
 	if err := a.Store.Put(ctx, installedAtKey, []byte(t.UTC().Format(time.RFC3339))); err != nil {
 		return err
 	}
-	a.Behaviour.SetConfig(a.behaviourConfig(a.Config()))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.tellSettings(ctx, a.modules.Load(), a.Config())
 	return nil
 }
 

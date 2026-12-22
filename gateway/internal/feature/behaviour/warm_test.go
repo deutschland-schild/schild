@@ -79,7 +79,7 @@ func TestRestartedNodeTakesTheTokensUsedOfARateLimit(t *testing.T) {
 	const ip = "203.0.113.70"
 	g := newGroup(t, 2, b)
 	for i := 0; i < 10; i++ {
-		if v := g.engs[0].Check(req(g.c, ip, "residential", "GET", "/api/items")); v.RateLimited {
+		if v := check(g.engs[0], req(g.c, ip, "residential", "GET", "/api/items")); v.RateLimited {
 			t.Fatalf("request %d of 10 was limited before the restart", i+1)
 		}
 	}
@@ -91,7 +91,7 @@ func TestRestartedNodeTakesTheTokensUsedOfARateLimit(t *testing.T) {
 	hand(t, g.engs[0], e, true, nil)
 	passed := 0
 	for i := 0; i < 20; i++ {
-		if v := e.Check(req(g.c, ip, "residential", "GET", "/api/items")); !v.RateLimited {
+		if v := check(e, req(g.c, ip, "residential", "GET", "/api/items")); !v.RateLimited {
 			passed++
 		}
 	}
@@ -99,7 +99,7 @@ func TestRestartedNodeTakesTheTokensUsedOfARateLimit(t *testing.T) {
 		t.Errorf("the restarted node let %d of 20 requests pass, want the 10 the limit had left", passed)
 	}
 	// Another client has the whole limit.
-	if v := e.Check(req(g.c, "203.0.113.71", "residential", "GET", "/api/items")); v.RateLimited {
+	if v := check(e, req(g.c, "203.0.113.71", "residential", "GET", "/api/items")); v.RateLimited {
 		t.Error("a client the member never saw is limited after the handover")
 	}
 }
@@ -195,7 +195,7 @@ func TestApplyWarmBoundsWhatItTakes(t *testing.T) {
 	// The bucket is at most one burst below zero: after two minutes of
 	// refill the client passes again.
 	c.add(2 * time.Minute)
-	if v := e.Check(req(c, "203.0.113.80", "residential", "GET", "/api/items")); v.RateLimited {
+	if v := check(e, req(c, "203.0.113.80", "residential", "GET", "/api/items")); v.RateLimited {
 		t.Error("a state that names a huge use keeps a client limited beyond what a count could")
 	}
 }
@@ -208,7 +208,7 @@ func TestHandoverComesInPages(t *testing.T) {
 	const clients = 3 * WarmPageEntries
 	for i := 0; i < clients; i++ {
 		ip := netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}).String()
-		g.engs[0].Check(req(g.c, ip, "residential", "GET", "/api/items"))
+		check(g.engs[0], req(g.c, ip, "residential", "GET", "/api/items"))
 	}
 	e := g.restart(1, b)
 	if pages := hand(t, g.engs[0], e, false, nil); pages < 3 {

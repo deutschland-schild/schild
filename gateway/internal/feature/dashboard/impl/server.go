@@ -87,35 +87,6 @@ type Server struct {
 	CreateException func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error)
 	// RemoveException with rules takes only those out (ADR-0006).
 	RemoveException func(ctx context.Context, key string, rules []string) (bool, error)
-	// Behaviour is FEAT-05 (v0.4); nil disables the behaviour operations.
-	Behaviour BehaviourAPI
-	// BehaviourDefaults are the built-in defaults of the scenarios and
-	// detectors, wired by internal/app.
-	BehaviourDefaults BehaviourDefaults
-	// ClientBlocks, on a node of a group, runs f with the incidents of the
-	// blocks the node holds for the client of ip (its running block and the
-	// block records of the group) and lets no block record of the group
-	// arrive meanwhile: the release and the erasure of the address lift each
-	// of them, and what f ends is ended with them in one step
-	// (contracts/cluster.md, lifts). Nil on a single gateway.
-	ClientBlocks func(ip netip.Addr, f func(incidents []string) error) error
-	// IncidentBlocks is ClientBlocks for "Freigeben" of an incident: the
-	// client is the one of the incident's block, not the address stored
-	// with the incident, which retention shortens. stored is that address
-	// when it is the whole one ("" when retention shortened it), used only
-	// when no block of the incident is known.
-	IncidentBlocks func(incident, stored string, f func(incidents []string) error) error
-	// BlockClient, on a node of a group, is the client of the block record
-	// the group holds of an incident.
-	BlockClient func(incident string) (netip.Addr, bool)
-	// LiftIncident, on a node of a group, ends the block of an incident as
-	// Behaviour.LiftIncident does and starts the next block the group holds
-	// of that client. Nil on a single gateway.
-	LiftIncident func(incident string) bool
-	// BlockHeld, on a node of a group, reports whether the group holds a
-	// block record of the incident that is not lifted and not over. Nil on
-	// a single gateway.
-	BlockHeld func(incident string) bool
 	// Erased is told an address this node erased (Art. 17), so a group of
 	// gateways erases it on every node (ADR-0010); nil without a group. It
 	// answers with the nodes the erasure reached, within the deadline of ctx
@@ -131,9 +102,6 @@ type Server struct {
 	// ClusterReasons are the baseline reasons that come from the group
 	// (cluster_peers_unreachable, cluster_config_drift, cluster_clock_skew).
 	ClusterReasons func() []string
-	// BlockNode names the node of the group that decided a block; nil
-	// without a group.
-	BlockNode func(key BehaviourKey, incident string) (name string, self, ok bool)
 	// AgentAPI and SetAgentAPI are the switch of the agent API (FEAT-13, ADR-0007). nil:
 	// schild.yaml decides and nothing can be switched (tests, no listeners).
 	AgentAPI    func(ctx context.Context) AgentAPISwitch
@@ -143,12 +111,9 @@ type Server struct {
 	FirewallState func() (firewall.Report, bool)
 	// OwnAddress and GeoOf serve createBlock (FEAT-10): an own address is never
 	// blocked, the net class of a shared one needs a confirmation.
-	OwnAddress     func(ip netip.Addr) bool
-	GeoOf          func(ip netip.Addr) events.Geo
-	ApplyBehaviour func(ctx context.Context, scenarios map[string]string, thresholds map[string]config.Thresholds, presetLimitModes map[string]string) (*config.Site, error)
-	// CompileLimit compiles a rate limit for the dry run; nil: dry run is
-	// unavailable.
-	CompileLimit       func(config.RateLimit) (CompiledLimit, error)
+	OwnAddress         func(ip netip.Addr) bool
+	GeoOf              func(ip netip.Addr) events.Geo
+	ApplyBehaviour     func(ctx context.Context, scenarios map[string]string, thresholds map[string]config.Thresholds, presetLimitModes map[string]string) (*config.Site, error)
 	SetDashboardLimits func(ctx context.Context, limits []config.RateLimit) (*config.Site, error)
 	DashboardLimits    func() []config.RateLimit
 	InstalledAt        func(ctx context.Context) time.Time

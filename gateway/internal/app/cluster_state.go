@@ -114,8 +114,7 @@ func (a *App) sharedThings() []sharedThing {
 		things = append(things, t)
 	}
 	things = append(things,
-		a.kvThing(ruleExceptionsKey, exceptionCodec{}, a.takeRuleExceptions),
-		a.kvThing(websiteBlocksKey, listCodec{id: "id"}, a.takeWebsiteBlocks))
+		a.kvThing(ruleExceptionsKey, exceptionCodec{}, a.takeRuleExceptions))
 	if _, ok := a.hostReports(); ok {
 		things = append(things, a.acceptedFindings())
 	}
@@ -483,7 +482,9 @@ func (a *App) publishErasure(ip netip.Addr, keepIncidents bool) uint64 {
 	}
 	// The block records of the client leave the store of this node. The
 	// dashboard noted their lifts and forgot the client in the engine.
-	a.eraseGroupBlocks(ip, rec)
+	if b := a.groupBlocks(); b != nil {
+		b.TakeErasure(ip, rec)
+	}
 	return rec.Seq
 }
 
@@ -505,7 +506,9 @@ func (a *App) takeErasure(ctx context.Context, rec *contract.Record) {
 	// The blocks from before the erasure end with it, on this node and in
 	// its records; no lift is written for that, the node that erased wrote
 	// them. Before the store is touched: they end also when that fails.
-	a.eraseGroupBlocks(ip, rec)
+	if b := a.groupBlocks(); b != nil {
+		b.TakeErasure(ip, rec)
+	}
 	if _, err := a.Store.DeleteIP(ctx, e.IP, e.KeepIncidents, dashboard.TruncateBody); err != nil {
 		a.log.Error("cluster: an address erased on another node was not erased here", "from", e.Node, "err", err)
 		return

@@ -141,7 +141,7 @@ func TestReloadMovesWhatDependsOnTheSet(t *testing.T) {
 	if err := r.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a, err := app.New(t.Context(), app.Options{ConfigPath: path, Modules: apptest.WAF(t), NoListeners: true})
+	a, err := app.New(t.Context(), app.Options{ConfigPath: path, Modules: apptest.NeededModules(t), NoListeners: true})
 	if err != nil {
 		t.Fatal(err)
 	}
