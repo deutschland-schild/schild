@@ -112,7 +112,7 @@ export const areas = [
 ]
 const code = (file: string) => sourceUrl('gateway/internal/' + file + '.go')
 const gate = {
-  ...gateway, name: 'Gate', area: 'internal/gate',
+  ...gateway, name: 'Gate', area: 'internal/core/gate',
   description: 'Caddy hands each request to the gate. The gate checks access, evaluates rules and decides whether to stop the request or pass it on. Select a module to see how it connects to the gate.',
   links: { 'Gate stages': code('gate/doc'), ...gateway.links },
 }

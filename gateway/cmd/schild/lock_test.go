@@ -11,8 +11,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
 )
 
 func TestLockSpec(t *testing.T) {
@@ -34,7 +34,7 @@ func TestLockSpec(t *testing.T) {
 func TestLockRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
 	data := filepath.Dir(h.App.Store.Path())
-	release, err := control.Lock(data)
+	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestLockRunningGateway(t *testing.T) {
 	var out bytes.Buffer
 	set := lockSpec(nil, nil, []string{"198.51.100.0/24"}, false, "")
 	set.Password = "korrekt-pferd"
-	if err := lockCall(ctx, data, control.Request{Op: control.OpAccessSet, Website: "default", Access: set}, &out); err != nil {
+	if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "default", Access: set}, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "default: whole website") || !strings.Contains(out.String(), "needs: password and from addresses 198.51.100.0/24") {
@@ -54,19 +54,19 @@ func TestLockRunningGateway(t *testing.T) {
 	if r := h.Visit("GET", "/", "203.0.113.5", "", ""); r.StatusCode != 503 {
 		t.Fatalf("locked: %d", r.StatusCode)
 	}
-	err = lockCall(ctx, data, control.Request{Op: control.OpAccessSet, Website: "nope.example", Access: set}, &out)
+	err = lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "nope.example", Access: set}, &out)
 	if err == nil || !strings.Contains(err.Error(), "unknown website") {
 		t.Fatalf("unknown website: %v", err)
 	}
 	out.Reset()
-	if err := lockCall(ctx, data, control.Request{Op: control.OpAccessRemove, Website: "default"}, &out); err != nil || !strings.Contains(out.String(), "access lock off for default") {
+	if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default"}, &out); err != nil || !strings.Contains(out.String(), "access lock off for default") {
 		t.Fatalf("off: %v %s", err, out.String())
 	}
 	if r := h.Visit("GET", "/", "203.0.113.5", "", ""); r.StatusCode != 200 {
 		t.Fatalf("after off: %d", r.StatusCode)
 	}
 	out.Reset()
-	if err := lockCall(ctx, data, control.Request{Op: control.OpAccessList}, &out); err != nil || !strings.Contains(out.String(), "no access lock in force") {
+	if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessList}, &out); err != nil || !strings.Contains(out.String(), "no access lock in force") {
 		t.Fatalf("status: %v %s", err, out.String())
 	}
 }

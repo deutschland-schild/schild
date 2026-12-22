@@ -8,7 +8,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
 func init() {
@@ -31,7 +31,7 @@ func (adminAPI) CaddyModule() caddy.ModuleInfo {
 
 // Routes implements caddy.AdminRouter.
 func (adminAPI) Routes() []caddy.AdminRoute {
-	return []caddy.AdminRoute{{Pattern: control.Route, Handler: caddy.AdminHandlerFunc(serveControl)}}
+	return []caddy.AdminRoute{{Pattern: host_commands.Route, Handler: caddy.AdminHandlerFunc(serveControl)}}
 }
 
 func serveControl(w http.ResponseWriter, r *http.Request) error {
@@ -50,7 +50,7 @@ func serveControl(w http.ResponseWriter, r *http.Request) error {
 	if s == nil {
 		return caddy.APIError{HTTPStatus: http.StatusServiceUnavailable, Err: errors.New("schild does not run")}
 	}
-	err = control.Answer(w, r, func(ctx context.Context, req control.Request) control.Response {
+	err = host_commands.Answer(w, r, func(ctx context.Context, req host_commands.Request) host_commands.Response {
 		resp := s.app.Control(ctx, req)
 		// Never the answer, which may hold a setup code.
 		a.(*App).log.Info("control request", "op", req.Op, "ok", resp.OK)

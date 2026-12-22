@@ -16,7 +16,7 @@
 //
 // or plain `schild` for the default schild.yaml ($SCHILD_CONFIG, else
 // /etc/schild/schild.yaml). The directive is the same http.handlers.schild
-// module of internal/hotpath/caddymod that `schild run` uses; this package
+// module of internal/core/caddymodule that `schild run` uses; this package
 // brings its missing half: the Caddy app module `schild` that owns the Schild
 // instance. The `schild` binary imports it too.
 //

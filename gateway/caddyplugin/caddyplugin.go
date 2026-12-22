@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 func init() {
@@ -50,7 +50,7 @@ type App struct {
 	// config starts it.
 	change *app.SiteChange
 	// gateway is st for the handlers, the listeners and the storage.
-	gateway caddymod.Gateway
+	gateway caddymodule.Gateway
 }
 
 // CaddyModule implements caddy.Module.
@@ -85,7 +85,7 @@ func (a *App) Provision(ctx caddy.Context) error {
 
 // Acquire implements caddymod.ExternalProvider. Caddy provisions the handlers
 // of a config one after the other and before it starts the apps.
-func (a *App) Acquire(config string) (*caddymod.Gateway, error) {
+func (a *App) Acquire(config string) (*caddymodule.Gateway, error) {
 	if config == "" {
 		config = a.ConfigFile
 	}
@@ -165,8 +165,8 @@ func resolveConfigPath(configOpt string) string {
 }
 
 var (
-	_ caddy.App                 = (*App)(nil)
-	_ caddy.Provisioner         = (*App)(nil)
-	_ caddy.CleanerUpper        = (*App)(nil)
-	_ caddymod.ExternalProvider = (*App)(nil)
+	_ caddy.App                    = (*App)(nil)
+	_ caddy.Provisioner            = (*App)(nil)
+	_ caddy.CleanerUpper           = (*App)(nil)
+	_ caddymodule.ExternalProvider = (*App)(nil)
 )

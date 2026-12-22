@@ -20,8 +20,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
 const (
@@ -61,8 +61,8 @@ func (r *rulesDir) status(path string) int {
 	return resp.StatusCode
 }
 
-func (r *rulesDir) reload() control.Response {
-	return r.h.App.Control(context.Background(), control.Request{Op: control.OpRulesSync, Repository: "local"})
+func (r *rulesDir) reload() host_commands.Response {
+	return r.h.App.Control(context.Background(), host_commands.Request{Op: host_commands.OpRulesSync, Repository: "local"})
 }
 
 func (r *rulesDir) count(result string) float64 {
@@ -286,7 +286,7 @@ func TestReloadRebuildsAfterAnotherSwap(t *testing.T) {
 	app.Parallel(t)
 	r := newRules(t)
 	r.write("a.conf", blockRule)
-	done := make(chan control.Response, 1)
+	done := make(chan host_commands.Response, 1)
 	go func() { done <- r.reload() }()
 	// A swap of another source while the build runs bumps the generation.
 	for i := 0; i < 2; i++ {

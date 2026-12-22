@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -69,7 +69,7 @@ func checkOwnListeners(cfg *config.Site, cfgJSON []byte) error {
 		if l.addr == "" {
 			continue
 		}
-		site, err := caddymod.SiteListenerOn(cfgJSON, l.addr)
+		site, err := caddymodule.SiteListenerOn(cfgJSON, l.addr)
 		if err != nil {
 			return fmt.Errorf("%s: %w", l.key, err)
 		}
@@ -106,7 +106,7 @@ func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, *Cad
 	if err != nil {
 		return nil, nil, warnings, fmt.Errorf("ingress: %w", err)
 	}
-	for _, p := range caddymod.DNSTokenProblems(n.ing.JSON) {
+	for _, p := range caddymodule.DNSTokenProblems(n.ing.JSON) {
 		warnings = append(warnings, p+"; schild serves the certificates it holds and obtains or renews none that needs this token")
 	}
 	if n.view.Err != nil {
@@ -166,6 +166,6 @@ func upstreamSite(cfg *config.Site, dataDir string) ([]byte, error) {
 	if cfg.Cluster.Enabled {
 		grace = cfg.Cluster.Drain.Grace()
 	}
-	return caddymod.BuildConfig(caddymod.Options{Listen: cfg.Listen.Proxy, Upstream: cfg.Upstream.URL, UpstreamTimeout: time.Duration(cfg.Upstream.TimeoutMS) * time.Millisecond,
+	return caddymodule.BuildConfig(caddymodule.Options{Listen: cfg.Listen.Proxy, Upstream: cfg.Upstream.URL, UpstreamTimeout: time.Duration(cfg.Upstream.TimeoutMS) * time.Millisecond,
 		TrustedProxies: trusted, DataDir: dataDir, Grace: grace})
 }

@@ -14,8 +14,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -93,7 +93,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	case "drain":
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		resp, err := control.Call(ctx, app.DataDir(cfg, *data), control.Request{Op: control.OpDrain, HostUser: hostAccount(os.Getenv, currentUser)})
+		resp, err := host_commands.Call(ctx, app.DataDir(cfg, *data), host_commands.Request{Op: host_commands.OpDrain, HostUser: hostAccount(os.Getenv, currentUser)})
 		if err != nil {
 			return fmt.Errorf("cluster drain: %w (does schild run here?)", err)
 		}

@@ -13,8 +13,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -77,9 +77,9 @@ func cmdRules(args []string) error {
 // syncRules asks the running gateway of the data directory dir to sync a
 // repository. The gateway writes the audit entry with account as the actor.
 func syncRules(ctx context.Context, dir, repo, account string, w io.Writer) error {
-	resp, err := control.Call(ctx, dir, control.Request{Op: control.OpRulesSync, Repository: repo, HostUser: account})
+	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpRulesSync, Repository: repo, HostUser: account})
 	switch {
-	case errors.Is(err, control.ErrUnavailable):
+	case errors.Is(err, host_commands.ErrUnavailable):
 		return errors.New("rules sync: schild does not answer on its control path; nothing was changed, a stopped gateway loads its rules at its next start")
 	case err != nil:
 		return fmt.Errorf("rules sync: %w", err)
@@ -100,7 +100,7 @@ func syncRules(ctx context.Context, dir, repo, account string, w io.Writer) erro
 // store while holding the gateway lock. With a running gateway that does not
 // answer it changes nothing. The audit entry names account as the actor.
 func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) error {
-	resp, err := control.Call(ctx, dir, control.Request{Op: control.OpRulesReset, Repository: rules.RepoCrowdsec, HostUser: account})
+	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpRulesReset, Repository: rules.RepoCrowdsec, HostUser: account})
 	switch {
 	case err == nil && resp.OK:
 		fmt.Fprintf(w, "crowdsec rules reset through the running schild: %d rules of set %s\n", resp.RulesLoaded, resp.SetSource)
@@ -109,17 +109,17 @@ func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) 
 		return fmt.Errorf("rules reset: the crowdsec rules are reset (%d rules of set %s), but the change is not in the audit log: %s", resp.RulesLoaded, resp.SetSource, resp.Error)
 	case err == nil:
 		return fmt.Errorf("rules reset: the running schild refused: %s", resp.Error)
-	case !errors.Is(err, control.ErrUnavailable):
+	case !errors.Is(err, host_commands.ErrUnavailable):
 		return fmt.Errorf("rules reset: %w (the reset may or may not have happened; run the command again)", err)
 	}
 	db := filepath.Join(dir, "schild.db")
 	if _, err := os.Stat(db); err != nil {
 		return fmt.Errorf("rules reset: no store at %s (check --config, --data or SCHILD_DATA_DIR): %w", db, err)
 	}
-	release, err := control.Lock(dir)
-	if errors.Is(err, control.ErrLocked) {
+	release, err := host_commands.Lock(dir)
+	if errors.Is(err, host_commands.ErrLocked) {
 		return fmt.Errorf("rules reset: refused: schild is running (it holds %s), but its control path %s does not answer; nothing was changed",
-			control.LockPath(dir), control.SocketPath(dir))
+			host_commands.LockPath(dir), host_commands.SocketPath(dir))
 	}
 	if err != nil {
 		return fmt.Errorf("rules reset: gateway lock: %w", err)

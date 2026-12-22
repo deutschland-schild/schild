@@ -3,7 +3,7 @@ package allowlist
 import (
 	"context"
 
-	"github.com/deutschland-schild/schild/gateway/internal/verdict"
+	"github.com/deutschland-schild/schild/gateway/internal/core/verdict"
 )
 
 // Compile-time check that *List implements verdict.Stage.

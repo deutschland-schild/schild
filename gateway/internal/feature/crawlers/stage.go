@@ -3,7 +3,7 @@ package crawlers
 import (
 	"context"
 
-	"github.com/deutschland-schild/schild/gateway/internal/verdict"
+	"github.com/deutschland-schild/schild/gateway/internal/core/verdict"
 )
 
 // Compile-time check that *Control implements verdict.Stage.

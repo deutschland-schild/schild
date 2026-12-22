@@ -16,8 +16,8 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 )
 
 // The group of ADR-0010: the storage of the embedded Caddy holds on
@@ -50,7 +50,7 @@ const quiet = 300 * time.Millisecond
 // unitOf returns the record a storage key belongs to, and whether that is
 // a directory of files that belong together.
 func unitOf(key string) (id string, dir bool) {
-	if caddymod.IsChallengeToken(key) {
+	if caddymodule.IsChallengeToken(key) {
 		return key, false
 	}
 	for _, p := range []string{"certificates/", "acme/", "pki/"} {
@@ -105,7 +105,7 @@ func (g *groupFiles) ChangedNow(ctx context.Context, key string) {
 // in step, where a balancer and a person expect the readiness answer 503
 // (finding N3 of the second lab run).
 func (g *groupFiles) Lock(ctx context.Context, name string) error {
-	if caddymod.IsOrderLock(name) {
+	if caddymodule.IsOrderLock(name) {
 		if err := g.a.waitInStep(ctx); err != nil {
 			return err
 		}
@@ -477,5 +477,5 @@ func (a *App) storageRoot() string {
 	if ing, _ := a.PrepareIngress(); ing != nil && ing.StorageRoot != "" {
 		return ing.StorageRoot
 	}
-	return caddymod.DefaultStorage(a.dataDir)
+	return caddymodule.DefaultStorage(a.dataDir)
 }

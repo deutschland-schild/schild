@@ -19,9 +19,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -167,7 +167,7 @@ func noEntry(t *testing.T, data, what string, run func()) {
 func serveControl(t *testing.T, h *apptest.Harness) (data string, stop func()) {
 	t.Helper()
 	data = filepath.Dir(h.App.Store.Path())
-	release, err := control.Lock(data)
+	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +351,7 @@ func TestAuditDashboardCommands(t *testing.T) {
 		t.Fatalf("reset without a user: %s", e.raw)
 	}
 	// A gateway that holds the data directory and does not answer: refused.
-	release, err := control.Lock(data)
+	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +374,7 @@ func TestAuditLockCommands(t *testing.T) {
 	set.Password = "korrekt-pferd"
 
 	e := newEntry(t, data, "access_lock.set", "cli:lock on", func() {
-		if err := lockCall(ctx, data, control.Request{Op: control.OpAccessSet, Website: "default", Access: set, HostUser: "deploy"}, &out); err != nil {
+		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "default", Access: set, HostUser: "deploy"}, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -386,17 +386,17 @@ func TestAuditLockCommands(t *testing.T) {
 		t.Fatalf("lock on: the password: %s", e.raw)
 	}
 	noEntry(t, data, "lock on an unknown website", func() {
-		if err := lockCall(ctx, data, control.Request{Op: control.OpAccessSet, Website: "nope.example", Access: set, HostUser: "deploy"}, &out); err == nil {
+		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "nope.example", Access: set, HostUser: "deploy"}, &out); err == nil {
 			t.Fatal("unknown website locked")
 		}
 	})
 	noEntry(t, data, "lock status", func() {
-		if err := lockCall(ctx, data, control.Request{Op: control.OpAccessList, HostUser: "deploy"}, &out); err != nil {
+		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessList, HostUser: "deploy"}, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
 	e = newEntry(t, data, "access_lock.remove", "cli:lock off", func() {
-		if err := lockCall(ctx, data, control.Request{Op: control.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
+		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -404,7 +404,7 @@ func TestAuditLockCommands(t *testing.T) {
 		t.Fatalf("lock off: %s", e.raw)
 	}
 	noEntry(t, data, "lock off without a lock", func() {
-		if err := lockCall(ctx, data, control.Request{Op: control.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
+		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -414,7 +414,7 @@ func TestAuditLockCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	e = newEntry(t, data, "maintenance.set", "cli:lock off", func() {
-		if err := lockCall(ctx, data, control.Request{Op: control.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
+		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -505,7 +505,7 @@ func TestAuditRulesCommands(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	release, err := control.Lock(data)
+	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -578,7 +578,7 @@ func TestAuditClusterDrain(t *testing.T) {
 	aloneData, _ := serveControl(t, alone)
 	ctx := context.Background()
 	noEntry(t, aloneData, "drain of a gateway without a group", func() {
-		resp, err := control.Call(ctx, aloneData, control.Request{Op: control.OpDrain, HostUser: "deploy"})
+		resp, err := host_commands.Call(ctx, aloneData, host_commands.Request{Op: host_commands.OpDrain, HostUser: "deploy"})
 		if err != nil || resp.OK {
 			t.Fatalf("drain without a group: %+v, %v", resp, err)
 		}
@@ -594,7 +594,7 @@ func TestAuditClusterDrain(t *testing.T) {
 	}
 	data, _ := serveControl(t, h)
 	e := newEntry(t, data, "cluster.drain", "cli:cluster drain", func() {
-		resp, err := control.Call(ctx, data, control.Request{Op: control.OpDrain, HostUser: "deploy"})
+		resp, err := host_commands.Call(ctx, data, host_commands.Request{Op: host_commands.OpDrain, HostUser: "deploy"})
 		if err != nil || !resp.OK {
 			t.Fatalf("drain: %+v, %v", resp, err)
 		}
@@ -793,7 +793,7 @@ func TestAuditList(t *testing.T) {
 	}
 	tokID := regexp.MustCompile(`tok_[0-9a-f]{12}`).FindString(tok.String())
 	set := lockSpec(nil, nil, []string{"198.51.100.0/24"}, false, "")
-	if err := lockCall(ctx, data, control.Request{Op: control.OpAccessSet, Website: "default", Access: set, HostUser: "deploy"}, &bytes.Buffer{}); err != nil {
+	if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "default", Access: set, HostUser: "deploy"}, &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
 	// What an agent token did, with a reason that tries to move the cursor

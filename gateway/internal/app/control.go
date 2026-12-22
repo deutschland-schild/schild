@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
@@ -22,65 +22,65 @@ import (
 // contracts/audit.md section 4). A change in schild.db and its entry are one
 // transaction; a change outside of it (the rules that run, the drain) has
 // its entry written before the answer.
-func (a *App) Control(ctx context.Context, req control.Request) control.Response {
+func (a *App) Control(ctx context.Context, req host_commands.Request) host_commands.Response {
 	actor := auditlog.CLI(req.HostUser)
 	switch req.Op {
-	case control.OpResetDashboard:
+	case host_commands.OpResetDashboard:
 		return a.controlResetDashboard(ctx, req.HostUser)
-	case control.OpSetupCode:
+	case host_commands.OpSetupCode:
 		return a.controlSetupCode(ctx, actor)
-	case control.OpRulesSync:
+	case host_commands.OpRulesSync:
 		return a.controlRulesSync(ctx, req, actor)
-	case control.OpRulesReset:
+	case host_commands.OpRulesReset:
 		return a.controlRulesReset(ctx, req, actor)
-	case control.OpDrain:
+	case host_commands.OpDrain:
 		return a.controlDrain(ctx, actor)
-	case control.OpAccessSet, control.OpAccessRemove, control.OpAccessList:
+	case host_commands.OpAccessSet, host_commands.OpAccessRemove, host_commands.OpAccessList:
 		return a.controlAccess(ctx, req, actor)
 	default:
-		return control.Response{Error: "unknown operation"}
+		return host_commands.Response{Error: "unknown operation"}
 	}
 }
 
 // controlResetDashboard is `schild dashboard reset-password` on the control
 // path.
-func (a *App) controlResetDashboard(ctx context.Context, hostUser string) control.Response {
+func (a *App) controlResetDashboard(ctx context.Context, hostUser string) host_commands.Response {
 	code, res, err := a.resetDashboard(ctx, hostUser)
 	if err != nil {
 		a.log.Error("dashboard access reset failed", "err", err)
-		return control.Response{Error: "reset failed: " + err.Error()}
+		return host_commands.Response{Error: "reset failed: " + err.Error()}
 	}
-	return control.Response{OK: true, SetupCode: code, UsersRemoved: res.UsersRemoved, SessionsEnded: res.SessionsEnded}
+	return host_commands.Response{OK: true, SetupCode: code, UsersRemoved: res.UsersRemoved, SessionsEnded: res.SessionsEnded}
 }
 
 // controlSetupCode hands the first-run setup code to the host command only.
-func (a *App) controlSetupCode(ctx context.Context, actor auditlog.Actor) control.Response {
+func (a *App) controlSetupCode(ctx context.Context, actor auditlog.Actor) host_commands.Response {
 	// The same code as in the start log, for the host command only. It
 	// gives nothing a reader of the log or `reset-password` would not get.
 	if a.Store.HasUsers(ctx) {
-		return control.Response{Error: "a dashboard password is already set, so there is no setup code. Lost the password? schild dashboard reset-password"}
+		return host_commands.Response{Error: "a dashboard password is already set, so there is no setup code. Lost the password? schild dashboard reset-password"}
 	}
 	code := a.Dashboard.FirstRunCode()
 	if code == "" {
-		return control.Response{Error: "the dashboard access was reset: the setup code was shown once by schild dashboard reset-password and schild keeps only its hash. Run schild dashboard reset-password again for a new code"}
+		return host_commands.Response{Error: "the dashboard access was reset: the setup code was shown once by schild dashboard reset-password and schild keeps only its hash. Run schild dashboard reset-password again for a new code"}
 	}
 	// Who saw the code is noted before it leaves; the entry never holds
 	// it. Without the entry the code is not shown.
 	if err := a.Audit.Write(ctx, auditlog.Entry{Action: "password.setup_code_shown", Operation: "cli:dashboard setup-code", Actor: actor}); err != nil {
 		a.log.Error("setup code not shown: audit entry not written", "err", err)
-		return control.Response{Error: "the setup code is not shown, because the audit entry could not be written: " + err.Error()}
+		return host_commands.Response{Error: "the setup code is not shown, because the audit entry could not be written: " + err.Error()}
 	}
-	return control.Response{OK: true, SetupCode: code}
+	return host_commands.Response{OK: true, SetupCode: code}
 }
 
 // controlRulesSync is `schild rules sync` on the control path.
-func (a *App) controlRulesSync(ctx context.Context, req control.Request, actor auditlog.Actor) control.Response {
+func (a *App) controlRulesSync(ctx context.Context, req host_commands.Request, actor auditlog.Actor) host_commands.Response {
 	before := a.repositoryState(req.Repository)
 	res, err := a.Repos.Sync(ctx, req.Repository)
 	if err != nil {
-		return control.Response{Error: err.Error()}
+		return host_commands.Response{Error: err.Error()}
 	}
-	resp := control.Response{OK: true, RulesLoaded: res.Rules, Unchanged: res.Unchanged}
+	resp := host_commands.Response{OK: true, RulesLoaded: res.Rules, Unchanged: res.Unchanged}
 	if res.Unchanged {
 		// The source holds what runs: nothing changed, no entry.
 		return resp
@@ -96,14 +96,14 @@ func (a *App) controlRulesSync(ctx context.Context, req control.Request, actor a
 }
 
 // controlRulesReset is `schild rules reset` on the control path.
-func (a *App) controlRulesReset(ctx context.Context, req control.Request, actor auditlog.Actor) control.Response {
+func (a *App) controlRulesReset(ctx context.Context, req host_commands.Request, actor auditlog.Actor) host_commands.Response {
 	before := a.repositoryState(req.Repository)
 	if err := a.Repos.Reset(ctx, req.Repository); err != nil {
 		a.log.Error("rule repository reset failed", "repository", req.Repository, "err", err)
-		return control.Response{Error: "reset failed: " + err.Error()}
+		return host_commands.Response{Error: "reset failed: " + err.Error()}
 	}
 	v, _ := a.Repos.Repository(req.Repository)
-	resp := control.Response{OK: true, RulesLoaded: v.Counts.Rules}
+	resp := host_commands.Response{OK: true, RulesLoaded: v.Counts.Rules}
 	if v.Crowdsec != nil {
 		resp.SetSource = v.Crowdsec.SetSource
 	}
@@ -117,29 +117,29 @@ func (a *App) controlRulesReset(ctx context.Context, req control.Request, actor 
 }
 
 // controlDrain is `schild cluster drain` on the control path.
-func (a *App) controlDrain(ctx context.Context, actor auditlog.Actor) control.Response {
+func (a *App) controlDrain(ctx context.Context, actor auditlog.Actor) host_commands.Response {
 	if a.Cluster == nil {
-		return control.Response{Error: "this gateway is no node of a group; stop it with systemctl stop schild"}
+		return host_commands.Response{Error: "this gateway is no node of a group; stop it with systemctl stop schild"}
 	}
 	// The drain cannot fail and cannot be taken back, so its entry is
 	// written first: without the entry the node stays in traffic.
 	if err := a.Audit.Write(ctx, auditlog.Entry{Action: "cluster.drain", Operation: "cli:cluster drain", Actor: actor, Subject: a.Cluster.ID()}); err != nil {
 		a.log.Error("drain refused: audit entry not written", "err", err)
-		return control.Response{Error: "the node stays in traffic, because the audit entry could not be written: " + err.Error()}
+		return host_commands.Response{Error: "the node stays in traffic, because the audit entry could not be written: " + err.Error()}
 	}
 	a.Drain()
-	return control.Response{OK: true}
+	return host_commands.Response{OK: true}
 }
 
 // controlAccess is `schild lock on`, `off` and `status` on the control path.
-func (a *App) controlAccess(ctx context.Context, req control.Request, actor auditlog.Actor) control.Response {
+func (a *App) controlAccess(ctx context.Context, req host_commands.Request, actor auditlog.Actor) host_commands.Response {
 	// The code that stores the lock writes the entry in the transaction
 	// of its change, from the origin in the context (auditlog.Origin).
 	// `schild lock off` ends a maintenance mode too: one entry each.
 	switch req.Op {
-	case control.OpAccessSet:
+	case host_commands.OpAccessSet:
 		ctx = auditlog.WithOrigin(ctx, auditlog.Origin{Operation: "cli:lock on", Actor: actor})
-	case control.OpAccessRemove:
+	case host_commands.OpAccessRemove:
 		ctx = auditlog.WithOrigin(ctx, auditlog.Origin{Operation: "cli:lock off", Actor: actor})
 	}
 	return a.accessControl(ctx, req)
@@ -151,7 +151,7 @@ const auditWait = 30 * time.Second
 // auditStands writes the entry of a change that is made already and is no
 // part of schild.db. When the entry cannot be written the answer is an
 // error that says the change stands (contracts/audit.md section 4).
-func (a *App) auditStands(ctx context.Context, resp control.Response, e auditlog.Entry) control.Response {
+func (a *App) auditStands(ctx context.Context, resp host_commands.Response, e auditlog.Entry) host_commands.Response {
 	if err := a.Audit.Write(ctx, e); err != nil {
 		a.log.Error("audit entry not written, the change stands", "action", e.Action, "operation", e.Operation, "err", err)
 		resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+err.Error()

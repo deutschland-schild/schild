@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
@@ -86,15 +86,15 @@ func cmdDashboard(args []string) error {
 // setup code of its first start. The gateway changes nothing; it notes in
 // its audit log that the code was shown to account.
 func setupCode(ctx context.Context, dir, account string) (string, error) {
-	resp, err := control.Call(ctx, dir, control.Request{Op: control.OpSetupCode, HostUser: account})
+	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpSetupCode, HostUser: account})
 	switch {
 	case err == nil && resp.OK:
 		return resp.SetupCode, nil
 	case err == nil:
 		return "", fmt.Errorf("dashboard setup-code: %s", resp.Error)
-	case errors.Is(err, control.ErrUnavailable):
+	case errors.Is(err, host_commands.ErrUnavailable):
 		return "", fmt.Errorf("dashboard setup-code: no running schild answers on %s (check --config, --data or SCHILD_DATA_DIR). "+
-			"The setup code is created at every start while no password is set: start schild, then run this command again or look for setup_code in its log", control.SocketPath(dir))
+			"The setup code is created at every start while no password is set: start schild, then run this command again or look for setup_code in its log", host_commands.SocketPath(dir))
 	}
 	return "", fmt.Errorf("dashboard setup-code: %w", err)
 }
@@ -124,24 +124,24 @@ var errGatewayUnreachable = errors.New("dashboard reset-password: refused")
 // account as the command saw it: the event takes it when it is a plain
 // account name (dashboard.HostUser), the audit entry as it is.
 func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult, error) {
-	resp, err := control.Call(ctx, dir, control.Request{Op: control.OpResetDashboard, HostUser: hostUser})
+	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: hostUser})
 	switch {
 	case err == nil && resp.OK:
 		return resetResult{Via: dashboard.ViaControlPath, Code: resp.SetupCode, Users: resp.UsersRemoved, Sessions: resp.SessionsEnded}, nil
 	case err == nil:
 		return resetResult{}, fmt.Errorf("dashboard reset-password: the running schild refused: %s", resp.Error)
-	case !errors.Is(err, control.ErrUnavailable):
+	case !errors.Is(err, host_commands.ErrUnavailable):
 		return resetResult{}, fmt.Errorf("dashboard reset-password: %w (the reset may or may not have happened; run the command again)", err)
 	}
 	db := filepath.Join(dir, "schild.db")
 	if _, err := os.Stat(db); err != nil {
 		return resetResult{}, fmt.Errorf("dashboard reset-password: no store at %s (check --config, --data or SCHILD_DATA_DIR): %w", db, err)
 	}
-	release, err := control.Lock(dir)
-	if errors.Is(err, control.ErrLocked) {
+	release, err := host_commands.Lock(dir)
+	if errors.Is(err, host_commands.ErrLocked) {
 		return resetResult{}, fmt.Errorf("%w: schild is running (it holds %s), but its control path %s does not answer; nothing was changed. "+
 			"Restart schild so it opens the control path, or stop schild and run this command again",
-			errGatewayUnreachable, control.LockPath(dir), control.SocketPath(dir))
+			errGatewayUnreachable, host_commands.LockPath(dir), host_commands.SocketPath(dir))
 	}
 	if err != nil {
 		return resetResult{}, fmt.Errorf("dashboard reset-password: gateway lock: %w", err)

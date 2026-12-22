@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
 )
 
 // The host command syncs rules.d of the running gateway (ADR-0003, ADR-0004), and says
@@ -20,7 +20,7 @@ import (
 func TestRulesSyncRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
 	data := filepath.Dir(h.App.Store.Path())
-	release, err := control.Lock(data)
+	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
 	}
