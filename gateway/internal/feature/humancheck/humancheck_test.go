@@ -14,6 +14,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 func TestInterstitialAndVerifyFlow(t *testing.T) {
@@ -30,13 +31,13 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 	req.Header.Set("Accept", "text/html")
 	req.Header.Set("User-Agent", "Mozilla/5.0 TestBrowser")
 
-	v, ok := g.Check(req, "example.org", ip, RequestSignals{}, now)
+	v, ok := g.Check(req, asked(ip, now))
 	if !ok || v.Result.Answer != hc.AnswerChallenge {
 		t.Fatalf("Check = (%+v, %v), want challenge", v, ok)
 	}
 
 	rec := httptest.NewRecorder()
-	if !g.ServeInterstitial(rec, req, v, "example.org", now) {
+	if !serveInterstitial(g, rec, req, v, "example.org", now) {
 		t.Fatal("ServeInterstitial returned false")
 	}
 	if rec.Code != hc.StatusChallenge {
@@ -115,7 +116,7 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 	nextReq.AddCookie(cookies[0])
 	nextReq.AddCookie(&http.Cookie{Name: "app_session", Value: "keep"})
 
-	v2, ok := g.Check(nextReq, "example.org", ip, RequestSignals{}, now.Add(5*time.Second))
+	v2, ok := g.Check(nextReq, asked(ip, now.Add(5*time.Second)))
 	if !ok || v2.Result.Answer != hc.AnswerPass || v2.Result.Reason != hc.ReasonClearanceValid {
 		t.Fatalf("second Check = (%+v, %v), want pass/clearance_valid", v2, ok)
 	}
@@ -144,9 +145,9 @@ func TestNoJSContinueFlow(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "https://example.org/kontakt", nil)
 	req.Header.Set("Accept", "text/html")
 	req.Header.Set("User-Agent", "Lynx/2.9")
-	v, _ := g.Check(req, "example.org", ip, RequestSignals{}, now)
+	v, _ := g.Check(req, asked(ip, now))
 	rec := httptest.NewRecorder()
-	g.ServeInterstitial(rec, req, v, "example.org", now)
+	serveInterstitial(g, rec, req, v, "example.org", now)
 	tok := extractAttr(t, rec.Body.String(), `name="token" value="([^"]+)"`)
 
 	// Premature submit (before minNoJSContinueAge) redirects back without a clearance cookie.
@@ -170,7 +171,7 @@ func TestNoJSContinueFlow(t *testing.T) {
 
 	// Fresh challenge submitted after minNoJSContinueAge succeeds and sets the cookie.
 	rec2 := httptest.NewRecorder()
-	g.ServeInterstitial(rec2, req, v, "example.org", now)
+	serveInterstitial(g, rec2, req, v, "example.org", now)
 	tok2 := extractAttr(t, rec2.Body.String(), `name="token" value="([^"]+)"`)
 
 	form := url.Values{"token": {tok2}}.Encode()
@@ -215,14 +216,14 @@ func TestUnderAttackDisablesNoJSContinue(t *testing.T) {
 	nojsVal := hc.ClearanceValue(st.ClearanceKey, "example.org", hc.ClearanceNoJS, hc.IPPrefix(ip), "Mozilla/5.0 TestBrowser", now.Add(30*time.Minute))
 	reqWithNoJS := req.Clone(req.Context())
 	reqWithNoJS.AddCookie(&http.Cookie{Name: hc.CookieName, Value: nojsVal})
-	v, ok := g.Check(reqWithNoJS, "example.org", ip, RequestSignals{}, now)
+	v, ok := g.Check(reqWithNoJS, asked(ip, now))
 	if !ok || v.Result.Answer != hc.AnswerChallenge || v.Result.Reason != hc.ReasonUnderAttack {
 		t.Fatalf("Check with nojs cookie during Under Attack = (%+v, %v), want challenge/under_attack", v, ok)
 	}
 
 	// Interstitial omits the no-JS continue form and keeps a matching CSP hash.
 	rec := httptest.NewRecorder()
-	if !g.ServeInterstitial(rec, req, v, "example.org", now) {
+	if !serveInterstitial(g, rec, req, v, "example.org", now) {
 		t.Fatal("ServeInterstitial returned false")
 	}
 	body := rec.Body.String()
@@ -252,6 +253,19 @@ func TestUnderAttackDisablesNoJSContinue(t *testing.T) {
 	if cookies := cRec.Result().Cookies(); len(cookies) != 0 {
 		t.Fatalf("rejected continue set cookies: %+v", cookies)
 	}
+}
+
+// asked is what the gate says of a request of ip for example.org.
+func asked(ip netip.Addr, now time.Time) modules.HumanCheckRequest {
+	return modules.HumanCheckRequest{GuardRequest: modules.GuardRequest{Website: "example.org", Client: ip, Time: now}}
+}
+
+func serveInterstitial(g *Gate, w http.ResponseWriter, r *http.Request, v Verdict, siteLabel string, now time.Time) bool {
+	page, ok := g.interstitial(r, v, siteLabel, now)
+	if ok {
+		writeInterstitial(w, r, page)
+	}
+	return ok
 }
 
 func extractAttr(t *testing.T, s, pattern string) string {

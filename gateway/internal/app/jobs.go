@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
@@ -135,34 +134,13 @@ func (l *localJobs) Put(id string, at, expires time.Time) error {
 	return l.a.Store.Put(context.Background(), localJobsKey, raw)
 }
 
-// startJobs starts the tasks that run once per period, for a single
-// gateway and for a group alike.
+// startJobs starts the tasks of the modules that run once per period, for a
+// single gateway and for a group alike. A reload cannot change which modules
+// run (checkSameModules), so the names stay; the module behind one does not.
 func (a *App) startJobs(ctx context.Context) {
-	// The keys of the browser check: looked at every hour, rotated when
-	// they are older than a day. A single gateway used to rotate them at
-	// its start only; now it does while it runs too.
-	a.oncePerPeriod(ctx, jobHumanCheckKeys,
-		func() jobs.Schedule {
-			d := humanCheckKeysLook()
-			if d <= 0 {
-				return jobs.Schedule{}
-			}
-			return jobs.Schedule{Every: d, Grace: 10 * time.Minute}
-		},
-		func(ctx context.Context, _ *jobs.Run) error { return a.rotateHumanCheckKeys(ctx) })
-}
-
-// humanCheckKeysLookNS is how often the age of the browser check's keys is
-// looked at (an atomic var for tests).
-var humanCheckKeysLookNS atomic.Int64
-
-func humanCheckKeysLook() time.Duration {
-	switch ns := humanCheckKeysLookNS.Load(); {
-	case ns < 0:
-		return 0
-	case ns > 0:
-		return time.Duration(ns)
-	default:
-		return time.Hour
+	for name := range a.groupJobs() {
+		a.oncePerPeriod(ctx, name,
+			func() jobs.Schedule { return a.groupJobs()[name].Schedule() },
+			func(ctx context.Context, run *jobs.Run) error { return a.groupJobs()[name].Run(ctx, run) })
 	}
 }

@@ -70,6 +70,7 @@ var (
 		"internal/feature/accesslock",
 		"internal/feature/crawlers",
 		"internal/feature/export",
+		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
 	}
 	// notYetModules lie in internal/feature and keep no import rule yet.

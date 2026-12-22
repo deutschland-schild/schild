@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"io"
 	"net/http"
 	"net/netip"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -44,7 +46,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 		},
 	}
 	hcg.Store(st)
-	e.g.HumanCheck = hcg
+	e.g.UseModules(Modules{HumanCheck: hcg})
 
 	// Verified Googlebot (real Google IP + Googlebot UA) skips the interstitial.
 	res := e.do(t, "GET", "/", "", "", map[string]string{
@@ -79,6 +81,86 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	c := liveCounters(t, m)
 	if c.Challenged != 2 || c.BlockedBehaviour != 0 || c.Forwarded != 1 {
 		t.Fatalf("counters = %+v, want Challenged=2 BlockedBehaviour=0 Forwarded=1", c)
+	}
+}
+
+// humanCheckFunc is a module that answers /check itself and asks f for the rest.
+type humanCheckFunc func(r *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer
+
+func (f humanCheckFunc) Endpoint(r *http.Request, _ modules.GuardRequest) *modules.GuardAnswer {
+	if r.URL.Path != "/check" {
+		return nil
+	}
+	return &modules.GuardAnswer{Source: "human_check:verify", Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
+		b, _ := io.ReadAll(r.Body)
+		w.Header().Set("X-Read", string(b))
+		w.WriteHeader(http.StatusNoContent)
+		return http.StatusNoContent
+	}}
+}
+
+func (f humanCheckFunc) Challenge(r *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer {
+	return f(r, q)
+}
+
+// TestHumanCheckMoments: the endpoints of the module answer before anything but
+// a guard stops the client; the check comes after all of them, with what the
+// behaviour scenarios found.
+func TestHumanCheckMoments(t *testing.T) {
+	e := newEnv(t, decide.ModeAutoblock)
+	e.g.siteID = func(string) string { return "shop.example" }
+	const blocked, limited = "203.0.113.60", "100.64.1.1" // the second is cgnat
+	sb := behaviour.NewWebsiteBlockList()
+	sb.Set([]behaviour.WebsiteBlock{{ID: "wb-1", Website: "shop.example", IP: blocked}})
+	e.g.SiteBlocks = sb
+	b := config.Behaviour{PresetLimits: config.BehaviourOff}
+	for _, id := range config.ScenarioIDs {
+		b.Scenarios.Get(id).Mode = config.BehaviourObserve
+	}
+	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourObserve}}
+	e.g.Behaviour = behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+
+	var asked []modules.HumanCheckRequest
+	check := humanCheckFunc(func(_ *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer {
+		asked = append(asked, q)
+		return nil
+	})
+	e.g.UseModules(Modules{HumanCheck: check})
+	from := func(ip string) map[string]string { return map[string]string{"X-Forwarded-For": ip} }
+
+	if r := e.do(t, "POST", "/check", "text/plain", "42", from(blocked)); r.StatusCode != http.StatusNoContent || r.Header.Get("X-Read") != "42" {
+		t.Errorf("endpoint for a blocked client: %d, read %q", r.StatusCode, r.Header.Get("X-Read"))
+	}
+	if r := e.do(t, "GET", "/", "", "", from(blocked)); r.StatusCode != http.StatusForbidden || len(asked) != 0 {
+		t.Errorf("a blocked client: %d, asked %v", r.StatusCode, asked)
+	}
+	for range 3 {
+		e.do(t, "GET", "/rl", "", "", from(limited))
+	}
+	if len(asked) != 3 || asked[0].SharedScenarioHit || !asked[2].SharedScenarioHit {
+		t.Errorf("the rate limit hit is not told: %+v", asked)
+	}
+	if q := asked[0]; q.Website != "shop.example" || q.Client.String() != limited || q.Own || q.Time.IsZero() {
+		t.Errorf("the request is told as %+v", q)
+	}
+
+	// A crawler the website blocks still reaches the endpoints, and no more.
+	ce, c, _ := crawlerEnv(t, decide.ModeAutoblock, blockTraining())
+	asked = nil
+	ce.g.UseModules(Modules{Crawlers: c, HumanCheck: check})
+	if r := ce.do(t, "POST", "/check", "", "", map[string]string{"User-Agent": uaGPTBot}); r.StatusCode != http.StatusNoContent {
+		t.Errorf("endpoint for a blocked crawler: %d", r.StatusCode)
+	}
+	if r := crawlerReq(ce, t, uaGPTBot, otherIP); r.StatusCode != http.StatusForbidden || len(asked) != 0 {
+		t.Errorf("a blocked crawler: %d, asked %v", r.StatusCode, asked)
+	}
+
+	// A guard comes before both.
+	e.g.UseModules(Modules{HumanCheck: check, Guards: []modules.Guard{guardFunc(func(*http.Request) *modules.GuardAnswer {
+		return &modules.GuardAnswer{Source: "test:guard", Write: func(w http.ResponseWriter, _ *http.Request) int { w.WriteHeader(503); return 503 }}
+	})}})
+	if r := e.do(t, "POST", "/check", "", "", from(limited)); r.StatusCode != 503 {
+		t.Errorf("a guard and an endpoint: %d, want the guard", r.StatusCode)
 	}
 }
 

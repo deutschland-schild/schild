@@ -274,7 +274,7 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 		return true
 	}
 	// Browser verification endpoints ({prefix}verify and {prefix}continue).
-	if g.HumanCheck != nil && g.humanCheckEndpoint(w, r, ri) {
+	if ri.mods.HumanCheck != nil && g.humanCheckEndpoint(w, r, ri) {
 		return true
 	}
 	// Crawlers that name themselves, before any work for them (FEAT-07).
@@ -300,7 +300,7 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 		ri.wouldRL = bv.WouldRateLimit
 	}
 	// Browser verification ("Kurze Prüfung") and Under Attack (ADR-0017 v1_cut).
-	if g.HumanCheck != nil && g.humanCheckStop(w, r, ri, bv) {
+	if ri.mods.HumanCheck != nil && g.humanCheckStop(w, r, ri, bv) {
 		return true
 	}
 	return false

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // OncePerPeriod is oncePerPeriod (jobs.go).
@@ -28,6 +29,6 @@ func SetHumanCheckKeysLook(d time.Duration) (undo func()) {
 	if d <= 0 {
 		v = -1
 	}
-	old := humanCheckKeysLookNS.Swap(v)
-	return func() { humanCheckKeysLookNS.Store(old) }
+	old := humancheck.KeysLookNS.Swap(v)
+	return func() { humancheck.KeysLookNS.Store(old) }
 }

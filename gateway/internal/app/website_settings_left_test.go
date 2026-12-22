@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
@@ -21,5 +22,27 @@ func TestWebsiteSettingsLeft(t *testing.T) {
 	}
 	if got := websiteSettingsLeft(&config.Site{}, v); len(got) != 0 {
 		t.Errorf("no settings: %v", got)
+	}
+}
+
+// settingsOf is a module with settings for the websites it names.
+type settingsOf []string
+
+func (settingsOf) Start()                       {}
+func (settingsOf) Stop()                        {}
+func (s settingsOf) HasSettings(id string) bool { return slices.Contains(s, id) }
+
+// A Caddyfile that takes a website away names it when a module has settings for
+// it, and only then.
+func TestSettingsLeftByTheModules(t *testing.T) {
+	view := func(hosts ...string) *sites.View {
+		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: hosts})
+	}
+	a := &App{}
+	a.modules.Store(&moduleSet{running: []modules.Running{settingsOf{"kept.example"}, settingsOf{"shop.example"}}})
+	for from, want := range map[string][]string{"shop.example": {"shop.example"}, "kept.example": nil, "other.example": nil} {
+		if got := a.settingsLeft(view(from), view("kept.example")); !slices.Equal(got, want) {
+			t.Errorf("%s goes: %v, want %v", from, got, want)
+		}
 	}
 }

@@ -192,7 +192,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	st := *a.h.App.HumanCheck.State()
+	st := *humanCheck(t, a.h.App).State()
 	js := func(v any) string {
 		raw, err := json.Marshal(v)
 		if err != nil {
@@ -201,7 +201,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 		return string(raw)
 	}
 	hand(`["prefix"]`, js(st.Prefix))
-	b.h.WaitFor("web-2 took the first of the keys", func() bool { return b.h.App.HumanCheck.State().Prefix == st.Prefix })
+	b.h.WaitFor("web-2 took the first of the keys", func() bool { return humanCheck(t, b.h.App).State().Prefix == st.Prefix })
 	// Several looks of the loop later the rest of web-2 is still its own.
 	time.Sleep(1500 * time.Millisecond)
 	for _, entry := range []string{`["challenge_key"]`, `["clearance_key"]`, `["keys_rotated_at"]`} {
@@ -213,7 +213,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	hand(`["clearance_key"]`, js(st.ClearanceKey))
 	hand(`["keys_rotated_at"]`, js(st.KeysRotatedAt))
 	b.h.WaitFor("web-2 runs the keys of web-1", func() bool {
-		x := b.h.App.HumanCheck.State()
+		x := humanCheck(t, b.h.App).State()
 		return string(x.ChallengeKey) == string(st.ChallengeKey) && string(x.ClearanceKey) == string(st.ClearanceKey)
 	})
 	// The map of the policies is empty on a new node and an entry of its
@@ -283,9 +283,9 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 	}
 	// Every node ends with the same keys.
 	nodes[0].h.WaitFor("the three nodes run the same keys", func() bool {
-		x := nodes[0].h.App.HumanCheck.State()
+		x := humanCheck(t, nodes[0].h.App).State()
 		for _, g := range nodes[1:] {
-			y := g.h.App.HumanCheck.State()
+			y := humanCheck(t, g.h.App).State()
 			if x == nil || y == nil || string(x.ClearanceKey) != string(y.ClearanceKey) || string(x.ChallengeKey) != string(y.ChallengeKey) || x.Prefix != y.Prefix {
 				return false
 			}

@@ -50,6 +50,8 @@ type Core struct {
 	Sites   *sites.Registry
 	Metrics *metrics.Metrics
 	DataDir string // storage.path
+	// InGroup: this gateway is one of a group (ADR-0010).
+	InGroup bool
 	// Config are the settings of the config the module was made for, with the
 	// changes made in the dashboard since.
 	Config func() *config.Site
