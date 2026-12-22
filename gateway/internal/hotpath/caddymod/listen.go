@@ -3,6 +3,7 @@ package caddymod
 import (
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"slices"
 	"sort"
 	"strings"
@@ -106,6 +107,46 @@ func ListenAddresses(cfgJSON []byte) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// SiteListenerOn returns the TCP address of a site in cfgJSON that takes the
+// connections of the listener addr (host:port) as well, "" for none. The
+// sites of a wildcard address take those of every host.
+func SiteListenerOn(cfgJSON []byte, addr string) (string, error) {
+	own, err := caddy.ParseNetworkAddress(addr)
+	if err != nil {
+		return "", err
+	}
+	all, err := ListenAddresses(cfgJSON)
+	if err != nil {
+		return "", err
+	}
+	for _, l := range all {
+		site, err := caddy.ParseNetworkAddress(l)
+		if err != nil || !strings.HasPrefix(site.Network, "tcp") {
+			continue // HTTP/3 or a unix socket
+		}
+		if own.StartPort == 0 || own.StartPort < site.StartPort || own.StartPort > site.EndPort {
+			continue
+		}
+		if anyHost(own.Host) || anyHost(site.Host) || loopbackName(own.Host) == loopbackName(site.Host) {
+			return site.JoinHostPort(own.StartPort - site.StartPort), nil
+		}
+	}
+	return "", nil
+}
+
+func anyHost(host string) bool {
+	ip, err := netip.ParseAddr(host)
+	return host == "" || err == nil && ip.IsUnspecified()
+}
+
+// loopbackName is host, with localhost as the address it stands for.
+func loopbackName(host string) string {
+	if strings.EqualFold(host, "localhost") {
+		return "127.0.0.1"
+	}
+	return host
 }
 
 // protocolsOf returns the protocols of a listen address, of being its entry

@@ -132,3 +132,30 @@ func TestListenAddressesAreTheSockets(t *testing.T) {
 		})
 	}
 }
+
+func TestSiteListenerOn(t *testing.T) {
+	cfg := func(listen string) []byte {
+		return []byte(`{"apps":{"http":{"servers":{"a":{"listen":["` + listen + `"]}}}}}`)
+	}
+	for _, c := range []struct {
+		site, own string
+		same      bool
+	}{
+		{":8788", "127.0.0.1:8788", true},
+		{"127.0.0.1:8788", "127.0.0.1:8788", true},
+		{"127.0.0.1:8788", "localhost:8788", true},
+		{"127.0.0.1:8788", "0.0.0.0:8788", true},
+		{"127.0.0.1:8788", "[::]:8788", true},
+		{"[::1]:8788", "[::1]:8788", true},
+		{":8780-8790", "127.0.0.1:8788", true},
+		{"10.0.0.1:8788", "127.0.0.1:8788", false},
+		{":443", "127.0.0.1:8788", false},
+		{":8780-8787", "127.0.0.1:8788", false},
+		{"unix//run/a.sock", "127.0.0.1:8788", false},
+	} {
+		got, err := SiteListenerOn(cfg(c.site), c.own)
+		if err != nil || (got != "") != c.same {
+			t.Errorf("site on %s, schild on %s: %q, %v, want the same: %v", c.site, c.own, got, err, c.same)
+		}
+	}
+}
