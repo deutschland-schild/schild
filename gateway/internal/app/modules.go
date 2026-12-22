@@ -184,27 +184,6 @@ func (a *App) hostReports() (m modules.HostReports, ok bool) {
 	return m, ok
 }
 
-// sharedValues are the values the modules share with the group. A reload makes
-// the modules anew, so a value asks the module that runs when it is taken.
-func (a *App) sharedValues() []modules.SharedValue {
-	var out []modules.SharedValue
-	for _, m := range modules.All[modules.HasSharedValues](a.core()) {
-		out = append(out, m.SharedValues()...)
-	}
-	return out
-}
-
-func (a *App) takeModuleValue(key string) func(ctx context.Context, old, value []byte) error {
-	return func(ctx context.Context, old, value []byte) error {
-		for _, v := range a.sharedValues() {
-			if v.Key == key {
-				return v.Take(ctx, old, value)
-			}
-		}
-		return fmt.Errorf("no module takes %s", key)
-	}
-}
-
 // followSharedKeys hands a value that another gateway of the group changed to the
 // module that runs then. Called once: a reload keeps which modules there are.
 func (a *App) followSharedKeys() {

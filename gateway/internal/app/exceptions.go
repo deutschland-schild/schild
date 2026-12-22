@@ -35,7 +35,7 @@ import (
 // An exception is known by its key: the hash of the website, path, target
 // and repository it holds for (contractapi.ExceptionKey). The rules are
 // what it holds. The store keeps one grant per rule, and a group shares
-// each grant as an entry of its own (exceptionCodec), so no gateway picks
+// each grant as an entry of its own (nameGrant), so no gateway picks
 // an identity: the same request on two gateways is the same entries, two
 // requests for one value add their rules, and a removal removes the rules
 // it names. Nothing here settles two exceptions against each other.

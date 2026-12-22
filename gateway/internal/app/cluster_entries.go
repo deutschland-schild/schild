@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
-
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 )
 
 // A thing the group shares (a list, the settings overlay, the policies of
@@ -379,15 +377,14 @@ func (c listCodec) join(blob []byte, set map[string][]byte, del []string) ([]byt
 	return json.Marshal(out)
 }
 
-// ---- the grants of the rule exceptions (ADR-0006): a JSON list of grants, one
-// entry per grant. Its key is the key of the exception and the rule
-// (contractapi.GrantEntryKey), so the rules of one exception are entries of
-// their own: two gateways that set different rules for one value both keep
-// theirs, and a removal removes the rules it names and no other.
+// ---- a JSON list whose items are named by what they say (SharedValue.NameItem):
+// one entry per item.
 
-type exceptionCodec struct{}
+type namedCodec struct {
+	name func(item []byte) (name string, valid bool, err error)
+}
 
-func (exceptionCodec) items(blob []byte) ([]string, map[string]json.RawMessage, error) {
+func (c namedCodec) items(blob []byte) ([]string, map[string]json.RawMessage, error) {
 	var list []json.RawMessage
 	if len(bytes.TrimSpace(blob)) > 0 {
 		if err := json.Unmarshal(blob, &list); err != nil {
@@ -397,14 +394,10 @@ func (exceptionCodec) items(blob []byte) ([]string, map[string]json.RawMessage, 
 	var order []string
 	items := map[string]json.RawMessage{}
 	for _, it := range list {
-		var g struct {
-			Key  *string `json:"exception"`
-			Rule *string `json:"rule"`
+		k, _, err := c.name(it)
+		if err != nil {
+			return nil, nil, err
 		}
-		if json.Unmarshal(it, &g) != nil || g.Key == nil || g.Rule == nil {
-			return nil, nil, errors.New("item of the rule exceptions has no exception and rule")
-		}
-		k := contractapi.GrantEntryKey(*g.Key, *g.Rule)
 		if _, dup := items[k]; !dup {
 			order = append(order, k)
 		}
@@ -415,7 +408,7 @@ func (exceptionCodec) items(blob []byte) ([]string, map[string]json.RawMessage, 
 	return order, items, nil
 }
 
-func (c exceptionCodec) split(blob []byte) (map[string][]byte, error) {
+func (c namedCodec) split(blob []byte) (map[string][]byte, error) {
 	_, items, err := c.items(blob)
 	if err != nil {
 		return nil, err
@@ -427,18 +420,17 @@ func (c exceptionCodec) split(blob []byte) (map[string][]byte, error) {
 	return out, nil
 }
 
-func (c exceptionCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte, error) {
+func (c namedCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte, error) {
 	order, items, err := c.items(blob)
 	if err != nil {
 		return nil, err
 	}
 	var added []string
 	for k, v := range set {
-		// An entry of another node has to be a grant, under its own key. An
-		// entry of another shape (a gateway of an older build that found
+		// An entry of another node has to be an item of this list, under its own
+		// name. An entry of another shape (a gateway of an older build that found
 		// this value in its store shares it as one piece) says nothing.
-		var g contractapi.ExceptionGrant
-		if json.Unmarshal(v, &g) != nil || !contractapi.ValidGrant(g) || contractapi.GrantEntryKey(g.Key, g.Rule) != k {
+		if name, valid, err := c.name(v); err != nil || !valid || name != k {
 			continue
 		}
 		if _, ok := items[k]; !ok {
