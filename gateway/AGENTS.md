@@ -12,7 +12,7 @@ The request path is one chain, top-down, and imports only point down:
 
 | Layer | Package | You touch it when… |
 | --- | --- | --- |
-| Verdict core | `internal/core/verdict` | Defining a request-path contract (`Stage`, `Observer`, `Chain`, `Request`, `Verdict`). No internal imports |
+| Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`Guard`, `HumanCheck`, `Geo`, …) |
 | Request gate | `internal/core/gate` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
 | Core | `internal/core/*` | Changing what every feature needs: `caddymodule`, `store`, `auditlog`, `eventlog`, `sites`, `limits/connlimit`, `limits/waitpage`, `jobs`, `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, `host_commands` |
 | Protections | `internal/feature/*` | Adding or changing one self-contained protection: `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck` |
@@ -27,7 +27,7 @@ One request: Caddy calls `http.handlers.schild` (`core/caddymodule`), bound to
 the one `gate.Gate`. `Gate.Serve` runs the stages, each reading compiled state
 from an `atomic.Pointer`; a rule swap is compile-once, swap-once in the
 background. Management packages never wrap the hot path. The hot-path packages
-(`hotPathPackages` in `arch_test.go`) and `verdict` never import `store` or a management package. The request path
+(`hotPathPackages` in `arch_test.go`) never import `store` or a management package. The request path
 never reads or writes SQLite: events and incidents reach `store` only through
 non-blocking sends to background writers (`gate.RunIncidents`, the
 `eventlog` writer), and `gate`/`feature/*` import `store` for record types
@@ -39,7 +39,7 @@ Decision table — pick the row before creating a file:
 
 | Task | Home | Contract |
 | --- | --- | --- |
-| New protection stage in the chain | `internal/feature/<name>` | `verdict.Stage`; exposes endpoints as `[]Route` |
+| New protection | `internal/feature/<name>` as a module | An interface in `internal/core/modules/gate.go` that the gate asks; brings its own routes |
 | New hot-path helper (attribution, limit, page) | `internal/lib/<name>` without state, else `internal/core/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to (`api_dashboard.go`, `api_integration.go`, as in `accesslock`); for a feature that is no module yet `internal/feature/dashboard/impl` (or `agentapi`, `integrationapi/impl`) | OpenAPI contract first, then handler |
 | New host check or host tool | `internal/host/hostcheck`, `hostsetup`, `nftfw`, `hostcli` | Read-only, `contract/host-check.md` |
@@ -56,7 +56,7 @@ API never imports a protection (the frozen legacy exceptions live in
 `feature/` is in a list. The packages in `notYetModules` have no rule until they
 become a module. Features expose endpoints by returning `[]app.Route`, never
 by importing `dashboard` or `agentapi`. If you need something from another
-layer, put it in `internal/core/verdict` or a contract package.
+layer, put it in `internal/core/modules` or a contract package.
 
 ## 3. Hot-path invariants
 
@@ -70,9 +70,9 @@ These are contracts, not style:
   `testing.AllocsPerRun(...) != 0` assertions are the hard gate.
 - **No `time.Sleep`** on the request path. Timeouts come from `context.Context`
   and `EvalLimits`; periodic work is tickers in loops (`tick`, `every`).
-- **No `fmt.Print*`** in `verdict`, `gate`, `feature/*`: log through an
+- **No `fmt.Print*`** in `core/modules`, `gate`, `feature/*`: log through an
   injected `log/slog` logger.
-- **No `init()`** in `app`, `feature/*`, `verdict`. Wire explicitly in
+- **No `init()`** in `app`, `feature/*`, `core/modules`. Wire explicitly in
   `App.New`. (Only the packages `caddymodule` register with Caddy in `init()`.)
 - **Never block a request on storage**: events, incidents, audit entries and
   every SQLite write go to background writers through non-blocking sends (a
@@ -82,7 +82,7 @@ These are contracts, not style:
 - **Fail closed on the request path**; never fail open on a timeout.
 - **Build new → validate → swap → cleanup** for runtime changes; an in-flight
   request keeps the instance it started with.
-- One `verdict.Request` per HTTP request, shared read-only along the chain.
+- One `reqInfo` per HTTP request holds what the gate knows of it.
 - Contract changes (config, OpenAPI, wire payloads) start in `contract/` and
   must pass `make contracts-test`.
 
@@ -134,7 +134,7 @@ every `go test .`. Current hard limits:
 | File size | 0 files over 700 LOC |
 | Function length | 0 functions over 150 LOC |
 | Cyclomatic complexity | 0 functions over CC 25 |
-| `internal/core/verdict` strict | complexity ≤ 15, function length ≤ 80 |
+| `internal/core/modules` strict | complexity ≤ 15, function length ≤ 80 |
 
 Do not raise a budget. Refactor instead: split files by responsibility, extract
 small helpers, move pure logic into a `_test.go`-friendly package. See the full
@@ -148,7 +148,7 @@ scorecard with `cd gateway && go test -v -run TestCodeQualityReport .`.
   (Go picks the package clause of the lexical first file, so renaming that
   file can silently change what `go doc` shows); prefer `doc.go` for new code.
   Never duplicate a package comment in two files.
-- Ship focused tests next to the code. A new `verdict.Stage` or `Component`
+- Ship focused tests next to the code. A new module or `Component`
   needs focused unit tests; if it introduces a boundary, add it to
   `arch_test.go`'s rules and to the frozen legacy list only when it is
   pre-existing debt.

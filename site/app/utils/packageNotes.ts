@@ -22,7 +22,6 @@ export const packageNotes: Record<string, string> = {
   'core/sites': 'Resolves the website for a request and its site-specific settings.',
   'core/stats': 'Maintains rolling counters in memory.',
   'core/store': 'Persists gateway data in a local SQLite database.',
-  'core/verdict': 'Defines the shared request, stage and decision interfaces for request checks.',
   'feature/accesslock': 'Applies a website’s access lock and maintenance policy.',
   'feature/accesslock/caddymodule': 'Registers the access lock as a Caddy module.',
   'feature/agentapi': 'Serves the local API for automation, monitoring and rule management.',

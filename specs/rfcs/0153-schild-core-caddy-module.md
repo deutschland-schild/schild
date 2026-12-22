@@ -102,7 +102,7 @@ gateway/
   internal/
     core/                        REQUIRED module: the schild app and http.handlers.schild
       caddymodule/
-      verdict/ gate/             the shared language; the pipeline and its fixed order
+      gate/                      the pipeline and its fixed order
       store/ auditlog/ eventlog/ SQLite, who changed what, request events
       sites/                     websites, host -> website
       limits/                    connlimit/ (connections), waitpage/ (waiting page)
@@ -204,7 +204,7 @@ gateway/
 
     | Contribution | Contract in | Collected by |
     | --- | --- | --- |
-    | a check in the pipeline (`verdict.Stage`) | `core/verdict` | `core/gate` |
+    | a check in the pipeline (`Guard`, `CrawlerControl`, …) | `core/modules/gate.go` | `core/gate` |
     | a check that answers the request itself (the pages and the login of `accesslock`) | `core/modules` (`Guard`) | `core/gate` |
     | routes | `dashboard`, `agentapi`, `integrationapi` | the API |
     | commands for a running gateway | `core/host_commands` | the admin socket |
@@ -366,7 +366,7 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
   - Caddy's admin endpoint is **never** exposed on TCP by default in standalone `schild`; it binds to a local Unix domain socket (`0600`) inside `<dataDir>`, matching the current control-socket trust boundary.
   - No new personal data is collected or persisted; the configuration schema and data-minimization guarantees (`ADR-0008`) remain unchanged.
 - **Hot-path impact:**
-  - The gate collects its stages once per config load, not per request. Per request: one `verdict.Request`, atomic pointer swaps for rules/policies, zero synchronous SQLite writes, bounded WAF concurrency and timeouts (`ADR-0002`, `ADR-0003`).
+  - The gate collects its stages once per config load, not per request. Per request: atomic pointer swaps for rules/policies, zero synchronous SQLite writes, bounded WAF concurrency and timeouts (`ADR-0002`, `ADR-0003`).
 - **Failure mode & rollback:**
   - Failed config reloads fail closed and keep the last valid running config and its state.
   - Migration executes incrementally (phase 1 -> 5).

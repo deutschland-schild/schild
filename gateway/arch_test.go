@@ -21,10 +21,10 @@ const (
 // TestNamedPackagesExist notices when one moves: a rule about a folder that is
 // gone passes and checks nothing.
 var (
-	verdictPackage = "internal/core/verdict"
-	gatePackage    = "internal/core/gate"
-	appPackage     = "internal/app"
-	storePackage   = "internal/core/store"
+	contractsPackage = "internal/core/modules"
+	gatePackage      = "internal/core/gate"
+	appPackage       = "internal/app"
+	storePackage     = "internal/core/store"
 
 	// featurePackages must not import each other.
 	featurePackages = []string{
@@ -105,7 +105,7 @@ func oneOf(list []string, pkg string) (string, bool) {
 // the rules in this file, the strict budget in quality_test.go and the list of
 // what schild-agent must not link.
 func TestNamedPackagesExist(t *testing.T) {
-	named := slices.Concat([]string{verdictPackage, gatePackage, appPackage, storePackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules)
+	named := slices.Concat([]string{contractsPackage, gatePackage, appPackage, storePackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules)
 	agent, err := parser.ParseFile(token.NewFileSet(), "cmd/schild-agent/main_test.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -182,11 +182,6 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 				continue
 			}
 			target := strings.TrimPrefix(importPath, modulePrefix)
-
-			// Rule 1: the verdict package has no internal dependencies.
-			if pkgRel == verdictPackage {
-				t.Errorf("%s: %s must not import %s", path, verdictPackage, target)
-			}
 
 			// Rule 2: a feature imports neither the app nor another feature.
 			own, isFeature := oneOf(featurePackages, pkgRel)
@@ -283,11 +278,11 @@ func TestModuleImports(t *testing.T) {
 }
 
 // TestNoInitInFeaturesOrApp enforces explicit wiring instead of hidden init()
-// registration magic in the app, the featurePackages and the verdict package.
+// registration magic in the app, the featurePackages and the contracts between modules.
 func TestNoInitInFeaturesOrApp(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
 		own, isModule := oneOf(modulePackages, pkgRel)
-		if _, ok := oneOf(featurePackages, pkgRel); !ok && !isModule && pkgRel != appPackage && pkgRel != verdictPackage || isModule && pkgRel == own+"/caddymodule" {
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && !isModule && pkgRel != appPackage && pkgRel != contractsPackage || isModule && pkgRel == own+"/caddymodule" {
 			return
 		}
 		for _, decl := range file.Decls {
@@ -303,7 +298,7 @@ func TestNoInitInFeaturesOrApp(t *testing.T) {
 // fmt.Print* on the hot path and in feature packages.
 func TestNoFmtPrintInFeaturesOrGate(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
-		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != gatePackage && pkgRel != verdictPackage {
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != gatePackage && pkgRel != contractsPackage {
 			return
 		}
 		ast.Inspect(file, func(n ast.Node) bool {
@@ -327,11 +322,11 @@ func TestNoFmtPrintInFeaturesOrGate(t *testing.T) {
 	})
 }
 
-// TestNoTimeSleepOnHotPath forbids blocking time.Sleep calls in feature and
-// verdict packages.
+// TestNoTimeSleepOnHotPath forbids blocking time.Sleep calls in feature
+// packages and the contracts between modules.
 func TestNoTimeSleepOnHotPath(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
-		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != verdictPackage {
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != contractsPackage {
 			return
 		}
 		ast.Inspect(file, func(n ast.Node) bool {
