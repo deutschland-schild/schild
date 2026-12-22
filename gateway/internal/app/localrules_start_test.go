@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"
 )
 
 // ADR-0004 at a start: with an operator rule that takes the request body away the
@@ -32,7 +34,8 @@ func TestStartRefusesRulesThatTakeTheBodyAway(t *testing.T) {
 		if err := os.WriteFile(p, []byte(yaml), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		a, err := app.New(context.Background(), app.Options{ConfigPath: p, NoListeners: true})
+		a, err := app.New(context.Background(), app.Options{ConfigPath: p, NoListeners: true,
+			Modules: map[string]modules.Module{"schild.waf": new(caddymodule.WAFModule)}})
 		if err == nil || !strings.Contains(err.Error(), "not allowed in operator rules") {
 			t.Errorf("%s: started, err = %v", rule, err)
 		}

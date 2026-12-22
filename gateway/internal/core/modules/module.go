@@ -78,4 +78,5 @@ type Core struct {
 	// these are a module.
 	BehaviourBlocks EndsBlocks
 	ForIntegrationAPI
+	ForWAF ForWAF
 }

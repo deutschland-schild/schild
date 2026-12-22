@@ -7,6 +7,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -14,18 +16,18 @@ import (
 func TestGroupRetriesRuleActivation(t *testing.T) {
 	a, b := pair(t)
 	target := b.h.App
-	if !target.Composer.Config().CRS {
+	if !apptest.Module[*impl.Service](b.h).Composer.Config().CRS {
 		t.Fatal("expected CRS on at startup")
 	}
 	db := target.Store.DB()
 	if _, err := db.Exec("ALTER TABLE rule_decisions RENAME TO unavailable_decisions"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.h.App.Repos.SetState(t.Context(), "crs", "off", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := apptest.Module[*impl.Service](a.h).SetState(t.Context(), "crs", "off", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("settings arrived", func() bool { return target.Config().Rules.CRS.State == "off" })
-	if !target.SharedRuleRetry(false) || !target.Composer.Config().CRS || testutil.ToFloat64(target.Metrics.BaselineProtection) != 1 {
+	if !target.SharedRuleRetry(false) || !apptest.Module[*impl.Service](b.h).Composer.Config().CRS || testutil.ToFloat64(target.Metrics.BaselineProtection) != 1 {
 		t.Fatal("expected a pending retry with the previous rules still active")
 	}
 	if _, err := db.Exec("ALTER TABLE unavailable_decisions RENAME TO rule_decisions"); err != nil {
@@ -33,6 +35,6 @@ func TestGroupRetriesRuleActivation(t *testing.T) {
 	}
 	target.SharedRuleRetry(true)
 	b.h.WaitFor("running rules caught up without a new edit", func() bool {
-		return !target.SharedRuleRetry(false) && !target.Composer.Config().CRS && testutil.ToFloat64(target.Metrics.BaselineProtection) == 0
+		return !target.SharedRuleRetry(false) && !apptest.Module[*impl.Service](b.h).Composer.Config().CRS && testutil.ToFloat64(target.Metrics.BaselineProtection) == 0
 	})
 }

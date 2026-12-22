@@ -224,8 +224,11 @@ func (a *App) holdFirstKeys() bool {
 // change, subsequent rounds see identical records. Retry activation separately
 // from replication and always rebuild from the latest state.
 func (a *App) reloadSharedRules(ctx context.Context) {
-	err := a.Repos.Reload(ctx)
-	a.Metrics.BaselineProtection.Set(boolf(a.Composer.Config().CRS))
+	if a.rules() == nil {
+		return
+	}
+	crs, err := a.rules().ReloadShared(ctx)
+	a.Metrics.BaselineProtection.Set(boolf(crs))
 	if err != nil {
 		a.sharedRuleRetry = time.Now().Add(sharedSafety)
 		ratelog.Error(a.log, "cluster: rule activation failed, retry scheduled", "err", err)
@@ -311,7 +314,7 @@ func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
 	if err != nil {
 		return err
 	}
-	if _, err := a.Composer.SetExceptions(text); err != nil {
+	if err := a.buildExceptions(text); err != nil {
 		return fmt.Errorf("the rules did not build with the exceptions of the group: %w", err)
 	}
 	wrote := !nums.same(a.exceptionNums)
@@ -324,7 +327,7 @@ func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
 	if err != nil {
 		a.keepExceptionNumbers(ctx, wrote)
 		if old, rerr := renderRuleExceptions(a.exceptions); rerr == nil {
-			_, _ = a.Composer.SetExceptions(old)
+			_ = a.buildExceptions(old)
 		}
 		return err
 	}

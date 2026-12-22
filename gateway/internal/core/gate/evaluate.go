@@ -380,7 +380,7 @@ const (
 // and waits at most budget. On timeout the evaluation is cancelled and the
 // request answered at once; a background goroutine waits until f has
 // stopped, then calls closeTx and frees the slot. f never outlives its slot.
-func (g *Gate) runEval(cost Cost, budget time.Duration, c *waf.Cancel, f func(), closeTx func()) evalResult {
+func (g *Gate) runEval(cost Cost, budget time.Duration, c waf.Cancel, f func(), closeTx func()) evalResult {
 	p := g.evals.Load()
 	release, ok := p.acquire(cost)
 	if !ok {

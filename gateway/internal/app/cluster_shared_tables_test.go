@@ -12,7 +12,9 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
 
 // The own addresses of the gateway (table allowlist), through the
@@ -190,7 +192,7 @@ func TestGroupSharesRuleDecisions(t *testing.T) {
 	// off: the rule is switched off on a gateway, with this note.
 	off := func(rule string, want bool, note string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
-			d, err := g.h.App.Repos.Rule("crs", rule)
+			d, err := apptest.Module[*impl.Service](g.h).Rule("crs", rule)
 			if err != nil || (d.DisabledBy != "") != want {
 				return false
 			}

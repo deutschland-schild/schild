@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // The group of ADR-0010 runs one set of CrowdSec Hub rules. Every node
@@ -19,18 +19,11 @@ import (
 //
 // Own rules (rules.d) are files of the deployment and are not shared (ADR-0010).
 
-// hubIndex is what the group needs of the hub source.
+// hubIndex is the part of modules.HubOfGroup that hands the index on.
 type hubIndex interface {
-	SharedIndex() (waf_crowdsec.IndexInfo, []byte, bool)
-	WantsIndex(waf_crowdsec.IndexInfo) bool
-	TakeIndex(ctx context.Context, in waf_crowdsec.IndexInfo, gz []byte) error
-}
-
-// hubReset is the part of the hub source that makes a reset hold for the
-// group.
-type hubReset interface {
-	SetOnReset(func(at time.Time))
-	ResetOfGroup(ctx context.Context, at time.Time) error
+	SharedIndex() (ruleset.IndexInfo, []byte, bool)
+	WantsIndex(ruleset.IndexInfo) bool
+	TakeIndex(ctx context.Context, in ruleset.IndexInfo, gz []byte) error
 }
 
 // hubResetKey holds when the hub rules were last reset to the image
@@ -55,37 +48,39 @@ func (a *App) hubOfGroup() hubIndex {
 
 // startGroupHub shares the hub index with the group.
 func (a *App) startGroupHub(ctx context.Context) {
+	if a.rules() == nil {
+		return
+	}
+	hub := a.rules().Hub()
 	if a.hubShare.Load() == nil {
-		var h hubIndex = a.Repos.Hub()
+		var h hubIndex = hub
 		a.hubShare.Store(&h)
 	}
 	// A reset of the rules holds for the group: the node that was reset
 	// writes when under a key of the store, which is shared like every
 	// other, and each node that takes it resets too (hub/share.go).
-	if h, ok := any(a.Repos.Hub()).(hubReset); ok && a.Repos.Hub() != nil {
-		h.SetOnReset(func(at time.Time) {
-			if err := a.Store.Put(context.Background(), hubResetKey, []byte(at.UTC().Format(time.RFC3339))); err != nil {
-				a.log.Warn("cluster: the reset of the hub rules was not noted for the group; it holds on this node", "err", err)
-			}
-		})
-		follow := func(ctx context.Context, v []byte) {
-			at, err := time.Parse(time.RFC3339, string(v))
-			if err != nil {
-				return
-			}
-			if err := h.ResetOfGroup(ctx, at); err != nil {
-				a.log.Warn("cluster: the hub rules were reset on another node; this node could not follow", "err", err)
-			}
+	hub.SetOnReset(func(at time.Time) {
+		if err := a.Store.Put(context.Background(), hubResetKey, []byte(at.UTC().Format(time.RFC3339))); err != nil {
+			a.log.Warn("cluster: the reset of the hub rules was not noted for the group; it holds on this node", "err", err)
 		}
-		a.OnSharedKey(hubResetKey, follow)
-		if v, err := a.Store.Get(ctx, hubResetKey); err == nil {
-			follow(ctx, v)
+	})
+	follow := func(ctx context.Context, v []byte) {
+		at, err := time.Parse(time.RFC3339, string(v))
+		if err != nil {
+			return
 		}
+		if err := hub.ResetOfGroup(ctx, at); err != nil {
+			a.log.Warn("cluster: the hub rules were reset on another node; this node could not follow", "err", err)
+		}
+	}
+	a.OnSharedKey(hubResetKey, follow)
+	if v, err := a.Store.Get(ctx, hubResetKey); err == nil {
+		follow(ctx, v)
 	}
 	node := a.Cluster
 	var taking atomic.Bool
 	node.OnAsk(askHubIndex, func(_ string, body []byte) ([]byte, error) {
-		var q waf_crowdsec.IndexInfo
+		var q ruleset.IndexInfo
 		if err := json.Unmarshal(body, &q); err != nil {
 			return nil, err
 		}
@@ -96,7 +91,7 @@ func (a *App) startGroupHub(ctx context.Context) {
 		return gz, nil
 	})
 	node.OnTell(tellHub, func(from string, body []byte) {
-		var in waf_crowdsec.IndexInfo
+		var in ruleset.IndexInfo
 		if json.Unmarshal(body, &in) != nil || !a.hubOfGroup().WantsIndex(in) {
 			return
 		}

@@ -22,6 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -66,16 +67,15 @@ func hubEnv(t *testing.T, mode string, h rules.Input) (*tenv, *fakeRules) {
 	if sk != nil {
 		t.Fatal(sk)
 	}
-	inst, err := waf.Build(waf.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5,
+	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5,
 		Hub: []waf.HubRule{{Name: r.Name, Version: r.Version, Label: r.Label, CVEs: r.CVEs, BaseID: r.BaseID, Groups: r.SecLang}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e := newEnv(t, mode)
-	e.g.Engine = &waf.Engine{}
-	e.g.Engine.Swap(inst)
+	useEngine(e.g, inst)
 	f := &fakeRules{in: map[string]rules.Input{rules.RepoCrowdsec: h}}
-	e.g.Rules = f
+	e.g.mods.Load().WAF.(*testWAF).repos = f
 	return e, f
 }
 
@@ -240,14 +240,14 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 		if sk != nil {
 			t.Fatal(sk)
 		}
-		cur := e.g.Engine.Current()
+		cur := e.g.mods.Load().WAF.(*testWAF).Current()
 		cfg := cur.Config
 		cfg.Hub = append(append([]waf.HubRule{}, cfg.Hub...), waf.HubRule{Name: r2.Name, Version: r2.Version, BaseID: r2.BaseID, Groups: r2.SecLang})
-		inst, err := waf.Build(cfg)
+		inst, err := engine.Build(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
-		e.g.Engine.Swap(inst)
+		useEngine(e.g, inst)
 		b := config.Behaviour{PresetLimits: config.BehaviourOff}
 		for _, id := range config.ScenarioIDs {
 			b.Scenarios.Get(id).Mode = config.BehaviourObserve
@@ -299,8 +299,9 @@ func TestCRSDetectNeverBlocks(t *testing.T) {
 			}
 		})
 	}
-	ri := &reqInfo{analysis: &waf.Analysis{CRSBlock: true, Matches: []waf.Match{{ID: 941100, Source: waf.SourceCRS, Points: 5}}}, start: time.Now()}
-	g := &Gate{Rules: &fakeRules{in: map[string]rules.Input{rules.RepoCRS: {State: rules.StateDetect, Origin: rules.OriginRelease}}}, Exceptions: NewExceptions()}
+	ri := &reqInfo{analysis: &waf.Analysis{CRSBlock: true, Matches: []waf.Match{{ID: 941100, Source: waf.SourceCRS, Points: 5}}}, start: time.Now(),
+		mods: &Modules{WAF: &testWAF{repos: &fakeRules{in: map[string]rules.Input{rules.RepoCRS: {State: rules.StateDetect, Origin: rules.OriginRelease}}}}}}
+	g := &Gate{Exceptions: NewExceptions()}
 	g.applyRules(httptest.NewRequest("GET", "/", nil), ri, &Settings{Mode: decide.ModeAutoblock})
 	if got := wafRuleIDs(ri); len(got) != 0 || len(ri.hits) != 1 || ri.hits[0].Action != rules.ActionWouldBlock || ri.hits[0].WouldBlockReason != rules.WouldBlockSourceDetect {
 		t.Fatalf("crs in detect: ids %v, hits %+v", got, ri.hits)

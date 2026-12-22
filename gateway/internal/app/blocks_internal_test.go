@@ -17,8 +17,8 @@ import (
 // (answer 503 body_busy / request_busy on the following requests).
 func TestBlockWriterEndsWithTheAppContext(t *testing.T) {
 	dir := t.TempDir()
-	yaml := fmt.Sprintf("config_version: 0\nmode: observe\nnode_name: blocks\nupstream: { url: \"http://127.0.0.1:9\" }\nstorage: { path: %q }\nrules:\n  crowdsec: { auto_update: false }\n  local: { dir: %q }\n",
-		filepath.Join(dir, "data"), filepath.Join(dir, "rules.d"))
+	yaml := fmt.Sprintf("config_version: 0\nmode: observe\nnode_name: blocks\nupstream: { url: \"http://127.0.0.1:9\" }\nstorage: { path: %q }\nrules: { crs: { state: off }, crowdsec: { state: off }, local: { state: off } }\n",
+		filepath.Join(dir, "data"))
 	p := filepath.Join(dir, "schild.yaml")
 	if err := os.WriteFile(p, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)

@@ -34,7 +34,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // Server is the dashboard.
@@ -74,7 +73,7 @@ type Server struct {
 	Servers func(ctx context.Context) *ServersSummary
 	// Repos are the rule repositories (ADR-0004), the same service as the agent
 	// API's; nil answers 404.
-	Repos *ruleset.Registry
+	Repos modules.RuleRepositories
 	// Core is what the modules get, for modules.Find. TEMPORARY: the dashboard
 	// gets it itself once it is a module. Nil in tests of a part.
 	Core func() modules.Core

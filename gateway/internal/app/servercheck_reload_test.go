@@ -178,7 +178,7 @@ func TestWithoutTheServerCheckModule(t *testing.T) {
 	if err := g.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(g.h.Dir, "schild.yaml"), NoListeners: true, Log: slog.New(slog.DiscardHandler)})
+	a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(g.h.Dir, "schild.yaml"), Modules: apptest.WAF(t), NoListeners: true, Log: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

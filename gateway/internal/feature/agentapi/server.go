@@ -24,7 +24,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 const prefix = "/agent/v0"
@@ -53,7 +52,7 @@ type Server struct {
 	SitesAffected func(ctx context.Context, ip, site string, t time.Time) *websites.SitesAffected
 	// Repos are the rule repositories (ADR-0004), the same service as the
 	// dashboard's; nil: their operations answer 404.
-	Repos *ruleset.Registry
+	Repos modules.RuleRepositories
 	// Blocks: the block writes (FEAT-13); nil: they answer 404.
 	Blocks *BlockDeps
 	// Exceptions: rule exceptions (ADR-0006); nil: they answer 404.

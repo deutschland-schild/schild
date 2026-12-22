@@ -32,7 +32,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
@@ -103,7 +104,7 @@ type countingBuilder struct {
 	delay    time.Duration
 }
 
-func (c *countingBuilder) PrepareHub(h []waf.HubRule) (*waf.Instance, uint64, error) {
+func (c *countingBuilder) PrepareHub(h []waf.HubRule) (*engine.Instance, uint64, error) {
 	c.prepared.Add(1)
 	if c.delay > 0 {
 		time.Sleep(c.delay)
@@ -127,8 +128,8 @@ func (d *decisions) Disabled(rule string) (string, bool) {
 type env struct {
 	t      *testing.T
 	st     *store.Store
-	engine *waf.Engine
-	mgr    *ruleset.Composer
+	engine *engine.Engine
+	mgr    *registry.Composer
 	b      *countingBuilder
 	dec    *decisions
 	src    *waf_crowdsec.Source
@@ -181,8 +182,8 @@ func newEnv(t *testing.T, o setup) *env {
 	e.cfg.Store(&config.Site{Rules: config.Rules{Crowdsec: config.CrowdsecRules{State: o.state, AutoUpdate: &o.auto, IntervalS: 3600, Pin: o.pin, SettlingS: &settling, DisabledRules: o.disabled}}})
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 	e.now.Store(&now)
-	e.engine = &waf.Engine{}
-	e.mgr = ruleset.NewComposer(e.engine, waf.Config{}, quiet, nil)
+	e.engine = &engine.Engine{}
+	e.mgr = registry.NewComposer(e.engine, engine.Config{}, quiet, nil)
 	e.b = &countingBuilder{Builder: e.mgr.HubBuilder()}
 	e.dec = &decisions{disabled: map[string]string{}}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -534,7 +535,7 @@ func TestOneRuleThatDoesNotCompileIsSkipped(t *testing.T) {
 				return errors.New("refused")
 			}
 		}
-		return waf.CheckHub(rs)
+		return engine.CheckHub(rs)
 	}
 	e := newEnv(t, setup{auto: true, check: check})
 	e.serve(index("one", "two", "three", "four", "five"))
@@ -602,8 +603,8 @@ func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
 		e.cfg.Store(&config.Site{Rules: config.Rules{Crowdsec: config.CrowdsecRules{State: state, AutoUpdate: &o.auto, IntervalS: 3600, Pin: o.pin, SettlingS: &settling, DisabledRules: o.disabled}}})
 		now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 		e.now.Store(&now)
-		e.engine = &waf.Engine{}
-		e.mgr = ruleset.NewComposer(e.engine, waf.Config{}, quiet, nil)
+		e.engine = &engine.Engine{}
+		e.mgr = registry.NewComposer(e.engine, engine.Config{}, quiet, nil)
 		e.b = &countingBuilder{Builder: e.mgr.HubBuilder()}
 		e.dec = &decisions{disabled: map[string]string{}}
 		ctx, cancel := context.WithCancel(context.Background())

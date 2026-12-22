@@ -27,6 +27,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/caddymodule" // the module schild.accesslock
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"            // the module schild.waf
 )
 
 // ingressSite is a gateway that runs from a schild.yaml with a Caddyfile, as

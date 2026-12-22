@@ -8,8 +8,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/corazawaf/coraza/v3/types"
-
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -196,7 +194,7 @@ const formHead = 64 << 10
 // well-formed Content-Type. Everything else is opaque, also a type PHP
 // would not parse: which parser the backend picks for an odd header is not
 // ours to guess.
-func loginForm(r *http.Request, tx types.Transaction) behaviour.Form {
+func loginForm(r *http.Request, tx bodyStore) behaviour.Form {
 	if !waf.HasBody(r) {
 		return behaviour.Form{}
 	}
@@ -223,7 +221,7 @@ func loginForm(r *http.Request, tx types.Transaction) behaviour.Form {
 // WAF already buffered and returns its keyed hash. Only the named fields
 // are looked at (never the password field); the name is dropped right away
 // and neither it nor the hash is stored (FEAT-05, concept 24).
-func loginUserHash(r *http.Request, tx types.Transaction, fields []string) (uint64, bool) {
+func loginUserHash(r *http.Request, tx bodyStore, fields []string) (uint64, bool) {
 	rd, err := tx.RequestBodyReader()
 	if err != nil || rd == nil {
 		return 0, false

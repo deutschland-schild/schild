@@ -55,7 +55,12 @@ var (
 	}
 	// notHotPath lie below one of the hotPathPackages and are not on the hot
 	// path: the rule repositories load and store their rules in the background.
-	notHotPath = []string{"internal/feature/waf/ruleset"}
+	notHotPath = []string{
+		"internal/feature/waf/caddymodule",
+		"internal/feature/waf/impl",
+		"internal/feature/waf/impl/registry",
+		"internal/feature/waf/ruleset",
+	}
 	// managementPackages must not import featurePackages.
 	managementPackages = []string{
 		"internal/feature/agentapi",
@@ -67,6 +72,8 @@ var (
 	contractPackages = []string{
 		"internal/feature/dashboard",
 		"internal/feature/integrationapi",
+		"internal/feature/waf",
+		"internal/feature/waf/ruleset",
 	}
 	// modulePackages are the features that are modules: a build can leave
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
@@ -81,6 +88,7 @@ var (
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
 		"internal/feature/servercheck",
+		"internal/feature/waf",
 	}
 	// notYetModules lie in internal/feature and keep no import rule yet.
 	// TEMPORARY: a package leaves the list when it becomes a module
@@ -227,6 +235,8 @@ var moduleImportsForNow = map[string]string{
 	"cmd/schild -> internal/feature/allowlist":                            "when the module brings the commands `schild allow`",
 	"cmd/schild -> internal/feature/geo":                                  "when the module brings its lines of `schild preflight` and the command `schild geo-fixture`",
 	"internal/apptest -> internal/feature/geo":                            "when the database for tests is a package of its own",
+	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",
+	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":   "when the crowdsec rules are a module",
 	"cmd/schild -> internal/feature/integrationapi/impl":                  "when the module brings the commands `schild portal`",
 	"cmd/schild -> internal/feature/integrationapi/portal_api_keys":       "when the module brings the commands `schild portal`",
 }

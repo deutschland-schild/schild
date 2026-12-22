@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"reflect"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
@@ -11,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // Control answers requests on the local control path (FEAT-12 addendum,
@@ -30,10 +28,6 @@ func (a *App) Control(ctx context.Context, req host_commands.Request) host_comma
 		return a.controlResetDashboard(ctx, req.HostUser)
 	case host_commands.OpSetupCode:
 		return a.controlSetupCode(ctx, actor)
-	case host_commands.OpRulesSync:
-		return a.controlRulesSync(ctx, req, actor)
-	case host_commands.OpRulesReset:
-		return a.controlRulesReset(ctx, req, actor)
 	case host_commands.OpDrain:
 		return a.controlDrain(ctx, actor)
 	default:
@@ -72,49 +66,6 @@ func (a *App) controlSetupCode(ctx context.Context, actor auditlog.Actor) host_c
 	return host_commands.Response{OK: true, SetupCode: code}
 }
 
-// controlRulesSync is `schild rules sync` on the control path.
-func (a *App) controlRulesSync(ctx context.Context, req host_commands.Request, actor auditlog.Actor) host_commands.Response {
-	before := a.repositoryState(req.Repository)
-	res, err := a.Repos.Sync(ctx, req.Repository)
-	if err != nil {
-		return host_commands.Response{Error: err.Error()}
-	}
-	resp := host_commands.Response{OK: true, RulesLoaded: res.Rules, Unchanged: res.Unchanged}
-	if res.Unchanged {
-		// The source holds what runs: nothing changed, no entry.
-		return resp
-	}
-	// A sync that built a new set is a change also when the set has the
-	// same name and as many rules as before: then the entry stands
-	// without a difference, where the log would leave it out otherwise.
-	e := auditlog.Entry{Action: "rule_repository.sync", Operation: "cli:rules sync", Actor: actor, Subject: req.Repository}
-	if after := a.repositoryState(req.Repository); !reflect.DeepEqual(before, after) {
-		e.Before, e.After = before, after
-	}
-	return a.auditStands(ctx, resp, e)
-}
-
-// controlRulesReset is `schild rules reset` on the control path.
-func (a *App) controlRulesReset(ctx context.Context, req host_commands.Request, actor auditlog.Actor) host_commands.Response {
-	before := a.repositoryState(req.Repository)
-	if err := a.Repos.Reset(ctx, req.Repository); err != nil {
-		a.log.Error("rule repository reset failed", "repository", req.Repository, "err", err)
-		return host_commands.Response{Error: "reset failed: " + err.Error()}
-	}
-	v, _ := a.Repos.Repository(req.Repository)
-	resp := host_commands.Response{OK: true, RulesLoaded: v.Counts.Rules}
-	if v.Crowdsec != nil {
-		resp.SetSource = v.Crowdsec.SetSource
-	}
-	// The gateway ran the image's rules again and dropped the stored set:
-	// the command has its entry also when the image's rules ran before.
-	e := auditlog.Entry{Action: "rule_repository.reset", Operation: "cli:rules reset", Actor: actor, Subject: req.Repository}
-	if after := repositoryState(v); !reflect.DeepEqual(before, after) {
-		e.Before, e.After = before, after
-	}
-	return a.auditStands(ctx, resp, e)
-}
-
 // controlDrain is `schild cluster drain` on the control path.
 func (a *App) controlDrain(ctx context.Context, actor auditlog.Actor) host_commands.Response {
 	if a.Cluster == nil {
@@ -149,36 +100,6 @@ func (a *App) moduleCommand(ctx context.Context, req host_commands.Request, acto
 
 // auditWait is the time an audit entry has after a change that took long.
 const auditWait = 30 * time.Second
-
-// auditStands writes the entry of a change that is made already and is no
-// part of schild.db. When the entry cannot be written the answer is an
-// error that says the change stands (contracts/audit.md section 4).
-func (a *App) auditStands(ctx context.Context, resp host_commands.Response, e auditlog.Entry) host_commands.Response {
-	if err := a.Audit.Write(ctx, e); err != nil {
-		a.log.Error("audit entry not written, the change stands", "action", e.Action, "operation", e.Operation, "err", err)
-		resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+err.Error()
-	}
-	return resp
-}
-
-// repositoryState is what rule_repository.sync and rule_repository.reset
-// record of a repository: the set it runs (crowdsec: image, stored, none)
-// and how many rules are loaded.
-func (a *App) repositoryState(id string) map[string]any {
-	v, err := a.Repos.Repository(id)
-	if err != nil {
-		return nil
-	}
-	return repositoryState(v)
-}
-
-func repositoryState(v ruleset.RepositoryView) map[string]any {
-	m := map[string]any{"rules_loaded": v.Counts.Rules}
-	if v.Crowdsec != nil {
-		m["set"] = v.Crowdsec.SetSource
-	}
-	return m
-}
 
 // ResetAuditEntry is the audit entry of `schild dashboard reset-password`:
 // the users and the sessions that were removed, by their number. account is

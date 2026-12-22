@@ -1,13 +1,8 @@
-// Package waf builds Coraza WAF instances from the rules of the three rule
-// repositories (OWASP CRS, local rules, CrowdSec Hub rules) and analyses the
-// matches of a transaction.
+// Package waf is what the gate knows of the module schild.waf (modules.WAF): an
+// Instance opens a transaction for a request, ProcessHeaders and ReadBody feed
+// it within the hard limits, and an Analysis says which rules matched.
 //
-// Architecture: hot-path layer (internal/hotpath). Coraza runs in
-// DetectionOnly mode and Schild decides afterwards what happens per repository
-// and mode.
-//
-// Instances are immutable: a rule change builds a new instance in the
-// background and swaps it atomically, so a request in flight keeps the
-// instance it started with. This package never imports the SQLite store or the
-// management APIs. See gateway/ARCHITECTURE.md.
+// Coraza runs in DetectionOnly mode: the gate decides afterwards what happens
+// per repository and mode. The rules are compiled and held in impl. This
+// package never imports the SQLite store or the management APIs.
 package waf

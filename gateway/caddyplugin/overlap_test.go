@@ -2,6 +2,7 @@ package caddyplugin
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +19,10 @@ func init() { caddy.RegisterModule(duringLoad{}) }
 // runs. A test does there what overlaps with a load.
 type duringLoad struct{}
 
-var whileLoading func()
+var (
+	whileLoading func()
+	refuseLoad   error // of Start, after whileLoading
+)
 
 func (duringLoad) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild_test_during_load", New: func() caddy.Module { return new(duringLoad) }}
@@ -28,7 +32,7 @@ func (duringLoad) Start() error {
 	if whileLoading != nil {
 		whileLoading()
 	}
-	return nil
+	return refuseLoad
 }
 
 func (duringLoad) Stop() error { return nil }
@@ -48,6 +52,16 @@ func loadWith(t *testing.T, cfg []byte, f func()) error {
 	whileLoading = f
 	defer func() { whileLoading = nil }()
 	return caddy.Load(cfg, true)
+}
+
+// refusedWith is loadWith for a load that fails after f.
+func refusedWith(t *testing.T, cfg []byte, f func()) {
+	t.Helper()
+	refuseLoad = errors.New("refused by the test")
+	defer func() { refuseLoad = nil }()
+	if err := loadWith(t, cfg, f); err == nil || !strings.Contains(err.Error(), refuseLoad.Error()) {
+		t.Fatalf("a load that has to fail: %v", err)
+	}
 }
 
 // aroundLoads runs before and after around each load of a route, for the

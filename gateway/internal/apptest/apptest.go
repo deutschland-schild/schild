@@ -63,6 +63,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
@@ -88,6 +89,7 @@ type Harness struct {
 	done        chan error
 	startErr    error // of a start that was refused (Options.StartFails)
 	closed      bool
+	modules     map[string]modules.Module // of app.New, without Listeners
 	cancel      context.CancelFunc
 	Password    string
 	// NewErr is the error of app.New with Options.NewFails.
@@ -120,8 +122,11 @@ type Options struct {
 	// {port} by a free port (Harness.IngressAddr); listen.proxy and upstream
 	// are left out.
 	Caddyfile string
-	// CoreOnly runs the gateway without its modules (not with Listeners).
+	// CoreOnly runs the gateway with the module schild.waf alone, which it needs
+	// to start with the rules on (not with Listeners).
 	CoreOnly bool
+	// Without leaves this module out of the build (not with Listeners).
+	Without string
 	// BotsNow is the clock of the bot engine (age of the range snapshots);
 	// nil: a time inside the 30 days of the shipped snapshot, so tests of
 	// verification do not depend on the day they run.
@@ -218,6 +223,7 @@ func New(t testing.TB, o Options) *Harness {
 	}
 	var a *app.App
 	var err error
+	loaded := caddyplugin.Modules()
 	if o.Listeners {
 		a, err = h.startCaddy(ctx, cfgPath, []byte(yaml), log, o)
 		if o.StartFails {
@@ -229,14 +235,18 @@ func New(t testing.TB, o Options) *Harness {
 			return h
 		}
 	} else {
-		mods := caddyplugin.Modules()
 		if o.CoreOnly {
-			mods = nil
+			loaded = map[string]modules.Module{wafModule: loaded[wafModule]}
 		}
-		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Modules: mods, Log: log, NoListeners: true, BotsNow: botsNow(o)})
+		delete(loaded, o.Without)
+		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Modules: loaded, Log: log, NoListeners: true, BotsNow: botsNow(o)})
+	}
+	if !o.Listeners {
+		h.modules = loaded
 	}
 	if o.NewFails {
 		cancel()
+		cleanUp(t, loaded)
 		h.Backend.Close()
 		if err == nil {
 			t.Fatal("app.New started, the test expects it to refuse")
@@ -274,6 +284,27 @@ func New(t testing.TB, o Options) *Harness {
 	h.Client = &http.Client{Jar: jar}
 	t.Cleanup(h.Close)
 	return h
+}
+
+const wafModule = "schild.waf"
+
+// WAF is the build with the module schild.waf alone: what a gateway needs to
+// start with the rules on, for a test of a build without another module.
+func WAF(t testing.TB) map[string]modules.Module {
+	only := map[string]modules.Module{wafModule: caddyplugin.Modules()[wafModule]}
+	t.Cleanup(func() { cleanUp(t, only) })
+	return only
+}
+
+// cleanUp does what Caddy does with the modules of a config that ended.
+func cleanUp(t testing.TB, loaded map[string]modules.Module) {
+	for id, m := range loaded {
+		if c, ok := m.(caddy.CleanerUpper); ok {
+			if err := c.Cleanup(); err != nil {
+				t.Errorf("%s: %v", id, err)
+			}
+		}
+	}
 }
 
 // Module returns the module of the gateway that runs now and has the type M.
@@ -408,7 +439,7 @@ func (h *Harness) Stop() error {
 		}
 	}
 	time.Sleep(50 * time.Millisecond)
-	// Without listeners nothing calls App.Stop; close what it would close, so no writer of the request ring or the
+	// Without listeners nothing calls App.Stop; end what it would end, so no writer of the request ring or the
 	// metrics store is still busy when the test removes its temp directory.
 	if h.App.Requests != nil {
 		_ = h.App.Requests.Close()
@@ -416,6 +447,10 @@ func (h *Harness) Stop() error {
 	if h.App.Monitor != nil {
 		_ = h.App.Monitor.Close()
 	}
+	for _, m := range h.App.RunningModules() {
+		m.Stop()
+	}
+	cleanUp(h.T, h.modules)
 	return h.App.Store.Close()
 }
 

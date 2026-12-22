@@ -24,18 +24,6 @@ import (
 // word: the index has the digest it was announced with, and whatever a node
 // would refuse from the hub it refuses from a member.
 
-// IndexInfo names the index a node runs from a download.
-type IndexInfo struct {
-	// Digest is the SHA-256 of the index, in hex.
-	Digest string `json:"digest"`
-	ETag   string `json:"etag,omitempty"`
-	// Pin is rules.crowdsec.pin of the node that downloaded it; only nodes
-	// with the same pin take it.
-	Pin string `json:"pin,omitempty"`
-	// FetchedAt is when the index was downloaded from the hub (RFC 3339).
-	FetchedAt string `json:"fetched_at"`
-}
-
 // shared is the last index this node took, kept in memory to hand on.
 type shared struct {
 	info IndexInfo

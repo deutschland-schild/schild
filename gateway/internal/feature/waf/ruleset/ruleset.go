@@ -1,14 +1,11 @@
 package ruleset
 
 import (
-	"context"
 	"errors"
 	"strconv"
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // Errors of the registry; the APIs map them to problem codes.
@@ -23,6 +20,8 @@ var (
 	ErrConfigLimit = errors.New("ruleset: disabled in schild.yaml")
 	// ErrInvalid: a state outside off, detect and block.
 	ErrInvalid = errors.New("ruleset: invalid value")
+	// ErrBusy: the other repositories kept changing the WAF while a build ran.
+	ErrBusy = errors.New("ruleset: other rule changes kept running, try again")
 )
 
 // SyncError is a refused sync of local: the running rules stay. Code is the
@@ -43,47 +42,10 @@ const (
 	CodeCompileFailed = "compile_failed"
 )
 
-// Entry is one rule of a repository with the facts of contract/rules that do
-// not depend on mode and state.
-type Entry struct {
-	ID       string
-	Name     string
-	Msg      string
-	Version  string
-	Paranoia int
-	File     string
-	SecLang  string
-	// Input carries origin, settling and, for crowdsec, the decisions. The
-	// registry adds the decisions of crs and local.
-	Input    rules.Input
-	Crowdsec *waf_crowdsec.RuleView
-}
-
 // SyncResult is what a sync did.
 type SyncResult struct {
 	Rules     int
 	Unchanged bool
-}
-
-// Repository is one source of WAF rules. Every repository implements it; a
-// later one (the Schild network, signed CRS packages) comes only through
-// schild.yaml and its own decision.
-type Repository interface {
-	// ID is crs, crowdsec or local.
-	ID() string
-	// Rules lists every rule the repository has, running or waiting.
-	Rules() []Entry
-	// Describe fills the repository's own object of the API (crs, crowdsec or
-	// local), its name, origin, licence, last change and skipped count.
-	Describe(v *RepositoryView, state string)
-	// Apply puts the repository's rules into a WAF configuration for its
-	// state, without the rules in disabled. Rules that arrive at run time
-	// (crowdsec) go through the composer on their own and leave cfg alone.
-	Apply(cfg *waf.Config, state string, disabled []int)
-	// Sync loads what the repository's source has now; Reset goes back to
-	// what the image shipped. ErrNotSupported where it means nothing.
-	Sync(ctx context.Context) (SyncResult, error)
-	Reset(ctx context.Context) error
 }
 
 // Actor is who writes: the dashboard or an agent with its token.
@@ -134,7 +96,7 @@ type RepositoryView struct {
 	// Websites that set a state of their own in schild.yaml (FEAT-02, FEAT-04).
 	Websites []WebsiteState `json:"websites,omitempty"`
 	CRS      *CRSInfo       `json:"crs,omitempty"`
-	Crowdsec *waf_crowdsec.Info      `json:"crowdsec,omitempty"`
+	Crowdsec *CrowdsecInfo  `json:"crowdsec,omitempty"`
 	Local    *LocalInfo     `json:"local,omitempty"`
 }
 
@@ -168,6 +130,16 @@ type CRSInfo struct {
 type CRSSettings struct {
 	ParanoiaLevel           int
 	InboundAnomalyThreshold int
+}
+
+// AuditState is what rule_repository.sync and rule_repository.reset record
+// of a repository: the set it runs and how many rules that set loaded.
+func (v RepositoryView) AuditState() map[string]any {
+	m := map[string]any{"rules_loaded": v.Counts.Rules}
+	if v.Crowdsec != nil {
+		m["set"] = v.Crowdsec.SetSource
+	}
+	return m
 }
 
 // SettingsPatch is the body of updateRuleRepositorySettings. A field left
@@ -229,6 +201,12 @@ func (p RepositoryPatch) Check() (state string, reset, ok bool) {
 	return "", false, false
 }
 
+// Filter of the rule list.
+type Filter struct {
+	Repository string
+	Status     string
+}
+
 // Rule is one rule of the APIs.
 type Rule struct {
 	Repository    string        `json:"repository"`
@@ -244,7 +222,7 @@ type Rule struct {
 	Hits24h       int64         `json:"hits_24h"`
 	MatchShare24h *float64      `json:"match_share_24h,omitempty"`
 	ParanoiaLevel int           `json:"paranoia_level,omitempty"`
-	Crowdsec      *waf_crowdsec.RuleView `json:"crowdsec,omitempty"`
+	Crowdsec      *CrowdsecRule `json:"crowdsec,omitempty"`
 }
 
 // RuleDetail is one rule with its SecLang and the decisions on it.

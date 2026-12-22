@@ -19,19 +19,6 @@ import (
 // exceptions).
 func CrowdsecSource(baseID int) string { return rules.RepoCrowdsec + ":" + strconv.Itoa(baseID) }
 
-// effect is what a rule of repository does now; without repositories (tests)
-// crs and local block in their mode and a crowdsec rule only detects.
-func (g *Gate) effect(website, repository string, id int, mode string, now time.Time) rules.Rule {
-	if g.Rules != nil {
-		return g.Rules.Effect(website, repository, id, mode, now)
-	}
-	in := rules.Input{Mode: mode, State: rules.StateBlock, Origin: rules.OriginRelease, Now: now.Unix()}
-	if repository == rules.RepoCrowdsec {
-		in.State = rules.StateDetect
-	}
-	return rules.Compute(in)
-}
-
 // applyRules decides what every matched repository does on this request
 // (contract/rules, ADR-0004): the CRS by its anomaly score, local rules when one of
 // them blocks, every crowdsec rule on its own. A crowdsec rule without effect
@@ -53,8 +40,8 @@ func (g *Gate) applyRules(r *http.Request, ri *reqInfo, set *Settings) {
 	// The website of the request: a repository has the state the website
 	// sets, else the one of the gateway (FEAT-02, FEAT-04).
 	website := g.reqSite(r, ri)
-	crs := g.effect(website, rules.RepoCRS, 0, set.Mode, ri.start)
-	local := g.effect(website, rules.RepoLocal, 0, set.Mode, ri.start)
+	crs := ri.mods.WAF.Effect(website, rules.RepoCRS, 0, set.Mode, ri.start)
+	local := ri.mods.WAF.Effect(website, rules.RepoLocal, 0, set.Mode, ri.start)
 	// Off on this website: the request reads as on a gateway that has not
 	// loaded the rules of the repository: no match, no points, no score.
 	a.Without(crs.Effect == rules.EffectOff, local.Effect == rules.EffectOff)
@@ -69,7 +56,7 @@ func (g *Gate) applyRules(r *http.Request, ri *reqInfo, set *Settings) {
 	for _, m := range a.Matches {
 		switch m.Source {
 		case waf.SourceCrowdsec:
-			x := act(CrowdsecSource(m.Hub.BaseID), g.effect(website, rules.RepoCrowdsec, m.Hub.BaseID, set.Mode, ri.start))
+			x := act(CrowdsecSource(m.Hub.BaseID), ri.mods.WAF.Effect(website, rules.RepoCrowdsec, m.Hub.BaseID, set.Mode, ri.start))
 			if x.Action == rules.ActionNone {
 				continue
 			}

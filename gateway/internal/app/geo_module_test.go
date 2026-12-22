@@ -147,7 +147,7 @@ func TestGatewayWithoutGeo(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true})
+	a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: apptest.WAF(t), NoListeners: true})
 	if err != nil {
 		t.Fatal(err)
 	}

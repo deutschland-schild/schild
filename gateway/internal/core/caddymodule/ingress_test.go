@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -48,15 +48,13 @@ func requestsSettled(t testing.TB, g *gate.Gate, atLeast int64) int64 {
 
 func testGate(t testing.TB) *gate.Gate {
 	t.Helper()
-	inst, err := waf.Build(waf.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
+	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.Engine = &waf.Engine{}
-	g.Engine.Swap(inst)
-	g.UseModules(gate.Modules{Allowlist: allowlist.New()})
+	g.UseModules(gate.Modules{Allowlist: allowlist.New(), WAF: blocking{inst}})
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
 	return g

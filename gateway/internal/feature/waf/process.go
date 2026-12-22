@@ -328,6 +328,34 @@ func (l *limitedReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// refusal is why the body was refused after a copy that ended with err, nil
+// when all of it was read within the limits.
+func (l *limitedReader) refusal(class string, err error, lim Limits) error {
+	if l.over {
+		if serr := sizeError(class, l.total, lim); serr != nil && !l.front {
+			return serr
+		}
+		return ErrBodyTooLarge
+	}
+	if err != nil {
+		if errors.Is(err, syscall.ENOSPC) {
+			return ErrBodyBusy // our disk, not the client's fault
+		}
+		return ErrBodyRead
+	}
+	return nil
+}
+
+// CopyBody copies the request body to w within the hard size limits, for a
+// gateway that has no rules to read it.
+func CopyBody(w io.Writer, r *http.Request, lim Limits) (BodyInfo, error) {
+	lim = lim.norm()
+	class := BodyClass(r)
+	lr := &limitedReader{r: r.Body, left: bodylimit.LimitOf(class, lim.Raw, lim.Body)}
+	_, err := io.Copy(w, lr)
+	return BodyInfo{Bytes: lr.total, Files: class == bodylimit.BodyMultipart}, lr.refusal(class, err, lim)
+}
+
 // ReadBody buffers the request body into tx (Coraza keeps up to 128 KiB in
 // memory and spills the rest to a temporary file), enforces the hard size
 // limit and the structural parse limits, and returns a reader with the
@@ -368,17 +396,8 @@ func ReadBodyInfo(tx types.Transaction, r *http.Request, lim Limits) (io.Reader,
 	lr := &limitedReader{r: r.Body, left: bodylimit.LimitOf(class, lim.Raw, lim.Body)}
 	_, _, err := tx.ReadRequestBodyFrom(lr)
 	info := BodyInfo{Bytes: lr.total}
-	if lr.over {
-		if serr := sizeError(class, lr.total, lim); serr != nil && !lr.front {
-			return nil, info, serr
-		}
-		return nil, info, ErrBodyTooLarge
-	}
-	if err != nil {
-		if errors.Is(err, syscall.ENOSPC) {
-			return nil, info, ErrBodyBusy // our disk, not the client's fault
-		}
-		return nil, info, ErrBodyRead
+	if err := lr.refusal(class, err, lim); err != nil {
+		return nil, info, err
 	}
 	info.Args, err = checkStructureValues(tx, r.Header.Values("Content-Type"), lim)
 	if err != nil {

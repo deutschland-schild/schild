@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
-	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
@@ -24,7 +23,6 @@ import (
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/webui"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -146,7 +144,7 @@ func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	if err := a.applyEvalLimits(cfg, mem); err != nil {
 		return err
 	}
-	a.Gate.Engine = a.Engine
+	a.Gate.RulesOff = func() bool { return len(rulesOn(a.Config())) == 0 }
 	a.Gate.Events = a.Events
 	a.Gate.Metrics = a.Metrics
 	a.Gate.Log = a.log
@@ -157,10 +155,9 @@ func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	return a.newBehaviour(ctx)
 }
 
-// newGateEnv sets up the engine and the client address resolver, and returns
-// the resolver the gate and the connection limiter share.
+// newGateEnv sets up the client address resolver the gate and the connection
+// limiter share.
 func (a *App) newGateEnv(cfg *config.Site) (*clientip.Resolver, error) {
-	a.Engine = &waf.Engine{}
 	resolver, err := clientip.New(cfg.Ingress.TrustedProxies, cfg.Ingress.ClientIPHeaders)
 	if err != nil {
 		return nil, err
@@ -228,34 +225,12 @@ func (a *App) newBehaviour(ctx context.Context) error {
 	return nil
 }
 
-// openRules builds the WAF composer and the rule repositories, loads the
-// stored exceptions, and creates the first-run setup code when no user exists
-// yet.
-func (a *App) openRules(ctx context.Context, cfg *config.Site) error {
-	baseWAF := waf.Config{BodyLimit: int64(cfg.WAF.RequestBodyLimitBytes), ArgsLimit: waf.DefaultLimits.Args}
-	var err error
-	if baseWAF.Exceptions, err = a.loadRuleExceptions(context.Background()); err != nil {
+// openStored loads the rule exceptions and the stored releases, and creates the
+// first-run setup code when no user exists yet.
+func (a *App) openStored(ctx context.Context) error {
+	if _, err := a.loadRuleExceptions(context.Background()); err != nil {
 		return err
 	}
-	now := a.opts.Now
-	if now == nil {
-		now = time.Now
-	}
-	a.Composer = ruleset.NewComposer(a.Engine, baseWAF, a.log, a.Metrics)
-	start := time.Now()
-	a.Repos, err = ruleset.New(ctx, ruleset.Options{Store: a.Store, Composer: a.Composer, Settings: a, Events: a.Events, Log: a.log, Metrics: a.Metrics,
-		Now: now, Mode: func() string { return a.Gate.Settings().Mode }, Hits: a.ruleHits, CRSVersion: buildinfo.CRSVersion, OnLocal: a.setConfigHash, Websites: a.protectedWebsites})
-	if err != nil {
-		return err
-	}
-	a.Repos.Prepare(ctx)
-	a.Gate.Rules = a.Repos
-	if err := a.Repos.Start(); err != nil {
-		return fmt.Errorf("build WAF: %w", err)
-	}
-	a.log.Info("WAF ready", "crs", cfg.Rules.CRS.State, "crs_version", buildinfo.CRSVersion, "crowdsec", cfg.Rules.Crowdsec.State,
-		"local", cfg.Rules.Local.State, "local_rules", a.Repos.LocalRules(), "build", time.Since(start).Round(time.Millisecond))
-	a.Metrics.BaselineProtection.Set(boolf(cfg.Rules.CRS.State != rules.StateOff))
 	if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
 		a.Gate.Exceptions.Load(xs)
 	}
@@ -289,6 +264,15 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	}
 	a.useModules(set)
 	a.restoreBlocks(ctx) // asks the modules schild.geo and schild.allowlist
+	localRules := ""
+	if set.rules != nil {
+		// Once: the rules are the same through every reload.
+		a.Dashboard.Repos, a.AgentAPI.Repos = set.rules, set.rules
+		localRules = set.rules.LocalText()
+	}
+	a.logConfigChange(ctx, a.started, "", cfg)
+	a.auditConfigApplied(ctx, cfg)
+	a.setConfigHash(localRules)
 	// Once: a reload replaces the modules these ask. Nothing is written or
 	// served before Start.
 	a.Events.OnWritten = a.eventsWritten
@@ -334,7 +318,6 @@ func (a *App) newDashboard(cfg *config.Site) {
 // configuration applied at start.
 func (a *App) wireDashboardHosts(ctx context.Context, cfg *config.Site) error {
 	a.Dashboard.Servers = a.serversSummary
-	a.Dashboard.Repos = a.Repos
 	a.Dashboard.Behaviour = dashboardBehaviour{e: a.Behaviour}
 	a.Dashboard.BehaviourDefaults = dashboardBehaviourDefaults()
 	a.Dashboard.CompileLimit = dashboardCompileLimit
@@ -345,9 +328,6 @@ func (a *App) wireDashboardHosts(ctx context.Context, cfg *config.Site) error {
 	a.Dashboard.DashboardLimits = a.DashboardLimits
 	a.Dashboard.InstalledAt = a.InstalledAt
 	a.Dashboard.ApplyDistributed = a.ApplyDistributed
-	a.logConfigChange(ctx, a.started, "", cfg)
-	a.auditConfigApplied(ctx, cfg)
-	a.setConfigHash(a.Repos.LocalText())
 	return nil
 }
 

@@ -55,9 +55,15 @@ func (g *Gate) Settings() Settings { return *g.settings.Load() }
 func (g *Gate) SetReady(v bool) { g.ready.Store(v) }
 
 // Loaded reports whether the gate can inspect requests: it has a WAF
-// instance.
+// instance, or the operator wants no rules.
 func (g *Gate) Loaded() bool {
-	return g.ready.Load() && g.Engine != nil && g.Engine.Current() != nil
+	if !g.ready.Load() {
+		return false
+	}
+	if m := g.mods.Load().WAF; m != nil {
+		return m.Instance() != nil
+	}
+	return g.rulesOff()
 }
 
 // Ready reports readiness: Loaded, and in a group the node is in service.
@@ -219,7 +225,7 @@ func (g *Gate) allowBypass(r *http.Request, ri *reqInfo, next http.Handler) bool
 // requestEval is the state of one evaluation: the transaction of the request
 // and the body it read. It lives only between evaluate and handover.
 type requestEval struct {
-	tx        types.Transaction
+	tx        bodyStore
 	owned     bool // closed by defer after a failed phase, at the latest
 	guard     *bodyGuard
 	body      io.Reader // what the rules read as body; nil without one
@@ -309,8 +315,11 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 // was evaluated and may go on; every refusal has been written, and the
 // transaction is closed here at the latest.
 func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, ri *reqInfo, set *Settings, ev *requestEval) bool {
-	inst := g.Engine.Current()
-	if inst == nil {
+	var inst waf.Instance
+	if ri.mods.WAF != nil {
+		inst = ri.mods.WAF.Instance()
+	}
+	if inst == nil && (ri.mods.WAF != nil || !g.rulesOff()) {
 		// No WAF yet (startup): fail closed, never pass uninspected.
 		ri.limit = waf.ErrTimeout
 		ri.notReady = true
@@ -325,11 +334,14 @@ func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, ri *reqInfo, set
 		}
 		defer ri.endRead()
 	}
-	ri.evaluated = true
+	ri.evaluated = inst != nil
 	if err := waf.Precheck(r, set.Limits); err != nil {
 		ri.limit, _ = waf.IsLimit(err)
 		g.block(w, r, ri)
 		return false
+	}
+	if inst == nil {
+		return g.withoutRules(w, r, ri, set, ev)
 	}
 	return g.wafPhases(w, r, ri, inst, set, ev)
 }
@@ -338,7 +350,7 @@ func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, ri *reqInfo, set
 // on the bounded slots (EvalLimits, fail-closed on timeout or limit) and
 // decides what the matched repositories do (applyRules). After a successful
 // body phase the transaction and the guard belong to the caller (handover).
-func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, inst *waf.Instance, set *Settings, ev *requestEval) bool {
+func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, inst waf.Instance, set *Settings, ev *requestEval) bool {
 	tx, cancel := inst.NewTransaction()
 	*ev = requestEval{tx: tx, owned: true}
 	// Closing removes the temp files of the body, so its held bytes end here,
@@ -417,14 +429,24 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 
 // readBody reads the request body through the ADR-0003 guard, within the hard
 // size limit and under the admission. It returns the BodyInfo of phase 2, or
-// the reason the body was refused (the answer is written here).
+// the reason the body was refused (the answer is written here). tx is nil
+// without rules (withoutRules).
 func (g *Gate) readBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, tx types.Transaction, set *Settings, ev *requestEval) (waf.BodyInfo, error) {
 	orig := r.Body
 	if waf.HasBody(r) {
 		ev.guard = g.newBodyGuard(r, ri, set)
 		r.Body = ev.guard
 	}
-	body, info, err := waf.ReadBodyInfo(tx, r, set.Limits)
+	var (
+		body io.Reader
+		info waf.BodyInfo
+		err  error
+	)
+	if tx != nil {
+		body, info, err = waf.ReadBodyInfo(tx, r, set.Limits)
+	} else {
+		body, info, err = ev.tx.(*plainBody).read(r, set.Limits)
+	}
 	ev.body, ev.bodyBytes = body, info.Bytes
 	if ev.guard != nil {
 		ev.guard.finish()

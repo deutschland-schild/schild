@@ -32,16 +32,15 @@ func (a *App) newAgentAPI() *agentapi.Server {
 	}
 	s := &agentapi.Server{Audit: a.Audit, St: a.Store, Events: a.Events, Monitor: a.Monitor, Blocks: blocks, IncidentBlock: a.agentIncidentBlock, Requests: a.Requests, Config: a.Config, Log: a.log, Sites: a.Sites,
 		Websites: a.Dashboard.WebsiteList, Website: a.Dashboard.WebsiteDetail, SitesAffected: a.Dashboard.SitesAffected,
-		Repos:      a.Repos,
 		Exceptions: &agentapi.ExceptionDeps{List: a.listRuleExceptions, Create: a.createRuleException, Remove: a.removeRuleException},
 		Firewall:   &agentapi.FirewallDeps{Blocks: a.firewallBlocks},
-		Rules: &agentapi.RuleDeps{WAF: a.Engine.Current, Mode: func() string { return a.Gate.Settings().Mode },
+		Rules: &agentapi.RuleDeps{WAF: a.wafInstance, Mode: func() string { return a.Gate.Settings().Mode },
 			Hosts: func(id string) ([]string, bool) {
 				w, ok := a.Sites.View().Website(id)
 				return w.Hosts, ok
 			},
 			Effect: func(website, repository string, id int) rules.Rule {
-				return a.Repos.Effect(website, repository, id, a.Gate.Settings().Mode, time.Now())
+				return a.rules().Effect(website, repository, id, a.Gate.Settings().Mode, time.Now())
 			}},
 		Hints: func(ctx context.Context, site string, from, to time.Time) (any, error) {
 			return a.Dashboard.FalsePositiveHints(ctx, site, from, to)
