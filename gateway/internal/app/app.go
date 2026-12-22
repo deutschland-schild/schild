@@ -37,7 +37,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
@@ -130,11 +129,6 @@ type App struct {
 	// dashLimits are the rate limits created in the dashboard (FEAT-05); they
 	// are appended to behaviour.rate_limits and validated with the file.
 	dashLimits []config.RateLimit
-	// Behaviour is FEAT-05 (shared with the gate).
-	Behaviour *behaviour.Engine
-	// SiteBlocks holds website-scoped manual blocks (FEAT-04 §7, ADR-0009).
-	SiteBlocks  *behaviour.WebsiteBlockList
-	siteBlockMu sync.Mutex
 	// Monitor is traffic and server monitoring (FEAT-11); nil when off.
 	Monitor *monitoring.Monitor
 	// Requests is the request ring (FEAT-11); nil when off.
@@ -149,12 +143,6 @@ type App struct {
 	// after its Stop, and nothing is lost in between.
 	handover sync.RWMutex
 	agent    agentSwitch
-	// blockOps feeds the writer of kept behaviour blocks (FEAT-05 amendment);
-	// blockWriterDone is closed when the writer returned (the app's context
-	// ended), so a flush after that returns instead of waiting for goroutine
-	// that is gone.
-	blockOps        chan blockOp
-	blockWriterDone chan struct{}
 	// Sites are the websites of this gateway (v0.5, FEAT-04).
 	Sites *sites.Registry
 	// budget is the last disk budget check (ADR-0011).
@@ -177,8 +165,7 @@ type App struct {
 	loopsCtx context.Context
 	// Cluster is this gateway as a node of its group (ADR-0010); nil
 	// without cluster.enabled or before the node joined a group.
-	Cluster     *cluster.Node
-	groupBlocks groupBlocks
+	Cluster *cluster.Node
 	// readyNoted is the readiness the log last named (noteReadiness).
 	readyNoted, readyNotedOnce atomic.Bool
 	// groupData shares events, incidents and requests (cluster_data.go);
@@ -217,8 +204,9 @@ type App struct {
 	// records in the next round (cluster_fingerprint.go).
 	sharedRepair map[string]bool
 	stateWatch   stateWatch
-	// groupHashKey keys the hashes of the state the nodes compare.
-	groupHashKey               [16]byte
+	// groupHashKey keys the hashes the nodes compare: of their state and, in the
+	// modules, of what they count. nil: the node has none.
+	groupHashKey               *[16]byte
 	sharedNamed, sharedGeneric map[string]bool
 	sharedGenericCaught        bool
 	sharedHooksMu              sync.Mutex
@@ -262,9 +250,7 @@ type App struct {
 	// (cluster_hub.go); tests put another one in.
 	hubShare atomic.Pointer[hubIndex]
 	// clusterNode: the node New opened, which startCluster runs;
-	// groupHash: the engine hashes under the key of the group.
 	clusterNode *cluster.Node
-	groupHash   bool
 	// groupNodeID is the node id of this gateway in its group; "": none.
 	groupNodeID string
 	// draining: the node left traffic (readiness 503) and stops; drainCh

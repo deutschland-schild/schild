@@ -17,15 +17,13 @@ func thresholdsView(t config.Thresholds) ScenarioThresholds {
 
 func (s *Server) behaviourSettings(ctx context.Context) BehaviourSettings {
 	b := s.Config().Behaviour
-	e := s.Behaviour
-	out := BehaviourSettings{Presets: append([]string{}, b.Presets...), LearningUntil: tsp(e.LearnUntil()),
+	in := s.rules().Rules()
+	out := BehaviourSettings{Presets: append([]string{}, b.Presets...), LearningUntil: tsp(in.LearningUntil),
 		BlockCapS: events.MaxBlockDefaultS, BlockStepsS: append([]int{}, events.LadderDefault...),
 		HostingBlockStepsS: append([]int{}, events.LadderHosting...), HostingBlockCapS: events.MaxBlockHostingS}
-	active := e.ActiveBlocks()
-	for _, id := range config.ScenarioIDs {
-		hits, would := e.Counts24h(id)
-		out.Scenarios = append(out.Scenarios, ScenarioSetting{ID: id, Mode: e.Mode(id), EffectiveMode: e.EffectiveMode(id), Recommended: config.ScenarioRecommended[id],
-			Thresholds: thresholdsView(e.Thresholds(id)), Defaults: thresholdsView(s.BehaviourDefaults.Scenarios[id]), Hits24h: hits, WouldBlock24h: would, BlocksActive: active[id]})
+	for _, x := range in.Scenarios {
+		out.Scenarios = append(out.Scenarios, ScenarioSetting{ID: x.ID, Mode: x.Mode, EffectiveMode: x.EffectiveMode, Recommended: config.ScenarioRecommended[x.ID],
+			Thresholds: thresholdsView(x.Thresholds), Defaults: thresholdsView(x.Defaults), Hits24h: x.Hits, WouldBlock24h: x.WouldBlock, BlocksActive: x.BlocksRunning})
 	}
 	if s.InstalledAt != nil {
 		out.InstalledAt = tsp(s.InstalledAt(ctx))
@@ -70,7 +68,7 @@ func (s *Server) updateBehaviourSettings(w http.ResponseWriter, r *http.Request)
 	}
 	if len(p.PresetLimitModes) > 0 {
 		preset := map[string]bool{}
-		for _, l := range s.Behaviour.Limits() {
+		for _, l := range s.limitsInForce() {
 			preset[l.ID] = l.Source == "preset"
 		}
 		var errs []FieldError

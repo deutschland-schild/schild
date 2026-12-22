@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -11,14 +10,15 @@ import (
 	"sync/atomic"
 	"time"
 
+	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // The group of ADR-0010: this file opens and starts the node of a
-// gateway and says when it is in service. The blocks of the group are in
-// cluster_blocks.go.
+// gateway and says when it is in service. The blocks of the group are in the
+// module schild.behaviour.
 
 // ClusterDir is where a node keeps its key and its copy of the group's
 // records.
@@ -67,7 +67,7 @@ func (a *App) startCluster(ctx context.Context) {
 		a.log.Warn("cluster: this node was removed from its group. It serves with the state it has and shares nothing. To take it out for good: cluster.enabled false; to bring it back: delete its cluster directory and start schild again")
 	}
 	a.auditClusterJoined(ctx)
-	a.startGroupBlocks(ctx)
+	a.joinGroupBlocks()
 	a.goLoop(ctx, "cluster-ready", tick(time.Second, a.noteReadiness))
 	a.startSharedState(ctx)
 	a.startCounts(ctx)
@@ -248,10 +248,10 @@ func (a *App) DrainTraffic() {
 // would break the tables of the first. Nil outside those tests.
 var testGroupHashKey *[16]byte
 
-// prepareCluster runs before the behaviour engine is made: a node set up by
+// prepareCluster runs before the modules are made: a node set up by
 // configuration lets itself into its group (cluster.secret_file), and the
-// keyed hashes of the engine take the key of the group, so the nodes can
-// merge what they count (behaviour.SetHashKey). A node that cannot be set
+// modules get the key of the group for their hashes, so the nodes can
+// merge what they count (modules.Core.GroupHashKey). A node that cannot be set
 // up stops the start: with cluster.enabled a gateway never runs alone.
 func (a *App) prepareCluster(cfg *config.Site) error {
 	if !cfg.Cluster.Enabled {
@@ -288,21 +288,61 @@ func (a *App) prepareCluster(cfg *config.Site) error {
 		if testGroupHashKey != nil {
 			key = *testGroupHashKey
 		}
-		behaviour.SetHashKey(key)
-		a.groupHash = true
-		a.groupHashKey = key
+		a.groupHashKey = &key
 	}
 	return nil
 }
 
-// tellCounts tells the other nodes what this one counted in the last second.
-func (a *App) tellCounts(ctx context.Context) {
-	c := a.Behaviour.TakeCounts()
-	if c == nil || a.Cluster.Removed() {
+// groupBlocks and groupCounts are what the module schild.behaviour shares with
+// the group, nil in a build without it.
+func (a *App) groupBlocks() modules.SharesBlocks {
+	b, _, _ := modules.Find[modules.SharesBlocks](a.core())
+	return b
+}
+
+func (a *App) groupCounts() modules.SharesCounts {
+	c, _, _ := modules.Find[modules.SharesCounts](a.core())
+	return c
+}
+
+func (a *App) groupBlockCount() int {
+	if b := a.groupBlocks(); b != nil {
+		return b.GroupBlockCount()
+	}
+	return 0
+}
+
+// groupRecords is modules.Core.GroupRecords.
+func (a *App) groupRecords() modules.GroupRecords {
+	if a.Cluster == nil { // a nil pointer is no nil interface
+		return nil
+	}
+	return a.Cluster
+}
+
+// joinGroupBlocks brings the blocks of clients in line with the records of the
+// group before the mesh runs, and has the node tell the module of new ones. A
+// reload makes the module anew, so each call asks for the one that runs.
+func (a *App) joinGroupBlocks() {
+	b := a.groupBlocks()
+	if b == nil {
 		return
 	}
-	body, err := json.Marshal(c)
-	if err != nil {
+	node := a.Cluster
+	node.Refuse(contract.ClassIncidentBlocks, func(rec *contract.Record) bool { return a.groupBlocks().RefuseBlock(rec) })
+	node.On(contract.ClassIncidentBlocks, func(rec *contract.Record) { a.groupBlocks().TakeBlock(rec) })
+	node.On(contract.ClassLifts, func(rec *contract.Record) { a.groupBlocks().TakeLift(rec) })
+	b.JoinGroup()
+}
+
+// tellCounts tells the other nodes what this one counted in the last second.
+func (a *App) tellCounts(ctx context.Context) {
+	c := a.groupCounts()
+	if c == nil {
+		return
+	}
+	body := c.NewCounts()
+	if body == nil || a.Cluster.Removed() {
 		return
 	}
 	a.Cluster.Tell(ctx, tellCounts, body)
@@ -314,18 +354,20 @@ const tellCounts = "counts"
 // (behaviour/shared.go). Without the group's hash key the nodes would
 // compare hashes that mean nothing to each other, so it stays off.
 func (a *App) startCounts(ctx context.Context) {
-	if !a.groupHash {
+	if a.groupHashKey == nil {
 		a.log.Warn("cluster: this node holds no hash key of its group: limits and scenarios count per node. Stop schild, delete its cluster directory and start it again: it sets itself up from cluster.secret_file")
 		a.warmDone.Store(true) // nothing is counted for the group, nothing to take
 		return
 	}
-	a.Behaviour.EnableSharing()
+	c := a.groupCounts()
+	if c == nil { // no module that counts
+		a.warmDone.Store(true)
+		return
+	}
+	c.ShareCounts()
 	a.startWarm(ctx)
 	a.Cluster.OnTell(tellCounts, func(_ string, body []byte) {
-		var c behaviour.Counts
-		if json.Unmarshal(body, &c) == nil {
-			a.Behaviour.ApplyCounts(&c)
-		}
+		a.groupCounts().TakeCounts(body) // a reload keeps the modules
 	})
 	a.goLoop(ctx, "cluster-counts", tick(time.Second, func() { a.tellCounts(ctx) }))
 }

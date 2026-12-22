@@ -5,6 +5,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 )
@@ -56,6 +58,9 @@ func useEngine(g *Gate, inst *engine.Instance) {
 func alsoUse(g *Gate, m Modules) {
 	now := g.mods.Load()
 	m.WAF = now.WAF
+	if m.Behaviour == nil {
+		m.Behaviour = now.Behaviour
+	}
 	if m.Allowlist == nil {
 		m.Allowlist = now.Allowlist
 	}
@@ -64,6 +69,19 @@ func alsoUse(g *Gate, m Modules) {
 	}
 	if m.Bots == nil {
 		m.Bots = now.Bots
+	}
+	g.UseModules(m)
+}
+
+// useBehaviour puts the module schild.behaviour on e with these blocks for a
+// website, or takes it away (nil).
+func useBehaviour(g *Gate, e *behaviour.Engine, blocks ...modules.WebsiteBlock) {
+	m := *g.mods.Load()
+	m.Behaviour = nil
+	if e != nil {
+		p := &requests.Protection{Engine: e, WebsiteBlocks: behaviour.NewPersistentWebsiteBlocksState(), Released: g.Exceptions}
+		p.WebsiteBlocks.Set(blocks)
+		m.Behaviour = p
 	}
 	g.UseModules(m)
 }

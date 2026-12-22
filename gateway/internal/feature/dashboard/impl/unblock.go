@@ -87,7 +87,10 @@ func (s *Server) unblockableIncident(w http.ResponseWriter, r *http.Request) (*s
 	if in == nil {
 		return nil, false, false
 	}
-	live := (s.Behaviour != nil && s.Behaviour.IncidentRunning(in.Incident)) || (s.BlockHeld != nil && s.BlockHeld(in.Incident))
+	live := false
+	if b := s.blocks(); b != nil {
+		_, live = b.OfIncident(in.Incident)
+	}
 	if in.Status != "blocked" && !live {
 		problem(w, 409, "conflict", "Dieser Vorfall ist schon freigeschaltet.", nil)
 		return nil, false, false
@@ -127,8 +130,10 @@ func (s *Server) resolveUnblockClient(in *store.Incident, now time.Time) (netip.
 	shortened := ipErr == nil && s.shortened(in, ip, now)
 	if shortened {
 		ipErr = errShortened
-		if client, ok := s.blockClient(in.Incident); ok {
-			ip, ipErr = client, nil
+		if b := s.blocks(); b != nil {
+			if client, _ := b.OfIncident(in.Incident); client.IsValid() {
+				ip, ipErr = client, nil
+			}
 		}
 	}
 	return ip, ipErr, shortened
@@ -201,12 +206,12 @@ func (s *Server) unblockAllowEntry(in *store.Incident, req UnblockRequest, ip ne
 func (s *Server) runUnblock(ctx context.Context, r *http.Request, p *unblockPlan) error {
 	// Without a lift (the incident of a single refused request) the blocks
 	// of the client are not asked: it is no release of the client's blocks.
-	if p.lift && s.IncidentBlocks != nil && s.Behaviour != nil {
+	if b := s.blocks(); p.lift && b != nil {
 		stored := p.in.IP
 		if p.shortened {
 			stored = ""
 		}
-		return s.IncidentBlocks(p.in.Incident, stored, func(held []string) error {
+		return b.LiftWithOthers(p.in.Incident, stored, func(held []string) error {
 			return s.runUnblockTx(ctx, r, p, held)
 		})
 	}
@@ -217,7 +222,7 @@ func (s *Server) runUnblockTx(ctx context.Context, r *http.Request, p *unblockPl
 	if !p.lift {
 		held = nil
 	}
-	err := s.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	return s.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		if err := s.unblockExceptionTx(ctx, r, p, rec); err != nil {
 			return err
 		}
@@ -230,15 +235,6 @@ func (s *Server) runUnblockTx(ctx context.Context, r *http.Request, p *unblockPl
 		s.recordBlockLifts(r, p, held, rec)
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	for _, incident := range held {
-		if incident != p.in.Incident {
-			s.Behaviour.LiftIncident(incident)
-		}
-	}
-	return nil
 }
 
 func (s *Server) unblockExceptionTx(ctx context.Context, r *http.Request, p *unblockPlan, rec *auditlog.Rec) error {
@@ -300,11 +296,8 @@ func (s *Server) finishUnblock(ctx context.Context, p *unblockPlan) {
 	}
 	// The block of the clicked incident; in a group the next block of the
 	// client would start with it, and there is none left.
-	switch {
-	case s.LiftIncident != nil:
-		s.LiftIncident(p.in.Incident)
-	case s.Behaviour != nil:
-		s.Behaviour.LiftIncident(p.in.Incident)
+	if b := s.blocks(); b != nil {
+		_, _ = b.Lift(p.in.Incident, nil) // stored in runUnblockTx, and that alone can fail
 	}
 	if s.Events != nil {
 		data := events.Unblocked{Incident: p.in.Incident, RequestID: p.in.EventID, By: "operator", FalsePositive: p.req.FalsePositive, AllowlistEntry: p.allowID}
@@ -324,18 +317,4 @@ var errShortened = errors.New("the address of the incident is shortened")
 func (s *Server) shortened(in *store.Incident, ip netip.Addr, now time.Time) bool {
 	days := s.Config().Retention.RawIPDays
 	return in.Time.Before(now.Add(-time.Duration(days)*24*time.Hour)) && clientip.Truncate(ip) == ip.Unmap()
-}
-
-// blockClient is the client of the block of an incident, as the engine runs
-// it or, on a node of a group, as the group holds it.
-func (s *Server) blockClient(incident string) (netip.Addr, bool) {
-	if s.Behaviour != nil {
-		if key, ok := s.Behaviour.IncidentKey(incident); ok {
-			return key.Addr(), true
-		}
-	}
-	if s.BlockClient != nil {
-		return s.BlockClient(incident)
-	}
-	return netip.Addr{}, false
 }

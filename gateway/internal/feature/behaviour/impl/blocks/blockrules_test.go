@@ -11,7 +11,8 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/blocks"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/blocks"
 )
 
 func mustKey(t *testing.T, ip string) blocks.Key {
@@ -99,13 +100,13 @@ func TestBlockSourceAndIsExcepted(t *testing.T) {
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 	key := mustKey(t, "203.0.113.20")
 
-	if got := blocks.BlockSource("scan"); got != "behaviour:scan" {
+	if got := modules.BlockSource("scan"); got != "behaviour:scan" {
 		t.Errorf("BlockSource(scan) = %q, want behaviour:scan", got)
 	}
-	if got := blocks.BlockSource("agent:tok1"); got != "agent:tok1" {
+	if got := modules.BlockSource("agent:tok1"); got != "agent:tok1" {
 		t.Errorf("BlockSource(agent:tok1) = %q, want agent:tok1", got)
 	}
-	if got := blocks.BlockSource(blocks.DashboardSource); got != blocks.DashboardSource {
+	if got := modules.BlockSource(modules.BlockByHand); got != modules.BlockByHand {
 		t.Errorf("BlockSource(dashboard) = %q, want dashboard", got)
 	}
 
@@ -118,10 +119,10 @@ func TestBlockSourceAndIsExcepted(t *testing.T) {
 	if !blocks.IsExcepted(key, "agent:tok1", true, broad, now) {
 		t.Error("expected own agent block to be excepted by broad behaviour exception")
 	}
-	if !blocks.IsExcepted(key, blocks.DashboardSource, false, broad, now) {
+	if !blocks.IsExcepted(key, modules.BlockByHand, false, broad, now) {
 		t.Error("expected foreign dashboard block to be excepted by broad behaviour exception")
 	}
-	if blocks.IsExcepted(key, blocks.DashboardSource, true, broad, now) {
+	if blocks.IsExcepted(key, modules.BlockByHand, true, broad, now) {
 		t.Error("expected own dashboard block NOT to be excepted")
 	}
 
@@ -320,7 +321,7 @@ func TestSelectToStartWinnerAndTieBreak(t *testing.T) {
 	}
 
 	// Exception skips scenario blocks, but allows own dashboard block.
-	s.Put(&blocks.Block{Key: key, Bits: 32, Incident: "CCCC-DASH", Scenario: blocks.DashboardSource, Until: now.Add(5 * time.Minute), Self: true})
+	s.Put(&blocks.Block{Key: key, Bits: 32, Incident: "CCCC-DASH", Scenario: modules.BlockByHand, Until: now.Add(5 * time.Minute), Self: true})
 	got = s.SelectToStart(key, blocks.StartOptions{
 		HasException: func(_ netip.Addr, src string, _ time.Time) bool { return src == "behaviour" },
 	})
@@ -480,7 +481,7 @@ func TestReconcileRuleMatrix(t *testing.T) {
 	s.NoteErased(kErased, now, now.Add(time.Hour))
 	s.NoteLift("RECN-LIFT", now.Add(time.Hour))
 	s.Put(&blocks.Block{Key: kExcepted, Bits: 32, Incident: "RECN-EXCP", Scenario: "scan", Until: now.Add(15 * time.Minute)})
-	s.Put(&blocks.Block{Key: kOwnDash, Bits: 32, Incident: "RECN-DASH", Scenario: blocks.DashboardSource, Until: now.Add(15 * time.Minute), Self: true})
+	s.Put(&blocks.Block{Key: kOwnDash, Bits: 32, Incident: "RECN-DASH", Scenario: modules.BlockByHand, Until: now.Add(15 * time.Minute), Self: true})
 	s.Put(&blocks.Block{Key: kTakenHeld, Bits: 32, Incident: "RECN-HOLD", Scenario: "scan", Until: now.Add(15 * time.Minute)})
 	s.Put(&blocks.Block{Key: kStartMe, Bits: 32, Incident: "RECN-STRT", Scenario: "scan", Until: now.Add(15 * time.Minute)})
 	// Expired held block should be pruned before computing StartClients.
@@ -494,12 +495,12 @@ func TestReconcileRuleMatrix(t *testing.T) {
 		HasException: func(addr netip.Addr, src string, _ time.Time) bool {
 			return (addr == kExcepted.Addr() || addr == kOwnDash.Addr()) && src == "behaviour"
 		},
-		Running: []blocks.RunningBlock{
+		Running: []modules.Block{
 			{Key: kErased, Incident: "RECN-ERAS", Scenario: "scan", Since: now.Add(-time.Second), Until: now.Add(15 * time.Minute)},
 			{Key: kLifted, Incident: "RECN-LIFT", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute)},
 			{Key: kNoted, Incident: "RECN-NOTE", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute)},
 			{Key: kExcepted, Incident: "RECN-EXCP", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute), Taken: true},
-			{Key: kOwnDash, Incident: "RECN-DASH", Scenario: blocks.DashboardSource, Since: now, Until: now.Add(15 * time.Minute), Taken: false},
+			{Key: kOwnDash, Incident: "RECN-DASH", Scenario: modules.BlockByHand, Since: now, Until: now.Add(15 * time.Minute), Taken: false},
 			{Key: kTakenOrphan, Incident: "RECN-ORPH", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute), Taken: true},
 			{Key: kTakenHeld, Incident: "RECN-HOLD", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute), Taken: true},
 			{Key: kOwnNew, Incident: "RECN-NEW1", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute), Level: 2, Duration: 15 * time.Minute, NetClass: "hosting"},
@@ -545,9 +546,9 @@ func TestReconcilePublishRateAndMaxCap(t *testing.T) {
 	s := blocks.New(func() time.Time { return now })
 
 	// 1. Per-tick cap: 60 running own blocks -> 50 published, 10 waiting.
-	running := make([]blocks.RunningBlock, blocks.BlocksPerTick+10)
+	running := make([]modules.Block, blocks.BlocksPerTick+10)
 	for i := range running {
-		running[i] = blocks.RunningBlock{
+		running[i] = modules.Block{
 			Key:      mustKey(t, fmt.Sprintf("198.18.1.%d", i+1)),
 			Incident: fmt.Sprintf("RATE-%04d", i+1),
 			Scenario: "scan",

@@ -5,7 +5,6 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -41,14 +40,12 @@ func (g *Gate) humanCheckEndpoint(w http.ResponseWriter, r *http.Request, ri *re
 
 // humanCheckStop tells the module what the gate knows of the request and serves
 // the "Kurze Prüfung" interstitial when the module wants one (ADR-0017 v1_cut).
-func (g *Gate) humanCheckStop(w http.ResponseWriter, r *http.Request, ri *reqInfo, bv behaviour.Verdict) bool {
+func (g *Gate) humanCheckStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
 	sharedClass := ri.geo.NetClass == "cgnat" || ri.geo.NetClass == "mobile" || ri.geo.NetClass == "tor"
 	a := ri.mods.HumanCheck.Challenge(r, modules.HumanCheckRequest{
-		GuardRequest:       g.guardRequest(r, ri),
-		GoodBot:            g.goodBot(r, ri),
-		SharedScenarioHit:  sharedClass && (bv.WouldRateLimit || bv.Scenario != ""),
-		AggressiveCrawlHit: bv.Scenario == "aggressive_crawl",
-		DistributedWave:    bv.WaveID != "",
+		GuardRequest:      g.guardRequest(r, ri),
+		GoodBot:           g.goodBot(r, ri),
+		SharedScenarioHit: sharedClass && ri.wouldRL,
 	})
 	if a == nil {
 		return false

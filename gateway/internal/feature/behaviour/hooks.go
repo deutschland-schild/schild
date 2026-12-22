@@ -8,7 +8,7 @@ import "net/netip"
 // full table drops one: nothing is reported and nothing else is touched. A
 // test of the group fills no table of 16 384 blocks for it. A release
 // build has no such hook.
-func (e *Engine) EvictBlock(ip netip.Addr) {
+func (e *EngineState) EvictBlock(ip netip.Addr) {
 	if key, _ := KeyOf(ip); key.IsValid() {
 		e.blocks.delete(key)
 	}
@@ -16,4 +16,4 @@ func (e *Engine) EvictBlock(ip netip.Addr) {
 
 // SetBlockCapacity shrinks the block table to n entries (32 parts, at least
 // one entry each), for tests of a full table. Called before any block.
-func (e *Engine) SetBlockCapacity(n int) { e.blocks.per = max(n/shards, 1) }
+func (e *EngineState) SetBlockCapacity(n int) { e.blocks.per = max(n/shards, 1) }

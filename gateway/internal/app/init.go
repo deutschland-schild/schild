@@ -19,7 +19,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/webui"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -152,7 +151,7 @@ func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	a.Gate.Summary = a.addSummary
 	a.Gate.Sites = a.Sites
 	a.Gate.SetWaitingPage(cfg.WaitingPage.On()) // FEAT-03
-	return a.newBehaviour(ctx)
+	return nil
 }
 
 // newGateEnv sets up the client address resolver the gate and the connection
@@ -206,25 +205,6 @@ func (a *App) applyEvalLimits(cfg *config.Site, mem memlimit.Result) error {
 	return nil
 }
 
-// newBehaviour builds the behaviour engine (FEAT-05, local only) and the
-// website block list, and attaches them to the gate.
-func (a *App) newBehaviour(ctx context.Context) error {
-	a.Behaviour = behaviour.New(a.behaviourConfig(a.Config()))
-	a.Behaviour.KnownHost = a.knownSiteHost
-	a.Behaviour.Sink = behaviour.Sink{
-		Emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
-			a.Events.EmitWithID(id, typ, t, data, idx)
-		},
-		Incident: a.Gate.QueueIncident,
-	}
-	a.Gate.Behaviour = a.Behaviour
-	a.SiteBlocks = behaviour.NewWebsiteBlockList()
-	a.Gate.SiteBlocks = a.SiteBlocks
-	a.reloadWebsiteBlocks(ctx)
-	a.startBlockWriter(ctx)
-	return nil
-}
-
 // openStored loads the rule exceptions and the stored releases, and creates the
 // first-run setup code when no user exists yet.
 func (a *App) openStored(ctx context.Context) error {
@@ -262,8 +242,7 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	if err != nil {
 		return err
 	}
-	a.useModules(set)
-	a.restoreBlocks(ctx) // asks the modules schild.geo and schild.allowlist
+	a.useModules(ctx, set)
 	localRules := ""
 	if set.rules != nil {
 		// Once: the rules are the same through every reload.
@@ -306,7 +285,6 @@ func (a *App) newDashboard(cfg *config.Site) {
 			return ""
 		}
 		a.Dashboard.ClusterReasons = a.clusterReasons
-		a.Dashboard.BlockNode = a.blockNode
 	}
 	if a.resetPending {
 		a.Dashboard.LoadPendingSetup(context.Background())
@@ -318,9 +296,6 @@ func (a *App) newDashboard(cfg *config.Site) {
 // configuration applied at start.
 func (a *App) wireDashboardHosts(ctx context.Context, cfg *config.Site) error {
 	a.Dashboard.Servers = a.serversSummary
-	a.Dashboard.Behaviour = dashboardBehaviour{e: a.Behaviour}
-	a.Dashboard.BehaviourDefaults = dashboardBehaviourDefaults()
-	a.Dashboard.CompileLimit = dashboardCompileLimit
 	a.Dashboard.OwnAddress = a.ownAddress
 	a.Dashboard.GeoOf = a.geoOf
 	a.Dashboard.ApplyBehaviour = a.ApplyBehaviour

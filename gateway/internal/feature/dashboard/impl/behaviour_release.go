@@ -120,18 +120,12 @@ func releaseLabel(label string) string {
 	return label
 }
 
-// releaseTx ends the blocks and writes the release, what it sets and their
-// audit entries as one change. On a node of a group the release ends every
-// block the group holds of this client, also one that does not run on this
-// node: the incidents the group holds (held) and the incidents of the blocks
-// that ended here are the lifts, one step with the end of the blocks. A
-// single gateway notes no lift for a group, and still opens the transaction
-// (contracts/audit.md section 2: one block.lift per incident,
-// client.release, allowlist.add).
-func (s *Server) releaseTx(ctx context.Context, r *http.Request, p *releasePlan, held []string, res *ReleaseResult) error {
-	ended, incidents := s.Behaviour.ReleaseIncidents(p.ip)
-	res.BlocksEnded = ended
-	lifted := append(held, incidents...)
+// releaseTx writes the release, what it sets and their audit entries as one
+// change (contracts/audit.md section 2: one block.lift per incident,
+// client.release, allowlist.add). lifted are the incidents of all blocks of the
+// client, in a group also of those that do not run on this node. A single
+// gateway notes no lift for a group, and still opens the transaction.
+func (s *Server) releaseTx(ctx context.Context, r *http.Request, p *releasePlan, lifted []string) error {
 	return s.Audit.Tx(ctx, func(txCtx context.Context, rec *auditlog.Rec) error {
 		if err := s.St.NoteLifts(txCtx, p.now, lifted...); err != nil {
 			return err
@@ -220,13 +214,10 @@ func (s *Server) releaseClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := ReleaseResult{IP: ip.String()}
-	release := func(held []string) error { return s.releaseTx(ctx, r, plan, held, &res) }
-	var err error
-	if s.ClientBlocks != nil {
-		err = s.ClientBlocks(ip, release)
-	} else {
-		err = release(nil)
-	}
+	err := s.blocks().Release(ip, func(ended int, incidents []string) error {
+		res.BlocksEnded = ended
+		return s.releaseTx(ctx, r, plan, incidents)
+	})
 	if err != nil {
 		s.internal(w, err)
 		return

@@ -982,7 +982,7 @@ func TestAuditMatrixEndWave(t *testing.T) {
 	if err := h.App.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	h.App.Behaviour.LearnCookies("shop.example", []string{"wordpress_test_cookie"})
+	engine(h).LearnCookies("shop.example", []string{"wordpress_test_cookie"})
 	for i := 0; i < 400; i++ {
 		post(t, h, fmt.Sprintf("198.18.%d.%d", i/250, i%250+1), stuffUAs[i%len(stuffUAs)], "", "text/html")
 	}
@@ -1596,7 +1596,7 @@ func TestAuditPrivacy(t *testing.T) {
 
 	moved(h)
 	stored := storedBodies(t, h)
-	if _, ok := h.App.Behaviour.ActiveBlock(netip.MustParseAddr(ip)); !ok {
+	if _, ok := engine(h).ActiveBlock(netip.MustParseAddr(ip)); !ok {
 		t.Fatalf("no block of %s runs before the erasure: the test does not show what it should", ip)
 	}
 	var res dashboard.PrivacyDeleteResult
@@ -1604,7 +1604,7 @@ func TestAuditPrivacy(t *testing.T) {
 	if res.DeletedEvents == 0 {
 		t.Fatalf("the erasure deleted no event: the test does not show what it should")
 	}
-	if _, ok := h.App.Behaviour.ActiveBlock(netip.MustParseAddr(ip)); ok {
+	if _, ok := engine(h).ActiveBlock(netip.MustParseAddr(ip)); ok {
 		t.Errorf("the block of %s still runs after the erasure", ip)
 	}
 	// The erasure ended the one block of the address: /blocks names it

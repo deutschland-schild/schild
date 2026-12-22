@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"net/netip"
 	"path/filepath"
 	"slices"
@@ -21,7 +22,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // The blocks of a group by incident (contracts/cluster.md section 5, ADR-0010): one record per block, a lift as a record of its own.
@@ -162,7 +162,7 @@ func (g *groupNode) blockAnew(t *testing.T, ip, incident string, d time.Duration
 	t.Helper()
 	addr := netip.MustParseAddr(ip)
 	for try := 0; try < 50; try++ {
-		g.h.App.Behaviour.EvictBlock(addr)
+		g.h.App.Engine().EvictBlock(addr)
 		g.block(ip, incident, d)
 		if g.blocked(ip) == incident {
 			return
@@ -214,7 +214,7 @@ func watchBlocked(t *testing.T, ip string, nodes ...*groupNode) (stop func()) {
 func notReleased(t *testing.T, ip string, since time.Time, nodes ...*groupNode) {
 	t.Helper()
 	for _, g := range nodes {
-		if g.h.App.Behaviour.ReleasedSince(netip.MustParseAddr(ip), since) {
+		if g.h.App.Engine().ReleasedSince(netip.MustParseAddr(ip), since) {
 			t.Errorf("%s released the client, and one of its blocks was lifted", g.name)
 		}
 	}
@@ -256,7 +256,7 @@ func TestTwoBlocksOfOneClientStandSideBySide(t *testing.T) {
 		// A record lies in cluster.db before the node has applied it: the
 		// lift of an agent asks what the node applied (BlockHeld).
 		g.h.WaitFor(g.name+" holds both blocks", func() bool {
-			held := g.h.App.Dashboard.BlockHeld
+			held := g.h.App.BlockHeld
 			return holds(t, g, contract.ClassIncidentBlocks, x, y) && g.blocked(ip) != "" && held(x) && held(y)
 		})
 	}
@@ -295,7 +295,7 @@ func TestBlockAFullTableDropsIsNoLift(t *testing.T) {
 	const ip, x = "203.0.113.32", "CCCC-AAA2"
 	a.block(ip, x, 15*time.Minute)
 	b.h.WaitFor("web-2 holds the block", func() bool { return b.blocked(ip) == x })
-	a.h.App.Behaviour.EvictBlock(netip.MustParseAddr(ip))
+	a.h.App.Engine().EvictBlock(netip.MustParseAddr(ip))
 	// web-1 holds the record of the block, so the block starts there again.
 	a.h.WaitFor("web-1 runs the dropped block again", func() bool { return a.blocked(ip) == x })
 	time.Sleep(1500 * time.Millisecond)
@@ -326,7 +326,7 @@ func TestBlockAfterADroppedOneIsABlockOfItsOwn(t *testing.T) {
 	for _, g := range []*groupNode{a, b} {
 		g := g
 		g.h.WaitFor(g.name+" holds both blocks", func() bool {
-			held := g.h.App.Dashboard.BlockHeld
+			held := g.h.App.BlockHeld
 			return holds(t, g, contract.ClassIncidentBlocks, x, y) && held(x) && held(y)
 		})
 	}
@@ -434,7 +434,7 @@ func TestReleaseOnANodeThatDoesNotRunTheBlock(t *testing.T) {
 	// Held and applied: a release finds the blocks the node applied, and a
 	// record is stored a moment before that.
 	c.h.WaitFor("web-3 holds the block", func() bool {
-		return holds(t, c, contract.ClassIncidentBlocks, x) && c.h.App.Dashboard.BlockHeld(x)
+		return holds(t, c, contract.ClassIncidentBlocks, x) && c.h.App.BlockHeld(x)
 	})
 	if got := c.blocked(ip); got != "" {
 		t.Fatalf("web-3 blocks %q in mode observe", got)
@@ -449,7 +449,7 @@ func TestReleaseOnANodeThatDoesNotRunTheBlock(t *testing.T) {
 	const own, y = "192.0.2.10", "FFFF-AAA3"
 	a.block(own, y, 15*time.Minute)
 	b.h.WaitFor("web-2 holds the second block", func() bool {
-		return holds(t, b, contract.ClassIncidentBlocks, y) && b.h.App.Dashboard.BlockHeld(y)
+		return holds(t, b, contract.ClassIncidentBlocks, y) && b.h.App.BlockHeld(y)
 	})
 	if got := b.blocked(own); got != "" {
 		t.Fatalf("web-2 blocks an address of its own allowlist: %q", got)
@@ -588,8 +588,7 @@ func TestErasureEndsTheBlockANodeBringsBack(t *testing.T) {
 		}
 	}
 	// Later than the bound of clocks after the erasure.
-	a.h.App.Behaviour.SetAgentBlock(behaviour.AgentBlock{IP: netip.MustParseAddr(ip), Source: behaviour.DashboardSource, NetClass: "hosting", Duration: 15 * time.Minute,
-		Incident: y, Time: time.Now().Add(contract.MaxClockAhead + 2*time.Second)})
+	a.h.App.Engine().SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByHand, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now().Add(contract.MaxClockAhead + 2*time.Second)}, y)
 	b.h.WaitFor("web-2 runs the block set after the erasure", func() bool { return b.blocked(ip) == y })
 	time.Sleep(time.Second)
 	for _, g := range []*groupNode{a, b} {
@@ -767,7 +766,7 @@ func TestHashOfBlocksIsTheSameOnEveryNode(t *testing.T) {
 	for _, g := range nodes {
 		g := g
 		g.h.WaitFor(g.name+" holds every block", func() bool {
-			held := g.h.App.Dashboard.BlockHeld
+			held := g.h.App.BlockHeld
 			return holds(t, g, contract.ClassIncidentBlocks, x, y, z) && held(x) && held(y) && held(z)
 		})
 		if got, want := g.h.App.HashedBlocks(), []string{x, y, z}; !slices.Equal(got, want) {
@@ -834,7 +833,7 @@ func TestKnownIncidentNumberIsNotDrawnAgain(t *testing.T) {
 	}
 	draws := []string{block, lift, fresh}
 	var drawn atomic.Int32
-	b.h.App.Behaviour.DrawIncidents(func() string { return draws[min(int(drawn.Add(1))-1, len(draws)-1)] })
+	b.h.App.Engine().DrawIncidents(func() string { return draws[min(int(drawn.Add(1))-1, len(draws)-1)] })
 	code, body := b.h.API("POST", "/blocks", map[string]any{"address": ip, "duration_s": 3600, "reason": "test"})
 	if code != 200 {
 		t.Fatalf("block on web-2: %d %s", code, body)

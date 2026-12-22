@@ -40,8 +40,6 @@ type Server struct {
 	Website func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
 	// Exceptions: the rule exceptions (nil: their operations answer 404).
 	Exceptions *modules.ExceptionDeps
-	// Blocks: website-scoped manual blocks and incident releases (nil: 404).
-	Blocks *modules.BlockDeps
 	// Audit is the audit log; nil in tests of a part.
 	Audit *auditlog.Log
 	Log   *slog.Logger
@@ -101,7 +99,7 @@ func (s *Server) now() time.Time {
 // exceptions and website manual blocks as the portal key.
 func New(c modules.Core, l *IntegrationAPIState) *Server {
 	return &Server{IntegrationAPIState: l, St: c.Store, Keys: portal_api_keys.New(c.Store), Monitor: c.Monitor, Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
-		Website: c.Website, Exceptions: c.Exceptions, Blocks: c.Blocks, core: c}
+		Website: c.Website, Exceptions: c.Exceptions, core: c}
 }
 
 func (s *Server) cfg() *config.IntegrationAPI { return &s.Config().IntegrationAPI }

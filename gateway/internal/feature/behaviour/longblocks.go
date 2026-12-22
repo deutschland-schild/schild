@@ -66,13 +66,13 @@ func (l *longBlocks) put(key Key, lb longBlock) (evicted Key, ok bool) {
 }
 
 // putLong keeps lb and deletes the stored row of a block it evicted.
-func (e *Engine) putLong(key Key, lb longBlock) {
+func (e *EngineState) putLong(key Key, lb longBlock) {
 	if k, ok := e.long.put(key, lb); ok && e.Sink.Unpersist != nil {
 		e.Sink.Unpersist(k.Addr().String())
 	}
 }
 
-func (e *Engine) keepLong(key Key, ab events.ActiveBlock, eventID string, taken bool) {
+func (e *EngineState) keepLong(key Key, ab events.ActiveBlock, eventID string, taken bool) {
 	until, err := time.Parse(time.RFC3339, ab.Until)
 	if err != nil {
 		return
@@ -87,7 +87,7 @@ func (e *Engine) keepLong(key Key, ab events.ActiveBlock, eventID string, taken 
 }
 
 // longCheck returns the kept block of key that runs at now.
-func (e *Engine) longCheck(key Key, now int64) (longBlock, bool) {
+func (e *EngineState) longCheck(key Key, now int64) (longBlock, bool) {
 	if e.long.n.Load() == 0 {
 		return longBlock{}, false
 	}
@@ -98,7 +98,7 @@ func (e *Engine) longCheck(key Key, now int64) (longBlock, bool) {
 }
 
 // dropLong removes the kept block of key and reports whether there was one.
-func (e *Engine) dropLong(key Key) bool {
+func (e *EngineState) dropLong(key Key) bool {
 	if e.long.n.Load() == 0 {
 		return false
 	}
@@ -114,7 +114,7 @@ func (e *Engine) dropLong(key Key) bool {
 }
 
 // sweepLong drops kept blocks that ended.
-func (e *Engine) sweepLong(now int64) {
+func (e *EngineState) sweepLong(now int64) {
 	if e.long.n.Load() == 0 {
 		return
 	}
@@ -136,7 +136,7 @@ func (e *Engine) sweepLong(now int64) {
 }
 
 // LongBlocks returns the kept blocks that run now (tests, API).
-func (e *Engine) LongBlocks() []events.ActiveBlock {
+func (e *EngineState) LongBlocks() []events.ActiveBlock {
 	now := e.now().UnixNano()
 	e.long.mu.Lock()
 	defer e.long.mu.Unlock()
@@ -164,7 +164,7 @@ func ParseClientKey(s string, bits int) (Key, bool) {
 // over PersistOver or over the hosting cap, whose key does not parse or
 // whose address skip reports (allowlisted) are left out; their client keys
 // are returned so the caller deletes the rows.
-func (e *Engine) RestoreBlocks(rows []events.ActiveBlock, skip func(netip.Addr) bool) (restored int, drop []string) {
+func (e *EngineState) RestoreBlocks(rows []events.ActiveBlock, skip func(netip.Addr) bool) (restored int, drop []string) {
 	now := e.now().UnixNano()
 	for _, ab := range rows {
 		key, ok := ParseClientKey(ab.ClientKey, ab.KeyBits)
@@ -192,7 +192,7 @@ func (e *Engine) RestoreBlocks(rows []events.ActiveBlock, skip func(netip.Addr) 
 // TakenBlocks marks the running blocks of these client keys as blocks this
 // node did not decide (blockState.taken): called after RestoreBlocks with
 // the kept rows this node took from its group.
-func (e *Engine) TakenBlocks(clientKeys []string) {
+func (e *EngineState) TakenBlocks(clientKeys []string) {
 	for _, ck := range clientKeys {
 		a, err := netip.ParseAddr(ck)
 		if err != nil {
@@ -219,7 +219,7 @@ func (e *Engine) TakenBlocks(clientKeys []string) {
 // DropBlocks ends every running block whose client key allowed reports
 // (the operator allowlisted it) and removes kept ones. It returns the number
 // of client keys whose block ended.
-func (e *Engine) DropBlocks(allowed func(netip.Addr) bool) int {
+func (e *EngineState) DropBlocks(allowed func(netip.Addr) bool) int {
 	now := e.now().UnixNano()
 	ended := map[Key]bool{}
 	var incidents []string
@@ -251,7 +251,7 @@ func (e *Engine) DropBlocks(allowed func(netip.Addr) bool) int {
 }
 
 // longIncident is the incident of the running kept block of key ("" none).
-func (e *Engine) longIncident(key Key, now int64) string {
+func (e *EngineState) longIncident(key Key, now int64) string {
 	if e.long.n.Load() == 0 {
 		return ""
 	}
@@ -265,7 +265,7 @@ func (e *Engine) longIncident(key Key, now int64) string {
 
 // reportEnded hands the incidents of blocks the operator ended to
 // Sink.Ended, each once.
-func (e *Engine) reportEnded(now int64, incidents ...string) {
+func (e *EngineState) reportEnded(now int64, incidents ...string) {
 	if e.Sink.Ended == nil {
 		return
 	}

@@ -178,8 +178,8 @@ func (s *Server) reasonContext() reasonCtx {
 	if s.Gate != nil {
 		rc.gatewayObserve = s.Gate.Settings().Mode == decide.ModeObserve
 	}
-	if s.Behaviour != nil {
-		lu := s.Behaviour.LearnUntil()
+	if rules := s.rules(); rules != nil {
+		lu := rules.Rules().LearningUntil
 		// Zero means an unknown first start, which keeps learning.
 		rc.learning = func(t time.Time) bool { return lu.IsZero() || t.Before(lu) }
 	}

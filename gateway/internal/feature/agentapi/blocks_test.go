@@ -14,6 +14,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 )
 
 const (
@@ -110,7 +112,7 @@ func TestAgentBlockObserveRecordsWouldBlock(t *testing.T) {
 	if _, err := a.h.App.Store.GetEvent(t.Context(), res.EventID); err != nil {
 		t.Fatalf("no record: %v", err)
 	}
-	if a.h.App.Behaviour.AgentBlocks() != 0 {
+	if len(engine(a.h).RunningBlocks()) != 0 {
 		t.Fatal("a block runs in observe")
 	}
 }
@@ -257,7 +259,7 @@ func TestAgentLift(t *testing.T) {
 	if r := a.h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", attacker, "", ""); r.StatusCode != 403 {
 		t.Fatalf("WAF after the lift: %d", r.StatusCode)
 	}
-	if a.h.App.Gate.Exceptions.Running(mustAddr(attacker), time.Now()) || a.h.App.Behaviour.ReleasedSince(mustAddr(attacker), time.Now().Add(-time.Hour)) {
+	if a.h.App.Gate.Exceptions.Running(mustAddr(attacker), time.Now()) || engine(a.h).ReleasedSince(mustAddr(attacker), time.Now().Add(-time.Hour)) {
 		t.Fatal("the lift left an exception or a release")
 	}
 	a.h.Flush()
@@ -310,7 +312,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 	if r := a.h.Visit("GET", "/produkte", attacker, "", ""); r.StatusCode == 403 {
 		t.Fatal("still blocked after the lift")
 	}
-	a.h.App.FlushBlocks()
+	apptest.Module[*behaviourimpl.Behaviour](a.h).FlushBlocks()
 	in, err := a.h.App.Store.GetIncident(t.Context(), res.Incident)
 	if err != nil || in.Status != "unblocked" {
 		t.Fatalf("row after the lift: %v %+v", err, in)
@@ -342,7 +344,7 @@ func TestAgentBlockKept(t *testing.T) {
 	if !res.Persisted || res.NetClass != "hosting" {
 		t.Fatalf("%+v", res)
 	}
-	a.h.App.FlushBlocks()
+	apptest.Module[*behaviourimpl.Behaviour](a.h).FlushBlocks()
 	rows, err := a.h.App.Store.ListBlocks(t.Context())
 	if err != nil || len(rows) != 1 || rows[0].Source != "agent:"+contractapi.TokenID(tok) || rows[0].DurationS != 200000 {
 		t.Fatalf("%v %+v", err, rows)
@@ -350,3 +352,8 @@ func TestAgentBlockKept(t *testing.T) {
 }
 
 func mustAddr(s string) netip.Addr { return netip.MustParseAddr(s) }
+
+// engine is the engine of the module schild.behaviour of h.
+func engine(h *apptest.Harness) *behaviour.Engine {
+	return apptest.Module[*behaviourimpl.Behaviour](h).Engine
+}

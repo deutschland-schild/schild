@@ -61,7 +61,7 @@ func TestReloadWaitsForABatchOnItsWay(t *testing.T) {
 	given, replaced := make(chan struct{}), make(chan struct{})
 	go func() { a.eventsWritten(nil); close(given) }()
 	<-old.busy
-	go func() { a.replaceModules(new(moduleSet)); close(replaced) }()
+	go func() { a.replaceModules(t.Context(), new(moduleSet)); close(replaced) }()
 	select {
 	case <-replaced:
 		t.Error("the reload did not wait for the batch")
@@ -94,7 +94,7 @@ func TestReloadDoesNotWaitForASlowSender(t *testing.T) {
 	a := &App{Gate: new(gate.Gate)}
 	a.modules.Store(&moduleSet{running: []modules.Running{old}, takeEvents: []modules.TakesEvents{old}})
 	replaced := make(chan struct{})
-	go func() { a.replaceModules(new(moduleSet)); close(replaced) }()
+	go func() { a.replaceModules(t.Context(), new(moduleSet)); close(replaced) }()
 	select {
 	case <-replaced:
 	case <-time.After(5 * time.Second):

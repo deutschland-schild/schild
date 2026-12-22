@@ -122,8 +122,8 @@ type Options struct {
 	// {port} by a free port (Harness.IngressAddr); listen.proxy and upstream
 	// are left out.
 	Caddyfile string
-	// CoreOnly runs the gateway with the module schild.waf alone, which it needs
-	// to start with the rules on (not with Listeners).
+	// CoreOnly runs the gateway with the modules it needs to start with the
+	// settings as they are by default, and no other (not with Listeners).
 	CoreOnly bool
 	// Without leaves this module out of the build (not with Listeners).
 	Without string
@@ -236,7 +236,7 @@ func New(t testing.TB, o Options) *Harness {
 		}
 	} else {
 		if o.CoreOnly {
-			loaded = map[string]modules.Module{wafModule: loaded[wafModule]}
+			loaded = needed()
 		}
 		delete(loaded, o.Without)
 		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Modules: loaded, Log: log, NoListeners: true, BotsNow: botsNow(o)})
@@ -286,12 +286,21 @@ func New(t testing.TB, o Options) *Harness {
 	return h
 }
 
-const wafModule = "schild.waf"
+// needed are the modules a gateway does not start without unless schild.yaml
+// switches off what they do.
+func needed() map[string]modules.Module {
+	all := caddyplugin.Modules()
+	only := map[string]modules.Module{}
+	for _, id := range []string{"schild.waf", "schild.behaviour"} {
+		only[id] = all[id]
+	}
+	return only
+}
 
-// WAF is the build with the module schild.waf alone: what a gateway needs to
-// start with the rules on, for a test of a build without another module.
-func WAF(t testing.TB) map[string]modules.Module {
-	only := map[string]modules.Module{wafModule: caddyplugin.Modules()[wafModule]}
+// NeededModules is the smallest build that starts with the default settings, for a
+// test of a build without another module.
+func NeededModules(t testing.TB) map[string]modules.Module {
+	only := needed()
 	t.Cleanup(func() { cleanUp(t, only) })
 	return only
 }

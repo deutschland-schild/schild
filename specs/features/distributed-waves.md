@@ -48,7 +48,7 @@ Residential-proxy botnets rotate IP addresses and User-Agents on every request, 
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/behaviour/distributed.go`, `gateway/internal/core/gate/behaviour.go`
+- **Implementation:** `gateway/internal/feature/behaviour/{distributed,distributed_waves,shared_dist}.go` (module `schild.behaviour`), `gateway/internal/core/gate/behaviour.go`
 - **Contracts:** `contract/events/`, `contract/config/`
-- **Tests:** `gateway/internal/feature/behaviour/distributed_test.go`
+- **Tests:** `gateway/internal/feature/behaviour/distributed_test.go`, `gateway/internal/app/behaviour_module_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

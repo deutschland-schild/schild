@@ -16,10 +16,11 @@ import (
 // in schild); among blocks with the same end the client decides, so the cut
 // and with it the revision are the same at every call.
 func (a *App) firewallBlocks() []firewall.Block {
-	if a.Behaviour == nil {
+	blocks := a.behaviourBlocks()
+	if blocks == nil {
 		return nil
 	}
-	run := a.Behaviour.RunningBlocks()
+	run := blocks.Running()
 	own := a.ownFilter()
 	out := make([]firewall.Block, 0, len(run))
 	for _, b := range run {

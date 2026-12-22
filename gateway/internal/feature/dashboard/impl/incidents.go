@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -88,10 +89,11 @@ func (s *Server) blockEnd(b *BehaviourBlock, in *store.Incident) {
 		return
 	}
 	now := s.now()
-	running, known := false, s.Behaviour != nil
+	blocks := s.blocks()
+	running, known := false, blocks != nil
 	if known && until.After(now) {
 		if ip, err := netip.ParseAddr(in.IP); err == nil {
-			if bi, ok := s.Behaviour.ActiveBlock(ip); ok && bi.Incident == in.Incident {
+			if bi, ok := blocks.RunningFor(ip); ok && bi.Incident == in.Incident {
 				running = true
 			}
 		}
@@ -178,10 +180,10 @@ func agentBlock(e *store.EventRow, incident string) *BehaviourBlock {
 		return nil
 	}
 	if d.Actor == "dashboard" {
-		return &BehaviourBlock{Source: BehaviourDashboardSource, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
+		return &BehaviourBlock{Source: modules.BlockByHand, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
 			Persisted: d.Persisted}
 	}
-	return &BehaviourBlock{Source: BehaviourAgentSource + d.TokenID, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
+	return &BehaviourBlock{Source: modules.BlockByAgent + d.TokenID, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
 		Persisted: d.Persisted, SetBy: &BlockSetBy{TokenID: d.TokenID, TokenLabel: d.TokenLabel}, AgentReason: d.Reason}
 }
 

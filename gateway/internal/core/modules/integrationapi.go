@@ -22,7 +22,6 @@ type ForIntegrationAPI struct {
 	// Website returns the detail of a website as the dashboard shows it.
 	Website    func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
 	Exceptions *ExceptionDeps
-	Blocks     *BlockDeps
 }
 
 // ExceptionDeps are the rule exceptions, implemented by the app. Every call
@@ -51,27 +50,3 @@ type ErrExceptionRefused struct {
 }
 
 func (e *ErrExceptionRefused) Error() string { return e.Code + ": " + e.Detail }
-
-// WebsiteBlock is one website-scoped manual block (FEAT-10 / portal blocks).
-type WebsiteBlock struct {
-	ID         string    `json:"id"`
-	Website    string    `json:"website"`
-	IP         string    `json:"ip,omitempty"`
-	CIDR       string    `json:"cidr,omitempty"`
-	Reason     string    `json:"reason"`
-	Since      time.Time `json:"since"`
-	Until      time.Time `json:"until"`
-	SetBy      string    `json:"set_by"` // integration | dashboard
-	TokenID    string    `json:"token_id,omitempty"`
-	TokenLabel string    `json:"token_label,omitempty"`
-	Actor      string    `json:"actor,omitempty"`
-}
-
-// BlockDeps are website-scoped manual blocks and automatic block releases.
-type BlockDeps struct {
-	List    func(ctx context.Context, website string) []WebsiteBlock
-	Create  func(ctx context.Context, website, ip, cidr, reason string, dur time.Duration, keyID, keyLabel, actor string) (WebsiteBlock, error)
-	Remove  func(ctx context.Context, website, id string) (found, own bool, err error)
-	Release func(ctx context.Context, website, incident, reason string) (found, released bool, err error)
-	IsCap   func(err error) bool
-}

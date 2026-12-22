@@ -7,8 +7,8 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // The keys of the store behind shared things, and the calls of the dashboard
@@ -42,17 +42,17 @@ func (a *App) RemoveRuleException(ctx context.Context, key string, rules []strin
 }
 
 // WebsiteBlocks is the list of the blocks set by hand for a website.
-func (a *App) WebsiteBlocks(ctx context.Context, website string) []behaviour.WebsiteBlock {
-	return a.portalBlocksList(ctx, website)
+func (a *App) WebsiteBlocks(ctx context.Context, website string) []modules.WebsiteBlock {
+	return a.behaviour().BlocksOfWebsite(ctx, website)
 }
 
 // AddWebsiteBlock is createBlock of the integration API.
-func (a *App) AddWebsiteBlock(ctx context.Context, website, ip, reason string, d time.Duration) (behaviour.WebsiteBlock, error) {
-	return a.portalBlockCreate(ctx, website, ip, "", reason, d, "pk_test", "portal", "")
+func (a *App) AddWebsiteBlock(ctx context.Context, website, ip, reason string, d time.Duration) (modules.WebsiteBlock, error) {
+	return a.behaviour().AddWebsiteBlock(ctx, modules.WebsiteBlock{Website: website, IP: ip, Reason: reason, TokenID: "pk_test", TokenLabel: "portal"}, d)
 }
 
 // RemoveWebsiteBlock is deleteBlock of the integration API.
 func (a *App) RemoveWebsiteBlock(ctx context.Context, website, id string) (found bool, err error) {
-	found, _, err = a.portalBlockRemove(ctx, website, id)
+	found, _, err = a.behaviour().RemoveWebsiteBlock(ctx, website, id)
 	return found, err
 }

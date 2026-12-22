@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // Capacities of the distributed tables.
@@ -160,22 +161,11 @@ type shapeState struct {
 	lastSeen int64
 }
 
-// Wave is one detected distributed attack.
+// Wave is a wave with what the engine needs to answer it.
 type Wave struct {
-	ID, Detector, Host, Route, Response string
-	Mode, Action, Reason                string
-	Started, Until, Ended               time.Time
-	EndReason                           string
-	Senders, Count, Threshold, WindowS  int
-	Baseline                            float64
-	Fingerprint, FPKind                 string
-	UserAgents                          int
-	RequestSig                          string
-	WAFRules                            []int
-	Stopped                             int
-	Incident                            string
-	clusterFPs                          map[string]bool
-	strongCluster                       bool
+	modules.Wave
+	clusterFPs    map[string]bool
+	strongCluster bool
 	// foreign: another node of the group detected the wave and wrote its
 	// event; this node holds it (shared_dist.go).
 	foreign bool
@@ -183,10 +173,8 @@ type Wave struct {
 	last    int64
 }
 
-// Active reports whether the response is enforced at t.
-func (w *Wave) Active(t time.Time) bool {
-	return w.Action == config.DistributedRespond && w.Ended.IsZero() && t.Before(w.Until)
-}
+// ShapeSource is the source of a decision against the shape of a request.
+const ShapeSource = "distributed:shape"
 
 type dist struct {
 	routes   *table[string, routeState]
@@ -321,13 +309,13 @@ func cutWaveKey(k string) (detector, host, route string) {
 // ---------------------------------------------------------------- enforce
 
 // checkDistributed runs in Check for unsafe methods on a tightened route.
-func (e *Engine) checkDistributed(c *compiled, r *Request) Verdict {
+func (e *Engine) checkDistributed(c *compiled, r *Request) RateLimitHit {
 	if r.Method == "GET" || r.Method == "HEAD" || r.Method == "OPTIONS" {
-		return Verdict{} // the login form itself stays reachable
+		return RateLimitHit{} // the login form itself stays reachable
 	}
 	route, _ := e.routeKey(c, r)
 	if route == "" {
-		return Verdict{}
+		return RateLimitHit{}
 	}
 	h := host(r.Host)
 	now := r.Time
@@ -335,7 +323,6 @@ func (e *Engine) checkDistributed(c *compiled, r *Request) Verdict {
 	d := e.d
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	var v Verdict
 	for _, det := range []string{config.DetectorRouteWave, config.DetectorFingerprintCluster, config.DetectorInconsistency} {
 		w := d.byKey[waveKey(det, h, route)]
 		if w == nil || !w.Active(now) {
@@ -359,27 +346,26 @@ func (e *Engine) checkDistributed(c *compiled, r *Request) Verdict {
 		w.last = t
 		if w.tokens >= 1 {
 			w.tokens--
-			return Verdict{}
+			return RateLimitHit{}
 		}
 		w.Stopped++
 		retry := time.Duration((1 - w.tokens) / rate * 1e9)
-		v = Verdict{RateLimited: true, LimitID: "distributed", WaveID: w.ID, RetryAfter: retry}
-		return v
+		return RateLimitHit{LimitID: "distributed", WaveID: w.ID, RetryAfter: retry}
 	}
-	return v
+	return RateLimitHit{}
 }
 
-// AccountWait is checked after the gate read the login user name: an
+// AccountWait is checked after the login user name was read: an
 // attacked account answers attempts without a session cookie with 429
 // until the growing wait has passed (at most AccountWaitCap). Attempts with
 // a session cookie always pass, so nobody can lock the real user out.
-func (e *Engine) AccountWait(r *Request, userHash uint64) Verdict {
+func (e *Engine) AccountWait(r *Request, userHash uint64) RateLimitHit {
 	c := e.cfg.Load()
 	if c.dist.mode[config.DetectorAccountWave] != config.DistributedRespond || e.distAction(c, r.Time) != config.DistributedRespond {
-		return Verdict{}
+		return RateLimitHit{}
 	}
 	if e.HasSession(r) {
-		return Verdict{}
+		return RateLimitHit{}
 	}
 	now := r.Time.UnixNano()
 	var wait time.Duration
@@ -390,7 +376,7 @@ func (e *Engine) AccountWait(r *Request, userHash uint64) Verdict {
 		wait = min(time.Duration(a.next-now), AccountWaitCap)
 	})
 	if wait <= 0 {
-		return Verdict{}
+		return RateLimitHit{}
 	}
 	route, _ := e.routeKey(c, r)
 	e.d.mu.Lock()
@@ -398,7 +384,7 @@ func (e *Engine) AccountWait(r *Request, userHash uint64) Verdict {
 		w.Stopped++
 	}
 	e.d.mu.Unlock()
-	return Verdict{RateLimited: true, LimitID: "distributed", RetryAfter: wait}
+	return RateLimitHit{LimitID: "distributed", RetryAfter: wait}
 }
 
 // ShapeBlocked reports a running shape_block for a request shape.

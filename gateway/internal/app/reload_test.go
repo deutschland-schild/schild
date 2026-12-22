@@ -35,13 +35,13 @@ func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {
 }
 
 // TestReloadOfSettings: a changed schild.yaml reaches the running gateway,
-// which keeps its store, its gate and its rate limit engine (AC-2 of
+// which keeps its store, its gate and the counters of the behaviour rules (AC-2 of
 // RFC-0153). Going back to the old file brings the settings before it back.
 func TestReloadOfSettings(t *testing.T) {
 	t.Parallel()
 	h := apptest.New(t, apptest.Options{})
 	path, text := siteFile(t, h)
-	store, gate, engine := h.App.Store, h.App.Gate, h.App.Behaviour
+	store, gate, counters := h.App.Store, h.App.Gate, h.App.Engine().EngineState
 
 	next := strings.Replace(text, "ip: 192.0.2.10,", "ip: 192.0.2.77,", 1) +
 		"behaviour: {rate_limits: [{id: shop-search, route: /suche, limit: 5, per: 1m, mode: observe}]}\nwaiting_page: {enabled: false}\nretention: {max_size_mb: 300}\n"
@@ -62,7 +62,7 @@ func TestReloadOfSettings(t *testing.T) {
 	if len(c.Behaviour.RateLimits) != 1 || c.WaitingPage.On() || c.Retention.MaxSizeMB != 300 {
 		t.Errorf("settings after the reload: %+v %+v %+v", c.Behaviour.RateLimits, c.WaitingPage, c.Retention)
 	}
-	if h.App.Store != store || h.App.Gate != gate || h.App.Behaviour != engine {
+	if h.App.Store != store || h.App.Gate != gate || h.App.Engine().EngineState != counters {
 		t.Error("the reload built new state")
 	}
 	back, err := h.App.CheckLoad(t.Context(), path, []byte(text), nil, false, caddyplugin.Modules())

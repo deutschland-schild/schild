@@ -15,7 +15,6 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/blocks"
 )
 
 // A fingerprint of the state (initiator, 2026-11-22). The records of a
@@ -148,7 +147,11 @@ func canonSum(v []byte) string {
 
 func (a *App) stateMAC(class string, lines []string) string {
 	sort.Strings(lines)
-	m := hmac.New(sha256.New, a.groupHashKey[:])
+	var key [16]byte
+	if a.groupHashKey != nil {
+		key = *a.groupHashKey
+	}
+	m := hmac.New(sha256.New, key[:])
 	m.Write([]byte("schild-state:" + class + "\n"))
 	for _, l := range lines {
 		m.Write([]byte(l))
@@ -229,18 +232,6 @@ func sameLook(a, b *stateLook) bool {
 	return true
 }
 
-// hashedBlocks are the blocks the hash of blocks covers at now, as incident
-// numbers: those the node holds a record of that are not lifted and not
-// over. A lifted block has left the store. ends is when the first of them
-// is over (zero: none).
-func (a *App) hashedBlocks(now time.Time) (incidents []string, ends time.Time) {
-	recs, err := a.Cluster.State(contract.ClassIncidentBlocks)
-	if err != nil {
-		return nil, ends
-	}
-	return blocks.HashedBlocks(recs, a.Cluster.ID(), now)
-}
-
 // statePoints reads the point of the vector and of every class.
 func (a *App) statePoints(now time.Time) map[string]string {
 	node := a.Cluster
@@ -275,8 +266,10 @@ func (a *App) computeStateLook(ctx context.Context, now time.Time) (look *stateL
 	before := a.statePoints(now)
 	lines := map[string][]string{}
 	var ends time.Time
-	if lines[stateBlocks], ends = a.hashedBlocks(now); !ends.IsZero() && ends.Before(until) {
-		until = ends
+	if b := a.groupBlocks(); b != nil {
+		if lines[stateBlocks], ends = b.GroupBlocks(now); !ends.IsZero() && ends.Before(until) {
+			until = ends
+		}
 	}
 	unsettled := map[string]bool{}
 	a.sharedMu.Lock()
@@ -593,7 +586,9 @@ func (a *App) repairState(ctx context.Context, member string, classes []string) 
 	again := map[string]bool{}
 	for _, class := range classes {
 		if class == stateBlocks {
-			_, _ = a.applyGroupBlocks()
+			if b := a.groupBlocks(); b != nil {
+				b.TakeAllBlocks()
+			}
 			continue
 		}
 		again[class] = true

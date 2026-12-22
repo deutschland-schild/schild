@@ -29,7 +29,7 @@ func TestReleaseCoversABlockOfBeforeThatComesLater(t *testing.T) {
 	b.block(ip, y, 15*time.Minute)
 	a.block(ip, x, 15*time.Minute)
 	b.h.WaitFor("web-2 holds the block of web-1 and runs its own", func() bool {
-		return holds(t, b, contract.ClassIncidentBlocks, x) && b.h.App.Dashboard.BlockHeld(x) && b.blocked(ip) == y
+		return holds(t, b, contract.ClassIncidentBlocks, x) && b.h.App.BlockHeld(x) && b.blocked(ip) == y
 	})
 	if ids := recordIDs(t, a, contract.ClassIncidentBlocks); slices.Contains(ids, y) {
 		t.Fatalf("web-1 holds the block of web-2 already (%v): the test cannot show a record that comes after the release", ids)
@@ -60,7 +60,7 @@ func TestReleaseCoversABlockOfBeforeThatComesLater(t *testing.T) {
 	time.Sleep(1100 * time.Millisecond) // since is in whole seconds
 	b.block(ip, z, 15*time.Minute)
 	a.h.WaitFor("web-1 runs the block set after the release", func() bool {
-		return holds(t, a, contract.ClassIncidentBlocks, z) && a.h.App.Dashboard.BlockHeld(z) && a.blocked(ip) == z
+		return holds(t, a, contract.ClassIncidentBlocks, z) && a.h.App.BlockHeld(z) && a.blocked(ip) == z
 	})
 	time.Sleep(2 * time.Second)
 	for _, g := range []*groupNode{a, b} {
@@ -81,14 +81,14 @@ func TestLiftOfAnAgentCoversNoBlockThatComesLater(t *testing.T) {
 	b.block(ip, y, 15*time.Minute)
 	a.block(ip, x, 15*time.Minute)
 	b.h.WaitFor("web-2 holds the block of web-1 and runs its own", func() bool {
-		return holds(t, b, contract.ClassIncidentBlocks, x) && b.h.App.Dashboard.BlockHeld(x) && b.blocked(ip) == y
+		return holds(t, b, contract.ClassIncidentBlocks, x) && b.h.App.BlockHeld(x) && b.blocked(ip) == y
 	})
 	time.Sleep(1100 * time.Millisecond)
 	a.agentLift(t, x, ip)
 	a.h.WaitFor("web-1 ended the block the agent lifted", func() bool { return a.blocked(ip) == "" })
 	b.h.App.SetGroupBlocksMax(20000)
 	a.h.WaitFor("web-1 runs the block of web-2", func() bool {
-		return holds(t, a, contract.ClassIncidentBlocks, y) && a.h.App.Dashboard.BlockHeld(y) && a.blocked(ip) == y
+		return holds(t, a, contract.ClassIncidentBlocks, y) && a.h.App.BlockHeld(y) && a.blocked(ip) == y
 	})
 	time.Sleep(2 * time.Second)
 	for _, g := range []*groupNode{a, b} {

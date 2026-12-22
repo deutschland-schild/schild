@@ -22,6 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -37,7 +38,9 @@ const liftFlushWait = 2 * time.Second
 // BlockDeps is what the block writes need from the gateway. nil on Server: the
 // two operations answer 404.
 type BlockDeps struct {
-	Engine BlockEngine
+	// Blocks are those of the config that runs, nil in a build without the
+	// module schild.behaviour: then the operations answer 404 too.
+	Blocks func() modules.Blocks
 	// Mode is the gateway mode.
 	Mode func() string
 	// Own: on the allowlist, an address of this host or a trusted proxy.
@@ -50,15 +53,6 @@ type BlockDeps struct {
 	Incident func(in *store.Incident)
 	// FlushIncidents stores what Incident queued, until ctx ends.
 	FlushIncidents func(ctx context.Context)
-	// Held, on a node of a group, reports whether the group holds a block
-	// record of the incident that is not lifted and not over: a block the
-	// node does not run itself (its own allowlist, the test profile) can be
-	// lifted here all the same. Nil on a single gateway.
-	Held func(incident string) bool
-	// Lift, on a node of a group, ends the block of an incident as
-	// Engine.LiftIncident does and starts the next block the group holds of
-	// that client. Nil on a single gateway.
-	Lift func(incident string) bool
 
 	mu     sync.Mutex
 	writes map[string][]time.Time // token id -> changing calls in the window
@@ -77,11 +71,22 @@ func (d *BlockDeps) budget(tok string, perHour, maxBlocks int, now time.Time) co
 	}
 	w = w[cut:]
 	d.writes[tok] = w
-	b := contractapi.BlockBudget{WritesPerHour: perHour, WritesUsed: len(w), MaxBlocks: maxBlocks, Running: d.Engine.AgentBlocks()}
+	b := contractapi.BlockBudget{WritesPerHour: perHour, WritesUsed: len(w), MaxBlocks: maxBlocks, Running: d.agentBlocks()}
 	if len(w) > 0 {
 		b.OldestWriteAgeS = int(now.Sub(w[0]) / time.Second)
 	}
 	return b
+}
+
+// agentBlocks counts the blocks of agents that run now.
+func (d *BlockDeps) agentBlocks() int {
+	n := 0
+	for _, b := range d.Blocks().Running() {
+		if strings.HasPrefix(b.Scenario, modules.BlockByAgent) {
+			n++
+		}
+	}
+	return n
 }
 
 func (d *BlockDeps) spend(tok string, now time.Time) { d.writes[tok] = append(d.writes[tok], now) }
@@ -187,7 +192,7 @@ func (s *Server) resolved(e *evidence, row *store.EventRow, ip string, at time.T
 	}
 	e.target.Own = d.Own(e.ip)
 	e.target.Released = d.Released(e.ip)
-	if _, ok := d.Engine.ActiveBlock(e.ip); ok {
+	if _, ok := d.Blocks().RunningFor(e.ip); ok {
 		e.target.Running = true
 	}
 }
@@ -298,13 +303,15 @@ func setBlockBudgetHeaders(w http.ResponseWriter, b contractapi.BlockBudget) {
 	w.Header().Set("X-Block-Cap-Running", strconv.Itoa(s.Running))
 }
 
+func (s *Server) hasBlocks() bool { return s.Blocks != nil && s.Blocks.Blocks() != nil }
+
 func (s *Server) listBlocks(w http.ResponseWriter, r *http.Request) {
 	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 	if ci == nil {
 		Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
 		return
 	}
-	if s.Blocks == nil || s.Blocks.Engine == nil {
+	if !s.hasBlocks() {
 		Problem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
 	}
@@ -330,7 +337,7 @@ func (s *Server) listBlocks(w http.ResponseWriter, r *http.Request) {
 	b := d.budget(tok.ID, c.BlockWritesPerHour, c.MaxAgentBlocks, now)
 	d.mu.Unlock()
 
-	running := d.Engine.RunningBlocks()
+	running := d.Blocks().Running()
 	items := make([]contractapi.ActiveBlock, 0, min(len(running), limit))
 	total := 0
 	for _, rb := range running {
@@ -382,7 +389,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 		refuseBlock(w, contractapi.CheckBlock(contractapi.BlockInput{Scope: ci.token.Scope}))
 		return
 	}
-	if s.Blocks == nil {
+	if !s.hasBlocks() {
 		Problem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
 	}
@@ -405,7 +412,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if ev.ip.IsValid() {
-		if _, ok := d.Engine.ActiveBlock(ev.ip); ok {
+		if _, ok := d.Blocks().RunningFor(ev.ip); ok {
 			ev.target.Running = true
 		}
 	}
@@ -425,7 +432,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	if !v.CountsBudget { // a running block stands
 		setBlockBudgetHeaders(w, b)
-		bi, _ := d.Engine.ActiveBlock(ev.ip)
+		bi, _ := d.Blocks().RunningFor(ev.ip)
 		s.answerRunning(w, res, bi)
 		return
 	}
@@ -435,14 +442,14 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	data := events.AgentBlockSet{Effect: *v.Effect, Client: ev.client, KeyBits: keyBits(ev.ip), DurationS: req.DurationS, TargetKind: ev.kind, EvidenceEventID: ev.eventID,
 		TokenID: tok.ID, TokenLabel: tok.Label, Reason: reason}
 	if v.Changed {
-		res.Incident = d.Engine.NewIncident()
-		bi, created := d.Engine.SetAgentBlock(AgentBlock{IP: ev.ip, TokenID: tok.ID, NetClass: res.NetClass, Duration: dur, Incident: res.Incident, EventID: id, Time: now})
+		bi, created := d.Blocks().Set(modules.NewBlock{Client: ev.ip, By: modules.BlockByAgent + tok.ID, NetClass: res.NetClass, Duration: dur, EventID: id, Time: now})
 		if !created { // a scenario was faster
 			setBlockBudgetHeaders(w, b)
-			res.Changed, res.Persisted, res.Incident = false, false, ""
+			res.Changed, res.Persisted = false, false
 			s.answerRunning(w, res, bi)
 			return
 		}
+		res.Incident = bi.Incident
 		until := ts(bi.Until)
 		res.Until, data.Until, data.Persisted, data.Incident = &until, until, v.Persisted, res.Incident
 		// The block runs in the engine and is kept by its writer, not by
@@ -459,7 +466,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 		// The block runs: its incident is stored whether the entry can be
 		// written or not, or the block could not be found and released.
 		d.Incident(&store.Incident{Incident: res.Incident, EventID: id, Time: now, IP: ev.ip.String(), Status: "blocked", Reason: "agent " + tok.Label + ": " + reason,
-			Sources: []string{AgentSource + tok.ID}})
+			Sources: []string{modules.BlockByAgent + tok.ID}})
 		if !s.written(w, s.Audit.Write(r.Context(), e)) {
 			return
 		}
@@ -473,7 +480,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 // answerRunning answers with the block that stands.
-func (s *Server) answerRunning(w http.ResponseWriter, res contractapi.BlockResult, bi BlockInfo) {
+func (s *Server) answerRunning(w http.ResponseWriter, res contractapi.BlockResult, bi modules.Block) {
 	until := ts(bi.Until)
 	res.Until, res.Incident, res.Persisted = &until, bi.Incident, bi.Persisted
 	res.DurationS = min(max(int(bi.Duration/time.Second), contractapi.MinBlockS), events.MaxBlockHostingS)
@@ -498,8 +505,7 @@ func netClassOf(nc string) string {
 }
 
 func keyBits(ip netip.Addr) int {
-	_, bits := blockKeyOf(ip)
-	return bits
+	return max(modules.BlockKey(ip).Bits(), 0)
 }
 
 // incidentToLift reads the incident of a lift. The row of a block follows it in
@@ -507,15 +513,9 @@ func keyBits(ip netip.Addr) int {
 // runs, so its row is what is late. It is written first, because the end of the
 // block marks that row and a row that comes later would stay blocked for good.
 // Should it not come (a full queue), the block can still be lifted.
-// running reports whether the block of an incident runs: in the engine of
-// this node or, in a group, as a block record the group holds.
-func (d *BlockDeps) running(incident string) bool {
-	return d.Engine.IncidentRunning(incident) || (d.Held != nil && d.Held(incident))
-}
-
 func (s *Server) incidentToLift(ctx context.Context, id string) (*store.Incident, error) {
 	in, err := s.St.GetIncident(ctx, id)
-	if !errors.Is(err, store.ErrNotFound) || !s.Blocks.running(id) {
+	if !errors.Is(err, store.ErrNotFound) || !s.blockLives(id) {
 		return in, err
 	}
 	if f := s.Blocks.FlushIncidents; f != nil {
@@ -529,6 +529,12 @@ func (s *Server) incidentToLift(ctx context.Context, id string) (*store.Incident
 	return &store.Incident{Incident: id, Time: s.now(), Status: "blocked"}, nil
 }
 
+// blockLives reports whether the block of an incident runs here or in the group.
+func (s *Server) blockLives(incident string) bool {
+	_, live := s.Blocks.Blocks().OfIncident(incident)
+	return live
+}
+
 func (s *Server) liftBlock(w http.ResponseWriter, r *http.Request) {
 	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
 	if ci == nil {
@@ -539,7 +545,7 @@ func (s *Server) liftBlock(w http.ResponseWriter, r *http.Request) {
 		refuseBlock(w, contractapi.CheckLift(contractapi.LiftInput{Scope: ci.token.Scope}))
 		return
 	}
-	if s.Blocks == nil {
+	if !s.hasBlocks() {
 		Problem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
 	}
@@ -567,8 +573,7 @@ func (s *Server) liftBlock(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	held := d.Held != nil && d.Held(id)
-	running := held || d.Engine.IncidentRunning(id)
+	running := s.blockLives(id)
 	// The status of an incident says nothing about a block that still runs:
 	// the end of a block on another node (its allowlist) travels with the
 	// incident, and the group may hold the block all the same.
@@ -581,32 +586,30 @@ func (s *Server) liftBlock(w http.ResponseWriter, r *http.Request) {
 		refuseBlock(w, v)
 		return
 	}
+	lifted := false
 	if v.Changed {
 		// A node of a group owes the group the lift: noted with the incident
 		// before the block ends here, so it is not lost (store/outbox.go).
 		// A single gateway notes no lift, and still opens the transaction:
 		// the lift and its audit entry are one change.
-		err := s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
-			e := entryOf(r, "block.lift")
-			e.Subject, e.Incident, e.Reason = id, id, contractapi.Sanitize(req.Reason, contractapi.MaxReason)
-			if _, err := netip.ParseAddr(in.IP); err == nil {
-				e.Before = map[string]any{"client": in.IP}
-			}
-			rec.Add(e)
-			return s.St.NoteLifts(ctx, now, id)
+		var err error
+		lifted, err = d.Blocks().Lift(id, func() error {
+			return s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
+				e := entryOf(r, "block.lift")
+				e.Subject, e.Incident, e.Reason = id, id, contractapi.Sanitize(req.Reason, contractapi.MaxReason)
+				if _, err := netip.ParseAddr(in.IP); err == nil {
+					e.Before = map[string]any{"client": in.IP}
+				}
+				rec.Add(e)
+				return s.St.NoteLifts(ctx, now, id)
+			})
 		})
 		if err != nil {
 			Problem(w, http.StatusInternalServerError, "internal", "The lift could not be stored.")
 			return
 		}
 	}
-	lift := d.Engine.LiftIncident
-	if d.Lift != nil {
-		lift = d.Lift
-	}
-	// In a group the lift counts also when no block ended on this node: the
-	// group held the block, and the lift ends it where it runs.
-	if v.Changed && (lift(id) || held) {
+	if lifted {
 		d.spend(tok.ID, now)
 		source := ""
 		if len(in.Sources) > 0 {

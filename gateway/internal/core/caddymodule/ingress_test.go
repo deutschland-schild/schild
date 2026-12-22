@@ -632,7 +632,6 @@ func TestPanicRecovered(t *testing.T) {
 	g := testGate(t)
 	bind(t, g)
 	var boom atomic.Bool
-	g.Behaviour = nil
 	g.Now = func() time.Time {
 		if boom.Load() {
 			panic("test panic in the gate")

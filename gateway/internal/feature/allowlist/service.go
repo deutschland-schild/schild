@@ -134,10 +134,12 @@ func (s *Service) Reload(ctx context.Context) error {
 	}
 	s.version.Store(version)
 	now := time.Now()
-	s.core.BehaviourBlocks.EndBlocksOf(func(ip netip.Addr) bool {
-		level, _ := s.Allowed(ip, "", now)
-		return level != ""
-	})
+	for _, m := range modules.All[modules.EndsBlocks](s.core) {
+		m.EndBlocksOf(func(ip netip.Addr) bool {
+			level, _ := s.Allowed(ip, "", now)
+			return level != ""
+		})
+	}
 	return nil
 }
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -81,8 +82,8 @@ type BlockSetBy struct {
 	TokenLabel string `json:"token_label"`
 }
 
-func blockView(b BehaviourBlockInfo) BehaviourBlock {
-	out := BehaviourBlock{Source: behaviourSource(b.Scenario), Until: ts(b.Until), Level: b.Level, Incident: b.Incident, NetClass: b.NetClass, Persisted: b.Persisted}
+func blockView(b modules.Block) BehaviourBlock {
+	out := BehaviourBlock{Source: b.Source(), Until: ts(b.Until), Level: b.Level, Incident: b.Incident, NetClass: b.NetClass, Persisted: b.Persisted}
 	if d := int(b.Duration / time.Second); d >= 1 {
 		out.DurationS = min(d, events.MaxBlockHostingS)
 	}
@@ -264,7 +265,7 @@ func (s *Server) behaviourRoutes(a func(string, http.HandlerFunc)) {
 }
 
 func (s *Server) behaviourAvailable(w http.ResponseWriter) bool {
-	if s.Behaviour == nil {
+	if s.blocks() == nil || s.rules() == nil {
 		problem(w, http.StatusServiceUnavailable, "unavailable", "Verhalten und Limits sind auf diesem Gateway nicht aktiv.", nil)
 		return false
 	}
@@ -308,7 +309,7 @@ func hitScenario(h *BehaviourHit, d *events.BehaviourTriggeredData) {
 }
 
 // hitRateLimit fills the fields of a rate-limit hit.
-func (s *Server) hitRateLimit(h *BehaviourHit, d *events.RateLimitExceededData) {
+func hitRateLimit(h *BehaviourHit, d *events.RateLimitExceededData, limits []modules.LimitInForce) {
 	h.Kind, h.LimitID, h.Scope = "rate_limit", d.LimitID, ""
 	h.KeyBits, h.Host, h.Route = d.KeyBits, d.Host, d.Route
 	h.Count, h.Threshold, h.WindowS, h.PerS = d.Count, d.Limit, d.PerS, d.PerS
@@ -316,11 +317,9 @@ func (s *Server) hitRateLimit(h *BehaviourHit, d *events.RateLimitExceededData) 
 	if d.Action == BehaviourActionObserve && d.Reason == "" {
 		h.WouldAction = BehaviourActionBlock
 	}
-	if s.Behaviour != nil {
-		for _, l := range s.Behaviour.Limits() {
-			if l.ID == d.LimitID {
-				h.LimitLabel, h.Preset = l.Label, l.Preset
-			}
+	for _, l := range limits {
+		if l.ID == d.LimitID {
+			h.LimitLabel, h.Preset = l.Label, l.Preset
 		}
 	}
 }
@@ -332,7 +331,8 @@ func (s *Server) hitClient(h *BehaviourHit, client *events.Client, eventID strin
 	g := client.Geo
 	h.Geo = &Geo{Country: g.Country, City: g.City, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
 	ip, err := netip.ParseAddr(client.IP)
-	if err != nil || s.Behaviour == nil {
+	blocks, rules := s.blocks(), s.rules()
+	if err != nil || blocks == nil || rules == nil {
 		return
 	}
 	if h.Kind == "scenario" && h.Action == BehaviourActionBlock {
@@ -340,18 +340,19 @@ func (s *Server) hitClient(h *BehaviourHit, client *events.Client, eventID strin
 		// schild.db) does not know its event id; its incident
 		// number names the hit (FEAT-04 measurement C: restored
 		// blocks showed active false while still blocking).
-		if b, ok := s.Behaviour.ActiveBlock(ip); ok && (b.EventID == eventID || b.EventID == "" && b.Incident != "" && b.Incident == h.Incident) {
+		if b, ok := blocks.RunningFor(ip); ok && (b.EventID == eventID || b.EventID == "" && b.Incident != "" && b.Incident == h.Incident) {
 			h.Active = true
 		}
 	}
-	h.Released = s.Behaviour.ReleasedSince(ip, when)
+	h.Released = rules.ReleasedSince(ip, when)
 	if !h.Released && h.Scenario != "" && s.Gate != nil && s.Gate.Exceptions.Has(ip, "behaviour:"+h.Scenario, now) {
 		h.Released = true
 		h.Active = false
 	}
 }
 
-func (s *Server) hitOf(e *store.EventRow, now time.Time) (BehaviourHit, bool) {
+// hitOf reads a hit from its event; limits name the rate limit of one.
+func (s *Server) hitOf(e *store.EventRow, now time.Time, limits []modules.LimitInForce) (BehaviourHit, bool) {
 	var ev struct {
 		Data json.RawMessage `json:"data"`
 	}
@@ -373,7 +374,7 @@ func (s *Server) hitOf(e *store.EventRow, now time.Time) (BehaviourHit, bool) {
 		if json.Unmarshal(ev.Data, &d) != nil {
 			return h, false
 		}
-		s.hitRateLimit(&h, &d)
+		hitRateLimit(&h, &d, limits)
 		c := d.Client
 		client = &c
 	default:
@@ -420,8 +421,9 @@ func (s *Server) listBehaviourHits(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.now()
 	page := BehaviourHitPage{Items: []BehaviourHit{}, NextCursor: nextCursor(next)}
+	limits := s.limitsInForce()
 	for _, e := range rows {
-		h, ok := s.hitOf(e, now)
+		h, ok := s.hitOf(e, now, limits)
 		if !ok || (active == "true" && !h.Active) || (active == "false" && h.Active) {
 			continue
 		}
@@ -447,7 +449,7 @@ func (s *Server) getBehaviourHit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	h, ok := s.hitOf(e, now)
+	h, ok := s.hitOf(e, now, s.limitsInForce())
 	if !ok {
 		notFound()
 		return
@@ -462,8 +464,8 @@ func (s *Server) getBehaviourHit(w http.ResponseWriter, r *http.Request) {
 				d.Requests = append(d.Requests, summarize(x))
 			}
 		}
-		if s.Behaviour != nil {
-			if b, ok := s.Behaviour.ActiveBlock(ip); ok {
+		if blocks := s.blocks(); blocks != nil {
+			if b, ok := blocks.RunningFor(ip); ok {
 				d.Blocks = append(d.Blocks, blockView(b))
 			}
 		}

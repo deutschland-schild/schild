@@ -221,7 +221,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	if s := probing(b); s.Thresholds.Count != 8 || s.Thresholds.WindowS != 120 || s.Defaults.Count != 20 || s.Defaults.WindowS != 60 || s.Mode != "observe" {
 		t.Fatalf("thresholds not applied: %+v", s)
 	}
-	if got := h.App.Behaviour.Thresholds("path_probing"); got.Count != 8 || got.WindowS != 120 {
+	if got := engine(h).Thresholds("path_probing"); got.Count != 8 || got.WindowS != 120 {
 		t.Fatalf("engine thresholds: %+v", got)
 	}
 	b = expect(t, h, "PATCH", "/behaviour/settings", map[string]any{"thresholds": map[string]any{"path_probing": map[string]any{"count": 12}}}, 200, "BehaviourSettings")
@@ -240,7 +240,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	} {
 		expect(t, h, "PATCH", "/behaviour/settings", map[string]any{"thresholds": bad}, 400, "")
 	}
-	if got := h.App.Behaviour.Thresholds("path_probing"); got.Count != 20 {
+	if got := engine(h).Thresholds("path_probing"); got.Count != 20 {
 		t.Fatalf("a refused patch changed the thresholds: %+v", got)
 	}
 

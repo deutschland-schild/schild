@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/blocks"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
@@ -212,11 +214,24 @@ func SetBeforeMesh(f func(*App)) (undo func()) {
 	return func() { testBeforeMesh = old }
 }
 
+// behaviour is the module schild.behaviour of the config that runs.
+func (a *App) behaviour() *impl.Behaviour {
+	m, _, _ := modules.Find[*impl.Behaviour](a.core())
+	return m
+}
+
+// Engine is the engine of that module.
+func (a *App) Engine() *behaviour.Engine { return a.behaviour().Engine }
+
+// appOf is the gateway a module got c from.
+func appOf(c modules.Core) *App { return c.Caddyfile.(runningCaddyfile).a }
+
 // SetTestBlockRuns sets what runs right after a block of a record started on
 // a node, and returns how to take it back.
 func SetTestBlockRuns(f func(a *App, incident string)) (undo func()) {
-	testBlockRuns.Store(&f)
-	return func() { testBlockRuns.Store(nil) }
+	g := func(c modules.Core, incident string) { f(appOf(c), incident) }
+	impl.TestBlockRuns.Store(&g)
+	return func() { impl.TestBlockRuns.Store(nil) }
 }
 
 // SetWarmRetry sets the retry interval after a failed warm handover and returns
@@ -229,40 +244,25 @@ func SetWarmRetry(d time.Duration) (undo func()) {
 // SetTestLiftWrite makes f run before a node writes a lift to its group; an
 // error of f is the error of the write.
 func SetTestLiftWrite(f func(a *App, incident string) error) (undo func()) {
-	testLiftWrite.Store(&f)
-	return func() { testLiftWrite.Store(nil) }
+	g := func(c modules.Core, incident string) error { return f(appOf(c), incident) }
+	impl.TestLiftWrite.Store(&g)
+	return func() { impl.TestLiftWrite.Store(nil) }
 }
-
-// SetGroupBlocksMax sets how many running blocks this node holds before it
-// hands no further block to its group.
-func (a *App) SetGroupBlocksMax(n int64) { a.groupBlocks.state.SetMaxBlocks(n) }
 
 // SetTestClientBlocks makes f run while a node releases or erases an
 // address, after it read the blocks of the client and before it acts.
 func SetTestClientBlocks(f func(a *App, done bool)) (undo func()) {
-	testClientBlocks.Store(&f)
-	return func() { testClientBlocks.Store(nil) }
-}
-
-// GroupBlocked is the incident of the block of ip that runs on this node,
-// read while no change of the node's blocks is under way.
-func (a *App) GroupBlocked(ip netip.Addr) string {
-	a.groupBlocks.mu.Lock()
-	defer a.groupBlocks.mu.Unlock()
-	bi, _ := a.Behaviour.ActiveBlock(ip)
-	return bi.Incident
+	g := func(c modules.Core, done bool) { f(appOf(c), done) }
+	impl.TestClientBlocks.Store(&g)
+	return func() { impl.TestClientBlocks.Store(nil) }
 }
 
 // HashedBlocks are the incident numbers the hash of blocks covers now.
 func (a *App) HashedBlocks() []string {
-	out, _ := a.hashedBlocks(time.Now())
+	out, _ := a.groupBlocks().GroupBlocks(time.Now())
 	sort.Strings(out)
 	return out
 }
-
-// IncidentKnown reports whether the node would draw another number than
-// this one for a new block.
-func (a *App) IncidentKnown(incident string) bool { return a.incidentKnown(incident) }
 
 var parallelHashKey sync.Once
 

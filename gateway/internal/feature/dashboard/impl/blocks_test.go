@@ -5,6 +5,7 @@ package impl_test
 import (
 	"context"
 	"encoding/json"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -19,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
@@ -64,8 +66,7 @@ func TestBlocksListAndFirewallSync(t *testing.T) {
 	}
 	now := time.Now()
 	for _, ip := range []string{"203.0.113.7", "2001:db8:1:2::9"} {
-		if _, ok := h.App.Behaviour.SetAgentBlock(behaviour.AgentBlock{IP: netip.MustParseAddr(ip), TokenID: "tok_000000000001", NetClass: "hosting", Duration: time.Hour,
-			Incident: "AAAA-BBBB", Time: now}); !ok {
+		if _, ok := engine(h).SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByAgent + "tok_000000000001", NetClass: "hosting", Duration: time.Hour, Time: now}, "AAAA-BBBB"); !ok {
 			t.Fatalf("%s not blocked", ip)
 		}
 	}
@@ -281,4 +282,9 @@ func TestBlockByHandObserves(t *testing.T) {
 	if p.Code != "test_profile" {
 		t.Fatalf("%+v", p)
 	}
+}
+
+// engine is the engine of the module schild.behaviour of h.
+func engine(h *apptest.Harness) *behaviour.Engine {
+	return apptest.Module[*behaviourimpl.Behaviour](h).Engine
 }

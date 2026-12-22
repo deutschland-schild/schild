@@ -6,53 +6,41 @@ import (
 	"net/netip"
 	"sync/atomic"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// WebsiteBlock is a manual IP/CIDR block scoped to one website only (FEAT-04 §7,
-// ADR-0009). It holds on that website regardless of behaviour.block_scope, never
-// reaches the host firewall, and never affects any other website.
-type WebsiteBlock struct {
-	ID         string    `json:"id"`
-	Website    string    `json:"website"`
-	IP         string    `json:"ip,omitempty"`
-	CIDR       string    `json:"cidr,omitempty"`
-	Reason     string    `json:"reason"`
-	Since      time.Time `json:"since"`
-	Until      time.Time `json:"until"`
-	SetBy      string    `json:"set_by"` // integration | dashboard
-	TokenID    string    `json:"token_id,omitempty"`
-	TokenLabel string    `json:"token_label,omitempty"`
-	Actor      string    `json:"actor,omitempty"`
+// PersistentWebsiteBlocksState are the blocks for one website each (FEAT-04 §7,
+// ADR-0009), as they are in schild.db. One of them holds on its website whatever
+// the scenarios are set to, never reaches the host firewall and never affects
+// another website.
+type PersistentWebsiteBlocksState struct {
+	cur atomic.Pointer[websiteBlocks]
 }
 
-// Expired reports whether the block has expired at now.
-func (b WebsiteBlock) Expired(now time.Time) bool {
-	return !b.Until.IsZero() && !now.Before(b.Until)
-}
-
-type compiledWebsiteBlock struct {
-	WebsiteBlock
-	prefix netip.Prefix
-}
-
-type siteBlockSnap struct {
+type websiteBlocks struct {
+	stored []modules.WebsiteBlock
 	bySite map[string][]*compiledWebsiteBlock
 }
 
-// WebsiteBlockList is the hot-swappable matcher for website-scoped manual blocks.
-type WebsiteBlockList struct {
-	cur atomic.Pointer[siteBlockSnap]
+type compiledWebsiteBlock struct {
+	modules.WebsiteBlock
+	prefix netip.Prefix
+	reason string // built once, not for every request it refuses
 }
 
-// NewWebsiteBlockList returns an empty list.
-func NewWebsiteBlockList() *WebsiteBlockList {
-	l := &WebsiteBlockList{}
-	l.cur.Store(&siteBlockSnap{})
+// NewPersistentWebsiteBlocksState returns the state without a block.
+func NewPersistentWebsiteBlocksState() *PersistentWebsiteBlocksState {
+	l := &PersistentWebsiteBlocksState{}
+	l.cur.Store(&websiteBlocks{})
 	return l
 }
 
+// Current returns the blocks, also those that are over. Do not change the slice.
+func (l *PersistentWebsiteBlocksState) Current() []modules.WebsiteBlock { return l.cur.Load().stored }
+
 // Set replaces all website blocks. Invalid entries are skipped.
-func (l *WebsiteBlockList) Set(blocks []WebsiteBlock) {
+func (l *PersistentWebsiteBlocksState) Set(blocks []modules.WebsiteBlock) {
 	bySite := map[string][]*compiledWebsiteBlock{}
 	for _, b := range blocks {
 		if b.Website == "" {
@@ -62,33 +50,26 @@ func (l *WebsiteBlockList) Set(blocks []WebsiteBlock) {
 		if err != nil {
 			continue
 		}
-		cb := &compiledWebsiteBlock{WebsiteBlock: b, prefix: p}
+		cb := &compiledWebsiteBlock{WebsiteBlock: b, prefix: p, reason: "website_block:" + b.ID}
 		bySite[b.Website] = append(bySite[b.Website], cb)
 	}
-	l.cur.Store(&siteBlockSnap{bySite: bySite})
+	l.cur.Store(&websiteBlocks{stored: blocks, bySite: bySite})
 }
 
-// Match returns the first active block of website that covers addr at now.
-func (l *WebsiteBlockList) Match(website string, addr netip.Addr, now time.Time) (*WebsiteBlock, bool) {
-	if l == nil || website == "" || !addr.IsValid() {
-		return nil, false
-	}
-	snap := l.cur.Load()
-	list := snap.bySite[website]
-	if len(list) == 0 {
-		return nil, false
+// Match returns the reason of a refusal, "website_block:<id>", for the first active
+// block of website that covers addr at now, "" for none.
+func (l *PersistentWebsiteBlocksState) Match(website string, addr netip.Addr, now time.Time) (reason string) {
+	list := l.cur.Load().bySite[website]
+	if len(list) == 0 || !addr.IsValid() {
+		return ""
 	}
 	addr = addr.Unmap()
 	for _, b := range list {
-		if b.Expired(now) {
-			continue
-		}
-		if b.prefix.Contains(addr) {
-			cp := b.WebsiteBlock
-			return &cp, true
+		if !b.Expired(now) && b.prefix.Contains(addr) {
+			return b.reason
 		}
 	}
-	return nil, false
+	return ""
 }
 
 // ParseWebsitePrefix validates an IP or CIDR for a website-scoped entry

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"io"
 	"net"
 	"net/http"
@@ -24,7 +25,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
@@ -98,12 +98,11 @@ func newGroup(t *testing.T, names ...string) []*groupNode {
 }
 
 func (g *groupNode) block(ip, incident string, d time.Duration) {
-	g.h.App.Behaviour.SetAgentBlock(behaviour.AgentBlock{IP: netip.MustParseAddr(ip), Source: behaviour.DashboardSource, NetClass: "hosting", Duration: d,
-		Incident: incident, Time: time.Now()})
+	g.h.App.Engine().SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByHand, NetClass: "hosting", Duration: d, Time: time.Now()}, incident)
 }
 
 func (g *groupNode) blocked(ip string) string {
-	bi, ok := g.h.App.Behaviour.ActiveBlock(netip.MustParseAddr(ip))
+	bi, ok := g.h.App.Engine().ActiveBlock(netip.MustParseAddr(ip))
 	if !ok {
 		return ""
 	}
@@ -305,13 +304,13 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 
 	// A scenario mode set in the dashboard of web-1 holds on web-2.
 	mode := "observe"
-	if b.h.App.Behaviour.Mode("path_probing") == mode {
+	if b.h.App.Engine().Mode("path_probing") == mode {
 		mode = "block"
 	}
 	if _, err := a.h.App.ApplyBehaviour(ctx, map[string]string{"path_probing": mode}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	b.h.WaitFor("web-2 took the scenario mode of web-1", func() bool { return b.h.App.Behaviour.Mode("path_probing") == mode })
+	b.h.WaitFor("web-2 took the scenario mode of web-1", func() bool { return b.h.App.Engine().Mode("path_probing") == mode })
 
 	// The CRS set to detect on web-2 detects on web-1.
 	if _, err := apptest.Module[*impl.Service](b.h).SetState(ctx, "crs", "detect", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
@@ -320,7 +319,7 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 	a.h.WaitFor("web-1 took the CRS state of web-2", func() bool { return a.h.App.Config().Rules.CRS.State == "detect" })
 	// And the change of web-1 before stands on both: the later value holds
 	// the earlier one.
-	if a.h.App.Behaviour.Mode("path_probing") != mode || b.h.App.Behaviour.Mode("path_probing") != mode {
+	if a.h.App.Engine().Mode("path_probing") != mode || b.h.App.Engine().Mode("path_probing") != mode {
 		t.Error("the second change took the first one back")
 	}
 

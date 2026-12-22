@@ -18,10 +18,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -38,12 +38,6 @@ func (g *Gate) forward(r *http.Request, next http.Handler, ri *reqInfo) {
 	ri.upstreamDur = time.Since(t0)
 	ri.status = sw.status
 	ri.forwarded = true
-	if ri.breq != nil {
-		// Status, redirect target and cookie names only (login failure
-		// patterns of the presets); never a body or a cookie value.
-		h := sw.Header()
-		ri.resp = behaviour.Response{Status: sw.status, Location: h.Get("Location"), CookieNames: cookieNames(h)}
-	}
 	g.finish(r, ri)
 }
 
@@ -125,10 +119,12 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 		}
 	}
 	ruleIDs := g.countRules(ri, now)
-	if ri.breq != nil && !ri.stopped {
-		ri.breq.Time = now
-		g.Behaviour.Observe(ri.breq, behaviour.Outcome{Forwarded: ri.forwarded, Response: ri.resp, UserHash: ri.userHash, HasUser: ri.hasUser, WAFRules: wafRuleIDs(ri),
-			Shape: ri.shape, ShapeRules: ri.shapeRules})
+	if ri.watched != nil && !ri.stopped {
+		end := modules.RequestEnd{Time: now, Forwarded: ri.forwarded, Rules: wafRuleIDs(ri)}
+		if ri.forwarded {
+			end.Status, end.Header = ri.status, ri.sw.Header()
+		}
+		ri.watched.Done(end)
 	}
 	if ri.decision.Outcome == decide.Blocked && !ri.stopped && !ri.waiting && !ri.quiet && !ri.joined {
 		g.writeIncident(ri, ruleIDs, r.Host)

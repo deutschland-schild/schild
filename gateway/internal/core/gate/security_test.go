@@ -3,8 +3,6 @@ package gate
 import (
 	"fmt"
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -12,34 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
-
-func TestLoginUserHashOfOddForms(t *testing.T) {
-	inst := crsInstance(t)
-	for _, tc := range []struct{ name, body, user string }{
-		{"semicolon in another field", "a=1;b=2&username=Alice@Example.Org&password=secret", "alice@example.org"},
-		{"bad escape in another field", "a=%zz&username=alice@example.org", "alice@example.org"},
-		// PHP takes the last of two: the attempt is on victim, not on decoy.
-		{"field sent twice", "log=decoy&log=victim&pwd=x", "victim"},
-		{"second field name", "pwd=x&log=victim", "victim"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			tx, _ := inst.NewTransaction()
-			defer tx.Close()
-			r := httptest.NewRequest("POST", "/login", strings.NewReader(tc.body))
-			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-			if _, _, err := tx.ReadRequestBodyFrom(r.Body); err != nil {
-				t.Fatal(err)
-			}
-			got, ok := loginUserHash(r, tx, []string{"username", "log"})
-			if !ok {
-				t.Fatal("no user name found")
-			}
-			if want := behaviour.HashUser(tc.user); got != want {
-				t.Fatalf("got %x, want the hash of %q (%x)", got, tc.user, want)
-			}
-		})
-	}
-}
 
 // wp-login.php reads the action from the body too and takes what it does
 // not know as "login": attempts behind "?action=register" count, a real
@@ -64,7 +34,7 @@ func TestWPLoginActionThroughGate(t *testing.T) {
 			b := config.Behaviour{Presets: []string{"wordpress"}}
 			b.Scenarios.Get(config.ScenarioLoginBruteforce).Mode = config.BehaviourBlock
 			eng := behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
-			e.g.Behaviour = eng
+			useBehaviour(e.g, eng)
 			for i := 0; i < 15; i++ {
 				e.do(t, "POST", tc.path, tc.ct, tc.body, map[string]string{"X-Forwarded-For": tc.ip})
 			}
@@ -82,7 +52,7 @@ func TestTrustedProxyFallbackNotAutoBlocked(t *testing.T) {
 	}
 	b.Scenarios.Get(config.ScenarioLoginBruteforce).Mode = config.BehaviourBlock
 	eng := behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
-	e.g.Behaviour = eng
+	useBehaviour(e.g, eng)
 
 	// Requests come from 127.0.0.1 (a trusted proxy in newEnv) without X-Forwarded-For,
 	// so clientip falls back to 127.0.0.1 itself. Behaviour must never auto-block it.
@@ -117,7 +87,7 @@ func TestSpoofedSearchBotNotExemptFromAggressiveCrawl(t *testing.T) {
 	b := config.Behaviour{}
 	b.Scenarios.Get(config.ScenarioAggressiveCrawl).Mode = config.BehaviourBlock
 	eng := behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
-	e.g.Behaviour = eng
+	useBehaviour(e.g, eng)
 
 	// Spoofed Googlebot from non-Google IP (VerMismatch) must get blocked by aggressive_crawl.
 	blocked := false

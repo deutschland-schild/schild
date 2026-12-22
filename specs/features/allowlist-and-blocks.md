@@ -45,7 +45,7 @@ Prevents operators from ever locking themselves out, provides one unified list o
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/allowlist/` (the Caddy module `schild.allowlist`; a build without it knows no own address), `gateway/internal/core/modules/gate.go`, `gateway/internal/feature/behaviour/{agentblocks,siteblocks}.go`, `gateway/internal/host/nftfw/`, `gateway/cmd/schild/{allow,firewall}.go`
+- **Implementation:** `gateway/internal/feature/allowlist/` (the Caddy module `schild.allowlist`; a build without it knows no own address), `gateway/internal/core/modules/gate.go`, `gateway/internal/feature/behaviour/{agentblocks,siteblocks}.go` and `impl/{clients,websites,kept,group}.go` next to them (the module `schild.behaviour`; a build without it does not start while blocks for a website are stored), `gateway/internal/host/nftfw/`, `gateway/cmd/schild/{allow,firewall}.go`
 - **Contracts:** `contract/firewall/`, `contract/agentapi/blocks.go`, `contracts/vectors/agent-block/`
-- **Tests:** `gateway/internal/feature/allowlist/*_test.go`, `gateway/internal/app/allow_reload_test.go`, `gateway/internal/host/nftfw/*_test.go`, `gateway/internal/core/gate/humancheck_test.go`
+- **Tests:** `gateway/internal/feature/allowlist/*_test.go`, `gateway/internal/app/{allow_reload,behaviour_module}_test.go`, `gateway/internal/host/nftfw/*_test.go`, `gateway/internal/core/gate/humancheck_test.go`
 - **Related ADRs:** [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

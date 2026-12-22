@@ -19,7 +19,7 @@ import (
 func loginsOf(g *groupNode, client string) float64 {
 	for cur := 0; cur >= 0; {
 		var page *behaviour.Warm
-		page, cur = g.h.App.Behaviour.WarmPage(cur)
+		page, cur = g.h.App.Engine().WarmPage(cur)
 		for _, c := range page.Clients {
 			if c.Client == client {
 				return c.LoginFast
@@ -40,7 +40,7 @@ func TestRestartedNodeHoldsTheCountsOfTheGroupWhenItIsReady(t *testing.T) {
 	const client = "198.51.100.90/32"
 	// As if four failed logins had reached web-1 (the engine's own tests
 	// cover how they are counted).
-	a.h.App.Behaviour.ApplyWarm(&behaviour.Warm{Clients: []behaviour.WarmClient{{Client: client, LoginFast: 4, LoginSlow: 4, LoginN: 4}}}, false, nil)
+	a.h.App.Engine().ApplyWarm(&behaviour.Warm{Clients: []behaviour.WarmClient{{Client: client, LoginFast: 4, LoginSlow: 4, LoginN: 4}}}, false, nil)
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)
 	}

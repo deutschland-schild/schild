@@ -21,12 +21,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
-const rulesOff = "rules: {crs: {state: off}, crowdsec: {state: off}, local: {state: off}}\n"
+const (
+	rulesOff     = "rules: {crs: {state: off}, crowdsec: {state: off}, local: {state: off}}\n"
+	behaviourOff = "behaviour: {preset_limits: off, scenarios: {login_bruteforce: {mode: off}, credential_stuffing: {mode: off}, path_probing: {mode: off}, aggressive_crawl: {mode: off}, waf_repeat: {mode: off}}, " +
+		"distributed: {detectors: {route_wave: {mode: off}, account_wave: {mode: off}, shape_wave: {mode: off}, fingerprint_cluster: {mode: off}, inconsistency: {mode: off}}}}\n"
+)
 
 // TestCoreHasNoModules: the plugin without package standard registers no
 // module. It does not start with a rule repository on, as each is by default:
-// nothing would inspect the requests. With all of them off it serves the website
-// without rules.
+// nothing would inspect the requests. The same holds for the behaviour rules and
+// the rate limits. With all of them off it serves the website without rules.
 func TestCoreHasNoModules(t *testing.T) {
 	if n := len(caddyplugin.Modules()); n != 0 {
 		t.Fatalf("%d modules in the core", n)
@@ -63,7 +67,20 @@ func TestCoreHasNoModules(t *testing.T) {
 			t.Fatalf("the refused start left %v", left)
 		}
 	}
-	if err := load(site + rulesOff); err != nil {
+	// The behaviour rules and rate limits are on by default as well, and each one
+	// that is left on is named.
+	for behaviour, on := range map[string]string{
+		"": "behaviour.preset_limits, behaviour.scenarios.aggressive_crawl.mode",
+		strings.Replace(behaviourOff, "path_probing: {mode: off}", "path_probing: {mode: observe}", 1):                                  "(behaviour.scenarios.path_probing.mode)",
+		strings.Replace(behaviourOff, "preset_limits: off", "preset_limits: off, preset_limit_modes: {preset-generic-login: block}", 1): "(behaviour.preset_limit_modes.preset-generic-login)",
+		strings.Replace(behaviourOff, "preset_limits: off", "preset_limits: off, rate_limits: [{route: /form, limit: 5, per: 1m}]", 1):  "(behaviour.rate_limits config-1)",
+		strings.Replace(behaviourOff, "route_wave: {mode: off}", "route_wave: {mode: respond}", 1):                                      "(behaviour.distributed.detectors.route_wave.mode)",
+	} {
+		if err := load(site + rulesOff + behaviour); err == nil || !strings.Contains(err.Error(), on) || !strings.Contains(err.Error(), "schild.behaviour") {
+			t.Fatalf("%q: %v, want an error that names %s and the module", behaviour, err, on)
+		}
+	}
+	if err := load(site + rulesOff + behaviourOff); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]int{"/hello": 200, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E": 200} {
@@ -85,7 +102,7 @@ func TestRoutesWithoutTheirModule(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte(`[{"id": "shop", "hosts": ["shop.example"]}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff,
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff+behaviourOff,
 		testport.Free(t), testport.Free(t), testport.Free(t), testport.Free(t))
 	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err != nil {

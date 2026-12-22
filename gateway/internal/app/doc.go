@@ -9,8 +9,8 @@
 //   - agentapi.go, agentswitch.go, modules.go, control.go: management API wiring
 //   - audit.go, audit_system.go, audithints.go: audit log wiring
 //   - routes.go, ingress.go, ingressload.go, sites.go: the Caddyfile that runs, its checks and the routes behind it
-//   - behaviour.go, blocks.go, bots.go, exceptions.go,
+//   - behaviour.go, modules_behaviour.go, bots.go, exceptions.go,
 //     firewall.go, hosts.go, localrules.go, monitoring.go,
-//     rulestate.go, sitecontrols.go: feature adapters wired into App
+//     rulestate.go: feature adapters wired into App
 //   - cluster_*.go: node-to-node group sync
 package app

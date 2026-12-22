@@ -239,15 +239,15 @@ func limitAction(l *Limit, enforce, observe bool, exempt string) (action string,
 
 // observeLimits takes one token from every matching limit. enforce=false
 // (allowlisted or no key) only counts.
-func (e *Engine) observeLimits(r *Request, key Key, bits int, enforce bool) Verdict {
+func (e *Engine) observeLimits(r *Request, key Key, bits int, enforce bool) RateLimitHit {
 	c := e.cfg.Load()
 	if len(c.limits) == 0 || !key.IsValid() {
-		return Verdict{}
+		return RateLimitHit{}
 	}
 	h := host(r.Host)
 	canon := canonPath(r.Path)
 	now := r.Time.UnixNano()
-	var v Verdict
+	var hit RateLimitHit
 	var hits []limitHit
 	observed := false // an exceeded limit that was not enforced
 	for _, l := range c.limits {
@@ -271,8 +271,8 @@ func (e *Engine) observeLimits(r *Request, key Key, bits int, enforce bool) Verd
 		exempt := e.limitExempt(r, l.ID)
 		action, blocked := limitAction(l, enforce, c.observe, exempt)
 		if blocked {
-			if !v.RateLimited || t.retry > v.RetryAfter {
-				v = Verdict{RateLimited: true, LimitID: l.ID, RetryAfter: t.retry}
+			if !hit.Stops() || t.retry > hit.RetryAfter {
+				hit = RateLimitHit{LimitID: l.ID, RetryAfter: t.retry}
 			}
 		} else {
 			observed = true
@@ -284,10 +284,8 @@ func (e *Engine) observeLimits(r *Request, key Key, bits int, enforce bool) Verd
 	for _, h := range hits {
 		e.emitLimit(r, bits, h)
 	}
-	if !v.RateLimited && observed {
-		v.WouldRateLimit = true
-	}
-	return v
+	hit.Observed = observed && !hit.Stops()
+	return hit
 }
 
 func (e *Engine) emitLimit(r *Request, bits int, h limitHit) {

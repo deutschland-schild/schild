@@ -3,6 +3,8 @@ package modules
 import (
 	"context"
 	"errors"
+	"net/netip"
+	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/routes"
@@ -136,3 +138,61 @@ type GroupRoutes interface {
 
 // ErrHeld: the group holds a record of the route.
 var ErrHeld = errors.New("the group holds a record of this route")
+
+// GroupRecords are the records of the group in the store of this gateway
+// (contracts/cluster.md). *cluster.Node is one.
+type GroupRecords interface {
+	// ID and Name are those of this gateway. Removed: it is no member any more,
+	// and what it writes reaches nobody.
+	ID() string
+	Name() string
+	Removed() bool
+	// State returns the records of a class, Get one of them, nil for none.
+	State(class string) ([]*contract.Record, error)
+	Get(class, id string) (*contract.Record, error)
+	Publish(class, id string, body any, deleted bool, expires time.Time) (*contract.Record, error)
+	// Drop removes a record from the store of this gateway alone.
+	Drop(class, id string) error
+}
+
+// SharesBlocks is the module with the blocks of clients as the group sees them:
+// a block is a record of the class incident_blocks, and its end before its time
+// a record of the class lifts.
+type SharesBlocks interface {
+	// JoinGroup brings the blocks here in line with the records of this gateway.
+	// Before it nothing is shared; the connection to the others comes after it.
+	JoinGroup()
+	// RefuseBlock keeps the record of a block out of the store that is lifted or
+	// whose client is erased. TakeBlock and TakeLift are told that a record of
+	// another gateway is in it.
+	RefuseBlock(rec *contract.Record) bool
+	TakeBlock(rec *contract.Record)
+	TakeLift(rec *contract.Record)
+	// TakeAllBlocks takes every record that is in the store once more.
+	TakeAllBlocks()
+	// TakeErasure ends the blocks of a client from before its erasure.
+	TakeErasure(client netip.Addr, rec *contract.Record)
+	// GroupBlocks are the incidents of the blocks the group holds at now, to
+	// compare them with the other gateways; the first of them is over at ends.
+	GroupBlocks(now time.Time) (incidents []string, ends time.Time)
+	// GroupBlockCount is how many this gateway holds.
+	GroupBlockCount() int
+}
+
+// SharesCounts is the module that counts requests for the whole group. The
+// counts are JSON that only the module reads.
+type SharesCounts interface {
+	// ShareCounts starts to note what is counted here for the others. NewCounts
+	// returns the notes since the last call, nil for none; TakeCounts adds those
+	// of another gateway.
+	ShareCounts()
+	NewCounts() []byte
+	TakeCounts(counts []byte)
+	// AllCounts returns what this gateway holds, page by page, for one that
+	// starts. next is the cursor of the page after it, below zero after the last.
+	AllCounts(cursor int) (page []byte, next int, err error)
+	// TakeAllCounts takes the pages of another gateway, all or none. raise: they
+	// were taken before, so it only brings up what is below them. It leaves out
+	// the clients skip is true for.
+	TakeAllCounts(pages [][]byte, raise bool, skip func(client netip.Prefix) bool) error
+}

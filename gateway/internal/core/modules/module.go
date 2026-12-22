@@ -55,6 +55,11 @@ type Core struct {
 	// GroupRoutes returns the records of the routes of the group, nil without a
 	// group and before it runs: call it when they are needed, not in New.
 	GroupRoutes func() GroupRoutes
+	// GroupRecords is GroupRoutes for the records of the other classes.
+	GroupRecords func() GroupRecords
+	// GroupHashKey is the key for hashes that the gateways of a group compare
+	// with each other, nil without a group.
+	GroupHashKey *[16]byte
 	// Caddyfile is the Caddyfile this gateway runs.
 	Caddyfile RunningCaddyfile
 	// Config are the settings of the config the module was made for, with the
@@ -74,9 +79,7 @@ type Core struct {
 	BotsNow func() time.Time
 	// Running are the modules of the same config, for All and Find.
 	Running func() []Running
-	// BehaviourBlocks are the blocks of the behaviour rules. TEMPORARY: until
-	// these are a module.
-	BehaviourBlocks EndsBlocks
 	ForIntegrationAPI
-	ForWAF ForWAF
+	ForWAF       ForWAF
+	ForBehaviour ForBehaviour
 }

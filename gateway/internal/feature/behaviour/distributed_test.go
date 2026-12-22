@@ -71,7 +71,7 @@ func stuffing(e *Engine, c *clock, n int, fp string, netClass string) {
 		rq := req(c, ip, netClass, "POST", "/wp-login.php")
 		rq.UserAgent = rotatingUAs[i%len(rotatingUAs)]
 		rq.Fingerprint, rq.FPKind, rq.Inconsistent = fp, FPHeaders, true
-		if v := e.Check(rq); v.Block || v.RateLimited {
+		if v := check(e, rq); v.blocked || v.RateLimited {
 			c.add(50 * time.Millisecond)
 			continue
 		}
@@ -107,7 +107,7 @@ func TestRotatingCredentialStuffingOneStack(t *testing.T) {
 	limited := 0
 	for i := 0; i < 30; i++ {
 		rq := req(c, fmt.Sprintf("198.18.9.%d", i+1), "residential", "POST", "/wp-login.php")
-		if v := e.Check(rq); v.RateLimited && v.WaveID != "" && v.RetryAfter > 0 {
+		if v := check(e, rq); v.RateLimited && v.WaveID != "" && v.RetryAfter > 0 {
 			limited++
 		}
 	}
@@ -115,18 +115,18 @@ func TestRotatingCredentialStuffingOneStack(t *testing.T) {
 		t.Fatalf("route not tightened: %d of 30 limited", limited)
 	}
 	// ...also behind CGNAT and Tor: not an address ban, a route rule.
-	if v := e.Check(req(c, "100.64.0.9", "cgnat", "POST", "/wp-login.php")); !v.RateLimited {
+	if v := check(e, req(c, "100.64.0.9", "cgnat", "POST", "/wp-login.php")); !v.RateLimited {
 		t.Fatal("route_tighten skips cgnat")
 	}
 	// The login form stays reachable, and a user with a session cookie logs in.
-	if v := e.Check(req(c, "198.18.9.200", "residential", "GET", "/wp-login.php")); v.RateLimited {
+	if v := check(e, req(c, "198.18.9.200", "residential", "GET", "/wp-login.php")); v.RateLimited {
 		t.Fatal("form GET limited")
 	}
 	for i := 0; i < 20; i++ {
 		u := req(c, "192.0.2.77", "residential", "POST", "/wp-login.php")
 		u.CookieNames = []string{"wordpress_test_cookie"}
 		u.Fingerprint, u.FPKind = "3f9a0c11b2d4", FPHeaders // same header set as the cluster: never overrides the cookie
-		if v := e.Check(u); v.RateLimited || v.Block {
+		if v := check(e, u); v.RateLimited || v.blocked {
 			t.Fatalf("legitimate user with session cookie stopped: %+v", v)
 		}
 	}
@@ -144,7 +144,7 @@ func TestStrongFingerprintOverridesCookie(t *testing.T) {
 		rq.UserAgent = rotatingUAs[i%len(rotatingUAs)]
 		rq.Fingerprint, rq.FPKind, rq.StrongFP = "a1b2c3d4e5f6", FPJA4, true
 		rq.CookieNames = []string{"wordpress_test_cookie"} // the bot replays the form cookie
-		if v := e.Check(rq); v.RateLimited {
+		if v := check(e, rq); v.RateLimited {
 			c.add(50 * time.Millisecond)
 			continue
 		}
@@ -155,7 +155,7 @@ func TestStrongFingerprintOverridesCookie(t *testing.T) {
 	for i := 0; i < 30; i++ {
 		rq := req(c, fmt.Sprintf("198.18.8.%d", i+1), "residential", "POST", "/wp-login.php")
 		rq.Fingerprint, rq.StrongFP, rq.CookieNames = "a1b2c3d4e5f6", true, []string{"wordpress_test_cookie"}
-		if e.Check(rq).RateLimited {
+		if check(e, rq).RateLimited {
 			limited++
 		}
 	}
@@ -164,7 +164,7 @@ func TestStrongFingerprintOverridesCookie(t *testing.T) {
 	}
 	u := req(c, "192.0.2.78", "residential", "POST", "/wp-login.php")
 	u.Fingerprint, u.StrongFP, u.CookieNames = "ffffffffffff", true, []string{"wordpress_test_cookie"}
-	if e.Check(u).RateLimited {
+	if check(e, u).RateLimited {
 		t.Fatal("other stack with a session cookie limited")
 	}
 }
@@ -175,19 +175,19 @@ func TestAccountSlowdownNeverLocksOut(t *testing.T) {
 	e, r, c := newDistEngine(b, t0.Add(-30*24*time.Hour), false)
 	e.LearnCookies("verein.example", []string{"wordpress_test_cookie"})
 	victim := HashUser("anna@example.org")
-	attempt := func(i int, session bool, status int) Verdict {
+	attempt := func(i int, session bool, status int) checked {
 		rq := req(c, fmt.Sprintf("198.18.%d.%d", (i/250)%250, i%250+1), "residential", "POST", "/wp-login.php")
 		if session {
 			rq.CookieNames = []string{"wordpress_test_cookie"}
 		}
-		if v := e.Check(rq); v.RateLimited {
+		if v := check(e, rq); v.RateLimited {
 			return v
 		}
-		if v := e.AccountWait(rq, victim); v.RateLimited {
-			return v
+		if hit := e.AccountWait(rq, victim); hit.Stops() {
+			return checked{RateLimitHit: hit, RateLimited: true}
 		}
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: status}, HasUser: true, UserHash: victim})
-		return Verdict{}
+		return checked{}
 	}
 	for i := 0; i < 10; i++ {
 		attempt(i, false, 200)
@@ -222,7 +222,7 @@ func TestAccountSlowdownNeverLocksOut(t *testing.T) {
 	if v := attempt(5000, true, 302); v.RateLimited {
 		t.Fatalf("real user slowed down: %+v", v)
 	}
-	if v := e.AccountWait(req(c, "198.18.100.1", "residential", "POST", "/wp-login.php"), victim); v.RateLimited {
+	if v := e.AccountWait(req(c, "198.18.100.1", "residential", "POST", "/wp-login.php"), victim); v.Stops() {
 		t.Fatal("success did not reset the account")
 	}
 }
@@ -251,7 +251,7 @@ func TestDistributedLearningAndGatewayObserve(t *testing.T) {
 		}
 		for i := 0; i < 50; i++ {
 			rq := req(c, fmt.Sprintf("198.18.9.%d", i+1), "residential", "POST", "/wp-login.php")
-			if e.Check(rq).RateLimited || e.AccountWait(rq, HashUser("x")).RateLimited {
+			if check(e, rq).RateLimited || e.AccountWait(rq, HashUser("x")).Stops() {
 				t.Fatalf("%s: something enforced", tc.name)
 			}
 		}
@@ -304,7 +304,7 @@ func TestEndWaveEarly(t *testing.T) {
 	if _, _, active := e.EndWave(ws[0].WaveID); active {
 		t.Fatal("ended twice")
 	}
-	if v := e.Check(req(c, "198.18.9.9", "residential", "POST", "/wp-login.php")); v.RateLimited {
+	if v := check(e, req(c, "198.18.9.9", "residential", "POST", "/wp-login.php")); v.RateLimited {
 		t.Fatal("still tightened after ending early")
 	}
 	for _, en := range r.ended() {
@@ -366,7 +366,7 @@ func TestDistributedFloodBounded(t *testing.T) {
 		}
 		rq := &Request{Time: c.t, IP: a, Method: "POST", Host: fmt.Sprintf("site%d.example", i%300), Path: p, UserAgent: rotatingUAs[i%5],
 			Fingerprint: fmt.Sprintf("%012x", i), FPKind: FPHeaders, Client: events.Client{IP: a.String(), Attribution: "tcp_peer", Geo: events.Geo{Country: "ZZ", NetClass: "residential"}}}
-		e.Check(rq)
+		check(e, rq)
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 401}, HasUser: true, UserHash: uint64(i) * 0x9e3779b97f4a7c15,
 			Shape: fmt.Sprintf("sha256:%064x", i), ShapeRules: []int{942100}})
 		if i%1000 == 0 {

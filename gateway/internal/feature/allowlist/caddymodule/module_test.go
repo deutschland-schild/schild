@@ -3,7 +3,6 @@ package caddymodule
 import (
 	"context"
 	"log/slog"
-	"net/netip"
 	"testing"
 	"time"
 
@@ -13,10 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
-type noBlocks struct{}
-
-func (noBlocks) EndBlocksOf(func(netip.Addr) bool) {}
-
 // The configs of a gateway share one list as long as one of them is there, and
 // a gateway that starts later on the same database reads its own.
 func TestConfigsShareTheList(t *testing.T) {
@@ -25,7 +20,7 @@ func TestConfigsShareTheList(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	core := modules.Core{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), BehaviourBlocks: noBlocks{},
+	core := modules.Core{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), Running: func() []modules.Running { return nil },
 		Config: func() *config.Site { return &config.Site{} }}
 	newConfig := func() (*AllowlistModule, *allowlist.AllowlistState) {
 		t.Helper()

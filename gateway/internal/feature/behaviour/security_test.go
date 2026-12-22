@@ -151,7 +151,7 @@ func TestQueryMatchingSemicolonAndHPP(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		rq := req(c, "203.0.113.10", "hosting", "POST", "/index.php")
 		rq.RawQuery = queries[i%len(queries)]
-		if v := e.Check(rq); v.RateLimited {
+		if v := check(e, rq); v.RateLimited {
 			limited = true
 			break
 		}
@@ -173,8 +173,8 @@ func TestTrustedProxyNeverBlockedOrLimited(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		rq := req(c, "198.51.100.2", "hosting", "POST", "/wp-login.php")
 		rq.TrustedProxy = true
-		v := e.Check(rq)
-		if v.Block || v.RateLimited {
+		v := check(e, rq)
+		if v.blocked || v.RateLimited {
 			t.Fatalf("trusted proxy blocked or limited on req %d: %+v", i, v)
 		}
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}})
@@ -199,7 +199,7 @@ func TestAggressiveCrawlBlocksSpoofedSearchBot(t *testing.T) {
 	for i := 0; i < 250; i++ {
 		rq := req(c, "66.249.66.1", "hosting", "GET", fmt.Sprintf("/p/%d", i))
 		rq.UserAgent = googleUA
-		if v := e.Check(rq); v.Block {
+		if v := check(e, rq); v.blocked {
 			t.Fatalf("non-impersonating search bot was blocked on req %d", i)
 		}
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}})
@@ -215,7 +215,7 @@ func TestAggressiveCrawlBlocksSpoofedSearchBot(t *testing.T) {
 		rq := req(c, "203.0.113.99", "hosting", "GET", fmt.Sprintf("/p/%d", i))
 		rq.UserAgent = googleUA
 		rq.BotImpersonator = true
-		if v := e.Check(rq); v.Block {
+		if v := check(e, rq); v.blocked {
 			blocked = true
 			break
 		}

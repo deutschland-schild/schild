@@ -1,0 +1,35 @@
+//go:build !release
+
+package impl
+
+import "net/netip"
+
+// What the tests of a gateway and of a group ask the module. A release build
+// has none of it.
+
+// FlushBlocks returns when the kept blocks that wait are in schild.db.
+func (m *Behaviour) FlushBlocks() { m.kept.flush() }
+
+// SetGroupBlocksMax sets how many running blocks this gateway holds before it
+// hands no further block to its group.
+func (m *Behaviour) SetGroupBlocksMax(n int64) { m.group.state.SetMaxBlocks(n) }
+
+// GroupBlocked is the incident of the block of ip that runs here, read while no
+// change of the blocks is under way.
+func (m *Behaviour) GroupBlocked(ip netip.Addr) string {
+	m.group.mu.Lock()
+	defer m.group.mu.Unlock()
+	b, _ := m.Engine.ActiveBlock(ip)
+	return b.Incident
+}
+
+// IncidentKnown reports whether a new block would get another number than this
+// one.
+func (m *Behaviour) IncidentKnown(incident string) bool { return m.incidentKnown(incident) }
+
+// BlockHeld reports whether the group holds a block of the incident.
+func (m *Behaviour) BlockHeld(incident string) bool {
+	m.group.mu.Lock()
+	defer m.group.mu.Unlock()
+	return m.holds(incident)
+}

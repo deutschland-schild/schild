@@ -315,16 +315,16 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	e, _, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
 	e.g.Monitor = nil
 	alsoUse(e.g, Modules{})
-	e.g.Behaviour = behaviour.New(behaviour.Config{Behaviour: config.Behaviour{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()})
+	useBehaviour(e.g, behaviour.New(behaviour.Config{Behaviour: config.Behaviour{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()}))
 	for ip, want := range map[string]bool{googleIP: false, otherIP: true} {
 		r := httptest.NewRequest("GET", "/", nil)
 		r.Header.Set("User-Agent", uaGooglebot)
 		ri := &reqInfo{mods: e.g.mods.Load(), client: clientip.Result{IP: netip.MustParseAddr(ip)}}
-		if got := e.g.behaviourRequest(r, ri).BotImpersonator; got != want {
+		if got := e.g.behaviourRequest(r, ri).FalseBot; got != want {
 			t.Errorf("googlebot from %s: impersonator %v, want %v", ip, got, want)
 		}
 	}
-	e.g.Behaviour = nil
+	useBehaviour(e.g, nil)
 	hcg, st := humancheck.New(), humancheck.NewPersistentHumanCheckState(time.Now())
 	st.Entries["shop.example"] = &humancheck.Entry{Policy: hc.Policy{Website: "shop.example", Mode: hc.ModeAlways}}
 	hcg.Store(st)
@@ -342,8 +342,8 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	}
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("User-Agent", uaGooglebot)
-	e.g.Behaviour = behaviour.New(behaviour.Config{Behaviour: config.Behaviour{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()})
-	if e.g.behaviourRequest(r, &reqInfo{mods: e.g.mods.Load(), client: clientip.Result{IP: netip.MustParseAddr(otherIP)}}).BotImpersonator {
+	useBehaviour(e.g, behaviour.New(behaviour.Config{Behaviour: config.Behaviour{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()}))
+	if e.g.behaviourRequest(r, &reqInfo{mods: e.g.mods.Load(), client: clientip.Result{IP: netip.MustParseAddr(otherIP)}}).FalseBot {
 		t.Error("an impersonator without a bot catalogue")
 	}
 }

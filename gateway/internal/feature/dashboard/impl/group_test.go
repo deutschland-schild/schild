@@ -4,6 +4,7 @@ package impl_test
 
 import (
 	"fmt"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -15,7 +16,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
@@ -29,11 +29,11 @@ func TestGroupStatusOfASingleGateway(t *testing.T) {
 	if got := strings.TrimSpace(string(b)); got != `{"mode":"single"}` {
 		t.Errorf("single gateway: %s", got)
 	}
-	if h.App.Dashboard.Group != nil || h.App.Dashboard.BlockNode != nil || h.App.Dashboard.Erased != nil {
+	if h.App.Dashboard.Group != nil || h.App.Dashboard.Erased != nil {
 		t.Error("a single gateway carries hooks of the group")
 	}
 	// No block names a node, no erasure names nodes.
-	h.App.Behaviour.SetAgentBlock(behaviour.AgentBlock{IP: netip.MustParseAddr("203.0.113.7"), Source: behaviour.DashboardSource, NetClass: "hosting", Duration: time.Hour, Incident: "AAAA-BBBB", Time: time.Now()})
+	engine(h).SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr("203.0.113.7"), By: modules.BlockByHand, NetClass: "hosting", Duration: time.Hour, Time: time.Now()}, "AAAA-BBBB")
 	l := decode[dashboard.BlockList](t, expect(t, h, "GET", "/blocks", nil, 200, "BlockList"))
 	if len(l.Items) != 1 || l.Items[0].Node != "" || l.Items[0].NodeSelf != nil {
 		t.Errorf("blocks of a single gateway: %+v", l.Items)
@@ -132,17 +132,17 @@ func TestGroupStatusOfAPair(t *testing.T) {
 		t.Errorf("shared %+v counters %+v replaced %v", st.Shared, st.Counters, st.Replaced)
 	}
 
+	b.h.Login()
 	// A block names the node that decided it, on both nodes.
 	const ip = "203.0.113.50"
-	a.h.App.Behaviour.SetAgentBlock(behaviour.AgentBlock{IP: netip.MustParseAddr(ip), Source: behaviour.DashboardSource, NetClass: "hosting", Duration: 15 * time.Minute, Incident: "S-GROUP-1", Time: time.Now()})
+	engine(a.h).SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByHand, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, "S-GROUP-1")
 	a.h.WaitFor("web-1 names itself", func() bool {
 		l := decode[dashboard.BlockList](t, expect(t, a.h, "GET", "/blocks", nil, 200, "BlockList"))
 		return len(l.Items) == 1 && l.Items[0].Node == "web-1" && l.Items[0].NodeSelf != nil && *l.Items[0].NodeSelf
 	})
-	key, _ := behaviour.KeyOf(netip.MustParseAddr(ip))
 	b.h.WaitFor("web-2 names web-1", func() bool {
-		name, self, ok := b.h.App.Dashboard.BlockNode(key, "S-GROUP-1")
-		return ok && name == "web-1" && !self
+		l := decode[dashboard.BlockList](t, expect(t, b.h, "GET", "/blocks", nil, 200, "BlockList"))
+		return len(l.Items) == 1 && l.Items[0].Incident == "S-GROUP-1" && l.Items[0].Node == "web-1" && l.Items[0].NodeSelf != nil && !*l.Items[0].NodeSelf
 	})
 	a.h.WaitFor("web-1 counts the block of the group", func() bool { return a.status(t).Shared.Blocks == 1 })
 

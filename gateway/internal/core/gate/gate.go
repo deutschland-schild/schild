@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -285,26 +284,18 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 	if ri.mods.Crawlers != nil && g.crawlerStop(w, r, ri) {
 		return true
 	}
-	// Manual block scoped to this website (FEAT-04 §6-7, ADR-0009). Own IPs of
-	// the operator or of this website (ri.allow != "") take precedence.
-	if g.SiteBlocks != nil && ri.allow == "" && ri.client.IP.IsValid() {
-		if blk, ok := g.SiteBlocks.Match(g.reqSite(r, ri), ri.client.IP, ri.start); ok {
-			g.siteBlockStop(w, r, ri, blk)
+	// Blocks of the client, for this website or everywhere, and rate limits
+	// (FEAT-04 to FEAT-06).
+	if ri.mods.Behaviour != nil && ri.client.IP.IsValid() {
+		watched, no := ri.mods.Behaviour.Check(r, g.behaviourRequest(r, ri))
+		if no != nil {
+			g.stopFor(w, r, ri, no)
 			return true
 		}
-	}
-	var bv behaviour.Verdict
-	if g.Behaviour != nil && ri.client.IP.IsValid() {
-		ri.breq = g.behaviourRequest(r, ri)
-		bv = g.Behaviour.Check(ri.breq)
-		if bv.Block || bv.RateLimited {
-			g.behaviourStop(w, r, ri, bv)
-			return true
-		}
-		ri.wouldRL = bv.WouldRateLimit
+		ri.watched, ri.wouldRL = watched, watched.OverObservedLimit()
 	}
 	// Browser verification ("Kurze Prüfung") and Under Attack (ADR-0017 v1_cut).
-	if ri.mods.HumanCheck != nil && g.humanCheckStop(w, r, ri, bv) {
+	if ri.mods.HumanCheck != nil && g.humanCheckStop(w, r, ri) {
 		return true
 	}
 	return false
@@ -478,29 +469,16 @@ func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo
 		g.block(w, r, ri)
 		return false
 	}
-	if ri.breq == nil {
+	if ri.watched == nil {
 		return true
 	}
-	// FEAT-06 shape_block: a malicious request shape seen from many
-	// senders is stopped for any sender while its wave runs.
-	if rules := wafRuleIDs(ri); len(rules) > 0 && ri.allow == "" {
-		ri.shapeRules = sortedUnique(rules)
-		ri.shape = requestShapeSig(r, ri.params, ri.shapeRules)
-		if inc, ok := g.Behaviour.ShapeBlocked(ri.shape, ri.start); ok {
-			g.shapeStop(w, r, ri, inc)
-			return false
-		}
+	found := modules.Inspection{Rules: wafRuleIDs(ri), Params: ri.params}
+	if waf.HasBody(r) {
+		found.Body = ev.tx.RequestBodyReader
 	}
-	form := func() behaviour.Form { return loginForm(r, ev.tx) }
-	if fields := g.Behaviour.ResolveLogin(ri.breq, form); len(fields) > 0 {
-		ri.userHash, ri.hasUser = loginUserHash(r, ev.tx, fields)
-		if ri.hasUser && ri.allow == "" {
-			// FEAT-06 account_slowdown: an attacked account waits, never locks.
-			if v := g.Behaviour.AccountWait(ri.breq, ri.userHash); v.RateLimited {
-				g.behaviourStop(w, r, ri, v)
-				return false
-			}
-		}
+	if no := ri.watched.Inspected(r, found); no != nil {
+		g.stopFor(w, r, ri, no)
+		return false
 	}
 	return true
 }

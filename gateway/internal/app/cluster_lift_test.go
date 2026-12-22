@@ -113,12 +113,12 @@ func TestBlockLiftedOnAnotherNodeAMomentLaterEndsForTheCluster(t *testing.T) {
 	for _, g := range nodes {
 		g := g
 		g.h.WaitFor(g.name+" ended every block and holds no live block record", func() bool {
-			return len(g.h.App.Behaviour.RunningBlocks()) == 0 && len(liveBlocks(t, g)) == 0
+			return len(g.h.App.Engine().RunningBlocks()) == 0 && len(liveBlocks(t, g)) == 0
 		})
 	}
 	time.Sleep(2 * time.Second)
 	for _, g := range nodes {
-		if run := g.h.App.Behaviour.RunningBlocks(); len(run) != 0 {
+		if run := g.h.App.Engine().RunningBlocks(); len(run) != 0 {
 			t.Errorf("%s still lists %d of %d lifted blocks, first %s (incident %s)", g.name, len(run), n, run[0].Key.Addr(), run[0].Incident)
 		}
 		if live := liveBlocks(t, g); len(live) != 0 {
