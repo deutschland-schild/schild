@@ -16,8 +16,8 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 // Pointer is the JSON pointer of the refusal.

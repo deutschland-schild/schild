@@ -29,11 +29,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
 )
 
@@ -76,7 +76,7 @@ type Server struct {
 	SettingsDropped func() bool
 	// Hosts is the v0.3 server check and agents (FEAT-16); nil without
 	// host_check in schild.yaml (the Server section is then empty).
-	Hosts *hosts.Gateway
+	Hosts *servercheck.Gateway
 	// Repos are the rule repositories (ADR-0004), the same service as the agent
 	// API's; nil answers 404.
 	Repos *ruleset.Registry

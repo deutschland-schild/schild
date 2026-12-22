@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
 // Server section of the dashboard (contracts v0.3, FEAT-16). Host reports
@@ -112,7 +112,7 @@ func pageParams(w http.ResponseWriter, r *http.Request) (string, int, bool) {
 func (s *Server) listHosts(w http.ResponseWriter, r *http.Request) {
 	if s.Hosts == nil || !s.Hosts.Enabled() {
 		// Not configured: an empty page, so the dashboard can say how to set it up.
-		writeJSON(w, 200, hosts.HostPage{Items: []hosts.HostSummary{}})
+		writeJSON(w, 200, servercheck.HostPage{Items: []servercheck.HostSummary{}})
 		return
 	}
 	cursor, limit, ok := pageParams(w, r)
@@ -131,18 +131,18 @@ func (s *Server) listHosts(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	var sel []hosts.HostSummary
+	var sel []servercheck.HostSummary
 	for _, h := range hs {
 		if status == "" || h.Status == status {
 			sel = append(sel, h)
 		}
 	}
-	items, next, err := hosts.Page(sel, cursor, limit)
+	items, next, err := servercheck.Page(sel, cursor, limit)
 	if err != nil {
 		invalid(w, "Ungültiger Cursor.", FieldError{Pointer: "/cursor", Detail: "ungültig"})
 		return
 	}
-	writeJSON(w, 200, hosts.HostPage{Items: items, NextCursor: next})
+	writeJSON(w, 200, servercheck.HostPage{Items: items, NextCursor: next})
 }
 
 func (s *Server) getHost(w http.ResponseWriter, r *http.Request) {
@@ -155,7 +155,7 @@ func (s *Server) getHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d, err := s.Hosts.Host(r.Context(), id)
-	if errors.Is(err, hosts.ErrNotFound) {
+	if errors.Is(err, servercheck.ErrNotFound) {
 		problem(w, http.StatusNotFound, "not_found", "Diesen Server gibt es nicht.", nil)
 		return
 	}
@@ -208,9 +208,9 @@ func (s *Server) acceptHostFinding(w http.ResponseWriter, r *http.Request) {
 	}
 	d, err := s.Hosts.AcceptFinding(r.Context(), hostID, id, subject, note)
 	switch {
-	case errors.Is(err, hosts.ErrNotFound):
+	case errors.Is(err, servercheck.ErrNotFound):
 		problem(w, http.StatusNotFound, "not_found", "Diesen Befund gibt es im neuesten Bericht nicht mehr. Lade die Seite neu.", nil)
-	case errors.Is(err, hosts.ErrConflict):
+	case errors.Is(err, servercheck.ErrConflict):
 		hostProblem(w, http.StatusConflict, "conflict", "Zu viele akzeptierte Befunde",
 			"Für diesen Server sind schon 200 Befunde akzeptiert. Öffne erst welche wieder, die es nicht mehr braucht.", nil)
 	case err != nil:
@@ -249,7 +249,7 @@ func (s *Server) reopenHostFinding(w http.ResponseWriter, r *http.Request) {
 	}
 	d, err := s.Hosts.ReopenFinding(r.Context(), hostID, id, subject)
 	switch {
-	case errors.Is(err, hosts.ErrNotFound):
+	case errors.Is(err, servercheck.ErrNotFound):
 		problem(w, http.StatusNotFound, "not_found", "Dieser Befund ist nicht als akzeptiert markiert.", nil)
 	case err != nil:
 		s.internal(w, err)
@@ -266,10 +266,10 @@ func (s *Server) runLocalCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	run, err := s.Hosts.RunLocalCheck(r.Context())
 	switch {
-	case errors.Is(err, hosts.ErrCheckRunning):
+	case errors.Is(err, servercheck.ErrCheckRunning):
 		hostProblem(w, http.StatusConflict, "check_running", "Prüfung läuft bereits",
 			"Eine Prüfung ist schon angefordert oder läuft. Das Ergebnis erscheint hier, sobald sie fertig ist.", nil)
-	case errors.Is(err, hosts.ErrCheckUnavailable):
+	case errors.Is(err, servercheck.ErrCheckUnavailable):
 		hostProblem(w, http.StatusServiceUnavailable, "check_unavailable", "Prüfung von hier aus nicht möglich",
 			"Der Server-Check läuft außerhalb des Containers über den systemd-Timer (einmal am Tag). Sofort prüfen kannst du auf dem Server mit: sudo systemctl start schild-check.service. Ist er dort noch nicht eingerichtet: sudo schild check install", nil)
 	case err != nil:
@@ -281,7 +281,7 @@ func (s *Server) runLocalCheck(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) listAgents(w http.ResponseWriter, r *http.Request) {
 	if s.Hosts == nil || !s.Hosts.Enabled() {
-		writeJSON(w, 200, hosts.AgentPage{Items: []hosts.Agent{}})
+		writeJSON(w, 200, servercheck.AgentPage{Items: []servercheck.Agent{}})
 		return
 	}
 	cursor, limit, ok := pageParams(w, r)
@@ -300,12 +300,12 @@ func (s *Server) listAgents(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	items, next, err := hosts.Page(as, cursor, limit)
+	items, next, err := servercheck.Page(as, cursor, limit)
 	if err != nil {
 		invalid(w, "Ungültiger Cursor.", FieldError{Pointer: "/cursor", Detail: "ungültig"})
 		return
 	}
-	writeJSON(w, 200, hosts.AgentPage{Items: items, NextCursor: next})
+	writeJSON(w, 200, servercheck.AgentPage{Items: items, NextCursor: next})
 }
 
 func (s *Server) createEnrolment(w http.ResponseWriter, r *http.Request) {
@@ -321,7 +321,7 @@ func (s *Server) createEnrolment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e, err := s.Hosts.CreateEnrolment(r.Context(), in.Label, in.TTLMinutes, r.Host)
-	if errors.Is(err, hosts.ErrAgentsDisabled) {
+	if errors.Is(err, servercheck.ErrAgentsDisabled) {
 		hostProblem(w, http.StatusConflict, "conflict", "Agents sind nicht eingeschaltet",
 			"Schalte zuerst host_check.agents.enabled in schild.yaml ein und starte schild neu.", nil)
 		return
@@ -344,16 +344,16 @@ func (s *Server) createEnrolment(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) agentError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, hosts.ErrNotFound):
+	case errors.Is(err, servercheck.ErrNotFound):
 		problem(w, http.StatusNotFound, "not_found", "Diesen Agent gibt es nicht.", nil)
-	case errors.Is(err, hosts.ErrFingerprintMismatch):
+	case errors.Is(err, servercheck.ErrFingerprintMismatch):
 		hostProblem(w, http.StatusConflict, "fingerprint_mismatch", "Fingerabdruck stimmt nicht",
 			"Der Fingerabdruck passt nicht zum Schlüssel dieses Agents. Vergleich ihn noch einmal mit der Ausgabe von schild-agent enrol.",
 			[]FieldError{{Pointer: "/fingerprint", Detail: "stimmt nicht"}})
-	case errors.Is(err, hosts.ErrConfigAgent):
+	case errors.Is(err, servercheck.ErrConfigAgent):
 		hostProblem(w, http.StatusConflict, "config_agent", "Agent steht in schild.yaml",
 			"Dieser Agent ist in schild.yaml eingetragen. Widerrufe ihn dort mit revoked: true.", nil)
-	case errors.Is(err, hosts.ErrConflict):
+	case errors.Is(err, servercheck.ErrConflict):
 		problem(w, http.StatusConflict, "conflict", "Der Agent ist nicht mehr in dem Zustand, den du gesehen hast. Lade die Liste neu.", nil)
 	default:
 		s.internal(w, err)

@@ -10,7 +10,7 @@ import (
 	contractbots "github.com/deutschland-schild/schild/contract/bots"
 	"github.com/deutschland-schild/schild/contract/config"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
 var clock = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)

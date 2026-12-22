@@ -28,9 +28,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
@@ -725,7 +725,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		if err := h.App.Hosts.ScanLocal(ctx); err != nil {
 			t.Fatal(err)
 		}
-		d := decode[hosts.HostDetail](t, m.call(t, "GET", "/hosts/local", nil, 200))
+		d := decode[servercheck.HostDetail](t, m.call(t, "GET", "/hosts/local", nil, 200))
 		var rep hc.Report
 		if err := json.Unmarshal(d.Report, &rep); err != nil {
 			t.Fatal(err)
@@ -764,7 +764,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 
 	t.Run("createEnrolment", func(t *testing.T) {
 		label := m.marks.Listed("enrolment.label")
-		en := decode[hosts.Enrolment](t, m.call(t, "POST", "/agents/enrolments", map[string]any{"label": label, "ttl_minutes": 30}, 201))
+		en := decode[servercheck.Enrolment](t, m.call(t, "POST", "/agents/enrolments", map[string]any{"label": label, "ttl_minutes": 30}, 201))
 		m.marks.SecretValue("the enrolment code", en.Code)
 		m.entries(t, "createEnrolment", want{Action: "host_agent.enrol", Fields: map[string]field{
 			"/label":       {Change: "added", After: label},
@@ -786,7 +786,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ap := decode[hosts.AgentPage](t, m.call(t, "GET", "/agents?status=pending", nil, 200))
+		ap := decode[servercheck.AgentPage](t, m.call(t, "GET", "/agents?status=pending", nil, 200))
 		if len(ap.Items) != 1 {
 			t.Fatalf("pending agents: %+v", ap)
 		}

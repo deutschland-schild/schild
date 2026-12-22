@@ -22,11 +22,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/exporter"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -119,7 +119,7 @@ func (a *App) prepareServices(ctx context.Context, cfg *config.Site) error {
 	}
 	a.Events.Sites = a.Sites
 	if cfg.Export.Enabled() {
-		exp, err := exporter.New(cfg.Export, a.eventNode(cfg), a.Metrics, a.log)
+		exp, err := export.New(cfg.Export, a.eventNode(cfg), a.Metrics, a.log)
 		if err != nil {
 			return err
 		}

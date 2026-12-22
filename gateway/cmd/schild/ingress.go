@@ -11,8 +11,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
 )
 
 // checkIngress is the preflight part of ingress mode (ADR-0014): the Caddyfile

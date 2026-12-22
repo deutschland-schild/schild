@@ -31,7 +31,7 @@ var (
 		"internal/feature/accesslock",
 		"internal/feature/allowlist",
 		"internal/feature/behaviour",
-		"internal/feature/blockrules",
+		"internal/feature/blocks",
 		"internal/feature/crawlers",
 		"internal/feature/humancheck",
 	}
@@ -43,7 +43,7 @@ var (
 		"internal/core/limits/connlimit",
 		"internal/lib/decide",
 		"internal/host/failopen",
-		"internal/hotpath/geo",
+		"internal/feature/geo",
 		"internal/lib/pagekit",
 		"internal/hotpath/waf",
 		"internal/core/limits/waitpage",
@@ -57,7 +57,12 @@ var (
 	// notYetModules lie in internal/feature and keep no import rule yet.
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
-	notYetModules = []string{}
+	notYetModules = []string{
+		"internal/feature/bots",
+		"internal/feature/export",
+		"internal/feature/monitoring",
+		"internal/feature/servercheck",
+	}
 )
 
 // oneOf returns the package of list that pkg is or lies in.

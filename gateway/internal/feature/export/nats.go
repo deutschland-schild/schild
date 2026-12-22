@@ -1,0 +1,186 @@
+package export
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
+
+	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+)
+
+// NATSSink publishes JSON records to NATS (Core NATS or JetStream).
+// Connection failures at startup never block the gateway from starting; the
+// worker connects lazily on Send and relies on nats.go's auto-reconnect.
+type NATSSink struct {
+	cfg     config.NATSExport
+	node    string
+	log     *slog.Logger
+	opts    []nats.Option
+	urlList string
+
+	mu sync.Mutex
+	nc *nats.Conn
+	js jetstream.JetStream
+}
+
+// NewNATSSink validates file-based credentials and builds the NATS sink.
+func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSink, error) {
+	if log == nil {
+		log = slog.Default()
+	}
+	opts := []nats.Option{
+		nats.Name("schild-" + node),
+		nats.Timeout(cfg.Timeout()),
+		nats.MaxReconnects(-1),
+		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
+			if err != nil {
+				ratelog.Warn(log, "nats export disconnected", "err", err)
+			}
+		}),
+		nats.ReconnectHandler(func(nc *nats.Conn) {
+			log.Info("nats export reconnected", "url", nc.ConnectedUrl())
+		}),
+	}
+	if cfg.CredsFile != "" {
+		if _, err := ReadSecretFile(cfg.CredsFile); err != nil {
+			return nil, fmt.Errorf("creds_file: %w", err)
+		}
+		opts = append(opts, nats.UserCredentials(cfg.CredsFile))
+	}
+	if cfg.NKeyFile != "" {
+		opt, err := nats.NkeyOptionFromSeed(cfg.NKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("nkey_file: %w", err)
+		}
+		opts = append(opts, opt)
+	}
+	if cfg.TokenFile != "" {
+		tok, err := ReadSecretFile(cfg.TokenFile)
+		if err != nil {
+			return nil, fmt.Errorf("token_file: %w", err)
+		}
+		opts = append(opts, nats.Token(tok))
+	}
+	if cfg.CAFile != "" {
+		opts = append(opts, nats.RootCAs(cfg.CAFile))
+	}
+
+	s := &NATSSink{
+		cfg:     cfg,
+		node:    node,
+		log:     log,
+		opts:    opts,
+		urlList: strings.Join(cfg.URLs, ","),
+	}
+	// Best-effort initial connect; if the broker is temporarily unreachable,
+	// Send() will connect on demand without blocking gateway startup.
+	if err := s.ensureConnected(); err != nil {
+		ratelog.Warn(log, "nats export initial connect failed (will retry on send)", "err", err)
+	}
+	return s, nil
+}
+
+// Name implements Sink.
+func (s *NATSSink) Name() string { return "nats" }
+
+func (s *NATSSink) ensureConnected() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.nc != nil && !s.nc.IsClosed() {
+		return nil
+	}
+	nc, err := nats.Connect(s.urlList, s.opts...)
+	if err != nil {
+		return err
+	}
+	s.nc = nc
+	if s.cfg.JetStream {
+		js, err := jetstream.New(nc)
+		if err != nil {
+			nc.Close()
+			s.nc = nil
+			return err
+		}
+		s.js = js
+	}
+	return nil
+}
+
+// Subject returns the NATS subject for rec.
+func (s *NATSSink) Subject(rec Record) string {
+	prefix := s.cfg.SubjectPrefix
+	if prefix == "" {
+		prefix = config.DefaultNATSSubjectPrefix
+	}
+	if rec.Stream == StreamRequest {
+		return prefix + ".requests"
+	}
+	short := rec.ShortType
+	if short == "" {
+		short = ShortEventType(rec.Type)
+	}
+	return prefix + ".events." + short
+}
+
+// Send publishes every record in batch as JSON to NATS.
+func (s *NATSSink) Send(ctx context.Context, batch []Record) error {
+	if err := s.ensureConnected(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	nc := s.nc
+	js := s.js
+	s.mu.Unlock()
+
+	if nc == nil || nc.IsClosed() {
+		return fmt.Errorf("nats connection is closed")
+	}
+
+	if s.cfg.JetStream && js != nil {
+		for _, rec := range batch {
+			payload, err := json.Marshal(rec)
+			if err != nil {
+				return err
+			}
+			pctx, cancel := context.WithTimeout(ctx, s.cfg.Timeout())
+			_, err = js.Publish(pctx, s.Subject(rec), payload)
+			cancel()
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+
+	for _, rec := range batch {
+		payload, err := json.Marshal(rec)
+		if err != nil {
+			return err
+		}
+		if err := nc.Publish(s.Subject(rec), payload); err != nil {
+			return err
+		}
+	}
+	return nc.FlushTimeout(s.cfg.Timeout())
+}
+
+// Close drains and closes the NATS connection.
+func (s *NATSSink) Close() error {
+	s.mu.Lock()
+	nc := s.nc
+	s.nc = nil
+	s.js = nil
+	s.mu.Unlock()
+	if nc != nil && !nc.IsClosed() {
+		_ = nc.Drain()
+		nc.Close()
+	}
+	return nil
+}

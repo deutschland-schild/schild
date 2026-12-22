@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bots"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	cr "github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 // v0.5 (FEAT-11, FEAT-07): queryRequests, getRequestContext and getBotOverview

@@ -73,7 +73,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-This product contains a bot catalogue (gateway/internal/bots/catalogue.json,
+This product contains a bot catalogue (gateway/internal/feature/bots/catalogue.json,
 spec MVP-22) whose AI crawler entries (names, operators, functions) are
 derived from robots.json of the ai.robots.txt project
 (https://github.com/ai-robots-txt/ai.robots.txt). ai.robots.txt is licensed

@@ -8,7 +8,7 @@ import (
 	contractbots "github.com/deutschland-schild/schild/contract/bots"
 	"github.com/deutschland-schild/schild/contract/config"
 	cr "github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
 // FEAT-07, FEAT-11: the bot catalogue and verification engine and the

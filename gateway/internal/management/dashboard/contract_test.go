@@ -26,9 +26,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hosts"
-	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 )
 
 const apiDoc = "../../../../contracts/api/client-dashboard.openapi.yaml"
@@ -122,10 +122,10 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"getSettings": {"Settings", dashboard.Settings{}}, "getSession": {"Session", dashboard.Session{}}, "privacySearch": {"PrivacySummary", dashboard.PrivacySummary{}},
 		"privacyDelete": {"PrivacyDeleteResult", dashboard.PrivacyDeleteResult{}},
 		// v0.3 (FEAT-16): types of the hosts package, served unchanged.
-		"listHosts": {"HostPage", hosts.HostPage{}}, "getHost": {"HostDetail", hosts.HostDetail{}}, "acceptHostFinding": {"HostDetail", hosts.HostDetail{}}, "reopenHostFinding": {"HostDetail", hosts.HostDetail{}},
-		"runLocalCheck": {"LocalCheckRun", hosts.LocalCheckRun{}},
-		"listAgents":    {"AgentPage", hosts.AgentPage{}}, "createEnrolment": {"Enrolment", hosts.Enrolment{}}, "confirmAgent": {"Agent", hosts.Agent{}},
-		"revokeAgent": {"Agent", hosts.Agent{}},
+		"listHosts": {"HostPage", servercheck.HostPage{}}, "getHost": {"HostDetail", servercheck.HostDetail{}}, "acceptHostFinding": {"HostDetail", servercheck.HostDetail{}}, "reopenHostFinding": {"HostDetail", servercheck.HostDetail{}},
+		"runLocalCheck": {"LocalCheckRun", servercheck.LocalCheckRun{}},
+		"listAgents":    {"AgentPage", servercheck.AgentPage{}}, "createEnrolment": {"Enrolment", servercheck.Enrolment{}}, "confirmAgent": {"Agent", servercheck.Agent{}},
+		"revokeAgent": {"Agent", servercheck.Agent{}},
 		// v0.4 (FEAT-05)
 		"listBehaviourHits": {"BehaviourHitPage", dashboard.BehaviourHitPage{}}, "getBehaviourHit": {"BehaviourHitDetail", dashboard.BehaviourHitDetail{}},
 		"getBehaviourSettings": {"BehaviourSettings", dashboard.BehaviourSettings{}}, "listRateLimits": {"RateLimitPage", dashboard.RateLimitPage{}},
