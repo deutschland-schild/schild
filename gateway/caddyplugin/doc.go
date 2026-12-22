@@ -22,22 +22,19 @@
 //
 // # Reload lifecycle
 //
-// The Schild instance (config store, WAF, gate, dashboard, loops) of a
-// schild.yaml is held in a caddy.UsagePool, keyed by the resolved schild.yaml
-// path, its content digest and its data directory. Every http.handlers.schild
-// handler holds one reference (Provision: LoadOrNew, Cleanup: Delete):
+// The Schild instance (config store, WAF, gate, dashboard, loops) is held in
+// a caddy.UsagePool, keyed by its data directory. Every config that uses the
+// directory holds one reference (state.go):
 //
-//   - a `caddy reload` that keeps the schild.yaml shares the running instance
-//     (refcount up, same gate, no reset of counters and no second SQLite
-//     handle);
-//   - a reload that names another schild.yaml or changes the file replaces it:
-//     the instance of the same data directory is stopped before the new one
-//     starts (its listeners have to be free), and the pool entry of the old
-//     key ends with its last handler;
-//   - a stop, or a config without the schild directive, releases the last
-//     reference: the instance stops (loops cancelled, listeners shut down,
-//     events and summaries flushed, SQLite closed) through
-//     app.App.Stop, which the Destruct of the pool calls.
+//   - Provision checks the schild.yaml and opens nothing;
+//   - Start starts the instance, unless one runs;
+//   - on Caddy's event "started" the instance that runs takes the settings
+//     over: same gate, same counters, no second SQLite handle, no listener
+//     closed. A setting that only a start reads refuses the reload;
+//   - a load that fails before that has changed nothing;
+//   - a stop, or a config without schild, releases the last reference: loops
+//     cancelled, listeners shut down, events and summaries flushed, SQLite
+//     closed (app.App.Stop).
 //
 // # Standalone binary unaffected
 //

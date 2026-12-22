@@ -71,8 +71,8 @@ type Options struct {
 	BotsNow func() time.Time
 	// ConfigBytes is schild.yaml content already read from disk (Caddy
 	// plugin). When set, LoadConfig uses it instead of reading
-	// ConfigPath again, so the instance runs exactly the bytes whose digest
-	// identified it (no second read, no time-of-check / time-of-use gap).
+	// ConfigPath again, so the instance runs exactly the bytes that were
+	// checked (no second read, no time-of-check / time-of-use gap).
 	ConfigBytes []byte
 }
 

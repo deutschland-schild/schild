@@ -56,29 +56,35 @@ rules:
 }
 
 // TestFailedReloadKeepsPreviousSession: a reload that fails (invalid YAML, or
-// a config that cannot start because a listener is busy) must not leave the
-// previous live session stopped behind the old Caddy config (the "zombie
-// gate"). The previous session stays running and serving, and a failed
-// acquire leaves no pool reference behind.
+// a config whose listener is busy) must not leave the previous live session
+// stopped behind the old Caddy config (the "zombie gate"). The previous
+// session stays running and serving, and a failed load leaves no pool
+// reference behind.
 func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 	site := writeSite(t, "")
-	u1, err := shared.acquire(loadInstance(site.cfgPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	u1Released := false
-	defer func() {
-		if !u1Released {
-			_ = u1.Release()
-		}
-	}()
-	s1 := u1.(*gateUse).session
-	key1, _, err := instanceKey(site.cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	u1 := loadSite(t, site.cfgPath)
+	s1 := sessionOf(u1)
+	key := site.dataDir()
 	if !s1.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
 		t.Fatal("first session not serving")
+	}
+	// refused loads the schild.yaml at path as Caddy does and wants an error.
+	refused := func(path, what string) {
+		t.Helper()
+		a, err := provisionSite(t, path)
+		if err == nil {
+			err = a.Start()
+			_ = a.Cleanup()
+		}
+		if err == nil {
+			t.Errorf("load with %s succeeded", what)
+		}
+		if !s1.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
+			t.Fatalf("failed reload (%s) degraded the previous session", what)
+		}
+		if n, _ := states.References(key); n != 1 {
+			t.Fatalf("pool references after the failed reload (%s): %d", what, n)
+		}
 	}
 
 	// (1) Reload to YAML that config.ParseSite rejects.
@@ -86,125 +92,85 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 	if err := os.WriteFile(badPath, []byte("listen: [unterminated\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := shared.acquire(loadInstance(badPath)); err == nil {
-		t.Fatal("acquire of an invalid config succeeded")
-	}
-	if !s1.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
-		t.Fatal("failed reload (invalid YAML) degraded the previous session")
-	}
+	refused(badPath, "invalid YAML")
 
 	// (2) Reload to a different schild.yaml for the same data directory whose
-	// dashboard listener is already taken: the swap stops the old session to
-	// free its ports, the new start fails, and the old session is restored.
+	// dashboard listener is already taken.
 	busy, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = busy.Close() }()
-	busyAddr := busy.Addr().String()
-	// Same data dir and same metrics port as the running session; dashboard
-	// points at the busy port, so the bind fails partway through the start.
 	busyDir := filepath.Join(site.dir, "busy")
-	badListen := writeSiteAt(t, busyDir, busyAddr, site.metrics, "")
+	badListen := writeSiteAt(t, busyDir, busy.Addr().String(), site.metrics, "")
 	// Same data dir as the running session (storage.path = site.dir/data).
 	raw, err := os.ReadFile(badListen)
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw = []byte(strings.Replace(string(raw), filepath.Join(busyDir, "data"), filepath.Join(site.dir, "data"), 1))
+	raw = []byte(strings.Replace(string(raw), filepath.Join(busyDir, "data"), key, 1))
 	if err := os.WriteFile(badListen, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := shared.acquire(loadInstance(badListen)); err == nil {
-		t.Fatal("acquire with busy dashboard listener succeeded")
+	refused(badListen, "a busy dashboard listener")
+
+	// A handler of the old config still reaches its gate.
+	if gateOf(t, u1) != s1.Gate {
+		t.Fatal("the old config lost its gate after the failed reload")
 	}
-	// The old session was stopped for the swap and the previous config's
-	// bytes restored as a new session: the data dir must be served again.
-	cur, ok := shared.current[key1.DataDir]
-	if !ok || !cur.session.Running() {
-		t.Fatal("failed reload left the data directory with no running session (zombie gate)")
-	}
-	// The restored session has the same pool identity as the old hold: a
-	// handler of the old config (u1) still reaches it.
-	if g, err := u1.Gate(); err != nil || g == nil {
-		t.Fatalf("old hold lost its gate after failed reload: %v", err)
-	}
-	deadline := time.Now().Add(30 * time.Second)
-	for dashboardStatus(t, site.dash) != http.StatusOK {
-		if time.Now().After(deadline) {
-			t.Fatal("previous dashboard listener not serving after failed reload")
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if _, ok := shared.pool.References(key1); !ok {
-		t.Fatal("previous pool entry lost after failed reload")
-	}
-	if err := u1.Release(); err != nil {
+	if err := u1.Cleanup(); err != nil {
 		t.Fatal(err)
 	}
-	u1Released = true
 	select {
-	case <-cur.session.Stopped():
+	case <-s1.Stopped():
 	case <-time.After(30 * time.Second):
-		t.Fatal("restored session did not stop after the last release")
+		t.Fatal("session did not stop after the last Cleanup")
 	}
 }
 
-// TestFailedValidateReleasesPoolHold: an invalid schild.yaml never takes a
-// pool hold, and a hold released after a failed Validate (gate not ready)
-// returns the reference count to zero and stops the session.
-func TestFailedValidateReleasesPoolHold(t *testing.T) {
+// TestFailedCheckReleasesPoolHold: a missing schild.yaml never takes a pool
+// hold. A load on a gate that is not ready fails, its Cleanup gives its hold
+// back, and the last Cleanup stops the session.
+func TestFailedCheckReleasesPoolHold(t *testing.T) {
 	site := writeSite(t, "")
-	if _, err := shared.acquire(loadInstance(filepath.Join(site.dir, "missing.yaml"))); err == nil {
-		t.Fatal("acquire of a missing config succeeded")
+	if _, err := provisionSite(t, filepath.Join(site.dir, "missing.yaml")); err == nil {
+		t.Fatal("load of a missing config succeeded")
 	}
-	if len(shared.current) != 0 {
-		t.Fatalf("current index changed after failed acquire: %d", len(shared.current))
-	}
+	states.Range(func(k, _ any) bool {
+		t.Errorf("the failed load holds the state of %v", k)
+		return true
+	})
 
-	u, err := shared.acquire(loadInstance(site.cfgPath))
-	if err != nil {
+	u := loadSite(t, site.cfgPath)
+	key := site.dataDir()
+	if n, ok := states.References(key); !ok || n != 1 {
+		t.Fatalf("references after the load: %d %v", n, ok)
+	}
+	gateOf(t, u).SetReady(false)
+	if _, err := provisionSite(t, site.cfgPath); err == nil {
+		t.Fatal("load on an unready gate succeeded")
+	}
+	if n, _ := states.References(key); n != 1 {
+		t.Fatalf("references after the failed load: %d", n)
+	}
+	sess := sessionOf(u)
+	if err := u.Cleanup(); err != nil {
 		t.Fatal(err)
 	}
-	uReleased := false
-	defer func() {
-		if !uReleased {
-			_ = u.Release()
-		}
-	}()
-	key, _, err := instanceKey(site.cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n, ok := shared.pool.References(key); !ok || n != 1 {
-		t.Fatalf("references after acquire: %d %v", n, ok)
-	}
-	g, err := u.Gate()
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.SetReady(false)
-	if err := u.Validate(); err == nil {
-		t.Fatal("Validate of an unready gate succeeded")
-	}
-	if err := u.Release(); err != nil {
-		t.Fatal(err)
-	}
-	uReleased = true
-	if n, ok := shared.pool.References(key); ok || n != 0 {
-		t.Fatalf("pool entry stayed after failed Validate + Release: %d %v", n, ok)
+	if n, ok := states.References(key); ok || n != 0 {
+		t.Fatalf("pool entry stayed after the last Cleanup: %d %v", n, ok)
 	}
 	select {
-	case <-u.(*gateUse).session.Stopped():
+	case <-sess.Stopped():
 	case <-time.After(30 * time.Second):
-		t.Fatal("session did not stop after the failed Validate's Release")
+		t.Fatal("session did not stop after the last Cleanup")
 	}
 }
 
 // TestMultipleSiteBlocksShareOneInstance: one Caddyfile with two site blocks
 // that both name the same schild.yaml, loaded into Caddy, makes one Schild
-// instance (one gate, refcount 2); both sites serve through it; cleanup
-// releases each hold and the shared instance stops only after the last.
+// instance (one gate, one hold of the config); both sites serve through it;
+// a config without schild releases the hold and the shared instance stops.
 func TestMultipleSiteBlocksShareOneInstance(t *testing.T) {
 	backend, _ := e2eBackend(t)
 	site := writeSite(t, "")
@@ -229,10 +195,7 @@ http://b.example.test:` + p2 + ` {
 }
 `
 	cfg := adaptedCaddyfile(t, text)
-	key, _, err := instanceKey(site.cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	key := site.dataDir()
 	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatalf("caddy.Load: %v", err)
 	}
@@ -241,11 +204,11 @@ http://b.example.test:` + p2 + ` {
 	waitTCP(t, "127.0.0.1:"+p2, 30*time.Second)
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		if n, ok := shared.pool.References(key); ok && n == 2 {
+		if n, ok := states.References(key); ok && n == 1 {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("two site blocks sharing one schild.yaml did not reach refcount 2")
+			t.Fatal("two site blocks of one config do not share one hold")
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
@@ -255,7 +218,7 @@ http://b.example.test:` + p2 + ` {
 	if code, body := doHost(t, "b.example.test:"+p2, "127.0.0.1:"+p2, "/hello", "198.51.100.23"); code != 200 || body != "app ok" {
 		t.Fatalf("site 2: %d %q", code, body)
 	}
-	// One reload without schild: both handlers clean up; the last release
+	// One reload without schild: the cleanup of the first config
 	// stops the shared instance.
 	noSchild := adaptedCaddyfile(t, `{
 	auto_https off
@@ -270,7 +233,7 @@ http://a.example.test:`+p1+` {
 	}
 	deadline = time.Now().Add(30 * time.Second)
 	for {
-		if _, ok := shared.pool.References(key); !ok {
+		if _, ok := states.References(key); !ok {
 			break
 		}
 		if time.Now().After(deadline) {

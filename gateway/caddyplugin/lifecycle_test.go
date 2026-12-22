@@ -1,8 +1,10 @@
 package caddyplugin
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +19,8 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
+	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
@@ -29,6 +33,8 @@ type testSite struct {
 	dash    string
 	metrics string
 }
+
+func (s *testSite) dataDir() string { return filepath.Join(s.dir, "data") }
 
 // writeSite writes a minimal valid schild.yaml with free listeners for the
 // dashboard, metrics and agent API. extra is appended YAML.
@@ -65,143 +71,344 @@ rules:
 	return s
 }
 
-// TestUsagePoolSharesAndReleases: two Acquires of one schild.yaml share one
-// Schild instance (one gate, one SQLite handle, refcount 2); Release of one
-// keeps it running; Release of the last stops it (caddy.UsagePool Destruct ->
-// Session.Cleanup).
+// siteConfig is a Caddy config with the schild.yaml at path. apps are more
+// apps of the config.
+func siteConfig(t *testing.T, path string, apps map[string]any) []byte {
+	t.Helper()
+	all := map[string]any{"schild": map[string]any{"config_file": path}}
+	maps.Copy(all, apps)
+	cfg, err := json.Marshal(map[string]any{
+		"admin": map[string]any{"disabled": true, "config": map[string]any{"persist": false}},
+		"apps":  all,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
+// failingApps is an HTTP app that does not start: its address is taken.
+func failingApps(t *testing.T) map[string]any {
+	t.Helper()
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = busy.Close() })
+	return map[string]any{"http": map[string]any{"servers": map[string]any{"x": map[string]any{"listen": []string{busy.Addr().String()}}}}}
+}
+
+// provisionSite provisions a config with the schild.yaml at path and starts
+// nothing, as `caddy validate` does. After an error Caddy has cleaned it up.
+func provisionSite(t *testing.T, path string) (*App, error) {
+	t.Helper()
+	var cfg caddy.Config
+	if err := json.Unmarshal(siteConfig(t, path, nil), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	ctx, err := caddy.ProvisionContext(&cfg)
+	if err != nil {
+		return nil, err
+	}
+	a, err := ctx.App("schild")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = a.(*App).Cleanup() }) // a second Cleanup does nothing
+	return a.(*App), nil
+}
+
+// loadSite provisions and starts such a config beside the ones that run.
+func loadSite(t *testing.T, path string) *App {
+	t.Helper()
+	a, err := provisionSite(t, path)
+	if err == nil {
+		err = a.Start()
+	}
+	if err == nil {
+		err = loaded{a}.Handle(t.Context(), caddy.Event{})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+// gateOf is the gate the handlers of a loaded config get.
+func gateOf(t *testing.T, a *App) *gate.Gate {
+	t.Helper()
+	source, err := a.Acquire("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := source(t.Context())
+	if err != nil || g == nil {
+		t.Fatalf("gate: %v, %v", g, err)
+	}
+	return g
+}
+
+// sessionOf is the running gateway behind a loaded config.
+func sessionOf(a *App) *app.App { return a.st.app }
+
+// TestUsagePoolSharesAndReleases: two configs with one schild.yaml share one
+// Schild instance (one gate, one SQLite handle, refcount 2); Cleanup of one
+// keeps it running; Cleanup of the last stops it (caddy.UsagePool Destruct ->
+// App.Stop).
 func TestUsagePoolSharesAndReleases(t *testing.T) {
 	site := writeSite(t, "")
 	before := runtime.NumGoroutine()
 
-	u1, err := shared.acquire(loadInstance(site.cfgPath))
-	if err != nil {
-		t.Fatal(err)
+	u1 := loadSite(t, site.cfgPath)
+	g1 := gateOf(t, u1)
+	key := site.dataDir()
+	if n, ok := states.References(key); !ok || n != 1 {
+		t.Fatalf("pool references after the first load: %d %v", n, ok)
 	}
-	g1, err := u1.Gate()
-	if err != nil || g1 == nil {
-		t.Fatalf("first gate: %v", err)
+	u2 := loadSite(t, site.cfgPath)
+	if g1 != gateOf(t, u2) {
+		t.Fatal("a second load of the same schild.yaml made a second gate")
 	}
-	if err := u1.Validate(); err != nil {
-		t.Fatalf("first validate: %v", err)
+	if n, _ := states.References(key); n != 2 {
+		t.Fatalf("pool references after the second load: %d", n)
 	}
-	key, _, err := instanceKey(site.cfgPath)
-	if err != nil {
-		t.Fatal(err)
+	if sessionOf(u1) != sessionOf(u2) {
+		t.Fatal("a second load of the same schild.yaml made a second session")
 	}
-	if n, ok := shared.pool.References(key); !ok || n != 1 {
-		t.Fatalf("pool references after first Acquire: %d %v", n, ok)
-	}
-	u2, err := shared.acquire(loadInstance(site.cfgPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	g2, _ := u2.Gate()
-	if g1 != g2 {
-		t.Fatal("a second Acquire of the same schild.yaml made a second gate")
-	}
-	if n, _ := shared.pool.References(key); n != 2 {
-		t.Fatalf("pool references after second Acquire: %d", n)
-	}
-	if u1.(*gateUse).session != u2.(*gateUse).session {
-		t.Fatal("a second Acquire of the same schild.yaml made a second session")
-	}
-	sess := u1.(*gateUse).session
+	sess := sessionOf(u1)
 	if !sess.Running() {
 		t.Fatal("session not running")
 	}
 	if w := dashboardStatus(t, site.dash); w != http.StatusOK {
 		t.Fatalf("dashboard before release: %d", w)
 	}
-	// One Release: still running.
-	if err := u1.Release(); err != nil {
+	inFlight, err := u1.Acquire("")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := shared.pool.References(key); n != 1 {
-		t.Fatalf("pool references after first Release: %d", n)
+	// One Cleanup: still running.
+	if err := u1.Cleanup(); err != nil {
+		t.Fatal(err)
+	}
+	// A second Cleanup of the same config must not take the other's hold.
+	if err := u1.Cleanup(); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := states.References(key); n != 1 {
+		t.Fatalf("pool references after the first Cleanup: %d", n)
 	}
 	if !sess.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
-		t.Fatal("session stopped before its last Release")
+		t.Fatal("session stopped before its last Cleanup")
 	}
-	// Last Release: Destruct (Session.Cleanup) stops it.
-	if err := u2.Release(); err != nil {
+	// Last Cleanup: Destruct stops it.
+	if err := u2.Cleanup(); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case <-sess.Stopped():
 	case <-time.After(30 * time.Second):
-		t.Fatal("session did not stop after the last Release")
+		t.Fatal("session did not stop after the last Cleanup")
 	}
-	if _, ok := shared.pool.References(key); ok {
-		t.Fatal("pool entry still present after the last Release")
+	if _, ok := states.References(key); ok {
+		t.Fatal("pool entry still present after the last Cleanup")
 	}
 	if dashboardStatus(t, site.dash) != 0 {
 		t.Fatal("dashboard listener still open after release")
 	}
-	if n := len(shared.current); n != 0 {
-		t.Fatalf("current index not empty: %d", n)
+	// A request still in a handler of a cleaned up config reaches the gate.
+	if g, err := inFlight(t.Context()); g != g1 || err != nil {
+		t.Fatalf("gate after Cleanup: %p, %v, want %p", g, err, g1)
 	}
 	waitGoroutines(t, before, 60*time.Second)
 }
 
-// TestUsagePoolReplaceOnChangedConfig: an Acquire of another schild.yaml (or
-// of the same path after the file changed) replaces the running instance of
-// the data directory: the old one stops before the new one starts (its
-// listeners are free again), and both pool entries are released cleanly.
-func TestUsagePoolReplaceOnChangedConfig(t *testing.T) {
+// TestChangedConfigKeepsTheState: a reload after the schild.yaml changed
+// takes the settings over into the running instance of the data directory:
+// same gate, same session. The Cleanup of the old config leaves the new
+// settings in force, and a stop ends the instance.
+func TestChangedConfigKeepsTheState(t *testing.T) {
 	site := writeSite(t, "")
-	before := runtime.NumGoroutine()
-	u1, err := shared.acquire(loadInstance(site.cfgPath))
-	if err != nil {
+	if err := caddy.Load(siteConfig(t, site.cfgPath, nil), true); err != nil {
 		t.Fatal(err)
 	}
-	s1 := u1.(*gateUse).session
-	g1, _ := u1.Gate()
-
-	// Change schild.yaml content: another digest is another instance.
-	f, err := os.OpenFile(site.cfgPath, os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
+	defer func() { _ = caddy.Stop() }()
+	s1 := sessionOfPool(t, site.dataDir())
+	g1 := s1.Gate
+	if !s1.Config().WaitingPage.On() {
+		t.Fatal("waiting page off before the change")
+	}
+	appendTo(t, site.cfgPath, "waiting_page: {enabled: false}\n")
+	if err := caddy.Load(siteConfig(t, site.cfgPath, nil), true); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = f.WriteString("\n# changed\n")
-	_ = f.Close()
-
-	u2, err := shared.acquire(loadInstance(site.cfgPath))
-	if err != nil {
-		t.Fatal(err)
+	// Load has ended the old config.
+	if s2 := sessionOfPool(t, site.dataDir()); s2 != s1 || s2.Gate != g1 {
+		t.Fatal("a changed schild.yaml replaced the running instance")
 	}
-	s2 := u2.(*gateUse).session
-	if s1 == s2 {
-		t.Fatal("changed schild.yaml shared the old instance")
+	if n, _ := states.References(site.dataDir()); n != 1 {
+		t.Fatalf("pool references after the reload: %d", n)
+	}
+	if !s1.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
+		t.Fatal("the cleanup of the old config stopped the instance")
+	}
+	if s1.Config().WaitingPage.On() {
+		t.Fatal("the changed setting is not in force after the reload")
+	}
+	if err := caddy.Stop(); err != nil {
+		t.Fatal(err)
 	}
 	select {
 	case <-s1.Stopped():
 	case <-time.After(30 * time.Second):
-		t.Fatal("old instance not stopped by the replace")
+		t.Fatal("the instance did not stop with the last config")
 	}
-	g2, _ := u2.Gate()
-	if g1 == g2 {
-		t.Fatal("replaced instance kept the old gate")
-	}
-	if !s2.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
-		t.Fatal("new instance not serving")
-	}
-	// The old handler's Release (old config cleanup) must not destroy the
-	// new instance's pool entry.
-	if err := u1.Release(); err != nil {
+	waitNoSchildGoroutines(t, 60*time.Second)
+}
+
+// TestFailedLoadLeavesTheSettings: another app of the new config does not
+// start, so Caddy keeps the old config. The settings of the new one never
+// come into force. Caddy starts the apps in random order, so this runs until
+// schild has been started before the app that fails.
+func TestFailedLoadLeavesTheSettings(t *testing.T) {
+	site := writeSite(t, "")
+	if err := caddy.Load(siteConfig(t, site.cfgPath, nil), true); err != nil {
 		t.Fatal(err)
 	}
-	if !s2.Running() {
-		t.Fatal("releasing the old hold stopped the new instance")
+	defer func() { _ = caddy.Stop() }()
+	s1 := sessionOfPool(t, site.dataDir())
+	appendTo(t, site.cfgPath, "waiting_page: {enabled: false}\n")
+	bad := siteConfig(t, site.cfgPath, failingApps(t))
+	for range 10 {
+		if err := caddy.Load(bad, true); err == nil {
+			t.Fatal("a config with a busy address started")
+		}
+		if !s1.Config().WaitingPage.On() {
+			t.Fatal("the failed load changed a setting")
+		}
+		if !s1.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
+			t.Fatal("the failed load stopped the instance")
+		}
+		if n, _ := states.References(site.dataDir()); n != 1 {
+			t.Fatalf("pool references after the failed load: %d", n)
+		}
 	}
-	if err := u2.Release(); err != nil {
+}
+
+// TestProvisionOpensNothing: `caddy validate` provisions a config and never
+// starts it. That opens no store and no listener.
+func TestProvisionOpensNothing(t *testing.T) {
+	site := writeSite(t, "")
+	a, err := provisionSite(t, site.cfgPath)
+	if err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case <-s2.Stopped():
-	case <-time.After(30 * time.Second):
-		t.Fatal("new instance did not stop after the last Release")
+	if _, err := os.Stat(site.dataDir()); !os.IsNotExist(err) {
+		t.Fatalf("Provision made the data directory: %v", err)
 	}
-	waitGoroutines(t, before, 60*time.Second)
+	if dashboardStatus(t, site.dash) != 0 {
+		t.Fatal("Provision opened the dashboard")
+	}
+	if err := a.Cleanup(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := states.References(site.dataDir()); ok {
+		t.Fatal("pool entry left after Cleanup")
+	}
+}
+
+// TestRequestWaitsForTheStart: Caddy may open the site listeners before
+// schild starts. A request then waits for the gate, and gets an error when
+// the start fails.
+func TestRequestWaitsForTheStart(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		site := writeSite(t, "")
+		a, err := provisionSite(t, site.cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source, err := a.Acquire("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := make(chan error, 1)
+		go func() {
+			_, err := source(t.Context())
+			got <- err
+		}()
+		select {
+		case err := <-got:
+			t.Fatalf("the request did not wait: %v", err)
+		case <-time.After(50 * time.Millisecond):
+		}
+		if fail {
+			busy, err := net.Listen("tcp", site.dash)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = busy.Close() }()
+		}
+		if err := a.Start(); (err != nil) != fail {
+			t.Fatalf("start: %v, want failure %v", err, fail)
+		}
+		select {
+		case err := <-got:
+			if (err != nil) != fail {
+				t.Fatalf("gate: %v, want failure %v", err, fail)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("the request still waits after the start")
+		}
+		if err := a.Cleanup(); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := states.References(site.dataDir()); ok {
+			t.Fatal("pool entry left after Cleanup")
+		}
+	}
+}
+
+// TestSecondFileRefused: the site blocks of one config name one schild.yaml.
+// The default file counts as a name too.
+func TestSecondFileRefused(t *testing.T) {
+	site := writeSite(t, "")
+	b, err := os.ReadFile(site.cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(site.dir, "other.yaml")
+	if err := os.WriteFile(other, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SCHILD_CONFIG", other)
+	a, err := provisionSite(t, "") // the directives name the file
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Acquire(site.cfgPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Acquire(site.cfgPath); err != nil {
+		t.Fatalf("the same file again: %v", err)
+	}
+	for _, second := range []string{other, ""} {
+		if _, err := a.Acquire(second); err == nil || !strings.Contains(err.Error(), "one schild.yaml") {
+			t.Fatalf("second file %q: %v", second, err)
+		}
+	}
+}
+
+func appendTo(t *testing.T, path, text string) {
+	t.Helper()
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(text); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // TestBindModeUnaffected: with a gate bound (caddymod.Bind, the standalone
@@ -209,24 +416,15 @@ func TestUsagePoolReplaceOnChangedConfig(t *testing.T) {
 // this package (no Acquire, no pool change).
 func TestBindModeUnaffected(t *testing.T) {
 	site := writeSite(t, "")
-	u, err := shared.acquire(loadInstance(site.cfgPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	g, err := u.Gate()
-	if err != nil {
-		t.Fatal(err)
-	}
-	key, _, err := instanceKey(site.cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	u := loadSite(t, site.cfgPath)
+	g := gateOf(t, u)
+	key := site.dataDir()
 	release, err := caddymod.Bind(g)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release()
-	refsBefore, _ := shared.pool.References(key)
+	refsBefore, _ := states.References(key)
 
 	var calls atomic.Int32
 	next := caddyhttp.HandlerFunc(func(w http.ResponseWriter, r *http.Request) error {
@@ -236,9 +434,6 @@ func TestBindModeUnaffected(t *testing.T) {
 	})
 	h := &caddymod.Handler{Config: site.cfgPath}
 	if err := h.Provision(caddy.Context{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
@@ -252,16 +447,10 @@ func TestBindModeUnaffected(t *testing.T) {
 	if got := caddymod.Bound(); got != g {
 		t.Fatal("bound gate changed")
 	}
-	if err := h.Cleanup(); err != nil {
-		t.Fatal(err)
-	}
-	if got := caddymod.Bound(); got != g {
-		t.Fatal("handler Cleanup released the bound gate")
-	}
-	if refsAfter, _ := shared.pool.References(key); refsAfter != refsBefore {
+	if refsAfter, _ := states.References(key); refsAfter != refsBefore {
 		t.Fatalf("Bind mode touched the plugin pool: refs %d -> %d", refsBefore, refsAfter)
 	}
-	if err := u.Release(); err != nil {
+	if err := u.Cleanup(); err != nil {
 		t.Fatal(err)
 	}
 }
