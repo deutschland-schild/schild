@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"os"
 	"sync"
 	"time"
 
@@ -194,7 +193,9 @@ func (a *App) Running() bool {
 // enabled management listeners that would not open (dashboard names every
 // interface without dashboard.tls, invalid addresses), a dashboard TLS
 // certificate that does not load, and the same rules config.ParseSite leaves
-// to the runtime. The body itself was already parsed and validated by
+// to the runtime. A listener of the agent API or the integration API that
+// does not open is an error in the log and never stops the gateway, so it is
+// none here. The body itself was already parsed and validated by
 // config.ParseSite in loadInstance.
 func ValidateCaddySite(cfg *config.Site) error {
 	if cfg == nil {
@@ -219,24 +220,6 @@ func ValidateCaddySite(cfg *config.Site) error {
 	if *cfg.Dashboard.Enabled {
 		if err := validateDashboardListener(cfg); err != nil {
 			return err
-		}
-	}
-	if cfg.AgentAPI.On() {
-		if _, _, err := net.SplitHostPort(cfg.AgentAPI.Listen); err != nil {
-			return fmt.Errorf("agent API listener %q: %w", cfg.AgentAPI.Listen, err)
-		}
-		if anyInterface(cfg.AgentAPI.Listen) && !inContainer() && os.Getenv(anyInterfaceEnv) != "1" {
-			return errAnyInterface
-		}
-	}
-	if cfg.IntegrationAPI.Enabled {
-		if _, _, err := net.SplitHostPort(cfg.IntegrationAPI.Listen); err != nil {
-			return fmt.Errorf("integration API listener %q: %w", cfg.IntegrationAPI.Listen, err)
-		}
-		if !cfg.IntegrationAPI.Loopback() {
-			if _, err := tls.LoadX509KeyPair(cfg.IntegrationAPI.TLS.CertFile, cfg.IntegrationAPI.TLS.KeyFile); err != nil {
-				return fmt.Errorf("integration API listener %s: %w", cfg.IntegrationAPI.Listen, err)
-			}
 		}
 	}
 	return nil
