@@ -178,18 +178,5 @@ func (a *App) registerDefaultComponents() {
 	if a.Requests != nil {
 		a.registerComponent(newStarterComponent("reqring", a.Requests.Start, a.Requests.Close))
 	}
-	if a.botEngine != nil {
-		a.registerComponent(newStarterComponent("bots", a.botEngine.Start, func() error {
-			a.botEngine.Close()
-			return nil
-		}))
-	}
-	if a.robots != nil {
-		a.registerComponent(newStarterComponent("robots-store", a.robots.Start, func() error {
-			a.robots.Close()
-			return nil
-		}))
-		a.registerComponent(newLoopComponent("robots", a.robotsLoop))
-	}
 	a.registerComponent(newLoopComponent("storage-budget", a.storageBudgetLoop))
 }

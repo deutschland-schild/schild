@@ -6,7 +6,6 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -70,11 +69,12 @@ func (g *Gate) goodBot(r *http.Request, ri *reqInfo) bool {
 	}
 	if g.Monitor != nil {
 		bi := g.Monitor.ClassifyBot(ua, ip)
-		return bi.ID != 0 && bi.Verification == bots.VerVerified && isGoodBotCategory(bi.Category)
+		return bi.ID != 0 && bi.Verification == modules.BotVerified && isGoodBotCategory(bi.Category)
 	}
-	if g.Bots == nil {
+	known := ri.mods.Bots
+	if known == nil {
 		return false
 	}
-	id, cat := g.Bots.MatchUA(ua)
-	return id != 0 && g.Bots.Verify(id, ip) == bots.VerVerified && isGoodBotCategory(uint8(cat))
+	id, cat := known.MatchUA(ua)
+	return id != 0 && known.Verify(id, ip) == modules.BotVerified && isGoodBotCategory(uint8(cat))
 }

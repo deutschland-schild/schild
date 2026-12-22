@@ -54,7 +54,7 @@ func TestVisitorRuleMatchesContract(t *testing.T) {
 				r := siteReq("shop.example.org", "/")
 				r.Header.Set("User-Agent", ua)
 				rc.record(&Req{R: r, Class: c, WouldBlock: would, Status: 200, Client: netip.MustParseAddr("198.51.100.7")})
-				info := rc.ua.classify(ua)
+				info := rc.ua.Load().classify(ua)
 				uaClass, cat := cm.UAClasses[info.class], cm.BotCategories[info.bot]
 				out := outcomeOf(c, would)
 				wantV, wantB := cm.Visitor(uaClass, cat, out), cm.BotClient(uaClass, cat)

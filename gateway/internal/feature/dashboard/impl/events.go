@@ -151,7 +151,7 @@ var methodRe = regexp.MustCompile(`^[A-Z]{1,16}$`)
 // (FEAT-04 amendment 2026-10-29): net_class, method (OTHER = every method
 // outside the method breakdown) and ua_class (the monitoring
 // classification of the stored user agent, request events only).
-func (q *query) breakdownFilters(f *store.EventFilter) {
+func (q *query) breakdownFilters(f *store.EventFilter, uaClass func(ua string) string) {
 	f.NetClass = q.enum("net_class", monitoring.NetClasses()...)
 	if m := q.str("method", 16, methodRe); m == "OTHER" {
 		f.OtherMethods = monitoring.Methods()
@@ -159,7 +159,7 @@ func (q *query) breakdownFilters(f *store.EventFilter) {
 		f.Method = m
 	}
 	if c := q.enum("ua_class", cm.UAClasses...); c != "" {
-		f.Match = func(e *store.EventRow) bool { return e.Method != "" && monitoring.UAClass(e.UA) == c }
+		f.Match = func(e *store.EventRow) bool { return e.Method != "" && uaClass(e.UA) == c }
 	}
 }
 
@@ -219,7 +219,7 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	f := q.eventFilter()
 	f.Site = s.siteParam(q)
 	f.From, f.To = q.time("from"), q.time("to")
-	q.breakdownFilters(&f)
+	q.breakdownFilters(&f, s.UAClass)
 	limit, cursor := q.limit(), q.cursor()
 	if q.failed(w) {
 		return

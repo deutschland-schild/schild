@@ -52,6 +52,9 @@ func TestAgentRequests(t *testing.T) {
 	}
 	b = a.get("/agent/v0/requests/bots")
 	validate(t, "client-dashboard.openapi.yaml", "BotOverview", b)
+	if strings.Contains(string(b), `2000-01-01.0`) {
+		t.Errorf("the overview has no bot catalogue: %s", b)
+	}
 	code, out, _ := a.do("GET", "/agent/v0/requests?from="+from+"&to="+to+"&outcome=blocked_waf", a.token, "", nil)
 	if code != 200 || !strings.Contains(string(out), `blocked_waf`) {
 		t.Fatalf("queryRequests: %d %s", code, out)

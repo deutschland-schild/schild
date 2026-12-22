@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
 // Module is a feature of the build. Its package caddymodule registers it with
@@ -65,9 +64,9 @@ type Core struct {
 	// Loop runs f in the background until stop is called, which waits for it,
 	// or the gateway stops. After a panic, which is logged, f starts again.
 	Loop func(name string, f func(ctx context.Context)) (stop func())
-	// Bots is the bot catalogue and its verification. TEMPORARY: until bots is
-	// a module.
-	Bots *bots.Engine
+	// BotsNow is the clock for the age of the published address ranges of bots.
+	// nil: time.Now. Tests set it to the day of the ranges in the build.
+	BotsNow func() time.Time
 	// Running are the modules of the same config, for All and Find.
 	Running func() []Running
 	// BehaviourBlocks are the blocks of the behaviour rules. TEMPORARY: until

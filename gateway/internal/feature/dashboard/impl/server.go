@@ -161,8 +161,11 @@ type Server struct {
 	Monitor *monitoring.Monitor
 	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
 	Requests *reqring.Ring
-	// Bots is the bot catalogue and verification (FEAT-07, FEAT-11); nil: none.
-	Bots reqring.BotDirectory
+	// Bots returns the bot catalogue and verification (FEAT-07, FEAT-11) of the
+	// config that runs, nil for none; nil: none.
+	Bots func() reqring.BotDirectory
+	// UAClass is the class of a user agent in the monitoring (monitoring.UAClass).
+	UAClass func(ua string) string
 	// fp caches the possible false positives per website (AlertItem).
 	fp fpCache
 	// Sites are the websites of this gateway (v0.5, FEAT-04).

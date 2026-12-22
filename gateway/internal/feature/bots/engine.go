@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bots"
@@ -35,7 +34,7 @@ var (
 const MaxUABytes = bots.MaxUABytes
 
 // Verification states returned by Verify: 0 is "not a bot", 1..4 are
-// index+1 into contract/bots Verifications.
+// index+1 into contract/bots Verifications, as modules.BotVerified and so on.
 const (
 	VerNone uint8 = iota
 	VerVerified
@@ -66,8 +65,8 @@ type Engine struct {
 	opt   bots.Options
 	fetch bool
 
-	state atomic.Pointer[rangeState]
-	fc    *fcrdns // nil unless bots.verify.fcrdns
+	learned *Learned
+	fc      *fcrdns // learned.names, nil unless bots.verify.fcrdns
 
 	// Optional range fetch (bots.ranges_fetch); tests replace them.
 	client  *http.Client
@@ -82,11 +81,19 @@ type Engine struct {
 // New loads the catalogue shipped in the binary. It does no I/O; Start
 // runs the optional FCrDNS worker and range fetch.
 func New(cfg config.Bots, now func() time.Time) (*Engine, error) {
+	c, err := shippedCatalogue()
+	if err != nil {
+		return nil, err
+	}
+	return newEngine(c, cfg, now, NewLearned(now))
+}
+
+func shippedCatalogue() (*bots.Catalogue, error) {
 	c, err := bots.Parse(catalogueJSON)
 	if err != nil {
 		return nil, fmt.Errorf("bot catalogue: %w", err)
 	}
-	return newEngine(c, cfg, now)
+	return c, nil
 }
 
 var (
@@ -113,17 +120,19 @@ func Default() *Engine {
 // NewFromCatalogue builds an engine for a checked catalogue (tests and
 // tools; the gateway uses New).
 func NewFromCatalogue(c *bots.Catalogue, cfg config.Bots, now func() time.Time) (*Engine, error) {
-	return newEngine(c, cfg, now)
+	return newEngine(c, cfg, now, NewLearned(now))
 }
 
-func newEngine(c *bots.Catalogue, cfg config.Bots, now func() time.Time) (*Engine, error) {
+// newEngine returns an engine that goes on with what the engine of the config
+// before has learned.
+func newEngine(c *bots.Catalogue, cfg config.Bots, now func() time.Time, learned *Learned) (*Engine, error) {
 	if now == nil {
 		now = time.Now
 	}
 	if len(c.Bots) > 1<<15 {
 		return nil, fmt.Errorf("bot catalogue: %d bots", len(c.Bots))
 	}
-	e := &Engine{cat: c, m: newMatcher(c), now: now, ids: map[string]uint16{},
+	e := &Engine{cat: c, m: newMatcher(c), now: now, learned: learned, ids: map[string]uint16{},
 		opt:   bots.Options{Ranges: cfg.RangesOn(), FCrDNS: cfg.FCrDNSOn()},
 		fetch: cfg.FetchOn(), sources: rangesrc.Sources, every: 24 * time.Hour, client: rangesrc.HTTPClient(30 * time.Second)}
 	setIdx := map[string]int{}
@@ -136,7 +145,7 @@ func newEngine(c *bots.Catalogue, cfg config.Bots, now func() time.Time) (*Engin
 		setIdx[c.Ranges[i].ID] = i
 		st.sets = append(st.sets, t)
 	}
-	e.state.Store(st)
+	learned.ranges.CompareAndSwap(nil, st) // fetched ones are newer
 	e.cats = make([]uint8, len(c.Bots)+1)
 	e.set = make([]int16, len(c.Bots)+1)
 	e.rdns = make([][]string, len(c.Bots)+1)
@@ -159,7 +168,7 @@ func newEngine(c *bots.Catalogue, cfg config.Bots, now func() time.Time) (*Engin
 		e.ids[b.ID] = uint16(id)
 	}
 	if e.opt.FCrDNS {
-		e.fc = newFCrDNS(now)
+		e.fc = learned.names
 	}
 	return e, nil
 }
@@ -188,7 +197,7 @@ func (e *Engine) Verify(id uint16, a netip.Addr) uint8 {
 	}
 	rg := 0 // 1 in, 2 out, 3 stale
 	if si := e.set[id]; e.opt.Ranges && si >= 0 {
-		t := &e.state.Load().sets[si]
+		t := &e.learned.ranges.Load().sets[si]
 		switch {
 		case e.now().Sub(t.fetched) > bots.StaleAfter:
 			rg = 3
@@ -241,7 +250,7 @@ func (e *Engine) Catalogue() *bots.Catalogue { return e.cat }
 // Ranges describes the range snapshots in use at now.
 func (e *Engine) Ranges() []requests.RangeInfo {
 	now := e.now()
-	st := e.state.Load()
+	st := e.learned.ranges.Load()
 	out := make([]requests.RangeInfo, 0, len(st.sets))
 	for i := range st.sets {
 		out = append(out, st.sets[i].info(now))
@@ -270,7 +279,10 @@ func (e *Engine) Start(ctx context.Context) {
 	}
 	if e.fetch {
 		e.wg.Add(1)
-		go func() { defer e.wg.Done(); e.fetchLoop(ctx) }()
+		go func() {
+			defer e.wg.Done()
+			e.learned.fetchRanges.run(ctx, e.every, func(ctx context.Context) { _ = e.FetchRanges(ctx) })
+		}()
 	}
 }
 

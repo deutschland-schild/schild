@@ -22,9 +22,6 @@ func (a *App) newMonitor(cfg *config.Site) *monitoring.Monitor {
 		a.log.Info("monitoring.enabled false: no counters, no host sampler, no metrics.db")
 		return nil
 	}
-	a.botEngine = a.newBots(cfg)
-	a.robots = a.newRobots(cfg)
-	a.botDir = botDir{e: a.botEngine, r: a.robots}
 	a.Requests = a.newRequestRing(cfg)
 	var storeBytes atomic.Int64
 	storeBytes.Store(a.Store.SizeBytes())
@@ -61,8 +58,6 @@ func (a *App) newMonitor(cfg *config.Site) *monitoring.Monitor {
 		}
 		return nil
 	}
-	m.UseBots(a.botEngine)
-	m.SetBotVerification(cfg.Bots.RangesOn() || cfg.Bots.FCrDNSOn())
 	if err := a.Metrics.Reg.Register(m.Collector()); err != nil {
 		a.log.Warn("monitoring: prometheus collector not registered", "err", err)
 	}
@@ -81,14 +76,13 @@ func (a *App) newRequestRing(cfg *config.Site) *reqring.Ring {
 	// The ring holds addresses (FEAT-11): raw_ip_days bounds it like the events.
 	keep := min(rq.KeepHours, cfg.Retention.RawIPDays*24)
 	r, err := reqring.New(reqring.Config{StoragePath: a.dataDir, KeepHours: keep, PinKeepHours: min(cfg.Retention.EventsDays, cfg.Retention.RawIPDays) * 24, MaxBytes: int64(rq.MaxSizeMB) << 20, Log: a.log,
-		Robots: a.botDir.robotsDisallowed,
+		Robots: a.robotsDisallowed,
 		// FEAT-11: every record keeps the real (redacted) path.
 		RawPath: func(string) bool { return true }})
 	if err != nil {
 		a.log.Error("request ring not started (request handling is not affected)", "err", err)
 		return nil
 	}
-	r.SetBots(a.botDir)
 	return r
 }
 

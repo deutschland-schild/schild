@@ -281,12 +281,6 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	a.Monitor = a.newMonitor(cfg)
 	a.Gate.Monitor = a.Monitor
 	a.Dashboard.Monitor = a.Monitor
-	// The engine of schild.yaml bots, also with monitoring off, so
-	// bots.verify holds then too.
-	if a.botEngine == nil {
-		a.botEngine = a.newBots(a.Config())
-	}
-	a.Gate.Bots = a.botEngine
 	a.wireDashboardSources()
 	a.AgentAPI = a.newAgentAPI()
 	a.AgentAPI.ModuleRoutes, a.Dashboard.ModuleRoutes = a.agentRoutes, a.dashboardRoutes
@@ -381,8 +375,9 @@ func (a *App) wireDashboardSources() {
 		return ok, dashboardRefusal(err)
 	}
 	a.Dashboard.Requests = a.Requests
-	if a.botDir.e != nil { // only with the monitoring
-		a.Dashboard.Bots = a.botDir
+	if a.Config().Monitoring.On() {
+		a.Dashboard.Bots = a.botDirectory
 	}
+	a.Dashboard.UAClass = a.uaClass
 	a.Dashboard.Sites = a.Sites
 }

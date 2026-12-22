@@ -102,9 +102,6 @@ type Monitor struct {
 	// audit: audit_stuck and audit_size inputs (contracts/audit.md).
 	audit auditState
 
-	// botVerify: bot verification runs (FEAT-11; TrafficBreakdown.bot_verification).
-	botVerify atomic.Bool
-
 	last      atomic.Pointer[sample]
 	writes    chan writeJob
 	degraded  atomic.Int64 // unix second of the last skipped sample or write
@@ -211,12 +208,6 @@ func New(cfg Config, now time.Time) (*Monitor, error) {
 	}
 	return m, nil
 }
-
-// SetBotVerification records whether claimed bots are verified (FEAT-11).
-func (m *Monitor) SetBotVerification(on bool) { m.botVerify.Store(on) }
-
-// BotVerification reports whether claimed bots are verified.
-func (m *Monitor) BotVerification() bool { return m != nil && m.botVerify.Load() }
 
 // Rings returns the configured rings.
 func (m *Monitor) Rings() []cm.Ring { return m.rings }

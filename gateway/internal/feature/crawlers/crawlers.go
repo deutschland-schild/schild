@@ -17,7 +17,7 @@ import (
 	"time"
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // StoreKey is the schild.db row of the policies.
@@ -77,7 +77,7 @@ type Table struct {
 	// ranges: per bot id, its operator publishes ranges (only those can be
 	// impersonated).
 	ranges []bool
-	eng    *bots.Engine
+	bots   modules.BotMatcher
 	counts *Counts
 }
 
@@ -106,7 +106,7 @@ func (t *Table) Rule(id uint16, a netip.Addr) uint8 {
 	if t == nil || id == 0 || int(id) >= len(t.act) {
 		return RuleNone
 	}
-	if t.imp && t.ranges[id] && t.eng.Verify(id, a) == bots.VerMismatch {
+	if t.imp && t.ranges[id] && t.bots.Verify(id, a) == modules.BotMismatch {
 		return RuleImpersonator
 	}
 	return t.act[id]
@@ -116,47 +116,61 @@ func (t *Table) Rule(id uint16, a netip.Addr) uint8 {
 // outlives a reload of the config: the instance of the config before still
 // answers requests, and a policy set through one is in force for both.
 type Control struct {
-	eng *bots.Engine
 	cur atomic.Pointer[snapshot]
 	// changes is held from reading the state to storing the next one.
 	changes sync.Mutex
 
-	mu     sync.Mutex
+	mu sync.Mutex
+	// counts are by bot id. The ids stay in a reload: the catalogue belongs to
+	// the build.
 	counts map[string]*Counts
 	since  time.Time
+}
+
+// BotID returns the catalogue entry a User-Agent names (0: none) from a
+// small cache of recent user agents. It does not allocate.
+func (c *Control) BotID(ua string) uint16 {
+	s := c.cur.Load()
+	if s.bots == nil {
+		return 0
+	}
+	return s.ua.id(ua)
+}
+
+// snapshot is what is in force, replaced as a whole: the bot ids in tables and
+// ua are those of bots.
+type snapshot struct {
+	state  *State
+	tables map[string]*Table // only websites whose policy blocks something
+	bots   modules.Bots      // the bot catalogue, nil without one
 	// ua caches the bot id of recent user agents for a gate without a
 	// monitor (the monitor has its own cache, shared with the record).
 	ua *uaCache
 }
 
-// BotID returns the catalogue entry a User-Agent names (0: none) from a
-// small cache of recent user agents. It does not allocate.
-func (c *Control) BotID(ua string) uint16 { return c.ua.id(ua) }
-
-type snapshot struct {
-	state  *State
-	tables map[string]*Table // only websites whose policy blocks something
-}
-
-// New returns a control without policies for the bot engine e (its ids
-// and categories; nil: the shipped catalogue).
-func New(e *bots.Engine, now time.Time) *Control {
-	if e == nil {
-		e = bots.Default()
-	}
-	c := &Control{eng: e, counts: map[string]*Counts{}, since: now.UTC(), ua: newUACache(e)}
-	c.cur.Store(&snapshot{state: NewState(), tables: map[string]*Table{}})
+// New returns a control without policies for the bot catalogue b (its ids and
+// categories). nil: no catalogue, and nothing is blocked until UseBots.
+func New(b modules.Bots, now time.Time) *Control {
+	c := &Control{counts: map[string]*Counts{}, since: now.UTC()}
+	c.cur.Store(&snapshot{state: NewState(), tables: map[string]*Table{}, bots: b, ua: newUACache(b)})
 	return c
 }
 
 // Since is the start of the counts.
 func (c *Control) Since() time.Time { return c.since }
 
-// Engine is the bot engine of the tables.
-func (c *Control) Engine() *bots.Engine { return c.eng }
+// Bots is the bot catalogue of the tables, nil without one.
+func (c *Control) Bots() modules.Bots { return c.cur.Load().bots }
 
 // Known reports whether id is a catalogue bot id.
-func (c *Control) Known(id string) bool { return c.eng.ID(id) != 0 }
+func (c *Control) Known(id string) bool {
+	b := c.Bots()
+	if b == nil {
+		return false
+	}
+	_, ok := b.BotID(id)
+	return ok
+}
 
 // State returns the state in force. Do not change it.
 func (c *Control) State() *State { return c.cur.Load().state }
@@ -181,31 +195,49 @@ func (c *Control) Lookup(website string) *Table {
 func (c *Control) Set(s *State) (unknown []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s, unknown = c.prune(s)
+	cur := c.cur.Load()
+	return c.swap(s, cur.bots, cur.ua)
+}
+
+// UseBots compiles the policies in force for the bot catalogue b, nil for none:
+// then they stay as they are and block nothing. It returns the unknown ids like
+// Set.
+func (c *Control) UseBots(b modules.Bots) (unknown []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.swap(c.State(), b, newUACache(b))
+}
+
+func (c *Control) swap(s *State, b modules.Bots, ua *uaCache) (unknown []string) {
 	tables := map[string]*Table{}
+	if b == nil {
+		c.cur.Store(&snapshot{state: s, tables: tables})
+		return nil
+	}
+	s, unknown = prune(s, b)
 	for site, e := range s.Entries {
-		t := c.compile(e.Policy)
+		t := compile(e.Policy, b)
 		if t == nil {
 			continue
 		}
 		t.counts = c.counts[site]
 		if t.counts == nil {
-			t.counts = newCounts(c.eng.NumBots())
+			t.counts = newCounts(b.NumBots())
 			c.counts[site] = t.counts
 		}
 		tables[site] = t
 	}
-	c.cur.Store(&snapshot{state: s, tables: tables})
+	c.cur.Store(&snapshot{state: s, tables: tables, bots: b, ua: ua})
 	return unknown
 }
 
 // prune returns s without rules for bot ids the catalogue does not know
 // (a copy when there were any) and those ids, sorted.
-func (c *Control) prune(s *State) (*State, []string) {
+func prune(s *State, b modules.Bots) (*State, []string) {
 	var unknown []string
 	for _, e := range s.Entries {
 		for id := range e.Policy.Bots {
-			if c.eng.ID(id) == 0 {
+			if _, ok := b.BotID(id); !ok {
 				unknown = append(unknown, id)
 			}
 		}
@@ -216,7 +248,7 @@ func (c *Control) prune(s *State) (*State, []string) {
 	s = s.Clone()
 	for _, e := range s.Entries {
 		for id := range e.Policy.Bots {
-			if c.eng.ID(id) == 0 {
+			if _, ok := b.BotID(id); !ok {
 				delete(e.Policy.Bots, id)
 			}
 		}
@@ -227,15 +259,15 @@ func (c *Control) prune(s *State) (*State, []string) {
 }
 
 // compile builds the table of a policy; nil when it blocks nothing.
-func (c *Control) compile(p cc.Policy) *Table {
+func compile(p cc.Policy, known modules.Bots) *Table {
 	if !p.Blocks() {
 		return nil
 	}
-	n := c.eng.NumBots()
-	t := &Table{act: make([]uint8, n+1), ranges: make([]bool, n+1), imp: p.Impersonators == cc.Block, eng: c.eng}
+	n := known.NumBots()
+	t := &Table{act: make([]uint8, n+1), ranges: make([]bool, n+1), imp: p.Impersonators == cc.Block, bots: known}
 	blocked := false
 	for id := 1; id <= n; id++ {
-		b := c.eng.Bot(uint16(id))
+		b := known.Bot(uint16(id))
 		t.ranges[id] = b.Verify.Ranges != ""
 		switch {
 		case p.Bots[b.ID] == cc.Block:

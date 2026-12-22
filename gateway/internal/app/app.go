@@ -39,7 +39,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
@@ -149,11 +148,6 @@ type App struct {
 	Monitor *monitoring.Monitor
 	// Requests is the request ring (FEAT-11); nil when off.
 	Requests *reqring.Ring
-	// botEngine, robots and botDir: bot catalogue, verification (FEAT-07, FEAT-11) and
-	// robots.txt observation (nil with monitoring off).
-	botEngine *bots.Engine
-	robots    *bots.Robots
-	botDir    botDir
 	// AgentAPI is the agent API (FEAT-11). It is always built; whether its
 	// listener is open is the switch (FEAT-13, ADR-0007, agentSwitch).
 	AgentAPI *agentapi.Server

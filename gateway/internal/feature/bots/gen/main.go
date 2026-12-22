@@ -150,12 +150,12 @@ func run(out, robotsSrc string, keepOld bool) error {
 	if err := os.WriteFile(out, raw, 0o644); err != nil {
 		return err
 	}
-	fmt.Printf("gen: wrote %s: version %s, %d bots, %d range sets\n", out, c.Version, len(c.Bots), len(c.Ranges))
+	fmt.Fprintf(os.Stdout, "gen: wrote %s: version %s, %d bots, %d range sets\n", out, c.Version, len(c.Bots), len(c.Ranges))
 	for _, r := range c.Ranges {
-		fmt.Printf("gen:   %-16s %5d prefixes, fetched %s\n", r.ID, len(r.Prefixes), r.FetchedAt)
+		fmt.Fprintf(os.Stdout, "gen:   %-16s %5d prefixes, fetched %s\n", r.ID, len(r.Prefixes), r.FetchedAt)
 	}
 	for _, f := range failed {
-		fmt.Printf("gen: FAILED %s\n", f)
+		fmt.Fprintf(os.Stdout, "gen: FAILED %s\n", f)
 	}
 	return nil
 }

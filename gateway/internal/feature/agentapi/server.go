@@ -36,8 +36,9 @@ type Server struct {
 	Monitor *monitoring.Monitor
 	// Requests is the request ring (FEAT-11); nil: off, 409 requests_off.
 	Requests *reqring.Ring
-	// Bots is the bot catalogue (FEAT-07, FEAT-11) for getBotOverview (nil: none).
-	Bots reqring.BotDirectory
+	// Bots returns the bot catalogue (FEAT-07, FEAT-11) of the config that runs
+	// for getBotOverview, nil for none (nil: none).
+	Bots func() reqring.BotDirectory
 	// Overview returns the dashboard Overview (getAgentStatus).
 	Overview func(ctx context.Context) any
 	Config   func() *config.Site

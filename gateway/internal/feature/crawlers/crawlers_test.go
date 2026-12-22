@@ -3,6 +3,7 @@ package crawlers
 import (
 	"math/rand/v2"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	contractbots "github.com/deutschland-schild/schild/contract/bots"
 	"github.com/deutschland-schild/schild/contract/config"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
@@ -24,13 +26,13 @@ func ruleName(r uint8) string {
 	return names[r]
 }
 
-func engine(t testing.TB) *bots.Engine {
+func engine(t testing.TB) *bots.Service {
 	t.Helper()
 	e, err := bots.New(config.Bots{}, func() time.Time { return clock })
 	if err != nil {
 		t.Fatal(err)
 	}
-	return e
+	return &bots.Service{Engine: e}
 }
 
 func control(t testing.TB, p cc.Policy) (*Control, *Table) {
@@ -202,6 +204,61 @@ func TestCountsCarryOver(t *testing.T) {
 	}
 	if c.Counts("none.example") != nil {
 		t.Fatal("counts of a website without policy")
+	}
+}
+
+// other is a catalogue with the bots of the build in the reverse order, so every
+// id is another one.
+func other(t *testing.T) modules.Bots {
+	t.Helper()
+	c := *engine(t).Catalogue()
+	c.Bots = slices.Clone(c.Bots)
+	slices.Reverse(c.Bots)
+	e, err := bots.NewFromCatalogue(&c, config.Bots{}, func() time.Time { return clock })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &bots.Service{Engine: e}
+}
+
+// Policies need a bot catalogue to block. They follow the one of the config that
+// runs, with their tables and the cache of user agents.
+func TestUseBots(t *testing.T) {
+	const ua = "Mozilla/5.0 (compatible; GPTBot/1.2)"
+	a := netip.MustParseAddr("203.0.113.50")
+	c := New(nil, clock)
+	st := NewState()
+	st.Entries["w"] = &Entry{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block, "gone-bot": cc.Block}}}
+	without := func() {
+		t.Helper()
+		if unknown := c.Set(st); unknown != nil || c.Lookup("w") != nil || c.BotID(ua) != 0 || c.Known("gptbot") {
+			t.Errorf("without a catalogue: unknown %v, table %v, id %d", unknown, c.Lookup("w"), c.BotID(ua))
+		}
+		if p := c.Entry("w").Policy; len(p.Bots) != 2 {
+			t.Errorf("the policy lost rules: %+v", p)
+		}
+	}
+	without()
+	ids := map[uint16]bool{}
+	for _, b := range []modules.Bots{engine(t), other(t)} {
+		c.UseBots(nil)
+		without()
+		if unknown := c.UseBots(b); !slices.Equal(unknown, []string{"gone-bot"}) {
+			t.Errorf("unknown %v", unknown)
+		}
+		id := c.BotID(ua)
+		if want, _ := b.BotID("gptbot"); id != want || c.Lookup("w").Rule(id, a) != RuleBot {
+			t.Errorf("GPTBot has the id %d, want %d, rule %d", id, want, c.Lookup("w").Rule(id, a))
+		}
+		ids[id] = true
+	}
+	if len(ids) != 2 {
+		t.Fatal("both catalogues have the same id, the test shows nothing")
+	}
+	// Straight from one catalogue to another, with a warm cache.
+	c.UseBots(engine(t))
+	if want, _ := engine(t).BotID("gptbot"); c.BotID(ua) != want {
+		t.Errorf("the cache answers with an id of the catalogue before")
 	}
 }
 

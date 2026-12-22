@@ -39,13 +39,13 @@ Gives website operators visibility and deterministic per-website control over se
 
 ## 5. Known Gaps & Non-Goals
 
-- **`robots.txt` compliance observation is disabled in standalone ingress mode** (`gateway/internal/app/bots.go:40-47` returns `nil` when `cfg.CaddyIngress()` is true), leaving the dashboard's `robots.txt` status permanently `"unklar"` on default ingress deployments.
+- **`robots.txt` compliance observation is disabled in standalone ingress mode** (`robotsOf` in `gateway/internal/feature/bots/service.go` returns `nil` when `cfg.CaddyIngress()` is true), leaving the dashboard's `robots.txt` status permanently `"unklar"` on default ingress deployments.
 - Web Bot Auth (RFC 9421 cryptographic bot signatures) is not implemented yet.
 - Integration API does not yet expose crawler policy endpoints.
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/bots/`, `gateway/internal/feature/crawlers/` (the Caddy module `schild.crawlers`; a build without it blocks no crawler, and the agent API answers 404 `not_found`), `gateway/internal/core/gate/crawlers.go`, `gateway/internal/app/bots.go`, `dashboard/apps/client-dashboard/src/views/WebsiteCrawlersView.vue`
+- **Implementation:** `gateway/internal/feature/bots/` (the Caddy module `schild.bots`; `service.go` is the module in one config, `learned.go` what outlives a reload: fetched ranges, names of addresses, copies of `robots.txt`; a build without it names and verifies no bot, stored crawler rules block nothing, and a user agent that calls itself a bot still counts as no visitor), `gateway/internal/core/modules/bots.go` (what others ask it), `gateway/internal/feature/crawlers/` (the Caddy module `schild.crawlers`; a build without it blocks no crawler, and the agent API answers 404 `not_found`), `gateway/internal/core/gate/crawlers.go`, `gateway/internal/app/bots.go` (hands the catalogue to the monitoring and the pages), `dashboard/apps/client-dashboard/src/views/WebsiteCrawlersView.vue`
 - **Contracts:** `contract/bots/`, `contract/crawlers/`
-- **Tests:** `gateway/internal/feature/bots/*_test.go` (`FuzzMatchEqualsContract`), `gateway/internal/feature/crawlers/*_test.go`, `gateway/internal/core/gate/crawlers_test.go`, `gateway/internal/app/crawlers_module_test.go` (reload, a build without the module)
+- **Tests:** `gateway/internal/feature/bots/*_test.go` (`FuzzMatchEqualsContract`), `gateway/internal/feature/crawlers/*_test.go`, `gateway/internal/core/gate/crawlers_test.go`, `gateway/internal/app/crawlers_module_test.go` and `gateway/internal/app/bots_module_test.go` (reload, a build without the module)
 - **Related ADRs:** [`ADR-0001`](../adr/0001-contracts-first-dual-crosscheck.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

@@ -12,8 +12,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -33,10 +33,10 @@ func (g *Gate) behaviourRequest(r *http.Request, ri *reqInfo) *behaviour.Request
 	impersonator := false
 	if ip.IsValid() && ua != "" {
 		if g.Monitor != nil {
-			impersonator = g.Monitor.ClassifyBot(ua, ip).Verification == bots.VerMismatch
-		} else if g.Bots != nil {
-			if id, _ := g.Bots.MatchUA(ua); id != 0 {
-				impersonator = g.Bots.Verify(id, ip) == bots.VerMismatch
+			impersonator = g.Monitor.ClassifyBot(ua, ip).Verification == modules.BotMismatch
+		} else if known := ri.mods.Bots; known != nil {
+			if id, _ := known.MatchUA(ua); id != 0 {
+				impersonator = known.Verify(id, ip) == modules.BotMismatch
 			}
 		}
 	}

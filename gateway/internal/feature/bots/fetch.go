@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/bots"
 	"github.com/deutschland-schild/schild/contract/msg"
@@ -17,35 +16,17 @@ import (
 // (rangesrc.Sources, each capped at rangesrc.MaxRangeBytes), checks the resulting
 // catalogue with contract/bots.Parse and swaps in the new range tables
 // (RangeInfo.source "fetch"). A list that fails keeps the last good
-// snapshot. Nothing is written to disk; a restart starts from the release
-// snapshot again.
+// snapshot. Nothing is written to disk: a reload keeps the fetched ranges
+// (Learned), a restart starts from the release snapshot again.
 
 const fetchUA = "schild-ranges/0.1"
-
-func (e *Engine) fetchLoop(ctx context.Context) {
-	// First fetch shortly after the start, then every day.
-	t := time.NewTimer(time.Minute)
-	if e.every < time.Minute {
-		t.Reset(0)
-	}
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-		_ = e.FetchRanges(ctx)
-		t.Reset(e.every)
-	}
-}
 
 // FetchRanges fetches every range source the catalogue uses once and swaps
 // in the sets that passed the contract check. It returns the first error
 // (the other sources are still applied).
 func (e *Engine) FetchRanges(ctx context.Context) error {
 	now := e.now().UTC()
-	old := e.state.Load()
+	old := e.learned.ranges.Load()
 	// Work on a copy of the catalogue ranges so the contract check sees a
 	// complete catalogue.
 	c := *e.cat
@@ -90,7 +71,7 @@ func (e *Engine) FetchRanges(ctx context.Context) error {
 		}
 		st.sets[i] = t
 	}
-	e.state.Store(st)
+	e.learned.ranges.Store(st)
 	return first
 }
 

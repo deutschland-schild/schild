@@ -31,7 +31,6 @@ func (s *Service) AgentRoutes() []modules.AgentRoute {
 
 // agentPolicy is one website of getAgentCrawlers.
 func (s *Service) agentPolicy(website string) cc.AgentPolicy {
-	e := s.Engine()
 	out := cc.AgentPolicy{Website: website, Policy: cc.Policy{}.Wire(), Crawlers: []cc.BotCount{}}
 	var p cc.Policy
 	if x := s.Entry(website); x != nil {
@@ -40,18 +39,22 @@ func (s *Service) agentPolicy(website string) cc.AgentPolicy {
 		u, actor := ts(x.UpdatedAt), x.Actor
 		out.UpdatedAt, out.Actor = &u, &actor
 	}
+	known := s.Bots()
+	if known == nil {
+		return out
+	}
 	counts := map[uint16]Count{}
 	for _, c := range s.Counts(website) {
 		counts[c.Bot] = c
 	}
 	named := map[uint16]bool{}
 	for id := range p.Bots {
-		if n := e.ID(id); n != 0 {
+		if n, ok := known.BotID(id); ok {
 			named[n] = true
 		}
 	}
-	for id := 1; id <= e.NumBots(); id++ {
-		b := e.Bot(uint16(id))
+	for id := 1; id <= known.NumBots(); id++ {
+		b := known.Bot(uint16(id))
 		c, hit := counts[uint16(id)]
 		rule := cc.RuleFor(p, b.ID, b.Category, "")
 		if !hit && !named[uint16(id)] {

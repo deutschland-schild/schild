@@ -21,16 +21,25 @@ func (s *Service) DashboardRoutes() []dashboard.Route {
 
 func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
+// noCatalogue is the catalogue version in a build without the module schild.bots,
+// as the overview of the bots has it.
+const noCatalogue = "2000-01-01.0"
+
 // dashboardState is getCrawlerPolicy and setCrawlerPolicy.
 func (s *Service) dashboardState(website string) cc.State {
-	e := s.Engine()
-	st := cc.State{Website: website, Policy: cc.Policy{}.Wire(), CatalogueVersion: e.CatalogueVersion(), Presets: cc.PresetNames}
+	st := cc.State{Website: website, Policy: cc.Policy{}.Wire(), CatalogueVersion: noCatalogue, Crawlers: []cc.CatalogueEntry{}, Presets: cc.PresetNames}
 	if x := s.Entry(website); x != nil {
 		st.Policy = x.Policy.Wire()
 		u, actor := ts(x.UpdatedAt), x.Actor
 		st.UpdatedAt, st.Actor = &u, &actor
 	}
-	for _, b := range e.Catalogue().Bots {
+	known := s.Bots()
+	if known == nil {
+		return st
+	}
+	st.CatalogueVersion = known.CatalogueVersion()
+	for id := 1; id <= known.NumBots(); id++ {
+		b := known.Bot(uint16(id))
 		st.Crawlers = append(st.Crawlers, cc.CatalogueEntry{ID: b.ID, Name: b.Name, Operator: b.Operator, Category: b.Category, Verifiable: b.Verify.Ranges != ""})
 	}
 	return st

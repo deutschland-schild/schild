@@ -6,9 +6,9 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/deutschland-schild/schild/contract/bots"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
 // Classification of a request for the breakdown dimensions. Everything here
@@ -86,8 +86,13 @@ const uaScan = bots.MaxUABytes
 // UAClass returns the contract UAClass of a user agent (the classification
 // of the monitoring counters; listEvents ua_class, FEAT-04 amendment). Without
 // the client address it cannot verify a bot, so a catalogue bot is
-// bot_unverified here.
-func UAClass(ua string) string { return cm.UAClasses[classifyUA(ua).class] }
+// bot_unverified here. b is the bot catalogue, nil without one.
+func UAClass(b Bots, ua string) string {
+	if b == nil {
+		b = noBots{}
+	}
+	return cm.UAClasses[classifyWith(b, ua).class]
+}
 
 // Methods are the methods of the method breakdown; every other method is
 // OTHER (listEvents method, FEAT-04 amendment).
@@ -96,40 +101,45 @@ func Methods() []string { return append([]string(nil), methods[:len(methods)-1].
 // NetClasses are the net classes of the net_class breakdown.
 func NetClasses() []string { return append([]string(nil), netClasses...) }
 
-// classifyUA classifies a user agent with the shipped bot catalogue.
-func classifyUA(ua string) uaInfo { return classifyWith(bots.Default(), ua) }
-
 // classifyWith classifies a user agent (first 512 bytes, ASCII
 // case-insensitive): the bot category and entry come from the catalogue
 // (contract/bots Match), browser, OS and device only for likely browsers.
-func classifyWith(e *bots.Engine, ua string) uaInfo {
+func classifyWith(b Bots, ua string) uaInfo {
 	if ua == "" {
 		return uaInfo{uaNone, brNone, osNone, devUnknown, botLikelyAutomated, 0}
 	}
-	var buf [uaScan]byte
-	n := copy(buf[:], ua)
-	b := buf[:n]
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + 'a' - 'A'
-		}
-	}
-	id, cat := e.MatchLower(b)
+	id, cat := b.MatchUA(ua)
 	if id != 0 {
 		return botInfoOf(id, cat)
 	}
+	var buf [uaScan]byte
+	lower := lowerUA(&buf, ua)
 	info := uaInfo{bot: cat, browser: brNone, os: osNone, device: devUnknown}
 	switch {
 	case cat == botLikelyBrowser:
 		info.class = uaBrowser
-		info.browser, info.os, info.device = browserOf(b), osOf(b), deviceOf(b)
-	case has(b, "bot") || has(b, "crawler") || has(b, "spider"):
+		info.browser, info.os, info.device = browserOf(lower), osOf(lower), deviceOf(lower)
+	case saysBot(lower):
 		info.class = uaBotUnverified // claims to be a bot the catalogue does not know
 	default:
 		info.class = uaOther
 	}
 	return info
 }
+
+// lowerUA returns the start of a user agent in lower case, in buf.
+func lowerUA(buf *[uaScan]byte, ua string) []byte {
+	b := buf[:copy(buf[:], ua)]
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return b
+}
+
+// saysBot: a user agent in lower case calls itself a bot.
+func saysBot(b []byte) bool { return has(b, "bot") || has(b, "crawler") || has(b, "spider") }
 
 // botInfoOf is the classification of a user agent that names catalogue
 // entry id of category cat: tools and scanners are tool, every other entry
@@ -148,7 +158,7 @@ func botInfoOf(id uint16, cat int) uaInfo {
 // and the packed classification; a race only costs a re-classification.
 type uaCache struct {
 	seed  maphash.Seed
-	bots  *bots.Engine
+	bots  Bots // the ids in slots are those of this catalogue
 	slots [uaCacheSlots]atomic.Uint64
 }
 
@@ -157,7 +167,7 @@ const (
 	uaValid      = 1 << 23
 )
 
-func newUACache(e *bots.Engine) *uaCache { return &uaCache{seed: maphash.MakeSeed(), bots: e} }
+func newUACache(b Bots) *uaCache { return &uaCache{seed: maphash.MakeSeed(), bots: b} }
 
 // packUA packs a classification into the 23 bits below uaValid. Bit 0 says
 // which form: a catalogue bot keeps only its id (bits 1..16; category and

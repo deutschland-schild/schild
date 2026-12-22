@@ -31,13 +31,12 @@ import (
 //     false: "unklar").
 type Robots struct {
 	fetch   FetchFunc
-	sites   atomic.Pointer[map[string]*robotsSite]
+	list    func() []RobotsSite // the websites, asked before each round
+	sites   *atomic.Pointer[map[string]*robotsSite]
+	due     *schedule
 	now     func() time.Time
 	every   time.Duration
 	timeout time.Duration
-	// delay before the first fetch after Start (the gateway does not
-	// hit every backend while it starts).
-	delay time.Duration
 
 	mu     sync.Mutex
 	cancel context.CancelFunc
@@ -101,9 +100,14 @@ type robotsState struct {
 // NewRobots observes the robots.txt of sites through fetch. Nothing is
 // fetched before Start (or Refresh).
 func NewRobots(sites []RobotsSite, fetch FetchFunc) *Robots {
-	r := &Robots{fetch: fetch, now: time.Now, every: RobotsInterval, timeout: 10 * time.Second, delay: RobotsFirstDelay}
+	r := newRobots(NewLearned(time.Now), func() []RobotsSite { return sites }, fetch)
 	r.SetSites(sites)
 	return r
+}
+
+// newRobots goes on with the copies the instance of the config before has read.
+func newRobots(l *Learned, list func() []RobotsSite, fetch FetchFunc) *Robots {
+	return &Robots{fetch: fetch, list: list, sites: &l.robots, due: &l.fetchRobots, now: time.Now, every: RobotsInterval, timeout: 10 * time.Second}
 }
 
 // SetSites replaces the observed websites (e.g. after a configuration
@@ -205,11 +209,8 @@ func (r *Robots) FetchedAt(site string) time.Time {
 	return time.Time{}
 }
 
-// RobotsFirstDelay: the first fetch after Start.
-const RobotsFirstDelay = time.Minute
-
-// Start reads every robots.txt after RobotsFirstDelay and then once an
-// hour until ctx ends or Close.
+// Start reads every robots.txt when it is due, once an hour, until ctx ends or
+// Close.
 func (r *Robots) Start(ctx context.Context) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -220,23 +221,10 @@ func (r *Robots) Start(ctx context.Context) {
 	r.wg.Add(1)
 	go func() {
 		defer r.wg.Done()
-		if r.delay > 0 {
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(r.delay):
-			}
-		}
-		t := time.NewTicker(r.every)
-		defer t.Stop()
-		for {
+		r.due.run(ctx, r.every, func(ctx context.Context) {
+			r.SetSites(r.list())
 			r.Refresh(ctx)
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-			}
-		}
+		})
 	}()
 }
 

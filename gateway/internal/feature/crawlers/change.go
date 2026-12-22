@@ -44,14 +44,28 @@ var _ modules.HasWebsiteSettings = (*Service)(nil)
 // nothing is no setting anybody would miss.
 func (s *Service) HasSettings(website string) bool { return s.Lookup(website) != nil }
 
-// Start and Stop make crawler control a module: it has nothing that runs by
-// itself.
-func (s *Service) Start() {}
+// Start takes the bot catalogue of this config. New does not: the module schild.bots
+// may be made after this one. Until then Control has the catalogue of the
+// config before, which works the same.
+func (s *Service) Start() {
+	b, ok, err := modules.Find[modules.Bots](s.core)
+	if err != nil { // the gateway refuses such a config before it starts it
+		s.core.Log.Error("crawler policy", "err", err)
+	}
+	if !ok && len(s.State().Entries) > 0 {
+		s.core.Log.Warn("crawler policy: this build has no bot catalogue (module schild.bots), so the crawler rules block nothing")
+	}
+	if unknown := s.UseBots(b); len(unknown) > 0 {
+		s.core.Log.Warn("crawler policy: rules for bots the catalogue no longer knows are dropped; the next change stores the policy without them", "bots", unknown)
+	}
+}
 
+// Stop implements modules.Running: nothing runs by itself.
 func (s *Service) Stop() {}
 
 // Load returns the control with the policies in schild.db, and shows its
-// counts in the metrics of the gateway. Without a policy that blocks something
+// counts in the metrics of the gateway. They are in force once a Service has
+// started, with its bot catalogue. Without a policy that blocks something
 // the gate pays one map lookup per request.
 func Load(ctx context.Context, core modules.Core) (*Control, error) {
 	st := NewState()
@@ -68,10 +82,8 @@ func Load(ctx context.Context, core modules.Core) (*Control, error) {
 			st.Entries = map[string]*Entry{}
 		}
 	}
-	c := New(core.Bots, time.Now())
-	if unknown := c.Set(st); len(unknown) > 0 {
-		core.Log.Warn("crawler policy: rules for bots the catalogue no longer knows are dropped; the next change stores the policy without them", "bots", unknown)
-	}
+	c := New(nil, time.Now())
+	c.Set(st)
 	if err := core.Metrics.Reg.Register(Collector(c)); err != nil {
 		core.Log.Warn("crawler policy: prometheus collector not registered", "err", err)
 	}
