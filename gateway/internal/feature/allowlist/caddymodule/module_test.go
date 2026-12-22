@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -22,34 +23,27 @@ func TestConfigsShareTheList(t *testing.T) {
 	defer st.Close()
 	core := modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), Services: func() []modules.SchildService { return nil },
 		Config: func() *config.Site { return &config.Site{} }}
-	newConfig := func() (*AllowlistModule, *allowlist.AllowlistState) {
+	newConfig := func() (end func(), state *allowlist.AllowlistState) {
 		t.Helper()
-		m := new(AllowlistModule)
-		r, err := m.Build(context.Background(), core)
+		c, end := test_config.New(t, core)
+		r, err := new(AllowlistModule).Build(context.Background(), c)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return m, r.(*allowlist.Service).AllowlistState
+		return end, r.(*allowlist.Service).AllowlistState
 	}
-	end := func(m *AllowlistModule) {
-		t.Helper()
-		if err := m.Cleanup(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	first, l := newConfig()
-	second, l2 := newConfig()
-	end(first)
-	third, l3 := newConfig()
+	endFirst, l := newConfig()
+	endSecond, l2 := newConfig()
+	endFirst()
+	endThird, l3 := newConfig()
 	if l2 != l || l3 != l {
 		t.Error("a reload made a new list")
 	}
-	end(second)
-	end(third)
-	later, l4 := newConfig()
+	endSecond()
+	endThird()
+	endLater, l4 := newConfig()
 	if l4 == l {
 		t.Error("the list outlived its gateway")
 	}
-	end(later)
-	end(new(AllowlistModule)) // of a config that was refused before Build
+	endLater()
 }

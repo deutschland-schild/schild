@@ -346,14 +346,15 @@ func (m *DynamicRoutesState) routesOfGroup() bool {
 // new route away again, and is refused.
 func (m *DynamicRoutesState) CaddyfileChanging() bool { return m.changing.Load() }
 
-// Close ends the load that a record scheduled: no config uses the routes any
+// Destruct ends the load that a record scheduled: no config uses the routes any
 // more.
-func (m *DynamicRoutesState) Close() {
+func (m *DynamicRoutesState) Destruct() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.stopTimer != nil {
 		m.stopTimer()
 	}
+	return nil
 }
 
 // PutRoute checks a route, loads it into Caddy without downtime and makes

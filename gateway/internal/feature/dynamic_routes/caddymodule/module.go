@@ -8,7 +8,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
 )
 
@@ -19,22 +19,9 @@ func init() {
 // pool holds the routes of each running gateway, by its database. They outlive a
 // reload: a call that sets a route is in the middle of its work when the reload
 // it makes ends its config (DynamicRoutesState).
-var pool = caddy.NewUsagePool()
+var pool = state_pool.New[*dynamic_routes.DynamicRoutesState]()
 
-type held struct {
-	*dynamic_routes.DynamicRoutesState
-}
-
-// Destruct ends a load that is still planned, when no config uses the routes any
-// more.
-func (h held) Destruct() error {
-	h.Close()
-	return nil
-}
-
-type DynamicRoutesModule struct {
-	store *store.Store // the key in pool, nil before Build
-}
+type DynamicRoutesModule struct{}
 
 // CaddyModule gives the module its name in the config, schild.dynamic_routes.
 func (*DynamicRoutesModule) CaddyModule() caddy.ModuleInfo {
@@ -49,29 +36,12 @@ func (*DynamicRoutesModule) Caddyfile(dataDir string) (string, error) {
 
 // Build makes the routes module of one config. The routes themselves come from the
 // config before.
-func (m *DynamicRoutesModule) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	r, _, err := pool.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
-		return held{dynamic_routes.NewDynamicRoutesState(c)}, nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	m.store = c.Store
-	return dynamic_routes.NewService(r.(held).DynamicRoutesState), nil
-}
-
-// Cleanup runs when the config ends or was refused. The last config that gives
-// the routes back ends them.
-func (m *DynamicRoutesModule) Cleanup() error {
-	if m.store == nil {
-		return nil
-	}
-	_, err := pool.Delete(m.store)
-	return err
+func (*DynamicRoutesModule) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state := pool.Take(c, func() *dynamic_routes.DynamicRoutesState { return dynamic_routes.NewDynamicRoutesState(c) })
+	return dynamic_routes.NewService(state), nil
 }
 
 var (
 	_ modules.SchildServiceFactory = (*DynamicRoutesModule)(nil)
 	_ modules.HasCaddyfile         = (*DynamicRoutesModule)(nil)
-	_ caddy.CleanerUpper           = (*DynamicRoutesModule)(nil)
 )

@@ -8,7 +8,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
@@ -18,16 +18,9 @@ func init() {
 
 // usages holds the used limits of the agent listener of each running gateway,
 // by its database. They outlive a reload, the rest of the module does not.
-var usages = caddy.NewUsagePool()
+var usages = state_pool.New[*servercheck.ServerCheckState]()
 
-type usage struct{ *servercheck.ServerCheckState }
-
-// Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
-func (usage) Destruct() error { return nil }
-
-type ServerCheckModule struct {
-	store *store.Store // the key in usages, nil before Build
-}
+type ServerCheckModule struct{}
 
 // CaddyModule gives the module its name in the config, schild.servercheck.
 func (*ServerCheckModule) CaddyModule() caddy.ModuleInfo {
@@ -36,23 +29,11 @@ func (*ServerCheckModule) CaddyModule() caddy.ModuleInfo {
 
 // Build makes the server check of one config. The used limits of the agent listener
 // come from the config before, so a reload gives nobody new ones.
-func (m *ServerCheckModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	u, _ := usages.LoadOrStore(c.Store, usage{servercheck.NewServerCheckState(servercheck.DefaultLimits)})
-	m.store = c.Store
-	return servercheck.NewService(ctx, c, u.(usage).ServerCheckState), nil
+func (*ServerCheckModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state := usages.Take(c, func() *servercheck.ServerCheckState {
+		return servercheck.NewServerCheckState(servercheck.DefaultLimits)
+	})
+	return servercheck.NewService(ctx, c, state), nil
 }
 
-// Cleanup runs when the config ends or was refused. The last config that gives
-// the used limits back ends them.
-func (m *ServerCheckModule) Cleanup() error {
-	if m.store == nil {
-		return nil
-	}
-	_, err := usages.Delete(m.store)
-	return err
-}
-
-var (
-	_ modules.SchildServiceFactory = (*ServerCheckModule)(nil)
-	_ caddy.CleanerUpper           = (*ServerCheckModule)(nil)
-)
+var _ modules.SchildServiceFactory = (*ServerCheckModule)(nil)

@@ -23,6 +23,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -173,12 +174,13 @@ func TestFailedReloadLeavesTheCounting(t *testing.T) {
 // when none of them started.
 func TestRefusedConfigs(t *testing.T) {
 	c := core(t)
-	first, second := new(caddymodule.MonitoringServiceFactory), new(caddymodule.MonitoringServiceFactory)
-	a, err := first.Build(t.Context(), c)
+	first, endFirst := test_config.New(t, c)
+	second, endSecond := test_config.New(t, c)
+	a, err := new(caddymodule.MonitoringServiceFactory).Build(t.Context(), first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := second.Build(t.Context(), c)
+	b, err := new(caddymodule.MonitoringServiceFactory).Build(t.Context(), second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,36 +192,27 @@ func TestRefusedConfigs(t *testing.T) {
 	if b.(modules.Monitoring).Numbers() != modules.Numbers(m) {
 		t.Fatal("a second config opened the files again")
 	}
-	if err := second.Cleanup(); err != nil {
-		t.Fatal(err)
-	}
+	endSecond()
 	if err := read(); err != nil {
 		t.Errorf("a refused config closed metrics.db of the other: %v", err)
 	}
-	if err := first.Cleanup(); err != nil {
-		t.Fatal(err)
-	}
+	endFirst()
 	if err := read(); err == nil {
 		t.Error("metrics.db is open after the last config")
 	}
 	if n := caddymodule.References(c.Store); n != 0 {
 		t.Errorf("%d references", n)
 	}
-	// A module that Caddy made and never asked for anything.
-	if err := new(caddymodule.MonitoringServiceFactory).Cleanup(); err != nil {
-		t.Error(err)
-	}
 }
 
-// TestCleanupInAnyOrder: when Caddy ends, the module can give its state back
-// before the gateway stops, or after it. What the gateway takes until it stops is
+// TestCleanupInAnyOrder: the state can be given back before the gateway stops, or
+// after it as the core does. What the gateway takes until it stops is
 // written, and nothing is taken later.
 func TestCleanupInAnyOrder(t *testing.T) {
 	for _, cleanupFirst := range []bool{true, false} {
 		t.Run(fmt.Sprintf("cleanup first %v", cleanupFirst), func(t *testing.T) {
-			c := core(t)
-			module := new(caddymodule.MonitoringServiceFactory)
-			running, err := module.Build(t.Context(), c)
+			c, cleanup := test_config.New(t, core(t))
+			running, err := new(caddymodule.MonitoringServiceFactory).Build(t.Context(), c)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -235,11 +228,6 @@ func TestCleanupInAnyOrder(t *testing.T) {
 			read := func() error {
 				_, err := m.Numbers().Buckets("1m", time.Now().Add(-time.Hour), "", 1, time.Now())
 				return err
-			}
-			cleanup := func() {
-				if err := module.Cleanup(); err != nil {
-					t.Fatal(err)
-				}
 			}
 			if cleanupFirst {
 				cleanup()

@@ -80,6 +80,9 @@ func NewServerCheckState(lim Limits) *ServerCheckState {
 		bodies: &budget{max: lim.BodyBudget}, laneBodies: &budget{max: lim.LaneBudget}, conns: newConnCount(lim.MaxConns, lim.MaxConnsPerPeer)}
 }
 
+// Destruct has nothing to close. A StatePool takes only states that have it.
+func (*ServerCheckState) Destruct() error { return nil }
+
 // AgentKeyHeader carries an agent's key id with each report (lane hint).
 const AgentKeyHeader = "Schild-Agent-Key"
 

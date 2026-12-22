@@ -179,14 +179,15 @@ func (s *MonitoringState) stop() {
 	s.close()
 }
 
-// CloseUnstarted closes the files when no config was ever started, and does
-// nothing otherwise: the last stop closes them, and it may still be to come.
-func (s *MonitoringState) CloseUnstarted() {
+// Destruct closes the files when no config was ever started, and does nothing
+// otherwise: the last stop closes them.
+func (s *MonitoringState) Destruct() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.ran {
 		s.close()
 	}
+	return nil
 }
 
 func (s *MonitoringState) close() {

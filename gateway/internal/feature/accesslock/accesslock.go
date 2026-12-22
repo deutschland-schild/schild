@@ -139,6 +139,9 @@ func New() *AccessLockState {
 	return l
 }
 
+// Destruct has nothing to close. A StatePool takes only states that have it.
+func (*AccessLockState) Destruct() error { return nil }
+
 // Store swaps the state in; it is in force for the next request.
 func (l *AccessLockState) Store(s *PersistentAccessLockState) { l.cur.Store(s) }
 

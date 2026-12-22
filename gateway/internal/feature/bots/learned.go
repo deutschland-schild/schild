@@ -30,6 +30,9 @@ func NewBotsState(now func() time.Time) *BotsState {
 	return l
 }
 
+// Destruct has nothing to close. A StatePool takes only states that have it.
+func (*BotsState) Destruct() error { return nil }
+
 // schedule is when a job is due next. The instances of two configs share it, so
 // a reload neither repeats the job nor puts it off, and only one of them does it
 // at a time.
