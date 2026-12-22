@@ -178,3 +178,38 @@ func TestAdaptedSiteServes(t *testing.T) {
 		})
 	}
 }
+
+// TestAdaptedProxyLogs: in proxy mode the config sets the log up, with a
+// level of its own for schild.
+func TestAdaptedProxyLogs(t *testing.T) {
+	site := writeSite(t, "")
+	body, err := os.ReadFile(site.cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SCHILD_LOG_LEVEL", "debug")
+	t.Setenv("SCHILD_CADDY_LOG_LEVEL", "")
+	t.Setenv("SCHILD_LOG_FORMAT", "")
+	cfg, err := adaptSite(t, site.cfgPath, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Logging struct {
+			Logs map[string]struct {
+				Level            string
+				Include, Exclude []string
+			}
+		}
+	}
+	if err := json.Unmarshal(cfg, &got); err != nil {
+		t.Fatal(err)
+	}
+	schild, other := got.Logging.Logs["schild"], got.Logging.Logs["default"]
+	if schild.Level != "DEBUG" || len(schild.Include) != 1 || schild.Include[0] != "schild" {
+		t.Errorf("log of schild: %+v", schild)
+	}
+	if other.Level != "WARN" || len(other.Exclude) != 1 || other.Exclude[0] != "schild" {
+		t.Errorf("log of Caddy: %+v", other)
+	}
+}

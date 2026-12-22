@@ -68,7 +68,10 @@ the sites. Start with a schild.yaml written by `schild init` (its
 
 Schild logs through Caddy, under the logger name `schild`: the `log` options
 of your Caddyfile decide where the lines go, their level and their format.
-After a reload they follow the new config.
+After a reload they follow the new config. With `--adapter schild` and no
+Caddyfile (proxy mode), `SCHILD_LOG_LEVEL` (default `info`),
+`SCHILD_CADDY_LOG_LEVEL` (default `warn`) and `SCHILD_LOG_FORMAT` (`json`,
+`text`) set the log up on `stderr`.
 
 ## Caddyfile bootstrap
 
