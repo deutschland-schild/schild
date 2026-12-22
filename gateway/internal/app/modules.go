@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -124,7 +124,7 @@ func (a *App) makeModules(ctx context.Context, loaded LoadedModules, next *confi
 			set.gate.Monitoring = n
 		}
 	}
-	if _, _, err = modules.Find[dashboard.SwitchesAgentAPI](core); err != nil {
+	if _, _, err = modules.Find[agentapi.HasSwitch](core); err != nil {
 		return nil, err
 	}
 	if _, _, err = modules.Find[modules.Pages](core); err != nil {

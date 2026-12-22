@@ -16,7 +16,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 )
 
 // agentStatus calls the agent API without a token: 401 while it listens,
@@ -30,13 +30,13 @@ func agentStatus(addr string) int {
 	return resp.StatusCode
 }
 
-func agentState(t *testing.T, h *apptest.Harness, method string, body any, want int) dashboard.AgentAPISwitch {
+func agentState(t *testing.T, h *apptest.Harness, method string, body any, want int) agentapi.Switch {
 	t.Helper()
 	code, b := h.API(method, "/agent-api", body)
 	if code != want {
 		t.Fatalf("%s /agent-api %v: %d %s", method, body, code, b)
 	}
-	var st dashboard.AgentAPISwitch
+	var st agentapi.Switch
 	_ = json.Unmarshal(b, &st)
 	return st
 }
