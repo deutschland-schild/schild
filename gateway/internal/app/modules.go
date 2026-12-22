@@ -10,11 +10,19 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
+
+// core is what a module gets from this gateway.
+func (a *App) core() modules.Core {
+	return modules.Core{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir,
+		Config: a.Config, Log: a.log, Running: func() []modules.Running { return a.modules }}
+}
 
 // newModules makes the modules of the build for this gateway.
 func (a *App) newModules() {
-	core := modules.Core{Store: a.Store, Audit: a.Audit, Sites: a.Sites, Config: a.Config, Log: a.log, Running: func() []modules.Running { return a.modules }, ForIntegrationAPI: a.forIntegrationAPI()}
+	core := a.core()
+	core.ForIntegrationAPI = a.forIntegrationAPI()
 	for _, id := range slices.Sorted(maps.Keys(a.opts.Modules)) {
 		a.modules = append(a.modules, a.opts.Modules[id].New(core))
 	}
@@ -84,10 +92,10 @@ func (a *App) forIntegrationAPI() modules.ForIntegrationAPI {
 		},
 		Access: &modules.AccessDeps{
 			Get: func(website string) (*modules.AccessEntry, *modules.AccessMaintenance) {
-				return integrationAccessEntry(a.AccessEntry(website)), integrationAccessMaintenance(a.MaintenanceOf(website))
+				return integrationAccessEntry(a.Access.Lookup(website)), integrationAccessMaintenance(a.Access.MaintenanceOf(website))
 			},
 			SetAccess: func(ctx context.Context, website string, p access.Protection, password *string, removePassword bool, user string) (*modules.AccessEntry, error) {
-				e, err := a.SetAccess(ctx, website, AccessChange{
+				e, err := a.Access.SetAccess(ctx, website, accesslock.Change{
 					Protection:     p,
 					Password:       password,
 					RemovePassword: removePassword,
@@ -97,10 +105,10 @@ func (a *App) forIntegrationAPI() modules.ForIntegrationAPI {
 				return integrationAccessEntry(e), err
 			},
 			RemoveAccess: func(ctx context.Context, website, user string) (bool, error) {
-				return a.RemoveAccess(ctx, website, contractapi.SetByIntegration, user)
+				return a.Access.RemoveAccess(ctx, website, contractapi.SetByIntegration, user)
 			},
 			SetMaintenance: func(ctx context.Context, website string, on bool, message, user string) (*modules.AccessMaintenance, error) {
-				m, err := a.SetMaintenance(ctx, website, on, message, contractapi.SetByIntegration, user)
+				m, err := a.Access.SetMaintenance(ctx, website, on, message, contractapi.SetByIntegration, user)
 				return integrationAccessMaintenance(m), err
 			},
 		},

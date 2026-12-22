@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -86,38 +85,15 @@ func (a *App) putAudited(ctx context.Context, key string, raw []byte, entries fu
 
 // writeAudited is putAudited for any write of the store.
 func (a *App) writeAudited(ctx context.Context, entries func(o auditlog.Origin) []auditlog.Entry, write func(ctx context.Context) error) error {
-	o, ok := auditlog.OriginOf(ctx)
-	if !ok || entries == nil {
-		return write(ctx)
-	}
-	return a.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-		rec.Add(entries(o)...)
-		return write(ctx)
-	})
+	return a.Audit.Change(ctx, entries, write)
 }
 
 // one is the entries of a change with a single entry.
 func one(action, subject, website string, before, after any) func(o auditlog.Origin) []auditlog.Entry {
-	return func(o auditlog.Origin) []auditlog.Entry {
-		e := o.Entry(action)
-		e.Subject, e.Website, e.Before, e.After = subject, website, before, after
-		e.IfChanged = true
-		return []auditlog.Entry{e}
-	}
+	return auditlog.One(action, subject, website, before, after)
 }
 
-// asMap is a value as the JSON object it marshals to.
-func asMap(v any) map[string]any {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return nil
-	}
-	var m map[string]any
-	if json.Unmarshal(raw, &m) != nil {
-		return nil
-	}
-	return m
-}
+func asMap(v any) map[string]any { return auditlog.AsMap(v) }
 
 // modesAndThresholds splits {"<id>": {"mode": ..., "thresholds": {...}}}
 // into the modes and the thresholds by id, as behaviour.set and

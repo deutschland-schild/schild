@@ -8,6 +8,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -29,11 +31,14 @@ type Running interface {
 
 // Core is what a module gets from the gateway.
 type Core struct {
-	Store  *store.Store
-	Audit  *auditlog.Log
-	Sites  *sites.Registry
-	Config func() *config.Site // the settings that run now
-	Log    *slog.Logger
+	Store   *store.Store
+	Audit   *auditlog.Log
+	Events  *eventlog.Log
+	Sites   *sites.Registry
+	Metrics *metrics.Metrics
+	DataDir string              // storage.path
+	Config  func() *config.Site // the settings that run now
+	Log     *slog.Logger
 	// Running are the modules of this gateway, for All and Find.
 	Running func() []Running
 	ForIntegrationAPI

@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 
 	// Register Hetzner DNS for the tests that adapt `acme_dns hetzner`;
 	// the production binary registers it in cmd/schild so xcaddy builds stay free
@@ -333,7 +334,7 @@ func firstHTTPBlock(t *testing.T, servers, otherHTTP3 string) {
 func TestIngressReloadKeepsAccessLock(t *testing.T) {
 	b := newReloadBench(t, block("intern.example", "www.intern.example")+block("shop.example"))
 	pw := "korrekt-pferd-batterie"
-	if _, err := b.App.SetAccess(context.Background(), "intern.example", app.AccessChange{
+	if _, err := b.App.Access.SetAccess(context.Background(), "intern.example", accesslock.Change{
 		Protection: access.Protection{Website: "intern.example", Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +362,7 @@ func TestIngressReloadKeepsAccessLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	closed("after a reload")
-	if ok, err := b.App.RemoveAccess(context.Background(), "intern.example", "cli", ""); err != nil || !ok {
+	if ok, err := b.App.Access.RemoveAccess(context.Background(), "intern.example", "cli", ""); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
 	if _, err := b.reload(block("shop.example")); err != nil {
@@ -384,7 +385,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 	lock := func(b *reloadBench, id string) {
 		t.Helper()
 		pw := "korrekt-pferd-batterie"
-		if _, err := b.App.SetAccess(context.Background(), id, app.AccessChange{
+		if _, err := b.App.Access.SetAccess(context.Background(), id, accesslock.Change{
 			Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 			t.Fatal(err)
 		}
@@ -626,7 +627,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 	})
 	t.Run("maintenance mode", func(t *testing.T) {
 		b := newReloadBench(t, block("*.intern.example")+block("shop.example"))
-		if _, err := b.App.SetMaintenance(context.Background(), "_.intern.example", true, "", "cli", ""); err != nil {
+		if _, err := b.App.Access.SetMaintenance(context.Background(), "_.intern.example", true, "", "cli", ""); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := b.reload(block("*.intern.example") + block("shop.example") + block("a.intern.example")); err == nil || !strings.Contains(err.Error(), "maintenance mode") {

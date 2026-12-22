@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // TestLocalDecisions: the gateway decides alone (FEAT-17: no labs, relays or
@@ -163,7 +164,7 @@ http://open.example:{port} {
 `})
 	pw := "korrekt-pferd-batterie"
 	for _, w := range []string{"secret.example", "_.kunden.example"} {
-		if _, err := h.App.SetAccess(context.Background(), w, app.AccessChange{
+		if _, err := h.App.Access.SetAccess(context.Background(), w, accesslock.Change{
 			Protection: access.Protection{Website: w, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 			t.Fatalf("lock %s: %v", w, err)
 		}
