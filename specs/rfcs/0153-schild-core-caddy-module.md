@@ -347,7 +347,7 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 
 ## 7. Progress
 
-State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here; phases 4 and 5 follow after their review.
+State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here; phase 4 has begun with `integrationapi` as the pattern for the others, phase 5 follows.
 
 **Phase 1 — Caddy-first runtime**
 
@@ -371,6 +371,16 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] A rule that names a package that is gone fails (`TestNamedPackagesExist`)
 - [x] `internal/core`, `internal/feature`, `internal/lib` and `internal/host`; no code changed but the counters of `clientip`, which went to the gate
 - [ ] `cluster`, when the open cluster branches are in
+
+**Phase 4 — Modules**
+
+- [x] The contracts between the core and its modules (`core/modules`, one file for each package a contract is for), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10, for `integration_api`)
+- [x] `integrationapi`: `schild.integrationapi`, with its listener and its routes of the agent API; import rules in `arch_test.go`
+- [ ] `integrationapi`: the commands `schild portal`; what `internal/app` still does for it (`core/modules/integrationapi.go`), with each feature that becomes a module
+- [ ] `agentapi`, `dashboard`; then the request stages, the services and `dynamic_routes`; the cluster last
+- [ ] The list of running modules in `internal/app` goes away: each module keeps what outlives a reload in its own `caddy.UsagePool` (section 3)
+- [ ] TO DISCUSS: whether the integration API must keep its port and its running requests across a reload. It does today, and stays so for now. Without that need Caddy could start and stop it with each config
+- [ ] TO DISCUSS: how an `xcaddy` build picks single modules. They lie in `internal/`, which Go lets no other module import, so today it is the core alone or `caddyplugin/standard`. A public package for each module that only imports it would do
 
 **Around it**
 

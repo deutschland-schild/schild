@@ -260,8 +260,9 @@ Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anl
 
 **Auswertung der Logs.** Wertest du die Logs mit einem Programm aus, pass es an: Die Zeit steht in `ts` statt in `time`, `level` ist klein geschrieben, und statt `component` gibt es `logger`. Als Caddy-Distribution wirken `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` und `SCHILD_LOG_FORMAT` nicht mehr. Dort zählen die `log`-Optionen in deinem Caddyfile.
 
-**Schild als Plugin in deinem eigenen Caddy (`xcaddy`).** Hier ändert sich der Start nicht, aber dies:
+**Schild als Plugin in deinem eigenen Caddy (`xcaddy`).** Der Start bleibt gleich. Das ändert sich:
 
+- Gebaut wird es jetzt mit `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. Der bisherige Pfad ohne `/standard` baut nur den Kern, ohne Integrations-API. Ist `integration_api.enabled` an, lehnt ein solches Caddy die `schild.yaml` ab und nennt das fehlende Modul.
 - Ein Caddy läuft mit genau einer `schild.yaml`. Nennen zwei Websites verschiedene Dateien, lehnt Caddy die Konfiguration ab.
 - Eine geänderte `schild.yaml` übernimmt das laufende Schild bei `caddy reload`. Bisher startete dafür eine neue Instanz. Schlüssel, die nur ein Start liest, lehnt der Reload ab und nennt sie.
 - Schild schreibt sein Log nach den `log`-Optionen deines Caddyfiles. `SCHILD_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken nicht mehr.

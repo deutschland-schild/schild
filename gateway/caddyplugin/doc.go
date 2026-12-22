@@ -1,6 +1,9 @@
 // Package caddyplugin lets Caddy v2 builds made with xcaddy import Schild:
 //
-//	xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin
+//	xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard
+//
+// Package standard is this package, the core, with all modules. This package
+// alone has none of them, and refuses a schild.yaml that switches one on.
 //
 // With that Caddy, an existing Caddyfile gets Schild protection by adding the
 // one `schild` directive to a site block, before the handlers schild has to

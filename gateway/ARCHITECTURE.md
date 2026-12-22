@@ -14,7 +14,7 @@ the features become Caddy modules one at a time.
 
 | Folder | What lies there |
 | --- | --- |
-| `core/` | What every feature needs: the interfaces of the request path (`verdict`, no internal imports at all), the pipeline (`gate`), the Caddy modules and the checks of a Caddyfile (`caddymodule`), `store` (SQLite), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`) |
+| `core/` | What every feature needs: the interfaces of the request path (`verdict`, no internal imports at all), the pipeline (`gate`), the Caddy modules and the checks of a Caddyfile (`caddymodule`), `store` (SQLite), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
 | `feature/` | One folder for each capability. Protections wired into the gate: `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `export`, `geo`, `monitoring`, `servercheck`, `waf`, `waf_crowdsec` |
 | `lib/` | Libraries without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `redact`, `useragent`. A package that keeps state belongs to the core or to a feature |
 | `host/` | What runs outside the gateway: `hostagent`, `hostcheck`, `hostcli`, `hostsetup`, `nftfw`, `logcheck`, `failopen` (`schild front`) |
@@ -80,8 +80,17 @@ these interfaces (`internal/app/lifecycle.go`):
   returning routes (inspired by Caddy's admin routes) instead of importing
   `feature/dashboard` or `feature/agentapi`.
 
-`caddymodule` and `caddyplugin` keep the Caddy-style `init()` calls because they only register
-Caddy modules with Caddy itself, never gateway components.
+`core/caddymodule`, `caddyplugin` and the package `caddymodule` of a module keep
+the Caddy-style `init()` calls because they only register with Caddy.
+
+**Modules.** A feature that a build can leave out is a Caddy module
+`schild.<name>`; `integrationapi` is the first (RFC-0153, phase 4).
+`caddyplugin` finds the modules of the build and hands them to `App.New`, which
+gives each one the `modules.Core` and starts and stops it with the gateway. A
+reload does not touch it. What two modules know of each other lies in
+`core/modules`, in a file named after the package it is a contract for:
+`agentapi.go` holds the routes a module adds to the agent API.
+`caddyplugin/standard` lists all modules; the `schild` binary imports it.
 
 ## 4. Hot-path discipline
 
@@ -117,7 +126,11 @@ Caddy modules with Caddy itself, never gateway components.
 - **No rule without its package** (`TestNamedPackagesExist`): the rules name
   their packages one by one, each has to exist, and every folder of `feature/`
   is in a list. `notYetModules` keep no rule until phase 4 of RFC-0153.
-- **No `init()`** in `app`, the protections or `verdict`
+- **Modules can be left out** (`TestModuleImports`): only
+  `caddyplugin/standard` imports a module, a module imports no other feature and
+  not the app, and only its package `caddymodule` imports Caddy.
+  `moduleImportsForNow` lists the exceptions and what ends each.
+- **No `init()`** in `app`, the protections, the modules or `verdict`
   (`TestNoInitInFeaturesOrApp`).
 - **No `fmt.Print*`** in `gate`, `verdict` or a protection
   (`TestNoFmtPrintInFeaturesOrGate`).

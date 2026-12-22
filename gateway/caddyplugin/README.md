@@ -11,8 +11,14 @@ Caddy app module (`schild`) that owns the Schild instance when no
 
 ```sh
 go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
-xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin
+xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard
 ```
+
+`caddyplugin/standard` is the core with all modules, as in the `schild` binary.
+`caddyplugin` alone is the core. The features move into modules one after the
+other (RFC-0153); so far the integration API is one. A Caddy built without it
+refuses a `schild.yaml` with `integration_api.enabled: true` and names the
+module.
 
 The resulting `caddy` binary serves your sites, terminates TLS/ACME and
 hands every request of a site with the `schild` directive to the Schild gate.
@@ -136,7 +142,8 @@ directory. Every Caddy config that uses the directory holds one reference:
   `schild` binary as well. Caddy starts its apps in random order: a request that arrives
   before `schild` has started waits for it, up to 10 seconds, then it is
   answered 503.
-- `gateway/caddyplugin` registers the app module `schild` (`schild`).
+- `gateway/caddyplugin` registers the app module `schild` (`schild`) and
+  finds the modules of the build in the Caddy namespace `schild` (`modules.go`).
   Its `Provision` only checks (the schild.yaml, its certificates, the database); its `Start` builds the instance with `app.New`
   and opens the listeners Schild owns (dashboard, metrics, health, agent API, integration API). The
   site listeners stay with Caddy. Its `Cleanup` calls `UsagePool.Delete`; the
