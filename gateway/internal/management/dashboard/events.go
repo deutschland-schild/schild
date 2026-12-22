@@ -14,8 +14,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )

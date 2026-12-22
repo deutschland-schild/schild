@@ -37,14 +37,14 @@ var (
 	}
 	// hotPathPackages must reach neither the store nor the management APIs.
 	hotPathPackages = []string{
-		"internal/hotpath/blockpage",
+		"internal/lib/blockpage",
 		"internal/hotpath/caddymod",
-		"internal/hotpath/clientip",
+		"internal/lib/clientip",
 		"internal/hotpath/connlimit",
-		"internal/hotpath/decide",
+		"internal/lib/decide",
 		"internal/hotpath/failopen",
 		"internal/hotpath/geo",
-		"internal/hotpath/pagekit",
+		"internal/lib/pagekit",
 		"internal/hotpath/waf",
 		"internal/hotpath/waitpage",
 	}

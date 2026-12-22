@@ -17,7 +17,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
 
 func main() {

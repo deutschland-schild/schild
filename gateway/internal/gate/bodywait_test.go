@@ -22,10 +22,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
 )
 
 // slowBackend answers nothing until open is closed, and reads the body only

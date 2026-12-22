@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 )

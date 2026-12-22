@@ -16,8 +16,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
 
 // overload holds the only evaluation slot of the running gateway, so every

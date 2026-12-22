@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/platform/pathtpl"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
 
 // Defaults mirrored from the client: waf.DefaultLimits (body, arguments) and

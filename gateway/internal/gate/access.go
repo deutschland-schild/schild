@@ -5,7 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // accessSource names the access lock in the sources of a decision.

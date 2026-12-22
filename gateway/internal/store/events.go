@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // EventRow is one local event with its indexed columns and the full

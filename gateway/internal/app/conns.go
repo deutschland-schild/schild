@@ -5,8 +5,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // newConnLimiter builds the limit of open connections (ADR-0003). resolver decides who

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/agent"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/useragent"
 )
 
 // Fingerprints (FEAT-06). A fingerprint is a property of the client stack
@@ -83,7 +83,7 @@ var browsers = map[string]bool{"chrome": true, "edge": true, "opera": true, "sam
 // itself. Nothing is requested from the browser; the result is only used
 // for counting and cluster membership, never to block a request by itself.
 func Inconsistent(ua string, hdr map[string][]string, https bool) bool {
-	ag := agent.Parse(ua)
+	ag := useragent.Parse(ua)
 	get := func(k string) string {
 		if v := hdr[k]; len(v) > 0 {
 			return v[0]

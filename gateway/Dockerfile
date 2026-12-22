@@ -101,13 +101,13 @@ RUN test -s gateway/internal/webui/dist/index.html \
  || { echo "dashboard build missing: gateway/internal/webui/dist/index.html" >&2; exit 1; }
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     cd gateway && go build -tags "${TAGS}" \
-      -ldflags "-s -w -X github.com/deutschland-schild/schild/gateway/internal/buildinfo.Version=${VERSION}" \
+      -ldflags "-s -w -X github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo.Version=${VERSION}" \
       -o /out/bin/schild ./cmd/schild \
  && /out/bin/schild version \
  && if [ "${TAGS}" = release ]; then /out/bin/schild version | head -n 1 | grep -qxF "schild ${VERSION} (release)" \
       || { echo "release build does not report itself as a release" >&2; exit 1; }; fi \
  && if [ "${AGENT}" = 1 ]; then go build -tags "${TAGS}" \
-      -ldflags "-s -w -X github.com/deutschland-schild/schild/gateway/internal/buildinfo.Version=${VERSION}" \
+      -ldflags "-s -w -X github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo.Version=${VERSION}" \
       -o /out/bin/schild-agent ./cmd/schild-agent && /out/bin/schild-agent version; fi \
  && mkdir -p /out/var/lib/schild/export /out/etc/schild/rules.d /out/usr/share/schild/geo
 

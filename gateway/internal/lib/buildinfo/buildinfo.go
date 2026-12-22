@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 )
 
-// Version is set with -ldflags "-X github.com/deutschland-schild/schild/gateway/internal/buildinfo.Version=...".
+// Version is set with -ldflags "-X github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo.Version=...".
 var Version = "0.1.0-alpha"
 
 // CRSVersion is the OWASP CRS release embedded via coraza-coreruleset.

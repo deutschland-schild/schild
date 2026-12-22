@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/pathtpl"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
 
 // Aggregates over the ring (FEAT-04: two or more filters, a breakdown under a

@@ -22,9 +22,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
 // Exit codes of `schild check` and `schild-agent check` (documented in

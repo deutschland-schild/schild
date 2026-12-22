@@ -12,7 +12,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 
-	"github.com/deutschland-schild/schild/gateway/internal/platform/pathtpl"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
 
 // checkBound: requests - error <= truth <= requests (TopEntry.error is the

@@ -15,7 +15,7 @@ import (
 	"golang.org/x/net/publicsuffix"
 
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/pathtpl"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
