@@ -152,7 +152,7 @@ func TestHubEffectTable(t *testing.T) {
 			e, _ := hubEnv(t, c.mode, c.hit)
 			ip := "203.0.113.5"
 			if c.allow != "" {
-				e.allow.Set([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: "never"}})
+				e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: "never"}})
 			}
 			if c.except {
 				e.g.Exceptions.Add(netip.MustParseAddr(ip), []string{CrowdsecSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))

@@ -11,7 +11,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
@@ -175,11 +175,11 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourBlock}}
 	beh := behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 
-	al := allowlist.New()
+	al := allowlist.NewAllowlistState()
 	opIP := netip.MustParseAddr("203.0.113.10")
 	siteIP := netip.MustParseAddr("203.0.113.20")
 	siteIPFree := netip.MustParseAddr("203.0.113.21")
-	if errs := al.Set([]store.AllowEntry{
+	if errs := al.ReplaceEntries([]store.AllowEntry{
 		{ID: "op-1", IP: opIP.String(), Level: modules.AllowNoBlock},
 		{ID: "site-1", Website: "shop.example", IP: siteIP.String(), Level: modules.AllowNoBlock},
 		{ID: "site-2", Website: "shop.example", IP: siteIPFree.String(), Level: modules.AllowNoBlock},

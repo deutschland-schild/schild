@@ -24,7 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -292,7 +292,7 @@ func TestClusterThatCannotRunDoesNotStart(t *testing.T) {
 }
 
 func allowed(g *groupNode, ip string) bool {
-	lvl, _ := app.RunningModule[*allowlist.Service](g.h.T, g.h.App).Match(netip.MustParseAddr(ip), time.Now())
+	lvl, _ := app.RunningModule[*allowlist.AllowlistService](g.h.T, g.h.App).Match(netip.MustParseAddr(ip), time.Now())
 	return lvl != ""
 }
 

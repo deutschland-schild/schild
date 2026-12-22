@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
 func siteFile(t *testing.T, h *apptest.Harness) (path, text string) {
@@ -30,7 +30,7 @@ func siteFile(t *testing.T, h *apptest.Harness) (path, text string) {
 }
 
 func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {
-	level, _, _ := app.RunningModule[*allowlist.Service](t, h.App).MatchFor(netip.MustParseAddr(ip), "", time.Now())
+	level, _, _ := app.RunningModule[*allowlist.AllowlistService](t, h.App).MatchFor(netip.MustParseAddr(ip), "", time.Now())
 	return level != ""
 }
 

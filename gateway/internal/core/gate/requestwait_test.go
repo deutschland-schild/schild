@@ -175,7 +175,7 @@ func TestRequestLimitEveryMode(t *testing.T) {
 	}
 	t.Run("allowlist", func(t *testing.T) {
 		e, b, h := requestEnv(t, decide.ModeObserve, bodylimit.RequestLimits{MaxPerClient: 1, MaxPerNetwork: 10, Max: 100})
-		e.allow.Set([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: modules.AllowBypassWAF, Expires: "never"}})
+		e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: modules.AllowBypassWAF, Expires: "never"}})
 		hold(t, e, b, h, "198.51.100.7", 1)
 		if w := answerOf(t, get(h, "198.51.100.7")); w.Code != http.StatusTooManyRequests {
 			t.Fatalf("%d", w.Code)

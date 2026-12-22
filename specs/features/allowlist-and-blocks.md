@@ -25,7 +25,7 @@ Prevents operators from ever locking themselves out, provides one unified list o
 - **Host nftables firewall (`schild firewall run`, `gateway/internal/host/nftfw`):**
   - Runs as a separate process/container with only `CAP_NET_ADMIN` (the gateway itself holds no firewall capability).
   - Long-polls `POST /agent/v0/firewall/sync` (scope `firewall:sync`, `$SCHILD_FIREWALL_TOKEN`) and maintains nftables table `inet schild` directly over netlink (no `nft` binary needed) with per-element kernel timeouts, dropping TCP/UDP to ports **80 and 443** on `prerouting` (priority `-150`). Removes the table cleanly on `SIGTERM` or `schild firewall off`.
-  - Allowlist overlap check (`allowlist.Overlaps`) ensures an allowlisted IP inside a blocked IPv6 `/64` keeps that `/64` out of nftables.
+  - Allowlist overlap check (`AllowlistState.Overlaps`) ensures an allowlisted IP inside a blocked IPv6 `/64` keeps that `/64` out of nftables.
 
 ## 3. Interfaces & Configuration
 
@@ -45,7 +45,7 @@ Prevents operators from ever locking themselves out, provides one unified list o
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/allowlist/` (the Caddy module `schild.allowlist`; a build without it knows no own address), `gateway/internal/core/modules/gate.go`, `gateway/internal/feature/behaviour/{agentblocks,siteblocks}.go` and `impl/{clients,websites,kept,group}.go` next to them (the module `schild.behaviour`; a build without it does not start while blocks for a website are stored), `gateway/internal/host/nftfw/`, `gateway/cmd/schild/{allow,firewall}.go`
+- **Implementation:** `gateway/internal/feature/allowlist/impl/` (the Caddy module `schild.allowlist`; a build without it knows no own address), `gateway/internal/core/modules/gate.go`, `gateway/internal/feature/behaviour/{agentblocks,siteblocks}.go` and `impl/{clients,websites,kept,group}.go` next to them (the module `schild.behaviour`; a build without it does not start while blocks for a website are stored), `gateway/internal/host/nftfw/`, `gateway/cmd/schild/{allow,firewall}.go`
 - **Contracts:** `contract/firewall/`, `contract/agentapi/blocks.go`, `contracts/vectors/agent-block/`
-- **Tests:** `gateway/internal/feature/allowlist/*_test.go`, `gateway/internal/app/{allow_reload,behaviour_module}_test.go`, `gateway/internal/host/nftfw/*_test.go`, `gateway/internal/core/gate/humancheck_test.go`
+- **Tests:** `gateway/internal/feature/allowlist/{impl,caddymodule}/*_test.go`, `gateway/internal/app/{allow_reload,behaviour_module}_test.go`, `gateway/internal/host/nftfw/*_test.go`, `gateway/internal/core/gate/humancheck_test.go`
 - **Related ADRs:** [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

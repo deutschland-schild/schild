@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
 func cmdAllow(args []string) error {
@@ -88,7 +88,7 @@ func cmdAllow(args []string) error {
 			return nil
 		})
 	}
-	in := allowlist.Input{Label: *label, Level: *level, TTL: *ttl}
+	in := allowlist.RequestedAllowlistEntry{Label: *label, Level: *level, TTL: *ttl}
 	switch {
 	case strings.Contains(target, "/"):
 		in.CIDR = target
@@ -103,7 +103,7 @@ func cmdAllow(args []string) error {
 			in.Label = in.Label[:64]
 		}
 	}
-	e, errs := allowlist.Validate(in, time.Now().UTC())
+	e, errs := allowlist.ValidateAllowlistEntry(in, time.Now().UTC())
 	if len(errs) > 0 {
 		for k, v := range errs {
 			fmt.Fprintf(os.Stderr, "  %s: %s\n", k, v)
