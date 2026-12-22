@@ -250,6 +250,7 @@ gateway/
   1. **TO DISCUSS** *Ingress commands:* What happens to `schild ingress reload`, `load` and `validate`? `reload` and `validate` could become thin aliases of Caddy's commands or go. `load` takes a whole Caddyfile (from a hoster's panel, for example) and keeps it as `sent.caddyfile`; without that file it needs a replacement or goes too. Until this is decided the three commands and `sent.caddyfile` behave as before the change, so phase 2 does not remove `sent.caddyfile` yet.
   2. *Lifetime of `--adapter schild`:* the adapter keeps `schild.yaml` working for now. When does it go, and what do operators get instead (a one-time `schild migrate` that writes a Caddyfile, or update instructions only)?
   3. *Protection policy:* Should policy (rule states, rate limits, detectors, retention) leave the configuration later? Options: only in the store (`schild policy apply <file>` for files); one owner chosen by the operator (a policy file, then read-only in the dashboard, or the store); in Caddy's config with a reload per change; or as today.
+  4. *Unprotected backends under `xcaddy`:* With `--adapter schild` the Caddyfile is checked by the adapter and again by the `schild` module (AC-4). A Caddy built with `xcaddy` that runs its own Caddyfile is not checked: a site that reaches a backend without `schild` runs, as before. Refusing it would stop installations that have such sites on purpose. Options: leave it, write a warning to the log, or refuse unless the site is in `ingress.unprotected_sites`. Caddy clears the JSON of a module once it has loaded it, so the check would have to walk the provisioned handlers.
 
 ## 4. Acceptance Criteria
 
@@ -315,7 +316,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 and 2 are built her
 - [x] Host commands registered with Caddy (`caddycmd.RegisterCommand`), and those for a running gateway on the admin socket (`admin.api.schild`)
 - [x] Every load of a Caddyfile goes through Caddy and is checked by the `schild` module (`schild reload`, `schild ingress reload|load`, the routes of the cluster)
 - [x] `cmd/schild` on `caddycmd.Main()`: `--config` and `--adapter` filled in, the data directory and the gateway lock before Caddy opens its admin socket, memory limit, preflight, `SIGHUP`, leaving traffic at a stop
-- [ ] `Validate()` checks the config Caddy runs, not only the Caddyfile (AC-4, AC-13)
+- [x] A website without protection (AC-4) or on an address Schild opens for itself (AC-13) is refused at start, reload and validate with `--adapter schild`; for `xcaddy` see open question 4
 
 **Phase 2 — Remove the dual path**
 

@@ -213,3 +213,27 @@ func TestAdaptedProxyLogs(t *testing.T) {
 		t.Errorf("log of Caddy: %+v", other)
 	}
 }
+
+// TestAdapterRefusesSiteOnOwnListener: no website shares an address with a
+// listener of schild (AC-13 of RFC-0153), in a Caddyfile or without one.
+func TestAdapterRefusesSiteOnOwnListener(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SCHILD_DATA_DIR", dir)
+	cf := filepath.Join(dir, "Caddyfile")
+	if err := os.WriteFile(cf, []byte("http://shop.example:9555 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ingress := "ingress: {caddyfile: " + cf + "}\n"
+	for key, site := range map[string]string{
+		"listen.dashboard": ingress + "listen: {dashboard: \"127.0.0.1:9555\"}\n",
+		"listen.metrics":   "listen: {proxy: \":9555\", metrics: \"127.0.0.1:9555\"}\nupstream: {url: \"http://127.0.0.1:9\"}\n",
+		"listen.health":    ingress + "listen: {health: \"127.0.0.1:9555\"}\n",
+		"agent_api.listen": ingress + "agent_api: {listen: \"127.0.0.1:9555\"}\n",
+		"":                 ingress,
+	} {
+		_, err := adaptSite(t, "schild.yaml", []byte("config_version: 0\nnode_name: t\n"+site))
+		if key == "" && err != nil || key != "" && (err == nil || !strings.Contains(err.Error(), key+" 127.0.0.1:9555")) {
+			t.Errorf("%q: %v", key, err)
+		}
+	}
+}
