@@ -34,14 +34,14 @@ func (b *blocks) EndBlocksOf(own func(netip.Addr) bool) {
 }
 
 // testCore is a gateway with the settings cfg, which a test can change.
-func testCore(t *testing.T, cfg *config.Site) modules.Core {
+func testCore(t *testing.T, cfg *config.Site) modules.SchildCore {
 	t.Helper()
 	st, err := store.Open(t.TempDir() + "/test.db")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	return modules.Core{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), Running: func() []modules.Running { return nil },
+	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), Services: func() []modules.SchildService { return nil },
 		Config: func() *config.Site { return cfg },
 		Loop: func(_ string, f func(context.Context)) func() {
 			ctx, cancel := context.WithCancel(context.Background())
@@ -204,7 +204,7 @@ func TestReloadEndsBlocks(t *testing.T) {
 	own, ofWebsite, other := netip.MustParseAddr("203.0.113.1"), netip.MustParseAddr("203.0.113.2"), netip.MustParseAddr("203.0.113.3")
 	core := testCore(t, &config.Site{})
 	b := &blocks{running: map[netip.Addr]bool{own: true, ofWebsite: true, other: true}}
-	core.Running = func() []modules.Running { return []modules.Running{b} }
+	core.Services = func() []modules.SchildService { return []modules.SchildService{b} }
 	s := NewService(core, New(), true)
 	addStored(t, core.Store, own.String())
 	if _, err := s.AddToWebsite(t.Context(), WebsiteEntry{Website: "shop.example", IP: ofWebsite.String(), Label: "office"}); err != nil {

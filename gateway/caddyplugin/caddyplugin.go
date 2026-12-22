@@ -47,7 +47,7 @@ type App struct {
 	// build run.
 	ModulesRaw caddy.ModuleMap `json:"modules,omitempty" caddy:"namespace=schild"`
 
-	modules map[string]modules.Module // loaded, by their ID in Caddy
+	modules map[string]modules.SchildServiceFactory // loaded, by their ID in Caddy
 	log     *slog.Logger
 	inst    *instance // nil until it is checked
 	st      *state    // the running gateway, given back in Cleanup

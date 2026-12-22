@@ -19,7 +19,7 @@ type HasWebsiteSettings interface {
 	HasSettings(website string) bool
 }
 
-// HasCaddyfile is a Module (not a Running) with Caddyfile config of its own: the
+// HasCaddyfile is a SchildServiceFactory (not a SchildService) with Caddyfile config of its own: the
 // websites that are added while the gateway runs. One module of a build can be
 // it.
 //
@@ -27,7 +27,7 @@ type HasWebsiteSettings interface {
 // it, at every start and reload, so there is no moment without these websites,
 // and every check sees them. `schild reload` does that in a process of its own,
 // before Caddy makes any module of the new config. So the core asks a fresh
-// value of each module of the build, before New, and the module has nothing but
+// value of each module of the build, before Build, and the module has nothing but
 // the data directory to answer from.
 type HasCaddyfile interface {
 	// Caddyfile returns the text, "" for none. After an error a start goes on
@@ -35,7 +35,7 @@ type HasCaddyfile interface {
 	Caddyfile(dataDir string) (string, error)
 }
 
-// ChangesCaddyfile is the Running of a HasCaddyfile.
+// ChangesCaddyfile is the SchildService of a HasCaddyfile.
 type ChangesCaddyfile interface {
 	// CaddyfileChanging: a text is being loaded (RunningCaddyfile), and
 	// HasCaddyfile does not return it yet. A reload in between would take it

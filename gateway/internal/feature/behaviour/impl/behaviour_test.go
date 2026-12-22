@@ -19,14 +19,14 @@ import (
 )
 
 // newCore is a gateway without anything the test does not set.
-func newCore(t *testing.T) modules.Core {
+func newCore(t *testing.T) modules.SchildCore {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "schild.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return modules.Core{Store: st, Log: slog.New(slog.DiscardHandler), Running: func() []modules.Running { return nil }, Config: func() *config.Site { return &config.Site{} }}
+	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Services: func() []modules.SchildService { return nil }, Config: func() *config.Site { return &config.Site{} }}
 }
 
 // Each loop is missed late: without the writer the request that starts a block

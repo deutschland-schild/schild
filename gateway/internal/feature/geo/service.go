@@ -162,7 +162,7 @@ func (s *Service) crashed(name string, f func(context.Context)) (panicked bool) 
 }
 
 var (
-	_ modules.Running      = (*Service)(nil)
-	_ modules.Geo          = (*Service)(nil)
-	_ modules.HasGeoSource = (*Service)(nil)
+	_ modules.SchildService = (*Service)(nil)
+	_ modules.Geo           = (*Service)(nil)
+	_ modules.HasGeoSource  = (*Service)(nil)
 )

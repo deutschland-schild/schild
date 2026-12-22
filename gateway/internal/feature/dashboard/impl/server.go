@@ -76,7 +76,7 @@ type Server struct {
 	Repos modules.RuleRepositories
 	// Core is what the modules get, for modules.Find. TEMPORARY: the dashboard
 	// gets it itself once it is a module. Nil in tests of a part.
-	Core func() modules.Core
+	Core func() modules.SchildCore
 	// ModuleRoutes are the operations of the modules (dashboard.HasRoutes).
 	// TEMPORARY: the dashboard collects them itself once it is a module.
 	ModuleRoutes func() []dashboard.Route

@@ -29,7 +29,7 @@ func TestStopWithoutStart(t *testing.T) {
 // starts again.
 func TestCrashOfTheHubUpdate(t *testing.T) {
 	var log strings.Builder
-	f := &WAFState{core: modules.Core{Log: slog.New(slog.NewTextHandler(&log, nil))}} // no registry: Run panics
+	f := &WAFState{core: modules.SchildCore{Log: slog.New(slog.NewTextHandler(&log, nil))}} // no registry: Run panics
 	if !f.updateHub(context.Background()) {
 		t.Error("the panic is not reported")
 	}

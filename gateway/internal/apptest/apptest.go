@@ -89,7 +89,7 @@ type Harness struct {
 	done        chan error
 	startErr    error // of a start that was refused (Options.StartFails)
 	closed      bool
-	modules     map[string]modules.Module // of app.New, without Listeners
+	modules     map[string]modules.SchildServiceFactory // of app.New, without Listeners
 	cancel      context.CancelFunc
 	Password    string
 	// NewErr is the error of app.New with Options.NewFails.
@@ -288,9 +288,9 @@ func New(t testing.TB, o Options) *Harness {
 
 // needed are the modules a gateway does not start without unless schild.yaml
 // switches off what they do.
-func needed() map[string]modules.Module {
+func needed() map[string]modules.SchildServiceFactory {
 	all := caddyplugin.Modules()
-	only := map[string]modules.Module{}
+	only := map[string]modules.SchildServiceFactory{}
 	for _, id := range []string{"schild.waf", "schild.behaviour"} {
 		only[id] = all[id]
 	}
@@ -299,14 +299,14 @@ func needed() map[string]modules.Module {
 
 // NeededModules is the smallest build that starts with the default settings, for a
 // test of a build without another module.
-func NeededModules(t testing.TB) map[string]modules.Module {
+func NeededModules(t testing.TB) map[string]modules.SchildServiceFactory {
 	only := needed()
 	t.Cleanup(func() { cleanUp(t, only) })
 	return only
 }
 
 // cleanUp does what Caddy does with the modules of a config that ended.
-func cleanUp(t testing.TB, loaded map[string]modules.Module) {
+func cleanUp(t testing.TB, loaded map[string]modules.SchildServiceFactory) {
 	for id, m := range loaded {
 		if c, ok := m.(caddy.CleanerUpper); ok {
 			if err := c.Cleanup(); err != nil {

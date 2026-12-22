@@ -93,7 +93,7 @@ type Refusal struct {
 }
 
 // TakesSettings is a module that prepares the settings instead of reading
-// Core.Config at each use.
+// SchildCore.Config at each use.
 type TakesSettings interface {
 	// UseSettings is called with the settings of the config before the module
 	// gets its first request, and after each change in the dashboard. All

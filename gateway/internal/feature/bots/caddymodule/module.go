@@ -27,7 +27,7 @@ type memory struct{ *bots.BotsState }
 func (memory) Destruct() error { return nil }
 
 type BotsModule struct {
-	store *store.Store // the key in learned, nil before New
+	store *store.Store // the key in learned, nil before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.bots.
@@ -35,9 +35,9 @@ func (*BotsModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.bots", New: func() caddy.Module { return new(BotsModule) }}
 }
 
-// New makes the bot catalogue of one config. What was learned over the network
+// Build makes the bot catalogue of one config. What was learned over the network
 // comes from the config before.
-func (m *BotsModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
+func (m *BotsModule) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	l, _, err := learned.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		return memory{bots.NewBotsState(c.BotsNow)}, nil
 	})
@@ -63,7 +63,7 @@ func (m *BotsModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*BotsModule)(nil)
-	_ caddy.CleanerUpper = (*BotsModule)(nil)
-	_ modules.Bots       = (*bots.Service)(nil)
+	_ modules.SchildServiceFactory = (*BotsModule)(nil)
+	_ caddy.CleanerUpper           = (*BotsModule)(nil)
+	_ modules.Bots                 = (*bots.Service)(nil)
 )

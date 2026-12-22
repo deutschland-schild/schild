@@ -27,12 +27,12 @@ const (
 type Behaviour struct {
 	*BehaviourState
 	*requests.Protection
-	core  modules.Core
+	core  modules.SchildCore
 	stops []func()
 }
 
 var (
-	_ modules.Running         = (*Behaviour)(nil)
+	_ modules.SchildService   = (*Behaviour)(nil)
 	_ modules.Behaviour       = (*Behaviour)(nil)
 	_ modules.TakesSettings   = (*Behaviour)(nil)
 	_ modules.Blocks          = (*Behaviour)(nil)
@@ -46,7 +46,7 @@ var (
 
 // New returns the module of a config. It leaves the state as it is: the config
 // may still be refused.
-func New(core modules.Core, s *BehaviourState) *Behaviour {
+func New(core modules.SchildCore, s *BehaviourState) *Behaviour {
 	return &Behaviour{BehaviourState: s, core: core, Protection: &requests.Protection{
 		Engine:        behaviour.NewEngine(s.engine, engineConfig(modules.Settings{Site: core.Config()})),
 		WebsiteBlocks: s.websites.PersistentWebsiteBlocksState,

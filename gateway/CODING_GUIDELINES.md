@@ -84,7 +84,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **One word, one meaning:** Before you use a word, look at what it means elsewhere in the code. The German [glossary](../docs/brand/01-marke.md#glossar) names the terms users see.
 - **`...State` is what survives a reload of Caddy,** as a whole or a part of it: `AccessLockState` lies in the `caddy.UsagePool` of its module, with the name of the module in front. `Persistent...State` also survives a restart: it is the value in `schild.db`, with a copy in memory. Nothing that ends with its config is called so, in an API neither.
 - **Different things get different types,** even when both are the result of a check. Similar names are no reason to merge them.
-- **Caddy modules have their full name:** `caddy.RegisterModule(new(AccessLockModule))`, not `new(Module)`. The receiver is short: `m`.
+- **The Caddy module of a feature is `<Name>ServiceFactory`:** `caddy.RegisterModule(new(ExportServiceFactory))`, not `new(Module)`. It says what the type does, it builds the service. That it is a Caddy module says its package, `caddymodule`. The receiver is short: `m`.
 - **A file in `internal/core/modules` is named after the package it is a contract for.**
 
 ## 7. Shape of the code

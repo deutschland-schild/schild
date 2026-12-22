@@ -28,7 +28,7 @@ func rulesOn(cfg *config.Site) (settings []string) {
 // CheckRulesModule refuses settings with a rule repository that is on in a
 // build without the module that inspects the requests: they would pass
 // uninspected. Every repository is on unless schild.yaml says otherwise.
-func CheckRulesModule(cfg *config.Site, loaded map[string]modules.Module) error {
+func CheckRulesModule(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
 	on := rulesOn(cfg)
 	if loaded[wafModule] != nil || len(on) == 0 {
 		return nil

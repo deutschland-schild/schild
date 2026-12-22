@@ -33,7 +33,7 @@ func (c control) Destruct() error {
 }
 
 type CrawlersModule struct {
-	store *store.Store // the key in controls, nil before New
+	store *store.Store // the key in controls, nil before Build
 }
 
 // CaddyModule gives the module its name in the config, schild.crawlers.
@@ -41,9 +41,9 @@ func (*CrawlersModule) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.crawlers", New: func() caddy.Module { return new(CrawlersModule) }}
 }
 
-// New makes crawler control for one config. The policies in force and the counts
+// Build makes crawler control for one config. The policies in force and the counts
 // come from the config before.
-func (m *CrawlersModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *CrawlersModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	l, _, err := controls.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		l, err := crawlers.Load(ctx, c)
 		return control{l, c.Metrics.Reg}, err
@@ -66,6 +66,6 @@ func (m *CrawlersModule) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*CrawlersModule)(nil)
-	_ caddy.CleanerUpper = (*CrawlersModule)(nil)
+	_ modules.SchildServiceFactory = (*CrawlersModule)(nil)
+	_ caddy.CleanerUpper           = (*CrawlersModule)(nil)
 )

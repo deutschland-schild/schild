@@ -23,7 +23,7 @@ func (a *App) takeGroupRoute(rec *contract.Record) {
 	}
 }
 
-// groupRoutes is modules.Core.GroupRoutes.
+// groupRoutes is modules.SchildCore.GroupRoutes.
 func (a *App) groupRoutes() modules.GroupRoutes {
 	if a.Cluster == nil {
 		return nil // no nil pointer in the interface

@@ -20,16 +20,16 @@ var ErrWebsite = errors.New("unknown website")
 // changes, which it stores. All that lasts longer is in HumanCheckState.
 type Service struct {
 	*HumanCheckState
-	core modules.Core
+	core modules.SchildCore
 }
 
 // NewService returns the browser check of a config, on the state of the gateway.
-func NewService(core modules.Core, g *HumanCheckState) *Service {
+func NewService(core modules.SchildCore, g *HumanCheckState) *Service {
 	return &Service{HumanCheckState: g, core: core}
 }
 
 var (
-	_ modules.Running            = (*Service)(nil)
+	_ modules.SchildService      = (*Service)(nil)
 	_ modules.HasWebsiteSettings = (*Service)(nil)
 )
 
@@ -44,7 +44,7 @@ func (s *Service) HasSettings(website string) bool { return s.Lookup(website) !=
 
 // Load returns the check with the state in schild.db, which it makes at the
 // first start. It rotates keys older than 24 h.
-func Load(ctx context.Context, core modules.Core) (*HumanCheckState, error) {
+func Load(ctx context.Context, core modules.SchildCore) (*HumanCheckState, error) {
 	now := time.Now().UTC()
 	st := NewPersistentHumanCheckState(now)
 	dirty := false

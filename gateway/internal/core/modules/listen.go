@@ -10,7 +10,7 @@ import (
 // stopWait is how long calls on their way may take after StopServer.
 const stopWait = 10 * time.Second
 
-// StopServer ends srv on a listener of Core.Listen without waiting for calls on
+// StopServer ends srv on a listener of SchildCore.Listen without waiting for calls on
 // their way: they still get their answer. When it returns the port is free and
 // the idle connections are closed, so the next call of a client that keeps
 // connections open goes to the server of the new config.

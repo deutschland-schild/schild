@@ -127,7 +127,7 @@ func TestOTLPSink(t *testing.T) {
 	}
 	d.Start()
 
-	d.TakeEvents([]*store.EventRow{{
+	d.OnEventsStored([]*store.EventRow{{
 		ID:      "ev-1",
 		Time:    time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC),
 		Type:    "schild.request.blocked.v1",
@@ -143,7 +143,7 @@ func TestOTLPSink(t *testing.T) {
 		Rules:   []string{"942100"},
 		Summary: "SQLi blocked",
 	}})
-	d.TakeRequest(modules.ServedRequest{
+	d.OnRequestServed(modules.ServedRequest{
 		Time:    time.Date(2026, 12, 17, 12, 0, 1, 0, time.UTC),
 		Client:  netip.MustParseAddr("198.51.100.7"),
 		Site:    "shop.example",
@@ -237,7 +237,7 @@ func TestExporterNonBlockingOverflow(t *testing.T) {
 
 	start := time.Now()
 	for i := 0; i < 100; i++ {
-		d.TakeEvents([]*store.EventRow{{
+		d.OnEventsStored([]*store.EventRow{{
 			ID:      "ev",
 			Time:    time.Now(),
 			Type:    "schild.request.blocked.v1",
@@ -245,7 +245,7 @@ func TestExporterNonBlockingOverflow(t *testing.T) {
 		}})
 	}
 	if elapsed := time.Since(start); elapsed > 200*time.Millisecond {
-		t.Fatalf("TakeEvents blocked for %v", elapsed)
+		t.Fatalf("OnEventsStored blocked for %v", elapsed)
 	}
 
 	close(bs.block)
@@ -285,7 +285,7 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	d.Start()
-	d.TakeEvents([]*store.EventRow{{ID: "1", Time: time.Now(), Type: "schild.request.blocked.v1"}})
+	d.OnEventsStored([]*store.EventRow{{ID: "1", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	sctx, scancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer scancel()
 	d.close(sctx)
@@ -387,7 +387,7 @@ func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	d := newWithSinks(config.Export{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, sink)
 	d.Start()
 	for range 9 {
-		d.TakeEvents([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
+		d.OnEventsStored([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -408,10 +408,10 @@ func TestNoSinkDoesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.WantsRequests() {
+	if d.ObservesRequests() {
 		t.Error("requests are wanted without a target")
 	}
 	d.Start()
-	d.TakeEvents([]*store.EventRow{{ID: "ev"}})
+	d.OnEventsStored([]*store.EventRow{{ID: "ev"}})
 	d.Stop()
 }

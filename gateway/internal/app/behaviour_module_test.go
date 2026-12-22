@@ -181,7 +181,7 @@ func TestKeptBlockOverAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	block := func(ip string) {
 		t.Helper()
-		m, _, _ := modules.Find[modules.Blocks](modules.Core{Running: h.App.RunningModules})
+		m, _, _ := modules.Find[modules.Blocks](modules.SchildCore{Services: h.App.RunningModules})
 		if _, ok := m.Set(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByHand, NetClass: "hosting", Duration: 48 * time.Hour, Time: time.Now()}); !ok {
 			t.Fatalf("%s is not blocked", ip)
 		}

@@ -10,12 +10,12 @@ import (
 // Core tells them which gateway of a group it is.
 var (
 	// TestBlockRuns runs right after a block of a record started here.
-	TestBlockRuns atomic.Pointer[func(c modules.Core, incident string)]
+	TestBlockRuns atomic.Pointer[func(c modules.SchildCore, incident string)]
 	// TestLiftWrite runs before a lift is written to the group; its error is the
 	// error of the write.
-	TestLiftWrite atomic.Pointer[func(c modules.Core, incident string) error]
+	TestLiftWrite atomic.Pointer[func(c modules.SchildCore, incident string) error]
 	// TestClientBlocks runs in clientBlocks under the lock of the blocks: after
 	// the blocks of the client were read and before the release, the erasure or
 	// the unblock acts (done false), and after it acted (done true).
-	TestClientBlocks atomic.Pointer[func(c modules.Core, done bool)]
+	TestClientBlocks atomic.Pointer[func(c modules.SchildCore, done bool)]
 )

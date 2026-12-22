@@ -45,11 +45,11 @@ type Change struct {
 // which it stores. All that lasts longer is in AccessLockState.
 type Service struct {
 	*AccessLockState
-	core modules.Core
+	core modules.SchildCore
 }
 
 // NewService returns the access lock of a config, on the lock of the gateway.
-func NewService(core modules.Core, l *AccessLockState) *Service {
+func NewService(core modules.SchildCore, l *AccessLockState) *Service {
 	return &Service{AccessLockState: l, core: core}
 }
 
@@ -71,7 +71,7 @@ func (a *Service) LockedWebsites() []string {
 
 // Load returns the lock with the protections in schild.db. A gateway without
 // protections still gets one: it costs one map lookup per request.
-func Load(ctx context.Context, core modules.Core) (*AccessLockState, error) {
+func Load(ctx context.Context, core modules.SchildCore) (*AccessLockState, error) {
 	st := NewPersistentAccessLockState()
 	raw, err := core.Store.Get(ctx, StoreKey)
 	switch {
@@ -294,7 +294,7 @@ func (a *Service) storeAccess(ctx context.Context, next *PersistentAccessLockSta
 // writeAccessActive writes <storage>/access/active.json for `schild front`.
 // A failure is logged: the gate holds the lock either way, only a front
 // with schild down would not know.
-func writeAccessActive(core modules.Core, st *PersistentAccessLockState) {
+func writeAccessActive(core modules.SchildCore, st *PersistentAccessLockState) {
 	if core.DataDir == "" {
 		return
 	}

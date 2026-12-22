@@ -51,7 +51,7 @@ func behaviourOn(b *config.Behaviour) (settings []string) {
 // CheckBehaviourModule refuses settings with behaviour rules or rate limits in a
 // build without the module that applies them. All are on unless schild.yaml says
 // otherwise.
-func CheckBehaviourModule(cfg *config.Site, loaded map[string]modules.Module) error {
+func CheckBehaviourModule(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
 	return checkBehaviour(cfg, loaded[behaviourModule] != nil)
 }
 
@@ -65,7 +65,7 @@ func checkBehaviour(cfg *config.Site, loaded bool) error {
 
 // checkWebsiteBlocks refuses to start a gateway that has blocks for a website
 // stored and no module that enforces them.
-func (a *App) checkWebsiteBlocks(ctx context.Context, from map[string]modules.Module) error {
+func (a *App) checkWebsiteBlocks(ctx context.Context, from map[string]modules.SchildServiceFactory) error {
 	if from[behaviourModule] != nil {
 		return nil
 	}

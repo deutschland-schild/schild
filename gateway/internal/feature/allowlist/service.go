@@ -22,7 +22,7 @@ const (
 // schild.db, and changes the entries in schild.db.
 type Service struct {
 	*AllowlistState
-	core modules.Core
+	core modules.SchildCore
 	// first: no config ran before this one, so the state was just loaded and no
 	// name is resolved.
 	first bool
@@ -32,14 +32,14 @@ type Service struct {
 var _ modules.EditsAllowlist = (*Service)(nil)
 
 // Load returns the list of a gateway that starts, with its entries.
-func Load(ctx context.Context, core modules.Core) (*AllowlistState, error) {
+func Load(ctx context.Context, core modules.SchildCore) (*AllowlistState, error) {
 	l := New()
 	return l, NewService(core, l, true).Reload(ctx)
 }
 
 // NewService returns the allowlist of a config on the list of the gateway. It
 // leaves the list as it is: the config may still be refused.
-func NewService(core modules.Core, l *AllowlistState, first bool) *Service {
+func NewService(core modules.SchildCore, l *AllowlistState, first bool) *Service {
 	return &Service{AllowlistState: l, core: core, first: first}
 }
 

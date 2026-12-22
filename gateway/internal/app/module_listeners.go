@@ -14,7 +14,7 @@ func (a *App) eventsWritten(rows []*store.EventRow) {
 	a.handover.RLock()
 	defer a.handover.RUnlock()
 	for _, m := range a.modules.Load().takeEvents {
-		m.TakeEvents(rows)
+		m.OnEventsStored(rows)
 	}
 }
 
@@ -29,7 +29,7 @@ func (a *App) requestServed(e reqring.Entry) {
 	a.handover.RLock()
 	defer a.handover.RUnlock()
 	for _, m := range a.modules.Load().takeRequests {
-		m.TakeRequest(r)
+		m.OnRequestServed(r)
 	}
 }
 
