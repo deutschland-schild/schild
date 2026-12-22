@@ -68,11 +68,11 @@ Mit Docker Compose stellst du `docker compose exec schild` vor beide Befehle und
 
 Ohne Neustart übernimmt Schild diese Schlüssel:
 
-- `allowlist`, `behaviour`, `integration_api` und `waiting_page`
+- `mode`, `allowlist`, `behaviour`, `bots`, `export`, `geo`, `host_check`, `integration_api` und `waiting_page`
 - `listen.proxy`, `upstream.url` und `upstream.timeout_ms`
 - `audit.keep_days`, `retention.max_size_mb` und `retention.summaries_days`
 
-Alle anderen liest Schild vorerst nur beim Start, zum Beispiel die übrigen Adressen unter `listen`, `ingress.trusted_proxies`, die Limits für Anfragen, `geo` und `cluster`. Hast du so einen Schlüssel geändert, lehnt `schild reload` die ganze Datei ab und nennt ihn. Dann startest du Schild neu (`sudo systemctl restart schild` oder `docker compose restart`).
+Alle anderen liest Schild vorerst nur beim Start, zum Beispiel die übrigen Adressen unter `listen`, `ingress.trusted_proxies`, die Limits für Anfragen und `cluster`. Hast du so einen Schlüssel geändert, lehnt `schild reload` die ganze Datei ab und nennt ihn. Dann startest du Schild neu (`sudo systemctl restart schild` oder `docker compose restart`).
 
 Hast du in der systemd-Unit eigene Umgebungsvariablen gesetzt, etwa `SCHILD_DATA_DIR`, nimm `sudo systemctl reload schild`. Ein `schild reload` von Hand kennt sie nicht.
 
@@ -262,7 +262,7 @@ Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anl
 
 **Schild als Plugin in deinem eigenen Caddy (`xcaddy`).** Der Start bleibt gleich. Das ändert sich:
 
-- Gebaut wird es jetzt mit `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. Der bisherige Pfad ohne `/standard` baut nur den Kern, ohne Integrations-API. Ist `integration_api.enabled` an, lehnt ein solches Caddy die `schild.yaml` ab und nennt das fehlende Modul.
+- Gebaut wird es jetzt mit `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. Der bisherige Pfad ohne `/standard` baut nur den Kern. Darin fehlen zum Beispiel die WAF-Regeln, die Zugangssperre und die Integrations-API. Schaltet deine `schild.yaml` ein fehlendes Modul ein, startet ein solches Caddy nicht und nennt es.
 - Ein Caddy läuft mit genau einer `schild.yaml`. Nennen zwei Websites verschiedene Dateien, lehnt Caddy die Konfiguration ab.
 - Eine geänderte `schild.yaml` übernimmt das laufende Schild bei `caddy reload`. Bisher startete dafür eine neue Instanz. Schlüssel, die nur ein Start liest, lehnt der Reload ab und nennt sie.
 - Schild schreibt sein Log nach den `log`-Optionen deines Caddyfiles. `SCHILD_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken nicht mehr.
