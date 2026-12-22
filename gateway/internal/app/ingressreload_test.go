@@ -22,7 +22,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
 
 	// Register Hetzner DNS for ingress reload tests that adapt `acme_dns hetzner`;
 	// the production binary registers it in cmd/schild so xcaddy builds stay free
@@ -975,30 +974,16 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 	}
 }
 
-// The audit entry of a reload has time of its own: a reload of many websites
-// uses up the time of the request (FEAT-16, FEAT-01).
-func TestIngressReloadAuditAfterTheDeadline(t *testing.T) {
-	b := newReloadBench(t, block("shop.example"))
-	b.write(reloadGlobal + block("shop.example") + block("neu.example"))
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	resp := b.App.Control(ctx, control.Request{Op: control.OpIngressReload, HostUser: "deploy"})
-	if !resp.OK || resp.Stands || resp.Websites != 2 {
-		t.Fatalf("%+v", resp)
-	}
-}
-
-// When the audit entry cannot be written, the Caddyfile is in force all the
-// same and the answer says so (contracts/audit.md section 4).
-func TestIngressReloadNotAudited(t *testing.T) {
+// When the audit entry of a reload cannot be written, the Caddyfile is in
+// force all the same (contracts/audit.md section 11).
+func TestReloadThatIsNotAuditedRuns(t *testing.T) {
 	b := newReloadBench(t, block("shop.example"))
 	b.write(reloadGlobal + block("shop.example") + block("neu.example"))
 	if err := b.App.Store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	resp := b.App.Control(context.Background(), control.Request{Op: control.OpIngressReload, HostUser: "deploy"})
-	if resp.OK || !resp.Stands || resp.Websites != 2 || !strings.Contains(resp.Error, "audit entry") {
-		t.Fatalf("%+v", resp)
+	if err := b.Reload(); err != nil {
+		t.Fatal(err)
 	}
 	if _, s := b.body("neu.example"); s != "app ok" {
 		t.Fatalf("the new website: %q", s)
@@ -1030,26 +1015,6 @@ func TestIngressStartWithSentCaddyfile(t *testing.T) {
 	}
 	if _, err := os.Stat(app.SentCaddyfilePath(b.data())); err == nil {
 		t.Fatal("reload -file kept the sent Caddyfile")
-	}
-}
-
-// A load whose audit entry cannot be written is in force and stored, and
-// the answer has the code not_audited.
-func TestIngressLoadNotAudited(t *testing.T) {
-	b := newReloadBench(t, block("shop.example"))
-	two := b.text(block("shop.example") + block("neu.example"))
-	if err := b.App.Store.Close(); err != nil {
-		t.Fatal(err)
-	}
-	resp := b.App.Control(context.Background(), control.Request{Op: control.OpIngressLoad, Caddyfile: string(two), HostUser: "deploy"})
-	if resp.OK || !resp.Stands || resp.Code != app.IngressNotAudited || resp.Websites != 2 {
-		t.Fatalf("%+v", resp)
-	}
-	if b.sent() != string(two) {
-		t.Fatal("the data directory does not hold the loaded text")
-	}
-	if _, s := b.body("neu.example"); s != "app ok" {
-		t.Fatalf("the new website: %q", s)
 	}
 }
 

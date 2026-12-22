@@ -111,15 +111,16 @@ func fprintLogrotate(w io.Writer, paths []string) {
 	}
 }
 
+// cmdIngress is `schild ingress validate`.
+//
+// TODO (RFC-0153): to be dropped. What schild validate and schild preflight do
+// not check comes back in a setup wizard, if one is needed.
 func cmdIngress(args []string) error {
 	if len(args) > 0 && args[0] == "reload" {
-		return cmdIngressReload(args[1:])
-	}
-	if len(args) > 0 && args[0] == "load" {
-		return cmdIngressLoad(args[1:])
+		return errors.New("ingress: schild ingress reload is gone, use schild reload")
 	}
 	if len(args) == 0 || args[0] != "validate" {
-		return errors.New("ingress: schild ingress validate [--config FILE] [--adapt-only] | reload [--config FILE] [--data DIR] [--force] [--file] [--check] [--json] | load [--config FILE] [--data DIR] [--force] [--check] [--json] FILE|-")
+		return errors.New("ingress: schild ingress validate [--config FILE] [--adapt-only]")
 	}
 	fs := flag.NewFlagSet("ingress validate", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
