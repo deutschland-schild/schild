@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
@@ -271,19 +272,21 @@ func annotationsOf(body []byte) []FindingAnnotation {
 	return out
 }
 
-// overviewSummary is the Server card of the overview.
-func (m *HostInventory) overviewSummary(ctx context.Context) (*ServersSummary, error) {
+// overviewSummary is the Server card of the overview. reported: at least one host has a
+// report. The overview shows no Server card before the first one (FEAT-16), a card saying
+// "keine offenen Befunde" would claim a check that never ran.
+func (m *HostInventory) overviewSummary(ctx context.Context) (s *servercheck.ServersSummary, reported bool, err error) {
 	hs, err := m.allHosts(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	s := &ServersSummary{Hosts: int64(len(hs))}
+	s = &servercheck.ServersSummary{Hosts: int64(len(hs))}
 	for _, h := range hs {
 		if h.Status == "revoked" {
 			s.Hosts--
 			continue
 		}
-		s.Reported = s.Reported || h.LastReportAt != nil
+		reported = reported || h.LastReportAt != nil
 		s.Findings.Critical += h.Counts.Critical
 		s.Findings.High += h.Counts.High
 		s.Findings.Medium += h.Counts.Medium
@@ -296,7 +299,7 @@ func (m *HostInventory) overviewSummary(ctx context.Context) (*ServersSummary, e
 	}
 	as, err := m.storedAgents(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var pending int64
 	for _, a := range as {
@@ -305,7 +308,7 @@ func (m *HostInventory) overviewSummary(ctx context.Context) (*ServersSummary, e
 		}
 	}
 	s.PendingAgents = &pending
-	return s, nil
+	return s, reported, nil
 }
 
 func (m *HostInventory) agentView(ctx context.Context, a *storedAgent) (Agent, error) {

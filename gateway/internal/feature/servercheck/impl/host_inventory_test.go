@@ -473,7 +473,7 @@ func TestRetentionAndSilent(t *testing.T) {
 	if !d.Host.Silent || d.Host.Status != "silent" {
 		t.Fatalf("silent: %+v", d.Host)
 	}
-	s, _ := g.overviewSummary(context.Background())
+	s, _, _ := g.overviewSummary(context.Background())
 	if s.Hosts != 2 || s.Silent != 1 || s.Findings.High == 0 {
 		t.Fatalf("%+v", s)
 	}
@@ -595,7 +595,7 @@ func TestConcurrentIngest(t *testing.T) {
 				accepted.Add(1)
 			}
 			_, _ = g.allHosts(context.Background())
-			_, _ = g.overviewSummary(context.Background())
+			_, _, _ = g.overviewSummary(context.Background())
 		}(i)
 	}
 	wg.Wait()

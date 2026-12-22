@@ -13,5 +13,5 @@
 //
 // It loads nothing from a third party and sends nothing to one.
 //
-// Other modules add their part with HasRoutes and HasServers.
+// Other modules add their part with HasRoutes.
 package dashboard
