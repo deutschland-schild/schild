@@ -149,6 +149,10 @@ func TestReloadSwapsTheExport(t *testing.T) {
 	}
 	// Off, and nothing goes out. The target before gets what it has queued.
 	reload(exportTo(second), "export: {otlp: {enabled: false}}\n")
+	// It sends that after the reload has returned.
+	for end := time.Now().Add(5 * time.Second); second.count(after)*second.count("/after") == 0 && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
 	for _, id := range []string{after, "/after"} {
 		if first.count(id) != 0 || second.count(id) != 1 {
 			t.Errorf("%s after the reload: %d and %d times, want 0 and 1", id, first.count(id), second.count(id))
