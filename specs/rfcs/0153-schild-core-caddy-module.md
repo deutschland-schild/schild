@@ -317,6 +317,16 @@ gateway/
       - Agreed in principle, after the moves: count under the id of the limit. The count lies in memory only, so nothing has to be migrated.
       - The id alone is not enough: a limit in `schild.yaml` without an `id` gets one from its position (`config-1`, `config-2`, in `contract/config/behaviour.go`). Such a limit needs a key made of what it says (route, methods, limit), or the `id` becomes mandatory.
 
+  - *Findings in `export` (LATER, each fix a commit of its own):* from the review of the model feature. B1 to B6 were there before the features became modules, N1 and C1 came with the moves.
+    - **B1: blocked events go to OTLP as INFO.** `otlpSeverity` looks for outcomes that start with `blocked_`, as requests have them. Events say `blocked`. Treat that as WARN, and test with an event the gate writes: the test today uses an outcome no event has.
+    - **B2: NATS counts records as dropped that arrive later.** While the connection is down, nats.go keeps messages in a buffer of 8 MB and sends them after the reconnect. `nats.ReconnectBufSize(-1)` makes the number right, and fewer records arrive after a short outage.
+    - **B3: Stop does not interrupt a NATS server that does not answer.** `Connect` and the plain `Send` ignore the context, so Stop takes its full five seconds and the last count is lost. `Connect(ctx) error`, and a flush that ends with the context.
+    - **B4: records an OTLP server rejects count as sent.** It can answer 200 with `partialSuccess.rejectedLogRecords`. Read it and count them as dropped. `sent` in the contract of `ExportSink.Send` means "from the front of the batch", which does not fit here.
+    - **B5: `ip_mode: none` lets a network through in a text.** The summary of `schild.access.prefix_locked.v1` names the locked network. Take it out, the event has a field for it, and look at the other summaries.
+    - **B6: Stop without Start loses records uncounted.** Whether the gateway can get there is not known. Count what is left in the queue as dropped.
+    - **N1: `gatewayNodeID` holds the name of the gateway, not an ID.** The ID in a group is `groupNodeID`. Call it `gatewayName`; the field `node` in the exported JSON stays.
+    - **C1: three texts are out of date.** `impl/doc.go` does not say that failed sends count as dropped too; `specs/features/monitoring-and-request-ring.md` names the old hooks; RFC-0145 names the old packages and types and is still a draft.
+
   - *Provisioning API:* takes the place of `schild ingress load` for a program that manages websites. `PUT /api/v0/routes/{id}` is a possible start. Nothing is designed yet.
   - *Settings read only at the start:* trusted proxies, body and connection limits, geo, export, cluster and others are fixed when the state is built. AC-2 wants every changed `schild` setting to reach the running state. Until a module can do that, a reload that changes such a key is refused and names the key. Each module of phase 4 shortens the list.
   - *The app must not own the Caddyfile (before phase 3):* the Caddyfile is Caddy's input, the `schild` app needs only what follows from it. Today `apps.schild.caddyfile` carries the text, and the module adapts it a second time.
@@ -450,6 +460,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] `behaviour` with `blocks`: `schild.behaviour`. Without it the gateway starts only with every scenario, detector and rate limit off and no block for a website stored
 - [ ] `behaviour`: its routes out of the dashboard (`modules.BehaviourRules`), and its settings out of `internal/app`
 - [ ] TO DISCUSS: the two older bugs found with `behaviour` (list "TODO", "Older bugs")
+- [ ] LATER: B1 to B6, N1 and C1 of `export` (list "TODO", "Findings in `export`")
 - [x] `monitoring`: `schild.monitoring`. Without it the gateway starts only with `monitoring.enabled: false`
 - [ ] `agentapi` and `dashboard`; the cluster last
 - [ ] `monitoring`: `SchildCore.ForMonitoring` goes, when the gate and the disk budget are asked another way
