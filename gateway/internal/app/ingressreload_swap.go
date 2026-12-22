@@ -121,8 +121,7 @@ func (a *App) addIngressWarnings(res *IngressReload, cfg *config.Site, from int,
 
 // checkIngressRestart refuses a config that needs a restart: another
 // certificate storage or other listen addresses than the running one.
-func (a *App) checkIngressRestart(ing *caddymod.Ingress) error {
-	running := a.ingress.now()
+func checkIngressRestart(running ingressInForce, ing *caddymod.Ingress) error {
 	if err := sameStorage(running, ing); err != nil {
 		return refused(IngressNeedsRestart, err)
 	}

@@ -3,6 +3,7 @@ package caddyplugin
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -76,5 +77,40 @@ func TestCommandKeepsNewerSettings(t *testing.T) {
 	s.serves("a.example.test", "b.example.test")
 	if s.app.Config().WaitingPage.On() {
 		t.Fatal("the command took the reload of schild.yaml back")
+	}
+}
+
+// TestCommandSeesTheReloadItWaitedFor: a command that starts while a reload
+// runs compares its Caddyfile with the one the reload puts in force.
+func TestCommandSeesTheReloadItWaitedFor(t *testing.T) {
+	s := startIngress(t, "a.example.test")
+	one := s.text("a.example.test")
+	s.write(s.caddyfile, s.text("a.example.test", "b.example.test"))
+	cfg, err := s.adapt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	type answer struct {
+		res app.IngressReload
+		err error
+	}
+	got := make(chan answer, 1)
+	err = loadWith(t, cfg, func() {
+		go func() {
+			res, err := s.app.LoadIngress([]byte(one), false)
+			got <- answer{res, err}
+		}()
+		time.Sleep(500 * time.Millisecond) // the command gets as far as it can
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := <-got
+	if a.err != nil || a.res.Unchanged {
+		t.Fatalf("the command: %+v, %v", a.res, a.err)
+	}
+	s.serves("a.example.test")
+	if _, body := doHost(t, "b.example.test", s.addr, "/", ""); body == "app ok" {
+		t.Fatal("Caddy still serves the website the command took away")
 	}
 }
