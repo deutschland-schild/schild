@@ -1,4 +1,4 @@
-package servercheck
+package impl
 
 import (
 	"context"
@@ -17,34 +17,12 @@ import (
 // and subject and does not come back with a higher severity than the one
 // that was accepted. Like the reports, it never leaves this gateway.
 
-// MaxAccepted bounds the accepted findings of one host.
-const MaxAccepted = 200
-
-const acceptSchema = `
-CREATE TABLE IF NOT EXISTS host_accepted (
-  host_id TEXT NOT NULL,
-  finding_id TEXT NOT NULL,
-  subject TEXT NOT NULL DEFAULT '',
-  severity TEXT NOT NULL,
-  note TEXT NOT NULL DEFAULT '',
-  accepted_ms INTEGER NOT NULL,
-  PRIMARY KEY (host_id, finding_id, subject)
-);
-`
-
-// AcceptedFinding is one entry of HostDetail.accepted.
-type AcceptedFinding struct {
-	ID         string  `json:"id"`
-	Subject    *string `json:"subject"`
-	Severity   string  `json:"severity"`
-	Note       *string `json:"note"`
-	AcceptedAt string  `json:"accepted_at"`
-	Active     bool    `json:"active"`
-}
+// maxAcceptedPerHost bounds the accepted findings of one host.
+const maxAcceptedPerHost = 200
 
 type findingKey struct{ id, subject string }
 
-type acceptedRow struct {
+type storedAcceptance struct {
 	key        findingKey
 	severity   string
 	note       string
@@ -77,16 +55,16 @@ func reportFindings(body []byte) []reportFinding {
 	return r.Findings
 }
 
-func (g *Gateway) acceptedRows(ctx context.Context, hostID string) ([]acceptedRow, error) {
-	rows, err := g.db.QueryContext(ctx, `SELECT finding_id, subject, severity, note, accepted_ms FROM host_accepted
+func (m *HostInventory) storedAcceptances(ctx context.Context, hostID string) ([]storedAcceptance, error) {
+	rows, err := m.db.QueryContext(ctx, `SELECT finding_id, subject, severity, note, accepted_ms FROM host_accepted
 		WHERE host_id = ? ORDER BY accepted_ms DESC, finding_id, subject`, hostID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []acceptedRow
+	var out []storedAcceptance
 	for rows.Next() {
-		var r acceptedRow
+		var r storedAcceptance
 		if err := rows.Scan(&r.key.id, &r.key.subject, &r.severity, &r.note, &r.acceptedMS); err != nil {
 			return nil, err
 		}
@@ -95,15 +73,15 @@ func (g *Gateway) acceptedRows(ctx context.Context, hostID string) ([]acceptedRo
 	return out, rows.Err()
 }
 
-// covers reports whether an acceptance at severity accepted covers a
+// acceptanceCovers reports whether an acceptance at severity accepted covers a
 // finding of severity now: the same or lower, never higher.
-func covers(accepted, now string) bool {
+func acceptanceCovers(accepted, now string) bool {
 	return hostcheck.SeverityRank(now) <= hostcheck.SeverityRank(accepted)
 }
 
-// applyAccepted counts the open findings of a report without the accepted
+// countWithoutAccepted counts the open findings of a report without the accepted
 // ones and returns the keys of the acceptances in force.
-func applyAccepted(body []byte, rows []acceptedRow) (SeverityCounts, map[findingKey]bool) {
+func countWithoutAccepted(body []byte, rows []storedAcceptance) (SeverityCounts, map[findingKey]bool) {
 	by := make(map[findingKey]string, len(rows))
 	for _, r := range rows {
 		by[r.key] = r.severity
@@ -114,7 +92,7 @@ func applyAccepted(body []byte, rows []acceptedRow) (SeverityCounts, map[finding
 		if f.Status != "finding" {
 			continue
 		}
-		if sev, ok := by[f.key()]; ok && covers(sev, f.Severity) {
+		if sev, ok := by[f.key()]; ok && acceptanceCovers(sev, f.Severity) {
 			active[f.key()] = true
 			continue
 		}
@@ -134,17 +112,17 @@ func applyAccepted(body []byte, rows []acceptedRow) (SeverityCounts, map[finding
 	return c, active
 }
 
-// accepted returns the accepted findings of a host for the API, newest
+// acceptedFindings returns the accepted findings of a host for the API, newest
 // first, each with whether it is in force for the newest report.
-func (g *Gateway) accepted(ctx context.Context, hostID string, body []byte) ([]AcceptedFinding, error) {
-	rows, err := g.acceptedRows(ctx, hostID)
+func (m *HostInventory) acceptedFindings(ctx context.Context, hostID string, body []byte) ([]AcceptedFinding, error) {
+	rows, err := m.storedAcceptances(ctx, hostID)
 	if err != nil {
 		return nil, err
 	}
-	_, active := applyAccepted(body, rows)
+	_, active := countWithoutAccepted(body, rows)
 	out := []AcceptedFinding{}
 	for _, r := range rows {
-		a := AcceptedFinding{ID: r.key.id, Severity: r.severity, AcceptedAt: ts(fromMS(r.acceptedMS)), Active: active[r.key]}
+		a := AcceptedFinding{ID: r.key.id, Severity: r.severity, AcceptedAt: formatTime(fromMillis(r.acceptedMS)), Active: active[r.key]}
 		if r.key.subject != "" {
 			s := r.key.subject
 			a.Subject = &s
@@ -158,27 +136,14 @@ func (g *Gateway) accepted(ctx context.Context, hostID string, body []byte) ([]A
 	return out, nil
 }
 
-func (g *Gateway) hostExists(ctx context.Context, hostID string) error {
-	hs, err := g.Hosts(ctx)
-	if err != nil {
-		return err
-	}
-	for _, h := range hs {
-		if h.ID == hostID {
-			return nil
-		}
-	}
-	return ErrNotFound
-}
-
 // AcceptFinding marks an open finding of the newest report of a host as
 // accepted. The severity comes from the report, never from the caller.
-// ErrNotFound: no such host or no open finding with this id and subject.
-func (g *Gateway) AcceptFinding(ctx context.Context, hostID, id, subject, note string) (*HostDetail, error) {
-	if err := g.hostExists(ctx, hostID); err != nil {
+// errNotFound: no such host or no open finding with this id and subject.
+func (m *HostInventory) AcceptFinding(ctx context.Context, hostID, id, subject, note string) (*HostDetail, error) {
+	if err := m.hostExists(ctx, hostID); err != nil {
 		return nil, err
 	}
-	body, err := g.newestBody(ctx, hostID)
+	body, err := m.newestReport(ctx, hostID)
 	if err != nil {
 		return nil, err
 	}
@@ -189,9 +154,9 @@ func (g *Gateway) AcceptFinding(ctx context.Context, hostID, id, subject, note s
 		}
 	}
 	if severity == "" {
-		return nil, ErrNotFound
+		return nil, errNotFound
 	}
-	tx, err := g.db.BeginTx(ctx, nil)
+	tx, err := m.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -203,32 +168,32 @@ func (g *Gateway) AcceptFinding(ctx context.Context, hostID, id, subject, note s
 	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM host_accepted WHERE host_id = ? AND finding_id = ? AND subject = ?", hostID, id, subject).Scan(&have); err != nil {
 		return nil, err
 	}
-	if have == 0 && n >= MaxAccepted {
-		return nil, ErrConflict
+	if have == 0 && n >= maxAcceptedPerHost {
+		return nil, errConflict
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO host_accepted(host_id, finding_id, subject, severity, note, accepted_ms) VALUES(?, ?, ?, ?, ?, ?)
 		ON CONFLICT(host_id, finding_id, subject) DO UPDATE SET severity = excluded.severity, note = excluded.note, accepted_ms = excluded.accepted_ms`,
-		hostID, id, subject, severity, note, ms(g.now())); err != nil {
+		hostID, id, subject, severity, note, toMillis(m.now())); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return g.Host(ctx, hostID)
+	return m.Host(ctx, hostID)
 }
 
-// ReopenFinding takes an acceptance back. ErrNotFound: no such host or
+// ReopenFinding takes an acceptance back. errNotFound: no such host or
 // acceptance.
-func (g *Gateway) ReopenFinding(ctx context.Context, hostID, id, subject string) (*HostDetail, error) {
-	if err := g.hostExists(ctx, hostID); err != nil {
+func (m *HostInventory) ReopenFinding(ctx context.Context, hostID, id, subject string) (*HostDetail, error) {
+	if err := m.hostExists(ctx, hostID); err != nil {
 		return nil, err
 	}
-	res, err := g.db.ExecContext(ctx, "DELETE FROM host_accepted WHERE host_id = ? AND finding_id = ? AND subject = ?", hostID, id, subject)
+	res, err := m.db.ExecContext(ctx, "DELETE FROM host_accepted WHERE host_id = ? AND finding_id = ? AND subject = ?", hostID, id, subject)
 	if err != nil {
 		return nil, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return nil, ErrNotFound
+		return nil, errNotFound
 	}
-	return g.Host(ctx, hostID)
+	return m.Host(ctx, hostID)
 }

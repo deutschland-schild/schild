@@ -1,6 +1,6 @@
 //go:build !release
 
-package servercheck
+package impl
 
 import (
 	"context"

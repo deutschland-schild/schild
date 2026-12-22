@@ -1,6 +1,6 @@
 //go:build !release
 
-package servercheck
+package impl
 
 import (
 	"bytes"
@@ -24,7 +24,7 @@ import (
 // recently used keys one by one; every other counter stays.
 func TestLimiterEvictsOnlyTheOldest(t *testing.T) {
 	now := time.Now()
-	l := newLimiterN(100)
+	l := newRequestCounterOf(100)
 	for i := 0; i < 11; i++ {
 		l.fail("enrol-fail:victim", now)
 	}
@@ -51,11 +51,11 @@ func TestLimiterEvictsOnlyTheOldest(t *testing.T) {
 	for i := 0; i < 10000; i++ {
 		l.allow("hot", now, 120)
 	}
-	if n := len(l.m["hot"].Value.(*limEntry).events); n > 121 {
+	if n := len(l.m["hot"].Value.(*requestsOfKey).events); n > 121 {
 		t.Fatalf("hot key keeps %d events", n)
 	}
 	// Refund takes the newest event back.
-	l2 := newLimiterN(10)
+	l2 := newRequestCounterOf(10)
 	for i := 0; i < 3; i++ {
 		l2.allow("a", now, 3)
 	}
@@ -70,10 +70,10 @@ func TestLimiterEvictsOnlyTheOldest(t *testing.T) {
 }
 
 func TestPeerKeyIPv6Prefix(t *testing.T) {
-	if a, b := peerOf("[2001:db8:1:2::1]:1"), peerOf("[2001:db8:1:2:ffff::9]:2"); a != b || a != "2001:db8:1:2::/64" {
+	if a, b := peerKeyOf("[2001:db8:1:2::1]:1"), peerKeyOf("[2001:db8:1:2:ffff::9]:2"); a != b || a != "2001:db8:1:2::/64" {
 		t.Fatalf("%s %s", a, b)
 	}
-	if peerOf("192.0.2.7:443") != "192.0.2.7" || peerOf("[::ffff:192.0.2.7]:443") != "192.0.2.7" {
+	if peerKeyOf("192.0.2.7:443") != "192.0.2.7" || peerKeyOf("[::ffff:192.0.2.7]:443") != "192.0.2.7" {
 		t.Fatal("v4")
 	}
 }
@@ -85,7 +85,7 @@ func TestBodyLimitsBeforeReading(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	g := newGW(t, "gw-1", now, 30, "")
 	g.enrolKey(t, "agent-a", "enrolled")
-	h := g.Handler()
+	h := g.AgentHandler()
 
 	tripwire := &tripReader{}
 	req := httptest.NewRequest(http.MethodPost, "/v0/agent/report", tripwire)
@@ -108,7 +108,7 @@ func TestBodyLimitsBeforeReading(t *testing.T) {
 
 	// Budget exhausted (held by someone else): 503, nothing read, and 500
 	// such answers do not use up the address's 120 requests.
-	if !g.bodies.take(g.bodies.max) {
+	if !g.sharedBodyBudget.take(g.sharedBodyBudget.max) {
 		t.Fatal("take")
 	}
 	for i := 0; i < 500; i++ {
@@ -122,7 +122,7 @@ func TestBodyLimitsBeforeReading(t *testing.T) {
 			t.Fatalf("busy %d: %d read=%v", i, rec.Code, tripwire.read)
 		}
 	}
-	g.bodies.give(g.bodies.max)
+	g.sharedBodyBudget.give(g.sharedBodyBudget.max)
 	a := testkeys.Signer("agent-a")
 	raw := signAs(t, contract.KindAgentReport.PayloadType(), reviewReport(t, now, a.KeyID(), "gw-1", nonceN(1)), a)
 	if code, got := serve(t, g, "/v0/agent/report", "10.66.9.2", raw); got != "accepted" {
@@ -152,9 +152,9 @@ func TestEnrolledLaneUnderFlood(t *testing.T) {
 		raw := signAs(t, contract.KindAgentReport.PayloadType(), reviewReport(t, now, a.KeyID(), "gw-1", nonceN(nonce)), a)
 		req := httptest.NewRequest(http.MethodPost, "/v0/agent/report", bytes.NewReader(raw))
 		req.RemoteAddr = "10.66.10.1:4000"
-		req.Header.Set(AgentKeyHeader, header)
+		req.Header.Set(agentKeyHeader, header)
 		rec := httptest.NewRecorder()
-		g.Handler().ServeHTTP(rec, req)
+		g.AgentHandler().ServeHTTP(rec, req)
 		return rec.Code, rec.Body.String()
 	}
 	if code, body := post(1, a.KeyID(), a); code != 200 || !strings.Contains(body, `"accepted"`) {
@@ -176,7 +176,7 @@ func TestListenerConnectionCaps(t *testing.T) {
 	lim := DefaultLimits
 	lim.MaxConnsPerPeer, lim.MaxConns, lim.HeaderTimeout, lim.MinBodyRate = 3, 5, 3*time.Second, 64<<10
 	g := newGWLimits(t, now, &lim)
-	srv, err := g.Server()
+	srv, err := g.NewAgentServer()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestListenerConnectionCaps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	go func() { _ = srv.ServeTLS(&limitListener{ln, g.conns}, "", "") }()
+	go func() { _ = srv.ServeTLS(&cappedListener{ln, g.connections}, "", "") }()
 	t.Cleanup(func() { _ = srv.Close() })
 	addr := ln.Addr().String()
 	var held []net.Conn
@@ -207,17 +207,17 @@ func TestListenerConnectionCaps(t *testing.T) {
 	if closed != 3 {
 		t.Fatalf("%d of 6 connections closed, want 3", closed)
 	}
-	g.conns.mu.Lock()
-	open := g.conns.open
-	g.conns.mu.Unlock()
+	g.connections.mu.Lock()
+	open := g.connections.open
+	g.connections.mu.Unlock()
 	if open != 3 {
 		t.Fatalf("open %d", open)
 	}
 	// Held connections without a handshake are closed after HeaderTimeout.
 	time.Sleep(lim.HeaderTimeout + 500*time.Millisecond)
-	g.conns.mu.Lock()
-	open = g.conns.open
-	g.conns.mu.Unlock()
+	g.connections.mu.Lock()
+	open = g.connections.open
+	g.connections.mu.Unlock()
 	if open != 0 {
 		t.Fatalf("idle handshakes still open: %d", open)
 	}
@@ -246,9 +246,9 @@ func TestListenerConnectionCaps(t *testing.T) {
 		t.Fatal("slow body not cut off")
 	}
 	time.Sleep(100 * time.Millisecond)
-	g.bodies.mu.Lock()
-	used := g.bodies.used
-	g.bodies.mu.Unlock()
+	g.sharedBodyBudget.mu.Lock()
+	used := g.sharedBodyBudget.used
+	g.sharedBodyBudget.mu.Unlock()
 	if used != 0 {
 		t.Fatalf("budget still holds %d bytes", used)
 	}
@@ -264,7 +264,7 @@ func TestListenerEvictsWaitingAtCap(t *testing.T) {
 	lim := DefaultLimits
 	lim.MaxConnsPerPeer, lim.MaxConns, lim.HeaderTimeout, lim.MinBodyRate = 100, 4, 10*time.Second, 1
 	g := newGWLimits(t, now, &lim)
-	srv, err := g.Server()
+	srv, err := g.NewAgentServer()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,11 +272,11 @@ func TestListenerEvictsWaitingAtCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	go func() { _ = srv.ServeTLS(&limitListener{ln, g.conns}, "", "") }()
+	go func() { _ = srv.ServeTLS(&cappedListener{ln, g.connections}, "", "") }()
 	t.Cleanup(func() { _ = srv.Close() })
 	addr := ln.Addr().String()
 	tlsCfg := &tls.Config{InsecureSkipVerify: true}
-	open := func() int { g.conns.mu.Lock(); defer g.conns.mu.Unlock(); return g.conns.open }
+	open := func() int { g.connections.mu.Lock(); defer g.connections.mu.Unlock(); return g.connections.open }
 	healthz := func() error {
 		c, err := tls.DialWithDialer(&net.Dialer{Timeout: 2 * time.Second}, "tcp", addr, tlsCfg)
 		if err != nil {
@@ -321,14 +321,14 @@ func TestListenerEvictsWaitingAtCap(t *testing.T) {
 	if err := healthz(); err == nil {
 		t.Fatal("fresh waiting connections were evicted")
 	}
-	time.Sleep(evictMinAge + 100*time.Millisecond)
+	time.Sleep(minWaitBeforeEviction + 100*time.Millisecond)
 	// Now a new connection gets through by replacing the oldest waiting one.
 	if err := healthz(); err != nil {
 		t.Fatalf("healthz at cap: %v", err)
 	}
-	g.conns.mu.Lock()
-	evicted := g.conns.evicted
-	g.conns.mu.Unlock()
+	g.connections.mu.Lock()
+	evicted := g.connections.evicted
+	g.connections.mu.Unlock()
 	if evicted != 1 {
 		t.Fatalf("evicted %d, want 1", evicted)
 	}
@@ -342,13 +342,13 @@ func TestListenerEvictsWaitingAtCap(t *testing.T) {
 	var busyLeft int
 	for deadline := time.Now().Add(2 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		busyLeft = 0
-		g.conns.mu.Lock()
-		for c := range g.conns.conns {
+		g.connections.mu.Lock()
+		for c := range g.connections.conns {
 			if c.state.Load() == connBusy {
 				busyLeft++
 			}
 		}
-		g.conns.mu.Unlock()
+		g.connections.mu.Unlock()
 		if busyLeft == 1 || time.Now().After(deadline) {
 			break
 		}
@@ -376,12 +376,12 @@ func isTimeout(err error) bool {
 func TestNoListenWithoutAddress(t *testing.T) {
 	g := newGWLimits(t, time.Now(), nil)
 	g.cfg.HostCheck.Agents.Listen = ""
-	if _, err := g.Server(); err != ErrNoListen {
+	if _, err := g.NewAgentServer(); err != errNoListenAddress {
 		t.Fatalf("got %v", err)
 	}
 }
 
-func newGWLimits(t *testing.T, now time.Time, lim *Limits) *testGW {
+func newGWLimits(t *testing.T, now time.Time, lim *AgentListenerLimits) *testGW {
 	t.Helper()
 	g := newGW(t, "gw-1", now, 30, "")
 	if lim != nil {
@@ -440,7 +440,7 @@ func TestAgentFindingsAnnotated(t *testing.T) {
 	if verified == 0 {
 		t.Fatal("no verified fix")
 	}
-	local, err := g.Host(context.Background(), LocalID)
+	local, err := g.Host(context.Background(), localHostID)
 	if err == nil && local.Annotations != nil {
 		t.Fatal("local host annotated")
 	}
@@ -477,7 +477,7 @@ func TestBodyDeadlineEndsWithBody(t *testing.T) {
 	g := newGW(t, "gw-1", time.Now().UTC(), 30, "")
 	ctxErr := make(chan error, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, done, res := g.readBody(w, r, 1024, g.bodies)
+		raw, done, res := g.readBody(w, r, 1024, g.sharedBodyBudget)
 		if res != bodyOK {
 			w.WriteHeader(http.StatusBadRequest)
 			return

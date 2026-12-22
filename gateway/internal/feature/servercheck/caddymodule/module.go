@@ -1,5 +1,5 @@
-// Package caddymodule registers the server check with Caddy. A build that does
-// not import it shows no servers and takes no reports of schild-agent.
+// Package caddymodule registers the server check with Caddy, as schild.servercheck. A build
+// that does not import it shows no servers and takes no reports of schild-agent.
 package caddymodule
 
 import (
@@ -9,31 +9,30 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 )
 
 func init() {
-	caddy.RegisterModule(new(ServerCheckModule))
+	caddy.RegisterModule(new(ServerCheckServiceFactory))
 }
 
-// usages holds the used limits of the agent listener of each running gateway,
-// by its database. They outlive a reload, the rest of the module does not.
-var usages = state_pool.New[*servercheck.ServerCheckState]()
+// serverCheckStates outlive a reload, so it gives no sender of the agent listener new limits.
+var serverCheckStates = state_pool.New[*impl.ServerCheckState]()
 
-type ServerCheckModule struct{}
+// ServerCheckServiceFactory is the Caddy module schild.servercheck. Caddy makes an empty one
+// for every config, and Build makes the ServerCheckService that runs.
+type ServerCheckServiceFactory struct{}
 
 // CaddyModule gives the module its name in the config, schild.servercheck.
-func (*ServerCheckModule) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.servercheck", New: func() caddy.Module { return new(ServerCheckModule) }}
+func (*ServerCheckServiceFactory) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.servercheck", New: func() caddy.Module { return new(ServerCheckServiceFactory) }}
 }
 
-// Build makes the server check of one config. The used limits of the agent listener
-// come from the config before, so a reload gives nobody new ones.
-func (*ServerCheckModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := usages.Take(c, func() *servercheck.ServerCheckState {
-		return servercheck.NewServerCheckState(servercheck.DefaultLimits)
+func (*ServerCheckServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state := serverCheckStates.Take(c, func() *impl.ServerCheckState {
+		return impl.NewServerCheckState(impl.DefaultLimits)
 	})
-	return servercheck.NewService(ctx, c, state), nil
+	return impl.NewServerCheckService(ctx, c, state), nil
 }
 
-var _ modules.SchildServiceFactory = (*ServerCheckModule)(nil)
+var _ modules.SchildServiceFactory = (*ServerCheckServiceFactory)(nil)

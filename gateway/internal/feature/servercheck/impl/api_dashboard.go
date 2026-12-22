@@ -1,4 +1,4 @@
-package servercheck
+package impl
 
 import (
 	"context"
@@ -21,7 +21,7 @@ import (
 // else that leaves the server.
 
 // DashboardRoutes are the operations of the Server section.
-func (s *Service) DashboardRoutes() []dashboard.Route {
+func (s *ServerCheckService) DashboardRoutes() []dashboard.Route {
 	return []dashboard.Route{
 		{Method: "GET", Path: "/hosts", Operation: "listHosts", Handler: s.listHosts},
 		{Method: "POST", Path: "/hosts/local/check", Operation: "runLocalCheck", Handler: s.runLocalCheck},
@@ -35,26 +35,26 @@ func (s *Service) DashboardRoutes() []dashboard.Route {
 	}
 }
 
-// EnrolmentInput is the request of createEnrolment.
-type EnrolmentInput struct {
+// enrolmentRequest is the body of createEnrolment.
+type enrolmentRequest struct {
 	Label      string `json:"label,omitempty"`
 	TTLMinutes int    `json:"ttl_minutes,omitempty"`
 }
 
-// AgentConfirm is the request of confirmAgent.
-type AgentConfirm struct {
+// confirmRequest is the body of confirmAgent.
+type confirmRequest struct {
 	Fingerprint string `json:"fingerprint"`
 	Label       string `json:"label,omitempty"`
 }
 
-// AgentRevoke is the request of revokeAgent.
-type AgentRevoke struct {
+// revokeRequest is the body of revokeAgent.
+type revokeRequest struct {
 	Note string `json:"note,omitempty"`
 }
 
-// FindingAccept is the request of acceptHostFinding, FindingRef (without
-// the note) the one of reopenHostFinding.
-type FindingAccept struct {
+// findingRequest is the body of acceptHostFinding, and without the note that of
+// reopenHostFinding.
+type findingRequest struct {
 	ID      string  `json:"id"`
 	Subject *string `json:"subject,omitempty"`
 	Note    string  `json:"note,omitempty"`
@@ -66,13 +66,13 @@ var (
 	fingerprintRe = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
 
-func hostProblem(w http.ResponseWriter, status int, code, title, detail string, errs []dashboard.FieldError) {
+func writeHostProblem(w http.ResponseWriter, status int, code, title, detail string, errs []dashboard.FieldError) {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(dashboard.Problem{Type: "https://schild.invalid/problems/" + code, Title: title, Status: status, Detail: detail, Code: code, Errors: errs})
 }
 
-func (s *Service) hostsOff(w http.ResponseWriter) bool {
+func (s *ServerCheckService) refuseWhenOff(w http.ResponseWriter) bool {
 	if !s.Enabled() {
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Der Server-Check ist nicht eingerichtet (host_check in schild.yaml).", nil)
 		return true
@@ -81,11 +81,11 @@ func (s *Service) hostsOff(w http.ResponseWriter) bool {
 }
 
 // ServersSummary is the server card on the overview of the dashboard, nil for none.
-func (s *Service) ServersSummary(ctx context.Context) *dashboard.ServersSummary {
+func (s *ServerCheckService) ServersSummary(ctx context.Context) *dashboard.ServersSummary {
 	if !s.Enabled() {
 		return nil
 	}
-	sum, err := s.Summary(ctx)
+	sum, err := s.overviewSummary(ctx)
 	if err != nil {
 		ratelog.Warn(s.core.Log, "server card", "err", err)
 		return nil
@@ -112,7 +112,7 @@ func pageParams(w http.ResponseWriter, r *http.Request) (string, int, bool) {
 	return r.URL.Query().Get("cursor"), limit, true
 }
 
-func (s *Service) listHosts(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+func (s *ServerCheckService) listHosts(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
 	if !s.Enabled() {
 		// Not configured: an empty page, so the dashboard can say how to set it up.
 		dashboard.WriteJSON(w, 200, HostPage{Items: []HostSummary{}})
@@ -129,7 +129,7 @@ func (s *Service) listHosts(w http.ResponseWriter, r *http.Request, _ dashboard.
 		dashboard.Invalid(w, "Unbekannter Status.", dashboard.FieldError{Pointer: "/status", Detail: "ok, findings, silent, waiting oder revoked"})
 		return
 	}
-	hs, err := s.Hosts(r.Context())
+	hs, err := s.allHosts(r.Context())
 	if err != nil {
 		dashboard.Internal(w, s.core.Log, err)
 		return
@@ -140,7 +140,7 @@ func (s *Service) listHosts(w http.ResponseWriter, r *http.Request, _ dashboard.
 			sel = append(sel, h)
 		}
 	}
-	items, next, err := Page(sel, cursor, limit)
+	items, next, err := pageOf(sel, cursor, limit)
 	if err != nil {
 		dashboard.Invalid(w, "Ungültiger Cursor.", dashboard.FieldError{Pointer: "/cursor", Detail: "ungültig"})
 		return
@@ -148,8 +148,8 @@ func (s *Service) listHosts(w http.ResponseWriter, r *http.Request, _ dashboard.
 	dashboard.WriteJSON(w, 200, HostPage{Items: items, NextCursor: next})
 }
 
-func (s *Service) getHost(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if s.hostsOff(w) {
+func (s *ServerCheckService) getHost(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if s.refuseWhenOff(w) {
 		return
 	}
 	id := r.PathValue("host_id")
@@ -158,7 +158,7 @@ func (s *Service) getHost(w http.ResponseWriter, r *http.Request, _ dashboard.Ca
 		return
 	}
 	d, err := s.Host(r.Context(), id)
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, errNotFound) {
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Server gibt es nicht.", nil)
 		return
 	}
@@ -170,8 +170,8 @@ func (s *Service) getHost(w http.ResponseWriter, r *http.Request, _ dashboard.Ca
 }
 
 // findingInput reads and checks the body of accept and reopen.
-func (s *Service) findingInput(w http.ResponseWriter, r *http.Request, withNote bool) (hostID, id, subject, note string, ok bool) {
-	if s.hostsOff(w) {
+func (s *ServerCheckService) findingInput(w http.ResponseWriter, r *http.Request, withNote bool) (hostID, id, subject, note string, ok bool) {
+	if s.refuseWhenOff(w) {
 		return
 	}
 	hostID = r.PathValue("host_id")
@@ -179,7 +179,7 @@ func (s *Service) findingInput(w http.ResponseWriter, r *http.Request, withNote 
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Server gibt es nicht.", nil)
 		return
 	}
-	var in FindingAccept
+	var in findingRequest
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
@@ -204,22 +204,22 @@ func (s *Service) findingInput(w http.ResponseWriter, r *http.Request, withNote 
 	return hostID, in.ID, subject, strings.TrimSpace(in.Note), true
 }
 
-func (s *Service) acceptHostFinding(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+func (s *ServerCheckService) acceptHostFinding(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
 	hostID, id, subject, note, ok := s.findingInput(w, r, true)
 	if !ok {
 		return
 	}
 	d, err := s.AcceptFinding(r.Context(), hostID, id, subject, note)
 	switch {
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, errNotFound):
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Befund gibt es im neuesten Bericht nicht mehr. Lade die Seite neu.", nil)
-	case errors.Is(err, ErrConflict):
-		hostProblem(w, http.StatusConflict, "conflict", "Zu viele akzeptierte Befunde",
+	case errors.Is(err, errConflict):
+		writeHostProblem(w, http.StatusConflict, "conflict", "Zu viele akzeptierte Befunde",
 			"Für diesen Server sind schon 200 Befunde akzeptiert. Öffne erst welche wieder, die es nicht mehr braucht.", nil)
 	case err != nil:
 		dashboard.Internal(w, s.core.Log, err)
 	default:
-		if s.hostEntry(w, r, "host_finding.accept", id, note, nil, findingState(hostID, id, subject)) {
+		if s.writeAuditEntry(w, r, "host_finding.accept", id, note, nil, findingState(hostID, id, subject)) {
 			dashboard.WriteJSON(w, 200, d)
 		}
 	}
@@ -239,42 +239,42 @@ func findingState(host, finding, object string) map[string]any {
 // are kept by their own package under its own lock, so the entry is written
 // after the change and before the answer; false when it could not be
 // written (the answer is made).
-func (s *Service) hostEntry(w http.ResponseWriter, r *http.Request, action, subject, reason string, before, after any) bool {
+func (s *ServerCheckService) writeAuditEntry(w http.ResponseWriter, r *http.Request, action, subject, reason string, before, after any) bool {
 	o, _ := auditlog.OriginOf(r.Context())
 	en := o.Entry(action)
 	en.Subject, en.Reason, en.Before, en.After = subject, reason, before, after
 	return dashboard.Written(w, s.core.Log, s.core.Audit.Write(r.Context(), en))
 }
 
-func (s *Service) reopenHostFinding(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+func (s *ServerCheckService) reopenHostFinding(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
 	hostID, id, subject, _, ok := s.findingInput(w, r, false)
 	if !ok {
 		return
 	}
 	d, err := s.ReopenFinding(r.Context(), hostID, id, subject)
 	switch {
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, errNotFound):
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Dieser Befund ist nicht als akzeptiert markiert.", nil)
 	case err != nil:
 		dashboard.Internal(w, s.core.Log, err)
 	default:
-		if s.hostEntry(w, r, "host_finding.reopen", id, "", findingState(hostID, id, subject), nil) {
+		if s.writeAuditEntry(w, r, "host_finding.reopen", id, "", findingState(hostID, id, subject), nil) {
 			dashboard.WriteJSON(w, 200, d)
 		}
 	}
 }
 
-func (s *Service) runLocalCheck(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if s.hostsOff(w) {
+func (s *ServerCheckService) runLocalCheck(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if s.refuseWhenOff(w) {
 		return
 	}
-	run, err := s.RunLocalCheck(r.Context())
+	run, err := s.requestLocalCheck(r.Context())
 	switch {
-	case errors.Is(err, ErrCheckRunning):
-		hostProblem(w, http.StatusConflict, "check_running", "Prüfung läuft bereits",
+	case errors.Is(err, errCheckRunning):
+		writeHostProblem(w, http.StatusConflict, "check_running", "Prüfung läuft bereits",
 			"Eine Prüfung ist schon angefordert oder läuft. Das Ergebnis erscheint hier, sobald sie fertig ist.", nil)
-	case errors.Is(err, ErrCheckUnavailable):
-		hostProblem(w, http.StatusServiceUnavailable, "check_unavailable", "Prüfung von hier aus nicht möglich",
+	case errors.Is(err, errCheckUnavailable):
+		writeHostProblem(w, http.StatusServiceUnavailable, "check_unavailable", "Prüfung von hier aus nicht möglich",
 			"Der Server-Check läuft außerhalb des Containers über den systemd-Timer (einmal am Tag). Sofort prüfen kannst du auf dem Server mit: sudo systemctl start schild-check.service. Ist er dort noch nicht eingerichtet: sudo schild check install", nil)
 	case err != nil:
 		dashboard.Internal(w, s.core.Log, err)
@@ -283,7 +283,7 @@ func (s *Service) runLocalCheck(w http.ResponseWriter, r *http.Request, _ dashbo
 	}
 }
 
-func (s *Service) listAgents(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+func (s *ServerCheckService) listAgents(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
 	if !s.Enabled() {
 		dashboard.WriteJSON(w, 200, AgentPage{Items: []Agent{}})
 		return
@@ -304,7 +304,7 @@ func (s *Service) listAgents(w http.ResponseWriter, r *http.Request, _ dashboard
 		dashboard.Internal(w, s.core.Log, err)
 		return
 	}
-	items, next, err := Page(as, cursor, limit)
+	items, next, err := pageOf(as, cursor, limit)
 	if err != nil {
 		dashboard.Invalid(w, "Ungültiger Cursor.", dashboard.FieldError{Pointer: "/cursor", Detail: "ungültig"})
 		return
@@ -312,11 +312,11 @@ func (s *Service) listAgents(w http.ResponseWriter, r *http.Request, _ dashboard
 	dashboard.WriteJSON(w, 200, AgentPage{Items: items, NextCursor: next})
 }
 
-func (s *Service) createEnrolment(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if s.hostsOff(w) {
+func (s *ServerCheckService) createEnrolment(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if s.refuseWhenOff(w) {
 		return
 	}
-	var in EnrolmentInput
+	var in enrolmentRequest
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
@@ -324,9 +324,9 @@ func (s *Service) createEnrolment(w http.ResponseWriter, r *http.Request, _ dash
 		dashboard.Invalid(w, "Bezeichnung höchstens 64 Zeichen, Gültigkeit 5 bis 1440 Minuten.")
 		return
 	}
-	e, err := s.CreateEnrolment(r.Context(), in.Label, in.TTLMinutes, r.Host)
-	if errors.Is(err, ErrAgentsDisabled) {
-		hostProblem(w, http.StatusConflict, "conflict", "Agents sind nicht eingeschaltet",
+	e, err := s.newEnrolment(r.Context(), in.Label, in.TTLMinutes, r.Host)
+	if errors.Is(err, errAgentsDisabled) {
+		writeHostProblem(w, http.StatusConflict, "conflict", "Agents sind nicht eingeschaltet",
 			"Schalte zuerst host_check.agents.enabled in schild.yaml ein und lade die Datei mit schild reload.", nil)
 		return
 	}
@@ -340,35 +340,35 @@ func (s *Service) createEnrolment(w http.ResponseWriter, r *http.Request, _ dash
 	if in.Label != "" {
 		after["label"] = in.Label
 	}
-	if !s.hostEntry(w, r, "host_agent.enrol", "", "", nil, after) {
+	if !s.writeAuditEntry(w, r, "host_agent.enrol", "", "", nil, after) {
 		return
 	}
 	dashboard.WriteJSON(w, http.StatusCreated, e)
 }
 
-func (s *Service) agentError(w http.ResponseWriter, err error) {
+func (s *ServerCheckService) writeAgentError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, errNotFound):
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Agent gibt es nicht.", nil)
-	case errors.Is(err, ErrFingerprintMismatch):
-		hostProblem(w, http.StatusConflict, "fingerprint_mismatch", "Fingerabdruck stimmt nicht",
+	case errors.Is(err, errFingerprintMismatch):
+		writeHostProblem(w, http.StatusConflict, "fingerprint_mismatch", "Fingerabdruck stimmt nicht",
 			"Der Fingerabdruck passt nicht zum Schlüssel dieses Agents. Vergleich ihn noch einmal mit der Ausgabe von schild-agent enrol.",
 			[]dashboard.FieldError{{Pointer: "/fingerprint", Detail: "stimmt nicht"}})
-	case errors.Is(err, ErrConfigAgent):
-		hostProblem(w, http.StatusConflict, "config_agent", "Agent steht in schild.yaml",
+	case errors.Is(err, errAgentOfConfig):
+		writeHostProblem(w, http.StatusConflict, "config_agent", "Agent steht in schild.yaml",
 			"Dieser Agent ist in schild.yaml eingetragen. Widerrufe ihn dort mit revoked: true.", nil)
-	case errors.Is(err, ErrConflict):
+	case errors.Is(err, errConflict):
 		dashboard.WriteProblem(w, http.StatusConflict, "conflict", "Der Agent ist nicht mehr in dem Zustand, den du gesehen hast. Lade die Liste neu.", nil)
 	default:
 		dashboard.Internal(w, s.core.Log, err)
 	}
 }
 
-func (s *Service) confirmAgent(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if s.hostsOff(w) {
+func (s *ServerCheckService) confirmAgent(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if s.refuseWhenOff(w) {
 		return
 	}
-	var in AgentConfirm
+	var in confirmRequest
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
@@ -376,26 +376,26 @@ func (s *Service) confirmAgent(w http.ResponseWriter, r *http.Request, _ dashboa
 		dashboard.Invalid(w, "Der Fingerabdruck hat die Form sha256:<64 Hex-Zeichen>.", dashboard.FieldError{Pointer: "/fingerprint", Detail: "sha256:<64 hex>"})
 		return
 	}
-	a, err := s.Confirm(r.Context(), r.PathValue("agent_id"), in.Fingerprint, in.Label)
+	a, err := s.confirmPendingAgent(r.Context(), r.PathValue("agent_id"), in.Fingerprint, in.Label)
 	if err != nil {
-		s.agentError(w, err)
+		s.writeAgentError(w, err)
 		return
 	}
 	after := map[string]any{"fingerprint": in.Fingerprint}
 	if in.Label != "" {
 		after["label"] = in.Label
 	}
-	if !s.hostEntry(w, r, "host_agent.confirm", r.PathValue("agent_id"), "", nil, after) {
+	if !s.writeAuditEntry(w, r, "host_agent.confirm", r.PathValue("agent_id"), "", nil, after) {
 		return
 	}
 	dashboard.WriteJSON(w, 200, a)
 }
 
-func (s *Service) revokeAgent(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if s.hostsOff(w) {
+func (s *ServerCheckService) revokeAgent(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	if s.refuseWhenOff(w) {
 		return
 	}
-	var in AgentRevoke
+	var in revokeRequest
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
@@ -403,18 +403,13 @@ func (s *Service) revokeAgent(w http.ResponseWriter, r *http.Request, _ dashboar
 		dashboard.Invalid(w, "Die Notiz darf höchstens 500 Zeichen haben.", dashboard.FieldError{Pointer: "/note", Detail: "höchstens 500 Zeichen"})
 		return
 	}
-	a, err := s.Revoke(r.Context(), r.PathValue("agent_id"), in.Note)
+	a, err := s.revokeStoredAgent(r.Context(), r.PathValue("agent_id"), in.Note)
 	if err != nil {
-		s.agentError(w, err)
+		s.writeAgentError(w, err)
 		return
 	}
-	if !s.hostEntry(w, r, "host_agent.revoke", r.PathValue("agent_id"), in.Note, nil, nil) {
+	if !s.writeAuditEntry(w, r, "host_agent.revoke", r.PathValue("agent_id"), in.Note, nil, nil) {
 		return
 	}
 	dashboard.WriteJSON(w, 200, a)
 }
-
-var (
-	_ dashboard.HasRoutes  = (*Service)(nil)
-	_ dashboard.HasServers = (*Service)(nil)
-)

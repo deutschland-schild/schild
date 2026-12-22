@@ -14,13 +14,13 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
 // serverCheck is the server check of a gateway.
-func serverCheck(h *apptest.Harness) *servercheck.Service {
-	return app.RunningModule[*servercheck.Service](h.T, h.App)
+func serverCheck(h *apptest.Harness) *servercheck.ServerCheckService {
+	return app.RunningModule[*servercheck.ServerCheckService](h.T, h.App)
 }
 
 func writeGatewayCheckReport(t *testing.T, dir, hostname, reportID string) []byte {
@@ -87,7 +87,7 @@ func TestGroupHostCheckSyncAndAccept(t *testing.T) {
 
 	ctx := context.Background()
 	writeGatewayCheckReport(t, dirB, "web-2", "11111111-2222-4333-8444-555555555555")
-	if err := serverCheck(b.h).ScanLocal(ctx); err != nil {
+	if err := serverCheck(b.h).ImportLocalReports(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -144,7 +144,7 @@ func TestGroupKeepsAcceptedFindingsWithoutHostCheck(t *testing.T) {
 
 	ctx := context.Background()
 	writeGatewayCheckReport(t, dir, "web-1", "11111111-2222-4333-8444-666666666666")
-	if err := serverCheck(a.h).ScanLocal(ctx); err != nil {
+	if err := serverCheck(a.h).ImportLocalReports(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := serverCheck(a.h).AcceptFinding(ctx, "local", "ports.public_listener", "0.0.0.0:9100", ""); err != nil {

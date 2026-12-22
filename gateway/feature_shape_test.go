@@ -24,7 +24,6 @@ import (
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
 	"monitoring",
-	"servercheck",
 	"waf_crowdsec",
 }
 

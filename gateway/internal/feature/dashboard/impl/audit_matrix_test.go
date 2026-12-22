@@ -31,7 +31,7 @@ import (
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
@@ -724,7 +724,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		if _, err := hostcheck.WriteReport(reports, r, b, 30); err != nil {
 			t.Fatal(err)
 		}
-		if err := serverCheck(h).ScanLocal(ctx); err != nil {
+		if err := serverCheck(h).ImportLocalReports(ctx); err != nil {
 			t.Fatal(err)
 		}
 		d := decode[servercheck.HostDetail](t, m.call(t, "GET", "/hosts/local", nil, 200))
@@ -775,8 +775,8 @@ func TestAuditMatrixDashboard(t *testing.T) {
 
 		// The agent on another machine enrols with the code; the operator
 		// confirms its fingerprint and revokes it.
-		srv := httptest.NewUnstartedServer(serverCheck(h).Handler())
-		lsrv, err := serverCheck(h).Server()
+		srv := httptest.NewUnstartedServer(serverCheck(h).AgentHandler())
+		lsrv, err := serverCheck(h).NewAgentServer()
 		if err != nil {
 			t.Fatal(err)
 		}
