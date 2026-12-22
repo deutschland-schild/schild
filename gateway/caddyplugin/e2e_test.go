@@ -143,10 +143,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	_, p, _ := net.SplitHostPort(port)
 	addr := "127.0.0.1:" + p
 	cfg := adaptedCaddyfile(t, caddyfileWithSchild(p, backend.URL, site.cfgPath))
-	key, _, err := instanceKey(site.cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	key := site.dataDir()
 	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatalf("caddy.Load: %v", err)
 	}
@@ -168,7 +165,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	if s0 == nil {
 		t.Fatal("no session in the pool after the load")
 	}
-	if n, _ := shared.pool.References(key); n != 1 {
+	if n, _ := states.References(key); n != 1 {
 		t.Fatalf("pool references after the load: %d", n)
 	}
 
@@ -180,7 +177,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	if got := sessionOfPool(t, key); got != s0 {
 		t.Fatal("a reload made a second Schild session")
 	}
-	if n, _ := shared.pool.References(key); n != 1 {
+	if n, _ := states.References(key); n != 1 {
 		t.Fatalf("pool references after the reload: %d", n)
 	}
 	if code, body := do(t, addr, "/hello", "198.51.100.23"); code != 200 || body != "app ok" {
@@ -204,7 +201,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	case <-time.After(30 * time.Second):
 		t.Fatal("session did not stop when the schild directive left the config")
 	}
-	if _, ok := shared.pool.References(key); ok {
+	if _, ok := states.References(key); ok {
 		t.Fatal("pool entry left after the schild directive left the config")
 	}
 	if dashboardStatus(t, site.dash) != 0 {
@@ -217,12 +214,12 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 }
 
 // sessionOfPool returns the Session the pool holds under key, or nil.
-func sessionOfPool(t *testing.T, key poolKey) *app.App {
+func sessionOfPool(t *testing.T, key string) *app.App {
 	t.Helper()
 	var s *app.App
-	shared.pool.Range(func(k, v any) bool {
+	states.Range(func(k, v any) bool {
 		if k == key {
-			s, _ = v.(*app.App)
+			s = v.(*state).app
 			return false
 		}
 		return true

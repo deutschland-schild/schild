@@ -26,6 +26,7 @@ package caddymod
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -100,34 +101,19 @@ func SetGate(g *gate.Gate) {
 
 func init() { caddy.RegisterModule(Handler{}) }
 
-// ExternalGate is one http.handlers.schild handler's hold on the gate of a
-// schild instance that runs inside an external Caddy (built with xcaddy and
-// gateway/caddyplugin). The standalone `schild` binary never uses it: there
-// the gate is bound once with Bind.
-//
-// The plugin's caddy app module (ID "schild") returns an ExternalGate from
-// Acquire; every Acquire is paired with exactly one Release (the handler's
-// Cleanup), and the gate of the instance stays in use until the last hold
-// is released.
-type ExternalGate interface {
-	// Gate is the gate the handler serves.
-	Gate() (*gate.Gate, error)
-	// Validate checks that the instance can serve (called right after
-	// Provision as the module's Validate).
-	Validate() error
-	// Release drops this hold; the instance stops when the last hold is
-	// released.
-	Release() error
-}
+// GateSource gives the gate of a schild instance for one request. While the
+// instance still starts it waits, at most until ctx ends; an error means no
+// gate, and the handler answers 503.
+type GateSource func(ctx context.Context) (*gate.Gate, error)
 
-// ExternalProvider is implemented by the schild Caddy plugin's app module
-// (caddy.app.schild, registered by gateway/caddyplugin). The handler looks
-// it up with ctx.App("schild") when no gate is bound in this process.
+// ExternalProvider is implemented by the app module `schild` of
+// gateway/caddyplugin. The handler looks it up with ctx.App("schild") when no
+// gate is bound in this process.
 type ExternalProvider interface {
-	// Acquire returns the hold on the gate of the schild instance that
-	// config names (the `config` option of the directive; "" is the default
-	// schild.yaml: $SCHILD_CONFIG, else /etc/schild/schild.yaml).
-	Acquire(ctx caddy.Context, config string) (ExternalGate, error)
+	// Acquire returns the gate of the schild instance that config names (the
+	// `config` option of the directive; "" is the default schild.yaml). The
+	// app module holds the instance, not the handler.
+	Acquire(config string) (GateSource, error)
 }
 
 // externalProviderName is the module ID of the schild app module of
@@ -190,10 +176,10 @@ type Handler struct {
 	// option).
 	Config string `json:"config,omitempty"`
 
-	g *gate.Gate
-	// ext is the hold on the gate in an external Caddy (nil when the gate
-	// came from Bind: the standalone binary).
-	ext ExternalGate
+	// g is the gate bound with Bind, source the gate of the app module.
+	// One of them is set.
+	g      *gate.Gate
+	source GateSource
 }
 
 // CaddyModule implements caddy.Module.
@@ -220,56 +206,16 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 	if p == nil {
 		return errors.New("schild: no gate bound (Bind): build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin, or run schild(1)")
 	}
-	ext, err := p.Acquire(ctx, h.Config)
-	if err != nil {
-		return err
-	}
-	if ext == nil {
-		return errors.New("schild: the schild plugin returned no gate")
-	}
-	g, err := ext.Gate()
-	if err != nil {
-		_ = ext.Release()
-		return err
-	}
-	if g == nil {
-		_ = ext.Release()
-		return errors.New("schild: the schild plugin returned no gate")
-	}
-	h.g, h.ext = g, ext
-	return nil
+	h.source, err = p.Acquire(h.Config)
+	return err
 }
 
-// Validate implements caddy.Validator. In an external Caddy it asks the
-// schild instance of the plugin whether it can serve (gate and WAF ready).
-// With a gate bound with Bind (the standalone binary) there is nothing to
-// check here: the app has set the gate up before Caddy loads the config.
-func (h *Handler) Validate() error {
-	if h.ext != nil {
-		return h.ext.Validate()
+// gate is the gate that serves a request.
+func (h *Handler) gate(ctx context.Context) (*gate.Gate, error) {
+	if h.g != nil {
+		return h.g, nil
 	}
-	return nil
-}
-
-// Cleanup implements caddy.CleanerUpper. In an external Caddy it releases
-// this handler's hold on the schild instance of the plugin (caddy.UsagePool:
-// the instance stops when the last handler of the config is gone). A gate
-// bound with Bind belongs to the process and is not released here (the
-// standalone binary releases it at its own stop).
-//
-// h.g is left in place: a request already in ServeHTTP (or in the panic
-// recovery of its defer) still reads it while Cleanup runs on another
-// goroutine after a reload, and the handler object itself is discarded with
-// its config. The gate stays valid until the last hold is released; a
-// request after that is answered by the gate as an unreachable upstream
-// would be, never by a nil pointer.
-func (h *Handler) Cleanup() error {
-	if h.ext != nil {
-		ext := h.ext
-		h.ext = nil
-		return ext.Release()
-	}
-	return nil
+	return h.source(ctx)
 }
 
 // ServeHTTP implements caddyhttp.MiddlewareHandler. A panic anywhere below
@@ -282,6 +228,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		// handle_errors' schild after a later handler failed). One request,
 		// one evaluation and one event; the decision stands.
 		return next.ServeHTTP(w, r)
+	}
+	g, err := h.gate(r.Context())
+	if err != nil {
+		// Fail closed: no gate, no answer from the application.
+		blockpage.Write(w, r, http.StatusServiceUnavailable, "", time.Now())
+		return nil
 	}
 	// What the gate inspects: Caddy runs handle_errors with the original
 	// method and URI, which may differ from what a route rewrote before the
@@ -304,15 +256,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		if rec == http.ErrAbortHandler { //nolint:errorlint // sentinel compared as net/http does
 			panic(rec)
 		}
-		if h.g != nil && h.g.Log != nil {
-			ratelog.Error(h.g.Log, "schild handler panic recovered, answered 503", "panic", fmt.Sprint(rec), "path", r.URL.Path)
+		if g.Log != nil {
+			ratelog.Error(g.Log, "schild handler panic recovered, answered 503", "panic", fmt.Sprint(rec), "path", r.URL.Path)
 		}
-		if h.g != nil && h.g.Metrics != nil {
-			h.g.Metrics.HardLimits.WithLabelValues("panic").Inc()
+		if g.Metrics != nil {
+			g.Metrics.HardLimits.WithLabelValues("panic").Inc()
 		}
-		if h.g != nil {
-			h.g.RecordPanic(r)
-		}
+		g.RecordPanic(r)
 		if tw.wrote {
 			// The response has started: abort it rather than corrupt it.
 			panic(http.ErrAbortHandler)
@@ -321,7 +271,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		err = nil
 	}()
 	var nextErr error
-	h.g.ServeRouted(tw, r, http.HandlerFunc(func(w2 http.ResponseWriter, r2 *http.Request) {
+	g.ServeRouted(tw, r, http.HandlerFunc(func(w2 http.ResponseWriter, r2 *http.Request) {
 		caddyhttp.SetVar(r2.Context(), passedVar, mark)
 		e := next.ServeHTTP(w2, r2)
 		if e == nil {

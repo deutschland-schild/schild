@@ -45,9 +45,9 @@ example.com {
 
 - `schild` alone uses the default configuration: `$SCHILD_CONFIG`, else
   `/etc/schild/schild.yaml`.
-- `schild { config <path> }` names the schild.yaml of the Schild instance of
-  the site block. All site blocks that name the same schild.yaml share one
-  instance (the same gate, counters and SQLite database).
+- `schild { config <path> }` names another schild.yaml. One Caddy runs one
+  Schild instance (one gate, one set of counters, one SQLite database), so
+  every site block has to name the same file.
 - Every site that reaches a backend (`reverse_proxy`, `php_fastcgi`,
   `handle_errors`) needs the directive, just as under `schild run`; a plain
   `file_server` site may leave it out.
@@ -66,12 +66,9 @@ used by the plugin: that Caddyfile and its `schild` directive belong to
 the sites. Start with a schild.yaml written by `schild init` (its
 `upstream.url` may stay; it only has to be valid) and change what you need.
 
-Logs of the Schild instances go to the process `stderr` (the Caddy log stays
-Caddy's own): default JSON at info, `SCHILD_LOG_LEVEL` (`debug`, `info`,
-`warn`, `error`) and `SCHILD_LOG_FORMAT` (`text`, `json`) tune them, as for
-`schild(1)`. The logger is not Caddy's config logger: an instance can be
-shared across reloads and outlive the config that started it, and Caddy
-closes a config's log writers when the config is unloaded.
+Schild logs through Caddy, under the logger name `schild`: the `log` options
+of your Caddyfile decide where the lines go, their level and their format.
+After a reload they follow the new config.
 
 ## Caddyfile bootstrap
 
@@ -98,22 +95,22 @@ of `schild.yaml` is part of the config, in the app `schild`.
 
 ## Reload lifecycle
 
-The Schild instance is held in a `caddy.UsagePool`, keyed by the resolved
-schild.yaml path, its content digest and its data directory. Every
-`http.handlers.schild` handler holds one reference:
+The Schild instance is held in a `caddy.UsagePool`, keyed by its data
+directory. Every Caddy config that uses the directory holds one reference:
 
-- `caddy reload` with the same schild.yaml **shares** the running instance
-  (same gate, no reset of counters, no second SQLite handle).
-- A reload that names another schild.yaml, or after the file changed,
-  **replaces** it: the new config is validated first; when it shares the
-  data directory / listener ports with the old instance, the old one stops
-  just for the bind, and if the new one fails to start, the old one is
-  started again from its saved config bytes — a failed reload never leaves
-  the previous live config with a stopped gate behind its handler. The pool
-  entry of the old key ends with its last handler.
+- `caddy reload` **keeps** the running instance: same gate, no reset of
+  counters, no second SQLite handle. Changed settings of the schild.yaml are
+  taken over into it.
+- For now, some settings are only read at a start (listen addresses, limits,
+  `geo`, `cluster` and others). A reload that changes one of them is refused
+  and names it: restart Caddy to apply it.
+- A reload that fails, for whatever reason, leaves the instance running with
+  the settings it had.
 - A reload without the `schild` directive, or `caddy stop`, **stops** the
-  instance when the last handler is cleaned up: background loops cancelled,
-  listeners shut down, events and summaries flushed, SQLite closed.
+  instance: background loops cancelled, listeners shut down, events and
+  summaries flushed, SQLite closed.
+- `caddy validate` checks the schild.yaml and opens neither the store nor a
+  listener.
 
 ## How it works
 
@@ -121,18 +118,17 @@ schild.yaml path, its content digest and its data directory. Every
   `schild` directive (ordered before `redir`). Its `Provision` first uses a
   gate bound with `caddymod.Bind` (the standalone `schild` binary). Without
   a bound gate it asks the `schild` app module (`caddymod.ExternalProvider`)
-  for the gate of the instance, then `Validate` and `Cleanup` ask that hold
-  of the plugin (`ExternalGate`).
-- `gateway/caddyplugin` registers the app module `schild` (`caddy.app.schild`)
-  and implements `Acquire`: `caddy.UsagePool.LoadOrNew` builds the instance
-  with `app.New`; `App.Start` opens the listeners Schild owns (dashboard,
-  metrics, health, agent API, integration API) and starts the background
-  loops. The site listeners stay with Caddy. `Cleanup` calls
-  `UsagePool.Delete`; the pool's `Destruct` is `App.Stop`.
+  for the gate. A request that arrives before the instance has started waits
+  for it (at most 30 seconds, then 503).
+- `gateway/caddyplugin` registers the app module `schild` (`caddy.app.schild`).
+  Its `Start` builds the instance with `app.New` and opens the listeners
+  Schild owns (dashboard, metrics, health, agent API, integration API). The
+  site listeners stay with Caddy. Its `Cleanup` calls `UsagePool.Delete`; the
+  pool's `Destruct` is `App.Stop`.
 
 ## Tests
 
 `go test ./caddyplugin/` runs the directive parsing, the UsagePool
-share/replace/stop lifecycle, a `caddy.Load` → serve → reload → stop cycle
+share/reload/stop lifecycle, a `caddy.Load` → serve → reload → stop cycle
 and the `Bind` mode of the standalone binary (see `directive_test.go`,
 `lifecycle_test.go`, `e2e_test.go`).
