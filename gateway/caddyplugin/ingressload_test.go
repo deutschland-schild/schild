@@ -32,6 +32,26 @@ type ingressSite struct {
 
 func startIngress(t *testing.T, hosts ...string) *ingressSite {
 	t.Helper()
+	s := writeIngress(t, hosts...)
+	s.start(s.dir)
+	return s
+}
+
+// start runs the gateway on dataDir.
+func (s *ingressSite) start(dataDir string) {
+	t := s.t
+	t.Helper()
+	if err := s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = caddy.Stop() })
+	waitTCP(t, s.addr, 10*time.Second)
+	s.app = sessionOfPool(t, dataDir)
+}
+
+// writeIngress writes the files of such a gateway and starts nothing.
+func writeIngress(t *testing.T, hosts ...string) *ingressSite {
+	t.Helper()
 	backend, _ := e2eBackend(t)
 	s := &ingressSite{t: t, dir: socketDir(t), addr: testport.Free(t), backend: strings.TrimPrefix(backend.URL, "http://")}
 	_, s.port, _ = net.SplitHostPort(s.addr)
@@ -40,12 +60,6 @@ func startIngress(t *testing.T, hosts ...string) *ingressSite {
 	s.write(s.caddyfile, s.text(hosts...))
 	s.write(s.yaml, fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {dashboard: %q, metrics: %q}\ningress: {caddyfile: %s}\n",
 		testport.Free(t), testport.Free(t), testport.Free(t), s.caddyfile))
-	if err := s.reload(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = caddy.Stop() })
-	waitTCP(t, s.addr, 10*time.Second)
-	s.app = sessionOfPool(t, s.dir)
 	return s
 }
 
@@ -195,14 +209,35 @@ func TestLoadOfAnOldStateRefused(t *testing.T) {
 	if cfg, err = s.adapt(); err != nil {
 		t.Fatal(err)
 	}
-	stale := strings.Replace(string(cfg), `"caddyfile":{`, `"caddyfile":{"replaces":"0000",`, 1)
-	if stale == string(cfg) {
-		t.Fatal("no caddyfile in the config")
-	}
-	if err := caddy.Load([]byte(stale), true); err == nil || !strings.Contains(err.Error(), "another Caddyfile") {
+	if err := caddy.Load(replacing(t, cfg, "0000"), true); err == nil || !strings.Contains(err.Error(), "another Caddyfile") {
 		t.Fatalf("an old state: %v", err)
 	}
 	s.serves("a.example.test")
+}
+
+// replacing is cfg as a load that started from the Caddyfile with the SHA-256
+// sha.
+func replacing(t *testing.T, cfg []byte, sha string) []byte {
+	t.Helper()
+	out := strings.Replace(string(cfg), `"caddyfile":{`, `"caddyfile":{"replaces":"`+sha+`",`, 1)
+	if out == string(cfg) {
+		t.Fatal("no caddyfile in the config")
+	}
+	return []byte(out)
+}
+
+// TestLoadWithoutItsGateway: a load that a command made for a running gateway
+// starts none when that one is gone.
+func TestLoadWithoutItsGateway(t *testing.T) {
+	s := writeIngress(t, "a.example.test")
+	cfg, err := s.adapt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = caddy.Stop() })
+	if err := caddy.Load(replacing(t, cfg, "0000"), true); err == nil || !strings.Contains(err.Error(), "does not run any more") {
+		t.Fatalf("a load for a gateway that is gone: %v", err)
+	}
 }
 
 // TestLoadsAtTheSameTime: reloads, commands and access locks at the same time
