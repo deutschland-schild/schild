@@ -84,19 +84,30 @@ these interfaces (`internal/app/lifecycle.go`):
 the Caddy-style `init()` calls because they only register with Caddy.
 
 **Modules.** A feature that a build can leave out is a Caddy module
-`schild.<name>`; `integrationapi` and `accesslock` are the first (RFC-0153,
-phase 4).
-The Caddy app `schild` loads them as its guests with every config, a reload
-included: the new instances take the place of the old ones once Caddy has started
-the config (`internal/app/modules.go`). What must outlive that is a small value in
-a `caddy.UsagePool` of the package `caddymodule`. Never keep more there. What two modules know of each other lies in
-`core/modules`, in a file named after the package it is a contract for:
-`agentapi.go` holds the routes a module adds to the agent API, `gate.go` a check
-that answers a request itself. The routes of the dashboard and the integration
-API have their contract in `feature/dashboard` and `feature/integrationapi`;
-the APIs themselves lie in `impl/` below. A module says what it brings by
-implementing these interfaces, and `modules.All` finds it.
-`caddyplugin/standard` lists all modules; the `schild` binary imports it.
+`schild.<name>` (RFC-0153, phase 4). `caddyplugin/standard` lists them all, and
+the `schild` binary imports it. The features that are no modules yet are wired
+in `internal/app`.
+
+- *Lifetime.* The Caddy app `schild` loads the modules as its guests with every
+  config, a reload included. All are made first, then all are started. The new
+  instances take the place of the old ones once Caddy has started the config
+  (`internal/app/modules.go`), and the old ones stop after that. During a reload
+  both have their port open (`Core.Listen`, `modules.StopServer`).
+- *What survives a reload* is a small value called `...State` in a
+  `caddy.UsagePool` of the package `caddymodule`, mostly under the key of the
+  open database. Never keep more there.
+- *What a module and the core know of each other* lies in `core/modules`, in a
+  file named after the package it is a contract for: `agentapi.go` holds the
+  routes a module adds to the agent API, `gate.go` a check that answers a request
+  itself, `cluster.go` what a module shares with the group, `app.go` what a
+  reload asks it. The routes of the dashboard and the integration API have their
+  contract in `feature/dashboard` and `feature/integrationapi`; the APIs
+  themselves lie in `impl/` below.
+- *Finding each other.* A module says what it brings by implementing these
+  interfaces. `modules.All` finds every module that does, `modules.Find` the one.
+- *Without its module* a feature that `schild.yaml` switches on refuses the start
+  and names the module (`caddyplugin/modules.go`). So do a stored access lock and
+  a stored website that the gateway could not serve any more.
 
 ## 4. Hot-path discipline
 
@@ -176,6 +187,6 @@ gateways and measure time windows, so they run in `gateway-test` as
 | Lifecycle interfaces | [internal/app/lifecycle.go](internal/app/lifecycle.go) |
 | Wiring root | [internal/app/doc.go](internal/app/doc.go) |
 | Caddy module and ingress | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
-| WAF engine and rule sets | [internal/feature/waf/waf.go](internal/feature/waf/waf.go) |
+| WAF engine and rule sets | [internal/feature/waf/impl/engine/waf.go](internal/feature/waf/impl/engine/waf.go) |
 | One feature, start to finish | [internal/feature/crawlers/crawlers.go](internal/feature/crawlers/crawlers.go) |
 | Boundaries and ratchets | [arch_test.go](arch_test.go), [quality_test.go](quality_test.go) |
