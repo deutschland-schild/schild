@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // Exceptions let one client past the sources that blocked an incident

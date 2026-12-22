@@ -8,7 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
 // FEAT-02, FEAT-04: settings under websites for an id that no website has are named,

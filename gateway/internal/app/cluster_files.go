@@ -16,8 +16,8 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // The group of ADR-0010: the storage of the embedded Caddy holds on

@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"net/netip"
 	"sort"
 	"time"
@@ -16,11 +16,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // Actors of an access change.

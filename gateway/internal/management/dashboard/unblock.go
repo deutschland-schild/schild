@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // unblockPlan is the resolved state of one release of an incident: the

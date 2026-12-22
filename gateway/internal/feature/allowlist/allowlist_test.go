@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 func TestMatch(t *testing.T) {

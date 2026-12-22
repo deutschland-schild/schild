@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 )
 
 // openAudit opens the audit log of this gateway (FEAT-16): audit.db in the

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
 func get(t *testing.T, url string, hdr map[string]string) (int, string) {

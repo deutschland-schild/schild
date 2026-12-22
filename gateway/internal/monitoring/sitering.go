@@ -5,7 +5,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
 // v0.5 (FEAT-04): the per-website state in memory - the last hour of 10 s

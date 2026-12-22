@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 )
 
 func withReason(ctx context.Context, reason string) context.Context {

@@ -6,11 +6,11 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // Control answers requests on the local control path (FEAT-12 addendum,

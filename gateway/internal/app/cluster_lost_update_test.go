@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // The sync reads a value, puts the entries of another node into it and

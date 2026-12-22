@@ -12,8 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/diskbudget"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // cmdPreflight prints what schild run checks before it starts.

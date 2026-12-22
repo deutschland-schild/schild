@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 )
 
 // OncePerPeriod is oncePerPeriod (jobs.go).

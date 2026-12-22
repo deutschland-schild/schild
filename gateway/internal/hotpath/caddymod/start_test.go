@@ -9,7 +9,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
 )
 
 // TestListenerWaitsForTheStart: a connection that comes before the gateway is

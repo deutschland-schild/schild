@@ -6,8 +6,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 // The group of ADR-0010 runs one set of CrowdSec Hub rules. Every node

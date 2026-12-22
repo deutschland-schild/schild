@@ -9,9 +9,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/hub"
 )
 
 // Id ranges of the repositories (ADR-0004). local takes everything else.

@@ -17,9 +17,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 func hubAgent(t *testing.T) *apptestAgent {

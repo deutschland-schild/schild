@@ -5,7 +5,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
 // Counter slots of an accumulator (cm.TrafficCounters field by field).

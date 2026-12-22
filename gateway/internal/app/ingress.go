@@ -10,8 +10,8 @@ import (
 	"sync"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
 // runningIngress is the Caddyfile this gateway runs with.

@@ -15,9 +15,9 @@ import (
 	"golang.org/x/net/publicsuffix"
 
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
 // Class is what schild did with a request (disjoint, spec FEAT-11 counting).

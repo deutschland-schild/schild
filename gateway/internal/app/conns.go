@@ -5,7 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 

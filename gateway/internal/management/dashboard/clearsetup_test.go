@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // A reset on the host next to logins that arrive from the cluster: the code

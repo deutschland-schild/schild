@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // Settings stored by the dashboard that no longer fit schild.yaml are not

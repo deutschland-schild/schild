@@ -7,8 +7,8 @@ import (
 	"regexp"
 
 	"github.com/deutschland-schild/schild/contract/audit"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // The audit log in the dashboard (FEAT-16, contracts/audit.md). Every

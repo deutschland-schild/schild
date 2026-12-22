@@ -44,10 +44,10 @@ import (
 	_ "github.com/caddyserver/caddy/v2/modules/standard" // every module of the stock caddy binary
 	_ "github.com/corazawaf/coraza-caddy/v2"             // stock http.handlers.waf for custom routes
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
 func init() { caddy.RegisterModule(Handler{}) }

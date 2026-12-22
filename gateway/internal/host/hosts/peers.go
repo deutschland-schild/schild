@@ -14,8 +14,8 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // Peer gateway reports and cluster-wide accepted findings (FEAT-15, FEAT-16).

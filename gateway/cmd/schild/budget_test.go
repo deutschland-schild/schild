@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
 )
 
 // TestPreflightStorageBudget: schild preflight and schild run refuse a
