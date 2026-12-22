@@ -77,6 +77,12 @@ func (e auditEntry) field(pointer string) string {
 // config.apply); they are no part of what a command left.
 func cliEntries(t *testing.T, data string) []auditEntry {
 	t.Helper()
+	return entriesOf(t, data, auditlog.WayCLI)
+}
+
+// entriesOf is cliEntries for the entries of another way.
+func entriesOf(t *testing.T, data, way string) []auditEntry {
+	t.Helper()
 	st, err := store.Open(filepath.Join(data, "schild.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +94,7 @@ func cliEntries(t *testing.T, data string) []auditEntry {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	items, next, err := l.List(ctx, auditlog.Filter{Way: auditlog.WayCLI}, "", auditlog.MaxPage)
+	items, next, err := l.List(ctx, auditlog.Filter{Way: way}, "", auditlog.MaxPage)
 	if err != nil || next != "" {
 		t.Fatalf("list: %v, next %q", err, next)
 	}
@@ -599,22 +605,58 @@ func TestAuditClusterDrain(t *testing.T) {
 }
 
 // FEAT-16, FEAT-01: a reload that puts another Caddyfile in force has its
-// entry with the host account, a reload of the same text and a refused one
-// have none.
-func TestAuditIngressReload(t *testing.T) {
+// entry with the file as its source, a reload of the same text and a refused
+// one have none.
+func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Listeners: true, Caddyfile: site})
 	data := filepath.Dir(h.App.Store.Path())
-	ctx := context.Background()
-	var out bytes.Buffer
-	reload := func() error { return reloadIngress(ctx, data, "deploy", false, &out) }
+	reload := h.Reload
+	// The entries of the Caddyfile, and none of the way cli.
+	fromFile := func() (out []auditEntry) {
+		t.Helper()
+		if n := len(cliEntries(t, data)); n != 0 {
+			t.Fatalf("a reload left %d entries of a command", n)
+		}
+		for _, e := range entriesOf(t, data, auditlog.WayConfig) {
+			if e.Operation == "config:caddyfile" {
+				out = append(out, e)
+			}
+		}
+		return out
+	}
+	if n := len(fromFile()); n != 1 {
+		t.Fatalf("%d entries of the start, want one", n)
+	}
+	newEntry := func(run func()) auditEntry {
+		t.Helper()
+		before := fromFile()
+		run()
+		after := fromFile()
+		if len(after) != len(before)+1 {
+			t.Fatalf("%d new entries, want exactly one: %+v", len(after)-len(before), after[len(before):])
+		}
+		e := after[len(after)-1]
+		if e.Action != "config.apply" || e.Result != "done" || e.Actor.Kind != "config" || e.Address != "" {
+			t.Fatalf("entry %s", e.raw)
+		}
+		return e
+	}
+	noEntry := func(what string, run func()) {
+		t.Helper()
+		before := len(fromFile())
+		run()
+		if after := fromFile(); len(after) != before {
+			t.Fatalf("%s: left an entry: %s", what, after[len(after)-1].raw)
+		}
+	}
 	reloaded := func() {
 		t.Helper()
 		if err := reload(); err != nil {
 			t.Fatal(err)
 		}
 	}
-	noEntry(t, data, "a reload of the Caddyfile the gateway started with", func() {
+	noEntry("a reload of the Caddyfile the gateway started with", func() {
 		if err := reload(); err != nil {
 			t.Fatal(err)
 		}
@@ -628,18 +670,18 @@ func TestAuditIngressReload(t *testing.T) {
 	if err := os.WriteFile(f, []byte(string(text)+neu[strings.Index(neu, "http://"):]), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	e := newEntry(t, data, "config.apply", "cli:ingress reload", func() {
+	e := newEntry(func() {
 		if err := reload(); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if e.Class != "change" || e.Subject.Kind != "config" || e.Subject.ID != "caddyfile" || e.Actor.Account != "deploy" || !strings.HasPrefix(e.field("/digest"), "changed ") {
-		t.Fatalf("ingress reload: %s", e.raw)
+	if e.Class != "change" || e.Subject.Kind != "config" || e.Subject.ID != "caddyfile" || e.Actor.Account != "" || !strings.HasPrefix(e.field("/digest"), "changed ") {
+		t.Fatalf("reload: %s", e.raw)
 	}
 	if strings.Contains(e.raw, "neu.example") {
 		t.Fatalf("the entry holds text of the Caddyfile: %s", e.raw)
 	}
-	noEntry(t, data, "a second reload of the same Caddyfile", func() {
+	noEntry("a second reload of the same Caddyfile", func() {
 		if err := reload(); err != nil {
 			t.Fatal(err)
 		}
@@ -653,7 +695,7 @@ func TestAuditIngressReload(t *testing.T) {
 	if err := os.WriteFile(f, append([]byte("# a comment\n"), now...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	noEntry(t, data, "a reload after a comment", func() {
+	noEntry("a reload after a comment", func() {
 		if err := reload(); err != nil {
 			t.Fatal(err)
 		}
@@ -666,41 +708,17 @@ func TestAuditIngressReload(t *testing.T) {
 	if err := os.WriteFile(f, append(now, []byte("import more.caddy\n")...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	newEntry(t, data, "config.apply", "cli:ingress reload", reloaded)
+	newEntry(reloaded)
 	if err := os.WriteFile(more, []byte(strings.ReplaceAll(block, "neu.example", "b.example")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	newEntry(t, data, "config.apply", "cli:ingress reload", reloaded)
+	newEntry(reloaded)
 	if err := os.WriteFile(f, []byte(strings.ReplaceAll(string(text), "\tschild\n", "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	noEntry(t, data, "a refused reload", func() {
+	noEntry("a refused reload", func() {
 		if err := reload(); err == nil {
 			t.Fatal("a Caddyfile without schild was reloaded")
-		}
-	})
-	// A sent Caddyfile: one entry when it is put in force, none for a check
-	// and none when the same text comes again.
-	sent := strings.ReplaceAll(string(text), "shop.example", "sent.example")
-	load := func(check bool) error {
-		return loadIngress(ctx, data, strings.NewReader(sent), control.Request{Check: check, HostUser: "deploy"}, false, &out)
-	}
-	noEntry(t, data, "a check of a sent Caddyfile", func() {
-		if err := load(true); err != nil {
-			t.Fatal(err)
-		}
-	})
-	e = newEntry(t, data, "config.apply", "cli:ingress load", func() {
-		if err := load(false); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if e.Subject.ID != "caddyfile" || strings.Contains(e.raw, "sent.example") {
-		t.Fatalf("ingress load: %s", e.raw)
-	}
-	noEntry(t, data, "the same Caddyfile sent again", func() {
-		if err := load(false); err != nil {
-			t.Fatal(err)
 		}
 	})
 }
@@ -715,7 +733,7 @@ func TestAuditCatalogueNamesTheCommands(t *testing.T) {
 		"cli:portal add", "cli:portal revoke", "cli:portal website", "cli:portal prune", "cli:portal data-from",
 		"cli:dashboard setup-code", "cli:dashboard reset-password",
 		"cli:rules sync", "cli:rules reset", "cli:lock on", "cli:lock off",
-		"cli:cluster remove", "cli:cluster drain", "cli:cluster secret", "cli:ingress reload", "cli:ingress load",
+		"cli:cluster remove", "cli:cluster drain", "cli:cluster secret",
 		"cli:init", "cli:firewall run", "cli:firewall off", "cli:check", "cli:check install", "cli:check uninstall", "cli:geo-fixture",
 	}
 	inCode := map[string]bool{}

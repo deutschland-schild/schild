@@ -55,22 +55,12 @@ var hostCommands = []struct {
       refuse test agent keys, "test" key ids and the test lab CA;
       checks the Caddyfile in ingress mode; prints the result,
       exit 1 when schild would refuse to start`, cmdPreflight},
-	{"ingress", "Checks, reloads or replaces the Caddyfile of schild", `  schild ingress validate [--config FILE] [--adapt-only]
+	{"ingress", "Checks the Caddyfile of schild", `  schild ingress validate [--config FILE] [--adapt-only]
       check schild.yaml and the Caddyfile of ingress.caddyfile without
       starting: stock Caddyfile adapter, schild directive on every site
       that reaches a backend; then, as the current user: data directory,
       certificate storage, Caddy provisioning, log files and sockets of
-      the Caddyfile (--adapt-only: the Caddyfile only); exit 1 on REFUSE
-  schild ingress reload [--config FILE] [--data DIR] [--force] [--file] [--check] [--json]
-      host only: load the Caddyfile again without a restart; what schild
-      refuses leaves the running Caddyfile in place, exit 1
-  schild ingress load [--config FILE] [--data DIR] [--force] [--check] [--json] FILE|-
-      host only: send a whole Caddyfile (- for standard input); schild
-      checks it, loads it without a restart and keeps it in its
-      data directory, where a start reads it (reload --file goes
-      back to ingress.caddyfile); a refused one changes nothing,
-      exit 1; --check: the checks only; --json: one JSON object
-      with a code for programs`, cmdIngress},
+      the Caddyfile (--adapt-only: the Caddyfile only); exit 1 on REFUSE`, cmdIngress},
 	{"allow", "Shows and changes the local allowlist", `  schild allow IP|CIDR|HOST [--ttl 24h|7d|30d|never] [--label TEXT] [--level no_block|bypass_waf]
   schild allow --mine [--ttl ...] [--label TEXT] allow the address of the current SSH session (SSH_CONNECTION)
   schild allow list | rm ID

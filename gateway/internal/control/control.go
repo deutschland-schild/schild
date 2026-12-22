@@ -11,8 +11,7 @@
 // agent API. Its operations are the dashboard access reset of
 // `schild dashboard reset-password`, the sync and reset of a rule repository
 // of `schild rules sync` and `schild rules reset` (FEAT-02, ADR-0003, ADR-0004) and the
-// access lock of `schild lock` (FEAT-09). `schild ingress reload` and `schild
-// ingress load` (FEAT-01) change the Caddyfile that runs.
+// access lock of `schild lock` (FEAT-09).
 package control
 
 import (
@@ -48,39 +47,6 @@ const OpRulesSync = "rules_sync"
 
 // OpRulesReset goes back to the rules of the image (crowdsec only).
 const OpRulesReset = "rules_reset"
-
-// OpIngressReload loads the Caddyfile again and swaps the running one
-// without a restart (`schild ingress reload`, FEAT-01).
-const OpIngressReload = "ingress_reload"
-
-// OpIngressLoad is OpIngressReload for a Caddyfile that comes with the
-// request (`schild ingress load`, FEAT-01): the gateway checks it, keeps it in
-// its data directory and swaps the running one.
-const OpIngressLoad = "ingress_load"
-
-// OpIngressReloadCheck and OpIngressLoadCheck run the checks of the two and
-// change nothing (--check). Operations of their own: a gateway that does not
-// know --check answers "unknown operation" and does not reload.
-const (
-	OpIngressReloadCheck = "ingress_reload_check"
-	OpIngressLoadCheck   = "ingress_load_check"
-)
-
-// IngressOp reports whether op is one of the four operations on the
-// Caddyfile, and whether it is a check.
-func IngressOp(op string) (ingress, load, check bool) {
-	switch op {
-	case OpIngressReload:
-		return true, false, false
-	case OpIngressLoad:
-		return true, true, false
-	case OpIngressReloadCheck:
-		return true, false, true
-	case OpIngressLoadCheck:
-		return true, true, true
-	}
-	return false, false, false
-}
 
 // OpAccessSet, OpAccessRemove and OpAccessList are `schild lock on`, `off`
 // and `status` (FEAT-09): the access lock of a website, also when the
@@ -137,17 +103,6 @@ type Request struct {
 	Access  *AccessSet `json:"access,omitempty"`
 	// Repository: the rule operations (ADR-0004).
 	Repository string `json:"repository,omitempty"`
-	// Force: ingress_reload loads a Caddyfile that did not change, for what
-	// it names besides itself (certificate files).
-	Force bool `json:"force,omitempty"`
-	// Caddyfile: the text of ingress_load.
-	Caddyfile string `json:"caddyfile,omitempty"`
-	// Check: ingress_reload and ingress_load run their checks and change
-	// nothing.
-	Check bool `json:"check,omitempty"`
-	// File: ingress_reload reads ingress.caddyfile and drops a Caddyfile
-	// that ingress_load sent.
-	File bool `json:"file,omitempty"`
 }
 
 // Response is the answer. SetupCode is only ever sent back over the socket
@@ -163,14 +118,6 @@ type Response struct {
 	RulesLoaded   int    `json:"rules_loaded,omitempty"`
 	// Unchanged: the source holds what runs, nothing was built.
 	Unchanged bool `json:"unchanged,omitempty"`
-	// Websites and Warnings: the Caddyfile that runs after ingress_reload.
-	Websites int      `json:"websites,omitempty"`
-	Warnings []string `json:"warnings,omitempty"`
-	// Code, Checked and SHA256: the ingress operations. Code names a refusal
-	// (app.Ingress...), SHA256 the Caddyfile text in force after the call.
-	Code    string `json:"code,omitempty"`
-	Checked bool   `json:"checked,omitempty"`
-	SHA256  string `json:"sha256,omitempty"`
 	// Access: the protections in force after an access operation (FEAT-09).
 	Access []AccessInfo `json:"access,omitempty"`
 	// Removed: access_remove ended a protection.
@@ -209,17 +156,12 @@ const (
 	// maxRequest bounds one request. The largest is access_set with
 	// every list of the access lock at its contract maximum (32 paths and
 	// 16 exceptions of up to 255 bytes, 64 addresses): about 16 KiB.
-	// ingress_load carries a Caddyfile of up to 8 MiB, and JSON writes some
-	// bytes as six ("<", a control character).
-	maxRequest = 49 << 20
+	maxRequest = 64 << 10
 	// maxAnswer bounds one answer. access_list holds every protection
 	// in force, up to about 16 KiB per website.
 	maxAnswer = 8 << 20
 	// timeout bounds the work on one request.
 	timeout = 30 * time.Second
-	// reloadWait is how long Call waits for the answer to a reload of the
-	// Caddyfile: with many websites the checks take longer than timeout.
-	reloadWait = 10 * time.Minute
 )
 
 // Answer reads the Request of r, lets h work on it and writes the Response.
@@ -244,11 +186,7 @@ func Answer(w http.ResponseWriter, r *http.Request, h Handler) error {
 // errors into text, so a command could not tell a missing permission from a
 // gateway that is stopped.
 func Call(ctx context.Context, dataDir string, req Request) (Response, error) {
-	wait := timeout + 5*time.Second
-	if ingress, _, _ := IngressOp(req.Op); ingress {
-		wait = reloadWait
-	}
-	client := http.Client{Timeout: wait, Transport: &http.Transport{DisableKeepAlives: true,
+	client := http.Client{Timeout: timeout + 5*time.Second, Transport: &http.Transport{DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			c, err := new(net.Dialer).DialContext(ctx, "unix", SocketPath(dataDir))
 			if err != nil {

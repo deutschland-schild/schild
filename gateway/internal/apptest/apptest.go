@@ -318,6 +318,21 @@ func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log 
 	return a, nil
 }
 
+// Reload is `schild reload`: the adapter reads schild.yaml and the Caddyfile
+// again, and Caddy loads the config.
+func (h *Harness) Reload() error {
+	path := filepath.Join(h.Dir, "schild.yaml")
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
+	if err != nil {
+		return err
+	}
+	return caddy.Load(cfg, true)
+}
+
 // yaml is schild.yaml: the plain proxy to the backend, or a Caddyfile.
 func (h *Harness) yaml(o Options, dashAddr, metricsAddr string) string {
 	t := h.T
