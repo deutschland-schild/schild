@@ -56,7 +56,9 @@ func (a *App) check(path string) error {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	inst.dataDir = app.DataDir(inst.site, "")
-	if g := running(inst.dataDir); g == nil {
+	if g := running(inst.dataDir); g == nil && a.Caddyfile != nil && a.Caddyfile.Replaces != "" {
+		err = errors.New("the gateway this Caddyfile was meant for does not run any more")
+	} else if g == nil {
 		err = store.Check(filepath.Join(inst.dataDir, "schild.db"))
 	} else if err = inspects(g); err == nil {
 		// The adapter sets Site, and makes the sites with it. Without it
