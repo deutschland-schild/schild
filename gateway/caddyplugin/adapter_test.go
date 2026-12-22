@@ -15,8 +15,8 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
 // socketDir is a data directory with a path short enough for a socket.

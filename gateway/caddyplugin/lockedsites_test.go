@@ -11,7 +11,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
 // TestSitesFromElsewhereRefused: a gateway that started with a Caddyfile from

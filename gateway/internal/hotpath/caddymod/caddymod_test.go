@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
 // freePort returns a loopback address for a server that binds it later

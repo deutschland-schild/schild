@@ -7,7 +7,7 @@ import (
 	"os"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/logcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/host/logcheck"
 )
 
 func cmdLogcheck(args []string) error {

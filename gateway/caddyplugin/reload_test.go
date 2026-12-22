@@ -13,8 +13,8 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
 // writeSiteAt writes a minimal valid schild.yaml at dir/schild.yaml with the

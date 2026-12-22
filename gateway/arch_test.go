@@ -42,7 +42,7 @@ var (
 		"internal/lib/clientip",
 		"internal/hotpath/connlimit",
 		"internal/lib/decide",
-		"internal/hotpath/failopen",
+		"internal/host/failopen",
 		"internal/hotpath/geo",
 		"internal/lib/pagekit",
 		"internal/hotpath/waf",
