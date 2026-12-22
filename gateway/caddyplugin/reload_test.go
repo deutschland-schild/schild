@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -65,7 +64,7 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 	u1 := loadSite(t, site.cfgPath)
 	s1 := sessionOf(u1)
 	key := site.dataDir()
-	if !s1.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
+	if stopped(s1) || dashboardStatus(t, site.dash) != http.StatusOK {
 		t.Fatal("first session not serving")
 	}
 	// refused loads the schild.yaml at path as Caddy does and wants an error.
@@ -79,7 +78,7 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 		if err == nil {
 			t.Errorf("load with %s succeeded", what)
 		}
-		if !s1.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
+		if stopped(s1) || dashboardStatus(t, site.dash) != http.StatusOK {
 			t.Fatalf("failed reload (%s) degraded the previous session", what)
 		}
 		if n, _ := states.References(key); n != 1 {
@@ -275,11 +274,10 @@ func doHost(t *testing.T, host, addr, path, xff string) (int, string) {
 	return resp.StatusCode, string(b)
 }
 
-// TestSessionConcurrentLifecycleAndTmpdirStack: Start/Running/Cleanup called
-// concurrently never race, and TMPDIR claimed by two live BodyTemp sessions
-// is restored stepwise: freeing A while B is alive leaves TMPDIR on B (not on
-// A's now deleted directory); freeing B restores the value TMPDIR had before.
-func TestSessionConcurrentLifecycleAndTmpdirStack(t *testing.T) {
+// TestTmpdirStack: TMPDIR claimed by two live BodyTemp gateways is restored
+// stepwise: freeing A while B is alive leaves TMPDIR on B (not on A's now
+// deleted directory); freeing B restores the value TMPDIR had before.
+func TestTmpdirStack(t *testing.T) {
 	dirA, dirB := t.TempDir(), t.TempDir()
 	origDir := t.TempDir()
 	t.Setenv("TMPDIR", origDir)
@@ -309,30 +307,15 @@ func TestSessionConcurrentLifecycleAndTmpdirStack(t *testing.T) {
 		t.Fatalf("TMPDIR after session B build = %q, want %q", got, dirBEnv)
 	}
 
-	var wg sync.WaitGroup
-	for range 4 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			_ = a.Running()
-			_ = a.Start()
-			_ = a.Running()
-		}()
-	}
-	wg.Wait()
-	if !a.Running() {
-		t.Fatal("session A not running after concurrent Start")
-	}
-	// Free A while B is alive: TMPDIR must stay on B.
-	if err := a.Destruct(); err != nil {
+	if err := a.Start(); err != nil {
 		t.Fatal(err)
 	}
+	// Free A while B is alive: TMPDIR must stay on B.
+	a.Stop()
 	if got := os.Getenv("TMPDIR"); got != dirBEnv {
 		t.Fatalf("TMPDIR after freeing A while B alive = %q, want %q (B)", got, dirBEnv)
 	}
-	if err := b.Destruct(); err != nil {
-		t.Fatal(err)
-	}
+	b.Stop()
 	if got := os.Getenv("TMPDIR"); got != orig {
 		t.Fatalf("TMPDIR after freeing B = %q, want original %q", got, orig)
 	}

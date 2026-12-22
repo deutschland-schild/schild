@@ -185,7 +185,7 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 		t.Fatal("a second load of the same schild.yaml made a second session")
 	}
 	sess := sessionOf(u1)
-	if !sess.Running() {
+	if stopped(sess) {
 		t.Fatal("session not running")
 	}
 	if w := dashboardStatus(t, site.dash); w != http.StatusOK {
@@ -202,7 +202,7 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 	if n, _ := states.References(key); n != 1 {
 		t.Fatalf("pool references after the first Cleanup: %d", n)
 	}
-	if !sess.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
+	if stopped(sess) || dashboardStatus(t, site.dash) != http.StatusOK {
 		t.Fatal("session stopped before its last Cleanup")
 	}
 	// Last Cleanup: Destruct stops it.
@@ -253,7 +253,7 @@ func TestChangedConfigKeepsTheState(t *testing.T) {
 	if n, _ := states.References(site.dataDir()); n != 1 {
 		t.Fatalf("pool references after the reload: %d", n)
 	}
-	if !s1.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
+	if stopped(s1) || dashboardStatus(t, site.dash) != http.StatusOK {
 		t.Fatal("the cleanup of the old config stopped the instance")
 	}
 	if s1.Config().WaitingPage.On() {
@@ -290,7 +290,7 @@ func TestFailedLoadLeavesTheSettings(t *testing.T) {
 		if !s1.Config().WaitingPage.On() {
 			t.Fatal("the failed load changed a setting")
 		}
-		if !s1.Running() || dashboardStatus(t, site.dash) != http.StatusOK {
+		if stopped(s1) || dashboardStatus(t, site.dash) != http.StatusOK {
 			t.Fatal("the failed load stopped the instance")
 		}
 		if n, _ := states.References(site.dataDir()); n != 1 {

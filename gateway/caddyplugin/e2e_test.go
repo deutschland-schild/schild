@@ -186,7 +186,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	if code, _ := do(t, addr, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "203.0.113.6"); code != 403 {
 		t.Fatalf("xss after reload: %d", code)
 	}
-	if !s0.Running() {
+	if stopped(s0) {
 		t.Fatal("session not running after the reload")
 	}
 
@@ -213,7 +213,16 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	waitNoSchildGoroutines(t, 60*time.Second)
 }
 
-// sessionOfPool returns the Session the pool holds under key, or nil.
+func stopped(a *app.App) bool {
+	select {
+	case <-a.Stopped():
+		return true
+	default:
+		return false
+	}
+}
+
+// sessionOfPool returns the gateway the pool holds under key, or nil.
 func sessionOfPool(t *testing.T, key string) *app.App {
 	t.Helper()
 	var s *app.App
