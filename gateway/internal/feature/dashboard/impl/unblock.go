@@ -13,11 +13,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
-// UnblockRequest unblocks an incident.
-type UnblockRequest struct {
+// unblockRequest unblocks an incident.
+type unblockRequest struct {
 	FalsePositive bool   `json:"false_positive"`
 	AllowIP       bool   `json:"allow_ip"`
 	AllowTTL      string `json:"allow_ttl"`
@@ -28,7 +29,7 @@ type UnblockRequest struct {
 // client it is for, what goes into the transaction and what the answer needs.
 type unblockPlan struct {
 	in        *store.Incident
-	req       UnblockRequest
+	req       unblockRequest
 	now       time.Time
 	live      bool
 	lift      bool
@@ -61,13 +62,13 @@ func (s *DashboardService) unblock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.finishUnblock(ctx, &plan)
-	in, _ = s.St.GetIncident(ctx, plan.in.Incident)
+	in, _ = s.store.GetIncident(ctx, plan.in.Incident)
 	writeJSON(w, 200, s.incidentView(ctx, in))
 }
 
 // unblockRequest decodes and validates the request of a release.
-func (s *DashboardService) unblockRequest(w http.ResponseWriter, r *http.Request) (UnblockRequest, bool) {
-	var req UnblockRequest
+func (s *DashboardService) unblockRequest(w http.ResponseWriter, r *http.Request) (unblockRequest, bool) {
+	var req unblockRequest
 	if !decode(w, r, &req) {
 		return req, false
 	}
@@ -75,11 +76,11 @@ func (s *DashboardService) unblockRequest(w http.ResponseWriter, r *http.Request
 		req.AllowTTL = "7d"
 	}
 	if len(req.Note) > 500 {
-		invalid(w, "Die Notiz ist zu lang.", FieldError{Pointer: "/note", Detail: "höchstens 500 Zeichen"})
+		invalid(w, "Die Notiz ist zu lang.", dashboard.FieldError{Pointer: "/note", Detail: "höchstens 500 Zeichen"})
 		return req, false
 	}
 	if !slices.Contains([]string{"24h", "7d", "30d", "never"}, req.AllowTTL) {
-		invalid(w, "Ungültige Dauer.", FieldError{Pointer: "/allow_ttl", Detail: "24h, 7d, 30d oder never"})
+		invalid(w, "Ungültige Dauer.", dashboard.FieldError{Pointer: "/allow_ttl", Detail: "24h, 7d, 30d oder never"})
 		return req, false
 	}
 	return req, true
@@ -108,7 +109,7 @@ func (s *DashboardService) unblockableIncident(w http.ResponseWriter, r *http.Re
 
 // newUnblockPlan resolves the client, exception, allowlist entry and audit
 // context of the release before anything is written.
-func (s *DashboardService) newUnblockPlan(in *store.Incident, req UnblockRequest, live bool, now time.Time) unblockPlan {
+func (s *DashboardService) newUnblockPlan(in *store.Incident, req unblockRequest, live bool, now time.Time) unblockPlan {
 	ip, ipErr, shortened := s.resolveUnblockClient(in, now)
 	p := unblockPlan{
 		in: in, req: req, now: now, live: live,
@@ -173,7 +174,7 @@ func unblockException(in *store.Incident, srcs []string, ip netip.Addr, ipErr er
 // allowlist entry of one address would not be the client's. Then none is
 // made, and the answer names none; the exception above is by client and
 // holds.
-func (s *DashboardService) unblockAllowEntry(in *store.Incident, req UnblockRequest, ip netip.Addr, ipErr error, shortened bool, now time.Time) *store.AllowEntry {
+func (s *DashboardService) unblockAllowEntry(in *store.Incident, req unblockRequest, ip netip.Addr, ipErr error, shortened bool, now time.Time) *store.AllowEntry {
 	if !req.AllowIP || ipErr != nil || (shortened && !ip.Is4()) {
 		return nil
 	}
@@ -230,14 +231,14 @@ func (s *DashboardService) runUnblockTx(ctx context.Context, r *http.Request, p 
 	if !p.lift {
 		held = nil
 	}
-	return s.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	return s.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		if err := s.unblockExceptionTx(ctx, r, p, rec); err != nil {
 			return err
 		}
 		if err := s.unblockAllowTx(ctx, r, p, rec); err != nil {
 			return err
 		}
-		if err := s.St.MarkUnblockedLift(ctx, store.Unblock{Incident: p.in.Incident, At: p.now, AllowEntry: p.allowID, Live: p.live, Lift: p.lift, Others: held}); err != nil {
+		if err := s.store.MarkUnblockedLift(ctx, store.Unblock{Incident: p.in.Incident, At: p.now, AllowEntry: p.allowID, Live: p.live, Lift: p.lift, Others: held}); err != nil {
 			return err
 		}
 		s.recordBlockLifts(r, p, held, rec)
@@ -249,12 +250,12 @@ func (s *DashboardService) unblockExceptionTx(ctx context.Context, r *http.Reque
 	if p.exception == nil {
 		return nil
 	}
-	if err := s.St.AddException(ctx, *p.exception); err != nil {
+	if err := s.store.AddException(ctx, *p.exception); err != nil {
 		return err
 	}
-	e := s.entry(r, "client.release", "unblockIncident")
+	e := s.newAuditEntry(r, "client.release", "unblockIncident")
 	e.Website, e.Incident, e.Reason = p.website, p.in.Incident, p.req.Note
-	e.After = map[string]any{"client": p.exception.IP, "until": ts(p.exception.Expires)}
+	e.After = map[string]any{"client": p.exception.IP, "until": timeText(p.exception.Expires)}
 	rec.Add(e)
 	return nil
 }
@@ -263,10 +264,10 @@ func (s *DashboardService) unblockAllowTx(ctx context.Context, r *http.Request, 
 	if p.allow == nil {
 		return nil
 	}
-	if err := s.St.AddAllow(ctx, p.allow); err != nil {
+	if err := s.store.AddAllow(ctx, p.allow); err != nil {
 		return err
 	}
-	e := s.entry(r, "allowlist.add", "unblockIncident")
+	e := s.newAuditEntry(r, "allowlist.add", "unblockIncident")
 	e.Subject, e.Incident, e.After = p.allow.ID, p.in.Incident, p.allow.AuditState()
 	rec.Add(e)
 	return nil
@@ -282,7 +283,7 @@ func (s *DashboardService) recordBlockLifts(r *http.Request, p *unblockPlan, hel
 		}
 	}
 	for _, incident := range lifted {
-		e := s.entry(r, "block.lift", "unblockIncident")
+		e := s.newAuditEntry(r, "block.lift", "unblockIncident")
 		e.Subject, e.Website, e.Incident, e.Reason = incident, p.website, incident, p.req.Note
 		if p.client != "" {
 			e.Before = map[string]any{"client": p.client}
@@ -307,9 +308,9 @@ func (s *DashboardService) finishUnblock(ctx context.Context, p *unblockPlan) {
 	if b := s.blocks(); b != nil {
 		_, _ = b.Lift(p.in.Incident, nil) // stored in runUnblockTx, and that alone can fail
 	}
-	if s.Events != nil {
+	if s.events != nil {
 		data := events.Unblocked{Incident: p.in.Incident, RequestID: p.in.EventID, By: "operator", FalsePositive: p.req.FalsePositive, AllowlistEntry: p.allowID}
-		s.Events.Emit(events.RequestUnblocked, p.now, data, eventlog.Index{IP: p.in.IP, Incident: p.in.Incident, Summary: "incident unblocked " + p.in.Incident})
+		s.events.Emit(events.RequestUnblocked, p.now, data, eventlog.Index{IP: p.in.IP, Incident: p.in.Incident, Summary: "incident unblocked " + p.in.Incident})
 	}
 }
 
@@ -323,6 +324,6 @@ var errShortened = errors.New("the address of the incident is shortened")
 // its /48. An old one that still reads as a whole address was not
 // shortened yet.
 func (s *DashboardService) shortened(in *store.Incident, ip netip.Addr, now time.Time) bool {
-	days := s.Config().Retention.RawIPDays
+	days := s.config().Retention.RawIPDays
 	return in.Time.Before(now.Add(-time.Duration(days)*24*time.Hour)) && clientip.Truncate(ip) == ip.Unmap()
 }

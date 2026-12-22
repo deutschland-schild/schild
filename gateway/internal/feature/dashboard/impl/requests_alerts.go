@@ -9,6 +9,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	cr "github.com/deutschland-schild/schild/contract/requests"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -24,13 +25,13 @@ func (s *DashboardService) alertRange(q *query) (time.Time, time.Time, int) {
 		from = to.Add(-24 * time.Hour)
 	}
 	if !from.Before(to) {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/from", Detail: "from muss vor to liegen"})
+		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/from", Detail: "from muss vor to liegen"})
 	}
 	top := 20
 	if v := q.r.URL.Query().Get("top"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 64 {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/top", Detail: "1 bis 64"})
+			q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/top", Detail: "1 bis 64"})
 		} else {
 			top = n
 		}
@@ -40,11 +41,11 @@ func (s *DashboardService) alertRange(q *query) (time.Time, time.Time, int) {
 
 // ringPart returns the part of [from, to) inside the ring's window.
 func (s *DashboardService) ringPart(from, to time.Time) (time.Time, bool) {
-	if s.Requests == nil {
+	if s.requestRing == nil {
 		return time.Time{}, false
 	}
-	lo, _ := s.Requests.Window(s.now())
-	if o := s.Requests.Oldest(); !o.IsZero() && o.After(lo) {
+	lo, _ := s.requestRing.Window(s.now())
+	if o := s.requestRing.Oldest(); !o.IsZero() && o.After(lo) {
 		lo = o
 	}
 	if !lo.Before(to) {
@@ -74,12 +75,12 @@ func (s *DashboardService) ringAlerts(w http.ResponseWriter, r *http.Request, si
 	if !ok {
 		return nil, nil
 	}
-	st, err := s.Requests.Alerts(r.Context(), site, rf, to)
+	st, err := s.requestRing.Alerts(r.Context(), site, rf, to)
 	if err != nil {
 		s.ringFailed(w, err)
 		return nil, nil
 	}
-	f := ts(rf)
+	f := timeText(rf)
 	return st, &f
 }
 
@@ -169,12 +170,12 @@ func (s *DashboardService) getRuleAlerts(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	now := s.now()
-	bd, err := s.Monitor.Group().Breakdown("rule", from, to, site, nil, 64, now)
+	bd, err := s.monitor.Group().Breakdown("rule", from, to, site, nil, 64, now)
 	if err != nil {
 		s.monitoringFailed(w, err)
 		return
 	}
-	out := cr.RuleAlerts{From: ts(from), To: ts(to), Site: site, Resolution: bd.Resolution, Items: []cr.RuleAlert{}}
+	out := cr.RuleAlerts{From: timeText(from), To: timeText(to), Site: site, Resolution: bd.Resolution, Items: []cr.RuleAlert{}}
 	var st *reqring.AlertStats
 	hints := map[string]bool{}
 	if st, out.RingFrom = s.ringAlerts(w, r, site, from, to); st != nil {
@@ -296,12 +297,12 @@ func (s *DashboardService) getPageAlerts(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	now := s.now()
-	bd, err := s.Monitor.Group().Breakdown("path", from, to, site, nil, 100, now)
+	bd, err := s.monitor.Group().Breakdown("path", from, to, site, nil, 100, now)
 	if err != nil {
 		s.monitoringFailed(w, err)
 		return
 	}
-	out := cr.PageAlerts{From: ts(from), To: ts(to), Site: site, Resolution: bd.Resolution, Items: []cr.PageAlert{}}
+	out := cr.PageAlerts{From: timeText(from), To: timeText(to), Site: site, Resolution: bd.Resolution, Items: []cr.PageAlert{}}
 	st, ringFrom := s.ringAlerts(w, r, site, from, to)
 	out.RingFrom = ringFrom
 	for _, e := range extraPageEntries(bd.Items, st) {

@@ -8,31 +8,24 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
-)
-
-// The rule repositories and their rules (ADR-0004): the types of internal/feature/waf/ruleset,
-// served unchanged by both APIs.
-type (
-	RuleRepository     = ruleset.RepositoryView
-	RuleRepositoryList = ruleset.RepositoryList
-	Rule               = ruleset.Rule
-	RuleDetail         = ruleset.RuleDetail
-	RulePage           = ruleset.RulePage
 )
 
 // The rule repositories and their rules (ADR-0004): the same service as the agent
 // API, with session and CSRF token, no password on any change.
 
 func (s *DashboardService) reposOff(w http.ResponseWriter) bool {
-	if s.Repos == nil {
+	if s.RuleRepositories == nil {
 		problem(w, http.StatusNotFound, "not_found", "Die Regelquellen gibt es hier nicht.", nil)
 		return true
 	}
 	return false
 }
 
-func (s *DashboardService) actor() ruleset.Actor { return ruleset.Actor{Kind: rules.ByDashboard} }
+func (s *DashboardService) ruleChangeActor() ruleset.Actor {
+	return ruleset.Actor{Kind: rules.ByDashboard}
+}
 
 // ruleProblem answers an error of the rule service.
 func ruleProblem(w http.ResponseWriter, err error) {
@@ -49,7 +42,7 @@ func ruleProblem(w http.ResponseWriter, err error) {
 	case errors.As(err, &se):
 		problem(w, http.StatusConflict, "sync_refused", "Die Regeln wurden nicht geladen, die laufenden bleiben: "+se.Err.Error(), nil)
 	case errors.Is(err, ruleset.ErrInvalid):
-		invalid(w, "Gib entweder einen Zustand an oder setz ihn zurück.", FieldError{Pointer: "/state", Detail: "off, detect oder block"})
+		invalid(w, "Gib entweder einen Zustand an oder setz ihn zurück.", dashboard.FieldError{Pointer: "/state", Detail: "off, detect oder block"})
 	case errors.Is(err, ruleset.ErrBusy):
 		problem(w, http.StatusServiceUnavailable, "busy", "Gerade laufen andere Regeländerungen. Versuch es gleich noch einmal.", nil)
 	default:
@@ -61,14 +54,14 @@ func (s *DashboardService) listRuleRepositories(w http.ResponseWriter, _ *http.R
 	if s.reposOff(w) {
 		return
 	}
-	writeJSON(w, 200, s.Repos.Repositories())
+	writeJSON(w, 200, s.RuleRepositories.Repositories())
 }
 
 func (s *DashboardService) getRuleRepository(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
-	v, err := s.Repos.Repository(r.PathValue("repository"))
+	v, err := s.RuleRepositories.Repository(r.PathValue("repository"))
 	if err != nil {
 		ruleProblem(w, err)
 		return
@@ -83,10 +76,10 @@ func (s *DashboardService) updateRuleRepository(w http.ResponseWriter, r *http.R
 	}
 	state, reset, ok := p.Check()
 	if !ok {
-		invalid(w, "Gib entweder einen Zustand an oder setz ihn zurück.", FieldError{Pointer: "/state", Detail: "off, detect oder block"})
+		invalid(w, "Gib entweder einen Zustand an oder setz ihn zurück.", dashboard.FieldError{Pointer: "/state", Detail: "off, detect oder block"})
 		return
 	}
-	v, err := s.Repos.SetState(r.Context(), r.PathValue("repository"), state, reset, s.actor())
+	v, err := s.RuleRepositories.SetState(r.Context(), r.PathValue("repository"), state, reset, s.ruleChangeActor())
 	if err != nil {
 		ruleProblem(w, err)
 		return
@@ -107,10 +100,10 @@ func (s *DashboardService) updateRuleRepositorySettings(w http.ResponseWriter, r
 		if field == "inbound_anomaly_threshold" {
 			detail = "eine ganze Zahl von 1 bis 100"
 		}
-		invalid(w, "Dieser Wert liegt außerhalb dessen, was Schild annimmt.", FieldError{Pointer: "/" + field, Detail: detail})
+		invalid(w, "Dieser Wert liegt außerhalb dessen, was Schild annimmt.", dashboard.FieldError{Pointer: "/" + field, Detail: detail})
 		return
 	}
-	v, err := s.Repos.SetCRSSettings(r.Context(), r.PathValue("repository"), set)
+	v, err := s.RuleRepositories.SetCRSSettings(r.Context(), r.PathValue("repository"), set)
 	if err != nil {
 		ruleProblem(w, err)
 		return
@@ -123,7 +116,7 @@ func (s *DashboardService) syncRuleRepository(w http.ResponseWriter, r *http.Req
 		return
 	}
 	s.ruleFiles(w, r, "rule_repository.sync", "syncRuleRepository", func(ctx context.Context, id string) (bool, error) {
-		res, err := s.Repos.Sync(ctx, id)
+		res, err := s.RuleRepositories.Sync(ctx, id)
 		// The source holds what runs: nothing changed, no entry.
 		return !res.Unchanged, err
 	})
@@ -134,7 +127,7 @@ func (s *DashboardService) resetRuleRepository(w http.ResponseWriter, r *http.Re
 		return
 	}
 	s.ruleFiles(w, r, "rule_repository.reset", "resetRuleRepository", func(ctx context.Context, id string) (bool, error) {
-		return true, s.Repos.Reset(ctx, id)
+		return true, s.RuleRepositories.Reset(ctx, id)
 	})
 }
 
@@ -143,13 +136,13 @@ func (s *DashboardService) resetRuleRepository(w http.ResponseWriter, r *http.Re
 // the change and before the answer (contracts/audit.md section 4).
 func (s *DashboardService) ruleFiles(w http.ResponseWriter, r *http.Request, action, operation string, change func(ctx context.Context, id string) (changed bool, err error)) {
 	id := r.PathValue("repository")
-	before, _ := s.Repos.Repository(id)
+	before, _ := s.RuleRepositories.Repository(id)
 	changed, err := change(r.Context(), id)
 	if err != nil {
 		ruleProblem(w, err)
 		return
 	}
-	after, err := s.Repos.Repository(id)
+	after, err := s.RuleRepositories.Repository(id)
 	if err != nil {
 		ruleProblem(w, err)
 		return
@@ -157,9 +150,9 @@ func (s *DashboardService) ruleFiles(w http.ResponseWriter, r *http.Request, act
 	if changed {
 		// A new set is a change also when it has the same name and as many
 		// rules as before: the entry then stands without a difference.
-		en := s.entry(r, action, operation)
+		en := s.newAuditEntry(r, action, operation)
 		en.Subject, en.Before, en.After = id, before.AuditState(), after.AuditState()
-		if !s.written(w, s.Audit.Write(r.Context(), en)) {
+		if !s.auditEntryWritten(w, s.audit.Write(r.Context(), en)) {
 			return
 		}
 	}
@@ -174,9 +167,9 @@ func (s *DashboardService) listRules(w http.ResponseWriter, r *http.Request) {
 	if q.failed(w) || s.reposOff(w) {
 		return
 	}
-	page, err := ruleset.Page(s.Repos.Rules(ruleset.Filter{Repository: repo, Status: status}), r.URL.Query().Get("cursor"), limit)
+	page, err := ruleset.Page(s.RuleRepositories.Rules(ruleset.Filter{Repository: repo, Status: status}), r.URL.Query().Get("cursor"), limit)
 	if err != nil {
-		invalid(w, "Ungültige Anfrage.", FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
+		invalid(w, "Ungültige Anfrage.", dashboard.FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
 		return
 	}
 	writeJSON(w, 200, page)
@@ -186,7 +179,7 @@ func (s *DashboardService) getRule(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
-	d, err := s.Repos.Rule(r.PathValue("repository"), r.PathValue("rule"))
+	d, err := s.RuleRepositories.Rule(r.PathValue("repository"), r.PathValue("rule"))
 	if err != nil {
 		ruleProblem(w, err)
 		return
@@ -200,27 +193,27 @@ func (s *DashboardService) updateRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if p.Disabled == nil {
-		invalid(w, "Sag, ob die Regel aus oder an sein soll.", FieldError{Pointer: "/disabled", Detail: "fehlt"})
+		invalid(w, "Sag, ob die Regel aus oder an sein soll.", dashboard.FieldError{Pointer: "/disabled", Detail: "fehlt"})
 		return
 	}
 	if len(p.Note) > ruleset.MaxNote {
-		invalid(w, "Die Notiz ist zu lang.", FieldError{Pointer: "/note", Detail: "höchstens 500 Zeichen"})
+		invalid(w, "Die Notiz ist zu lang.", dashboard.FieldError{Pointer: "/note", Detail: "höchstens 500 Zeichen"})
 		return
 	}
 	// The registry stores the decision; its entry is written in the
 	// transaction of that write.
 	repo, rule := r.PathValue("repository"), r.PathValue("rule")
-	ctx := s.Audit.OnChange(r.Context(), func(c store.Change, rec *auditlog.Rec) error {
+	ctx := s.audit.OnChange(r.Context(), func(c store.Change, rec *auditlog.Rec) error {
 		if c.Key != store.RuleDecisionKey(repo, rule, store.DecisionDisabled) {
 			return nil
 		}
-		en := s.entry(r, "rule.set", "updateRule")
+		en := s.newAuditEntry(r, "rule.set", "updateRule")
 		en.Subject, en.Reason, en.IfChanged = repo+"/"+rule, p.Note, true
 		en.Before, en.After = map[string]any{"disabled": c.Old != nil}, map[string]any{"disabled": c.New != nil}
 		rec.Add(en)
 		return nil
 	})
-	d, err := s.Repos.SetDisabled(ctx, repo, rule, *p.Disabled, p.Note, s.actor())
+	d, err := s.RuleRepositories.SetDisabled(ctx, repo, rule, *p.Disabled, p.Note, s.ruleChangeActor())
 	if err != nil {
 		ruleProblem(w, err)
 		return

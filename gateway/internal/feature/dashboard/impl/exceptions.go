@@ -8,6 +8,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // exceptionRefusals words the refusals of createRuleException.
@@ -49,29 +50,29 @@ func exceptionReason(reason string) bool {
 // exceptionFields names what is wrong with a request, field by field: each
 // field is put into a request that is right otherwise and checked with the rule
 // of the agent API (contractapi.ValidException).
-func exceptionFields(req contractapi.ExceptionRequest) []FieldError {
+func exceptionFields(req contractapi.ExceptionRequest) []dashboard.FieldError {
 	probe := func(with func(*contractapi.ExceptionRequest)) bool {
 		x := contractapi.ExceptionRequest{Website: "w", Path: "/", Target: "ARGS:a", Repository: contractapi.ExceptionCRS, Rules: []string{"942100"}}
 		with(&x)
 		return contractapi.ValidException(x)
 	}
-	var errs []FieldError
+	var errs []dashboard.FieldError
 	if !probe(func(x *contractapi.ExceptionRequest) { x.Website = req.Website }) {
-		errs = append(errs, FieldError{Pointer: "/website", Detail: "fehlt"})
+		errs = append(errs, dashboard.FieldError{Pointer: "/website", Detail: "fehlt"})
 	}
 	if !probe(func(x *contractapi.ExceptionRequest) { x.Path = req.Path }) {
-		errs = append(errs, FieldError{Pointer: "/path", Detail: "beginnt mit / und nennt den genauen Pfad, {name} steht für einen Abschnitt"})
+		errs = append(errs, dashboard.FieldError{Pointer: "/path", Detail: "beginnt mit / und nennt den genauen Pfad, {name} steht für einen Abschnitt"})
 	}
 	if !probe(func(x *contractapi.ExceptionRequest) { x.Target = req.Target }) {
-		errs = append(errs, FieldError{Pointer: "/target", Detail: "ein benanntes Feld, Cookie oder Header, nicht alle auf einmal"})
+		errs = append(errs, dashboard.FieldError{Pointer: "/target", Detail: "ein benanntes Feld, Cookie oder Header, nicht alle auf einmal"})
 	}
 	if req.Repository != contractapi.ExceptionCRS && req.Repository != contractapi.ExceptionCrowdsec {
-		errs = append(errs, FieldError{Pointer: "/repository", Detail: "crs oder crowdsec"})
+		errs = append(errs, dashboard.FieldError{Pointer: "/repository", Detail: "crs oder crowdsec"})
 	} else if !probe(func(x *contractapi.ExceptionRequest) { x.Repository, x.Rules = req.Repository, req.Rules }) {
-		errs = append(errs, FieldError{Pointer: "/rules", Detail: fmt.Sprintf("1 bis %d Regelnummern dieser Quelle, jede nur einmal", contractapi.MaxExceptionRules)})
+		errs = append(errs, dashboard.FieldError{Pointer: "/rules", Detail: fmt.Sprintf("1 bis %d Regelnummern dieser Quelle, jede nur einmal", contractapi.MaxExceptionRules)})
 	}
 	if !exceptionReason(req.Reason) {
-		errs = append(errs, FieldError{Pointer: "/reason", Detail: fmt.Sprintf("eine Zeile, höchstens %d Zeichen", contractapi.MaxReason)})
+		errs = append(errs, dashboard.FieldError{Pointer: "/reason", Detail: fmt.Sprintf("eine Zeile, höchstens %d Zeichen", contractapi.MaxReason)})
 	}
 	return errs
 }

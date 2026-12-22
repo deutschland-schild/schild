@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
-// Session is the auth state.
+// Session is the answer of getSession, setupPassword and login.
 type Session struct {
 	Authenticated bool   `json:"authenticated"`
 	FirstRun      bool   `json:"first_run"`
@@ -25,26 +25,29 @@ type Session struct {
 	Via           string `json:"via,omitempty"`
 }
 
-type ctxKey struct{}
+type sessionContextKey struct{}
+
+const cookieName = "schild_session"
 
 // newSession draws a session of user and its token. The caller stores it
 // (in the transaction of its change) and sets the cookie afterwards.
 func (s *DashboardService) newSession(user string) (*store.Session, string) {
-	tok := make([]byte, 32)
-	_, _ = rand.Read(tok)
-	t := base64.RawURLEncoding.EncodeToString(tok)
+	random := make([]byte, 32)
+	_, _ = rand.Read(random)
+	token := base64.RawURLEncoding.EncodeToString(random)
 	now := s.now()
-	return &store.Session{TokenHash: hashToken(t), User: user, CSRF: randHex(16), Created: now, Expires: now.Add(s.sessionTTL())}, t
+	return &store.Session{TokenHash: hashSessionToken(token), User: user, CSRF: randomHex(16), Created: now, Expires: now.Add(s.sessionTTL())}, token
 }
 
-func hashToken(tok string) string {
-	h := sha256.Sum256([]byte(tok))
-	return hex.EncodeToString(h[:])
+func hashSessionToken(token string) string {
+	hash := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(hash[:])
 }
 
+// sessionTTL is dashboard.session_ttl_minutes, 12 h without it.
 func (s *DashboardService) sessionTTL() time.Duration {
-	if s.Config != nil {
-		if c := s.Config(); c != nil && c.Dashboard.SessionTTLMinutes > 0 {
+	if s.config != nil {
+		if c := s.config(); c != nil && c.Dashboard.SessionTTLMinutes > 0 {
 			return time.Duration(c.Dashboard.SessionTTLMinutes) * time.Minute
 		}
 	}
@@ -95,39 +98,43 @@ func secureCookie(r *http.Request) bool {
 	return r.Header.Get("Origin") != "http://"+r.Host
 }
 
+// currentSession is nil without a session, or with one that has ended.
 func (s *DashboardService) currentSession(r *http.Request) *store.Session {
 	c, err := r.Cookie(cookieName)
 	if err != nil || c.Value == "" || len(c.Value) > 128 {
 		return nil
 	}
-	se, err := s.St.GetSession(r.Context(), hashToken(c.Value), s.now())
+	session, err := s.store.GetSession(r.Context(), hashSessionToken(c.Value), s.now())
 	if err != nil {
 		return nil
 	}
-	return se
+	return session
 }
 
-func (s *DashboardService) auth(next http.HandlerFunc) http.Handler {
+// requireSession lets a call pass only with a session, and a change only from a page of
+// this dashboard: with its Origin and with the CSRF token of the session.
+func (s *DashboardService) requireSession(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		se := s.currentSession(r)
-		if se == nil {
+		session := s.currentSession(r)
+		if session == nil {
 			problem(w, http.StatusUnauthorized, "unauthenticated", "Bitte melde dich an.", nil)
 			return
 		}
 		if unsafeMethod(r.Method) {
-			tok := r.Header.Get("X-CSRF-Token")
-			if !originOK(r) || tok == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(se.CSRF)) != 1 {
+			token := r.Header.Get("X-CSRF-Token")
+			if !originOK(r) || token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(session.CSRF)) != 1 {
 				problem(w, http.StatusForbidden, "csrf", "Die Sitzung passt nicht zu dieser Anfrage. Lade die Seite neu und versuch es noch einmal.", nil)
 				return
 			}
 		}
-		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, se)))
+		next(w, r.WithContext(context.WithValue(r.Context(), sessionContextKey{}, session)))
 	})
 }
 
+// sessionOf is the session requireSession found, nil on a route without it.
 func sessionOf(r *http.Request) *store.Session {
-	se, _ := r.Context().Value(ctxKey{}).(*store.Session)
-	return se
+	session, _ := r.Context().Value(sessionContextKey{}).(*store.Session)
+	return session
 }
 
 // originOK rejects cross-site requests: when a browser sends Origin it must
@@ -153,7 +160,7 @@ func (s *DashboardService) whileSession(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
-		every := s.streamCheck
+		every := s.streamCheckInterval
 		if every <= 0 {
 			every = 15 * time.Second
 		}
@@ -179,19 +186,19 @@ func (s *DashboardService) whileSession(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (s *DashboardService) sessionView(se *store.Session) Session {
-	return Session{Authenticated: true, FirstRun: false, User: se.User, Role: "admin", CSRFToken: se.CSRF, ExpiresAt: ts(se.Expires), Via: "password"}
+func (s *DashboardService) sessionView(session *store.Session) Session {
+	return Session{Authenticated: true, FirstRun: false, User: session.User, Role: "admin", CSRFToken: session.CSRF, ExpiresAt: timeText(session.Expires), Via: "password"}
 }
 
 func (s *DashboardService) getSession(w http.ResponseWriter, r *http.Request) {
-	if !s.St.HasUsers(r.Context()) {
+	if !s.store.HasUsers(r.Context()) {
 		writeJSON(w, 200, Session{Authenticated: false, FirstRun: true})
 		return
 	}
-	se := s.currentSession(r)
-	if se == nil {
+	session := s.currentSession(r)
+	if session == nil {
 		writeJSON(w, 200, Session{Authenticated: false, FirstRun: false})
 		return
 	}
-	writeJSON(w, 200, s.sessionView(se))
+	writeJSON(w, 200, s.sessionView(session))
 }

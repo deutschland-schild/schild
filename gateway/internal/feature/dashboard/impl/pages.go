@@ -11,9 +11,9 @@ import (
 // What the agent API shows of the dashboard, next to the pages both have in common
 // (modules.Pages).
 
-// AgentIncidentBlock is IncidentBlock in the form of the agent API.
+// AgentIncidentBlock is blockBehindIncident in the form of the agent API.
 func (s *DashboardService) AgentIncidentBlock(ctx context.Context, in *store.Incident) *contractapi.IncidentBlock {
-	b := s.IncidentBlock(ctx, in)
+	b := s.blockBehindIncident(ctx, in)
 	if b == nil {
 		return nil
 	}
@@ -28,5 +28,5 @@ func (s *DashboardService) AgentIncidentBlock(ctx context.Context, in *store.Inc
 func (s *DashboardService) OverviewPage(ctx context.Context) any { return s.Overview(ctx) }
 
 func (s *DashboardService) FalsePositivesPage(ctx context.Context, site string, from, to time.Time) (any, error) {
-	return s.FalsePositiveHints(ctx, site, from, to)
+	return s.falsePositiveHints(ctx, site, from, to)
 }

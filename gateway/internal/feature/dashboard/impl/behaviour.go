@@ -13,52 +13,53 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // v0.4 (FEAT-05): behaviour across requests and rate limits. Everything here
 // is local: hits are local events, blocks and counters live in memory.
 
-// BehaviourHit is one scenario hit or rate-limit record.
-type BehaviourHit struct {
-	ID          string  `json:"id"`
-	Time        string  `json:"time"`
-	Kind        string  `json:"kind"`
-	Scenario    string  `json:"scenario,omitempty"`
-	Scope       string  `json:"scope,omitempty"`
-	LimitID     string  `json:"limit_id,omitempty"`
-	LimitLabel  string  `json:"limit_label,omitempty"`
-	IP          string  `json:"ip,omitempty"`
-	KeyBits     int     `json:"key_bits,omitempty"`
-	Geo         *Geo    `json:"geo,omitempty"`
-	Host        string  `json:"host,omitempty"`
-	Route       string  `json:"route,omitempty"`
-	Preset      string  `json:"preset,omitempty"`
-	Count       int     `json:"count"`
-	Threshold   int     `json:"threshold"`
-	WindowS     int     `json:"window_s"`
-	PerS        int     `json:"per_s,omitempty"`
-	Mode        string  `json:"mode"`
-	Action      string  `json:"action"`
-	WouldAction string  `json:"would_action,omitempty"`
-	Reason      string  `json:"reason,omitempty"`
-	Level       int     `json:"level,omitempty"`
-	DurationS   int     `json:"duration_s,omitempty"`
-	Until       *string `json:"until,omitempty"`
-	Incident    string  `json:"incident,omitempty"`
-	Active      bool    `json:"active"`
-	Released    bool    `json:"released"`
+// behaviourHit is one scenario hit or rate-limit record.
+type behaviourHit struct {
+	ID          string    `json:"id"`
+	Time        string    `json:"time"`
+	Kind        string    `json:"kind"`
+	Scenario    string    `json:"scenario,omitempty"`
+	Scope       string    `json:"scope,omitempty"`
+	LimitID     string    `json:"limit_id,omitempty"`
+	LimitLabel  string    `json:"limit_label,omitempty"`
+	IP          string    `json:"ip,omitempty"`
+	KeyBits     int       `json:"key_bits,omitempty"`
+	Geo         *eventGeo `json:"geo,omitempty"`
+	Host        string    `json:"host,omitempty"`
+	Route       string    `json:"route,omitempty"`
+	Preset      string    `json:"preset,omitempty"`
+	Count       int       `json:"count"`
+	Threshold   int       `json:"threshold"`
+	WindowS     int       `json:"window_s"`
+	PerS        int       `json:"per_s,omitempty"`
+	Mode        string    `json:"mode"`
+	Action      string    `json:"action"`
+	WouldAction string    `json:"would_action,omitempty"`
+	Reason      string    `json:"reason,omitempty"`
+	Level       int       `json:"level,omitempty"`
+	DurationS   int       `json:"duration_s,omitempty"`
+	Until       *string   `json:"until,omitempty"`
+	Incident    string    `json:"incident,omitempty"`
+	Active      bool      `json:"active"`
+	Released    bool      `json:"released"`
 }
 
-// BehaviourHitPage is a page of hits.
-type BehaviourHitPage struct {
-	Items      []BehaviourHit `json:"items"`
+// behaviourHitPage is a page of hits.
+type behaviourHitPage struct {
+	Items      []behaviourHit `json:"items"`
 	NextCursor *string        `json:"next_cursor"`
 }
 
-// BehaviourBlock is a running block of a client key.
+// behaviourBlock is a running block of a client key.
 // FEAT-05 amendment: the duration comes from the ladder of NetClass; Persisted
 // blocks (over 24 h) survive a restart.
-type BehaviourBlock struct {
+type behaviourBlock struct {
 	Source    string `json:"source"`
 	Until     string `json:"until"`
 	Level     int    `json:"level"`
@@ -71,35 +72,35 @@ type BehaviourBlock struct {
 	EndedAt string `json:"ended_at,omitempty"`
 	// SetBy and AgentReason (FEAT-13): only on a block an agent set. The reason is
 	// the agent's text: render it as text.
-	SetBy       *BlockSetBy `json:"set_by,omitempty"`
+	SetBy       *blockSetBy `json:"set_by,omitempty"`
 	AgentReason string      `json:"agent_reason,omitempty"`
 }
 
-// BlockSetBy names the agent token that set a block. It comes from the event
+// blockSetBy names the agent token that set a block. It comes from the event
 // of the block, so the name stays after the token is revoked.
-type BlockSetBy struct {
+type blockSetBy struct {
 	TokenID    string `json:"token_id"`
 	TokenLabel string `json:"token_label"`
 }
 
-func blockView(b modules.Block) BehaviourBlock {
-	out := BehaviourBlock{Source: b.Source(), Until: ts(b.Until), Level: b.Level, Incident: b.Incident, NetClass: b.NetClass, Persisted: b.Persisted}
+func blockView(b modules.Block) behaviourBlock {
+	out := behaviourBlock{Source: b.Source(), Until: timeText(b.Until), Level: b.Level, Incident: b.Incident, NetClass: b.NetClass, Persisted: b.Persisted}
 	if d := int(b.Duration / time.Second); d >= 1 {
 		out.DurationS = min(d, events.MaxBlockHostingS)
 	}
 	return out
 }
 
-// BehaviourHitDetail is one hit with context.
-type BehaviourHitDetail struct {
-	Hit         BehaviourHit     `json:"hit"`
-	Requests    []EventSummary   `json:"requests"`
-	Blocks      []BehaviourBlock `json:"blocks"`
+// behaviourHitDetail is one hit with context.
+type behaviourHitDetail struct {
+	Hit         behaviourHit     `json:"hit"`
+	Requests    []eventSummary   `json:"requests"`
+	Blocks      []behaviourBlock `json:"blocks"`
 	Allowlisted bool             `json:"allowlisted"`
 }
 
-// ScenarioThresholds in the API.
-type ScenarioThresholds struct {
+// scenarioThresholds in the API.
+type scenarioThresholds struct {
 	Count          int     `json:"count"`
 	WindowS        int     `json:"window_s"`
 	SlowCount      int     `json:"slow_count,omitempty"`
@@ -107,22 +108,22 @@ type ScenarioThresholds struct {
 	BaselineFactor float64 `json:"baseline_factor,omitempty"`
 }
 
-// ScenarioSetting is one scenario in the settings.
-type ScenarioSetting struct {
+// scenarioSetting is one scenario in the settings.
+type scenarioSetting struct {
 	ID            string             `json:"id"`
 	Mode          string             `json:"mode"`
 	EffectiveMode string             `json:"effective_mode"`
 	Recommended   string             `json:"recommended"`
-	Thresholds    ScenarioThresholds `json:"thresholds"`
-	Defaults      ScenarioThresholds `json:"defaults"`
+	Thresholds    scenarioThresholds `json:"thresholds"`
+	Defaults      scenarioThresholds `json:"defaults"`
 	Hits24h       int                `json:"hits_24h"`
 	WouldBlock24h int                `json:"would_block_24h"`
 	BlocksActive  int                `json:"blocks_active"`
 }
 
-// BehaviourSettings is GET /behaviour/settings.
-type BehaviourSettings struct {
-	Scenarios          []ScenarioSetting `json:"scenarios"`
+// behaviourSettings is GET /behaviour/settings.
+type behaviourSettings struct {
+	Scenarios          []scenarioSetting `json:"scenarios"`
 	Presets            []string          `json:"presets"`
 	BlockStepsS        []int             `json:"block_steps_s"`
 	BlockCapS          int               `json:"block_cap_s"`
@@ -134,8 +135,8 @@ type BehaviourSettings struct {
 	LearningUntil *string `json:"learning_until"`
 }
 
-// ScenarioModes is the scenarios part of a settings patch.
-type ScenarioModes struct {
+// scenarioModes is the scenarios part of a settings patch.
+type scenarioModes struct {
 	LoginBruteforce    *string `json:"login_bruteforce,omitempty"`
 	CredentialStuffing *string `json:"credential_stuffing,omitempty"`
 	PathProbing        *string `json:"path_probing,omitempty"`
@@ -143,7 +144,7 @@ type ScenarioModes struct {
 	WAFRepeat          *string `json:"waf_repeat,omitempty"`
 }
 
-func (m *ScenarioModes) asMap() map[string]string {
+func (m *scenarioModes) asMap() map[string]string {
 	out := map[string]string{}
 	for id, v := range map[string]*string{config.ScenarioLoginBruteforce: m.LoginBruteforce, config.ScenarioCredentialStuffing: m.CredentialStuffing,
 		config.ScenarioPathProbing: m.PathProbing, config.ScenarioAggressiveCrawl: m.AggressiveCrawl, config.ScenarioWAFRepeat: m.WAFRepeat} {
@@ -154,10 +155,10 @@ func (m *ScenarioModes) asMap() map[string]string {
 	return out
 }
 
-// ScenarioThresholdsPatch sets the thresholds of one scenario (FEAT-05). It
+// scenarioThresholdsPatch sets the thresholds of one scenario (FEAT-05). It
 // replaces what the dashboard set before; a field left out falls back to
 // schild.yaml or the built-in default, an empty object to all of them.
-type ScenarioThresholdsPatch struct {
+type scenarioThresholdsPatch struct {
 	Count          *int     `json:"count,omitempty"`
 	WindowS        *int     `json:"window_s,omitempty"`
 	SlowCount      *int     `json:"slow_count,omitempty"`
@@ -165,13 +166,13 @@ type ScenarioThresholdsPatch struct {
 	BaselineFactor *float64 `json:"baseline_factor,omitempty"`
 }
 
-// ScenarioThresholdPatches is the thresholds part of a settings patch.
-type ScenarioThresholdPatches struct {
-	LoginBruteforce    *ScenarioThresholdsPatch `json:"login_bruteforce,omitempty"`
-	CredentialStuffing *ScenarioThresholdsPatch `json:"credential_stuffing,omitempty"`
-	PathProbing        *ScenarioThresholdsPatch `json:"path_probing,omitempty"`
-	AggressiveCrawl    *ScenarioThresholdsPatch `json:"aggressive_crawl,omitempty"`
-	WAFRepeat          *ScenarioThresholdsPatch `json:"waf_repeat,omitempty"`
+// scenarioThresholdPatches is the thresholds part of a settings patch.
+type scenarioThresholdPatches struct {
+	LoginBruteforce    *scenarioThresholdsPatch `json:"login_bruteforce,omitempty"`
+	CredentialStuffing *scenarioThresholdsPatch `json:"credential_stuffing,omitempty"`
+	PathProbing        *scenarioThresholdsPatch `json:"path_probing,omitempty"`
+	AggressiveCrawl    *scenarioThresholdsPatch `json:"aggressive_crawl,omitempty"`
+	WAFRepeat          *scenarioThresholdsPatch `json:"waf_repeat,omitempty"`
 }
 
 // thresholdBounds mirrors schild.schema.json (thresholds, crawlScenario), so
@@ -189,10 +190,10 @@ var scenarioBounds = map[string]thresholdBounds{
 
 // asMap returns the patched thresholds by scenario (zero fields: not set)
 // and what the bounds refuse.
-func (m *ScenarioThresholdPatches) asMap() (map[string]config.Thresholds, []FieldError) {
+func (m *scenarioThresholdPatches) asMap() (map[string]config.Thresholds, []dashboard.FieldError) {
 	out := map[string]config.Thresholds{}
-	var errs []FieldError
-	for id, p := range map[string]*ScenarioThresholdsPatch{config.ScenarioLoginBruteforce: m.LoginBruteforce, config.ScenarioCredentialStuffing: m.CredentialStuffing,
+	var errs []dashboard.FieldError
+	for id, p := range map[string]*scenarioThresholdsPatch{config.ScenarioLoginBruteforce: m.LoginBruteforce, config.ScenarioCredentialStuffing: m.CredentialStuffing,
 		config.ScenarioPathProbing: m.PathProbing, config.ScenarioAggressiveCrawl: m.AggressiveCrawl, config.ScenarioWAFRepeat: m.WAFRepeat} {
 		if p == nil {
 			continue
@@ -207,10 +208,12 @@ func (m *ScenarioThresholdPatches) asMap() (map[string]config.Thresholds, []Fiel
 
 // thresholdBoundsOf validates the patch of one scenario and returns what it
 // would set (zero fields: not set) and every value the bounds refuse.
-func thresholdBoundsOf(id string, p *ScenarioThresholdsPatch) (config.Thresholds, []FieldError) {
+func thresholdBoundsOf(id string, p *scenarioThresholdsPatch) (config.Thresholds, []dashboard.FieldError) {
 	b, at := scenarioBounds[id], "/thresholds/"+id
-	var errs []FieldError
-	bad := func(field, detail string) { errs = append(errs, FieldError{Pointer: at + "/" + field, Detail: detail}) }
+	var errs []dashboard.FieldError
+	bad := func(field, detail string) {
+		errs = append(errs, dashboard.FieldError{Pointer: at + "/" + field, Detail: detail})
+	}
 	var t config.Thresholds
 	if v := p.Count; v != nil {
 		if t.Count = *v; *v < b.minCount || *v > 100000 {
@@ -241,10 +244,10 @@ func thresholdBoundsOf(id string, p *ScenarioThresholdsPatch) (config.Thresholds
 	return t, errs
 }
 
-// BehaviourSettingsPatch is PATCH /behaviour/settings.
-type BehaviourSettingsPatch struct {
-	Scenarios  *ScenarioModes            `json:"scenarios,omitempty"`
-	Thresholds *ScenarioThresholdPatches `json:"thresholds,omitempty"`
+// behaviourSettingsPatch is PATCH /behaviour/settings.
+type behaviourSettingsPatch struct {
+	Scenarios  *scenarioModes            `json:"scenarios,omitempty"`
+	Thresholds *scenarioThresholdPatches `json:"thresholds,omitempty"`
 	// PresetLimitModes switches preset limits by id (FEAT-05).
 	PresetLimitModes map[string]string `json:"preset_limit_modes,omitempty"`
 }
@@ -253,15 +256,15 @@ func (s *DashboardService) behaviourRoutes(a func(string, http.HandlerFunc)) {
 	a("GET "+apiPrefix+"/behaviour/hits", s.listBehaviourHits)
 	a("GET "+apiPrefix+"/behaviour/hits/{id}", s.getBehaviourHit)
 	a("GET "+apiPrefix+"/behaviour/settings", s.getBehaviourSettings)
-	a("PATCH "+apiPrefix+"/behaviour/settings", s.op("updateBehaviourSettings", s.updateBehaviourSettings))
+	a("PATCH "+apiPrefix+"/behaviour/settings", s.asOperation("updateBehaviourSettings", s.updateBehaviourSettings))
 	a("GET "+apiPrefix+"/behaviour/rate-limits", s.listRateLimits)
-	a("POST "+apiPrefix+"/behaviour/rate-limits", s.op("createRateLimit", s.createRateLimit))
-	a("POST "+apiPrefix+"/behaviour/rate-limits/dry-run", s.op("dryRunRateLimit", s.dryRunRateLimit))
-	a("PATCH "+apiPrefix+"/behaviour/rate-limits/{limit_id}", s.op("updateRateLimit", s.updateRateLimit))
-	a("DELETE "+apiPrefix+"/behaviour/rate-limits/{limit_id}", s.op("deleteRateLimit", s.deleteRateLimit))
-	a("POST "+apiPrefix+"/behaviour/release", s.op("releaseClient", s.releaseClient))
+	a("POST "+apiPrefix+"/behaviour/rate-limits", s.asOperation("createRateLimit", s.createRateLimit))
+	a("POST "+apiPrefix+"/behaviour/rate-limits/dry-run", s.asOperation("dryRunRateLimit", s.dryRunRateLimit))
+	a("PATCH "+apiPrefix+"/behaviour/rate-limits/{limit_id}", s.asOperation("updateRateLimit", s.updateRateLimit))
+	a("DELETE "+apiPrefix+"/behaviour/rate-limits/{limit_id}", s.asOperation("deleteRateLimit", s.deleteRateLimit))
+	a("POST "+apiPrefix+"/behaviour/release", s.asOperation("releaseClient", s.releaseClient))
 	a("GET "+apiPrefix+"/blocks", s.listBlocks)
-	a("POST "+apiPrefix+"/blocks", s.op("createBlock", s.createBlock))
+	a("POST "+apiPrefix+"/blocks", s.asOperation("createBlock", s.createBlock))
 }
 
 func (s *DashboardService) behaviourAvailable(w http.ResponseWriter) bool {
@@ -276,16 +279,16 @@ var scenarioIDs = config.ScenarioIDs
 
 // dropChallenge shows a hit of an event written before FEAT-05 without the old
 // mode challenge: it only ever observed, there was no browser check.
-func dropChallenge(h *BehaviourHit) {
+func dropChallenge(h *behaviourHit) {
 	const challenge, unavailable = "challenge", "challenge_unavailable"
 	if h.Mode == challenge {
-		h.Mode = BehaviourActionObserve
+		h.Mode = behaviourActionObserve
 	}
 	if h.Action == challenge {
-		h.Action = BehaviourActionObserve
+		h.Action = behaviourActionObserve
 	}
 	if h.WouldAction == challenge {
-		h.WouldAction = BehaviourActionObserve
+		h.WouldAction = behaviourActionObserve
 	}
 	if h.Reason == unavailable {
 		h.Reason = ""
@@ -293,7 +296,7 @@ func dropChallenge(h *BehaviourHit) {
 }
 
 // hitScenario fills the fields of a scenario hit.
-func hitScenario(h *BehaviourHit, d *events.BehaviourTriggeredData) {
+func hitScenario(h *behaviourHit, d *events.BehaviourTriggeredData) {
 	h.Kind, h.Scenario, h.Scope = "scenario", d.Scenario, d.Scope
 	h.KeyBits, h.Host, h.Route, h.Preset = d.KeyBits, d.Host, d.Route, d.Preset
 	h.Count, h.Threshold, h.WindowS = d.Count, d.Threshold, d.WindowS
@@ -307,13 +310,13 @@ func hitScenario(h *BehaviourHit, d *events.BehaviourTriggeredData) {
 }
 
 // hitRateLimit fills the fields of a rate-limit hit.
-func hitRateLimit(h *BehaviourHit, d *events.RateLimitExceededData, limits []modules.LimitInForce) {
+func hitRateLimit(h *behaviourHit, d *events.RateLimitExceededData, limits []modules.LimitInForce) {
 	h.Kind, h.LimitID, h.Scope = "rate_limit", d.LimitID, ""
 	h.KeyBits, h.Host, h.Route = d.KeyBits, d.Host, d.Route
 	h.Count, h.Threshold, h.WindowS, h.PerS = d.Count, d.Limit, d.PerS, d.PerS
 	h.Mode, h.Action, h.Reason = d.Mode, d.Action, d.Reason
-	if d.Action == BehaviourActionObserve && d.Reason == "" {
-		h.WouldAction = BehaviourActionBlock
+	if d.Action == behaviourActionObserve && d.Reason == "" {
+		h.WouldAction = behaviourActionBlock
 	}
 	for _, l := range limits {
 		if l.ID == d.LimitID {
@@ -324,16 +327,16 @@ func hitRateLimit(h *BehaviourHit, d *events.RateLimitExceededData, limits []mod
 
 // hitClient fills the client fields of a hit: address, geo, whether the block
 // is still in force and whether the client was released since.
-func (s *DashboardService) hitClient(h *BehaviourHit, client *events.Client, eventID string, when, now time.Time) {
+func (s *DashboardService) hitClient(h *behaviourHit, client *events.Client, eventID string, when, now time.Time) {
 	h.IP = client.IP
 	g := client.Geo
-	h.Geo = &Geo{Country: g.Country, City: g.City, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
+	h.Geo = &eventGeo{Country: g.Country, City: g.City, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
 	ip, err := netip.ParseAddr(client.IP)
 	blocks, rules := s.blocks(), s.rules()
 	if err != nil || blocks == nil || rules == nil {
 		return
 	}
-	if h.Kind == "scenario" && h.Action == BehaviourActionBlock {
+	if h.Kind == "scenario" && h.Action == behaviourActionBlock {
 		// A block restored at start (FEAT-05 amendment, kept in
 		// schild.db) does not know its event id; its incident
 		// number names the hit (FEAT-04 measurement C: restored
@@ -350,14 +353,14 @@ func (s *DashboardService) hitClient(h *BehaviourHit, client *events.Client, eve
 }
 
 // hitOf reads a hit from its event; limits name the rate limit of one.
-func (s *DashboardService) hitOf(e *store.EventRow, now time.Time, limits []modules.LimitInForce) (BehaviourHit, bool) {
+func (s *DashboardService) hitOf(e *store.EventRow, now time.Time, limits []modules.LimitInForce) (behaviourHit, bool) {
 	var ev struct {
 		Data json.RawMessage `json:"data"`
 	}
 	if json.Unmarshal(e.Body, &ev) != nil {
-		return BehaviourHit{}, false
+		return behaviourHit{}, false
 	}
-	h := BehaviourHit{ID: e.ID, Time: ts(e.Time)}
+	h := behaviourHit{ID: e.ID, Time: timeText(e.Time)}
 	var client *events.Client
 	switch e.Type {
 	case events.BehaviourTriggered:
@@ -407,18 +410,18 @@ func (s *DashboardService) listBehaviourHits(w http.ResponseWriter, r *http.Requ
 		f.Types = []string{events.BehaviourTriggered, events.RateLimitExceeded}
 	}
 	if active == "true" {
-		f.Type, f.Types, f.Outcome = events.BehaviourTriggered, nil, BehaviourActionBlock
+		f.Type, f.Types, f.Outcome = events.BehaviourTriggered, nil, behaviourActionBlock
 		if f.From.IsZero() {
-			f.From = s.now().Add(-BehaviourMaxBlock)
+			f.From = s.now().Add(-behaviourMaxBlock)
 		}
 	}
-	rows, next, err := s.St.ListEvents(r.Context(), f, cursor, limit)
+	rows, next, err := s.store.ListEvents(r.Context(), f, cursor, limit)
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
 	now := s.now()
-	page := BehaviourHitPage{Items: []BehaviourHit{}, NextCursor: nextCursor(next)}
+	page := behaviourHitPage{Items: []behaviourHit{}, NextCursor: nextCursor(next)}
 	limits := s.limitsInForce()
 	for _, e := range rows {
 		h, ok := s.hitOf(e, now, limits)
@@ -433,11 +436,11 @@ func (s *DashboardService) listBehaviourHits(w http.ResponseWriter, r *http.Requ
 func (s *DashboardService) getBehaviourHit(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	notFound := func() { problem(w, 404, "not_found", "Diesen Treffer gibt es nicht (mehr).", nil) }
-	if !uuidRe.MatchString(id) {
+	if !uuidPattern.MatchString(id) {
 		notFound()
 		return
 	}
-	e, err := s.St.GetEvent(r.Context(), id)
+	e, err := s.store.GetEvent(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
 		notFound()
 		return
@@ -452,14 +455,14 @@ func (s *DashboardService) getBehaviourHit(w http.ResponseWriter, r *http.Reques
 		notFound()
 		return
 	}
-	d := BehaviourHitDetail{Hit: h, Requests: []EventSummary{}, Blocks: []BehaviourBlock{}}
+	d := behaviourHitDetail{Hit: h, Requests: []eventSummary{}, Blocks: []behaviourBlock{}}
 	if ip, err := netip.ParseAddr(h.IP); err == nil {
 		win := time.Duration(max(h.WindowS, 60)) * time.Second
-		rows, _, err := s.St.ListEvents(r.Context(), store.EventFilter{IP: ip.String(), From: e.Time.Add(-win), To: e.Time.Add(5 * time.Minute),
+		rows, _, err := s.store.ListEvents(r.Context(), store.EventFilter{IP: ip.String(), From: e.Time.Add(-win), To: e.Time.Add(5 * time.Minute),
 			Types: []string{events.RequestEvaluated, events.RequestBlocked}}, 0, 100)
 		if err == nil {
 			for _, x := range rows {
-				d.Requests = append(d.Requests, summarize(x))
+				d.Requests = append(d.Requests, eventSummaryOf(x))
 			}
 		}
 		if blocks := s.blocks(); blocks != nil {

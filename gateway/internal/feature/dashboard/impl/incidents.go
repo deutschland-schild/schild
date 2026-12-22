@@ -18,15 +18,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-// Incident is a block with its incident number.
-type Incident struct {
+// incident is the answer of getIncident and unblockIncident: a block with its number.
+type incident struct {
 	Incident       string       `json:"incident"`
 	Status         string       `json:"status"`
 	Time           string       `json:"time"`
-	Request        EventSummary `json:"request"`
+	Request        eventSummary `json:"request"`
 	Reason         string       `json:"reason,omitempty"`
 	UnblockedAt    *string      `json:"unblocked_at"`
 	AllowlistEntry *string      `json:"allowlist_entry"`
@@ -43,38 +44,38 @@ type Incident struct {
 	// Block (FEAT-04 amendment 2026-10-29) is the timed block behind a
 	// behaviour incident: how long and why. nil for a single request the
 	// WAF blocked.
-	Block *BehaviourBlock `json:"block,omitempty"`
+	Block *behaviourBlock `json:"block,omitempty"`
 }
 
-// IncidentExport is the download of one incident (FEAT-12, FEAT-11).
-type IncidentExport struct {
-	Incident   Incident          `json:"incident"`
+// incidentExport is the download of one incident (FEAT-12, FEAT-11).
+type incidentExport struct {
+	Incident   incident          `json:"incident"`
 	ExportedAt string            `json:"exported_at"`
 	Events     []json.RawMessage `json:"events"`
 	Truncated  bool              `json:"truncated"`
 	Context    *cr.Context       `json:"context,omitempty"`
 }
 
-// IncidentPage is listIncidents.
-type IncidentPage struct {
-	Items      []Incident `json:"items"`
+// incidentPage is the answer of listIncidents.
+type incidentPage struct {
+	Items      []incident `json:"items"`
 	NextCursor *string    `json:"next_cursor"`
 }
 
-func (s *DashboardService) incidentView(ctx context.Context, in *store.Incident) Incident {
-	v := Incident{Incident: in.Incident, Status: in.Status, Time: ts(in.Time), Reason: in.Reason,
-		UnblockedAt: tsp(in.UnblockedAt), AllowlistEntry: strp(in.AllowlistEntry), Site: in.Site}
+func (s *DashboardService) incidentView(ctx context.Context, in *store.Incident) incident {
+	v := incident{Incident: in.Incident, Status: in.Status, Time: timeText(in.Time), Reason: in.Reason,
+		UnblockedAt: timeTextOrNil(in.UnblockedAt), AllowlistEntry: textOrNil(in.AllowlistEntry), Site: in.Site}
 	v.SitesAffected = s.SitesAffected(ctx, in.IP, in.Site, in.Time)
 	v.Count, v.FirstSeen, v.LastSeen = incidentAggregate(in)
-	if e, err := s.St.GetEvent(ctx, in.EventID); err == nil {
-		v.Request = summarize(e)
+	if e, err := s.store.GetEvent(ctx, in.EventID); err == nil {
+		v.Request = eventSummaryOf(e)
 		v.Block = incidentBlock(e, in.Incident)
 		if v.Block != nil {
 			behaviourRequest(&v.Request, e, in.IP)
 			s.blockEnd(v.Block, in)
 		}
 	} else {
-		v.Request = EventSummary{ID: in.EventID, Time: ts(in.Time), Type: events.RequestBlocked, Outcome: decide.Blocked, IP: in.IP, Incident: in.Incident}
+		v.Request = eventSummary{ID: in.EventID, Time: timeText(in.Time), Type: events.RequestBlocked, Outcome: decide.Blocked, IP: in.IP, Incident: in.Incident}
 	}
 	return v
 }
@@ -92,14 +93,14 @@ func incidentAggregate(in *store.Incident) (int64, string, string) {
 	if last.IsZero() {
 		last = in.Time
 	}
-	return n, ts(first), ts(last)
+	return n, timeText(first), timeText(last)
 }
 
 // behaviourRequest fills the request of a behaviour incident from the
 // event (FEAT-04 measurement D.4: the incident page had no address, host or
 // origin for a behaviour block): the client address of the incident, the
 // host and route the scenario counted, the client's origin.
-func behaviourRequest(r *EventSummary, e *store.EventRow, ip string) {
+func behaviourRequest(r *eventSummary, e *store.EventRow, ip string) {
 	var body struct {
 		Data events.BehaviourTriggeredData `json:"data"`
 	}
@@ -113,7 +114,7 @@ func behaviourRequest(r *EventSummary, e *store.EventRow, ip string) {
 	}
 	if d.Client != nil && d.Client.Geo.Country != "" {
 		g := d.Client.Geo
-		r.Geo = &Geo{Country: g.Country, City: g.City, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
+		r.Geo = &eventGeo{Country: g.Country, City: g.City, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
 	}
 }
 
@@ -124,7 +125,7 @@ func behaviourRequest(r *EventSummary, e *store.EventRow, ip string) {
 // latest. A block that still runs keeps its end. The earliest of these
 // wins: unblocking a block that already ended with a restart does not move
 // its end to the click.
-func (s *DashboardService) blockEnd(b *BehaviourBlock, in *store.Incident) {
+func (s *DashboardService) blockEnd(b *behaviourBlock, in *store.Incident) {
 	until, err := time.Parse(time.RFC3339, b.Until)
 	if err != nil {
 		return
@@ -143,17 +144,17 @@ func (s *DashboardService) blockEnd(b *BehaviourBlock, in *store.Incident) {
 	if in.Status == "unblocked" {
 		unblocked = in.UnblockedAt
 	}
-	end := blockEndAt(until, now, s.Started, in.Time, known, running, unblocked)
+	end := blockEndAt(until, now, s.startedAt, in.Time, known, running, unblocked)
 	if end.Before(until) {
-		b.Until = ts(end)
+		b.Until = timeText(end)
 	}
 	if blockEnded(end, now) {
-		b.EndedAt = ts(end)
+		b.EndedAt = timeText(end)
 	}
 }
 
 // blockEnded reports whether a block whose real end is end (blockEndAt)
-// is no longer in force at now (BehaviourBlock.ended_at, contracts v0.5).
+// is no longer in force at now (behaviourBlock.EndedAt, contracts v0.5).
 func blockEnded(end, now time.Time) bool { return !end.After(now) }
 
 // blockEndAt is the real end of a timed block planned to end at until,
@@ -179,7 +180,7 @@ func blockEndAt(until, now, started, incident time.Time, known, running bool, un
 // event keeps scenario, ladder step, net class, duration and end, so the
 // block is known after it ended or after a restart too). nil for every
 // other event.
-func incidentBlock(e *store.EventRow, incident string) *BehaviourBlock {
+func incidentBlock(e *store.EventRow, incident string) *behaviourBlock {
 	if e.Type == events.BlockSet {
 		return agentBlock(e, incident)
 	}
@@ -196,7 +197,7 @@ func incidentBlock(e *store.EventRow, incident string) *BehaviourBlock {
 	if d.Action != "block" || d.Level < 1 || d.Until == "" || d.Scenario == "" {
 		return nil
 	}
-	b := &BehaviourBlock{Source: "behaviour:" + d.Scenario, Until: d.Until, Level: d.Level, Incident: incident,
+	b := &behaviourBlock{Source: "behaviour:" + d.Scenario, Until: d.Until, Level: d.Level, Incident: incident,
 		Persisted: d.DurationS > events.PersistOverS}
 	if d.Client != nil {
 		b.NetClass = d.Client.Geo.NetClass
@@ -209,7 +210,7 @@ func incidentBlock(e *store.EventRow, incident string) *BehaviourBlock {
 
 // agentBlock returns the block an agent set (FEAT-13), or the operator by hand
 // (FEAT-10, source dashboard, no token), from its event.
-func agentBlock(e *store.EventRow, incident string) *BehaviourBlock {
+func agentBlock(e *store.EventRow, incident string) *behaviourBlock {
 	var body struct {
 		Data events.AgentBlockSet `json:"data"`
 	}
@@ -221,17 +222,17 @@ func agentBlock(e *store.EventRow, incident string) *BehaviourBlock {
 		return nil
 	}
 	if d.Actor == "dashboard" {
-		return &BehaviourBlock{Source: modules.BlockByHand, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
+		return &behaviourBlock{Source: modules.BlockByHand, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
 			Persisted: d.Persisted}
 	}
-	return &BehaviourBlock{Source: modules.BlockByAgent + d.TokenID, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
-		Persisted: d.Persisted, SetBy: &BlockSetBy{TokenID: d.TokenID, TokenLabel: d.TokenLabel}, AgentReason: d.Reason}
+	return &behaviourBlock{Source: modules.BlockByAgent + d.TokenID, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
+		Persisted: d.Persisted, SetBy: &blockSetBy{TokenID: d.TokenID, TokenLabel: d.TokenLabel}, AgentReason: d.Reason}
 }
 
-// IncidentBlock is the timed block behind an incident with its end (nil:
+// blockBehindIncident is the timed block behind an incident with its end (nil:
 // none), for the agent API.
-func (s *DashboardService) IncidentBlock(ctx context.Context, in *store.Incident) *BehaviourBlock {
-	e, err := s.St.GetEvent(ctx, in.EventID)
+func (s *DashboardService) blockBehindIncident(ctx context.Context, in *store.Incident) *behaviourBlock {
+	e, err := s.store.GetEvent(ctx, in.EventID)
 	if err != nil {
 		return nil
 	}
@@ -244,11 +245,11 @@ func (s *DashboardService) IncidentBlock(ctx context.Context, in *store.Incident
 
 func (s *DashboardService) loadIncident(w http.ResponseWriter, r *http.Request) *store.Incident {
 	id := strings.ToUpper(strings.TrimSpace(r.PathValue("incident")))
-	if !incRe.MatchString(id) {
+	if !incidentPattern.MatchString(id) {
 		problem(w, 404, "not_found", "Diese Vorfallnummer gibt es nicht. Sie hat die Form K7QM-4XWD.", nil)
 		return nil
 	}
-	in, err := s.St.GetIncident(r.Context(), id)
+	in, err := s.store.GetIncident(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
 		problem(w, 404, "not_found", "Zu dieser Vorfallnummer ist nichts gespeichert. Prüf die Schreibweise; alte Vorfälle werden nach der eingestellten Frist gelöscht.", nil)
 		return nil
@@ -277,38 +278,38 @@ func (s *DashboardService) exportIncident(w http.ResponseWriter, r *http.Request
 		return
 	}
 	ctx := r.Context()
-	rows, err := s.St.EventsByIncident(ctx, in.Incident, incidentExportEvents+1)
+	rows, err := s.store.EventsByIncident(ctx, in.Incident, incidentExportEvents+1)
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
-	out := IncidentExport{Incident: s.incidentView(ctx, in), ExportedAt: ts(s.now()), Events: []json.RawMessage{}}
+	out := incidentExport{Incident: s.incidentView(ctx, in), ExportedAt: timeText(s.now()), Events: []json.RawMessage{}}
 	if len(rows) > incidentExportEvents {
 		rows, out.Truncated = rows[:incidentExportEvents], true
 	}
 	for _, e := range rows {
 		out.Events = append(out.Events, json.RawMessage(e.Body))
 	}
-	if s.Requests != nil {
-		c, _, err := s.RequestContext(ctx, in.EventID)
+	if s.requestRing != nil {
+		c, _, err := s.requestContext(ctx, in.EventID)
 		switch {
 		case err == nil:
 			out.Context = &c
-		case s.Log != nil: // a busy ring or a lost event: the file still helps
-			ratelog.Warn(s.Log, "incident export without context", "err", err)
+		case s.log != nil: // a busy ring or a lost event: the file still helps
+			ratelog.Warn(s.log, "incident export without context", "err", err)
 		}
 	}
 	// The file leaves the gateway: its entry is written before the answer,
 	// and without the entry there is no file.
-	en := s.entry(r, "incident.export", "exportIncident")
+	en := s.newAuditEntry(r, "incident.export", "exportIncident")
 	en.Subject, en.Website = in.Incident, auditWebsite(in.Site)
-	if err := s.Audit.Write(ctx, en); err != nil {
+	if err := s.audit.Write(ctx, en); err != nil {
 		s.internal(w, err)
 		return
 	}
-	if s.Events != nil {
+	if s.events != nil {
 		data := events.IncidentExportedData{Incident: in.Incident, By: sessionOf(r).User, Events: len(out.Events)}
-		s.Events.Emit(events.IncidentExported, s.now(), data, eventlog.Index{Incident: in.Incident, Summary: "incident exported " + in.Incident})
+		s.events.Emit(events.IncidentExported, s.now(), data, eventlog.Index{Incident: in.Incident, Summary: "incident exported " + in.Incident})
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="schild-incident-`+in.Incident+`.json"`)
 	writeJSON(w, 200, out)
@@ -328,27 +329,27 @@ func (s *DashboardService) listIncidents(w http.ResponseWriter, r *http.Request)
 		from = to.Add(-7 * 24 * time.Hour)
 	}
 	if !from.Before(to) || to.Sub(from) > 31*24*time.Hour {
-		q.errs = append(q.errs, FieldError{Pointer: "#/query/from", Detail: "höchstens 31 Tage, from vor to"})
+		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/from", Detail: "höchstens 31 Tage, from vor to"})
 	}
 	var bms int64
 	var bid string
 	if c := r.URL.Query().Get("cursor"); c != "" {
 		ms, id, ok := strings.Cut(strings.TrimPrefix(c, "i"), "_")
 		n, err := strconv.ParseInt(ms, 10, 64)
-		if !ok || err != nil || !strings.HasPrefix(c, "i") || !incRe.MatchString(id) {
-			q.errs = append(q.errs, FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
+		if !ok || err != nil || !strings.HasPrefix(c, "i") || !incidentPattern.MatchString(id) {
+			q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
 		}
 		bms, bid = n, id
 	}
 	if q.failed(w) {
 		return
 	}
-	rows, err := s.St.IncidentsInRange(r.Context(), from, to, store.IncidentFilter{Site: site, Status: status}, bms, bid, limit+1)
+	rows, err := s.store.IncidentsInRange(r.Context(), from, to, store.IncidentFilter{Site: site, Status: status}, bms, bid, limit+1)
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
-	page := IncidentPage{Items: []Incident{}}
+	page := incidentPage{Items: []incident{}}
 	if len(rows) > limit {
 		rows = rows[:limit]
 		last := rows[len(rows)-1]

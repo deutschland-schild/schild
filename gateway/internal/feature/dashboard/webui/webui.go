@@ -22,7 +22,7 @@ var dist embed.FS
 var placeholder embed.FS
 
 // Built reports whether a built dashboard is embedded.
-func Built() bool {
+func isBuilt() bool {
 	_, err := fs.Stat(dist, "dist/index.html")
 	return err == nil
 }
@@ -32,7 +32,7 @@ func Handler() http.Handler {
 	sub, _ := fs.Sub(dist, "dist")
 	files := http.FileServer(http.FS(sub))
 	assets := &gzipAssets{fsys: sub, next: files}
-	built := Built()
+	built := isBuilt()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")

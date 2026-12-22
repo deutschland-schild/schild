@@ -62,8 +62,8 @@ func stopDuringCall(t *testing.T, api string) {
 	key, _ := addPortalKey(t, h, "portal-a", []string{"a.example"}, integration.CapTrafficRead)
 	held := &heldRepos{changed: make(chan struct{}), release: make(chan struct{})}
 	dash, agent := apptest.Module[*dashboard.DashboardService](h), apptest.Module[*agentapi.AgentAPIService](h)
-	held.RuleRepositories = dash.Repos
-	dash.Repos, agent.RuleRepositories = held, held
+	held.RuleRepositories = dash.RuleRepositories
+	dash.RuleRepositories, agent.RuleRepositories = held, held
 	waiting := openWaitingCalls(t, h, browser.http)
 
 	answer := make(chan apiAnswer, 1)

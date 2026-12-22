@@ -37,20 +37,20 @@ func (s *DashboardService) limitsInForce() []modules.LimitInForce {
 // Behaviour source and action names (contract/events carries the values;
 // they live here so the dashboard does not import feature/behaviour).
 const (
-	BehaviourActionObserve = "observe"
-	BehaviourActionBlock   = "block"
+	behaviourActionObserve = "observe"
+	behaviourActionBlock   = "block"
 
-	BehaviourReasonLearning    = "learning"
-	BehaviourReasonNetClass    = "net_class"
-	BehaviourReasonAllowlisted = "allowlisted"
-	BehaviourReasonReleased    = "released"
+	behaviourReasonLearning    = "learning"
+	behaviourReasonNetClass    = "net_class"
+	behaviourReasonAllowlisted = "allowlisted"
+	behaviourReasonReleased    = "released"
 
-	BehaviourFPHeaders = "headers"
-	BehaviourFPJA4     = "ja4"
+	behaviourFPHeaders = "headers"
+	behaviourFPJA4     = "ja4"
 )
 
-// BehaviourMaxBlock is the longest block of a data-centre address.
-const BehaviourMaxBlock = time.Duration(events.MaxBlockHostingS) * time.Second
+// behaviourMaxBlock is the longest block of a data-centre address.
+const behaviourMaxBlock = time.Duration(events.MaxBlockHostingS) * time.Second
 
 // isBlockSource reports whether a decision source names a block (scenario,
 // agent or by hand) rather than a single refused request.

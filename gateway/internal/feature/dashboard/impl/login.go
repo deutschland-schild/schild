@@ -9,50 +9,46 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
 
-// SetupRequest sets the first password.
-type SetupRequest struct {
+// setupRequest is the body of setupPassword.
+type setupRequest struct {
 	SetupCode string `json:"setup_code,omitempty"`
 	Password  string `json:"password"`
 }
 
-// LoginRequest logs in.
-type LoginRequest struct {
+// loginRequest is the body of login. Without user it is admin.
+type loginRequest struct {
 	User     string `json:"user,omitempty"`
 	Password string `json:"password"`
 }
 
-// PasswordChange changes the password.
-type PasswordChange struct {
+// passwordChangeRequest is the body of changePassword.
+type passwordChangeRequest struct {
 	CurrentPassword string `json:"current_password"`
 	NewPassword     string `json:"new_password"`
 }
 
-// HashPassword returns an encoded argon2id hash.
-func HashPassword(pw string) string { return passhash.Hash(pw) }
-
-// dummyHash makes a login for an unknown user cost as much as a wrong
+// unknownUserHash makes a login for an unknown user cost as much as a wrong
 // password, so timing does not tell which user names exist.
-var dummyHash = sync.OnceValue(func() string { return HashPassword("schild-no-such-user") })
+var unknownUserHash = sync.OnceValue(func() string { return passhash.Hash("schild-no-such-user") })
 
-// CheckPassword verifies pw against an encoded argon2id hash.
-func CheckPassword(encoded, pw string) bool { return passhash.Check(encoded, pw) }
-
-// sessionStart is the entry of a session that starts: a sign-in, the first
+// newSessionStartEntry is the entry of a session that starts: a sign-in, the first
 // password, a changed password. The actor is the new session. The subject
 // is the user without a name: every viewer sees a subject, the name of a
 // person stands with the actor alone.
-func (s *DashboardService) sessionStart(r *http.Request, operation string, se *store.Session) auditlog.Entry {
-	e := s.entry(r, "session.start", operation)
-	e.Actor = auditlog.Dashboard(se.User, auditlog.SessionID(se.TokenHash))
+func (s *DashboardService) newSessionStartEntry(r *http.Request, operation string, session *store.Session) auditlog.Entry {
+	e := s.newAuditEntry(r, "session.start", operation)
+	e.Actor = auditlog.Dashboard(session.User, auditlog.SessionID(session.TokenHash))
 	return e
 }
 
+// setup sets the first password and logs in.
 func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {
-	var req SetupRequest
+	var req setupRequest
 	if !originOK(r) {
 		problem(w, http.StatusForbidden, "csrf", "Anfrage von einer fremden Seite.", nil)
 		return
@@ -61,43 +57,43 @@ func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if s.St.HasUsers(ctx) {
+	if s.store.HasUsers(ctx) {
 		problem(w, http.StatusConflict, "conflict", "Das Passwort ist schon gesetzt. Melde dich an.", nil)
 		return
 	}
 	// Always the code, also from loopback (FEAT-01): a process on this host or a
 	// request a local proxy forwards without its headers is no proof of an
 	// operator. Nobody with host access is locked out: the code is in the log.
-	succeeded, ok := s.attempt(w, loginKey(r))
+	succeeded, ok := s.takeAttempt(w, loginAttemptKey(r))
 	if !ok {
-		s.refused(r, "password.setup", "setupPassword")
+		s.countRefusedCall(r, "password.setup", "setupPassword")
 		return
 	}
 	if !s.SetupCode.Matches(req.SetupCode) {
-		s.refused(r, "password.setup", "setupPassword")
+		s.countRefusedCall(r, "password.setup", "setupPassword")
 		problem(w, http.StatusForbidden, "forbidden", "Der Einrichtungscode stimmt nicht. Du findest ihn im Server-Log von schild.",
-			[]FieldError{{Pointer: "/setup_code", Detail: "Code aus dem Server-Log eingeben"}})
+			[]dashboard.FieldError{{Pointer: "/setup_code", Detail: "Code aus dem Server-Log eingeben"}})
 		return
 	}
 	succeeded()
 	if len(req.Password) < 12 || len(req.Password) > 256 {
-		invalid(w, "Das Passwort braucht mindestens 12 Zeichen.", FieldError{Pointer: "/password", Detail: "mindestens 12 Zeichen"})
+		invalid(w, "Das Passwort braucht mindestens 12 Zeichen.", dashboard.FieldError{Pointer: "/password", Detail: "mindestens 12 Zeichen"})
 		return
 	}
 	// The first user, its session and their entries are one transaction.
-	hash := HashPassword(req.Password)
-	se, token := s.newSession("admin")
+	hash := passhash.Hash(req.Password)
+	session, token := s.newSession("admin")
 	var exists bool
-	err := s.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-		if err := s.St.CreateFirstUser(ctx, store.User{Name: "admin", Hash: hash, Role: "admin"}); err != nil {
+	err := s.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		if err := s.store.CreateFirstUser(ctx, store.User{Name: "admin", Hash: hash, Role: "admin"}); err != nil {
 			exists = true
 			return err
 		}
-		e := s.entry(r, "password.setup", "setupPassword")
-		e.Actor = auditlog.Dashboard(se.User, auditlog.SessionID(se.TokenHash))
+		e := s.newAuditEntry(r, "password.setup", "setupPassword")
+		e.Actor = auditlog.Dashboard(session.User, auditlog.SessionID(session.TokenHash))
 		e.After = map[string]any{"password": true}
-		rec.Add(e, s.sessionStart(r, "setupPassword", se))
-		return s.St.CreateSession(ctx, *se)
+		rec.Add(e, s.newSessionStartEntry(r, "setupPassword", session))
+		return s.store.CreateSession(ctx, *session)
 	})
 	if exists {
 		problem(w, http.StatusConflict, "conflict", "Das Passwort ist schon gesetzt. Melde dich an.", nil)
@@ -107,130 +103,130 @@ func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	if err := s.SetupCode.Used(ctx); err != nil && s.Log != nil {
-		s.Log.Warn("dashboard: pending setup code not cleared", "err", err)
+	if err := s.SetupCode.Used(ctx); err != nil && s.log != nil {
+		s.log.Warn("dashboard: pending setup code not cleared", "err", err)
 	}
 	s.setSessionCookie(w, r, token)
-	if s.Log != nil {
-		s.Log.Info("dashboard password set")
+	if s.log != nil {
+		s.log.Info("dashboard password set")
 	}
-	writeJSON(w, 200, s.sessionView(se))
+	writeJSON(w, 200, s.sessionView(session))
 }
 
-// loginKey is the peer address, for IPv6 its /64: one host usually owns a
+// loginAttemptKey is the peer address, for IPv6 its /64: one host usually owns a
 // whole /64, so single addresses would each bring a fresh budget.
-func loginKey(r *http.Request) string {
-	p, _ := clientip.Peer(r.RemoteAddr)
-	if p.IsValid() && !p.Is4() {
-		if pre, err := p.Prefix(64); err == nil {
-			return pre.String()
+func loginAttemptKey(r *http.Request) string {
+	peer, _ := clientip.Peer(r.RemoteAddr)
+	if peer.IsValid() && !peer.Is4() {
+		if network, err := peer.Prefix(64); err == nil {
+			return network.String()
 		}
 	}
-	return p.String()
+	return peer.String()
 }
 
-// sessionKey is the attempt key of the password checks behind a session
+// sessionAttemptKey is the attempt key of the password checks behind a session
 // (password change, the confirmation of updateSettings): a stolen session
 // gets a few guesses at the password, not an unlimited number, and the
 // owner's other sessions and logins keep their own budget.
-func sessionKey(se *store.Session) string { return "session:" + se.TokenHash }
+func sessionAttemptKey(session *store.Session) string { return "session:" + session.TokenHash }
 
 // maxAttempts per key in the 15 minute window.
 const maxAttempts = 5
 
-// attempt takes one of the maxAttempts attempts of key before a password or
+// takeAttempt takes one of the maxAttempts attempts of key before a password or
 // setup code is checked. The attempt is taken under the lock, so parallel
 // requests cannot all pass the limit before the first failure is counted
 // (each password check takes a while). A failed check keeps it: it is the
 // failure. A successful one gives it back with succeeded. Without an
-// attempt left, attempt answers 429 itself and returns ok false.
-func (s *DashboardService) attempt(w http.ResponseWriter, key string) (succeeded func(), ok bool) {
+// attempt left, takeAttempt answers 429 itself and returns ok false.
+func (s *DashboardService) takeAttempt(w http.ResponseWriter, key string) (succeeded func(), ok bool) {
 	now := s.now()
-	s.mu.Lock()
+	s.state.lock.Lock()
 	var recent []time.Time
-	for _, t := range s.loginFails[key] {
+	for _, t := range s.state.attempts[key] {
 		if now.Sub(t) < 15*time.Minute {
 			recent = append(recent, t)
 		}
 	}
 	if len(recent) >= maxAttempts {
-		s.loginFails[key] = recent
-		s.mu.Unlock()
+		s.state.attempts[key] = recent
+		s.state.lock.Unlock()
 		w.Header().Set("Retry-After", "900")
 		problem(w, http.StatusTooManyRequests, "rate_limited", "Zu viele Versuche. Warte bitte 15 Minuten.", nil)
 		return nil, false
 	}
-	s.loginFails[key] = append(recent, now)
-	s.evictLoginFails()
-	s.mu.Unlock()
-	return func() { s.giveBack(key, now) }, true
+	s.state.attempts[key] = append(recent, now)
+	s.evictAttempts()
+	s.state.lock.Unlock()
+	return func() { s.giveAttemptBack(key, now) }, true
 }
 
-// giveBack removes the attempt of key taken at t (a successful check).
-func (s *DashboardService) giveBack(key string, t time.Time) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	ts := s.loginFails[key]
-	for i := len(ts) - 1; i >= 0; i-- {
-		if ts[i].Equal(t) {
-			ts = slices.Delete(ts, i, i+1)
+// giveAttemptBack removes the attempt of key taken at t (a successful check).
+func (s *DashboardService) giveAttemptBack(key string, t time.Time) {
+	s.state.lock.Lock()
+	defer s.state.lock.Unlock()
+	times := s.state.attempts[key]
+	for i := len(times) - 1; i >= 0; i-- {
+		if times[i].Equal(t) {
+			times = slices.Delete(times, i, i+1)
 			break
 		}
 	}
-	if len(ts) == 0 {
-		delete(s.loginFails, key)
+	if len(times) == 0 {
+		delete(s.state.attempts, key)
 		return
 	}
-	s.loginFails[key] = ts
+	s.state.attempts[key] = times
 }
 
-// maxHashes bounds the argon2id password checks running at once (19 MiB of
+// maxPasswordChecks bounds the argon2id password checks running at once (19 MiB of
 // memory each), whatever the number of addresses that try to log in.
-const maxHashes = 4
+const maxPasswordChecks = 4
 
-// checkPassword is CheckPassword within maxHashes; false when ctx ends
-// while it waits.
+// checkPassword waits while maxPasswordChecks others run; false when ctx ends
+// before it is its turn.
 func (s *DashboardService) checkPassword(ctx context.Context, encoded, pw string) bool {
 	select {
-	case s.hashes <- struct{}{}:
+	case s.state.passwordChecks <- struct{}{}:
 	case <-ctx.Done():
 		return false
 	}
-	defer func() { <-s.hashes }()
-	return CheckPassword(encoded, pw)
+	defer func() { <-s.state.passwordChecks }()
+	return passhash.Check(encoded, pw)
 }
 
-// maxLoginKeys bounds the failed-login map.
-const maxLoginKeys = 10000
+// maxAttemptKeys bounds DashboardState.attempts.
+const maxAttemptKeys = 10000
 
-// evictLoginFails keeps the map bounded without forgetting a running count:
+// evictAttempts keeps the map bounded without forgetting a running count:
 // above the bound it drops keys with nothing left in the 15 minute window,
 // then the key with the fewest attempts (oldest first among equals), so a
 // key close to its limit outlives a flood of one-off addresses. Flushing the
 // map instead would let 10,000 addresses reset the budget of every other
-// one. Runs under s.mu, only when an attempt is taken and only above the
-// bound, so its O(n) is cheap next to the password hash that follows.
-func (s *DashboardService) evictLoginFails() {
-	if len(s.loginFails) <= maxLoginKeys {
+// one. DashboardState.lock is held. It runs only when an attempt is taken and only
+// above the bound, so its O(n) is cheap next to the password hash that follows.
+func (s *DashboardService) evictAttempts() {
+	if len(s.state.attempts) <= maxAttemptKeys {
 		return
 	}
 	now := s.now()
-	for k, ts := range s.loginFails {
-		if n := len(ts); n == 0 || now.Sub(ts[n-1]) >= 15*time.Minute {
-			delete(s.loginFails, k)
+	for key, times := range s.state.attempts {
+		if n := len(times); n == 0 || now.Sub(times[n-1]) >= 15*time.Minute {
+			delete(s.state.attempts, key)
 		}
 	}
-	for len(s.loginFails) > maxLoginKeys {
-		var pick string
-		var fails int
-		var at time.Time
-		for k, ts := range s.loginFails {
-			t := ts[len(ts)-1]
-			if pick == "" || len(ts) < fails || (len(ts) == fails && t.Before(at)) {
-				pick, fails, at = k, len(ts), t
+	for len(s.state.attempts) > maxAttemptKeys {
+		var keyToDrop string
+		var fewest int
+		var oldest time.Time
+		for key, times := range s.state.attempts {
+			last := times[len(times)-1]
+			if keyToDrop == "" || len(times) < fewest || (len(times) == fewest && last.Before(oldest)) {
+				keyToDrop, fewest, oldest = key, len(times), last
 			}
 		}
-		delete(s.loginFails, pick)
+		delete(s.state.attempts, keyToDrop)
 	}
 }
 
@@ -239,47 +235,47 @@ func (s *DashboardService) login(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusForbidden, "csrf", "Anfrage von einer fremden Seite.", nil)
 		return
 	}
-	var req LoginRequest
+	var req loginRequest
 	if !decode(w, r, &req) {
 		return
 	}
-	succeeded, ok := s.attempt(w, loginKey(r))
+	succeeded, ok := s.takeAttempt(w, loginAttemptKey(r))
 	if !ok {
-		s.refused(r, "session.start", "login")
+		s.countRefusedCall(r, "session.start", "login")
 		return
 	}
 	user := req.User
 	if user == "" {
 		user = "admin"
 	}
-	u, err := s.St.GetUser(r.Context(), user)
+	u, err := s.store.GetUser(r.Context(), user)
 	if err != nil {
-		s.checkPassword(r.Context(), dummyHash(), req.Password) // same work as for a known user
+		s.checkPassword(r.Context(), unknownUserHash(), req.Password) // same work as for a known user
 	}
 	if err != nil || !s.checkPassword(r.Context(), u.Hash, req.Password) {
-		s.refused(r, "session.start", "login")
-		problem(w, http.StatusUnauthorized, "unauthenticated", "Benutzername oder Passwort stimmen nicht.", []FieldError{{Pointer: "/password", Detail: "stimmt nicht"}})
+		s.countRefusedCall(r, "session.start", "login")
+		problem(w, http.StatusUnauthorized, "unauthenticated", "Benutzername oder Passwort stimmen nicht.", []dashboard.FieldError{{Pointer: "/password", Detail: "stimmt nicht"}})
 		return
 	}
 	succeeded()
-	se, token := s.newSession(u.Name)
-	err = s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
-		rec.Add(s.sessionStart(r, "login", se))
-		return s.St.CreateSession(ctx, *se)
+	session, token := s.newSession(u.Name)
+	err = s.audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
+		rec.Add(s.newSessionStartEntry(r, "login", session))
+		return s.store.CreateSession(ctx, *session)
 	})
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
 	s.setSessionCookie(w, r, token)
-	writeJSON(w, 200, s.sessionView(se))
+	writeJSON(w, 200, s.sessionView(session))
 }
 
 func (s *DashboardService) logout(w http.ResponseWriter, r *http.Request) {
-	se := sessionOf(r)
-	err := s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
-		rec.Add(s.entry(r, "session.end", "logout"))
-		return s.St.DeleteSession(ctx, se.TokenHash)
+	session := sessionOf(r)
+	err := s.audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
+		rec.Add(s.newAuditEntry(r, "session.end", "logout"))
+		return s.store.DeleteSession(ctx, session.TokenHash)
 	})
 	if err != nil {
 		// The session still stands: say so, and keep the cookie, so the
@@ -292,39 +288,39 @@ func (s *DashboardService) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *DashboardService) changePassword(w http.ResponseWriter, r *http.Request) {
-	var req PasswordChange
+	var req passwordChangeRequest
 	if !decode(w, r, &req) {
 		return
 	}
-	se := sessionOf(r)
-	succeeded, ok := s.attempt(w, sessionKey(se))
+	session := sessionOf(r)
+	succeeded, ok := s.takeAttempt(w, sessionAttemptKey(session))
 	if !ok {
-		s.refused(r, "password.change", "changePassword")
+		s.countRefusedCall(r, "password.change", "changePassword")
 		return
 	}
-	u, err := s.St.GetUser(r.Context(), se.User)
+	u, err := s.store.GetUser(r.Context(), session.User)
 	if err != nil || !s.checkPassword(r.Context(), u.Hash, req.CurrentPassword) {
-		s.refused(r, "password.change", "changePassword")
-		problem(w, http.StatusUnauthorized, "unauthenticated", "Das aktuelle Passwort stimmt nicht.", []FieldError{{Pointer: "/current_password", Detail: "stimmt nicht"}})
+		s.countRefusedCall(r, "password.change", "changePassword")
+		problem(w, http.StatusUnauthorized, "unauthenticated", "Das aktuelle Passwort stimmt nicht.", []dashboard.FieldError{{Pointer: "/current_password", Detail: "stimmt nicht"}})
 		return
 	}
 	succeeded()
 	if len(req.NewPassword) < 12 || len(req.NewPassword) > 256 {
-		invalid(w, "Das neue Passwort braucht mindestens 12 Zeichen.", FieldError{Pointer: "/new_password", Detail: "mindestens 12 Zeichen"})
+		invalid(w, "Das neue Passwort braucht mindestens 12 Zeichen.", dashboard.FieldError{Pointer: "/new_password", Detail: "mindestens 12 Zeichen"})
 		return
 	}
 	// The new password ends every session of the user; the one that goes
 	// on is a new session, stored with the change.
-	hash := HashPassword(req.NewPassword)
-	next, token := s.newSession(se.User)
-	err = s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
-		if err := s.St.SetPassword(ctx, se.User, hash); err != nil {
+	hash := passhash.Hash(req.NewPassword)
+	next, token := s.newSession(session.User)
+	err = s.audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
+		if err := s.store.SetPassword(ctx, session.User, hash); err != nil {
 			return err
 		}
-		e := s.entry(r, "password.change", "changePassword")
+		e := s.newAuditEntry(r, "password.change", "changePassword")
 		e.Before, e.After = map[string]any{"password": true}, map[string]any{"password": false}
-		rec.Add(e, s.sessionStart(r, "changePassword", next))
-		return s.St.CreateSession(ctx, *next)
+		rec.Add(e, s.newSessionStartEntry(r, "changePassword", next))
+		return s.store.CreateSession(ctx, *next)
 	})
 	if err != nil {
 		s.internal(w, err)

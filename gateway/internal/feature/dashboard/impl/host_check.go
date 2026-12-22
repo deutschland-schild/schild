@@ -10,8 +10,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
-// AllowedHostsKey is the config key named by the answer to a refused Host.
-const AllowedHostsKey = "dashboard.allowed_hosts"
+// allowedHostsKey is the setting the refusal names.
+const allowedHostsKey = "dashboard.allowed_hosts"
 
 // checkHost refuses requests for a host name the dashboard does not know.
 // The health paths stay open for probes that send any name.
@@ -25,15 +25,15 @@ func (s *DashboardService) checkHost(next http.Handler) http.Handler {
 		if len(name) > 80 {
 			name = name[:80]
 		}
-		if s.Log != nil {
-			ratelog.Warn(s.Log, "dashboard: request for a host name that is not allowed refused", "host", name, "config_key", AllowedHostsKey)
+		if s.log != nil {
+			ratelog.Warn(s.log, "dashboard: request for a host name that is not allowed refused", "host", name, "config_key", allowedHostsKey)
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = fmt.Fprintf(w, "schild dashboard: the host name %q is not allowed here.\n\n"+
 			"Open the dashboard with localhost or the IP address of this server, or add the name to %s in schild.yaml and run schild reload:\n\n"+
-			"dashboard:\n  allowed_hosts: [%q]\n", name, AllowedHostsKey, name)
+			"dashboard:\n  allowed_hosts: [%q]\n", name, allowedHostsKey, name)
 	})
 }
 
@@ -52,11 +52,11 @@ func (s *DashboardService) hostAllowed(hostport string) bool {
 	if _, err := netip.ParseAddr(host); err == nil {
 		return true
 	}
-	if s.Listen != "" && host == hostName(s.Listen) {
+	if s.listenAddress != "" && host == hostName(s.listenAddress) {
 		return true
 	}
-	if s.Config != nil {
-		if c := s.Config(); c != nil {
+	if s.config != nil {
+		if c := s.config(); c != nil {
 			for _, h := range c.Dashboard.AllowedHosts {
 				if host == hostName(h) {
 					return true

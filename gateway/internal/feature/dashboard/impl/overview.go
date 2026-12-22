@@ -13,49 +13,43 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
-// Overview is the start screen.
+// Overview is the answer of getOverview, the start page.
 type Overview struct {
-	GeneratedAt string        `json:"generated_at"`
-	Profile     string        `json:"profile"`
-	Baseline    Baseline      `json:"baseline"`
-	Counters24h Counters      `json:"counters_24h"`
-	Rules       OverviewRules `json:"rules"`
-	GeoDB       *GeoDB        `json:"geo_db,omitempty"`
-	Version     string        `json:"version,omitempty"`
-	Series24h   *Series24h    `json:"series_24h,omitempty"`
+	GeneratedAt string             `json:"generated_at"`
+	Profile     string             `json:"profile"`
+	Baseline    overviewBaseline   `json:"baseline"`
+	Counters24h overviewCounters   `json:"counters_24h"`
+	Rules       overviewRules      `json:"rules"`
+	GeoDB       *overviewGeoDB     `json:"geo_db,omitempty"`
+	Version     string             `json:"version,omitempty"`
+	Series24h   *overviewSeries24h `json:"series_24h,omitempty"`
 	// Servers is the v0.3 Server card (FEAT-16); nil until host_check is
 	// configured and implemented.
-	Servers *ServersSummary `json:"servers,omitempty"`
+	Servers *dashboard.ServersSummary `json:"servers,omitempty"`
 }
 
-// ServersSummary is Overview.servers (contracts v0.3, host-check.md).
-type ServersSummary = dashboard.ServersSummary
-
-// SeverityCounts counts open findings by severity (contracts v0.3).
-type SeverityCounts = dashboard.SeverityCounts
-
-// Series24h holds hourly counts for the overview sparklines (contracts
+// overviewSeries24h holds hourly counts for the overview sparklines (contracts
 // v0.1): 24 buckets each, oldest first, the last ending at generated_at.
-type Series24h struct {
+type overviewSeries24h struct {
 	Requests   []int64 `json:"requests"`
 	Blocked    []int64 `json:"blocked"`
 	WouldBlock []int64 `json:"would_block"`
 }
 
-// Baseline is the local baseline protection ("Grundschutz aktiv" in the dashboard).
-type Baseline struct {
-	State   string   `json:"state"`
-	Reasons []Reason `json:"reasons"`
+// overviewBaseline is the local baseline protection ("Grundschutz aktiv" in the dashboard).
+type overviewBaseline struct {
+	State   string           `json:"state"`
+	Reasons []overviewReason `json:"reasons"`
 }
 
-// Reason is one degradation reason.
-type Reason struct {
+// overviewReason says why the baseline protection is degraded or off.
+type overviewReason struct {
 	Code  string `json:"code"`
 	Since string `json:"since"`
 }
 
-// Counters are 24 h counters.
-type Counters struct {
+// overviewCounters are those of the last 24 h.
+type overviewCounters struct {
 	Requests      int64    `json:"requests"`
 	Evaluated     int64    `json:"evaluated"`
 	Blocked       int64    `json:"blocked"`
@@ -69,18 +63,17 @@ type Counters struct {
 	Since   string `json:"since,omitempty"`
 }
 
-// OverviewRules summarises rules.
-type OverviewRules struct {
+type overviewRules struct {
 	CRSVersion string `json:"crs_version"`
 }
 
-// Reason codes of the overview (baseline protection).
+// reasons are the codes of what is wrong with the baseline protection now.
 func (s *DashboardService) reasons(now time.Time) []string {
 	var out []string
 	if !s.Ready() {
 		out = append(out, "waf_down")
 	}
-	c := s.Config()
+	c := s.config()
 	switch c.Rules.CRS.State {
 	case "off":
 		out = append(out, "crs_off")
@@ -118,7 +111,7 @@ func (s *DashboardService) getOverview(w http.ResponseWriter, r *http.Request) {
 func counters24hCoverage(now, started, lastDrop time.Time) (partial bool, since string) {
 	from := now.Add(-24 * time.Hour)
 	if !started.IsZero() && started.After(from) {
-		partial, since = true, ts(started)
+		partial, since = true, timeText(started)
 	}
 	if !lastDrop.IsZero() && lastDrop.After(from) {
 		partial = true
@@ -130,71 +123,71 @@ func counters24hCoverage(now, started, lastDrop time.Time) (partial bool, since 
 func (s *DashboardService) Overview(ctx context.Context) Overview {
 	s.findModules()
 	now := s.now()
-	c := s.Config()
+	c := s.config()
 	codes := s.reasons(now)
-	s.mu.Lock()
+	s.state.lock.Lock()
 	current := map[string]bool{}
 	for _, code := range codes {
 		current[code] = true
-		if _, ok := s.reasonsSince[code]; !ok {
-			s.reasonsSince[code] = now
+		if _, ok := s.state.reasonsSince[code]; !ok {
+			s.state.reasonsSince[code] = now
 		}
 	}
-	for code := range s.reasonsSince {
+	for code := range s.state.reasonsSince {
 		if !current[code] {
-			delete(s.reasonsSince, code)
+			delete(s.state.reasonsSince, code)
 		}
 	}
-	gs := Baseline{State: "active", Reasons: []Reason{}}
+	baseline := overviewBaseline{State: "active", Reasons: []overviewReason{}}
 	for _, code := range codes {
-		gs.Reasons = append(gs.Reasons, Reason{Code: code, Since: ts(s.reasonsSince[code])})
+		baseline.Reasons = append(baseline.Reasons, overviewReason{Code: code, Since: timeText(s.state.reasonsSince[code])})
 	}
-	s.mu.Unlock()
+	s.state.lock.Unlock()
 	switch {
 	case current["waf_down"]:
-		gs.State = "off"
+		baseline.State = "off"
 	case len(codes) > 0:
-		gs.State = "degraded"
+		baseline.State = "degraded"
 	}
-	ov := Overview{GeneratedAt: ts(now), Profile: c.Profile, Baseline: gs,
+	overview := Overview{GeneratedAt: timeText(now), Profile: c.Profile, Baseline: baseline,
 		Version: buildinfo.String()}
 	day := 24 * time.Hour
-	ov.Counters24h = Counters{
+	overview.Counters24h = overviewCounters{
 		Requests: s.Requests24h.Sum(stats.Requests, day, now), Evaluated: s.Requests24h.Sum(stats.Evaluated, day, now),
 		Blocked: s.Requests24h.Sum(stats.Blocked, day, now), WouldBlock: s.Requests24h.Sum(stats.WouldBlock, day, now),
 		Incidents: s.Requests24h.Sum(stats.Incidents, day, now),
 	}
 	var lastDrop time.Time
-	if s.Events != nil {
-		lastDrop = s.Events.LastDropped()
+	if s.events != nil {
+		lastDrop = s.events.LastDropped()
 	}
 	// Rows the size cap deleted inside the window also make the counters
 	// partial.
-	if s.St != nil {
-		if t := s.St.LastCapDeleted(); t.After(lastDrop) {
+	if s.store != nil {
+		if t := s.store.LastCapDeleted(); t.After(lastDrop) {
 			lastDrop = t
 		}
 	}
-	ov.Counters24h.Partial, ov.Counters24h.Since = counters24hCoverage(now, s.Started, lastDrop)
-	ov.Series24h = &Series24h{
+	overview.Counters24h.Partial, overview.Counters24h.Since = counters24hCoverage(now, s.startedAt, lastDrop)
+	overview.Series24h = &overviewSeries24h{
 		Requests: s.Requests24h.Hourly(stats.Requests, now), Blocked: s.Requests24h.Hourly(stats.Blocked, now),
 		WouldBlock: s.Requests24h.Hourly(stats.WouldBlock, now),
 	}
 	if p := s.Latency.Quantile(0.95, now); !math.IsNaN(p) {
 		v := math.Round(p*1000) / 1000
-		ov.Counters24h.P95OverheadMS = &v
+		overview.Counters24h.P95OverheadMS = &v
 	}
-	ov.Rules = OverviewRules{CRSVersion: buildinfo.CRSVersion}
-	ov.GeoDB = geoDB(s.geoSource())
-	ov.Servers = s.serversSummary(ctx)
-	return ov
+	overview.Rules = overviewRules{CRSVersion: buildinfo.CRSVersion}
+	overview.GeoDB = newOverviewGeoDB(s.geoSource())
+	overview.Servers = s.serversSummary(ctx)
+	return overview
 }
 
 // serversSummary is the Server card of the overview, nil for none.
 func (s *DashboardService) serversSummary(ctx context.Context) *dashboard.ServersSummary {
 	m, ok, err := modules.Find[dashboard.HasServers](s.core)
 	if err != nil {
-		ratelog.Error(s.Log, "server card", "err", err)
+		ratelog.Error(s.log, "server card", "err", err)
 	}
 	if !ok {
 		return nil

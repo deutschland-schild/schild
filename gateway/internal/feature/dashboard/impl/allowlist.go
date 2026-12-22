@@ -30,8 +30,8 @@ func (s *DashboardService) allowlisted(ip netip.Addr) bool {
 // reloadAllow puts changed entries of the allowlist in force.
 func (s *DashboardService) reloadAllow(ctx context.Context) {
 	if l := s.allowlist(); l != nil {
-		if err := l.Reload(ctx); err != nil && s.Log != nil {
-			s.Log.Error("reload allowlist", "err", err)
+		if err := l.Reload(ctx); err != nil && s.log != nil {
+			s.log.Error("reload allowlist", "err", err)
 		}
 	}
 }

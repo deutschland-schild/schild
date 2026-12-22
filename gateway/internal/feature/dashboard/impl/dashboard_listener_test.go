@@ -120,7 +120,7 @@ func TestListenDashboard(t *testing.T) {
 			if len(tc.wantErr) > 0 {
 				l, err := listenDashboard(listenTCP, addr, tc.tls, log)
 				if err == nil {
-					_ = l.ln.Close()
+					_ = l.bound.Close()
 					t.Fatalf("expected error, got nil")
 				}
 				for _, sub := range tc.wantErr {
@@ -135,7 +135,7 @@ func TestListenDashboard(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer func() { _ = l.ln.Close() }()
+			defer func() { _ = l.bound.Close() }()
 			conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", port), 3*time.Second)
 			if err != nil {
 				t.Fatalf("listener on %s did not accept connections: %v", addr, err)
