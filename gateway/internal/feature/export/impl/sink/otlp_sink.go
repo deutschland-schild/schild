@@ -23,15 +23,15 @@ import (
 type OTLPSink struct {
 	// dependencies
 	endpoint           string
-	node               string
-	basicUser          string
+	gatewayNodeID      string
+	basicAuthUsername  string
 	headers            map[string]string
 	resourceAttributes map[string]string
 
 	// instantiated
-	bearerToken string // from its file, as basicPass
-	basicPass   string
-	client      *http.Client
+	bearerToken       string // from its file, as basicAuthPassword
+	basicAuthPassword string
+	client            *http.Client
 }
 
 type otlpExportLogsRequest struct {
@@ -75,10 +75,10 @@ type otlpAnyValue struct {
 }
 
 // NewOTLPSink reads the credentials from their files.
-func NewOTLPSink(cfg config.OTLPExport, node string) (*OTLPSink, error) {
+func NewOTLPSink(cfg config.OTLPExport, gatewayNodeID string) (*OTLPSink, error) {
 	s := &OTLPSink{
-		endpoint: cfg.Endpoint,
-		node:     node,
+		endpoint:      cfg.Endpoint,
+		gatewayNodeID: gatewayNodeID,
 		client: &http.Client{
 			Timeout: cfg.Timeout(),
 			CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -99,19 +99,19 @@ func NewOTLPSink(cfg config.OTLPExport, node string) (*OTLPSink, error) {
 		}
 	}
 	if cfg.BearerTokenFile != "" {
-		tok, err := readSecretFile(cfg.BearerTokenFile)
+		token, err := readSecretFile(cfg.BearerTokenFile)
 		if err != nil {
 			return nil, fmt.Errorf("bearer_token_file: %w", err)
 		}
-		s.bearerToken = tok
+		s.bearerToken = token
 	}
 	if cfg.BasicAuth.Username != "" {
-		pass, err := readSecretFile(cfg.BasicAuth.PasswordFile)
+		password, err := readSecretFile(cfg.BasicAuth.PasswordFile)
 		if err != nil {
 			return nil, fmt.Errorf("basic_auth.password_file: %w", err)
 		}
-		s.basicUser = cfg.BasicAuth.Username
-		s.basicPass = pass
+		s.basicAuthUsername = cfg.BasicAuth.Username
+		s.basicAuthPassword = password
 	}
 	return s, nil
 }
@@ -119,9 +119,9 @@ func NewOTLPSink(cfg config.OTLPExport, node string) (*OTLPSink, error) {
 func (s *OTLPSink) Name() string { return "otlp" }
 
 func (s *OTLPSink) buildPayload(batch []ExportRecord) otlpExportLogsRequest {
-	resAttrs := []otlpKeyValue{
+	resourceAttributes := []otlpKeyValue{
 		otlpStr("service.name", "schild-gateway"),
-		otlpStr("host.name", s.node),
+		otlpStr("host.name", s.gatewayNodeID),
 	}
 	if len(s.resourceAttributes) > 0 {
 		keys := make([]string, 0, len(s.resourceAttributes))
@@ -133,77 +133,77 @@ func (s *OTLPSink) buildPayload(batch []ExportRecord) otlpExportLogsRequest {
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			resAttrs = append(resAttrs, otlpStr(k, s.resourceAttributes[k]))
+			resourceAttributes = append(resourceAttributes, otlpStr(k, s.resourceAttributes[k]))
 		}
 	}
 
 	records := make([]otlpLogRecord, 0, len(batch))
-	for _, rec := range batch {
-		attrs := make([]otlpKeyValue, 0, 14)
-		attrs = append(attrs,
-			otlpStr("schild.stream", rec.Stream),
-			otlpStr("schild.type", rec.Type),
+	for _, record := range batch {
+		attributes := make([]otlpKeyValue, 0, 14)
+		attributes = append(attributes,
+			otlpStr("schild.stream", record.Stream),
+			otlpStr("schild.type", record.Type),
 		)
-		if rec.Site != "" {
-			attrs = append(attrs, otlpStr("schild.site", rec.Site))
+		if record.Site != "" {
+			attributes = append(attributes, otlpStr("schild.site", record.Site))
 		}
-		if rec.ID != "" {
-			attrs = append(attrs, otlpStr("schild.id", rec.ID))
+		if record.ID != "" {
+			attributes = append(attributes, otlpStr("schild.id", record.ID))
 		}
-		if rec.Outcome != "" {
-			attrs = append(attrs, otlpStr("schild.outcome", rec.Outcome))
+		if record.Outcome != "" {
+			attributes = append(attributes, otlpStr("schild.outcome", record.Outcome))
 		}
-		if rec.IP != "" {
-			attrs = append(attrs, otlpStr("client.address", rec.IP))
+		if record.IP != "" {
+			attributes = append(attributes, otlpStr("client.address", record.IP))
 		}
-		if rec.Country != "" {
-			attrs = append(attrs, otlpStr("client.geo.country", rec.Country))
+		if record.Country != "" {
+			attributes = append(attributes, otlpStr("client.geo.country", record.Country))
 		}
-		if rec.ASN != 0 {
-			attrs = append(attrs, otlpInt("client.asn", int64(rec.ASN)))
+		if record.ASN != 0 {
+			attributes = append(attributes, otlpInt("client.asn", int64(record.ASN)))
 		}
-		if rec.Method != "" {
-			attrs = append(attrs, otlpStr("http.request.method", rec.Method))
+		if record.Method != "" {
+			attributes = append(attributes, otlpStr("http.request.method", record.Method))
 		}
-		if rec.Host != "" {
-			attrs = append(attrs, otlpStr("server.address", rec.Host))
+		if record.Host != "" {
+			attributes = append(attributes, otlpStr("server.address", record.Host))
 		}
-		if rec.Path != "" {
-			attrs = append(attrs, otlpStr("url.path", rec.Path))
+		if record.Path != "" {
+			attributes = append(attributes, otlpStr("url.path", record.Path))
 		}
-		if rec.Status != 0 {
-			attrs = append(attrs, otlpInt("http.response.status_code", int64(rec.Status)))
+		if record.Status != 0 {
+			attributes = append(attributes, otlpInt("http.response.status_code", int64(record.Status)))
 		}
-		if rec.Score != 0 {
-			attrs = append(attrs, otlpInt("schild.waf.score", int64(rec.Score)))
+		if record.Score != 0 {
+			attributes = append(attributes, otlpInt("schild.waf.score", int64(record.Score)))
 		}
-		if len(rec.Rules) > 0 {
-			attrs = append(attrs, otlpStr("schild.waf.rules", strings.Join(rec.Rules, ",")))
+		if len(record.Rules) > 0 {
+			attributes = append(attributes, otlpStr("schild.waf.rules", strings.Join(record.Rules, ",")))
 		}
-		if rec.Incident != "" {
-			attrs = append(attrs, otlpStr("schild.incident", rec.Incident))
+		if record.Incident != "" {
+			attributes = append(attributes, otlpStr("schild.incident", record.Incident))
 		}
-		if rec.UA != "" {
-			attrs = append(attrs, otlpStr("user_agent.original", rec.UA))
+		if record.UA != "" {
+			attributes = append(attributes, otlpStr("user_agent.original", record.UA))
 		}
-		if rec.BytesOut != 0 {
-			attrs = append(attrs, otlpInt("http.response.body.size", int64(rec.BytesOut)))
+		if record.BytesOut != 0 {
+			attributes = append(attributes, otlpInt("http.response.body.size", int64(record.BytesOut)))
 		}
 
-		sevNum, sevText := otlpSeverity(rec.Outcome)
-		bodyStr := rec.Summary
+		severityNumber, severityText := otlpSeverity(record.Outcome)
+		bodyStr := record.Summary
 		records = append(records, otlpLogRecord{
-			TimeUnixNano:   strconv.FormatInt(rec.TimeUnixNano, 10),
-			SeverityNumber: sevNum,
-			SeverityText:   sevText,
+			TimeUnixNano:   strconv.FormatInt(record.TimeUnixNano, 10),
+			SeverityNumber: severityNumber,
+			SeverityText:   severityText,
 			Body:           otlpAnyValue{StringValue: &bodyStr},
-			Attributes:     attrs,
+			Attributes:     attributes,
 		})
 	}
 
 	return otlpExportLogsRequest{
 		ResourceLogs: []otlpResourceLogs{{
-			Resource: otlpResource{Attributes: resAttrs},
+			Resource: otlpResource{Attributes: resourceAttributes},
 			ScopeLogs: []otlpScopeLogs{{
 				Scope:      otlpScope{Name: "schild.exporter"},
 				LogRecords: records,
@@ -221,12 +221,12 @@ func (s *OTLPSink) Send(ctx context.Context, batch []ExportRecord) (sent int, er
 		return 0, err
 	}
 	var body bytes.Buffer
-	gz := gzip.NewWriter(&body)
-	if _, err := gz.Write(raw); err != nil {
-		_ = gz.Close()
+	gzipWriter := gzip.NewWriter(&body)
+	if _, err := gzipWriter.Write(raw); err != nil {
+		_ = gzipWriter.Close()
 		return 0, err
 	}
-	if err := gz.Close(); err != nil {
+	if err := gzipWriter.Close(); err != nil {
 		return 0, err
 	}
 
@@ -241,8 +241,8 @@ func (s *OTLPSink) Send(ctx context.Context, batch []ExportRecord) (sent int, er
 	}
 	if s.bearerToken != "" {
 		req.Header.Set("Authorization", "Bearer "+s.bearerToken)
-	} else if s.basicUser != "" {
-		req.SetBasicAuth(s.basicUser, s.basicPass)
+	} else if s.basicAuthUsername != "" {
+		req.SetBasicAuth(s.basicAuthUsername, s.basicAuthPassword)
 	}
 
 	resp, err := s.client.Do(req)

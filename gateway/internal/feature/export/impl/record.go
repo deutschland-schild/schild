@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
-func recordOfEvent(node, ipMode string, r *store.EventRow) sink.ExportRecord {
+func recordOfEvent(gatewayNodeID, ipMode string, r *store.EventRow) sink.ExportRecord {
 	rules := r.Rules
 	if len(rules) > 0 {
 		rules = append([]string(nil), rules...)
@@ -25,7 +25,7 @@ func recordOfEvent(node, ipMode string, r *store.EventRow) sink.ExportRecord {
 	return sink.ExportRecord{
 		Time:         r.Time.UTC().Format(time.RFC3339Nano),
 		TimeUnixNano: r.Time.UTC().UnixNano(),
-		Node:         node,
+		Node:         gatewayNodeID,
 		Stream:       sink.StreamEvent,
 		Site:         r.Site,
 		Type:         r.Type,
@@ -48,13 +48,13 @@ func recordOfEvent(node, ipMode string, r *store.EventRow) sink.ExportRecord {
 
 // recordOfRequest takes tokens and e-mail addresses out of the path, and cuts the
 // user agent to 1024 bytes.
-func recordOfRequest(node, ipMode string, r monitoring.ServedRequest) sink.ExportRecord {
+func recordOfRequest(gatewayNodeID, ipMode string, r monitoring.ServedRequest) sink.ExportRecord {
 	path := redact.Path(r.RawPath)
 	t := r.Time.UTC()
 	return sink.ExportRecord{
 		Time:         t.Format(time.RFC3339Nano),
 		TimeUnixNano: t.UnixNano(),
-		Node:         node,
+		Node:         gatewayNodeID,
 		Stream:       sink.StreamRequest,
 		Site:         r.Site,
 		Type:         sink.StreamRequest,

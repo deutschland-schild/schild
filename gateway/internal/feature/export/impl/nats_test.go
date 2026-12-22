@@ -233,7 +233,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 
 			sctx, scancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer scancel()
-			d.close(sctx)
+			d.drainQueuesAndClose(sctx)
 
 			msgs := srv.Messages()
 			if len(msgs) != 2 {
