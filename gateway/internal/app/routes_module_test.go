@@ -21,7 +21,9 @@ import (
 func TestRouteCallOutlivesItsModule(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
 	b.Login()
-	module := func() *dynamic_routes.DynamicRoutesService { return app.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.App) }
+	module := func() *dynamic_routes.DynamicRoutesService {
+		return app.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.App)
+	}
 	first := module()
 	if code, body := b.API("PUT", "/routes/extra", benchRoute(b, "extra")); code != 200 {
 		t.Fatalf("PUT: %d %s", code, body)
