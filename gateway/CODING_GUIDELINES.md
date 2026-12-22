@@ -35,7 +35,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 We follow [antirez on code comments](https://antirez.com/news/124). Three kinds are what we aim for:
 
 - **Design comments**, at the top of a package or file: how it works, why this way, and which simpler or obvious way does not work.
-- **Why comments**, at the line or method: what a reader cannot see from the code, such as who calls it and when, what goes wrong without it, or what outlives a reload.
+- **Why comments**, at the line or method: what a reader cannot see from the code, such as what goes wrong without it, what a caller can rely on, or what outlives a reload.
 - **Guide comments**, inside longer functions: one short line for each section, so that a reader finds the place without reading everything.
 
 What we leave out:
@@ -43,6 +43,7 @@ What we leave out:
 - **Trivial comments:** Reading it takes as long as reading the code. `// Entries returns the entries.` goes. A method whose name says everything needs no comment.
 - **"X implements Y":** The compiler checks that. Say briefly why the method exists.
 - **Old code in comments:** Git has it.
+- **Layers above:** A comment does not say who calls the method. It says what the method means and what a caller has to keep to. The layers below may be named, and so may the contracts the code uses.
 - **Comments that assume the reader knows Caddy:** Say what Caddy does at that point.
 
 A doc comment stays when it adds a fact: `nil without one`, the unit, or the API operation a type is the answer of. Something temporary says `TEMPORARY` and what ends it.
@@ -69,6 +70,9 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 
 ## 7. Shape of the code
 
+- **Order in a file:** the main data structure, the secondary ones, the factory (`New`), then the methods.
+- **Fields in groups:** `// dependencies` is what the factory gets, `// instantiated` what it makes, `// state` what changes afterwards.
+- **Private by default:** A type, function, method, field or constant is exported only when another package needs it, or an encoder such as JSON.
 - **Deep modules** (Ousterhout, *A Philosophy of Software Design*): a small interface with a lot behind it. A module makes sense on its own, and calls rarely cross its boundary.
 - **Shorter argument lists are a good sign.** A refactoring that adds arguments, or worse a boolean, probably cuts at the wrong place.
 - **Two variants are one `if` at the top,** each branch readable from start to end, not many small conditions along the way.
