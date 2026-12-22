@@ -141,13 +141,14 @@ gateway/
     api_integration.go   its routes in the integration API
     commands.go          what `schild lock` does in the running gateway
     cluster.go           what it shares with the group
+    gate.go              how it answers a request in place of the website
     caddymodule/         registers it with Caddy
     ```
 
     Example `feature/integrationapi/`, a module that others contribute to:
 
     ```text
-    integrationapi.go    the contract: Route, Session, HasRoutes. Interfaces, types and constants only
+    integrationapi.go    the contract: Route, Session, HasRoutes. Interfaces, types, constants, and the helpers to answer as the API does
     impl/                the listener, TLS, portal keys, sessions, limits
     caddymodule/         registers it with Caddy, imports impl
     ```
@@ -189,24 +190,25 @@ gateway/
     type HasRoutes interface{ IntegrationRoutes() []Route }
 
     // feature/accesslock/api_integration.go: the contribution
-    var _ integrationapi.HasRoutes = (*Lock)(nil)
+    var _ integrationapi.HasRoutes = (*Service)(nil)
 
     // feature/integrationapi/impl: collects before it opens its port
     for _, m := range modules.All[integrationapi.HasRoutes](core) { … }
     ```
 
     - `modules.All[T]` returns every module of the build that is a `T`, `modules.Find[T]` the one that is, and an error when there are several. Both are typed; only whether a module is in the build is known at run time.
-    - *Start:* `caddyplugin` asks Caddy for the modules of the build. Every module is made first (`New`), then every module is started (`Start`). So all of them exist when one collects, and the order does not matter.
+    - *Start:* `caddyplugin` asks Caddy for the modules of the build. Every module is made first (`New`, which loads what it has stored; an error stops the gateway from starting), then every module is started (`Start`). So all of them exist when one collects, and the order does not matter.
     - *Routes:* the API checks login, rights and limits and sets the origin for the audit log before it calls the handler of a module. The handler checks what depends on the content. The URLs and the OpenAPI files in `contracts/` stay; a test compares the routes with the file, so a missing one is noticed. Pages that sum up many modules, such as the overview, stay in the API.
     - *What is not in the build is not in the binary:* a contract pulls in no implementation. A test checks it with `go list -deps` (AC-7).
 
     | Contribution | Contract in | Collected by |
     | --- | --- | --- |
     | a check in the pipeline (`verdict.Stage`) | `core/verdict` | `core/gate` |
-    | a check that answers the request itself (the pages and the login of `accesslock`) | `core/gate` | `core/gate` |
+    | a check that answers the request itself (the pages and the login of `accesslock`) | `core/modules` (`Guard`) | `core/gate` |
     | routes | `dashboard`, `agentapi`, `integrationapi` | the API |
     | commands for a running gateway | `core/host_commands` | the admin socket |
-    | websites a reload must not take away | `core/modules` | the check of a reload |
+    | websites a reload must not take away | `core/modules` (`LocksWebsites`) | the check of a reload |
+    | values the group shares | `core/modules` (`HasSharedValues`) | the cluster |
     | additional Caddyfile config | `core/modules` | the core, at a start and a reload |
     | a rule repository | `waf` | `waf` |
   - **A WAF without a rule repository** starts, evaluates no rules and says so in `schild status` and in the log.
@@ -417,8 +419,10 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] The contracts between the core and its modules (`core/modules`, one file for each package a contract is for), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10, for `integration_api`)
 - [x] `integrationapi`: `schild.integrationapi`, with its listener and its routes of the agent API; import rules in `arch_test.go`
 - [ ] `integrationapi`: the commands `schild portal`; what `internal/app` still does for it (`core/modules/integrationapi.go`), with each feature that becomes a module
-- [ ] `modules.Find` and `modules.All`; `dashboard` and `integrationapi` split into contract and `impl/` (a move)
-- [ ] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`; a stored lock without the module refuses the start (AC-11)
+- [x] `modules.Find` and `modules.All`; `dashboard` and `integrationapi` split into contract and `impl/` (a move)
+- [x] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`; a stored lock without the module refuses the start (AC-11)
+- [ ] The order of the guards, when a second module answers requests itself. Today the gate asks them in the order of their module names, and there is one
+- [ ] A gateway without `accesslock` that joins a group with locks: AC-11 looks at its own `schild.db` at the start only, so a lock that arrives later from the group is not enforced there. Every gateway of a group should have the same modules, and the group should check it
 - [ ] The other protections, the services, `dynamic_routes`; then `agentapi` and `dashboard`; the cluster last
 - [ ] TO DISCUSS: the list of running modules in `internal/app`. It was to go away, with each module keeping what outlives a reload in its own `caddy.UsagePool` (section 3). `Find` and `All` need such a list, so it may move into `core/modules` instead
 - [ ] TO DISCUSS: whether the integration API must keep its port and its running requests across a reload. It does today, and stays so for now. Without that need Caddy could start and stop it with each config

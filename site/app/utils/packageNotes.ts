@@ -24,6 +24,7 @@ export const packageNotes: Record<string, string> = {
   'core/store': 'Persists gateway data in a local SQLite database.',
   'core/verdict': 'Defines the shared request, stage and decision interfaces for request checks.',
   'feature/accesslock': 'Applies a website’s access lock and maintenance policy.',
+  'feature/accesslock/caddymodule': 'Registers the access lock as a Caddy module.',
   'feature/agentapi': 'Serves the local API for automation, monitoring and rule management.',
   'feature/allowlist': 'Checks whether a visitor address matches an allowlist entry.',
   'feature/behaviour': 'Checks activity across requests. The presets in presets.go match routes such as POST /login to built-in rate limits.',

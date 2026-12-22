@@ -84,12 +84,17 @@ these interfaces (`internal/app/lifecycle.go`):
 the Caddy-style `init()` calls because they only register with Caddy.
 
 **Modules.** A feature that a build can leave out is a Caddy module
-`schild.<name>`; `integrationapi` is the first (RFC-0153, phase 4).
+`schild.<name>`; `integrationapi` and `accesslock` are the first (RFC-0153,
+phase 4).
 `caddyplugin` finds the modules of the build and hands them to `App.New`, which
 gives each one the `modules.Core` and starts and stops it with the gateway. A
 reload does not touch it. What two modules know of each other lies in
 `core/modules`, in a file named after the package it is a contract for:
-`agentapi.go` holds the routes a module adds to the agent API.
+`agentapi.go` holds the routes a module adds to the agent API, `gate.go` a check
+that answers a request itself. The routes of the dashboard and the integration
+API have their contract in `feature/dashboard` and `feature/integrationapi`;
+the APIs themselves lie in `impl/` below. A module says what it brings by
+implementing these interfaces, and `modules.All` finds it.
 `caddyplugin/standard` lists all modules; the `schild` binary imports it.
 
 ## 4. Hot-path discipline
@@ -127,8 +132,8 @@ reload does not touch it. What two modules know of each other lies in
   their packages one by one, each has to exist, and every folder of `feature/`
   is in a list. `notYetModules` keep no rule until phase 4 of RFC-0153.
 - **Modules can be left out** (`TestModuleImports`): only
-  `caddyplugin/standard` imports a module, a module imports no other feature and
-  not the app, and only its package `caddymodule` imports Caddy.
+  `caddyplugin/standard` imports a module, a module imports of other features
+  the contracts only and not the app, and only its package `caddymodule` imports Caddy.
   `moduleImportsForNow` lists the exceptions and what ends each.
 - **No `init()`** in `app`, the protections, the modules or `verdict`
   (`TestNoInitInFeaturesOrApp`).

@@ -41,7 +41,7 @@ Decision table — pick the row before creating a file:
 | --- | --- | --- |
 | New protection stage in the chain | `internal/feature/<name>` | `verdict.Stage`; exposes endpoints as `[]Route` |
 | New hot-path helper (attribution, limit, page) | `internal/lib/<name>` without state, else `internal/core/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
-| New management endpoint | `internal/feature/dashboard` (or `agentapi`/`integrationapi`) | OpenAPI contract first, then handler |
+| New management endpoint | the module it belongs to (`api_dashboard.go`, `api_integration.go`, as in `accesslock`); for a feature that is no module yet `internal/feature/dashboard/impl` (or `agentapi`, `integrationapi/impl`) | OpenAPI contract first, then handler |
 | New host check or host tool | `internal/host/hostcheck`, `hostsetup`, `nftfw`, `hostcli` | Read-only, `contract/host-check.md` |
 | New cluster sync record | `internal/cluster` + an `internal/app/cluster_*.go` adapter | `contract/cluster.md`, `Roster.Check` |
 | New background loop / reload | `internal/app` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `App.New` |
