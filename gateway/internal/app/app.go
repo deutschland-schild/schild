@@ -36,7 +36,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 

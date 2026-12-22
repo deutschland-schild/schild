@@ -1,6 +1,6 @@
 //go:build !release
 
-package agentapi_test
+package impl_test
 
 import (
 	"encoding/json"
