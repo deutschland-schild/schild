@@ -26,6 +26,12 @@ var notYetInShape = []string{
 	"waf_crowdsec",
 }
 
+// otherCaddyModules are types a feature registers besides its factory, because Caddy
+// itself loads them.
+var otherCaddyModules = map[string]string{
+	"cluster": "ClusterStorage", // caddy.storage.schild_cluster, the certificates of a group
+}
+
 // TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
 // the list still lacks.
 func TestFeatureShape(t *testing.T) {
@@ -393,7 +399,9 @@ func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string 
 			case *ast.CallExpr:
 				if selector, ok := node.Fun.(*ast.SelectorExpr); ok && selector.Sel.Name == "RegisterModule" && len(node.Args) == 1 {
 					if made, ok := node.Args[0].(*ast.CallExpr); ok && len(made.Args) == 1 {
-						registered = append(registered, typeName(made.Args[0]))
+						if made := typeName(made.Args[0]); made != otherCaddyModules[name] {
+							registered = append(registered, made)
+						}
 					}
 				}
 			case *ast.BasicLit:

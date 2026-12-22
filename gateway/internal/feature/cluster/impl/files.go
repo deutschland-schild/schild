@@ -15,7 +15,6 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
@@ -50,7 +49,7 @@ const quiet = 300 * time.Millisecond
 // unitOf returns the record a storage key belongs to, and whether that is
 // a directory of files that belong together.
 func unitOf(key string) (id string, dir bool) {
-	if caddymodule.IsChallengeToken(key) {
+	if IsChallengeToken(key) {
 		return key, false
 	}
 	for _, p := range []string{"certificates/", "acme/", "pki/"} {
@@ -105,7 +104,7 @@ func (g *groupFiles) ChangedNow(ctx context.Context, key string) {
 // in step, where a balancer and a person expect the readiness answer 503
 // (finding N3 of the second lab run).
 func (g *groupFiles) Lock(ctx context.Context, name string) error {
-	if caddymodule.IsOrderLock(name) {
+	if IsOrderLock(name) {
 		if err := g.state.waitInStep(ctx); err != nil {
 			return err
 		}
@@ -469,4 +468,26 @@ func (s *ClusterState) startGroupFiles(ctx context.Context, root string) {
 	}
 	s.node.On(contract.ClassCertificates, g.take)
 	s.loop("cluster-files", g.loop)
+}
+
+// IsChallengeToken reports whether a storage key is the token of an ACME
+// challenge. certmagic keeps them below the directory of the issuer
+// (acme/<ca>/challenge_tokens/<name>.json), so the directory is looked for
+// anywhere in the key. A token is one file and one record of its own, and it
+// has to be on every node before the certificate authority is told to look:
+// its check may land on any of them (finding F6 of the lab measurement: the
+// tokens travelled as one directory of the issuer, late, and the node the
+// check landed on answered with a redirect).
+func IsChallengeToken(key string) bool {
+	return strings.Contains("/"+key, "/challenge_tokens/")
+}
+
+// IsOrderLock reports whether a lock of the certificate storage guards an
+// order at the certificate authority: the issue and the renewal of a
+// certificate ("issue_cert_<name>") and the registration of the account
+// ("register_acme_account..."), as certmagic names them. Every other lock
+// (session ticket keys, storage cleaning, renewal information) guards work
+// on what the node holds already.
+func IsOrderLock(name string) bool {
+	return strings.HasPrefix(name, "issue_cert_") || strings.HasPrefix(name, "register_acme_account")
 }

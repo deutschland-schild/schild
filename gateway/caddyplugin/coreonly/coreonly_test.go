@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -94,6 +95,15 @@ func TestCoreHasNoModules(t *testing.T) {
 	group := fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", testport.Free(t), filepath.Join(dir, "secret"))
 	if err := load(site + rulesOff + behaviourOff + group); err == nil || !strings.Contains(err.Error(), "cluster.enabled") || !strings.Contains(err.Error(), "schild.cluster") {
 		t.Fatalf("%v, want an error that names cluster.enabled and the module", err)
+	}
+	// With a Caddyfile the storage of its certificates is of the module as well.
+	caddyfile := filepath.Join(dir, "Caddyfile")
+	if err := os.WriteFile(caddyfile, []byte("{\n\tauto_https off\n}\nhttp://a.example.test:8080 {\n\tschild\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	inGroup := strings.NewReplacer("proxy: "+strconv.Quote(addr)+", ", "", "upstream: {url: "+strconv.Quote(backend.URL)+"}", "ingress: {caddyfile: "+caddyfile+"}").Replace(site) + rulesOff + behaviourOff + group
+	if _, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(inGroup), map[string]any{"filename": filepath.Join(dir, "schild.yaml")}); err == nil || !strings.Contains(err.Error(), "cluster.enabled") || !strings.Contains(err.Error(), "schild.cluster") {
+		t.Fatalf("with a Caddyfile: %v, want an error that names cluster.enabled and the module", err)
 	}
 	// So is the agent API. Its switch lies in schild.db, so this is the last check.
 	if err := load(site + rulesOff + behaviourOff); err == nil || !strings.Contains(err.Error(), "agent_api.enabled") || !strings.Contains(err.Error(), "schild.agentapi") {

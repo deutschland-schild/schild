@@ -31,6 +31,10 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	var m map[string]any
 	var file *Caddyfile
 	if cfg.CaddyIngress() {
+		// Caddy would name the storage of the group it does not find.
+		if err := CheckClusterModule(cfg, caddymodule.Modules()); err != nil {
+			return nil, nil, err
+		}
 		// The Caddyfile of the operator holds the sites and the log.
 		m, file, warnings, err = configFromCaddyfile(cfg, dataDir)
 	} else {

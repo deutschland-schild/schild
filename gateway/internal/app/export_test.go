@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
@@ -164,4 +163,4 @@ func ReleaseMemory() (note func(ip string, at time.Time), before func(ip string,
 
 // OrderLock reports whether a lock of the certificate storage waits for the
 // node to be in step (feature/cluster/impl/files.go).
-var OrderLock = caddymodule.IsOrderLock
+var OrderLock = clusterimpl.IsOrderLock
