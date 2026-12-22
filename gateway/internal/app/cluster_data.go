@@ -124,7 +124,7 @@ type requestsAnswer struct {
 }
 
 type groupData struct {
-	a *App
+	state *ClusterState
 	// heads: who was told what, and what the others said (cluster_heads.go).
 	heads *headsState
 	// audit: how far the audit log of this node went (cluster_audit.go).
@@ -140,19 +140,18 @@ type groupData struct {
 	dataHooks
 }
 
-func (a *App) dataEpoch(ctx context.Context) string {
-	at, _ := a.Store.Get(ctx, installedAtKey)
-	return a.Cluster.ID() + "@" + string(at)
+func (s *ClusterState) dataEpoch(ctx context.Context) string {
+	return s.node.ID() + "@" + s.core.ForCluster.InstalledAt(ctx)
 }
 
 // startGroupData shares events, incidents and requests: every node of a
 // group holds what every node wrote (initiator 2026-11-22, no switch).
-func (a *App) startGroupData(ctx context.Context) {
-	a.reapplyErasures(ctx, 0) // what was erased while this node was away
-	g := &groupData{a: a, heads: newHeadsState(a.started)}
+func (s *ClusterState) startGroupData(ctx context.Context) {
+	s.reapplyErasures(ctx, 0) // what was erased while this node was away
+	g := &groupData{state: s, heads: newHeadsState(s.core.Started)}
 	g.initHooks()
-	a.groupData = g
-	node := a.Cluster
+	s.groupData = g
+	node := s.node
 	// Each answer notes what the asking member has now seen of this node,
 	// read before the answer is made: what is written meanwhile is told.
 	node.OnAsk(askEvents, func(from string, body []byte) ([]byte, error) {
@@ -163,14 +162,14 @@ func (a *App) startGroupData(ctx context.Context) {
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		gen := g.ownHeads().Store
-		rows, next, err := a.Store.EventsOfSource(actx, a.Events.Source(), q.After, dataScan, dataBatch)
+		rows, next, err := s.core.Store.EventsOfSource(actx, s.core.Events.Source(), q.After, dataScan, dataBatch)
 		if err != nil {
 			return nil, err
 		}
 		if len(rows) < dataBatch && next-q.After < dataScan {
 			g.noteAsked(from, func(s *peerSeen) { s.events, s.eOK = gen, true })
 		}
-		return json.Marshal(eventsAnswer{Epoch: a.dataEpoch(actx), Next: next, Rows: rows})
+		return json.Marshal(eventsAnswer{Epoch: s.dataEpoch(actx), Next: next, Rows: rows})
 	})
 	node.OnAsk(askIncidents, func(from string, body []byte) ([]byte, error) {
 		var q incidentsQuestion
@@ -180,7 +179,7 @@ func (a *App) startGroupData(ctx context.Context) {
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		gen := g.ownHeads().Store
-		rows, err := a.Store.IncidentsOfSource(actx, a.Events.Source(), q.SinceMS, dataBatch)
+		rows, err := s.core.Store.IncidentsOfSource(actx, s.core.Events.Source(), q.SinceMS, dataBatch)
 		if err != nil {
 			return nil, err
 		}
@@ -189,8 +188,8 @@ func (a *App) startGroupData(ctx context.Context) {
 		}
 		return json.Marshal(incidentsAnswer{Rows: rows})
 	})
-	if a.Requests != nil {
-		a.Requests.Tee(requestsLog, requestsLogBytes)
+	if s.requests != nil {
+		s.requests.Tee(requestsLog, requestsLogBytes)
 		node.OnAsk(askRequests, func(from string, body []byte) ([]byte, error) {
 			var q requestsQuestion
 			if err := json.Unmarshal(body, &q); err != nil {
@@ -205,7 +204,7 @@ func (a *App) startGroupData(ctx context.Context) {
 				}
 			}
 			own := g.ownHeads()
-			rows, first, next := a.Requests.Served(q.After, limit, size)
+			rows, first, next := s.requests.Served(q.After, limit, size)
 			if rows == nil {
 				rows = []reqring.RequestEntry{}
 			}
@@ -221,7 +220,7 @@ func (a *App) startGroupData(ctx context.Context) {
 					s.expect = now.Add(headsExpect)
 				}
 			})
-			ans := requestsAnswer{Epoch: a.Cluster.ID() + "@" + a.Requests.ServedEpoch(), First: first, Next: next, Rows: rows, Heads: &own}
+			ans := requestsAnswer{Epoch: s.node.ID() + "@" + s.requests.ServedEpoch(), First: first, Next: next, Rows: rows, Heads: &own}
 			if block {
 				return encodeRequestsBlock(&ans), nil
 			}
@@ -238,8 +237,8 @@ func (a *App) startGroupData(ctx context.Context) {
 			g.takeHeads(from, hd)
 		}
 	})
-	a.goLoop(ctx, "cluster-heads", tick(headsEvery, func() { g.tellHeadsRound(ctx) }))
-	a.goLoop(ctx, "cluster-data", g.pullLoop)
+	s.loop("cluster-heads", tick(headsEvery, func() { g.tellHeadsRound(ctx) }))
+	s.loop("cluster-data", g.pullLoop)
 }
 
 // pullRequests asks a member for the requests it served after this node's
@@ -259,13 +258,13 @@ func (a *App) startGroupData(ctx context.Context) {
 // the heads the member said with its answer (zero from a member of an
 // earlier build), and whether the member answered at all.
 func (g *groupData) pullRequests(ctx context.Context, peer string) (got int, drained bool, said heads, ok bool) {
-	a := g.a
-	if a.Requests == nil {
+	s := g.state
+	if s.requests == nil {
 		return 0, true, heads{}, true
 	}
 	key := "requests:" + peer
 	for round, began := 0, time.Now(); round < requestsRounds && ctx.Err() == nil && (round < 4 || time.Since(began) < requestsSpan); round++ {
-		if waiting, room := a.Requests.Backlog(); waiting > room/2 {
+		if waiting, room := s.requests.Backlog(); waiting > room/2 {
 			return got, false, said, ok // the rest comes with a later round
 		}
 		epoch, cur := g.cursor(key)
@@ -280,7 +279,7 @@ func (g *groupData) pullRequests(ctx context.Context, peer string) (got int, dra
 		}
 		if ans.Epoch != epoch {
 			// Another request store of the member than last time: its numbers start anew.
-			_ = a.Cluster.SetMark(key, ans.Epoch+":0")
+			_ = s.node.SetMark(key, ans.Epoch+":0")
 			if after != 0 {
 				continue
 			}
@@ -335,7 +334,7 @@ func (g *groupData) askRequests(ctx context.Context, peer string, after uint64) 
 	q, _ := json.Marshal(question)
 	actx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	g.countAsk()
-	raw, err := g.a.Cluster.Ask(actx, peer, askRequests, q)
+	raw, err := g.state.node.Ask(actx, peer, askRequests, q)
 	cancel()
 	if err != nil {
 		return nil, heads{}, false
@@ -361,7 +360,7 @@ func (g *groupData) countMissed(peer string, after, first uint64) {
 	}
 	missed := first - after - 1
 	g.requestsMissed.Add(missed)
-	ratelog.Warn(g.a.log, "cluster: requests of another node left its request store before this node asked for them", "from", g.a.Cluster.PeerName(peer), "numbers", missed)
+	ratelog.Warn(g.state.core.Log, "cluster: requests of another node left its request store before this node asked for them", "from", g.state.node.PeerName(peer), "numbers", missed)
 }
 
 // takeRequests filters an answer down to the requests this node stores, in
@@ -380,14 +379,14 @@ func (g *groupData) takeRequests(rows []reqring.RequestEntry, now time.Time) []r
 // requestsPlace for it: what did not fit comes again in a later answer.
 func (g *groupData) placeRequests(ctx context.Context, take []reqring.RequestEntry) int {
 	pctx, cancel := context.WithTimeout(ctx, requestsPlace)
-	placed := g.a.Requests.AddForeignWait(pctx, take)
+	placed := g.state.requests.AddForeignWait(pctx, take)
 	cancel()
 	return placed
 }
 
 // markRequests keeps the cursor of a member's requests as epoch and number.
 func (g *groupData) markRequests(key, epoch string, next uint64) {
-	_ = g.a.Cluster.SetMark(key, epoch+":"+strconv.FormatUint(next, 10))
+	_ = g.state.node.SetMark(key, epoch+":"+strconv.FormatUint(next, 10))
 }
 
 // resumeAt is the cursor for the answer that the writer did not take whole:
@@ -417,7 +416,7 @@ const (
 // its address not erased since (an erased address must not come back with a
 // request that was on its way).
 func (g *groupData) takesRequest(e *reqring.RequestEntry, now time.Time) bool {
-	a := g.a
+	s := g.state
 	if !e.Client.IsValid() || len(e.Host) > maxForeignHost || len(e.RawPath) > maxForeignPath || len(e.Template) > maxForeignPath ||
 		len(e.Site) > maxForeignHost || len(e.Referrer) > maxForeignText || len(e.UA) > maxForeignText || len(e.EventID) > 64 {
 		return false
@@ -428,20 +427,20 @@ func (g *groupData) takesRequest(e *reqring.RequestEntry, now time.Time) bool {
 		}
 	}
 	t := time.UnixMilli(e.T)
-	cfg := a.Config()
+	cfg := s.core.Config()
 	keep := time.Duration(min(cfg.Monitoring.Requests.KeepHours, cfg.Retention.RawIPDays*24)) * time.Hour
 	if t.After(now.Add(time.Minute)) || (keep > 0 && now.Sub(t) > keep) {
 		return false
 	}
 	// A minute of margin: the clocks of two nodes differ.
-	if at, ok := a.erased.at(e.Client); ok && !t.After(at.Add(time.Minute)) {
+	if at, ok := s.erased.at(e.Client); ok && !t.After(at.Add(time.Minute)) {
 		return false
 	}
 	return true
 }
 
 func (g *groupData) cursor(key string) (epoch string, n int64) {
-	m := g.a.Cluster.Mark(key)
+	m := g.state.node.Mark(key)
 	i := strings.LastIndexByte(m, ':')
 	if i < 0 {
 		return "", 0
@@ -455,13 +454,13 @@ func (g *groupData) cursor(key string) (epoch string, n int64) {
 // has more after these batches, and whether it answered and all of it was
 // stored.
 func (g *groupData) pullEvents(ctx context.Context, peer string) (more, ok bool) {
-	a := g.a
+	s := g.state
 	key := "events:" + peer
 	for batch := 0; batch < 4 && ctx.Err() == nil; batch++ {
 		epoch, after := g.cursor(key)
 		q, _ := json.Marshal(eventsQuestion{After: after})
 		g.countAsk()
-		raw, err := a.Cluster.Ask(ctx, peer, askEvents, q)
+		raw, err := s.node.Ask(ctx, peer, askEvents, q)
 		if err != nil {
 			return false, false
 		}
@@ -471,12 +470,12 @@ func (g *groupData) pullEvents(ctx context.Context, peer string) (more, ok bool)
 		}
 		if ans.Epoch != epoch {
 			// Another store than last time: its numbers start anew.
-			_ = a.Cluster.SetMark(key, ans.Epoch+":0")
+			_ = s.node.SetMark(key, ans.Epoch+":0")
 			if after != 0 {
 				continue
 			}
 		}
-		own := a.Events.Source()
+		own := s.core.Events.Source()
 		rows := ans.Rows[:0]
 		for _, r := range ans.Rows[:min(len(ans.Rows), dataBatch)] {
 			// What a member hands over is input from outside.
@@ -492,16 +491,16 @@ func (g *groupData) pullEvents(ctx context.Context, peer string) (more, ok bool)
 		// Marked as another node's rows: they are no news of this node, so
 		// they move nothing the others would ask this node for.
 		ictx, cancel := context.WithTimeout(store.Foreign(ctx), 10*time.Second)
-		err = a.Events.Ingest(ictx, rows)
+		err = s.core.Events.Ingest(ictx, rows)
 		cancel()
 		if err != nil {
-			ratelog.Warn(a.log, "cluster: events of another node not stored, asked for again", "from", a.Cluster.PeerName(peer), "err", err)
+			ratelog.Warn(s.core.Log, "cluster: events of another node not stored, asked for again", "from", s.node.PeerName(peer), "err", err)
 			return false, false
 		}
 		if ans.Next <= after {
 			return false, true
 		}
-		_ = a.Cluster.SetMark(key, fmt.Sprintf("%s:%d", ans.Epoch, ans.Next))
+		_ = s.node.SetMark(key, fmt.Sprintf("%s:%d", ans.Epoch, ans.Next))
 		if len(ans.Rows) < dataBatch && ans.Next-after < dataScan {
 			return false, true
 		}
@@ -513,12 +512,12 @@ func (g *groupData) pullEvents(ctx context.Context, peer string) (more, ok bool)
 // since this node's mark. It reports whether the member answered and all of
 // it was stored.
 func (g *groupData) pullIncidents(ctx context.Context, peer string) bool {
-	a := g.a
+	s := g.state
 	key := "incidents:" + peer
-	since, _ := strconv.ParseInt(a.Cluster.Mark(key), 10, 64)
+	since, _ := strconv.ParseInt(s.node.Mark(key), 10, 64)
 	q, _ := json.Marshal(incidentsQuestion{SinceMS: since})
 	g.countAsk()
-	raw, err := a.Cluster.Ask(ctx, peer, askIncidents, q)
+	raw, err := s.node.Ask(ctx, peer, askIncidents, q)
 	if err != nil {
 		return false
 	}
@@ -532,10 +531,10 @@ func (g *groupData) pullIncidents(ctx context.Context, peer string) bool {
 			continue
 		}
 		ictx, cancel := context.WithTimeout(store.Foreign(ctx), 5*time.Second)
-		err := a.Store.MergeIncident(ictx, in)
+		err := s.core.Store.MergeIncident(ictx, in)
 		cancel()
 		if err != nil {
-			ratelog.Warn(a.log, "cluster: incident of another node not stored, asked for again", "from", a.Cluster.PeerName(peer), "err", err)
+			ratelog.Warn(s.core.Log, "cluster: incident of another node not stored, asked for again", "from", s.node.PeerName(peer), "err", err)
 			return false
 		}
 		for _, t := range []time.Time{in.Time, in.LastSeen, in.UnblockedAt} {
@@ -545,9 +544,9 @@ func (g *groupData) pullIncidents(ctx context.Context, peer string) bool {
 		}
 	}
 	if next := latest - incidentOverlap.Milliseconds(); next > since && len(ans.Rows) < dataBatch {
-		_ = a.Cluster.SetMark(key, strconv.FormatInt(next, 10))
+		_ = s.node.SetMark(key, strconv.FormatInt(next, 10))
 	} else if len(ans.Rows) >= dataBatch && latest > since {
-		_ = a.Cluster.SetMark(key, strconv.FormatInt(latest, 10))
+		_ = s.node.SetMark(key, strconv.FormatInt(latest, 10))
 	}
 	return true
 }
@@ -555,8 +554,8 @@ func (g *groupData) pullIncidents(ctx context.Context, peer string) bool {
 // reapplyErasures erases again what the group erased in the last maxAge
 // (0: every erasure the node holds): the address of an erased client must
 // not come back with data another node handed over late.
-func (a *App) reapplyErasures(ctx context.Context, maxAge time.Duration) {
-	recs, err := a.Cluster.State(contract.ClassErasure)
+func (s *ClusterState) reapplyErasures(ctx context.Context, maxAge time.Duration) {
+	recs, err := s.node.State(contract.ClassErasure)
 	if err != nil {
 		return
 	}
@@ -565,7 +564,7 @@ func (a *App) reapplyErasures(ctx context.Context, maxAge time.Duration) {
 		if maxAge > 0 && now.Sub(contract.HLCTime(rec.HLC)) > maxAge {
 			continue
 		}
-		a.takeErasure(ctx, rec)
+		s.takeErasure(ctx, rec)
 	}
 }
 

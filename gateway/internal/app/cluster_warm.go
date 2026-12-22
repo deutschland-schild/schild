@@ -21,7 +21,7 @@ import (
 // The node asks one member it reaches for the state, page by page, and adds
 // it to its own counters; a few seconds later it asks once more and only
 // raises what is below, which brings what was counted while the others did
-// not tell it yet. Readiness waits for the first pass (inService). It must
+// not tell it yet. Readiness waits for the first pass (InService). It must
 // not wait for ever: after warmTries failed tries with a member in reach the
 // node serves with what it has, says so in its log and shows the reason
 // cluster_counts_not_taken on the overview until a pass succeeds.
@@ -84,13 +84,13 @@ var errWarmUnknown = errors.New("the member does not know the question")
 
 // startWarm answers the question for the running state and takes the state
 // of the group once at the start.
-func (a *App) startWarm(ctx context.Context) {
-	a.Cluster.OnAsk(askWarm, func(_ string, body []byte) ([]byte, error) {
+func (s *ClusterState) startWarm(ctx context.Context) {
+	s.node.OnAsk(askWarm, func(_ string, body []byte) ([]byte, error) {
 		var q warmQuestion
 		if err := json.Unmarshal(body, &q); err != nil {
 			return nil, err
 		}
-		page, next, err := a.groupCounts().AllCounts(q.Cursor) // startCounts found it
+		page, next, err := s.groupCounts().AllCounts(q.Cursor) // startCounts found it
 		if err != nil {
 			return nil, err
 		}
@@ -100,8 +100,8 @@ func (a *App) startWarm(ctx context.Context) {
 		}
 		return out, err
 	})
-	a.goLoop(ctx, "cluster-warm", func(ctx context.Context) {
-		a.warmStart(ctx)
+	s.loop("cluster-warm", func(ctx context.Context) {
+		s.warmStart(ctx)
 		<-ctx.Done() // done once per start
 	})
 }
@@ -122,12 +122,12 @@ func warmPause(ctx context.Context, d time.Duration) bool {
 //
 // Whom to ask is known when the node is in step. A node that reaches
 // nobody has nobody to ask: readiness has its own rule for it.
-func (a *App) warmReady(ctx context.Context) bool {
-	node := a.Cluster
+func (s *ClusterState) warmReady(ctx context.Context) bool {
+	node := s.node
 	waited := time.Duration(0)
 	for !node.Synced() || len(node.Reachable()) == 0 {
 		if node.Removed() || node.Alone() || (node.Synced() && waited >= warmWait()) {
-			a.warmDone.Store(true)
+			s.warmDone.Store(true)
 			return false
 		}
 		if !warmPause(ctx, 50*time.Millisecond) {
@@ -141,26 +141,26 @@ func (a *App) warmReady(ctx context.Context) bool {
 }
 
 // warmStart is the handover at the start of a node.
-func (a *App) warmStart(ctx context.Context) {
-	if a.warmDone.Load() {
+func (s *ClusterState) warmStart(ctx context.Context) {
+	if s.warmDone.Load() {
 		return
 	}
-	if !a.warmReady(ctx) {
+	if !s.warmReady(ctx) {
 		return
 	}
-	if a.warmTake(ctx) {
+	if s.warmTake(ctx) {
 		return
 	}
-	node := a.Cluster
+	node := s.node
 	// Not for ever out of traffic: the node serves and counts from here.
-	a.warmFailed.Store(true)
-	a.warmDone.Store(true)
-	a.log.Error("cluster: this node serves without the running counts of its group; limits and scenarios count on it from zero for the length of their windows")
+	s.warmFailed.Store(true)
+	s.warmDone.Store(true)
+	s.core.Log.Error("cluster: this node serves without the running counts of its group; limits and scenarios count on it from zero for the length of their windows")
 
 	// Retry in the background with raise=true so cluster_counts_not_taken
 	// ends once a later pass succeeds without double-counting recent traffic.
 	retry, unknown := 0, 0
-	for a.warmFailed.Load() && !node.Removed() {
+	for s.warmFailed.Load() && !node.Removed() {
 		if !warmPause(ctx, warmRetry()) {
 			return
 		}
@@ -169,9 +169,9 @@ func (a *App) warmStart(ctx context.Context) {
 			continue
 		}
 		peer := peers[(retry+unknown)%len(peers)]
-		err := a.takeWarm(ctx, peer, true)
+		err := s.takeWarm(ctx, peer, true)
 		if err == nil {
-			a.log.Info("cluster: took the running counts of the group on a later pass", "from", node.PeerName(peer))
+			s.core.Log.Info("cluster: took the running counts of the group on a later pass", "from", node.PeerName(peer))
 			return
 		}
 		if ctx.Err() != nil {
@@ -179,23 +179,23 @@ func (a *App) warmStart(ctx context.Context) {
 		}
 		if errors.Is(err, errWarmUnknown) {
 			if unknown++; unknown >= len(peers) {
-				a.warmFailed.Store(false)
-				a.log.Info("cluster: no member this node reaches hands over running counts (an older build); the node counts on with what it has")
+				s.warmFailed.Store(false)
+				s.core.Log.Info("cluster: no member this node reaches hands over running counts (an older build); the node counts on with what it has")
 				return
 			}
 			continue
 		}
 		unknown = 0
 		retry++
-		ratelog.Warn(a.log, "cluster: the running counts of the group were not taken on a later pass either; the node tries again", "from", node.PeerName(peer), "err", err)
+		ratelog.Warn(s.core.Log, "cluster: the running counts of the group were not taken on a later pass either; the node tries again", "from", node.PeerName(peer), "err", err)
 	}
 }
 
 // warmTake asks the members until a pass takes the counts, on a later try
 // and on another member after a member that does not know the question.
 // False says no pass succeeded: the node serves and counts from zero.
-func (a *App) warmTake(ctx context.Context) bool {
-	node := a.Cluster
+func (s *ClusterState) warmTake(ctx context.Context) bool {
+	node := s.node
 	tries, unknown := 0, 0
 	for tries < warmTries {
 		peers := node.Reachable()
@@ -203,13 +203,13 @@ func (a *App) warmTake(ctx context.Context) bool {
 			return false
 		}
 		peer := peers[(tries+unknown)%len(peers)]
-		err := a.takeWarm(ctx, peer, false)
+		err := s.takeWarm(ctx, peer, false)
 		if err == nil {
-			a.warmDone.Store(true)
-			a.log.Info("cluster: took the running counts of the group", "from", node.PeerName(peer))
+			s.warmDone.Store(true)
+			s.core.Log.Info("cluster: took the running counts of the group", "from", node.PeerName(peer))
 			if warmPause(ctx, warmAgain) {
-				if err := a.takeWarm(ctx, peer, true); err != nil {
-					a.log.Warn("cluster: the second look at the running counts of the group failed; the node counts on with what it took", "from", node.PeerName(peer), "err", err)
+				if err := s.takeWarm(ctx, peer, true); err != nil {
+					s.core.Log.Warn("cluster: the second look at the running counts of the group failed; the node counts on with what it took", "from", node.PeerName(peer), "err", err)
 				}
 			}
 			return true
@@ -221,14 +221,14 @@ func (a *App) warmTake(ctx context.Context) bool {
 			// A member of an older build during an update: ask the others,
 			// and when none knows the question there is nothing to take.
 			if unknown++; unknown >= len(peers) {
-				a.warmDone.Store(true)
-				a.log.Info("cluster: no member this node reaches hands over running counts (an older build); the node starts counting at zero")
+				s.warmDone.Store(true)
+				s.core.Log.Info("cluster: no member this node reaches hands over running counts (an older build); the node starts counting at zero")
 				return true
 			}
 			continue
 		}
 		tries++
-		a.log.Warn("cluster: the running counts of the group were not taken", "from", node.PeerName(peer), "try", tries, "err", err)
+		s.core.Log.Warn("cluster: the running counts of the group were not taken", "from", node.PeerName(peer), "try", tries, "err", err)
 		if !warmPause(ctx, 250*time.Millisecond) {
 			return true
 		}
@@ -240,13 +240,13 @@ func (a *App) warmTake(ctx context.Context) bool {
 // Pages are buffered until the pass finishes so an aborted pass never leaves
 // partial counts that a retry from cursor 0 would add a second time.
 // raise: only bring up what is below (the second pass or a later retry).
-func (a *App) takeWarm(ctx context.Context, peer string, raise bool) error {
+func (s *ClusterState) takeWarm(ctx context.Context, peer string, raise bool) error {
 	ctx, cancel := context.WithTimeout(ctx, warmDeadline)
 	defer cancel()
 	skip := func(k netip.Prefix) bool {
 		// An address erased in the group must not come back with the state
 		// of a member that had not erased yet.
-		at, erased := a.erased.at(k.Addr())
+		at, erased := s.erased.at(k.Addr())
 		return erased && k.Bits() == k.Addr().BitLen() && time.Since(at) < 10*time.Minute
 	}
 	var states [][]byte
@@ -256,7 +256,7 @@ func (a *App) takeWarm(ctx context.Context, peer string, raise bool) error {
 			return errors.New("the pages do not end")
 		}
 		q, _ := json.Marshal(warmQuestion{Cursor: cursor})
-		raw, err := a.Cluster.Ask(ctx, peer, askWarm, q)
+		raw, err := s.node.Ask(ctx, peer, askWarm, q)
 		if err != nil {
 			if se := (*cluster.StatusError)(nil); errors.As(err, &se) && se.Code == http.StatusNotFound {
 				return errWarmUnknown
@@ -279,9 +279,9 @@ func (a *App) takeWarm(ctx context.Context, peer string, raise bool) error {
 		}
 		cursor = ans.Next
 	}
-	if err := a.groupCounts().TakeAllCounts(states, raise, skip); err != nil {
+	if err := s.groupCounts().TakeAllCounts(states, raise, skip); err != nil {
 		return err
 	}
-	a.warmFailed.Store(false)
+	s.warmFailed.Store(false)
 	return nil
 }

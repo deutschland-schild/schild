@@ -293,7 +293,7 @@ func TestGatewayBuildsItsRoutesFromTheRecordsAtItsStart(t *testing.T) {
 	writeRoutesFile(t, b, testRoute("shop", "http://127.0.0.1:9999"), testRoute("gone", "http://127.0.0.1:9003"))
 	b.start(t)
 	look(b)
-	if b.h.App.Cluster.Synced() {
+	if nodeOf(b.h).Synced() {
 		t.Fatal("web-2 is in step although web-1 does not run")
 	}
 	if got := b.held(); got != want {
@@ -330,7 +330,7 @@ func TestGatewayAwayTooLongTakesTheRoutesOfItsGroup(t *testing.T) {
 	execCluster(t, a.clusterDir(), `DELETE FROM records WHERE class = 'routes' AND deleted = 1`)
 	execCluster(t, b.clusterDir(), `UPDATE meta SET v = ? WHERE k = 'mark:in_step_at'`, fmt.Sprint(time.Now().Add(-31*24*time.Hour).UnixMilli()))
 	b.start(t)
-	if !b.h.App.Cluster.Stale() {
+	if !nodeOf(b.h).Stale() {
 		t.Fatal("web-2 does not take itself for a node that was away too long")
 	}
 	inService(t, b.groupNode)
@@ -401,13 +401,13 @@ func TestGroupAwayTooLongKeepsItsRoutes(t *testing.T) {
 		execCluster(t, g.clusterDir(), `UPDATE meta SET v = ? WHERE k = 'mark:in_step_at'`, fmt.Sprint(time.Now().Add(-31*24*time.Hour).UnixMilli()))
 	}
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a.groupNode, b.groupNode)
-	if !a.h.App.Cluster.Stale() || !b.h.App.Cluster.Stale() {
+	if !nodeOf(a.h).Stale() || !nodeOf(b.h).Stale() {
 		t.Fatal("the gateways do not take themselves for nodes that were away too long")
 	}
-	if a.h.App.Cluster.TakesGroupState() && b.h.App.Cluster.TakesGroupState() {
+	if nodeOf(a.h).TakesGroupState() && nodeOf(b.h).TakesGroupState() {
 		t.Fatal("both gateways take the state of the group from the other: none came in step with a new group")
 	}
 	look(a, b)
@@ -434,7 +434,7 @@ func TestHandoverEndsWhenTheGroupWritesTheRoute(t *testing.T) {
 	soloRoutes(t, a, testRoute("old", "http://127.0.0.1:9001"))
 	a.loads.FailPublish(1 << 20)
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a.groupNode, b.groupNode)
 	a.h.WaitFor("web-1 set out to hand its route over", func() bool { return a.loads.Attempts() > 0 })
@@ -485,7 +485,7 @@ func TestHandoverGoesOnAfterARestart(t *testing.T) {
 	soloRoutes(t, a, testRoute("old", "http://127.0.0.1:9001"))
 	a.loads.FailPublish(1 << 20)
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a.groupNode, b.groupNode)
 	a.h.WaitFor("web-1 set out to hand its route over", func() bool { return a.loads.Attempts() > 0 })
@@ -533,7 +533,7 @@ func TestTwoRoutesWithOneHostSetOnTwoGateways(t *testing.T) {
 				if err != nil {
 					return
 				}
-				rec, err := b.h.App.Cluster.Get(contract.ClassRoutes, early.ID)
+				rec, err := nodeOf(b.h).Get(contract.ClassRoutes, early.ID)
 				if err != nil || rec == nil {
 					return
 				}
@@ -562,7 +562,7 @@ func TestTwoRoutesWithOneHostSetOnTwoGateways(t *testing.T) {
 			g  *routeGateway
 			id string
 		}{{a, late.ID}, {b, early.ID}} {
-			if rec, err := w.g.h.App.Cluster.Get(contract.ClassRoutes, w.id); err == nil && rec != nil {
+			if rec, err := nodeOf(w.g.h).Get(contract.ClassRoutes, w.id); err == nil && rec != nil {
 				t.Logf("%s wrote the record of %s: clock %d ms, count %d, origin %s", w.g.name, w.id, rec.HLC>>16, rec.HLC&0xffff, rec.Origin)
 			}
 		}
@@ -635,7 +635,7 @@ func TestJoiningGatewayWithARouteWhoseHostTheGroupHas(t *testing.T) {
 	gws := routeGateways(nodes)
 	a, b, c := gws[0], gws[1], gws[2]
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a.groupNode, b.groupNode)
 	a.put(t, "shop", "http://127.0.0.1:9001")

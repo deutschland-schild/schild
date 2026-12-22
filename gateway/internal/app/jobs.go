@@ -36,8 +36,8 @@ import (
 func (a *App) oncePerPeriod(ctx context.Context, name string, schedule func() jobs.Schedule, run func(context.Context, *jobs.Run) error) {
 	var st jobs.Store = &localJobs{a: a}
 	var lead jobs.Lead = jobs.Alone{}
-	if node := a.Cluster; node != nil {
-		st, lead = node.Jobs()
+	if g := a.Group(); g != nil {
+		st, lead = g.Jobs()
 	}
 	task := jobs.Task{Name: name, Schedule: schedule, Run: run, Now: jobsNow, Look: jobsLook, Log: a.log}
 	a.goLoop(ctx, "job-"+name, func(ctx context.Context) { jobs.Loop(ctx, st, lead, task) })

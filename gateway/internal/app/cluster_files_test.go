@@ -25,7 +25,7 @@ const groupCaddyfile = "{\n\tauto_https off\n\thttp_port {port}\n}\n\nhttp://sho
 func (g *groupNode) startIngress(t *testing.T) {
 	t.Helper()
 	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Caddyfile: groupCaddyfile, Extra: g.clusterYAML()})
-	if g.h.App.Cluster == nil || g.h.App.GroupFiles == nil {
+	if nodeOf(g.h) == nil || g.h.App.Group().Files() == nil {
 		t.Fatalf("%s: no group for the certificate storage", g.name)
 	}
 }
@@ -45,7 +45,7 @@ func (g *groupNode) put(t *testing.T, key string, b []byte) {
 	if err := os.WriteFile(p, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	g.h.App.GroupFiles.Changed(key)
+	g.h.App.Group().Files().Changed(key)
 }
 
 func (g *groupNode) has(key string, want []byte) bool {
@@ -77,7 +77,7 @@ func ingressPair(t *testing.T) (a, b *groupNode) {
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b = nodes[0], nodes[1]
 	a.startIngress(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	return a, b
 }
 
@@ -132,9 +132,9 @@ func TestGroupSharesCertificatesAsPairs(t *testing.T) {
 	if err := os.WriteFile(a.storage(token), []byte("token"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	a.h.WaitFor("web-1 reaches web-2", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
+	a.h.WaitFor("web-1 reaches web-2", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 	time.Sleep(time.Second) // one round of calls, so each side knows how far the other is
-	a.h.App.GroupFiles.ChangedNow(context.Background(), token)
+	a.h.App.Group().Files().ChangedNow(context.Background(), token)
 	if !b.has(token, []byte("token")) {
 		t.Error("the challenge token was not on web-2 when the call returned")
 	}
@@ -148,7 +148,7 @@ func TestGroupSharesCertificatesAsPairs(t *testing.T) {
 	if err := os.WriteFile(b.storage(token2), []byte("token2"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b.h.App.GroupFiles.ChangedNow(context.Background(), token2)
+	b.h.App.Group().Files().ChangedNow(context.Background(), token2)
 	if !a.has(token2, []byte("token2")) || !a.has(token, []byte("token")) || !b.has(token, []byte("token")) {
 		t.Error("the tokens of two names did not both lie on both nodes")
 	}
@@ -156,7 +156,7 @@ func TestGroupSharesCertificatesAsPairs(t *testing.T) {
 	if err := os.Remove(a.storage(token)); err != nil {
 		t.Fatal(err)
 	}
-	a.h.App.GroupFiles.Changed(token)
+	a.h.App.Group().Files().Changed(token)
 	b.h.WaitFor("web-2 removed the token", func() bool { _, err := os.Stat(b.storage(token)); return os.IsNotExist(err) })
 	// The lock files of the file storage stay on their node.
 	a.put(t, "locks/issue_cert_shop.example.lock", []byte("x"))
@@ -169,15 +169,15 @@ func TestGroupSharesCertificatesAsPairs(t *testing.T) {
 func TestGroupLockHoldsAcrossNodes(t *testing.T) {
 	a, b := ingressPair(t)
 	b.startIngress(t)
-	a.h.WaitFor("the nodes reach each other", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
+	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 	time.Sleep(time.Second)
 	ctx := context.Background()
-	if err := a.h.App.GroupFiles.Lock(ctx, "issue_cert_shop.example"); err != nil {
+	if err := a.h.App.Group().Files().Lock(ctx, "issue_cert_shop.example"); err != nil {
 		t.Fatal(err)
 	}
 	got := make(chan time.Time, 1)
 	go func() {
-		if err := b.h.App.GroupFiles.Lock(ctx, "issue_cert_shop.example"); err == nil {
+		if err := b.h.App.Group().Files().Lock(ctx, "issue_cert_shop.example"); err == nil {
 			got <- time.Now()
 		}
 	}()
@@ -188,17 +188,17 @@ func TestGroupLockHoldsAcrossNodes(t *testing.T) {
 	}
 	// Another name is free.
 	other, cancel := context.WithTimeout(ctx, 3*time.Second)
-	if err := b.h.App.GroupFiles.Lock(other, "issue_cert_other.example"); err != nil {
+	if err := b.h.App.Group().Files().Lock(other, "issue_cert_other.example"); err != nil {
 		t.Errorf("another lock: %v", err)
 	}
 	cancel()
-	b.h.App.GroupFiles.Unlock(ctx, "issue_cert_other.example")
+	b.h.App.Group().Files().Unlock(ctx, "issue_cert_other.example")
 	// What web-1 stored under the lock is on web-2 when web-2 gets it.
 	crt, key := certPair(t, "shop.example")
 	dir := "certificates/local/shop.example/"
 	a.put(t, dir+"shop.example.key", key)
 	a.put(t, dir+"shop.example.crt", crt)
-	a.h.App.GroupFiles.Unlock(ctx, "issue_cert_shop.example")
+	a.h.App.Group().Files().Unlock(ctx, "issue_cert_shop.example")
 	select {
 	case <-got:
 	case <-time.After(15 * time.Second):
@@ -207,5 +207,5 @@ func TestGroupLockHoldsAcrossNodes(t *testing.T) {
 	if !b.has(dir+"shop.example.crt", crt) || !b.has(dir+"shop.example.key", key) {
 		t.Error("web-2 got the lock before it held the certificate web-1 stored: it would order again")
 	}
-	b.h.App.GroupFiles.Unlock(ctx, "issue_cert_shop.example")
+	b.h.App.Group().Files().Unlock(ctx, "issue_cert_shop.example")
 }

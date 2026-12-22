@@ -145,11 +145,11 @@ func canonSum(v []byte) string {
 	return sum(v)
 }
 
-func (a *App) stateMAC(class string, lines []string) string {
+func (s *ClusterState) stateMAC(class string, lines []string) string {
 	sort.Strings(lines)
 	var key [16]byte
-	if a.groupHashKey != nil {
-		key = *a.groupHashKey
+	if s.core.GroupHashKey != nil {
+		key = *s.core.GroupHashKey
 	}
 	m := hmac.New(sha256.New, key[:])
 	m.Write([]byte("schild-state:" + class + "\n"))
@@ -164,8 +164,8 @@ func (a *App) stateMAC(class string, lines []string) string {
 var stateHashKept = time.Minute
 
 // stateHashes returns the hashes of this node now.
-func (a *App) stateHashes(ctx context.Context, now time.Time) map[string]string {
-	if l := a.stateNow(ctx, now, true); l != nil {
+func (s *ClusterState) stateHashes(ctx context.Context, now time.Time) map[string]string {
+	if l := s.stateNow(ctx, now, true); l != nil {
 		return l.hashes
 	}
 	return nil
@@ -180,13 +180,10 @@ func (a *App) stateHashes(ctx context.Context, now time.Time) map[string]string 
 // good enough although something changed: a look is a pair of hashes and
 // points of one moment, so an older one is still true, only less likely to
 // meet a member's point.
-func (a *App) stateNow(ctx context.Context, now time.Time, fresh bool) *stateLook {
-	node := a.Cluster
-	if node == nil {
-		return nil
-	}
-	w := &a.stateWatch
-	gen, recGen := a.stateGen.Load(), node.StoreGen()
+func (s *ClusterState) stateNow(ctx context.Context, now time.Time, fresh bool) *stateLook {
+	node := s.node
+	w := &s.stateWatch
+	gen, recGen := s.stateGen.Load(), node.StoreGen()
 	w.mu.Lock()
 	if k := w.kept; k != nil && !now.Before(k.at) {
 		same := w.keptGen == gen && w.keptRecGen == recGen && now.Before(w.keptUntil)
@@ -196,7 +193,7 @@ func (a *App) stateNow(ctx context.Context, now time.Time, fresh bool) *stateLoo
 		}
 	}
 	w.mu.Unlock()
-	look, until := a.computeStateLook(ctx, now)
+	look, until := s.computeStateLook(ctx, now)
 	w.computed.Add(1)
 	w.mu.Lock()
 	// Kept under the numbers read before the computing: a write in between
@@ -233,8 +230,8 @@ func sameLook(a, b *stateLook) bool {
 }
 
 // statePoints reads the point of the vector and of every class.
-func (a *App) statePoints(now time.Time) map[string]string {
-	node := a.Cluster
+func (s *ClusterState) statePoints(now time.Time) map[string]string {
+	node := s.node
 	out := make(map[string]string, len(stateClasses)+1)
 	if v, err := node.VectorPoint(); err == nil {
 		out[statePointVector] = v
@@ -259,21 +256,21 @@ func (a *App) statePoints(now time.Time) map[string]string {
 // both readings agree and the node took no record meanwhile; and a class
 // of settings has a point only when it is settled (see the top of the
 // file). So a look never pairs a hash with a point it was not computed at.
-func (a *App) computeStateLook(ctx context.Context, now time.Time) (look *stateLook, until time.Time) {
-	node := a.Cluster
+func (s *ClusterState) computeStateLook(ctx context.Context, now time.Time) (look *stateLook, until time.Time) {
+	node := s.node
 	until = now.Add(stateHashKept)
 	taking := node.Taking()
-	before := a.statePoints(now)
+	before := s.statePoints(now)
 	lines := map[string][]string{}
 	var ends time.Time
-	if b := a.groupBlocks(); b != nil {
+	if b := s.groupBlocks(); b != nil {
 		if lines[stateBlocks], ends = b.GroupBlocks(now); !ends.IsZero() && ends.Before(until) {
 			until = ends
 		}
 	}
 	unsettled := map[string]bool{}
-	a.sharedMu.Lock()
-	things := append(append([]sharedThing{}, a.shared...), a.genericThings(ctx, node.Synced())...)
+	s.sharedMu.Lock()
+	things := append(append([]sharedThing{}, s.shared...), s.genericThings(ctx, node.Synced())...)
 	for _, t := range things {
 		blob, err := t.read(ctx)
 		if err != nil {
@@ -284,8 +281,8 @@ func (a *App) computeStateLook(ctx context.Context, now time.Time) (look *stateL
 		if err != nil {
 			continue
 		}
-		marks := a.marksOf(t)
-		if len(a.sharedPending[t.key()]) > 0 {
+		marks := s.marksOf(t)
+		if len(s.sharedPending[t.key()]) > 0 {
 			unsettled[t.class] = true
 		}
 		for k, v := range entries {
@@ -307,17 +304,17 @@ func (a *App) computeStateLook(ctx context.Context, now time.Time) (look *stateL
 			}
 		}
 	}
-	if a.sharedRepair != nil {
-		for class := range a.sharedRepair {
+	if s.sharedRepair != nil {
+		for class := range s.sharedRepair {
 			unsettled[class] = true
 		}
 	}
-	a.sharedMu.Unlock()
-	after := a.statePoints(now)
+	s.sharedMu.Unlock()
+	after := s.statePoints(now)
 	taking = taking || node.Taking()
 	look = &stateLook{at: now, hashes: make(map[string]string, len(stateClasses)), points: map[string]string{}}
 	for _, class := range stateClasses {
-		look.hashes[class] = a.stateMAC(class, lines[class])
+		look.hashes[class] = s.stateMAC(class, lines[class])
 		if p := before[class]; p != "" && p == after[class] && !taking && !unsettled[class] {
 			look.points[class] = p
 		}
@@ -425,14 +422,14 @@ func (w *stateWatch) compareState(id string, hashes, points map[string]string, n
 
 // noteMemberState compares the word a member just sent, so a member is
 // compared at the moment its word describes and not up to 5 s later.
-func (a *App) noteMemberState(ctx context.Context, id string, hashes, points map[string]string) {
-	node := a.Cluster
-	if node == nil || len(hashes) == 0 || len(points) == 0 || node.Removed() || !node.Synced() {
+func (s *ClusterState) noteMemberState(ctx context.Context, id string, hashes, points map[string]string) {
+	node := s.node
+	if len(hashes) == 0 || len(points) == 0 || node.Removed() || !node.Synced() {
 		return
 	}
 	now := time.Now()
-	a.stateNow(ctx, now, false)
-	w := &a.stateWatch
+	s.stateNow(ctx, now, false)
+	w := &s.stateWatch
 	w.mu.Lock()
 	w.compareState(id, hashes, points, now)
 	w.mu.Unlock()
@@ -445,30 +442,30 @@ type memberWord struct{ hashes, points map[string]string }
 // watchState runs with the tell of the versions: it looks at this node's
 // state, compares it with what the reachable members told, and repairs a
 // difference that lasts.
-func (a *App) watchState(ctx context.Context) {
-	node := a.Cluster
-	if node == nil || node.Removed() || !node.Synced() {
+func (s *ClusterState) watchState(ctx context.Context) {
+	node := s.node
+	if node.Removed() || !node.Synced() {
 		return
 	}
 	now := time.Now()
-	own := a.stateNow(ctx, now, true)
-	told := a.toldStateWords(node, now)
-	repair := a.reconcileWatch(node, own, told, now)
-	a.repairDifferences(ctx, repair)
+	own := s.stateNow(ctx, now, true)
+	told := s.toldStateWords(node, now)
+	repair := s.reconcileWatch(node, own, told, now)
+	s.repairDifferences(ctx, repair)
 }
 
 // toldStateWords collects the state words the reachable members told of this
 // node, within vitalsFresh: what a member said of its state is only a look at
 // the moment its word describes, and older words say nothing now.
-func (a *App) toldStateWords(node *cluster.Node, now time.Time) map[string]memberWord {
+func (s *ClusterState) toldStateWords(node *cluster.Node, now time.Time) map[string]memberWord {
 	reach := map[string]bool{}
 	for _, id := range node.Reachable() {
 		reach[id] = true
 	}
-	a.groupVersions.mu.Lock()
-	defer a.groupVersions.mu.Unlock()
+	s.groupVersions.mu.Lock()
+	defer s.groupVersions.mu.Unlock()
 	told := map[string]memberWord{}
-	for id, v := range a.groupVersions.told {
+	for id, v := range s.groupVersions.told {
 		if reach[id] && now.Sub(v.at) < vitalsFresh && len(v.State) > 0 {
 			told[id] = memberWord{v.State, v.StateAt}
 		}
@@ -480,8 +477,8 @@ func (a *App) toldStateWords(node *cluster.Node, now time.Time) map[string]membe
 // members told, names what has differed long enough to be repaired, and
 // forgets what was noted of members that are gone or not reached. The lock
 // of the watch is held throughout.
-func (a *App) reconcileWatch(node *cluster.Node, own *stateLook, told map[string]memberWord, now time.Time) map[string][]string {
-	w := &a.stateWatch
+func (s *ClusterState) reconcileWatch(node *cluster.Node, own *stateLook, told map[string]memberWord, now time.Time) map[string][]string {
+	w := &s.stateWatch
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.own = own
@@ -552,15 +549,15 @@ func (w *stateWatch) forgetGoneMembers(told map[string]memberWord, node *cluster
 // repairDifferences asks the members again for what they hold, in the
 // background, and applies what the group holds of the classes that differ.
 // It runs at most one at a time.
-func (a *App) repairDifferences(ctx context.Context, repair map[string][]string) {
-	w := &a.stateWatch
+func (s *ClusterState) repairDifferences(ctx context.Context, repair map[string][]string) {
+	w := &s.stateWatch
 	if len(repair) == 0 || !w.repairing.CompareAndSwap(false, true) {
 		return
 	}
 	go func() {
 		defer w.repairing.Store(false)
 		for id, classes := range repair {
-			a.repairState(ctx, id, classes)
+			s.repairState(ctx, id, classes)
 		}
 	}()
 }
@@ -578,15 +575,15 @@ func (w *stateWatch) shown(key string, now time.Time) bool {
 // this node lacks and leaves the rest), then applies what the group holds
 // of the classes that differ once more. A change made on this node that has
 // not left yet is never taken back. At most once a minute per member.
-func (a *App) repairState(ctx context.Context, member string, classes []string) {
-	node := a.Cluster
+func (s *ClusterState) repairState(ctx context.Context, member string, classes []string) {
+	node := s.node
 	rctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	applied, err := node.Resync(rctx, member)
 	again := map[string]bool{}
 	for _, class := range classes {
 		if class == stateBlocks {
-			if b := a.groupBlocks(); b != nil {
+			if b := s.groupBlocks(); b != nil {
 				b.TakeAllBlocks()
 			}
 			continue
@@ -594,21 +591,21 @@ func (a *App) repairState(ctx context.Context, member string, classes []string) 
 		again[class] = true
 	}
 	if len(again) > 0 {
-		a.sharedMu.Lock()
-		if a.sharedRepair == nil {
-			a.sharedRepair = map[string]bool{}
+		s.sharedMu.Lock()
+		if s.sharedRepair == nil {
+			s.sharedRepair = map[string]bool{}
 		}
 		for class := range again {
-			a.sharedRepair[class] = true
+			s.sharedRepair[class] = true
 		}
-		a.sharedMu.Unlock()
+		s.sharedMu.Unlock()
 	}
-	a.stateWatch.repairs.Add(1)
+	s.stateWatch.repairs.Add(1)
 	if err != nil {
-		a.log.Warn("cluster: the state of this node differs from a member's; asking it again failed, what this node holds was applied again", "member", node.PeerName(member), "classes", classes, "err", err)
+		s.core.Log.Warn("cluster: the state of this node differs from a member's; asking it again failed, what this node holds was applied again", "member", node.PeerName(member), "classes", classes, "err", err)
 		return
 	}
-	a.log.Warn("cluster: the state of this node differed from a member's for 30 s; asked it again and applied the group's state again", "member", node.PeerName(member), "classes", classes, "records_taken", applied)
+	s.core.Log.Warn("cluster: the state of this node differed from a member's for 30 s; asked it again and applied the group's state again", "member", node.PeerName(member), "classes", classes, "records_taken", applied)
 }
 
 // memberState says per class whether a member's state is this node's:
@@ -616,8 +613,8 @@ func (a *App) repairState(ctx context.Context, member string, classes []string) 
 // the two could be compared within the last minute; a member that could not
 // be compared for longer (changes without a pause, a member that is behind,
 // a build that names no points) reads unknown.
-func (a *App) memberState(id string, told map[string]string, fresh bool, now time.Time) map[string]string {
-	w := &a.stateWatch
+func (s *ClusterState) memberState(id string, told map[string]string, fresh bool, now time.Time) map[string]string {
+	w := &s.stateWatch
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.own == nil {
@@ -644,8 +641,8 @@ func (a *App) memberState(id string, told map[string]string, fresh bool, now tim
 
 // stateDiffers reports whether the state of a reachable member has differed
 // for longer than stateDiffRepair (the overview: cluster_state_differs).
-func (a *App) stateDiffers(now time.Time) bool {
-	w := &a.stateWatch
+func (s *ClusterState) stateDiffers(now time.Time) bool {
+	w := &s.stateWatch
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for key, since := range w.since {

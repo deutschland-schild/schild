@@ -76,7 +76,7 @@ func TestEveryKeyOfTheStoreIsSharedOrPerNodeOnPurpose(t *testing.T) {
 func TestWhatTheGatewaySharesIsWhatTheContractTakes(t *testing.T) {
 	app.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
-	registered := h.App.SharedThingIDs()
+	registered := h.App.StateAlone().SharedThingIDs()
 	for _, class := range []string{contract.ClassSettings, contract.ClassAccess, contract.ClassLogins} {
 		for _, id := range registered[class] {
 			if thing, ok := contract.ThingOf(class, contract.EntryID(id, "x")); !ok || thing != id {

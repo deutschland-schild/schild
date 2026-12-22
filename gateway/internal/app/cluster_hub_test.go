@@ -58,9 +58,9 @@ func TestGroupHandsOnTheHubIndex(t *testing.T) {
 	app.Parallel(t)
 	a, b := pair(t)
 	fa, fb := &fakeHub{}, &fakeHub{}
-	a.h.App.SetHubShare(fa)
-	b.h.App.SetHubShare(fb)
-	a.h.WaitFor("the nodes reach each other", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
+	stateOf(a.h).SetHubShare(fa)
+	stateOf(b.h).SetHubShare(fb)
+	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 
 	first := waf_crowdsec.IndexInfo{Digest: "aaaa", FetchedAt: "2026-11-22T10:00:00Z"}
 	fa.mu.Lock()
@@ -94,9 +94,9 @@ func TestGroupNodeKeepsItsHubRulesWhenItRefusesAnothers(t *testing.T) {
 	app.Parallel(t)
 	a, b := pair(t)
 	fa, fb := &fakeHub{}, &fakeHub{refuse: true}
-	a.h.App.SetHubShare(fa)
-	b.h.App.SetHubShare(fb)
-	a.h.WaitFor("the nodes reach each other", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
+	stateOf(a.h).SetHubShare(fa)
+	stateOf(b.h).SetHubShare(fb)
+	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 	fa.mu.Lock()
 	fa.info, fa.gz, fa.has = waf_crowdsec.IndexInfo{Digest: "aaaa", FetchedAt: "2026-11-22T10:00:00Z"}, []byte("index one"), true
 	fa.mu.Unlock()

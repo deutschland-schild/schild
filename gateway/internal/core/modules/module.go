@@ -94,4 +94,5 @@ type SchildCore struct {
 	// ForDashboard is a function because the core is made for many calls, and only
 	// the build of the dashboard needs all of this.
 	ForDashboard func() ForDashboard
+	ForCluster   ForCluster
 }

@@ -40,7 +40,7 @@ func pendingHandover(t *testing.T) (a, b *routeGateway) {
 	a.loads.BeforePublish(func(string) { once.Do(func() { close(tried) }) })
 	a.loads.FailPublish(1 << 20)
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a.groupNode, b.groupNode)
 	select {
@@ -56,7 +56,7 @@ func pendingHandover(t *testing.T) (a, b *routeGateway) {
 // cluster.db, by id, sorted.
 func (g *routeGateway) notes(t *testing.T) string {
 	t.Helper()
-	m, err := g.h.App.Cluster.CancelledNew(contract.ClassRoutes)
+	m, err := nodeOf(g.h).CancelledNew(contract.ClassRoutes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func (g *routeGateway) restartInStep(t *testing.T, down func()) {
 	down()
 	g.start(t)
 	inService(t, g.groupNode)
-	if !g.h.App.Cluster.Synced() {
+	if !nodeOf(g.h).Synced() {
 		t.Fatalf("%s is in service and not in step: its look would hand nothing over, and the test would prove nothing", g.name)
 	}
 }
@@ -240,7 +240,7 @@ func TestNoteOfARemovedRouteDoesNotStopAnotherRouteWithItsID(t *testing.T) {
 	app.Parallel(t)
 	a, b := pendingHandover(t)
 	const r = "r>http://127.0.0.1:9001"
-	if err := a.h.App.Cluster.CancelNew(contract.ClassRoutes, "r", []byte("the digest of a route removed earlier")); err != nil {
+	if err := nodeOf(a.h).CancelNew(contract.ClassRoutes, "r", []byte("the digest of a route removed earlier")); err != nil {
 		t.Fatal(err)
 	}
 	a.restartInStep(t, func() { a.loads.FailPublish(0) })
@@ -263,10 +263,10 @@ func TestHandoverGoesPastARouteThatCannotBeWritten(t *testing.T) {
 	soloRoutes(t, a, testRoute("aa", "http://127.0.0.1:9001"), testRoute("bb", "http://127.0.0.1:9002"), testRoute("cc", "http://127.0.0.1:9003"))
 	a.loads.FailPublishOf("aa", true)
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a.groupNode, b.groupNode)
-	if !a.h.App.Cluster.Synced() {
+	if !nodeOf(a.h).Synced() {
 		t.Fatal("web-1 is in service and not in step")
 	}
 	// One look of a gateway that is in step is one pass over the list.
@@ -444,7 +444,7 @@ func TestRecordReplacesARouteOfAnOlderBuild(t *testing.T) {
 	}
 	writeRoutesFile(t, b, testRoute("long", "http://"+strings.Repeat("x", 300)))
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a.groupNode, b.groupNode)
 	look(b)

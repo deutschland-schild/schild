@@ -32,7 +32,7 @@ func TestAChangeMadeWhileTheSyncWritesAValueIsKept(t *testing.T) {
 
 	// web-2 is about to write the change of web-1 when a field is set on it.
 	var ran atomic.Int32
-	b.h.App.BeforeSharedWrite(func(thing string) {
+	stateOf(b.h).BeforeSharedWrite(func(thing string) {
 		if strings.HasSuffix(thing, "/"+key) && ran.Add(1) == 1 {
 			put(b, `{"x":1,"y":1,"z":3}`)
 		}
@@ -80,7 +80,7 @@ func TestARowWrittenWhileTheSyncReplacesATableIsKept(t *testing.T) {
 	b.h.WaitFor("web-2 holds the entry of web-1", func() bool { return holds(b, "al_first") })
 
 	var ran atomic.Int32
-	b.h.App.BeforeSharedWrite(func(thing string) {
+	stateOf(b.h).BeforeSharedWrite(func(thing string) {
 		if strings.HasSuffix(thing, "/allowlist") && ran.Add(1) == 1 {
 			add(b, "al_meanwhile", "198.51.100.3")
 		}

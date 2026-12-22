@@ -34,9 +34,9 @@ import (
 // else is one file per record.
 
 type groupFiles struct {
-	a    *App
-	node *cluster.Node
-	root string
+	state *ClusterState
+	node  *cluster.Node
+	root  string
 
 	mu      sync.Mutex
 	pending map[string]time.Time // unit -> last change
@@ -84,7 +84,7 @@ func (g *groupFiles) ChangedNow(ctx context.Context, key string) {
 	id, dir := unitOf(key)
 	if rec := g.publish(id, dir); rec != nil {
 		if !g.node.WaitAcked(ctx, rec.Seq, 2*time.Second) {
-			ratelog.Warn(g.a.log, "cluster: a challenge token did not reach every node in 2 s; the check of the certificate authority may land on a node without it")
+			ratelog.Warn(g.state.core.Log, "cluster: a challenge token did not reach every node in 2 s; the check of the certificate authority may land on a node without it")
 		}
 	}
 }
@@ -106,7 +106,7 @@ func (g *groupFiles) ChangedNow(ctx context.Context, key string) {
 // (finding N3 of the second lab run).
 func (g *groupFiles) Lock(ctx context.Context, name string) error {
 	if caddymodule.IsOrderLock(name) {
-		if err := g.a.waitInStep(ctx); err != nil {
+		if err := g.state.waitInStep(ctx); err != nil {
 			return err
 		}
 	}
@@ -215,7 +215,7 @@ func sameFiles(rec *contract.Record, files map[string][]byte) bool {
 func (g *groupFiles) publish(id string, dir bool) *contract.Record {
 	files, err := g.read(id, dir)
 	if err != nil {
-		ratelog.Warn(g.a.log, "cluster: file of the certificate storage not read, it is not shared", "path", id, "err", err)
+		ratelog.Warn(g.state.core.Log, "cluster: file of the certificate storage not read, it is not shared", "path", id, "err", err)
 		return nil
 	}
 	cur, err := g.node.Get(contract.ClassCertificates, id)
@@ -243,12 +243,12 @@ func (g *groupFiles) publish(id string, dir bool) *contract.Record {
 		size += len(b)
 	}
 	if len(files) > 16 || size > contract.MaxData/2 {
-		ratelog.Warn(g.a.log, "cluster: a unit of the certificate storage is too large to share, it stays on this node", "path", id, "files", len(files), "bytes", size)
+		ratelog.Warn(g.state.core.Log, "cluster: a unit of the certificate storage is too large to share, it stays on this node", "path", id, "files", len(files), "bytes", size)
 		return nil
 	}
 	rec, err := g.node.Publish(contract.ClassCertificates, id, &out, false, time.Time{})
 	if err != nil {
-		ratelog.Warn(g.a.log, "cluster: change of the certificate storage not handed to the group", "path", id, "err", err)
+		ratelog.Warn(g.state.core.Log, "cluster: change of the certificate storage not handed to the group", "path", id, "err", err)
 		return nil
 	}
 	return rec
@@ -329,12 +329,12 @@ func (g *groupFiles) writeTaken(id, p string, dir bool, f *contract.Files) {
 		return // a file where a directory belongs, or the other way round
 	}
 	if !whole(id, files) {
-		ratelog.Warn(g.a.log, "cluster: a certificate of another node does not fit its key, it is not written", "path", id, "from", f.Node)
+		ratelog.Warn(g.state.core.Log, "cluster: a certificate of another node does not fit its key, it is not written", "path", id, "from", f.Node)
 		return
 	}
 	if !dir {
 		if err := writeStorageFile(p, files[""]); err != nil {
-			ratelog.Error(g.a.log, "cluster: file of another node not written to the certificate storage", "path", id, "err", err)
+			ratelog.Error(g.state.core.Log, "cluster: file of another node not written to the certificate storage", "path", id, "err", err)
 		}
 		return
 	}
@@ -370,7 +370,7 @@ func (g *groupFiles) writeTakenDir(id, p string, files map[string][]byte) {
 	}
 	for _, name := range names {
 		if err := writeStorageFile(filepath.Join(p, name), files[name]); err != nil {
-			ratelog.Error(g.a.log, "cluster: file of another node not written to the certificate storage", "path", id+"/"+name, "err", err)
+			ratelog.Error(g.state.core.Log, "cluster: file of another node not written to the certificate storage", "path", id+"/"+name, "err", err)
 			return
 		}
 	}
@@ -441,7 +441,7 @@ func (g *groupFiles) seed() {
 		}
 	}
 	if n > 0 {
-		g.a.log.Info("cluster: certificates and keys of this node handed to the group", "paths", n)
+		g.state.core.Log.Info("cluster: certificates and keys of this node handed to the group", "paths", n)
 	}
 }
 
@@ -457,25 +457,16 @@ func (g *groupFiles) loop(ctx context.Context) {
 
 // startGroupFiles shares the Caddy storage root with the group. A gateway
 // that proxies without a Caddyfile has no certificates of its own.
-func (a *App) startGroupFiles(ctx context.Context, root string) {
-	g := &groupFiles{a: a, node: a.Cluster, root: root, pending: map[string]time.Time{}}
-	a.GroupFiles = g
+func (s *ClusterState) startGroupFiles(ctx context.Context, root string) {
+	g := &groupFiles{state: s, node: s.node, root: root, pending: map[string]time.Time{}}
+	s.files = g
 	// What the node holds from before its stop is in the storage already;
 	// records that came while it was away are written now.
-	if recs, err := a.Cluster.State(contract.ClassCertificates); err == nil {
+	if recs, err := s.node.State(contract.ClassCertificates); err == nil {
 		for _, rec := range recs {
 			g.take(rec)
 		}
 	}
-	a.Cluster.On(contract.ClassCertificates, g.take)
-	a.goLoop(ctx, "cluster-files", g.loop)
-}
-
-// storageRoot is the Caddy storage root of this gateway, as the ingress
-// uses it.
-func (a *App) storageRoot() string {
-	if ing, _ := a.PrepareIngress(); ing != nil && ing.StorageRoot != "" {
-		return ing.StorageRoot
-	}
-	return caddymodule.DefaultStorage(a.dataDir)
+	s.node.On(contract.ClassCertificates, g.take)
+	s.loop("cluster-files", g.loop)
 }

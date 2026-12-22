@@ -45,6 +45,7 @@ export const packageNotes: Record<string, string> = {
   'feature/bots/gen': 'Builds the bot catalogue bundled with the gateway.',
   'feature/bots/impl': 'Looks up crawlers in the gateway’s local bot catalogue and verifies their address.',
   'feature/bots/impl/published_ranges': 'Fetches the network ranges that crawler operators publish.',
+  'feature/cluster': 'Defines what the gateway asks its group of gateways.',
   'feature/crawlers': 'Says what the crawler control is. It has no contract.',
   'feature/crawlers/caddymodule': 'Registers the crawler control as a Caddy module.',
   'feature/crawlers/impl': 'Applies a website’s crawler policy during request inspection.',

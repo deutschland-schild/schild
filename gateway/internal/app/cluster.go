@@ -4,16 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
-	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
 // The group of ADR-0010: this file opens and starts the node of a
@@ -24,75 +27,214 @@ import (
 // records.
 func ClusterDir(dataDir string) string { return filepath.Join(dataDir, "cluster") }
 
-// openCluster opens the node of a gateway with cluster.enabled and binds
-// its mesh listener, at the end of New: a node that cannot run (its port is
-// taken, its key does not load, it belongs to no group) stops the start, so
-// no gateway of a group runs alone while its readiness answer says 200.
-func (a *App) openCluster(cfg *config.Site) error {
-	if !cfg.Cluster.Enabled {
-		return nil
-	}
-	node, err := cluster.Open(cluster.Options{Dir: ClusterDir(a.dataDir), Listen: cfg.Cluster.Listen, Log: a.log, Peers: cfg.Cluster.Peers})
+// ClusterState is this gateway as a node of its group. All of it outlives a reload:
+//
+//   - The node has the port of the mesh and the connections. A new one would take the
+//     gateway out of traffic until it had come in step again, and two cannot hold
+//     cluster.db.
+//   - The rest is how far this gateway came with the others: what is in step, what
+//     waits, the cursors, what the others said last. Their loops go on, because a
+//     message that arrives in between has to find its handler.
+//
+// Nothing here belongs to one config. It asks the services that run now.
+type ClusterState struct {
+	// dependencies
+	core modules.SchildCore
+	node *cluster.Node
+
+	// background is what the handlers of the node work with until Stop.
+	background context.Context
+	cancel     context.CancelFunc
+	stopLoops  []func()
+	// running: the node takes part since Start.
+	running atomic.Bool
+	// draining: this node left traffic and stops.
+	draining atomic.Bool
+	// numbers and requests are of the monitoring, nil while they are off. They are
+	// the same through every reload.
+	numbers  modules.Numbers
+	requests modules.Requests
+	// files are the certificates, nil without a Caddyfile.
+	files *groupFiles
+
+	// readyNoted is the readiness the log last named (noteReadiness).
+	readyNoted, readyNotedOnce atomic.Bool
+	// groupData shares events, incidents and requests (cluster_data.go);
+	// erased: when each address was erased in the group.
+	groupData *groupData
+	// groupMetrics: the metric buckets of the other gateways (cluster_metrics.go).
+	groupMetrics *groupMetrics
+	erased       erasedSet
+	// groupVersions: the config and build versions the other gateways of
+	// the group told; groupConfig is this node's (cluster_status.go).
+	groupVersions groupVersions
+	// firstKeysSince, firstKeysLead: since when this node keeps back a thing
+	// made once for the group, and since when it keeps the group's tasks
+	// (holdFirstKeys; under sharedMu).
+	firstKeysSince, firstKeysLead time.Time
+	firstKeysDone                 bool
+	// sharedApplied: what the node took of its group was applied once since
+	// it came in step; inStepNoted: the mark for it is written (InService).
+	sharedApplied, inStepNoted atomic.Bool
+	// The loop of the shared things works only when there is something to
+	// do (cluster_state.go syncShared). storeWatch: whether schild.db
+	// changed; sharedDue: a round is asked for; sharedRan, sharedWasSynced:
+	// the last round (under sharedMu); sharedRounds counts the rounds that
+	// worked (tests). stateGen moves with everything that may change the
+	// state this node hashes (cluster_fingerprint.go).
+	storeWatch      *store.Watcher
+	sharedDue       atomic.Bool
+	sharedRan       time.Time
+	sharedWasSynced bool
+	sharedRounds    atomic.Int64
+	stateGen        atomic.Uint64
+	// Keys of the store shared without registration (cluster_generic.go);
+	// guarded by sharedMu, the hooks by their own lock.
+	// sharedRepair: classes whose things are compared with the group's
+	// records in the next round (cluster_fingerprint.go).
+	sharedRepair               map[string]bool
+	stateWatch                 stateWatch
+	sharedNamed, sharedGeneric map[string]bool
+	sharedGenericCaught        bool
+	sharedHooksMu              sync.Mutex
+	sharedHooks                map[string]func(context.Context, []byte)
+	// warmDone: the running counts of the group were taken at the start, or
+	// there was nobody to take them from; warmFailed: a member was in reach
+	// and they were not taken (cluster_warm.go). clockOut: the node left
+	// traffic because its clock is off the group's (cluster_clock.go).
+	warmDone, warmFailed, clockOut atomic.Bool
+	// firstSyncWaitNS overrides the process-wide firstSyncWait for this node
+	// alone (tests: parallel warm-start tests on slow CI runners).
+	firstSyncWaitNS atomic.Int64
+	// testClocks stands in for the clocks of the members in reach (tests).
+	testClocks  atomic.Pointer[func() []time.Duration]
+	groupConfig atomic.Pointer[string]
+	// shared are the whole values the group shares (cluster_state.go);
+	// sharedMu around taking and publishing them.
+	shared   []sharedThing
+	sharedMu sync.Mutex
+	// sharedPending: entries other nodes changed, per thing, waiting for
+	// the loop; sharedMarks: what this node last brought in step, per thing
+	// and entry; sharedCaught: things whose group entries were taken once.
+	sharedPending map[string]map[string]pendingEntry
+	// sharedBeforeWrite, when set, runs before the sync writes a thing it
+	// put together (tests: a change made on this node at that moment).
+	sharedBeforeWrite func(thing string)
+	// sharedGet, when set, stands in for the lookup of the record of an
+	// entry (entryRecord); tests make a lookup fail with it.
+	sharedGet func(thing, entry string) (*contract.Record, error)
+	// sharedState, when set, stands in for the read of the records of the
+	// class of a thing ("class/id") at its first round in step
+	// (classState); tests make it fail.
+	sharedState func(thing string) ([]*contract.Record, error)
+	sharedMarks map[string]map[string]string
+	// sharedBase: per thing and entry the hash of the bytes this node held
+	// when it brought the entry in step, the mark 0.1.0-alpha.15 reads
+	// (marksOf).
+	sharedBase   map[string]map[string]string
+	sharedCaught map[string]bool
+	// hubShare is the hub source as the group shares its index
+	// (cluster_hub.go); tests put another one in.
+	hubShare atomic.Pointer[hubIndex]
+}
+
+// newClusterState opens the node and binds the port of the mesh. A node that cannot
+// run (its port is taken, its key does not load, it belongs to no group) refuses the
+// start, so no gateway of a group runs alone while its readiness answer says 200.
+func newClusterState(core modules.SchildCore) (*ClusterState, error) {
+	cfg := core.Config().Cluster
+	core.Services = core.ForCluster.Running
+	dir := ClusterDir(core.DataDir)
+	node, err := cluster.Open(cluster.Options{Dir: dir, Listen: cfg.Listen, Log: core.Log, Peers: cfg.Peers})
 	if errors.Is(err, cluster.ErrNoGroup) {
-		return fmt.Errorf("cluster.enabled, but this node belongs to no group: set cluster.secret_file (the same file on every node, schild cluster secret makes one) and cluster.peers, or set cluster.enabled false: %w", err)
+		return nil, fmt.Errorf("cluster.enabled, but this node belongs to no group: set cluster.secret_file (the same file on every node, schild cluster secret makes one) and cluster.peers, or set cluster.enabled false: %w", err)
 	}
 	if err != nil {
-		return fmt.Errorf("cluster: the node does not open (%w): a node key that does not load belongs to its owner alone (chmod 0600 node.key) or, when it is broken, goes with its cluster directory (%s), which the next start makes anew from cluster.secret_file; or set cluster.enabled false", err, ClusterDir(a.dataDir))
+		return nil, fmt.Errorf("cluster: the node does not open (%w): a node key that does not load belongs to its owner alone (chmod 0600 node.key) or, when it is broken, goes with its cluster directory (%s), which the next start makes anew from cluster.secret_file; or set cluster.enabled false", err, dir)
 	}
 	if err := node.Bind(); err != nil {
 		node.Close()
-		return fmt.Errorf("cluster: the mesh does not listen (%w): free the port or change cluster.listen, or set cluster.enabled false", err)
+		return nil, fmt.Errorf("cluster: the mesh does not listen (%w): free the port or change cluster.listen, or set cluster.enabled false", err)
 	}
-	a.clusterNode = node
-	return nil
+	s := &ClusterState{core: core, node: node}
+	s.background, s.cancel = context.WithCancel(context.Background())
+	return s, nil
 }
 
-// startCluster starts the node New opened and its loops. Every handler of
-// the node is registered before the mesh runs, so no record or message that
-// arrives at once misses its handler.
-func (a *App) startCluster(ctx context.Context) {
-	cfg := a.Config()
-	if !cfg.Cluster.Enabled {
-		return
+// Start starts the node and its loops. Every handler of the node is registered before
+// the mesh runs, so no record or message that arrives at once misses its handler.
+func (s *ClusterState) Start() {
+	ctx, node := s.background, s.node
+	if m, _, _ := modules.Find[modules.Monitoring](s.core); m != nil {
+		s.numbers, s.requests = m.Numbers(), m.Requests()
 	}
-	a.Gate.InService = a.inService
-	a.Gate.Leaving = a.Draining
-	node := a.clusterNode
-	if node == nil {
-		return // New refused a start without it; tests that build the app by hand
-	}
-	node.SetBlockCount(a.groupBlockCount)
-	a.Cluster = node
+	node.SetBlockCount(s.groupBlockCount)
+	s.running.Store(true)
 	if node.Removed() {
-		a.log.Warn("cluster: this node was removed from its group. It serves with the state it has and shares nothing. To take it out for good: cluster.enabled false; to bring it back: delete its cluster directory and start schild again")
+		s.core.Log.Warn("cluster: this node was removed from its group. It serves with the state it has and shares nothing. To take it out for good: cluster.enabled false; to bring it back: delete its cluster directory and start schild again")
 	}
-	a.auditClusterJoined(ctx)
-	a.joinGroupBlocks()
-	a.goLoop(ctx, "cluster-ready", tick(time.Second, a.noteReadiness))
-	a.startSharedState(ctx)
-	a.startCounts(ctx)
-	a.startGroupData(ctx)
-	a.startGroupMetrics(ctx)
-	a.startGroupHub(ctx)
-	a.startGroupHostCheck(ctx)
-	a.startGroupVersions(ctx)
-	a.startClockWatch(ctx)
-	if cfg.CaddyIngress() {
-		a.startGroupFiles(ctx, a.storageRoot())
+	s.auditClusterJoined(ctx)
+	s.joinGroupBlocks()
+	s.loop("cluster-ready", tick(time.Second, s.noteReadiness))
+	s.startSharedState(ctx)
+	s.startCounts(ctx)
+	s.startGroupData(ctx)
+	s.startGroupMetrics(ctx)
+	s.startGroupHub(ctx)
+	s.startGroupHostCheck(ctx)
+	s.startGroupVersions(ctx)
+	s.startClockWatch(ctx)
+	if s.core.Config().CaddyIngress() {
+		s.startGroupFiles(ctx, s.core.ForCluster.StorageRoot())
 	}
 	if f := testBeforeMesh; f != nil {
-		f(a)
+		f(s)
 	}
-	a.goLoop(ctx, "cluster", func(ctx context.Context) {
+	s.loop("cluster", func(ctx context.Context) {
 		if err := node.Run(ctx); err != nil {
-			a.log.Error("cluster: the mesh stopped, this gateway runs with its last state", "err", err)
+			s.core.Log.Error("cluster: the mesh stopped, this gateway runs with its last state", "err", err)
 			<-ctx.Done()
 		}
 	})
 }
 
+// Stop ends the loops and the mesh. It does not wait: the gateway waits for all
+// loops together, for a few seconds at most.
+func (s *ClusterState) Stop() {
+	s.cancel()
+	for _, stop := range s.stopLoops {
+		go stop()
+	}
+}
+
+// Close gives the port back and closes cluster.db.
+func (s *ClusterState) Close() { s.node.Close() }
+
+func (s *ClusterState) Records() modules.GroupRecords {
+	if !s.running.Load() {
+		return nil
+	}
+	return s.node
+}
+
+func (s *ClusterState) Files() group.Files {
+	if s.files == nil { // a nil pointer is no nil interface
+		return nil
+	}
+	return s.files
+}
+
+func (s *ClusterState) Jobs() (jobs.Store, jobs.Lead) { return s.node.Jobs() }
+
+func (s *ClusterState) Leaving() bool { return s.draining.Load() }
+
+// loop runs f in the background until Stop.
+func (s *ClusterState) loop(name string, f func(ctx context.Context)) {
+	s.stopLoops = append(s.stopLoops, s.core.Loop(name, f))
+}
+
 // testBeforeMesh, in tests, runs right before the mesh starts.
-var testBeforeMesh func(*App)
+var testBeforeMesh func(*ClusterState)
 
 // firstSyncWait is how long a node that reaches no member waits before it
 // says it is in service with the state it has.
@@ -108,14 +250,14 @@ func firstSyncWait() time.Duration {
 
 // firstSyncWait is this node's own wait when overridden by a test, else the
 // process-wide firstSyncWait.
-func (a *App) firstSyncWait() time.Duration {
-	if ns := a.firstSyncWaitNS.Load(); ns > 0 {
+func (s *ClusterState) firstSyncWait() time.Duration {
+	if ns := s.firstSyncWaitNS.Load(); ns > 0 {
 		return time.Duration(ns)
 	}
 	return firstSyncWait()
 }
 
-// inService is the readiness of a node of a group, next to the gate's own
+// InService is the readiness of a node of a group, next to the gate's own
 // (/.schild/readyz, the health check of the balancer): not while it drains,
 // and not before it took the state of the group and applied it, so a node
 // that just started lets nobody pass whom the group blocks.
@@ -126,32 +268,32 @@ func (a *App) firstSyncWait() time.Duration {
 // stays out of traffic until it reaches a member. A node that reaches a
 // member and cannot take what it has (its clock is far behind) stays out
 // too, as long as that lasts.
-func (a *App) inService() bool {
-	if a.draining.Load() {
+func (s *ClusterState) InService() bool {
+	if s.draining.Load() {
 		return false
 	}
-	node := a.Cluster
-	if node == nil || node.Removed() {
+	node := s.node
+	if node.Removed() {
 		// Removed, it serves with the state it has and says so.
 		return true
 	}
 	if node.Synced() {
 		// What was taken is applied by syncShared; the first round after
 		// the node came in step has to be through.
-		if !a.sharedApplied.Load() {
+		if !s.sharedApplied.Load() {
 			return false
 		}
 		// The running counts of the group are taken too, or it is settled
 		// that they cannot be (cluster_warm.go): limits and scenarios judge
 		// the first request with what the group counted before.
-		if !a.warmDone.Load() {
+		if !s.warmDone.Load() {
 			return false
 		}
 		// A clock a minute off the group's, and the node knows it is the odd
 		// one (cluster_clock.go).
-		return !a.clockOut.Load()
+		return !s.clockOut.Load()
 	}
-	if time.Since(a.started) <= a.firstSyncWait() || len(node.Reachable()) > 0 {
+	if time.Since(s.core.Started) <= s.firstSyncWait() || len(node.Reachable()) > 0 {
 		return false
 	}
 	return node.Mark(markInStep) != ""
@@ -159,15 +301,15 @@ func (a *App) inService() bool {
 
 // waitInStep blocks until this node may act for its group on its own: it is
 // in step, or it was once and reaches no member after the wait (the rule of
-// inService, without the drain). A node that never was in step waits until
+// InService, without the drain). A node that never was in step waits until
 // it reaches a member, or until ctx ends.
-func (a *App) waitInStep(ctx context.Context) error {
-	node := a.Cluster
+func (s *ClusterState) waitInStep(ctx context.Context) error {
+	node := s.node
 	for {
-		if node == nil || node.Removed() || node.Synced() {
+		if node.Removed() || node.Synced() {
 			return nil
 		}
-		if time.Since(a.started) > firstSyncWait() && len(node.Reachable()) == 0 && node.Mark(markInStep) != "" {
+		if time.Since(s.core.Started) > firstSyncWait() && len(node.Reachable()) == 0 && node.Mark(markInStep) != "" {
 			return nil
 		}
 		t := time.NewTimer(100 * time.Millisecond)
@@ -181,171 +323,82 @@ func (a *App) waitInStep(ctx context.Context) error {
 }
 
 // noteReadiness says in the log when this node leaves or enters traffic by
-// the rule of inService, and why it is out: a person who finds the
+// the rule of InService, and why it is out: a person who finds the
 // readiness answer 503 finds the reason there (N3 of the second lab run:
 // the log of a node that waited for its group said nothing).
-func (a *App) noteReadiness() {
-	node := a.Cluster
-	if node == nil || a.draining.Load() {
+func (s *ClusterState) noteReadiness() {
+	node := s.node
+	if s.draining.Load() {
 		return
 	}
-	in := a.inService()
-	said := a.readyNotedOnce.Swap(true)
-	if was := a.readyNoted.Swap(in); said && was == in {
+	in := s.InService()
+	said := s.readyNotedOnce.Swap(true)
+	if was := s.readyNoted.Swap(in); said && was == in {
 		return
 	}
 	switch {
 	case in:
-		a.log.Info("cluster: this node is in service (readiness 200)")
+		s.core.Log.Info("cluster: this node is in service (readiness 200)")
 	case node.Synced():
-		a.log.Info("cluster: this node is out of traffic (readiness 503): it applies what it took of its group")
+		s.core.Log.Info("cluster: this node is out of traffic (readiness 503): it applies what it took of its group")
 	case len(node.Reachable()) > 0:
-		a.log.Warn("cluster: this node is out of traffic (readiness 503): it reaches a member and has not taken the state of the group yet; when this lasts, look at the clocks (schild cluster status)")
+		s.core.Log.Warn("cluster: this node is out of traffic (readiness 503): it reaches a member and has not taken the state of the group yet; when this lasts, look at the clocks (schild cluster status)")
 	case node.Mark(markInStep) == "":
-		a.log.Warn("cluster: this node is out of traffic (readiness 503): it never was in step with its group and reaches no member (cluster.peers, the mesh port, the cluster secret); it stays out until it reaches one")
+		s.core.Log.Warn("cluster: this node is out of traffic (readiness 503): it never was in step with its group and reaches no member (cluster.peers, the mesh port, the cluster secret); it stays out until it reaches one")
 	default:
-		a.log.Info("cluster: this node is out of traffic (readiness 503): it reaches no member yet and serves alone with the state it has after the wait", "wait", firstSyncWait().String())
+		s.core.Log.Info("cluster: this node is out of traffic (readiness 503): it reaches no member yet and serves alone with the state it has after the wait", "wait", firstSyncWait().String())
 	}
 }
 
 // markInStep notes in the node's store that it was in step with its group
-// once (see inService).
+// once (see InService).
 const markInStep = "in_step"
-
-// Drain takes this node out of traffic and stops it, like SIGTERM.
-func (a *App) Drain() { a.drainOnce.Do(func() { close(a.drainCh) }) }
-
-// DrainRequested is closed by Drain: the process is to stop.
-func (a *App) DrainRequested() <-chan struct{} { return a.drainCh }
-
-// Draining reports whether the node left traffic.
-func (a *App) Draining() bool { return a.draining.Load() }
-
-// DrainTraffic is the first part of a stop in a group: the readiness answer
-// turns to 503 and the node serves on for cluster.drain.delay_s, so the
-// balancer sees it and sends new connections elsewhere before a single one
-// is refused. Then the stop goes on; Caddy ends idle connections and lets
-// running requests finish within cluster.drain.grace_s. From here on no
-// Caddyfile is loaded any more, in a group or not.
-func (a *App) DrainTraffic() {
-	a.ingress.stop()
-	cfg := a.Config()
-	if !cfg.Cluster.Enabled || a.opts.NoListeners {
-		return
-	}
-	a.setDraining()
-	d := cfg.Cluster.Drain.Delay()
-	if d <= 0 {
-		return
-	}
-	a.log.Info("cluster: this node left traffic (readiness 503), it stops when the balancer had time to see it", "delay", d.String(), "grace", cfg.Cluster.Drain.Grace().String())
-	time.Sleep(d)
-}
-
-// testGroupHashKey replaces the hash key of the group in tests that run
-// nodes of two groups in one process: the keyed hashes of the behaviour
-// package are one per process (behaviour_engine.SetHashKey), so a second group
-// would break the tables of the first. Nil outside those tests.
-var testGroupHashKey *[16]byte
-
-// prepareCluster runs before the modules are made: a node set up by
-// configuration lets itself into its group (cluster.secret_file), and the
-// modules get the key of the group for their hashes, so the nodes can
-// merge what they count (modules.SchildCore.GroupHashKey). A node that cannot be set
-// up stops the start: with cluster.enabled a gateway never runs alone.
-func (a *App) prepareCluster(cfg *config.Site) error {
-	if !cfg.Cluster.Enabled {
-		return nil
-	}
-	// From the start: no release on this node goes without its lift for
-	// the group (store/outbox.go).
-	a.Store.ShareLifts()
-	dir := ClusterDir(a.dataDir)
-	if cfg.Cluster.SecretFile != "" {
-		// The same files were deployed to every node.
-		secret, err := cluster.ReadSecret(cfg.Cluster.SecretFile)
-		if err != nil {
-			return fmt.Errorf("cluster: the node is not set up (%w); deploy the group secret to cluster.secret_file (schild cluster secret makes one), or set cluster.enabled false", err)
-		}
-		host, _ := os.Hostname()
-		_, moved, err := cluster.Configure(dir, cfg.MemberName(host), cfg.Cluster.Address(), secret, nil)
-		if moved != nil {
-			a.log.Warn("cluster: cluster.secret_file names another group than this node was in: it moved there and took along what it held. The other nodes follow when they start with the same file",
-				"from", moved.From, "to", moved.To, "records", moved.Carried, "left", moved.Skipped, "old_directory", moved.Aside)
-		}
-		switch {
-		case errors.Is(err, cluster.ErrRemovedSelf):
-			// A removed node serves with the state it has and shares
-			// nothing, as it did before its stop (startCluster).
-		case err != nil:
-			return fmt.Errorf("cluster: the node is not set up from cluster.secret_file (%w); the cluster directory %s stays as it was. Fix the cause, or set cluster.enabled false", err, dir)
-		}
-	}
-	if id, ok := cluster.Identity(dir); ok {
-		a.groupNodeID = id
-	}
-	if key, ok := cluster.HashKey(dir); ok {
-		if testGroupHashKey != nil {
-			key = *testGroupHashKey
-		}
-		a.groupHashKey = &key
-	}
-	return nil
-}
 
 // groupBlocks and groupCounts are what the module schild.behaviour shares with
 // the group, nil in a build without it.
-func (a *App) groupBlocks() modules.SharesBlocks {
-	b, _, _ := modules.Find[modules.SharesBlocks](a.core())
+func (s *ClusterState) groupBlocks() modules.SharesBlocks {
+	b, _, _ := modules.Find[modules.SharesBlocks](s.core)
 	return b
 }
 
-func (a *App) groupCounts() modules.SharesCounts {
-	c, _, _ := modules.Find[modules.SharesCounts](a.core())
+func (s *ClusterState) groupCounts() modules.SharesCounts {
+	c, _, _ := modules.Find[modules.SharesCounts](s.core)
 	return c
 }
 
-func (a *App) groupBlockCount() int {
-	if b := a.groupBlocks(); b != nil {
+func (s *ClusterState) groupBlockCount() int {
+	if b := s.groupBlocks(); b != nil {
 		return b.GroupBlockCount()
 	}
 	return 0
 }
 
-// groupRecords is modules.SchildCore.GroupRecords.
-func (a *App) groupRecords() modules.GroupRecords {
-	if a.Cluster == nil { // a nil pointer is no nil interface
-		return nil
-	}
-	return a.Cluster
-}
-
 // joinGroupBlocks brings the blocks of clients in line with the records of the
 // group before the mesh runs, and has the node tell the module of new ones. A
 // reload makes the module anew, so each call asks for the one that runs.
-func (a *App) joinGroupBlocks() {
-	b := a.groupBlocks()
+func (s *ClusterState) joinGroupBlocks() {
+	b := s.groupBlocks()
 	if b == nil {
 		return
 	}
-	node := a.Cluster
-	node.Refuse(contract.ClassIncidentBlocks, func(rec *contract.Record) bool { return a.groupBlocks().RefuseBlock(rec) })
-	node.On(contract.ClassIncidentBlocks, func(rec *contract.Record) { a.groupBlocks().TakeBlock(rec) })
-	node.On(contract.ClassLifts, func(rec *contract.Record) { a.groupBlocks().TakeLift(rec) })
+	node := s.node
+	node.Refuse(contract.ClassIncidentBlocks, func(rec *contract.Record) bool { return s.groupBlocks().RefuseBlock(rec) })
+	node.On(contract.ClassIncidentBlocks, func(rec *contract.Record) { s.groupBlocks().TakeBlock(rec) })
+	node.On(contract.ClassLifts, func(rec *contract.Record) { s.groupBlocks().TakeLift(rec) })
 	b.JoinGroup()
 }
 
 // tellCounts tells the other nodes what this one counted in the last second.
-func (a *App) tellCounts(ctx context.Context) {
-	c := a.groupCounts()
+func (s *ClusterState) tellCounts(ctx context.Context) {
+	c := s.groupCounts()
 	if c == nil {
 		return
 	}
 	body := c.NewCounts()
-	if body == nil || a.Cluster.Removed() {
+	if body == nil || s.node.Removed() {
 		return
 	}
-	a.Cluster.Tell(ctx, tellCounts, body)
+	s.node.Tell(ctx, tellCounts, body)
 }
 
 const tellCounts = "counts"
@@ -353,38 +406,42 @@ const tellCounts = "counts"
 // startCounts makes limits and scenarios count for the group
 // (behaviour_engine/shared.go). Without the group's hash key the nodes would
 // compare hashes that mean nothing to each other, so it stays off.
-func (a *App) startCounts(ctx context.Context) {
-	if a.groupHashKey == nil {
-		a.log.Warn("cluster: this node holds no hash key of its group: limits and scenarios count per node. Stop schild, delete its cluster directory and start it again: it sets itself up from cluster.secret_file")
-		a.warmDone.Store(true) // nothing is counted for the group, nothing to take
+func (s *ClusterState) startCounts(ctx context.Context) {
+	if s.core.GroupHashKey == nil {
+		s.core.Log.Warn("cluster: this node holds no hash key of its group: limits and scenarios count per node. Stop schild, delete its cluster directory and start it again: it sets itself up from cluster.secret_file")
+		s.warmDone.Store(true) // nothing is counted for the group, nothing to take
 		return
 	}
-	c := a.groupCounts()
+	c := s.groupCounts()
 	if c == nil { // no module that counts
-		a.warmDone.Store(true)
+		s.warmDone.Store(true)
 		return
 	}
 	c.ShareCounts()
-	a.startWarm(ctx)
-	a.Cluster.OnTell(tellCounts, func(_ string, body []byte) {
-		a.groupCounts().TakeCounts(body) // a reload keeps the modules
+	s.startWarm(ctx)
+	s.node.OnTell(tellCounts, func(_ string, body []byte) {
+		s.groupCounts().TakeCounts(body) // a reload keeps the modules
 	})
-	a.goLoop(ctx, "cluster-counts", tick(time.Second, func() { a.tellCounts(ctx) }))
+	s.loop("cluster-counts", tick(time.Second, func() { s.tellCounts(ctx) }))
 }
 
-// eventNode is the name the events of this gateway carry as their source.
-// In a group it is the node's name in the group (cluster.name, with
-// cluster.name_from_host its host, else node_name) and ends with the start
-// of the node id: the nodes tell their own events from the others' by it,
-// and a deployment often gives every node the same node_name.
-func (a *App) eventNode(cfg *config.Site) string {
-	if a.groupNodeID == "" {
-		return cfg.NodeName
+// auditClusterJoined writes cluster.join once for this node and its group:
+// the node entered the group.
+func (s *ClusterState) auditClusterJoined(ctx context.Context) {
+	node := s.node
+	if s.core.Audit == nil || node.Removed() {
+		return
 	}
-	host, _ := os.Hostname()
-	name := cfg.MemberName(host)
-	if len(name) > 48 {
-		name = name[:48]
+	mark := "joined:" + node.Group() + ":" + node.ID()
+	if v, err := s.core.Store.AuditState(ctx, mark); err != nil || v != "" {
+		return
 	}
-	return name + "." + strings.TrimPrefix(a.groupNodeID, "n-")[:12]
+	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		rec.Add(auditlog.Entry{Action: "cluster.join", Operation: "system:cluster", Actor: auditlog.System(), Subject: node.ID(),
+			After: map[string]any{"name": node.Name(), "version": buildinfo.String()}})
+		return s.core.Store.SetAuditState(ctx, mark, "1")
+	})
+	if err != nil {
+		s.core.Log.Warn("audit log: the entry into the group is not recorded", "err", err)
+	}
 }

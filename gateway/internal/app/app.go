@@ -22,9 +22,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
@@ -156,104 +154,19 @@ type App struct {
 	loops sync.WaitGroup
 	// loopsCtx is the context of Loops, which the loops of the modules end with.
 	loopsCtx context.Context
-	// Cluster is this gateway as a node of its group (ADR-0010); nil
-	// without cluster.enabled or before the node joined a group.
-	Cluster *cluster.Node
-	// readyNoted is the readiness the log last named (noteReadiness).
-	readyNoted, readyNotedOnce atomic.Bool
-	// groupData shares events, incidents and requests (cluster_data.go);
-	// erased: when each address was erased in the group.
-	groupData *groupData
-	// groupMetrics: the metric buckets of the other gateways (cluster_metrics.go).
-	groupMetrics *groupMetrics
-	erased       erasedSet
-	// groupVersions: the config and build versions the other gateways of
-	// the group told; groupConfig is this node's (cluster_status.go).
-	groupVersions groupVersions
-	// firstKeysSince, firstKeysLead: since when this node keeps back a thing
-	// made once for the group, and since when it keeps the group's tasks
-	// (holdFirstKeys; under sharedMu).
-	firstKeysSince, firstKeysLead time.Time
-	firstKeysDone                 bool
-	// sharedApplied: what the node took of its group was applied once since
-	// it came in step; inStepNoted: the mark for it is written (inService).
-	sharedApplied, inStepNoted atomic.Bool
-	// The loop of the shared things works only when there is something to
-	// do (cluster_state.go syncShared). storeWatch: whether schild.db
-	// changed; sharedDue: a round is asked for; sharedRan, sharedWasSynced:
-	// the last round (under sharedMu); sharedRounds counts the rounds that
-	// worked (tests). stateGen moves with everything that may change the
-	// state this node hashes (cluster_fingerprint.go).
-	storeWatch      *store.Watcher
-	sharedDue       atomic.Bool
-	sharedRan       time.Time
-	sharedRuleRetry time.Time // next attempt after failed activation, under sharedMu
-	sharedWasSynced bool
-	sharedRounds    atomic.Int64
-	stateGen        atomic.Uint64
-	// Keys of the store shared without registration (cluster_generic.go);
-	// guarded by sharedMu, the hooks by their own lock.
-	// sharedRepair: classes whose things are compared with the group's
-	// records in the next round (cluster_fingerprint.go).
-	sharedRepair map[string]bool
-	stateWatch   stateWatch
-	// groupHashKey keys the hashes the nodes compare: of their state and, in the
-	// modules, of what they count. nil: the node has none.
-	groupHashKey               *[16]byte
-	sharedNamed, sharedGeneric map[string]bool
-	sharedGenericCaught        bool
-	sharedHooksMu              sync.Mutex
-	sharedHooks                map[string]func(context.Context, []byte)
-	// warmDone: the running counts of the group were taken at the start, or
-	// there was nobody to take them from; warmFailed: a member was in reach
-	// and they were not taken (cluster_warm.go). clockOut: the node left
-	// traffic because its clock is off the group's (cluster_clock.go).
-	warmDone, warmFailed, clockOut atomic.Bool
-	// firstSyncWaitNS overrides the process-wide firstSyncWait for this node
-	// alone (tests: parallel warm-start tests on slow CI runners).
-	firstSyncWaitNS atomic.Int64
-	// testClocks stands in for the clocks of the members in reach (tests).
-	testClocks  atomic.Pointer[func() []time.Duration]
-	groupConfig atomic.Pointer[string]
-	// shared are the whole values the group shares (cluster_state.go);
-	// sharedMu around taking and publishing them.
-	shared   []sharedThing
-	sharedMu sync.Mutex
-	// sharedPending: entries other nodes changed, per thing, waiting for
-	// the loop; sharedMarks: what this node last brought in step, per thing
-	// and entry; sharedCaught: things whose group entries were taken once.
-	sharedPending map[string]map[string]pendingEntry
-	// sharedBeforeWrite, when set, runs before the sync writes a thing it
-	// put together (tests: a change made on this node at that moment).
-	sharedBeforeWrite func(thing string)
-	// sharedGet, when set, stands in for the lookup of the record of an
-	// entry (entryRecord); tests make a lookup fail with it.
-	sharedGet func(thing, entry string) (*contract.Record, error)
-	// sharedState, when set, stands in for the read of the records of the
-	// class of a thing ("class/id") at its first round in step
-	// (classState); tests make it fail.
-	sharedState func(thing string) ([]*contract.Record, error)
-	sharedMarks map[string]map[string]string
-	// sharedBase: per thing and entry the hash of the bytes this node held
-	// when it brought the entry in step, the mark 0.1.0-alpha.15 reads
-	// (marksOf).
-	sharedBase   map[string]map[string]string
-	sharedCaught map[string]bool
-	// hubShare is the hub source as the group shares its index
-	// (cluster_hub.go); tests put another one in.
-	hubShare atomic.Pointer[hubIndex]
-	// clusterNode: the node New opened, which startCluster runs;
-	clusterNode *cluster.Node
+	// clusterState is this gateway in its group, nil without one (Group).
+	clusterState *ClusterState
 	// groupNodeID is the node id of this gateway in its group; "": none.
 	groupNodeID string
-	// draining: the node left traffic (readiness 503) and stops; drainCh
-	// is closed by Drain. started is when Run began to serve.
-	draining  atomic.Bool
+	// groupHashKey keys the hashes the nodes compare: of their state and, in the
+	// modules, of what they count. nil: the node has none.
+	groupHashKey *[16]byte
+	// ruleRetry is when the rules are built again that did not build with what the
+	// group sent (reloadSharedRules). Only the sync of the group touches it.
+	ruleRetry time.Time
+	// drainCh is closed by Drain.
 	drainCh   chan struct{}
 	drainOnce sync.Once
-	// GroupFiles shares the certificate storage with the group
-	// (cluster_files.go); nil without a group or without a Caddyfile.
-	GroupFiles *groupFiles
 	// components holds subsystems managed through App's explicit lifecycle
 	// (lifecycle.go: startComponents, applyComponents, cleanupComponents).
 	components []Component
@@ -342,10 +255,6 @@ func New(ctx context.Context, opts Options) (_ *App, err error) {
 		return nil, err
 	}
 	if err := a.wireManagement(ctx, cfg); err != nil {
-		return nil, err
-	}
-	// Last: the mesh listener is bound and held from here on.
-	if err := a.openCluster(cfg); err != nil {
 		return nil, err
 	}
 	a.registerDefaultComponents()
@@ -488,7 +397,7 @@ func (a *App) retentionLoop(ctx context.Context) {
 func (a *App) Loops(ctx context.Context) {
 	a.loopsCtx = ctx
 	a.startComponents(ctx)
-	a.startCluster(ctx)
+	a.startGroup()
 	a.startJobs(ctx)
 	a.modules.Load().start()
 }

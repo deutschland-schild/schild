@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // A directory record of another node (here an ACME account) replaces the
@@ -39,7 +41,7 @@ func TestTakingADirectoryLeavesFilesBeingWritten(t *testing.T) {
 	if err := rec.Sign(key, files); err != nil {
 		t.Fatal(err)
 	}
-	g := &groupFiles{a: &App{log: slog.New(slog.NewTextHandler(io.Discard, nil))}, root: root}
+	g := &groupFiles{state: &ClusterState{core: modules.SchildCore{Log: slog.New(slog.NewTextHandler(io.Discard, nil))}}, root: root}
 	g.take(rec)
 	want := map[string]string{"admin.json": "new", "admin.key": "key", "2837465512": "in flight", "shop.example.key.tmp": "in flight"}
 	for name, body := range want {

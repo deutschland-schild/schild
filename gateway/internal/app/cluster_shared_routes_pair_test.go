@@ -50,7 +50,7 @@ func routePair(t *testing.T) (a, b *routeGateway) {
 	gws := routeGateways(newGroup(t, "web-1", "web-2"))
 	a, b = gws[0], gws[1]
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a.groupNode, b.groupNode)
 	return a, b
@@ -96,7 +96,7 @@ func (g *routeGateway) loaded() string {
 
 // record says what the group's record of a route is on a gateway.
 func (g *routeGateway) record(id string) string {
-	rec, err := g.h.App.Cluster.Get(contract.ClassRoutes, id)
+	rec, err := nodeOf(g.h).Get(contract.ClassRoutes, id)
 	switch {
 	case err != nil:
 		return "unreadable: " + err.Error()
@@ -440,12 +440,12 @@ func TestGatewayWithRoutesFormsAGroupWithAFreshGateway(t *testing.T) {
 		soloRoutes(t, held, testRoute("shop", "http://127.0.0.1:9001"), testRoute("blog", "http://127.0.0.1:9002"))
 
 		held.start(t)
-		held.h.WaitFor("the mesh of web-1 listens", func() bool { return held.h.App.Cluster.Addr() != "" })
+		held.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(held.h).Addr() != "" })
 		if got := held.held(); got != "blog>http://127.0.0.1:9002 shop>http://127.0.0.1:9001" {
 			t.Fatalf("%s: web-1 lost its routes at the start in a group: [%s]", tc.name, got)
 		}
 		fresh.start(t)
-		if lower := fresh.h.App.Cluster.ID() < held.h.App.Cluster.ID(); lower != tc.freshLower {
+		if lower := nodeOf(fresh.h).ID() < nodeOf(held.h).ID(); lower != tc.freshLower {
 			t.Fatalf("%s: the node keys were not taken", tc.name)
 		}
 		inService(t, held.groupNode, fresh.groupNode)
@@ -476,7 +476,7 @@ func TestGatewayWithRoutesJoinsARunningGroup(t *testing.T) {
 	gws := routeGateways(nodes)
 	a, b, c := gws[0], gws[1], gws[2]
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a.groupNode, b.groupNode)
 	a.put(t, "shop", "http://127.0.0.1:9001")
@@ -506,13 +506,13 @@ func TestRoutesOfAGatewayThatIsNotInStepYet(t *testing.T) {
 	a, b := gws[0], gws[1]
 	soloRoutes(t, b, testRoute("old", "http://127.0.0.1:9001"))
 	b.start(t)
-	b.h.WaitFor("the mesh of web-2 listens", func() bool { return b.h.App.Cluster.Addr() != "" })
+	b.h.WaitFor("the mesh of web-2 listens", func() bool { return nodeOf(b.h).Addr() != "" })
 	b.put(t, "new", "http://127.0.0.1:9002")
 	// The look that hands routes over, more than once.
 	for i := 0; i < 3; i++ {
 		b.h.App.SyncRoutes()
 	}
-	if b.h.App.Cluster.Synced() {
+	if nodeOf(b.h).Synced() {
 		t.Fatal("web-2 is in step with a group whose other gateway never ran")
 	}
 	if got := b.record("new"); got != "new>http://127.0.0.1:9002" {

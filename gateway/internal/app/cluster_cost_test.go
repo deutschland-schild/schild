@@ -40,7 +40,7 @@ func TestTransferRateOfRequests(t *testing.T) {
 		secs = 10
 	}
 	a, b := pair(t)
-	a.h.WaitFor("the nodes reach each other", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
+	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 	time.Sleep(3 * time.Second)
 	ra, rb := a.h.App.Ring(), b.h.App.Ring()
 	a0, b0 := ra.Stats(), rb.Stats()
@@ -73,7 +73,7 @@ func TestTransferRateOfRequests(t *testing.T) {
 	took := since.Sub(start)
 	t.Logf("%d requests handed to web-1 in %.1f s (%.0f a second): web-1 wrote %d and dropped %d; web-2 holds %d of them (%d lacking) %.1f s after the first, dropped %d, sampled out %d; web-2 asked %d times",
 		total, sent.Seconds(), float64(total)/sent.Seconds(), a1.Written-a0.Written, a1.Dropped-a0.Dropped, b1.Written-b0.Written, int64(total)-(b1.Written-b0.Written),
-		took.Seconds(), b1.Dropped-b0.Dropped, b1.Sampled-b0.Sampled, b.h.App.DataAsks())
+		took.Seconds(), b1.Dropped-b0.Dropped, b1.Sampled-b0.Sampled, stateOf(b.h).DataAsks())
 	t.Logf("web-1 sampled out %d; taken by web-2 in all (written and sampled out): %d of %d", a1.Sampled-a0.Sampled, b1.Written-b0.Written+b1.Sampled-b0.Sampled, total)
 }
 
@@ -112,7 +112,7 @@ func TestIdleCostOfAGroup(t *testing.T) {
 	}
 	nodes[0].WaitFor("every node reaches every other", func() bool {
 		for _, h := range nodes {
-			if len(h.App.Cluster.Reachable()) != n-1 {
+			if len(nodeOf(h).Reachable()) != n-1 {
 				return false
 			}
 		}

@@ -121,6 +121,7 @@ func (a *App) setConfigHash(localRules string) {
 	h.Write([]byte(localRules))
 	hash := hex.EncodeToString(h.Sum(nil))
 	a.configHash.Store(&hash)
-	group := groupConfigVersion(raw, localRules)
-	a.groupConfig.Store(&group)
+	if g := a.Group(); g != nil {
+		g.SetConfig(raw, localRules)
+	}
 }

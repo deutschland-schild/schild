@@ -246,7 +246,7 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 
 	// The gateway with the empty maps is there first.
 	emptied.start(t)
-	emptied.h.WaitFor("the mesh of web-2 listens", func() bool { return emptied.h.App.Cluster.Addr() != "" })
+	emptied.h.WaitFor("the mesh of web-2 listens", func() bool { return nodeOf(emptied.h).Addr() != "" })
 	held.start(t)
 	inService(t, nodes...)
 	all := func(g *groupNode) bool {

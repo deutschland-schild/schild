@@ -116,6 +116,9 @@ func (a *App) stop() {
 	// Before the loops end: they write events and summaries.
 	a.Events.Flush(ctx)
 	a.flushSummaries(ctx)
+	if g := a.Group(); g != nil {
+		g.Stop()
+	}
 	if a.run.cancel != nil {
 		a.run.cancel()
 	}
@@ -126,8 +129,8 @@ func (a *App) stop() {
 	a.modules.Load().stopListeners() // the last event is written
 	a.modules.Load().stopMonitoring()
 	a.cleanupComponents()
-	if a.Cluster != nil {
-		a.Cluster.Close()
+	if g := a.Group(); g != nil {
+		g.Close()
 	}
 	a.closeAudit()
 	_ = a.Store.Close()

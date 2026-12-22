@@ -180,10 +180,10 @@ func TestWithoutTheServerCheckModule(t *testing.T) {
 	app.Parallel(t)
 	g := newGroup(t, "web-1")[0]
 	g.start(t)
-	if ids := g.h.App.SharedThingIDs()["settings"]; !slices.Contains(ids, "host_accepted") {
+	if ids := stateOf(g.h).SharedThingIDs()["settings"]; !slices.Contains(ids, "host_accepted") {
 		t.Fatalf("the group does not share the accepted findings: %v", ids)
 	}
-	if g.h.App.SharesStoreKey("host_accepted") || !g.h.App.SharesStoreKey("future_feature_v1") {
+	if stateOf(g.h).SharesStoreKey("host_accepted") || !stateOf(g.h).SharesStoreKey("future_feature_v1") {
 		t.Error("a build without the module takes the accepted findings for a key of the store")
 	}
 	if err := g.h.Stop(); err != nil {
@@ -200,7 +200,7 @@ func TestWithoutTheServerCheckModule(t *testing.T) {
 	if o := a.MonitorImpl().Snapshot(time.Now()).OS; o != nil && o.Source != "uname" {
 		t.Errorf("a report without the module: %+v", o)
 	}
-	if ids := a.SharedThingIDs()["settings"]; slices.Contains(ids, "host_accepted") {
+	if ids := a.StateAlone().SharedThingIDs()["settings"]; slices.Contains(ids, "host_accepted") {
 		t.Error("the group shares accepted findings nobody stores")
 	}
 }

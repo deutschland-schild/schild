@@ -27,18 +27,18 @@ func TestAnEntryWhoseRecordIsNotReadWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "the value is not on both gateways", func(g *groupNode) bool { return kvOf(g, key) == value })
-	b.h.WaitFor("web-2 has nothing left to take", func() bool { return b.h.App.SharedWork("settings/"+key) == 0 })
+	b.h.WaitFor("web-2 has nothing left to take", func() bool { return stateOf(b.h).SharedWork("settings/"+key) == 0 })
 
-	failed := b.h.App.FailEntryLookups("settings/"+key, entry, 1)
-	b.h.App.NoteSharedEntry(key, entry, []byte("2"))
+	failed := stateOf(b.h).FailEntryLookups("settings/"+key, entry, 1)
+	stateOf(b.h).NoteSharedEntry(key, entry, []byte("2"))
 	b.h.WaitFor("web-2 looked the record up, and again", func() bool {
-		return failed() == 1 && b.h.App.SharedWork("settings/"+key) == 0
+		return failed() == 1 && stateOf(b.h).SharedWork("settings/"+key) == 0
 	})
 	staysOnBoth(t, nodes, key, "a note of an old value was applied without the record", func(g *groupNode) bool { return kvOf(g, key) == value })
-	if v, _ := b.h.App.SharedEntryRecord(key, entry); v != "3" {
+	if v, _ := stateOf(b.h).SharedEntryRecord(key, entry); v != "3" {
 		t.Errorf("the record of the entry says %s", v)
 	}
-	if n := b.h.App.StateRepairs(); n != 0 {
+	if n := stateOf(b.h).StateRepairs(); n != 0 {
 		t.Errorf("web-2 needed %d repairs", n)
 	}
 }
@@ -57,7 +57,7 @@ func TestEntriesWinOverAPlainValueThroughTheSync(t *testing.T) {
 	ctx := context.Background()
 	const key, place = "shape_sync_v1", `["p"]`
 	for _, g := range nodes {
-		g.h.App.ShareObject(key, 2)
+		stateOf(g.h).ShareObject(key, 2)
 	}
 	put := func(v string) {
 		t.Helper()
@@ -69,7 +69,7 @@ func TestEntriesWinOverAPlainValueThroughTheSync(t *testing.T) {
 		t.Helper()
 		onBoth(t, nodes, key, what, func(g *groupNode) bool { return sameJSON(kvOf(g, key), want) })
 		for _, g := range nodes {
-			g.h.WaitFor(g.name+" has nothing left to take", func() bool { return g.h.App.SharedWork("settings/"+key) == 0 })
+			g.h.WaitFor(g.name+" has nothing left to take", func() bool { return stateOf(g.h).SharedWork("settings/"+key) == 0 })
 		}
 		staysOnBoth(t, nodes, key, what, func(g *groupNode) bool { return sameJSON(kvOf(g, key), want) })
 	}
@@ -77,11 +77,11 @@ func TestEntriesWinOverAPlainValueThroughTheSync(t *testing.T) {
 	holds("the entries are not on both gateways", `{"p":{"a":1,"b":2}}`)
 
 	// The record of a gateway that held a plain value at the place.
-	if _, err := a.h.App.Cluster.Publish(contract.ClassSettings, contract.EntryID(key, place), contract.NewValue(place, []byte(`7`), a.name), false, time.Time{}); err != nil {
+	if _, err := nodeOf(a.h).Publish(contract.ClassSettings, contract.EntryID(key, place), contract.NewValue(place, []byte(`7`), a.name), false, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 took the record of the plain value", func() bool {
-		v, _ := b.h.App.SharedEntryRecord(key, place)
+		v, _ := stateOf(b.h).SharedEntryRecord(key, place)
 		return v == "7"
 	})
 	holds("the plain value replaced the entries", `{"p":{"a":1,"b":2}}`)
@@ -100,7 +100,7 @@ func TestEntriesWinOverAPlainValueThroughTheSync(t *testing.T) {
 			t.Errorf("%s: the record of the plain value is %s, it was %s: the value came with a new record, not from the lookup", g.name, got, record)
 		}
 	}
-	if n := b.h.App.StateRepairs(); n != 0 {
+	if n := stateOf(b.h).StateRepairs(); n != 0 {
 		t.Errorf("web-2 needed %d repairs", n)
 	}
 }

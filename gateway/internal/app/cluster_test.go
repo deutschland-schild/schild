@@ -60,7 +60,7 @@ func (g *groupNode) clusterYAML() string {
 func (g *groupNode) start(t *testing.T) {
 	t.Helper()
 	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: g.clusterYAML() + g.extra, Mode: g.mode, BeforeLoops: g.beforeLoops})
-	if g.h.App.Cluster == nil {
+	if nodeOf(g.h) == nil {
 		t.Fatalf("%s: no cluster node", g.name)
 	}
 }
@@ -115,7 +115,7 @@ func pair(t *testing.T) (a, b *groupNode) {
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b = nodes[0], nodes[1]
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	return a, b
 }
@@ -186,7 +186,7 @@ func TestGroupNodeCatchesUpAndKeepsBlocksOverARestart(t *testing.T) {
 func TestSingleGatewayHasNoCluster(t *testing.T) {
 	app.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
-	if h.App.Cluster != nil {
+	if nodeOf(h) != nil {
 		t.Error("a gateway without cluster.enabled runs a node")
 	}
 	if _, err := os.Stat(app.ClusterDir(filepath.Join(h.Dir, "data"))); !os.IsNotExist(err) {
@@ -220,7 +220,7 @@ func TestGroupFromConfigurationOnly(t *testing.T) {
 	b := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-2"}
 	start := func(g *groupNode) {
 		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q, %q]}\n", g.addr, secretFile, a.addr, b.addr)})
-		if g.h.App.Cluster == nil {
+		if nodeOf(g.h) == nil {
 			t.Fatalf("%s: no cluster node", g.name)
 		}
 	}
@@ -417,7 +417,7 @@ func TestJoiningNodeAddsWhatItHoldsToTheGroup(t *testing.T) {
 	if err := solo.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	for _, g := range []*groupNode{a, b} {
 		g.h.WaitFor(g.name+" allows the address of the group and the one web-2 brought", func() bool {
@@ -583,9 +583,9 @@ func TestGroupLimitCountsAcrossNodes(t *testing.T) {
 		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: limit + g.clusterYAML()})
 	}
 	start(a)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	start(b)
-	a.h.WaitFor("the nodes reach each other", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
+	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 	time.Sleep(1500 * time.Millisecond)
 	const ip = "203.0.113.150"
 	passed, limited := 0, 0
@@ -833,7 +833,7 @@ func TestFreshGroupKeepsAWriteMadeRightAfterStart(t *testing.T) {
 	start(a)
 	// Before web-2 exists and before any sync: a node with named peers that
 	// reached none does not hold itself for the whole group.
-	if a.h.App.Cluster.Synced() {
+	if nodeOf(a.h).Synced() {
 		t.Error("a node that reached none of its named peers says it is in step with the group")
 	}
 	a.h.Login()
@@ -858,7 +858,7 @@ func TestJoiningNodeWithNothingDoesNotEmptyTheGroup(t *testing.T) {
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
 	a.start(t)
-	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	// The login and the start of web-2 fall into the same second.
 	a.h.Login()
 	b.start(t)
@@ -915,7 +915,7 @@ func TestGroupNodeCatchesUpOnRequestsAfterAnOutage(t *testing.T) {
 	if n := requestsOf(t, a, missed); n != 3 {
 		t.Errorf("web-1 holds %d requests of the address after web-2 returned, served 3", n)
 	}
-	if n := b.h.App.RequestsMissed(); n != 0 {
+	if n := stateOf(b.h).RequestsMissed(); n != 0 {
 		t.Errorf("web-2 counts %d requests as missed", n)
 	}
 
@@ -923,9 +923,9 @@ func TestGroupNodeCatchesUpOnRequestsAfterAnOutage(t *testing.T) {
 	// served before the erasure is not stored, whoever hands it over. One
 	// served after it is a new request.
 	b.h.WaitFor("web-2 took the erasure", func() bool {
-		return !b.h.App.TakesForeignRequest(&reqring.RequestEntry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(erased), Host: "shop.example"})
+		return !stateOf(b.h).TakesForeignRequest(&reqring.RequestEntry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(erased), Host: "shop.example"})
 	})
-	if !b.h.App.TakesForeignRequest(&reqring.RequestEntry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(missed), Host: "shop.example"}) {
+	if !stateOf(b.h).TakesForeignRequest(&reqring.RequestEntry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(missed), Host: "shop.example"}) {
 		t.Error("web-2 refuses the request of an address that was not erased")
 	}
 	// What a member hands over is bounded.
@@ -937,7 +937,7 @@ func TestGroupNodeCatchesUpOnRequestsAfterAnOutage(t *testing.T) {
 		"a host too long":  {T: time.Now().UnixMilli(), Client: netip.MustParseAddr(missed), Host: string(make([]byte, 300))},
 		"a rule id of 1 k": {T: time.Now().UnixMilli(), Client: netip.MustParseAddr(missed), Rules: [3]string{string(make([]byte, 1024))}},
 	} {
-		if b.h.App.TakesForeignRequest(&e) {
+		if stateOf(b.h).TakesForeignRequest(&e) {
 			t.Errorf("web-2 takes a request with %s", name)
 		}
 	}
@@ -987,7 +987,7 @@ func TestGroupNodeCatchesUpFromDiskAfterALongOutage(t *testing.T) {
 			t.Errorf("web-1 holds %d requests of %s, it served %d", n, ip, want)
 		}
 	}
-	if n := b.h.App.RequestsMissed(); n != 0 {
+	if n := stateOf(b.h).RequestsMissed(); n != 0 {
 		t.Errorf("web-2 counts %d numbers as gone for good", n)
 	}
 }
@@ -1053,7 +1053,7 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 	// The keys age two days on both nodes; the background task is paused,
 	// so only a startup rotation could change them.
 	old := time.Now().UTC().Add(-48 * time.Hour)
-	if err := a.h.App.AgeHumanCheckKeys(context.Background(), old); err != nil {
+	if err := stateOf(a.h).AgeHumanCheckKeys(context.Background(), old); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the aged keys", func() bool {
@@ -1108,7 +1108,7 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 	b := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-2"}
 	start := func(g *groupNode, secretFile string) {
 		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q, %q]}\n", g.addr, secretFile, a.addr, b.addr)})
-		if g.h.App.Cluster == nil {
+		if nodeOf(g.h) == nil {
 			t.Fatalf("%s: no cluster node", g.name)
 		}
 	}
@@ -1120,19 +1120,19 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 	}
 	start(a, oldSecret)
 	start(b, oldSecret)
-	oldGroup := a.h.App.Cluster.Group()
+	oldGroup := nodeOf(a.h).Group()
 	a.block("203.0.113.180", "S-BEFORE", 15*time.Minute)
 	b.h.WaitFor("web-2 holds the block of the old group", func() bool { return b.blocked("203.0.113.180") == "S-BEFORE" })
 
-	b.h.WaitFor("web-2 is in service in the old group", func() bool { return b.h.App.InService() })
+	b.h.WaitFor("web-2 is in service in the old group", func() bool { return b.h.App.Group().InService() })
 	// web-2 goes first. It is alone in the new group and keeps what it held.
 	renew(b)
-	if g := b.h.App.Cluster.Group(); g == oldGroup {
+	if g := nodeOf(b.h).Group(); g == oldGroup {
 		t.Fatal("the new secret made no new group")
 	}
 	// It was in step with the old group and carries that along: alone in
 	// the new one it serves after the wait, like a node that finds nobody.
-	b.h.WaitFor("web-2 serves alone in the new group", func() bool { return b.h.App.InService() })
+	b.h.WaitFor("web-2 serves alone in the new group", func() bool { return b.h.App.Group().InService() })
 	if got := b.blocked("203.0.113.180"); got != "S-BEFORE" {
 		t.Fatalf("web-2 lost the block of the old group over the change: %q", got)
 	}
@@ -1149,7 +1149,7 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 
 	// web-1 follows: both are in the new group and hold everything.
 	renew(a)
-	if a.h.App.Cluster.Group() != b.h.App.Cluster.Group() {
+	if nodeOf(a.h).Group() != nodeOf(b.h).Group() {
 		t.Fatal("the two servers ended in different groups")
 	}
 	for _, g := range []*groupNode{a, b} {

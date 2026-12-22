@@ -49,12 +49,12 @@ func TestJoinKeepsReplacedOwnValue(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 
-	a.h.WaitFor("web-1 is in service", func() bool { return a.h.App.InService() })
+	a.h.WaitFor("web-1 is in service", func() bool { return a.h.App.Group().InService() })
 	if err := a.h.App.Store.Put(ctx, "custom_join_test_v1", []byte(`{"choice":"from-group"}`)); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 published its key", func() bool {
-		rec, err := a.h.App.Cluster.Get(contract.ClassSettings, contract.EntryID("custom_join_test_v1", `o["choice"]`))
+		rec, err := nodeOf(a.h).Get(contract.ClassSettings, contract.EntryID("custom_join_test_v1", `o["choice"]`))
 		return err == nil && rec != nil
 	})
 	b.h.WaitFor("web-2 received the key", func() bool {

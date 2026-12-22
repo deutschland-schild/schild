@@ -164,7 +164,7 @@ func TestNodeWritesOnlyTheBlocksItDecided(t *testing.T) {
 		})
 	}
 	signer := func(g *groupNode, incident string) string {
-		recs, err := g.h.App.Cluster.State(contract.ClassIncidentBlocks)
+		recs, err := nodeOf(g.h).State(contract.ClassIncidentBlocks)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -175,7 +175,7 @@ func TestNodeWritesOnlyTheBlocksItDecided(t *testing.T) {
 		}
 		return ""
 	}
-	want := a.h.App.Cluster.ID() + " web-1"
+	want := nodeOf(a.h).ID() + " web-1"
 	if got := signer(b, x); got != want {
 		t.Fatalf("the record of the block is signed %q, want %q", got, want)
 	}
@@ -199,7 +199,7 @@ func TestNodeWritesOnlyTheBlocksItDecided(t *testing.T) {
 	inService(t, a, b)
 	b.h.WaitFor("web-2 runs the block of web-1 again, from its record", func() bool { return b.blocked(ip) == x })
 	// Its own block is written again, under its new key.
-	wantOwn := b.h.App.Cluster.ID() + " web-2"
+	wantOwn := nodeOf(b.h).ID() + " web-2"
 	a.h.WaitFor("web-1 holds the block web-2 decided, written again by web-2", func() bool { return signer(a, y) == wantOwn })
 	time.Sleep(1500 * time.Millisecond)
 	for _, g := range []*groupNode{a, b} {
@@ -251,7 +251,7 @@ func TestReleaseIsOneStepWithTheBlocksItLifts(t *testing.T) {
 		if x != target || done {
 			return
 		}
-		go func() { _, _ = target.Cluster.Take(raws[0]) }()
+		go func() { _, _ = target.State().Node().Take(raws[0]) }()
 		for i := 0; i < 50 && b.blocked(ip) == ""; i++ {
 			time.Sleep(10 * time.Millisecond)
 		}
@@ -413,7 +413,7 @@ func TestOneFailingLiftDoesNotHoldTheOthersBack(t *testing.T) {
 	if !a.h.App.Store.LiftNoted(stuck) {
 		t.Error("the lift whose write fails is no longer noted")
 	}
-	if refused := b.h.App.Cluster.Rejected.Load(); refused != 0 {
+	if refused := nodeOf(b.h).Rejected.Load(); refused != 0 {
 		t.Errorf("web-2 refused %d records: the lift under a wrong number was written", refused)
 	}
 }
@@ -573,7 +573,7 @@ func TestKeptBlockThatMustNotRunEndsAtTheStart(t *testing.T) {
 	)
 	// No lift of web-2 is written, also not after its restart.
 	defer app.SetTestLiftWrite(func(x *app.App, _ string) error {
-		if x.Cluster.Name() == "web-2" {
+		if x.State().Node().Name() == "web-2" {
 			return errors.New("test: web-2 writes no lift")
 		}
 		return nil
@@ -844,7 +844,7 @@ func TestBlockOfADetectorIsReleasedOnAnotherNode(t *testing.T) {
 		return err == nil && strings.Contains(in.Reason, "login_bruteforce")
 	})
 	blk, err := contract.DecodeIncidentBlock(func() *contract.Record {
-		recs, _ := b.h.App.Cluster.State(contract.ClassIncidentBlocks)
+		recs, _ := nodeOf(b.h).State(contract.ClassIncidentBlocks)
 		for _, rec := range recs {
 			if rec.ID == incident {
 				return rec
@@ -949,17 +949,17 @@ func TestFreigebenLiftsEveryBlockOfTheClient(t *testing.T) {
 	}
 	time.Sleep(time.Second)
 	for _, g := range nodes {
-		lifts, err := g.h.App.Cluster.State(contract.ClassLifts)
+		lifts, err := nodeOf(g.h).State(contract.ClassLifts)
 		if err != nil || len(lifts) != 4 {
 			t.Fatalf("%s holds %d lifts (%v), want one for each of the four incidents", g.name, len(lifts), err)
 		}
 		for _, l := range lifts {
-			want := c.h.App.Cluster.ID()
+			want := nodeOf(c.h).ID()
 			if l.ID == "FRGB-AAA4" || l.ID == "FRGB-AAA5" {
-				want = a.h.App.Cluster.ID()
+				want = nodeOf(a.h).ID()
 			}
 			if l.Origin != want {
-				t.Errorf("%s: the lift of %s is written by %s, want by the node the person released on", g.name, l.ID, g.h.App.Cluster.PeerName(l.Origin))
+				t.Errorf("%s: the lift of %s is written by %s, want by the node the person released on", g.name, l.ID, nodeOf(g.h).PeerName(l.Origin))
 			}
 		}
 		for _, ip := range []string{"203.0.113.71", "203.0.113.72"} {

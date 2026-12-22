@@ -63,7 +63,7 @@ func TestAKeyNobodyRegisteredIsSharedInAGroup(t *testing.T) {
 	}
 	// Written by the loop of the group, read by the test.
 	var reloaded atomic.Value
-	b.h.App.OnSharedKey("future_feature_v1", func(_ context.Context, v []byte) { reloaded.Store(string(v)) })
+	stateOf(b.h).OnSharedKey("future_feature_v1", func(_ context.Context, v []byte) { reloaded.Store(string(v)) })
 
 	// One piece: it arrives, and the owner on the other node is told.
 	put(a, "future_feature_v1", "plain text, no JSON")

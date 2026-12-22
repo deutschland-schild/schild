@@ -14,7 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
 // What schild writes into the audit log by itself (contracts/audit.md
@@ -214,26 +213,5 @@ func (a *App) auditTokensExpired(ctx context.Context) {
 		if err != nil {
 			a.log.Warn("audit log: the end of a token is not recorded", "token", t.ID, "err", err)
 		}
-	}
-}
-
-// auditClusterJoined writes cluster.join once for this node and its group:
-// the node entered the group.
-func (a *App) auditClusterJoined(ctx context.Context) {
-	node := a.Cluster
-	if a.Audit == nil || node == nil || node.Removed() {
-		return
-	}
-	mark := "joined:" + node.Group() + ":" + node.ID()
-	if v, err := a.Store.AuditState(ctx, mark); err != nil || v != "" {
-		return
-	}
-	err := a.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-		rec.Add(auditlog.Entry{Action: "cluster.join", Operation: "system:cluster", Actor: auditlog.System(), Subject: node.ID(),
-			After: map[string]any{"name": node.Name(), "version": buildinfo.String()}})
-		return a.Store.SetAuditState(ctx, mark, "1")
-	})
-	if err != nil {
-		a.log.Warn("audit log: the entry into the group is not recorded", "err", err)
 	}
 }

@@ -32,6 +32,7 @@ var (
 		"internal/feature/allowlist",
 		"internal/feature/behaviour",
 		"internal/feature/bots",
+		"internal/feature/cluster",
 		"internal/feature/crawlers",
 		"internal/feature/dynamic_routes",
 		"internal/feature/export",
@@ -77,6 +78,7 @@ var (
 	contractPackages = []string{
 		"internal/feature/agentapi",
 		"internal/feature/behaviour",
+		"internal/feature/cluster",
 		"internal/feature/dashboard",
 		"internal/feature/geo",
 		"internal/feature/integrationapi",

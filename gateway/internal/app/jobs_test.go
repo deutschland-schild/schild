@@ -38,7 +38,7 @@ func TestSingleGatewayRunsATaskOncePerPeriodAcrossARestart(t *testing.T) {
 	run := func(context.Context, *jobs.Run) error { runs.Add(1); return nil }
 	dir := t.TempDir()
 	h := apptest.New(t, apptest.Options{Dir: dir})
-	if h.App.Cluster != nil {
+	if nodeOf(h) != nil {
 		t.Fatal("a single gateway has a cluster node")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -129,7 +129,7 @@ func TestSingleGatewayRotatesBrowserCheckKeysWhileItRuns(t *testing.T) {
 	if string(humanCheck(t, h.App).Current().ClearanceKey) != key {
 		t.Fatal("young keys were rotated")
 	}
-	if err := h.App.AgeHumanCheckKeys(context.Background(), time.Now().UTC().Add(-48*time.Hour)); err != nil {
+	if err := h.App.StateAlone().AgeHumanCheckKeys(context.Background(), time.Now().UTC().Add(-48*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	clock.add(time.Hour + time.Second)
