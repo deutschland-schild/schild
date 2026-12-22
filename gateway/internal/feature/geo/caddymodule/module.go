@@ -7,6 +7,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
@@ -17,15 +18,13 @@ func init() {
 // GeoServiceFactory is the Caddy module schild.geo. Caddy makes an empty one for every
 // config, and Build makes the GeoService that runs.
 type GeoServiceFactory struct {
-	downloadDirectory string // the key in geoStates, "" before Build
+	store *store.Store // the key in geoStates, nil before Build
 }
 
-// geoStates holds what outlives a reload, by download directory: two configs must not
-// write into the same one at once. The database is opened anew with every config, which
-// costs little.
+// geoStates holds one GeoState for each running gateway. A reload builds a new GeoService
+// next to the old one: with the same key it finds the state of the old one. The key is
+// the store, because it stays the same in a reload and every gateway has its own.
 var geoStates = caddy.NewUsagePool()
-
-type pooledGeoState struct{ *impl.GeoState }
 
 // CaddyModule gives the module its name in the config, schild.geo.
 func (*GeoServiceFactory) CaddyModule() caddy.ModuleInfo {
@@ -33,28 +32,20 @@ func (*GeoServiceFactory) CaddyModule() caddy.ModuleInfo {
 }
 
 func (m *GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	cfg := c.Config().Geo
-	directory := impl.DownloadDirectory(cfg)
-	state, _, err := geoStates.LoadOrNew(directory, func() (caddy.Destructor, error) { return pooledGeoState{impl.NewGeoState()}, nil })
-	if err != nil {
-		return nil, err
-	}
-	m.downloadDirectory = directory
-	return impl.NewGeoService(cfg, state.(pooledGeoState).GeoState, c.Log), nil
+	state, _ := geoStates.LoadOrStore(c.Store, impl.NewGeoState())
+	m.store = c.Store
+	return impl.NewGeoService(c.Config().Geo, state.(*impl.GeoState), c.Log), nil
 }
 
 // Cleanup runs when the config ends or was refused. The last config that gives the
 // state back ends it.
 func (m *GeoServiceFactory) Cleanup() error {
-	if m.downloadDirectory == "" {
+	if m.store == nil {
 		return nil
 	}
-	_, err := geoStates.Delete(m.downloadDirectory)
+	_, err := geoStates.Delete(m.store)
 	return err
 }
-
-// Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
-func (pooledGeoState) Destruct() error { return nil }
 
 var (
 	_ modules.SchildServiceFactory = (*GeoServiceFactory)(nil)

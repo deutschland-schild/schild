@@ -16,7 +16,7 @@ func PreflightNotes(cfg config.Geo, getenv func(string) string) []string {
 		return nil
 	}
 	out := []string{fmt.Sprintf("ok        geo provider %s: downloads %s every %d h into %s (outbound to the provider only, no visitor address)",
-		cfg.Provider, strings.Join(cfg.Database, ", "), cfg.RefreshHours, DownloadDirectory(cfg))}
+		cfg.Provider, strings.Join(cfg.Database, ", "), cfg.RefreshHours, downloadDirectory(cfg))}
 	src := "$" + config.GeoTokenEnv
 	if cfg.TokenFile != "" {
 		src = "token_file " + cfg.TokenFile
