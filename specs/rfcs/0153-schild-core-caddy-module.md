@@ -36,7 +36,7 @@ The goal: build the standalone binary in the FrankenPHP style (`caddycmd.Main()`
   - **Testing**: Each module is tested **alone with the core and its dependencies** (to ensure proper module boundaries), and all modules are tested **together** (to ensure conformance of the full application).
   - **One folder per module.** `internal/feature/<name>/` holds the Caddy-free logic; its subpackage `caddymodule/` registers it with Caddy. `feature/` stays as a namespace: it keeps the rule "no module imports another module" a plain path check in `arch_test.go`.
   - **Read APIs and namespaces.** A module that needs another's result reads it through a read API and decides whether it degrades or fails without it. Contributions (stages, routes, commands, shared state) are found through nested Caddy module namespaces; every registered module of a namespace is loaded.
-  - IMPORTANT; TO DISCUSS: **Deployment configuration in Caddy, protection policy in the store.** Listeners, storage, cluster and websites are Caddy config. Rule states, rate limits, detectors and retention are policy and change without a reload.
+  - **Deployment configuration in Caddy, protection policy in the store.** Listeners, storage, cluster and websites are Caddy config. Rule states, rate limits, detectors and retention are policy and change without a reload. Decided as the direction, after phases 3 and 4: "Three kinds of data" in section 3.
   - TODO WTF DOES THIS MEAN??? **State keyed by the data directory.** The pool key is the data directory alone; a changed config reaches the running state through `Apply`. Feature state stays in Schild's SQLite store, not in Caddy's storage.
   - **Host commands go over Caddy's admin API** (`admin.api.schild`) on a mode-`0600` Unix socket in `<dataDir>`, never on TCP `localhost:2019`.
   - **`xcaddy` is NOT a first-class goal, but a bonus effect.**
@@ -214,7 +214,7 @@ gateway/
   - **Caddy JSON & composability:** `http.handlers.schild` supports both Caddyfile (`UnmarshalCaddyfile`) and native Caddy JSON configuration, and composes cleanly with `route`, `handle`, `handle_errors` and third-party modules (e.g. FrankenPHP `php_server`).
   - **Proxy mode without a Caddyfile** stays in `schild.yaml` (`listen.proxy` + `upstream.url`), which `--adapter schild` reads.
   - **Existing installations:** `schild run --config /etc/schild/schild.yaml --adapter schild` reads `schild.yaml` at every load and turns it into Caddy JSON. In proxy mode the adapter renders `listen.proxy` + `upstream.url` into a Caddy config (`http.handlers.schild` -> `reverse_proxy`, plus the `schild` app). In ingress mode it adapts the Caddyfile that `ingress.caddyfile` names and adds the `schild` app. The data directory, `schild.db` included, stays as it is. `docs/gateway/` explains how to move from `schild.yaml` to a Caddyfile for operators who want to.
-  - **Protection policy stays as today:** rule states, rate limits, detectors and retention are configured as before, and settings changed in the dashboard stay an overlay in the store.
+  - **Protection policy stays as today in phases 1 to 4** (then see "Three kinds of data"): rule states, rate limits, detectors and retention are configured as before, and settings changed in the dashboard stay an overlay in the store.
   - **Reload lifecycle (single path for both standalone and `xcaddy`):**
     1. `caddy reload` / `schild reload` validates the new config in the modules' `Validate()` (rejecting unprotected backends, pre-`schild` rewrites, or dropped locked/maintenance websites).
     2. Every module finds its long-lived state in its pool by the data directory: no counter reset, no second SQLite handle, no restart of a listener.
@@ -236,7 +236,7 @@ gateway/
      - Each API owns its keys, in a package below its folder: `integrationapi/portal_api_keys` and `agentapi/agent_api_keys` (or a file of `agentapi`, when it stays small). There is no shared package for keys: a portal key is exchanged for short sessions of one website, an agent key is sent with each call and has a scope.
      - A module brings its routes for another interface: `integrationapi` the routes `/portal-keys` of the agent API, `agentapi` the dashboard's list of keys and calls. The URLs stay.
      - The table `agent_tokens` stays as it is, the nodes of a group share it.
-  5. **Phase 5 — Configuration in Caddy:** the `schild` app reads its JSON (`apps.schild`) and the Caddyfile global option `schild { … }`; the schema describes that JSON; `--adapter schild` keeps reading `schild.yaml`.
+  5. **Phase 5 — Configuration in Caddy:** the `schild` app reads its JSON (`apps.schild`) and the Caddyfile global option `schild { … }`; the schema describes that JSON; `--adapter schild` keeps reading `schild.yaml`. Before it starts, every key gets its kind ("Three kinds of data").
 
 - **TODO (not part of phases 1 and 2):**
   - *`sent.caddyfile` at the upgrade:* it is the Caddyfile in force where it exists. When the file goes (open question 1), decide what an upgraded gateway does with it: refuse to start with instructions, keep reading it, or ignore it with a warning.
@@ -252,15 +252,31 @@ gateway/
   - *One word for both keys:* "portal API key" and "agent API key" in the docs, the help and the dashboard (today "portal key" and "agent token"). The prefixes `spk1_` and `sat1_`, the API paths, `schild portal`, `schild token` and the names in the database and the audit log stay.
   - *`schild proxy --listen ADDR --upstream URL`:* proxy mode from flags alone, without a `schild.yaml`.
 
+- **Three kinds of data (decided as the direction, not part of phases 1 to 4; the names are provisional):**
+
+  | Kind | Examples | How it changes | Lives in |
+  | --- | --- | --- | --- |
+  | *Config settings* | listeners, storage, cluster, websites | can change, with a clear lifecycle: check, load, in force or refused as a whole; also over a provisioning API | the Caddyfile, Caddy's config |
+  | *Runtime settings* | rate limits, rule states, detectors | on demand, in effect almost at once, without a reload | Schild's store |
+  | *Measurement data* | request events, statistics, counters | written by the gateway, never set by hand; can trigger a change of runtime settings | Schild's store |
+
+  - A setting belongs to one kind and has one place. So policy leaves the configuration, and the overlay of the dashboard over `schild.yaml` goes.
+  - Later the whole configuration can move to the Caddyfile, and `schild.yaml` goes.
+  - To settle before it is built: better names; the kind of every key of `schild.yaml`; what the provisioning API is and who may call it; how a change that measurement data triggered differs from one a person made (audit log, taking it back, which one wins).
+
 - **Decided for the migration:**
   - *Old calls:* a clean cut. `schild run -config FILE` and a bare `schild run` are not translated; the call is `schild run --config FILE --adapter schild`. The release notes and the operator docs explain the change; the systemd unit, the image and the test lab change with it.
   - *Names:* a package or folder name made of several words is written with underscores (`portal_api_keys`, `waf_crowdsec`), and the package is named like its folder. Existing names stay unless a phase renames them.
   - *Logging* moves to Caddy in every phase for the code that phase touches, not at the end.
 
 - **Open Questions for Review:**
-  1. **TO DISCUSS** *Ingress commands:* What happens to `schild ingress reload`, `load` and `validate`? `reload` and `validate` could become thin aliases of Caddy's commands or go. `load` takes a whole Caddyfile (from a hoster's panel, for example) and keeps it as `sent.caddyfile`; without that file it needs a replacement or goes too. Until this is decided the three commands and `sent.caddyfile` behave as before the change, so phase 2 does not remove `sent.caddyfile` yet.
-  2. *Lifetime of `--adapter schild`:* the adapter keeps `schild.yaml` working for now. When does it go, and what do operators get instead (a one-time `schild migrate` that writes a Caddyfile, or update instructions only)?
-  3. *Protection policy:* Should policy (rule states, rate limits, detectors, retention) leave the configuration later? Options: only in the store (`schild policy apply <file>` for files); one owner chosen by the operator (a policy file, then read-only in the dashboard, or the store); in Caddy's config with a reload per change; or as today.
+  1. **TO DISCUSS** *Ingress commands:* What happens to `schild ingress reload`, `load` and `validate`? `reload` and `validate` could become thin aliases of Caddy's commands or go. `load` takes a whole Caddyfile (from a hoster's panel, for example) and keeps it as `sent.caddyfile`; without that file it needs a replacement or goes too. Until this is decided the three commands and `sent.caddyfile`
+        - ALTLAST ggf...
+
+  2. behave as before the change, so phase 2 does not remove `sent.caddyfile` yet.
+  2. *Lifetime of `--adapter schild`:* the adapter keeps `schild.yaml` working for now, and `schild.yaml` goes later (decided). Open: when, and what operators get (a one-time `schild migrate` that writes a Caddyfile, or update instructions only).
+    - ggf. Caddyfile?
+  3. *Protection policy:* Answered: yes, it leaves the configuration later ("Three kinds of data" in section 3).
   4. *Unprotected backends under `xcaddy`:* With `--adapter schild` the Caddyfile is checked by the adapter and again by the `schild` module (AC-4). A Caddy built with `xcaddy` that runs its own Caddyfile is not checked: a site that reaches a backend without `schild` runs, as before. Refusing it would stop installations that have such sites on purpose. Options: leave it, write a warning to the log, or refuse unless the site is in `ingress.unprotected_sites`. Caddy clears the JSON of a module once it has loaded it, so the check would have to walk the provisioned handlers. Settled is the access lock: while a lock or a maintenance mode is on, a reload with such a Caddyfile is refused. Still open: a config without any `schild` directive never reaches the module and ends the gateway, locks included.
 
 ## 4. Acceptance Criteria
