@@ -1,4 +1,4 @@
-package agentapi
+package integrationapi
 
 import (
 	"context"
@@ -12,11 +12,29 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
-const integrationDataFromKey = "integration_data_from_v1"
+// maxAgentBody bounds the body of a write.
+const maxAgentBody = 1 << 10
+
+// AgentRoutes are the routes of this module in the agent API: the rights of
+// the portal keys, and since when a website shows its data (ADR-0009). They
+// are there with the listener of this API closed too.
+func (s *Server) AgentRoutes() []modules.AgentRoute {
+	route := func(method, path, op string, h http.HandlerFunc) modules.AgentRoute {
+		return modules.AgentRoute{Method: method, Path: path, Operation: op, Handler: h, Scope: contractapi.ScopePortalWrite,
+			NoScope: "This token may not manage portal keys. Create one on the host: schild token add --scope portal:write --expires 90d --label NAME"}
+	}
+	return []modules.AgentRoute{
+		route("GET", "/portal-keys", "listAgentPortalKeys", s.listPortalKeys),
+		route("PUT", "/portal-keys/{key}/websites/{website}", contractapi.OpSetPortalKeyWebsite, s.setPortalKeyWebsite),
+		route("DELETE", "/portal-keys/{key}/websites/{website}", contractapi.OpResetPortalKeyWebsite, s.resetPortalKeyWebsite),
+		route("PUT", "/portal-keys/data-from/{website}", contractapi.OpSetWebsiteDataFrom, s.setWebsiteDataFrom),
+	}
+}
 
 // PortalKeyInfo is the public view of a portal key in the Agent API.
 // It never includes the secret, hash, or session signing key.
@@ -63,24 +81,8 @@ func toPortalKeyInfo(k portal_api_keys.Key) PortalKeyInfo {
 	}
 }
 
-func (s *Server) portalScopeCheck(w http.ResponseWriter, r *http.Request) bool {
-	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
-	if ci == nil || ci.token == nil || ci.token.Scope != contractapi.ScopePortalWrite {
-		Problem(w, http.StatusForbidden, contractapi.CodeScopeRequired, "This token may not manage portal keys. Create one on the host: schild token add --scope portal:write --expires 90d --label NAME")
-		return false
-	}
-	if s.PortalKeys == nil {
-		Problem(w, http.StatusNotFound, "not_found", "Portal keys are not available on this gateway.")
-		return false
-	}
-	return true
-}
-
 func (s *Server) listPortalKeys(w http.ResponseWriter, r *http.Request) {
-	if !s.portalScopeCheck(w, r) {
-		return
-	}
-	keys, err := s.PortalKeys.List(r.Context())
+	keys, err := s.Keys.List(r.Context())
 	if err != nil {
 		Problem(w, http.StatusInternalServerError, "internal", "Could not read portal keys.")
 		return
@@ -93,9 +95,6 @@ func (s *Server) listPortalKeys(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
-	if !s.portalScopeCheck(w, r) {
-		return
-	}
 	keyID := r.PathValue("key")
 	website := r.PathValue("website")
 	if !integration.ValidKeyID(keyID) || website == "" {
@@ -105,7 +104,7 @@ func (s *Server) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Capabilities []string `json:"capabilities"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxWriteBody)).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, maxAgentBody)).Decode(&req); err != nil {
 		Problem(w, http.StatusBadRequest, "invalid", "Body must be JSON with capabilities.")
 		return
 	}
@@ -119,7 +118,7 @@ func (s *Server) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 	errNotFound := errors.New("not_found")
 	errNotCovered := errors.New("not_covered")
 	err = s.portalAudited(r.Context(), "portal_key.rights", keyID, website, func(ctx context.Context) (any, any, error) {
-		err := s.PortalKeys.Update(ctx, func(keys []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
+		err := s.Keys.Update(ctx, func(keys []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			for i := range keys {
 				if keys[i].ID != keyID {
 					continue
@@ -160,9 +159,6 @@ func (s *Server) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) resetPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
-	if !s.portalScopeCheck(w, r) {
-		return
-	}
 	keyID := r.PathValue("key")
 	website := r.PathValue("website")
 	if !integration.ValidKeyID(keyID) || website == "" {
@@ -173,7 +169,7 @@ func (s *Server) resetPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 	var before, after map[string]any
 	errNotFound := errors.New("not_found")
 	err := s.portalAudited(r.Context(), "portal_key.rights", keyID, website, func(ctx context.Context) (any, any, error) {
-		err := s.PortalKeys.Update(ctx, func(keys []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
+		err := s.Keys.Update(ctx, func(keys []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			for i := range keys {
 				if keys[i].ID != keyID {
 					continue
@@ -205,9 +201,6 @@ func (s *Server) resetPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
-	if !s.portalScopeCheck(w, r) {
-		return
-	}
 	website := r.PathValue("website")
 	if website == "" || len(website) > 253 {
 		Problem(w, http.StatusBadRequest, "invalid", "Invalid website id.")
@@ -216,7 +209,7 @@ func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		From string `json:"from"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxWriteBody)).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, maxAgentBody)).Decode(&req); err != nil {
 		Problem(w, http.StatusBadRequest, "invalid", "Body must be JSON with from.")
 		return
 	}
@@ -238,7 +231,7 @@ func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
 
 	// The value and its entry are one change in schild.db.
 	err := s.portalAudited(r.Context(), "website.data_from", website, website, func(ctx context.Context) (any, any, error) {
-		raw, err := s.St.Get(ctx, integrationDataFromKey)
+		raw, err := s.St.Get(ctx, DataFromKey)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return nil, nil, err
 		}
@@ -256,7 +249,7 @@ func (s *Server) setWebsiteDataFrom(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return map[string]any{"data_from": oldVal}, map[string]any{"data_from": newVal}, s.St.Put(ctx, integrationDataFromKey, outRaw)
+		return map[string]any{"data_from": oldVal}, map[string]any{"data_from": newVal}, s.St.Put(ctx, DataFromKey, outRaw)
 	})
 	if err != nil {
 		Problem(w, http.StatusInternalServerError, "internal", "Could not store data_from.")

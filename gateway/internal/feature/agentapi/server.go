@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"log/slog"
 	"net"
 	"net/http"
@@ -21,7 +22,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -65,8 +65,8 @@ type Server struct {
 	Rules *RuleDeps
 	// Crawlers: crawler control (FEAT-07); nil: it answers 404.
 	Crawlers *CrawlerDeps
-	// PortalKeys: portal key rights and data_from (ADR-0009, scope portal:write).
-	PortalKeys *portal_api_keys.Store
+	// Routes are the routes modules add to this API.
+	Routes []modules.AgentRoute
 	// Audit is the audit log (FEAT-16); nil in tests of a part: a change
 	// happens without an entry.
 	Audit *auditlog.Log
@@ -191,10 +191,9 @@ func (s *Server) init() {
 		h("POST "+prefix+"/rules/test", contractapi.OpTestRequest, s.testRequest)
 		h("GET "+prefix+"/crawlers", "getAgentCrawlers", s.getCrawlers)
 		h("POST "+prefix+"/crawlers", contractapi.OpSetCrawlers, s.setCrawlers)
-		h("GET "+prefix+"/portal-keys", "listAgentPortalKeys", s.listPortalKeys)
-		h("PUT "+prefix+"/portal-keys/{key}/websites/{website}", contractapi.OpSetPortalKeyWebsite, s.setPortalKeyWebsite)
-		h("DELETE "+prefix+"/portal-keys/{key}/websites/{website}", contractapi.OpResetPortalKeyWebsite, s.resetPortalKeyWebsite)
-		h("PUT "+prefix+"/portal-keys/data-from/{website}", contractapi.OpSetWebsiteDataFrom, s.setWebsiteDataFrom)
+		for _, r := range s.Routes {
+			h(r.Method+" "+prefix+r.Path, r.Operation, withScope(r))
+		}
 		h("POST "+prefix+"/firewall/sync", contractapi.OpSyncFirewall, s.syncFirewall)
 		h("GET "+prefix+"/audit", OpListAudit, s.listAudit)
 		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -202,6 +201,18 @@ func (s *Server) init() {
 		})
 		s.mux = mux
 	})
+}
+
+// withScope is the handler of a route of a module, for tokens of its scope.
+func withScope(route modules.AgentRoute) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
+		if ci == nil || ci.token == nil || ci.token.Scope != route.Scope {
+			Problem(w, http.StatusForbidden, contractapi.CodeScopeRequired, route.NoScope)
+			return
+		}
+		route.Handler(w, r)
+	}
 }
 
 // maxWriteBody bounds the body of a rule write.

@@ -18,7 +18,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 // newAgentAPI returns the agent API (FEAT-11, FEAT-13). Its own listener starts
@@ -38,7 +37,7 @@ func (a *App) newAgentAPI() *agentapi.Server {
 	if a.Config().Cluster.Enabled {
 		blocks.Held, blocks.Lift = a.groupHolds, a.endIncident
 	}
-	s := &agentapi.Server{Audit: a.Audit, St: a.Store, Events: a.Events, PortalKeys: portal_api_keys.New(a.Store), Monitor: a.Monitor, Blocks: blocks, IncidentBlock: a.agentIncidentBlock, Requests: a.Requests, Config: a.Config, Log: a.log, Sites: a.Sites,
+	s := &agentapi.Server{Audit: a.Audit, St: a.Store, Events: a.Events, Monitor: a.Monitor, Blocks: blocks, IncidentBlock: a.agentIncidentBlock, Requests: a.Requests, Config: a.Config, Log: a.log, Sites: a.Sites,
 		Websites: a.Dashboard.WebsiteList, Website: a.Dashboard.WebsiteDetail, SitesAffected: a.Dashboard.SitesAffected,
 		Repos:      a.Repos,
 		Exceptions: &agentapi.ExceptionDeps{List: a.listRuleExceptions, Create: a.createRuleException, Remove: a.removeRuleException},
