@@ -308,6 +308,7 @@ gateway/
   - *Request placeholders:* `{http.vars.schild.outcome}` and `{http.vars.schild.website}`, so that Caddy's access log and the handlers behind `schild` see what Schild decided.
   - *One word for both keys:* "portal API key" and "agent API key" in the docs, the help and the dashboard (today "portal key" and "agent token"). The prefixes `spk1_` and `sat1_`, the API paths, `schild portal`, `schild token` and the names in the database and the audit log stay.
   - *`schild proxy --listen ADDR --upstream URL`:* proxy mode from flags alone, without a `schild.yaml`.
+  - *A module for developers ("Internals" or "Developer"):* shows inside the running gateway which modules the build has and what each brings: its routes in the dashboard, agent and integration API, its host commands, its guards and what it shares with the group. It collects them with `modules.All`, as the APIs do.
 
 - **Three kinds of data (decided as the direction, not part of phases 1 to 4):** the names are TEMPORARY, above all RuntimeSettings. Do not use them in code, the API or the docs for users before they are settled.
 
