@@ -70,8 +70,8 @@ func (a *App) auditIngress(res *IngressReload, audit *ingressAudit) {
 // ingressStaysBusy refuses a call while the gateway starts or stops: a
 // gateway that stops still runs its Caddyfile.
 func (a *App) ingressStaysBusy() (IngressReload, error) {
-	if a.ingress.json == nil || a.Draining() {
-		return IngressReload{SHA256: a.ingress.sha}, refused(IngressBusy, errors.New("this gateway is starting or stopping"))
+	if running := a.ingress.now(); running.json == nil || a.Draining() {
+		return IngressReload{SHA256: running.sha}, refused(IngressBusy, errors.New("this gateway is starting or stopping"))
 	}
 	return IngressReload{}, nil
 }
@@ -122,13 +122,21 @@ func (a *App) addIngressWarnings(res *IngressReload, cfg *config.Site, from int,
 // checkIngressRestart refuses a config that needs a restart: another
 // certificate storage or other listen addresses than the running one.
 func (a *App) checkIngressRestart(ing *caddymod.Ingress) error {
-	if ing.StorageRoot != a.ingress.storage {
-		return refused(IngressNeedsRestart, fmt.Errorf("the certificate storage changes from %s to %s, that needs a restart", a.ingress.storage, ing.StorageRoot))
+	running := a.ingress.now()
+	if err := sameStorage(running, ing); err != nil {
+		return refused(IngressNeedsRestart, err)
 	}
-	if err := sameListeners(a.ingress.json, ing.JSON); err != nil {
+	if err := sameListeners(running.json, ing.JSON); err != nil {
 		return refused(IngressNeedsRestart, err)
 	}
 	return nil
+}
+
+func sameStorage(running ingressInForce, ing *caddymod.Ingress) error {
+	if ing.StorageRoot == running.storage {
+		return nil
+	}
+	return fmt.Errorf("the certificate storage changes from %s to %s, that needs a restart", running.storage, ing.StorageRoot)
 }
 
 // addIngressWebsiteWarnings appends the warnings of the websites that next
@@ -143,22 +151,30 @@ func (a *App) addIngressWebsiteWarnings(res *IngressReload, cfg *config.Site, cu
 	}
 }
 
-// checkIngressServing refuses a config that takes a website with an access
-// lock or a maintenance mode out of how cur serves it, and binds the
-// websites to ing.JSON. Called with accessMu held.
-func (a *App) checkIngressServing(res *IngressReload, cur, next *sites.View, ing *caddymod.Ingress) error {
+// checkIngressServing binds the websites to ing.JSON and refuses a config
+// that changes how a locked website is served. Called with accessMu held.
+func (a *App) checkIngressServing(res *IngressReload, running ingressInForce, next *sites.View, ing *caddymod.Ingress) error {
 	var err error
 	if ing.JSON, err = caddymod.BindWebsites(ing.JSON, next.Set.RouteWebsite); err != nil {
 		return refused(IngressCheckRefused, err)
 	}
-	gone, err := a.lockedAndGone(cur, next, ing.JSON)
+	if err := a.checkLocked(running, next, ing.JSON); err != nil {
+		return err
+	}
+	res.Websites = len(next.Websites())
+	return nil
+}
+
+// checkLocked refuses a config that takes a website with an access lock or a
+// maintenance mode out of how it is served. Called with accessMu held.
+func (a *App) checkLocked(running ingressInForce, next *sites.View, nextJSON []byte) error {
+	gone, err := a.lockedAndGone(running, a.Sites.View(), next, nextJSON)
 	if err != nil {
 		return refused(IngressCheckRefused, err)
 	}
 	if len(gone) > 0 {
 		return refused(IngressLocked, fmt.Errorf("the access lock or the maintenance mode is on for %s, and the new Caddyfile changes how its names are served. While it is on, every block that serves a name of the website stays as it is: its own blocks, and a block that shares a name with it (a wildcard host, the block without a host). So do the settings of its server and the TLS settings for its names. End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), or leave these blocks as they are", strings.Join(gone, ", ")))
 	}
-	res.Websites = len(next.Websites())
 	return nil
 }
 
@@ -210,28 +226,29 @@ func (a *App) ingressText(cfg *config.Site, body []byte) []byte {
 	return text
 }
 
-// commitIngress puts text in force in the state of the ingress, or only sets
-// it when force is false and the config runs already. It swaps the websites,
-// loads the config in Caddy and stores the text. Called with accessMu and
-// the lock of the ingress held.
-func (a *App) commitIngress(res *IngressReload, cfg *config.Site, next *sites.View, ing *caddymod.Ingress, text []byte, force bool, store func() error) error {
-	if !force && bytes.Equal(ing.JSON, a.ingress.json) {
+// commitIngress has Caddy load n and stores its text. Without force a config
+// that runs already is only stored. Called with accessMu and the calls lock
+// held; unlock gives accessMu back.
+func (a *App) commitIngress(res *IngressReload, cfg *config.Site, n *nextIngress, running ingressInForce, force bool, store func() error, unlock func()) error {
+	switch {
+	case !force && bytes.Equal(n.ing.JSON, running.json):
 		res.Unchanged = true
-		a.ingress.sha, a.ingress.text = textSHA(text), text
-		res.config = a.ingress.json
-		if err := store(); err != nil {
-			return notStoredIngress(err)
+		a.ingress.set(n.ing, n.text)
+	case a.opts.Load != nil:
+		unlock()
+		if err := a.loadThroughCaddy(n, running.sha); err != nil {
+			return refused(IngressCaddyRefused, fmt.Errorf("load Caddyfile %s: %w", cfg.Ingress.Caddyfile, err))
 		}
-		return nil
+	default:
+		commit, rollback := a.Sites.Swap(n.view)
+		if err := caddymod.Load(n.ing.JSON); err != nil {
+			rollback()
+			return refused(IngressCaddyRefused, fmt.Errorf("load Caddyfile %s: %w", cfg.Ingress.Caddyfile, err))
+		}
+		commit()
+		a.ingress.set(n.ing, n.text)
 	}
-	commit, rollback := a.Sites.Swap(next)
-	if err := caddymod.Load(ing.JSON); err != nil {
-		rollback()
-		return refused(IngressCaddyRefused, fmt.Errorf("load Caddyfile %s: %w", cfg.Ingress.Caddyfile, err))
-	}
-	commit()
-	a.ingress.json, a.ingress.sha, a.ingress.text = ing.JSON, textSHA(text), text
-	res.config = ing.JSON
+	res.config = n.ing.JSON
 	if err := store(); err != nil {
 		return notStoredIngress(err)
 	}

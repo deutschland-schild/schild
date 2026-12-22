@@ -24,10 +24,24 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/sites"
 )
 
-// runningIngress is the Caddyfile this gateway runs with, and the lock of
-// its reloads. A reload and the stop of Caddy never overlap.
+// runningIngress is the Caddyfile this gateway runs with.
 type runningIngress struct {
-	mu      sync.Mutex
+	// calls is held by a command and by a load of the routes: one at a
+	// time. A reload of the whole config (SiteChange) does not take it.
+	calls sync.Mutex
+	// legacyRoutes is the text of the route blocks a build before the
+	// header line with a digest wrote behind the Caddyfile that runs, when
+	// the start found them to be the routes this gateway holds
+	// (routesInForce). "" from the first load of the routes on. Read and
+	// written with calls held.
+	legacyRoutes string
+
+	mu  sync.Mutex
+	cur ingressInForce
+}
+
+// ingressInForce is what runs at one moment.
+type ingressInForce struct {
 	json    []byte // the config Caddy runs; nil before the start and from the stop on
 	storage string
 	sha     string // SHA-256 of the Caddyfile text that runs, hex
@@ -36,20 +50,26 @@ type runningIngress struct {
 	// another text after a load that was not stored (IngressNotStored), and
 	// ingress.caddyfile may have changed since it was read.
 	text []byte
-	// legacyRoutes is the text of the route blocks a build before the
-	// header line with a digest wrote behind the Caddyfile that runs, when
-	// the start found them to be the routes this gateway holds
-	// (routesInForce). "" from the first load of the routes on.
-	legacyRoutes string
 }
 
-// started: Caddy runs ing, adapted from text. then runs before the first
-// reload can: the audit entry of the start, so the digests stay in order.
-func (r *runningIngress) started(ing *caddymod.Ingress, text []byte, then func()) {
+func (r *runningIngress) now() ingressInForce {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.json, r.storage, r.sha, r.text = ing.JSON, ing.StorageRoot, textSHA(text), text
-	then()
+	return r.cur
+}
+
+// set: Caddy runs ing, adapted from text.
+func (r *runningIngress) set(ing *caddymod.Ingress, text []byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.cur = ingressInForce{json: ing.JSON, storage: ing.StorageRoot, sha: textSHA(text), text: text}
+}
+
+// stop refuses every later load.
+func (r *runningIngress) stop() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.cur.json = nil
 }
 
 // SentCaddyfilePath is where the gateway keeps the Caddyfile that `schild
@@ -130,13 +150,6 @@ func IngressCode(err error) string {
 		return e.Code
 	}
 	return ""
-}
-
-// stop waits for a reload that runs and refuses every later one.
-func (r *runningIngress) stop() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.json = nil
 }
 
 // IngressReload is the result of ReloadIngress.
@@ -282,18 +295,18 @@ func (a *App) swapIngressOf(body []byte, compose func(inForce []byte, legacyRout
 	if !cfg.CaddyIngress() {
 		return IngressReload{}, refused(IngressNotIngress, errors.New("schild.yaml has no ingress.caddyfile, there is nothing to reload"))
 	}
-	a.ingress.mu.Lock()
-	defer a.ingress.mu.Unlock()
+	a.ingress.calls.Lock()
+	defer a.ingress.calls.Unlock()
 	routesLoad := from == fromRoutes
 	if routesLoad {
 		text, err := a.composeRoutesText(&ingressComposition{compose: compose})
 		if err != nil {
 			if errors.Is(err, errIngressNothing) {
-				return IngressReload{SHA256: a.ingress.sha}, nil
+				return IngressReload{SHA256: a.ingress.now().sha}, nil
 			}
 			// The text could not be read: a refusal names the Caddyfile
 			// that stays in force.
-			return IngressReload{SHA256: a.ingress.sha}, err
+			return IngressReload{SHA256: a.ingress.now().sha}, err
 		}
 		body, from = text, fromText
 	}
@@ -303,11 +316,11 @@ func (a *App) swapIngressOf(body []byte, compose func(inForce []byte, legacyRout
 	if from == fromText {
 		if err := sendable(body); err != nil {
 			// A refusal names the Caddyfile that stays in force.
-			return IngressReload{SHA256: a.ingress.sha}, err
+			return IngressReload{SHA256: a.ingress.now().sha}, err
 		}
 	}
 	res, err := a.reloadIngress(body, from, force, check)
-	res.SHA256 = a.ingress.sha
+	res.SHA256 = a.ingress.now().sha
 	if routesLoad && (err == nil || IngressCode(err) == IngressNotStored) {
 		// What runs has the header line of this build, or no routes.
 		a.ingress.legacyRoutes = ""
@@ -332,8 +345,8 @@ func (a *App) swapIngressOf(body []byte, compose func(inForce []byte, legacyRout
 // textInForceLocked is the Caddyfile text that runs; before the start of
 // Caddy, the text a start reads. Called with the lock of the ingress held.
 func (a *App) textInForceLocked() ([]byte, error) {
-	if a.ingress.text != nil {
-		return a.ingress.text, nil
+	if text := a.ingress.now().text; text != nil {
+		return text, nil
 	}
 	text, _, err := CaddyfileInForce(a.Config(), a.dataDir)
 	return text, err
@@ -377,28 +390,28 @@ func (a *App) reloadIngress(body []byte, from int, force, check bool) (IngressRe
 	if again, err := ingressFor(cfg, a.dataDir, body); err != nil || !bytes.Equal(again.JSON, ing.JSON) {
 		return res, refused(IngressChanged, errors.New("the Caddyfile or a file it imports changed while it was read, run the command again"))
 	}
-	// No lock is set between the check and the load.
+	running := a.ingress.now()
+	// No lock is set between the check and the load. A load through Caddy
+	// gives accessMu to the module schild, which checks this again.
 	a.accessMu.Lock()
-	defer a.accessMu.Unlock()
-	if err := a.checkIngressServing(&res, cur, next, ing); err != nil {
+	unlock := sync.OnceFunc(a.accessMu.Unlock)
+	defer unlock()
+	if err := a.checkIngressServing(&res, running, next, ing); err != nil {
 		return res, err
 	}
 	a.addIngressWebsiteWarnings(&res, cfg, cur, next)
 	if check {
 		res.Checked = true
-		res.Unchanged = bytes.Equal(ing.JSON, a.ingress.json)
+		res.Unchanged = bytes.Equal(ing.JSON, running.json)
 		return res, nil
 	}
-	text := a.ingressText(cfg, body)
+	n := &nextIngress{ing: ing, text: a.ingressText(cfg, body), view: next}
 	store, cleanup, err := a.ingressStoreFor(from, body)
 	if err != nil {
 		return res, err
 	}
 	defer cleanup()
-	if err := a.commitIngress(&res, cfg, next, ing, text, force, store); err != nil {
-		return res, err
-	}
-	return res, nil
+	return res, a.commitIngress(&res, cfg, n, running, force, store, unlock)
 }
 
 // testPutInPlace, in tests, runs before a staged file takes its place; its
@@ -501,7 +514,7 @@ func sameListeners(running, next []byte) error {
 // is (caddymod.RoutesServing). Comparing the Caddyfile block by block missed
 // a way out in every review: the order Caddy gives the blocks, a path, a
 // port, a branch without schild, the errors of a block.
-func (a *App) lockedAndGone(cur, next *sites.View, nextJSON []byte) ([]string, error) {
+func (a *App) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJSON []byte) ([]string, error) {
 	if a.Access == nil {
 		return nil, nil
 	}
@@ -524,7 +537,7 @@ func (a *App) lockedAndGone(cur, next *sites.View, nextJSON []byte) ([]string, e
 			continue
 		}
 		anyName := cur.ID("") == id
-		was, err := caddymod.RoutesServing(a.ingress.json, old.Hosts, anyName)
+		was, err := caddymod.RoutesServing(running.json, old.Hosts, anyName)
 		if err != nil {
 			return nil, err
 		}

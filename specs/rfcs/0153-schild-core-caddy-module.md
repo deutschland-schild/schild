@@ -313,7 +313,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 and 2 are built her
 - [x] State keyed by the data directory; a reload keeps it, a failed reload changes nothing
 - [x] Logging through Caddy
 - [x] Host commands registered with Caddy (`caddycmd.RegisterCommand`), and those for a running gateway on the admin socket (`admin.api.schild`)
-- [ ] Every load of a Caddyfile goes through Caddy and is checked by the `schild` module (`schild reload`, `schild ingress reload|load`, the routes of the cluster)
+- [x] Every load of a Caddyfile goes through Caddy and is checked by the `schild` module (`schild reload`, `schild ingress reload|load`, the routes of the cluster)
 - [x] `cmd/schild` on `caddycmd.Main()`: `--config` and `--adapter` filled in, the data directory and the gateway lock before Caddy opens its admin socket, memory limit, preflight, `SIGHUP`, leaving traffic at a stop
 - [ ] `Validate()` checks the config Caddy runs, not only the Caddyfile (AC-4, AC-13)
 

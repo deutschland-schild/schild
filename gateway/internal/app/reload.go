@@ -1,12 +1,14 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/deutschland-schild/schild/contract/config"
 )
@@ -48,7 +50,34 @@ func (e *StartOnlyError) Error() string {
 type SiteChange struct {
 	a    *App
 	base map[string]any
+	// next is the Caddyfile that comes with it, nil without one, byCommand
+	// one that a host command or the routes of a group load.
+	next      *nextIngress
+	byCommand bool
+	unlock    func() // gives accessMu back
 }
+
+// CheckLoad checks whether a config with the schild.yaml body, read from
+// path, and the Caddyfile file (nil: none) can take the place of the running
+// one. It changes nothing. Until Discard nobody sets an access lock or a
+// maintenance mode, so none is set for a website the config takes away.
+func (a *App) CheckLoad(path string, body []byte, file *Caddyfile) (*SiteChange, error) {
+	c, err := a.CheckSite(path, body)
+	if err != nil || file == nil {
+		return c, err
+	}
+	a.accessMu.Lock()
+	c.unlock = sync.OnceFunc(a.accessMu.Unlock)
+	c.byCommand = file.Replaces != ""
+	if c.next, err = a.checkLoaded(a.Config(), file); err != nil {
+		c.unlock()
+		return nil, err
+	}
+	return c, nil
+}
+
+// Discard ends the change, applied or not.
+func (c *SiteChange) Discard() { c.unlock() }
 
 // CheckSite checks whether the schild.yaml body, read from path, can take
 // the place of the running one. It changes nothing.
@@ -73,11 +102,15 @@ func (a *App) CheckSite(path string, body []byte) (*SiteChange, error) {
 	if _, err := mergeConfig(base, a.overlay, a.dashLimits); err != nil {
 		return nil, fmt.Errorf("%s does not fit the settings made in the dashboard: %w", path, err)
 	}
-	return &SiteChange{a: a, base: base}, nil
+	return &SiteChange{a: a, base: base, unlock: func() {}}, nil
 }
 
 // Apply puts the change in force. Settings made in the dashboard stay.
 func (c *SiteChange) Apply(ctx context.Context) error {
+	defer c.unlock()
+	if c.next != nil {
+		c.applyCaddyfile(ctx)
+	}
 	a := c.a
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -91,6 +124,7 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 		return nil
 	}
 	a.cfg.Store(next)
+	a.auditConfigApplied(ctx, next)
 	a.applyRuntime(ctx, prev, next)
 	if err := a.ReloadAllow(ctx); err != nil {
 		// The matcher still has the entries before. No version is stored
@@ -99,6 +133,22 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 		a.log.Error("allowlist not read after the reload, schild tries again", "err", err)
 	}
 	return nil
+}
+
+func (c *SiteChange) applyCaddyfile(ctx context.Context) {
+	a := c.a
+	changed := !bytes.Equal(a.ingress.now().json, c.next.ing.JSON)
+	a.putInForce(c.next)
+	if c.byCommand {
+		return // the command records it and says it in the log
+	}
+	a.auditLoaded(ctx, c.next)
+	if changed {
+		// The declarative routes may not run any more: their look loads
+		// them behind this Caddyfile (syncRoutes).
+		a.routes.replaced.Store(true)
+		a.logIngressRuns(a.Config(), c.next.ing)
+	}
 }
 
 // startOnlyChanges lists the keys that differ between two files and that no

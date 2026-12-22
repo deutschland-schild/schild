@@ -8,11 +8,9 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/pires/go-proxyproto"
@@ -52,20 +50,9 @@ func (a *App) startCaddy(cfg *config.Site) error {
 		if err := caddymod.Load(ing.JSON); err != nil {
 			return fmt.Errorf("ingress: load Caddyfile %s: %w", cfg.Ingress.Caddyfile, err)
 		}
-		a.ingress.started(ing, text, func() {
-			actx, cancel := context.WithTimeout(context.Background(), auditWait)
-			defer cancel()
-			if err := a.auditCaddyConfig(actx, ing.JSON, auditlog.Origin{}); err != nil {
-				a.log.Error("audit log: the applied configuration is not recorded", "source", configSourceCaddyfile, "err", err)
-			}
-		})
-		var sites []string
-		for _, s := range ing.Check.Sites {
-			sites = append(sites, s.Name())
-		}
-		a.log.Info("schild running as ingress", "profile", cfg.Profile, "caddyfile", cfg.Ingress.Caddyfile,
-			"storage", ing.StorageRoot, "sites", strings.Join(sites, "; "), "dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics,
-			"version", buildinfo.String(), "caddy", caddymod.CaddyVersion())
+		a.auditLoaded(context.Background(), &nextIngress{ing: ing, text: text})
+		a.ingress.set(ing, text)
+		a.logIngressRuns(cfg, ing)
 		return nil
 	}
 	proxy, err := upstreamSite(cfg, a.dataDir)

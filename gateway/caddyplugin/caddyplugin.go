@@ -2,6 +2,7 @@ package caddyplugin
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -38,6 +39,9 @@ type App struct {
 	// a config holds the settings it was checked with. Empty: ConfigFile is
 	// read at the load.
 	Site json.RawMessage `json:"site,omitempty"`
+	// Caddyfile is the Caddyfile that gave the sites of the config.
+	// `--adapter schild` sets it when the schild.yaml names one.
+	Caddyfile *app.Caddyfile `json:"caddyfile,omitempty"`
 
 	log  *slog.Logger
 	inst *instance // nil until open has checked it
@@ -60,6 +64,9 @@ func (*App) CaddyModule() caddy.ModuleInfo {
 func (a *App) Provision(ctx caddy.Context) error {
 	a.log = ctx.Slogger()
 	a.gateway.Started = make(chan struct{})
+	if caddy.Exiting() {
+		return errors.New("schild: the process stops, it takes no new config")
+	}
 	events, err := ctx.App("events")
 	if err != nil {
 		return err
