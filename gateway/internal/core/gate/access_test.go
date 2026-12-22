@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
@@ -21,15 +21,15 @@ func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslock.AccessLockSt
 	t.Helper()
 	e := newEnv(t, decide.ModeAutoblock)
 	e.g.siteID = func(string) string { return "shop.example" }
-	l := accesslock.New()
+	l := accesslock.NewAccessLockState()
 	st := accesslock.NewPersistentAccessLockState()
 	p.Website = "shop.example"
-	en := &accesslock.Entry{Protection: p, Epoch: 1, Actor: "cli"}
+	en := &accesslock.StoredAccessProtection{Protection: p, Epoch: 1, Actor: "cli"}
 	if p.Password {
 		en.Hash = passhash.Hash(lockPassword)
 	}
 	st.Entries["shop.example"] = en
-	l.Store(st)
+	l.PutInForce(st)
 	alsoUse(e.g, Modules{Guards: []modules.Guard{l}})
 	return e, l
 }
@@ -128,7 +128,7 @@ func TestAccessLogin(t *testing.T) {
 	// A new epoch ends the session.
 	st := l.Current().Clone()
 	st.Entries["shop.example"].Epoch++
-	l.Store(st)
+	l.PutInForce(st)
 	if r := e.do(t, "GET", "/", "", "", map[string]string{"Cookie": access.CookieName + "=" + cookie.Value}); r.StatusCode != 503 {
 		t.Fatalf("old epoch: %d", r.StatusCode)
 	}
@@ -137,8 +137,8 @@ func TestAccessLogin(t *testing.T) {
 func TestAccessLockout(t *testing.T) {
 	e, l := lockEnv(t, access.Protection{Scope: access.ScopePaths, Paths: []string{"/wp-admin/*"}, Password: true})
 	results := map[string]int{}
-	l.OnResult = func(r string) { results[r]++ }
-	for i := 0; i < accesslock.FailLimit; i++ {
+	l.OnLoginResult = func(r string) { results[r]++ }
+	for i := 0; i < accesslock.WrongPasswordLimit; i++ {
 		if r := login(t, e, "falsch", "/wp-admin/", "198.51.100.20"); r.StatusCode != 403 {
 			t.Fatalf("wrong %d: %d", i, r.StatusCode)
 		}
@@ -150,7 +150,7 @@ func TestAccessLockout(t *testing.T) {
 	if r := login(t, e, lockPassword, "/wp-admin/", "203.0.113.5"); r.StatusCode != 303 {
 		t.Fatalf("other prefix: %d", r.StatusCode)
 	}
-	if results[accesslock.ResultWrong] != accesslock.FailLimit || results[accesslock.ResultLockedOut] != 1 || results[accesslock.ResultOK] != 1 {
+	if results[accesslock.LoginResultWrong] != accesslock.WrongPasswordLimit || results[accesslock.LoginResultLockedOut] != 1 || results[accesslock.LoginResultOK] != 1 {
 		t.Fatalf("results %v", results)
 	}
 	if n := e.hits.Load(); n != 0 {

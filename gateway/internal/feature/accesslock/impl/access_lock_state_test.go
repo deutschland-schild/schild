@@ -1,4 +1,4 @@
-package accesslock
+package impl
 
 import (
 	"net/http/httptest"
@@ -13,10 +13,10 @@ import (
 const site = "shop.example"
 
 func TestGuardTakesTheSessionCookieFromTheWebsite(t *testing.T) {
-	l, now := New(), time.Now()
+	l, now := NewAccessLockState(), time.Now()
 	st := NewPersistentAccessLockState()
-	st.Entries[site] = &Entry{Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}
-	l.Store(st)
+	st.Entries[site] = &StoredAccessProtection{Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}
+	l.PutInForce(st)
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("Cookie", "a=1; "+access.CookieName+"="+access.SessionValue(st.Key, site, 1, now.Add(time.Hour)))
 	if a := l.Guard(r, modules.GuardRequest{Website: site, Client: netip.MustParseAddr("198.51.100.20"), Time: now}); a != nil {
@@ -29,15 +29,31 @@ func TestGuardTakesTheSessionCookieFromTheWebsite(t *testing.T) {
 
 // The login form is closed in maintenance mode too, except from own networks.
 func TestGuardMaintenanceBeforeLogin(t *testing.T) {
-	l := New()
+	l := NewAccessLockState()
 	st := NewPersistentAccessLockState()
-	st.Maintenance = map[string]*Maintenance{site: {}}
-	st.Entries[site] = &Entry{Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}
-	l.Store(st)
+	st.Maintenance = map[string]*StoredMaintenance{site: {}}
+	st.Entries[site] = &StoredAccessProtection{Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}
+	l.PutInForce(st)
 	for own, want := range map[bool]string{false: "access:" + access.AnswerMaintenance, true: "access:login"} {
 		a := l.Guard(httptest.NewRequest("POST", LoginPath, nil), modules.GuardRequest{Website: site, Own: own, Time: time.Now()})
 		if a == nil || a.Source != want {
 			t.Errorf("own network %v: %+v, want %s", own, a, want)
 		}
+	}
+}
+
+func TestStripCookie(t *testing.T) {
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Header.Add("Cookie", "a=1; "+access.CookieName+"=secret; b=2")
+	r.Header.Add("Cookie", "c=3")
+	stripSessionCookie(r)
+	if got := r.Header.Values("Cookie"); len(got) != 1 || got[0] != "a=1; b=2; c=3" {
+		t.Fatalf("%q", got)
+	}
+	r = httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("Cookie", access.CookieName+"=secret")
+	stripSessionCookie(r)
+	if r.Header.Get("Cookie") != "" {
+		t.Fatal("cookie kept")
 	}
 }

@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
 
@@ -39,12 +39,12 @@ func main() {
 			blockpage.Write(w, r, http.StatusForbidden, *incident, now)
 		},
 		"login.html": func(w http.ResponseWriter, r *http.Request) {
-			v := accesslock.Verdict{Result: access.Result{Answer: access.AnswerLogin, Status: http.StatusUnauthorized, LoginForm: true}}
-			accesslock.Write(w, r, v, "", now)
+			v := accesslock.AccessDecision{Result: access.Result{Answer: access.AnswerLogin, Status: http.StatusUnauthorized, LoginForm: true}}
+			accesslock.WriteAccessPage(w, r, v, "", now)
 		},
 		"maintenance.html": func(w http.ResponseWriter, r *http.Request) {
-			v := accesslock.Verdict{Result: access.Result{Answer: access.AnswerMaintenance, Status: http.StatusServiceUnavailable}, Entry: &accesslock.Entry{}}
-			accesslock.Write(w, r, v, "", now)
+			v := accesslock.AccessDecision{Result: access.Result{Answer: access.AnswerMaintenance, Status: http.StatusServiceUnavailable}, Stored: &accesslock.StoredAccessProtection{}}
+			accesslock.WriteAccessPage(w, r, v, "", now)
 		},
 	}
 	for name, write := range pages {

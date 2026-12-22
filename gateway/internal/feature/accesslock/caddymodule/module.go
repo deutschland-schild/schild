@@ -1,5 +1,4 @@
-// Package caddymodule registers the access lock with Caddy. A build that does
-// not import it has no access lock and no maintenance mode.
+// Package caddymodule registers the access lock with Caddy, as schild.accesslock.
 package caddymodule
 
 import (
@@ -9,32 +8,30 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 )
 
 func init() {
-	caddy.RegisterModule(new(AccessLockModule))
+	caddy.RegisterModule(new(AccessLockServiceFactory))
 }
 
-// locks holds the access lock of each running gateway, by its database. It
-// outlives a reload, the rest of the module does not.
-var locks = state_pool.New[*accesslock.AccessLockState]()
+var accessLockStates = state_pool.New[*impl.AccessLockState]()
 
-type AccessLockModule struct{}
+// AccessLockServiceFactory is the Caddy module schild.accesslock. Caddy makes an empty one
+// for every config, and Build makes the AccessLockService that runs.
+type AccessLockServiceFactory struct{}
 
 // CaddyModule gives the module its name in the config, schild.accesslock.
-func (*AccessLockModule) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.accesslock", New: func() caddy.Module { return new(AccessLockModule) }}
+func (*AccessLockServiceFactory) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.accesslock", New: func() caddy.Module { return new(AccessLockServiceFactory) }}
 }
 
-// Build makes the access lock of one config. The protections in force and the wrong
-// passwords counted come from the config before.
-func (*AccessLockModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state, err := locks.TakeOrLoad(c, func() (*accesslock.AccessLockState, error) { return accesslock.Load(ctx, c) })
+func (*AccessLockServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state, err := accessLockStates.TakeOrLoad(c, func() (*impl.AccessLockState, error) { return impl.LoadAccessLockState(ctx, c) })
 	if err != nil {
 		return nil, err
 	}
-	return accesslock.NewService(c, state), nil
+	return impl.NewAccessLockService(c, state), nil
 }
 
-var _ modules.SchildServiceFactory = (*AccessLockModule)(nil)
+var _ modules.SchildServiceFactory = (*AccessLockServiceFactory)(nil)

@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 )
 
 // locks are the access locks of a gateway.
-func locks(t testing.TB, a *app.App) *accesslock.Service {
+func locks(t testing.TB, a *app.App) *accesslock.AccessLockService {
 	t.Helper()
-	return app.RunningModule[*accesslock.Service](t, a)
+	return app.RunningModule[*accesslock.AccessLockService](t, a)
 }
