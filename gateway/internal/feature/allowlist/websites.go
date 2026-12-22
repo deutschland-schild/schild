@@ -54,11 +54,12 @@ func (e *WebsiteEntry) entry() store.AllowEntry {
 
 func (s *Service) readWebsites(ctx context.Context) ([]WebsiteEntry, error) {
 	raw, err := s.core.Store.Get(ctx, WebsitesKey)
-	if errors.Is(err, store.ErrNotFound) || len(raw) == 0 {
-		return nil, nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		// Not an empty list: the next change would store it over the real one.
 		return nil, err
+	}
+	if len(raw) == 0 {
+		return nil, nil
 	}
 	var list []WebsiteEntry
 	if err := json.Unmarshal(raw, &list); err != nil {

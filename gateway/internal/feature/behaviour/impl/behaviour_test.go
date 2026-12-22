@@ -102,3 +102,18 @@ func TestErasureOfTheGroupEndsTheBlock(t *testing.T) {
 		t.Errorf("the block still runs: %+v", b)
 	}
 }
+
+// A list that cannot be read is not an empty one: the block added next would
+// replace all others.
+func TestUnreadableWebsiteBlocksAreAnError(t *testing.T) {
+	core := newCore(t)
+	if list, err := storedWebsiteBlocks(t.Context(), core.Store); err != nil || len(list) != 0 {
+		t.Fatalf("nothing stored: %v %v", list, err)
+	}
+	if err := core.Store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := storedWebsiteBlocks(t.Context(), core.Store); err == nil {
+		t.Error("a database that cannot be read gives an empty list")
+	}
+}

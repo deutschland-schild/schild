@@ -182,6 +182,22 @@ func TestReloadThatCannotRead(t *testing.T) {
 	}
 }
 
+// A list that cannot be read is not an empty one: the entry added next would
+// replace all others.
+func TestUnreadableWebsiteEntriesAreAnError(t *testing.T) {
+	core := testCore(t, &config.Site{})
+	s := NewService(core, New(), true)
+	if list, err := s.readWebsites(t.Context()); err != nil || len(list) != 0 {
+		t.Fatalf("nothing stored: %v %v", list, err)
+	}
+	if err := core.Store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.readWebsites(t.Context()); err == nil {
+		t.Error("a database that cannot be read gives an empty list")
+	}
+}
+
 // The allowlist wins over a running block: of the operator's addresses, not of
 // those of a website.
 func TestReloadEndsBlocks(t *testing.T) {
