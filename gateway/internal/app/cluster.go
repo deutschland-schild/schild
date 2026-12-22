@@ -225,8 +225,10 @@ func (a *App) Draining() bool { return a.draining.Load() }
 // turns to 503 and the node serves on for cluster.drain.delay_s, so the
 // balancer sees it and sends new connections elsewhere before a single one
 // is refused. Then the stop goes on; Caddy ends idle connections and lets
-// running requests finish within cluster.drain.grace_s.
+// running requests finish within cluster.drain.grace_s. From here on no
+// Caddyfile is loaded any more, in a group or not.
 func (a *App) DrainTraffic() {
+	a.ingress.stop()
 	cfg := a.Config()
 	if !cfg.Cluster.Enabled || a.opts.NoListeners {
 		return

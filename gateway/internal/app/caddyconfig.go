@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
 )
@@ -32,9 +31,10 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 		return nil, nil, err
 	}
 	var m map[string]any
+	var file *Caddyfile
 	if cfg.CaddyIngress() {
 		// The Caddyfile of the operator holds the sites and the log.
-		m, warnings, err = configFromCaddyfile(cfg, dataDir)
+		m, file, warnings, err = configFromCaddyfile(cfg, dataDir)
 	} else {
 		// No Caddyfile: one site in front of upstream.url, and the log.
 		m, err = configFromUpstream(cfg, dataDir)
@@ -42,56 +42,34 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	if err != nil {
 		return nil, warnings, err
 	}
-	m["admin"] = map[string]any{
-		"listen": "unix/" + control.SocketPath(dataDir) + "|0600",
-		// The files of the operator are the configuration. A stored copy
-		// would be a second one.
-		"config": map[string]any{"persist": false},
-	}
-	apps, _ := m["apps"].(map[string]any)
-	if apps == nil {
-		apps = map[string]any{}
-		m["apps"] = apps
-	}
-	apps["schild"] = map[string]any{"config_file": path, "site": base}
-	cfgJSON, err = json.Marshal(m)
+	cfgJSON, err = withSchild(m, path, base, dataDir, file)
 	return cfgJSON, warnings, err
 }
 
 // configFromCaddyfile is the config of the Caddyfile in force, checked, with
 // the website of each site block.
-func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, []string, error) {
+func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, *Caddyfile, []string, error) {
 	text, sent, err := CaddyfileInForce(cfg, dataDir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("ingress: %w", err)
+		return nil, nil, nil, fmt.Errorf("ingress: %w", err)
 	}
 	var warnings []string
-	var body []byte // nil: the file
 	if sent {
-		body = text
 		warnings = append(warnings, "the Caddyfile sent with schild ingress load is in force, "+cfg.Ingress.Caddyfile+" was not read. schild ingress reload --file goes back to the file")
 	}
-	ing, err := ingressFor(cfg, dataDir, body)
-	if ing != nil {
-		warnings = append(warnings, ing.Check.Warnings...)
+	n, err := readCaddyfile(cfg, dataDir, nil, text)
+	if n.ing != nil {
+		warnings = append(warnings, n.ing.Check.Warnings...)
 	}
 	if err != nil {
-		return nil, warnings, fmt.Errorf("ingress: %w", err)
+		return nil, nil, warnings, fmt.Errorf("ingress: %w", err)
 	}
-	for _, p := range caddymod.DNSTokenProblems(ing.JSON) {
+	for _, p := range caddymod.DNSTokenProblems(n.ing.JSON) {
 		warnings = append(warnings, p+"; schild serves the certificates it holds and obtains or renews none that needs this token")
 	}
-	view := deriveWebsitesOf(cfg, dataDir, nil, body)
-	if notDerived(view) {
-		return nil, warnings, fmt.Errorf("ingress: the websites cannot be read from the Caddyfile: %w", view.Err)
-	}
-	bound, err := caddymod.BindWebsites(ing.JSON, view.Set.RouteWebsite)
-	if err != nil {
-		return nil, warnings, fmt.Errorf("ingress: %w", err)
-	}
 	var m map[string]any
-	err = json.Unmarshal(bound, &m)
-	return m, warnings, err
+	err = json.Unmarshal(n.ing.JSON, &m)
+	return m, n.caddyfile(""), warnings, err
 }
 
 // configFromUpstream is the config without a Caddyfile: the site of

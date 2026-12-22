@@ -59,7 +59,7 @@ func (a *App) open(path string) error {
 	if g := running(inst.dataDir); g == nil {
 		err = store.Check(filepath.Join(inst.dataDir, "schild.db"))
 	} else if err = ready(g); err == nil {
-		a.change, err = g.CheckSite(path, inst.cfg)
+		a.change, err = g.CheckLoad(path, inst.cfg, a.Caddyfile)
 	}
 	if err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
@@ -93,7 +93,7 @@ func (a *App) Start() error {
 func (a *App) hold() error {
 	defer close(a.gateway.Started) // after an error too: nobody waits longer
 	v, _, err := states.LoadOrNew(a.inst.dataDir, func() (caddy.Destructor, error) {
-		return newState(a.inst, a.log)
+		return newState(a.inst, a.Caddyfile, a.log)
 	})
 	if err != nil {
 		return fmt.Errorf("schild: %s: %w", a.inst.path, err)
@@ -118,18 +118,21 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 	}
 	a.st.log.set(a.log)
 	if a.change == nil {
-		return nil // the first start
+		a.st.app.FirstConfigRuns(ctx)
+		return nil
 	}
 	return a.change.Apply(ctx)
 }
 
 // newState starts a gateway.
-func newState(inst *instance, log *slog.Logger) (*state, error) {
+func newState(inst *instance, file *app.Caddyfile, log *slog.Logger) (*state, error) {
 	s := new(state)
 	s.log.set(log)
 	a, err := app.New(context.Background(), app.Options{
 		ConfigPath:  inst.path,
 		ConfigBytes: inst.cfg,
+		Caddyfile:   file,
+		Load:        func(cfg []byte) error { return caddy.Load(cfg, true) },
 		Log:         s.log.logger(),
 		BodyTemp:    true,
 	})
@@ -193,9 +196,13 @@ func (*App) Stop() error { return nil }
 // Cleanup implements caddy.CleanerUpper: it gives the gateway back to the
 // pool, which stops it when no other config uses it.
 func (a *App) Cleanup() error {
+	if a.change != nil {
+		a.change.Discard()
+	}
 	if a.st == nil {
 		return nil
 	}
+	a.st.app.OldConfigEnded()
 	_, err := states.Delete(a.inst.dataDir)
 	return err
 }

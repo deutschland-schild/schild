@@ -1,0 +1,295 @@
+package caddyplugin
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
+
+	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
+)
+
+// ingressSite is a gateway that runs from a schild.yaml with a Caddyfile, as
+// `schild run` starts it.
+type ingressSite struct {
+	t               *testing.T
+	dir, addr, port string
+	backend         string
+	caddyfile, yaml string
+	app             *app.App
+}
+
+func startIngress(t *testing.T, hosts ...string) *ingressSite {
+	t.Helper()
+	backend, _ := e2eBackend(t)
+	s := &ingressSite{t: t, dir: socketDir(t), addr: testport.Free(t), backend: strings.TrimPrefix(backend.URL, "http://")}
+	_, s.port, _ = net.SplitHostPort(s.addr)
+	t.Setenv("SCHILD_DATA_DIR", s.dir)
+	s.caddyfile, s.yaml = filepath.Join(s.dir, "Caddyfile"), filepath.Join(s.dir, "schild.yaml")
+	s.write(s.caddyfile, s.text(hosts...))
+	s.write(s.yaml, fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {dashboard: %q, metrics: %q}\ningress: {caddyfile: %s}\n",
+		testport.Free(t), testport.Free(t), testport.Free(t), s.caddyfile))
+	if err := s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = caddy.Stop() })
+	waitTCP(t, s.addr, 10*time.Second)
+	s.app = sessionOfPool(t, s.dir)
+	return s
+}
+
+func (s *ingressSite) write(path, text string) {
+	s.t.Helper()
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// text is a Caddyfile with a website for each host.
+func (s *ingressSite) text(hosts ...string) string {
+	out := "{\n\tauto_https off\n}\n"
+	for _, h := range hosts {
+		out += fmt.Sprintf("http://%s:%s {\n\tschild\n\treverse_proxy %s\n}\n", h, s.port, s.backend)
+	}
+	return out
+}
+
+func (s *ingressSite) adapt() ([]byte, error) {
+	body, err := os.ReadFile(s.yaml)
+	if err != nil {
+		return nil, err
+	}
+	return adaptSite(s.t, s.yaml, body)
+}
+
+// reload is `schild reload`.
+func (s *ingressSite) reload() error {
+	cfg, err := s.adapt()
+	if err != nil {
+		return err
+	}
+	return caddy.Load(cfg, true)
+}
+
+// serves checks which hosts are websites of the gateway.
+func (s *ingressSite) serves(hosts ...string) {
+	s.t.Helper()
+	var got []string
+	for _, w := range s.app.Sites.View().Websites() {
+		got = append(got, w.ID)
+	}
+	if strings.Join(got, " ") != strings.Join(hosts, " ") {
+		s.t.Fatalf("websites %v, want %v", got, hosts)
+	}
+}
+
+func (s *ingressSite) lock(website string) {
+	s.t.Helper()
+	ctx, cancel := context.WithTimeout(s.t.Context(), 10*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		pw := "correct horse battery"
+		_, err := s.app.SetAccess(ctx, website, app.AccessChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "test"})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			s.t.Fatal(err)
+		}
+	case <-ctx.Done():
+		s.t.Fatal("an access lock cannot be set: a load kept the lock around it")
+	}
+}
+
+// TestCaddyfileLoads: a Caddyfile reaches the running gateway through `schild
+// reload` and through the host commands, and each finds what the other put in
+// force.
+func TestCaddyfileLoads(t *testing.T) {
+	s := startIngress(t, "a.example.test")
+	s.serves("a.example.test")
+
+	s.write(s.caddyfile, s.text("a.example.test", "b.example.test"))
+	if err := s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	s.serves("a.example.test", "b.example.test")
+	res, err := s.app.ReloadIngress(false)
+	if err != nil || !res.Unchanged {
+		t.Fatalf("a command after the reload of the same file: %+v, %v", res, err)
+	}
+
+	res, err = s.app.LoadIngress([]byte(s.text("c.example.test")), false)
+	if err != nil || res.Unchanged || res.Websites != 1 {
+		t.Fatalf("load: %+v, %v", res, err)
+	}
+	s.serves("c.example.test")
+	if code, body := doHost(t, "c.example.test", s.addr, "/", ""); code != 200 || body != "app ok" {
+		t.Fatalf("the new website: %d %q", code, body)
+	}
+	if sessionOfPool(t, s.dir) != s.app {
+		t.Fatal("a load made a second gateway")
+	}
+	// The sent Caddyfile is the one in force for a reload too.
+	if err := s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	s.serves("c.example.test")
+	if _, err := s.app.ReloadIngressFile(false); err != nil {
+		t.Fatal(err)
+	}
+	s.serves("a.example.test", "b.example.test")
+}
+
+// TestLockedWebsiteStays: no way of loading takes a website with an access
+// lock away. After the refusal another lock can be set.
+func TestLockedWebsiteStays(t *testing.T) {
+	s := startIngress(t, "a.example.test", "b.example.test", "c.example.test")
+	s.lock("b.example.test")
+	without := s.text("a.example.test", "c.example.test")
+	if _, err := s.app.LoadIngress([]byte(without), false); app.IngressCode(err) != app.IngressLocked {
+		t.Fatalf("command: %v, want the code %s", err, app.IngressLocked)
+	}
+	s.write(s.caddyfile, without)
+	if err := s.reload(); err == nil || !strings.Contains(err.Error(), "access lock") || !strings.Contains(err.Error(), "b.example.test") {
+		t.Fatalf("reload: %v", err)
+	}
+	s.serves("a.example.test", "b.example.test", "c.example.test")
+	s.lock("c.example.test")
+}
+
+// TestLoadOfAnOldStateRefused: a load names the Caddyfile it was made from,
+// and the files it read. When either is another one by then, nothing changes.
+func TestLoadOfAnOldStateRefused(t *testing.T) {
+	s := startIngress(t, "a.example.test")
+	imported := filepath.Join(s.dir, "more")
+	s.write(imported, fmt.Sprintf("http://b.example.test:%s {\n\tschild\n\treverse_proxy %s\n}\n", s.port, s.backend))
+	s.write(s.caddyfile, s.text("a.example.test")+"import "+imported+"\n")
+	cfg, err := s.adapt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.write(imported, fmt.Sprintf("http://c.example.test:%s {\n\tschild\n\treverse_proxy %s\n}\n", s.port, s.backend))
+	if err := caddy.Load(cfg, true); err == nil || !strings.Contains(err.Error(), "changed while it was read") {
+		t.Fatalf("a changed import: %v", err)
+	}
+	s.serves("a.example.test")
+
+	if cfg, err = s.adapt(); err != nil {
+		t.Fatal(err)
+	}
+	stale := strings.Replace(string(cfg), `"caddyfile":{`, `"caddyfile":{"replaces":"0000",`, 1)
+	if stale == string(cfg) {
+		t.Fatal("no caddyfile in the config")
+	}
+	if err := caddy.Load([]byte(stale), true); err == nil || !strings.Contains(err.Error(), "another Caddyfile") {
+		t.Fatalf("an old state: %v", err)
+	}
+	s.serves("a.example.test")
+}
+
+// TestLoadsAtTheSameTime: reloads, commands and access locks at the same time
+// neither block each other nor leave the gateway with websites that Caddy
+// does not serve.
+func TestLoadsAtTheSameTime(t *testing.T) {
+	s := startIngress(t, "a.example.test")
+	var wg sync.WaitGroup
+	for i := range 4 {
+		wg.Go(func() { _ = s.reload() })
+		wg.Go(func() {
+			_, _ = s.app.LoadIngress([]byte(s.text("a.example.test", fmt.Sprintf("x%d.example.test", i))), false)
+		})
+		wg.Go(func() { _, _ = s.app.RemoveAccess(t.Context(), "a.example.test", "test", "") })
+	}
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(60 * time.Second):
+		t.Fatal("the loads block each other")
+	}
+	for _, w := range s.app.Sites.View().Websites() {
+		if code, _ := doHost(t, w.ID, s.addr, "/", ""); code != 200 {
+			t.Errorf("website %s of the gateway: Caddy answers %d", w.ID, code)
+		}
+	}
+}
+
+// TestReloadIsAudited: a reload leaves one config.apply for each file that
+// changed (contracts/audit.md section 2). The same files again leave none.
+func TestReloadIsAudited(t *testing.T) {
+	s := startIngress(t, "a.example.test")
+	applied := func() (n int) {
+		t.Helper()
+		entries, _, err := s.app.Audit.List(t.Context(), auditlog.Filter{}, "", auditlog.MaxPage)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if e["action"] == "config.apply" {
+				n++
+			}
+		}
+		return n
+	}
+	// want waits: entries are moved to the audit log after they are written.
+	want := func(what string, n int) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for applied() < n && time.Now().Before(deadline) {
+			time.Sleep(20 * time.Millisecond)
+		}
+		if got := applied(); got != n {
+			t.Fatalf("%s: %d entries config.apply, want %d", what, got, n)
+		}
+	}
+	want("start", 2)
+	s.write(s.caddyfile, s.text("a.example.test", "b.example.test"))
+	appendTo(t, s.yaml, "waiting_page: {enabled: false}\n")
+	if err := s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	want("both files changed", 4)
+	if err := s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	want("nothing changed", 4)
+}
+
+// TestPortInUse: a reload that adds a port another program holds is refused,
+// and no request reaches a site of the refused config.
+func TestPortInUse(t *testing.T) {
+	s := startIngress(t, "a.example.test")
+	for i := range 8 { // Caddy opens the ports in random order
+		ln, err := net.Listen("tcp", ":0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, port, _ := net.SplitHostPort(ln.Addr().String())
+		s.write(s.caddyfile, s.text("a.example.test", "b.example.test")+
+			fmt.Sprintf("http://a.example.test:%s {\n\tschild\n\treverse_proxy %s\n}\n", port, s.backend))
+		if err := s.reload(); err == nil {
+			t.Fatal("a port in use was accepted")
+		}
+		_ = ln.Close()
+		s.serves("a.example.test")
+		for range 30 {
+			http.DefaultClient.CloseIdleConnections()
+			if _, body := doHost(t, "b.example.test", s.addr, "/", ""); body == "app ok" {
+				t.Fatalf("round %d: a site of the refused config answers", i)
+			}
+		}
+	}
+}

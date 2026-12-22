@@ -74,6 +74,12 @@ type Options struct {
 	// ConfigPath again, so the instance runs exactly the bytes that were
 	// checked (no second read, no time-of-check / time-of-use gap).
 	ConfigBytes []byte
+	// Caddyfile is the Caddyfile of the config Caddy starts, nil without one
+	// (ingressload.go).
+	Caddyfile *Caddyfile
+	// Load gives Caddy a config. nil in tests without Caddy's app schild:
+	// a load of a Caddyfile then goes to the embedded Caddy directly.
+	Load func(cfgJSON []byte) error
 }
 
 // App is one running schild.
@@ -82,6 +88,7 @@ type App struct {
 	run runState
 	// ingress is the Caddyfile that runs (ReloadIngress).
 	ingress runningIngress
+	first   *nextIngress // the Caddyfile of Options.Caddyfile
 	routes  routeManager
 	mem     memlimit.Result
 	opts    Options
@@ -363,6 +370,12 @@ func New(ctx context.Context, opts Options) (_ *App, err error) {
 		return nil, err
 	}
 	a.cfg.Store(cfg)
+	if opts.Caddyfile != nil {
+		removeStaged(a.dataDir)
+		if a.first, err = a.readLoaded(cfg, nil, opts.Caddyfile); err != nil {
+			return nil, err
+		}
+	}
 	if err := a.prepareServices(ctx, cfg); err != nil {
 		return nil, err
 	}
@@ -607,6 +620,8 @@ func (a *App) Run(ctx context.Context) error {
 			err = a.startCaddy(a.Config())
 		}
 		defer func() {
+			a.ingress.calls.Lock() // a load that runs ends first
+			defer a.ingress.calls.Unlock()
 			a.ingress.stop()
 			_ = caddymod.Stop()
 		}()

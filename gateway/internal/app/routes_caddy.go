@@ -144,8 +144,8 @@ func (a *App) routesInForce(view string) (generated []byte, strange bool, err er
 	if cfg := a.Config(); cfg == nil || !cfg.CaddyIngress() {
 		return nil, false, errNoIngress
 	}
-	a.ingress.mu.Lock()
-	defer a.ingress.mu.Unlock()
+	a.ingress.calls.Lock()
+	defer a.ingress.calls.Unlock()
 	text, err := a.textInForceLocked()
 	if err != nil {
 		return nil, false, err

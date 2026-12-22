@@ -21,7 +21,12 @@ import (
 // that cannot be read gives the one website "default" (the start fails on
 // it anyway, see startCaddy).
 func (a *App) websitesView(cfg *config.Site) *sites.View {
-	v := deriveWebsites(cfg, a.dataDir, nil)
+	var v *sites.View
+	if a.first != nil {
+		v = a.first.view
+	} else {
+		v = deriveWebsites(cfg, a.dataDir, nil)
+	}
 	if !cfg.CaddyIngress() {
 		return v
 	}

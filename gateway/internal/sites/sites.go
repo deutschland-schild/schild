@@ -290,11 +290,14 @@ func (r *Registry) Swap(v *View) (commit, rollback func()) {
 	old := r.cur.Load()
 	r.prev.Store(old)
 	r.cur.Store(v)
-	return func() { r.prev.Store(nil) }, func() {
+	return r.Settle, func() {
 		r.cur.Store(old)
 		r.prev.Store(nil)
 	}
 }
+
+// Settle ends a swap: the view before it answers no more.
+func (r *Registry) Settle() { r.prev.Store(nil) }
 
 // Resolve is View().Resolve; a nil registry resolves nothing.
 func (r *Registry) Resolve(host string) (string, int) {
