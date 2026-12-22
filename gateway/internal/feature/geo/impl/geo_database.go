@@ -13,6 +13,7 @@ import (
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/database_record"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
@@ -60,39 +61,6 @@ type loadedDatabase struct {
 type failedDownload struct {
 	errorCode string // geo.DownloadError...
 	at        time.Time
-}
-
-// bundledRecord is what DB-IP Lite knows of an address. The net class is only in the
-// database for tests.
-type bundledRecord struct {
-	Country struct {
-		ISOCode string `maxminddb:"iso_code"`
-	} `maxminddb:"country"`
-	City struct {
-		Names map[string]string `maxminddb:"names"`
-	} `maxminddb:"city"`
-	ASN      uint32 `maxminddb:"autonomous_system_number"`
-	ASOrg    string `maxminddb:"autonomous_system_organization"`
-	NetClass string `maxminddb:"schild_net_class"`
-}
-
-// cgnatRange is shared by the customers of a provider (RFC 6598).
-var cgnatRange = netip.MustParsePrefix("100.64.0.0/10")
-
-// netClassWords are looked for in the name of who runs the network, from top to bottom.
-var netClassWords = []struct {
-	class string
-	words []string
-}{
-	{"tor", []string{"tor exit", "torservers", "tor project"}},
-	{"vpn", []string{" vpn", "vpn ", "mullvad", "nordvpn", "proton ag", "expressvpn", "private internet access"}},
-	{"education", []string{"university", "universitaet", "universität", "hochschule", "college", "dfn", "research and education", "school"}},
-	{"government", []string{"government", "bundes", "ministry", "ministerium", "landesamt", "itzbund"}},
-	{"mobile", []string{"mobile", "wireless", "cellular", "vodafone gmbh", "telefonica germany", "o2 "}},
-	{"hosting", []string{"hosting", "cloud", "server", "datacenter", "data center", "amazon", "aws", "google llc", "microsoft",
-		"hetzner", "ovh", "digitalocean", "linode", "akamai", "contabo", "scaleway", "ionos", "strato", "alibaba", "tencent",
-		"oracle", "vultr", "leaseweb", "netcup", "m247", "choopa", "colocrossing"}},
-	{"residential", []string{"telekom", "kabel", "vodafone", "comcast", "telecom", "broadband", "dsl", "fiber", "versatel", "netcologne", "1&1"}},
 }
 
 // OpenGeoDatabase opens the country database at path, and asn.mmdb next to it. Without
@@ -144,26 +112,6 @@ func modificationTimes(paths []string) []time.Time {
 	return times
 }
 
-// guessNetClass goes by the name of who runs the network, for databases that know no
-// class. It is coarse, and "unknown" is an honest answer.
-func guessNetClass(addr netip.Addr, asOrg string) string {
-	if cgnatRange.Contains(addr) {
-		return "cgnat"
-	}
-	o := " " + strings.ToLower(asOrg) + " "
-	if strings.TrimSpace(o) == "" {
-		return "unknown"
-	}
-	for _, cw := range netClassWords {
-		for _, w := range cw.words {
-			if strings.Contains(o, w) {
-				return cw.class
-			}
-		}
-	}
-	return "unknown"
-}
-
 // Lookup runs on the way of every request: it reads mapped files and opens no
 // connection.
 func (d *GeoDatabase) Lookup(addr netip.Addr) modules.GeoInfo {
@@ -171,42 +119,18 @@ func (d *GeoDatabase) Lookup(addr netip.Addr) modules.GeoInfo {
 	if !addr.IsValid() {
 		return modules.UnknownGeo
 	}
-	info := modules.UnknownGeo
+	var loaded *loadedDatabase
 	if d != nil {
-		if loaded := d.current.Load(); loaded != nil && loaded.provider != "" {
-			record, mapped := lookupRecord(loaded.provider, loaded.readers, addressInDatabase(addr))
-			return geoInfoFromRecord(addr, record, mapped)
-		} else if loaded != nil {
-			ip := addressInDatabase(addr)
-			var record bundledRecord
-			if err := loaded.country.Lookup(ip).Decode(&record); err == nil {
-				if record.Country.ISOCode != "" {
-					info.Country = strings.ToUpper(record.Country.ISOCode)
-				}
-				info.City = record.City.Names["en"]
-				info.ASN, info.ASOrg = record.ASN, record.ASOrg
-				if record.NetClass != "" {
-					info.NetClass = record.NetClass
-				}
-			}
-			if loaded.asn != nil {
-				var asnRecord bundledRecord
-				if err := loaded.asn.Lookup(ip).Decode(&asnRecord); err == nil && asnRecord.ASN != 0 {
-					info.ASN, info.ASOrg = asnRecord.ASN, asnRecord.ASOrg
-				}
-			}
-		}
+		loaded = d.current.Load()
 	}
-	if info.ASN > largestEventASN {
-		info.ASN = 0
+	switch {
+	case loaded == nil:
+		return database_record.WithoutDatabase(addr)
+	case loaded.provider != "":
+		return database_record.LookupDownloaded(loaded.provider, loaded.readers, addr)
+	default:
+		return database_record.LookupBundled(loaded.country, loaded.asn, addr)
 	}
-	if len(info.Country) != 2 {
-		info.Country = cgeo.UnknownCountry
-	}
-	if info.NetClass == "unknown" {
-		info.NetClass = guessNetClass(addr, info.ASOrg)
-	}
-	return info
 }
 
 // SourceInfo describes the files in use and the last download.
@@ -289,7 +213,7 @@ func (d *GeoDatabase) reloadDownloadedDatabases(names, paths []string) error {
 		}
 	}
 	loaded.source = strings.Join(names, ", ")
-	loaded.optionalFields = optionalFieldsOf(d.provider, loaded.readers)
+	loaded.optionalFields = database_record.OptionalFieldsOf(d.provider, loaded.readers)
 	d.current.Store(loaded)
 	return nil
 }

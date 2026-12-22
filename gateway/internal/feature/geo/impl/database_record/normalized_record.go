@@ -1,4 +1,4 @@
-package impl
+package database_record
 
 import (
 	"net/netip"
@@ -7,7 +7,6 @@ import (
 	"unicode/utf8"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
@@ -91,9 +90,6 @@ var flagFields = []struct {
 	field string
 	class string
 }{{flagTor, "is_tor", "tor"}, {flagVPN, "is_vpn", "vpn"}, {flagProxy, "is_proxy", "proxy"}, {flagMobile, "is_mobile", "mobile"}, {flagHosting, "is_hosting", "hosting"}}
-
-// largestEventASN is the largest an event may carry (asn in common.schema.json).
-const largestEventASN = 16777215
 
 // lookupRecord reports false when nothing usable is known of the address.
 func lookupRecord(provider string, readers []*maxminddb.Reader, ip netip.Addr) (normalizedRecord, bool) {
@@ -269,32 +265,9 @@ func (n normalizedRecord) contractRecord() cgeo.Record {
 	return r
 }
 
-// geoInfoFromRecord takes the net class from the flags of the database, else from
-// guessNetClass.
-func geoInfoFromRecord(addr netip.Addr, n normalizedRecord, mapped bool) modules.GeoInfo {
-	info := modules.UnknownGeo
-	if mapped {
-		info.Country = n.country
-		if n.asn > 0 && n.asn <= largestEventASN {
-			info.ASN = uint32(n.asn)
-		}
-		info.ASOrg = n.asName
-		if c := n.netClass(); c != "" {
-			info.NetClass = c
-		}
-	}
-	if len(info.Country) != 2 {
-		info.Country = cgeo.UnknownCountry
-	}
-	if info.NetClass == "unknown" {
-		info.NetClass = guessNetClass(addr, info.ASOrg)
-	}
-	return info
-}
-
-// optionalFieldsOf lists what only paid databases know. MaxMind says it with the type of
+// OptionalFieldsOf lists what only paid databases know. MaxMind says it with the type of
 // the database; the rest is seen in its first networks.
-func optionalFieldsOf(provider string, readers []*maxminddb.Reader) []string {
+func OptionalFieldsOf(provider string, readers []*maxminddb.Reader) []string {
 	const probe = 20000
 	var present uint8
 	carrier := false
@@ -368,9 +341,6 @@ func mergeMissingFields(dst, src map[string]any) {
 		}
 	}
 }
-
-// addressInDatabase: the databases know an IPv4-mapped address as IPv4, and no zones.
-func addressInDatabase(a netip.Addr) netip.Addr { return a.Unmap().WithZone("") }
 
 func firstCountryCode(vs ...*string) (string, bool) {
 	for _, v := range vs {

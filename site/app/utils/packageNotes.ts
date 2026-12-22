@@ -53,6 +53,8 @@ export const packageNotes: Record<string, string> = {
   'feature/geo': 'What the geo lookup knows of an address, and why a download failed.',
   'feature/geo/caddymodule': 'Registers the geo lookup as a Caddy module.',
   'feature/geo/impl': 'Opens the geo databases, downloads them and looks addresses up in them.',
+  'feature/geo/impl/database_record': 'Says what the entry of a geo database means, the same for every provider.',
+  'feature/geo/impl/test_databases': 'Builds small geo databases for tests.',
   'feature/humancheck': 'Handles local browser verification for each website.',
   'feature/humancheck/caddymodule': 'Registers the browser check as a Caddy module.',
   'feature/integrationapi': 'Contract for modules that add to the integration API.',

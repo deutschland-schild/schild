@@ -16,6 +16,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/database_record"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
 )
 
 func waitFor(t *testing.T, what string, ok func() bool) {
@@ -63,7 +65,7 @@ func (r *reloads) load(cfg config.Geo) *GeoService {
 // time nor deletes the file the old one is writing. A download the reload
 // stopped is no failure of the provider, so the new instance starts at once.
 func TestUpdatersTakeTurns(t *testing.T) {
-	db := ipinfoLite(t, testBuild, nil)
+	db := test_databases.IPInfoLite(t, test_databases.BuiltAt, nil)
 	var requests, running atomic.Int64
 	r := newReloads(t, func(w http.ResponseWriter, req *http.Request) {
 		if running.Add(1) > 1 {
@@ -106,7 +108,7 @@ func TestDownloadOfTheInstanceBefore(t *testing.T) {
 	var requests atomic.Int64
 	r := newReloads(t, func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
-		_, _ = w.Write(ipinfoLite(t, testBuild, nil))
+		_, _ = w.Write(test_databases.IPInfoLite(t, test_databases.BuiltAt, nil))
 	})
 	before, after := r.load(r.cfg), r.load(r.cfg)
 	before.Start()
@@ -181,7 +183,7 @@ func TestNewTokenIsTriedAtOnce(t *testing.T) {
 			http.Error(w, "no", http.StatusForbidden)
 			return
 		}
-		_, _ = w.Write(ipinfoLite(t, testBuild, nil))
+		_, _ = w.Write(test_databases.IPInfoLite(t, test_databases.BuiltAt, nil))
 	})
 	before := r.load(r.cfg)
 	before.Start()
@@ -259,8 +261,7 @@ func TestSwapDoesNotUnmapUnderALookup(t *testing.T) {
 		t.Fatal("the changed file was not opened")
 	}
 	runtime.GC()
-	var r bundledRecord
-	if err := held.country.Lookup(netip.MustParseAddr("203.0.113.42")).Decode(&r); err != nil || r.Country.ISOCode != "NL" {
-		t.Errorf("the replaced database: %v %+v", err, r)
+	if got := database_record.LookupBundled(held.country, nil, netip.MustParseAddr("203.0.113.42")); got.Country != "NL" {
+		t.Errorf("the replaced database: %+v", got)
 	}
 }

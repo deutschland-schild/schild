@@ -1,7 +1,9 @@
 package impl
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -21,6 +23,7 @@ import (
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
 	"github.com/maxmind/mmdbwriter/mmdbtype"
 )
 
@@ -191,7 +194,7 @@ func TestIPInfoDownload(t *testing.T) {
 	if d := h.u.untilFirstDownload(time.Now()); d != 0 {
 		t.Fatalf("no database yet: first download after %v", d)
 	}
-	h.prov.set("/data/ipinfo_lite.mmdb", ipinfoLite(t, testBuild, nil))
+	h.prov.set("/data/ipinfo_lite.mmdb", test_databases.IPInfoLite(t, test_databases.BuiltAt, nil))
 	h.update("")
 	h.wantFiles("ipinfo_lite.mmdb")
 	if got := h.db.Lookup(probe); got.Country != "US" || got.ASN != 64510 || got.ASOrg != "Example Search LLC" {
@@ -199,7 +202,7 @@ func TestIPInfoDownload(t *testing.T) {
 	}
 	src := h.db.SourceInfo()
 	if src.Provider != "ipinfo" || !src.Downloads || !src.Loaded || strings.Join(src.Databases, ",") != "ipinfo_lite" ||
-		src.BuiltAt.Unix() != testBuild || src.RefreshedAt.IsZero() || src.LastError != "" {
+		src.BuiltAt.Unix() != test_databases.BuiltAt || src.RefreshedAt.IsZero() || src.LastError != "" {
 		t.Fatalf("source %+v", src)
 	}
 	if d := h.u.untilFirstDownload(time.Now()); d < 23*time.Hour {
@@ -210,13 +213,13 @@ func TestIPInfoDownload(t *testing.T) {
 
 func TestMaxMindDownload(t *testing.T) {
 	h := newHarness(t, cgeo.MaxMind, []string{"GeoLite2-Country", "GeoLite2-ASN"})
-	h.prov.set("/geoip/databases/GeoLite2-Country/download", tarGz(t, "GeoLite2-Country", geoliteCountry(t, testBuild)))
-	h.prov.set("/geoip/databases/GeoLite2-ASN/download", tarGz(t, "GeoLite2-ASN", geoliteASN(t, testBuild)))
+	h.prov.set("/geoip/databases/GeoLite2-Country/download", tarGz(t, "GeoLite2-Country", test_databases.GeoLite2Country(t, test_databases.BuiltAt)))
+	h.prov.set("/geoip/databases/GeoLite2-ASN/download", tarGz(t, "GeoLite2-ASN", test_databases.GeoLite2ASN(t, test_databases.BuiltAt)))
 	h.update("")
 	h.wantFiles("GeoLite2-Country.mmdb", "GeoLite2-ASN.mmdb")
-	for _, n := range testNets {
-		a := netip.MustParsePrefix(n.cidr).Addr().Next()
-		want := modules.GeoInfo{Country: n.country, ASN: n.asn, ASOrg: n.asOrg, NetClass: guessNetClass(a, n.asOrg)}
+	for _, n := range test_databases.Networks {
+		a := netip.MustParsePrefix(n.CIDR).Addr().Next()
+		want := modules.GeoInfo{Country: n.Country, ASN: n.ASN, ASOrg: n.ASOrg, NetClass: n.NetClass}
 		if got := h.db.Lookup(a); got != want {
 			t.Errorf("%s: %+v want %+v", a, got, want)
 		}
@@ -231,9 +234,9 @@ func TestMaxMindDownload(t *testing.T) {
 func TestMaxMindPaidOptionalFields(t *testing.T) {
 	dbs := []string{"GeoLite2-Country", "GeoLite2-ASN", "GeoIP2-Anonymous-IP"}
 	h := newHarness(t, cgeo.MaxMind, dbs)
-	h.prov.set("/geoip/databases/GeoLite2-Country/download", tarGz(t, "GeoLite2-Country", geoliteCountry(t, testBuild)))
-	h.prov.set("/geoip/databases/GeoLite2-ASN/download", tarGz(t, "GeoLite2-ASN", geoliteASN(t, testBuild)))
-	h.prov.set("/geoip/databases/GeoIP2-Anonymous-IP/download", tarGz(t, "GeoIP2-Anonymous-IP", anonymousIP(t, testBuild)))
+	h.prov.set("/geoip/databases/GeoLite2-Country/download", tarGz(t, "GeoLite2-Country", test_databases.GeoLite2Country(t, test_databases.BuiltAt)))
+	h.prov.set("/geoip/databases/GeoLite2-ASN/download", tarGz(t, "GeoLite2-ASN", test_databases.GeoLite2ASN(t, test_databases.BuiltAt)))
+	h.prov.set("/geoip/databases/GeoIP2-Anonymous-IP/download", tarGz(t, "GeoIP2-Anonymous-IP", test_databases.AnonymousIP(t, test_databases.BuiltAt)))
 	h.update("")
 	if got := h.db.Lookup(netip.MustParseAddr("203.0.113.5")); got.NetClass != "vpn" {
 		t.Fatalf("anonymous vpn: %+v", got)
@@ -250,18 +253,18 @@ func TestMaxMindPaidOptionalFields(t *testing.T) {
 // use, records last_error, leaves no temp file and never shows the token.
 func TestFailuresKeepLastGood(t *testing.T) {
 	h := newHarness(t, cgeo.IPInfo, []string{"ipinfo_lite"})
-	good := ipinfoLite(t, testBuild, nil)
+	good := test_databases.IPInfoLite(t, test_databases.BuiltAt, nil)
 	h.prov.set("/data/ipinfo_lite.mmdb", good)
 	h.update("")
 	before := h.db.SourceInfo()
 	path := "/data/ipinfo_lite.mmdb"
 
-	badCountry := newWriter(t, "ipinfo ipinfo_lite.mmdb", testBuild+86400)
-	insert(t, badCountry, "8.8.8.0/24", mmdbtype.Map{"country_code": mmdbtype.String("USA")})
-	old := newWriter(t, "ipinfo ipinfo_lite.mmdb", 1000)
-	insert(t, old, "8.8.8.0/24", mmdbtype.Map{"country_code": mmdbtype.String("US")})
-	empty := newWriter(t, "ipinfo ipinfo_lite.mmdb", testBuild+86400)
-	insert(t, empty, "203.0.113.0/24", mmdbtype.Map{"country_code": mmdbtype.String("NL")})
+	badCountry := test_databases.NewWriter(t, "ipinfo ipinfo_lite.mmdb", test_databases.BuiltAt+86400)
+	test_databases.Insert(t, badCountry, "8.8.8.0/24", mmdbtype.Map{"country_code": mmdbtype.String("USA")})
+	old := test_databases.NewWriter(t, "ipinfo ipinfo_lite.mmdb", 1000)
+	test_databases.Insert(t, old, "8.8.8.0/24", mmdbtype.Map{"country_code": mmdbtype.String("US")})
+	empty := test_databases.NewWriter(t, "ipinfo ipinfo_lite.mmdb", test_databases.BuiltAt+86400)
+	test_databases.Insert(t, empty, "203.0.113.0/24", mmdbtype.Map{"country_code": mmdbtype.String("NL")})
 	truncated := good[:len(good)/2]
 
 	cases := []struct {
@@ -272,13 +275,13 @@ func TestFailuresKeepLastGood(t *testing.T) {
 		cap     int64
 		want    string
 	}{
-		{"oversized", 0, false, ipinfoLite(t, testBuild+86400, nil), 1024, geo.DownloadErrorTooLarge},
-		{"oversized chunked", 0, true, ipinfoLite(t, testBuild+86400, nil), 1024, geo.DownloadErrorTooLarge},
+		{"oversized", 0, false, test_databases.IPInfoLite(t, test_databases.BuiltAt+86400, nil), 1024, geo.DownloadErrorTooLarge},
+		{"oversized chunked", 0, true, test_databases.IPInfoLite(t, test_databases.BuiltAt+86400, nil), 1024, geo.DownloadErrorTooLarge},
 		{"broken", 0, false, []byte("<html>not a database</html>"), 0, geo.DownloadErrorInvalidFormat},
 		{"truncated", 0, false, truncated, 0, geo.DownloadErrorInvalidFormat},
-		{"sample does not map", 0, false, bytesOf(t, badCountry), 0, geo.DownloadErrorSanity},
-		{"implausible build date", 0, false, bytesOf(t, old), 0, geo.DownloadErrorSanity},
-		{"no sample address", 0, false, bytesOf(t, empty), 0, geo.DownloadErrorSanity},
+		{"sample does not map", 0, false, test_databases.BytesOf(t, badCountry), 0, geo.DownloadErrorSanity},
+		{"implausible build date", 0, false, test_databases.BytesOf(t, old), 0, geo.DownloadErrorSanity},
+		{"no sample address", 0, false, test_databases.BytesOf(t, empty), 0, geo.DownloadErrorSanity},
 		{"401", http.StatusUnauthorized, false, nil, 0, geo.DownloadErrorTokenRejected},
 		{"403", http.StatusForbidden, false, nil, 0, geo.DownloadErrorTokenRejected},
 		{"500", http.StatusInternalServerError, false, nil, 0, geo.DownloadErrorFailed},
@@ -310,10 +313,10 @@ func TestFailuresKeepLastGood(t *testing.T) {
 	h.prov.status, h.prov.chunked = 0, false
 	h.prov.mu.Unlock()
 	h.u.maxBytes = 0
-	h.prov.set(path, ipinfoLite(t, testBuild+86400, nil))
+	h.prov.set(path, test_databases.IPInfoLite(t, test_databases.BuiltAt+86400, nil))
 	h.update("")
 	h.wantFiles("ipinfo_lite.mmdb")
-	if src := h.db.SourceInfo(); src.BuiltAt.Unix() != testBuild+86400 {
+	if src := h.db.SourceInfo(); src.BuiltAt.Unix() != test_databases.BuiltAt+86400 {
 		t.Fatalf("not swapped: %+v", src)
 	}
 }
@@ -321,7 +324,7 @@ func TestFailuresKeepLastGood(t *testing.T) {
 func TestMaxMindArchiveFailures(t *testing.T) {
 	h := newHarness(t, cgeo.MaxMind, []string{"GeoLite2-Country"})
 	p := "/geoip/databases/GeoLite2-Country/download"
-	h.prov.set(p, tarGz(t, "GeoLite2-Country", geoliteCountry(t, testBuild)))
+	h.prov.set(p, tarGz(t, "GeoLite2-Country", test_databases.GeoLite2Country(t, test_databases.BuiltAt)))
 	h.update("")
 	// A small archive that inflates beyond the cap (zip bomb).
 	big := bytes.Repeat([]byte{0}, 4<<20)
@@ -329,12 +332,12 @@ func TestMaxMindArchiveFailures(t *testing.T) {
 	h.u.maxBytes = 1 << 20
 	h.update(geo.DownloadErrorTooLarge)
 	h.u.maxBytes = 0
-	h.prov.set(p, tarGz(t, "Other", geoliteCountry(t, testBuild)))
+	h.prov.set(p, tarGz(t, "Other", test_databases.GeoLite2Country(t, test_databases.BuiltAt)))
 	h.update(geo.DownloadErrorInvalidFormat)
 	h.prov.set(p, []byte("not gzip"))
 	h.update(geo.DownloadErrorInvalidFormat)
 	// The ASN database where the country database is expected.
-	h.prov.set(p, tarGz(t, "GeoLite2-Country", geoliteASN(t, testBuild)))
+	h.prov.set(p, tarGz(t, "GeoLite2-Country", test_databases.GeoLite2ASN(t, test_databases.BuiltAt)))
 	h.update(geo.DownloadErrorSanity)
 	h.wantFiles("GeoLite2-Country.mmdb")
 	if h.db.Lookup(probe).Country != "US" {
@@ -361,7 +364,7 @@ func TestTokenMissingAndMalformed(t *testing.T) {
 		}
 		return ""
 	}
-	h.prov.set("/geoip/databases/GeoLite2-Country/download", tarGz(t, "GeoLite2-Country", geoliteCountry(t, testBuild)))
+	h.prov.set("/geoip/databases/GeoLite2-Country/download", tarGz(t, "GeoLite2-Country", test_databases.GeoLite2Country(t, test_databases.BuiltAt)))
 	h.update("")
 	h.noSecrets()
 }
@@ -422,7 +425,7 @@ func TestTempFilesCleaned(t *testing.T) {
 	}
 	h.u.removeTemporaryFiles()
 	h.wantFiles("ipinfo_plus.mmdb")
-	h.prov.set("/data/ipinfo_lite.mmdb", ipinfoLite(t, testBuild, nil))
+	h.prov.set("/data/ipinfo_lite.mmdb", test_databases.IPInfoLite(t, test_databases.BuiltAt, nil))
 	for i := 0; i < 3; i++ {
 		h.update("")
 		h.wantFiles("ipinfo_lite.mmdb")
@@ -434,7 +437,7 @@ func TestTempFilesCleaned(t *testing.T) {
 // never used.
 func TestLookupsDoNoNetworkIO(t *testing.T) {
 	h := newHarness(t, cgeo.IPInfo, []string{"ipinfo_lite"})
-	h.prov.set("/data/ipinfo_lite.mmdb", ipinfoLite(t, testBuild, nil))
+	h.prov.set("/data/ipinfo_lite.mmdb", test_databases.IPInfoLite(t, test_databases.BuiltAt, nil))
 	h.update("")
 	n := h.prov.requests.Load()
 	orig := http.DefaultTransport
@@ -461,7 +464,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 // TestRunDownloadsAtStart: the loop downloads at once without a database.
 func TestRunDownloadsAtStart(t *testing.T) {
 	h := newHarness(t, cgeo.IPInfo, []string{"ipinfo_lite"})
-	h.prov.set("/data/ipinfo_lite.mmdb", ipinfoLite(t, testBuild, nil))
+	h.prov.set("/data/ipinfo_lite.mmdb", test_databases.IPInfoLite(t, test_databases.BuiltAt, nil))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { h.u.run(ctx); close(done) }()
@@ -502,4 +505,32 @@ func TestFallbackToBundled(t *testing.T) {
 	if _, u, _ := openConfiguredDatabase(config.Geo{DBPath: bundled, Provider: cgeo.DBIP}, nil); u != nil {
 		t.Fatal("dbip must not download")
 	}
+}
+
+// tarGz wraps an MMDB like the MaxMind download (directory with date,
+// licence files).
+func tarGz(t testing.TB, name string, mmdb []byte) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	zw := gzip.NewWriter(&b)
+	tw := tar.NewWriter(zw)
+	add := func(n string, data []byte) {
+		if err := tw.WriteHeader(&tar.Header{Name: n, Mode: 0o644, Size: int64(len(data)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = tw.WriteHeader(&tar.Header{Name: name + "_20261024/", Mode: 0o755, Typeflag: tar.TypeDir})
+	add(name+"_20261024/COPYRIGHT.txt", []byte("TEST ONLY"))
+	add(name+"_20261024/LICENSE.txt", []byte("TEST ONLY"))
+	add(name+"_20261024/"+name+".mmdb", mmdb)
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }
