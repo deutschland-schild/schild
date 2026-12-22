@@ -107,7 +107,7 @@ func siteGateway(ctx caddy.Context, config string) (*Gateway, error) {
 		return standIn, nil
 	}
 	if _, err := caddy.GetModule(externalProviderName); err != nil {
-		return nil, errors.New("schild: this Caddy has no app module schild: build it with github.com/deutschland-schild/schild/gateway/caddyplugin, or run schild(1)")
+		return nil, errors.New("schild: this Caddy has no app module schild: build it with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, or run schild(1)")
 	}
 	if len(ctx.Modules()) == 0 { // Provision called by hand, ctx.App would panic
 		return nil, errors.New("schild: no config to load the app module schild from")

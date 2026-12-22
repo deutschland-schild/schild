@@ -59,7 +59,8 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
-	_ "github.com/deutschland-schild/schild/gateway/caddyplugin" // the module and the adapter
+	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
@@ -226,7 +227,7 @@ func New(t testing.TB, o Options) *Harness {
 			return h
 		}
 	} else {
-		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Log: log, NoListeners: true, BotsNow: botsNow(o)})
+		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Modules: caddyplugin.Modules(), Log: log, NoListeners: true, BotsNow: botsNow(o)})
 	}
 	if o.NewFails {
 		cancel()

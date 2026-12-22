@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 
-	_ "github.com/deutschland-schild/schild/gateway/caddyplugin" // the modules and the adapter schild
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter schild
 )
 
 func init() {
