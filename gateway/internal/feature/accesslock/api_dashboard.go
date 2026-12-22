@@ -49,9 +49,9 @@ type MaintenanceInput struct {
 	Message string `json:"message,omitempty"`
 }
 
-// AccessProtectionState is getAccessProtection, setAccessProtection and
+// WebsiteAccess is getAccessProtection, setAccessProtection and
 // setMaintenance.
-type AccessProtectionState struct {
+type WebsiteAccess struct {
 	Website     string            `json:"website"`
 	Protection  *AccessProtection `json:"protection"`
 	Maintenance MaintenanceMode   `json:"maintenance"`
@@ -71,8 +71,8 @@ type AccessProtectionInput struct {
 
 func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
-func (a *Service) dashboardState(website string, e *Entry) AccessProtectionState {
-	st := AccessProtectionState{Website: website}
+func (a *Service) dashboardState(website string, e *Entry) WebsiteAccess {
+	st := WebsiteAccess{Website: website}
 	if m := a.MaintenanceOf(website); m != nil {
 		st.Maintenance = MaintenanceMode{On: true, Message: m.Message, UpdatedAt: ts(m.UpdatedAt), Actor: m.Actor}
 	}

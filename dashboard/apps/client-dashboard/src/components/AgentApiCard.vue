@@ -130,7 +130,7 @@ async function send(input: AgentAPIInput) {
         </div>
 
         <!-- Set in the dashboard: what schild.yaml says, and the way back to it -->
-        <div v-if="s.state_source === 'dashboard'" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3" data-testid="agent-api-source">
+        <div v-if="s.source === 'dashboard'" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3" data-testid="agent-api-source">
           <p class="min-w-0 flex-1 text-muted-foreground">
             Im Dashboard eingestellt<template v-if="s.updated_at">
               {{ ' ' }}<RelativeTime :value="s.updated_at" />

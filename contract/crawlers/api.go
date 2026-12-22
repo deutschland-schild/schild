@@ -51,8 +51,8 @@ type CatalogueEntry struct {
 	Verifiable bool `json:"verifiable"`
 }
 
-// State is OpenAPI CrawlerPolicyState (getCrawlerPolicy, setCrawlerPolicy).
-type State struct {
+// WebsiteCrawlerPolicy is OpenAPI WebsiteCrawlerPolicy (getCrawlerPolicy, setCrawlerPolicy).
+type WebsiteCrawlerPolicy struct {
 	Website          string           `json:"website"`
 	Policy           WirePolicy       `json:"policy"`
 	UpdatedAt        *string          `json:"updated_at"`

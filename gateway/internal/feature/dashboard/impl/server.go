@@ -136,8 +136,8 @@ type Server struct {
 	BlockNode func(key BehaviourKey, incident string) (name string, self, ok bool)
 	// AgentAPI and SetAgentAPI are the switch of the agent API (FEAT-13, ADR-0007). nil:
 	// schild.yaml decides and nothing can be switched (tests, no listeners).
-	AgentAPI    func(ctx context.Context) AgentAPIState
-	SetAgentAPI func(ctx context.Context, enabled *bool, user string) (AgentAPIState, error)
+	AgentAPI    func(ctx context.Context) AgentAPISwitch
+	SetAgentAPI func(ctx context.Context, enabled *bool, user string) (AgentAPISwitch, error)
 	// FirewallState is what `schild firewall run` said in its last call
 	// (FEAT-10); nil or ok false: no firewall has called.
 	FirewallState func() (firewall.Report, bool)

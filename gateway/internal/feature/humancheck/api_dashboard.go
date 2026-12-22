@@ -35,7 +35,7 @@ type HumanCheckPolicyView struct {
 	Actor             string         `json:"actor,omitempty"`
 }
 
-// WebsiteHumanCheck (HumanCheckState in the OpenAPI file) is the response of GET, PUT and DELETE /websites/{website}/human-check.
+// WebsiteHumanCheck is the response of GET, PUT and DELETE /websites/{website}/human-check.
 type WebsiteHumanCheck struct {
 	Website string               `json:"website"`
 	Policy  HumanCheckPolicyView `json:"policy"`

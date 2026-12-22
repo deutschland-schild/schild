@@ -142,7 +142,7 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"getWebsiteKpis": {"WebsiteKpis", websites.Kpis{}}, "getWebsiteRealtime": {"WebsiteRealtime", websites.Realtime{}},
 		"listAnnotations": {"AnnotationList", websites.AnnotationList{}}, "listAlerts": {"AlertFeed", websites.AlertFeed{}},
 		"listIncidents": {"IncidentPage", dashboard.IncidentPage{}}, "listAgentCalls": {"AgentCallLog", dashboard.AgentCallLog{}},
-		"getAgentAPI": {"AgentAPIState", dashboard.AgentAPIState{}}, "setAgentAPI": {"AgentAPIState", dashboard.AgentAPIState{}},
+		"getAgentAPI": {"AgentAPISwitch", dashboard.AgentAPISwitch{}}, "setAgentAPI": {"AgentAPISwitch", dashboard.AgentAPISwitch{}},
 		// v0.5 FEAT-04 fix round 1: served by the monitoring package.
 		"getTrafficBreakdown": {"TrafficBreakdown", monitoring.TrafficBreakdown{}},
 		// v0.5 (FEAT-02)
@@ -162,17 +162,17 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"getGroupStatus": {"GroupStatus", dashboard.GroupStatus{}},
 		"createBlock":    {"RunningBlock", dashboard.RunningBlock{}},
 		// FEAT-09 step 1
-		"getAccessProtection": {"AccessProtectionState", accesslock.AccessProtectionState{}}, "setAccessProtection": {"AccessProtectionState", accesslock.AccessProtectionState{}},
+		"getAccessProtection": {"WebsiteAccess", accesslock.WebsiteAccess{}}, "setAccessProtection": {"WebsiteAccess", accesslock.WebsiteAccess{}},
 		// FEAT-09
-		"setMaintenance": {"AccessProtectionState", accesslock.AccessProtectionState{}},
+		"setMaintenance": {"WebsiteAccess", accesslock.WebsiteAccess{}},
 		// FEAT-07
-		"getCrawlerPolicy": {"CrawlerPolicyState", crawlers.State{}}, "setCrawlerPolicy": {"CrawlerPolicyState", crawlers.State{}},
+		"getCrawlerPolicy": {"WebsiteCrawlerPolicy", crawlers.WebsiteCrawlerPolicy{}}, "setCrawlerPolicy": {"WebsiteCrawlerPolicy", crawlers.WebsiteCrawlerPolicy{}},
 		// FEAT-16: the audit log.
 		"listAudit": {"AuditPage", dashboard.AuditPage{}},
 		// ADR-0017 v1_cut: browser check ("Kurze Prüfung") and Under Attack.
-		"getHumanCheck":    {"HumanCheckState", humancheck.WebsiteHumanCheck{}},
-		"setHumanCheck":    {"HumanCheckState", humancheck.WebsiteHumanCheck{}},
-		"removeHumanCheck": {"HumanCheckState", humancheck.WebsiteHumanCheck{}},
+		"getHumanCheck":    {"WebsiteHumanCheck", humancheck.WebsiteHumanCheck{}},
+		"setHumanCheck":    {"WebsiteHumanCheck", humancheck.WebsiteHumanCheck{}},
+		"removeHumanCheck": {"WebsiteHumanCheck", humancheck.WebsiteHumanCheck{}},
 	}
 	files, _ := filepath.Glob("../../../../../contracts/api/fixtures/client/*.json")
 	if len(files) == 0 {

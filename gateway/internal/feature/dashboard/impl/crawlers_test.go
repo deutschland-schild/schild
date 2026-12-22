@@ -63,7 +63,7 @@ func TestCrawlerStaleBotID(t *testing.T) {
 		t.Fatalf("the rest of the policy holds: %d", c)
 	}
 	code, body := h2.API("GET", path, nil)
-	var st cc.State
+	var st cc.WebsiteCrawlerPolicy
 	if code != 200 || json.Unmarshal(body, &st) != nil || st.Policy.Bots["claudebot"] != cc.Block {
 		t.Fatalf("get: %d %s", code, body)
 	}
@@ -158,8 +158,8 @@ func TestCrawlerPolicyDashboard(t *testing.T) {
 	if code != 200 || !strings.Contains(string(body), `"policy":{"categories":{},"bots":{},"impersonators":"allow"}`) || !strings.Contains(string(body), `"actor":null`) {
 		t.Fatalf("get empty: %d %.300s", code, body)
 	}
-	validate(t, "CrawlerPolicyState", body)
-	var st cc.State
+	validate(t, "WebsiteCrawlerPolicy", body)
+	var st cc.WebsiteCrawlerPolicy
 	_ = json.Unmarshal(body, &st)
 	if len(st.Crawlers) < 300 || st.Presets[0] != cc.PresetBlockAITraining {
 		t.Fatalf("catalogue: %d crawlers, presets %v", len(st.Crawlers), st.Presets)
@@ -195,7 +195,7 @@ func TestCrawlerPolicyDashboard(t *testing.T) {
 	if code != 200 || !strings.Contains(string(body), `"categories":{"ai_training":"block"}`) || !strings.Contains(string(body), `"actor":"dashboard"`) {
 		t.Fatalf("preset: %d %.300s", code, body)
 	}
-	validate(t, "CrawlerPolicyState", body)
+	validate(t, "WebsiteCrawlerPolicy", body)
 	if c := visit(h, gptbot); c != 403 {
 		t.Fatalf("after preset: %d", c)
 	}

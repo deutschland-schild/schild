@@ -38,7 +38,7 @@ func TestAccessProtectionDashboard(t *testing.T) {
 	if code != 200 || !strings.Contains(string(body), `"protection":null`) {
 		t.Fatalf("get none: %d %s", code, body)
 	}
-	validate(t, "AccessProtectionState", body)
+	validate(t, "WebsiteAccess", body)
 
 	// Invalid: an end (FEAT-09: on or off).
 	code, body = h.API("PUT", path, map[string]any{"scope": "site", "password": "korrekt-pferd", "own_networks": false, "until": "2026-11-04T12:00:00Z"})
@@ -54,8 +54,8 @@ func TestAccessProtectionDashboard(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("set: %d %s", code, body)
 	}
-	validate(t, "AccessProtectionState", body)
-	var st accesslock.AccessProtectionState
+	validate(t, "WebsiteAccess", body)
+	var st accesslock.WebsiteAccess
 	_ = json.Unmarshal(body, &st)
 	if st.Protection == nil || !st.Protection.Password || st.Protection.Actor != "dashboard" {
 		t.Fatalf("state: %s", body)
@@ -153,10 +153,10 @@ func TestMaintenanceMode(t *testing.T) {
 	if code, body := h.API("PUT", accessPath, map[string]any{"scope": "paths", "paths": []string{"/wp-admin/*"}, "password": "korrekt-pferd", "own_networks": false}); code != 200 {
 		t.Fatalf("protection: %d %s", code, body)
 	}
-	state := func(b []byte) accesslock.AccessProtectionState {
+	state := func(b []byte) accesslock.WebsiteAccess {
 		t.Helper()
-		validate(t, "AccessProtectionState", b)
-		var st accesslock.AccessProtectionState
+		validate(t, "WebsiteAccess", b)
+		var st accesslock.WebsiteAccess
 		if err := json.Unmarshal(b, &st); err != nil {
 			t.Fatal(err)
 		}

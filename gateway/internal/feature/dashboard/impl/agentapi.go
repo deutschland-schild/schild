@@ -6,13 +6,13 @@ import (
 	"net/http"
 )
 
-// AgentAPIState is getAgentAPI and the answer of setAgentAPI (FEAT-13, ADR-0007).
-type AgentAPIState struct {
+// AgentAPISwitch is getAgentAPI and the answer of setAgentAPI (FEAT-13, ADR-0007).
+type AgentAPISwitch struct {
 	// Enabled is what holds: off when schild.yaml says so, else the value of
 	// the dashboard, else on.
 	Enabled       bool   `json:"enabled"`
 	ConfigEnabled bool   `json:"config_enabled"`
-	StateSource   string `json:"state_source"`
+	Source        string `json:"source"`
 	Listen        string `json:"listen"`
 	// Listening: the listener is open. Error says why not while Enabled.
 	Listening      bool    `json:"listening"`
@@ -37,12 +37,12 @@ var (
 	ErrAgentAPIConfigOff = errors.New("agent API is off in schild.yaml")
 )
 
-func (s *Server) agentAPIState(ctx context.Context) AgentAPIState {
+func (s *Server) agentAPIState(ctx context.Context) AgentAPISwitch {
 	if s.AgentAPI != nil {
 		return s.AgentAPI(ctx)
 	}
 	c := s.Config().AgentAPI
-	return AgentAPIState{Enabled: c.On(), ConfigEnabled: c.On(), StateSource: "config", Listen: c.Listen}
+	return AgentAPISwitch{Enabled: c.On(), ConfigEnabled: c.On(), Source: "config", Listen: c.Listen}
 }
 
 func (s *Server) getAgentAPI(w http.ResponseWriter, r *http.Request) {
