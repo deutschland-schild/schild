@@ -21,7 +21,7 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 
 ### Breaking: Caddy plugin (`gateway/caddyplugin`)
 
-- **Breaking:** build it with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. The old path without `/standard` is the core alone: it has no integration API, and it refuses a `schild.yaml` with `integration_api.enabled: true`.
+- **Breaking:** build it with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. The old path without `/standard` is the core alone: it has no integration API, no access lock and no maintenance mode. It refuses a `schild.yaml` with `integration_api.enabled: true`, and it does not start while a lock or the maintenance mode is stored for a website.
 - **Breaking:** one Caddy runs one `schild.yaml`. A config that names two is refused.
 - **Breaking:** the plugin logs through the `log` options of the Caddyfile. `SCHILD_LOG_LEVEL` and `SCHILD_LOG_FORMAT` have no effect there.
 - **Breaking:** `caddy reload` takes a changed `schild.yaml` over into the running instance. Before, it started a new one. A change of a setting that only a start reads is refused and named: restart Caddy to apply it.
