@@ -14,7 +14,10 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 - **Breaking:** `schild run -data DIR` is gone. Set `SCHILD_DATA_DIR=DIR`.
 - **Breaking:** `schild run -check` is gone. Use `schild preflight`.
 - **Breaking:** the log comes from Caddy, as JSON on stderr. Before, it went to stdout. The logger name is `schild`, and the keys are `level` (lower case), `ts`, `logger` and `msg`. In proxy mode `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` and `SCHILD_LOG_FORMAT` still work. With a Caddyfile its `log` options decide and the three variables have no effect.
-- **Breaking:** the local socket is `<data>/caddy-admin.sock`, the admin API of Caddy with mode `0600`. It replaces `<data>/control/schild.sock`. The host commands keep their names and flags.
+- **Breaking:** the local socket is `<data>/caddy-admin.sock`, the admin API of Caddy with mode `0600`. It replaces `<data>/control/schild.sock`. The other host commands keep their names and flags.
+- **Breaking:** `schild ingress reload` is gone. Use `schild reload`, with `--force` for an unchanged Caddyfile. It has no `--check` and no `--json`, and the audit log names `config:caddyfile` in place of the user.
+- **Breaking:** `schild ingress load` is gone. A program writes the file `ingress.caddyfile` names and runs `schild reload`.
+- **Breaking:** the gateway keeps no Caddyfile of its own (`<data>/ingress/sent.caddyfile`). See "Upgrade".
 
 ### Breaking: Caddy plugin (`gateway/caddyplugin`)
 
@@ -28,15 +31,16 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 
 - `schild reload` takes changes of `schild.yaml` and of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
 - For now a reload takes over `allowlist`, `behaviour`, `waiting_page`, `listen.proxy`, `upstream.url`, `upstream.timeout_ms`, `audit.keep_days`, `retention.max_size_mb` and `retention.summaries_days`. A change of any other key (other listen addresses, trusted proxies, limits, geo, cluster and more) is refused by name and needs a restart.
-- `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away, as `schild ingress reload` does. A listen address in the Caddyfile may change with it, without a restart.
+- `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away. A listen address in the Caddyfile may change with it, without a restart.
 - A website on an address that schild opens for itself (dashboard, metrics, health, agent API, integration API, cluster) is refused at start, reload and `schild validate`, and the error names both. Before, the start ended with "address already in use".
-- `schild ingress reload` and `schild ingress load` stay as they are.
+- Fixed: after the first website set over `/api/v0/routes`, a change of the Caddyfile was not served any more, and `schild reload` reported success. A start and a reload now always read `ingress.caddyfile` and add these websites to it, without a moment in which they are not served.
 - The docs write the flags of all commands with two dashes. The host commands still take one.
 
 ### Upgrade
 
 - From `0.1.0-alpha.17`: with the package or the image and no start command of your own, update as usual. With the binary, install the new `schild.service` together with it: the old unit starts schild with a call that this version refuses.
 - If you wrote your own systemd unit, drop-in with `ExecStart`, container command or `command:` in a compose file, change `-config` to `--config`, and `-data` and `-check` as above, before the restart.
+- If `<data>/ingress/sent.caddyfile` exists, compare it with your Caddyfile before the update. When it holds other websites or settings, the new version does not start and names both files. Take what you need into your Caddyfile and delete the copy. A copy that only adds the websites of `/api/v0/routes` is removed at the start.
 - If a program reads the log, change it to stderr and the new keys.
 - The steps are in [docs/gateway/02-betrieb.md](docs/gateway/02-betrieb.md#von-010-alpha17-oder-älter-aktualisieren) (German).
 
