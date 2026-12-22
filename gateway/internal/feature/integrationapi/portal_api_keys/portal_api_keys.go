@@ -26,15 +26,22 @@ import (
 // Keys of the store.
 const (
 	StoreKey      = "integration_portal_keys_v1"
-	EndedStoreKey = "integration_sessions_ended_v1"
+	endedStoreKey = "integration_sessions_ended_v1"
 )
 
-// MaxEnded bounds the list of sessions ended early. A session lives an hour
+// maxEnded bounds the list of sessions ended early. A session lives an hour
 // at most, so the list holds the ends of one hour.
-const MaxEnded = 4096
+const maxEnded = 4096
 
 const timeFormat = "2006-01-02T15:04:05Z"
 
+// errTooManyKeys: the gateway keeps contract.MaxKeys keys.
+var errTooManyKeys = fmt.Errorf("this gateway keeps at most %d portal keys: remove revoked and expired ones with `schild portal prune`", contract.MaxKeys)
+
+// ErrEndedFull: more sessions were ended in an hour than the list holds.
+var ErrEndedFull = errors.New("too many sessions ended early within an hour")
+
+// Key is a portal key as schild.db holds it.
 type Key struct {
 	ID   string `json:"id"`
 	Hash string `json:"hash"`
@@ -56,13 +63,29 @@ type Key struct {
 	Revoked    string              `json:"revoked,omitempty"`
 }
 
-func parseTime(s string) time.Time {
-	t, _ := time.Parse(timeFormat, s)
-	return t
+// Store reads and writes the keys. It reads the row of the store on every
+// call and parses it only when it changed: a key revoked by a command on
+// the host or by another node is refused from the next call on.
+type Store struct {
+	store *store.Store
+
+	mu       sync.Mutex
+	raw      []byte
+	keys     []Key
+	endedRaw []byte
+	ended    map[string]int64
 }
 
+// endedSession is a session a portal ended before its time.
+type endedSession struct {
+	ID    string `json:"id"`
+	Until int64  `json:"until"`
+}
+
+func NewStore(st *store.Store) *Store { return &Store{store: st} }
+
 func (k *Key) Active(now time.Time) bool {
-	return k.Revoked == "" && now.Before(parseTime(k.Expires))
+	return k.Revoked == "" && now.Before(ParseTime(k.Expires))
 }
 
 // State is active, revoked or expired.
@@ -70,7 +93,7 @@ func (k *Key) State(now time.Time) string {
 	switch {
 	case k.Revoked != "":
 		return "revoked"
-	case !now.Before(parseTime(k.Expires)):
+	case !now.Before(ParseTime(k.Expires)):
 		return "expired"
 	}
 	return "active"
@@ -118,29 +141,8 @@ func (k *Key) Public() map[string]any {
 	return m
 }
 
-// Ended is a session a portal ended before its time.
-type Ended struct {
-	ID    string `json:"id"`
-	Until int64  `json:"until"`
-}
-
-// Store reads and writes the keys. It reads the row of the store on every
-// call and parses it only when it changed: a key revoked by a command on
-// the host or by another node is refused from the next call on.
-type Store struct {
-	St *store.Store
-
-	mu       sync.Mutex
-	raw      []byte
-	keys     []Key
-	endedRaw []byte
-	ended    map[string]int64
-}
-
-func New(st *store.Store) *Store { return &Store{St: st} }
-
 func (s *Store) read(ctx context.Context) ([]byte, []Key, error) {
-	raw, err := s.St.Get(ctx, StoreKey)
+	raw, err := s.store.Get(ctx, StoreKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, nil, nil
 	}
@@ -204,13 +206,10 @@ func (s *Store) ByHash(ctx context.Context, hash string) (*Key, error) {
 	return found, nil
 }
 
-// ErrCap: the gateway keeps contract.MaxKeys keys.
-var ErrCap = fmt.Errorf("this gateway keeps at most %d portal keys: remove revoked and expired ones with `schild portal prune`", contract.MaxKeys)
-
 // Update changes the list of keys with f and stores it when the stored list
 // still is the one f saw. ctx may carry the transaction of an audit entry.
 func (s *Store) Update(ctx context.Context, f func(keys []Key) ([]Key, error)) error {
-	raw, err := s.St.Get(ctx, StoreKey)
+	raw, err := s.store.Get(ctx, StoreKey)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
@@ -225,7 +224,7 @@ func (s *Store) Update(ctx context.Context, f func(keys []Key) ([]Key, error)) e
 		return err
 	}
 	if len(next) > contract.MaxKeys {
-		return ErrCap
+		return errTooManyKeys
 	}
 	if next == nil {
 		next = []Key{}
@@ -234,13 +233,11 @@ func (s *Store) Update(ctx context.Context, f func(keys []Key) ([]Key, error)) e
 	if err != nil {
 		return err
 	}
-	return s.St.Put(ctx, StoreKey, out)
+	return s.store.Put(ctx, StoreKey, out)
 }
 
-// ------------------------------------------------------------ ended
-
 func (s *Store) readEnded(ctx context.Context) ([]byte, map[string]int64, error) {
-	raw, err := s.St.Get(ctx, EndedStoreKey)
+	raw, err := s.store.Get(ctx, endedStoreKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, nil, nil
 	}
@@ -252,7 +249,7 @@ func (s *Store) readEnded(ctx context.Context) ([]byte, map[string]int64, error)
 	if s.endedRaw != nil && bytes.Equal(raw, s.endedRaw) {
 		return raw, s.ended, nil
 	}
-	var list []Ended
+	var list []endedSession
 	if err := json.Unmarshal(raw, &list); err != nil {
 		return nil, nil, fmt.Errorf("ended sessions: %w", err)
 	}
@@ -274,33 +271,30 @@ func (s *Store) IsEnded(ctx context.Context, session string) (bool, error) {
 	return ok, nil
 }
 
-// ErrEndedFull: more sessions were ended in an hour than the list holds.
-var ErrEndedFull = errors.New("too many sessions ended early within an hour")
-
 // End notes a session as ended until its expiry and drops the ends that are
 // over. It tries again when the list changed meanwhile.
 func (s *Store) End(ctx context.Context, session string, until, now time.Time) error {
 	for range 5 {
-		raw, err := s.St.Get(ctx, EndedStoreKey)
+		raw, err := s.store.Get(ctx, endedStoreKey)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return err
 		}
-		var list []Ended
+		var list []endedSession
 		if len(raw) > 0 {
 			if err := json.Unmarshal(raw, &list); err != nil {
 				return fmt.Errorf("ended sessions: %w", err)
 			}
 		}
-		list = slices.DeleteFunc(list, func(e Ended) bool { return e.Until <= now.Unix() || e.ID == session })
-		if len(list) >= MaxEnded {
+		list = slices.DeleteFunc(list, func(e endedSession) bool { return e.Until <= now.Unix() || e.ID == session })
+		if len(list) >= maxEnded {
 			return ErrEndedFull
 		}
-		list = append(list, Ended{ID: session, Until: until.Unix()})
+		list = append(list, endedSession{ID: session, Until: until.Unix()})
 		out, err := json.Marshal(list)
 		if err != nil {
 			return err
 		}
-		err = s.St.Swap(ctx, EndedStoreKey, raw, out)
+		err = s.store.Swap(ctx, endedStoreKey, raw, out)
 		if !errors.Is(err, store.ErrChanged) {
 			return err
 		}
@@ -308,8 +302,11 @@ func (s *Store) End(ctx context.Context, session string, until, now time.Time) e
 	return store.ErrChanged
 }
 
-// Time formats t as the store keeps it.
-func Time(t time.Time) string { return t.UTC().Format(timeFormat) }
+// FormatTime formats t as the store keeps it.
+func FormatTime(t time.Time) string { return t.UTC().Format(timeFormat) }
 
 // ParseTime reads a time of the store; the zero time for none.
-func ParseTime(s string) time.Time { return parseTime(s) }
+func ParseTime(s string) time.Time {
+	t, _ := time.Parse(timeFormat, s)
+	return t
+}

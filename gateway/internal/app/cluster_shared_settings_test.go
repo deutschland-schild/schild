@@ -100,7 +100,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	const key = portal_api_keys.StoreKey
 	update := func(g *groupNode, f func(list []portal_api_keys.Key) []portal_api_keys.Key) {
 		t.Helper()
-		err := portal_api_keys.New(g.h.App.Store).Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return f(list), nil })
+		err := portal_api_keys.NewStore(g.h.App.Store).Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return f(list), nil })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +110,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 		secret := contract.NewKey()
 		now := time.Now()
 		k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-			Label: label, AllWebsites: true, Allow: []string{}, Created: portal_api_keys.Time(now), Expires: portal_api_keys.Time(now.Add(24 * time.Hour))}
+			Label: label, AllWebsites: true, Allow: []string{}, Created: portal_api_keys.FormatTime(now), Expires: portal_api_keys.FormatTime(now.Add(24 * time.Hour))}
 		update(g, func(list []portal_api_keys.Key) []portal_api_keys.Key { return append(list, k) })
 		return k.ID
 	}
@@ -130,7 +130,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	holds := func(want ...string) func(g *groupNode) bool {
 		sort.Strings(want)
 		return func(g *groupNode) bool {
-			list, err := portal_api_keys.New(g.h.App.Store).List(ctx)
+			list, err := portal_api_keys.NewStore(g.h.App.Store).List(ctx)
 			if err != nil {
 				return false
 			}

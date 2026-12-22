@@ -31,7 +31,6 @@ var notYetInShape = []string{
 	"dashboard",
 	"dynamic_routes",
 	"humancheck",
-	"integrationapi",
 	"monitoring",
 	"servercheck",
 	"waf",

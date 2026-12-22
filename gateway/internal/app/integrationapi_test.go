@@ -102,8 +102,8 @@ func addPortalKey(t *testing.T, h *apptest.Harness, label string, websites []str
 	secret := contract.NewKey()
 	now := time.Now()
 	k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-		Label: label, Websites: websites, Allow: allow, Created: portal_api_keys.Time(now), Expires: portal_api_keys.Time(now.Add(24 * time.Hour))}
-	err := portal_api_keys.New(h.App.Store).Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil })
+		Label: label, Websites: websites, Allow: allow, Created: portal_api_keys.FormatTime(now), Expires: portal_api_keys.FormatTime(now.Add(24 * time.Hour))}
+	err := portal_api_keys.NewStore(h.App.Store).Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,14 +383,14 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if code, _ := p.do("GET", "/session", gone, nil); code != 401 {
 		t.Errorf("ended session: %d, want 401", code)
 	}
-	api := app.RunningModule[*integrationapi.Server](t, h.App)
+	api := app.RunningModule[*integrationapi.IntegrationAPIService](t, h.App)
 	api.Now = func() time.Time { return time.Now().Add(16 * time.Minute) }
 	if code, _ := p.do("GET", "/session", sa, nil); code != 401 {
 		t.Errorf("session after its time: %d, want 401", code)
 	}
 	api.Now = nil
 	// The key loses a capability the session holds: refused at once.
-	keys := portal_api_keys.New(h.App.Store)
+	keys := portal_api_keys.NewStore(h.App.Store)
 	change := func(f func(k *portal_api_keys.Key)) {
 		t.Helper()
 		if err := keys.Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
@@ -413,7 +413,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if code, _ := p.do("GET", "/session", narrow, nil); code != 200 {
 		t.Errorf("session within the rights of its key: %d, want 200", code)
 	}
-	change(func(k *portal_api_keys.Key) { k.Revoked = portal_api_keys.Time(time.Now()) })
+	change(func(k *portal_api_keys.Key) { k.Revoked = portal_api_keys.FormatTime(time.Now()) })
 	for _, tok := range []string{narrow, keyA} {
 		if code, _ := p.do("GET", "/session", tok, nil); code != 401 {
 			t.Errorf("after the key is revoked: %d, want 401", code)
