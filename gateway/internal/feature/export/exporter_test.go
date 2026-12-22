@@ -221,7 +221,7 @@ func (b *blockingSink) Send(ctx context.Context, batch []Record) error {
 }
 func (b *blockingSink) Close() error { return nil }
 
-func TestDispatcherNonBlockingOverflow(t *testing.T) {
+func TestExporterNonBlockingOverflow(t *testing.T) {
 	on := true
 	cfg := config.Export{
 		Streams:         config.ExportStreams{Events: &on},
@@ -232,7 +232,7 @@ func TestDispatcherNonBlockingOverflow(t *testing.T) {
 	}
 	m := metrics.New()
 	bs := &blockingSink{name: "slow", block: make(chan struct{})}
-	d := NewWithSinks(cfg, "gw-1", m, nil, bs)
+	d := newWithSinks(cfg, "gw-1", m, nil, bs)
 	d.Start()
 
 	start := time.Now()
@@ -384,7 +384,7 @@ func (c *closingSink) Close() error { close(c.closed); return nil }
 func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	m := metrics.New()
 	sink := &closingSink{blockingSink: blockingSink{name: "slow", block: make(chan struct{})}, closed: make(chan struct{})}
-	d := NewWithSinks(config.Export{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, sink)
+	d := newWithSinks(config.Export{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, sink)
 	d.Start()
 	for range 9 {
 		d.TakeEvents([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
