@@ -33,7 +33,7 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 
 - **Config (`schild.yaml`):** `ingress.caddyfile`, `ingress.storage`, `ingress.unprotected_sites`, `ingress.trusted_proxies`, `ingress.client_ip_headers`, `ingress.expose_server_headers`, `listen.proxy`, `listen.health`, `upstream.url`, `upstream.site_hosts`.
 - **CLI:** `schild init --caddyfile|--upstream`, `schild run`, `schild preflight`, `schild ingress validate [--adapt-only]`, `schild ingress reload [--force] [--file] [--check] [--json]`, `schild ingress load FILE|- [--check] [--json]`, `schild front`, `schild health`.
-- **Caddy plugin:** `gateway/caddyplugin/` (`caddy.app.schild` app module, `README.md`), built with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin`.
+- **Caddy plugin:** `gateway/caddyplugin/` (app module `schild`, `README.md`), built with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin`.
 - **Contracts:** [`contracts/ingress-order.md`](../../contracts/ingress-order.md), [`contracts/config/schild.schema.json`](../../contracts/config/schild.schema.json).
 
 ## 4. Invariants & Acceptance Criteria

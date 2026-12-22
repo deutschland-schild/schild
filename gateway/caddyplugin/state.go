@@ -45,9 +45,9 @@ func running(dataDir string) (found *app.App) {
 	return found
 }
 
-// open checks the schild.yaml at path, also against the gateway that runs on
+// check checks the schild.yaml at path, also against the gateway that runs on
 // its data directory. It starts and changes nothing.
-func (a *App) open(path string) error {
+func (a *App) check(path string) error {
 	inst, err := a.read(path)
 	if err != nil {
 		return err
@@ -151,13 +151,13 @@ func newState(inst *instance, file *app.Caddyfile, log *slog.Logger) (*state, er
 		return nil, err
 	}
 	s.app = a
-	go signals(a)
+	go signals(a, s.log.logger())
 	return s, nil
 }
 
 // signals serves a running gateway: SIGHUP, which Caddy ignores, reads rules.d
 // again, and `schild cluster drain` stops the process as SIGTERM does.
-func signals(a *app.App) {
+func signals(a *app.App, log *slog.Logger) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	hup := make(chan os.Signal, 1)
@@ -167,7 +167,7 @@ func signals(a *app.App) {
 	select {
 	case <-a.DrainRequested():
 		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-			slog.Error("schild: the drain cannot stop the process", "err", err)
+			log.Error("the drain cannot stop the process", "err", err)
 		}
 	case <-a.Stopped():
 	}

@@ -44,7 +44,7 @@ type App struct {
 	Caddyfile *app.Caddyfile `json:"caddyfile,omitempty"`
 
 	log  *slog.Logger
-	inst *instance // nil until open has checked it
+	inst *instance // nil until it is checked
 	st   *state    // the running gateway, given back in Cleanup
 	// change takes the settings over into a gateway that runs. nil: this
 	// config starts it.
@@ -80,7 +80,7 @@ func (a *App) Provision(ctx caddy.Context) error {
 	if a.ConfigFile == "" && len(a.Site) == 0 {
 		return nil
 	}
-	return a.open(resolveConfigPath(a.ConfigFile))
+	return a.check(resolveConfigPath(a.ConfigFile))
 }
 
 // Acquire implements caddymod.ExternalProvider. Caddy provisions the handlers
@@ -91,7 +91,7 @@ func (a *App) Acquire(config string) (*caddymod.Gateway, error) {
 	}
 	path := resolveConfigPath(config)
 	if a.inst == nil {
-		if err := a.open(path); err != nil {
+		if err := a.check(path); err != nil {
 			return nil, err
 		}
 	}

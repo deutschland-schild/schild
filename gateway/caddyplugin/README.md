@@ -4,7 +4,7 @@ A thin entry package that puts the Schild protection from `schild run` into
 an existing Caddy v2 built with [xcaddy](https://github.com/caddyserver/xcaddy).
 The `schild` directive is the same `http.handlers.schild` module of
 `internal/hotpath/caddymod` that the standalone `schild` binary embeds, plus a
-Caddy app module (`caddy.app.schild`) that owns the Schild instance when no
+Caddy app module (`schild`) that owns the Schild instance when no
 `schild run` process is around.
 
 ## Build

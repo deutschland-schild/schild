@@ -15,11 +15,6 @@ import (
 
 // runState is what Start opened and Stop closes.
 type runState struct {
-	// mu guards started, stopped and servers: a config load can stop an app
-	// on another goroutine than the one that starts it.
-	mu      sync.Mutex
-	started bool
-	stopped bool
 	servers []*http.Server
 	// cancel ends the background loops, cancelNew what New started.
 	cancel, cancelNew context.CancelFunc
@@ -35,24 +30,11 @@ type runState struct {
 // listeners belong to Caddy.
 //
 // A listener address that cannot be bound fails the start. The caller calls
-// Stop then as well: it ends whatever was started and closes the store.
+// Stop then as well: it ends whatever was started and closes the store. Start
+// runs once, and Stop after it: the pool of the Caddy module sees to that.
 func (a *App) Start() error {
 	ctx, cancel := context.WithCancel(context.Background())
-	a.run.mu.Lock()
-	switch {
-	case a.run.stopped:
-		a.run.mu.Unlock()
-		cancel()
-		return errors.New("schild: stopped already")
-	case a.run.started:
-		a.run.mu.Unlock()
-		cancel()
-		return errors.New("schild: started already")
-	}
-	// Marked before anything runs outside the lock: a Stop racing with this
-	// Start sees it and closes everything this Start opens (addServer).
-	a.run.started, a.run.cancel = true, cancel
-	a.run.mu.Unlock()
+	a.run.cancel = cancel
 	cfg := a.Config()
 	if a.opts.BeforeLoops != nil {
 		a.opts.BeforeLoops(a)
@@ -119,17 +101,8 @@ func (a *App) serve(name, addr string, h http.Handler, open func() (net.Listener
 	return nil
 }
 
-// addServer records a server for Stop. One that arrives after Stop is
-// closed at once.
-func (a *App) addServer(srv *http.Server) {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	if a.run.stopped {
-		_ = srv.Close()
-		return
-	}
-	a.run.servers = append(a.run.servers, srv)
-}
+// addServer records a server for Stop.
+func (a *App) addServer(srv *http.Server) { a.run.servers = append(a.run.servers, srv) }
 
 // Stop shuts the management listeners down, flushes events and summaries,
 // ends the loops and closes the store. It is idempotent, works after a Start
@@ -142,15 +115,10 @@ func (a *App) Stop() {
 }
 
 func (a *App) stop() {
-	a.run.mu.Lock()
-	a.run.stopped = true
-	servers, cancel := a.run.servers, a.run.cancel
-	a.run.servers = nil
-	a.run.mu.Unlock()
 	defer releaseTmpdirClaim(a.run.tmpClaim)
 	ctx, done := context.WithTimeout(context.Background(), 10*time.Second)
 	defer done()
-	for _, s := range servers {
+	for _, s := range a.run.servers {
 		_ = s.Shutdown(ctx)
 	}
 	a.stopAgentAPI()
@@ -158,8 +126,8 @@ func (a *App) stop() {
 	// Before the loops end: they write events and summaries.
 	a.Events.Flush(ctx)
 	a.flushSummaries(ctx)
-	if cancel != nil {
-		cancel()
+	if a.run.cancel != nil {
+		a.run.cancel()
 	}
 	a.run.cancelNew()
 	if !a.waitLoops(5 * time.Second) {
@@ -173,21 +141,8 @@ func (a *App) stop() {
 	_ = a.Store.Close()
 }
 
-// Destruct implements caddy.Destructor for the pool of the Caddy plugin.
-func (a *App) Destruct() error {
-	a.Stop()
-	return nil
-}
-
 // Stopped is closed when Stop has finished.
 func (a *App) Stopped() <-chan struct{} { return a.run.done }
-
-// Running reports whether the app was started and not yet stopped.
-func (a *App) Running() bool {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	return a.run.started && !a.run.stopped
-}
 
 // ValidateCaddySite is the non-colliding validation the Caddy plugin runs on
 // a new schild.yaml before it stops the instance that serves the data
