@@ -1,13 +1,13 @@
-package clientip
+package gate
 
 import (
 	"sync/atomic"
 	"time"
 )
 
-// Watch notices a proxy in front that is not trusted (FEAT-01): requests from a
+// proxyWatch notices a proxy in front that is not trusted (FEAT-01): requests from a
 // private or loopback peer outside ingress.trusted_proxies that carry a
-// forwarding header (Result.Ignored). Behind nginx on the Docker host or a
+// forwarding header (clientip.Result.Ignored). Behind nginx on the Docker host or a
 // load balancer that is every request, and every visitor then counts as the
 // proxy: statistics, scenarios and blocks see one private address, and
 // private addresses are never blocked. The overview names it
@@ -15,11 +15,11 @@ import (
 //
 // Two 10-minute slots of counters, lock free: a hint, not a measurement; a
 // slot reset racing an add may lose a count.
-type Watch struct {
-	slots [2]watchSlot
+type proxyWatch struct {
+	slots [2]proxySlot
 }
 
-type watchSlot struct {
+type proxySlot struct {
 	id, total, ignored atomic.Int64
 }
 
@@ -31,7 +31,7 @@ const (
 )
 
 // Note counts one request.
-func (w *Watch) Note(now time.Time, ignored bool) {
+func (w *proxyWatch) Note(now time.Time, ignored bool) {
 	id := now.Unix() / watchSlotS
 	s := &w.slots[id%2]
 	if s.id.Load() != id && s.id.Swap(id) != id {
@@ -46,7 +46,7 @@ func (w *Watch) Note(now time.Time, ignored bool) {
 
 // Missing reports whether, over the current and the previous slot, at least
 // 20 requests and at least half of all came from an untrusted proxy.
-func (w *Watch) Missing(now time.Time) bool {
+func (w *proxyWatch) Missing(now time.Time) bool {
 	id := now.Unix() / watchSlotS
 	var total, ignored int64
 	for i := range w.slots {
