@@ -117,6 +117,9 @@ directory. Every Caddy config that uses the directory holds one reference:
 - For now, some settings are only read at a start (listen addresses, limits,
   `geo`, `cluster` and others). A reload that changes one of them is refused
   and names it: restart Caddy to apply it.
+- While an access lock or the maintenance mode is on, `caddy reload` is
+  refused: schild cannot tell whether your Caddyfile still serves the website
+  with it. End it first (`schild lock off WEBSITE`, or in the dashboard).
 - A reload that fails, for whatever reason, leaves the instance running with
   the settings it had.
 - A reload without the `schild` directive, or `caddy stop`, **stops** the

@@ -96,21 +96,26 @@ func (s *ingressSite) serves(hosts ...string) {
 
 func (s *ingressSite) lock(website string) {
 	s.t.Helper()
-	ctx, cancel := context.WithTimeout(s.t.Context(), 10*time.Second)
+	lockWebsite(s.t, s.app, website)
+}
+
+func lockWebsite(t *testing.T, a *app.App, website string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
 		pw := "correct horse battery"
-		_, err := s.app.SetAccess(ctx, website, app.AccessChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "test"})
+		_, err := a.SetAccess(ctx, website, app.AccessChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "test"})
 		done <- err
 	}()
 	select {
 	case err := <-done:
 		if err != nil {
-			s.t.Fatal(err)
+			t.Fatal(err)
 		}
 	case <-ctx.Done():
-		s.t.Fatal("an access lock cannot be set: a load kept the lock around it")
+		t.Fatal("an access lock cannot be set: a load kept the lock around it")
 	}
 }
 

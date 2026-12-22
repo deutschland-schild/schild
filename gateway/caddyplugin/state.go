@@ -59,7 +59,9 @@ func (a *App) check(path string) error {
 	if g := running(inst.dataDir); g == nil {
 		err = store.Check(filepath.Join(inst.dataDir, "schild.db"))
 	} else if err = inspects(g); err == nil {
-		a.change, err = g.CheckLoad(path, inst.cfg, a.Caddyfile)
+		// The adapter sets Site, and makes the sites with it. Without it
+		// the operator wrote them.
+		a.change, err = g.CheckLoad(path, inst.cfg, a.Caddyfile, len(a.Site) == 0)
 	}
 	if err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
