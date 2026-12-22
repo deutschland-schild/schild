@@ -17,8 +17,8 @@
 // or plain `schild` for the default schild.yaml ($SCHILD_CONFIG, else
 // /etc/schild/schild.yaml). The directive is the same http.handlers.schild
 // module of internal/hotpath/caddymod that `schild run` uses; this package
-// brings its missing half: the Caddy app module `schild` (caddy.app.schild)
-// that owns the Schild instances when nothing is bound with caddymod.Bind.
+// brings its missing half: the Caddy app module `schild` that owns the Schild
+// instance. The `schild` binary imports it too.
 //
 // # Reload lifecycle
 //
@@ -35,11 +35,4 @@
 //   - a stop, or a config without schild, releases the last reference: loops
 //     cancelled, listeners shut down, events and summaries flushed, SQLite
 //     closed (app.App.Stop).
-//
-// # Standalone binary unaffected
-//
-// In the `schild` binary (and in tests that call caddymod.Bind) a gate is
-// bound for the whole process; the handler of internal/hotpath/caddymod uses
-// that gate and never asks this package. This package's app module exists
-// only in a Caddy that imports it.
 package caddyplugin

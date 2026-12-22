@@ -6,7 +6,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -61,15 +60,6 @@ func testGate(t testing.TB) *gate.Gate {
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
 	return g
-}
-
-func bind(t testing.TB, g *gate.Gate) {
-	t.Helper()
-	release, err := Bind(g)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(release)
 }
 
 // caddyDir is t.TempDir for tests that load Caddy with a storage folder
@@ -314,7 +304,7 @@ func TestValidateIngress(t *testing.T) {
 	if err := ValidateIngress(ing); err != nil {
 		t.Fatal(err)
 	}
-	if Bound() != nil {
+	if standIn != nil {
 		t.Fatal("validation left a gate bound")
 	}
 	for _, n := range []string{"caddy", "sub", "global"} {
@@ -576,20 +566,12 @@ func readJSONLines(t testing.TB, p string) []map[string]any {
 }
 
 // TestSharedGateAcrossLoads: two config loads in one process keep one gate
-// and its counters; a different gate cannot be bound meanwhile.
+// and its counters.
 func TestSharedGateAcrossLoads(t *testing.T) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok") }))
 	defer backend.Close()
 	g := testGate(t)
 	bind(t, g)
-	if _, err := Bind(testGate(t)); !errors.Is(err, ErrOtherGate) {
-		t.Fatalf("second gate bound: %v", err)
-	}
-	if release, err := Bind(g); err != nil {
-		t.Fatal(err)
-	} else {
-		_ = release // same gate again: no-op
-	}
 	dir := caddyDir(t)
 	addr := freePort(t)
 	p := port(addr)
@@ -641,9 +623,6 @@ func TestSharedGateAcrossLoads(t *testing.T) {
 	}
 	if n := g.Counters.Rolling.Sum(stats.Blocked, time.Hour, time.Now()); n != 1 {
 		t.Fatalf("blocked %d", n)
-	}
-	if Bound() != g {
-		t.Fatal("gate replaced")
 	}
 }
 

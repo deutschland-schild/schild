@@ -14,7 +14,6 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
-	"github.com/deutschland-schild/schild/gateway/internal/gate"
 )
 
 // IngressOptions describe the operator's Caddyfile (schild.yaml ingress,
@@ -410,12 +409,9 @@ func ValidateIngress(ing *Ingress, fallbackDirs ...string) error {
 	if err := json.Unmarshal(b, &cfg); err != nil {
 		return err
 	}
-	if Bound() == nil {
-		release, err := Bind(gate.New(gate.Settings{}))
-		if err == nil {
-			defer release()
-		}
-	}
+	// The Caddyfile alone: no schild.yaml, no database, no gateway.
+	defer func(g *Gateway) { standIn = g }(standIn)
+	standIn = new(Gateway)
 	return caddy.Validate(&cfg)
 }
 

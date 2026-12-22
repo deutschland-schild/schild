@@ -284,16 +284,10 @@ func (r *Registry) View() *View { return r.cur.Load() }
 func (r *Registry) Store(v *View) { r.cur.Store(v) }
 
 // Swap puts v in force and resolves a host v does not know with the view
-// before it until the caller commits. Without commit, rollback puts the view
-// before it back. One swap at a time.
-func (r *Registry) Swap(v *View) (commit, rollback func()) {
-	old := r.cur.Load()
-	r.prev.Store(old)
+// before it until Settle. One swap at a time.
+func (r *Registry) Swap(v *View) {
+	r.prev.Store(r.cur.Load())
 	r.cur.Store(v)
-	return r.Settle, func() {
-		r.cur.Store(old)
-		r.prev.Store(nil)
-	}
 }
 
 // Settle ends a swap: the view before it answers no more.

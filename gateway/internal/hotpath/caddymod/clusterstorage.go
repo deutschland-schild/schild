@@ -3,7 +3,6 @@ package caddymod
 import (
 	"context"
 	"strings"
-	"sync/atomic"
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/certmagic"
@@ -21,25 +20,6 @@ type GroupFiles interface {
 	ChangedNow(ctx context.Context, key string)
 	Lock(ctx context.Context, name string) error
 	Unlock(ctx context.Context, name string)
-}
-
-type groupBox struct{ g GroupFiles }
-
-var groupFiles atomic.Pointer[groupBox]
-
-// BindGroup gives the storage module of this process its group; the
-// returned function takes it away again.
-func BindGroup(g GroupFiles) (release func()) {
-	b := &groupBox{g: g}
-	groupFiles.Store(b)
-	return func() { groupFiles.CompareAndSwap(b, nil) }
-}
-
-func boundGroup() GroupFiles {
-	if b := groupFiles.Load(); b != nil {
-		return b.g
-	}
-	return nil
 }
 
 const clusterStorageName = "schild_cluster"
@@ -66,7 +46,7 @@ type ClusterStorage struct {
 	Root string `json:"root"`
 
 	fs      *certmagic.FileStorage
-	gateway *Gateway // nil: the group of BindGroup
+	gateway *Gateway // nil: no group
 }
 
 func init() { caddy.RegisterModule(ClusterStorage{}) }
@@ -89,7 +69,7 @@ func (s *ClusterStorage) Provision(ctx caddy.Context) (err error) {
 // enters it (groupFiles.seed in internal/app).
 func (s *ClusterStorage) group() GroupFiles {
 	if s.gateway == nil {
-		return boundGroup()
+		return nil
 	}
 	select {
 	case <-s.gateway.Started:

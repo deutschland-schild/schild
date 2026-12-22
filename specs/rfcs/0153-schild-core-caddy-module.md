@@ -320,7 +320,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 and 2 are built her
 
 **Phase 2 — Remove the dual path**
 
-- [ ] `caddymod.Bind`, `BindConns`, `BindGroup`
+- [x] `caddymod.Bind`, `BindConns`, `BindGroup`, `App.Run`; the tests of `internal/app` start through Caddy and the module
 - [x] The control socket
 - [ ] The reload code of its own; `sent.caddyfile` stays until open question 1 is answered
 

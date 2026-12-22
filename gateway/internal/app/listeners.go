@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,61 +10,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/pires/go-proxyproto"
 )
-
-// startCaddy loads the embedded Caddy: the operator's Caddyfile in ingress
-// mode (ADR-0014), else the single proxy route listen.proxy -> upstream.
-func (a *App) startCaddy(cfg *config.Site) error {
-	if cfg.CaddyIngress() {
-		removeStaged(a.dataDir)
-		text, sent, err := CaddyfileInForce(cfg, a.dataDir)
-		if err != nil {
-			return fmt.Errorf("ingress: %w", err)
-		}
-		if sent {
-			a.log.Warn("ingress: the Caddyfile sent with schild ingress load is in force, the file is not read. schild ingress reload --file goes back to the file", "caddyfile", cfg.Ingress.Caddyfile, "sent", SentCaddyfilePath(a.dataDir))
-		}
-		ing, err := ingressFor(cfg, a.dataDir, text)
-		if ing != nil {
-			for _, w := range ing.Check.Warnings {
-				a.log.Warn("ingress: "+w, "caddyfile", cfg.Ingress.Caddyfile)
-			}
-		}
-		if err != nil {
-			return fmt.Errorf("ingress: %w", err)
-		}
-		// A lost token must not take down sites whose certificates are
-		// valid, so this is an error in the log and not a refusal.
-		for _, p := range caddymod.DNSTokenProblems(ing.JSON) {
-			a.log.Error("ingress: "+p+"; schild serves the certificates it holds and obtains or renews none that needs this token. Fix it and restart schild", "caddyfile", cfg.Ingress.Caddyfile)
-		}
-		// The gate decides each request by the website of the site block
-		// Caddy routed it to (FEAT-04).
-		if ing.JSON, err = caddymod.BindWebsites(ing.JSON, a.Sites.View().Set.RouteWebsite); err != nil {
-			return fmt.Errorf("ingress: %w", err)
-		}
-		if err := caddymod.Load(ing.JSON); err != nil {
-			return fmt.Errorf("ingress: load Caddyfile %s: %w", cfg.Ingress.Caddyfile, err)
-		}
-		a.auditLoaded(context.Background(), &nextIngress{ing: ing, text: text})
-		a.ingress.set(ing, text)
-		a.logIngressRuns(cfg, ing)
-		return nil
-	}
-	proxy, err := upstreamSite(cfg, a.dataDir)
-	if err == nil {
-		err = caddymod.Load(proxy)
-	}
-	if err != nil {
-		return fmt.Errorf("start proxy: %w", err)
-	}
-	a.log.Info("schild running", "profile", cfg.Profile, "proxy", cfg.Listen.Proxy, "upstream", cfg.Upstream.URL,
-		"dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics, "version", buildinfo.String())
-	return nil
-}
 
 // PrepareIngress adapts and checks the Caddyfile of schild.yaml (ADR-0014).
 func (a *App) PrepareIngress() (*caddymod.Ingress, error) {

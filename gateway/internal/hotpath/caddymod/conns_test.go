@@ -122,8 +122,7 @@ func liveConns(t *testing.T, lim bodylimit.ConnLimits, caddyfile string) (*connl
 	}
 	c := &clock{t: time.Now()}
 	l := connlimit.New(connlimit.Options{Limits: lim, Now: c.now})
-	bind(t, testGate(t))
-	t.Cleanup(BindConns(l))
+	bindGateway(t, testGate(t), l)
 	if err := Load(ing.JSON); err != nil {
 		t.Fatal(err)
 	}
