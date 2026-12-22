@@ -60,6 +60,8 @@ type Server struct {
 	total  chan struct{}
 	writes writeBudget
 	cache  reportCache
+
+	listener listener
 }
 
 // who may call an operation.
