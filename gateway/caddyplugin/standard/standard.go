@@ -13,4 +13,5 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/export/caddymodule"         // schild.export
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/caddymodule"     // schild.humancheck
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/caddymodule" // schild.integrationapi
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/caddymodule"    // schild.servercheck
 )

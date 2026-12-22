@@ -270,6 +270,19 @@ func New(t testing.TB, o Options) *Harness {
 	return h
 }
 
+// Module returns the module of the gateway that runs now and has the type M.
+func Module[M any](h *Harness) M {
+	h.T.Helper()
+	for _, m := range h.App.RunningModules() {
+		if m, ok := m.(M); ok {
+			return m
+		}
+	}
+	var none M
+	h.T.Fatalf("the gateway runs no %T", none)
+	return none
+}
+
 // startCaddy starts the gateway as `schild run` does: the config of the
 // adapter, loaded by Caddy, which starts the module schild. It returns when
 // all of it runs. Caddy stops when ctx ends or the process gets SIGTERM, the

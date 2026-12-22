@@ -373,8 +373,7 @@ func (a *App) newDashboard(cfg *config.Site) {
 // behaviour engine to the dashboard, and logs the
 // configuration applied at start.
 func (a *App) wireDashboardHosts(ctx context.Context, cfg *config.Site) error {
-	a.Hosts = a.newHosts(ctx, cfg)
-	a.Dashboard.Hosts = a.Hosts
+	a.Dashboard.Servers = a.serversSummary
 	a.Dashboard.Repos = a.Repos
 	a.Dashboard.Behaviour = dashboardBehaviour{e: a.Behaviour}
 	a.Dashboard.BehaviourDefaults = dashboardBehaviourDefaults()

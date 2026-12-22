@@ -52,3 +52,35 @@ type GroupJob struct {
 	// (jobs.Task).
 	Run func(ctx context.Context, run *jobs.Run) error
 }
+
+// HostReports is the module with the reports of the server check (FEAT-16).
+// The group brings the report of each gateway to the others and shares which
+// findings are accepted; the monitoring reads the system of this server from
+// the report. Without host_check in schild.yaml there is no report, and none of
+// another gateway is stored.
+type HostReports interface {
+	// LocalReportRaw returns the newest report of this server; ok is false
+	// without one.
+	LocalReportRaw(ctx context.Context) (info HostReportInfo, report []byte, ok bool, err error)
+	// PeerDigest returns the digest of the stored report of another gateway,
+	// "" without one.
+	PeerDigest(ctx context.Context, node string) (string, error)
+	// UpsertPeerReport checks and stores the report of another gateway.
+	UpsertPeerReport(ctx context.Context, node, hostname, digest string, report []byte) error
+	// RemovePeer drops what is stored of a gateway that left the group.
+	RemovePeer(ctx context.Context, node string) error
+	// DumpClusterAccepted returns the accepted findings of all gateways as a
+	// JSON object; self is this node. They lie in a table, so they are no
+	// SharedValue. SwapClusterAccepted stores value in their place, or returns
+	// store.ErrChanged when they are not old any more.
+	DumpClusterAccepted(ctx context.Context, self string) ([]byte, error)
+	SwapClusterAccepted(ctx context.Context, self string, old, value []byte) error
+}
+
+// HostReportInfo is what a gateway tells the others of its newest report.
+type HostReportInfo struct {
+	Digest    string `json:"digest"`
+	ReportID  string `json:"report_id"`
+	StartedAt string `json:"started_at"`
+	Hostname  string `json:"hostname"`
+}

@@ -13,8 +13,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
 // Peer server-check replication across the cluster (FEAT-15, FEAT-16, contracts/cluster.md 14a).
@@ -22,6 +22,9 @@ import (
 // on POST /mesh/v0/tell (kind host_check) and serves the gzipped report on
 // POST /mesh/v0/ask (kind host_check). Peers pull only when the digest changed,
 // so idle traffic is near zero and an unreachable node's last report stays visible.
+//
+// The reports lie in a module (modules.HostReports). A reload makes it anew, so
+// every step asks for the one that runs.
 
 const (
 	tellHostCheck     = "host_check"
@@ -54,9 +57,6 @@ type hostCheckReplicator struct {
 }
 
 func (a *App) startGroupHostCheck(ctx context.Context) {
-	if a.Hosts == nil {
-		return
-	}
 	h := &hostCheckReplicator{
 		a:        a,
 		node:     a.Cluster,
@@ -86,7 +86,11 @@ func (h *hostCheckReplicator) serve(ctx context.Context) {
 // answer returns the raw local report when it exists and its digest is the
 // one asked for; the mesh question is then answered with the gzipped report.
 func (h *hostCheckReplicator) answer(ctx context.Context, digest string) ([]byte, bool) {
-	info, raw, ok, err := h.a.Hosts.LocalReportRaw(ctx)
+	reports, ok := h.a.hostReports()
+	if !ok {
+		return nil, false
+	}
+	info, raw, ok, err := reports.LocalReportRaw(ctx)
 	if err != nil || !ok || info.Digest != digest {
 		return nil, false
 	}
@@ -110,7 +114,7 @@ func gzipHostCheck(raw []byte) ([]byte, error) {
 // names is not the one already stored, the peer's report is pulled.
 func (h *hostCheckReplicator) announce(ctx context.Context) {
 	h.node.OnTell(tellHostCheck, func(from string, body []byte) {
-		var in servercheck.PeerReportInfo
+		var in modules.HostReportInfo
 		if json.Unmarshal(body, &in) != nil || len(in.Digest) != 64 {
 			return
 		}
@@ -127,7 +131,11 @@ func (h *hostCheckReplicator) announce(ctx context.Context) {
 // newerDigest reports whether digest names a report other than the one
 // already stored for the peer.
 func (h *hostCheckReplicator) newerDigest(ctx context.Context, from, digest string) bool {
-	have, err := h.a.Hosts.PeerDigest(ctx, from)
+	reports, ok := h.a.hostReports()
+	if !ok {
+		return false
+	}
+	have, err := reports.PeerDigest(ctx, from)
 	return err == nil && have != digest
 }
 
@@ -172,7 +180,11 @@ func (h *hostCheckReplicator) pull(ctx context.Context, from, digest, hostname s
 	if name == "" {
 		name = hostname
 	}
-	if err := h.a.Hosts.UpsertPeerReport(ctx, from, name, digest, raw); err != nil {
+	reports, ok := h.a.hostReports()
+	if !ok {
+		return
+	}
+	if err := reports.UpsertPeerReport(ctx, from, name, digest, raw); err != nil {
 		ratelog.Warn(h.a.log, "cluster: peer host check refused", "from", h.node.PeerName(from), "err", err)
 		return
 	}
@@ -213,7 +225,11 @@ func (h *hostCheckReplicator) loop(ctx context.Context) {
 // announceLocal tells the peers the digest of the local report when it
 // changed, or when the last announce is older than the announce window.
 func (h *hostCheckReplicator) announceLocal(ctx context.Context) {
-	info, _, ok, err := h.a.Hosts.LocalReportRaw(ctx)
+	reports, ok := h.a.hostReports()
+	if !ok {
+		return
+	}
+	info, _, ok, err := reports.LocalReportRaw(ctx)
 	if err != nil || !ok {
 		return
 	}
@@ -230,13 +246,17 @@ func (h *hostCheckReplicator) announceLocal(ctx context.Context) {
 
 // dropRemoved drops the stored reports of peers that left the cluster.
 func (h *hostCheckReplicator) dropRemoved(ctx context.Context) {
+	reports, ok := h.a.hostReports()
+	if !ok {
+		return
+	}
 	st, err := h.node.Live()
 	if err != nil || st == nil {
 		return
 	}
 	for _, m := range st.Members {
 		if m.Removed && !m.Self {
-			_ = h.a.Hosts.RemovePeer(ctx, m.ID)
+			_ = reports.RemovePeer(ctx, m.ID)
 		}
 	}
 }

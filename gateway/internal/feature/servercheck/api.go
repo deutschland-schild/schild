@@ -490,8 +490,8 @@ func (g *Gateway) view(ctx context.Context, id string) (*Agent, error) {
 
 // RunLocalCheck asks for a check of the gateway host ("Jetzt prüfen").
 func (g *Gateway) RunLocalCheck(ctx context.Context) (*LocalCheckRun, error) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
+	g.localMu.Lock()
+	defer g.localMu.Unlock()
 	now := g.now()
 	if g.localState != "" && now.Sub(g.localReq) < 15*time.Minute {
 		return nil, ErrCheckRunning
@@ -521,9 +521,9 @@ func (g *Gateway) runInProcess() {
 		if p := recover(); p != nil {
 			g.log.Error("local check panicked", "panic", p)
 		}
-		g.mu.Lock()
+		g.localMu.Lock()
 		g.localState = ""
-		g.mu.Unlock()
+		g.localMu.Unlock()
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()

@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -57,17 +56,6 @@ func (g *Gateway) Server() (*http.Server, error) {
 		ReadHeaderTimeout: l.HeaderTimeout, ReadTimeout: 0, WriteTimeout: 30 * time.Second, IdleTimeout: l.IdleTimeout,
 		MaxHeaderBytes: 8 << 10, TLSConfig: tlsConfig(g.cert), ConnState: trackConnState,
 		ErrorLog: slogErrorLog(g.log)}, nil
-}
-
-// ListenAndServeTLS serves srv behind the connection limits. It returns
-// when the listener fails or srv is shut down.
-func (g *Gateway) ListenAndServeTLS(srv *http.Server) error {
-	ln, err := net.Listen("tcp", srv.Addr)
-	if err != nil {
-		return err
-	}
-	g.conns = newLimitListener(ln, g.lim.MaxConns, g.lim.MaxConnsPerPeer)
-	return srv.ServeTLS(g.conns, "", "")
 }
 
 // ack writes the answer. HTTP status per host-check.md section 6.

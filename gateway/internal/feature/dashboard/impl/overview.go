@@ -124,7 +124,9 @@ func (s *Server) Overview(ctx context.Context) Overview {
 	}
 	ov.Rules = OverviewRules{CRSVersion: s.CRSVersion}
 	ov.GeoDB = geoDB(s.Geo.SourceInfo())
-	ov.Servers = s.serversSummary(ctx)
+	if s.Servers != nil {
+		ov.Servers = s.Servers(ctx)
+	}
 	return ov
 }
 

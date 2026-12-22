@@ -219,7 +219,9 @@ func (a *App) genericThing(id string) sharedThing {
 // on their first call: the things this build names, and the keys this node
 // shared before, as far as the mark says.
 func (a *App) genericSeed() {
-	a.sharedNamed = map[string]bool{}
+	// Named in a build without the server check too: it is no key of the store
+	// there, and taken for one it would be removed for the whole group.
+	a.sharedNamed = map[string]bool{contract.ClassSettings + "/" + acceptedID: true}
 	for _, t := range a.shared {
 		a.sharedNamed[t.key()] = true
 	}

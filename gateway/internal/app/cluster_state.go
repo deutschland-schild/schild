@@ -109,27 +109,14 @@ func (a *App) sharedThings() []sharedThing {
 		}
 		things = append(things, t)
 	}
-	return append(things,
+	things = append(things,
 		a.kvThing(ruleExceptionsKey, exceptionCodec{}, a.takeRuleExceptions),
 		a.kvThing(websiteAllowlistKey, listCodec{id: "id"}, a.takeWebsiteAllow),
-		a.kvThing(websiteBlocksKey, listCodec{id: "id"}, a.takeWebsiteBlocks),
-		sharedThing{
-			class: contract.ClassSettings,
-			id:    "host_accepted",
-			codec: objectCodec{depth: 1},
-			read: func(ctx context.Context) ([]byte, error) {
-				if a.Hosts == nil || a.Cluster == nil {
-					return nil, nil
-				}
-				return a.Hosts.DumpClusterAccepted(ctx, a.Cluster.ID())
-			},
-			write: func(ctx context.Context, old, v []byte) error {
-				if a.Hosts == nil || a.Cluster == nil {
-					return nil
-				}
-				return a.Hosts.SwapClusterAccepted(ctx, a.Cluster.ID(), old, v)
-			},
-		},
+		a.kvThing(websiteBlocksKey, listCodec{id: "id"}, a.takeWebsiteBlocks))
+	if _, ok := a.hostReports(); ok {
+		things = append(things, a.acceptedFindings())
+	}
+	return append(things,
 		// The agent API reads this key at its first call: a node that
 		// served agents before it joined names clients its own way until
 		// its next start.
@@ -157,6 +144,29 @@ func (a *App) sharedThings() []sharedThing {
 		a.tableThing(contract.ClassLogins, "sessions", 1, nil),
 		a.tableThing(contract.ClassLogins, "agent_tokens", 1, nil),
 	)
+}
+
+// acceptedID is the thing of the accepted findings of the server check. It
+// lies in a table of its module, never in the kv table.
+const acceptedID = "host_accepted"
+
+func (a *App) acceptedFindings() sharedThing {
+	return sharedThing{class: contract.ClassSettings, id: acceptedID, codec: objectCodec{depth: 1},
+		read: func(ctx context.Context) ([]byte, error) {
+			m, ok := a.hostReports()
+			if !ok || a.Cluster == nil {
+				return nil, nil
+			}
+			return m.DumpClusterAccepted(ctx, a.Cluster.ID())
+		},
+		write: func(ctx context.Context, old, v []byte) error {
+			m, ok := a.hostReports()
+			if !ok || a.Cluster == nil {
+				return nil
+			}
+			return m.SwapClusterAccepted(ctx, a.Cluster.ID(), old, v)
+		},
+	}
 }
 
 // The first keys of the browser check are made by every node at its first

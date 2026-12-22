@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
@@ -189,6 +190,18 @@ func (a *App) SharedThingIDs() map[string][]string {
 	}
 	return out
 }
+
+// SharesStoreKey reports whether a build that names no thing of its own takes a
+// key the group holds for one of the store.
+func (a *App) SharesStoreKey(id string) bool {
+	bare := &App{Cluster: a.Cluster, log: a.log}
+	bare.genericSeed()
+	bare.addGenericKey(id)
+	return bare.sharedGeneric[id]
+}
+
+// HostOS returns the system of this server as the monitoring reads it.
+func (a *App) HostOS() *monitoring.HostOS { return a.hostOS()() }
 
 // OrderLock reports whether a lock of the certificate storage waits for the
 // node to be in step (cluster_files.go).

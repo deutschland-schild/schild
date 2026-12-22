@@ -1,0 +1,195 @@
+//go:build !release
+
+package app_test
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/deutschland-schild/schild/contract/testkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+)
+
+// TestReloadOfTheServerCheck (RFC-0153): a reload takes over host_check, its
+// agents and the address of the agent listener included. The certificate the
+// agents pinned and the wrong enrolments counted outlive it, and a config that
+// is refused changes no agent.
+func TestReloadOfTheServerCheck(t *testing.T) {
+	t.Setenv(app.HostAgentsEnv, "1")
+	addr, moved := apptest.FreeAddr(t), apptest.FreeAddr(t)
+	k := testkeys.Get("agent-a")
+	section := func(addr, key string) string {
+		return fmt.Sprintf("host_check:\n  report_dir: %q\n  agents:\n    enabled: true\n    listen: %q\n    keys: [%s]\n", t.TempDir(), addr, key)
+	}
+	agent := func(revoked bool) string {
+		return fmt.Sprintf("{keyid: %q, public_key: %q, revoked: %v}", k.KeyID, k.Public, revoked)
+	}
+	first, withKey, revoked := section(addr, ""), section(addr, agent(false)), section(moved, agent(true))
+	h := apptest.New(t, apptest.Options{Listeners: true, Extra: first})
+	path := filepath.Join(h.Dir, "schild.yaml")
+	reload := func(old, next string) error {
+		t.Helper()
+		b, err := os.ReadFile(path)
+		if err != nil || !strings.Contains(string(b), old) {
+			t.Fatalf("%v: the file has no %q", err, old)
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(string(b), old, next, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err = h.Reload()
+		return err
+	}
+	// call sends a wrong enrolment on a connection of its own, and returns the
+	// status and the pin of the certificate.
+	call := func(addr string) (int, string) {
+		t.Helper()
+		c := &http.Client{Transport: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+		resp, err := c.Post("https://"+addr+"/v0/agent/enrol", "application/json", bytes.NewReader([]byte("junk")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		_, _ = io.Copy(io.Discard, resp.Body)
+		sum := sha256.Sum256(resp.TLS.PeerCertificates[0].Raw)
+		return resp.StatusCode, "sha256:" + hex.EncodeToString(sum[:])
+	}
+	agents := func() string {
+		t.Helper()
+		as, err := serverCheck(h).Agents(t.Context(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, a := range as {
+			out = append(out, a.KeyID+" "+a.Status)
+		}
+		return strings.Join(out, ",")
+	}
+
+	_, pin := call(addr)
+	code := 0
+	for range 12 {
+		code, _ = call(addr)
+	}
+	if code != http.StatusTooManyRequests {
+		t.Fatalf("12 wrong enrolments: %d, want 429", code)
+	}
+
+	// Refused for another key: the agent of the file is not enrolled.
+	other := "ingress: {trusted_proxies: [192.0.2.0/24]}\n"
+	if err := reload(first, withKey+other); err == nil || !strings.Contains(err.Error(), "cannot change ingress.trusted_proxies yet") {
+		t.Fatalf("reload with a key only a start reads: %v", err)
+	}
+	if got := agents(); got != "" {
+		t.Errorf("a refused config enrolled %s", got)
+	}
+
+	before := serverCheck(h)
+	if err := reload(withKey+other, withKey); err != nil {
+		t.Fatal(err)
+	}
+	if serverCheck(h) == before {
+		t.Fatal("the reload kept the instance of the config before")
+	}
+	if got := agents(); got != k.KeyID+" enrolled" {
+		t.Errorf("agents after the reload: %q", got)
+	}
+	if code, now := call(addr); code != http.StatusTooManyRequests || now != pin {
+		t.Errorf("after the reload: %d, want 429; pin %s, want %s", code, now, pin)
+	}
+
+	if err := reload(withKey, revoked); err != nil {
+		t.Fatal(err)
+	}
+	if got := agents(); got != k.KeyID+" revoked" {
+		t.Errorf("agents after the key was revoked: %q", got)
+	}
+	if code, now := call(moved); code != http.StatusTooManyRequests || now != pin {
+		t.Errorf("at the new address: %d, want 429; pin %s, want %s", code, now, pin)
+	}
+	if c, err := tls.Dial("tcp", addr, &tls.Config{InsecureSkipVerify: true}); err == nil {
+		_ = c.Close()
+		t.Error("the old address still answers")
+	}
+
+	if err := reload(revoked, ""); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := tls.Dial("tcp", moved, &tls.Config{InsecureSkipVerify: true}); err == nil {
+		_ = c.Close()
+		t.Error("the agent listener runs without host_check")
+	}
+	h.Login()
+	if code, b := h.API("GET", "/hosts", nil); code != 200 || !strings.Contains(string(b), `"items":[]`) {
+		t.Errorf("the servers without host_check: %d %s", code, b)
+	}
+}
+
+// TestReloadRefusesHostAgents (ADR-0012): a reload does not switch on what a
+// start refuses.
+func TestReloadRefusesHostAgents(t *testing.T) {
+	t.Parallel()
+	h := apptest.New(t, apptest.Options{Extra: "host_check: {}\n"})
+	path, text := siteFile(t, h)
+	next := strings.Replace(text, "host_check: {}", `host_check: {agents: {enabled: true, listen: "127.0.0.1:8790"}}`, 1)
+	if _, err := h.App.CheckSite(path, []byte(next)); err == nil || !strings.Contains(err.Error(), "not part of this version") {
+		t.Fatalf("a reload with host_check.agents: %v", err)
+	}
+}
+
+// TestMonitoringNamesTheSystemOfTheReport: the monitoring reads the system of
+// this server from the report of the server check.
+func TestMonitoringNamesTheSystemOfTheReport(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "reports")
+	writeGatewayCheckReport(t, dir, "web-1", "11111111-2222-4333-8444-777777777777")
+	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + dir + "\n"})
+	if o := h.App.HostOS(); o == nil || o.Name != "Debian GNU/Linux 12 (bookworm)" || o.Source != "host_report" {
+		t.Errorf("the system of this server: %+v", o)
+	}
+}
+
+// TestWithoutTheServerCheckModule: a build without the module has no Server
+// card and no report for the monitoring. The group leaves the accepted findings
+// alone: they are not taken for a key of the store, whose absence here would
+// remove them on every gateway.
+func TestWithoutTheServerCheckModule(t *testing.T) {
+	app.Parallel(t)
+	g := newGroup(t, "web-1")[0]
+	g.start(t)
+	if ids := g.h.App.SharedThingIDs()["settings"]; !slices.Contains(ids, "host_accepted") {
+		t.Fatalf("the group does not share the accepted findings: %v", ids)
+	}
+	if g.h.App.SharesStoreKey("host_accepted") || !g.h.App.SharesStoreKey("future_feature_v1") {
+		t.Error("a build without the module takes the accepted findings for a key of the store")
+	}
+	if err := g.h.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	a, err := app.New(t.Context(), app.Options{ConfigPath: filepath.Join(g.h.Dir, "schild.yaml"), NoListeners: true, Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Stop()
+	if s := a.Dashboard.Servers(t.Context()); s != nil {
+		t.Errorf("Server card without the module: %+v", s)
+	}
+	if o := a.HostOS(); o != nil {
+		t.Errorf("a report without the module: %+v", o)
+	}
+	if ids := a.SharedThingIDs()["settings"]; slices.Contains(ids, "host_accepted") {
+		t.Error("the group shares accepted findings nobody stores")
+	}
+}

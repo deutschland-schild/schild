@@ -35,6 +35,7 @@ var (
 		"internal/feature/crawlers",
 		"internal/feature/export",
 		"internal/feature/humancheck",
+		"internal/feature/servercheck",
 	}
 	// hotPathPackages must reach neither the store nor the management APIs.
 	hotPathPackages = []string{
@@ -72,6 +73,7 @@ var (
 		"internal/feature/export",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
+		"internal/feature/servercheck",
 	}
 	// notYetModules lie in internal/feature and keep no import rule yet.
 	// TEMPORARY: a package leaves the list when it becomes a module
@@ -79,7 +81,6 @@ var (
 	notYetModules = []string{
 		"internal/feature/bots",
 		"internal/feature/monitoring",
-		"internal/feature/servercheck",
 		"internal/feature/waf_crowdsec",
 	}
 )

@@ -46,7 +46,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -130,8 +129,6 @@ type App struct {
 	Events    *eventlog.Log
 	Metrics   *metrics.Metrics
 	Dashboard *dashboard.Server
-	// Hosts is the server check and agents (FEAT-16); nil without host_check.
-	Hosts *servercheck.Gateway
 
 	// GeoUpdater downloads the geo database with the operator's own key
 	// (geo.provider ipinfo or maxmind, FEAT-11); nil with dbip.

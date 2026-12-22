@@ -37,6 +37,10 @@ func loadOrCreateCert(certFile, keyFile, dir, nodeName string) (*tls.Certificate
 	cf, kf := filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem")
 	if c, err := tls.LoadX509KeyPair(cf, kf); err == nil {
 		return &c, nil
+	} else if pe := (*os.PathError)(nil); errors.As(err, &pe) && !errors.Is(err, os.ErrNotExist) {
+		// There, but not readable now: a new one would lock out every agent
+		// that pinned it.
+		return nil, err
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err

@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
@@ -121,6 +122,29 @@ func (a *App) dashboardRoutes() []dashboard.Route {
 		out = append(out, m.DashboardRoutes()...)
 	}
 	return out
+}
+
+// serversSummary is the Server card of the overview. TEMPORARY, as
+// dashboardRoutes.
+func (a *App) serversSummary(ctx context.Context) *dashboard.ServersSummary {
+	m, ok, err := modules.Find[dashboard.HasServers](a.core())
+	if err != nil {
+		ratelog.Error(a.log, "server card", "err", err)
+	}
+	if !ok {
+		return nil
+	}
+	return m.ServersSummary(ctx)
+}
+
+// hostReports is the module with the reports of the server check now; ok is
+// false in a build without it.
+func (a *App) hostReports() (m modules.HostReports, ok bool) {
+	m, ok, err := modules.Find[modules.HostReports](a.core())
+	if err != nil {
+		ratelog.Error(a.log, "server check", "err", err)
+	}
+	return m, ok
 }
 
 // sharedValues are the values the modules share with the group. A reload makes

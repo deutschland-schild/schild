@@ -205,7 +205,7 @@ func (g *Gateway) recordReject(ctx context.Context, hostID, code, detail string)
 
 // expireNonces drops nonces outside the replay window.
 func (g *Gateway) expireNonces(ctx context.Context) {
-	if _, err := g.db.ExecContext(ctx, "DELETE FROM agent_nonces WHERE expires_ms < ?", ms(g.now())); err != nil {
+	if _, err := g.db.ExecContext(ctx, "DELETE FROM agent_nonces WHERE expires_ms < ?", ms(g.now())); err != nil && ctx.Err() == nil {
 		ratelog.Warn(g.log, "expire agent nonces", "err", err)
 	}
 }
