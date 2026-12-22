@@ -106,7 +106,7 @@ func (a *App) sharedThings() []sharedThing {
 		a.kvThing(overlayKey, objectCodec{depth: 8}, a.takeStoredSettings(overlayKey)),
 		a.kvThing(ownersKey, objectCodec{depth: 1}, nil),
 		a.kvThing(crawlers.StoreKey, site, a.takeCrawlers),
-		a.kvThing(accesslock.StoreKey, site, a.takeAccess),
+		a.kvThing(accesslock.StoreKey, site, a.Access.TakeShared),
 		a.firstOnce(a.kvThing(humancheck.StoreKey, site, a.takeHumanCheck)),
 		a.kvThing(ruleExceptionsKey, exceptionCodec{}, a.takeRuleExceptions),
 		a.kvThing(websiteAllowlistKey, listCodec{id: "id"}, a.takeWebsiteAllow),
@@ -287,26 +287,6 @@ func (a *App) takeCrawlers(ctx context.Context, old, v []byte) error {
 		return err
 	}
 	a.Crawlers.Set(st)
-	return nil
-}
-
-func (a *App) takeAccess(ctx context.Context, old, v []byte) error {
-	st := accesslock.NewState()
-	if len(v) > 0 {
-		if err := json.Unmarshal(v, st); err != nil {
-			return err
-		}
-	}
-	if st.Entries == nil {
-		st.Entries = map[string]*accesslock.Entry{}
-	}
-	a.accessMu.Lock()
-	defer a.accessMu.Unlock()
-	if err := a.Store.Swap(ctx, accesslock.StoreKey, old, v); err != nil {
-		return err
-	}
-	a.Access.Store(st)
-	a.writeAccessActive()
 	return nil
 }
 

@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // ingressSite is a gateway that runs from a schild.yaml with a Caddyfile, as
@@ -121,7 +122,7 @@ func lockWebsite(t *testing.T, a *app.App, website string) {
 	done := make(chan error, 1)
 	go func() {
 		pw := "correct horse battery"
-		_, err := a.SetAccess(ctx, website, app.AccessChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "test"})
+		_, err := a.Access.SetAccess(ctx, website, accesslock.Change{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "test"})
 		done <- err
 	}()
 	select {
@@ -260,7 +261,7 @@ func TestLoadsAtTheSameTime(t *testing.T) {
 		wg.Go(func() {
 			_ = s.app.PutRoute(t.Context(), s.route(fmt.Sprintf("x%d.example.test", i)))
 		})
-		wg.Go(func() { _, _ = s.app.RemoveAccess(t.Context(), "a.example.test", "test", "") })
+		wg.Go(func() { _, _ = s.app.Access.RemoveAccess(t.Context(), "a.example.test", "test", "") })
 	}
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()

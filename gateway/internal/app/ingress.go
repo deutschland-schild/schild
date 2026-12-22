@@ -88,7 +88,7 @@ func sameListeners(running, next []byte) error {
 }
 
 // checkLocked refuses a config that takes a website with an access lock or a
-// maintenance mode out of how it is served. Called with accessMu held.
+// maintenance mode out of how it is served. Called with the access lock held.
 func (a *App) checkLocked(running ingressInForce, next *sites.View, nextJSON []byte) error {
 	gone, err := a.lockedAndGone(running, a.Sites.View(), next, nextJSON)
 	if err != nil {
@@ -102,7 +102,7 @@ func (a *App) checkLocked(running ingressInForce, next *sites.View, nextJSON []b
 
 // lockedAndGone returns the websites with an access lock or a maintenance
 // mode that next would not serve as cur does. nextJSON is the config of
-// next, with the websites bound. Called with accessMu held.
+// next, with the websites bound. Called with the access lock held.
 //
 // Such a website has to be served by the same routes as before: everything
 // in the config that can decide a request for one of its names stays as it

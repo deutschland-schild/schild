@@ -10,7 +10,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 
 	"github.com/deutschland-schild/schild/contract/config"
 )
@@ -56,7 +55,7 @@ type SiteChange struct {
 	// is a load of the routes, and the Caddyfile of the operator is as before.
 	next   *nextIngress
 	routes bool
-	unlock func() // gives accessMu back
+	unlock func() // lets the access lock change again
 }
 
 // CheckLoad checks whether a config with the schild.yaml body, read from
@@ -70,8 +69,7 @@ func (a *App) CheckLoad(path string, body []byte, file *Caddyfile, ownSites bool
 	if err != nil {
 		return nil, err
 	}
-	a.accessMu.Lock()
-	c.unlock = sync.OnceFunc(a.accessMu.Unlock)
+	c.unlock = a.Access.Hold()
 	switch {
 	case file != nil:
 		if c.routes = file.Replaces != ""; c.routes {
@@ -101,7 +99,7 @@ func (a *App) settingsFile() map[string]any {
 
 // checkNothingLocked refuses a config with sites schild does not know while a
 // website has an access lock or a maintenance mode: the config may serve it
-// without them. Called with accessMu held.
+// without them. Called with the access lock held.
 func (a *App) checkNothingLocked() error {
 	cur := a.Sites.View()
 	on := slices.DeleteFunc(a.lockedWebsites(), func(id string) bool {

@@ -22,8 +22,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // tlsBench is a gateway with HTTPS websites: certificates of the internal
@@ -107,7 +107,7 @@ func (b *tlsBench) waitCert(host string, certs ...tls.Certificate) {
 func (b *tlsBench) lock(id string) {
 	b.t.Helper()
 	pw := "korrekt-pferd-batterie"
-	if _, err := b.App.SetAccess(context.Background(), id, app.AccessChange{
+	if _, err := b.App.Access.SetAccess(context.Background(), id, accesslock.Change{
 		Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 		b.t.Fatal(err)
 	}

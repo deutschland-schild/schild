@@ -204,9 +204,8 @@ type App struct {
 	// loops are the background loops of goLoop; Run waits for them before it
 	// closes the stores.
 	loops sync.WaitGroup
-	// Access is the access lock (FEAT-09 step 1); accessMu around changes.
-	Access   *accesslock.Lock
-	accessMu sync.Mutex
+	// Access is the access lock (FEAT-09 step 1).
+	Access *accesslock.Service
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut).
 	HumanCheck   *humancheck.Gate
 	humanCheckMu sync.Mutex

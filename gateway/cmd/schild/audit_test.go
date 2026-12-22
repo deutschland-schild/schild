@@ -410,7 +410,7 @@ func TestAuditLockCommands(t *testing.T) {
 	})
 	// FEAT-09: lock off is the way back in from the host, so it ends a
 	// maintenance mode too, and says so in the log.
-	if _, err := h.App.SetMaintenance(ctx, "default", true, "", "dashboard", "admin"); err != nil {
+	if _, err := h.App.Access.SetMaintenance(ctx, "default", true, "", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	e = newEntry(t, data, "maintenance.set", "cli:lock off", func() {

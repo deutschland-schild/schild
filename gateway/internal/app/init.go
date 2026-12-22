@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
@@ -169,9 +170,10 @@ func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	a.Gate.Counters = gate.NewCounters()
 	a.Gate.Summary = a.addSummary
 	a.Gate.Sites = a.Sites
-	if err := a.newAccess(ctx); err != nil {
+	if a.Access, err = accesslock.Open(ctx, a.core()); err != nil {
 		return err
 	}
+	a.Gate.Access = a.Access.Lock
 	if err := a.newHumanCheck(ctx); err != nil {
 		return err
 	}

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/routes"
@@ -29,12 +28,11 @@ func (a *App) loadRoutes(all []routes.Route) error {
 	if f := testRouteSwap.Load(); f != nil {
 		(*f)(a)
 	}
-	// A reload holds accessMu until it is done, so the load starts from what
-	// runs. The module schild takes accessMu for its own check: the lock is
+	// A reload holds the access lock until it is done, so the load starts from what
+	// runs. The module schild holds it for its own check: it is
 	// given back before Caddy loads, and a config that came in between makes
 	// this load fail (Caddyfile.Replaces).
-	a.accessMu.Lock()
-	unlock := sync.OnceFunc(a.accessMu.Unlock)
+	unlock := a.Access.Hold()
 	defer unlock()
 	running := a.ingress.now()
 	if running.json == nil || a.Draining() {
