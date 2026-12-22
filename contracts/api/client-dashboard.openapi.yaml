@@ -235,7 +235,7 @@ paths:
           description: Protection state.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AccessProtectionState" }
+              schema: { $ref: "#/components/schemas/WebsiteAccess" }
         "404": { $ref: "#/components/responses/Problem" }
     put:
       tags: [websites]
@@ -260,7 +260,7 @@ paths:
           description: The protection now in force.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AccessProtectionState" }
+              schema: { $ref: "#/components/schemas/WebsiteAccess" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
     delete:
@@ -297,7 +297,7 @@ paths:
           description: The state now in force.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AccessProtectionState" }
+              schema: { $ref: "#/components/schemas/WebsiteAccess" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /websites/{website}/crawlers:
@@ -316,7 +316,7 @@ paths:
           description: The policy.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/CrawlerPolicyState" }
+              schema: { $ref: "#/components/schemas/WebsiteCrawlerPolicy" }
         "404": { $ref: "#/components/responses/Problem" }
     put:
       tags: [websites]
@@ -342,7 +342,7 @@ paths:
           description: The policy now in force.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/CrawlerPolicyState" }
+              schema: { $ref: "#/components/schemas/WebsiteCrawlerPolicy" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
@@ -364,7 +364,7 @@ paths:
           description: The browser verification state.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/HumanCheckState" }
+              schema: { $ref: "#/components/schemas/WebsiteHumanCheck" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
     put:
@@ -392,7 +392,7 @@ paths:
           description: The policy now in force.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/HumanCheckState" }
+              schema: { $ref: "#/components/schemas/WebsiteHumanCheck" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
@@ -411,7 +411,7 @@ paths:
           description: The state now in force (policy off).
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/HumanCheckState" }
+              schema: { $ref: "#/components/schemas/WebsiteHumanCheck" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /incidents:
@@ -449,7 +449,7 @@ paths:
           description: The switch.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AgentAPIState" }
+              schema: { $ref: "#/components/schemas/AgentAPISwitch" }
     put:
       tags: [agent-api]
       operationId: setAgentAPI
@@ -474,7 +474,7 @@ paths:
           description: The switch now in force.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AgentAPIState" }
+              schema: { $ref: "#/components/schemas/AgentAPISwitch" }
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /agent-api/calls:
@@ -2998,12 +2998,12 @@ components:
             runs a build that tells no points, or the two were at no common point for a minute (changes without a
             pause, or a member that is behind).
           properties:
-            blocks: { $ref: "#/components/schemas/GroupSameState" }
-            settings: { $ref: "#/components/schemas/GroupSameState" }
-            access: { $ref: "#/components/schemas/GroupSameState" }
-            logins: { $ref: "#/components/schemas/GroupSameState" }
+            blocks: { $ref: "#/components/schemas/GroupComparison" }
+            settings: { $ref: "#/components/schemas/GroupComparison" }
+            access: { $ref: "#/components/schemas/GroupComparison" }
+            logins: { $ref: "#/components/schemas/GroupComparison" }
         clock_skew_ms: { type: integer, description: "The member's clock minus this node's in milliseconds, as of its last word within the last minute (the time on the way counts in). Absent when it named no time. From 10 000 on the dashboard names it; a record more than 60 s ahead is refused (contracts/cluster.md section 4)." }
-    GroupSameState: { type: string, enum: [same, differs, unknown] }
+    GroupComparison: { type: string, enum: [same, differs, unknown] }
     GroupVitals:
       type: object
       additionalProperties: false
@@ -4958,7 +4958,7 @@ components:
         operator: { type: string, maxLength: 64 }
         category: { $ref: "#/components/schemas/CrawlerCategory" }
         verifiable: { type: boolean, description: "The operator publishes address ranges: an impersonator of this crawler can be told apart." }
-    CrawlerPolicyState:
+    WebsiteCrawlerPolicy:
       type: object
       additionalProperties: false
       required: [website, policy, updated_at, actor, catalogue_version, crawlers, presets]
@@ -5013,7 +5013,7 @@ components:
         message: { type: string, maxLength: 500, description: Text of the maintenance page; empty = the default text. }
         updated_at: { $ref: "#/components/schemas/Timestamp" }
         actor: { type: string, enum: [dashboard, cli] }
-    AccessProtectionState:
+    WebsiteAccess:
       type: object
       additionalProperties: false
       required: [website, protection, maintenance]
@@ -5200,22 +5200,22 @@ components:
         status: { type: integer, minimum: 100, maximum: 599 }
         rows: { type: integer, minimum: 0 }
         bytes: { type: integer, minimum: 0 }
-    AgentAPIState:
+    AgentAPISwitch:
       description: D103, the switch of the agent API.
       type: object
       additionalProperties: false
-      required: [enabled, config_enabled, state_source, listen, listening, active_tokens, firewall_tokens, updated_at, actor]
+      required: [enabled, config_enabled, source, listen, listening, active_tokens, firewall_tokens, updated_at, actor]
       properties:
         enabled: { type: boolean, description: "What holds: false when agent_api.enabled of schild.yaml is false, else the value set in the dashboard, else true." }
         config_enabled: { type: boolean, description: "agent_api.enabled of schild.yaml (on by default), what a reset gives back. false: nothing can be switched in the dashboard." }
-        state_source: { type: string, enum: [config, dashboard], description: "config: schild.yaml or its default decides, always so with config_enabled false. dashboard: the switch was set here." }
+        source: { type: string, enum: [config, dashboard], description: "config: schild.yaml or its default decides, always so with config_enabled false. dashboard: the switch was set here." }
         listen: { type: string, maxLength: 64, description: "agent_api.listen, e.g. 127.0.0.1:8789." }
         listening: { type: boolean, description: "The listener is open. false with enabled true: it did not open (error), or this process serves no listeners." }
         error: { type: string, maxLength: 300, description: "Why the listener is not open while enabled: the port is in use, or the address names every interface outside a container. Absent otherwise." }
         active_tokens: { type: integer, minimum: 0, description: "Tokens that are neither revoked nor expired." }
         firewall_tokens: { type: integer, minimum: 0, description: "Of those, tokens with scope firewall:sync: `schild firewall run` depends on the agent API, so the UI warns before switching off." }
-        updated_at: { $ref: "#/components/schemas/NullableTimestamp", description: "When the switch was set in the dashboard; null with state_source config." }
-        actor: { type: [string, "null"], maxLength: 64, description: "The dashboard user who set it; null with state_source config." }
+        updated_at: { $ref: "#/components/schemas/NullableTimestamp", description: "When the switch was set in the dashboard; null with source config." }
+        actor: { type: [string, "null"], maxLength: 64, description: "The dashboard user who set it; null with source config." }
     AgentAPIInput:
       description: Exactly one of enabled and reset.
       type: object
@@ -5237,7 +5237,7 @@ components:
       additionalProperties: false
       required: [enabled, log_days, tokens, items, next_cursor]
       properties:
-        enabled: { type: boolean, description: "The agent API is on (AgentAPIState.enabled)." }
+        enabled: { type: boolean, description: "The agent API is on (AgentAPISwitch.enabled)." }
         log_days: { type: integer, minimum: 1, maximum: 90 }
         tokens: { type: array, maxItems: 256, items: { $ref: "#/components/schemas/AgentTokenInfo" } }
         items: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/AgentCall" } }
@@ -5390,7 +5390,7 @@ components:
         site: { $ref: "#/components/schemas/WebsiteId" }
         filters: { type: array, maxItems: 4, items: { $ref: "#/components/schemas/FilterExpr" } }
         items: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/AlertItem" } }
-    HumanCheckState:
+    WebsiteHumanCheck:
       description: >-
         The browser verification of a website ("Kurze Prüfung", MVP-12 v1_cut, contracts/human-check.md):
         the policy in force and the aggregate challenge counters since process start. Purely local proof-of-work

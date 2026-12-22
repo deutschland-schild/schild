@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { api, csrf, errorMessage, problemOf } from './client'
 
 type S = components['schemas']
-export type AgentAPIState = S['AgentAPIState']
+export type AgentAPISwitch = S['AgentAPISwitch']
 export type AgentAPIInput = S['AgentAPIInput']
 export type AgentTokenInfo = S['AgentTokenInfo']
 export type AgentTokenScope = AgentTokenInfo['scope']

@@ -194,11 +194,11 @@
     ],
     "type": "object"
    },
-   "AccessState": {
+   "AccessSettings": {
     "additionalProperties": false,
     "properties": {
      "maintenance": {
-      "$ref": "#/components/schemas/MaintenanceState"
+      "$ref": "#/components/schemas/MaintenanceSettings"
      },
      "protection": {
       "oneOf": [
@@ -1222,7 +1222,7 @@
     ],
     "type": "object"
    },
-   "MaintenanceState": {
+   "MaintenanceSettings": {
     "additionalProperties": false,
     "properties": {
      "enabled": {
@@ -1831,7 +1831,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/AccessState"
+         "$ref": "#/components/schemas/AccessSettings"
         }
        }
       },
@@ -1861,7 +1861,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/AccessState"
+         "$ref": "#/components/schemas/AccessSettings"
         }
        }
       },
@@ -2402,7 +2402,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/MaintenanceState"
+         "$ref": "#/components/schemas/MaintenanceSettings"
         }
        }
       },

@@ -5,7 +5,7 @@
  * Mock mode and tests only.
  */
 import type { HttpHandler } from 'msw'
-import type { CrawlerCatalogueEntry, CrawlerPolicy, CrawlerPolicyInput, CrawlerPolicyState } from '@/api/crawlers'
+import type { CrawlerCatalogueEntry, CrawlerPolicy, CrawlerPolicyInput, WebsiteCrawlerPolicy } from '@/api/crawlers'
 import type { MockState } from './data'
 import type { WebsiteHandlerTools } from './websites'
 import { http, HttpResponse } from 'msw'
@@ -20,7 +20,7 @@ export function mockCrawlers(): CrawlerCatalogueEntry[] {
   return MOCK_BOTS.map(b => ({ id: b.id, name: b.name, operator: b.operator, category: b.category as CrawlerCatalogueEntry['category'], verifiable: b.ranges !== 'none' }))
 }
 
-function stateOf(st: MockState, site: string): CrawlerPolicyState {
+function stateOf(st: MockState, site: string): WebsiteCrawlerPolicy {
   const p = st.crawlers[site]
   return {
     website: site,

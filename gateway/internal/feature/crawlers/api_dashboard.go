@@ -26,8 +26,8 @@ func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") 
 const noCatalogue = "2000-01-01.0"
 
 // dashboardState is getCrawlerPolicy and setCrawlerPolicy.
-func (s *Service) dashboardState(website string) cc.State {
-	st := cc.State{Website: website, Policy: cc.Policy{}.Wire(), CatalogueVersion: noCatalogue, Crawlers: []cc.CatalogueEntry{}, Presets: cc.PresetNames}
+func (s *Service) dashboardState(website string) cc.WebsiteCrawlerPolicy {
+	st := cc.WebsiteCrawlerPolicy{Website: website, Policy: cc.Policy{}.Wire(), CatalogueVersion: noCatalogue, Crawlers: []cc.CatalogueEntry{}, Presets: cc.PresetNames}
 	if x := s.Entry(website); x != nil {
 		st.Policy = x.Policy.Wire()
 		u, actor := ts(x.UpdatedAt), x.Actor

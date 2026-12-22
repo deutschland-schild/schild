@@ -2094,16 +2094,16 @@ export interface components {
             vitals?: components["schemas"]["GroupVitals"];
             /** @description Not for this node: per class whether what is in force on the member is what is in force on this node, by the keyed hashes the gateways tell each other every 5 s, each with the point of the state it was computed at (contracts/cluster.md section 14). Hashes are compared only at the same point, so a change on its way is never a difference. same: equal at the last point both were at, within the last minute. differs: different at the same point (what is in force differs although both hold the same records), or different records at the same vector for 10 s. unknown: the member is not reached, told no hash lately, runs a build that tells no points, or the two were at no common point for a minute (changes without a pause, or a member that is behind). */
             shared_state?: {
-                blocks: components["schemas"]["GroupSameState"];
-                settings: components["schemas"]["GroupSameState"];
-                access: components["schemas"]["GroupSameState"];
-                logins: components["schemas"]["GroupSameState"];
+                blocks: components["schemas"]["GroupComparison"];
+                settings: components["schemas"]["GroupComparison"];
+                access: components["schemas"]["GroupComparison"];
+                logins: components["schemas"]["GroupComparison"];
             };
             /** @description The member's clock minus this node's in milliseconds, as of its last word within the last minute (the time on the way counts in). Absent when it named no time. From 10 000 on the dashboard names it; a record more than 60 s ahead is refused (contracts/cluster.md section 4). */
             clock_skew_ms?: number;
         };
         /** @enum {string} */
-        GroupSameState: "same" | "differs" | "unknown";
+        GroupComparison: "same" | "differs" | "unknown";
         /** @description How the member said it is doing, as it told this node within the last 20 s (this node: read now). Absent when it said nothing lately or runs a build that tells no vitals. A value outside its range is null. Shown, never decided on. */
         GroupVitals: {
             /** @description When this node was told. */
@@ -3668,7 +3668,7 @@ export interface components {
             /** @description The operator publishes address ranges: an impersonator of this crawler can be told apart. */
             verifiable: boolean;
         };
-        CrawlerPolicyState: {
+        WebsiteCrawlerPolicy: {
             website: components["schemas"]["WebsiteId"];
             policy: components["schemas"]["CrawlerPolicy"];
             updated_at: components["schemas"]["NullableTimestamp"];
@@ -3705,7 +3705,7 @@ export interface components {
             /** @enum {string} */
             actor: "dashboard" | "cli";
         };
-        AccessProtectionState: {
+        WebsiteAccess: {
             website: components["schemas"]["WebsiteId"];
             protection: components["schemas"]["AccessProtection"] | null;
             maintenance: components["schemas"]["MaintenanceMode"];
@@ -3843,7 +3843,7 @@ export interface components {
             bytes: number;
         };
         /** @description D103, the switch of the agent API. */
-        AgentAPIState: {
+        AgentAPISwitch: {
             /** @description What holds: false when agent_api.enabled of schild.yaml is false, else the value set in the dashboard, else true. */
             enabled: boolean;
             /** @description agent_api.enabled of schild.yaml (on by default), what a reset gives back. false: nothing can be switched in the dashboard. */
@@ -3852,7 +3852,7 @@ export interface components {
              * @description config: schild.yaml or its default decides, always so with config_enabled false. dashboard: the switch was set here.
              * @enum {string}
              */
-            state_source: "config" | "dashboard";
+            source: "config" | "dashboard";
             /** @description agent_api.listen, e.g. 127.0.0.1:8789. */
             listen: string;
             /** @description The listener is open. false with enabled true: it did not open (error), or this process serves no listeners. */
@@ -3863,9 +3863,9 @@ export interface components {
             active_tokens: number;
             /** @description Of those, tokens with scope firewall:sync: `schild firewall run` depends on the agent API, so the UI warns before switching off. */
             firewall_tokens: number;
-            /** @description When the switch was set in the dashboard; null with state_source config. */
+            /** @description When the switch was set in the dashboard; null with source config. */
             updated_at: components["schemas"]["NullableTimestamp"];
-            /** @description The dashboard user who set it; null with state_source config. */
+            /** @description The dashboard user who set it; null with source config. */
             actor: string | null;
         };
         /** @description Exactly one of enabled and reset. */
@@ -3882,7 +3882,7 @@ export interface components {
             next_cursor: string | null;
         };
         AgentCallLog: {
-            /** @description The agent API is on (AgentAPIState.enabled). */
+            /** @description The agent API is on (AgentAPISwitch.enabled). */
             enabled: boolean;
             log_days: number;
             tokens: components["schemas"]["AgentTokenInfo"][];
@@ -4028,7 +4028,7 @@ export interface components {
             items: components["schemas"]["AlertItem"][];
         };
         /** @description The browser verification of a website ("Kurze Prüfung", MVP-12 v1_cut, contracts/human-check.md): the policy in force and the aggregate challenge counters since process start. Purely local proof-of-work with an accessible no-JS button; no third-party service, no fingerprinting, no visitor identifier. */
-        HumanCheckState: {
+        WebsiteHumanCheck: {
             website: components["schemas"]["WebsiteId"];
             policy: components["schemas"]["HumanCheckPolicy"];
             counts: components["schemas"]["HumanCheckCounters"];
@@ -5763,7 +5763,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccessProtectionState"];
+                    "application/json": components["schemas"]["WebsiteAccess"];
                 };
             };
             404: components["responses"]["Problem"];
@@ -5793,7 +5793,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccessProtectionState"];
+                    "application/json": components["schemas"]["WebsiteAccess"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -5848,7 +5848,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccessProtectionState"];
+                    "application/json": components["schemas"]["WebsiteAccess"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -5873,7 +5873,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CrawlerPolicyState"];
+                    "application/json": components["schemas"]["WebsiteCrawlerPolicy"];
                 };
             };
             404: components["responses"]["Problem"];
@@ -5903,7 +5903,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CrawlerPolicyState"];
+                    "application/json": components["schemas"]["WebsiteCrawlerPolicy"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -5929,7 +5929,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HumanCheckState"];
+                    "application/json": components["schemas"]["WebsiteHumanCheck"];
                 };
             };
             404: components["responses"]["Problem"];
@@ -5960,7 +5960,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HumanCheckState"];
+                    "application/json": components["schemas"]["WebsiteHumanCheck"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -5988,7 +5988,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HumanCheckState"];
+                    "application/json": components["schemas"]["WebsiteHumanCheck"];
                 };
             };
             404: components["responses"]["Problem"];
@@ -6041,7 +6041,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentAPIState"];
+                    "application/json": components["schemas"]["AgentAPISwitch"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -6068,7 +6068,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentAPIState"];
+                    "application/json": components["schemas"]["AgentAPISwitch"];
                 };
             };
             400: components["responses"]["Problem"];

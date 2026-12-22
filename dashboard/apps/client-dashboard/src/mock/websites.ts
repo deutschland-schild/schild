@@ -5,7 +5,7 @@
  * newsletter spike on praxis.example and a slow app on shop.example. Mock mode and tests only.
  */
 import type { HttpHandler } from 'msw'
-import type { AccessProtection, AccessProtectionInput, AccessProtectionState } from '@/api/access'
+import type { AccessProtection, AccessProtectionInput, WebsiteAccess } from '@/api/access'
 import type { MockState, StoredEvent } from './data'
 import type { MockSite, MonitoringMock } from './monitoring'
 import type { HealthHint, TrafficCounters, TrafficNow } from '@/api/monitoring'
@@ -237,8 +237,8 @@ function baselineOf(st: MockState): 'active' | 'degraded' | 'off' {
   return g === 'off' ? 'off' : g === 'degraded' ? 'degraded' : 'active'
 }
 
-/** AccessProtectionState of a website: its protection and its maintenance mode, two switches (D98). */
-function accessStateOf(st: MockState, id: string): AccessProtectionState {
+/** WebsiteAccess of a website: its protection and its maintenance mode, two switches (D98). */
+function accessStateOf(st: MockState, id: string): WebsiteAccess {
   const m = st.maintenance[id]
   return { website: id, protection: st.access[id] ?? null, maintenance: m ? { on: true, message: m.message, updated_at: m.updated_at, actor: 'dashboard' } : { on: false, message: '' } }
 }

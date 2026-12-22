@@ -1,5 +1,5 @@
 import type { StatusTone } from '@schild/ui'
-import type { AgentAPIState, AgentTokenInfo, AgentTokenScope } from '@/api/agentapi'
+import type { AgentAPISwitch, AgentTokenInfo, AgentTokenScope } from '@/api/agentapi'
 
 /**
  * Copy of the Agent-API card on Einstellungen › Allgemein (D103). German, du-form, calm; the texts name the
@@ -53,7 +53,7 @@ export const TOKEN_ADD_COMMAND_DOCKER = `docker compose exec schild ${TOKEN_ADD_
 export type AgentApiStatusKind = 'on' | 'off' | 'not_open'
 
 /** What the pill says: on, off, or switched on with a listener that did not open. */
-export function agentApiStatus(s: Pick<AgentAPIState, 'enabled' | 'listening'>): { kind: AgentApiStatusKind, tone: StatusTone, label: string } {
+export function agentApiStatus(s: Pick<AgentAPISwitch, 'enabled' | 'listening'>): { kind: AgentApiStatusKind, tone: StatusTone, label: string } {
   if (!s.enabled) return { kind: 'off', tone: 'neutral', label: AGENT_API_COPY.off }
   if (!s.listening) return { kind: 'not_open', tone: 'warning', label: AGENT_API_COPY.notOpen }
   return { kind: 'on', tone: 'success', label: AGENT_API_COPY.on }
@@ -73,7 +73,7 @@ export function listenText(listen: string): string {
 }
 
 /** Whether this change switches the API off while the firewall container depends on it: ask first. */
-export function needsConfirm(s: Pick<AgentAPIState, 'enabled' | 'config_enabled' | 'firewall_tokens'>, input: { enabled?: boolean, reset?: boolean }): boolean {
+export function needsConfirm(s: Pick<AgentAPISwitch, 'enabled' | 'config_enabled' | 'firewall_tokens'>, input: { enabled?: boolean, reset?: boolean }): boolean {
   const next = input.reset ? s.config_enabled : input.enabled
   return s.enabled && next === false && s.firewall_tokens > 0
 }

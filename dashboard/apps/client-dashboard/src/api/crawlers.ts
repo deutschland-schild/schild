@@ -14,7 +14,7 @@ type S = components['schemas']
 export type CrawlerAction = S['CrawlerAction']
 export type CrawlerCategory = S['CrawlerCategory']
 export type CrawlerPolicy = S['CrawlerPolicy']
-export type CrawlerPolicyState = S['CrawlerPolicyState']
+export type WebsiteCrawlerPolicy = S['WebsiteCrawlerPolicy']
 export type CrawlerPolicyInput = S['CrawlerPolicyInput']
 export type CrawlerCatalogueEntry = S['CrawlerCatalogueEntry']
 

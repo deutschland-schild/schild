@@ -228,15 +228,15 @@ func (a *App) agentSourceLocked() string {
 }
 
 // agentAPIState is getAgentAPI.
-func (a *App) agentAPIState(ctx context.Context) dashboard.AgentAPIState {
+func (a *App) agentAPIState(ctx context.Context) dashboard.AgentAPISwitch {
 	a.agent.mu.Lock()
 	defer a.agent.mu.Unlock()
 	return a.agentAPIStateLocked(ctx)
 }
 
-func (a *App) agentAPIStateLocked(ctx context.Context) dashboard.AgentAPIState {
+func (a *App) agentAPIStateLocked(ctx context.Context) dashboard.AgentAPISwitch {
 	c := a.Config().AgentAPI
-	st := dashboard.AgentAPIState{Enabled: a.agentAPIOnLocked(), ConfigEnabled: c.On(), StateSource: a.agentSourceLocked(),
+	st := dashboard.AgentAPISwitch{Enabled: a.agentAPIOnLocked(), ConfigEnabled: c.On(), Source: a.agentSourceLocked(),
 		Listen: c.Listen, Listening: a.agent.srv != nil, Error: a.agent.lastErr}
 	if o := a.agent.overlay; o != nil && c.On() {
 		t := o.UpdatedAt.UTC().Format("2006-01-02T15:04:05Z")
@@ -263,7 +263,7 @@ func (a *App) agentAPIStateLocked(ctx context.Context) dashboard.AgentAPIState {
 // to schild.yaml. The listener follows before the answer returns. A listener
 // that does not open leaves the switch as it was, and so does switching on
 // against enabled false in schild.yaml.
-func (a *App) setAgentAPI(ctx context.Context, enabled *bool, user string) (dashboard.AgentAPIState, error) {
+func (a *App) setAgentAPI(ctx context.Context, enabled *bool, user string) (dashboard.AgentAPISwitch, error) {
 	a.agent.mu.Lock()
 	defer a.agent.mu.Unlock()
 	before := a.agentAPIOnLocked()
@@ -301,7 +301,7 @@ func (a *App) setAgentAPI(ctx context.Context, enabled *bool, user string) (dash
 		if next && !before {
 			a.closeAgentAPILocked()
 		}
-		return dashboard.AgentAPIState{}, err
+		return dashboard.AgentAPISwitch{}, err
 	}
 	a.agent.overlay = overlay
 	if !next {

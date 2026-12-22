@@ -497,7 +497,7 @@ paths:
           description: Access protection and maintenance state.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AccessState" }
+              schema: { $ref: "#/components/schemas/AccessSettings" }
         default: { $ref: "#/components/responses/Problem" }
     put:
       operationId: setAccess
@@ -515,7 +515,7 @@ paths:
           description: Access protection updated.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AccessState" }
+              schema: { $ref: "#/components/schemas/AccessSettings" }
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: removeAccess
@@ -542,7 +542,7 @@ paths:
           description: Maintenance state updated.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/MaintenanceState" }
+              schema: { $ref: "#/components/schemas/MaintenanceSettings" }
         default: { $ref: "#/components/responses/Problem" }
   /changes:
     get:
@@ -1091,14 +1091,14 @@ components:
         addresses: { type: array, maxItems: 64, items: { type: string, maxLength: 64 } }
         own_networks: { type: boolean }
         message: { type: string, maxLength: 300, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
-    MaintenanceState:
+    MaintenanceSettings:
       type: object
       additionalProperties: false
       required: [enabled, message]
       properties:
         enabled: { type: boolean }
         message: { type: string, maxLength: 300, pattern: "^[^\\x00-\\x1F\\x7F]*$", x-untrusted: true }
-    AccessState:
+    AccessSettings:
       type: object
       additionalProperties: false
       required: [protection, maintenance]
@@ -1107,7 +1107,7 @@ components:
           oneOf:
             - { $ref: "#/components/schemas/AccessProtection" }
             - { type: "null" }
-        maintenance: { $ref: "#/components/schemas/MaintenanceState" }
+        maintenance: { $ref: "#/components/schemas/MaintenanceSettings" }
     AccessRequest:
       type: object
       additionalProperties: false

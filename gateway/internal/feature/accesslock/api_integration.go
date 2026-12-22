@@ -35,20 +35,20 @@ type PortalProtection struct {
 	Message     string   `json:"message"`
 }
 
-// MaintenanceState is the maintenance switch of the website.
-type MaintenanceState struct {
+// MaintenanceSettings is the maintenance switch of the website.
+type MaintenanceSettings struct {
 	Enabled bool   `json:"enabled"`
 	Message string `json:"message"`
 }
 
-// AccessState is the answer of getAccess and setAccess.
-type AccessState struct {
-	Protection  *PortalProtection `json:"protection"`
-	Maintenance MaintenanceState  `json:"maintenance"`
+// AccessSettings is the answer of getAccess and setAccess.
+type AccessSettings struct {
+	Protection  *PortalProtection   `json:"protection"`
+	Maintenance MaintenanceSettings `json:"maintenance"`
 }
 
-func portalState(e *Entry, m *Maintenance) AccessState {
-	out := AccessState{}
+func portalState(e *Entry, m *Maintenance) AccessSettings {
+	out := AccessSettings{}
 	if e != nil {
 		paths := e.Protection.Paths
 		if paths == nil {
@@ -73,7 +73,7 @@ func portalState(e *Entry, m *Maintenance) AccessState {
 		}
 	}
 	if m != nil {
-		out.Maintenance = MaintenanceState{Enabled: true, Message: contractapi.Sanitize(m.Message, 300)}
+		out.Maintenance = MaintenanceSettings{Enabled: true, Message: contractapi.Sanitize(m.Message, 300)}
 	}
 	return out
 }
@@ -167,8 +167,8 @@ func (a *Service) portalMaintenance(w http.ResponseWriter, r *http.Request, c in
 		return
 	}
 	if m == nil {
-		integrationapi.WriteJSON(w, MaintenanceState{Enabled: false})
+		integrationapi.WriteJSON(w, MaintenanceSettings{Enabled: false})
 		return
 	}
-	integrationapi.WriteJSON(w, MaintenanceState{Enabled: true, Message: contractapi.Sanitize(m.Message, 300)})
+	integrationapi.WriteJSON(w, MaintenanceSettings{Enabled: true, Message: contractapi.Sanitize(m.Message, 300)})
 }

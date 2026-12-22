@@ -4,7 +4,7 @@
  * with the sentence of the gateway and leaves the switch as it was. Mock mode and tests only.
  */
 import type { HttpHandler } from 'msw'
-import type { AgentAPIState, AgentTokenInfo } from '@/api/agentapi'
+import type { AgentAPISwitch, AgentTokenInfo } from '@/api/agentapi'
 import type { WebsiteHandlerTools } from './websites'
 import { http, HttpResponse } from 'msw'
 
@@ -38,14 +38,14 @@ const effective = (m: AgentApiMock) => m.configEnabled && (m.override?.enabled ?
 
 const active = (m: AgentApiMock, now: number) => m.tokens.filter(t => !t.revoked_at && Date.parse(t.expires_at) > now)
 
-export function agentApiView(m: AgentApiMock, now: number): AgentAPIState {
+export function agentApiView(m: AgentApiMock, now: number): AgentAPISwitch {
   const enabled = effective(m)
   const dashboard = m.configEnabled && !!m.override
   const valid = active(m, now)
   return {
     enabled,
     config_enabled: m.configEnabled,
-    state_source: dashboard ? 'dashboard' : 'config',
+    source: dashboard ? 'dashboard' : 'config',
     listen: m.listen,
     listening: enabled && !m.portBusy,
     ...(enabled && m.portBusy ? { error: `listen tcp ${m.listen}: bind: address already in use` } : {}),
