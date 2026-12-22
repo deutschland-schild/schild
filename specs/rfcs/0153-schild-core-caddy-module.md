@@ -157,7 +157,7 @@ gateway/
 
     Every module has the same three parts, also one that no other module uses. The folder itself is what others may import, its contract; the code lies in `impl/`. Without a contract the folder holds only a package comment, as in `export`. A reader never has to ask which kind of module this is.
 
-    `caddymodule/` holds no logic. It registers the module with Caddy (`init()` is allowed only here), holds the `UsagePool` for the little that outlives a reload, and gives it back in `Cleanup`. A test of the logic needs no Caddy.
+    `caddymodule/` holds no logic. It registers the module with Caddy (`init()` is allowed only here) and holds the `StatePool` for the little that outlives a reload. A test of the logic needs no Caddy.
   - **Import rules (`gateway/arch_test.go`), switched on for each module when phase 4 makes it one:** a module may import the contract of another module, never its `impl/`; a contract holds interfaces, types and constants and imports no `impl/`, its own included; `impl/` is imported only from below its own module folder; Caddy is imported only in `*/caddymodule` and `cmd/schild`; `lib/` imports neither a module nor the core; `core/` imports no module.
   - **No module inside another.** A module that needs another carries its name as prefix (`waf_crs` needs `waf`) and fails to load without it. It is a module of its own, `schild.waf_crs`, so a build can leave it out.
 
@@ -234,7 +234,7 @@ gateway/
   - **A module that is not in the build.** A setting that is off, or that `schild.yaml` does not name, is no error. A setting that is on refuses the start and names the module. The dashboard shows that the module is missing, and its switch cannot be used.
   - **A namespace that must be enforced.** A module may mark its store namespace as must-enforce (the access lock does). When `schild.db` holds rows of such a namespace and its module is not in the build, the core refuses to start and names the missing module, so a stored lock never goes unenforced.
   - **Read APIs.** A result for one request travels on the request (`Exchange`); a field is `nil` when its producer is not in the build, and the reader degrades (the human check without a behaviour verdict). A lookup service (`geo`, `bots`) has a contract; the reader gets it with `modules.Find` and degrades or fails without it.
-  - **State across reloads: as little as possible.** A module lives as long as its config. What must not be lost with a reload is a small value of its own in a `caddy.UsagePool` under the key of the open database (`SchildCore.Store`): the locks in force and the wrong passwords of `accesslock`, the counted calls of `integrationapi`. What is only expensive to build (the WAF) can lie in a pool under a hash of its settings, as `coraza-caddy` does it: the same settings find it again, changed ones build a new one.
+  - **State across reloads: as little as possible.** A module lives as long as its config. What must not be lost with a reload is a small value of its own in a `state_pool.StatePool`, a typed wrapper around `caddy.UsagePool`, one for each running gateway. The core gives it back when the config ends, so a module has no `Cleanup`. Such values are: the locks in force and the wrong passwords of `accesslock`, the counted calls of `integrationapi`. What is only expensive to build (the WAF) can lie in a pool under a hash of its settings, as `coraza-caddy` does it: the same settings find it again, changed ones build a new one.
     - *Why:* state that lives on needs code of its own to take over each changed setting. That is why a reload refuses most keys of `schild.yaml` today (`liveKeys`). A setting whose readers are all made anew needs no such code; `integration_api` is the first.
     - *Still long-lived:* what `internal/app` holds for the features that are no modules yet. Each module takes its part out.
 
@@ -320,6 +320,7 @@ gateway/
   - *Bug this RFC brought, to fix before a release:* **`config_sha256` stays the old one after a reload.** `setConfigHash` runs at the start and when `rules.d` changes. Before, a changed `schild.yaml` started a new gateway, which read the file anew. Since a reload takes over settings, the agent API shows the hash of the file before, and so does the comparison of the configs in a group (seen in the code only).
     - It also reads the file from disk: after a change in `rules.d` the hash can be that of a `schild.yaml` that was edited and never loaded.
     - Set it when a config takes effect (`SiteChange.Apply`), from the text that was loaded, and keep that text for `rules.d`. With a test that reloads a changed file.
+  - *`monitoring`, to simplify later:* `MonitoringState.Destruct` leaves the files open when a config was started, because Caddy could clean up the module before the gateway. The core now always stops the gateway first, so `Destruct` can close them in every case.
   - *Findings in `export` (LATER, each fix a commit of its own):* from the review of the model feature. B1 to B6 were there before the features became modules, N1 and C1 came with the moves.
     - **B1: blocked events go to OTLP as INFO.** `otlpSeverity` looks for outcomes that start with `blocked_`, as requests have them. Events say `blocked`. Treat that as WARN, and test with an event the gate writes: the test today uses an outcome no event has.
     - **B2: NATS counts records as dropped that arrive later.** While the connection is down, nats.go keeps messages in a buffer of 8 MB and sends them after the reconnect. `nats.ReconnectBufSize(-1)` makes the number right, and fewer records arrive after a short outage.
@@ -471,7 +472,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [ ] What is left of `internal/app` to the top level of `internal/core`
 - [ ] The dashboard shows a missing module and does not let anyone switch it on. Settings stored in `schild.db` for `crawlers`, `humancheck` or `allowlist` have no effect today when the module is missing, and nothing says so
 - [ ] Every module tested in a build of the core and what it needs (AC-7), and a picture of which module needs which
-- [x] Modules live as long as their config: loaded with `ctx.LoadModule`, only small state in a `UsagePool`; the integration API shares its port over a reload and lets running calls end
+- [x] Modules live as long as their config: loaded with `ctx.LoadModule`, only small state in a `StatePool`; the integration API shares its port over a reload and lets running calls end
 - [ ] A reload that changes which modules run is refused: the dashboard, the agent API and the group ask for the routes and shared values once, at the start
 - [ ] TO DISCUSS: how an `xcaddy` build picks single modules. They lie in `internal/`, which Go lets no other module import, so today it is the core alone or `caddyplugin/standard`. A public package for each module that only imports it would do
 

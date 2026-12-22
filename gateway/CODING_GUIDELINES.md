@@ -83,7 +83,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Look at other projects first:** Before you propose a name, look up what established open source projects call the same thing, in Go above all, and say which. A name readers know from there needs no explanation.
 - **What looks after many things is not named like one of them:** `accesslock.AccessLock` reads like a single lock, but the type stores, lifts and enforces all of them.
 - **One word, one meaning:** Before you use a word, look at what it means elsewhere in the code. The German [glossary](../docs/brand/01-marke.md#glossar) names the terms users see.
-- **`...State` is what survives a reload of Caddy,** as a whole or a part of it: `AccessLockState` lies in the `caddy.UsagePool` of its module, with the name of the module in front. `Persistent...State` also survives a restart: it is the value in `schild.db`, with a copy in memory. Nothing that ends with its config is called so, in an API neither.
+- **`...State` is what survives a reload of Caddy,** as a whole or a part of it: `AccessLockState` lies in the `StatePool` of its module, with the name of the module in front. `Persistent...State` also survives a restart: it is the value in `schild.db`, with a copy in memory. Nothing that ends with its config is called so, in an API neither.
 - **Different things get different types,** even when both are the result of a check. Similar names are no reason to merge them.
 - **The Caddy module of a feature is `<Name>ServiceFactory`:** `caddy.RegisterModule(new(ExportServiceFactory))`, not `new(Module)`. It says what the type does, it builds the service. That it is a Caddy module says its package, `caddymodule`. The receiver is short: `m`.
 - **A folder or type is not called after a pattern:** `export_record`, not `dto`.
@@ -101,7 +101,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Shorter argument lists are a good sign.** A refactoring that adds arguments, or worse a boolean, probably cuts at the wrong place.
 - **Two variants are one `if` at the top,** each branch readable from start to end, not many small conditions along the way.
 - **Caddy's own mechanism first:** Before you write your own registry, list of instances, flag parsing or lifecycle, look at how Caddy and its modules do it.
-- **State lives as long as one config.** What has to survive a reload is small, lies in a `caddy.UsagePool` and is called `...State`.
+- **State lives as long as one config.** What has to survive a reload is small, lies in a `StatePool` and is called `...State` (section 9).
 - **Types instead of `any`:** Modules find each other through Go interfaces, not through names of commands.
 - **Delete unused code.**
 
@@ -128,11 +128,7 @@ The life of a service:
 3. `Start` connects and starts the background work.
 4. `Stop` ends it within a fixed time, and sends or stores what is left.
 
-State that has to survive a reload, such as `GeoState`, lies in a `caddy.UsagePool` in `caddymodule`. The old and the new config exist at the same time, and the new one finds the state with the same key. That key is always the store: it stays the same in a reload, and every gateway has its own. `feature/geo` is the model, a test checks the three steps:
-
-1. `Build` takes the state: `geoStates.LoadOrStore(c.Store, impl.NewGeoState())`. `LoadOrNew` is for a state that costs something to make, or can fail.
-2. `Build` remembers the key: `m.store = c.Store`.
-3. `Cleanup` gives it back: `geoStates.Delete(m.store)`. The last config closes the state.
+What a reload must not lose goes into a `StatePool` (section 9).
 
 What to check, in this order:
 
@@ -144,3 +140,35 @@ What to check, in this order:
 6. Comments (section 5): the package comment of the feature and that of `impl` first.
 7. The tests move along with the same checks. Those of one part lie next to it, those of the whole way next to the service.
 8. The places that name the folders: `arch_test.go`, `specs/features/`, `site/app/utils/packageNotes.ts`.
+
+## 9. State that outlives a reload
+
+A reload builds the services of the new config while those of the old one still run. Most of a module is made anew each time. A few things must not be lost, such as the count of wrong passwords: otherwise every reload would give an attacker new attempts. They lie in a [`state_pool.StatePool`](internal/core/state_pool/state_pool.go). `feature/geo` is the model.
+
+**Does it need to outlive a reload at all?** Only if a reload would lose something users notice or attackers can use, or if it is expensive to make again. `export` has no such state, so it has no pool. A value in `schild.db` is safe there; it needs a pool only for what is in memory with it.
+
+**How a module does it**, all in `caddymodule/module.go`:
+
+```go
+var geoStates = state_pool.New[*impl.GeoState]()
+
+type GeoServiceFactory struct{}
+
+func (*GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	return impl.NewGeoService(c.Config().Geo, geoStates.Take(c, impl.NewGeoState), c.Log), nil
+}
+```
+
+- `Take(c, create)` returns the state of this gateway. `create` runs for its first config only.
+- `TakeOrLoad(c, load)` is for a state that can fail to load, from the database for example. After an error nothing stays behind.
+- The state has a method `Destruct() error` that closes what it holds. Without it the code does not compile. If there is nothing to close, it is empty.
+
+**What happens behind it:** The pool tells the core what to give back (`SchildCore.AtConfigEnd`). The core does it when the config has ended or was refused, also when another module refused it. If the gateway ends too, it stops first. `Destruct` runs when the last config has given the state back.
+
+**What does not belong there:**
+
+- Work and ports of a service. It starts them in `Start` and ends them in `Stop`.
+- Settings. The new config has its own, and both configs use the state at the same time.
+- A `Cleanup` method or a `caddy.UsagePool` of the module itself.
+
+`TestStateLiesInAStatePool` in [feature_shape_test.go](feature_shape_test.go) checks that no module has a pool or a `Cleanup` of its own, and that a `StatePool` is a package variable in `caddymodule`. To test a module without Caddy, take [`test_config.New`](internal/apptest/test_config/test_config.go): two calls are the configs before and after a reload.
