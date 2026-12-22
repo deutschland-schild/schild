@@ -86,6 +86,16 @@ A Caddyfile with `schild { config <path> }` under `schild run` is refused by
 its ingress check: the standalone binary uses the schild.yaml that started
 it. The option is for the plugin only.
 
+## `--adapter schild`
+
+The config adapter `schild` turns a `schild.yaml` into Caddy JSON, so
+`caddy run --config /etc/schild/schild.yaml --adapter schild` needs no
+Caddyfile of its own: in proxy mode it serves `listen.proxy` in front of
+`upstream.url`, with `ingress.caddyfile` it serves that Caddyfile after the
+check that every backend sits behind `schild`. The admin API listens on
+`caddy-admin.sock` (mode 0600) in the data directory, not on TCP. The content
+of `schild.yaml` is part of the config, in the app `schild`.
+
 ## Reload lifecycle
 
 The Schild instance is held in a `caddy.UsagePool`, keyed by the resolved

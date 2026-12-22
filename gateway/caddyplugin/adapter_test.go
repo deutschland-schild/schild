@@ -1,0 +1,180 @@
+package caddyplugin
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
+	"github.com/caddyserver/caddy/v2/caddyconfig"
+
+	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
+)
+
+// socketDir is a data directory with a path short enough for a socket.
+func socketDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "sa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
+
+func adaptSite(t *testing.T, path string, body []byte) ([]byte, error) {
+	t.Helper()
+	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
+	return cfg, err
+}
+
+// TestAdapterTakesEveryValidSite: every schild.yaml the contract calls valid
+// becomes a Caddy config with the app schild, a site listener and the admin
+// API on a socket (AC-12 of RFC-0153). The Caddyfile the vectors name is a
+// test file here.
+func TestAdapterTakesEveryValidSite(t *testing.T) {
+	files, err := filepath.Glob("../../contracts/vectors/config-schild/valid/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no vectors: %v", err)
+	}
+	dir := t.TempDir()
+	t.Setenv("SCHILD_DATA_DIR", dir)
+	caddyfile := filepath.Join(dir, "Caddyfile")
+	if err := os.WriteFile(caddyfile, []byte("shop.example {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		t.Run(strings.TrimSuffix(filepath.Base(f), ".json"), func(t *testing.T) {
+			raw, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var v struct {
+				Input map[string]any `json:"input_decoded"`
+			}
+			if err := json.Unmarshal(raw, &v); err != nil {
+				t.Fatal(err)
+			}
+			if ing, ok := v.Input["ingress"].(map[string]any); ok && ing["caddyfile"] != nil {
+				ing["caddyfile"] = caddyfile
+			}
+			body, err := json.Marshal(v.Input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := adaptSite(t, "/etc/schild/schild.yaml", body)
+			if hc, _ := v.Input["host_check"].(map[string]any); hc["agents"] != nil {
+				// Valid in the contract and refused by this version (ADR-0012).
+				if err == nil || !strings.Contains(err.Error(), "host_check.agents") {
+					t.Fatalf("agents: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var c struct {
+				Admin struct{ Listen string }
+				Apps  struct {
+					HTTP   struct{ Servers map[string]any }
+					Schild App
+				}
+			}
+			if err := json.Unmarshal(cfg, &c); err != nil {
+				t.Fatal(err)
+			}
+			if c.Admin.Listen != "unix/"+app.AdminSocketPath(dir)+"|0600" {
+				t.Errorf("admin listens on %q", c.Admin.Listen)
+			}
+			if len(c.Apps.HTTP.Servers) == 0 {
+				t.Error("no HTTP server")
+			}
+			if _, err := parseInstance("schild.yaml", c.Apps.Schild.Site); err != nil {
+				t.Errorf("content of schild.yaml in the config: %v", err)
+			}
+		})
+	}
+}
+
+// TestAdapterRefusesUnprotectedBackend: a Caddyfile that reaches a backend
+// without schild gives no config.
+func TestAdapterRefusesUnprotectedBackend(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SCHILD_DATA_DIR", dir)
+	cf := filepath.Join(dir, "Caddyfile")
+	if err := os.WriteFile(cf, []byte("shop.example {\n\treverse_proxy 127.0.0.1:9\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := adaptSite(t, "schild.yaml", fmt.Appendf(nil, "config_version: 0\nnode_name: t\ningress: {caddyfile: %s}\n", cf))
+	if err == nil || cfg != nil || !strings.Contains(err.Error(), "shop.example") {
+		t.Fatalf("config %s, err %v", cfg, err)
+	}
+}
+
+// TestAdaptedSiteServes loads an adapted schild.yaml: requests pass the gate,
+// an attack is blocked, and the admin API answers on its socket, which only
+// its owner opens.
+func TestAdaptedSiteServes(t *testing.T) {
+	for _, mode := range []string{"proxy", "ingress"} {
+		t.Run(mode, func(t *testing.T) {
+			backend, hits := e2eBackend(t)
+			dir, addr := socketDir(t), testport.Free(t)
+			t.Setenv("SCHILD_DATA_DIR", dir)
+			_, port, _ := net.SplitHostPort(addr)
+			site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\n", testport.Free(t))
+			listen := fmt.Sprintf("dashboard: %q, metrics: %q", testport.Free(t), testport.Free(t))
+			if mode == "proxy" {
+				site += fmt.Sprintf("listen: {proxy: %q, %s}\nupstream: {url: %q}\n", addr, listen, backend.URL)
+			} else {
+				cf := filepath.Join(dir, "Caddyfile")
+				text := fmt.Sprintf("{\n\tauto_https off\n}\nhttp://a.example.test:%s {\n\tschild\n\treverse_proxy %s\n}\n", port, strings.TrimPrefix(backend.URL, "http://"))
+				if err := os.WriteFile(cf, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				site += fmt.Sprintf("listen: {%s}\ningress: {caddyfile: %s}\n", listen, cf)
+			}
+			cfg, err := adaptSite(t, filepath.Join(dir, "schild.yaml"), []byte(site))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := caddy.Load(cfg, true); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = caddy.Stop() }()
+			waitTCP(t, addr, 10*time.Second)
+			if code, body := do(t, addr, "/hello", ""); code != 200 || body != "app ok" {
+				t.Fatalf("clean: %d %q", code, body)
+			}
+			if code, _ := do(t, addr, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", ""); code != 403 {
+				t.Fatalf("attack: %d", code)
+			}
+			if hits.Load() != 1 {
+				t.Fatalf("the application got %d requests, want 1", hits.Load())
+			}
+			sock := app.AdminSocketPath(dir)
+			if fi, err := os.Stat(sock); err != nil || fi.Mode().Perm() != 0o600 {
+				t.Fatalf("admin socket: %v %v", fi, err)
+			}
+			client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return new(net.Dialer).DialContext(ctx, "unix", sock)
+			}}}
+			defer client.CloseIdleConnections()
+			resp, err := client.Get("http://127.0.0.1/config/apps/schild/config_file")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = resp.Body.Close()
+			if resp.StatusCode != 200 {
+				t.Fatalf("admin API: %d", resp.StatusCode)
+			}
+		})
+	}
+}

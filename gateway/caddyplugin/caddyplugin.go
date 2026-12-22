@@ -3,6 +3,7 @@ package caddyplugin
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -25,48 +26,47 @@ func init() {
 	caddy.RegisterModule(App{})
 }
 
-// App is the Caddy app module schild (ctx.App("schild")). It has no
-// configuration of its own: the `schild` directive of a site block names the
-// schild.yaml of the instance (`config <path>`, default $SCHILD_CONFIG, else
-// /etc/schild/schild.yaml), and this module hands the gate of that instance
-// to the http.handlers.schild handlers of the config.
+// App is the Caddy app module schild (ctx.App("schild")). It names the
+// schild.yaml of the site blocks whose directive has no `config` option, and
+// hands the gate of the instance to the http.handlers.schild handlers.
 //
 // The instances live in shared, a caddy.UsagePool of the whole process, so a
 // config load shares or replaces the instance of an earlier load and releases
 // it when the last handler of the config is cleaned up (caddy reload / stop).
-type App struct{}
+type App struct {
+	// ConfigFile is the path of the schild.yaml. Empty: $SCHILD_CONFIG, else
+	// /etc/schild/schild.yaml.
+	ConfigFile string `json:"config_file,omitempty"`
+	// Site is the content of the schild.yaml as JSON
+	// (contracts/config/schild.schema.json). `--adapter schild` sets it, so
+	// a config holds the settings it was checked with. Empty: ConfigFile is
+	// read at the load.
+	Site json.RawMessage `json:"site,omitempty"`
+}
 
 // CaddyModule implements caddy.Module.
 func (App) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild", New: func() caddy.Module { return new(App) }}
 }
 
-// Provision implements caddy.Provisioner. There is nothing to do here: the
-// instances are acquired per http.handlers.schild handler (Acquire) and
-// released when that handler is cleaned up.
-func (App) Provision(caddy.Context) error { return nil }
-
-// Validate implements caddy.Validator.
-func (App) Validate() error { return nil }
-
-// Cleanup implements caddy.CleanerUpper. The pool entries are released by the
-// handlers that acquired them; a cleanup of this module has nothing left to
-// do.
-func (App) Cleanup() error { return nil }
-
-// Start implements caddy.App. The Schild instances are started when a handler
-// acquires them (app.App.Start) and stopped when the last one releases
-// them; starting the app module starts nothing of its own.
+// Start implements caddy.App. The instances start when a handler acquires
+// them.
 func (App) Start() error { return nil }
 
-// Stop implements caddy.App. Nothing to do: the handlers' Cleanup released the
-// instances before Caddy stopped the apps.
+// Stop implements caddy.App. The instances stop when the last handler
+// releases them.
 func (App) Stop() error { return nil }
 
 // Acquire implements caddymod.ExternalProvider: one http.handlers.schild
 // handler takes a hold on the gate of the Schild instance config names.
-func (App) Acquire(ctx caddy.Context, config string) (caddymod.ExternalGate, error) {
-	return shared.acquire(ctx, config)
+func (a App) Acquire(_ caddy.Context, config string) (caddymod.ExternalGate, error) {
+	if config != "" {
+		return shared.acquire(loadInstance(config))
+	}
+	if len(a.Site) > 0 {
+		return shared.acquire(parseInstance(resolveConfigPath(a.ConfigFile), a.Site))
+	}
+	return shared.acquire(loadInstance(a.ConfigFile))
 }
 
 // shared is the one provider of this process: the caddy.UsagePool of the
@@ -131,11 +131,10 @@ type instance struct {
 	site   *config.Site
 }
 
-// acquire is one handler's hold on the instance of configOpt ("" = default
-// schild.yaml). Every successful call is paired with a Release by the
-// handler's Cleanup.
-func (p *provider) acquire(_ caddy.Context, configOpt string) (caddymod.ExternalGate, error) {
-	inst, err := loadInstance(configOpt)
+// acquire is one handler's hold on inst; it takes the results of
+// loadInstance or parseInstance. Every successful call is paired with a
+// Release by the handler's Cleanup.
+func (p *provider) acquire(inst *instance, err error) (caddymod.ExternalGate, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -393,6 +392,11 @@ func loadInstance(configOpt string) (*instance, error) {
 	if len(b) > contract.MaxConfigBytes {
 		return &instance{path: path}, fmt.Errorf("%s: config file exceeds %d bytes", path, contract.MaxConfigBytes)
 	}
+	return parseInstance(path, b)
+}
+
+// parseInstance is the instance of the content b of the schild.yaml at path.
+func parseInstance(path string, b []byte) (*instance, error) {
 	site, err := config.ParseSite(b)
 	if err != nil {
 		return &instance{path: path}, fmt.Errorf("%s: %w", path, err)
@@ -475,9 +479,6 @@ func overlap(a, b []string) bool {
 
 var (
 	_ caddy.Module              = App{}
-	_ caddy.Provisioner         = App{}
-	_ caddy.Validator           = App{}
-	_ caddy.CleanerUpper        = App{}
 	_ caddy.App                 = App{}
 	_ caddymod.ExternalProvider = App{}
 	_ caddymod.ExternalGate     = (*gateUse)(nil)

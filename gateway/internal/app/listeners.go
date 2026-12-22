@@ -68,16 +68,11 @@ func (a *App) startCaddy(cfg *config.Site) error {
 			"version", buildinfo.String(), "caddy", caddymod.CaddyVersion())
 		return nil
 	}
-	trusted := cfg.Ingress.TrustedProxies
-	if a.proxiesTooBroad {
-		trusted = nil // Caddy believes no forwarding header either (FEAT-01)
+	proxy, err := proxyConfig(cfg, a.dataDir)
+	if err == nil {
+		err = caddymod.Load(proxy)
 	}
-	var grace time.Duration
-	if cfg.Cluster.Enabled {
-		grace = cfg.Cluster.Drain.Grace()
-	}
-	if err := caddymod.Start(caddymod.Options{Listen: cfg.Listen.Proxy, Upstream: cfg.Upstream.URL, UpstreamTimeout: time.Duration(cfg.Upstream.TimeoutMS) * time.Millisecond,
-		TrustedProxies: trusted, DataDir: a.dataDir, LogLevel: os.Getenv("SCHILD_CADDY_LOG_LEVEL"), Grace: grace}); err != nil {
+	if err != nil {
 		return fmt.Errorf("start proxy: %w", err)
 	}
 	a.log.Info("schild running", "profile", cfg.Profile, "proxy", cfg.Listen.Proxy, "upstream", cfg.Upstream.URL,
