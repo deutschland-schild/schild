@@ -102,6 +102,23 @@ In a sandbox with a read-only module cache, run Go with
 `GOCACHE=/tmp/... CGO_ENABLED=0` and `go test -p 1`, and never touch
 `/cache/go/mod`.
 
+In a macOS sandbox for agents ([claude-safe](https://sandstorm.de/blog/posts/claude-safe),
+a wrapper around Agent Safehouse) unix sockets, `*.key` files, `.git` and
+localhost are blocked by default. Then the tests of the control socket, of the
+cluster and of HTTPS reloads fail with `operation not permitted` on unchanged
+code. Start the agent with:
+
+```sh
+claude-safe --enable=sockets,tmp-keys,git --allow-localhost
+```
+
+`sockets` and `tmp-keys` open a private `$TMPDIR` only. `--allow-localhost`
+opens every local port, those of your other local services too. A range
+(`--allow-localhost=20000-20050`, at most 1000 ports) is not enough yet:
+servers under test take ports from 10000 to 30199
+(`internal/platform/testport`), and many test backends take any port the kernel
+gives. Docker is not needed for the Go tests.
+
 ## 5. Quality ratchets
 
 `quality_test.go` computes a scorecard for `internal/` and enforces it on
