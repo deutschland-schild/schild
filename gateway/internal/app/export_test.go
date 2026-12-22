@@ -15,8 +15,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
 )
 
 // ConfigHash is the config version the agent API shows (tests).
@@ -47,9 +47,9 @@ func (a *App) RequestsMissed() uint64 {
 
 // SetHubShare puts another hub source in for the group (tests).
 func (a *App) SetHubShare(h interface {
-	SharedIndex() (hub.IndexInfo, []byte, bool)
-	WantsIndex(hub.IndexInfo) bool
-	TakeIndex(ctx context.Context, in hub.IndexInfo, gz []byte) error
+	SharedIndex() (waf_crowdsec.IndexInfo, []byte, bool)
+	WantsIndex(waf_crowdsec.IndexInfo) bool
+	TakeIndex(ctx context.Context, in waf_crowdsec.IndexInfo, gz []byte) error
 }) {
 	var x hubIndex = h
 	a.hubShare.Store(&x)

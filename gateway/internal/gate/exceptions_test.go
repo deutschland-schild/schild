@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // The local exceptions of the ADR-0014 measurement (runbook pattern 9.4) and

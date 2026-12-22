@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))

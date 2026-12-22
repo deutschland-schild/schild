@@ -45,9 +45,12 @@ var (
 		"internal/host/failopen",
 		"internal/feature/geo",
 		"internal/lib/pagekit",
-		"internal/hotpath/waf",
+		"internal/feature/waf",
 		"internal/core/limits/waitpage",
 	}
+	// notHotPath lie below one of the hotPathPackages and are not on the hot
+	// path: the rule repositories load and store their rules in the background.
+	notHotPath = []string{"internal/feature/waf/ruleset"}
 	// managementPackages must not import featurePackages.
 	managementPackages = []string{
 		"internal/management/agentapi",
@@ -62,6 +65,7 @@ var (
 		"internal/feature/export",
 		"internal/feature/monitoring",
 		"internal/feature/servercheck",
+		"internal/feature/waf_crowdsec",
 	}
 )
 
@@ -79,7 +83,7 @@ func oneOf(list []string, pkg string) (string, bool) {
 // the rules in this file, the strict budget in quality_test.go and the list of
 // what schild-agent must not link.
 func TestNamedPackagesExist(t *testing.T) {
-	named := slices.Concat([]string{verdictPackage, gatePackage, appPackage, storePackage}, featurePackages, hotPathPackages, managementPackages, notYetModules)
+	named := slices.Concat([]string{verdictPackage, gatePackage, appPackage, storePackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, notYetModules)
 	agent, err := parser.ParseFile(token.NewFileSet(), "cmd/schild-agent/main_test.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +175,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 
 			// Rule 3: the hot path imports neither the SQLite store nor a management API.
 			_, toManagement := oneOf(managementPackages, target)
-			if own, ok := oneOf(hotPathPackages, pkgRel); ok && (target == storePackage || toManagement) {
+			if own, ok := oneOf(hotPathPackages, pkgRel); ok && !slices.Contains(notHotPath, pkgRel) && (target == storePackage || toManagement) {
 				t.Errorf("%s: %s is on the hot path and must not import %s", path, own, target)
 			}
 

@@ -23,8 +23,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // settings is the overlay of the app in a test.
@@ -156,14 +156,14 @@ func newRegistry(t *testing.T, mode string, rs config.Rules) *renv {
 	t.Setenv(crowdsec.TestURLEnv, srv.URL)
 	raw := index(item{"one", "0.1", "evil1"}, item{"two", "0.1", "evil2"})
 	u := crowdsec.CheckIndex(raw, nil, crowdsec.DefaultLimits, "2026-10-01T00:00:00Z")
-	set, _, err := hub.BuildSet(raw, u, u.Rules, "", "2026-10-01T00:00:00Z")
+	set, _, err := waf_crowdsec.BuildSet(raw, u, u.Rules, "", "2026-10-01T00:00:00Z")
 	if err != nil {
 		t.Fatal(err)
 	}
 	image, _ := json.Marshal(set)
 	c := NewComposer(&waf.Engine{}, waf.Config{}, quiet, nil)
 	e.reg, err = New(context.Background(), Options{Store: st, Composer: c, Settings: e.set, Log: quiet, Now: func() time.Time { return *e.now.Load() },
-		Hub: hub.Options{Image: image, Client: srv.Client(),
+		Hub: waf_crowdsec.Options{Image: image, Client: srv.Client(),
 			Cost: func(context.Context, []waf.HubRule, []waf.HubRule) (crowdsec.CostSample, error) {
 				return crowdsec.CostSample{BaselineNS: 1, ReferenceNS: 2, CandidateNS: 2, Rounds: 1}, nil
 			}}})

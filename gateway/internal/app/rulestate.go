@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // ownersKey is the store row of who set the state of each rule repository in

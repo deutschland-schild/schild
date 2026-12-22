@@ -1,4 +1,4 @@
-package hub
+package waf_crowdsec
 
 import (
 	"bytes"

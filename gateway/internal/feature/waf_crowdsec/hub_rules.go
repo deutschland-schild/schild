@@ -1,4 +1,4 @@
-package hub
+package waf_crowdsec
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 func parseImage(raw []byte) *crowdsec.Set {

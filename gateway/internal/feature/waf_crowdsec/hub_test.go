@@ -1,4 +1,4 @@
-package hub_test
+package waf_crowdsec_test
 
 import (
 	"bytes"
@@ -31,9 +31,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -88,7 +88,7 @@ func imageOf(t *testing.T, raw []byte, commit, at string) []byte {
 	if u.Outcome != "accepted" {
 		t.Fatalf("image index refused: %s", u.Code)
 	}
-	set, _, err := hub.BuildSet(raw, u, u.Rules, commit, at)
+	set, _, err := waf_crowdsec.BuildSet(raw, u, u.Rules, commit, at)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func imageOf(t *testing.T, raw []byte, commit, at string) []byte {
 
 // countingBuilder counts the builds that reach the WAF.
 type countingBuilder struct {
-	hub.Builder
+	waf_crowdsec.Builder
 	prepared atomic.Int64
 	delay    time.Duration
 }
@@ -131,7 +131,7 @@ type env struct {
 	mgr    *ruleset.Composer
 	b      *countingBuilder
 	dec    *decisions
-	src    *hub.Source
+	src    *waf_crowdsec.Source
 	ev     *eventlog.Log
 	cfg    atomic.Pointer[config.Site]
 	now    atomic.Pointer[time.Time]
@@ -221,7 +221,7 @@ func newEnv(t *testing.T, o setup) *env {
 	if o.noImage {
 		image = []byte{}
 	}
-	e.src = hub.New(hub.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+	e.src = waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 		Decisions: e.dec, Image: image, Client: e.srv.Client(), Check: o.check, Cost: o.cost, CompileTimeout: o.timeout})
 	e.src.Prepare(ctx)
 	if err := e.mgr.Start(); err != nil {
@@ -249,11 +249,11 @@ func (e *env) serve(raw []byte) { e.body.Store(&raw) }
 // stat is the status of the source with the counts of its rules in mode
 // autoblock.
 type stat struct {
-	hub.Info
+	waf_crowdsec.Info
 	RulesLoaded, RulesSkipped, RulesDisabled, RulesSettling int
 }
 
-func statusOf(src *hub.Source, state string, now time.Time) stat {
+func statusOf(src *waf_crowdsec.Source, state string, now time.Time) stat {
 	sum := src.Summary(state)
 	st := stat{Info: sum.Info, RulesLoaded: sum.Loaded, RulesSkipped: sum.Skipped}
 	for _, r := range src.Rules() {
@@ -378,7 +378,7 @@ func TestChangedRuleKeepsFirstSeen(t *testing.T) {
 	later := e.now.Load().Add(time.Hour)
 	e.now.Store(&later)
 	e.src.Check(context.Background())
-	byName := map[string]hub.Rule{}
+	byName := map[string]waf_crowdsec.Rule{}
 	for _, r := range e.src.Rules() {
 		byName[r.View.Name] = r
 	}
@@ -486,7 +486,7 @@ func TestSlowHubIsAbandoned(t *testing.T) {
 	defer close(release)
 	client := *e.srv.Client()
 	client.Timeout = 100 * time.Millisecond
-	src := hub.New(hub.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Log: quiet, Client: &client, Image: []byte{}})
+	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Log: quiet, Client: &client, Image: []byte{}})
 	src.Check(context.Background())
 	if st := statusOf(src, crowdsec.StateDetect, *e.now.Load()); st.LastRefusal == nil || st.LastRefusal.Code != crowdsec.RefuseFetchFailed {
 		t.Fatalf("%+v", st.LastRefusal)
@@ -499,7 +499,7 @@ func TestRedirectAwayIsRefused(t *testing.T) {
 	defer other.Close()
 	e := newEnv(t, setup{auto: true})
 	e.srv.Config.Handler = http.RedirectHandler(other.URL, http.StatusFound)
-	src := hub.New(hub.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Log: quiet, Image: []byte{}})
+	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Log: quiet, Image: []byte{}})
 	src.Check(context.Background())
 	if foreign.Load() != 0 {
 		t.Fatal("redirect followed")
@@ -638,7 +638,7 @@ func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
 			_, _ = rec.Write(*b)
 			return rec.Result(), nil
 		})}
-		e.src = hub.New(hub.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+		e.src = waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 			Decisions: e.dec, Image: image, Client: client, Check: o.check, Cost: o.cost, CompileTimeout: o.timeout})
 		e.src.Prepare(ctx)
 		if err := e.mgr.Start(); err != nil {
@@ -832,7 +832,7 @@ func TestUpdatesOff(t *testing.T) {
 
 func TestShippedSnapshot(t *testing.T) {
 	e := newEnv(t, setup{auto: false})
-	src := hub.New(hub.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Log: quiet, Now: func() time.Time { return *e.now.Load() }})
+	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Log: quiet, Now: func() time.Time { return *e.now.Load() }})
 	src.Prepare(context.Background())
 	st := statusOf(src, crowdsec.StateDetect, *e.now.Load())
 	if st.SetSource != crowdsec.SetImage || st.RulesLoaded < 150 || st.HubCommit == "" || st.SnapshotAt == nil {
@@ -858,7 +858,7 @@ func imageAt(t *testing.T, at string) []byte {
 	t.Helper()
 	raw := index("one", "two", "three", "four", "five", "six")
 	u := crowdsec.CheckIndex(raw, nil, crowdsec.DefaultLimits, "2026-10-01T00:00:00Z")
-	set, _, err := hub.BuildSet(raw, u, u.Rules, strings.Repeat("c", 40), "2026-10-01T00:00:00Z")
+	set, _, err := waf_crowdsec.BuildSet(raw, u, u.Rules, strings.Repeat("c", 40), "2026-10-01T00:00:00Z")
 	if err != nil {
 		t.Fatal(err)
 	}

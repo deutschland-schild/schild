@@ -12,9 +12,9 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
-	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
 )
 
 // The settings the dashboard changes of schild.yaml (settings_overlay_v1)

@@ -10,8 +10,8 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // Id ranges of the repositories (ADR-0004). local takes everything else.
@@ -199,7 +199,7 @@ func (c *Composer) swapLocked(inst *waf.Instance) {
 	}
 }
 
-// hubBuilder is the composer as internal/hub sees it: the crowdsec rules
+// hubBuilder is the composer as internal/feature/waf_crowdsec sees it: the crowdsec rules
 // enter the WAF through the same build and swap as every other change.
 type hubBuilder struct{ c *Composer }
 
@@ -217,5 +217,5 @@ func (b hubBuilder) CommitHub(inst *waf.Instance, gen uint64, h []waf.HubRule) b
 	return b.c.Commit(inst, gen, setHub(h))
 }
 
-// HubBuilder returns the composer as the builder of internal/hub.
-func (c *Composer) HubBuilder() hub.Builder { return hubBuilder{c} }
+// HubBuilder returns the composer as the builder of internal/feature/waf_crowdsec.
+func (c *Composer) HubBuilder() waf_crowdsec.Builder { return hubBuilder{c} }

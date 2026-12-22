@@ -23,8 +23,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
-	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
 )
 
 const prefix = "/agent/v0"

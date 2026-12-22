@@ -61,10 +61,10 @@ gateway-race: ## tests with the race detector (needs cgo; short mode like make t
 	cd gateway && export CGO_ENABLED=1 && $(call GATEWAY_GO_TEST,-race $(GO_TEST_FLAGS))
 
 gateway-bench: ## B01-style overhead benchmarks (gate, WAF, full Caddy path)
-	cd gateway && $(GO) test -run '^$$' -bench . -benchtime 3s ./internal/gate ./internal/hotpath/waf ./internal/hotpath/caddymod
+	cd gateway && $(GO) test -run '^$$' -bench . -benchtime 3s ./internal/gate ./internal/feature/waf ./internal/hotpath/caddymod
 
 gateway-coraza: ## Coraza conformance of all valid SecLang vectors
-	cd gateway && $(GO) test -count=1 -run 'TestCoraza|TestCRSLoadsAndScores|TestArgumentsLimit' -v ./internal/hotpath/waf
+	cd gateway && $(GO) test -count=1 -run 'TestCoraza|TestCRSLoadsAndScores|TestArgumentsLimit' -v ./internal/feature/waf
 
 GATEWAY_DEV_DIR := /tmp/schild-dev
 gateway-run: ## run schild locally (proxy :8080 -> 127.0.0.1:8081, dashboard 127.0.0.1:8788), test profile
@@ -81,8 +81,8 @@ gateway-agent: ## bin/schild-agent only (GOOS/GOARCH as usual, e.g. GOOS=linux G
 gateway-bot-snapshot bot-snapshot: ## rebuild internal/feature/bots/catalogue.json (MVP-22) from the network (ai.robots.txt, bot ranges)
 	cd gateway && $(GO) run ./internal/feature/bots/gen -out internal/feature/bots/catalogue.json
 
-gateway-crowdsec-snapshot crowdsec-snapshot: ## rebuild internal/hub/snapshot.json (MVP-26) from the public CrowdSec Hub (network)
-	cd gateway && $(GO) run ./internal/hub/gen -out internal/hub/snapshot.json
+gateway-crowdsec-snapshot crowdsec-snapshot: ## rebuild internal/feature/waf_crowdsec/snapshot.json (MVP-26) from the public CrowdSec Hub (network)
+	cd gateway && $(GO) run ./internal/feature/waf_crowdsec/gen -out internal/feature/waf_crowdsec/snapshot.json
 
 gateway-agent-deps: ## prove schild-agent links no Caddy, Coraza, WAF or dashboard (TestNoProxyDependencies)
 	cd gateway && $(GO) test -count=1 -run TestNoProxyDependencies -v ./cmd/schild-agent

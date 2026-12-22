@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // Errors of the registry; the APIs map them to problem codes.
@@ -56,7 +56,7 @@ type Entry struct {
 	// Input carries origin, settling and, for crowdsec, the decisions. The
 	// registry adds the decisions of crs and local.
 	Input    rules.Input
-	Crowdsec *hub.RuleView
+	Crowdsec *waf_crowdsec.RuleView
 }
 
 // SyncResult is what a sync did.
@@ -134,7 +134,7 @@ type RepositoryView struct {
 	// Websites that set a state of their own in schild.yaml (FEAT-02, FEAT-04).
 	Websites []WebsiteState `json:"websites,omitempty"`
 	CRS      *CRSInfo       `json:"crs,omitempty"`
-	Crowdsec *hub.Info      `json:"crowdsec,omitempty"`
+	Crowdsec *waf_crowdsec.Info      `json:"crowdsec,omitempty"`
 	Local    *LocalInfo     `json:"local,omitempty"`
 }
 
@@ -244,7 +244,7 @@ type Rule struct {
 	Hits24h       int64         `json:"hits_24h"`
 	MatchShare24h *float64      `json:"match_share_24h,omitempty"`
 	ParanoiaLevel int           `json:"paranoia_level,omitempty"`
-	Crowdsec      *hub.RuleView `json:"crowdsec,omitempty"`
+	Crowdsec      *waf_crowdsec.RuleView `json:"crowdsec,omitempty"`
 }
 
 // RuleDetail is one rule with its SecLang and the decisions on it.

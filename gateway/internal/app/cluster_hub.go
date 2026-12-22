@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // The group of ADR-0010 runs one set of CrowdSec Hub rules. Every node
@@ -21,9 +21,9 @@ import (
 
 // hubIndex is what the group needs of the hub source.
 type hubIndex interface {
-	SharedIndex() (hub.IndexInfo, []byte, bool)
-	WantsIndex(hub.IndexInfo) bool
-	TakeIndex(ctx context.Context, in hub.IndexInfo, gz []byte) error
+	SharedIndex() (waf_crowdsec.IndexInfo, []byte, bool)
+	WantsIndex(waf_crowdsec.IndexInfo) bool
+	TakeIndex(ctx context.Context, in waf_crowdsec.IndexInfo, gz []byte) error
 }
 
 // hubReset is the part of the hub source that makes a reset hold for the
@@ -85,7 +85,7 @@ func (a *App) startGroupHub(ctx context.Context) {
 	node := a.Cluster
 	var taking atomic.Bool
 	node.OnAsk(askHubIndex, func(_ string, body []byte) ([]byte, error) {
-		var q hub.IndexInfo
+		var q waf_crowdsec.IndexInfo
 		if err := json.Unmarshal(body, &q); err != nil {
 			return nil, err
 		}
@@ -96,7 +96,7 @@ func (a *App) startGroupHub(ctx context.Context) {
 		return gz, nil
 	})
 	node.OnTell(tellHub, func(from string, body []byte) {
-		var in hub.IndexInfo
+		var in waf_crowdsec.IndexInfo
 		if json.Unmarshal(body, &in) != nil || !a.hubOfGroup().WantsIndex(in) {
 			return
 		}
