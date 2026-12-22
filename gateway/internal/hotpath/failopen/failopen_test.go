@@ -205,7 +205,7 @@ func TestServerTimeouts(t *testing.T) {
 
 // FEAT-09, FEAT-01 (security audit 2026-11-05): every front the repository ships reads
 // schild's lock state, so it never fails open past an access lock: the
-// compose files pass -access-dir and mount schild's storage read-only, the
+// compose files pass --access-dir and mount schild's storage read-only, the
 // nginx and Caddy templates refuse to fail open without the lock file.
 func TestShippedFrontsReadTheLockState(t *testing.T) {
 	read := func(p string) []byte {
@@ -230,8 +230,8 @@ func TestShippedFrontsReadTheLockState(t *testing.T) {
 			lines = append(lines, l)
 		}
 		svc = strings.Join(lines, "\n")
-		if !strings.Contains(svc, `"-access-dir", "/var/lib/schild"`) || !strings.Contains(svc, "- schild-data:/var/lib/schild:ro") {
-			t.Errorf("%s: front service without -access-dir on schild's storage mounted read-only:\n%s", name, svc)
+		if !strings.Contains(svc, `"--access-dir", "/var/lib/schild"`) || !strings.Contains(svc, "- schild-data:/var/lib/schild:ro") {
+			t.Errorf("%s: front service without --access-dir on schild's storage mounted read-only:\n%s", name, svc)
 		}
 	}
 	if !strings.Contains(string(read("../../../deploy/nginx-front.conf")), "if (!-f /var/lib/schild/access/active.json)") {
