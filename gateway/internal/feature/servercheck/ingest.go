@@ -151,7 +151,6 @@ func (g *Gateway) acquire() bool {
 
 func (g *Gateway) release() { <-g.sem }
 
-// bodyResult of readBody.
 type bodyResult int
 
 const (

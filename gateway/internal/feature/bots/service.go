@@ -84,7 +84,6 @@ func (s *Service) Learned() *Learned { return s.learned }
 // Robots is the robots.txt observation, nil when it is off.
 func (s *Service) Robots() *Robots { return s.robots }
 
-// BotID returns the id of a bot by its name in the catalogue.
 func (s *Service) BotID(name string) (uint16, bool) {
 	id := s.ID(name)
 	return id, id != 0
@@ -98,7 +97,6 @@ func (s *Service) BotName(id uint16) string {
 	return ""
 }
 
-// RobotsFetched reports whether the robots.txt of a website is known.
 func (s *Service) RobotsFetched(website string) bool {
 	return s.robots != nil && !s.robots.FetchedAt(website).IsZero()
 }

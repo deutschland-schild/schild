@@ -25,7 +25,6 @@ type list struct{ *allowlist.List }
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (list) Destruct() error { return nil }
 
-// AllowlistModule is the Caddy module schild.allowlist.
 type AllowlistModule struct {
 	store *store.Store // the key in lists, nil before New
 }

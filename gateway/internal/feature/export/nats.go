@@ -115,7 +115,6 @@ func (s *NATSSink) ensureConnected() error {
 	return nil
 }
 
-// Subject returns the NATS subject for rec.
 func (s *NATSSink) Subject(rec Record) string {
 	prefix := s.cfg.SubjectPrefix
 	if prefix == "" {

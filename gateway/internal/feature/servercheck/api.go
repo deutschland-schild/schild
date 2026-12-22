@@ -322,7 +322,6 @@ func (g *Gateway) agentView(ctx context.Context, a *agentRow) (Agent, error) {
 	return v, nil
 }
 
-// Agents lists agents (optionally by status).
 func (g *Gateway) Agents(ctx context.Context, status string) ([]Agent, error) {
 	as, err := g.agents(ctx)
 	if err != nil {

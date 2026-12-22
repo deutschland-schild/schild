@@ -35,7 +35,6 @@ const MaxEnded = 4096
 
 const timeFormat = "2006-01-02T15:04:05Z"
 
-// Key is a stored portal key.
 type Key struct {
 	ID   string `json:"id"`
 	Hash string `json:"hash"`
@@ -62,7 +61,6 @@ func parseTime(s string) time.Time {
 	return t
 }
 
-// Active reports whether the key may be used at now.
 func (k *Key) Active(now time.Time) bool {
 	return k.Revoked == "" && now.Before(parseTime(k.Expires))
 }
@@ -78,7 +76,6 @@ func (k *Key) State(now time.Time) string {
 	return "active"
 }
 
-// Covers reports whether the key holds for a website.
 func (k *Key) Covers(website string) bool {
 	return k.AllWebsites || slices.Contains(k.Websites, website)
 }
@@ -140,7 +137,6 @@ type Store struct {
 	ended    map[string]int64
 }
 
-// New returns the key store of st.
 func New(st *store.Store) *Store { return &Store{St: st} }
 
 func (s *Store) read(ctx context.Context) ([]byte, []Key, error) {
@@ -175,7 +171,6 @@ func (s *Store) List(ctx context.Context) ([]Key, error) {
 	return out, nil
 }
 
-// ByID returns the key with id.
 func (s *Store) ByID(ctx context.Context, id string) (*Key, error) {
 	_, keys, err := s.read(ctx)
 	if err != nil {

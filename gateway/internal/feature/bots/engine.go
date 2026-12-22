@@ -241,7 +241,6 @@ func (e *Engine) Category(id uint16) int {
 // NumBots is the number of catalogue entries; ids are 1..NumBots.
 func (e *Engine) NumBots() int { return len(e.cat.Bots) }
 
-// CatalogueVersion is the version of the catalogue in use.
 func (e *Engine) CatalogueVersion() string { return e.cat.Version }
 
 // Catalogue returns the catalogue (read only).

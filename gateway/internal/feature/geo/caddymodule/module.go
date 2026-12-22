@@ -25,7 +25,6 @@ type directory struct{ *geo.Shared }
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (directory) Destruct() error { return nil }
 
-// GeoModule is the Caddy module schild.geo.
 type GeoModule struct {
 	dir string // the key in directories, "" before New
 }

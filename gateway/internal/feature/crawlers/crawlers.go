@@ -39,7 +39,6 @@ type State struct {
 	Entries map[string]*Entry `json:"entries"`
 }
 
-// NewState returns an empty state.
 func NewState() *State { return &State{Entries: map[string]*Entry{}} }
 
 // Clone copies s deep enough to change entries.

@@ -28,7 +28,6 @@ func (s *Service) DashboardRoutes() []dashboard.Route {
 	}
 }
 
-// AllowlistEntry is one entry.
 type AllowlistEntry struct {
 	ID        string   `json:"id"`
 	IP        string   `json:"ip,omitempty"`
@@ -43,13 +42,11 @@ type AllowlistEntry struct {
 	Source    string   `json:"source"`
 }
 
-// AllowlistPage is a page of entries.
 type AllowlistPage struct {
 	Items      []AllowlistEntry `json:"items"`
 	NextCursor *string          `json:"next_cursor"`
 }
 
-// AllowlistInput adds an entry.
 type AllowlistInput struct {
 	IP            string `json:"ip"`
 	CIDR          string `json:"cidr"`
@@ -60,7 +57,6 @@ type AllowlistInput struct {
 	ConfirmBypass bool   `json:"confirm_bypass"`
 }
 
-// MyIP is the caller's address.
 type MyIP struct {
 	IP          string `json:"ip"`
 	Attribution string `json:"attribution"`

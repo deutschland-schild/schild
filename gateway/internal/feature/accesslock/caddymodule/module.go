@@ -25,7 +25,6 @@ type lock struct{ *accesslock.Lock }
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (lock) Destruct() error { return nil }
 
-// AccessLockModule is the Caddy module schild.accesslock.
 type AccessLockModule struct {
 	store *store.Store // the key in locks, nil before New
 }

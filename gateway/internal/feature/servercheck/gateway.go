@@ -63,7 +63,6 @@ type Gateway struct {
 	badFiles map[string]bool
 }
 
-// Options of New.
 type Options struct {
 	DB      *sql.DB
 	Config  func() *config.Site

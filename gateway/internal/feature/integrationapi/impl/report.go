@@ -121,7 +121,6 @@ type ListEntry struct {
 	Error int64 `json:"error"`
 }
 
-// List is one top list.
 type List struct {
 	By      string      `json:"by"`
 	Exact   bool        `json:"exact"`
@@ -138,7 +137,6 @@ type List struct {
 	Unavailable string `json:"unavailable,omitempty"`
 }
 
-// Counts of requests.
 type Counts struct {
 	Requests   int64 `json:"requests"`
 	Stopped    int64 `json:"stopped"`

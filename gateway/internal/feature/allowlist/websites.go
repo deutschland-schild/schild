@@ -84,7 +84,6 @@ func (s *Service) websiteEntries(ctx context.Context) []store.AllowEntry {
 	return out
 }
 
-// Website returns the own IPs of a website.
 func (s *Service) Website(ctx context.Context, website string) []WebsiteEntry {
 	list, err := s.readWebsites(ctx)
 	if err != nil {

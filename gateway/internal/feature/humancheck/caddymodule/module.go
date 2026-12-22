@@ -26,7 +26,6 @@ type gate struct{ *humancheck.Gate }
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (gate) Destruct() error { return nil }
 
-// HumanCheckModule is the Caddy module schild.humancheck.
 type HumanCheckModule struct {
 	store *store.Store // the key in gates, nil before New
 }

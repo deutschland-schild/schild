@@ -30,7 +30,6 @@ func (h held) Destruct() error {
 	return nil
 }
 
-// DynamicRoutesModule is the Caddy module schild.dynamic_routes.
 type DynamicRoutesModule struct {
 	store *store.Store // the key in pool, nil before New
 }

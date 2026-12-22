@@ -132,7 +132,6 @@ const (
 	defHashWait = 2 * time.Second
 )
 
-// New returns a lock without protections.
 func New() *Lock {
 	l := &Lock{limiter: newLimiter(), hashes: make(chan struct{}, hashSlots), HashWait: defHashWait}
 	l.cur.Store(&State{Entries: map[string]*Entry{}})
@@ -185,7 +184,6 @@ func (l *Lock) CheckMaintenance(r *http.Request, website string, client netip.Ad
 	return Verdict{}, false
 }
 
-// Verdict is the decision for one request.
 type Verdict struct {
 	access.Result
 	Entry   *Entry

@@ -26,7 +26,6 @@ type memory struct{ *bots.Learned }
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (memory) Destruct() error { return nil }
 
-// BotsModule is the Caddy module schild.bots.
 type BotsModule struct {
 	store *store.Store // the key in learned, nil before New
 }
