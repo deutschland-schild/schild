@@ -453,12 +453,16 @@ func (l *peerLoop) pauseAfter(ctx context.Context, n *Node, resp syncResponse, a
 }
 
 // notAppliedPauseNS is how long a node waits before it asks a member again
-// whose answer brought records and none it could apply.
-var notAppliedPauseNS atomic.Int64 // set in init; a test lengthens it
+// whose answer brought records and none it could apply. 0 is a second; a test
+// lengthens it.
+var notAppliedPauseNS atomic.Int64
 
-func init() { notAppliedPauseNS.Store(int64(time.Second)) }
-
-func notAppliedPause() time.Duration { return time.Duration(notAppliedPauseNS.Load()) }
+func notAppliedPause() time.Duration {
+	if ns := notAppliedPauseNS.Load(); ns > 0 {
+		return time.Duration(ns)
+	}
+	return time.Second
+}
 
 // gotMeanwhile reports whether every record of an answer lies beyond the
 // vector the call asked with and within the vector the node has now. Such

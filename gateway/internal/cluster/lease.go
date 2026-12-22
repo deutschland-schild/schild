@@ -169,7 +169,7 @@ func (n *Node) waitFor(ctx context.Context, r release, limit time.Duration) {
 			n.takeMu.Unlock()
 			return
 		}
-		time.Sleep(50 * time.Millisecond)
+		pause(ctx, 50*time.Millisecond)
 	}
 }
 
@@ -196,7 +196,7 @@ func (n *Node) WaitAcked(ctx context.Context, seq uint64, limit time.Duration) b
 		if !now.Before(deadline) || ctx.Err() != nil {
 			return false
 		}
-		time.Sleep(20 * time.Millisecond)
+		pause(ctx, 20*time.Millisecond)
 	}
 }
 
