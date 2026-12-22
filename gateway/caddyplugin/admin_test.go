@@ -14,7 +14,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
 // adminRequest sends body to the admin API at addr and returns the answer.
@@ -29,7 +29,7 @@ func adminRequest(t *testing.T, network, addr, method, body string) (int, string
 	if network == "tcp" {
 		host = addr
 	}
-	req, err := http.NewRequest(method, "http://"+host+control.Route, bytes.NewBufferString(body))
+	req, err := http.NewRequest(method, "http://"+host+host_commands.Route, bytes.NewBufferString(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,11 +73,11 @@ func TestHostCommandsOnTheAdminSocket(t *testing.T) {
 	sock := filepath.Join(socketDir(t), "admin.sock")
 	listen := "unix/" + sock + "|0600"
 	defer func() { _ = caddy.Stop() }()
-	const setupCode = `{"op":"` + control.OpSetupCode + `","host_user":"deploy"}`
+	const setupCode = `{"op":"` + host_commands.OpSetupCode + `","host_user":"deploy"}`
 	for _, when := range []string{"start", "reload"} {
 		loadWithAdmin(t, listen, site.cfgPath)
 		code, body := adminRequest(t, "unix", sock, http.MethodPost, setupCode)
-		var resp control.Response
+		var resp host_commands.Response
 		if err := json.Unmarshal([]byte(body), &resp); code != http.StatusOK || err != nil {
 			t.Fatalf("%s: %d %v: %s", when, code, err, body)
 		}
@@ -107,7 +107,7 @@ func TestHostCommandsRefusedOnTCP(t *testing.T) {
 	addr := testport.Free(t)
 	defer func() { _ = caddy.Stop() }()
 	loadWithAdmin(t, addr, site.cfgPath)
-	code, body := adminRequest(t, "tcp", addr, http.MethodPost, `{"op":"`+control.OpSetupCode+`"}`)
+	code, body := adminRequest(t, "tcp", addr, http.MethodPost, `{"op":"`+host_commands.OpSetupCode+`"}`)
 	if code != http.StatusForbidden {
 		t.Fatalf("%d %s, want 403", code, body)
 	}

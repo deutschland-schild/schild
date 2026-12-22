@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
 const lockUsage = `schild lock on WEBSITE [--path PATH]... [--except PATH]...
@@ -76,7 +76,7 @@ func cmdLock(args []string) error {
 	pwStdin := fs.Bool("password-stdin", false, "read the shared password as one line from stdin")
 	message := fs.String("message", "", "text of the maintenance page")
 	pos := parseInterleaved(fs, args[1:])
-	req := control.Request{HostUser: hostAccount(os.Getenv, currentUser)}
+	req := host_commands.Request{HostUser: hostAccount(os.Getenv, currentUser)}
 	switch sub {
 	case "on":
 		if len(pos) != 1 {
@@ -91,19 +91,19 @@ func cmdLock(args []string) error {
 			}
 			set.Password = pw
 		}
-		req.Op, req.Website, req.Access = control.OpAccessSet, pos[0], set
+		req.Op, req.Website, req.Access = host_commands.OpAccessSet, pos[0], set
 	case "off":
 		if len(pos) != 1 {
 			fs.Usage()
 			os.Exit(2)
 		}
-		req.Op, req.Website = control.OpAccessRemove, pos[0]
+		req.Op, req.Website = host_commands.OpAccessRemove, pos[0]
 	case "status":
 		if len(pos) != 0 {
 			fs.Usage()
 			os.Exit(2)
 		}
-		req.Op = control.OpAccessList
+		req.Op = host_commands.OpAccessList
 	default:
 		fmt.Fprint(os.Stderr, lockUsage)
 		os.Exit(2)
@@ -118,8 +118,8 @@ func cmdLock(args []string) error {
 }
 
 // lockSpec builds the protection of `schild lock on`.
-func lockSpec(paths, except, addresses []string, own bool, message string) *control.AccessSet {
-	set := &control.AccessSet{Scope: access.ScopeSite, Paths: paths, Except: except, Addresses: addresses, OwnNetworks: own, Message: message}
+func lockSpec(paths, except, addresses []string, own bool, message string) *host_commands.AccessSet {
+	set := &host_commands.AccessSet{Scope: access.ScopeSite, Paths: paths, Except: except, Addresses: addresses, OwnNetworks: own, Message: message}
 	if len(paths) > 0 {
 		set.Scope = access.ScopePaths
 	}
@@ -139,10 +139,10 @@ func readPassword(r io.Reader) (string, error) {
 }
 
 // lockCall sends one access operation to the running gateway of dir.
-func lockCall(ctx context.Context, dir string, req control.Request, w io.Writer) error {
-	resp, err := control.Call(ctx, dir, req)
+func lockCall(ctx context.Context, dir string, req host_commands.Request, w io.Writer) error {
+	resp, err := host_commands.Call(ctx, dir, req)
 	switch {
-	case errors.Is(err, control.ErrUnavailable):
+	case errors.Is(err, host_commands.ErrUnavailable):
 		return errors.New("lock: schild does not answer on its control path; nothing was changed")
 	case err != nil:
 		return fmt.Errorf("lock: %w", err)
@@ -150,9 +150,9 @@ func lockCall(ctx context.Context, dir string, req control.Request, w io.Writer)
 		return fmt.Errorf("lock: refused, nothing changed: %s", resp.Error)
 	}
 	switch req.Op {
-	case control.OpAccessSet:
+	case host_commands.OpAccessSet:
 		fmt.Fprintf(w, "access lock on for %s, every login of it ended\n", req.Website)
-	case control.OpAccessRemove:
+	case host_commands.OpAccessRemove:
 		if resp.Removed {
 			fmt.Fprintf(w, "access lock off for %s\n", req.Website)
 		} else {

@@ -12,11 +12,11 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/routes"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 )
 
 // ConfigHash is the config version the agent API shows (tests).
@@ -185,7 +185,7 @@ func (a *App) SharedThingIDs() map[string][]string {
 
 // OrderLock reports whether a lock of the certificate storage waits for the
 // node to be in step (cluster_files.go).
-var OrderLock = caddymod.IsOrderLock
+var OrderLock = caddymodule.IsOrderLock
 
 // SetBeforeMesh runs f right before the mesh of a node starts (startCluster),
 // and returns how to undo it. Not safe while a node starts.

@@ -10,7 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin" // the modules and the adapter schild
@@ -97,12 +97,12 @@ func prepareRun(path string) error {
 	if err := checkBudget(cfg, dir, false); err != nil {
 		return err
 	}
-	unlock, err = control.Lock(dir)
-	if errors.Is(err, control.ErrLocked) {
+	unlock, err = host_commands.Lock(dir)
+	if errors.Is(err, host_commands.ErrLocked) {
 		return fmt.Errorf("data directory %s is in use by another schild process (a running gateway or schild dashboard reset-password); not started", dir)
 	}
 	if err != nil {
-		return fmt.Errorf("gateway lock %s: %w", control.LockPath(dir), err)
+		return fmt.Errorf("gateway lock %s: %w", host_commands.LockPath(dir), err)
 	}
 	return nil
 }

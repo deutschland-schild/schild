@@ -17,8 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/verify"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
@@ -157,7 +157,7 @@ func TestResetPasswordRunningGateway(t *testing.T) {
 	if before.events == 0 || before.blocks != 1 || before.overlay == "" {
 		t.Fatalf("seed: %+v", before)
 	}
-	release, err := control.Lock(data) // as schild run
+	release, err := host_commands.Lock(data) // as schild run
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestResetPasswordRefused(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
 	seed(t, h)
 	data := filepath.Dir(h.App.Store.Path())
-	release, err := control.Lock(data)
+	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestSetupCodeCommand(t *testing.T) {
 	if _, err := setupCode(context.Background(), data, "deploy"); err == nil || !strings.Contains(err.Error(), "start schild") {
 		t.Fatalf("without a control path: %v", err)
 	}
-	release, err := control.Lock(data)
+	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
 	}

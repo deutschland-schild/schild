@@ -11,8 +11,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 )
 
 // checkIngress is the preflight part of ingress mode (ADR-0014): the Caddyfile
@@ -41,12 +41,12 @@ func checkIngress(cfg *config.Site, dataDir string, print bool) error {
 	return nil
 }
 
-func printIngress(cfg *config.Site, ing *caddymod.Ingress, err error) {
+func printIngress(cfg *config.Site, ing *caddymodule.Ingress, err error) {
 	fprintIngress(os.Stdout, cfg, ing, err)
 }
 
 // fprintIngress prints the Caddyfile check with its result line.
-func fprintIngress(w io.Writer, cfg *config.Site, ing *caddymod.Ingress, err error) {
+func fprintIngress(w io.Writer, cfg *config.Site, ing *caddymodule.Ingress, err error) {
 	fprintIngressReport(w, cfg, ing, err)
 	if err == nil {
 		fmt.Fprintln(w, "result: PASS (Caddyfile)")
@@ -57,7 +57,7 @@ func fprintIngress(w io.Writer, cfg *config.Site, ing *caddymod.Ingress, err err
 // warnings and, when sites lack the schild directive, the lines to add
 // (fprintImportAdvice) and the refusal. A pass gets no result line here:
 // the full check of `schild ingress validate` ends with one result line.
-func fprintIngressReport(w io.Writer, cfg *config.Site, ing *caddymod.Ingress, err error) {
+func fprintIngressReport(w io.Writer, cfg *config.Site, ing *caddymodule.Ingress, err error) {
 	fmt.Fprintf(w, "schild ingress\n  caddyfile %s\n", cfg.Ingress.Caddyfile)
 	if ing != nil {
 		fmt.Fprintf(w, "  storage   %s\n", ing.StorageRoot)
@@ -102,7 +102,7 @@ func fprintIngressReport(w io.Writer, cfg *config.Site, ing *caddymod.Ingress, e
 // result.
 func fprintLogrotate(w io.Writer, paths []string) {
 	for _, p := range paths {
-		fix := caddymod.LogrotateSuggestion(p)
+		fix := caddymodule.LogrotateSuggestion(p)
 		fmt.Fprintf(w, "  suggest   logrotate rule for %s (file %s):\n", p, fix.Path)
 		for _, l := range strings.Split(strings.TrimRight(fix.Content, "\n"), "\n") {
 			fmt.Fprintf(w, "            %s\n", l)
@@ -211,14 +211,14 @@ func cmdIngress(args []string) error {
 	}
 	// The temporary directory of the provisioning: the system's, else the
 	// data directory, which was just checked (read-only container).
-	if err := caddymod.ValidateIngress(ing, dataDir); err != nil {
+	if err := caddymodule.ValidateIngress(ing, dataDir); err != nil {
 		fmt.Printf("  REFUSE    caddy: %v\n", err)
 		return refuse("Caddy provisioning", "schild would not start", []string{"caddy: " + err.Error()})
 	}
-	fmt.Printf("caddy provisioning: valid (caddy %s)\n", caddymod.CaddyVersion())
+	fmt.Printf("caddy provisioning: valid (caddy %s)\n", caddymodule.CaddyVersion())
 	// Caddy takes a DNS provider without a token; the first order would
 	// find out.
-	if bad := caddymod.DNSTokenProblems(ing.JSON); len(bad) > 0 {
+	if bad := caddymodule.DNSTokenProblems(ing.JSON); len(bad) > 0 {
 		for _, p := range bad {
 			fmt.Printf("  REFUSE    %s\n", p)
 		}

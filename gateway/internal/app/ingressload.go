@@ -9,10 +9,10 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -39,7 +39,7 @@ type Caddyfile struct {
 // nextIngress is a Caddyfile that passed the checks of schild. ing holds the
 // config with the websites bound.
 type nextIngress struct {
-	ing        *caddymod.Ingress
+	ing        *caddymodule.Ingress
 	text       []byte
 	additional string
 	view       *sites.View
@@ -62,7 +62,7 @@ func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, text []by
 	if notDerived(n.view) {
 		return n, fmt.Errorf("the websites cannot be read from the Caddyfile: %w", n.view.Err)
 	}
-	n.ing.JSON, err = caddymod.BindWebsites(n.ing.JSON, n.view.Set.RouteWebsite)
+	n.ing.JSON, err = caddymodule.BindWebsites(n.ing.JSON, n.view.Set.RouteWebsite)
 	return n, err
 }
 
@@ -140,7 +140,7 @@ func (a *App) FirstConfigRuns(ctx context.Context) {
 	cfg := a.Config()
 	if a.first == nil {
 		a.log.Info("schild running", "profile", cfg.Profile, "proxy", cfg.Listen.Proxy, "upstream", cfg.Upstream.URL,
-			"dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics, "version", buildinfo.String(), "caddy", caddymod.CaddyVersion())
+			"dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics, "version", buildinfo.String(), "caddy", caddymodule.CaddyVersion())
 		return
 	}
 	n := a.first
@@ -158,14 +158,14 @@ func (a *App) auditLoaded(ctx context.Context, n *nextIngress) {
 	}
 }
 
-func (a *App) logIngressRuns(cfg *config.Site, ing *caddymod.Ingress) {
+func (a *App) logIngressRuns(cfg *config.Site, ing *caddymodule.Ingress) {
 	var names []string
 	for _, s := range ing.Check.Sites {
 		names = append(names, s.Name())
 	}
 	a.log.Info("schild running as ingress", "profile", cfg.Profile, "caddyfile", cfg.Ingress.Caddyfile,
 		"storage", ing.StorageRoot, "sites", strings.Join(names, "; "), "dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics,
-		"version", buildinfo.String(), "caddy", caddymod.CaddyVersion())
+		"version", buildinfo.String(), "caddy", caddymodule.CaddyVersion())
 }
 
 // loadThroughCaddy gives Caddy the whole config with n in it. The module
@@ -187,7 +187,7 @@ func (a *App) loadThroughCaddy(n *nextIngress, replaces string) error {
 // schild opens. file is nil without a Caddyfile.
 func withSchild(m map[string]any, path string, base map[string]any, dataDir string, file *Caddyfile) ([]byte, error) {
 	m["admin"] = map[string]any{
-		"listen": "unix/" + control.SocketPath(dataDir) + "|0600",
+		"listen": "unix/" + host_commands.SocketPath(dataDir) + "|0600",
 		// The files of the operator are the configuration. A stored copy
 		// would be a second one.
 		"config": map[string]any{"persist": false},

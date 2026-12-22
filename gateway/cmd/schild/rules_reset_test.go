@@ -12,8 +12,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
-	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -25,7 +25,7 @@ func TestCrowdsecResetRunningGateway(t *testing.T) {
 	if err := h.App.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
-	release, err := control.Lock(data)
+	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestCrowdsecResetRefused(t *testing.T) {
 	if err := h.App.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
-	release, err := control.Lock(data)
+	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
 	}

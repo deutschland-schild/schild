@@ -10,8 +10,8 @@ import (
 	"sync"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 )
 
 // runningIngress is the Caddyfile this gateway runs with.
@@ -64,7 +64,7 @@ func textSHA(text []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-func sameStorage(running ingressInForce, ing *caddymod.Ingress) error {
+func sameStorage(running ingressInForce, ing *caddymodule.Ingress) error {
 	if ing.StorageRoot == running.storage {
 		return nil
 	}
@@ -73,11 +73,11 @@ func sameStorage(running ingressInForce, ing *caddymod.Ingress) error {
 
 // sameListeners refuses a config that listens elsewhere than the running one.
 func sameListeners(running, next []byte) error {
-	old, err := caddymod.ListenAddresses(running)
+	old, err := caddymodule.ListenAddresses(running)
 	if err != nil {
 		return err
 	}
-	now, err := caddymod.ListenAddresses(next)
+	now, err := caddymodule.ListenAddresses(next)
 	if err != nil {
 		return err
 	}
@@ -121,11 +121,11 @@ func (a *App) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJ
 			continue
 		}
 		anyName := cur.ID("") == id
-		was, err := caddymod.RoutesServing(running.json, old.Hosts, anyName)
+		was, err := caddymodule.RoutesServing(running.json, old.Hosts, anyName)
 		if err != nil {
 			return nil, err
 		}
-		now, err := caddymod.RoutesServing(nextJSON, old.Hosts, anyName)
+		now, err := caddymodule.RoutesServing(nextJSON, old.Hosts, anyName)
 		if err != nil {
 			return nil, err
 		}
@@ -135,8 +135,8 @@ func (a *App) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJ
 		// The order of the websites decides a name that two wildcard hosts
 		// match equally well.
 		if !slices.Equal(was, now) ||
-			!slices.Equal(caddymod.BlocksServing(cur.Blocks, old.Hosts, anyName), caddymod.BlocksServing(next.Blocks, old.Hosts, anyName)) ||
-			!slices.Equal(caddymod.WebsitesServing(cur.Websites(), old.Hosts, anyName), caddymod.WebsitesServing(next.Websites(), old.Hosts, anyName)) {
+			!slices.Equal(caddymodule.BlocksServing(cur.Blocks, old.Hosts, anyName), caddymodule.BlocksServing(next.Blocks, old.Hosts, anyName)) ||
+			!slices.Equal(caddymodule.WebsitesServing(cur.Websites(), old.Hosts, anyName), caddymodule.WebsitesServing(next.Websites(), old.Hosts, anyName)) {
 			out = append(out, id)
 		}
 	}

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
 // A node that starts without logins generates a first-run setup code. Once
@@ -39,7 +39,7 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	})
 
 	// web-2's old startup setup code must no longer work.
-	if resp := b.h.App.Control(ctx, control.Request{Op: control.OpSetupCode}); resp.OK {
+	if resp := b.h.App.Control(ctx, host_commands.Request{Op: host_commands.OpSetupCode}); resp.OK {
 		t.Fatalf("web-2 control still returns a first-run setup code: %q", resp.SetupCode)
 	}
 	code, body := b.h.API("POST", "/auth/setup", map[string]string{

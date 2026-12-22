@@ -18,7 +18,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // e2eBackend is a test application behind the schild handler.
@@ -43,7 +43,7 @@ func adaptedCaddyfile(t *testing.T, text string) []byte {
 	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b, _, err := caddymod.ReadCaddyfile(p)
+	b, _, err := caddymodule.ReadCaddyfile(p)
 	if err != nil {
 		t.Fatalf("adapt: %v", err)
 	}

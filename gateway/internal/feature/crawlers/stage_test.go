@@ -6,7 +6,7 @@ import (
 	"time"
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/verdict"
+	"github.com/deutschland-schild/schild/gateway/internal/core/verdict"
 )
 
 func TestControlInspectAsVerdictStage(t *testing.T) {

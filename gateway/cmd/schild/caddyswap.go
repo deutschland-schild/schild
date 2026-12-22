@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // `schild init --caddyfile` (FEAT-01): schild runs as the admin's Caddy (it
@@ -143,7 +143,7 @@ func caddyStorage(o caddyInit, adapted []byte) (dir, what string, err error) {
 		}
 		return abs, "--caddy-storage", nil
 	}
-	if root := caddymod.FileStorageRoot(adapted); root != "" {
+	if root := caddymodule.FileStorageRoot(adapted); root != "" {
 		return root, "the storage option of the Caddyfile", nil
 	}
 	if o.Candidates != nil {
@@ -177,7 +177,7 @@ func runInitCaddy(w io.Writer, o caddyInit) error {
 	// A Caddyfile that is missing or does not adapt gives no usable config:
 	// nothing is written. Sites without `import schild` are the normal case
 	// here and are reported after the file is written.
-	adapted, _, err := caddymod.ReadCaddyfile(caddyfile)
+	adapted, _, err := caddymodule.ReadCaddyfile(caddyfile)
 	if err != nil {
 		return fmt.Errorf("init: %w", err)
 	}
@@ -218,10 +218,10 @@ func runInitCaddy(w io.Writer, o caddyInit) error {
 			fmt.Fprintf(w, "            schild.service lets schild write to /var/lib/schild and /var/log/caddy only: add a drop-in (sudo systemctl edit schild) with the two lines [Service] and ReadWritePaths=%s; the check below refuses until it is there\n", d)
 		}
 	}
-	if socks := caddymod.UnixSockets(adapted); len(socks) > 0 {
+	if socks := caddymodule.UnixSockets(adapted); len(socks) > 0 {
 		fmt.Fprintf(w, "  note      the Caddyfile reaches backends through unix sockets (%s): the user schild needs the group your caddy user has for them, e.g. sudo usermod -aG www-data schild\n", strings.Join(socks, ", "))
 	}
-	if caddymod.HTTP3Open(adapted) {
+	if caddymodule.HTTP3Open(adapted) {
 		fmt.Fprintln(w, "  note      HTTP/3 is on in this Caddyfile. It ignores the read_body timeout; keep port 443/udp closed or add `servers { protocols h1 h2 }` to the global options")
 	}
 	fmt.Fprintln(w)
@@ -255,7 +255,7 @@ func runInitCaddy(w io.Writer, o caddyInit) error {
 func logDirs(adapted []byte) []string {
 	var out []string
 	seen := map[string]bool{}
-	for _, f := range caddymod.LogFiles(adapted) {
+	for _, f := range caddymodule.LogFiles(adapted) {
 		if d := filepath.Dir(f); !seen[d] {
 			seen[d] = true
 			out = append(out, d)
@@ -290,7 +290,7 @@ var schildSnippetRe = regexp.MustCompile(`(?m)^[ \t]*\(schild\)[ \t]*\{`)
 // fprintImportAdvice prints the lines a Caddyfile needs so that every site
 // that reaches a backend runs schild: the snippet `(schild)` once and
 // `import schild` per site. Nothing is printed when no site lacks it.
-func fprintImportAdvice(w io.Writer, caddyfile string, sites []caddymod.SiteCheck) {
+func fprintImportAdvice(w io.Writer, caddyfile string, sites []caddymodule.SiteCheck) {
 	var need, optional []string
 	for _, s := range sites {
 		switch {
@@ -672,7 +672,7 @@ func fileAccess(w io.Writer, adapted []byte, dataDir string) (problems []string,
 		}
 		return unit
 	}
-	for _, f := range caddymod.LogFiles(adapted) {
+	for _, f := range caddymodule.LogFiles(adapted) {
 		target, mode := f, uint32(accessWrite)
 		if _, err := os.Lstat(f); errors.Is(err, os.ErrNotExist) {
 			// Caddy creates the file and missing directories: the nearest
@@ -725,7 +725,7 @@ func fileAccess(w io.Writer, adapted []byte, dataDir string) (problems []string,
 			fmt.Fprintf(w, "  warning   log file %s: the sandbox of schild.service could not be read as this user (systemctl show needs the system bus). The shipped unit lets schild write only to the data directory and /var/log/caddy; schild does not start until %s is allowed. Add a drop-in: %s. Root can read the unit: sudo schild ingress validate checks the drop-in\n", f, dir, dropIn)
 		}
 	}
-	for _, s := range caddymod.UnixSockets(adapted) {
+	for _, s := range caddymodule.UnixSockets(adapted) {
 		if _, err := os.Stat(s); err != nil {
 			continue
 		}

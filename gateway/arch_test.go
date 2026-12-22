@@ -21,8 +21,8 @@ const (
 // TestNamedPackagesExist notices when one moves: a rule about a folder that is
 // gone passes and checks nothing.
 var (
-	verdictPackage = "internal/verdict"
-	gatePackage    = "internal/gate"
+	verdictPackage = "internal/core/verdict"
+	gatePackage    = "internal/core/gate"
 	appPackage     = "internal/app"
 	storePackage   = "internal/core/store"
 
@@ -38,7 +38,7 @@ var (
 	// hotPathPackages must reach neither the store nor the management APIs.
 	hotPathPackages = []string{
 		"internal/lib/blockpage",
-		"internal/hotpath/caddymod",
+		"internal/core/caddymodule",
 		"internal/lib/clientip",
 		"internal/core/limits/connlimit",
 		"internal/lib/decide",

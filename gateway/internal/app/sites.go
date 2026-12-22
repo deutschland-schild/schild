@@ -12,9 +12,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 )
 
 // websitesView derives the websites of cfg (v0.5, FEAT-04): the Caddyfile site
@@ -100,7 +100,7 @@ func deriveWebsitesOf(cfg *config.Site, dataDir string, prev *sites.View, body [
 	in := websites.Input{Mode: websites.ModeIngress, UnprotectedSites: cfg.Ingress.UnprotectedSites, MaxTracked: maxTracked}
 	ing, err := ingressFor(cfg, dataDir, body)
 	if ing != nil {
-		in.Blocks, err = caddymod.SiteBlocksOf(cfg.Ingress.Caddyfile, body, ing.Check)
+		in.Blocks, err = caddymodule.SiteBlocksOf(cfg.Ingress.Caddyfile, body, ing.Check)
 	}
 	v := sites.NewViewAfter(prev, in)
 	if err != nil && v.Err == nil {
