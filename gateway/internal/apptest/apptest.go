@@ -12,9 +12,9 @@
 // itself or for a helper it calls:
 //
 //   - It starts the embedded Caddy (Options.Listeners) or reads a Caddyfile
-//     (Options.Caddyfile). A process binds one gate to Caddy (caddymod.Bind),
-//     and the check of a Caddyfile binds one for a moment. New refuses both
-//     in a parallel test.
+//     (Options.Caddyfile). A process has one Caddy, and the check of a
+//     Caddyfile binds a gate for a moment. New refuses both in a parallel
+//     test.
 //   - It changes something of the package: a hook or a time of package app
 //     (the functions app.Set..., app.OneGroupHashKey, app.StartAsBuildBefore
 //     and variables such as loopRestart). These are for every gateway of the
@@ -40,7 +40,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/deutschland-schild/schild/gateway/internal/ingressfile"
 	"io"
 	"log/slog"
 	"net"
@@ -48,16 +47,23 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+	"github.com/caddyserver/caddy/v2/caddyconfig"
+
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin" // the module and the adapter
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/ingressfile"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
@@ -80,6 +86,7 @@ type Harness struct {
 	// IngressAddr is 127.0.0.1:{port} of Options.Caddyfile.
 	IngressAddr string
 	done        chan error
+	startErr    error // of a start that was refused (Options.StartFails)
 	closed      bool
 	cancel      context.CancelFunc
 	Password    string
@@ -99,8 +106,9 @@ type Options struct {
 	// and crowdsec.auto_update false unless they name local or crowdsec;
 	// {rules.d} stands for <dir>/rules.d.
 	Rules string
-	// Listeners runs app.Run with real listeners (embedded Caddy, dashboard,
-	// metrics) on free ports instead of in-process handlers.
+	// Listeners starts the gateway through Caddy, as the binary does, with
+	// real listeners (sites, dashboard, metrics) on free ports instead of
+	// in-process handlers.
 	Listeners bool
 	// SentCaddyfile is a Caddyfile in the data directory before the start,
 	// as `schild ingress load` leaves it (FEAT-01); {port} and {backend} as in
@@ -117,8 +125,8 @@ type Options struct {
 	// nil: a time inside the 30 days of the shipped snapshot, so tests of
 	// verification do not depend on the day they run.
 	BotsNow func() time.Time
-	// StartFails: the test expects Run to refuse the start (Stop returns
-	// its error), so New does not wait for the listeners.
+	// StartFails: the test expects the start to be refused. Stop returns
+	// its error, and there is no App.
 	StartFails bool
 	// NewFails: the test expects app.New to refuse the start; the harness
 	// then holds its error (NewErr) and nothing runs.
@@ -135,6 +143,18 @@ func FreeAddr(t testing.TB) string {
 	return testport.Free(t)
 }
 
+// ShortDir is a t.TempDir whose path is short enough for the admin socket of
+// Caddy in the data directory below it.
+func ShortDir(t testing.TB) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "st")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
+
 const password = "korrekt-pferd-batterie"
 
 // New starts a harness.
@@ -144,13 +164,17 @@ func New(t testing.TB, o Options) *Harness {
 		o.Profile = "test"
 	}
 	if o.Listeners || o.Caddyfile != "" {
-		// One gate per process is bound to Caddy. Setenv panics in a
+		// A process has one Caddy. Setenv panics in a
 		// parallel test, which is the check wanted here (see the package
 		// comment).
 		t.Setenv("SCHILD_TEST_USES_CADDY", "1")
 	}
 	h := &Harness{T: t, Dir: o.Dir, Password: password}
-	if h.Dir == "" {
+	switch {
+	case h.Dir != "":
+	case o.Listeners:
+		h.Dir = ShortDir(t)
+	default:
 		h.Dir = t.TempDir()
 	}
 	proxyAddr, dashAddr, metricsAddr := "127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"
@@ -191,8 +215,21 @@ func New(t testing.TB, o Options) *Harness {
 	if os.Getenv("SCHILD_TEST_LOG") != "" {
 		log = slog.New(slog.NewTextHandler(os.Stderr, nil))
 	}
-	a, err := app.New(ctx, app.Options{ConfigPath: cfgPath, Log: log, NoListeners: !o.Listeners,
-		BotsNow: botsNow(o)})
+	var a *app.App
+	var err error
+	if o.Listeners {
+		a, err = h.startCaddy(ctx, cfgPath, []byte(yaml), log, o)
+		if o.StartFails {
+			if err == nil {
+				t.Error("the gateway started, the test expects it to refuse")
+			}
+			h.closed, h.startErr = true, err
+			t.Cleanup(h.Backend.Close)
+			return h
+		}
+	} else {
+		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Log: log, NoListeners: true, BotsNow: botsNow(o)})
+	}
 	if o.NewFails {
 		cancel()
 		h.Backend.Close()
@@ -205,15 +242,12 @@ func New(t testing.TB, o Options) *Harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Events.Validate = true
 	h.App = a
-	if o.BeforeLoops != nil {
-		o.BeforeLoops(a)
-	}
-	if o.Listeners {
-		h.done = make(chan error, 1)
-		go func() { h.done <- a.Run(ctx) }()
-	} else {
+	if !o.Listeners {
+		a.Events.Validate = true
+		if o.BeforeLoops != nil {
+			o.BeforeLoops(a)
+		}
 		a.Loops(ctx)
 	}
 	backendURL := h.Backend.URL
@@ -234,20 +268,54 @@ func New(t testing.TB, o Options) *Harness {
 	jar, _ := cookiejar.New(nil)
 	h.Client = &http.Client{Jar: jar}
 	t.Cleanup(h.Close)
-	if o.Listeners && !o.StartFails {
-		// Run sets fields of the app (App.Cluster) in its goroutine. A
-		// listener that answers says nothing to the race detector, this
-		// does: the test reads the fields after the loops started.
-		h.waitLoops()
-		listening := []string{h.DashAddr, h.MetricsAddr}
-		if o.Caddyfile != "" {
-			listening = append(listening, h.IngressAddr)
-		} else {
-			listening = append(listening, h.ProxyAddr)
-		}
-		h.waitListening(listening)
-	}
 	return h
+}
+
+// startCaddy starts the gateway as `schild run` does: the config of the
+// adapter, loaded by Caddy, which starts the module schild. It returns when
+// all of it runs. Caddy stops when ctx ends or the process gets SIGTERM, the
+// signal a drain sends.
+func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log *slog.Logger, o Options) (*app.App, error) {
+	var a *app.App
+	app.TestOptions = func(opts *app.Options) {
+		// TMPDIR belongs to the whole test binary.
+		opts.Log, opts.BodyTemp, opts.BotsNow = log, false, botsNow(o)
+		opts.BeforeLoops = func(started *app.App) {
+			a = started
+			a.Events.Validate = true
+			if o.BeforeLoops != nil {
+				o.BeforeLoops(a)
+			}
+		}
+	}
+	defer func() { app.TestOptions = nil }()
+	// As `schild run` does before Caddy opens its admin socket in it.
+	if err := os.MkdirAll(filepath.Join(h.Dir, "data"), 0o700); err != nil {
+		return nil, err
+	}
+	term := make(chan os.Signal, 1)
+	signal.Notify(term, syscall.SIGTERM)
+	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
+	if err == nil {
+		err = caddy.Load(cfg, true)
+	}
+	if err != nil {
+		signal.Stop(term)
+		_ = caddy.Stop()
+		return nil, err
+	}
+	h.done = make(chan error, 1)
+	go func() {
+		defer signal.Stop(term)
+		select {
+		case <-ctx.Done():
+		case <-term:
+		}
+		// What the module does when the process ends (event "stopping").
+		a.DrainTraffic()
+		h.done <- caddy.Stop()
+	}()
+	return a, nil
 }
 
 // yaml is schild.yaml: the plain proxy to the backend, or a Caddyfile.
@@ -285,55 +353,11 @@ func (h *Harness) yaml(o Options, dashAddr, metricsAddr string) string {
 	return b.String()
 }
 
-// waitListening returns once Run accepts connections on every address. A
-// test that sends its first request before that would have to guess how
-// long a start takes on a busy machine; when Run ends instead (a port it
-// cannot bind, a config it refuses), the test fails with Run's error and
-// not with "connection refused" somewhere later.
-// waitLoops waits until app.Run has started the loops of the app.
-func (h *Harness) waitLoops() {
-	h.T.Helper()
-	deadline := time.Now().Add(time.Minute)
-	for !h.App.LoopsStarted() {
-		select {
-		case rerr := <-h.done:
-			h.done <- rerr // Stop reads it again
-			h.T.Fatalf("app.Run ended before it started its loops: %v", rerr)
-		case <-time.After(time.Millisecond):
-		}
-		if time.Now().After(deadline) {
-			h.T.Fatal("app.Run did not start its loops after a minute")
-		}
-	}
-}
-
-func (h *Harness) waitListening(addrs []string) {
-	h.T.Helper()
-	deadline := time.Now().Add(time.Minute)
-	for _, addr := range addrs {
-		for {
-			c, err := net.DialTimeout("tcp", addr, time.Second)
-			if err == nil {
-				_ = c.Close()
-				break
-			}
-			select {
-			case rerr := <-h.done:
-				h.done <- rerr // Stop reads it again
-				h.T.Fatalf("app.Run ended before it listened on %s: %v", addr, rerr)
-			case <-time.After(10 * time.Millisecond):
-			}
-			if time.Now().After(deadline) {
-				h.T.Fatalf("app.Run does not listen on %s after a minute: %v", addr, err)
-			}
-		}
-	}
-}
-
-// Stop ends the app (Run returns in listener mode) and returns Run's error.
+// Stop ends the app (Caddy too in listener mode) and returns its error, with
+// StartFails that of the start.
 func (h *Harness) Stop() error {
 	if h.closed {
-		return nil
+		return h.startErr
 	}
 	h.closed = true
 	h.Proxy.Close()
@@ -344,11 +368,11 @@ func (h *Harness) Stop() error {
 		case err := <-h.done:
 			return err
 		case <-time.After(20 * time.Second):
-			return errors.New("app.Run did not return within 20 s")
+			return errors.New("Caddy did not stop within 20 s")
 		}
 	}
 	time.Sleep(50 * time.Millisecond)
-	// Without listeners Run does not shut down; close what it would close, so no writer of the request ring or the
+	// Without listeners nothing calls App.Stop; close what it would close, so no writer of the request ring or the
 	// metrics store is still busy when the test removes its temp directory.
 	if h.App.Requests != nil {
 		_ = h.App.Requests.Close()

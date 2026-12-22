@@ -128,14 +128,18 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 func newState(inst *instance, file *app.Caddyfile, log *slog.Logger) (*state, error) {
 	s := new(state)
 	s.log.set(log)
-	a, err := app.New(context.Background(), app.Options{
+	opts := app.Options{
 		ConfigPath:  inst.path,
 		ConfigBytes: inst.cfg,
 		Caddyfile:   file,
 		Load:        func(cfg []byte) error { return caddy.Load(cfg, true) },
 		Log:         s.log.logger(),
 		BodyTemp:    true,
-	})
+	}
+	if app.TestOptions != nil {
+		app.TestOptions(&opts)
+	}
+	a, err := app.New(context.Background(), opts)
 	if err != nil {
 		return nil, err
 	}

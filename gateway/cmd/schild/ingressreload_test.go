@@ -22,30 +22,19 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
 )
 
-// waitIngressReady waits until the ingress of the start runs; a reload or
-// load is refused until then, which can happen right after apptest.New returns
-// on a busy CI machine.
-func waitIngressReady(h *apptest.Harness) {
-	h.WaitFor("the ingress of the start runs", func() bool {
-		_, err := h.App.ReloadIngress(false)
-		return err == nil
-	})
-}
-
 // The host command reloads the Caddyfile of the running gateway (FEAT-01), and
 // says why when the gateway refuses.
 func TestIngressReloadRunningGateway(t *testing.T) {
 	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Listeners: true, Caddyfile: site})
-	data := filepath.Dir(h.App.Store.Path())
+	data := shortDir(t) // no gateway runs on it
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var out bytes.Buffer
 	if err := reloadIngress(ctx, data, "deploy", false, &out); err == nil || !strings.Contains(err.Error(), "does not answer") {
-		t.Fatalf("without a control path: %v", err)
+		t.Fatalf("without a gateway: %v", err)
 	}
-	controltest.Serve(t, data, h.App.Control)
-	waitIngressReady(h)
+	data = filepath.Dir(h.App.Store.Path())
 	if err := reloadIngress(ctx, data, "deploy", false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile unchanged: 1 websites") {
 		t.Fatalf("%v %s", err, out.String())
 	}
@@ -75,7 +64,7 @@ func TestIngressReloadRunningGateway(t *testing.T) {
 func TestIngressLoadRunningGateway(t *testing.T) {
 	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Listeners: true, Caddyfile: site})
-	data := filepath.Dir(h.App.Store.Path())
+	data := shortDir(t) // no gateway runs on it
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	f := filepath.Join(h.Dir, "Caddyfile")
@@ -87,10 +76,9 @@ func TestIngressLoadRunningGateway(t *testing.T) {
 	two := string(text) + neu[strings.Index(neu, "http://"):]
 	var out bytes.Buffer
 	if err := loadIngress(ctx, data, strings.NewReader(two), control.Request{}, false, &out); err == nil || !strings.Contains(err.Error(), "does not answer") {
-		t.Fatalf("without a control path: %v", err)
+		t.Fatalf("without a gateway: %v", err)
 	}
-	controltest.Serve(t, data, h.App.Control)
-	waitIngressReady(h)
+	data = filepath.Dir(h.App.Store.Path())
 	if err := loadIngress(ctx, data, strings.NewReader(two), control.Request{}, false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile loaded and kept in the data directory: 2 websites") {
 		t.Fatalf("%v %s", err, out.String())
 	}
@@ -116,7 +104,7 @@ func TestIngressLoadRunningGateway(t *testing.T) {
 func TestIngressLoadJSON(t *testing.T) {
 	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Listeners: true, Caddyfile: site})
-	data := filepath.Dir(h.App.Store.Path())
+	data := shortDir(t) // no gateway runs on it
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	f := filepath.Join(h.Dir, "Caddyfile")
@@ -138,10 +126,9 @@ func TestIngressLoadJSON(t *testing.T) {
 		return a, err
 	}
 	if a, err := call(two, control.Request{}); err == nil || a.Result != "failed" || a.Error == nil || a.Error.Code != "unavailable" {
-		t.Fatalf("without a control path: %+v %v", a, err)
+		t.Fatalf("without a gateway: %+v %v", a, err)
 	}
-	controltest.Serve(t, data, h.App.Control)
-	waitIngressReady(h)
+	data = filepath.Dir(h.App.Store.Path())
 	if a, err := call(two, control.Request{Check: true}); err != nil || a.Result != "accepted" || a.Websites != 2 || a.SHA256 != sum(string(text)) {
 		t.Fatalf("check: %+v %v", a, err)
 	}
