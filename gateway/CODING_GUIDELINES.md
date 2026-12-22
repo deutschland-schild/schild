@@ -41,12 +41,29 @@ We follow [antirez on code comments](https://antirez.com/news/124). Three kinds 
 
 What we leave out:
 
-- **What the folders already say:** A package comment says what the package does and what a user of it has to know, in one to three lines: what goes in and out, what happens when it fails. Not where the code lies or what is missing.
+- **What the folders already say:** where the code lies, or what is missing.
 - **Trivial comments:** Reading it takes as long as reading the code. `// Entries returns the entries.` goes. A method whose name says everything needs no comment.
 - **"X implements Y":** The compiler checks that. Say briefly why the method exists.
 - **Old code in comments:** Git has it.
 - **Layers above:** A comment does not say who calls the method. It says what the method means and what a caller has to keep to. The layers below may be named, and so may the contracts the code uses.
 - **Comments that assume the reader knows Caddy:** Say what Caddy does at that point.
+
+A package comment says in one sentence what the feature does, then lists what a user of it looks for, with an example where a word is not clear. The lists are indented, or `go doc` joins them into one line:
+
+```go
+// Package export exports events into other systems:
+//
+//   - event logs (e.g. if a firewall rule was reconfigured)
+//   - request logs
+//
+// Supported transports:
+//
+//   - OTLP (OpenTelemetry)
+//   - NATS (plain and JetStream)
+package export
+```
+
+How it works inside is the comment of `impl`.
 
 A doc comment stays when it adds a fact: `nil without one`, the unit, or the API operation a type is the answer of. Something temporary says `TEMPORARY` and what ends it.
 
