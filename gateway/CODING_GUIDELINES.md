@@ -59,6 +59,8 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 ## 6. Names
 
 - **Name the thing, not its technical role:** A type is named after what it is in the domain. `Service`, `Manager`, `Entry`, `Data`, `Info`, `Answer` or `Verdict` alone say nothing. Existing ones change step by step.
+- **Look at other projects first:** Before you propose a name, look up what established open source projects call the same thing, in Go above all, and say which. A name readers know from there needs no explanation.
+- **What looks after many things is not named like one of them:** `accesslock.AccessLock` reads like a single lock, but the type stores, lifts and enforces all of them.
 - **One word, one meaning:** Before you use a word, look at what it means elsewhere in the code. The German [glossary](../docs/brand/01-marke.md#glossar) names the terms users see.
 - **`...State` is what survives a reload of Caddy,** as a whole or a part of it: `AccessLockState` lies in the `caddy.UsagePool` of its module, with the name of the module in front. `Persistent...State` also survives a restart: it is the value in `schild.db`, with a copy in memory. Nothing that ends with its config is called so, in an API neither.
 - **Different things get different types,** even when both are the result of a check. Similar names are no reason to merge them.
