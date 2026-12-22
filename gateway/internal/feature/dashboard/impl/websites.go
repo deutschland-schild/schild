@@ -20,7 +20,7 @@ import (
 // website_pages.go, the alert feed and its would-block reasons in
 // website_alerts.go.
 
-func (s *Server) websiteRoutes(a func(string, http.HandlerFunc)) {
+func (s *DashboardService) websiteRoutes(a func(string, http.HandlerFunc)) {
 	a("GET "+apiPrefix+"/websites", s.listWebsites)
 	a("GET "+apiPrefix+"/websites/{website}", s.getWebsite)
 	a("GET "+apiPrefix+"/websites/{website}/kpis", s.getWebsiteKpis)
@@ -41,7 +41,7 @@ func requestsOff(w http.ResponseWriter, _ *http.Request) {
 }
 
 // view is the website view (one website "default" without a registry).
-func (s *Server) view() *sites.View {
+func (s *DashboardService) view() *sites.View {
 	if s.Sites != nil {
 		return s.Sites.View()
 	}
@@ -51,7 +51,7 @@ func (s *Server) view() *sites.View {
 var websiteIDRe = regexp.MustCompile(`^(_any|(_|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.(_|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?))*)$`)
 
 // siteParam reads the site filter: a website id of this gateway ("" none).
-func (s *Server) siteParam(q *query) string {
+func (s *DashboardService) siteParam(q *query) string {
 	v := q.r.URL.Query().Get("site")
 	if v == "" {
 		return ""
@@ -64,7 +64,7 @@ func (s *Server) siteParam(q *query) string {
 }
 
 // website reads the {website} path parameter; 404 when unknown.
-func (s *Server) website(w http.ResponseWriter, r *http.Request) (websites.Website, bool) {
+func (s *DashboardService) website(w http.ResponseWriter, r *http.Request) (websites.Website, bool) {
 	id := r.PathValue("website")
 	ws, ok := s.view().Website(id)
 	if !ok || !websiteIDRe.MatchString(id) {
@@ -79,7 +79,7 @@ func (s *Server) website(w http.ResponseWriter, r *http.Request) (websites.Websi
 // website first. Nothing after t counts (FEAT-04 fix round 1, finding B.4.4 d:
 // the window reached one minute past t, so the first incident of a scan
 // named websites attacked only afterwards).
-func (s *Server) SitesAffected(ctx context.Context, ip, own string, t time.Time) *websites.SitesAffected {
+func (s *DashboardService) SitesAffected(ctx context.Context, ip, own string, t time.Time) *websites.SitesAffected {
 	if ip == "" {
 		return nil
 	}
@@ -121,7 +121,7 @@ func contains(l []string, x string) bool {
 // ---------------------------------------------------------------- list
 
 // serverState is this gateway for the status rules and runs_on.
-func (s *Server) serverState(now time.Time) (websites.Server, websites.ServerHealth) {
+func (s *DashboardService) serverState(now time.Time) (websites.Server, websites.ServerHealth) {
 	node := s.Config().NodeName
 	if s.MemberName != nil {
 		if n := s.MemberName(); n != "" {
@@ -129,7 +129,7 @@ func (s *Server) serverState(now time.Time) (websites.Server, websites.ServerHea
 		}
 	}
 	state := "ok"
-	if s.Gate == nil || !s.Gate.Ready() {
+	if !s.Ready() {
 		state = websites.ReasonNotReady
 	}
 	gs := baselineOf(s.reasons(now), false)
@@ -169,7 +169,7 @@ func baselineOf(codes []string, withoutCRS bool) string {
 // when it is in force (FEAT-02, FEAT-04, contracts/website-scope.md section 4): "" for
 // none, and "" while the gateway has the CRS off, which no website brings
 // back.
-func (s *Server) ownCRSState(website string) string {
+func (s *DashboardService) ownCRSState(website string) string {
 	c := s.Config()
 	if c.Rules.CRS.State == "off" {
 		return ""
@@ -177,7 +177,7 @@ func (s *Server) ownCRSState(website string) string {
 	return c.Websites[website].Rules.CRS.State
 }
 
-func (s *Server) summary(v *sites.View, w websites.Website, srv websites.Server, health websites.ServerHealth, now time.Time, group map[string]*monitoring.TrafficNow) websites.Summary {
+func (s *DashboardService) summary(v *sites.View, w websites.Website, srv websites.Server, health websites.ServerHealth, now time.Time, group map[string]*monitoring.TrafficNow) websites.Summary {
 	out := websites.Summary{ID: w.ID, Label: w.Label, Hosts: w.Hosts, HostsTotal: len(w.Hosts), Source: v.Source, Protection: w.Protection, Tracked: w.Tracked,
 		RunsOn: []websites.ServerHealth{health}}
 	if out.Hosts == nil {
@@ -230,7 +230,7 @@ func (s *Server) summary(v *sites.View, w websites.Website, srv websites.Server,
 
 // groupSitesNow are the last 60 s of every website over the nodes of a
 // group; nil on a single gateway.
-func (s *Server) groupSitesNow(now time.Time) map[string]*monitoring.TrafficNow {
+func (s *DashboardService) groupSitesNow(now time.Time) map[string]*monitoring.TrafficNow {
 	if s.Monitor == nil {
 		return nil
 	}
@@ -238,7 +238,8 @@ func (s *Server) groupSitesNow(now time.Time) map[string]*monitoring.TrafficNow 
 }
 
 // WebsiteList is listWebsites (also the agent API).
-func (s *Server) WebsiteList(now time.Time) websites.List {
+func (s *DashboardService) WebsiteList(now time.Time) websites.List {
+	s.findModules()
 	v := s.view()
 	srv, health := s.serverState(now)
 	out := websites.List{GeneratedAt: ts(now), Node: srv.Node, Server: &health, Websites: []websites.Summary{}}
@@ -263,7 +264,8 @@ func (s *Server) WebsiteList(now time.Time) websites.List {
 
 // WebsiteDetail is getWebsite (also the agent API); ok false for an
 // unknown id.
-func (s *Server) WebsiteDetail(ctx context.Context, id string, now time.Time) (websites.Detail, bool) {
+func (s *DashboardService) WebsiteDetail(ctx context.Context, id string, now time.Time) (websites.Detail, bool) {
+	s.findModules()
 	v := s.view()
 	w, ok := v.Website(id)
 	if !ok {
@@ -286,11 +288,11 @@ func (s *Server) WebsiteDetail(ctx context.Context, id string, now time.Time) (w
 	return d, true
 }
 
-func (s *Server) listWebsites(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listWebsites(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.WebsiteList(s.now()))
 }
 
-func (s *Server) getWebsite(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getWebsite(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.website(w, r); !ok {
 		return
 	}
@@ -300,7 +302,7 @@ func (s *Server) getWebsite(w http.ResponseWriter, r *http.Request) {
 
 // ---------------------------------------------------------------- overview
 
-func (s *Server) monitoringOff(w http.ResponseWriter) bool {
+func (s *DashboardService) monitoringOff(w http.ResponseWriter) bool {
 	if s.Monitor == nil {
 		problem(w, http.StatusConflict, "monitoring_off", "Die Auslastungsanzeige ist ausgeschaltet (monitoring.enabled: false in schild.yaml).", nil)
 		return true
@@ -308,7 +310,7 @@ func (s *Server) monitoringOff(w http.ResponseWriter) bool {
 	return false
 }
 
-func (s *Server) monitoringFailed(w http.ResponseWriter, err error) {
+func (s *DashboardService) monitoringFailed(w http.ResponseWriter, err error) {
 	var inv *monitoring.ErrInvalid
 	switch {
 	case errors.As(err, &inv):
@@ -325,7 +327,7 @@ func (s *Server) monitoringFailed(w http.ResponseWriter, err error) {
 	}
 }
 
-func (s *Server) getWebsiteKpis(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getWebsiteKpis(w http.ResponseWriter, r *http.Request) {
 	ws, ok := s.website(w, r)
 	if !ok {
 		return
@@ -371,7 +373,7 @@ func (s *Server) getWebsiteKpis(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-func (s *Server) getWebsiteRealtime(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getWebsiteRealtime(w http.ResponseWriter, r *http.Request) {
 	ws, ok := s.website(w, r)
 	if !ok || s.monitoringOff(w) {
 		return

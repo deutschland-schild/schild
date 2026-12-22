@@ -81,7 +81,8 @@ type SchildCore struct {
 	// nil: time.Now. Tests set it to the day of the ranges in the build.
 	BotsNow func() time.Time
 	// AtConfigEnd has f run when the config has ended or was refused, after the
-	// gateway if it ends too. For a StatePool; a service ends its work in Stop.
+	// gateway if it ends too. For a StatePool, and for what Build has to open, such as a
+	// port: a config that is refused never comes to Stop.
 	AtConfigEnd func(f func() error)
 	// Services are those of the same config, for All and Find.
 	Services func() []SchildService
@@ -90,4 +91,7 @@ type SchildCore struct {
 	ForBehaviour  ForBehaviour
 	ForMonitoring ForMonitoring
 	ForAgentAPI   ForAgentAPI
+	// ForDashboard is a function because the core is made for many calls, and only
+	// the build of the dashboard needs all of this.
+	ForDashboard func() ForDashboard
 }

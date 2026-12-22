@@ -16,8 +16,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 
 // ---------------------------------------------------------------- query helpers
@@ -214,12 +214,12 @@ func summarize(e *store.EventRow) EventSummary {
 	return s
 }
 
-func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listEvents(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	f := q.eventFilter()
 	f.Site = s.siteParam(q)
 	f.From, f.To = q.time("from"), q.time("to")
-	q.breakdownFilters(&f, s.UAClass)
+	q.breakdownFilters(&f, func(ua string) string { return uaclass.Name(s.bots, ua) })
 	limit, cursor := q.limit(), q.cursor()
 	if q.failed(w) {
 		return
@@ -236,7 +236,7 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, page)
 }
 
-func (s *Server) getEvent(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getEvent(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !uuidRe.MatchString(id) {
 		problem(w, 404, "not_found", "Dieses Ereignis gibt es nicht (mehr).", nil)
@@ -260,14 +260,8 @@ func (s *Server) getEvent(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, d)
 }
 
-func (s *Server) caller(r *http.Request) (netip.Addr, string) {
-	var res clientip.Result
-	if s.Gate != nil {
-		res = s.Gate.Settings().Resolver.Resolve(r)
-	} else {
-		res.IP, _ = clientip.Peer(r.RemoteAddr)
-		res.Attribution = clientip.TCPPeer
-	}
+func (s *DashboardService) caller(r *http.Request) (netip.Addr, string) {
+	res := s.ClientOf(r)
 	attr := res.Attribution
 	if res.IP.IsLoopback() {
 		attr = "localhost"
@@ -286,7 +280,7 @@ func parseIP(w http.ResponseWriter, v, pointer string) (netip.Addr, bool) {
 	return a.Unmap().WithZone(""), true
 }
 
-func (s *Server) privacySearch(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) privacySearch(w http.ResponseWriter, r *http.Request) {
 	ip, ok := parseIP(w, r.URL.Query().Get("ip"), "#/query/ip")
 	if !ok {
 		return
@@ -305,7 +299,7 @@ func (s *Server) privacySearch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-func (s *Server) privacyExport(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) privacyExport(w http.ResponseWriter, r *http.Request) {
 	var req PrivacyRequest
 	if !decode(w, r, &req) {
 		return
@@ -349,29 +343,7 @@ func (s *Server) privacyExport(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-// TruncateBody replaces the client address in a stored CloudEvent.
-func TruncateBody(body []byte, short string) []byte {
-	var ev map[string]any
-	if json.Unmarshal(body, &ev) != nil {
-		return body
-	}
-	data, _ := ev["data"].(map[string]any)
-	if data == nil {
-		return body
-	}
-	if c, ok := data["client"].(map[string]any); ok {
-		c["ip"] = short
-		delete(c, "port")
-	}
-	delete(data, "session_id")
-	b, err := json.Marshal(ev)
-	if err != nil {
-		return body
-	}
-	return b
-}
-
-func (s *Server) privacyDelete(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request) {
 	var req PrivacyDeleteRequest
 	if !decode(w, r, &req) {
 		return
@@ -417,7 +389,7 @@ func (s *Server) privacyDelete(w http.ResponseWriter, r *http.Request) {
 	var res *store.DeleteResult
 	erase := func(lifts []string) error {
 		return s.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) (err error) {
-			if res, err = s.St.DeleteIP(ctx, ip.String(), req.KeepIncidents, TruncateBody, lifts...); err != nil {
+			if res, err = s.St.DeleteIP(ctx, ip.String(), req.KeepIncidents, store.TruncateBody, lifts...); err != nil {
 				return err
 			}
 			en := s.entry(r, "privacy.erase", "privacyDelete")
@@ -436,13 +408,13 @@ func (s *Server) privacyDelete(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	if xs, err := s.St.ActiveExceptions(r.Context(), s.now()); err == nil && s.Gate != nil {
-		s.Gate.Exceptions.Load(xs)
+	if xs, err := s.St.ActiveExceptions(r.Context(), s.now()); err == nil {
+		s.Releases.Load(xs)
 	}
 	s.reloadAllow(r.Context())
 	out := PrivacyDeleteResult{IP: ip.String(), DeletedEvents: res.Events, DeletedSessions: res.Sessions, DeletedAllowlistEntries: res.Allowlist, ErasedRequests: erased}
 	if s.Erased != nil {
-		out.Nodes = s.Erased(r.Context(), ip, req.KeepIncidents).bounded()
+		out.Nodes = boundedNodes(s.Erased(r.Context(), ip, req.KeepIncidents))
 	}
 	writeJSON(w, 200, out)
 }

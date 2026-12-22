@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -61,7 +62,7 @@ func cmdStatus(args []string) error {
 		dashCert = cfg.Dashboard.TLS.CertFile
 	}
 	statusListeners := []statusListener{
-		{name: "dashboard", addr: cfg.Listen.Dashboard, display: app.DashboardURL(cfg.Listen.Dashboard, dashTLS), tlsCertFile: dashCert},
+		{name: "dashboard", addr: cfg.Listen.Dashboard, display: dashboard.URL(cfg.Listen.Dashboard, dashTLS), tlsCertFile: dashCert},
 		{name: "metrics", addr: cfg.Listen.Metrics, display: cfg.Listen.Metrics},
 	}
 	if cfg.Listen.Health != "" {

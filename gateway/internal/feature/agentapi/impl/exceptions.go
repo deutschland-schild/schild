@@ -139,7 +139,11 @@ func (s *AgentAPIService) listHints(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := s.pages.FalsePositives(r.Context(), site, from, to)
+	if s.pages == nil {
+		Problem(w, http.StatusNotFound, "not_found", "This gateway has no hints: it is built without the dashboard.")
+		return
+	}
+	out, err := s.pages.FalsePositivesPage(r.Context(), site, from, to)
 	if err != nil {
 		Problem(w, http.StatusInternalServerError, "internal", "The request ring could not be read.")
 		return

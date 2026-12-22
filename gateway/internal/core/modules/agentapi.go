@@ -7,8 +7,6 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
 // What the agent API and the modules that add to it know of each other, and
@@ -40,8 +38,7 @@ type AgentRoute struct {
 }
 
 // ForAgentAPI is what the app does for the agent API in place of features that
-// are no modules yet: the rule exceptions, the settings of the gate, the pages
-// of the dashboard. TEMPORARY (RFC-0153, phase 4), as ForIntegrationAPI.
+// are no modules yet: the rule exceptions and the settings of the gate. TEMPORARY (RFC-0153, phase 4), as ForIntegrationAPI.
 type ForAgentAPI struct {
 	// Mode is the mode the gate runs in.
 	Mode func() string
@@ -60,7 +57,6 @@ type ForAgentAPI struct {
 	// ctx ends.
 	FlushIncidents func(ctx context.Context)
 	Exceptions     AgentExceptions
-	Pages          AgentPages
 }
 
 // AgentExceptions are the rule exceptions (ADR-0006) as a token of the agent API
@@ -71,16 +67,4 @@ type AgentExceptions struct {
 	// Remove reports false for an unknown key or a rule the exception does
 	// not hold. With rules it takes only those out (ADR-0006).
 	Remove func(ctx context.Context, key string, rules []string, reason, tokenID, label string) (bool, error)
-}
-
-// AgentPages are the answers the agent API shares with the dashboard.
-type AgentPages struct {
-	Websites      func(now time.Time) websites.List
-	Website       func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
-	SitesAffected func(ctx context.Context, ip, site string, t time.Time) *websites.SitesAffected
-	// IncidentBlock is the timed block behind an incident, nil for none.
-	IncidentBlock func(ctx context.Context, in *store.Incident) *contractapi.IncidentBlock
-	// Overview and FalsePositives are encoded as they are.
-	Overview       func(ctx context.Context) any
-	FalsePositives func(ctx context.Context, site string, from, to time.Time) (any, error)
 }

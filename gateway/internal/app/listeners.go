@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/tlslisten"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 	"github.com/pires/go-proxyproto"
 )
 
@@ -66,62 +66,12 @@ func listen(name, addr string) (net.Listener, error) {
 	return ln, nil
 }
 
-const (
-	dashboardAnyInterfaceEnv = "SCHILD_DASHBOARD_ANY_INTERFACE"
-	metricsAnyInterfaceEnv   = "SCHILD_METRICS_ANY_INTERFACE"
-)
-
-func unspecifiedAddr(addr string) bool {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false
-	}
-	if host == "" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsUnspecified()
-}
-
-// listenDashboard opens the dashboard listener: TLS 1.3 with the certificate
-// loader of the integration API when dashboard.tls is set. Without it an
-// unspecified address (0.0.0.0 / [::] / :port) requires
-// SCHILD_DASHBOARD_ANY_INTERFACE=1 both inside and outside a container (ADR-0007).
-func listenDashboard(addr string, tlsCfg config.DashboardTLS, log *slog.Logger) (net.Listener, error) {
-	if !tlsCfg.On() {
-		if err := checkDashboardAddr(addr); err != nil {
-			return nil, err
-		}
-		if unspecifiedAddr(addr) && log != nil {
-			log.Warn("dashboard listening in plain HTTP on every interface (SCHILD_DASHBOARD_ANY_INTERFACE=1): you are responsible for keeping this port unreachable from outside (e.g. published on 127.0.0.1 of the host only)", "listen", addr)
-		}
-		return listen("dashboard", addr)
-	}
-	ln, err := listen("dashboard", addr)
-	if err != nil {
-		return nil, err
-	}
-	tln, err := tlslisten.Wrap(ln, tlsCfg.CertFile, tlsCfg.KeyFile)
-	if err != nil {
-		_ = ln.Close()
-		return nil, fmt.Errorf("dashboard listener %s: %w", addr, err)
-	}
-	return tln, nil
-}
-
-// checkDashboardAddr refuses plain HTTP on every interface without the
-// switch.
-func checkDashboardAddr(addr string) error {
-	if unspecifiedAddr(addr) && os.Getenv(dashboardAnyInterfaceEnv) != "1" {
-		return fmt.Errorf("dashboard listener %s: listen.dashboard names every interface without dashboard.tls; use 127.0.0.1, set dashboard.tls, or set %s=1 only when the port is not reachable from outside (e.g. published on 127.0.0.1 of the host)", addr, dashboardAnyInterfaceEnv)
-	}
-	return nil
-}
+const metricsAnyInterfaceEnv = "SCHILD_METRICS_ANY_INTERFACE"
 
 // checkMetricsListener enforces the unspecified-address guard for listen.metrics
 // (ADR-0007): 0.0.0.0 / [::] / :port require SCHILD_METRICS_ANY_INTERFACE=1.
 func checkMetricsListener(addr string, log *slog.Logger) error {
-	if !unspecifiedAddr(addr) {
+	if !listenaddr.EveryInterface(addr) {
 		return nil
 	}
 	if os.Getenv(metricsAnyInterfaceEnv) != "1" {

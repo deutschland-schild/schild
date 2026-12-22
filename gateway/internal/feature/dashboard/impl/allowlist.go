@@ -9,16 +9,16 @@ import (
 
 // allowlist is the allowlist of the config that runs, nil in a gateway without
 // it: a reload makes the modules anew, so every call asks.
-func (s *Server) allowlist() modules.EditsAllowlist {
-	if s.Core == nil {
+func (s *DashboardService) allowlist() modules.EditsAllowlist {
+	if s.core.Services == nil {
 		return nil
 	}
-	l, _, _ := modules.Find[modules.EditsAllowlist](s.Core()) // two are refused with their config
+	l, _, _ := modules.Find[modules.EditsAllowlist](s.core) // two are refused with their config
 	return l
 }
 
 // allowlisted reports whether ip is an own address of the operator.
-func (s *Server) allowlisted(ip netip.Addr) bool {
+func (s *DashboardService) allowlisted(ip netip.Addr) bool {
 	l := s.allowlist()
 	if l == nil {
 		return false
@@ -28,7 +28,7 @@ func (s *Server) allowlisted(ip netip.Addr) bool {
 }
 
 // reloadAllow puts changed entries of the allowlist in force.
-func (s *Server) reloadAllow(ctx context.Context) {
+func (s *DashboardService) reloadAllow(ctx context.Context) {
 	if l := s.allowlist(); l != nil {
 		if err := l.Reload(ctx); err != nil && s.Log != nil {
 			s.Log.Error("reload allowlist", "err", err)

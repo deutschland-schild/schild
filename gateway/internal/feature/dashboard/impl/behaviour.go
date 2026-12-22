@@ -249,7 +249,7 @@ type BehaviourSettingsPatch struct {
 	PresetLimitModes map[string]string `json:"preset_limit_modes,omitempty"`
 }
 
-func (s *Server) behaviourRoutes(a func(string, http.HandlerFunc)) {
+func (s *DashboardService) behaviourRoutes(a func(string, http.HandlerFunc)) {
 	a("GET "+apiPrefix+"/behaviour/hits", s.listBehaviourHits)
 	a("GET "+apiPrefix+"/behaviour/hits/{id}", s.getBehaviourHit)
 	a("GET "+apiPrefix+"/behaviour/settings", s.getBehaviourSettings)
@@ -264,7 +264,7 @@ func (s *Server) behaviourRoutes(a func(string, http.HandlerFunc)) {
 	a("POST "+apiPrefix+"/blocks", s.op("createBlock", s.createBlock))
 }
 
-func (s *Server) behaviourAvailable(w http.ResponseWriter) bool {
+func (s *DashboardService) behaviourAvailable(w http.ResponseWriter) bool {
 	if s.blocks() == nil || s.rules() == nil {
 		problem(w, http.StatusServiceUnavailable, "unavailable", "Verhalten und Limits sind auf diesem Gateway nicht aktiv.", nil)
 		return false
@@ -326,7 +326,7 @@ func hitRateLimit(h *BehaviourHit, d *events.RateLimitExceededData, limits []mod
 
 // hitClient fills the client fields of a hit: address, geo, whether the block
 // is still in force and whether the client was released since.
-func (s *Server) hitClient(h *BehaviourHit, client *events.Client, eventID string, when, now time.Time) {
+func (s *DashboardService) hitClient(h *BehaviourHit, client *events.Client, eventID string, when, now time.Time) {
 	h.IP = client.IP
 	g := client.Geo
 	h.Geo = &Geo{Country: g.Country, City: g.City, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
@@ -345,14 +345,14 @@ func (s *Server) hitClient(h *BehaviourHit, client *events.Client, eventID strin
 		}
 	}
 	h.Released = rules.ReleasedSince(ip, when)
-	if !h.Released && h.Scenario != "" && s.Gate != nil && s.Gate.Exceptions.Has(ip, "behaviour:"+h.Scenario, now) {
+	if !h.Released && h.Scenario != "" && s.Releases.Has(ip, "behaviour:"+h.Scenario, now) {
 		h.Released = true
 		h.Active = false
 	}
 }
 
 // hitOf reads a hit from its event; limits name the rate limit of one.
-func (s *Server) hitOf(e *store.EventRow, now time.Time, limits []modules.LimitInForce) (BehaviourHit, bool) {
+func (s *DashboardService) hitOf(e *store.EventRow, now time.Time, limits []modules.LimitInForce) (BehaviourHit, bool) {
 	var ev struct {
 		Data json.RawMessage `json:"data"`
 	}
@@ -386,7 +386,7 @@ func (s *Server) hitOf(e *store.EventRow, now time.Time, limits []modules.LimitI
 	return h, true
 }
 
-func (s *Server) listBehaviourHits(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listBehaviourHits(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	f := store.EventFilter{IP: q.str("ip", 64, nil)}
 	f.Site = s.siteParam(q)
@@ -432,7 +432,7 @@ func (s *Server) listBehaviourHits(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, page)
 }
 
-func (s *Server) getBehaviourHit(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getBehaviourHit(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	notFound := func() { problem(w, 404, "not_found", "Diesen Treffer gibt es nicht (mehr).", nil) }
 	if !uuidRe.MatchString(id) {

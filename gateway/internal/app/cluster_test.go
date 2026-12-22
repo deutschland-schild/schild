@@ -25,7 +25,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -768,7 +767,7 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 		}
 	}
 	days := func(g *groupNode, events, summaries *int) {
-		if _, err := g.h.App.Apply(ctx, dashboard.SettingsPatch{Retention: &dashboard.RetentionPatch{EventsDays: events, SummariesDays: summaries}}); err != nil {
+		if _, err := g.h.App.Apply(ctx, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: events, SummariesDays: summaries}}); err != nil {
 			t.Fatal(err)
 		}
 	}

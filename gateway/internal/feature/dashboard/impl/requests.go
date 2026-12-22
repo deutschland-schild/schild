@@ -25,7 +25,7 @@ import (
 // ring, Kontext around an event, the bot overview and the alert statistics
 // per rule and page with "möglicher Fehlalarm" hints.
 
-func (s *Server) requestRoutes(a func(string, http.HandlerFunc)) {
+func (s *DashboardService) requestRoutes(a func(string, http.HandlerFunc)) {
 	a("GET "+apiPrefix+"/requests", s.queryRequests)
 	a("GET "+apiPrefix+"/requests/context/{event_id}", s.getRequestContext)
 	a("GET "+apiPrefix+"/requests/bots", s.getBotOverview)
@@ -35,7 +35,7 @@ func (s *Server) requestRoutes(a func(string, http.HandlerFunc)) {
 }
 
 // ringOff answers 409 requests_off without a ring.
-func (s *Server) ringOff(w http.ResponseWriter) bool {
+func (s *DashboardService) ringOff(w http.ResponseWriter) bool {
 	if s.Requests == nil {
 		requestsOff(w, nil)
 		return true
@@ -44,7 +44,7 @@ func (s *Server) ringOff(w http.ResponseWriter) bool {
 }
 
 // ringFailed maps errors of the ring.
-func (s *Server) ringFailed(w http.ResponseWriter, err error) {
+func (s *DashboardService) ringFailed(w http.ResponseWriter, err error) {
 	var inv *reqring.ErrInvalid
 	switch {
 	case errors.As(err, &inv):
@@ -72,7 +72,7 @@ func indexOf(list []string, v string) int {
 }
 
 // ringFilter reads the queryRequests filters.
-func (s *Server) ringFilter(q *query) reqring.Filter {
+func (s *DashboardService) ringFilter(q *query) reqring.Filter {
 	f := reqring.AnyFilter()
 	f.Site = s.siteParam(q)
 	f.Path = q.str("path", 512, ctrlFreeRe)
@@ -116,7 +116,7 @@ func (s *Server) ringFilter(q *query) reqring.Filter {
 	return f
 }
 
-func (s *Server) queryRequests(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) queryRequests(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	from, to := q.time("from"), q.time("to")
 	if from.IsZero() {
@@ -152,7 +152,7 @@ func (s *Server) queryRequests(w http.ResponseWriter, r *http.Request) {
 // RequestContext builds getRequestContext for an event (shared with the
 // agent API through the dashboard server): the ring's context plus the
 // site strip of the monitoring 10 s ring and sites_affected.
-func (s *Server) RequestContext(ctx context.Context, eventID string) (cr.Context, int, error) {
+func (s *DashboardService) RequestContext(ctx context.Context, eventID string) (cr.Context, int, error) {
 	e, err := s.St.GetEvent(ctx, eventID)
 	if err != nil || e == nil {
 		return cr.Context{}, http.StatusNotFound, errors.New("not found")
@@ -179,7 +179,7 @@ func (s *Server) RequestContext(ctx context.Context, eventID string) (cr.Context
 	return c, 0, nil
 }
 
-func (s *Server) getRequestContext(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getRequestContext(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("event_id")
 	if !uuidRe.MatchString(id) {
 		problem(w, http.StatusNotFound, "not_found", "Dieses Ereignis gibt es nicht.", nil)
@@ -202,7 +202,7 @@ func (s *Server) getRequestContext(w http.ResponseWriter, r *http.Request) {
 
 // ringRange reads from and to, defaulting to the last 24 h, clamped to
 // the ring's window.
-func (s *Server) ringRange(q *query) (time.Time, time.Time) {
+func (s *DashboardService) ringRange(q *query) (time.Time, time.Time) {
 	now := s.now()
 	from, to := q.time("from"), q.time("to")
 	if to.IsZero() || to.After(now) {
@@ -222,7 +222,7 @@ func (s *Server) ringRange(q *query) (time.Time, time.Time) {
 	return from, to
 }
 
-func (s *Server) getBotOverview(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getBotOverview(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	site := s.siteParam(q)
 	from, to := s.ringRange(q)
@@ -238,11 +238,11 @@ func (s *Server) getBotOverview(w http.ResponseWriter, r *http.Request) {
 }
 
 // botDir returns the bot directory (nil interface without one).
-func (s *Server) botDir() reqring.BotDirectory {
-	if s.Bots == nil {
+func (s *DashboardService) botDir() reqring.BotDirectory {
+	if s.bots == nil {
 		return nil
 	}
-	return s.Bots()
+	return s.bots
 }
 
 // ---------------------------------------------------------------- false positives
@@ -255,7 +255,7 @@ const (
 	fpShare      = 0.6
 )
 
-func (s *Server) listFalsePositiveHints(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listFalsePositiveHints(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	site := s.siteParam(q)
 	from, to := s.ringRange(q)
@@ -275,7 +275,8 @@ func (s *Server) listFalsePositiveHints(w http.ResponseWriter, r *http.Request) 
 }
 
 // FalsePositiveHints is listFalsePositiveHints for the agent API (ADR-0006).
-func (s *Server) FalsePositiveHints(ctx context.Context, site string, from, to time.Time) (cr.FalsePositiveHintList, error) {
+func (s *DashboardService) FalsePositiveHints(ctx context.Context, site string, from, to time.Time) (cr.FalsePositiveHintList, error) {
+	s.findModules()
 	st, err := s.Requests.Alerts(ctx, site, from, to)
 	if err != nil {
 		return cr.FalsePositiveHintList{}, err
@@ -284,7 +285,7 @@ func (s *Server) FalsePositiveHints(ctx context.Context, site string, from, to t
 }
 
 // hintsOf derives the hints of an alert scan.
-func (s *Server) hintsOf(ctx context.Context, st *reqring.AlertStats) []cr.FalsePositiveHint {
+func (s *DashboardService) hintsOf(ctx context.Context, st *reqring.AlertStats) []cr.FalsePositiveHint {
 	out := []cr.FalsePositiveHint{}
 	if st == nil {
 		return out
@@ -350,7 +351,7 @@ var targetRe = regexp.MustCompile(`^[A-Z_]+(:[^\x00-\x1F\x7F]{1,200})?$`)
 // targetOf returns the matched variable of rule as the sample events
 // record it (match_shape.location, e.g. ARGS:comment) when they agree; ""
 // otherwise (the exception then removes the rule on the page).
-func (s *Server) targetOf(ctx context.Context, evs [][16]byte, rule string) string {
+func (s *DashboardService) targetOf(ctx context.Context, evs [][16]byte, rule string) string {
 	id, _ := strconv.Atoi(rule)
 	target := ""
 	for _, ev := range evs {
@@ -419,7 +420,7 @@ func (c *fpCache) store(site string, hints []cr.FalsePositiveHint, now time.Time
 // possibleFalsePositives returns the hint set of a website for the alert
 // feed; a stale or missing set is refreshed in the background (the alert
 // feed never waits for a ring scan).
-func (s *Server) possibleFalsePositives(site string) map[string]bool {
+func (s *DashboardService) possibleFalsePositives(site string) map[string]bool {
 	if s.Requests == nil {
 		return nil
 	}

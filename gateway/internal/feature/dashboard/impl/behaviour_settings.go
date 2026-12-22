@@ -15,7 +15,7 @@ func thresholdsView(t config.Thresholds) ScenarioThresholds {
 	return ScenarioThresholds{Count: t.Count, WindowS: t.WindowS, SlowCount: t.SlowCount, SlowWindowS: t.SlowWindowS, BaselineFactor: t.BaselineFactor}
 }
 
-func (s *Server) behaviourSettings(ctx context.Context) BehaviourSettings {
+func (s *DashboardService) behaviourSettings(ctx context.Context) BehaviourSettings {
 	b := s.Config().Behaviour
 	in := s.rules().Rules()
 	out := BehaviourSettings{Presets: append([]string{}, b.Presets...), LearningUntil: tsp(in.LearningUntil),
@@ -31,7 +31,7 @@ func (s *Server) behaviourSettings(ctx context.Context) BehaviourSettings {
 	return out
 }
 
-func (s *Server) getBehaviourSettings(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getBehaviourSettings(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}
@@ -40,7 +40,7 @@ func (s *Server) getBehaviourSettings(w http.ResponseWriter, r *http.Request) {
 
 var behaviourModes = map[string]bool{config.BehaviourOff: true, config.BehaviourObserve: true, config.BehaviourBlock: true}
 
-func (s *Server) updateBehaviourSettings(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) updateBehaviourSettings(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}

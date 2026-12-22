@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
@@ -36,7 +37,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
 // Options of a run.
@@ -109,10 +109,10 @@ type App struct {
 	Gate          *gate.Gate
 	Events        *eventlog.Log
 	Metrics       *metrics.Metrics
-	Dashboard     *dashboard.Server
 
-	setupCode    string
-	resetPending bool
+	// setupCode is there before the dashboard has a password, also in a build
+	// without it: `schild dashboard` works on it.
+	setupCode *dashboard_access.SetupCodeState
 	// droppedOverlay and droppedLimits: what the dashboard stored did not fit
 	// schild.yaml at start and is not applied (stored.go).
 	droppedOverlay atomic.Bool
@@ -268,8 +268,8 @@ const (
 // Config returns the effective configuration.
 func (a *App) Config() *config.Site { return a.cfg.Load() }
 
-// SetupCode returns the first-run code ("" when a password exists).
-func (a *App) SetupCode() string { return a.setupCode }
+// SetupCode returns the first-run code ("" once a password is set).
+func (a *App) SetupCode() string { return a.setupCode.FirstRunCode() }
 
 // DataDir resolves the data directory to an absolute path.
 func DataDir(cfg *config.Site, override string) string {
@@ -423,7 +423,7 @@ func (a *App) summariesDropped(s map[store.SummaryKey]int) {
 func (a *App) Retention(ctx context.Context) {
 	c := a.Config().Retention
 	res, err := a.Store.ApplyRetention(ctx, time.Now().UTC(), store.Retention{RawIPDays: c.RawIPDays, EventsDays: c.EventsDays, MaxSizeMB: c.MaxSizeMB, SummariesDays: c.SummariesDays,
-		Expired: a.allowExpired}, dashboard.TruncateBody)
+		Expired: a.allowExpired}, store.TruncateBody)
 	if err != nil {
 		a.log.Error("retention", "err", err)
 		return

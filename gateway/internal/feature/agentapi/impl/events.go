@@ -471,13 +471,11 @@ func (s *AgentAPIService) incident(ctx context.Context, in *store.Incident) cont
 	if !in.LastSeen.IsZero() {
 		out.LastSeen = ts(in.LastSeen)
 	}
-	if s.pages.SitesAffected != nil {
+	if s.pages != nil {
 		if sa := s.pages.SitesAffected(ctx, in.IP, in.Site, in.Time); sa != nil {
 			out.SitesAffected = &contractapi.SitesAffected{Sites: sa.Sites, Count: sa.Count, Total: sa.Total}
 		}
-	}
-	if s.pages.IncidentBlock != nil {
-		if b := s.pages.IncidentBlock(ctx, in); b != nil {
+		if b := s.pages.AgentIncidentBlock(ctx, in); b != nil {
 			b.AgentReason = contractapi.Sanitize(b.AgentReason, contractapi.MaxReason)
 			out.Block = b
 		}

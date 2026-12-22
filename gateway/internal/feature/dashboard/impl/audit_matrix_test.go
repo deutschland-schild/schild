@@ -195,7 +195,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 
 	// The first password and its session.
 	h.Password = m.marks.Secret("setup.password")
-	m.marks.SecretValue("setup.setup_code", h.App.SetupCode())
+	m.marks.SecretValue("setup.setup_code", h.SetupCode)
 	h.Login()
 	m.log = dashLog(t, h)
 	t.Run("setupPassword", func(t *testing.T) {
@@ -1093,7 +1093,7 @@ func TestAuditSignIn(t *testing.T) {
 	if code, b := h.API("POST", "/auth/setup", map[string]string{"password": marks.Secret("setup.password"), "setup_code": marks.Secret("setup.setup_code")}); code != 403 {
 		t.Fatalf("setup with a wrong code: %d %s", code, b)
 	}
-	marks.SecretValue("the setup code", h.App.SetupCode())
+	marks.SecretValue("the setup code", h.SetupCode)
 	h.Login()
 	log := dashLog(t, h)
 	first := log.Expect(t,

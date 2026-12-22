@@ -19,15 +19,15 @@ type AgentAPIInput struct {
 }
 
 // agentAPI is the module with the agent API, nil in a build without it.
-func (s *Server) agentAPI() dashboard.SwitchesAgentAPI {
-	if s.Core == nil {
+func (s *DashboardService) agentAPI() dashboard.SwitchesAgentAPI {
+	if s.core.Services == nil {
 		return nil
 	}
-	m, _, _ := modules.Find[dashboard.SwitchesAgentAPI](s.Core()) // two are refused with their config
+	m, _, _ := modules.Find[dashboard.SwitchesAgentAPI](s.core) // two are refused with their config
 	return m
 }
 
-func (s *Server) agentAPIState(ctx context.Context) AgentAPISwitch {
+func (s *DashboardService) agentAPIState(ctx context.Context) AgentAPISwitch {
 	if m := s.agentAPI(); m != nil {
 		return m.AgentAPISwitch(ctx)
 	}
@@ -37,21 +37,21 @@ func (s *Server) agentAPIState(ctx context.Context) AgentAPISwitch {
 
 // firewallState is the last report of `schild firewall run`; ok is false while
 // no firewall has called.
-func (s *Server) firewallState() (last firewall.Report, ok bool) {
+func (s *DashboardService) firewallState() (last firewall.Report, ok bool) {
 	if m := s.agentAPI(); m != nil {
 		return m.FirewallState()
 	}
 	return last, false
 }
 
-func (s *Server) getAgentAPI(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getAgentAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.agentAPIState(r.Context()))
 }
 
 // setAgentAPI switches the agent API on or off, or gives the switch back to
 // schild.yaml (FEAT-13, ADR-0007). Session and CSRF, no password: a token is still needed
 // for every call, and tokens come from the host only.
-func (s *Server) setAgentAPI(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) setAgentAPI(w http.ResponseWriter, r *http.Request) {
 	var in AgentAPIInput
 	if !decode(w, r, &in) {
 		return

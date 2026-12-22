@@ -82,7 +82,7 @@ func TestPasswordGuessesBehindASession(t *testing.T) {
 // reset on the host) also ends an event stream that is already open.
 func TestEventStreamEndsWithSession(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe"})
-	dashboard.SetStreamCheck(h.App.Dashboard, 50*time.Millisecond)
+	dashboard.SetStreamCheck(dashboardOf(h), 50*time.Millisecond)
 	h.Login()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -121,7 +121,7 @@ func TestEventStreamEndsWithSession(t *testing.T) {
 // the session too, like the event stream.
 func TestMonitoringStreamEndsWithSession(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe"})
-	dashboard.SetStreamCheck(h.App.Dashboard, 50*time.Millisecond)
+	dashboard.SetStreamCheck(dashboardOf(h), 50*time.Millisecond)
 	h.Login()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

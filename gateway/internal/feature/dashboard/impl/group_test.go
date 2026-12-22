@@ -29,7 +29,7 @@ func TestGroupStatusOfASingleGateway(t *testing.T) {
 	if got := strings.TrimSpace(string(b)); got != `{"mode":"single"}` {
 		t.Errorf("single gateway: %s", got)
 	}
-	if h.App.Dashboard.Group != nil || h.App.Dashboard.Erased != nil {
+	if dashboardOf(h).Group != nil || dashboardOf(h).Erased != nil {
 		t.Error("a single gateway carries hooks of the group")
 	}
 	// No block names a node, no erasure names nodes.
@@ -66,21 +66,21 @@ func (m *member) start(t *testing.T) {
 // status asks the dashboard API on web-1, the node the test signed in to
 // (the group shares its logins, a second login would replace the first),
 // and the app itself on web-2.
-func (m *member) status(t *testing.T) dashboard.GroupStatus {
+func (m *member) status(t *testing.T) modules.GroupStatus {
 	t.Helper()
 	if m.name != "web-1" {
 		return m.h.App.GroupStatus()
 	}
-	return decode[dashboard.GroupStatus](t, expect(t, m.h, "GET", "/group", nil, 200, "GroupStatus"))
+	return decode[modules.GroupStatus](t, expect(t, m.h, "GET", "/group", nil, 200, "GroupStatus"))
 }
 
-func of(st dashboard.GroupStatus, name string) dashboard.GroupMember {
+func of(st modules.GroupStatus, name string) modules.GroupMember {
 	for _, m := range st.Members {
 		if m.Name == name {
 			return m
 		}
 	}
-	return dashboard.GroupMember{}
+	return modules.GroupMember{}
 }
 
 func groupPair(t *testing.T) (a, b *member) {

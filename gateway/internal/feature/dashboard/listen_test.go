@@ -1,4 +1,4 @@
-package app
+package dashboard
 
 import (
 	"bytes"
@@ -9,20 +9,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
-func TestLoopback(t *testing.T) {
-	Parallel(t)
-	for addr, want := range map[string]bool{
-		"127.0.0.1:8788": true, "127.5.0.1:8788": true, "[::1]:8788": true, "localhost:8788": true,
-		"0.0.0.0:8788": false, ":8788": false, "[::]:8788": false, "192.0.2.1:8788": false, "dash.example:8788": false, "nonsense": false,
-	} {
-		if got := Loopback(addr); got != want {
-			t.Errorf("%s: %v", addr, got)
-		}
-	}
-}
-
-func TestWarnDashboardExposed(t *testing.T) {
-	Parallel(t)
+func TestWarnExposed(t *testing.T) {
+	t.Parallel()
 	on, off := true, false
 	for _, c := range []struct {
 		listen  string
@@ -44,7 +32,7 @@ func TestWarnDashboardExposed(t *testing.T) {
 		if c.tls {
 			cfg.Dashboard.TLS = config.DashboardTLS{CertFile: "/etc/schild/dash.crt", KeyFile: "/etc/schild/dash.key"}
 		}
-		WarnDashboardExposed(slog.New(slog.NewTextHandler(&b, nil)), cfg)
+		WarnExposed(slog.New(slog.NewTextHandler(&b, nil)), cfg)
 		if strings.Contains(b.String(), "not on loopback") != c.warns {
 			t.Errorf("%+v: %q", c, b.String())
 		}

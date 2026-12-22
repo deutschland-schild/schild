@@ -31,8 +31,9 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	})
 
 	// Reset dashboard access on web-1; web-2 receives the user removal.
-	if _, _, err := a.h.App.Dashboard.ResetAccess(ctx, "operator"); err != nil {
-		t.Fatalf("reset on web-1: %v", err)
+	reset := host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: "operator"}
+	if resp := a.h.App.Control(ctx, reset); !resp.OK {
+		t.Fatalf("reset on web-1: %s", resp.Error)
 	}
 	b.h.WaitFor("web-2 cleared users after reset on web-1", func() bool {
 		return !b.h.App.Store.HasUsers(ctx)
@@ -51,13 +52,13 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	}
 
 	// A local reset on web-2 itself must still work with its fresh reset code.
-	resetCodeB, _, err := b.h.App.Dashboard.ResetAccess(ctx, "operator")
-	if err != nil {
-		t.Fatalf("reset on web-2: %v", err)
+	resp := b.h.App.Control(ctx, reset)
+	if !resp.OK {
+		t.Fatalf("reset on web-2: %s", resp.Error)
 	}
 	code, body = b.h.API("POST", "/auth/setup", map[string]string{
 		"password":   "local-reset-password-123",
-		"setup_code": resetCodeB,
+		"setup_code": resp.SetupCode,
 	})
 	if code != 200 {
 		t.Fatalf("POST /auth/setup on web-2 with local reset code: status %d, want 200 (body: %s)", code, body)

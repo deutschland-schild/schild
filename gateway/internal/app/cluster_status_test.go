@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
@@ -75,16 +75,16 @@ func TestVitalsOfAnotherNodeAreBounded(t *testing.T) {
 	app.Parallel(t)
 	now := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 	f := func(v float64) *float64 { return &v }
-	if app.CleanVitals(nil, now) != nil || app.CleanVitals(&dashboard.GroupVitals{Service: "fine"}, now) != nil {
+	if app.CleanVitals(nil, now) != nil || app.CleanVitals(&modules.GroupVitals{Service: "fine"}, now) != nil {
 		t.Fatal("vitals without a known service state were kept")
 	}
-	got := app.CleanVitals(&dashboard.GroupVitals{At: "1999-01-01T00:00:00Z", Service: "draining", StartedAt: "2030-01-01T00:00:00Z", RequestsPerS: -4,
+	got := app.CleanVitals(&modules.GroupVitals{At: "1999-01-01T00:00:00Z", Service: "draining", StartedAt: "2030-01-01T00:00:00Z", RequestsPerS: -4,
 		StoppedShare: f(1.5), LatencyP95MS: f(-1), CPUUsage: f(0.4), MemoryUsedRatio: f(-0.1), DiskUsedRatio: f(1)}, now)
 	if got == nil {
 		t.Fatal("vitals dropped")
 	}
 	// The time is this node's, a start in the future is dropped, values outside their range are null.
-	if got.At != dashboard.Stamp(now) || got.StartedAt != "" || got.RequestsPerS != 0 || got.StoppedShare != nil || got.LatencyP95MS != nil || got.MemoryUsedRatio != nil {
+	if got.At != now.UTC().Format("2006-01-02T15:04:05Z") || got.StartedAt != "" || got.RequestsPerS != 0 || got.StoppedShare != nil || got.LatencyP95MS != nil || got.MemoryUsedRatio != nil {
 		t.Fatalf("out of range values kept: %+v", got)
 	}
 	if got.Service != "draining" || got.CPUUsage == nil || *got.CPUUsage != 0.4 || got.DiskUsedRatio == nil || *got.DiskUsedRatio != 1 {

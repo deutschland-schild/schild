@@ -86,7 +86,10 @@ func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFacto
 	if err := app.CheckRulesModule(cfg, loaded); err != nil {
 		return err
 	}
-	return app.CheckBehaviourModule(cfg, loaded)
+	if err := app.CheckBehaviourModule(cfg, loaded); err != nil {
+		return err
+	}
+	return app.CheckDashboardModule(cfg, loaded)
 }
 
 const loadIt = app.LoadModule

@@ -1,3 +1,5 @@
+//go:build !release
+
 package caddyplugin
 
 import (
@@ -123,13 +125,14 @@ func TestModulesOfTheConfig(t *testing.T) {
 	if err := load(`{}`); err == nil || !strings.Contains(err.Error(), "behaviour.scenarios.login_bruteforce.mode") || !strings.Contains(err.Error(), "schild.behaviour") {
 		t.Fatalf("no module that applies the behaviour rules, and they are on: %v", err)
 	}
+	off += "dashboard: {enabled: false}\n"
 	write(off + "behaviour:\n  preset_limits: off\n  scenarios: {login_bruteforce: {mode: off}, credential_stuffing: {mode: off}, path_probing: {mode: off}, aggressive_crawl: {mode: off}, waf_repeat: {mode: off}}\n" +
 		"  distributed: {detectors: {route_wave: {mode: off}, account_wave: {mode: off}, shape_wave: {mode: off}, fingerprint_cluster: {mode: off}, inconsistency: {mode: off}}}\n")
 	if err := load(`{}`); err != nil {
 		t.Fatal(err)
 	}
 	g := running(s.dataDir())
-	if n := len(g.Dashboard.ModuleRoutes()); n != 0 {
+	if n := len(dashboardRoutes(g)); n != 0 {
 		t.Fatalf("a config with an empty list has %d routes of modules", n)
 	}
 	if err := load(""); err == nil || !strings.Contains(err.Error(), "schild.accesslock") {
@@ -144,7 +147,7 @@ func TestModulesOfTheConfig(t *testing.T) {
 	if err := load(""); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(running(s.dataDir()).Dashboard.ModuleRoutes()); n == 0 {
+	if n := len(dashboardRoutes(running(s.dataDir()))); n == 0 {
 		t.Fatal("a config without a list does not run the modules of the build")
 	}
 }

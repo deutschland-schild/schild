@@ -18,11 +18,11 @@ func (t NullTime) MarshalJSON() ([]byte, error) {
 }
 
 // geoSource describes the geo database that runs; the zero value: none.
-func (s *Server) geoSource() modules.GeoSource {
-	if s.GeoSource == nil {
-		return modules.GeoSource{}
+func (s *DashboardService) geoSource() modules.GeoSource {
+	if g, ok := s.geo.(modules.HasGeoSource); ok {
+		return g.SourceInfo()
 	}
-	return s.GeoSource()
+	return modules.GeoSource{}
 }
 
 // geoDB is Overview.geo_db: "Geo-Daten: <provider>, Stand <built_at>" and,

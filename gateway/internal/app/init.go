@@ -9,20 +9,17 @@ import (
 	"strings"
 	"time"
 
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
+	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/webui"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -214,24 +211,12 @@ func (a *App) openStored(ctx context.Context) error {
 	if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
 		a.Gate.Exceptions.Load(xs)
 	}
-	if !a.Store.HasUsers(ctx) {
-		if a.Store.PendingSetupHash(ctx) != nil {
-			a.resetPending = true // code shown once by schild dashboard reset-password
-		} else {
-			a.setupCode = dashboard.NewSetupCode()
-		}
-	}
+	a.setupCode = dashboard_access.NewSetupCodeState(ctx, a.Store)
 	return nil
 }
 
-// wireManagement builds the dashboard server, the host agents and the modules.
+// wireManagement makes the modules and puts them to work.
 func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
-	a.newDashboard(cfg)
-	if err := a.wireDashboardHosts(ctx, cfg); err != nil {
-		return err
-	}
-	a.wireDashboardSources()
-	a.Dashboard.ModuleRoutes = a.dashboardRoutes
 	set, err := a.makeModules(ctx, a.opts.Modules, nil)
 	if err != nil {
 		return err
@@ -240,8 +225,6 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	a.showMonitoring(set)
 	localRules := ""
 	if set.rules != nil {
-		// Once: the rules are the same through every reload.
-		a.Dashboard.Repos = set.rules
 		localRules = set.rules.LocalText()
 	}
 	a.logConfigChange(ctx, a.started, "", cfg)
@@ -252,62 +235,4 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	a.Events.OnWritten = a.eventsWritten
 	a.followSharedKeys()
 	return nil
-}
-
-// newDashboard builds the dashboard server with its routes, geo lookup and
-// event log, and the cluster callbacks when the cluster is enabled.
-func (a *App) newDashboard(cfg *config.Site) {
-	a.Dashboard = &dashboard.Server{St: a.Store, Gate: a.Gate, Core: a.core,
-		GeoSource: a.geoSource, Events: a.Events, Config: a.Config, Apply: a.Apply, SetupCode: a.setupCode,
-		Version: buildinfo.String(), CRSVersion: buildinfo.CRSVersion, Started: a.started, Log: a.log, UI: webui.Handler(),
-		ScriptHashes: webui.InlineScriptHashes(), ProxiesTooBroad: a.proxiesTooBroad, ProxyMissing: a.Gate.Proxies.Missing,
-		Listen: cfg.Listen.Dashboard, SettingsDropped: a.SettingsDropped, Audit: a.Audit}
-	if cfg.Cluster.Enabled {
-		// Without cluster.enabled the dashboard answers "single" by itself.
-		a.Dashboard.Group = a.GroupStatus
-		a.Dashboard.MemberName = func() string {
-			if node := a.Cluster; node != nil {
-				return node.Name()
-			}
-			return ""
-		}
-		a.Dashboard.ClusterReasons = a.clusterReasons
-	}
-	if a.resetPending {
-		a.Dashboard.LoadPendingSetup(context.Background())
-	}
-}
-
-// wireDashboardHosts attaches the host agents, the rule repositories, the
-// behaviour engine to the dashboard, and logs the
-// configuration applied at start.
-func (a *App) wireDashboardHosts(ctx context.Context, cfg *config.Site) error {
-	a.Dashboard.Servers = a.serversSummary
-	a.Dashboard.OwnAddress = a.ownAddress
-	a.Dashboard.GeoOf = a.geoOf
-	a.Dashboard.ApplyBehaviour = a.ApplyBehaviour
-	a.Dashboard.SetDashboardLimits = a.SetDashboardLimits
-	a.Dashboard.DashboardLimits = a.DashboardLimits
-	a.Dashboard.InstalledAt = a.InstalledAt
-	a.Dashboard.ApplyDistributed = a.ApplyDistributed
-	return nil
-}
-
-// wireDashboardSources attaches the rule exceptions, the bot catalogue and the
-// sites to the dashboard.
-func (a *App) wireDashboardSources() {
-	a.Dashboard.Exceptions = a.listRuleExceptions
-	a.Dashboard.CreateException = func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {
-		x, err := a.createRuleException(ctx, req, "", "")
-		return x, dashboardRefusal(err)
-	}
-	a.Dashboard.RemoveException = func(ctx context.Context, key string, rules []string) (bool, error) {
-		ok, err := a.removeRuleException(ctx, key, rules, "", "", "")
-		return ok, dashboardRefusal(err)
-	}
-	if a.Config().Monitoring.On() {
-		a.Dashboard.Bots = a.botDirectory
-	}
-	a.Dashboard.UAClass = a.uaClass
-	a.Dashboard.Sites = a.Sites
 }

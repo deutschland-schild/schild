@@ -12,6 +12,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -37,7 +38,13 @@ type Website struct {
 func (s *Server) getWebsite(w http.ResponseWriter, r *http.Request) {
 	c := callerOf(r).session
 	now := s.now()
-	d, ok := s.Website(r.Context(), c.Website, now)
+	pages, ok, _ := modules.Find[modules.Pages](s.core) // two are refused with their config
+	if !ok {
+		Problem(w, http.StatusNotFound, "not_found", "This gateway has no report on websites: it is built without the dashboard.")
+		return
+	}
+	// Only its label, hosts, protection and status leave this API.
+	d, ok := pages.WebsiteDetail(r.Context(), c.Website, now)
 	if !ok {
 		Problem(w, http.StatusNotFound, "not_found", "The website of this session is gone.")
 		return

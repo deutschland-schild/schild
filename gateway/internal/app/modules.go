@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -67,33 +68,14 @@ func (a *App) coreOf(set *moduleSet) modules.SchildCore {
 		},
 		ForIntegrationAPI: a.forIntegrationAPI(), ForWAF: a.forWAF(),
 		ForBehaviour: modules.ForBehaviour{Released: a.Gate.Exceptions, Incident: a.Gate.QueueIncident}, ForMonitoring: a.forMonitoring(),
-		ForAgentAPI: a.forAgentAPI()}
+		ForAgentAPI: a.forAgentAPI(), ForDashboard: a.forDashboard}
 }
 
 // makeModules makes the modules of a config with the settings next. They do
 // not work yet: useModules puts them to work.
 func (a *App) makeModules(ctx context.Context, loaded LoadedModules, next *config.Site) (*moduleSet, error) {
 	from := loaded.Factories
-	if err := a.checkLockModule(ctx, from); err != nil {
-		return nil, err
-	}
-	if err := checkRoutesModule(a.dataDir, from); err != nil {
-		return nil, err
-	}
-	cfg := next
-	if cfg == nil {
-		cfg = a.Config()
-	}
-	if err := CheckRulesModule(cfg, from); err != nil {
-		return nil, err
-	}
-	if err := CheckBehaviourModule(cfg, from); err != nil {
-		return nil, err
-	}
-	if err := a.checkAgentModule(ctx, cfg, from); err != nil {
-		return nil, err
-	}
-	if err := a.checkWebsiteBlocks(ctx, from); err != nil {
+	if err := a.checkModules(ctx, from, next); err != nil {
 		return nil, err
 	}
 	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), atConfigEnd: loaded.AtConfigEnd}
@@ -144,8 +126,28 @@ func (a *App) makeModules(ctx context.Context, loaded LoadedModules, next *confi
 	if _, _, err = modules.Find[dashboard.SwitchesAgentAPI](core); err != nil {
 		return nil, err
 	}
+	if _, _, err = modules.Find[modules.Pages](core); err != nil {
+		return nil, err
+	}
 	set.takeEvents = modules.All[modules.EventLogObserver](core)
 	return set, nil
+}
+
+// checkModules refuses a build that lacks a module somebody relies on: next, the
+// settings of the config (nil: those that run), or what is stored.
+func (a *App) checkModules(ctx context.Context, from map[string]modules.SchildServiceFactory, next *config.Site) error {
+	if next == nil {
+		next = a.Config()
+	}
+	return cmp.Or(
+		a.checkLockModule(ctx, from),
+		checkRoutesModule(a.dataDir, from),
+		CheckRulesModule(next, from),
+		CheckBehaviourModule(next, from),
+		a.checkAgentModule(ctx, next, from),
+		CheckDashboardModule(next, from),
+		a.checkWebsiteBlocks(ctx, from),
+	)
 }
 
 // useModules puts set in place of the modules of the config before. Called as
@@ -161,37 +163,14 @@ func (a *App) useModules(ctx context.Context, set *moduleSet) {
 
 // checkSameModules refuses a reload that changes which modules run.
 //
-// TEMPORARY: the dashboard and the group ask for the routes and
-// the values of the modules once, at the start (RFC-0153, phase 4).
+// TEMPORARY: the group asks for the values of the modules once, at the start
+// (RFC-0153, phase 4).
 func (a *App) checkSameModules(from map[string]modules.SchildServiceFactory) error {
 	now, next := a.modules.Load().ids, slices.Sorted(maps.Keys(from))
 	if slices.Equal(now, next) {
 		return nil
 	}
 	return fmt.Errorf("a reload cannot change which modules run yet (now %s, then %s): restart schild to apply it, or take the change back", strings.Join(now, ", "), strings.Join(next, ", "))
-}
-
-// dashboardRoutes are the routes the modules bring now. TEMPORARY: the dashboard
-// collects them itself once it is a module.
-func (a *App) dashboardRoutes() []dashboard.Route {
-	var out []dashboard.Route
-	for _, m := range modules.All[dashboard.HasRoutes](a.core()) {
-		out = append(out, m.DashboardRoutes()...)
-	}
-	return out
-}
-
-// serversSummary is the Server card of the overview. TEMPORARY, as
-// dashboardRoutes.
-func (a *App) serversSummary(ctx context.Context) *dashboard.ServersSummary {
-	m, ok, err := modules.Find[dashboard.HasServers](a.core())
-	if err != nil {
-		ratelog.Error(a.log, "server card", "err", err)
-	}
-	if !ok {
-		return nil
-	}
-	return m.ServersSummary(ctx)
 }
 
 // hostReports is the module with the reports of the server check now; ok is
@@ -375,7 +354,7 @@ func listens(m modules.SchildService) bool {
 // forIntegrationAPI is what the app does for the integration API in place of
 // features that are no modules yet. TEMPORARY, see modules.ForIntegrationAPI.
 func (a *App) forIntegrationAPI() modules.ForIntegrationAPI {
-	return modules.ForIntegrationAPI{Website: a.Dashboard.WebsiteDetail,
+	return modules.ForIntegrationAPI{
 		Exceptions: &modules.ExceptionDeps{List: a.portalExceptions,
 			Create: func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error) {
 				return a.createRuleExceptionBy(ctx, req, contractapi.SetByIntegration, keyID, label)

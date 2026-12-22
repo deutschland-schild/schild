@@ -16,7 +16,7 @@ import (
 
 // alertRange reads from, to and top of the alert operations; detections
 // come from the monitoring rings over the whole range (up to 14 d).
-func (s *Server) alertRange(q *query) (time.Time, time.Time, int) {
+func (s *DashboardService) alertRange(q *query) (time.Time, time.Time, int) {
 	now := s.now()
 	from, to := q.time("from"), q.time("to")
 	if to.IsZero() || to.After(now) {
@@ -41,7 +41,7 @@ func (s *Server) alertRange(q *query) (time.Time, time.Time, int) {
 }
 
 // ringPart returns the part of [from, to) inside the ring's window.
-func (s *Server) ringPart(from, to time.Time) (time.Time, bool) {
+func (s *DashboardService) ringPart(from, to time.Time) (time.Time, bool) {
 	if s.Requests == nil {
 		return time.Time{}, false
 	}
@@ -71,7 +71,7 @@ func ratio(a, b float64) float64 {
 
 // ringAlerts reads the alert statistics of the ring's part of [from, to)
 // and its start as ring_from; nil when the range lies outside the window.
-func (s *Server) ringAlerts(w http.ResponseWriter, r *http.Request, site string, from, to time.Time) (*reqring.AlertStats, *string) {
+func (s *DashboardService) ringAlerts(w http.ResponseWriter, r *http.Request, site string, from, to time.Time) (*reqring.AlertStats, *string) {
 	rf, ok := s.ringPart(from, to)
 	if !ok {
 		return nil, nil
@@ -163,7 +163,7 @@ func ruleAlert(e cm.TopEntry, st *reqring.AlertStats, hints map[string]bool) cr.
 	return ra
 }
 
-func (s *Server) getRuleAlerts(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getRuleAlerts(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	site := s.siteParam(q)
 	from, to, top := s.alertRange(q)
@@ -290,7 +290,7 @@ func pageAlert(e cm.TopEntry, st *reqring.AlertStats, site string) cr.PageAlert 
 	return pa
 }
 
-func (s *Server) getPageAlerts(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) getPageAlerts(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	site := s.siteParam(q)
 	from, to, top := s.alertRange(q)

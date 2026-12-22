@@ -10,24 +10,24 @@ import (
 
 // blocks and rules are the module schild.behaviour of the config that runs (FEAT-05,
 // FEAT-06), nil in a build without it.
-func (s *Server) blocks() modules.Blocks {
-	if s.Core == nil {
+func (s *DashboardService) blocks() modules.Blocks {
+	if s.core.Services == nil {
 		return nil
 	}
-	b, _, _ := modules.Find[modules.Blocks](s.Core()) // two are refused with their config
+	b, _, _ := modules.Find[modules.Blocks](s.core) // two are refused with their config
 	return b
 }
 
-func (s *Server) rules() modules.BehaviourRules {
-	if s.Core == nil {
+func (s *DashboardService) rules() modules.BehaviourRules {
+	if s.core.Services == nil {
 		return nil
 	}
-	r, _, _ := modules.Find[modules.BehaviourRules](s.Core())
+	r, _, _ := modules.Find[modules.BehaviourRules](s.core)
 	return r
 }
 
 // limitsInForce are the rate limits, nil without the module.
-func (s *Server) limitsInForce() []modules.LimitInForce {
+func (s *DashboardService) limitsInForce() []modules.LimitInForce {
 	if r := s.rules(); r != nil {
 		return r.Rules().Limits
 	}

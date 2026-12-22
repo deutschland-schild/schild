@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/verify"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -167,7 +168,7 @@ func TestResetPasswordRunningGateway(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Via != dashboard.ViaControlPath || r.Users != 1 || r.Sessions < 1 || r.Code == "" {
+	if r.Via != dashboard_access.ViaControlPath || r.Users != 1 || r.Sessions < 1 || r.Code == "" {
 		t.Fatalf("result %+v", r)
 	}
 	// Old session invalid at once, first-run setup again.
@@ -178,7 +179,7 @@ func TestResetPasswordRunningGateway(t *testing.T) {
 		t.Fatal("no first-run setup after reset")
 	}
 	// Remote setup: no code, the old logged code and a wrong code fail.
-	for _, c := range []string{"", h.App.SetupCode(), "AAAA-BBBB-CCCC"} {
+	for _, c := range []string{"", h.SetupCode, "AAAA-BBBB-CCCC"} {
 		if got := setupRemote(t, h, c); got != 403 {
 			t.Fatalf("setup with code %q: %d, want 403", c, got)
 		}
@@ -219,7 +220,7 @@ func TestResetPasswordStopped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Via != dashboard.ViaHostCLI || r.Users != 1 || r.Sessions < 1 {
+	if r.Via != dashboard_access.ViaHostCLI || r.Users != 1 || r.Sessions < 1 {
 		t.Fatalf("result %+v", r)
 	}
 	st, err := store.Open(filepath.Join(data, "schild.db"))
@@ -307,8 +308,8 @@ func TestHostUser(t *testing.T) {
 		{map[string]string{}, "root", "root"},
 	} {
 		got := hostAccount(env(c.env), cur)
-		if got != c.account || dashboard.HostUser(got) != c.event {
-			t.Errorf("%v: account %q (event %q), want %q (%q)", c.env, got, dashboard.HostUser(got), c.account, c.event)
+		if got != c.account || dashboard_access.HostUser(got) != c.event {
+			t.Errorf("%v: account %q (event %q), want %q (%q)", c.env, got, dashboard_access.HostUser(got), c.account, c.event)
 		}
 	}
 }
@@ -332,13 +333,13 @@ func TestSetupCodeCommand(t *testing.T) {
 
 	for range 2 { // asking does not use the code up
 		code, err := setupCode(context.Background(), data, "deploy")
-		if err != nil || code == "" || code != h.App.SetupCode() {
+		if err != nil || code == "" || code != h.SetupCode {
 			t.Fatalf("setup code %q, %v; want the code of the start log", code, err)
 		}
 	}
 	var out bytes.Buffer
-	printSetupCode(&out, h.App.SetupCode(), "0.0.0.0:8788", false)
-	if !strings.Contains(out.String(), h.App.SetupCode()) || !strings.Contains(out.String(), "http://127.0.0.1:8788") {
+	printSetupCode(&out, h.SetupCode, "0.0.0.0:8788", false)
+	if !strings.Contains(out.String(), h.SetupCode) || !strings.Contains(out.String(), "http://127.0.0.1:8788") {
 		t.Fatalf("output:\n%s", out.String())
 	}
 	h.Login()

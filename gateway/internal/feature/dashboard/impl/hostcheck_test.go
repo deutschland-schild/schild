@@ -56,7 +56,7 @@ func TestDashboardHostCheck(t *testing.T) {
 		}
 	}
 	// A login for a foreign name sets no cookie.
-	body, _ := json.Marshal(map[string]string{"password": h.Password, "setup_code": h.App.SetupCode()})
+	body, _ := json.Marshal(map[string]string{"password": h.Password, "setup_code": h.SetupCode})
 	req, _ := http.NewRequest("POST", h.Dash.URL+"/api/v0/auth/setup", bytes.NewReader(body))
 	req.Host = "attacker.example"
 	req.Header.Set("Content-Type", "application/json")
@@ -86,7 +86,7 @@ func TestDashboardHostCheckDefault(t *testing.T) {
 	if code, _ := getHost(t, h, "/api/v0/auth/session", h.Dash.Listener.Addr().String()); code != 200 {
 		t.Fatalf("the listen address: %d", code)
 	}
-	h.App.Dashboard.Listen = "dash.internal:8788"
+	dashboardOf(h).Listen = "dash.internal:8788"
 	if code, _ := getHost(t, h, "/api/v0/auth/session", "dash.internal:8788"); code != 200 {
 		t.Fatalf("the host of listen.dashboard: %d", code)
 	}

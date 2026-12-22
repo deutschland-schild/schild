@@ -51,6 +51,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -92,6 +93,8 @@ type Harness struct {
 	endModules  func() // of app.New, without Listeners
 	cancel      context.CancelFunc
 	Password    string
+	// SetupCode is the one of the first start, "" with a password or a reset.
+	SetupCode string
 	// NewErr is the error of app.New with Options.NewFails.
 	NewErr error
 }
@@ -256,7 +259,7 @@ func New(t testing.TB, o Options) *Harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.App = a
+	h.App, h.SetupCode = a, a.SetupCode()
 	if !o.Listeners {
 		a.Events.Validate = true
 		if o.BeforeLoops != nil {
@@ -278,11 +281,37 @@ func New(t testing.TB, o Options) *Harness {
 		_, _ = io.Copy(w, resp.Body)
 	})
 	h.Proxy = httptest.NewServer(a.Gate.Handler(forward))
-	h.Dash = httptest.NewServer(a.Dashboard.Handler())
+	h.Dash = httptest.NewServer(h.dashboard(a))
 	jar, _ := cookiejar.New(nil)
 	h.Client = &http.Client{Jar: jar}
 	t.Cleanup(h.Close)
 	return h
+}
+
+type runningDashboard interface {
+	modules.Pages
+	Handler() http.Handler
+}
+
+// dashboard answers with the dashboard of the config that runs, 404 in a build
+// without it.
+func (h *Harness) dashboard(a *app.App) http.Handler {
+	var (
+		mu      sync.Mutex
+		service runningDashboard
+		handler = http.NotFoundHandler()
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		for _, m := range a.RunningModules() {
+			if d, ok := m.(runningDashboard); ok && d != service {
+				service, handler = d, d.Handler()
+			}
+		}
+		now := handler
+		mu.Unlock()
+		now.ServeHTTP(w, r)
+	})
 }
 
 // needed are the modules a gateway does not start without unless schild.yaml
@@ -290,7 +319,7 @@ func New(t testing.TB, o Options) *Harness {
 func needed() map[string]modules.SchildServiceFactory {
 	all := caddyplugin.Modules()
 	only := map[string]modules.SchildServiceFactory{}
-	for _, id := range []string{"schild.agentapi", "schild.waf", "schild.behaviour", "schild.monitoring"} {
+	for _, id := range []string{"schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.monitoring"} {
 		only[id] = all[id]
 	}
 	return only
@@ -543,7 +572,7 @@ func (h *Harness) API(method, path string, body any) (int, []byte) {
 // Login sets the first password (from localhost) and keeps the session.
 func (h *Harness) Login() {
 	h.T.Helper()
-	code, b := h.API("POST", "/auth/setup", map[string]string{"password": h.Password, "setup_code": h.App.SetupCode()})
+	code, b := h.API("POST", "/auth/setup", map[string]string{"password": h.Password, "setup_code": h.SetupCode})
 	if code != 200 {
 		code, b = h.API("POST", "/auth/login", map[string]string{"password": h.Password})
 	}

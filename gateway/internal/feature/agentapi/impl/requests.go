@@ -206,7 +206,7 @@ func (s *AgentAPIService) getRequestContext(w http.ResponseWriter, r *http.Reque
 			}
 			out.SiteStrip = append(out.SiteStrip, contractapi.StripPoint{T: p.T, Requests: p.Requests, Stopped: p.Stopped, WouldBlock: p.WouldBlock, Detections: p.Detections})
 		}
-		if s.pages.SitesAffected != nil {
+		if s.pages != nil {
 			if sa := s.pages.SitesAffected(r.Context(), e.IP, e.Site, e.Time); sa != nil {
 				out.SitesAffected = &contractapi.SitesAffected{Sites: sa.Sites, Count: sa.Count, Total: sa.Total}
 			}

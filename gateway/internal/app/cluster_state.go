@@ -14,7 +14,6 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
 // The group of ADR-0010: what the dashboard and the agent API set, who
@@ -134,10 +133,8 @@ func (a *App) sharedThings() []sharedThing {
 			a.reloadSharedRules(ctx)
 		}),
 		a.tableThing(contract.ClassLogins, "users", 1, func(ctx context.Context) {
-			if a.Dashboard != nil {
-				if err := a.Dashboard.ClearSetup(ctx); err != nil {
-					a.log.Warn("cluster: setup code not cleared after taking logins", "err", err)
-				}
+			if err := a.setupCode.ClearWithUsers(ctx); err != nil {
+				a.log.Warn("cluster: setup code not cleared after taking logins", "err", err)
 			}
 		}),
 		a.tableThing(contract.ClassLogins, "sessions", 1, nil),
@@ -345,7 +342,6 @@ func (a *App) startSharedState(ctx context.Context) {
 	}
 	a.Cluster.On(contract.ClassErasure, func(rec *contract.Record) { a.takeErasure(context.Background(), rec) })
 	a.Cluster.On(contract.ClassRoutes, a.takeGroupRoute)
-	a.Dashboard.Erased = a.erasedInGroup
 	// Before the mesh runs: see migrateMarks.
 	a.sharedMu.Lock()
 	for _, t := range append(append([]sharedThing{}, a.shared...), a.genericThings(ctx, false)...) {
@@ -509,7 +505,7 @@ func (a *App) takeErasure(ctx context.Context, rec *contract.Record) {
 	if b := a.groupBlocks(); b != nil {
 		b.TakeErasure(ip, rec)
 	}
-	if _, err := a.Store.DeleteIP(ctx, e.IP, e.KeepIncidents, dashboard.TruncateBody); err != nil {
+	if _, err := a.Store.DeleteIP(ctx, e.IP, e.KeepIncidents, store.TruncateBody); err != nil {
 		a.log.Error("cluster: an address erased on another node was not erased here", "from", e.Node, "err", err)
 		return
 	}

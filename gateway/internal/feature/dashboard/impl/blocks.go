@@ -59,7 +59,7 @@ const maxBlockList = 500
 
 // listBlocks lists every address block that runs, with the state of the
 // handoff to the host's firewall (nftables).
-func (s *Server) listBlocks(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listBlocks(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}
@@ -141,7 +141,7 @@ var blockRefusals = map[string]string{
 // createBlock blocks one address by hand (FEAT-10): the same block as an
 // agent's, with source dashboard, an incident and an end. The host's
 // firewall gets it with the next answer to `schild firewall run`.
-func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
 		return
 	}
@@ -167,13 +167,13 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 	ip = ip.Unmap()
 	refuse := func(code string) { problem(w, http.StatusConflict, code, blockRefusals[code], nil) }
 	switch {
-	case s.Gate != nil && s.Gate.Settings().Mode == decide.ModeObserve:
+	case s.Mode() == decide.ModeObserve:
 		refuse("test_profile")
 		return
 	case contractapi.ProtectedAddress(ip):
 		refuse("private_address")
 		return
-	case s.OwnAddress != nil && s.OwnAddress(ip):
+	case s.OwnAddress(ip):
 		refuse("own_address")
 		return
 	}
@@ -199,10 +199,8 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	incident := bi.Incident
-	if s.Gate != nil {
-		s.Gate.QueueIncident(&store.Incident{Incident: incident, EventID: id, Time: now, IP: ip.String(), Status: "blocked", Reason: "dashboard: " + reason,
-			Sources: []string{modules.BlockByHand}})
-	}
+	s.core.ForBehaviour.Incident(&store.Incident{Incident: incident, EventID: id, Time: now, IP: ip.String(), Status: "blocked", Reason: "dashboard: " + reason,
+		Sources: []string{modules.BlockByHand}})
 	key := modules.BlockKey(ip)
 	until := ts(bi.Until)
 	// The block runs in the engine and is kept by its writer, not by this
@@ -225,7 +223,7 @@ func (s *Server) createBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 // firewallStateOf is the firewall state of one client now, as listBlocks says it.
-func (s *Server) firewallStateOf(client string) string {
+func (s *DashboardService) firewallStateOf(client string) string {
 	rep, ok := s.firewallState()
 	switch {
 	case !ok:

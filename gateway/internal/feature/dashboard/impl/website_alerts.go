@@ -37,7 +37,7 @@ type alertQuery struct {
 
 // parseAlertQuery validates the query parameters of listAlerts and stops at
 // the first invalid field (like q.failed).
-func (s *Server) parseAlertQuery(w http.ResponseWriter, r *http.Request) (alertQuery, bool) {
+func (s *DashboardService) parseAlertQuery(w http.ResponseWriter, r *http.Request) (alertQuery, bool) {
 	q := &query{r: r}
 	aq := alertQuery{from: q.time("from"), to: q.time("to"), limit: websites.MaxAlerts}
 	if v := r.URL.Query().Get("limit"); v != "" {
@@ -95,7 +95,7 @@ func applyAlertFilter(w http.ResponseWriter, f *monitoring.Filter, af *store.Ale
 	return false, true
 }
 
-func (s *Server) listAlerts(w http.ResponseWriter, r *http.Request) {
+func (s *DashboardService) listAlerts(w http.ResponseWriter, r *http.Request) {
 	ws, ok := s.website(w, r)
 	if !ok {
 		return
@@ -173,11 +173,9 @@ type reasonCtx struct {
 	learning       func(t time.Time) bool
 }
 
-func (s *Server) reasonContext() reasonCtx {
+func (s *DashboardService) reasonContext() reasonCtx {
 	rc := reasonCtx{learning: func(time.Time) bool { return false }}
-	if s.Gate != nil {
-		rc.gatewayObserve = s.Gate.Settings().Mode == decide.ModeObserve
-	}
+	rc.gatewayObserve = s.Mode() == decide.ModeObserve
 	if rules := s.rules(); rules != nil {
 		lu := rules.Rules().LearningUntil
 		// Zero means an unknown first start, which keeps learning.
@@ -331,7 +329,7 @@ func alertRateLimit(it *websites.AlertItem, b *alertBody, rc reasonCtx) bool {
 	return true
 }
 
-func (s *Server) pseudonymKey(ctx context.Context) []byte {
+func (s *DashboardService) pseudonymKey(ctx context.Context) []byte {
 	k, err := s.St.PseudonymKey(ctx)
 	if err != nil {
 		return nil
