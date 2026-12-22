@@ -217,4 +217,5 @@ func storeOverlay(ctx context.Context, st *store.Store, o *switchOverlay) error 
 var (
 	_ dashboard.SwitchesAgentAPI = (*AgentAPIService)(nil)
 	_ modules.FollowsSharedKey   = (*AgentAPIService)(nil)
+	_ modules.AnswersCalls       = (*AgentAPIService)(nil)
 )

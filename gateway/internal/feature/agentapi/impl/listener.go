@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net"
@@ -47,11 +48,23 @@ func (s *AgentAPIService) Start() {
 	}
 }
 
+// EndCalls waits for the calls that run (modules.AnswersCalls), without the lock:
+// a call may ask for the switch.
+func (s *AgentAPIService) EndCalls(ctx context.Context) {
+	s.endWaiting()
+	s.toggle.mu.Lock()
+	srv := s.listener.srv
+	s.toggle.mu.Unlock()
+	if srv != nil {
+		_ = srv.Shutdown(ctx)
+	}
+}
+
 // Stop ends the listener. Calls on their way get their answer; those that wait
 // for something new, streams and `schild firewall run`, end at once and call
 // again.
 func (s *AgentAPIService) Stop() {
-	s.stopOnce.Do(func() { close(s.stopping) })
+	s.endWaiting()
 	s.toggle.mu.Lock()
 	if s.toggle.serving == s {
 		s.toggle.serving = nil
@@ -66,6 +79,8 @@ func (s *AgentAPIService) Stop() {
 		s.stopLog = nil
 	}
 }
+
+func (s *AgentAPIService) endWaiting() { s.stopOnce.Do(func() { close(s.stopping) }) }
 
 // open binds the address before it returns, so a port in use is an error here
 // and not a line in the log.

@@ -80,7 +80,7 @@ type DashboardService struct {
 	// fp caches the possible false positives per website (AlertItem).
 	fp       fpCache
 	stopOnce sync.Once
-	stopping chan struct{} // closed by Stop
+	stopping chan struct{} // closed by EndCalls or Stop
 }
 
 // NewDashboardService makes the dashboard of a config and binds its address, so
@@ -235,4 +235,5 @@ func (s *DashboardService) secure(next http.Handler) http.Handler {
 var (
 	_ modules.SchildService = (*DashboardService)(nil)
 	_ modules.Pages         = (*DashboardService)(nil)
+	_ modules.AnswersCalls  = (*DashboardService)(nil)
 )

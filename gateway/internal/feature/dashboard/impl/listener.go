@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -69,16 +70,24 @@ func (s *DashboardService) Start() {
 	}()
 }
 
+// EndCalls waits for the calls that run (modules.AnswersCalls).
+func (s *DashboardService) EndCalls(ctx context.Context) {
+	s.endStreams()
+	if l := s.listener; l != nil && l.srv != nil {
+		_ = l.srv.Shutdown(ctx)
+	}
+}
+
 // Stop ends the listener. Calls on their way get their answer; the live streams
 // end, and the browser opens them again.
 func (s *DashboardService) Stop() {
-	s.stopOnce.Do(func() {
-		close(s.stopping)
-		if l := s.listener; l != nil && l.srv != nil {
-			modules.StopServer(l.ln, l.srv)
-		}
-	})
+	s.endStreams()
+	if l := s.listener; l != nil && l.srv != nil {
+		modules.StopServer(l.ln, l.srv)
+	}
 }
+
+func (s *DashboardService) endStreams() { s.stopOnce.Do(func() { close(s.stopping) }) }
 
 // Discard gives back the address of a config that was refused before Start. After
 // Start it does nothing.

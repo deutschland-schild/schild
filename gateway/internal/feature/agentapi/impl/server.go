@@ -64,7 +64,7 @@ type AgentAPIService struct {
 	listener listener
 	stopLog  func() // nil before Start
 	stopOnce sync.Once
-	stopping chan struct{} // closed by Stop
+	stopping chan struct{} // closed by EndCalls or Stop
 }
 
 // NewAgentAPIService returns the agent API of a config. It counts on in st, which a reload
