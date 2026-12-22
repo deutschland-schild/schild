@@ -4,44 +4,44 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync/atomic"
-	"time"
+	"log/slog"
 
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/gate"
 )
 
-// states holds the running state of each data directory. The key is the
-// directory alone: a reload with a changed schild.yaml finds the state that
+// states holds the running gateway of each data directory. The key is the
+// directory alone: a reload with a changed schild.yaml finds the gateway that
 // runs, with its counters, its store and its listeners.
 var states = caddy.NewUsagePool()
 
-// startWait bounds how long a request waits for the first start. Caddy may
-// open the site listeners before schild runs.
-const startWait = 30 * time.Second
-
-// state is the running gateway of one data directory. During a reload two
-// configs use it, the old one and the new one.
+// state is a running gateway and its log. During a reload two configs use
+// it, the old one and the new one.
 type state struct {
 	log logTarget
-	app *app.App // nil until the first start
-
-	gate    atomic.Pointer[gate.Gate]
-	started chan struct{} // closed when gate is set
+	app *app.App
 }
 
-// Destruct implements caddy.Destructor: no config uses the state any more.
+// Destruct implements caddy.Destructor: no config uses the gateway any more.
 func (s *state) Destruct() error {
-	if s.app != nil {
-		s.app.Stop()
-	}
+	s.app.Stop()
 	return nil
 }
 
-// open checks the schild.yaml at path and takes a hold on the state of its
-// data directory. The state itself stays as it is.
+// running is the gateway that runs on dataDir, nil for none.
+func running(dataDir string) (found *app.App) {
+	states.Range(func(key, value any) bool {
+		if key == dataDir {
+			found = value.(*state).app
+		}
+		return found == nil
+	})
+	return found
+}
+
+// open checks the schild.yaml at path, also against the gateway that runs on
+// its data directory. It starts and changes nothing.
 func (a *App) open(path string) error {
 	inst, err := a.read(path)
 	if err != nil {
@@ -51,23 +51,17 @@ func (a *App) open(path string) error {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	inst.dataDir = app.DataDir(inst.site, "")
-	v, _, err := states.LoadOrNew(inst.dataDir, func() (caddy.Destructor, error) {
-		return &state{started: make(chan struct{})}, nil
-	})
-	if err != nil {
-		return err
+	if g := running(inst.dataDir); g != nil {
+		if err = ready(g); err == nil {
+			a.change, err = g.CheckSite(path, inst.cfg)
+		}
+		if err != nil {
+			return fmt.Errorf("schild: %s: %w", path, err)
+		}
 	}
-	// From here on Cleanup gives the hold back.
-	a.inst, a.st = inst, v.(*state)
-	running := a.st.app
-	if running == nil {
-		return nil
-	}
-	if err = ready(running); err == nil {
-		a.change, err = running.CheckSite(path, inst.cfg)
-	}
-	if err != nil {
-		return fmt.Errorf("schild: %s: %w", path, err)
+	a.inst = inst
+	if a.change != nil {
+		return a.hold()
 	}
 	return nil
 }
@@ -79,19 +73,30 @@ func (a *App) read(path string) (*instance, error) {
 	return loadInstance(path)
 }
 
-// Start implements caddy.App. The first config starts the gateway. With a
-// gateway that runs there is nothing to do yet: another app of the config may
-// still fail to start, and Caddy then keeps the old config (loaded).
+// Start implements caddy.App. With a gateway that runs there is nothing to do
+// yet: another app of the config may still fail to start, and Caddy then
+// keeps the old config (loaded).
 func (a *App) Start() error {
-	if a.inst == nil || a.st.app != nil {
+	if a.inst == nil || a.st != nil {
 		return nil // no site behind schild, or a reload
 	}
-	a.st.log.set(a.log)
-	if err := a.st.open(a.inst); err != nil {
-		// A request that waits for the gate would hold up the stop of the
-		// HTTP app.
-		close(a.failed)
+	return a.hold()
+}
+
+// hold takes the gateway of the data directory from the pool, which starts it
+// when none runs, and hands it to the other modules of the config.
+func (a *App) hold() error {
+	defer close(a.gateway.Started) // after an error too: nobody waits longer
+	v, _, err := states.LoadOrNew(a.inst.dataDir, func() (caddy.Destructor, error) {
+		return newState(a.inst, a.log)
+	})
+	if err != nil {
 		return fmt.Errorf("schild: %s: %w", a.inst.path, err)
+	}
+	a.st = v.(*state)
+	a.gateway.Gate, a.gateway.Conns = a.st.app.Gate, a.st.app.Conns
+	if g := a.st.app.GroupFiles; g != nil { // a nil pointer is no nil interface
+		a.gateway.Group = g
 	}
 	return nil
 }
@@ -113,8 +118,10 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 	return a.change.Apply(ctx)
 }
 
-// open starts the gateway of the state.
-func (s *state) open(inst *instance) error {
+// newState starts a gateway.
+func newState(inst *instance, log *slog.Logger) (*state, error) {
+	s := new(state)
+	s.log.set(log)
 	a, err := app.New(context.Background(), app.Options{
 		ConfigPath:  inst.path,
 		ConfigBytes: inst.cfg,
@@ -122,19 +129,17 @@ func (s *state) open(inst *instance) error {
 		BodyTemp:    true,
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err = a.Start(); err == nil {
 		err = ready(a)
 	}
 	if err != nil {
 		a.Stop()
-		return err
+		return nil, err
 	}
 	s.app = a
-	s.gate.Store(a.Gate)
-	close(s.started)
-	return nil
+	return s, nil
 }
 
 // ready refuses a config whose gate cannot inspect requests.
@@ -149,33 +154,12 @@ func ready(a *app.App) error {
 // state stays until Cleanup.
 func (*App) Stop() error { return nil }
 
-// Cleanup implements caddy.CleanerUpper: it gives the hold back, and the last
-// one stops the state.
+// Cleanup implements caddy.CleanerUpper: it gives the gateway back to the
+// pool, which stops it when no other config uses it.
 func (a *App) Cleanup() error {
-	if a.inst == nil {
+	if a.st == nil {
 		return nil
 	}
-	dataDir := a.inst.dataDir
-	a.inst = nil
-	_, err := states.Delete(dataDir)
+	_, err := states.Delete(a.inst.dataDir)
 	return err
-}
-
-// gate is the caddymod.GateSource of the config.
-func (a *App) gate(ctx context.Context) (*gate.Gate, error) {
-	if g := a.st.gate.Load(); g != nil {
-		return g, nil
-	}
-	t := time.NewTimer(startWait)
-	defer t.Stop()
-	select {
-	case <-a.st.started:
-		return a.st.gate.Load(), nil
-	case <-a.failed:
-		return nil, errors.New("schild: the start failed")
-	case <-t.C:
-		return nil, errors.New("schild: not started in time")
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
 }

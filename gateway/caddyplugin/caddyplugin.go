@@ -25,9 +25,10 @@ func init() {
 // one Caddy config and its hold on the running state (state.go). It gives the
 // http.handlers.schild handlers the gate.
 //
-// Provision only checks, so `caddy validate` opens no store. Start starts the
-// gateway, or a reload changes the running one once Caddy says that the whole
-// config has started (loaded). Cleanup lets go of it.
+// Provision only checks, so `caddy validate` opens no store; at a reload it
+// takes hold of the gateway that runs. Start starts the gateway when none
+// runs. A reload changes the running one once Caddy says that the whole config
+// has started (loaded). Cleanup lets go of it.
 type App struct {
 	// ConfigFile is the path of the schild.yaml. Empty: the one the
 	// directives name, else $SCHILD_CONFIG, else /etc/schild/schild.yaml.
@@ -40,11 +41,12 @@ type App struct {
 
 	log  *slog.Logger
 	inst *instance // nil until open has checked it
-	st   *state
+	st   *state    // the running gateway, given back in Cleanup
 	// change takes the settings over into a gateway that runs. nil: this
 	// config starts it.
 	change *app.SiteChange
-	failed chan struct{} // closed when the start failed
+	// gateway is st for the handlers, the listeners and the storage.
+	gateway caddymod.Gateway
 }
 
 // CaddyModule implements caddy.Module.
@@ -56,7 +58,8 @@ func (*App) CaddyModule() caddy.ModuleInfo {
 // runs it, with or without a site behind schild. Otherwise the directives
 // name it (Acquire).
 func (a *App) Provision(ctx caddy.Context) error {
-	a.log, a.failed = ctx.Slogger(), make(chan struct{})
+	a.log = ctx.Slogger()
+	a.gateway.Started = make(chan struct{})
 	events, err := ctx.App("events")
 	if err != nil {
 		return err
@@ -72,7 +75,7 @@ func (a *App) Provision(ctx caddy.Context) error {
 
 // Acquire implements caddymod.ExternalProvider. Caddy provisions the handlers
 // of a config one after the other and before it starts the apps.
-func (a *App) Acquire(config string) (caddymod.GateSource, error) {
+func (a *App) Acquire(config string) (*caddymod.Gateway, error) {
 	if config == "" {
 		config = a.ConfigFile
 	}
@@ -85,7 +88,7 @@ func (a *App) Acquire(config string) (caddymod.GateSource, error) {
 	if path != a.inst.path {
 		return nil, fmt.Errorf("schild: one Caddy runs one schild.yaml, this config names %s and %s", a.inst.path, path)
 	}
-	return a.gate, nil
+	return &a.gateway, nil
 }
 
 // instance is one parsed schild.yaml: its resolved path and the exact bytes

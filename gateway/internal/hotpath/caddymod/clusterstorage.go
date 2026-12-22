@@ -65,7 +65,8 @@ func IsChallengeToken(key string) bool {
 type ClusterStorage struct {
 	Root string `json:"root"`
 
-	fs *certmagic.FileStorage
+	fs      *certmagic.FileStorage
+	gateway *Gateway // nil: the group of BindGroup
 }
 
 func init() { caddy.RegisterModule(ClusterStorage{}) }
@@ -76,9 +77,26 @@ func (ClusterStorage) CaddyModule() caddy.ModuleInfo {
 }
 
 // Provision implements caddy.Provisioner.
-func (s *ClusterStorage) Provision(caddy.Context) error {
+func (s *ClusterStorage) Provision(ctx caddy.Context) (err error) {
 	s.fs = &certmagic.FileStorage{Path: s.Root}
-	return nil
+	s.gateway, err = configuredGateway(ctx)
+	return err
+}
+
+// group is the group of the running gateway, nil before its start. Caddy
+// writes the local CA and the keys of session tickets while it provisions a
+// config; the group gets them with the rest of the storage when this node
+// enters it (groupFiles.seed in internal/app).
+func (s *ClusterStorage) group() GroupFiles {
+	if s.gateway == nil {
+		return boundGroup()
+	}
+	select {
+	case <-s.gateway.Started:
+		return s.gateway.Group
+	default:
+		return nil
+	}
 }
 
 // CertMagicStorage implements caddy.StorageConverter.
@@ -89,7 +107,7 @@ func (s *ClusterStorage) Store(ctx context.Context, key string, value []byte) er
 	if err := s.fs.Store(ctx, key, value); err != nil {
 		return err
 	}
-	if g := boundGroup(); g != nil {
+	if g := s.group(); g != nil {
 		if IsChallengeToken(key) {
 			g.ChangedNow(ctx, key)
 		} else {
@@ -104,7 +122,7 @@ func (s *ClusterStorage) Delete(ctx context.Context, key string) error {
 	if err := s.fs.Delete(ctx, key); err != nil {
 		return err
 	}
-	if g := boundGroup(); g != nil {
+	if g := s.group(); g != nil {
 		g.Changed(key)
 	}
 	return nil
@@ -128,13 +146,32 @@ func (s *ClusterStorage) Stat(ctx context.Context, key string) (certmagic.KeyInf
 	return s.fs.Stat(ctx, key)
 }
 
+// IsOrderLock reports whether a lock of the certificate storage guards an
+// order at the certificate authority: the issue and the renewal of a
+// certificate ("issue_cert_<name>") and the registration of the account
+// ("register_acme_account..."), as certmagic names them. Every other lock
+// (session ticket keys, storage cleaning, renewal information) guards work
+// on what the node holds already.
+func IsOrderLock(name string) bool {
+	return strings.HasPrefix(name, "issue_cert_") || strings.HasPrefix(name, "register_acme_account")
+}
+
 // Lock implements certmagic.Locker: the lock of this node's storage, then
-// the group's.
+// the group's. An order, which runs in the background, waits for the start of
+// the gateway: without the group two nodes would order the same certificate.
+// No other lock waits, Caddy takes them while it provisions a config.
 func (s *ClusterStorage) Lock(ctx context.Context, name string) error {
+	if s.gateway != nil && IsOrderLock(name) {
+		select {
+		case <-s.gateway.Started:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	if err := s.fs.Lock(ctx, name); err != nil {
 		return err
 	}
-	if g := boundGroup(); g != nil {
+	if g := s.group(); g != nil {
 		if err := g.Lock(ctx, name); err != nil {
 			_ = s.fs.Unlock(ctx, name)
 			return err
@@ -145,7 +182,7 @@ func (s *ClusterStorage) Lock(ctx context.Context, name string) error {
 
 // Unlock implements certmagic.Locker.
 func (s *ClusterStorage) Unlock(ctx context.Context, name string) error {
-	if g := boundGroup(); g != nil {
+	if g := s.group(); g != nil {
 		g.Unlock(ctx, name)
 	}
 	return s.fs.Unlock(ctx, name)

@@ -47,6 +47,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/hotpath/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 
@@ -101,19 +102,45 @@ func SetGate(g *gate.Gate) {
 
 func init() { caddy.RegisterModule(Handler{}) }
 
-// GateSource gives the gate of a schild instance for one request. While the
-// instance still starts it waits, at most until ctx ends; an error means no
-// gate, and the handler answers 503.
-type GateSource func(ctx context.Context) (*gate.Gate, error)
+// Gateway is the gateway of a config for the modules of this package. The app
+// module schild sets the fields in its Start and then closes Started. Caddy
+// starts its apps in random order, so the HTTP app may be there first: read
+// the fields after Started only.
+type Gateway struct {
+	Started chan struct{}
+	Gate    *gate.Gate // nil: the start failed
+	Conns   *connlimit.Limiter
+	Group   GroupFiles // nil: this gateway is alone
+}
+
+// startWait bounds how long a request waits for the start of the gateway.
+var startWait = 10 * time.Second
+
+// gate is the gate of a request, nil when the gateway does not start.
+func (g *Gateway) gate(ctx context.Context) *gate.Gate {
+	select {
+	case <-g.Started: // always, but for the first moments of the process
+		return g.Gate
+	default:
+	}
+	ctx, cancel := context.WithTimeout(ctx, startWait)
+	defer cancel()
+	select {
+	case <-g.Started:
+		return g.Gate
+	case <-ctx.Done():
+		return nil
+	}
+}
 
 // ExternalProvider is implemented by the app module `schild` of
-// gateway/caddyplugin. The handler looks it up with ctx.App("schild") when no
-// gate is bound in this process.
+// gateway/caddyplugin. The modules look it up with ctx.App("schild") when
+// nothing is bound in this process.
 type ExternalProvider interface {
-	// Acquire returns the gate of the schild instance that config names (the
-	// `config` option of the directive; "" is the default schild.yaml). The
-	// app module holds the instance, not the handler.
-	Acquire(config string) (GateSource, error)
+	// Acquire returns the gateway of the schild.yaml config names (the
+	// `config` option of the directive; "" is the default schild.yaml). It
+	// starts nothing.
+	Acquire(config string) (*Gateway, error)
 }
 
 // externalProviderName is the module ID of the schild app module of
@@ -150,6 +177,23 @@ func externalProvider(ctx caddy.Context) (p ExternalProvider, err error) {
 	return p, nil
 }
 
+// configuredGateway is the gateway of the config of ctx; nil when the config
+// has no app schild.
+func configuredGateway(ctx caddy.Context) (*Gateway, error) {
+	mod, err := ctx.AppIfConfigured(externalProviderName)
+	if errors.Is(err, caddy.ErrNotConfigured) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	p, ok := mod.(ExternalProvider)
+	if !ok {
+		return nil, fmt.Errorf("schild: the %s app module is no schild plugin (%T)", externalProviderName, mod)
+	}
+	return p.Acquire("")
+}
+
 // Handler is the Caddy module http.handlers.schild.
 type Handler struct {
 	// WriteErrors makes the handler write errors of the next handler itself
@@ -176,10 +220,10 @@ type Handler struct {
 	// option).
 	Config string `json:"config,omitempty"`
 
-	// g is the gate bound with Bind, source the gate of the app module.
+	// g is the gate bound with Bind, gateway the one of the app module.
 	// One of them is set.
-	g      *gate.Gate
-	source GateSource
+	g       *gate.Gate
+	gateway *Gateway
 }
 
 // CaddyModule implements caddy.Module.
@@ -206,16 +250,16 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 	if p == nil {
 		return errors.New("schild: no gate bound (Bind): build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin, or run schild(1)")
 	}
-	h.source, err = p.Acquire(h.Config)
+	h.gateway, err = p.Acquire(h.Config)
 	return err
 }
 
-// gate is the gate that serves a request.
-func (h *Handler) gate(ctx context.Context) (*gate.Gate, error) {
+// gate is the gate that serves a request, nil for none.
+func (h *Handler) gate(ctx context.Context) *gate.Gate {
 	if h.g != nil {
-		return h.g, nil
+		return h.g
 	}
-	return h.source(ctx)
+	return h.gateway.gate(ctx)
 }
 
 // ServeHTTP implements caddyhttp.MiddlewareHandler. A panic anywhere below
@@ -229,8 +273,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		// one evaluation and one event; the decision stands.
 		return next.ServeHTTP(w, r)
 	}
-	g, err := h.gate(r.Context())
-	if err != nil {
+	g := h.gate(r.Context())
+	if g == nil {
 		// Fail closed: no gate, no answer from the application.
 		blockpage.Write(w, r, http.StatusServiceUnavailable, "", time.Now())
 		return nil

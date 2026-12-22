@@ -105,22 +105,12 @@ func (g *groupFiles) ChangedNow(ctx context.Context, key string) {
 // in step, where a balancer and a person expect the readiness answer 503
 // (finding N3 of the second lab run).
 func (g *groupFiles) Lock(ctx context.Context, name string) error {
-	if orderLock(name) {
+	if caddymod.IsOrderLock(name) {
 		if err := g.a.waitInStep(ctx); err != nil {
 			return err
 		}
 	}
 	return g.node.Lock(ctx, name)
-}
-
-// orderLock reports whether a lock of the certificate storage guards an
-// order at the certificate authority: the issue and the renewal of a
-// certificate ("issue_cert_<name>") and the registration of the account
-// ("register_acme_account..."), as certmagic names them. Every other lock
-// (session ticket keys, storage cleaning, renewal information) guards work
-// on what the node holds already.
-func orderLock(name string) bool {
-	return strings.HasPrefix(name, "issue_cert_") || strings.HasPrefix(name, "register_acme_account")
 }
 
 // Unlock implements caddymod.GroupFiles. What this node stored under the

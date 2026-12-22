@@ -74,7 +74,7 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 		a, err := provisionSite(t, path)
 		if err == nil {
 			err = a.Start()
-			_ = a.Cleanup()
+			_ = cleanUp(a)
 		}
 		if err == nil {
 			t.Errorf("load with %s succeeded", what)
@@ -118,7 +118,7 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 	if gateOf(t, u1) != s1.Gate {
 		t.Fatal("the old config lost its gate after the failed reload")
 	}
-	if err := u1.Cleanup(); err != nil {
+	if err := cleanUp(u1); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -154,7 +154,7 @@ func TestFailedCheckReleasesPoolHold(t *testing.T) {
 		t.Fatalf("references after the failed load: %d", n)
 	}
 	sess := sessionOf(u)
-	if err := u.Cleanup(); err != nil {
+	if err := cleanUp(u); err != nil {
 		t.Fatal(err)
 	}
 	if n, ok := states.References(key); ok || n != 0 {

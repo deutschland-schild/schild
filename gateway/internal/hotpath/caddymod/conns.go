@@ -64,8 +64,9 @@ type ConnWrapper struct {
 	// at this point is the proxy's, never the client's.
 	Proxied bool `json:"proxied,omitempty"`
 
-	ka    net.KeepAliveConfig
-	fresh *atomic.Int64
+	ka      net.KeepAliveConfig
+	fresh   *atomic.Int64
+	gateway *Gateway // nil: the limiter of BindConns
 }
 
 // afterActive, set by a test, runs where net/http has read a request and has
@@ -79,8 +80,11 @@ func (ConnWrapper) CaddyModule() caddy.ModuleInfo {
 
 // Provision hooks the state of connections into the server: only the server knows
 // which of them run a request.
-func (w *ConnWrapper) Provision(ctx caddy.Context) error {
+func (w *ConnWrapper) Provision(ctx caddy.Context) (err error) {
 	w.fresh = new(atomic.Int64)
+	if w.gateway, err = configuredGateway(ctx); err != nil {
+		return err
+	}
 	if srv, ok := ctx.Value(caddyhttp.ServerCtxKey).(*caddyhttp.Server); ok {
 		// As Caddy sets it on the sockets it opens.
 		w.ka = net.KeepAliveConfig{Enable: srv.KeepAliveInterval >= 0, Interval: time.Duration(srv.KeepAliveInterval),
@@ -136,10 +140,43 @@ func limitStreams() func(context.Context, net.Conn) context.Context {
 // WrapListener implements caddy.ListenerWrapper.
 func (w *ConnWrapper) WrapListener(ln net.Listener) net.Listener {
 	ln = keepSocket(ln, w.ka, w.fresh)
+	if w.gateway != nil {
+		return &startListener{Listener: ln, gateway: w.gateway, proxied: w.Proxied, closed: make(chan struct{})}
+	}
 	if l := boundConns(); l != nil {
 		return l.Listen(ln, w.Proxied)
 	}
 	return ln
+}
+
+// startListener takes connections once the gateway has started, and hands
+// them to its limiter. Until then they wait in the queue of the kernel.
+type startListener struct {
+	net.Listener
+	gateway *Gateway
+	proxied bool
+
+	closeOnce sync.Once
+	closed    chan struct{}
+}
+
+// Accept implements net.Listener.
+func (l *startListener) Accept() (net.Conn, error) {
+	select {
+	case <-l.gateway.Started:
+	case <-l.closed:
+		return nil, net.ErrClosed
+	}
+	if l.gateway.Conns == nil { // the start failed, Caddy ends this config
+		return nil, net.ErrClosed
+	}
+	return l.gateway.Conns.Listen(l.Listener, l.proxied).Accept()
+}
+
+// Close implements net.Listener.
+func (l *startListener) Close() error {
+	l.closeOnce.Do(func() { close(l.closed) })
+	return l.Listener.Close()
 }
 
 // requestSeenName is the handler of RequestSeen, the first route of every server.
