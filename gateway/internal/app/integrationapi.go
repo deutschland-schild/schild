@@ -2,11 +2,7 @@ package app
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
-	"net"
-	"net/http"
-	"sync"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
@@ -14,12 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
-
-// integrationListener is the listener of the integration API (ADR-0009).
-type integrationListener struct {
-	mu  sync.Mutex
-	srv *http.Server
-}
 
 // newIntegrationAPI returns the integration API. It reads through the same
 // stores as the dashboard, with the website of the session in every query,
@@ -93,66 +83,4 @@ func (a *App) newIntegrationAPI() *integrationapi.Server {
 			},
 		},
 	}
-}
-
-// startIntegrationAPI opens the listener when integration_api.enabled. It
-// has its own address and never shares one with the websites, the dashboard
-// or the agent API (the config check refuses that). Off loopback it serves
-// TLS 1.3 with the certificate of integration_api.tls. A listener that does
-// not start is logged and never stops the gateway.
-func (a *App) startIntegrationAPI() {
-	c := a.Config().IntegrationAPI
-	if !c.Enabled {
-		return
-	}
-	a.integration.mu.Lock()
-	defer a.integration.mu.Unlock()
-	addr := c.Listen
-	fail := func(err error) {
-		a.log.Error("integration API listener not started (request handling is not affected)", "addr", addr, "err", err)
-	}
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		fail(err)
-		return
-	}
-	scheme := "http"
-	if !c.Loopback() {
-		ln, err = wrapTLSListener(ln, c.TLS.CertFile, c.TLS.KeyFile)
-		if err != nil {
-			fail(err)
-			return
-		}
-		scheme = "https"
-	}
-	srv := &http.Server{Addr: addr, Handler: a.IntegrationAPI.Handler(addr), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
-		WriteTimeout: 60 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10}
-	a.integration.srv = srv
-	go func() {
-		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			a.log.Error("integration API listener stopped (request handling is not affected)", "addr", addr, "err", err)
-		}
-	}()
-	a.log.Info("integration API listening (portal keys from `schild portal add`)", "addr", addr, "openapi", scheme+"://"+addr+"/integration/v0/openapi.json")
-}
-
-func (a *App) stopIntegrationAPI() {
-	a.integration.mu.Lock()
-	defer a.integration.mu.Unlock()
-	if a.integration.srv != nil {
-		_ = a.integration.srv.Close()
-		a.integration.srv = nil
-	}
-}
-
-// wrapTLSListener loads a certificate/key pair once at startup and wraps ln
-// with TLS 1.3 (Go's default TLS 1.3 cipher suites and curves). Closes ln on
-// error. Shared by the integration API and dashboard listeners (ADR-0009, ADR-0007).
-func wrapTLSListener(ln net.Listener, certFile, keyFile string) (net.Listener, error) {
-	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
-	if err != nil {
-		_ = ln.Close()
-		return nil, err
-	}
-	return tls.NewListener(ln, &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}}), nil
 }

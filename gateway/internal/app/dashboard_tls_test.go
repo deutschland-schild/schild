@@ -98,7 +98,7 @@ func TestDashboardTLS(t *testing.T) {
 		t.Fatalf("expected TLS 1.3, got %v", resp.TLS)
 	}
 	// The key exchange is the post-quantum hybrid that Go offers by default
-	// (#118). The integration API shares wrapTLSListener, so this covers it.
+	// (#118). The integration API shares tlslisten.Wrap, so this covers it.
 	if resp.TLS.CurveID != tls.X25519MLKEM768 {
 		t.Fatalf("key exchange %v, want X25519MLKEM768", resp.TLS.CurveID)
 	}

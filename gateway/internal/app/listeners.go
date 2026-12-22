@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/tlslisten"
 	"github.com/pires/go-proxyproto"
 )
 
@@ -100,7 +101,7 @@ func listenDashboard(addr string, tlsCfg config.DashboardTLS, log *slog.Logger) 
 	if err != nil {
 		return nil, err
 	}
-	tln, err := wrapTLSListener(ln, tlsCfg.CertFile, tlsCfg.KeyFile)
+	tln, err := tlslisten.Wrap(ln, tlsCfg.CertFile, tlsCfg.KeyFile)
 	if err != nil {
 		_ = ln.Close()
 		return nil, fmt.Errorf("dashboard listener %s: %w", addr, err)

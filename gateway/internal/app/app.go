@@ -175,7 +175,6 @@ type App struct {
 	// IntegrationAPI is the API for portal backends (ADR-0009); its listener
 	// starts only with integration_api.enabled.
 	IntegrationAPI *integrationapi.Server
-	integration    integrationListener
 	agent          agentSwitch
 	// blockOps feeds the writer of kept behaviour blocks (FEAT-05 amendment);
 	// blockWriterDone is closed when the writer returned (the app's context
