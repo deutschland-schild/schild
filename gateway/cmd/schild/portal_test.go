@@ -108,9 +108,12 @@ func TestPortalCLI(t *testing.T) {
 	if out, _ := run("prune"); !strings.Contains(out, "removed 1") {
 		t.Errorf("prune after two hours: %s", out)
 	}
-	// Every step is in the audit log, without the key.
-	al := auditlog.ForStore(ctx, h.App.Store, "test-node")
-	items, _, err := al.List(ctx, auditlog.Filter{}, "", 100)
+	// Every step is in the audit log, without the key. The log of the
+	// gateway reads audit.db and the outbox. The log of a command on the
+	// host (auditlog.ForStore) reads the outbox alone, and the gateway moves
+	// the entries out of it every ten seconds: read that way, the entries
+	// of the first steps were gone when the move ran during the test.
+	items, _, err := h.App.Audit.List(ctx, auditlog.Filter{}, "", 100)
 	if err != nil {
 		t.Fatal(err)
 	}

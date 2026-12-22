@@ -134,7 +134,10 @@ func listen(s *http.Server, name string) error {
 	return nil
 }
 
-const dashboardAnyInterfaceEnv = "SCHILD_DASHBOARD_ANY_INTERFACE"
+const (
+	dashboardAnyInterfaceEnv = "SCHILD_DASHBOARD_ANY_INTERFACE"
+	metricsAnyInterfaceEnv   = "SCHILD_METRICS_ANY_INTERFACE"
+)
 
 func unspecifiedAddr(addr string) bool {
 	host, _, err := net.SplitHostPort(addr)
@@ -176,6 +179,29 @@ func listenDashboard(s *http.Server, tlsCfg config.DashboardTLS, log *slog.Logge
 		return fmt.Errorf("dashboard listener %s: %w", s.Addr, err)
 	}
 	return nil
+}
+
+// checkMetricsListener enforces the unspecified-address guard for listen.metrics
+// (ADR-0007): 0.0.0.0 / [::] / :port require SCHILD_METRICS_ANY_INTERFACE=1.
+func checkMetricsListener(addr string, log *slog.Logger) error {
+	if !unspecifiedAddr(addr) {
+		return nil
+	}
+	if os.Getenv(metricsAnyInterfaceEnv) != "1" {
+		return fmt.Errorf("metrics listener %s: listen.metrics names every interface; use 127.0.0.1, a VPN address, or set %s=1 only when the port is not reachable from outside (e.g. published on 127.0.0.1 of the host)", addr, metricsAnyInterfaceEnv)
+	}
+	if log != nil {
+		log.Warn("metrics listening on every interface (SCHILD_METRICS_ANY_INTERFACE=1): you are responsible for keeping this port unreachable from outside (e.g. published on 127.0.0.1 of the host only)", "listen", addr)
+	}
+	return nil
+}
+
+// listenMetrics serves the Prometheus metrics and readiness listener (listen.metrics).
+func listenMetrics(s *http.Server, log *slog.Logger) error {
+	if err := checkMetricsListener(s.Addr, log); err != nil {
+		return err
+	}
+	return listen(s, "metrics")
 }
 
 // listenHealth serves the readiness listener (listen.health).

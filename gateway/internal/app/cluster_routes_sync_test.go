@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -529,13 +530,41 @@ func TestTwoRoutesWithOneHostSetOnTwoGateways(t *testing.T) {
 		a.loads.BeforePublish(func(string) {
 			once.Do(func() {
 				_, err := b.h.App.PutRoute(ctx, early)
-				written = err == nil
+				if err != nil {
+					return
+				}
+				rec, err := b.h.App.Cluster.Get(contract.ClassRoutes, early.ID)
+				if err != nil || rec == nil {
+					return
+				}
+				// The clock of a record counts in milliseconds. A record
+				// web-1 writes in the millisecond of this one, before this
+				// one reached it, can get the same clock value or a lower
+				// one: the gateways then take the route of web-1 for the
+				// earlier one. So web-1 writes in a later millisecond.
+				// (On Linux the two writes are 1 ms to 5 ms apart, and the
+				// test failed in CI with the route of web-1 loaded on both:
+				// issue #57.)
+				for !time.Now().After(contract.HLCTime(rec.HLC).Add(time.Millisecond)) {
+					time.Sleep(time.Millisecond)
+				}
+				written = true
 			})
 		})
 		_, err := a.h.App.PutRoute(ctx, late)
 		a.loads.BeforePublish(nil)
 		if err != nil || !written {
 			t.Fatalf("two routes with one host at the same moment: web-1 %v, web-2 wrote its record first: %v", err, written)
+		}
+		// Shown when the test fails: the clocks of the two records as they
+		// were written. The one of early has to be the lower one.
+		for _, w := range []struct {
+			g  *routeGateway
+			id string
+		}{{a, late.ID}, {b, early.ID}} {
+			if rec, err := w.g.h.App.Cluster.Get(contract.ClassRoutes, w.id); err == nil && rec != nil {
+				t.Logf("%s wrote the record of %s: clock %d ms, count %d, origin %s", w.g.name, w.id, rec.HLC>>16, rec.HLC&0xffff, rec.Origin)
+			}
 		}
 	}
 	state := func(what, held, loaded, conflicts string) {

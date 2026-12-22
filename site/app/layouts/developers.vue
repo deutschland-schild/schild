@@ -80,11 +80,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div lang="en" class="flex min-h-screen flex-col bg-white">
+  <div lang="en" class="flex min-h-screen flex-col bg-white" :class="{ 'developer-home': isActive('/developers') }">
     <a href="#content" class="skip-link">Skip to content</a>
 
     <header ref="header" class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
-      <div class="mx-auto flex h-14 max-w-[90rem] items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <div class="dev-shell mx-auto flex h-14 max-w-[90rem] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <button
           class="-ml-2 rounded-lg p-2 text-ink lg:hidden"
           :aria-expanded="navOpen"
@@ -102,9 +102,9 @@ onBeforeUnmount(() => {
         </NuxtLink>
 
         <nav class="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5" aria-label="Developer links">
-          <NuxtLink to="/developers" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden" :class="{ 'bg-mist': isActive('/developers') }">Overview</NuxtLink>
+          <NuxtLink v-if="!isActive('/developers')" to="/developers" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-md:hidden">Overview</NuxtLink>
           <NuxtLink to="/developers/features" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/features') || isSection('/developers/contracts') }">Reference</NuxtLink>
-          <NuxtLink to="/developers/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist" :class="{ 'bg-mist': isSection('/developers/adr') }">ADRs</NuxtLink>
+          <NuxtLink to="/developers/adr" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden" :class="{ 'bg-mist': isSection('/developers/adr') }">ADRs</NuxtLink>
           <NuxtLink to="/developers/roadmap" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-mist max-sm:hidden" :class="{ 'bg-mist': isActive('/developers/roadmap') || isSection('/developers/rfcs') }">Roadmap</NuxtLink>
           <span class="mx-1 h-4 w-px bg-line max-md:hidden" aria-hidden="true" />
           <NuxtLink to="/api" class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate hover:bg-mist hover:text-ink max-md:hidden">API</NuxtLink>
@@ -124,8 +124,8 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="mx-auto flex w-full max-w-[90rem] flex-1 gap-10 px-4 sm:px-6 lg:px-8">
-      <aside class="hidden w-64 shrink-0 lg:block">
+    <div class="flex w-full flex-1" :class="{ 'mx-auto max-w-[90rem] gap-10 px-4 sm:px-6 lg:px-8': !isActive('/developers') }">
+      <aside v-if="!isActive('/developers')" class="hidden w-64 shrink-0 lg:block">
         <nav class="sticky top-[var(--doku-header,3.5rem)] h-[calc(100vh-var(--doku-header,3.5rem))] overflow-y-auto overscroll-contain py-7 pr-3 text-sm" aria-label="Developers navigation">
           <div class="space-y-0.5">
             <NuxtLink
@@ -382,7 +382,7 @@ onBeforeUnmount(() => {
     <DevSearch v-model="searchOpen" />
 
     <footer class="border-t border-line bg-paper py-6 text-xs text-slate">
-      <div class="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div class="dev-shell mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <p>Rendered statically from <code class="code">specs/</code> and <code class="code">contracts/</code> on <code class="code">main</code>.</p>
         <p class="flex items-center gap-4">
           <NuxtLink to="/doku" class="hover:text-ink hover:underline">User Docs (DE)</NuxtLink>
@@ -393,3 +393,12 @@ onBeforeUnmount(() => {
     </footer>
   </div>
 </template>
+
+<style>
+.developer-home .dev-shell {
+  width:100%;
+  max-width:80rem;
+  margin-inline:auto;
+  padding-inline:clamp(16px,4vw,56px);
+}
+</style>

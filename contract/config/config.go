@@ -470,7 +470,7 @@ func (s *Site) defaults() {
 		s.WAF.RawBodyLimitBytes = bodylimit.DefaultRawLimitBytes
 	}
 	s.Geo.defaults()
-	s.Bots.defaults() // v0.5 (MVP-22)
+	s.Bots.defaults()   // v0.5 (MVP-22)
 	s.Export.defaults() // MVP-40
 	orStr(&s.Storage.Path, "/var/lib/schild")
 	orInt(&s.Retention.RawIPDays, 14)

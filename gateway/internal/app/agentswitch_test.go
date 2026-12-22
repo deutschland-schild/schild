@@ -3,13 +3,17 @@
 package app_test
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 	"net/http"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
+	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
@@ -173,11 +177,70 @@ func TestAgentAPISwitchHoldsOnEveryNodeOfAGroup(t *testing.T) {
 	if st := agentState(t, a.h, "PUT", map[string]any{"enabled": off}, 200); st.Enabled {
 		t.Fatal("web-1 did not switch the agent API off")
 	}
-	b.h.WaitFor("the agent API is off on web-2", func() bool {
+	// The switch is stored as an object, and a group shares an object field
+	// by field: the fields arrive one by one. web-2 is off as soon as it
+	// holds any field without "enabled", and what it sets then loses to
+	// the "enabled" of web-1 that arrives a moment later: both stay off.
+	// (The test went on at that point and waited a minute for nothing:
+	// issue #57.) So web-2 holds every field of the switch of web-1 first.
+	stored := func(g *groupNode) map[string]any {
+		raw, err := g.h.App.Store.Get(context.Background(), "agent_api_v1")
+		if err != nil {
+			return nil
+		}
+		var m map[string]any
+		if json.Unmarshal(raw, &m) != nil {
+			return nil
+		}
+		return m
+	}
+	b.h.WaitFor("the agent API is off on web-2, with every field of the switch of web-1", func() bool {
 		st := agentState(t, b.h, "GET", nil, 200)
-		return !st.Enabled && st.StateSource == "dashboard"
+		want := stored(a)
+		return !st.Enabled && st.StateSource == "dashboard" && want != nil && reflect.DeepEqual(stored(b), want)
 	})
 	on := true
 	agentState(t, b.h, "PUT", map[string]any{"enabled": on}, 200)
 	a.h.WaitFor("the agent API is on again on web-1", func() bool { return agentState(t, a.h, "GET", nil, 200).Enabled })
+}
+
+// The switch of the agent API reaches another node of a group field by
+// field. A node that holds a part of it without "enabled" keeps what holds:
+// it does not close its listener, and it does not say that the dashboard
+// switched. Once "enabled" is there, the node follows. (Before, the part was
+// read as enabled false: web-2 closed its listener for the moment between
+// two fields, also when web-1 switched the agent API on.)
+func TestPartOfTheAgentAPISwitchChangesNothing(t *testing.T) {
+	app.Parallel(t)
+	a, b := pair(t)
+	b.h.Login()
+	for _, g := range []*groupNode{a, b} {
+		g := g
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.InService() })
+	}
+	hand := func(field, value string) {
+		t.Helper()
+		entry := `o["` + field + `"]`
+		if _, err := a.h.App.Cluster.Publish(contract.ClassSettings, contract.EntryID("agent_api_v1", entry),
+			contract.NewValue(entry, []byte(value), a.name), false, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored := func() string {
+		raw, _ := b.h.App.Store.Get(context.Background(), "agent_api_v1")
+		return string(raw)
+	}
+	hand("updated_at", `"2026-12-21T10:00:00Z"`)
+	hand("user", `"admin"`)
+	b.h.WaitFor("web-2 holds the two fields", func() bool {
+		return strings.Contains(stored(), "updated_at") && strings.Contains(stored(), "user")
+	})
+	if st := agentState(t, b.h, "GET", nil, 200); !st.Enabled || st.StateSource != "config" {
+		t.Fatalf("web-2 holds a part of the switch without \"enabled\" and says %+v, want what schild.yaml says: enabled, source config", st)
+	}
+	hand("enabled", "false")
+	b.h.WaitFor("web-2 follows once it holds \"enabled\"", func() bool {
+		st := agentState(t, b.h, "GET", nil, 200)
+		return !st.Enabled && st.StateSource == "dashboard"
+	})
 }
