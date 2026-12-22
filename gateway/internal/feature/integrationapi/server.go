@@ -100,6 +100,15 @@ func (s *Server) now() time.Time {
 	return time.Now().UTC()
 }
 
+// New returns the API of a gateway. It reads through the same stores as the
+// dashboard, with the website of the session in every query, and writes rule
+// exceptions, website own IPs, website manual blocks and access protection as
+// the portal key.
+func New(c modules.Core) *Server {
+	return &Server{St: c.Store, Keys: portal_api_keys.New(c.Store), Monitor: c.Monitor, Sites: c.Sites, Config: c.Config, Audit: c.Audit, Log: c.Log,
+		Website: c.Website, Exceptions: c.Exceptions, Allowlist: c.Allowlist, Blocks: c.Blocks, Access: c.Access}
+}
+
 func (s *Server) cfg() *config.IntegrationAPI { return &s.Config().IntegrationAPI }
 
 // Problem writes an RFC 9457 problem with a stable code.

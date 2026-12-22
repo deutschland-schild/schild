@@ -33,6 +33,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -46,7 +47,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
@@ -82,6 +82,8 @@ type Options struct {
 	// TODO(RFC-0153): the app needs the websites, not the Caddyfile. The
 	// adapter shall hand them over (section 3, "TODO").
 	Caddyfile *Caddyfile
+	// Modules are the modules of the build, by their ID in Caddy.
+	Modules map[string]modules.Module
 	// Load gives Caddy a config, nil in tests without Caddy.
 	Load func(cfgJSON []byte) error
 }
@@ -172,10 +174,12 @@ type App struct {
 	// AgentAPI is the agent API (FEAT-11). It is always built; whether its
 	// listener is open is the switch (FEAT-13, ADR-0007, agentSwitch).
 	AgentAPI *agentapi.Server
-	// IntegrationAPI is the API for portal backends (ADR-0009); its listener
-	// starts only with integration_api.enabled.
-	IntegrationAPI *integrationapi.Server
-	agent          agentSwitch
+	// modules run as long as this gateway: Start starts them, Stop stops them.
+	//
+	// TODO(RFC-0153): this goes away. Each module then keeps what outlives a
+	// reload itself, in a caddy.UsagePool, and Caddy starts and stops it.
+	modules []modules.Running
+	agent   agentSwitch
 	// blockOps feeds the writer of kept behaviour blocks (FEAT-05 amendment);
 	// blockWriterDone is closed when the writer returned (the app's context
 	// ended), so a flush after that returns instead of waiting for goroutine

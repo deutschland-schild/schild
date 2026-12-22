@@ -1,9 +1,13 @@
-// Package modules is what the core and its modules know of each other
-// (RFC-0153). A module is a feature that a build can leave out; the core
-// imports none.
 package modules
 
 import "net/http"
+
+// What the agent API and the modules that add to it know of each other.
+
+// HasAgentRoutes is a Running with routes in the agent API.
+type HasAgentRoutes interface {
+	AgentRoutes() []AgentRoute
+}
 
 // AgentRoute is a route a module adds to the agent API. The agent API checks
 // the token, its scope and its limits, and logs the call.

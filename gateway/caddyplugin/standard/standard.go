@@ -1,0 +1,12 @@
+// Package standard is Schild with all its modules, as the schild binary has
+// them:
+//
+//	xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard
+//
+// Package caddyplugin alone is the core without the modules listed here.
+package standard
+
+import (
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin"                                 // the core
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/caddymodule" // schild.integrationapi
+)

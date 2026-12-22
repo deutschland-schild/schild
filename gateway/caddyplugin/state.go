@@ -55,6 +55,9 @@ func (a *App) check(path string) error {
 	if err := app.ValidateCaddySite(inst.site); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
+	if err := checkModules(inst.site); err != nil {
+		return fmt.Errorf("schild: %s: %w", path, err)
+	}
 	inst.dataDir = app.DataDir(inst.site, "")
 	if g := running(inst.dataDir); g == nil && a.Caddyfile != nil && a.Caddyfile.Replaces != "" {
 		err = errors.New("the gateway this Caddyfile was meant for does not run any more")
@@ -137,6 +140,7 @@ func newState(inst *instance, file *app.Caddyfile, log *slog.Logger) (*state, er
 		ConfigBytes: inst.cfg,
 		Caddyfile:   file,
 		Load:        func(cfg []byte) error { return caddy.Load(cfg, true) },
+		Modules:     Modules(),
 		Log:         s.log.logger(),
 		BodyTemp:    true,
 	}

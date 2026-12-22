@@ -18,6 +18,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
+	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -381,11 +382,12 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if code, _ := p.do("GET", "/session", gone, nil); code != 401 {
 		t.Errorf("ended session: %d, want 401", code)
 	}
-	h.App.IntegrationAPI.Now = func() time.Time { return time.Now().Add(16 * time.Minute) }
+	api := app.RunningModule[*integrationapi.Server](t, h.App)
+	api.Now = func() time.Time { return time.Now().Add(16 * time.Minute) }
 	if code, _ := p.do("GET", "/session", sa, nil); code != 401 {
 		t.Errorf("session after its time: %d, want 401", code)
 	}
-	h.App.IntegrationAPI.Now = nil
+	api.Now = nil
 	// The key loses a capability the session holds: refused at once.
 	keys := portal_api_keys.New(h.App.Store)
 	change := func(f func(k *portal_api_keys.Key)) {
@@ -526,7 +528,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	// The test called every operation the server serves, and the server
 	// serves the operations of the OpenAPI document, no more and no less.
 	var served []string
-	for _, op := range h.App.IntegrationAPI.Operations() {
+	for _, op := range api.Operations() {
 		served = append(served, op[0])
 		if !p.called[op[0]] {
 			t.Errorf("operation %s is served and not part of this test", op[0])

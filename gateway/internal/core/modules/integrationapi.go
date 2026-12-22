@@ -6,11 +6,27 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
-// TEMPORARY (RFC-0153, phase 4): what internal/app does for a module, for
-// features that are no modules yet. When one becomes a module, it brings its
-// part to the modules that use it, and its types leave this file.
+// What the integration API needs from other features.
+//
+// TEMPORARY (RFC-0153, phase 4): internal/app does this for features that are
+// no modules yet. When one becomes a module, it brings its part to the
+// integration API itself, and its types leave this file.
+
+// ForIntegrationAPI is that part of Core.
+type ForIntegrationAPI struct {
+	// Monitor is traffic monitoring, nil when it is off.
+	Monitor *monitoring.Monitor
+	// Website returns the detail of a website as the dashboard shows it.
+	Website    func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
+	Exceptions *ExceptionDeps
+	Allowlist  *AllowlistDeps
+	Blocks     *BlockDeps
+	Access     *AccessDeps
+}
 
 // ExceptionDeps are the rule exceptions, implemented by the app. Every call
 // names the website of the session; the app answers and changes nothing of

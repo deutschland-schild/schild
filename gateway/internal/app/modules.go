@@ -3,22 +3,43 @@ package app
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
-// newIntegrationAPI returns the integration API. It reads through the same
-// stores as the dashboard, with the website of the session in every query,
-// and writes rule exceptions, website own IPs, website manual blocks and
-// access protection as the portal key.
-func (a *App) newIntegrationAPI() *integrationapi.Server {
-	return &integrationapi.Server{St: a.Store, Keys: portal_api_keys.New(a.Store), Monitor: a.Monitor, Sites: a.Sites, Config: a.Config, Audit: a.Audit, Log: a.log,
-		Website: a.Dashboard.WebsiteDetail,
+// newModules makes the modules of the build for this gateway.
+func (a *App) newModules() {
+	core := modules.Core{Store: a.Store, Audit: a.Audit, Sites: a.Sites, Config: a.Config, Log: a.log, ForIntegrationAPI: a.forIntegrationAPI()}
+	for _, id := range slices.Sorted(maps.Keys(a.opts.Modules)) {
+		m := a.opts.Modules[id].New(core)
+		a.modules = append(a.modules, m)
+		if r, ok := m.(modules.HasAgentRoutes); ok {
+			a.AgentAPI.Routes = append(a.AgentAPI.Routes, r.AgentRoutes()...)
+		}
+	}
+}
+
+func (a *App) startModules() {
+	for _, m := range a.modules {
+		m.Start()
+	}
+}
+
+func (a *App) stopModules() {
+	for _, m := range a.modules {
+		m.Stop()
+	}
+}
+
+// forIntegrationAPI is what the app does for the integration API in place of
+// features that are no modules yet. TEMPORARY, see modules.ForIntegrationAPI.
+func (a *App) forIntegrationAPI() modules.ForIntegrationAPI {
+	return modules.ForIntegrationAPI{Monitor: a.Monitor, Website: a.Dashboard.WebsiteDetail,
 		Exceptions: &modules.ExceptionDeps{List: a.portalExceptions,
 			Create: func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error) {
 				return a.createRuleExceptionBy(ctx, req, contractapi.SetByIntegration, keyID, label)
