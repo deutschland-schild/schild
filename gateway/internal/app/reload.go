@@ -74,7 +74,11 @@ func (a *App) CheckLoad(path string, body []byte, file *Caddyfile, ownSites bool
 	c.unlock = sync.OnceFunc(a.accessMu.Unlock)
 	switch {
 	case file != nil:
-		c.byCommand = file.Replaces != ""
+		if c.byCommand = file.Replaces != ""; c.byCommand {
+			// The command brings a Caddyfile. A reload may have changed
+			// the settings since it made the config.
+			c.base = a.settingsFile()
+		}
 		c.next, err = a.checkLoaded(a.Config(), file)
 	case a.opts.Caddyfile != nil:
 		err = errors.New("ingress: this gateway runs a Caddyfile that schild checks, and the config comes without one: load it with schild reload")
@@ -86,6 +90,13 @@ func (a *App) CheckLoad(path string, body []byte, file *Caddyfile, ownSites bool
 		return nil, err
 	}
 	return c, nil
+}
+
+// settingsFile is the content of the schild.yaml that runs.
+func (a *App) settingsFile() map[string]any {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.base
 }
 
 // checkNothingLocked refuses a config with sites schild does not know while a

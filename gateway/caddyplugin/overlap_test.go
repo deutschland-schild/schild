@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/caddyserver/caddy/v2"
+
+	"github.com/deutschland-schild/schild/gateway/internal/app"
 )
 
 func init() { caddy.RegisterModule(duringLoad{}) }
@@ -44,4 +46,35 @@ func loadWith(t *testing.T, cfg []byte, f func()) error {
 	whileLoading = f
 	defer func() { whileLoading = nil }()
 	return caddy.Load(cfg, true)
+}
+
+// beforeLoads runs f before a host command of the gateways that start from
+// now on gives its config to Caddy, as if the command waited for another load.
+func beforeLoads(t *testing.T, f func()) {
+	t.Helper()
+	app.TestOptions = func(o *app.Options) {
+		load := o.Load
+		o.Load = func(cfg []byte) error { f(); return load(cfg) }
+	}
+	t.Cleanup(func() { app.TestOptions = nil })
+}
+
+// TestCommandKeepsNewerSettings: a reload changes schild.yaml while a command
+// waits to load its Caddyfile. The load takes the settings that run.
+func TestCommandKeepsNewerSettings(t *testing.T) {
+	var s *ingressSite
+	beforeLoads(t, func() {
+		appendTo(t, s.yaml, "waiting_page: {enabled: false}\n")
+		if err := s.reload(); err != nil {
+			t.Error(err)
+		}
+	})
+	s = startIngress(t, "a.example.test")
+	if _, err := s.app.LoadIngress([]byte(s.text("a.example.test", "b.example.test")), false); err != nil {
+		t.Fatal(err)
+	}
+	s.serves("a.example.test", "b.example.test")
+	if s.app.Config().WaitingPage.On() {
+		t.Fatal("the command took the reload of schild.yaml back")
+	}
 }

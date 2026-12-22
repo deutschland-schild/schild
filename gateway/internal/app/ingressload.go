@@ -149,10 +149,7 @@ func (a *App) loadThroughCaddy(n *nextIngress, replaces string) error {
 	if err := json.Unmarshal(n.ing.JSON, &m); err != nil {
 		return err
 	}
-	a.mu.Lock()
-	base := a.base
-	a.mu.Unlock()
-	cfgJSON, err := withSchild(m, a.opts.ConfigPath, base, a.dataDir, n.caddyfile(replaces))
+	cfgJSON, err := withSchild(m, a.opts.ConfigPath, a.settingsFile(), a.dataDir, n.caddyfile(replaces))
 	if err != nil {
 		return err
 	}
