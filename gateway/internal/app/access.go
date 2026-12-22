@@ -19,8 +19,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
 // Actors of an access change.

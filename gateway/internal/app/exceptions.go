@@ -25,8 +25,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/management/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // Rule exceptions agents, the operator and portals set (ADR-0006, ADR-0004).

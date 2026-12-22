@@ -53,9 +53,9 @@ var (
 	notHotPath = []string{"internal/feature/waf/ruleset"}
 	// managementPackages must not import featurePackages.
 	managementPackages = []string{
-		"internal/management/agentapi",
-		"internal/management/dashboard",
-		"internal/management/integrationapi",
+		"internal/feature/agentapi",
+		"internal/feature/dashboard",
+		"internal/feature/integrationapi",
 	}
 	// notYetModules lie in internal/feature and keep no import rule yet.
 	// TEMPORARY: a package leaves the list when it becomes a module

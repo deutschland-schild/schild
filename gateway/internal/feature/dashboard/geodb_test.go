@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
 // TestGeoDBMatchesContract: every geo source state is a valid

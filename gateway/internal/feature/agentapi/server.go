@@ -21,10 +21,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
 )
 
 const prefix = "/agent/v0"
@@ -66,7 +66,7 @@ type Server struct {
 	// Crawlers: crawler control (FEAT-07); nil: it answers 404.
 	Crawlers *CrawlerDeps
 	// PortalKeys: portal key rights and data_from (ADR-0009, scope portal:write).
-	PortalKeys *portalkeys.Store
+	PortalKeys *portal_api_keys.Store
 	// Audit is the audit log (FEAT-16); nil in tests of a part: a change
 	// happens without an entry.
 	Audit *auditlog.Log

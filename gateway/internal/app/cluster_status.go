@@ -17,8 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
 // The group in the dashboard (ADR-0010): the mode this gateway runs in,

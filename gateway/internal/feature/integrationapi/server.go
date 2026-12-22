@@ -22,9 +22,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
 )
 
 const prefix = contract.Prefix
@@ -32,7 +32,7 @@ const prefix = contract.Prefix
 // Server serves the integration API.
 type Server struct {
 	St      *store.Store
-	Keys    *portalkeys.Store
+	Keys    *portal_api_keys.Store
 	Monitor *monitoring.Monitor
 	Sites   *sites.Registry
 	Config  func() *config.Site
@@ -84,7 +84,7 @@ type ctxKey struct{}
 
 // caller is the verified caller of a call.
 type caller struct {
-	key *portalkeys.Key
+	key *portal_api_keys.Key
 	// session is nil for a call with the portal key itself.
 	session *contract.Claims
 	op      operation
@@ -434,7 +434,7 @@ func (s *Server) authenticate(r *http.Request) (*caller, bool) {
 
 // sessionRightsHold checks the session against what its key allows for the
 // website right now and against the list of ended sessions.
-func (s *Server) sessionRightsHold(ctx context.Context, k *portalkeys.Key, c contract.Claims) bool {
+func (s *Server) sessionRightsHold(ctx context.Context, k *portal_api_keys.Key, c contract.Claims) bool {
 	rights := k.Rights(c.Website)
 	for _, want := range c.Capabilities {
 		if !slices.Contains(rights, want) {

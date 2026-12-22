@@ -1,10 +1,10 @@
-// Package portalkeys keeps the portal keys of the integration API (ADR-0009)
+// Package portal_api_keys keeps the portal keys of the integration API (ADR-0009)
 // and the sessions a portal ended before their time. Both are lists in the
 // key-value store of schild.db: a group of gateways shares them entry by
 // entry like every runtime setting, so a key made, changed or revoked on
 // one node holds on every node. A key is stored as its SHA-256 with the
 // signing key of its sessions; the key itself is shown once and never kept.
-package portalkeys
+package portal_api_keys
 
 import (
 	"bytes"

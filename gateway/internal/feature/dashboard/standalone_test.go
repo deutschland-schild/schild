@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 func TestTrustedProxiesTooBroad(t *testing.T) {

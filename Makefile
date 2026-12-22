@@ -165,7 +165,7 @@ test-full: ## make test with the load and performance tests (quiet machine)
 .PHONY: build
 build: $(BUILD_TARGETS) ## build all main packages of all modules into bin/
 	@mkdir -p $(BIN_DIR)
-	@if [ -n "$(filter release,$(TAGS))" ] && [ ! -s gateway/internal/webui/dist/index.html ]; then \
+	@if [ -n "$(filter release,$(TAGS))" ] && [ ! -s gateway/internal/feature/dashboard/webui/dist/index.html ]; then \
 	  echo "build: TAGS=release without a dashboard build (schild would serve a placeholder page), run make ui first"; exit 1; fi
 	@for m in $(GO_MODULES); do \
 	  if [ -d $$m/cmd ]; then echo "== build $$m"; (cd $$m && $(GO) build -trimpath $(if $(TAGS),-tags $(TAGS)) -o $(CURDIR)/$(BIN_DIR)/ ./cmd/...) || exit 1; fi; \
@@ -178,8 +178,8 @@ UI_DIR := dashboard
 ui: $(UI_TARGETS) ## build dashboards and copy dist into the Go embed dirs
 	@if [ ! -f $(UI_DIR)/package.json ]; then echo "ui: $(UI_DIR)/package.json missing (owned by the UI agent)"; exit 1; fi
 	cd $(UI_DIR) && $(PNPM) install --frozen-lockfile && $(PNPM) -r build
-	@for pair in client-dashboard:gateway lab-dashboard:lab; do \
-	  app=$${pair%%:*}; mod=$${pair##*:}; src=$(UI_DIR)/apps/$$app/dist; dst=$$mod/internal/webui/dist; \
+	@for pair in client-dashboard:gateway/internal/feature/dashboard/webui lab-dashboard:lab/internal/webui; do \
+	  app=$${pair%%:*}; src=$(UI_DIR)/apps/$$app/dist; dst=$${pair##*:}/dist; \
 	  if [ -d $$src ]; then rm -rf $$dst && mkdir -p $$dst && cp -R $$src/. $$dst/ && touch $$dst/.gitkeep || exit 1; echo "ui: $$src -> $$dst"; \
 	  else echo "ui: $$src missing, skipped"; fi; \
 	done

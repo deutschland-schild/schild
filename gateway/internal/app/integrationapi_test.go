@@ -20,8 +20,8 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/management/integrationapi"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 const twoWebsites = `{
@@ -99,9 +99,9 @@ func addPortalKey(t *testing.T, h *apptest.Harness, label string, websites []str
 	t.Helper()
 	secret := contract.NewKey()
 	now := time.Now()
-	k := portalkeys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-		Label: label, Websites: websites, Allow: allow, Created: portalkeys.Time(now), Expires: portalkeys.Time(now.Add(24 * time.Hour))}
-	err := portalkeys.New(h.App.Store).Update(context.Background(), func(list []portalkeys.Key) ([]portalkeys.Key, error) { return append(list, k), nil })
+	k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
+		Label: label, Websites: websites, Allow: allow, Created: portal_api_keys.Time(now), Expires: portal_api_keys.Time(now.Add(24 * time.Hour))}
+	err := portal_api_keys.New(h.App.Store).Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,10 +387,10 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	}
 	h.App.IntegrationAPI.Now = nil
 	// The key loses a capability the session holds: refused at once.
-	keys := portalkeys.New(h.App.Store)
-	change := func(f func(k *portalkeys.Key)) {
+	keys := portal_api_keys.New(h.App.Store)
+	change := func(f func(k *portal_api_keys.Key)) {
 		t.Helper()
-		if err := keys.Update(context.Background(), func(list []portalkeys.Key) ([]portalkeys.Key, error) {
+		if err := keys.Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			for i := range list {
 				if list[i].ID == idA {
 					f(&list[i])
@@ -401,14 +401,16 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	change(func(k *portalkeys.Key) { k.PerWebsite = map[string][]string{"a.example": {contract.CapTrafficRead}} })
+	change(func(k *portal_api_keys.Key) {
+		k.PerWebsite = map[string][]string{"a.example": {contract.CapTrafficRead}}
+	})
 	if code, _ := p.do("GET", "/session", sa, nil); code != 401 {
 		t.Errorf("session above the rights of its key: %d, want 401", code)
 	}
 	if code, _ := p.do("GET", "/session", narrow, nil); code != 200 {
 		t.Errorf("session within the rights of its key: %d, want 200", code)
 	}
-	change(func(k *portalkeys.Key) { k.Revoked = portalkeys.Time(time.Now()) })
+	change(func(k *portal_api_keys.Key) { k.Revoked = portal_api_keys.Time(time.Now()) })
 	for _, tok := range []string{narrow, keyA} {
 		if code, _ := p.do("GET", "/session", tok, nil); code != 401 {
 			t.Errorf("after the key is revoked: %d, want 401", code)

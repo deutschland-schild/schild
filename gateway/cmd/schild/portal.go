@@ -19,8 +19,8 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/management/integrationapi"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 var portalUsage = func() string {
@@ -102,7 +102,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 		return err
 	}
 	defer st.Close()
-	keys := portalkeys.New(st)
+	keys := portal_api_keys.New(st)
 	ctx := context.Background()
 	checkSites := func() ([]string, error) {
 		ws := slices.Clone([]string(sites))
@@ -148,12 +148,12 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 			}
 		}
 		secret := contract.NewKey()
-		k := portalkeys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-			Label: lb, AllWebsites: *all, Websites: ws, Allow: caps, Created: portalkeys.Time(now()), Expires: portalkeys.Time(now().Add(ttl))}
+		k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
+			Label: lb, AllWebsites: *all, Websites: ws, Allow: caps, Created: portal_api_keys.Time(now()), Expires: portal_api_keys.Time(now().Add(ttl))}
 		// The key and its audit entry are one transaction. The entry names
 		// the id, never the key, its hash or its signing key.
 		if err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			if err := keys.Update(ctx, func(list []portalkeys.Key) ([]portalkeys.Key, error) { return append(list, k), nil }); err != nil {
+			if err := keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil }); err != nil {
 				return err
 			}
 			rec.Add(auditlog.Entry{Action: "portal_key.add", Operation: "cli:portal add", Actor: cliActor(), Subject: k.ID, After: k.Public()})
@@ -198,11 +198,11 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 		}
 		var missing bool
 		err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			return keys.Update(ctx, func(list []portalkeys.Key) ([]portalkeys.Key, error) {
+			return keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 				for i := range list {
 					if list[i].ID == pos[0] && list[i].Revoked == "" {
 						rec.Add(auditlog.Entry{Action: "portal_key.revoke", Operation: "cli:portal revoke", Actor: cliActor(), Subject: list[i].ID, Before: list[i].Public()})
-						list[i].Revoked = portalkeys.Time(now())
+						list[i].Revoked = portal_api_keys.Time(now())
 						return list, nil
 					}
 				}
@@ -238,7 +238,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 		site := ws[0]
 		var problem error
 		err = al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			return keys.Update(ctx, func(list []portalkeys.Key) ([]portalkeys.Key, error) {
+			return keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 				for i := range list {
 					k := &list[i]
 					if k.ID != pos[0] {
@@ -289,13 +289,13 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 		switch pos[1] {
 		case "none":
 		case "now":
-			val = portalkeys.Time(now())
+			val = portal_api_keys.Time(now())
 		default:
 			t, err := time.Parse(time.RFC3339, pos[1])
 			if err != nil || t.After(now()) {
 				return errors.New("portal data-from: TIME is an RFC 3339 time that is not in the future, e.g. 2026-11-30T12:00:00Z, or now, or none")
 			}
-			val = portalkeys.Time(t)
+			val = portal_api_keys.Time(t)
 		}
 		err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 			raw, err := st.Get(ctx, integrationapi.DataFromKey)
@@ -334,13 +334,13 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 	case "prune":
 		n := 0
 		err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			return keys.Update(ctx, func(list []portalkeys.Key) ([]portalkeys.Key, error) {
+			return keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 				// A key stays an hour after its end, so every session it
 				// signed is over before its signing key is gone.
-				return slices.DeleteFunc(list, func(k portalkeys.Key) bool {
-					end := portalkeys.ParseTime(k.Expires)
+				return slices.DeleteFunc(list, func(k portal_api_keys.Key) bool {
+					end := portal_api_keys.ParseTime(k.Expires)
 					if k.Revoked != "" {
-						end = portalkeys.ParseTime(k.Revoked)
+						end = portal_api_keys.ParseTime(k.Revoked)
 					}
 					if k.Active(now()) || now().Sub(end) < time.Hour {
 						return false

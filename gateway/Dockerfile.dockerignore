@@ -11,8 +11,8 @@
 !docs/ops/systemd/schild-firewall.service
 # The dashboard is built in the ui stage; a local build copy (make ui) never
 # enters the image. .gitkeep stays so the embed directory exists.
-gateway/internal/webui/dist/*
-!gateway/internal/webui/dist/.gitkeep
+gateway/internal/feature/dashboard/webui/dist/*
+!gateway/internal/feature/dashboard/webui/dist/.gitkeep
 dashboard/apps/lab-dashboard/src
 dashboard/apps/*/dist
 dashboard/apps/*/dist-mock
