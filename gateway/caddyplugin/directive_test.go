@@ -11,7 +11,7 @@ import (
 )
 
 // adaptCaddyfile adapts a Caddyfile with Caddy's stock adapter (through the
-// same entry point Caddy uses: the `schild` directive of caddymod, ordered
+// same entry point Caddy uses: the `schild` directive of caddymodule, ordered
 // before redir).
 func adaptCaddyfile(t *testing.T, text string) []byte {
 	t.Helper()
@@ -96,7 +96,7 @@ func TestDirectiveOrderBeforeRedir(t *testing.T) {
 }
 
 // TestDirectiveSyntaxRefuses is the standalone contract (TestDirectiveSyntax
-// of caddymod): a positional argument that Caddy does not read as a matcher
+// of caddymodule): a positional argument that Caddy does not read as a matcher
 // is no config path, an unknown block option is refused, and `config` takes
 // exactly one argument.
 func TestDirectiveSyntaxRefuses(t *testing.T) {

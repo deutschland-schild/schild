@@ -29,7 +29,7 @@ import (
 // slot held (waf_busy), every evaluation over its budget (waf_timeout), no
 // WAF yet (not_ready). The vector's website and jitter draw are injected;
 // the answer on the wire must be the vector's result. The reason panic is
-// answered by the Caddy adapter, not the gate (caddymod TestPanicRecovered
+// answered by the Caddy adapter, not the gate (caddymodule TestPanicRecovered
 // checks it keeps the block page).
 
 type wpInput struct {
@@ -161,7 +161,7 @@ func TestWaitingPageVectorsThroughGate(t *testing.T) {
 			t.Fatal(err)
 		}
 		if in.Reason == waitingpage.ReasonPanic {
-			continue // answered by the Caddy adapter (caddymod TestPanicRecovered)
+			continue // answered by the Caddy adapter (caddymodule TestPanicRecovered)
 		}
 		if _, ok := byReason[in.Reason]; !ok {
 			reasons = append(reasons, in.Reason)

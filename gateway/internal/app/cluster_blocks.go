@@ -25,7 +25,7 @@ import (
 // This file adapts those rules to the cluster store, the behaviour engine,
 // SQLite outbox/incidents, and the dashboard/agent callbacks.
 
-// groupBlocks serializes mutations of blockrules.State across cluster sync,
+// groupBlocks serializes mutations of blocks.State across cluster sync,
 // periodic reconciliation, and operator releases/erasures.
 type groupBlocks struct {
 	mu    sync.Mutex

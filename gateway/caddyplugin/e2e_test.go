@@ -35,7 +35,7 @@ func e2eBackend(t *testing.T) (*httptest.Server, *atomic.Int64) {
 }
 
 // adaptedCaddyfile adapts text exactly as Caddy does (stock adapter, the
-// `schild` directive of caddymod) and quiets the default log so the test
+// `schild` directive of caddymodule) and quiets the default log so the test
 // output stays readable.
 func adaptedCaddyfile(t *testing.T, text string) []byte {
 	t.Helper()

@@ -26,7 +26,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/libdns/libdns"
 
-	// Register Hetzner DNS for caddymod's DNS-challenge unit tests; the
+	// Register Hetzner DNS for caddymodule's DNS-challenge unit tests; the
 	// production binary registers it in cmd/schild so xcaddy builds importing
 	// gateway/caddyplugin never collide with an operator's own DNS plugin.
 	_ "github.com/caddy-dns/hetzner/v2"

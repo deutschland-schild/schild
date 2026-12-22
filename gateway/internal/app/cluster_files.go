@@ -23,7 +23,7 @@ import (
 // The group of ADR-0010: the storage of the embedded Caddy holds on
 // every node. Certificates with their keys, ACME accounts, the local CA,
 // challenge tokens and the keys of TLS session tickets are files below the
-// storage root; the Caddy module caddymod.ClusterStorage writes them there
+// storage root; the Caddy module caddymodule.ClusterStorage writes them there
 // first and tells this type, which hands them to the group, and writes what
 // other nodes hand over.
 //
@@ -65,7 +65,7 @@ func unitOf(key string) (id string, dir bool) {
 // file storage.
 func localOnly(key string) bool { return key == "locks" || strings.HasPrefix(key, "locks/") }
 
-// Changed implements caddymod.GroupFiles.
+// Changed implements caddymodule.GroupFiles.
 func (g *groupFiles) Changed(key string) {
 	if localOnly(key) || !contract.CleanPath(key) {
 		return
@@ -76,7 +76,7 @@ func (g *groupFiles) Changed(key string) {
 	g.mu.Unlock()
 }
 
-// ChangedNow implements caddymod.GroupFiles.
+// ChangedNow implements caddymodule.GroupFiles.
 func (g *groupFiles) ChangedNow(ctx context.Context, key string) {
 	if localOnly(key) || !contract.CleanPath(key) {
 		return
@@ -89,7 +89,7 @@ func (g *groupFiles) ChangedNow(ctx context.Context, key string) {
 	}
 }
 
-// Lock implements caddymod.GroupFiles.
+// Lock implements caddymodule.GroupFiles.
 //
 // The lock of an order is not taken before this node knows what the group
 // holds: a node that just started would find no certificate in its storage,
@@ -113,7 +113,7 @@ func (g *groupFiles) Lock(ctx context.Context, name string) error {
 	return g.node.Lock(ctx, name)
 }
 
-// Unlock implements caddymod.GroupFiles. What this node stored under the
+// Unlock implements caddymodule.GroupFiles. What this node stored under the
 // lock goes to the group before the lock does, so the next holder finds it.
 func (g *groupFiles) Unlock(ctx context.Context, name string) {
 	g.flush(true)

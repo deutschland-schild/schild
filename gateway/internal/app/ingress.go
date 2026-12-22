@@ -106,7 +106,7 @@ func (a *App) checkLocked(running ingressInForce, next *sites.View, nextJSON []b
 //
 // Such a website has to be served by the same routes as before: everything
 // in the config that can decide a request for one of its names stays as it
-// is (caddymod.RoutesServing). Comparing the Caddyfile block by block missed
+// is (caddymodule.RoutesServing). Comparing the Caddyfile block by block missed
 // a way out in every review: the order Caddy gives the blocks, a path, a
 // port, a branch without schild, the errors of a block.
 func (a *App) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJSON []byte) ([]string, error) {
