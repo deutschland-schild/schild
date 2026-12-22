@@ -8,7 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	cr "github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/redact"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 	"github.com/deutschland-schild/schild/gateway/internal/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )

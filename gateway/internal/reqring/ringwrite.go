@@ -8,7 +8,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	cr "github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/redact"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
 // keep reports whether a visitor is in the sample of a level.

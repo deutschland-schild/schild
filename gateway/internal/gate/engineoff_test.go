@@ -9,8 +9,8 @@ import (
 
 	"github.com/corazawaf/coraza/v3"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // ADR-0004, the net behind the refusal at build: with a WAF whose engine or body

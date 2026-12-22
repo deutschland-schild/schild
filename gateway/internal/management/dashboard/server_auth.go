@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/passhash"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

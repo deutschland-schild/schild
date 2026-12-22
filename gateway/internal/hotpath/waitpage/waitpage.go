@@ -24,7 +24,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/waitingpage"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/pagekit"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/pagekit"
 )
 
 // Markers in the pre-rendered page where the website name and the time go.

@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/firewall"
-	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/host/nftfw"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
 const firewallUsage = `schild firewall run [--api URL] [--token-file FILE]

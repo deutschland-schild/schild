@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/platform/metrics"
 )
 
 // Limits on request bodies (ADR-0003, contracts/body-limits.md). They protect the

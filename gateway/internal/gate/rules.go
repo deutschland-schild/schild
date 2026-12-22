@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // CrowdsecSource is the decision source of a crowdsec rule (incidents,

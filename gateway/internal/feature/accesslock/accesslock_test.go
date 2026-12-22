@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/passhash"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
 
 func TestStripCookie(t *testing.T) {

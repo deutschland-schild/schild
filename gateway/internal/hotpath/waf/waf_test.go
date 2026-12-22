@@ -15,7 +15,7 @@ import (
 	coreruleset "github.com/corazawaf/coraza-coreruleset/crs/v4"
 
 	"github.com/deutschland-schild/schild/contract/seclang"
-	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
 var (

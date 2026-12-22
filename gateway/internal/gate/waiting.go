@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/waitingpage"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/blockpage"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waitpage"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // SetWaitingPage switches the waiting page (schild.yaml

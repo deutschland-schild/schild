@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // Crawler control (FEAT-07): the crawler policy of the request's

@@ -16,8 +16,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
 func main() {

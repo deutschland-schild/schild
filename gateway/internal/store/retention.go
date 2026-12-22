@@ -6,7 +6,7 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/clientip"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // Retention limits (schild.yaml retention, concept 24 V1).

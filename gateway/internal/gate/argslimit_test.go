@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // A JSON body that passes the gate's structural scan but exceeds Coraza's

@@ -10,8 +10,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin" // the modules and the adapter schild
 )

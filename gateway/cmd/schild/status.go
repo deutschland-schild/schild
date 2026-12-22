@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
 func cmdStatus(args []string) error {

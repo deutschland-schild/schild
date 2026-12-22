@@ -8,10 +8,10 @@ import (
 	"sync"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/redact"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
+	"github.com/deutschland-schild/schild/gateway/internal/monitoring"
 )
 
 // Recheck is the state of one HTTP request that schild may evaluate more
