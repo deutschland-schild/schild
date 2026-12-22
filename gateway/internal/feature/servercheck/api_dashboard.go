@@ -332,7 +332,7 @@ func (s *Service) createEnrolment(w http.ResponseWriter, r *http.Request, _ dash
 	e, err := s.CreateEnrolment(r.Context(), in.Label, in.TTLMinutes, r.Host)
 	if errors.Is(err, ErrAgentsDisabled) {
 		hostProblem(w, http.StatusConflict, "conflict", "Agents sind nicht eingeschaltet",
-			"Schalte zuerst host_check.agents.enabled in schild.yaml ein und starte schild neu.", nil)
+			"Schalte zuerst host_check.agents.enabled in schild.yaml ein und lade die Datei mit schild reload.", nil)
 		return
 	}
 	if err != nil {
