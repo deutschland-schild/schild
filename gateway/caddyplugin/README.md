@@ -96,6 +96,16 @@ check that every backend sits behind `schild`. The admin API listens on
 `caddy-admin.sock` (mode 0600) in the data directory, not on TCP. The content
 of `schild.yaml` is part of the config, in the app `schild`.
 
+## Host commands
+
+The host commands of `schild` (`schild lock`, `schild rules`, `schild
+dashboard …`) reach the gateway through Caddy's admin API, at
+`/schild/control`. Caddy serves that API without a password. On a network port
+(Caddy's default, `localhost:2019`) every program on the host could call it,
+so the route answers `403` there. It works on a unix socket, whose file
+permissions say who can open it. `--adapter schild` sets
+the socket up; in a Caddyfile it is `admin unix//path/to/admin.sock|0600`.
+
 ## Reload lifecycle
 
 The Schild instance is held in a `caddy.UsagePool`, keyed by its data
