@@ -46,7 +46,7 @@ jobs:
       - name: Fuzz smoke, 60 s per target (SecLang subset, bot catalogue, Caddy host matching)
         run: |
           (cd contract && go test -run '^$' -fuzz '^FuzzValidate$' -fuzztime 60s ./seclang)
-          (cd gateway && go test -run '^$' -fuzz '^FuzzMatchEqualsContract$' -fuzztime 60s ./internal/feature/bots)
+          (cd gateway && go test -run '^$' -fuzz '^FuzzMatchEqualsContract$' -fuzztime 60s ./internal/feature/bots/impl)
           (cd gateway && go test -run '^$' -fuzz '^FuzzResolveFollowsCaddy$' -fuzztime 60s ./internal/core/caddymodule)
       - name: Print the failing input
         if: failure()

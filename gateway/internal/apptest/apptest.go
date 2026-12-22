@@ -65,7 +65,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
@@ -615,7 +615,7 @@ func botsNow(o Options) func() time.Time {
 // catalogue was fetched.
 func shippedRangesAt() time.Time {
 	var t time.Time
-	for _, r := range bots.Default().Ranges() {
+	for _, r := range bots.SharedBotDetector().Ranges() {
 		at, err := time.Parse(time.RFC3339, r.FetchedAt)
 		if err == nil && (t.IsZero() || at.Before(t)) {
 			t = at

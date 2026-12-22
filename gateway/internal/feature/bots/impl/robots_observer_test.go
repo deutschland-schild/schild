@@ -1,4 +1,4 @@
-package bots
+package impl
 
 import (
 	"context"
@@ -70,17 +70,17 @@ func TestRobotsParseAndMatch(t *testing.T) {
 		{"Bingbot", "/ok", false},
 	}
 	for _, c := range cases {
-		if got := f.disallowed(c.tok, c.path); got != c.dis {
+		if got := f.disallowedForName(c.tok, c.path); got != c.dis {
 			t.Errorf("%s %s: disallowed %v, want %v", c.tok, c.path, got, c.dis)
 		}
 	}
 	// Rules before any user-agent line and unknown records are ignored; an
 	// empty file allows everything.
 	g := parseRobots([]byte("Disallow: /\nCrawl-delay: 5\n"))
-	if g.disallowed("x", "/a") {
+	if g.disallowedForName("x", "/a") {
 		t.Error("rule without a group applied")
 	}
-	if parseRobots(nil).disallowed("x", "/") {
+	if parseRobots(nil).disallowedForName("x", "/") {
 		t.Error("empty file disallows")
 	}
 }
@@ -97,7 +97,7 @@ func TestRobotsWildcards(t *testing.T) {
 		{"/a*b*c$", "/axbxcx", false}, {"/a*b*c$", "/abcbc", true}, {"*", "/any", true}, {"/$", "/", true}, {"/$", "/a", false},
 		{"/a**b", "/ab", true}, {"/a$b", "/a$b", true},
 	} {
-		r := newRule(c.pat, false)
+		r := newRobotsRule(c.pat, false)
 		if got := r.match(normalizePath(c.path)); got != c.want {
 			t.Errorf("%q vs %q: %v, want %v", c.pat, c.path, got, c.want)
 		}
@@ -118,7 +118,7 @@ func newFakeUpstream(t *testing.T) *fakeUpstream {
 			w.Write([]byte("User-agent: *\nDisallow: /moved\n"))
 			return
 		}
-		if r.URL.Path != "/robots.txt" || r.Header.Get("User-Agent") != RobotsUA || r.Header.Get("X-Forwarded-Host") != r.Host {
+		if r.URL.Path != "/robots.txt" || r.Header.Get("User-Agent") != robotsUserAgent || r.Header.Get("X-Forwarded-Host") != r.Host {
 			http.Error(w, "unexpected request", http.StatusTeapot)
 			return
 		}
@@ -135,7 +135,7 @@ func newFakeUpstream(t *testing.T) *fakeUpstream {
 			http.Redirect(w, r, "/moved.txt", http.StatusFound)
 		case "big.example":
 			w.Write([]byte("User-agent: *\nDisallow: /early\n"))
-			w.Write([]byte(strings.Repeat("#"+strings.Repeat("x", 1023)+"\n", MaxRobotsBytes/1024+8)))
+			w.Write([]byte(strings.Repeat("#"+strings.Repeat("x", 1023)+"\n", maxRobotsBytes/1024+8)))
 			w.Write([]byte("Disallow: /late\n"))
 		default:
 			http.Error(w, "unknown host", http.StatusBadGateway)
@@ -147,16 +147,16 @@ func newFakeUpstream(t *testing.T) *fakeUpstream {
 
 func TestRobotsProxyFetch(t *testing.T) {
 	up := newFakeUpstream(t)
-	fetch, err := ProxyFetch(up.srv.URL, 2*time.Second)
+	fetch, err := newUpstreamFetch(up.srv.URL, 2*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var sites []RobotsSite
+	var sites []ObservedWebsite
 	for _, h := range []string{"a", "b", "c", "d", "e", "big"} {
-		sites = append(sites, RobotsSite{ID: h, Host: h + ".example"})
+		sites = append(sites, ObservedWebsite{ID: h, Host: h + ".example"})
 	}
-	r := NewRobots(sites, fetch)
-	if _, known := r.Disallowed("a", "GPTBot", "/"); known {
+	r := newRobotsObserver(sites, fetch)
+	if _, known := r.disallowed("a", "GPTBot", "/"); known {
 		t.Fatal("known before any fetch")
 	}
 	if up.hits.Load() != 0 {
@@ -165,7 +165,7 @@ func TestRobotsProxyFetch(t *testing.T) {
 	r.Refresh(context.Background())
 	check := func(site, tok, path string, dis, known bool) {
 		t.Helper()
-		d, k := r.Disallowed(site, tok, path)
+		d, k := r.disallowed(site, tok, path)
 		if d != dis || k != known {
 			t.Errorf("%s %s %s: disallowed %v known %v, want %v %v", site, tok, path, d, k, dis, known)
 		}
@@ -177,17 +177,17 @@ func TestRobotsProxyFetch(t *testing.T) {
 	check("d", "GPTBot", "/page", false, false) // redirect to another host: not followed
 	check("e", "GPTBot", "/moved", true, true)  // redirect on the same upstream, Host kept
 	check("big", "GPTBot", "/early", true, true)
-	check("big", "GPTBot", "/late", false, true) // beyond MaxRobotsBytes
+	check("big", "GPTBot", "/late", false, true) // beyond maxRobotsBytes
 	check("zzz", "GPTBot", "/", false, false)
-	if r.FetchedAt("a").IsZero() || !r.FetchedAt("c").IsZero() {
+	if r.fetchedAt("a").IsZero() || !r.fetchedAt("c").IsZero() {
 		t.Error("FetchedAt")
 	}
 	// A failing fetch keeps the last good copy.
 	r.fetch = func(context.Context, string) (*http.Response, error) { return nil, context.DeadlineExceeded }
 	r.Refresh(context.Background())
 	check("a", "GPTBot", "/page", true, true)
-	// SetSites keeps unchanged websites.
-	r.SetSites([]RobotsSite{{ID: "a", Host: "a.example"}, {ID: "n", Host: "n.example"}})
+	// ReplaceWebsites keeps unchanged websites.
+	r.ReplaceWebsites([]ObservedWebsite{{ID: "a", Host: "a.example"}, {ID: "n", Host: "n.example"}})
 	check("a", "GPTBot", "/page", true, true)
 	check("b", "GPTBot", "/page", false, false)
 }
@@ -200,53 +200,53 @@ func TestRobotsStart(t *testing.T) {
 		}
 		w.WriteHeader(http.StatusNotFound)
 	})
-	r := NewRobots([]RobotsSite{{ID: "shop", Host: "shop.example"}, {ID: "blog", Host: "blog.example"}}, func(ctx context.Context, host string) (*http.Response, error) {
+	r := newRobotsObserver([]ObservedWebsite{{ID: "shop", Host: "shop.example"}, {ID: "blog", Host: "blog.example"}}, func(ctx context.Context, host string) (*http.Response, error) {
 		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "http://"+host+"/robots.txt", nil)
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, req)
 		return w.Result(), nil
 	})
-	r.due.next = time.Now().Add(10 * time.Millisecond)
+	r.schedule.next = time.Now().Add(10 * time.Millisecond)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	r.Start(ctx)
+	r.start(ctx)
 	deadline := time.Now().Add(5 * time.Second)
-	for r.FetchedAt("blog").IsZero() && time.Now().Before(deadline) {
+	for r.fetchedAt("blog").IsZero() && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	r.Close()
-	if d, k := r.Disallowed("shop", "ClaudeBot", "/cart/1"); !d || !k {
+	r.close()
+	if d, k := r.disallowed("shop", "ClaudeBot", "/cart/1"); !d || !k {
 		t.Errorf("shop: %v %v", d, k)
 	}
-	if d, k := r.Disallowed("blog", "ClaudeBot", "/cart/1"); d || !k {
+	if d, k := r.disallowed("blog", "ClaudeBot", "/cart/1"); d || !k {
 		t.Errorf("blog (404): %v %v", d, k)
 	}
-	if _, err := ProxyFetch("ftp://x", time.Second); err == nil {
+	if _, err := newUpstreamFetch("ftp://x", time.Second); err == nil {
 		t.Error("ftp upstream accepted")
 	}
 }
 
 func TestRobotsSitesOf(t *testing.T) {
-	got := RobotsSitesOf([]websites.Website{
+	got := observedWebsitesOf([]websites.Website{
 		{ID: "default", Protection: websites.Protected},
 		{ID: "shop", Hosts: []string{"*.shop.example", "shop.example"}, Protection: websites.Protected},
 		{ID: "wild", Hosts: []string{"*.wild.example"}, Protection: websites.Partial},
 		{ID: "off", Hosts: []string{"off.example"}, Protection: websites.Unprotected},
 	})
-	want := []RobotsSite{{ID: "default"}, {ID: "shop", Host: "shop.example"}}
+	want := []ObservedWebsite{{ID: "default"}, {ID: "shop", Host: "shop.example"}}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Errorf("%+v", got)
 	}
 }
 
 func TestRobotsDisallowedDoesNotAllocate(t *testing.T) {
-	r := NewRobots([]RobotsSite{{ID: "a", Host: "a.example"}}, nil)
-	(*r.sites.Load())["a"].cur.Store(&robotsState{file: parseRobots([]byte(robotsSample)), fetched: time.Now()})
+	r := newRobotsObserver([]ObservedWebsite{{ID: "a", Host: "a.example"}}, nil)
+	(*r.websites.Load())["a"].lastCopy.Store(&robotsCopy{file: parseRobots([]byte(robotsSample)), fetchedAt: time.Now()})
 	paths := []string{"/private/public-1.html", "/files/a.pdf", "/caf%c3%a9/x", "/café", "/admin/help/x", "/" + strings.Repeat("x", 3000)}
 	toks := []string{"Googlebot", "GPTBot", "Bingbot", "ClaudeBot"}
 	i := 0
 	if n := testing.AllocsPerRun(2000, func() {
-		r.Disallowed("a", toks[i%len(toks)], paths[i%len(paths)])
+		r.disallowed("a", toks[i%len(toks)], paths[i%len(paths)])
 		i++
 	}); n != 0 {
 		t.Errorf("Disallowed allocates %v", n)
@@ -254,11 +254,11 @@ func TestRobotsDisallowedDoesNotAllocate(t *testing.T) {
 }
 
 func BenchmarkRobotsDisallowed(b *testing.B) {
-	r := NewRobots([]RobotsSite{{ID: "a", Host: "a.example"}}, nil)
-	(*r.sites.Load())["a"].cur.Store(&robotsState{file: parseRobots([]byte(robotsSample)), fetched: time.Now()})
+	r := newRobotsObserver([]ObservedWebsite{{ID: "a", Host: "a.example"}}, nil)
+	(*r.websites.Load())["a"].lastCopy.Store(&robotsCopy{file: parseRobots([]byte(robotsSample)), fetchedAt: time.Now()})
 	paths := []string{"/private/public-1.html", "/files/a.pdf", "/blog/2026/10/some-post", "/admin/help/x"}
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		r.Disallowed("a", "Googlebot", paths[i%len(paths)])
+		r.disallowed("a", "Googlebot", paths[i%len(paths)])
 	}
 }

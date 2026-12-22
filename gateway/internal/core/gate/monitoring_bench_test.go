@@ -10,7 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -24,7 +24,7 @@ func (noChallenge) Challenge(*http.Request, modules.HumanCheckRequest) *modules.
 	return nil
 }
 
-func benchMonitor(b *testing.B, g *Gate, eng *bots.Engine, withRing bool) {
+func benchMonitor(b *testing.B, g *Gate, eng *bots.BotDetector, withRing bool) {
 	cfg := impl.Config{StoragePath: b.TempDir(), Log: quiet}
 	if withRing {
 		r, err := request_ring.New(request_ring.Config{StoragePath: cfg.StoragePath, RawPath: func(string) bool { return true }})
@@ -65,7 +65,7 @@ func BenchmarkGateMonitoring(b *testing.B) {
 			g.SetReady(true)
 			g.siteID = func(string) string { return "shop.example" }
 			g.Counters = NewCounters()
-			eng, err := bots.New(config.Bots{}, nil)
+			eng, err := bots.NewBotDetector(config.Bots{}, nil)
 			if err != nil {
 				b.Fatal(err)
 			}

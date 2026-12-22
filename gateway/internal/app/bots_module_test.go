@@ -22,7 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
@@ -56,13 +56,13 @@ func TestReloadOfBots(t *testing.T) {
 	}
 	// A client that says it is Googlebot: an impersonator by the address ranges,
 	// and only a claim without them.
-	check := func(when string, ranges bool) *bots.Service {
+	check := func(when string, ranges bool) *bots.BotsService {
 		t.Helper()
 		status, verdict := http.StatusOK, reqring.VerifClaimed
 		if ranges {
 			status, verdict = http.StatusForbidden, reqring.VerifMismatch
 		}
-		s := app.RunningModule[*bots.Service](t, h.App)
+		s := app.RunningModule[*bots.BotsService](t, h.App)
 		if h.App.GateBots() != s {
 			t.Errorf("%s: the gate asks another catalogue", when)
 		}
@@ -108,7 +108,7 @@ func TestReloadOfBots(t *testing.T) {
 	}
 	// A request that began before the reload still holds the old instance.
 	id, _ := before.MatchUA(uaGooglebot)
-	if got := before.Verify(id, noGoogle); got != bots.VerMismatch {
+	if got := before.Verify(id, noGoogle); got != bots.VerificationMismatch {
 		t.Errorf("the old instance says %d", got)
 	}
 }
@@ -123,8 +123,8 @@ func TestRobotsOfBots(t *testing.T) {
 	h.Backend.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "User-agent: GPTBot\nDisallow: /private\n")
 	})
-	r := app.RunningModule[*bots.Service](t, h.App).Robots()
-	r.SetSites([]bots.RobotsSite{{ID: website}})
+	r := app.RunningModule[*bots.BotsService](t, h.App).Robots()
+	r.ReplaceWebsites([]bots.ObservedWebsite{{ID: website}})
 	r.Refresh(t.Context())
 
 	get := func(path string) []byte {

@@ -9,7 +9,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
@@ -17,7 +17,7 @@ import (
 // googleAddr returns an address inside the shipped googlebot snapshot.
 func googleAddr(t *testing.T) netip.Addr {
 	t.Helper()
-	for _, r := range bots.Default().Catalogue().Ranges {
+	for _, r := range bots.SharedBotDetector().Catalogue().Ranges {
 		if r.ID == "googlebot" {
 			for _, s := range r.Prefixes {
 				if p := netip.MustParsePrefix(s); p.Addr().Is4() {
@@ -35,12 +35,12 @@ const googlebotUA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.
 // newRecorder is a recorder with the bot catalogue of the build.
 func newRecorder(now time.Time) *recorder {
 	r := newRecorderWithSites(now, sites.Slots, cm.SiteTopK)
-	r.ua.Store(newUACache(bots.Default()))
+	r.ua.Store(newUACache(bots.SharedBotDetector()))
 	return r
 }
 
 // classifyUA classifies a user agent with the bot catalogue of the build.
-func classifyUA(ua string) uaclass.Info { return uaclass.Classify(bots.Default(), ua) }
+func classifyUA(ua string) uaclass.Info { return uaclass.Classify(bots.SharedBotDetector(), ua) }
 
 func uaClassCounts(rc *recorder) [6]int64 {
 	var out [6]int64
@@ -56,13 +56,13 @@ func uaClassCounts(rc *recorder) [6]int64 {
 // same User-Agent from elsewhere as bot_unverified; the bot category stays
 // search_engine either way. The monitor's engine is the one UseBots set.
 func TestRecordBotVerification(t *testing.T) {
-	cat := bots.Default().Catalogue()
+	cat := bots.SharedBotDetector().Catalogue()
 	gen, err := msg.ParseTime(cat.GeneratedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
 	now := gen.Add(time.Hour)
-	e, err := bots.NewFromCatalogue(cat, config.Bots{}, func() time.Time { return now })
+	e, err := bots.NewBotDetectorFromCatalogue(cat, config.Bots{}, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,13 +85,13 @@ func TestRecordBotVerification(t *testing.T) {
 		t.Errorf("ua_class counts %v", got)
 	}
 	bi := m.ClassifyBot(googlebotUA, in)
-	if b := e.Bot(bi.ID); b == nil || b.ID != "googlebot" || cm.BotCategories[bi.Category] != "search_engine" || bi.Verification != bots.VerVerified {
+	if b := e.Bot(bi.ID); b == nil || b.ID != "googlebot" || cm.BotCategories[bi.Category] != "search_engine" || bi.Verification != bots.VerificationVerified {
 		t.Errorf("ClassifyBot from the range: %+v", bi)
 	}
-	if bi := m.ClassifyBot(googlebotUA, netip.MustParseAddr("2001:db8::1")); bi.Verification != bots.VerMismatch {
+	if bi := m.ClassifyBot(googlebotUA, netip.MustParseAddr("2001:db8::1")); bi.Verification != bots.VerificationMismatch {
 		t.Errorf("ClassifyBot spoofed IPv6: %+v", bi)
 	}
-	if bi := m.ClassifyBot(chromeUA, in); bi.ID != 0 || bi.Verification != bots.VerNone || cm.BotCategories[bi.Category] != "likely_browser" {
+	if bi := m.ClassifyBot(chromeUA, in); bi.ID != 0 || bi.Verification != bots.VerificationNone || cm.BotCategories[bi.Category] != "likely_browser" {
 		t.Errorf("ClassifyBot browser: %+v", bi)
 	}
 }
@@ -136,7 +136,7 @@ func TestWithoutBots(t *testing.T) {
 		}
 	}
 	// And back: the cache holds nothing of the time without.
-	m.UseBots(bots.Default())
+	m.UseBots(bots.SharedBotDetector())
 	if got := m.ClassifyBot(googlebotUA, in); got.ID == 0 {
 		t.Errorf("with the catalogue again: %+v", got)
 	}

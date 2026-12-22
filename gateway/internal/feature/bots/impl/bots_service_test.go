@@ -1,4 +1,4 @@
-package bots
+package impl
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/rangesrc"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl/published_ranges"
 )
 
 // A real search engine stays verified in a reload, by its name and by fetched
@@ -31,38 +31,38 @@ func TestReloadKeepsVerified(t *testing.T) {
 	defer srv.Close()
 	cfg := config.Bots{Verify: config.BotsVerify{FCrDNS: boolp(true)}}
 	learned := NewBotsState(now)
-	first, err := newEngine(c, cfg, now, learned)
+	first, err := newBotDetectorWithState(c, cfg, now, learned)
 	if err != nil {
 		t.Fatal(err)
 	}
 	byRange, byName := netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("198.51.100.7")
 	id := first.ID("googlebot")
-	if first.Verify(id, byRange) == VerVerified || first.Verify(id, byName) == VerVerified {
+	if first.Verify(id, byRange) == VerificationVerified || first.Verify(id, byName) == VerificationVerified {
 		t.Fatal("verified before anything is learned")
 	}
-	first.client = srv.Client()
-	first.sources = []rangesrc.Source{{ID: "googlebot", Format: rangesrc.FormatJSON, URLs: []string{srv.URL}}}
-	if err := first.FetchRanges(t.Context()); err != nil {
+	first.rangesClient = srv.Client()
+	first.rangeSources = []published_ranges.Source{{ID: "googlebot", Format: published_ranges.FormatJSON, URLs: []string{srv.URL}}}
+	if err := first.fetchRanges(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	first.fc.store(byName, fcEntry{exp: now().Add(time.Hour).Unix(), n: 1, names: [fcKeepNames]string{"crawl.googlebot.com"}})
+	first.reverseDNS.store(byName, confirmedNames{expiresAt: now().Add(time.Hour).Unix(), count: 1, names: [maxNamesKept]string{"crawl.googlebot.com"}})
 
-	second, err := newEngine(c, cfg, now, learned)
+	second, err := newBotDetectorWithState(c, cfg, now, learned)
 	if err != nil {
 		t.Fatal(err)
 	}
 	first.Close()
 	for _, a := range []netip.Addr{byRange, byName} {
-		if v := second.Verify(id, a); v != VerVerified {
+		if v := second.Verify(id, a); v != VerificationVerified {
 			t.Errorf("%s after the reload: %s", a, VerificationName(v))
 		}
 	}
 	// With the names switched off the new instance does not look at them.
-	third, err := newEngine(c, config.Bots{}, now, learned)
+	third, err := newBotDetectorWithState(c, config.Bots{}, now, learned)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := third.Verify(id, byName); v != VerMismatch {
+	if v := third.Verify(id, byName); v != VerificationMismatch {
 		t.Errorf("a name counts with bots.verify.fcrdns off: %s", VerificationName(v))
 	}
 }
@@ -79,11 +79,11 @@ func TestReloadKeepsRobots(t *testing.T) {
 	learned := NewBotsState(nil)
 	learned.fetchRobots.next = time.Now()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	service := func(change func(*config.Site)) *Service {
+	service := func(change func(*config.Site)) *BotsService {
 		t.Helper()
 		cfg := &config.Site{Upstream: config.Upstream{URL: up.URL}, Bots: config.Bots{RangesFetch: boolp(false)}}
 		change(cfg)
-		s, err := NewService(cfg, reg, nil, log, learned)
+		s, err := NewBotsService(cfg, reg, nil, log, learned)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,20 +118,20 @@ func TestServiceFetchesRanges(t *testing.T) {
 	defer srv.Close()
 	learned := NewBotsState(nil)
 	learned.fetchRanges.next = time.Now()
-	s, err := NewService(new(config.Site), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
+	s, err := NewBotsService(new(config.Site), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.client = srv.Client()
-	s.sources = []rangesrc.Source{{ID: "googlebot", Format: rangesrc.FormatJSON, URLs: []string{srv.URL}}}
+	s.rangesClient = srv.Client()
+	s.rangeSources = []published_ranges.Source{{ID: "googlebot", Format: published_ranges.FormatJSON, URLs: []string{srv.URL}}}
 	verify := func() uint8 { return s.Verify(s.ID("googlebot"), netip.MustParseAddr("192.0.2.10")) }
 	time.Sleep(20 * time.Millisecond)
-	if verify() == VerVerified {
+	if verify() == VerificationVerified {
 		t.Fatal("fetched before Start")
 	}
 	s.Start()
 	defer s.Stop()
-	for deadline := time.Now().Add(5 * time.Second); verify() != VerVerified; time.Sleep(5 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); verify() != VerificationVerified; time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the ranges were not fetched")
 		}
@@ -141,7 +141,7 @@ func TestServiceFetchesRanges(t *testing.T) {
 // Two instances share a schedule: a job runs once when it is due, never twice at
 // the same time, and a job cut off by a reload is done by the new instance.
 func TestSchedule(t *testing.T) {
-	var s schedule
+	var s sharedSchedule
 	s.next = time.Now().Add(20 * time.Millisecond)
 	var runs, now atomic.Int32
 	job := func(context.Context) {

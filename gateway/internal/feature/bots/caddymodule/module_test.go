@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 )
 
 // Two configs at the same time, as during a reload, share what the gateway
@@ -22,14 +22,14 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 	}
 	defer st.Close()
 	core := modules.SchildCore{Store: st, Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (end func(), state *bots.BotsState) {
+	load := func() (end func(), state *impl.BotsState) {
 		t.Helper()
 		c, end := test_config.New(t, core)
-		s, err := new(BotsModule).Build(t.Context(), c)
+		s, err := new(BotsServiceFactory).Build(t.Context(), c)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return end, s.(*bots.Service).Learned()
+		return end, s.(*impl.BotsService).State()
 	}
 	endFirst, a := load()
 	endSecond, b := load()
@@ -52,10 +52,10 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 
 // The catalogue and its contract number the results of Verify alike.
 func TestSameVerification(t *testing.T) {
-	for own, contract := range map[uint8]uint8{bots.VerNone: modules.BotNone, bots.VerVerified: modules.BotVerified, bots.VerClaimed: modules.BotClaimed,
-		bots.VerMismatch: modules.BotMismatch, bots.VerUnknownStale: modules.BotUnknownStale} {
+	for own, contract := range map[uint8]uint8{impl.VerificationNone: modules.BotNone, impl.VerificationVerified: modules.BotVerified, impl.VerificationClaimed: modules.BotClaimed,
+		impl.VerificationMismatch: modules.BotMismatch, impl.VerificationUnknownStale: modules.BotUnknownStale} {
 		if own != contract {
-			t.Errorf("%s is %d, and %d in core/modules", bots.VerificationName(own), own, contract)
+			t.Errorf("%s is %d, and %d in core/modules", impl.VerificationName(own), own, contract)
 		}
 	}
 }
