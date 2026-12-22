@@ -10,7 +10,7 @@ func (a *App) forMonitoring() modules.ForMonitoring {
 		EvalSlots: func() (used, most int64) {
 			return a.Gate.EvalStats().InFlight, int64(a.Gate.EvalLimits().MaxConcurrent)
 		},
-		StoreCapUnreachable: a.capUnreachable.Load, Served: a.requestServed}
+		StoreCapUnreachable: a.capUnreachable.Load}
 }
 
 // showMonitoring gives the numbers to those that are no modules yet. Called once:

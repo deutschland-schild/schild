@@ -34,6 +34,8 @@ type MonitoringState struct {
 	core atomic.Pointer[modules.SchildCore] // of the config that runs
 	bots atomic.Pointer[modules.Bots]       // its bot catalogue, nil without one
 
+	observers requestObservers
+
 	// mu guards the count of the configs that are started. The files close with
 	// the last one: a config that follows starts before the one before it stops.
 	mu        sync.Mutex
@@ -90,7 +92,7 @@ func (s *MonitoringState) openRing(cfg *config.Site) *request_ring.Ring {
 	// The ring holds addresses (FEAT-11): raw_ip_days bounds it like the events.
 	keep := min(rq.KeepHours, cfg.Retention.RawIPDays*24)
 	r, err := request_ring.New(request_ring.Config{StoragePath: c.DataDir, KeepHours: keep, PinKeepHours: min(cfg.Retention.EventsDays, cfg.Retention.RawIPDays) * 24,
-		MaxBytes: int64(rq.MaxSizeMB) << 20, Log: c.Log, Robots: s.robotsDisallowed, OnLocal: c.ForMonitoring.Served,
+		MaxBytes: int64(rq.MaxSizeMB) << 20, Log: c.Log, Robots: s.robotsDisallowed, OnLocal: s.observers.requestServed,
 		// FEAT-11: every record keeps the real (redacted) path.
 		RawPath: func(string) bool { return true }})
 	if err != nil {
@@ -138,6 +140,7 @@ func (s *MonitoringState) use(c modules.SchildCore) error {
 	} else {
 		s.bots.Store(nil)
 	}
+	s.observers.use(c)
 	if s.monitor != nil {
 		s.monitor.UseBots(bots)
 	}

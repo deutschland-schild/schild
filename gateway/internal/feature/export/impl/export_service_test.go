@@ -20,8 +20,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 func TestFormatIP(t *testing.T) {
@@ -143,7 +143,7 @@ func TestOTLPSink(t *testing.T) {
 		Rules:   []string{"942100"},
 		Summary: "SQLi blocked",
 	}})
-	d.OnRequestServed(modules.ServedRequest{
+	d.OnRequestServed(monitoring.ServedRequest{
 		Time:    time.Date(2026, 12, 17, 12, 0, 1, 0, time.UTC),
 		Client:  netip.MustParseAddr("198.51.100.7"),
 		Site:    "shop.example",
@@ -301,7 +301,7 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 func TestRecordOfRequestRedactsPathAndNormalizesHost(t *testing.T) {
 	jwt := strings.Join([]string{"eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", "testonlysig123"}, ".")
 	token := strings.Repeat("9f8e7d6c", 5)
-	e := modules.ServedRequest{
+	e := monitoring.ServedRequest{
 		Time:    time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC),
 		Site:    "shop",
 		Host:    "  Shop.Example.COM. ",

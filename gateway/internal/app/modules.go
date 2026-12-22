@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // moduleSet are the modules of one config. A reload makes a new set, and puts
@@ -31,10 +32,8 @@ type moduleSet struct {
 	rules   modules.Rules // schild.waf, nil without it
 	// monitoring is schild.monitoring, nil without it.
 	monitoring modules.Monitoring
-	// takeEvents and takeRequests are those of running that want events and
-	// requests (module_listeners.go).
-	takeEvents   []modules.EventLogObserver
-	takeRequests []modules.RequestObserver
+	// takeEvents are those of running that want events (module_listeners.go).
+	takeEvents []modules.EventLogObserver
 	// next are the settings of the config while it does not run yet.
 	next atomic.Pointer[config.Site]
 }
@@ -127,11 +126,6 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.SchildSer
 		}
 	}
 	set.takeEvents = modules.All[modules.EventLogObserver](core)
-	for _, m := range modules.All[modules.RequestObserver](core) {
-		if m.ObservesRequests() {
-			set.takeRequests = append(set.takeRequests, m)
-		}
-	}
 	return set, nil
 }
 
@@ -349,7 +343,7 @@ func (s *moduleSet) stopMonitoring() {
 
 func listens(m modules.SchildService) bool {
 	_, events := m.(modules.EventLogObserver)
-	_, requests := m.(modules.RequestObserver)
+	_, requests := m.(monitoring.RequestObserver)
 	return events || requests
 }
 

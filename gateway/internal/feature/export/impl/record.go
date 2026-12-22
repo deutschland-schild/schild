@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -81,7 +81,7 @@ func recordOfEvent(node, ipMode string, r *store.EventRow) record {
 
 // recordOfRequest takes tokens and e-mail addresses out of the path, and cuts the
 // user agent to 1024 bytes.
-func recordOfRequest(node, ipMode string, r modules.ServedRequest) record {
+func recordOfRequest(node, ipMode string, r monitoring.ServedRequest) record {
 	path := redact.Path(r.RawPath)
 	t := r.Time.UTC()
 	return record{

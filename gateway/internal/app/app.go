@@ -136,9 +136,9 @@ type App struct {
 	AgentAPI *agentapi.Server
 	// modules are those of the config that runs (modules.go).
 	modules atomic.Pointer[moduleSet]
-	// handover is held for reading while modules get events or a request, and
-	// for writing while a reload replaces them: so an instance gets nothing
-	// after its Stop, and nothing is lost in between.
+	// handover is held for reading while modules get events, and for writing while
+	// a reload replaces them: so an instance gets nothing after its Stop, and
+	// nothing is lost in between.
 	handover sync.RWMutex
 	agent    agentSwitch
 	// Sites are the websites of this gateway (v0.5, FEAT-04).
