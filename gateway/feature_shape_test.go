@@ -148,9 +148,6 @@ func TestStateLiesInAStatePool(t *testing.T) {
 // stillInCore are contracts between features that lie in internal/core/modules. The list
 // only gets shorter: a new one is an error, and so is a line that is no longer needed.
 var stillInCore = []string{
-	// for feature/behaviour
-	"BehaviourRules", "Block", "Blocks", "DetectorInForce", "EndsBlocks", "LimitInForce", "LimitTrial",
-	"NewBlock", "RulesInForce", "ScenarioInForce", "Wave", "WebsiteBlocks",
 }
 
 // TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks the

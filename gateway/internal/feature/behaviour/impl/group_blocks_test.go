@@ -1,11 +1,10 @@
 package impl
 
 import (
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"net/netip"
 	"testing"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // A record carries since in whole seconds, the engine knows it finer. The
@@ -13,7 +12,7 @@ import (
 // the same answer on whether an erasure ended it, also in the second in
 // which the bound of the clocks ends (contracts/cluster.md section 5).
 func TestErasureAnswersTheSameForTheNodeThatDecidedAndTheOthers(t *testing.T) {
-	key := modules.BlockKey(netip.MustParseAddr("203.0.113.77"))
+	key := behaviour.BlockKey(netip.MustParseAddr("203.0.113.77"))
 	at := time.Date(2026, 11, 27, 10, 0, 0, 500e6, time.UTC)
 	m := &BehaviourService{BehaviourState: &BehaviourState{}}
 	m.group.state.NoteErased(key, at, at.Add(time.Hour))

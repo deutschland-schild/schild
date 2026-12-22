@@ -1,18 +1,17 @@
 package behaviour_engine
 
 import (
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"slices"
 	"strings"
-
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // RunningBlocks returns every block that runs at the engine's now, from the
 // block table and the kept blocks over 24 h, newest first.
-func (e *EngineState) RunningBlocks() []modules.Block {
+func (e *EngineState) RunningBlocks() []behaviour.Block {
 	now := e.now().UnixNano()
 	seen := map[Key]bool{}
-	var out []modules.Block
+	var out []behaviour.Block
 	e.blocks.sweep(func(k Key, b *blockState) bool {
 		if b.until > now {
 			out = append(out, b.block(k))
@@ -29,7 +28,7 @@ func (e *EngineState) RunningBlocks() []modules.Block {
 		}
 		e.long.mu.Unlock()
 	}
-	slices.SortFunc(out, func(a, b modules.Block) int {
+	slices.SortFunc(out, func(a, b behaviour.Block) int {
 		if c := b.Since.Compare(a.Since); c != 0 {
 			return c
 		}

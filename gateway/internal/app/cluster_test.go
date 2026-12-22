@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"io"
 	"net"
 	"net/http"
@@ -97,7 +98,7 @@ func newGroup(t *testing.T, names ...string) []*groupNode {
 }
 
 func (g *groupNode) block(ip, incident string, d time.Duration) {
-	g.h.App.Engine().SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByHand, NetClass: "hosting", Duration: d, Time: time.Now()}, incident)
+	g.h.App.Engine().SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, NetClass: "hosting", Duration: d, Time: time.Now()}, incident)
 }
 
 func (g *groupNode) blocked(ip string) string {

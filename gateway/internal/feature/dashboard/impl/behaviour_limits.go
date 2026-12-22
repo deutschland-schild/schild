@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -72,7 +72,7 @@ type rateLimitPage struct {
 	NextCursor *string     `json:"next_cursor"`
 }
 
-func limitView(l modules.LimitInForce) rateLimit {
+func limitView(l behaviour.LimitInForce) rateLimit {
 	return rateLimit{ID: l.ID, Label: l.Label, Route: l.Route, Methods: l.Methods, Limit: l.Limit, Per: l.Per, Burst: l.Burst, Mode: l.Mode, Site: l.Site,
 		Preset: l.Preset, Recommended: l.Recommended, ConfirmSiteWide: l.ConfirmSiteWide, Source: l.Source, Matched24h: l.Matched, Exceeded24h: l.Exceeded, Clients24h: l.Clients}
 }
@@ -176,7 +176,7 @@ func (s *DashboardService) saveLimits(w http.ResponseWriter, r *http.Request, li
 	return true
 }
 
-func (s *DashboardService) findLimit(id string) *modules.LimitInForce {
+func (s *DashboardService) findLimit(id string) *behaviour.LimitInForce {
 	for _, l := range s.limitsInForce() {
 		if l.ID == id {
 			return &l

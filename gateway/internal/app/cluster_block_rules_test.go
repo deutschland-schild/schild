@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"net/http/httptest"
 	"net/netip"
 	"os"
@@ -84,7 +84,7 @@ func TestHeldBlockStartsWhenAnErasureEndsTheOneThatRan(t *testing.T) {
 	b.h.App.SetGroupBlocksMax(0) // the block of web-2 stays its own
 	b.block(ip, x, 15*time.Minute)
 	// Set three minutes after the erasure to come.
-	a.h.App.Engine().SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByHand, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now().Add(3 * time.Minute)}, y)
+	a.h.App.Engine().SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now().Add(3 * time.Minute)}, y)
 	b.h.WaitFor("web-2 holds the later block and runs its own", func() bool { return holds(t, b, contract.ClassIncidentBlocks, y) && b.blocked(ip) == x })
 	stop := watchBlocked(t, ip, b)
 	// The erasure, as a record of web-1: no dashboard, so no lift.
@@ -1044,7 +1044,7 @@ const agentSource = "agent:tok"
 
 // blockAgent sets a block as an agent does, in the engine of the node.
 func (g *groupNode) blockAgent(ip, incident string) {
-	g.h.App.Engine().SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByAgent + "tok", NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, incident)
+	g.h.App.Engine().SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByAgent + "tok", NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, incident)
 }
 
 // endExceptions lets the exceptions of an address run out: over in the
@@ -1411,7 +1411,7 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 		{"198.51.102.77", "198.51.102.0", "K7QM-AAA3", true},
 		{"2001:db8:88:1::5", "2001:db8:88::", "K7QM-AAA4", false},
 	} {
-		h.App.Engine().SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(tc.client), By: modules.BlockByHand, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, tc.incident)
+		h.App.Engine().SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(tc.client), By: behaviour.BlockByHand, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, tc.incident)
 		if err := h.App.Store.InsertIncident(ctx, &store.Incident{Incident: tc.incident, Time: old, IP: tc.short, Status: "blocked", Sources: []string{"dashboard"}}); err != nil {
 			t.Fatal(err)
 		}

@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -499,7 +499,7 @@ func (e *Engine) blockHit(r *Request, key Key, bits int, t trigger, id string, d
 	}
 	if e.Sink.Incident != nil {
 		e.Sink.Incident(Incident{Incident: incident, EventID: id, Time: r.Time.UTC(), IP: r.Client.IP, Host: r.Host,
-			Reason: fmt.Sprintf("behaviour %s: %d in %d s (step %d, %s)", t.scenario, t.count, t.window, level, durationText(dur)), Source: modules.BlockSource(t.scenario)})
+			Reason: fmt.Sprintf("behaviour %s: %d in %d s (step %d, %s)", t.scenario, t.count, t.window, level, durationText(dur)), Source: behaviour.BlockSource(t.scenario)})
 	}
 	return true
 }

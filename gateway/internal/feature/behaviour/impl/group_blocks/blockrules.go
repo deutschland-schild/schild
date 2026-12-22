@@ -7,7 +7,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 const (
@@ -113,7 +113,7 @@ type ReconcileOptions struct {
 	LiftNoted        func(incident string) bool
 	HasAnyExceptions bool
 	HasException     func(addr netip.Addr, source string, now time.Time) bool
-	Running          []modules.Block
+	Running          []behaviour.Block
 }
 
 // PublishCandidate is a locally decided running block ready to be published to

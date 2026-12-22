@@ -5,7 +5,7 @@ package impl_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -67,7 +67,7 @@ func TestBlocksListAndFirewallSync(t *testing.T) {
 	}
 	now := time.Now()
 	for _, ip := range []string{"203.0.113.7", "2001:db8:1:2::9"} {
-		if _, ok := engine(h).SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByAgent + "tok_000000000001", NetClass: "hosting", Duration: time.Hour, Time: now}, "AAAA-BBBB"); !ok {
+		if _, ok := engine(h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByAgent + "tok_000000000001", NetClass: "hosting", Duration: time.Hour, Time: now}, "AAAA-BBBB"); !ok {
 			t.Fatalf("%s not blocked", ip)
 		}
 	}

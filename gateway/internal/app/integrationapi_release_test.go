@@ -6,7 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"net/netip"
 	"strings"
 	"testing"
@@ -42,7 +42,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 			Sources: sources, Site: "a.example"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, created := h.App.Engine().SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: "hosting",
+		if _, created := h.App.Engine().SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: "hosting",
 			Duration: 15 * time.Minute, EventID: event, Time: time.Now()}, incident); !created {
 			t.Fatalf("block of %s not set", ip)
 		}
@@ -71,8 +71,8 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 		return strings.Join(out, "\n")
 	}
 
-	block(1, "K7QM-2D41", "203.0.113.41", modules.BlockByHand, "dashboard: scanner", modules.BlockByHand)
-	block(2, "K7QM-2D42", "203.0.113.42", modules.BlockByAgent+"tok1", "agent night-watch: scanner", modules.BlockByAgent+"tok1")
+	block(1, "K7QM-2D41", "203.0.113.41", behaviour.BlockByHand, "dashboard: scanner", behaviour.BlockByHand)
+	block(2, "K7QM-2D42", "203.0.113.42", behaviour.BlockByAgent+"tok1", "agent night-watch: scanner", behaviour.BlockByAgent+"tok1")
 	block(3, "K7QM-2D43", "203.0.113.43", "scan", "scan", "behaviour:scan")
 
 	for _, manual := range []string{"K7QM-2D41", "K7QM-2D42"} {

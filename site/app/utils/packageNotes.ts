@@ -34,7 +34,7 @@ export const packageNotes: Record<string, string> = {
   'feature/allowlist': 'Says what the allowlist is. It has no contract.',
   'feature/allowlist/caddymodule': 'Registers the allowlist as a Caddy module.',
   'feature/allowlist/impl': 'Checks whether a visitor address matches an allowlist entry.',
-  'feature/behaviour': 'Says what the behaviour rules and rate limits are.',
+  'feature/behaviour': 'Contract for the blocks, scenarios, rate limits and waves as other features see and change them.',
   'feature/behaviour/caddymodule': 'Registers the behaviour rules, the rate limits and the blocks as a Caddy module.',
   'feature/behaviour/impl': 'Stores the blocks, shares them with the group and answers the dashboard and the APIs.',
   'feature/behaviour/impl/behaviour_engine': 'Checks activity across requests. The presets in presets.go match routes such as POST /login to built-in rate limits.',

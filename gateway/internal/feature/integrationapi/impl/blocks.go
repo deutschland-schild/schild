@@ -10,6 +10,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
@@ -97,7 +98,7 @@ func (s *IntegrationAPIService) createBlock(w http.ResponseWriter, r *http.Reque
 	blk, err := blocks.AddWebsiteBlock(ctx, modules.WebsiteBlock{Website: caller.session.Website, IP: req.IP, CIDR: req.CIDR, Reason: req.Reason,
 		TokenID: caller.key.ID, TokenLabel: caller.key.Label, Actor: caller.session.Actor}, time.Duration(req.DurationS)*time.Second)
 	if err != nil {
-		if errors.Is(err, modules.ErrTooManyBlocks) {
+		if errors.Is(err, behaviour.ErrTooManyBlocks) {
 			writeProblem(w, http.StatusConflict, contract.CodeBlockCap, "This website already holds the maximum of 50 manual blocks.")
 			return
 		}
@@ -179,8 +180,8 @@ func (s *IntegrationAPIService) releaseBlock(w http.ResponseWriter, r *http.Requ
 
 // blocks are the blocks of the config that runs, nil in a build without the
 // module schild.behaviour.
-func (s *IntegrationAPIService) blocks() modules.WebsiteBlocks {
-	b, _, _ := modules.Find[modules.WebsiteBlocks](s.core) // two are refused with their config
+func (s *IntegrationAPIService) blocks() behaviour.WebsiteBlocks {
+	b, _, _ := modules.Find[behaviour.WebsiteBlocks](s.core) // two are refused with their config
 	return b
 }
 

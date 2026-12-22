@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 func TestLiftKeepsCountersAndLadder(t *testing.T) {
@@ -48,7 +48,7 @@ func TestAgentBlockKeepsTheLadder(t *testing.T) {
 	e.blocks.with(key, true, func(b *blockState) {
 		*b = blockState{until: now.Add(-time.Minute).UnixNano(), lastUntil: now.Add(-time.Minute).UnixNano(), level: 2, scenario: "waf_repeat"}
 	})
-	if _, created := e.SetAgentBlock(modules.NewBlock{Client: ip, By: modules.BlockByAgent + "t1", NetClass: "residential", Duration: time.Hour, Time: now}, "AAAA-CCCC"); !created {
+	if _, created := e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: behaviour.BlockByAgent + "t1", NetClass: "residential", Duration: time.Hour, Time: now}, "AAAA-CCCC"); !created {
 		t.Fatal("not created")
 	}
 	e.blocks.with(key, false, func(b *blockState) {
@@ -56,10 +56,10 @@ func TestAgentBlockKeepsTheLadder(t *testing.T) {
 			t.Fatalf("%+v", b)
 		}
 	})
-	if _, created := e.SetAgentBlock(modules.NewBlock{Client: ip, By: modules.BlockByAgent + "t1", Duration: 2 * time.Hour, Time: now}, "AAAA-DDDD"); created {
+	if _, created := e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: behaviour.BlockByAgent + "t1", Duration: 2 * time.Hour, Time: now}, "AAAA-DDDD"); created {
 		t.Fatal("a running block was replaced")
 	}
-	if run := e.RunningBlocks(); len(run) != 1 || !strings.HasPrefix(run[0].Scenario, modules.BlockByAgent) {
+	if run := e.RunningBlocks(); len(run) != 1 || !strings.HasPrefix(run[0].Scenario, behaviour.BlockByAgent) {
 		t.Fatalf("agent blocks %+v", run)
 	}
 }

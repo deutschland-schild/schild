@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 var t0 = time.Date(2026, 10, 28, 9, 0, 0, 0, time.UTC)
@@ -115,7 +115,7 @@ func (x released) Any() bool { return len(x) > 0 }
 
 // checked is what Check says, under one name.
 type checked struct {
-	modules.Block
+	behaviour.Block
 	RateLimitHit
 	blocked, RateLimited, WouldRateLimit bool
 }

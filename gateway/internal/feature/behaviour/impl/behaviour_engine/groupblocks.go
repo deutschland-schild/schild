@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // ApplyBlock starts a block from a record of the group (ADR-0010): the
@@ -16,14 +16,14 @@ import (
 //
 // It reports false, and changes nothing, when the block ended or a block of
 // this client key runs already; that one stands, as with SetAgentBlock.
-func (e *EngineState) ApplyBlock(bi modules.Block) bool {
+func (e *EngineState) ApplyBlock(bi behaviour.Block) bool {
 	key := bi.Key
 	now := e.now().UnixNano()
 	until := bi.Until.UnixNano()
 	if !key.IsValid() || until <= now || bi.Level < 1 {
 		return false
 	}
-	offLadder := modules.BlockIsManual(bi.Scenario)
+	offLadder := behaviour.BlockIsManual(bi.Scenario)
 	persist := bi.Duration > persistOver
 	created := false
 	e.blocks.with(key, true, func(b *blockState) {

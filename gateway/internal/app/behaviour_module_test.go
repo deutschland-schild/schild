@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
 
@@ -181,8 +182,8 @@ func TestKeptBlockOverAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	block := func(ip string) {
 		t.Helper()
-		m, _, _ := modules.Find[modules.Blocks](modules.SchildCore{Services: h.App.RunningModules})
-		if _, ok := m.Set(modules.NewBlock{Client: netip.MustParseAddr(ip), By: modules.BlockByHand, NetClass: "hosting", Duration: 48 * time.Hour, Time: time.Now()}); !ok {
+		m, _, _ := modules.Find[behaviour.Blocks](modules.SchildCore{Services: h.App.RunningModules})
+		if _, ok := m.Set(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, NetClass: "hosting", Duration: 48 * time.Hour, Time: time.Now()}); !ok {
 			t.Fatalf("%s is not blocked", ip)
 		}
 	}

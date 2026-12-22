@@ -3,7 +3,7 @@ package behaviour_engine
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"net/netip"
 	"testing"
 	"time"
@@ -240,10 +240,10 @@ func TestApplyCountsBoundsItsInput(t *testing.T) {
 // runs every minute, must not take it while it runs.
 func TestSweepKeepsRunningBlocksWithoutLadder(t *testing.T) {
 	e, _, c := newEngine(modes(nil))
-	for name, src := range map[string]string{"by hand": modules.BlockByHand, "by an agent": modules.BlockByAgent} {
+	for name, src := range map[string]string{"by hand": behaviour.BlockByHand, "by an agent": behaviour.BlockByAgent} {
 		ip := netip.MustParseAddr("203.0.113.77")
 		e.release(ip)
-		e.SetAgentBlock(modules.NewBlock{Client: ip, By: src, NetClass: "residential", Duration: time.Hour, Time: c.now()}, "S-1")
+		e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: src, NetClass: "residential", Duration: time.Hour, Time: c.now()}, "S-1")
 		c.add(61 * time.Second)
 		e.Sweep()
 		if _, ok := e.ActiveBlock(ip); !ok {

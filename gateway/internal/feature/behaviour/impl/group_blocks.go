@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
 )
@@ -35,8 +36,8 @@ type groupBlocks struct {
 	state group_blocks.State
 }
 
-func blockOf(b *group_blocks.Block) modules.Block {
-	return modules.Block{
+func blockOf(b *group_blocks.Block) behaviour.Block {
+	return behaviour.Block{
 		Key:      b.Key,
 		Scenario: b.Scenario,
 		Since:    b.Since,
@@ -208,7 +209,7 @@ func (m *BehaviourService) noteGroupIncident(b *group_blocks.Block) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	in := &store.Incident{Incident: b.Incident, EventID: b.EventID, Time: b.Since, IP: b.Key.Addr().String(), Status: "blocked",
-		Sources: []string{modules.BlockSource(b.Scenario)}}
+		Sources: []string{behaviour.BlockSource(b.Scenario)}}
 	// Another node's incident: no news of this node (store.OwnGen).
 	if err := m.core.Store.InsertIncident(store.Foreign(ctx), in); err != nil {
 		ratelog.Warn(m.core.Log, "cluster: incident of a block of another node not stored; it follows with that node's events", "err", err)

@@ -4,7 +4,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // reconcileBudget tracks how many blocks a reconciliation round may still
@@ -46,7 +46,7 @@ func (s *State) Reconcile(opts ReconcileOptions) ReconcilePlan {
 
 // reconcileRunning classifies one running local block into a reconcile action
 // and records the client as running when it is started or taken over.
-func (s *State) reconcileRunning(plan *ReconcilePlan, runs map[Key]bool, budget *reconcileBudget, opts ReconcileOptions, now time.Time, erasures bool, rb modules.Block) {
+func (s *State) reconcileRunning(plan *ReconcilePlan, runs map[Key]bool, budget *reconcileBudget, opts ReconcileOptions, now time.Time, erasures bool, rb behaviour.Block) {
 	if erasures && s.ErasedBefore(rb.Key, rb.Since) {
 		plan.ForgetKeys = append(plan.ForgetKeys, rb.Key)
 		return
@@ -87,7 +87,7 @@ func (s *State) reconcileRunning(plan *ReconcilePlan, runs map[Key]bool, budget 
 // publishCandidate builds the block and cluster record for one locally decided
 // running block. The caller must have checked the round budget and that until
 // is still in the future.
-func publishCandidate(rb modules.Block, nodeName string, until time.Time) PublishCandidate {
+func publishCandidate(rb behaviour.Block, nodeName string, until time.Time) PublishCandidate {
 	bits := rb.Key.Bits()
 	b := &Block{
 		Key:      rb.Key,

@@ -11,8 +11,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -83,7 +83,7 @@ type blockSetBy struct {
 	TokenLabel string `json:"token_label"`
 }
 
-func blockView(b modules.Block) behaviourBlock {
+func blockView(b behaviour.Block) behaviourBlock {
 	out := behaviourBlock{Source: b.Source(), Until: timeText(b.Until), Level: b.Level, Incident: b.Incident, NetClass: b.NetClass, Persisted: b.Persisted}
 	if d := int(b.Duration / time.Second); d >= 1 {
 		out.DurationS = min(d, events.MaxBlockHostingS)
@@ -310,7 +310,7 @@ func hitScenario(h *behaviourHit, d *events.BehaviourTriggeredData) {
 }
 
 // hitRateLimit fills the fields of a rate-limit hit.
-func hitRateLimit(h *behaviourHit, d *events.RateLimitExceededData, limits []modules.LimitInForce) {
+func hitRateLimit(h *behaviourHit, d *events.RateLimitExceededData, limits []behaviour.LimitInForce) {
 	h.Kind, h.LimitID, h.Scope = "rate_limit", d.LimitID, ""
 	h.KeyBits, h.Host, h.Route = d.KeyBits, d.Host, d.Route
 	h.Count, h.Threshold, h.WindowS, h.PerS = d.Count, d.Limit, d.PerS, d.PerS
@@ -353,7 +353,7 @@ func (s *DashboardService) hitClient(h *behaviourHit, client *events.Client, eve
 }
 
 // hitOf reads a hit from its event; limits name the rate limit of one.
-func (s *DashboardService) hitOf(e *store.EventRow, now time.Time, limits []modules.LimitInForce) (behaviourHit, bool) {
+func (s *DashboardService) hitOf(e *store.EventRow, now time.Time, limits []behaviour.LimitInForce) (behaviourHit, bool) {
 	var ev struct {
 		Data json.RawMessage `json:"data"`
 	}

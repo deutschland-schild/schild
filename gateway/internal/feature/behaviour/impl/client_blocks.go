@@ -5,14 +5,15 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // What the dashboard and the agent API do with the blocks of clients
-// (modules.Blocks). On a gateway of a group, what they decide holds
+// (behaviour.Blocks). On a gateway of a group, what they decide holds
 // groupBlocks.mu until it is stored and done: no record of the group starts
 // another block of the client in between.
 
-func (m *BehaviourService) Running() []modules.Block {
+func (m *BehaviourService) Running() []behaviour.Block {
 	out := m.Engine.RunningBlocks()
 	if m.node() == nil {
 		return out
@@ -26,11 +27,11 @@ func (m *BehaviourService) Running() []modules.Block {
 	return out
 }
 
-func (m *BehaviourService) RunningFor(client netip.Addr) (modules.Block, bool) {
+func (m *BehaviourService) RunningFor(client netip.Addr) (behaviour.Block, bool) {
 	return m.Engine.ActiveBlock(client)
 }
 
-func (m *BehaviourService) Set(q modules.NewBlock) (modules.Block, bool) {
+func (m *BehaviourService) Set(q behaviour.NewBlock) (behaviour.Block, bool) {
 	return m.Engine.SetAgentBlock(q, m.Engine.NewIncident())
 }
 
@@ -132,7 +133,7 @@ func (m *BehaviourService) Erase(client netip.Addr, store func(incidents []strin
 // withClient runs f with the incidents of the blocks the group holds of a
 // client, none without a group.
 func (m *BehaviourService) withClient(client netip.Addr, f func(incidents []string) error) error {
-	key := modules.BlockKey(client)
+	key := behaviour.BlockKey(client)
 	if m.node() == nil || !key.IsValid() {
 		return f(nil)
 	}

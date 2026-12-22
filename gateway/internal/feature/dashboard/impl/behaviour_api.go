@@ -6,28 +6,29 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // blocks and rules are the module schild.behaviour of the config that runs (FEAT-05,
 // FEAT-06), nil in a build without it.
-func (s *DashboardService) blocks() modules.Blocks {
+func (s *DashboardService) blocks() behaviour.Blocks {
 	if s.core.Services == nil {
 		return nil
 	}
-	b, _, _ := modules.Find[modules.Blocks](s.core) // two are refused with their config
+	b, _, _ := modules.Find[behaviour.Blocks](s.core) // two are refused with their config
 	return b
 }
 
-func (s *DashboardService) rules() modules.BehaviourRules {
+func (s *DashboardService) rules() behaviour.Rules {
 	if s.core.Services == nil {
 		return nil
 	}
-	r, _, _ := modules.Find[modules.BehaviourRules](s.core)
+	r, _, _ := modules.Find[behaviour.Rules](s.core)
 	return r
 }
 
 // limitsInForce are the rate limits, nil without the module.
-func (s *DashboardService) limitsInForce() []modules.LimitInForce {
+func (s *DashboardService) limitsInForce() []behaviour.LimitInForce {
 	if r := s.rules(); r != nil {
 		return r.Rules().Limits
 	}
@@ -55,5 +56,5 @@ const behaviourMaxBlock = time.Duration(events.MaxBlockHostingS) * time.Second
 // isBlockSource reports whether a decision source names a block (scenario,
 // agent or by hand) rather than a single refused request.
 func isBlockSource(source string) bool {
-	return strings.HasPrefix(source, "behaviour:") || modules.BlockIsManual(source)
+	return strings.HasPrefix(source, "behaviour:") || behaviour.BlockIsManual(source)
 }

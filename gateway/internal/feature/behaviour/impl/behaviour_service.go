@@ -6,6 +6,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
 )
@@ -96,10 +97,10 @@ var (
 	_ modules.SchildService   = (*BehaviourService)(nil)
 	_ modules.Behaviour       = (*BehaviourService)(nil)
 	_ modules.TakesSettings   = (*BehaviourService)(nil)
-	_ modules.Blocks          = (*BehaviourService)(nil)
-	_ modules.EndsBlocks      = (*BehaviourService)(nil)
-	_ modules.WebsiteBlocks   = (*BehaviourService)(nil)
-	_ modules.BehaviourRules  = (*BehaviourService)(nil)
+	_ behaviour.Blocks        = (*BehaviourService)(nil)
+	_ behaviour.EndsBlocks    = (*BehaviourService)(nil)
+	_ behaviour.WebsiteBlocks = (*BehaviourService)(nil)
+	_ behaviour.Rules         = (*BehaviourService)(nil)
 	_ modules.SharesBlocks    = (*BehaviourService)(nil)
 	_ modules.SharesCounts    = (*BehaviourService)(nil)
 	_ modules.HasSharedValues = (*BehaviourService)(nil)

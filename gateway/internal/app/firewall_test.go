@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -44,8 +45,8 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	api := agentapi.NewAgentAPIService(a.core(), new(agentapi.AgentAPIState))
 
 	addBlock := func(ip string, dur time.Duration, inc string) {
-		eng.SetAgentBlock(modules.NewBlock{Client: netip.MustParseAddr(ip),
-			By:       modules.BlockByHand,
+		eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip),
+			By:       behaviour.BlockByHand,
 			NetClass: "hosting",
 			Duration: dur,
 			Time:     now}, inc)
@@ -99,11 +100,11 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 
 // engineBlocks is the module schild.behaviour as far as the firewall asks it.
 type engineBlocks struct {
-	modules.Blocks
+	behaviour.Blocks
 	e *behaviour_engine.Engine
 }
 
 func (engineBlocks) Start() {}
 func (engineBlocks) Stop()  {}
 
-func (b engineBlocks) Running() []modules.Block { return b.e.RunningBlocks() }
+func (b engineBlocks) Running() []behaviour.Block { return b.e.RunningBlocks() }

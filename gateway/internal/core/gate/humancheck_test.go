@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
@@ -193,8 +194,8 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 
 	// Operator manual blocks on both opIP and siteIP.
 	now := time.Now()
-	beh.SetAgentBlock(modules.NewBlock{Client: opIP, By: modules.BlockByHand, Duration: time.Hour, Time: now}, "OP11-OP11")
-	beh.SetAgentBlock(modules.NewBlock{Client: siteIP, By: modules.BlockByHand, Duration: time.Hour, Time: now}, "ST22-ST22")
+	beh.SetAgentBlock(behaviour.NewBlock{Client: opIP, By: behaviour.BlockByHand, Duration: time.Hour, Time: now}, "OP11-OP11")
+	beh.SetAgentBlock(behaviour.NewBlock{Client: siteIP, By: behaviour.BlockByHand, Duration: time.Hour, Time: now}, "ST22-ST22")
 
 	// 1. Operator own IP beats operator manual block.
 	if res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": opIP.String()}); res.StatusCode != http.StatusOK {
