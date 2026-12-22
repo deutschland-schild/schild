@@ -101,8 +101,10 @@ in `internal/app`.
   routes a module adds to the agent API, `gate.go` a check that answers a request
   itself, `cluster.go` what a module shares with the group, `app.go` what a
   reload asks it. The routes of the dashboard and the integration API have their
-  contract in `feature/dashboard` and `feature/integrationapi`; the APIs
-  themselves lie in `impl/` below.
+  contract in `feature/dashboard` and `feature/integrationapi`.
+- *Every module has the same parts:* the folder is its contract, or only a package
+  comment when it has none, `impl/` holds the code, and `caddymodule/` registers
+  it. The modules that are older than this rule move one by one (RFC-0153).
 - *Finding each other.* A module says what it brings by implementing these
   interfaces. `modules.All` finds every module that does, `modules.Find` the one.
 - *Without its module* a feature that `schild.yaml` switches on refuses the start
