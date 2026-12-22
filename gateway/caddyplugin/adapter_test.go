@@ -15,7 +15,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/control"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
@@ -91,7 +91,7 @@ func TestAdapterTakesEveryValidSite(t *testing.T) {
 			if err := json.Unmarshal(cfg, &c); err != nil {
 				t.Fatal(err)
 			}
-			if c.Admin.Listen != "unix/"+app.AdminSocketPath(dir)+"|0600" {
+			if c.Admin.Listen != "unix/"+control.SocketPath(dir)+"|0600" {
 				t.Errorf("admin listens on %q", c.Admin.Listen)
 			}
 			if len(c.Apps.HTTP.Servers) == 0 {
@@ -159,7 +159,7 @@ func TestAdaptedSiteServes(t *testing.T) {
 			if hits.Load() != 1 {
 				t.Fatalf("the application got %d requests, want 1", hits.Load())
 			}
-			sock := app.AdminSocketPath(dir)
+			sock := control.SocketPath(dir)
 			if fi, err := os.Stat(sock); err != nil || fi.Mode().Perm() != 0o600 {
 				t.Fatalf("admin socket: %v %v", fi, err)
 			}

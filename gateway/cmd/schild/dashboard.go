@@ -36,9 +36,9 @@ reset is recorded as the local event schild.dashboard.access_reset.v1.
 Both commands leave an entry in the audit log (schild audit) with the host
 account that ran them; the entry never holds the code.
 
-While schild runs, the command goes through the gateway's local control path
-(<data>/control/schild.sock), so open sessions end at once. While schild is
-stopped, it writes the store directly. If schild runs but its control path
+While schild runs, the command goes through its admin socket
+(<data>/caddy-admin.sock), so open sessions end at once. While schild is
+stopped, it writes the store directly. If schild runs but its socket
 does not answer, nothing is changed.
 
 Exit codes: 0 done, 1 error or refused, 2 usage.

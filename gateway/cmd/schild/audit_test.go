@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
@@ -164,17 +165,12 @@ func serveControl(t *testing.T, h *apptest.Harness) (data string, stop func()) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	srv, err := h.App.ServeControl(ctx, data)
-	if err != nil {
-		t.Fatal(err)
-	}
+	srv := controltest.Serve(t, data, h.App.Control)
 	stopped := false
 	stop = func() {
 		if !stopped {
 			stopped = true
 			srv.Close()
-			cancel()
 			release()
 		}
 	}

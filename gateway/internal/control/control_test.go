@@ -1,12 +1,17 @@
-package control
+package control_test
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
 )
 
 func shortDir(t *testing.T) string {
@@ -21,15 +26,15 @@ func shortDir(t *testing.T) string {
 
 func TestLockExclusive(t *testing.T) {
 	dir := shortDir(t)
-	release, err := Lock(dir)
+	release, err := control.Lock(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Lock(dir); !errors.Is(err, ErrLocked) {
+	if _, err := control.Lock(dir); !errors.Is(err, control.ErrLocked) {
 		t.Fatalf("second lock: %v, want ErrLocked", err)
 	}
 	release()
-	r2, err := Lock(dir)
+	r2, err := control.Lock(dir)
 	if err != nil {
 		t.Fatalf("lock after release: %v", err)
 	}
@@ -38,46 +43,24 @@ func TestLockExclusive(t *testing.T) {
 
 func TestCallAndClose(t *testing.T) {
 	dir := shortDir(t)
-	if _, err := Call(context.Background(), dir, Request{Op: OpResetDashboard}); !errors.Is(err, ErrUnavailable) {
+	if _, err := control.Call(context.Background(), dir, control.Request{Op: control.OpResetDashboard}); !errors.Is(err, control.ErrUnavailable) {
 		t.Fatalf("without server: %v", err)
 	}
-	// A leftover socket file from a crashed run is replaced.
-	if err := os.MkdirAll(dir+"/control", 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(SocketPath(dir), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	s, err := Listen(ctx, dir, func(_ context.Context, r Request) Response {
-		if r.Op != OpResetDashboard {
-			return Response{Error: "unknown operation"}
+	s := controltest.Serve(t, dir, func(_ context.Context, r control.Request) control.Response {
+		if r.Op != control.OpResetDashboard {
+			return control.Response{Error: "unknown operation"}
 		}
-		return Response{OK: true, SetupCode: "ABCD-EFGH-JKLM", UsersRemoved: 1, SessionsEnded: 2}
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for p, want := range map[string]os.FileMode{dir + "/control": 0o700, SocketPath(dir): 0o600} {
-		fi, err := os.Stat(p)
-		if err != nil || fi.Mode().Perm() != want {
-			t.Fatalf("%s: %v (%v), want %v", p, fi.Mode().Perm(), err, want)
-		}
-	}
-	resp, err := Call(context.Background(), dir, Request{Op: OpResetDashboard, HostUser: "deploy"})
+		return control.Response{OK: true, SetupCode: "ABCD-EFGH-JKLM", UsersRemoved: 1, SessionsEnded: 2}
+	})
+	resp, err := control.Call(context.Background(), dir, control.Request{Op: control.OpResetDashboard, HostUser: "deploy"})
 	if err != nil || !resp.OK || resp.SetupCode != "ABCD-EFGH-JKLM" || resp.SessionsEnded != 2 {
 		t.Fatalf("%+v %v", resp, err)
 	}
-	if resp, _ := Call(context.Background(), dir, Request{Op: "other"}); resp.OK {
+	if resp, _ := control.Call(context.Background(), dir, control.Request{Op: "other"}); resp.OK {
 		t.Fatal("unknown op answered OK")
 	}
-	cancel()
 	s.Close()
-	if _, err := os.Stat(SocketPath(dir)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("socket left after close: %v", err)
-	}
-	if _, err := Call(context.Background(), dir, Request{Op: OpResetDashboard}); !errors.Is(err, ErrUnavailable) {
+	if _, err := control.Call(context.Background(), dir, control.Request{Op: control.OpResetDashboard}); !errors.Is(err, control.ErrUnavailable) {
 		t.Fatalf("after close: %v", err)
 	}
 }
@@ -87,25 +70,19 @@ func TestCallAndClose(t *testing.T) {
 // a request, and the protections of many websites into an answer.
 func TestLargeAccessRoundTrip(t *testing.T) {
 	dir := shortDir(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	s, err := Listen(ctx, dir, func(_ context.Context, r Request) Response {
+	controltest.Serve(t, dir, func(_ context.Context, r control.Request) control.Response {
 		if r.Access == nil {
-			return Response{Error: "no access"}
+			return control.Response{Error: "no access"}
 		}
-		var out []AccessInfo
+		var out []control.AccessInfo
 		for i := range 100 {
-			out = append(out, AccessInfo{Website: fmt.Sprintf("site-%d.example", i), Scope: r.Access.Scope, Paths: r.Access.Paths,
+			out = append(out, control.AccessInfo{Website: fmt.Sprintf("site-%d.example", i), Scope: r.Access.Scope, Paths: r.Access.Paths,
 				Except: r.Access.Except, Addresses: r.Access.Addresses, Password: true})
 		}
-		return Response{OK: true, Access: out}
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
+		return control.Response{OK: true, Access: out}
+	})
 	long := "/" + strings.Repeat("a", 250)
-	set := &AccessSet{Scope: "paths", Message: strings.Repeat("m", 500), Password: strings.Repeat("p", 128)}
+	set := &control.AccessSet{Scope: "paths", Message: strings.Repeat("m", 500), Password: strings.Repeat("p", 128)}
 	for i := range 32 {
 		set.Paths = append(set.Paths, fmt.Sprintf("%s%04d", long, i))
 	}
@@ -115,8 +92,27 @@ func TestLargeAccessRoundTrip(t *testing.T) {
 	for i := range 64 {
 		set.Addresses = append(set.Addresses, fmt.Sprintf("2001:db8:ffff:ffff:ffff:ffff:ffff:%x/128", i))
 	}
-	resp, err := Call(context.Background(), dir, Request{Op: OpAccessSet, Website: "shop.example", Access: set})
+	resp, err := control.Call(context.Background(), dir, control.Request{Op: control.OpAccessSet, Website: "shop.example", Access: set})
 	if err != nil || !resp.OK || len(resp.Access) != 100 || len(resp.Access[99].Paths) != 32 || resp.Access[99].Paths[31] != set.Paths[31] {
 		t.Fatalf("large access_set: ok=%v %q err=%v", resp.OK, resp.Error, err)
+	}
+}
+
+// TestCallErrors: a gateway that starts or stops is unavailable, any other
+// refusal of the admin API is an error of its own.
+func TestCallErrors(t *testing.T) {
+	for status, unavailable := range map[int]bool{http.StatusServiceUnavailable: true, http.StatusNotFound: false} {
+		dir := shortDir(t)
+		ln, err := net.Listen("unix", control.SocketPath(dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })}
+		go func() { _ = srv.Serve(ln) }()
+		_, err = control.Call(t.Context(), dir, control.Request{Op: control.OpSetupCode})
+		_ = srv.Close()
+		if err == nil || errors.Is(err, control.ErrUnavailable) != unavailable {
+			t.Errorf("%d: %v, unavailable want %v", status, err, unavailable)
+		}
 	}
 }

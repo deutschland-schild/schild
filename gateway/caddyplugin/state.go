@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -139,7 +142,38 @@ func newState(inst *instance, log *slog.Logger) (*state, error) {
 		return nil, err
 	}
 	s.app = a
+	go signals(a)
 	return s, nil
+}
+
+// signals serves a running gateway: SIGHUP, which Caddy ignores, reads rules.d
+// again, and `schild cluster drain` stops the process as SIGTERM does.
+func signals(a *app.App) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	defer signal.Stop(hup)
+	go a.ReloadOnSignal(ctx, hup)
+	select {
+	case <-a.DrainRequested():
+		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+			slog.Error("schild: the drain cannot stop the process", "err", err)
+		}
+	case <-a.Stopped():
+	}
+}
+
+// stopping takes a node of a group out of traffic before Caddy stops its
+// apps. A reload stops the old config too, and the node stays in traffic then.
+type stopping struct{ a *App }
+
+// Handle implements caddyevents.Handler for the event "stopping".
+func (s stopping) Handle(context.Context, caddy.Event) error {
+	if s.a.st != nil && caddy.Exiting() {
+		s.a.st.app.DrainTraffic()
+	}
+	return nil
 }
 
 // ready refuses a config whose gate cannot inspect requests.

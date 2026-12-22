@@ -3,16 +3,46 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
+
+// cmdPreflight prints what schild run checks before it starts.
+func cmdPreflight(args []string) error {
+	fs := flag.NewFlagSet("preflight", flag.ExitOnError)
+	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
+	_ = fs.Parse(args)
+	cfg, base, err := app.LoadConfig(*cfgPath)
+	if err != nil {
+		return err
+	}
+	if err := app.CheckHostAgents(cfg, os.Getenv); err != nil {
+		return err
+	}
+	dir := app.DataDir(cfg, *data)
+	pf := preflight.Site(cfg)
+	printStoredSettings(dir, base)
+	ingressErr := checkIngress(cfg, dir, true)
+	budgetErr := checkBudget(cfg, dir, true)
+	pf.Print(os.Stdout)
+	if err := pf.Err(); err != nil {
+		return err
+	}
+	if ingressErr != nil {
+		return ingressErr
+	}
+	return budgetErr
+}
 
 // printStoredSettings is the preflight line about settings the dashboard
 // stored that no longer fit schild.yaml (FEAT-12). It only reads, and only a

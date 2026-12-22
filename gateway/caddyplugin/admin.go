@@ -2,7 +2,6 @@ package caddyplugin
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -27,7 +26,7 @@ type adminAPI struct{}
 
 // CaddyModule implements caddy.Module.
 func (adminAPI) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "admin.api.schild", New: func() caddy.Module { return adminAPI{} }}
+	return caddy.ModuleInfo{ID: "admin.api.schild", New: func() caddy.Module { return new(adminAPI) }}
 }
 
 // Routes implements caddy.AdminRouter.
@@ -51,18 +50,16 @@ func serveControl(w http.ResponseWriter, r *http.Request) error {
 	if s == nil {
 		return caddy.APIError{HTTPStatus: http.StatusServiceUnavailable, Err: errors.New("schild does not run")}
 	}
-	var req control.Request
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, control.MaxRequest)).Decode(&req); err != nil {
-		return caddy.APIError{HTTPStatus: http.StatusBadRequest, Err: errors.New("invalid request")}
+	err = control.Answer(w, r, func(ctx context.Context, req control.Request) control.Response {
+		resp := s.app.Control(ctx, req)
+		// Never the answer, which may hold a setup code.
+		a.(*App).log.Info("control request", "op", req.Op, "ok", resp.OK)
+		return resp
+	})
+	if err != nil {
+		return caddy.APIError{HTTPStatus: http.StatusBadRequest, Err: err}
 	}
-	// A command that goes away does not stop a change halfway.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), control.Timeout)
-	defer cancel()
-	resp := s.app.Control(ctx, req)
-	// Never the answer, which may hold a setup code.
-	a.(*App).log.Info("control request", "op", req.Op, "ok", resp.OK)
-	w.Header().Set("Content-Type", "application/json")
-	return json.NewEncoder(w).Encode(resp)
+	return nil
 }
 
 var _ caddy.AdminRouter = adminAPI{}

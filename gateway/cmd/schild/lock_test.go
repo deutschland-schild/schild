@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
 )
 
 func TestLockSpec(t *testing.T) {
@@ -40,11 +41,7 @@ func TestLockRunningGateway(t *testing.T) {
 	defer release()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	srv, err := h.App.ServeControl(ctx, data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
+	controltest.Serve(t, data, h.App.Control)
 	var out bytes.Buffer
 	set := lockSpec(nil, nil, []string{"198.51.100.0/24"}, false, "")
 	set.Password = "korrekt-pferd"

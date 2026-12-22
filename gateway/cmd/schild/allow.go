@@ -27,7 +27,7 @@ func cmdAllow(args []string) error {
 	if len(args) == 0 {
 		return errors.New("allow: IP, CIDR, host, --mine, list or rm ID")
 	}
-	// Flags anywhere: schild allow --mine -ttl 30d, schild allow 203.0.113.7
+	// Flags anywhere: schild allow --mine --ttl 30d, schild allow 203.0.113.7
 	// --ttl 24h, schild allow rm ID --config FILE (FEAT-04 fix round 2: --config
 	// after the ID was ignored and /etc/schild/schild.yaml opened).
 	pos := parseInterleaved(fs, args)

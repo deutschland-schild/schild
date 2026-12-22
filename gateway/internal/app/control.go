@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"reflect"
 	"time"
 
@@ -252,10 +251,4 @@ func (a *App) resetDashboard(ctx context.Context, account string) (string, store
 	a.log.Warn("dashboard access reset on the host: users and sessions removed, first-run setup needs the code shown to the host command",
 		"users_removed", res.UsersRemoved, "sessions_ended", res.SessionsEnded)
 	return code, res, nil
-}
-
-// ServeControl opens the control socket of dataDir for this gateway until
-// ctx ends. The caller holds the gateway lock (control.Lock).
-func (a *App) ServeControl(ctx context.Context, dataDir string) (*control.Server, error) {
-	return control.Listen(ctx, dataDir, a.Control, a.log.With(slog.String("component", "control")))
 }

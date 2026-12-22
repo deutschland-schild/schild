@@ -67,6 +67,9 @@ func (a *App) Provision(ctx caddy.Context) error {
 	if err := events.(*caddyevents.App).On("started", loaded{a}); err != nil {
 		return err
 	}
+	if err := events.(*caddyevents.App).On("stopping", stopping{a}); err != nil {
+		return err
+	}
 	if a.ConfigFile == "" && len(a.Site) == 0 {
 		return nil
 	}

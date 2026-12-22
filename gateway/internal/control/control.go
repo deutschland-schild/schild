@@ -1,12 +1,11 @@
 // Package control is the local control path of a running schild gateway
-// (FEAT-12 addendum, ADR-0011): a unix socket under the data directory that only
-// the owner of the gateway process (and root) can reach, plus an exclusive
-// lock file that tells host commands whether a gateway uses the data
-// directory right now.
+// (FEAT-12 addendum, ADR-0011): Caddy's admin API on a unix socket in the data
+// directory that only the owner of the gateway process (and root) can reach,
+// plus an exclusive lock file that tells host commands whether a gateway uses
+// the data directory right now.
 //
 //	<data>/gateway.lock          held (flock) by `schild run` while it runs
-//	<data>/control/              0700
-//	<data>/control/schild.sock   0600, one JSON request and one JSON answer per connection
+//	<data>/caddy-admin.sock      0600, the admin API of Caddy with the route Route
 //
 // The control path is never reachable over the network, the dashboard or the
 // agent API. Its operations are the dashboard access reset of
@@ -17,17 +16,16 @@
 package control
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
-	"sync"
 	"time"
 )
 
@@ -193,8 +191,9 @@ type Handler func(ctx context.Context, req Request) Response
 // LockPath is the gateway lock file of dataDir.
 func LockPath(dataDir string) string { return filepath.Join(dataDir, "gateway.lock") }
 
-// SocketPath is the control socket of dataDir.
-func SocketPath(dataDir string) string { return filepath.Join(dataDir, "control", "schild.sock") }
+// SocketPath is the socket of Caddy's admin API in dataDir. `schild reload`
+// and the host commands reach the gateway there.
+func SocketPath(dataDir string) string { return filepath.Join(dataDir, "caddy-admin.sock") }
 
 // Lock takes the gateway lock of dataDir without waiting. It returns
 // ErrLocked when another process holds it. The lock ends with release or
@@ -207,143 +206,77 @@ func Lock(dataDir string) (release func(), err error) {
 }
 
 const (
-	// MaxRequest bounds one request. The largest is access_set with
+	// maxRequest bounds one request. The largest is access_set with
 	// every list of the access lock at its contract maximum (32 paths and
 	// 16 exceptions of up to 255 bytes, 64 addresses): about 16 KiB.
 	// ingress_load carries a Caddyfile of up to 8 MiB, and JSON writes some
 	// bytes as six ("<", a control character).
-	MaxRequest = 49 << 20
-	// maxAnswer bounds one answer line. access_list holds every protection
+	maxRequest = 49 << 20
+	// maxAnswer bounds one answer. access_list holds every protection
 	// in force, up to about 16 KiB per website.
 	maxAnswer = 8 << 20
-	// Timeout bounds the work on one request.
-	Timeout = 30 * time.Second
+	// timeout bounds the work on one request.
+	timeout = 30 * time.Second
 	// reloadWait is how long Call waits for the answer to a reload of the
-	// Caddyfile: with many websites the checks take longer than Timeout.
+	// Caddyfile: with many websites the checks take longer than timeout.
 	reloadWait = 10 * time.Minute
 )
 
-// Server serves the control socket.
-type Server struct {
-	ln   net.Listener
-	path string
-	h    Handler
-	log  *slog.Logger
-	once sync.Once
-	wg   sync.WaitGroup
-}
-
-// Listen opens the control socket of dataDir and serves h until ctx ends or
-// Close is called. Call it only while holding the gateway lock: a leftover
-// socket file from an earlier run is removed.
-func Listen(ctx context.Context, dataDir string, h Handler, log *slog.Logger) (*Server, error) {
-	dir := filepath.Dir(SocketPath(dataDir))
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, err
-	}
-	if err := os.Chmod(dir, 0o700); err != nil {
-		return nil, err
-	}
-	path := SocketPath(dataDir)
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
-	ln, err := net.Listen("unix", path)
-	if err != nil {
-		return nil, err
-	}
-	if err := os.Chmod(path, 0o600); err != nil {
-		ln.Close()
-		return nil, err
-	}
-	if log == nil {
-		log = slog.New(slog.NewTextHandler(io.Discard, nil))
-	}
-	s := &Server{ln: ln, path: path, h: h, log: log}
-	s.wg.Add(1)
-	go s.serve(ctx)
-	go func() {
-		<-ctx.Done()
-		s.Close()
-	}()
-	return s, nil
-}
-
-// Path returns the socket path.
-func (s *Server) Path() string { return s.path }
-
-// Close stops accepting, waits for running requests and removes the socket.
-func (s *Server) Close() {
-	s.once.Do(func() {
-		_ = s.ln.Close()
-		s.wg.Wait()
-		_ = os.Remove(s.path)
-	})
-}
-
-func (s *Server) serve(ctx context.Context) {
-	defer s.wg.Done()
-	for {
-		c, err := s.ln.Accept()
-		if err != nil {
-			return
-		}
-		s.wg.Add(1)
-		go func() {
-			defer s.wg.Done()
-			s.handle(ctx, c)
-		}()
-	}
-}
-
-func (s *Server) handle(ctx context.Context, c net.Conn) {
-	defer c.Close()
-	_ = c.SetDeadline(time.Now().Add(Timeout))
-	line, err := bufio.NewReader(io.LimitReader(c, MaxRequest)).ReadBytes('\n')
-	if err != nil && !(errors.Is(err, io.EOF) && len(line) > 0) {
-		return
-	}
+// Answer reads the Request of r, lets h work on it and writes the Response.
+// An error means that r holds no Request; nothing is written then.
+func Answer(w http.ResponseWriter, r *http.Request, h Handler) error {
 	var req Request
-	var resp Response
-	if err := json.Unmarshal(line, &req); err != nil {
-		resp = Response{Error: "invalid request"}
-	} else {
-		rctx, cancel := context.WithTimeout(ctx, Timeout)
-		resp = s.h(rctx, req)
-		cancel()
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequest)).Decode(&req); err != nil {
+		return errors.New("invalid request")
 	}
-	// Op only: never the answer, which may hold a setup code.
-	s.log.Info("control request", "op", req.Op, "ok", resp.OK)
-	b, _ := json.Marshal(resp)
-	// The time of the handler does not count against the answer.
-	_ = c.SetDeadline(time.Now().Add(Timeout))
-	_, _ = c.Write(append(b, '\n'))
+	// A command that goes away does not stop a change halfway.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), timeout)
+	defer cancel()
+	resp := h(ctx, req)
+	w.Header().Set("Content-Type", "application/json")
+	return json.NewEncoder(w).Encode(resp)
 }
 
-// Call sends req to the gateway of dataDir. It returns ErrUnavailable when
-// nothing listens on the socket.
+// Call sends req to the gateway of dataDir. It returns ErrUnavailable when no
+// gateway answers on the socket.
+//
+// caddycmd.AdminAPIRequest does not fit: it takes no deadline, and it turns
+// errors into text, so a command could not tell a missing permission from a
+// gateway that is stopped.
 func Call(ctx context.Context, dataDir string, req Request) (Response, error) {
-	var d net.Dialer
-	c, err := d.DialContext(ctx, "unix", SocketPath(dataDir))
-	if err != nil {
-		return Response{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
-	}
-	defer c.Close()
-	wait := Timeout + 5*time.Second
+	wait := timeout + 5*time.Second
 	if ingress, _, _ := IngressOp(req.Op); ingress {
 		wait = reloadWait
 	}
-	_ = c.SetDeadline(time.Now().Add(wait))
-	b, _ := json.Marshal(req)
-	if _, err := c.Write(append(b, '\n')); err != nil {
+	client := http.Client{Timeout: wait, Transport: &http.Transport{DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			c, err := new(net.Dialer).DialContext(ctx, "unix", SocketPath(dataDir))
+			if err != nil {
+				return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
+			}
+			return c, nil
+		}}}
+	b, err := json.Marshal(req)
+	if err != nil {
 		return Response{}, err
 	}
-	line, err := bufio.NewReader(io.LimitReader(c, maxAnswer)).ReadBytes('\n')
-	if err != nil && !(errors.Is(err, io.EOF) && len(line) > 0) {
+	hr, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://127.0.0.1"+Route, bytes.NewReader(b))
+	if err != nil {
+		return Response{}, err
+	}
+	res, err := client.Do(hr)
+	if err != nil {
 		return Response{}, fmt.Errorf("control: no answer from the gateway: %w", err)
 	}
+	defer res.Body.Close()
+	if res.StatusCode == http.StatusServiceUnavailable {
+		return Response{}, fmt.Errorf("%w: it starts or stops", ErrUnavailable)
+	}
+	if res.StatusCode != http.StatusOK {
+		return Response{}, fmt.Errorf("control: the gateway answered %s", res.Status)
+	}
 	var resp Response
-	if err := json.Unmarshal(line, &resp); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxAnswer)).Decode(&resp); err != nil {
 		return Response{}, fmt.Errorf("control: unreadable answer: %w", err)
 	}
 	return resp, nil

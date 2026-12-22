@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/control"
+	"github.com/deutschland-schild/schild/gateway/internal/control/controltest"
 )
 
 // waitIngressReady waits until the ingress of the start runs; a reload or
@@ -44,11 +44,7 @@ func TestIngressReloadRunningGateway(t *testing.T) {
 	if err := reloadIngress(ctx, data, "deploy", false, &out); err == nil || !strings.Contains(err.Error(), "does not answer") {
 		t.Fatalf("without a control path: %v", err)
 	}
-	srv, err := h.App.ServeControl(ctx, data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
+	controltest.Serve(t, data, h.App.Control)
 	waitIngressReady(h)
 	if err := reloadIngress(ctx, data, "deploy", false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile unchanged: 1 websites") {
 		t.Fatalf("%v %s", err, out.String())
@@ -93,11 +89,7 @@ func TestIngressLoadRunningGateway(t *testing.T) {
 	if err := loadIngress(ctx, data, strings.NewReader(two), control.Request{}, false, &out); err == nil || !strings.Contains(err.Error(), "does not answer") {
 		t.Fatalf("without a control path: %v", err)
 	}
-	srv, err := h.App.ServeControl(ctx, data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
+	controltest.Serve(t, data, h.App.Control)
 	waitIngressReady(h)
 	if err := loadIngress(ctx, data, strings.NewReader(two), control.Request{}, false, &out); err != nil || !strings.Contains(out.String(), "Caddyfile loaded and kept in the data directory: 2 websites") {
 		t.Fatalf("%v %s", err, out.String())
@@ -148,11 +140,7 @@ func TestIngressLoadJSON(t *testing.T) {
 	if a, err := call(two, control.Request{}); err == nil || a.Result != "failed" || a.Error == nil || a.Error.Code != "unavailable" {
 		t.Fatalf("without a control path: %+v %v", a, err)
 	}
-	srv, err := h.App.ServeControl(ctx, data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
+	controltest.Serve(t, data, h.App.Control)
 	waitIngressReady(h)
 	if a, err := call(two, control.Request{Check: true}); err != nil || a.Result != "accepted" || a.Websites != 2 || a.SHA256 != sum(string(text)) {
 		t.Fatalf("check: %+v %v", a, err)
@@ -260,19 +248,15 @@ func TestIngressCheckIsNoReloadForAnOldGateway(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var ops []string
-	srv, err := control.Listen(ctx, data, func(_ context.Context, req control.Request) control.Response {
+	controltest.Serve(t, data, func(_ context.Context, req control.Request) control.Response {
 		ops = append(ops, req.Op)
 		if req.Op == control.OpIngressReload {
 			return control.Response{OK: true, Websites: 1}
 		}
 		return control.Response{Error: "unknown operation"}
-	}, slog.Default())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
+	})
 	var out bytes.Buffer
-	err = callIngress(ctx, data, "reload", control.Request{Op: control.OpIngressReload, Check: true}, true, &out)
+	err := callIngress(ctx, data, "reload", control.Request{Op: control.OpIngressReload, Check: true}, true, &out)
 	if err == nil || !strings.Contains(out.String(), `"code":"unsupported"`) || len(ops) != 1 || ops[0] != control.OpIngressReloadCheck {
 		t.Fatalf("%v %q %v", err, out.String(), ops)
 	}
