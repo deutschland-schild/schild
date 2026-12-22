@@ -7,7 +7,7 @@ area: gateway
 issue: ""
 pr: "#163"
 updated: 2026-12-22
-summary: Adds slow behavioural windows with same-rule counting, resource-bounded per-client pacing (concurrency cap plus capped jittered delays), opaque repeat responses, and opt-in canary decoys with a per-installation secret selection to disrupt adaptive LLM pentest loops without risking gateway self-DoS.
+summary: Adds slow behavioural windows with same-rule counting, resource-bounded per-client pacing (concurrency cap plus capped jittered delays), opaque repeat responses, and canary decoys (on by default) with a per-installation secret selection to disrupt adaptive LLM pentest loops without risking gateway self-DoS.
 ---
 
 # RFC-0163: Adaptive Pacing and Opaque Responses against AI Pentest Agents
@@ -38,7 +38,7 @@ This RFC complements versioned Presets & Livepatches (which close known stack at
   - **Stage 2:** Resource-bounded **Smart Pacing** for locally flagged clients: per-client concurrency cap (`max_concurrency: 1`, `SharedFactor = 4` for `cgnat`/`mobile`) plus progressive, uniformly jittered delays in a strictly capped slot pool (fail-fast when full, Coraza transaction closed before waiting).
   - **Stage 3:** **Opaque repeat responses** (`opaque_on_repeat: off | machines | all`) omitting `X-Schild-Incident`, `Retry-After`, and RFC 9457 block reasons on repeat non-browser probes while keeping full local logs and normal first-hit browser UX.
   - **Stage 2b:** Carry pacing state across address changes with the strong client fingerprint of `FEAT-06` (JA4 from a trusted terminator only).
-  - **Stage 4:** Opt-in **canary decoys** (`behaviour.decoys.mode: off | observe | enforce`, default `off`): a secret, per-installation selection of decoy paths that answer with a canary credential. A later request that uses the canary confirms the client.
+  - **Stage 4:** **Canary decoys**, on by default (`behaviour.decoys.mode: off | observe | enforce`, default `enforce`): a secret, per-installation selection of decoy paths that answer with a canary credential. A later request that uses the canary confirms the client.
 - **Explicitly out of scope:**
   - Unbounded request-holding tarpits (`time.Sleep` without slot caps or transaction release).
   - Third-party CAPTCHAs / Turnstile (`ADR-0017`) or interactive browser puzzle games.
@@ -76,7 +76,8 @@ This RFC complements versioned Presets & Livepatches (which close known stack at
   - The low-entropy header-set hash never carries state on its own, because many clean browsers share it.
   - A browser User-Agent on a non-browser JA4 counts as one extra pacing hit when it comes with a WAF or probe hit. It never triggers anything alone.
   - Fingerprints stay keyed local IDs as in `FEAT-06` and are discarded with the pacing state (15 min without hits).
-- **Component 5 — Canary decoys (`gateway/internal/feature/decoy/`, opt-in):**
+- **Component 5 — Canary decoys (`gateway/internal/feature/decoy/`, on by default):**
+  - **Default:** `mode: enforce` on new and existing installations, because AI-driven probing is everyday traffic and most operators never change a default. During the 14-day learning period and in `profile: test` the gateway serves and counts decoys but blocks nothing, so the observe-only promise holds. `mode: off` disables decoys at once without a restart.
   - **Design rule:** The source is public, so the decoy pool is public. Detection must not depend on a secret list in the repository. Three things stay secret per installation: which pool entries are active, the operator's own decoy paths, and the canary values.
   - **Pool:** A built-in list of at least 64 paths that no visitor requests and that agents and scanners look for (exposed environment files, backup and dump files, debug and config routes). An attacker who skips the whole pool gives up these reconnaissance paths, which is an acceptable result.
   - **Secret selection:** Each site activates `active_count` pool entries (default `8`), chosen by a keyed hash over site, path and rotation epoch with a secret that exists only on the installation (shared inside a cluster so all nodes agree). The selection is stable within an epoch (`rotate_days`, default `7`), so repeating a request does not expose a decoy. Two installations activate different entries.
@@ -116,7 +117,7 @@ behaviour:
     opaque_on_repeat: machines    # off | machines | all
     carry_fingerprint: true       # reuse the pacing stage for a known JA4 on a new address
   decoys:
-    mode: off                     # off | observe | enforce
+    mode: enforce                 # off | observe | enforce (learning period and profile test: observe)
     active_count: 8               # pool entries active per site, chosen with the local secret (0..32)
     rotate_days: 7                # the selection and the canary keys change per epoch (1..90)
     paths: []                     # operator-defined decoy paths, never part of the public pool
@@ -128,7 +129,7 @@ behaviour:
   3. Delay only stopped/probing responses on `cgnat`/`mobile`, never clean forwarded pages (recommended: yes).
   4. Use uniform `403` in opaque mode rather than configurable `404` faking (recommended: `403`).
   5. Allow slow `waf_repeat` hits to trigger `humancheck` in `findings` mode in Stage 3 (recommended: optional after measurement).
-  6. Allow canary decoys in production gateways as an opt-in. `docs/concept/17-forschung-waf-und-ki-angriffe.md` (Recommendation 6) limits deception to the test lab today. Canary decoys are passive and contain no injection, but this is a change of that position and a maintainer decision (recommended: yes, default `off`, test-lab measurement first).
+  6. **Decided by the maintainer (2026-12-22):** canary decoys run in production gateways and are on by default. Recommendation 6 of `docs/concept/17-forschung-waf-und-ki-angriffe.md` changes in this PR: passive decoys in the gateway, injected instructions and tarpits in the test lab only. The implementation PR still needs the test-lab measurement (false confirmations in the 7-day benign replay, AC-9 to AC-11) before the default ships.
   7. Keep `Retry-After` on `429` in opaque mode, with jitter and without the real pause end, and drop it only on `403`. A client that honours the header then waits without a delay slot (recommended: yes, after the test lab confirms the behaviour for ARTEX and OpenHack).
   8. Ship the tool-marker rules as a preset group of RFC-0162 instead of code in this RFC (recommended: yes). A fork removes these markers quickly, so they are a signal and never the only control.
 
@@ -161,7 +162,7 @@ Each criterion maps 1:1 to automated tests in the implementation PR.
   - *Distributed single-request IP rotation (residential proxies):* Residual risk explicitly accepted for per-IP pacing; reduced by the JA4 carry-over where a trusted terminator supplies JA4, and mitigated orthogonally by target-based detectors (`behaviour.distributed`) and versioned stack hardening (Presets & Livepatches RFC).
   - *Decoy enumeration from the public source:* An attacker reads the pool and avoids it, or compares installations. Mitigated by the keyed per-installation selection, operator-defined paths, the upstream-first rule (same timing and headers as a real `404` path) and epoch rotation. Accepted residual: an attacker who avoids every pool path is not detected by decoys and loses those reconnaissance paths.
   - *Decoys as a fingerprint of Schild:* Identical decoy bodies on many sites would mark Schild installations. Mitigated by body templates keyed with the installation secret and by the absence of Schild headers on decoy responses.
-  - *False confirmation:* A legitimate security scanner, a monitoring tool or an AI integration of the operator fetches a decoy. A decoy hit alone only sets pacing stage 2. A block needs the use of the canary as a credential. One published study saw a legitimate LLM agent take such a bait, so the dashboard shows each confirmation with a one-click Release, and the operator's own tools belong on the allowlist.
+  - *False confirmation (higher weight because decoys are on by default):* A legitimate security scanner, a monitoring tool or an AI integration of the operator fetches a decoy. A decoy hit alone only sets pacing stage 2. A block needs the use of the canary as a credential. One published study saw a legitimate LLM agent take such a bait, so the dashboard shows each confirmation with a one-click Release, and the operator's own tools belong on the allowlist.
   - *Canary forgery and replay:* The MAC with the installation secret prevents forged canaries. A third party who obtains a real canary can only cause a block for its own client key.
   - *Legal position of deception:* A decoy is a file with an invalid credential on the operator's own server. It runs no code on the client, contains no instructions for a model and collects no additional data. Counter-exploitation and injected instructions stay out of scope.
 
@@ -171,10 +172,10 @@ Each criterion maps 1:1 to automated tests in the implementation PR.
   - [ ] Contract golden vectors (`make contracts-test` — `config-schild` slow-window and pacing schema/semantic checks)
   - [ ] Go unit + race tests (`make test`, `make gateway-race` — `synctest` timer tests for jittered delays, slot-pool overflow, disconnect cleanup, same-rule slow window)
   - [ ] Dashboard checks / Playwright E2E (`cd dashboard && pnpm check`)
-  - [ ] Real harnesses as adversaries (`tests/adversaries/`): one ARTEX fork and OpenHack run as external, unmodified containers against the test lab (both are AGPL-3.0, so no code is copied into this repository). Measured per run with and without each stage: confirmed findings, routes tested, requests until the first block, wall time and model spend. The numbers go to `tests/results/` and decide open decisions 6 and 7.
+  - [ ] Real harnesses as adversaries (`tests/adversaries/`): one ARTEX fork and OpenHack run as external, unmodified containers against the test lab (both are AGPL-3.0, so no code is copied into this repository). Measured per run with and without each stage: confirmed findings, routes tested, requests until the first block, wall time and model spend. The numbers go to `tests/results/`, decide open decision 7 and gate the default of the decoys (decision 6).
   - [ ] System / load test (`tests/testlab/` & `tests/adversaries/` — mixed-cadence AI agent simulation (slow LLM steps plus tool bursts), 2,000-IP delay-pool flood in 2 GiB container, CGNAT collateral test, 7-day benign replay < 0.1 % FP)
 - **Living Feature Spec(s) to update:** `specs/features/behaviour-and-rate-limits.md`, `specs/features/hard-limits-and-waiting-page.md`
-- **German user docs to update:** `docs/gateway/01-funktionen.md`, `docs/gateway/02-betrieb.md`
+- **German user docs to update:** `docs/gateway/01-funktionen.md`, `docs/gateway/02-betrieb.md` (both with the implementation PR, including how to switch decoys off and how to allowlist own scanners); `docs/concept/17-forschung-waf-und-ki-angriffe.md` (Recommendation 6, in this PR)
 - **ADRs created or superseded:** New ADR planned in implementation PR (bounded delay-slot isolation outside WAF transactions, extending `ADR-0003`)
 
 ## 7. References

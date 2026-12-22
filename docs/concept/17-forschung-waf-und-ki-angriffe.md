@@ -6,14 +6,14 @@ description: "Was die Forschung 2024–2026 über WAFs, Blocklisten, Bot-Abwehr 
 
 # Forschung: WAF-Wirksamkeit und KI-Angriffe
 
-**Status:** ENTWURF · Recherche Stand 25.10.2026 · Unsicheres ist mit **[unsicher]** markiert · Ergänzt [16 – Stand der Technik](16-stand-der-technik.md) (CrowdSec, MISP, CIDS-Literatur werden hier nicht wiederholt)
+**Status:** ENTWURF · Recherche Stand 25.10.2026, Abschnitt 3.2 und Empfehlung 6 ergänzt am 22.12.2026 · Unsicheres ist mit **[unsicher]** markiert · Ergänzt [16 – Stand der Technik](16-stand-der-technik.md) (CrowdSec, MISP, CIDS-Literatur werden hier nicht wiederholt)
 
 **Kurz:**
 
 - Recherche (Stand 25.10.2026) zu WAF-Wirksamkeit, IP-Blocklisten, Bot-Abwehr und KI-Angreifern; ergänzt [Stand der Technik](16-stand-der-technik.md).
 - Befund: OWASP CRS hält Massenangriffe ab; adaptive Angreifer, auch mit LLMs, finden fast immer Umgehungen. Größte Klasse: Parser-Unterschiede (WAFFLED).
 - Acht Empfehlungen, u. a. gleichförmige Antworten ohne Regel-ID, HTTP-Normalisierung vor Coraza, Sitzungs-Score zusätzlich zum Request-Score.
-- Virtuelle Patches aus Patch-Diffs mit Pflicht-Tests, Zielmarke unter 5 Stunden; kein LLM im Inline-Pfad, Täuschung nur passiv im Testlab.
+- Virtuelle Patches aus Patch-Diffs mit Pflicht-Tests, Zielmarke unter 5 Stunden; kein LLM im Inline-Pfad, Täuschung nur passiv: Köder mit Canary-Werten im Gateway, Injektionen nur im Testlab.
 - Noch zu prüfen: Volltexte (AutoWAFuzzer, SBSeg 2025, Patchstack 2026) und eigene CRS-Zahlen aus dem Testbed statt Herstellervergleichen.
 
 **Kernaussage:** Wer die Antworten einer WAF auswertet, findet laut Forschung fast immer Umgehungen, inzwischen auch mit Sprachmodellen, und Lücken werden schneller ausgenutzt, als ein Patch-Zyklus dauert. Unser Konzept (Scoring, Proof of Work, Konsens mehrerer Labs, virtuelle Patches) stimmt im Kern. Es fehlen **Antworten, die Angreifern nichts verraten**, **Erkennung über Sitzungen** und **strikte HTTP-Normalisierung vor der WAF**.
@@ -102,6 +102,7 @@ Die Zeit bis zur Ausnutzung schrumpft: 28,96 % der KEV-Lücken 2025 wurden am Ta
 - **Cloudflare AI Labyrinth (03/2025):** Verdächtige Crawler bekommen vorab erzeugte Köderseiten statt eines Blocks, weil ein Block dem Bot verrät, dass er erkannt wurde. Wer vier Ebenen tief folgt, ist mit großer Wahrscheinlichkeit ein Bot; das dient als Signal für die Erkennung ([The Register](https://www.theregister.com/2025/03/21/cloudflare_ai_labyrinth/)).
 - **Nepenthes:** Teergrube mit endlosen Links und Markov-Text; laut Autor fängt sie fast alle großen Crawler (nicht unabhängig geprüft) ([404 Media](https://www.404media.co/developer-creates-infinite-maze-to-trap-ai-crawlers-in/)).
 - **Prompt Injection als Abwehr (Mantis):** Köderdienste antworten mit Injektionen, die angreifende LLM-Agenten stören oder in Schleifen schicken ([Pasquini et al. 2024](https://arxiv.org/abs/2410.20911)). Die „Hack-back“-Variante (Reverse Shell beim Angreifer) ist in Deutschland rechtlich nicht vertretbar (§ 202a ff. StGB); in Frage kommt nur die passive.
+- **Köder mit Canary-Zugangsdaten** (Stand 22.12.2026, beides Preprints): Ein Agent, der ausgelegte Zugangsdaten liest und benutzt, gibt sich damit zu erkennen. In [Optional Traps](https://arxiv.org/abs/2611.19295) führte das in 19 von 20 Läufen zur Sperre des Clients; ein Köder neben einem funktionierenden Weg wurde dagegen übergangen, und in einem Lauf griff auch ein legitimer KI-Agent zu. In [Gingerbread House](https://arxiv.org/abs/2611.07611) dauerte die Bestätigung im Median 6 Requests, ein gutartiger Crawler blieb in 115 von 117 Läufen unberührt. Eingebettete Prompt Injection schnitt in [Say Shibboleth](https://arxiv.org/abs/2611.12386) schlecht ab: 0 von 30 brauchbare Antworten, 12 von 21 Agenten erkannten die Falle.
 - **Erkennung von Agenten:** Palisade nutzt eingebettete Prompt Injection plus Antwortzeiten (unter 1,5 s) ([arXiv 2410.13919](https://arxiv.org/abs/2410.13919)).
 
 ## 4. Folgen für unser Konzept
@@ -113,7 +114,7 @@ Die Zeit bis zur Ausnutzung schrumpft: 28,96 % der KEV-Lücken 2025 wurden am Ta
 3. **Sitzungs-Score zusätzlich zum Request-Score.** Pro Client (Token, TLS-/HTTP-Fingerprint, nicht nur IP) über ein Zeitfenster zählen: geblockte Varianten, Breite der getesteten Parameter, Tempo. „Viele knapp unter 40“ muss eskalieren. Das hilft gegen Low-and-slow und adaptive Agenten. Weil es dazu kaum Literatur gibt, ist es ein eigenes Forschungsthema für die Labs.
 4. **IP nur als schwaches, lokales Signal.** Aus dem Netz kommt kein Wissen über IPs, Besucher-IPs verlassen den Server nicht (E4); Labs bewerten Muster, nicht Absender. Lokal (eigene Ratenbegrenzung, eigene Sperren, selbst gewählte Listen wie Spamhaus DROP) gilt bei CGNAT/Mobilfunk standardmäßig höchstens „Proof of Work“ statt „Block“, Sperren nur kurz. Das bestätigt unseren Ansatz mit Warninglists und verschärft ihn.
 5. **Patch-to-Rule-Pipeline mit Pflicht-Tests.** Labs leiten virtuelle Patches aus Patch-Diffs ab, nicht nur aus CVE-Text, LLM-gestützt. Verteilt wird erst nach Positiv-/Negativtests (go-ftw, Traffic-Mitschnitte) und **14 Tagen Beobachtungsmodus**; bei kritischen WordPress-Lücken gibt es einen Schnellpfad mit „nur loggen + PoW“ statt Block. Zielmarke unter 5 Stunden, weil die Massenausnutzung bei WordPress so schnell beginnt.
-6. **Täuschung nur im Testlab und passiv.** Labs betreiben Köder-WordPress-Instanzen mit Mantis-artigen passiven Injektionen und Teergruben, um KI-Agenten zu erkennen und ihre Muster in Signale zu übersetzen. Kein Hack-back. Im Produktiv-Proxy höchstens optional ein Labyrinth für bekannte Crawler, nicht standardmäßig (Last, Fehlalarme).
+6. **Täuschung nur passiv, Köder ab Werk im Gateway.** KI-gestützte Angriffe sind Alltag, und die meisten Betreiber ändern keine Voreinstellung. Deshalb soll das Gateway ab Werk Köder auslegen: Pfade, die kein Besucher aufruft, antworten mit erfundenen Zugangsdaten (Canary). Ein Abruf allein sperrt niemanden. Gesperrt wird erst, wer diese Zugangsdaten benutzt. Weil der Quelltext offen ist, bestimmt ein Geheimnis der Installation, welche Pfade aktiv sind, und Betreiber können eigene ergänzen ([RFC-0163](../../specs/rfcs/0163-adaptive-pacing.md)). Die Köder enthalten keine Anweisungen an Sprachmodelle und führen beim Angreifer nichts aus. Kein Hack-back. In den ersten 14 Tagen zählt das Gateway nur, und die Köder lassen sich mit einer Einstellung abschalten. Mantis-artige Injektionen und Teergruben bleiben im Testlab: Dort betreiben Labs Köder-WordPress-Instanzen, um KI-Agenten zu erkennen und ihre Muster in Signale zu übersetzen. Ein Labyrinth für bekannte Crawler bleibt im Produktiv-Proxy optional (Last, Fehlalarme). Vor der Auslieferung der Voreinstellung muss das Testlab die Fehlalarmquote messen.
 7. **Kein LLM im Inline-Pfad.** Inline klassifizieren CRS und schlanke Modelle. LLMs laufen nur offline in den Labs (Regelvorschläge, Log-Auswertung) und behandeln Payloads als Daten (Sandbox, keine Werkzeugrechte), weil Payloads Prompt Injection enthalten können.
 8. **WordPress/PHP-Profil.** Positive Regeln für typische Angriffsflächen: `wp-admin/install.php` und `setup-config.php` nach der Installation sperren, Uploads mit PHP-Code in Bild-/Font-Pfaden blocken, `xmlrpc.php` drosseln, REST-Nutzeraufzählung begrenzen. Genau diese Wege zeigt der Anthropic-Bericht vom September 2026 in echten Angriffen.
 
@@ -127,7 +128,7 @@ Die Zeit bis zur Ausnutzung schrumpft: 28,96 % der KEV-Lücken 2025 wurden am Ta
 | CGNAT/Residential Proxies machen IP-Sperren teuer und stumpf | Warninglists, Fail-open, Entsperrverfahren | IP nur als schwaches, lokales Signal (Empf. 4) |
 | Time-to-Exploit in Stunden | Virtuelles Patchen durch Labs | Zielmarke unter 5 Stunden, Patch-Diff statt CVE-Text (Empf. 5) |
 | Captchas gebrochen, PoW nur Kostenaufschlag | PoW statt Captcha | PoW ehrlich als Bremse kommunizieren |
-| KI-Agenten selten, aber schnell wachsend | KI-Forschung in den Labs | Köder und Agenten-Erkennung (Empf. 6) |
+| KI-Agenten selten, aber schnell wachsend | KI-Forschung in den Labs | Köder ab Werk im Gateway, Agenten-Erkennung in den Labs (Empf. 6) |
 | LLM-Klassifikatoren sind angreifbar und langsam | – | Kein LLM inline (Empf. 7) |
 | CrowdSec nicht unabhängig evaluiert | Offener Algorithmus, Transparenz-Log | Eigene, veröffentlichte Evaluation als Beitrag der Labs |
 
