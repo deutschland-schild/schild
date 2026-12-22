@@ -414,7 +414,7 @@ func (a *App) wireDashboardSources() {
 	if a.Exporter != nil && a.Requests != nil {
 		a.Requests.OnLocal = a.Exporter.EmitRequest
 	}
-	if a.botEngine != nil {
+	if a.botDir.e != nil { // only with the monitoring
 		a.Dashboard.Bots = a.botDir
 	}
 	a.Dashboard.Sites = a.Sites

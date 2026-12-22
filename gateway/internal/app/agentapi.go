@@ -62,7 +62,7 @@ func (a *App) newAgentAPI() *agentapi.Server {
 		},
 		Overview: func(ctx context.Context) any { return a.Dashboard.Overview(ctx) },
 		Settings: func(ctx context.Context) agentapi.Settings { return a.agentSettings(ctx, *a.configHash.Load()) }}
-	if a.botEngine != nil {
+	if a.botDir.e != nil { // only with the monitoring
 		s.Bots = a.botDir
 	}
 	return s
