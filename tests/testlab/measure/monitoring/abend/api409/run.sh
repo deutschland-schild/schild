@@ -17,7 +17,7 @@ start)
   for m in on off; do
     mkdir -p "$W/$m"; cp "$H/$m-Caddyfile" "$W/$m/Caddyfile"; cp "$H/$m-schild.yaml" "$W/$m/schild.yaml"
     # geo.mmdb: the ui36n TEST ONLY database (copy from a previous run, e.g. /tmp/d36n/off/geo.mmdb)
-    SCHILD_LOG_FORMAT=json nohup "$BIN" run -config "$W/$m/schild.yaml" > "$W/$m/schild.log" 2>&1 & echo $! > "$W/$m/schild.pid"
+    SCHILD_LOG_FORMAT=json nohup "$BIN" run --config "$W/$m/schild.yaml" > "$W/$m/schild.log" 2>&1 & echo $! > "$W/$m/schild.pid"
   done
   sleep 4
   for P in 22688 22689; do

@@ -102,7 +102,7 @@ sh('bash', INST, 'stop', 'tpb', env=e)
 D = '/tmp/m26/i/tpb'
 srv = ThreadingHTTPServer(('127.0.0.1', 35999), Echo)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-pid = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=dict(e, SCHILD_ALLOW_TEST_KEYS='1'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+pid = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=dict(e, SCHILD_ALLOW_TEST_KEYS='1'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 for _ in range(100):
     try:
         socket.create_connection(('127.0.0.1', 35990), 0.2).close()
@@ -133,7 +133,7 @@ con.close()
 subprocess.run(['bash', '-c', f'rm -f {D}/cj {D}/csrf'])
 env2 = dict(e, SCHILD_ALLOW_TEST_KEYS='1')
 L = f'{D}/run-su.log'
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=env2, stdout=open(L, 'w'), stderr=subprocess.STDOUT)
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=env2, stdout=open(L, 'w'), stderr=subprocess.STDOUT)
 for _ in range(100):
     if sh('curl', '-sf', '-m', '1', 'http://127.0.0.1:36088/readyz').returncode == 0:
         break
@@ -205,7 +205,7 @@ p.terminate()
 p.wait(10)
 r = sh(f'{B}/schild', 'dashboard', 'reset-password', '-config', f'{D}/schild.yaml')
 r13['reset_password_out'] = (r.stdout + r.stderr)[:200]
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=env2, stdout=open(L, 'w'), stderr=subprocess.STDOUT)
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=env2, stdout=open(L, 'w'), stderr=subprocess.STDOUT)
 for _ in range(100):
     if sh('curl', '-sf', '-m', '1', 'http://127.0.0.1:36088/readyz').returncode == 0:
         break
@@ -259,7 +259,7 @@ upstream:
 storage:
   path: {D}/data
 ''')
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=env2, stdout=open(f'{D}/run.log', 'w'), stderr=subprocess.STDOUT)
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=env2, stdout=open(f'{D}/run.log', 'w'), stderr=subprocess.STDOUT)
 for _ in range(100):
     if sh('curl', '-sf', '-m', '1', 'http://127.0.0.1:36188/readyz').returncode == 0:
         break
@@ -308,7 +308,7 @@ site_key:
   private_key_file: {D}/site.key
 ''')
 open(f'{D}/schild.yaml', 'w').write(y)
-p = subprocess.Popen([f'{B}/schild', 'run', '-config', f'{D}/schild.yaml'], env=dict(e, SCHILD_ALLOW_TEST_KEYS='1', SCHILD_CROWDSEC_HUB_URL='http://127.0.0.1:9/none'), stdout=open(f'{D}/run-net.log', 'w'), stderr=subprocess.STDOUT)
+p = subprocess.Popen([f'{B}/schild', 'run', '--config', f'{D}/schild.yaml'], env=dict(e, SCHILD_ALLOW_TEST_KEYS='1', SCHILD_CROWDSEC_HUB_URL='http://127.0.0.1:9/none'), stdout=open(f'{D}/run-net.log', 'w'), stderr=subprocess.STDOUT)
 ready = False
 for _ in range(100):
     if sh('curl', '-sf', '-m', '1', 'http://127.0.0.1:36288/readyz').returncode == 0:

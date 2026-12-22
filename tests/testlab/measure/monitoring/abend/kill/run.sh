@@ -22,7 +22,7 @@ until_t $((BK + 330))
 PID=$(cat schild.pid); kill -$SIG $PID; log "SIG$SIG schild pid $PID"; node -e "console.log(new Date().toISOString()+' sig')" > sig.time
 while kill -0 $PID 2>/dev/null; do sleep 0.05; done; log "pid $PID gone"
 sleep 3
-SCHILD_ALLOW_TEST_KEYS=1 nohup $B/schild run -config $D/schild.yaml > schild-2.log 2>&1 & echo $! > schild.pid
+SCHILD_ALLOW_TEST_KEYS=1 nohup $B/schild run --config $D/schild.yaml > schild-2.log 2>&1 & echo $! > schild.pid
 node -e "console.log(new Date().toISOString()+' start')" >> sig.time
 log "started schild pid $(cat schild.pid)"
 wait $(cat base.pid) $(cat wave.pid)   # only the traffic; the restarted schild keeps running

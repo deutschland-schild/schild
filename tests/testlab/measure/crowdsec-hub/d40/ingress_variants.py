@@ -124,7 +124,7 @@ storage:
     if verdict == 'pass':
         SEEN.clear()
         env = dict(os.environ, SCHILD_ALLOW_TEST_KEYS='1')
-        q = subprocess.Popen([BIN, 'run', '-config', f'{d}/schild.yaml'], stdout=open(f'{d}/run.log', 'w'), stderr=subprocess.STDOUT, env=env)
+        q = subprocess.Popen([BIN, 'run', '--config', f'{d}/schild.yaml'], stdout=open(f'{d}/run.log', 'w'), stderr=subprocess.STDOUT, env=env)
         up = False
         for _ in range(100):
             try:

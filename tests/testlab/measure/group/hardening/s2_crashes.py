@@ -230,7 +230,7 @@ def run(lab):
     w_all = probe.window(t0)
     w_others = probe.window(t0, names=["c1", "c3"])
     rz = hget(n2.proxy, "/.schild/readyz")
-    errs = n2.loglines(r'"level":"(ERROR|WARN)"', mark)
+    errs = n2.loglines(r'"level":"(error|warn)"', mark)
     out["read_only"] = {"probe_all": w_all, "probe_others": w_others, "block_of_c1_acts_s": r, "allowlist_on_ro_node": [st2, js2], "block_on_ro_node": [st3, js3 if st3 != 200 else "ok"],
                         "readyz": rz, "log_warn_error_lines": len(errs), "log_examples": [e[:300] for e in errs[:4]]}
     served_clean(lab, "c.readonly", "data directory of c2 made read-only while it runs: the other two serve without a failed or slow request", w_others)
@@ -309,7 +309,7 @@ def run(lab):
     ld = load_wait(lh)
     time.sleep(2.0)
     w_others, w4 = probe.window(t0, names=names), probe.window(t0, names=["c4"])
-    errs = n4.loglines(r'"level":"(ERROR|WARN)"', mark)
+    errs = n4.loglines(r'"level":"(error|warn)"', mark)
     rz = hget(n4.proxy, "/.schild/readyz")
     reach = {"allow 10.99.0.4 on c1": "10.99.0.4" in (allow_all(d1) or []), "block .221 on c1": hget(n1.proxy, "/", "203.0.113.221")}
     out["full_disk"] = {"free_bytes": free, "others": w_others, "c4": w4, "block_of_c1_acts_s": r, "allowlist_on_full": [st4, js4 if st4 != 201 else "ok"],

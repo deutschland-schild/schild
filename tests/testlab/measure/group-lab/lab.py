@@ -657,11 +657,15 @@ class Node(VM):
         self.delay_clear()
 
     def start(self):
+        run = "run --config %s" % self.CFG
+        # an earlier build (run.sh, OLD_REV) may still know `run -config` only
+        if self.binary != "schild" and "--adapter" not in self.run("%s run --help 2>&1" % self.binary)[1]:
+            run = "run -config %s" % self.CFG
         self.started_at = now()
         # The dashboard listens on every interface of the VM without TLS: the
         # driver in the client VM calls it over the host-only test network.
         # Since D114 a gateway refuses that unless this variable says so.
-        self.spawn("SCHILD_DASHBOARD_ANY_INTERFACE=1 exec %s run -config %s >>%s 2>&1" % (self.binary, self.CFG, self.LOG))
+        self.spawn("SCHILD_DASHBOARD_ANY_INTERFACE=1 exec %s %s >>%s 2>&1" % (self.binary, run, self.LOG))
         return self
 
     def alive(self):

@@ -1280,7 +1280,6 @@ def setup_race(lab):
         time.sleep(0.5)
     st_login, _ = Dash(C[0]).login()
     log = C[0].logtext()
-    m = re.search(r'"time":"[^"]*T(\d+:\d+:\d+\.\d+)[^"]*","level":"WARN","msg":"cluster: this node takes the group', log)
     replaced = re.findall(r'takes the group\'s value at its first sync[^}]*"thing":"([^"]+)"', log)
     status = status_of(C[0])[0]
     for n in C:

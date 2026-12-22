@@ -11,7 +11,7 @@ one() { # name state port
   local D=/tmp/m26/i/$1
   local t0 t1 p
   t0=$(python3 -c 'import time;print(time.time())')
-  SCHILD_CROWDSEC_HUB_URL=http://127.0.0.1:9/none SCHILD_ALLOW_TEST_KEYS=1 /tmp/m26/bin/schild run -config "$D/schild.yaml" > "$D/st.log" 2>&1 &
+  SCHILD_CROWDSEC_HUB_URL=http://127.0.0.1:9/none SCHILD_ALLOW_TEST_KEYS=1 /tmp/m26/bin/schild run --config "$D/schild.yaml" > "$D/st.log" 2>&1 &
   p=$!
   until curl -sf -m 1 "http://127.0.0.1:$3/readyz" >/dev/null 2>&1; do python3 -c 'import time;time.sleep(0.02)'; done
   t1=$(python3 -c 'import time;print(time.time())')

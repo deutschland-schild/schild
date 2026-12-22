@@ -142,10 +142,15 @@ class HNode(Node):
             f.write("\n".join(y) + "\n")
 
     def start(self, env=None):
+        args = ["run", "--config", self.cfg]
+        if self.binary != self.lab.bin:  # an older commit (OLD_REV) may still know `run -config` only
+            p = subprocess.run([self.binary, "run", "--help"], capture_output=True, text=True, timeout=30)
+            if "--adapter" not in p.stdout + p.stderr:
+                args = ["run", "-config", self.cfg]
         self.started_at = now()
         e = dict(os.environ)
         e.update(env or {})
-        self.proc = subprocess.Popen([self.binary, "run", "-config", self.cfg], stdout=open(self.log, "ab"),
+        self.proc = subprocess.Popen([self.binary, *args], stdout=open(self.log, "ab"),
                                      stderr=subprocess.STDOUT, cwd=self.dir, env=e)
         self.lab.procs.append(self.proc)
         if self.lab.net:

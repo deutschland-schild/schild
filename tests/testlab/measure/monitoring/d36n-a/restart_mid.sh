@@ -15,6 +15,6 @@ echo "restart $SIG at $(date -u +%H:%M:%S)" | tee restart-$SIG.txt
 kill -$SIG $(cat schild.pid)
 while kill -0 $(cat schild.pid) 2>/dev/null; do sleep 0.1; done
 echo "stopped at $(date -u +%H:%M:%S.%N)" | tee -a restart-$SIG.txt
-SCHILD_ALLOW_TEST_KEYS=1 nohup /tmp/d36n/bin/schild run -config $D/schild.yaml >> schild.log 2>&1 & echo $! > schild.pid
+SCHILD_ALLOW_TEST_KEYS=1 nohup /tmp/d36n/bin/schild run --config $D/schild.yaml >> schild.log 2>&1 & echo $! > schild.pid
 echo "started pid $(cat schild.pid) at $(date -u +%H:%M:%S)" | tee -a restart-$SIG.txt
 wait $RP

@@ -9,9 +9,9 @@ mkdir -p $D && cp $U/Caddyfile $U/schild.yaml $D/ && cd $D
 /tmp/d36n/bin/spec21 geo -out geo.mmdb -table geo.json
 /tmp/d36n/bin/spec21 backend -listen 127.0.0.1:20399 & echo $! > backend.pid
 # first start creates schild.db; then the installation is dated back (older than learning_days 14), second start
-/tmp/d36n/bin/schild run -config $D/schild.yaml & echo $! > schild.pid; sleep 5; kill $(cat schild.pid); sleep 3
+/tmp/d36n/bin/schild run --config $D/schild.yaml & echo $! > schild.pid; sleep 5; kill $(cat schild.pid); sleep 3
 sqlite3 data/schild.db "update kv set v='2026-09-29T12:00:00Z' where k='installed_at_v1'"
-/tmp/d36n/bin/schild run -config $D/schild.yaml & echo $! > schild.pid; sleep 5
+/tmp/d36n/bin/schild run --config $D/schild.yaml & echo $! > schild.pid; sleep 5
 curl -s -X POST -H 'Content-Type: application/json' -d "{\"password\":\"$PW\"}" http://127.0.0.1:20388/api/v0/auth/setup
 # 15:24 local: baseline on four sites (no wave; the built-in shop spike x5 runs at minute 12-16 = 15:36-15:40), every answer logged
 node $U/traffic.mjs -target http://127.0.0.1:20390 -nowave -logall -minutes 75 -seed 3636 -log $D/base-log.jsonl > base.out & echo $! > base.pid

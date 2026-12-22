@@ -8,7 +8,7 @@ set -eu
 U=$(cd "$(dirname "$0")" && pwd); B=/tmp/abend/bin; D=/tmp/abend/k/exact; OFF=${1:-300000}
 cd $D
 nohup $B/spec21 backend -listen 127.0.0.1:22599 > backend.log 2>&1 & echo $! > backend.pid
-SCHILD_ALLOW_TEST_KEYS=1 nohup $B/schild run -config $D/schild.yaml >> schild.log 2>&1 & echo $! > schild.pid
+SCHILD_ALLOW_TEST_KEYS=1 nohup $B/schild run --config $D/schild.yaml >> schild.log 2>&1 & echo $! > schild.pid
 sleep 6
 [ -s token ] || { $B/schild token add --scope agent:read --expires 7d --label abend-exact -config $D/schild.yaml > tok.out; head -1 tok.out | tr -d '\n' > token; }
 $B/spec21 replay -target http://127.0.0.1:22590 -phase mix -minutes 5 -rps 250 -clientoffset $OFF -out truth-mix.json > replay-mix.log 2>&1

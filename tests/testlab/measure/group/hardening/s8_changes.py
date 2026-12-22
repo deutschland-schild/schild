@@ -131,7 +131,7 @@ def start_refused(lab):
         exited = n.wait_exit(1 if pattern is None else 30)
         took = round(now() - t0, 2)
         rc = n.proc.returncode if exited else None
-        tail = [l[-300:] for l in n.loglines(r"^schild: |\"level\":\"ERROR\"|[Rr]efus|[Ff]atal")][-3:]
+        tail = [l[-300:] for l in n.loglines(r"^(schild|Error): |\"level\":\"error\"|[Rr]efus|[Ff]atal")][-3:]
         if hold:
             hold.close()
         row = {"exited": exited, "exit_code": rc, "seconds": took, "log": tail}
