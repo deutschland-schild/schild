@@ -63,7 +63,7 @@ func stopDuringCall(t *testing.T, api string) {
 	held := &heldRepos{changed: make(chan struct{}), release: make(chan struct{})}
 	dash, agent := apptest.Module[*dashboard.DashboardService](h), apptest.Module[*agentapi.AgentAPIService](h)
 	held.RuleRepositories = dash.Repos
-	dash.Repos, agent.Repos = held, held
+	dash.Repos, agent.RuleRepositories = held, held
 	waiting := openWaitingCalls(t, h, browser.http)
 
 	answer := make(chan apiAnswer, 1)

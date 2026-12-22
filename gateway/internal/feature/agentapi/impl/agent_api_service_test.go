@@ -204,7 +204,7 @@ func TestAgentStatusNamesTheLimitsOfTheGate(t *testing.T) {
 	lim.MaxConcurrent, lim.QueueWait = 7, 1234*time.Millisecond
 	a.h.App.Gate.SetEvalLimits(lim)
 	var st struct {
-		Settings agentapi.Settings `json:"settings"`
+		Settings agentapi.AgentSettings `json:"settings"`
 	}
 	if err := json.Unmarshal(a.get("/agent/v0/status"), &st); err != nil {
 		t.Fatal(err)

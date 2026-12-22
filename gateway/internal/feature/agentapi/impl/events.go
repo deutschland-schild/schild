@@ -1,9 +1,7 @@
 package impl
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -11,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
@@ -20,108 +17,15 @@ import (
 )
 
 // Events and incidents for agents: bounded time windows by index range,
-// newest first, cursor pagination, at most 10000 rows read per request. No
-// full IP address: clients appear as keyed pseudonym and /24 or /48.
+// newest first, cursor pagination, at most 10000 rows read per request. A client
+// appears as keyed pseudonym, as /24 or /48, and with the address as it is stored.
 
 var (
-	typeRe     = regexp.MustCompile(`^schild\.[a-z]+\.[a-z_]+\.v1$`)
-	uuidRe     = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	incidentRe = regexp.MustCompile(`^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$`)
-	outcomes   = map[string]bool{"passed": true, "blocked": true, "would_block": true}
+	eventTypePattern = regexp.MustCompile(`^schild\.[a-z]+\.[a-z_]+\.v1$`)
+	uuidPattern      = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	incidentPattern  = regexp.MustCompile(`^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$`)
+	outcomes         = map[string]bool{"passed": true, "blocked": true, "would_block": true}
 )
-
-func invalid(w http.ResponseWriter, param, detail string) {
-	Problem(w, http.StatusBadRequest, "invalid", param+": "+detail)
-}
-
-// window parses the required from/to of a list operation.
-func window(w http.ResponseWriter, r *http.Request, maxSpan time.Duration) (from, to time.Time, ok bool) {
-	q := r.URL.Query()
-	var err error
-	if from, err = time.Parse(time.RFC3339, q.Get("from")); err != nil {
-		invalid(w, "from", "required RFC 3339 time")
-		return
-	}
-	if to, err = time.Parse(time.RFC3339, q.Get("to")); err != nil {
-		invalid(w, "to", "required RFC 3339 time")
-		return
-	}
-	if !from.Before(to) || to.Sub(from) > maxSpan {
-		Problem(w, http.StatusBadRequest, "invalid", fmt.Sprintf("to - from must be positive and at most %s", maxSpan))
-		return
-	}
-	return from, to, true
-}
-
-func limitOf(w http.ResponseWriter, r *http.Request) (int, bool) {
-	v := r.URL.Query().Get("limit")
-	if v == "" {
-		return 50, true
-	}
-	n, err := strconv.Atoi(v)
-	if err != nil || n < 1 || n > contractapi.MaxRows {
-		invalid(w, "limit", "1 to 200")
-		return 0, false
-	}
-	return n, true
-}
-
-// cursor "<ms>_<seq or id>".
-func parseCursor(c string) (int64, string, error) {
-	if c == "" {
-		return 0, "", nil
-	}
-	a, b, ok := strings.Cut(c, "_")
-	n, err := strconv.ParseInt(a, 10, 64)
-	if !ok || err != nil || n <= 0 || len(c) > 256 {
-		return 0, "", errors.New("bad cursor")
-	}
-	return n, b, nil
-}
-
-// client returns pseudonym and network of a stored address (empty when it
-// was truncated beyond /24 or /48 or is missing).
-func (s *AgentAPIService) client(ip string) (pseudonym, network string) {
-	if ip == "" {
-		return "", ""
-	}
-	if a, err := netip.ParseAddr(ip); err == nil {
-		return contractapi.ClientPseudonym(s.key, a), contractapi.ClientNet(a)
-	}
-	if p, err := netip.ParsePrefix(ip); err == nil {
-		a := p.Addr().Unmap()
-		if (a.Is4() && p.Bits() >= 24) || (a.Is6() && p.Bits() >= 48) {
-			return "", contractapi.ClientNet(a)
-		}
-	}
-	return "", ""
-}
-
-// address returns a stored client address for an answer: a full address, or
-// the prefix it was cut to after retention.raw_ip_days; anything else is left out.
-func address(ip string) string {
-	if a, err := netip.ParseAddr(ip); err == nil {
-		return a.Unmap().WithZone("").String()
-	}
-	if p, err := netip.ParsePrefix(ip); err == nil {
-		return p.String()
-	}
-	return ""
-}
-
-// addressParam reads the ip filter; ok false: answered with 400.
-func addressParam(w http.ResponseWriter, r *http.Request) (a netip.Addr, ok bool) {
-	v := r.URL.Query().Get("ip")
-	if v == "" {
-		return a, true
-	}
-	a, err := netip.ParseAddr(v)
-	if err != nil {
-		invalid(w, "ip", "an IPv4 or IPv6 address")
-		return a, false
-	}
-	return a.Unmap().WithZone(""), true
-}
 
 type eventGeoBody struct {
 	Country  string `json:"country"`
@@ -159,12 +63,164 @@ type eventBody struct {
 	} `json:"data"`
 }
 
-var countryRe = regexp.MustCompile(`^[A-Z]{2}$`)
+var countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
 var netClasses = map[string]bool{"residential": true, "mobile": true, "cgnat": true, "hosting": true, "business": true, "education": true,
 	"government": true, "tor": true, "vpn": true, "proxy": true, "unknown": true}
 
+func (s *AgentAPIService) listEvents(w http.ResponseWriter, r *http.Request) {
+	from, to, ok := parseTimeRange(w, r, contractapi.EventWindow)
+	if !ok {
+		return
+	}
+	limit, ok := parseLimit(w, r)
+	if !ok {
+		return
+	}
+	f, ok := s.parseEventFilter(w, r)
+	if !ok {
+		return
+	}
+	addr, ok := parseAddress(w, r)
+	if !ok {
+		return
+	}
+	bms, bseq, err := parseCursor(r.URL.Query().Get("cursor"))
+	if err != nil {
+		writeInvalidParameter(w, "cursor", "bad cursor")
+		return
+	}
+	seq, _ := strconv.ParseInt(bseq, 10, 64)
+	page := contractapi.EventPage{Items: []contractapi.Event{}}
+	scanned, more := 0, false
+	for {
+		chunk := min(1000, contractapi.MaxScanRows-scanned)
+		rows, err := s.store.EventsInRange(r.Context(), from, to, f.site, bms, seq, chunk)
+		if err != nil {
+			writeProblem(w, http.StatusInternalServerError, "internal", "")
+			return
+		}
+		full := false
+		for _, e := range rows {
+			scanned++
+			bms, seq = e.Time.UnixMilli(), e.Seq
+			if !f.matchesRow(e) || (addr.IsValid() && address(e.IP) != addr.String()) {
+				continue
+			}
+			ev := s.event(e, false)
+			if !f.matchesEvent(ev) {
+				continue
+			}
+			page.Items = append(page.Items, ev)
+			if full = len(page.Items) == limit; full {
+				break
+			}
+		}
+		if full {
+			more = true
+			break
+		}
+		if len(rows) < chunk {
+			break
+		}
+		if scanned >= contractapi.MaxScanRows {
+			more, page.ScanCapped = true, true
+			break
+		}
+	}
+	if more {
+		call := fmt.Sprintf("%d_%d", bms, seq)
+		page.NextCursor = &call
+	}
+	if call, ok := r.Context().Value(agentCallKey{}).(*agentCall); ok {
+		call.rows = scanned
+	}
+	writeJSON(w, page)
+}
+
+func (s *AgentAPIService) getEvent(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !uuidPattern.MatchString(id) {
+		writeProblem(w, http.StatusNotFound, "not_found", "No such event.")
+		return
+	}
+	e, err := s.store.GetEvent(r.Context(), id)
+	if err != nil {
+		writeProblem(w, http.StatusNotFound, "not_found", "No such event.")
+		return
+	}
+	writeJSON(w, s.event(e, true))
+}
+
+type agentEventFilter struct {
+	typ         string
+	outcome     string
+	site        string
+	netClass    string
+	hasMinScore bool
+	minScore    int
+}
+
+func (s *AgentAPIService) parseEventFilter(w http.ResponseWriter, r *http.Request) (agentEventFilter, bool) {
+	q := r.URL.Query()
+	var f agentEventFilter
+	f.typ = q.Get("type")
+	f.outcome = q.Get("outcome")
+	f.netClass = q.Get("net_class")
+	site, ok := s.parseWebsite(w, r)
+	if !ok {
+		return f, false
+	}
+	f.site = site
+	if f.typ != "" && !eventTypePattern.MatchString(f.typ) {
+		writeInvalidParameter(w, "type", "event type")
+		return f, false
+	}
+	if f.outcome != "" && !outcomes[f.outcome] {
+		writeInvalidParameter(w, "outcome", "passed, blocked or would_block")
+		return f, false
+	}
+	if f.netClass != "" && !netClasses[f.netClass] {
+		writeInvalidParameter(w, "net_class", "known net class")
+		return f, false
+	}
+	if v := q.Get("min_score"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 10000 {
+			writeInvalidParameter(w, "min_score", "0 to 10000")
+			return f, false
+		}
+		f.hasMinScore, f.minScore = true, n
+	}
+	return f, true
+}
+
+func (f agentEventFilter) matchesRow(e *store.EventRow) bool {
+	if f.typ != "" && e.Type != f.typ {
+		return false
+	}
+	if f.outcome != "" && e.Outcome != f.outcome {
+		return false
+	}
+	if f.site != "" && e.Site != f.site {
+		return false
+	}
+	if f.hasMinScore && e.Score < f.minScore {
+		return false
+	}
+	return true
+}
+
+func (f agentEventFilter) matchesEvent(ev contractapi.Event) bool {
+	if f.netClass != "" {
+		if ev.Geo == nil || ev.Geo.NetClass != f.netClass {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *AgentAPIService) event(e *store.EventRow, detail bool) contractapi.Event {
-	out := contractapi.Event{ID: e.ID, Time: ts(e.Time), Type: e.Type, Score: e.Score, Incident: e.Incident, Site: e.Site}
+	out := contractapi.Event{ID: e.ID, Time: formatTime(e.Time), Type: e.Type, Score: e.Score, Incident: e.Incident, Site: e.Site}
 	if outcomes[e.Outcome] {
 		out.Outcome = e.Outcome
 	}
@@ -180,7 +236,7 @@ func (s *AgentAPIService) event(e *store.EventRow, detail bool) contractapi.Even
 	if !strings.HasPrefix(e.Type, "schild.request.") && e.Summary != "" {
 		out.Summary = contractapi.Sanitize(e.Summary, 300)
 	}
-	if !incidentRe.MatchString(out.Incident) {
+	if !incidentPattern.MatchString(out.Incident) {
 		out.Incident = ""
 	}
 	var b eventBody
@@ -192,8 +248,38 @@ func (s *AgentAPIService) event(e *store.EventRow, detail bool) contractapi.Even
 
 // addEventClient adds the client pseudonym, network and stored address of e.
 func (s *AgentAPIService) addEventClient(out *contractapi.Event, e *store.EventRow) {
-	out.ClientPseudonym, out.ClientNet = s.client(e.IP)
+	out.ClientPseudonym, out.ClientNet = s.pseudonymAndNetwork(e.IP)
 	out.IP = address(e.IP)
+}
+
+// pseudonymAndNetwork are those of a stored address (empty when it
+// was truncated beyond /24 or /48 or is missing).
+func (s *AgentAPIService) pseudonymAndNetwork(ip string) (pseudonym, network string) {
+	if ip == "" {
+		return "", ""
+	}
+	if a, err := netip.ParseAddr(ip); err == nil {
+		return contractapi.ClientPseudonym(s.pseudonymKey, a), contractapi.ClientNet(a)
+	}
+	if p, err := netip.ParsePrefix(ip); err == nil {
+		a := p.Addr().Unmap()
+		if (a.Is4() && p.Bits() >= 24) || (a.Is6() && p.Bits() >= 48) {
+			return "", contractapi.ClientNet(a)
+		}
+	}
+	return "", ""
+}
+
+// address returns a stored client address for an answer: a full address, or
+// the prefix it was cut to after retention.raw_ip_days; anything else is left out.
+func address(ip string) string {
+	if a, err := netip.ParseAddr(ip); err == nil {
+		return a.Unmap().WithZone("").String()
+	}
+	if p, err := netip.ParsePrefix(ip); err == nil {
+		return p.String()
+	}
+	return ""
 }
 
 // eventMethod keeps an uppercase HTTP method, "" for anything else.
@@ -238,7 +324,7 @@ func (s *AgentAPIService) addEventBody(out *contractapi.Event, b *eventBody, det
 // eventGeo is the geo of an event when its country code is valid; an
 // unknown net class reads as "unknown".
 func eventGeo(g eventGeoBody) *contractapi.Geo {
-	if !countryRe.MatchString(g.Country) {
+	if !countryPattern.MatchString(g.Country) {
 		return nil
 	}
 	nc := g.NetClass
@@ -291,274 +377,4 @@ func trimTo(s string, n int) string {
 		return s[:n]
 	}
 	return s
-}
-
-type agentEventFilter struct {
-	typ         string
-	outcome     string
-	site        string
-	netClass    string
-	hasMinScore bool
-	minScore    int
-}
-
-func (s *AgentAPIService) parseEventFilter(w http.ResponseWriter, r *http.Request) (agentEventFilter, bool) {
-	q := r.URL.Query()
-	var f agentEventFilter
-	f.typ = q.Get("type")
-	f.outcome = q.Get("outcome")
-	f.netClass = q.Get("net_class")
-	site, ok := s.siteParam(w, r)
-	if !ok {
-		return f, false
-	}
-	f.site = site
-	if f.typ != "" && !typeRe.MatchString(f.typ) {
-		invalid(w, "type", "event type")
-		return f, false
-	}
-	if f.outcome != "" && !outcomes[f.outcome] {
-		invalid(w, "outcome", "passed, blocked or would_block")
-		return f, false
-	}
-	if f.netClass != "" && !netClasses[f.netClass] {
-		invalid(w, "net_class", "known net class")
-		return f, false
-	}
-	if v := q.Get("min_score"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 0 || n > 10000 {
-			invalid(w, "min_score", "0 to 10000")
-			return f, false
-		}
-		f.hasMinScore, f.minScore = true, n
-	}
-	return f, true
-}
-
-func (f agentEventFilter) matchesRow(e *store.EventRow) bool {
-	if f.typ != "" && e.Type != f.typ {
-		return false
-	}
-	if f.outcome != "" && e.Outcome != f.outcome {
-		return false
-	}
-	if f.site != "" && e.Site != f.site {
-		return false
-	}
-	if f.hasMinScore && e.Score < f.minScore {
-		return false
-	}
-	return true
-}
-
-func (f agentEventFilter) matchesEvent(ev contractapi.Event) bool {
-	if f.netClass != "" {
-		if ev.Geo == nil || ev.Geo.NetClass != f.netClass {
-			return false
-		}
-	}
-	return true
-}
-
-func (s *AgentAPIService) listEvents(w http.ResponseWriter, r *http.Request) {
-	from, to, ok := window(w, r, contractapi.EventWindow)
-	if !ok {
-		return
-	}
-	limit, ok := limitOf(w, r)
-	if !ok {
-		return
-	}
-	f, ok := s.parseEventFilter(w, r)
-	if !ok {
-		return
-	}
-	addr, ok := addressParam(w, r)
-	if !ok {
-		return
-	}
-	bms, bseq, err := parseCursor(r.URL.Query().Get("cursor"))
-	if err != nil {
-		invalid(w, "cursor", "bad cursor")
-		return
-	}
-	seq, _ := strconv.ParseInt(bseq, 10, 64)
-	page := contractapi.EventPage{Items: []contractapi.Event{}}
-	scanned, more := 0, false
-	for {
-		chunk := min(1000, contractapi.MaxScanRows-scanned)
-		rows, err := s.St.EventsInRange(r.Context(), from, to, f.site, bms, seq, chunk)
-		if err != nil {
-			Problem(w, http.StatusInternalServerError, "internal", "")
-			return
-		}
-		full := false
-		for _, e := range rows {
-			scanned++
-			bms, seq = e.Time.UnixMilli(), e.Seq
-			if !f.matchesRow(e) || (addr.IsValid() && address(e.IP) != addr.String()) {
-				continue
-			}
-			ev := s.event(e, false)
-			if !f.matchesEvent(ev) {
-				continue
-			}
-			page.Items = append(page.Items, ev)
-			if full = len(page.Items) == limit; full {
-				break
-			}
-		}
-		if full {
-			more = true
-			break
-		}
-		if len(rows) < chunk {
-			break
-		}
-		if scanned >= contractapi.MaxScanRows {
-			more, page.ScanCapped = true, true
-			break
-		}
-	}
-	if more {
-		c := fmt.Sprintf("%d_%d", bms, seq)
-		page.NextCursor = &c
-	}
-	if c, ok := r.Context().Value(ctxKey{}).(*callInfo); ok {
-		c.rows = scanned
-	}
-	writeJSON(w, page)
-}
-
-func (s *AgentAPIService) getEvent(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if !uuidRe.MatchString(id) {
-		Problem(w, http.StatusNotFound, "not_found", "No such event.")
-		return
-	}
-	e, err := s.St.GetEvent(r.Context(), id)
-	if err != nil {
-		Problem(w, http.StatusNotFound, "not_found", "No such event.")
-		return
-	}
-	writeJSON(w, s.event(e, true))
-}
-
-func (s *AgentAPIService) incident(ctx context.Context, in *store.Incident) contractapi.Incident {
-	out := contractapi.Incident{Incident: in.Incident, Status: in.Status, Time: ts(in.Time), EventID: in.EventID, Sources: []string{}}
-	if out.Status != "unblocked" {
-		out.Status = "blocked"
-	}
-	out.ClientPseudonym, out.ClientNet = s.client(in.IP)
-	out.IP = address(in.IP)
-	out.Reason = contractapi.Sanitize(in.Reason, contractapi.MaxReason)
-	for _, src := range in.Sources {
-		if len(out.Sources) < 32 {
-			out.Sources = append(out.Sources, trimTo(src, 64))
-		}
-	}
-	if !in.UnblockedAt.IsZero() {
-		u := ts(in.UnblockedAt)
-		out.UnblockedAt = &u
-	}
-	out.Site = in.Site
-	// ADR-0011: aggregated incidents (count of blocked requests, first and last).
-	out.Count, out.FirstSeen, out.LastSeen = max(in.Count, 1), ts(in.Time), ts(in.Time)
-	if !in.FirstSeen.IsZero() {
-		out.FirstSeen = ts(in.FirstSeen)
-	}
-	if !in.LastSeen.IsZero() {
-		out.LastSeen = ts(in.LastSeen)
-	}
-	if s.pages != nil {
-		if sa := s.pages.SitesAffected(ctx, in.IP, in.Site, in.Time); sa != nil {
-			out.SitesAffected = &contractapi.SitesAffected{Sites: sa.Sites, Count: sa.Count, Total: sa.Total}
-		}
-		if b := s.pages.AgentIncidentBlock(ctx, in); b != nil {
-			b.AgentReason = contractapi.Sanitize(b.AgentReason, contractapi.MaxReason)
-			out.Block = b
-		}
-	}
-	return out
-}
-
-func (s *AgentAPIService) listIncidents(w http.ResponseWriter, r *http.Request) {
-	from, to, ok := window(w, r, contractapi.IncidentWindow)
-	if !ok {
-		return
-	}
-	limit, ok := limitOf(w, r)
-	if !ok {
-		return
-	}
-	q := r.URL.Query()
-	st := q.Get("status")
-	if st != "" && st != "blocked" && st != "unblocked" {
-		invalid(w, "status", "blocked or unblocked")
-		return
-	}
-	site, ok := s.siteParam(w, r)
-	if !ok {
-		return
-	}
-	bms, bid, err := parseCursor(q.Get("cursor"))
-	if err != nil {
-		invalid(w, "cursor", "bad cursor")
-		return
-	}
-	page := contractapi.IncidentPage{Items: []contractapi.Incident{}}
-	scanned, more := 0, false
-	for {
-		chunk := min(500, contractapi.MaxScanRows-scanned)
-		rows, err := s.St.IncidentsInRange(r.Context(), from, to, store.IncidentFilter{Site: site}, bms, bid, chunk)
-		if err != nil {
-			Problem(w, http.StatusInternalServerError, "internal", "")
-			return
-		}
-		full := false
-		for _, in := range rows {
-			scanned++
-			bms, bid = in.Time.UnixMilli(), in.Incident
-			if st == "" || in.Status == st {
-				page.Items = append(page.Items, s.incident(r.Context(), in))
-				if full = len(page.Items) == limit; full {
-					break
-				}
-			}
-		}
-		if full {
-			more = true
-			break
-		}
-		if len(rows) < chunk {
-			break
-		}
-		if scanned >= contractapi.MaxScanRows {
-			more, page.ScanCapped = true, true
-			break
-		}
-	}
-	if more {
-		c := fmt.Sprintf("%d_%s", bms, bid)
-		page.NextCursor = &c
-	}
-	if c, ok := r.Context().Value(ctxKey{}).(*callInfo); ok {
-		c.rows = scanned
-	}
-	writeJSON(w, page)
-}
-
-func (s *AgentAPIService) getIncident(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("incident")
-	if !incidentRe.MatchString(id) {
-		Problem(w, http.StatusNotFound, "not_found", "No such incident.")
-		return
-	}
-	in, err := s.St.GetIncident(r.Context(), id)
-	if err != nil {
-		Problem(w, http.StatusNotFound, "not_found", "No such incident.")
-		return
-	}
-	writeJSON(w, s.incident(r.Context(), in))
 }

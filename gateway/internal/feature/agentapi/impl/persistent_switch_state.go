@@ -11,7 +11,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
@@ -88,7 +87,7 @@ func (p *persistentSwitchState) source(s *AgentAPIService) string {
 // reload may have put another one in its place. Called with the lock of the
 // switch held.
 func (s *AgentAPIService) follower() *AgentAPIService {
-	if f := s.toggle.serving; f != nil {
+	if f := s.agentSwitch.serving; f != nil {
 		return f
 	}
 	return s
@@ -101,8 +100,8 @@ func (s *AgentAPIService) SharedKey() string { return switchKey }
 // changed it (ADR-0010). enabled false in this gateway's schild.yaml stays final,
 // as for its own dashboard.
 func (s *AgentAPIService) FollowShared(_ context.Context, v []byte) {
-	s.toggle.mu.Lock()
-	defer s.toggle.mu.Unlock()
+	s.agentSwitch.mu.Lock()
+	defer s.agentSwitch.mu.Unlock()
 	var overlay *switchOverlay
 	if len(v) > 0 {
 		o, whole, err := decodeOverlay(v)
@@ -115,18 +114,18 @@ func (s *AgentAPIService) FollowShared(_ context.Context, v []byte) {
 		}
 		overlay = o
 	}
-	f := s.follower()
-	before := s.toggle.on(f)
-	s.toggle.overlay = overlay
-	next := s.toggle.on(f)
+	follower := s.follower()
+	before := s.agentSwitch.on(follower)
+	s.agentSwitch.overlay = overlay
+	next := s.agentSwitch.on(follower)
 	if next == before {
 		return
 	}
 	if !next {
-		f.listener.close(s.log)
-	} else if s.toggle.serving != nil {
-		if err := f.listener.open(f); err != nil {
-			s.log.Error("agent API listener not started after another node switched it on (request handling is not affected)", "addr", f.cfg().AgentAPI.Listen, "err", err)
+		follower.listener.close(s.log)
+	} else if s.agentSwitch.serving != nil {
+		if err := follower.listener.open(follower); err != nil {
+			s.log.Error("agent API listener not started after another node switched it on (request handling is not affected)", "addr", follower.cfg().AgentAPI.Listen, "err", err)
 		}
 	}
 	s.log.Info("agent API switched by another node of the group", "enabled", next)
@@ -134,25 +133,25 @@ func (s *AgentAPIService) FollowShared(_ context.Context, v []byte) {
 
 // AgentAPISwitch is getAgentAPI of the dashboard.
 func (s *AgentAPIService) AgentAPISwitch(ctx context.Context) dashboard.AgentAPISwitch {
-	s.toggle.mu.Lock()
-	defer s.toggle.mu.Unlock()
+	s.agentSwitch.mu.Lock()
+	defer s.agentSwitch.mu.Unlock()
 	return s.follower().switchNow(ctx)
 }
 
 // switchNow is AgentAPISwitch with the lock of the switch held.
 func (s *AgentAPIService) switchNow(ctx context.Context) dashboard.AgentAPISwitch {
 	c := s.cfg().AgentAPI
-	st := dashboard.AgentAPISwitch{Enabled: s.toggle.on(s), ConfigEnabled: c.On(), Source: s.toggle.source(s),
-		Listen: c.Listen, Listening: s.listener.srv != nil, Error: s.listener.lastErr}
-	if o := s.toggle.overlay; o != nil && c.On() {
-		t := ts(o.UpdatedAt)
+	st := dashboard.AgentAPISwitch{Enabled: s.agentSwitch.on(s), ConfigEnabled: c.On(), Source: s.agentSwitch.source(s),
+		Listen: c.Listen, Listening: s.listener.server != nil, Error: s.listener.lastErr}
+	if o := s.agentSwitch.overlay; o != nil && c.On() {
+		t := formatTime(o.UpdatedAt)
 		st.UpdatedAt = &t
 		if o.User != "" {
 			st.Actor = &o.User
 		}
 	}
 	now := time.Now()
-	toks, _ := s.St.ListAgentTokens(ctx)
+	toks, _ := s.store.ListAgentTokens(ctx)
 	for _, t := range toks {
 		if !t.RevokedAt.IsZero() || !now.Before(t.Expires) {
 			continue
@@ -167,40 +166,40 @@ func (s *AgentAPIService) switchNow(ctx context.Context) dashboard.AgentAPISwitc
 
 // SetAgentAPI is setAgentAPI of the dashboard.
 func (s *AgentAPIService) SetAgentAPI(ctx context.Context, enabled *bool, user string) (dashboard.AgentAPISwitch, error) {
-	s.toggle.mu.Lock()
-	defer s.toggle.mu.Unlock()
-	f := s.follower()
-	before, beforeSource := s.toggle.on(f), s.toggle.source(f)
-	next, source := f.cfg().AgentAPI.On(), "config"
+	s.agentSwitch.mu.Lock()
+	defer s.agentSwitch.mu.Unlock()
+	follower := s.follower()
+	before, beforeSource := s.agentSwitch.on(follower), s.agentSwitch.source(follower)
+	next, source := follower.cfg().AgentAPI.On(), "config"
 	if enabled != nil && *enabled && !next {
-		return f.switchNow(ctx), dashboard.ErrAgentAPIConfigOff
+		return follower.switchNow(ctx), dashboard.ErrAgentAPIConfigOff
 	}
 	var overlay *switchOverlay
 	if enabled != nil {
 		next, source = next && *enabled, "dashboard"
 		overlay = &switchOverlay{Enabled: next, UpdatedAt: time.Now().UTC().Truncate(time.Second), User: user}
 	}
-	if next && s.toggle.serving != nil {
-		if err := f.listener.open(f); err != nil {
-			return f.switchNow(ctx), fmt.Errorf("%w: %s", dashboard.ErrAgentAPIListen, f.cfg().AgentAPI.Listen)
+	if next && s.agentSwitch.serving != nil {
+		if err := follower.listener.open(follower); err != nil {
+			return follower.switchNow(ctx), fmt.Errorf("%w: %s", dashboard.ErrAgentAPIListen, follower.cfg().AgentAPI.Listen)
 		}
 	}
 	entries := auditlog.One("agent_api.set", "agent_api", "", map[string]any{"enabled": before, "source": beforeSource}, map[string]any{"enabled": next, "source": source})
-	if err := s.Audit.Change(ctx, entries, func(ctx context.Context) error { return storeOverlay(ctx, s.St, overlay) }); err != nil {
+	if err := s.auditLog.Change(ctx, entries, func(ctx context.Context) error { return storeOverlay(ctx, s.store, overlay) }); err != nil {
 		// Not stored: the listener goes back to what holds.
 		if next && !before {
-			f.listener.close(s.log)
+			follower.listener.close(s.log)
 		}
 		return dashboard.AgentAPISwitch{}, err
 	}
-	s.toggle.overlay = overlay
+	s.agentSwitch.overlay = overlay
 	if !next {
-		f.listener.close(s.log)
+		follower.listener.close(s.log)
 	}
 	if next != before || enabled == nil {
-		s.log.Info("agent API switched", "enabled", next, "source", s.toggle.source(f), "user", user)
+		s.log.Info("agent API switched", "enabled", next, "source", s.agentSwitch.source(follower), "user", user)
 	}
-	return f.switchNow(ctx), nil
+	return follower.switchNow(ctx), nil
 }
 
 func storeOverlay(ctx context.Context, st *store.Store, o *switchOverlay) error {
@@ -213,9 +212,3 @@ func storeOverlay(ctx context.Context, st *store.Store, o *switchOverlay) error 
 	}
 	return st.Put(ctx, switchKey, raw)
 }
-
-var (
-	_ dashboard.SwitchesAgentAPI = (*AgentAPIService)(nil)
-	_ modules.FollowsSharedKey   = (*AgentAPIService)(nil)
-	_ modules.AnswersCalls       = (*AgentAPIService)(nil)
-)

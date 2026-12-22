@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -11,16 +12,26 @@ import (
 	"github.com/deutschland-schild/schild/contract/firewall"
 )
 
-// FirewallDeps is the handoff of the blocks to the host's firewall (FEAT-10).
-type FirewallDeps struct {
+// firewallHandoff is the handoff of the blocks to the host's firewall (FEAT-10).
+type firewallHandoff struct {
 	// Blocks returns every block that runs now, as the firewall gets it.
 	Blocks func() []firewall.Block
-	// Poll is how often a waiting call looks for a change (default 1 s).
-	Poll time.Duration
+	// poll is how often a waiting call looks for a change (default 1 s).
+	poll time.Duration
 	// Wait bounds a call (default firewall.Wait).
 	Wait time.Duration
 
 	*firewallReports
+}
+
+// firewallReports is what `schild firewall run` was given and what it said.
+type firewallReports struct {
+	mu   sync.Mutex
+	last firewall.Report
+	// sent remembers the clients of the last answers by revision, so that a
+	// report of what was applied names the clients the table holds.
+	sent  map[string]map[string]bool
+	order []string
 }
 
 // maxRevisions the gateway remembers for reports.
@@ -68,7 +79,7 @@ func (s *AgentAPIService) firewallBlocks() []firewall.Block {
 	return out
 }
 
-func (d *FirewallDeps) remember(rev string, blocks []firewall.Block) {
+func (d *firewallHandoff) remember(rev string, blocks []firewall.Block) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.sent == nil {
@@ -89,14 +100,14 @@ func (d *FirewallDeps) remember(rev string, blocks []firewall.Block) {
 	}
 }
 
-func (d *FirewallDeps) record(req firewall.SyncRequest, at time.Time) {
+func (d *firewallHandoff) record(req firewall.SyncRequest, at time.Time) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	clients, ok := d.sent[req.Applied]
 	d.last = firewall.Report{At: at, Applied: req.Applied, Held: req.Held, Table: req.Table, Version: req.Version, Error: req.Error, Clients: clients, Complete: ok}
 }
 
-func (d *FirewallDeps) answer() firewall.SyncResponse {
+func (d *firewallHandoff) answer() firewall.SyncResponse {
 	blocks := d.Blocks()
 	if blocks == nil {
 		blocks = []firewall.Block{}
@@ -107,18 +118,18 @@ func (d *FirewallDeps) answer() firewall.SyncResponse {
 // syncFirewall answers `schild firewall run`: a long poll that returns the
 // blocks that run as soon as they differ from what the firewall applied.
 func (s *AgentAPIService) syncFirewall(w http.ResponseWriter, r *http.Request) {
-	ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
-	if ci == nil {
-		Problem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
+	call, _ := r.Context().Value(agentCallKey{}).(*agentCall)
+	if call == nil {
+		writeProblem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
 		return
 	}
-	if !contractapi.AllowsWrite(ci.token.Scope, contractapi.OpSyncFirewall) {
-		Problem(w, http.StatusForbidden, contractapi.CodeScopeRequired, "Only schild firewall run calls this, with a token of scope firewall:sync: schild token add --scope firewall:sync --expires 365d --label firewall")
+	if !contractapi.AllowsWrite(call.token.Scope, contractapi.OpSyncFirewall) {
+		writeProblem(w, http.StatusForbidden, contractapi.CodeScopeRequired, "Only schild firewall run calls this, with a token of scope firewall:sync: schild token add --scope firewall:sync --expires 365d --label firewall")
 		return
 	}
-	d := s.Firewall
-	if d == nil || d.Blocks == nil {
-		Problem(w, http.StatusNotFound, "not_found", "Address blocks are not available on this gateway.")
+	handoff := s.Firewall
+	if handoff == nil || handoff.Blocks == nil {
+		writeProblem(w, http.StatusNotFound, "not_found", "Address blocks are not available on this gateway.")
 		return
 	}
 	var req firewall.SyncRequest
@@ -126,19 +137,19 @@ func (s *AgentAPIService) syncFirewall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(req.Applied) > 16 || req.Held < 0 || len(req.Table) > 64 || len(req.Version) > 128 || len([]rune(req.Error)) > 300 || hasControl(req.Error+req.Table+req.Version) {
-		Problem(w, http.StatusBadRequest, "invalid", "applied (a revision), held, table, version and error in one line.")
+		writeProblem(w, http.StatusBadRequest, "invalid", "applied (a revision), held, table, version and error in one line.")
 		return
 	}
-	d.record(req, s.now())
-	wait, poll := d.Wait, d.Poll
+	handoff.record(req, s.now())
+	wait, poll := handoff.Wait, handoff.poll
 	if wait <= 0 {
 		wait = firewall.Wait
 	}
 	if poll <= 0 {
 		poll = time.Second
 	}
-	ans := d.answer()
-	if ans.Revision == req.Applied {
+	answer := handoff.answer()
+	if answer.Revision == req.Applied {
 		deadline := time.NewTimer(wait)
 		defer deadline.Stop()
 		tick := time.NewTicker(poll)
@@ -155,15 +166,15 @@ func (s *AgentAPIService) syncFirewall(w http.ResponseWriter, r *http.Request) {
 			case <-deadline.C:
 				break wait
 			case <-tick.C:
-				if ans = d.answer(); ans.Revision != req.Applied {
+				if answer = handoff.answer(); answer.Revision != req.Applied {
 					break wait
 				}
 			}
 		}
 	}
-	d.remember(ans.Revision, ans.Blocks)
-	ci.rows = len(ans.Blocks)
-	writeJSON(w, ans)
+	handoff.remember(answer.Revision, answer.Blocks)
+	call.rows = len(answer.Blocks)
+	writeJSON(w, answer)
 }
 
 func hasControl(s string) bool {

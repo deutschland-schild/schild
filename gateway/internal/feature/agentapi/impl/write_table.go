@@ -9,23 +9,23 @@ import (
 // writeTable names the write a call asks for by its path, before a handler ran:
 // a call refused for its rate has no handler.
 type writeTable struct {
-	mux *http.ServeMux
-	ops map[string]string // pattern -> operation
+	mux        *http.ServeMux
+	operations map[string]string // pattern -> operation
 }
 
 func newWriteTable() *writeTable {
-	return &writeTable{mux: http.NewServeMux(), ops: map[string]string{}}
+	return &writeTable{mux: http.NewServeMux(), operations: map[string]string{}}
 }
 
 func (t *writeTable) add(rt route) {
-	t.ops[rt.pattern] = rt.op
+	t.operations[rt.pattern] = rt.operation
 	t.mux.HandleFunc(rt.pattern, func(http.ResponseWriter, *http.Request) {})
 }
 
 // op is the operation of a write, "" for any other call.
 func (t *writeTable) op(r *http.Request) string {
 	_, pattern := t.mux.Handler(r)
-	return t.ops[pattern]
+	return t.operations[pattern]
 }
 
 // isWriteCall reports whether r is one of the writes of this API.
