@@ -252,12 +252,12 @@ gateway/
   - *One word for both keys:* "portal API key" and "agent API key" in the docs, the help and the dashboard (today "portal key" and "agent token"). The prefixes `spk1_` and `sat1_`, the API paths, `schild portal`, `schild token` and the names in the database and the audit log stay.
   - *`schild proxy --listen ADDR --upstream URL`:* proxy mode from flags alone, without a `schild.yaml`.
 
-- **Three kinds of data (decided as the direction, not part of phases 1 to 4):**
+- **Three kinds of data (decided as the direction, not part of phases 1 to 4):** the names are TEMPORARY, above all RuntimeSettings. Do not use them in code, the API or the docs for users before they are settled.
 
   | Kind | Examples | How it changes | Lives in |
   | --- | --- | --- | --- |
   | *Config* | listeners, storage, cluster, websites | can change, with a clear lifecycle: check, load, in force or refused as a whole; also over a provisioning API | the Caddyfile, Caddy's config |
-  | *RuntimeSettings* (working name) | rate limits, rule states, detectors | on demand, in effect almost at once, without a reload; a change is stored and outlives a restart | Schild's store |
+  | *RuntimeSettings* (TEMPORARY name) | rate limits, rule states, detectors | on demand, in effect almost at once, without a reload; a change is stored and outlives a restart | Schild's store |
   | *Signals* | request events, statistics, counters | written by the gateway, never set by hand; can trigger a change of RuntimeSettings | Schild's store |
 
   - A setting belongs to one kind and has one place, so no kind overrides another. Policy leaves the configuration, and the overlay of the dashboard over `schild.yaml` goes.
