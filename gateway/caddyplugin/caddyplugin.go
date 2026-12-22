@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
@@ -373,9 +375,20 @@ func instanceKey(configOpt string) (key poolKey, path string, err error) {
 // other bytes than those the instance loaded).
 func loadInstance(configOpt string) (*instance, error) {
 	path := resolveConfigPath(configOpt)
-	b, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return &instance{path: path}, err
+	}
+	b, readErr := io.ReadAll(io.LimitReader(f, contract.MaxConfigBytes+1))
+	closeErr := f.Close()
+	if readErr != nil {
+		return &instance{path: path}, readErr
+	}
+	if closeErr != nil {
+		return &instance{path: path}, closeErr
+	}
+	if len(b) > contract.MaxConfigBytes {
+		return &instance{path: path}, fmt.Errorf("%s: config file exceeds %d bytes", path, contract.MaxConfigBytes)
 	}
 	site, err := config.ParseSite(b)
 	if err != nil {

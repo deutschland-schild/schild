@@ -10,7 +10,9 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -298,5 +300,78 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 	}
 	if dropped := testutil.ToFloat64(m.ExportDropped.WithLabelValues("otlp")); dropped != 1 {
 		t.Fatalf("schild_export_dropped_total = %v, want 1", dropped)
+	}
+}
+
+func TestFromRequestEntryRedactsPathAndNormalizesHost(t *testing.T) {
+	jwt := strings.Join([]string{"eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", "testonlysig123"}, ".")
+	token := strings.Repeat("9f8e7d6c", 5)
+	e := &reqring.Entry{
+		T:       time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC).UnixMilli(),
+		Site:    "shop",
+		Host:    "  Shop.Example.COM. ",
+		RawPath: "/users/alice@example.com/reset/" + token + "/jwt/" + jwt + "/orders/12345",
+		UA:      strings.Repeat("x", 1500),
+		Method:  0,
+		Status:  200,
+		Client:  netip.MustParseAddr("203.0.113.42"),
+	}
+	rec := FromRequestEntry("gw-1", config.ExportIPTruncated, e)
+	if rec.Host != "shop.example.com" {
+		t.Errorf("Host = %q, want %q", rec.Host, "shop.example.com")
+	}
+	for _, secret := range []string{"alice@example.com", token, jwt} {
+		if strings.Contains(rec.Path, secret) {
+			t.Errorf("Path leaked secret %q: %q", secret, rec.Path)
+		}
+		if strings.Contains(rec.Summary, secret) {
+			t.Errorf("Summary leaked secret %q: %q", secret, rec.Summary)
+		}
+	}
+	if !strings.Contains(rec.Path, "/orders/12345") {
+		t.Errorf("Path lost normal segments: %q", rec.Path)
+	}
+	if len(rec.UA) != 1024 {
+		t.Errorf("len(UA) = %d, want 1024", len(rec.UA))
+	}
+}
+
+func TestOTLPSinkRefusesRedirect(t *testing.T) {
+	var targetHits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/steal", http.StatusTemporaryRedirect)
+	}))
+	defer redirector.Close()
+
+	sink, err := NewOTLPSink(config.OTLPExport{
+		Enabled:   true,
+		Endpoint:  redirector.URL + "/v1/logs",
+		Headers:   map[string]string{"X-Api-Key": "super-secret"},
+		TimeoutMS: 2000,
+	}, "gw-1")
+	if err != nil {
+		t.Fatalf("NewOTLPSink: %v", err)
+	}
+	defer func() { _ = sink.Close() }()
+
+	err = sink.Send(context.Background(), []Record{{
+		Time:         time.Now().UTC().Format(time.RFC3339Nano),
+		TimeUnixNano: time.Now().UTC().UnixNano(),
+		Node:         "gw-1",
+		Stream:       StreamEvent,
+		Type:         "schild.request.blocked.v1",
+		Summary:      "blocked",
+	}})
+	if err == nil || !strings.Contains(err.Error(), "307") {
+		t.Fatalf("Send err = %v, want HTTP 307 error", err)
+	}
+	if got := targetHits.Load(); got != 0 {
+		t.Fatalf("redirect target received %d requests, want 0", got)
 	}
 }

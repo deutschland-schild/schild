@@ -39,17 +39,48 @@ type agentSwitch struct {
 	lastErr string
 }
 
+// decodeAgentOverlay reads a stored switch. whole is false for a value
+// without the field "enabled". A group shares the switch field by field
+// (autoCodec), so the store of a node can hold a part of it for a moment:
+// the fields of another node arrive one by one. Such a part says nothing
+// about the switch. (Before, it was read as enabled false: a node closed
+// its listener when another node switched the agent API on, until the
+// field arrived.)
+func decodeAgentOverlay(raw []byte) (o *agentAPIOverlay, whole bool, err error) {
+	var v struct {
+		Enabled   *bool     `json:"enabled"`
+		UpdatedAt time.Time `json:"updated_at"`
+		User      string    `json:"user"`
+	}
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, false, err
+	}
+	if v.Enabled == nil {
+		return nil, false, nil
+	}
+	return &agentAPIOverlay{Enabled: *v.Enabled, UpdatedAt: v.UpdatedAt, User: v.User}, true, nil
+}
+
 func (a *App) loadAgentSwitch(ctx context.Context) {
 	raw, err := a.Store.Get(ctx, agentAPIStoreKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return
 	}
-	var o agentAPIOverlay
-	if err != nil || json.Unmarshal(raw, &o) != nil {
+	var o *agentAPIOverlay
+	whole := false
+	if err == nil {
+		o, whole, err = decodeAgentOverlay(raw)
+	}
+	if err != nil {
 		a.log.Warn("agent API: the stored switch is not readable; schild.yaml decides", "err", err)
 		return
 	}
-	a.agent.overlay = &o
+	if !whole {
+		// A part of the switch of another node, stored right before the
+		// stop: schild.yaml decides until the rest arrives.
+		return
+	}
+	a.agent.overlay = o
 }
 
 // followAgentSwitch brings the switch into force after another node of a
@@ -63,12 +94,17 @@ func (a *App) followAgentSwitch(_ context.Context, v []byte) {
 	before := a.agentAPIOnLocked()
 	var overlay *agentAPIOverlay
 	if len(v) > 0 {
-		var o agentAPIOverlay
-		if json.Unmarshal(v, &o) != nil {
+		o, whole, err := decodeAgentOverlay(v)
+		if err != nil {
 			a.log.Warn("agent API: the switch another node set is not readable; this node keeps its own")
 			return
 		}
-		overlay = &o
+		if !whole {
+			// The fields arrive one by one, and "enabled" is not there
+			// yet or went first: what holds stays until the rest arrives.
+			return
+		}
+		overlay = o
 	}
 	a.agent.overlay = overlay
 	next := a.agentAPIOnLocked()
