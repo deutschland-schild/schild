@@ -13,7 +13,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
 // TestSIGTERMDrainsANode: a node of a group that gets SIGTERM answers the

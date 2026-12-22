@@ -17,8 +17,8 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
 // e2eBackend is a test application behind the schild handler.

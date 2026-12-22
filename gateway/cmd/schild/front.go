@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/failopen"
+	"github.com/deutschland-schild/schild/gateway/internal/host/failopen"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/ratelog"
 )
 

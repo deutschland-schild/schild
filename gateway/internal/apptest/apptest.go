@@ -61,9 +61,9 @@ import (
 
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin" // the module and the adapter
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
 // Harness is a running schild with a test backend.

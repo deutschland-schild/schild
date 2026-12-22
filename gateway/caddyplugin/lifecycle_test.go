@@ -18,9 +18,9 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 

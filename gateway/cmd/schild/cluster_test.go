@@ -15,8 +15,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
 )
 
 func clusterConfig(t *testing.T, name, listen, secretFile string) (cfgPath, dataDir string) {
