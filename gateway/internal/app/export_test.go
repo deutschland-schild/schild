@@ -74,7 +74,7 @@ func (a *App) AgeHumanCheckKeys(ctx context.Context, at time.Time) error {
 	if err != nil {
 		return err
 	}
-	return a.takeModuleValue(humancheck.StoreKey)(ctx, old, next)
+	return a.takeSharedValue(ctx, humancheck.StoreKey, old, next)
 }
 
 // CleanVitals bounds the vitals another node told (cluster_status.go).
@@ -330,4 +330,12 @@ func ReleaseMemory() (note func(ip string, at time.Time), before func(ip string,
 	return func(ip string, at time.Time) { s.NoteReleasedAt(key(ip), at) },
 		func(ip string, since, now time.Time) bool { return s.ReleasedBeforeAt(key(ip), since, now) },
 		func() int { return s.ReleasedCount() }
+}
+
+// SharedThingOrder returns the things with a name in the order of the first sync.
+func (a *App) SharedThingOrder() (keys []string) {
+	for _, t := range a.sharedThings() {
+		keys = append(keys, t.key())
+	}
+	return keys
 }

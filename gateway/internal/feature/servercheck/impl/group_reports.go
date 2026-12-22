@@ -179,6 +179,22 @@ func (m *HostInventory) RemovePeer(ctx context.Context, nodeID string) error {
 	return tx.Commit()
 }
 
+// SharedValues are the accepted findings of all gateways. They lie in the table
+// host_accepted, so the group reads them here.
+func (s *ServerCheckService) SharedValues() []modules.SharedValue {
+	self := func() string {
+		if g := s.core.GroupRecords(); g != nil {
+			return g.ID()
+		}
+		return "" // no node: there is nothing to share
+	}
+	return []modules.SharedValue{{Key: "host_accepted", Depth: 1,
+		Read: func(ctx context.Context) ([]byte, error) { return s.DumpClusterAccepted(ctx, self()) },
+		Take: func(ctx context.Context, old, value []byte) error {
+			return s.SwapClusterAccepted(ctx, self(), old, value)
+		}}}
+}
+
 // DumpClusterAccepted returns all accepted findings for cluster gateways (local
 // mapped to selfNodeID, plus peer gateways) as canonical JSON for cluster sync.
 func (m *HostInventory) DumpClusterAccepted(ctx context.Context, selfNodeID string) ([]byte, error) {

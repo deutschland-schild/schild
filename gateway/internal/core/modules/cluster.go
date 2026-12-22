@@ -21,21 +21,32 @@ type HasSharedValues interface {
 	SharedValues() []SharedValue
 }
 
-// SharedValue is a JSON object or list in schild.db that every gateway of a group
-// has. The group sees a change of it by itself; the module does not tell it.
+// SharedValue is a value that every gateway of a group has, cut into entries. Two
+// gateways that change different entries both keep their change. The group sees a
+// change of it by itself; the owner does not tell it.
+//
+// It is a JSON object, unless ListID, NameItem or Whole says otherwise.
 type SharedValue struct {
 	// Key is the key of the value in schild.db.
 	Key string
-	// Depth is how deep the object is cut into entries. Two gateways that
-	// change different entries both keep their change. With 2, in
+	// Depth is how deep the object is cut into entries. With 2, in
 	// {"entries": {"shop.example": {…}}} each website is one entry.
 	Depth int
-	// ListID, when set, says that the value is a list of objects and no object:
-	// each is one entry, named by this field.
+	// ListID, when set, says that the value is a list of objects: each is one
+	// entry, named by this field.
 	ListID string
-	// Take stores value and makes it effective. old is what schild.db held
-	// when the group put value together: Take stores with store.Swap, so that a
-	// change made here meanwhile is not lost.
+	// NameItem, when set, says the same of a list whose objects have no such
+	// field. An error: the item is none of this list, and a stored list with one
+	// is not shared. valid false: the item is not taken from another gateway.
+	NameItem func(item []byte) (name string, valid bool, err error)
+	// Whole: the value is one entry, such as a key.
+	Whole bool
+	// Read, when set, returns the value in place of schild.db under Key. Take then
+	// stores it where Read finds it.
+	Read func(ctx context.Context) ([]byte, error)
+	// Take stores value and makes it effective. old is what the group read when it
+	// put value together: Take stores with store.Swap, so that a change made here
+	// meanwhile is not lost. nil: storing it is all there is to do.
 	Take func(ctx context.Context, old, value []byte) error
 	// OnceForGroup: every gateway makes this value at its first start, and a
 	// group needs a single one, such as the keys behind a cookie. One gateway
@@ -53,6 +64,26 @@ type FollowsSharedKey interface {
 	// FollowShared is told the value once a change of another gateway is stored,
 	// empty when it was removed. The fields of an object can arrive one by one.
 	FollowShared(ctx context.Context, value []byte)
+}
+
+// HasSharedTables is a module with tables the gateways of a group share.
+type HasSharedTables interface {
+	SharedTables() []SharedTable
+}
+
+// SharedTable is a table of schild.db that every gateway of a group has. Each row
+// is an entry, as those of a SharedValue.
+type SharedTable struct {
+	// Class is the class of its records (contracts/cluster.md): ClassAccess or
+	// ClassLogins.
+	Class string
+	// Name is its name in store.DumpShared.
+	Name string
+	// KeyColumns is how many of its first columns name a row.
+	KeyColumns int
+	// Taken puts rows of other gateways in force, once they are stored. nil:
+	// whoever needs them reads the table.
+	Taken func(ctx context.Context)
 }
 
 // HasGroupJobs is a module with work that is done once per period: by one
@@ -74,8 +105,7 @@ type GroupJob struct {
 }
 
 // HostReports is the module with the reports of the server check (FEAT-16).
-// The group brings the report of each gateway to the others and shares which
-// findings are accepted; the monitoring reads the system of this server from
+// The group brings the report of each gateway to the others; the monitoring reads the system of this server from
 // the report. Without host_check in schild.yaml there is no report, and none of
 // another gateway is stored.
 type HostReports interface {
@@ -89,12 +119,6 @@ type HostReports interface {
 	UpsertPeerReport(ctx context.Context, node, hostname, digest string, report []byte) error
 	// RemovePeer drops what is stored of a gateway that left the group.
 	RemovePeer(ctx context.Context, node string) error
-	// DumpClusterAccepted returns the accepted findings of all gateways as a
-	// JSON object; self is this node. They lie in a table, so they are no
-	// SharedValue. SwapClusterAccepted stores value in their place, or returns
-	// store.ErrChanged when they are not old any more.
-	DumpClusterAccepted(ctx context.Context, self string) ([]byte, error)
-	SwapClusterAccepted(ctx context.Context, self string, old, value []byte) error
 }
 
 // HostReportInfo is what a gateway tells the others of its newest report.

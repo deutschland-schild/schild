@@ -48,7 +48,7 @@ func testGrant(path, rule, created string) contractapi.ExceptionGrant {
 // The codec of the grants: one entry per rule of an exception, and only a
 // grant under its own key is put in.
 func TestExceptionCodec(t *testing.T) {
-	c := exceptionCodec{}
+	c := namedCodec{name: nameGrant}
 	a, b := testGrant("/a", "941100", "2026-12-14T10:00:00Z"), testGrant("/a", "942100", "2026-12-14T10:00:00Z")
 	blob, _ := json.Marshal([]contractapi.ExceptionGrant{a, b})
 	entries, err := c.split(blob)

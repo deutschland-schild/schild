@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"net/netip"
 	"reflect"
+	"slices"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -62,107 +64,123 @@ func sum(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-func (a *App) kvThing(id string, codec entryCodec, apply func(ctx context.Context, old, v []byte) error) sharedThing {
-	return sharedThing{class: contract.ClassSettings, id: id, codec: codec,
+// firstSync is the order a node takes the shared things in at its first sync:
+// settings before what rests on them. Between the two parts come the values of
+// the modules that are not named here, by the id of their module.
+var firstSync = struct{ first, last []string }{
+	first: []string{
+		contract.ClassSettings + "/" + dashLimitsKey,
+		contract.ClassSettings + "/" + overlayKey,
+		contract.ClassSettings + "/" + ownersKey,
+	},
+	last: []string{
+		contract.ClassSettings + "/" + ruleExceptionsKey,
+		contract.ClassSettings + "/" + acceptedID,
+		contract.ClassSettings + "/" + agentPseudonymKey,
+		contract.ClassAccess + "/allowlist",
+		contract.ClassAccess + "/ip_exceptions",
+		contract.ClassAccess + "/rule_decisions",
+		contract.ClassLogins + "/users",
+		contract.ClassLogins + "/sessions",
+		contract.ClassLogins + "/agent_tokens",
+	},
+}
+
+// acceptedID is the thing of the accepted findings of the server check
+// (servercheck.Service.SharedValues). It lies in a table of its module, never in
+// the kv table.
+const acceptedID = "host_accepted"
+
+// sharedThings lists what the group shares and names, in the order of firstSync.
+func (a *App) sharedThings() []sharedThing {
+	var things []sharedThing
+	for _, v := range a.sharedValues() {
+		things = append(things, a.valueThing(v))
+	}
+	for _, t := range a.sharedTables() {
+		things = append(things, a.tableThing(t))
+	}
+	place := func(t sharedThing) int {
+		if i := slices.Index(firstSync.first, t.key()); i >= 0 {
+			return i - len(firstSync.first)
+		}
+		return 1 + slices.Index(firstSync.last, t.key()) // 0: in neither
+	}
+	slices.SortStableFunc(things, func(x, y sharedThing) int { return place(x) - place(y) })
+	return things
+}
+
+// valueThing is a shared value. A reload makes the modules anew, so each call
+// asks for the value of the one that runs.
+func (a *App) valueThing(v modules.SharedValue) sharedThing {
+	var codec entryCodec = objectCodec{depth: v.Depth}
+	switch {
+	case v.ListID != "":
+		codec = listCodec{id: v.ListID}
+	case v.NameItem != nil:
+		codec = namedCodec{name: v.NameItem}
+	case v.Whole:
+		codec = wholeCodec{}
+	}
+	t := a.kvThing(v.Key, codec, nil)
+	if v.Read != nil {
+		t.read = func(ctx context.Context) ([]byte, error) {
+			if now, ok := a.sharedValue(v.Key); ok {
+				return now.Read(ctx)
+			}
+			return nil, nil
+		}
+	}
+	if v.Take != nil {
+		t.write = func(ctx context.Context, old, value []byte) error {
+			return a.takeSharedValue(ctx, v.Key, old, value)
+		}
+	}
+	if v.OnceForGroup {
+		t = a.firstOnce(t)
+	}
+	return t
+}
+
+func (a *App) takeSharedValue(ctx context.Context, key string, old, value []byte) error {
+	v, ok := a.sharedValue(key)
+	if !ok {
+		return fmt.Errorf("no module takes %s", key)
+	}
+	return v.Take(ctx, old, value)
+}
+
+// kvThing is a value of the kv table. write is nil when storing it is all there
+// is to do.
+func (a *App) kvThing(id string, codec entryCodec, write func(ctx context.Context, old, v []byte) error) sharedThing {
+	if write == nil {
+		write = func(ctx context.Context, old, v []byte) error { return a.Store.Swap(ctx, id, old, v) }
+	}
+	return sharedThing{class: contract.ClassSettings, id: id, codec: codec, write: write,
 		read: func(ctx context.Context) ([]byte, error) {
 			v, err := a.Store.Get(ctx, id)
 			if errors.Is(err, store.ErrNotFound) {
 				return nil, nil
 			}
 			return v, err
-		},
-		write: func(ctx context.Context, old, v []byte) error {
-			if apply != nil {
-				return apply(ctx, old, v)
-			}
-			return a.Store.Swap(ctx, id, old, v)
 		}}
 }
 
-func (a *App) tableThing(class, id string, pk int, after func(ctx context.Context)) sharedThing {
-	return sharedThing{class: class, id: id, codec: tableCodec{pk: pk},
-		read: func(ctx context.Context) ([]byte, error) { return a.Store.DumpShared(ctx, id) },
+// tableThing is a shared table. The module that runs is asked as for a value.
+func (a *App) tableThing(t modules.SharedTable) sharedThing {
+	return sharedThing{class: t.Class, id: t.Name, codec: tableCodec{pk: t.KeyColumns},
+		read: func(ctx context.Context) ([]byte, error) { return a.Store.DumpShared(ctx, t.Name) },
 		write: func(ctx context.Context, old, v []byte) error {
-			if err := a.Store.SwapShared(ctx, id, old, v); err != nil {
+			if err := a.Store.SwapShared(ctx, t.Name, old, v); err != nil {
 				return err
 			}
-			if after != nil {
-				after(ctx)
+			for _, now := range a.sharedTables() {
+				if now.Name == t.Name && now.Taken != nil {
+					now.Taken(ctx)
+				}
 			}
 			return nil
 		}}
-}
-
-// sharedThings lists what the group shares as whole values, in the order a
-// node takes them at its first sync: settings before what rests on them.
-func (a *App) sharedThings() []sharedThing {
-	things := []sharedThing{
-		a.kvThing(dashLimitsKey, listCodec{id: "id"}, a.takeStoredSettings(dashLimitsKey)),
-		a.kvThing(overlayKey, objectCodec{depth: 8}, a.takeStoredSettings(overlayKey)),
-		a.kvThing(ownersKey, objectCodec{depth: 1}, nil),
-	}
-	for _, v := range a.sharedValues() {
-		var codec entryCodec = objectCodec{depth: v.Depth}
-		if v.ListID != "" {
-			codec = listCodec{id: v.ListID}
-		}
-		t := a.kvThing(v.Key, codec, a.takeModuleValue(v.Key))
-		if v.OnceForGroup {
-			t = a.firstOnce(t)
-		}
-		things = append(things, t)
-	}
-	things = append(things,
-		a.kvThing(ruleExceptionsKey, exceptionCodec{}, a.takeRuleExceptions))
-	if _, ok := a.hostReports(); ok {
-		things = append(things, a.acceptedFindings())
-	}
-	return append(things,
-		// The agent API reads this key at its first call: a node that
-		// served agents before it joined names clients its own way until
-		// its next start.
-		a.kvThing("agent_pseudonym_key_v1", wholeCodec{}, nil),
-		a.tableThing(contract.ClassAccess, "allowlist", 1, a.reloadAllowlist),
-		// An exception is the same on every node by all it says.
-		a.tableThing(contract.ClassAccess, "ip_exceptions", 4, func(ctx context.Context) {
-			if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-				a.Gate.Exceptions.Load(xs)
-			}
-		}),
-		a.tableThing(contract.ClassAccess, "rule_decisions", 3, func(ctx context.Context) {
-			a.reloadSharedRules(ctx)
-		}),
-		a.tableThing(contract.ClassLogins, "users", 1, func(ctx context.Context) {
-			if err := a.setupCode.ClearWithUsers(ctx); err != nil {
-				a.log.Warn("cluster: setup code not cleared after taking logins", "err", err)
-			}
-		}),
-		a.tableThing(contract.ClassLogins, "sessions", 1, nil),
-		a.tableThing(contract.ClassLogins, "agent_tokens", 1, nil),
-	)
-}
-
-// acceptedID is the thing of the accepted findings of the server check. It
-// lies in a table of its module, never in the kv table.
-const acceptedID = "host_accepted"
-
-func (a *App) acceptedFindings() sharedThing {
-	return sharedThing{class: contract.ClassSettings, id: acceptedID, codec: objectCodec{depth: 1},
-		read: func(ctx context.Context) ([]byte, error) {
-			m, ok := a.hostReports()
-			if !ok || a.Cluster == nil {
-				return nil, nil
-			}
-			return m.DumpClusterAccepted(ctx, a.Cluster.ID())
-		},
-		write: func(ctx context.Context, old, v []byte) error {
-			m, ok := a.hostReports()
-			if !ok || a.Cluster == nil {
-				return nil
-			}
-			return m.SwapClusterAccepted(ctx, a.Cluster.ID(), old, v)
-		},
-	}
 }
 
 // The first keys of the browser check are made by every node at its first
@@ -287,7 +305,7 @@ func (a *App) takeStoredSettings(id string) func(ctx context.Context, old, v []b
 // grants.
 //
 // Nothing is settled here. A grant is one rule of one exception and an
-// entry of its own (exceptionCodec), so what two gateways set for one value
+// entry of its own (nameGrant), so what two gateways set for one value
 // at the same moment are different entries unless they name the same rule,
 // and then both say the same: that rule is off for that value. The record
 // with the later clock names who took it off and why.
@@ -297,7 +315,7 @@ func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
 		return err
 	}
 	if dropped > 0 {
-		// exceptionCodec lets none in, so this is a value written past it.
+		// nameGrant lets none in, so this is a value written past it.
 		return fmt.Errorf("%d entries of the group are no grant of a rule exception", dropped)
 	}
 	a.exceptionsMu.Lock()
