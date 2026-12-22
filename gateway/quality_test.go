@@ -206,19 +206,19 @@ func TestCodeQualityReport(t *testing.T) {
 }
 
 // TestCodeQualityRatchet prevents code-quality regressions (new god files,
-// overly complex functions, or bloated new verdict packages). Lower these
+// overly complex functions, or bloated contracts between modules). Lower these
 // budgets as legacy hotspots are refactored.
 func TestCodeQualityRatchet(t *testing.T) {
 	snap := collectQualitySnapshot(t, "internal")
 
 	// Strict budgets for newly designed foundation packages.
 	for _, f := range snap.Funcs {
-		if strings.HasPrefix(f.File, verdictPackage+"/") {
+		if strings.HasPrefix(f.File, contractsPackage+"/") {
 			if f.Complexity > 15 {
-				t.Errorf("%s:%d %s: complexity %d exceeds strict verdict limit 15", f.File, f.Line, f.Name, f.Complexity)
+				t.Errorf("%s:%d %s: complexity %d exceeds the strict limit 15", f.File, f.Line, f.Name, f.Complexity)
 			}
 			if f.Lines > 80 {
-				t.Errorf("%s:%d %s: length %d LOC exceeds strict verdict limit 80", f.File, f.Line, f.Name, f.Lines)
+				t.Errorf("%s:%d %s: length %d LOC exceeds the strict limit 80", f.File, f.Line, f.Name, f.Lines)
 			}
 		}
 	}

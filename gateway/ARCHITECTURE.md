@@ -14,7 +14,7 @@ the features become Caddy modules one at a time.
 
 | Folder | What lies there |
 | --- | --- |
-| `core/` | What every feature needs: the interfaces of the request path (`verdict`, no internal imports at all), the pipeline (`gate`), the Caddy modules and the checks of a Caddyfile (`caddymodule`), `store` (SQLite), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
+| `core/` | What every feature needs: the pipeline (`gate`), the Caddy modules and the checks of a Caddyfile (`caddymodule`), `store` (SQLite), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
 | `feature/` | One folder for each capability. Protections wired into the gate: `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `export`, `geo`, `monitoring`, `servercheck`, `waf`, `waf_crowdsec` |
 | `lib/` | Libraries without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `redact`, `useragent`. A package that keeps state belongs to the core or to a feature |
 | `host/` | What runs outside the gateway: `hostagent`, `hostcheck`, `hostcli`, `hostsetup`, `nftfw`, `logcheck`, `failopen` (`schild front`) |
@@ -60,7 +60,7 @@ in flight keeps the instance it started with and is never dropped.
 ## 3. Lifecycle interfaces (no `init()` magic)
 
 Caddy registers modules with `init()`. Schild does not: in `internal/app`,
-the protections and `internal/core/verdict` a bare `func init()` is forbidden,
+the protections and `internal/core/modules` a bare `func init()` is forbidden,
 so a dependency is always traceable with "Go to Definition". The wiring root
 constructs components and registers them explicitly in `App.New` through
 these interfaces (`internal/app/lifecycle.go`):
@@ -100,7 +100,7 @@ implementing these interfaces, and `modules.All` finds it.
 
 ## 4. Hot-path discipline
 
-- **Zero allocation where it counts.** One `verdict.Request` per request,
+- **Zero allocation where it counts.** One `reqInfo` per request,
   reused structs, and compiled lookup tables (one byte per crawler bot id, the
   WAF instance pointer) read through `atomic.Pointer`. A policy or rule change
   is a compile-once, swap-once operation in the background, not a per-request
@@ -123,9 +123,8 @@ implementing these interfaces, and `modules.All` finds it.
 [arch_test.go](arch_test.go) parses every non-test Go file under
 `internal/` and enforces:
 
-- **Import boundaries** (`TestArchitectureImportBoundaries`): `verdict` has
-  zero internal imports; a protection never imports `internal/app` or another
-  protection; a hot-path package never imports `store` or a management API;
+- **Import boundaries** (`TestArchitectureImportBoundaries`): a protection
+  never imports `internal/app` or another protection; a hot-path package never imports `store` or a management API;
   a management API never imports a protection (it reaches them
   only through consumer-side interfaces and DTOs wired in `internal/app`;
   `legacyManagementFeatureImports` is empty and stays empty).
@@ -136,17 +135,17 @@ implementing these interfaces, and `modules.All` finds it.
   `caddyplugin/standard` imports a module, a module imports of other features
   the contracts only and not the app, and only its package `caddymodule` imports Caddy.
   `moduleImportsForNow` lists the exceptions and what ends each.
-- **No `init()`** in `app`, the protections, the modules or `verdict`
+- **No `init()`** in `app`, the protections, the modules or `core/modules`
   (`TestNoInitInFeaturesOrApp`).
-- **No `fmt.Print*`** in `gate`, `verdict` or a protection
+- **No `fmt.Print*`** in `gate`, `core/modules` or a protection
   (`TestNoFmtPrintInFeaturesOrGate`).
-- **No `time.Sleep`** in `verdict` or a protection
+- **No `time.Sleep`** in `core/modules` or a protection
   (`TestNoTimeSleepOnHotPath`).
 
 [quality_test.go](quality_test.go) computes a scorecard (largest files,
 cyclomatic complexity, internal fan-out) and ratchets it:
 
-- **`TestCodeQualityRatchet`** — strict limits for `internal/core/verdict`
+- **`TestCodeQualityRatchet`** — strict limits for `internal/core/modules`
   (complexity ≤ 15, function length ≤ 80 lines) and global budgets locked at
   `0 / 0 / 0`: 0 files over 700 lines, 0 functions over 150 lines and 0
   functions with cyclomatic complexity above 25. Never raise them.
@@ -173,7 +172,7 @@ gateways and measure time windows, so they run in `gateway-test` as
 | --- | --- |
 | Rules for contributors | [CODING_GUIDELINES.md](CODING_GUIDELINES.md) |
 | Request pipeline | [internal/core/gate/gate.go](internal/core/gate/gate.go) |
-| Shared hot-path contracts | [internal/core/verdict/verdict.go](internal/core/verdict/verdict.go) |
+| What the gate asks its modules | [internal/core/modules/gate.go](internal/core/modules/gate.go) |
 | Lifecycle interfaces | [internal/app/lifecycle.go](internal/app/lifecycle.go) |
 | Wiring root | [internal/app/doc.go](internal/app/doc.go) |
 | Caddy module and ingress | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |

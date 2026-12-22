@@ -4,10 +4,9 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 ## 1. Package boundaries
 
-- **Hot path vs. management:** Keep request-path logic (`internal/core/gate`, `internal/core/caddymodule`, `internal/core/verdict`, `internal/feature/*`) strictly separate from management APIs (`internal/feature/dashboard`, `internal/feature/agentapi`, `internal/feature/integrationapi`).
-- **No cross-feature imports:** `internal/feature/<A>` must never import `internal/feature/<B>` or `internal/app`. Share hot-path contracts through `internal/core/verdict` or `contract/*`.
+- **Hot path vs. management:** Keep request-path logic (`internal/core/gate`, `internal/core/caddymodule`, `internal/feature/*`) strictly separate from management APIs (`internal/feature/dashboard`, `internal/feature/agentapi`, `internal/feature/integrationapi`).
+- **No cross-feature imports:** `internal/feature/<A>` must never import `internal/feature/<B>` or `internal/app`. Share hot-path contracts through `internal/core/modules` or `contract/*`.
 - **Package names with several words use underscores** (`portal_api_keys`, `waf_crowdsec`), and the folder has the same name. This differs from the Go convention on purpose: long names stay readable. Existing names stay as they are.
-- **No `internal/*` imports in `internal/core/verdict`:** `internal/core/verdict` stays dependency-free so both `gate` and `feature/*` can import it without cycles.
 - **No SQLite or management imports on the hot path:** Hot-path stages read compiled in-memory state (`atomic.Pointer`) only — never synchronous SQLite queries or management packages.
 
 ## 2. Explicit wiring & lifecycle (Caddy-inspired, without `init()` magic)
@@ -21,11 +20,11 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 - **No `time.Sleep` on the hot path:** Use `context.Context` timeouts, bounded semaphores (`EvalLimits`), or tickers in background loops.
 - **No `fmt.Print*` in production packages:** Use structured `log/slog` loggers passed explicitly at construction time.
-- **Keep hot-path allocations minimal:** Reuse per-request structs (`verdict.Request`) and precompiled lookup tables (`atomic.Pointer`).
+- **Keep hot-path allocations minimal:** Reuse per-request structs (`reqInfo`) and precompiled lookup tables (`atomic.Pointer`).
 
 ## 4. Keep files & PRs small and human-reviewable
 
 - **One responsibility per file:** Do not append unrelated helpers to `app.go`.
 - **Comments explain *why*, not *what*:** Skip boilerplate docstrings that merely restate the function name.
 - **Contracts first:** Any change to config, OpenAPI, or wire payloads starts in `contracts/` and passes `make contracts-test`.
-- **Tests live next to the code:** Every new `verdict.Stage` or `Component` ships with focused unit tests in the same package.
+- **Tests live next to the code:** Every new module or `Component` ships with focused unit tests in the same package.

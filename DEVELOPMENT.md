@@ -31,8 +31,8 @@ python3 scripts/check-specs.py # validate specs/ frontmatter & structure
 
 | Layer | Path | Responsibility |
 | --- | --- | --- |
-| Verdict core | `gateway/internal/core/verdict` | Request-path interfaces (`Stage`, `Observer`, `Chain`, `Request`, `Verdict`). No internal imports |
-| Request gate | `gateway/internal/core/gate` | Runs the `verdict.Chain` for each HTTP request |
+| Contracts between modules | `gateway/internal/core/modules` | What the core and the modules know of each other |
+| Request gate | `gateway/internal/core/gate` | Checks each HTTP request in a fixed order |
 | Core | `gateway/internal/core/*` | What every feature needs: `caddymodule`, `store`, `auditlog`, `eventlog`, `sites`, `limits/connlimit`, `limits/waitpage`, `jobs`, `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, `host_commands` |
 | Protections | `gateway/internal/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck`: self-contained, no imports between them |
 | Other features | `gateway/internal/feature/*` | `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck`, `waf` (with `ruleset`), `waf_crowdsec` |
