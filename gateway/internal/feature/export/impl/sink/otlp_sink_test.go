@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 )
 
 func TestOTLPSinkRefusesRedirect(t *testing.T) {
@@ -36,11 +37,11 @@ func TestOTLPSinkRefusesRedirect(t *testing.T) {
 	}
 	defer func() { _ = sink.Close() }()
 
-	_, err = sink.Send(context.Background(), []ExportRecord{{
+	_, err = sink.Send(context.Background(), []export_record.ExportRecord{{
 		Time:         time.Now().UTC().Format(time.RFC3339Nano),
 		TimeUnixNano: time.Now().UTC().UnixNano(),
 		Node:         "gw-1",
-		Stream:       StreamEvent,
+		Stream:       export_record.StreamEvent,
 		Type:         "schild.request.blocked.v1",
 		Summary:      "blocked",
 	}})

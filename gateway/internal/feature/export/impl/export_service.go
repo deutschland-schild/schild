@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
@@ -51,7 +52,7 @@ type ExportService struct {
 // exportSinkWorker sends what is in the queue of one sink, in batches.
 type exportSinkWorker struct {
 	sink          sink.ExportSink
-	queue         chan sink.ExportRecord
+	queue         chan export_record.ExportRecord
 	maxBatchSize  int
 	flushInterval time.Duration
 	metrics       *metrics.Metrics
@@ -106,7 +107,7 @@ func newExportServiceWithSinks(cfg config.Export, gatewayNodeID string, m *metri
 	for _, s := range sinks {
 		e.workers = append(e.workers, &exportSinkWorker{
 			sink:          s,
-			queue:         make(chan sink.ExportRecord, queueSize),
+			queue:         make(chan export_record.ExportRecord, queueSize),
 			maxBatchSize:  batchSize,
 			flushInterval: cfg.FlushInterval(),
 			metrics:       m,
@@ -144,7 +145,7 @@ func (e *ExportService) OnEventsStored(rows []*store.EventRow) {
 		if r == nil {
 			continue
 		}
-		record := recordOfEvent(e.gatewayNodeID, e.cfg.IPMode, r)
+		record := export_record.NewFromEvent(e.gatewayNodeID, e.cfg.IPMode, r)
 		e.enqueueForAllSinks(record)
 	}
 	e.queuesClosedLock.RUnlock()
@@ -164,14 +165,14 @@ func (e *ExportService) OnRequestServed(r monitoring.ServedRequest) {
 		e.queuesClosedLock.RUnlock()
 		return
 	}
-	record := recordOfRequest(e.gatewayNodeID, e.cfg.IPMode, r)
+	record := export_record.NewFromRequest(e.gatewayNodeID, e.cfg.IPMode, r)
 	e.enqueueForAllSinks(record)
 	e.queuesClosedLock.RUnlock()
 }
 
 // enqueueForAllSinks puts record into the queue of every sink that has room.
 // queuesClosedLock is held.
-func (e *ExportService) enqueueForAllSinks(record sink.ExportRecord) {
+func (e *ExportService) enqueueForAllSinks(record export_record.ExportRecord) {
 	for _, w := range e.workers {
 		select {
 		case w.queue <- record:
@@ -233,7 +234,7 @@ func (w *exportSinkWorker) run(ctx context.Context) {
 	w.sink.Connect()
 	flushTicker := time.NewTicker(w.flushInterval)
 	defer flushTicker.Stop()
-	pendingRecords := make([]sink.ExportRecord, 0, w.maxBatchSize)
+	pendingRecords := make([]export_record.ExportRecord, 0, w.maxBatchSize)
 	sinkName := w.sink.Name()
 
 	flush := func() {

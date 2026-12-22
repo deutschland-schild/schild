@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -245,7 +245,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 			if msgs[1].Subject != "schild.prod.requests" {
 				t.Fatalf("request subject = %q, want schild.prod.requests", msgs[1].Subject)
 			}
-			var rec sink.ExportRecord
+			var rec export_record.ExportRecord
 			if err := json.Unmarshal(msgs[0].Payload, &rec); err != nil {
 				t.Fatalf("unmarshal event: %v", err)
 			}

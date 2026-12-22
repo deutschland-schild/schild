@@ -45,6 +45,7 @@ export const packageNotes: Record<string, string> = {
   'feature/dynamic_routes/caddymodule': 'Registers the websites added at run time as a Caddy module.',
   'feature/export': 'Says what the export is. It has no contract.',
   'feature/export/impl': 'Queues events and optional request records and hands them to the sinks.',
+  'feature/export/impl/export_record': 'Builds the records that leave the gateway from events and requests.',
   'feature/export/impl/sink': 'Delivers records to NATS or over OTLP.',
   'feature/export/caddymodule': 'Registers the export as a Caddy module.',
   'feature/geo': 'Looks up the country, network and address class locally.',

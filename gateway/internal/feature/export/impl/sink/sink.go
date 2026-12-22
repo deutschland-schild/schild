@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 )
 
 // ExportSink is one target, such as an OTLP endpoint or a NATS server.
@@ -22,7 +24,7 @@ type ExportSink interface {
 	Connect()
 	// Send delivers the records in their order. After an error, sent is how
 	// many from the front of batch have arrived for sure.
-	Send(ctx context.Context, batch []ExportRecord) (sent int, err error)
+	Send(ctx context.Context, batch []export_record.ExportRecord) (sent int, err error)
 	Close() error
 }
 

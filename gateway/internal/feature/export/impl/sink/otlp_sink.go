@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 )
 
 // OTLPSink sends each batch as one HTTP request (OTLP logs, JSON, gzip). It works with:
@@ -118,7 +119,7 @@ func NewOTLPSink(cfg config.OTLPExport, gatewayNodeID string) (*OTLPSink, error)
 
 func (s *OTLPSink) Name() string { return "otlp" }
 
-func (s *OTLPSink) buildPayload(batch []ExportRecord) otlpExportLogsRequest {
+func (s *OTLPSink) buildPayload(batch []export_record.ExportRecord) otlpExportLogsRequest {
 	resourceAttributes := []otlpKeyValue{
 		otlpStr("service.name", "schild-gateway"),
 		otlpStr("host.name", s.gatewayNodeID),
@@ -215,7 +216,7 @@ func (s *OTLPSink) buildPayload(batch []ExportRecord) otlpExportLogsRequest {
 // Connect has nothing to do: each batch is an HTTP request of its own.
 func (s *OTLPSink) Connect() {}
 
-func (s *OTLPSink) Send(ctx context.Context, batch []ExportRecord) (sent int, err error) {
+func (s *OTLPSink) Send(ctx context.Context, batch []export_record.ExportRecord) (sent int, err error) {
 	raw, err := json.Marshal(s.buildPayload(batch))
 	if err != nil {
 		return 0, err
