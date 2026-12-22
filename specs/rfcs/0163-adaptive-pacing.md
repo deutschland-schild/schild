@@ -150,11 +150,11 @@ behaviour:
         count: 3                  # distinct supporting signals of one client
         window_s: 1800
   pacing:
-    mode: off                     # off | observe | enforce
+    mode: enforce                 # off | observe | enforce
     max_concurrency: 1            # concurrent requests per flagged client (cgnat/mobile: *4)
     max_delay_ms: 15000           # hard cap per response (0..30000)
     max_slots: 0                  # 0 = derived from memory (32..512)
-    during_learning: false        # true: enforce pacing during the 14-day learning period
+    during_learning: true         # pace within the 14-day learning period (blocks of the scenarios stay off)
     opaque_on_repeat: machines    # off | machines | all
     carry_fingerprint: true       # reuse the pacing stage for a known JA4 on a new address
   agents:
@@ -176,8 +176,8 @@ behaviour:
 ```
 
 - **Open decisions for review:**
-  1. Ship Stage 1 (slow windows) first and Stage 2 pacing initially as `off`/`observe` until test-lab validation (recommended: yes).
-  2. Keep `during_learning: false` by default to preserve the 14-day observe-only promise (recommended: yes).
+  1. **Decided by the maintainer (2026-12-22):** pacing defaults to `enforce`. The gate is the test lab, not an action of the operator: the default ships once AC-2 to AC-5 pass (delay pool cap, no self-DoS, CGNAT safety). Until then the implementation may ship with `observe`.
+  2. **Decided by the maintainer (2026-12-22):** `during_learning` defaults to `true`. Within the 14-day learning period the gateway paces (concurrency cap and delays) but the scenarios of this RFC do not block clients. A delay locks nobody out, and a fresh Core Rule Set still has false positives that would make a client block unsafe. This also covers the slow windows of Stage 1: within the learning period their hits pace, after it they block.
   3. Delay only stopped/probing responses on `cgnat`/`mobile`, never clean forwarded pages (recommended: yes).
   4. Use uniform `403` in opaque mode rather than configurable `404` faking (recommended: `403`).
   5. Allow slow `waf_repeat` hits to trigger `humancheck` in `findings` mode in Stage 3 (recommended: optional after measurement).
