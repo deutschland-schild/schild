@@ -25,6 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
 // testSite is one schild.yaml for tests plus its directories.
@@ -350,6 +351,54 @@ func TestProvisionOpensNothingInACluster(t *testing.T) {
 	if _, err := os.Stat(site.dataDir()); !os.IsNotExist(err) {
 		t.Fatalf("the check started a gateway: %v", err)
 	}
+}
+
+// TestProvisionChecksTheDatabase: `caddy validate` refuses a database the
+// start could not use, and leaves no file behind.
+func TestProvisionChecksTheDatabase(t *testing.T) {
+	site := writeSite(t, "")
+	if err := os.MkdirAll(site.dataDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	db := filepath.Join(site.dataDir(), "schild.db")
+	st, err := store.Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(what, want string) {
+		t.Helper()
+		_, err := provisionSite(t, site.cfgPath)
+		if (want == "") != (err == nil) || (err != nil && !strings.Contains(err.Error(), want)) {
+			t.Fatalf("%s: %v, want %q", what, err, want)
+		}
+	}
+	setVersion := func(v int) {
+		t.Helper()
+		if _, err := st.DB().Exec(fmt.Sprintf("PRAGMA user_version = %d", v)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Open in another process, as next to a gateway that runs.
+	check("a good database", "")
+	setVersion(2)
+	check("one of an older release, which the start upgrades", "")
+	setVersion(99)
+	check("one of a newer release", "newer schild")
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	check("one of a newer release, closed", "newer schild")
+	files, err := os.ReadDir(site.dataDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 {
+		t.Fatalf("the check left files behind: %v", files)
+	}
+	if err := os.WriteFile(db, []byte(strings.Repeat("this is no database ", 100)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	check("a broken one", "schild.db")
 }
 
 // TestStartGivesTheGateway: Provision gives the other modules nothing yet,

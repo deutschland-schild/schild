@@ -110,6 +110,31 @@ func refuse(path string, version int, empty bool) error {
 	return nil
 }
 
+// Check reports whether the gateway's start can use the database at path. It
+// only reads: a missing database is fine, the start creates it, and so is one
+// of an older release, the start upgrades it.
+func Check(path string) error {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	mode := "mode=ro"
+	if _, err := os.Stat(path + "-wal"); errors.Is(err, os.ErrNotExist) {
+		// Nobody has it open. Without this SQLite would leave a -wal and a
+		// -shm file of the user who runs the check.
+		mode += "&immutable=1"
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?"+mode+"&_pragma=busy_timeout(10000)")
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	defer func() { _ = db.Close() }()
+	version, empty, err := schemaState(db)
+	if err != nil {
+		return fmt.Errorf("%w (%s)", err, path)
+	}
+	return refuse(path, version, empty)
+}
+
 // initSchema brings the file to the newest schema. A new or empty file gets
 // the baseline and every migration. An older database is upgraded only with
 // migrate set (the gateway's start); otherwise the error wraps
