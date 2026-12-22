@@ -45,7 +45,7 @@ using your certificates. The OWASP CRS blocks known attacks from the start,
 and schild is your web server from then on: while schild is down, your sites
 are down.
 
-  sudo /usr/local/bin/schild init -caddyfile /etc/caddy/Caddyfile
+  sudo /usr/local/bin/schild init --caddyfile /etc/caddy/Caddyfile
 
 init writes /etc/schild/schild.yaml and prints what is left to do. It never
 changes your Caddyfile:
@@ -97,7 +97,7 @@ Step 3 checks it and names the commands:
 B. You run nginx, Apache or a load balancer: schild behind it
 -------------------------------------------------------------
 
-  sudo /usr/local/bin/schild init -upstream http://127.0.0.1:3000
+  sudo /usr/local/bin/schild init --upstream http://127.0.0.1:3000
   sudo systemctl enable --now schild
 
 schild listens on port 8080 and passes requests on to the upstream. Nothing

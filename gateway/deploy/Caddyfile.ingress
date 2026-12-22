@@ -12,7 +12,7 @@
 # because stock Caddy does not know the `schild` directive. Everything else
 # stays byte for byte the same.
 #
-# Check before a deploy:  schild ingress validate -config /etc/schild/schild.yaml
+# Check before a deploy:  schild ingress validate --config /etc/schild/schild.yaml
 # Example domains only (example.de); replace them outside this repo.
 {
 	email ops@example.de

@@ -24,7 +24,7 @@ schild cluster status                  members, last contact, records held
 schild cluster remove NODE             end the membership of a node (name or id); no member talks to it afterwards
 schild cluster drain                   take this node out of traffic and stop it: the readiness answer turns to
                                        503, it stops after cluster.drain.delay_s (as on systemctl stop)
-Common flags: -config FILE, -data DIR
+Common flags: --config FILE, --data DIR
 
 A group shares address blocks, the settings made in the dashboard, logins,
 certificates, counts, events and requests between its gateways (MVP-27). The

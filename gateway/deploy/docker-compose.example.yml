@@ -53,7 +53,7 @@ services:
     <<: *hardening
     # The front reads schild's access lock state (D56, D71): without it, it
     # never fails open.
-    command: ["front", "-listen", ":8000", "-schild", "http://schild:8080", "-app", "http://app:80", "-timeout", "35s", "-access-dir", "/var/lib/schild"]
+    command: ["front", "--listen", ":8000", "--schild", "http://schild:8080", "--app", "http://app:80", "--timeout", "35s", "--access-dir", "/var/lib/schild"]
     volumes:
       - schild-data:/var/lib/schild:ro
     ports: ["127.0.0.1:8000:8000"]

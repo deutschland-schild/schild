@@ -39,7 +39,7 @@ schild portal website pk_<12 hex> --website ID (--allow CAPABILITY ... | --defau
 schild portal prune                                                 remove revoked and expired keys from the list
 schild portal data-from WEBSITE (TIME | now | none)                 the integration API answers nothing of the website before TIME
                                     (RFC 3339): for a host that had another owner before. none removes the bound
-Common flags: -config FILE, -data DIR`
+Common flags: --config FILE, --data DIR`
 }()
 
 // multiFlag collects a flag that may be repeated or hold a comma list.

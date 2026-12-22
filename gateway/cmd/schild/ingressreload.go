@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/control"
 )
 
-const ingressReloadUsage = `schild ingress reload [-config FILE] [-data DIR] [-force] [-file]
+const ingressReloadUsage = `schild ingress reload [--config FILE] [--data DIR] [--force] [--file]
 
 Host only. The running gateway reads its Caddyfile again and puts it in force
 without a restart: websites, backends, headers, TLS. Requests that run end with
@@ -31,13 +31,13 @@ refused, because it needs a restart: other listen addresses and another
 certificate storage. schild.yaml is not read again, a list like
 ingress.unprotected_sites is the one of the start.
 
--force loads a Caddyfile that did not change, for certificate files it names.
--file reads ingress.caddyfile and drops a Caddyfile that schild ingress load
+--force loads a Caddyfile that did not change, for certificate files it names.
+--file reads ingress.caddyfile and drops a Caddyfile that schild ingress load
 sent. Without it the reload reads the sent Caddyfile while there is one, and
 says so.
--check runs the checks of schild and changes nothing. The provisioning of
+--check runs the checks of schild and changes nothing. The provisioning of
 Caddy is not part of it: schild ingress validate does that for a file.
--json prints one JSON object in place of the text (see schild ingress load -h).
+--json prints one JSON object in place of the text (see schild ingress load -h).
 
 In a cluster the command acts on this node only: run it on every node.
 
@@ -78,7 +78,7 @@ func parseIngressFlags(fs *flag.FlagSet, args []string) {
 }
 
 // ingressFlagError is what a result of flag.Parse means: the exit code, and
-// whether the command ends. A flag error prints the object of -json first
+// whether the command ends. A flag error prints the object of --json first
 // when the arguments ask for it, so that a program always reads one.
 func ingressFlagError(err error, args []string, w io.Writer) (code int, done bool) {
 	switch {
@@ -93,8 +93,8 @@ func ingressFlagError(err error, args []string, w io.Writer) (code int, done boo
 	return 2, true
 }
 
-// wantsJSON reports whether args ask for -json, wherever it stands and
-// whatever else is wrong with them: -json after FILE, next to an unknown
+// wantsJSON reports whether args ask for --json, wherever it stands and
+// whatever else is wrong with them: --json after FILE, next to an unknown
 // flag, with a value that is no boolean. Only a value that reads as false
 // says no.
 func wantsJSON(args []string) bool {
@@ -115,7 +115,7 @@ func wantsJSON(args []string) bool {
 }
 
 // ingressUsage ends the command with exit code 2. When the arguments ask
-// for -json it prints the object first, so that a program always reads one.
+// for --json it prints the object first, so that a program always reads one.
 func ingressUsage(fs *flag.FlagSet, args []string, msg string) error {
 	if wantsJSON(args) {
 		printIngressJSON(os.Stdout, ingressAnswer{Result: "failed", Error: &ingressProblem{Code: "usage", Message: msg + "; nothing was changed"}})
@@ -141,7 +141,7 @@ func reloadIngress(ctx context.Context, dir, account string, force bool, w io.Wr
 	return callIngress(ctx, dir, "reload", control.Request{Op: control.OpIngressReload, Force: force, HostUser: account}, false, w)
 }
 
-const ingressLoadUsage = `schild ingress load [-config FILE] [-data DIR] [-force] [-check] [-json] FILE|-
+const ingressLoadUsage = `schild ingress load [--config FILE] [--data DIR] [--force] [--check] [--json] FILE|-
 
 Host only. Sends a whole Caddyfile to the running gateway: FILE, or standard
 input with "-". The gateway checks it as schild ingress reload does, keeps it
@@ -151,21 +151,21 @@ hoster.
 
 schild does not write ingress.caddyfile. From the load on the sent Caddyfile
 is the one in force: a start and schild ingress reload read it, and the file
-of schild.yaml is not read until schild ingress reload -file.
+of schild.yaml is not read until schild ingress reload --file.
 
 A Caddyfile that schild refuses changes nothing: the running one stays, and
 so does the one a start reads. The same refusals as schild ingress reload.
 Files that the Caddyfile imports are not sent: they are read on this host,
 relative to ingress.caddyfile. At most 8 MiB, valid UTF-8.
 
--check runs the checks of schild on the Caddyfile and changes nothing. The
+--check runs the checks of schild on the Caddyfile and changes nothing. The
 provisioning of Caddy is not part of it: that happens at the load.
 
--json prints one JSON object on standard output in place of the text:
+--json prints one JSON object on standard output in place of the text:
 
   {"result": "loaded", "websites": 2, "sha256": "…", "warnings": [], "error": null}
 
-result   loaded | unchanged | accepted (-check) | refused | failed
+result   loaded | unchanged | accepted (--check) | refused | failed
 sha256   of the Caddyfile text in force after the call: the new one after a
          load, the running one after a refusal or a check; "" when the
          command did not ask the gateway or the gateway gave no answer
@@ -247,7 +247,7 @@ func loadIngress(ctx context.Context, dir string, in io.Reader, req control.Requ
 	return callIngress(ctx, dir, "load", req, asJSON, w)
 }
 
-// ingressAnswer is what -json prints.
+// ingressAnswer is what --json prints.
 type ingressAnswer struct {
 	Result   string          `json:"result"`
 	Websites int             `json:"websites"`
@@ -271,7 +271,7 @@ func printIngressJSON(w io.Writer, a ingressAnswer) {
 
 func callIngress(ctx context.Context, dir, cmd string, req control.Request, asJSON bool, w io.Writer) error {
 	if req.Check {
-		// An operation of its own: a gateway that does not know -check must
+		// An operation of its own: a gateway that does not know --check must
 		// not take it for a reload.
 		req.Op += "_check"
 	}

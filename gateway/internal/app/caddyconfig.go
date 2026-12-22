@@ -72,7 +72,7 @@ func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, []st
 	var body []byte // nil: the file
 	if sent {
 		body = text
-		warnings = append(warnings, "the Caddyfile sent with schild ingress load is in force, "+cfg.Ingress.Caddyfile+" was not read. schild ingress reload -file goes back to the file")
+		warnings = append(warnings, "the Caddyfile sent with schild ingress load is in force, "+cfg.Ingress.Caddyfile+" was not read. schild ingress reload --file goes back to the file")
 	}
 	ing, err := ingressFor(cfg, dataDir, body)
 	if ing != nil {

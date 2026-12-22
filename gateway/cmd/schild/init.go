@@ -16,16 +16,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 )
 
-const initUsage = `schild init -caddyfile FILE [-caddy-storage DIR] [-config FILE] [-node-name NAME] [-force]
-schild init [-upstream URL] [-config FILE] [-node-name NAME] [-force]
+const initUsage = `schild init --caddyfile FILE [--caddy-storage DIR] [--config FILE] [--node-name NAME] [--force]
+schild init [--upstream URL] [--config FILE] [--node-name NAME] [--force]
 
 Writes a commented starter schild.yaml. Every rule repository has its own
 switch: the OWASP CRS and your own rules block, CrowdSec rules only detect.
 The file is checked like "schild
 preflight" checks it before it is written. An existing file is kept unless
--force is given.
+--force is given.
 
-With -caddyfile schild runs as your Caddy (it is a Caddy distribution
+With --caddyfile schild runs as your Caddy (it is a Caddy distribution
 with the WAF module built in): it loads your
 Caddyfile and serves your sites itself. init then lists every site of the
 Caddyfile, the lines that are still missing ("import schild" per site that
@@ -33,11 +33,11 @@ reaches a backend) and the commands that copy Caddy's certificate storage, so
 nothing is issued again. init never changes the Caddyfile and copies nothing
 itself. The storage is looked for in the Caddyfile, then in
 /var/lib/caddy/.local/share/caddy (Caddy package), /data/caddy (official
-image) and /root/.local/share/caddy; -caddy-storage names another place.
+image) and /root/.local/share/caddy; --caddy-storage names another place.
 
-Without -caddyfile schild is a proxy behind your web server (nginx, Apache,
+Without --caddyfile schild is a proxy behind your web server (nginx, Apache,
 a load balancer): it listens on 127.0.0.1:8080, so only the web server on
-this machine reaches it, and passes every request on to -upstream. The two
+this machine reaches it, and passes every request on to --upstream. The two
 flags exclude each other.
 
 The file holds no secrets and is written with mode 0644 (a directory that
@@ -122,11 +122,11 @@ func defaultNodeName(hostname func() (string, error)) string {
 // for host agents and the key check.
 func initConfig(upstream, nodeName string) ([]byte, error) {
 	if !nodeNameRe.MatchString(nodeName) {
-		return nil, fmt.Errorf("-node-name %q: lowercase letters, digits and \"-\", at most 63 characters, not starting with \"-\"", nodeName)
+		return nil, fmt.Errorf("--node-name %q: lowercase letters, digits and \"-\", at most 63 characters, not starting with \"-\"", nodeName)
 	}
 	u, err := url.Parse(upstream)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil, fmt.Errorf("-upstream %q: an http:// or https:// URL of your application, e.g. %s", upstream, initUpstream)
+		return nil, fmt.Errorf("--upstream %q: an http:// or https:// URL of your application, e.g. %s", upstream, initUpstream)
 	}
 	b := fmt.Appendf(nil, starterConfig, nodeName, upstream)
 	cfg, err := config.ParseSite(b)
@@ -175,7 +175,7 @@ func writeConfig(path string, b []byte, force bool) error {
 	if !force {
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if errors.Is(err, os.ErrExist) {
-			return fmt.Errorf("%s exists and is kept. Use another -config FILE, or -force to replace it", path)
+			return fmt.Errorf("%s exists and is kept. Use another --config FILE, or --force to replace it", path)
 		}
 		if err != nil {
 			return err
@@ -231,8 +231,8 @@ func cmdInit(args []string) error {
 	}
 	cfgPath := fs.String("config", "", "file to write (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
 	upstream := fs.String("upstream", initUpstream, "URL of your application, as schild reaches it")
-	caddyfile := fs.String("caddyfile", "", "your Caddyfile: schild runs as your Caddy (not with -upstream)")
-	caddyStorage := fs.String("caddy-storage", "", "Caddy's certificate storage (with -caddyfile; default: the Caddyfile's, else the usual places)")
+	caddyfile := fs.String("caddyfile", "", "your Caddyfile: schild runs as your Caddy (not with --upstream)")
+	caddyStorage := fs.String("caddy-storage", "", "Caddy's certificate storage (with --caddyfile; default: the Caddyfile's, else the usual places)")
 	nodeName := fs.String("node-name", "", "name of this gateway in the dashboard and logs (default: the host name, else "+initNodeName+")")
 	force := fs.Bool("force", false, "replace an existing file")
 	if err := fs.Parse(args); err != nil {
@@ -258,15 +258,15 @@ func cmdInit(args []string) error {
 	return runInit(os.Stdout, configPath(*cfgPath, os.Getenv), *upstream, *nodeName, *force, os.Hostname)
 }
 
-// initFlagConflict: -caddyfile (schild as your Caddy) and -upstream (schild
-// behind a web server) are two different setups, and -caddy-storage belongs
+// initFlagConflict: --caddyfile (schild as your Caddy) and --upstream (schild
+// behind a web server) are two different setups, and --caddy-storage belongs
 // to the first. set holds the flags given on the command line.
 func initFlagConflict(set map[string]bool) error {
 	switch {
 	case set["caddyfile"] && set["upstream"]:
-		return errors.New("-caddyfile and -upstream exclude each other: with -caddyfile schild runs as your Caddy and the Caddyfile names the backends; with -upstream schild is a proxy behind your web server")
+		return errors.New("--caddyfile and --upstream exclude each other: with --caddyfile schild runs as your Caddy and the Caddyfile names the backends; with --upstream schild is a proxy behind your web server")
 	case set["caddy-storage"] && !set["caddyfile"]:
-		return errors.New("-caddy-storage needs -caddyfile")
+		return errors.New("--caddy-storage needs --caddyfile")
 	}
 	return nil
 }
@@ -284,7 +284,7 @@ func runInit(w io.Writer, path, upstream, nodeName string, force bool, hostname 
 	}
 	run := "schild run"
 	if path != config.SitePathDefault {
-		run += " -config " + path
+		run += " --config " + path
 	}
 	fmt.Fprintf(w, "wrote %s (upstream %s, node_name %s)\n", path, upstream, nodeName)
 	fmt.Fprintf(w, "1. start:      %s   (or: systemctl enable --now schild)\n", run)

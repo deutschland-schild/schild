@@ -51,5 +51,5 @@ func PrintPrivileges(w io.Writer) {
 		}
 		fmt.Fprintln(w, line)
 	}
-	fmt.Fprintln(w, "Never: apt update, dnf, yum, needs-restarting, installs, writes outside the report directory (besides removing the -trigger-file request), network access, opening anything but regular files and directories.")
+	fmt.Fprintln(w, "Never: apt update, dnf, yum, needs-restarting, installs, writes outside the report directory (besides removing the --trigger-file request), network access, opening anything but regular files and directories.")
 }

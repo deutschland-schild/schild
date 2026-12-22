@@ -19,8 +19,8 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 ## 2. Behavior & Rules
 
 - **`schild` directive ordering:** Registered as `http.handlers.schild` ordered **before `redir`**, so Schild inspects the original request before `rewrite`, `try_files`, `basic_auth`, `reverse_proxy`, or `php_fastcgi`. Every site block reaching a backend (`reverse_proxy`, `php_fastcgi`, `handle_errors`, named routes) must have an unconditional `schild` directive unless listed in `ingress.unprotected_sites` (`contract/ingress`).
-- **Certificate storage:** `ingress.storage` defaults to `<storage.path>/caddy`. `schild init -caddyfile` guides a one-time copy of stock Caddy's storage so rolling back to stock Caddy never loses certificates.
-- **Zero-downtime Caddyfile reloads (`schild ingress reload` / `load`):** Validates adapted JSON, refuses changes to listen addresses/storage (`needs_restart`) or removals of locked/maintenance websites (`website_locked`), and reloads live on Linux via `SO_REUSEPORT` BPF socket preservation with a 500 ms drain window. `schild ingress load` persists the pushed Caddyfile in `<data>/ingress/sent.caddyfile` (max 8 MiB UTF-8); `reload -file` switches back to `ingress.caddyfile`.
+- **Certificate storage:** `ingress.storage` defaults to `<storage.path>/caddy`. `schild init --caddyfile` guides a one-time copy of stock Caddy's storage so rolling back to stock Caddy never loses certificates.
+- **Zero-downtime Caddyfile reloads (`schild ingress reload` / `load`):** Validates adapted JSON, refuses changes to listen addresses/storage (`needs_restart`) or removals of locked/maintenance websites (`website_locked`), and reloads live on Linux via `SO_REUSEPORT` BPF socket preservation with a 500 ms drain window. `schild ingress load` persists the pushed Caddyfile in `<data>/ingress/sent.caddyfile` (max 8 MiB UTF-8); `reload --file` switches back to `ingress.caddyfile`.
 - **Hetzner DNS ACME:** Compiled-in `github.com/caddy-dns/hetzner/v2` module for wildcard/internal certificates; `schild ingress validate` verifies DNS token permissions (`DNSTokenProblems`).
 - **Client attribution:** Uses TCP peer unless peer is in `ingress.trusted_proxies` (rightmost untrusted hop in configured `client_ip_headers`, default `X-Forwarded-For`). Overly broad trusted ranges (`< /8` IPv4 or `< /32` IPv6) are ignored and raise health hint `trusted_proxies_too_broad`.
 - **Server headers:** `Server` and `Via` response headers are stripped unless `ingress.expose_server_headers: true`.
@@ -31,7 +31,7 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 ## 3. Interfaces & Configuration
 
 - **Config (`schild.yaml`):** `ingress.caddyfile`, `ingress.storage`, `ingress.unprotected_sites`, `ingress.trusted_proxies`, `ingress.client_ip_headers`, `ingress.expose_server_headers`, `listen.proxy`, `listen.health`, `upstream.url`, `upstream.site_hosts`.
-- **CLI:** `schild init -caddyfile|-upstream`, `schild run`, `schild preflight`, `schild ingress validate [-adapt-only]`, `schild ingress reload [-force] [-file] [-check] [-json]`, `schild ingress load FILE|- [-check] [-json]`, `schild front`, `schild health`.
+- **CLI:** `schild init --caddyfile|--upstream`, `schild run`, `schild preflight`, `schild ingress validate [--adapt-only]`, `schild ingress reload [--force] [--file] [--check] [--json]`, `schild ingress load FILE|- [--check] [--json]`, `schild front`, `schild health`.
 - **Caddy plugin:** `gateway/caddyplugin/` (`caddy.app.schild` app module, `README.md`), built with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin`.
 - **Contracts:** [`contracts/ingress-order.md`](../../contracts/ingress-order.md), [`contracts/config/schild.schema.json`](../../contracts/config/schild.schema.json).
 
@@ -46,7 +46,7 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 ## 5. Known Gaps & Non-Goals
 
 - Upstream URLs with path prefixes are not supported in proxy mode.
-- `schild ingress reload/load -json` output format is not yet a versioned contract schema.
+- `schild ingress reload/load --json` output format is not yet a versioned contract schema.
 - Hetzner DNS ACME is verified against a mock API and test CA (no live public CA order in CI).
 
 ## 6. Code & Verification Map

@@ -87,13 +87,13 @@ Das ist der Standardweg. Geh in den Ordner, in dem dein Caddyfile liegt, und lad
 curl -fsSLo schild.yaml https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/caddy/schild.yaml
 ```
 
-Lass Schild dein Caddyfile prüfen. Mit `-adapt-only` sieht der Befehl nur das Caddyfile an. Die Ausgabe zählt deine Websites auf und nennt die Zeilen, die noch fehlen. Trag sie ein und wiederhole den Befehl, bis die Ausgabe `result: PASS (Caddyfile)` meldet:
+Lass Schild dein Caddyfile prüfen. Mit `--adapt-only` sieht der Befehl nur das Caddyfile an. Die Ausgabe zählt deine Websites auf und nennt die Zeilen, die noch fehlen. Trag sie ein und wiederhole den Befehl, bis die Ausgabe `result: PASS (Caddyfile)` meldet:
 
 ```bash
 docker run --rm \
   -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" \
   -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
-  ghcr.io/deutschland-schild/schild:0.1.0-alpha.17 ingress validate -adapt-only
+  ghcr.io/deutschland-schild/schild:0.1.0-alpha.17 ingress validate --adapt-only
 ```
 
 Kopiere Caddys Zertifikate in ein eigenes Volume für Schild. `caddy_data` ist das Volume, das dein Caddy unter `/data` einbindet. Caddys Volume wird nur gelesen. Der zweite Befehl ist die ganze Prüfung, im selben Container, in dem Schild gleich läuft: Caddyfile, Datenverzeichnis, Kopie der Zertifikate und Dateirechte. Er muss mit `result: PASS` enden. Bei `result: REFUSE` nennt die Zeile darüber den Grund und den Befehl, der ihn behebt:
@@ -164,7 +164,7 @@ Der Schlüssel gilt nur für dieses Repository. `gpg --show-keys /etc/apt/keyrin
 Das Paket legt das Binary nach `/usr/bin/schild`, bringt beide systemd-Units und die Geodaten mit und legt den Benutzer `schild` an. Es startet nichts und ändert nichts an deinem Caddy. Ab hier sind es dieselben Schritte wie [beim Binary](#als-binary-mit-systemd), nur heißt der Befehl überall `schild` statt `/usr/local/bin/schild`:
 
 ```bash
-sudo schild init -caddyfile /etc/caddy/Caddyfile
+sudo schild init --caddyfile /etc/caddy/Caddyfile
 sudo nano /etc/caddy/Caddyfile
 sudo mkdir -p /var/lib/schild/caddy
 sudo cp -a /var/lib/caddy/.local/share/caddy/. /var/lib/schild/caddy/
@@ -207,10 +207,10 @@ sudo systemctl daemon-reload
 
 Die Geodaten braucht Schild für die Länderanzeige. Ohne sie läuft Schild auch, zeigt keine Länder und meldet im Dashboard, dass die Geodaten fehlen.
 
-`schild init -caddyfile` liest dein Caddyfile, schreibt `/etc/schild/schild.yaml` und nennt dir die Zeilen, die im Caddyfile noch fehlen, und die Befehle für die nächsten Schritte. Trag die Zeilen ein:
+`schild init --caddyfile` liest dein Caddyfile, schreibt `/etc/schild/schild.yaml` und nennt dir die Zeilen, die im Caddyfile noch fehlen, und die Befehle für die nächsten Schritte. Trag die Zeilen ein:
 
 ```bash
-sudo /usr/local/bin/schild init -caddyfile /etc/caddy/Caddyfile
+sudo /usr/local/bin/schild init --caddyfile /etc/caddy/Caddyfile
 sudo nano /etc/caddy/Caddyfile
 ```
 
@@ -239,7 +239,7 @@ Worauf du achten solltest:
 - Liegen die Logs woanders, etwa in `/var/log/my-sites`, reicht `chown` allein nicht: Die systemd-Unit erlaubt Schild nur Schreibzugriff auf `/var/lib/schild` und `/var/log/caddy`. Die Prüfung fragt systemd nach der Unit und lehnt ab, bis der Ordner dort steht. Mit `sudo systemctl edit schild` ergänzt du dafür `[Service]` und `ReadWritePaths=/var/log/my-sites` (beide Zeilen gibt die Prüfung passend zu deinem Pfad aus). Kann die Prüfung systemd als Benutzer `schild` nicht abfragen, warnt sie stattdessen und meldet `PASS with warnings`. Mit `sudo /usr/local/bin/schild ingress validate` siehst du dann, ob der Eintrag greift.
 - **HTTP/3 (UDP 443):** Wie Caddy öffnet Schild Port 443 auch für UDP. HTTP/3 ignoriert derzeit aber das `read_body`-Timeout gegen langsame Request-Bodies (im Docker-Setup bleibt UDP 443 deshalb zu). Wenn du HTTP/3 wie im Container abschalten willst, ergänze in den globalen Optionen deines Caddyfiles `servers { protocols h1 h2 }`.
 - Bindet dein Caddyfile PHP-FPM über einen Unix-Socket ein, muss der Benutzer `schild` ihn öffnen dürfen. Unter Debian und Ubuntu reicht meist `sudo usermod -aG www-data schild`.
-- `schild init -caddyfile` kennt `-caddy-storage` für einen anderen Ordner mit Caddys Zertifikaten, `-node-name` für den Namen des Gateways im Dashboard und `-force`, um eine vorhandene Datei zu überschreiben.
+- `schild init --caddyfile` kennt `--caddy-storage` für einen anderen Ordner mit Caddys Zertifikaten, `--node-name` für den Namen des Gateways im Dashboard und `--force`, um eine vorhandene Datei zu überschreiben.
 - Findet `sudo` den Befehl `schild` nicht, fehlt `/usr/local/bin` in seinem Suchpfad. Dann schreibst du wie oben `/usr/local/bin/schild` aus.
 
 ### Mit Docker Compose
@@ -332,7 +332,7 @@ Das `127.0.0.1` vor den drei Ports muss bleiben. Ohne es wären das Dashboard un
 Installiere das Paket wie [oben](#als-paket-unter-debian-und-ubuntu). Dann schreibt `schild init` die Start-Konfiguration. Statt `3000` schreibst du den Port, auf dem deine Anwendung lauscht:
 
 ```bash
-sudo schild init -upstream http://127.0.0.1:3000
+sudo schild init --upstream http://127.0.0.1:3000
 sudo systemctl enable --now schild
 sudo schild dashboard setup-code
 ```
@@ -342,12 +342,12 @@ sudo schild dashboard setup-code
 Archiv laden, prüfen und entpacken wie [oben](#als-binary-mit-systemd). Dann schreibt `schild init` eine Start-Konfiguration: Schild vor einer Anwendung. Statt `3000` schreibst du den Port, auf dem deine Anwendung lauscht. Danach startest du den Dienst und lässt dir den Einmal-Code anzeigen:
 
 ```bash
-sudo /usr/local/bin/schild init -upstream http://127.0.0.1:3000
+sudo /usr/local/bin/schild init --upstream http://127.0.0.1:3000
 sudo systemctl enable --now schild
 sudo /usr/local/bin/schild dashboard setup-code
 ```
 
-`schild init` kennt außerdem `-config` für einen anderen Ort der Datei, `-node-name` für den Namen des Gateways im Dashboard und `-force`, um eine vorhandene Datei zu überschreiben. `-upstream` und `-caddyfile` schließen sich aus. Der Dienst läuft als Benutzer `schild` und darf nur nach `/var/lib/schild` schreiben. Schild lauscht auf `127.0.0.1:8080`, nur dein Webserver auf demselben Server erreicht es.
+`schild init` kennt außerdem `--config` für einen anderen Ort der Datei, `--node-name` für den Namen des Gateways im Dashboard und `--force`, um eine vorhandene Datei zu überschreiben. `--upstream` und `--caddyfile` schließen sich aus. Der Dienst läuft als Benutzer `schild` und darf nur nach `/var/lib/schild` schreiben. Schild lauscht auf `127.0.0.1:8080`, nur dein Webserver auf demselben Server erreicht es.
 
 ### Dahinter mit Docker Compose
 

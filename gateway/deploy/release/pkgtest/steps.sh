@@ -64,7 +64,7 @@ install)
 	fi
 	[ ! -e /etc/schild/schild.yaml ] || fail "the package wrote a schild.yaml"
 
-	schild init -upstream http://127.0.0.1:3000 >/dev/null
+	schild init --upstream http://127.0.0.1:3000 >/dev/null
 	[ -s /etc/schild/schild.yaml ] || fail "schild init wrote no /etc/schild/schild.yaml"
 	runuser -u schild -- test -r /etc/schild/schild.yaml || fail "the user schild cannot read schild.yaml"
 	cp /etc/schild/schild.yaml /tmp/schild.yaml.before

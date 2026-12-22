@@ -82,7 +82,7 @@ Usage:
                                                  your Caddyfile, list the sites that still need
                                                  "import schild" and the commands that copy Caddy's certificates;
                                                  the Caddyfile itself is never changed (schild init -h)
-  schild init     [-upstream URL] [-config FILE] [-node-name NAME] [-force]
+  schild init [--upstream URL] [--config FILE] [--node-name NAME] [--force]
                                                  behind another web server: write a starter schild.yaml for a proxy
                                                  in front of one application; both forms check the
                                                  file like schild preflight and keep an existing one unless -force
@@ -98,16 +98,16 @@ Usage:
                                                  starting: stock Caddyfile adapter, schild directive on every site
                                                  that reaches a backend; then, as the current user: data directory,
                                                  certificate storage, Caddy provisioning, log files and sockets of
-                                                 the Caddyfile (-adapt-only: the Caddyfile only); exit 1 on REFUSE
-  schild ingress reload [-config FILE] [-data DIR] [-force] [-file] [-check] [-json]
+      the Caddyfile (--adapt-only: the Caddyfile only); exit 1 on REFUSE
+  schild ingress reload [--config FILE] [--data DIR] [--force] [--file] [--check] [--json]
                                                  host only: load the Caddyfile again without a restart; what schild
                                                  refuses leaves the running Caddyfile in place, exit 1
-  schild ingress load [-config FILE] [-data DIR] [-force] [-check] [-json] FILE|-
+  schild ingress load [--config FILE] [--data DIR] [--force] [--check] [--json] FILE|-
                                                  host only: send a whole Caddyfile (- for standard input); schild
                                                  checks it, loads it without a restart and keeps it in its
-                                                 data directory, where a start reads it (reload -file goes
+      data directory, where a start reads it (reload --file goes
                                                  back to ingress.caddyfile); a refused one changes nothing,
-                                                 exit 1; -check: the checks only; -json: one JSON object
+      exit 1; --check: the checks only; --json: one JSON object
                                                  with a code for programs
   schild allow    IP|CIDR|HOST [-ttl 24h|7d|30d|never] [-label TEXT] [-level no_block|bypass_waf]
   schild allow    --mine [-ttl ...] [-label TEXT] allow the address of the current SSH session (SSH_CONNECTION)
@@ -125,7 +125,7 @@ Usage:
   schild dashboard setup-code [-config FILE] [-data DIR]
                                                  host only: print the one-time setup code of the first start again
                                                  (needs a running schild without a dashboard password)
-  schild dashboard reset-password [-config FILE] [-data DIR]
+  schild dashboard reset-password [--config FILE] [--data DIR]
                                                  host only: remove all dashboard users and sessions, print a new
                                                  one-time setup code once; through the running gateway's control
                                                  path, or directly while schild is stopped; events, settings and
@@ -134,11 +134,11 @@ Usage:
                                                  host only: local loads rules.d again without a restart (SIGHUP does
                                                  the same), crowdsec checks the hub now; a set that does not build
                                                  leaves the running rules in place
-  schild rules    reset crowdsec [-config FILE] [-data DIR]
+  schild rules reset crowdsec [--config FILE] [--data DIR]
                                                  host only: back to the crowdsec rules of the image, through the
                                                  running gateway's control path or directly while schild is stopped
   schild lock     on WEBSITE [-path PATH]... [-except PATH]... [-address IP|CIDR]... [-own-networks]
-                  [-password-stdin] [-message TEXT]
+                  [--password-stdin] [--message TEXT]
                                                  host only: access lock of a website, whole website or paths
   schild lock     off WEBSITE | status           off at once, or list the locks in force (schild lock -h)
   schild version                                show the version and the embedded Caddy version
@@ -151,12 +151,12 @@ Usage:
   schild logcheck [-format auto|combined|combined-rl|nginx-json|apache-check|caddy] [-json] [SITE=]FILE ...
                                                  access logs vs. the hard limits, per site; no IPs unless -show-ips
   schild check    [-config FILE] [-dir DIR] [-keep N] [-json] [-app PATH]... [-cert GLOB]... [-caddyfile FILE]
-                  [-hostname NAME] [-trigger-file FILE] [-fail-on SEVERITY] [-privileges]
+                  [--hostname NAME] [--trigger-file FILE] [--fail-on SEVERITY] [--privileges]
                                                  read-only server check of this host, writes a host report (0640);
-                                                 exit 0 written, 1 error, 2 usage, 3 -fail-on hit, 4 report invalid
+      exit 0 written, 1 error, 2 usage, 3 --fail-on hit, 4 report invalid
                                                  (schild check -h)
-  schild check install [-mode auto|container|service] [-gid N] [-app PATH]... [-cert GLOB]... [-caddyfile FILE]
-                       [-no-start] [-dry-run]
+  schild check install [--mode auto|container|service] [--gid N] [--app PATH]... [--cert GLOB]... [--caddyfile FILE]
+                       [--no-start] [--dry-run]
                                                  as root on the host: set up the daily check and "Jetzt prüfen" as
                                                  systemd units from this binary and run the first check; a binary
                                                  copied out of the image is put at /usr/local/bin/schild
@@ -403,7 +403,7 @@ func cmdAllow(args []string) error {
 		return errors.New("allow: IP, CIDR, host, --mine, list or rm ID")
 	}
 	// Flags anywhere: schild allow --mine -ttl 30d, schild allow 203.0.113.7
-	// -ttl 24h, schild allow rm ID -config FILE (FEAT-04 fix round 2: -config
+	// --ttl 24h, schild allow rm ID --config FILE (FEAT-04 fix round 2: --config
 	// after the ID was ignored and /etc/schild/schild.yaml opened).
 	pos := parseInterleaved(fs, args)
 	target := ""
@@ -682,7 +682,7 @@ func cmdFront(args []string) error {
 	noLock := fs.Bool("no-access-lock", false, "fail open without reading the access lock state (only for gateways that never use access locks)")
 	_ = fs.Parse(args)
 	if *appURL == "" {
-		return errors.New("front: -app URL")
+		return errors.New("front: --app URL")
 	}
 	log := logger().With("component", "schild-front")
 	f, err := failopen.New(*schild, *appURL, *timeout, log)
@@ -712,7 +712,7 @@ func cmdGeoFixture(args []string) error {
 	out := fs.String("out", "", "file to write")
 	_ = fs.Parse(args)
 	if *out == "" {
-		return errors.New("geo-fixture: -out FILE")
+		return errors.New("geo-fixture: --out FILE")
 	}
 	return geo.WriteFixture(*out)
 }
@@ -851,7 +851,7 @@ func cmdIngress(args []string) error {
 		return cmdIngressLoad(args[1:])
 	}
 	if len(args) == 0 || args[0] != "validate" {
-		return errors.New("ingress: schild ingress validate [-config FILE] [-adapt-only] | reload [-config FILE] [-data DIR] [-force] [-file] [-check] [-json] | load [-config FILE] [-data DIR] [-force] [-check] [-json] FILE|-")
+		return errors.New("ingress: schild ingress validate [--config FILE] [--adapt-only] | reload [--config FILE] [--data DIR] [--force] [--file] [--check] [--json] | load [--config FILE] [--data DIR] [--force] [--check] [--json] FILE|-")
 	}
 	fs := flag.NewFlagSet("ingress validate", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
@@ -883,8 +883,8 @@ func cmdIngress(args []string) error {
 		// For machines without the server's files: the Caddyfile only. No
 		// look at the data directory or the certificate storage, no
 		// provisioning, no file access.
-		fmt.Println("caddy provisioning: skipped (-adapt-only)")
-		fmt.Println("not checked: data directory, certificate storage, log files and sockets (run without -adapt-only where schild runs, as the user it runs as)")
+		fmt.Println("caddy provisioning: skipped (--adapt-only)")
+		fmt.Println("not checked: data directory, certificate storage, log files and sockets (run without --adapt-only where schild runs, as the user it runs as)")
 		fmt.Println("result: PASS (Caddyfile)")
 		return nil
 	}
@@ -1062,6 +1062,6 @@ func localChecks(cfg *config.Site, dataDir string) []string {
 // file of schild.yaml (schild ingress load, FEAT-01).
 func printSentInForce(cfg *config.Site, dataDir string) {
 	if sent, _ := app.SentCaddyfile(dataDir); sent != nil {
-		fmt.Printf("  NOTE      the Caddyfile sent with schild ingress load is in force and checked here (%s), not %s; schild ingress reload -file goes back to the file\n", app.SentCaddyfilePath(dataDir), cfg.Ingress.Caddyfile)
+		fmt.Printf("  NOTE      the Caddyfile sent with schild ingress load is in force and checked here (%s), not %s; schild ingress reload --file goes back to the file\n", app.SentCaddyfilePath(dataDir), cfg.Ingress.Caddyfile)
 	}
 }

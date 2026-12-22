@@ -28,7 +28,7 @@ func (a *App) startCaddy(cfg *config.Site) error {
 			return fmt.Errorf("ingress: %w", err)
 		}
 		if sent {
-			a.log.Warn("ingress: the Caddyfile sent with schild ingress load is in force, the file is not read. schild ingress reload -file goes back to the file", "caddyfile", cfg.Ingress.Caddyfile, "sent", SentCaddyfilePath(a.dataDir))
+			a.log.Warn("ingress: the Caddyfile sent with schild ingress load is in force, the file is not read. schild ingress reload --file goes back to the file", "caddyfile", cfg.Ingress.Caddyfile, "sent", SentCaddyfilePath(a.dataDir))
 		}
 		ing, err := ingressFor(cfg, a.dataDir, text)
 		if ing != nil {

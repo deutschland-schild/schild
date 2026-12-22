@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
 )
 
-// `schild init -caddyfile` (FEAT-01): schild runs as the admin's Caddy (it
+// `schild init --caddyfile` (FEAT-01): schild runs as the admin's Caddy (it
 // is a Caddy distribution with the WAF module). It loads the admin's Caddyfile and works on a copy of Caddy's
 // certificate storage. init writes schild.yaml and prints what the admin
 // still has to do; it never edits the Caddyfile and copies nothing itself.
@@ -29,8 +29,8 @@ import (
 // storage.path, the only directory schild.service may write to.
 const caddySwapStorage = "/var/lib/schild/caddy"
 
-// caddySwapConfig is the file `schild init -caddyfile` writes.
-const caddySwapConfig = `# schild.yaml of the Schild Gateway, written by "schild init -caddyfile".
+// caddySwapConfig is the file `schild init --caddyfile` writes.
+const caddySwapConfig = `# schild.yaml of the Schild Gateway, written by "schild init --caddyfile".
 # schild is Caddy with the WAF module built in: it loads your Caddyfile, listens where the
 # Caddyfile says (usually ports 80 and 443) and passes requests on as the
 # Caddyfile says. Check both files with: schild ingress validate
@@ -91,11 +91,11 @@ var caddyStorageCandidates = []struct{ dir, what string }{
 	{"/root/.local/share/caddy", "a Caddy started by root"},
 }
 
-// caddyInit are the inputs of `schild init -caddyfile`.
+// caddyInit are the inputs of `schild init --caddyfile`.
 type caddyInit struct {
 	Path      string // schild.yaml to write
 	Caddyfile string // the admin's Caddyfile
-	Storage   string // -caddy-storage ("" = detect)
+	Storage   string // --caddy-storage ("" = detect)
 	NodeName  string
 	Force     bool
 	Hostname  func() (string, error)
@@ -107,7 +107,7 @@ type caddyInit struct {
 // with the checks of `schild preflight`.
 func caddySwapYAML(caddyfile, nodeName string) ([]byte, *config.Site, error) {
 	if !nodeNameRe.MatchString(nodeName) {
-		return nil, nil, fmt.Errorf("-node-name %q: lowercase letters, digits and \"-\", at most 63 characters, not starting with \"-\"", nodeName)
+		return nil, nil, fmt.Errorf("--node-name %q: lowercase letters, digits and \"-\", at most 63 characters, not starting with \"-\"", nodeName)
 	}
 	b := fmt.Appendf(nil, caddySwapConfig, nodeName, caddyfile, caddySwapStorage)
 	cfg, err := config.ParseSite(b)
@@ -117,7 +117,7 @@ func caddySwapYAML(caddyfile, nodeName string) ([]byte, *config.Site, error) {
 	// The path must arrive as it was given: a name that YAML reads
 	// differently (control characters) is refused instead of written.
 	if cfg.Ingress.Caddyfile != caddyfile || !cfg.CaddyIngress() {
-		return nil, nil, fmt.Errorf("-caddyfile %q: not a usable file name", caddyfile)
+		return nil, nil, fmt.Errorf("--caddyfile %q: not a usable file name", caddyfile)
 	}
 	if err := app.CheckHostAgents(cfg, func(string) string { return "" }); err != nil {
 		return nil, nil, err
@@ -139,9 +139,9 @@ func caddyStorage(o caddyInit, adapted []byte) (dir, what string, err error) {
 	if o.Storage != "" {
 		abs, err := filepath.Abs(o.Storage)
 		if err != nil || !isDir(abs) {
-			return "", "", fmt.Errorf("-caddy-storage %s: not a directory", o.Storage)
+			return "", "", fmt.Errorf("--caddy-storage %s: not a directory", o.Storage)
 		}
-		return abs, "-caddy-storage", nil
+		return abs, "--caddy-storage", nil
 	}
 	if root := caddymod.FileStorageRoot(adapted); root != "" {
 		return root, "the storage option of the Caddyfile", nil
@@ -165,7 +165,7 @@ func caddyStorage(o caddyInit, adapted []byte) (dir, what string, err error) {
 func runInitCaddy(w io.Writer, o caddyInit) error {
 	caddyfile, err := filepath.Abs(o.Caddyfile)
 	if err != nil {
-		return fmt.Errorf("init: -caddyfile %s: %w", o.Caddyfile, err)
+		return fmt.Errorf("init: --caddyfile %s: %w", o.Caddyfile, err)
 	}
 	if o.NodeName == "" {
 		o.NodeName = defaultNodeName(o.Hostname)
@@ -194,7 +194,7 @@ func runInitCaddy(w io.Writer, o caddyInit) error {
 	}
 	withConfig := ""
 	if o.Path != config.SitePathDefault {
-		withConfig = " -config " + o.Path
+		withConfig = " --config " + o.Path
 	}
 
 	fmt.Fprintf(w, "wrote %s (Caddyfile %s, node_name %s)\n\n", o.Path, caddyfile, o.NodeName)
@@ -203,7 +203,7 @@ func runInitCaddy(w io.Writer, o caddyInit) error {
 
 	fmt.Fprintln(w, "certificates")
 	if storage == "" {
-		fmt.Fprintf(w, "  No Caddy storage found. Name it with -caddy-storage DIR, or schild starts with an\n  empty storage in %s and obtains new certificates.\n", caddySwapStorage)
+		fmt.Fprintf(w, "  No Caddy storage found. Name it with --caddy-storage DIR, or schild starts with an\n  empty storage in %s and obtains new certificates.\n", caddySwapStorage)
 	} else {
 		fmt.Fprintf(w, "  Caddy's storage: %s (%s)\n", storage, what)
 		fmt.Fprintf(w, "  schild works on a copy in %s: nothing is issued again, and Caddy's own\n  storage stays as it is for the way back. Copy it (\"schild\" is the user of schild.service):\n", caddySwapStorage)

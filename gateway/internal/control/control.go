@@ -61,8 +61,8 @@ const OpIngressReload = "ingress_reload"
 const OpIngressLoad = "ingress_load"
 
 // OpIngressReloadCheck and OpIngressLoadCheck run the checks of the two and
-// change nothing (-check). Operations of their own: a gateway that does not
-// know -check answers "unknown operation" and does not reload.
+// change nothing (--check). Operations of their own: a gateway that does not
+// know --check answers "unknown operation" and does not reload.
 const (
 	OpIngressReloadCheck = "ingress_reload_check"
 	OpIngressLoadCheck   = "ingress_load_check"

@@ -18,14 +18,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/store"
 )
 
-const dashboardUsage = `schild dashboard setup-code [-config FILE] [-data DIR]
+const dashboardUsage = `schild dashboard setup-code [--config FILE] [--data DIR]
 
 Host only. Prints the one-time setup code of the first start again, as long
 as no dashboard password is set. It is the code from the start log
 (setup_code); nothing is changed. Needs a running schild: the code lives in
 its memory and a restart creates a new one.
 
-schild dashboard reset-password [-config FILE] [-data DIR]
+schild dashboard reset-password [--config FILE] [--data DIR]
 
 Host only (never reachable over HTTP, the dashboard or the agent API).
 Removes every dashboard user and session and requires the first-run setup
@@ -93,7 +93,7 @@ func setupCode(ctx context.Context, dir, account string) (string, error) {
 	case err == nil:
 		return "", fmt.Errorf("dashboard setup-code: %s", resp.Error)
 	case errors.Is(err, control.ErrUnavailable):
-		return "", fmt.Errorf("dashboard setup-code: no running schild answers on %s (check -config, -data or SCHILD_DATA_DIR). "+
+		return "", fmt.Errorf("dashboard setup-code: no running schild answers on %s (check --config, --data or SCHILD_DATA_DIR). "+
 			"The setup code is created at every start while no password is set: start schild, then run this command again or look for setup_code in its log", control.SocketPath(dir))
 	}
 	return "", fmt.Errorf("dashboard setup-code: %w", err)
@@ -135,7 +135,7 @@ func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult
 	}
 	db := filepath.Join(dir, "schild.db")
 	if _, err := os.Stat(db); err != nil {
-		return resetResult{}, fmt.Errorf("dashboard reset-password: no store at %s (check -config, -data or SCHILD_DATA_DIR): %w", db, err)
+		return resetResult{}, fmt.Errorf("dashboard reset-password: no store at %s (check --config, --data or SCHILD_DATA_DIR): %w", db, err)
 	}
 	release, err := control.Lock(dir)
 	if errors.Is(err, control.ErrLocked) {

@@ -26,7 +26,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
 
 ## 3. Interfaces & Configuration
 
-- **CLI:** `schild lock on WEBSITE [-path PATH]...`, `schild lock off WEBSITE`, `schild lock status`.
+- **CLI:** `schild lock on WEBSITE [--path PATH]...`, `schild lock off WEBSITE`, `schild lock status`.
 - **APIs:** Dashboard `GET/PUT/DELETE /api/v0/websites/{website}/access`, `PUT /api/v0/websites/{website}/maintenance`; Integration `GET/PUT/DELETE /integration/v0/access`, `PUT /integration/v0/maintenance` (`access:write`).
 - **Contracts:** [`contracts/access-gate.schema.json`](../../contracts/access-gate.schema.json), `contract/access/`.
 
