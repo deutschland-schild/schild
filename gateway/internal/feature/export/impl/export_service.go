@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -15,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -47,22 +46,10 @@ type ExportService struct {
 	closed bool
 }
 
-// sink is one target, such as an OTLP endpoint or a NATS server.
-type sink interface {
-	Name() string
-	// Connect opens a connection that Send would open otherwise. It logs a
-	// failure, and Send tries again.
-	Connect()
-	// Send delivers the records in their order. After an error, sent is how
-	// many from the front of batch have arrived for sure.
-	Send(ctx context.Context, batch []record) (sent int, err error)
-	Close() error
-}
-
 // worker sends what is in the queue of one sink, in batches.
 type worker struct {
-	sink    sink
-	ch      chan record
+	sink    sink.ExportSink
+	ch      chan sink.ExportRecord
 	batch   int
 	flush   time.Duration
 	metrics *metrics.Metrics
@@ -75,16 +62,16 @@ func NewExportService(cfg config.Export, node string, m *metrics.Metrics, log *s
 	if log == nil {
 		log = slog.Default()
 	}
-	var sinks []sink
+	var sinks []sink.ExportSink
 	if cfg.OTLP.Enabled {
-		osink, err := newOTLPSink(cfg.OTLP, node)
+		osink, err := sink.NewOTLPSink(cfg.OTLP, node)
 		if err != nil {
 			return nil, fmt.Errorf("export.otlp: %w", err)
 		}
 		sinks = append(sinks, osink)
 	}
 	if cfg.NATS.Enabled {
-		ns, err := newNATSSink(cfg.NATS, node, log)
+		ns, err := sink.NewNATSSink(cfg.NATS, node, log)
 		if err != nil {
 			return nil, fmt.Errorf("export.nats: %w", err)
 		}
@@ -94,7 +81,7 @@ func NewExportService(cfg config.Export, node string, m *metrics.Metrics, log *s
 }
 
 // newExportServiceWithSinks is NewExportService for sinks that exist already, those of a test for example.
-func newExportServiceWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger, sinks ...sink) *ExportService {
+func newExportServiceWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger, sinks ...sink.ExportSink) *ExportService {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -117,7 +104,7 @@ func newExportServiceWithSinks(cfg config.Export, node string, m *metrics.Metric
 	for _, s := range sinks {
 		e.workers = append(e.workers, &worker{
 			sink:    s,
-			ch:      make(chan record, qSize),
+			ch:      make(chan sink.ExportRecord, qSize),
 			batch:   bSize,
 			flush:   flush,
 			metrics: m,
@@ -181,7 +168,7 @@ func (e *ExportService) OnRequestServed(r monitoring.ServedRequest) {
 }
 
 // enqueue puts rec into the queue of every sink that has room. e.mu is held.
-func (e *ExportService) enqueue(rec record) {
+func (e *ExportService) enqueue(rec sink.ExportRecord) {
 	for _, w := range e.workers {
 		select {
 		case w.ch <- rec:
@@ -243,7 +230,7 @@ func (w *worker) run(ctx context.Context) {
 	w.sink.Connect()
 	tick := time.NewTicker(w.flush)
 	defer tick.Stop()
-	buf := make([]record, 0, w.batch)
+	buf := make([]sink.ExportRecord, 0, w.batch)
 	name := w.sink.Name()
 
 	flush := func() {
@@ -287,20 +274,6 @@ func (w *worker) run(ctx context.Context) {
 			flush()
 		}
 	}
-}
-
-// readSecretFile reads a single secret value from path and trims surrounding
-// whitespace/newlines. Fails if the file cannot be read or is empty.
-func readSecretFile(path string) (string, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
-	}
-	s := strings.TrimSpace(string(b))
-	if s == "" {
-		return "", fmt.Errorf("secret file %s is empty", path)
-	}
-	return s, nil
 }
 
 var (

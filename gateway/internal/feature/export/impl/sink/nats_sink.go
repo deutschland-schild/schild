@@ -1,4 +1,4 @@
-package impl
+package sink
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
-// natsSink publishes each record as a JSON message:
+// NATSSink publishes each record as a JSON message:
 //
 //   - events to <subject_prefix>.events.<type> (e.g. schild.events.request.blocked)
 //   - requests to <subject_prefix>.requests
@@ -23,7 +23,7 @@ import (
 // With jetstream on, the server confirms every message, otherwise only the batch.
 // A server that is down does not keep the gateway from starting: Send tries to
 // connect again.
-type natsSink struct {
+type NATSSink struct {
 	// dependencies
 	cfg  config.NATSExport
 	node string
@@ -39,8 +39,8 @@ type natsSink struct {
 	js jetstream.JetStream
 }
 
-// newNATSSink reads the credentials from their files. It does not connect.
-func newNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*natsSink, error) {
+// NewNATSSink reads the credentials from their files. It does not connect.
+func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSink, error) {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -81,7 +81,7 @@ func newNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*natsSin
 		opts = append(opts, nats.RootCAs(cfg.CAFile))
 	}
 
-	return &natsSink{
+	return &NATSSink{
 		cfg:     cfg,
 		node:    node,
 		log:     log,
@@ -92,15 +92,15 @@ func newNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*natsSin
 
 // Connect connects at the start, so that a wrong address is in the log before the
 // first event.
-func (s *natsSink) Connect() {
+func (s *NATSSink) Connect() {
 	if err := s.ensureConnected(); err != nil {
 		ratelog.Warn(s.log, "nats export initial connect failed (will retry on send)", "err", err)
 	}
 }
 
-func (s *natsSink) Name() string { return "nats" }
+func (s *NATSSink) Name() string { return "nats" }
 
-func (s *natsSink) ensureConnected() error {
+func (s *NATSSink) ensureConnected() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.nc != nil && !s.nc.IsClosed() {
@@ -123,22 +123,51 @@ func (s *natsSink) ensureConnected() error {
 	return nil
 }
 
-func (s *natsSink) subject(rec record) string {
+func (s *NATSSink) subject(rec ExportRecord) string {
 	prefix := s.cfg.SubjectPrefix
 	if prefix == "" {
 		prefix = config.DefaultNATSSubjectPrefix
 	}
-	if rec.Stream == streamRequest {
+	if rec.Stream == StreamRequest {
 		return prefix + ".requests"
 	}
-	short := rec.ShortType
-	if short == "" {
-		short = shortEventType(rec.Type)
-	}
-	return prefix + ".events." + short
+	return prefix + ".events." + shortEventType(rec.Type)
 }
 
-func (s *natsSink) Send(ctx context.Context, batch []record) (sent int, err error) {
+// shortEventType makes the end of a NATS subject from an event type
+// (e.g. request.blocked from schild.request.blocked.v1).
+func shortEventType(evType string) string {
+	s := strings.TrimPrefix(evType, "schild.")
+	if idx := strings.LastIndex(s, ".v"); idx > 0 {
+		suffix := s[idx+2:]
+		allDigits := len(suffix) > 0
+		for i := 0; i < len(suffix); i++ {
+			if suffix[i] < '0' || suffix[i] > '9' {
+				allDigits = false
+				break
+			}
+		}
+		if allDigits {
+			s = s[:idx]
+		}
+	}
+	if s == "" {
+		return "unknown"
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-' {
+			b.WriteByte(c)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
+}
+
+func (s *NATSSink) Send(ctx context.Context, batch []ExportRecord) (sent int, err error) {
 	if err := s.ensureConnected(); err != nil {
 		return 0, err
 	}
@@ -182,7 +211,7 @@ func (s *natsSink) Send(ctx context.Context, batch []record) (sent int, err erro
 	return len(batch), nil
 }
 
-func (s *natsSink) Close() error {
+func (s *NATSSink) Close() error {
 	s.mu.Lock()
 	nc := s.nc
 	s.nc = nil
@@ -195,4 +224,4 @@ func (s *natsSink) Close() error {
 	return nil
 }
 
-var _ sink = (*natsSink)(nil)
+var _ ExportSink = (*NATSSink)(nil)

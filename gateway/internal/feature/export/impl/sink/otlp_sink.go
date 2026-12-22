@@ -1,4 +1,4 @@
-package impl
+package sink
 
 import (
 	"bytes"
@@ -15,12 +15,12 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
-// otlpSink sends each batch as one HTTP request (OTLP logs, JSON, gzip). It works with:
+// OTLPSink sends each batch as one HTTP request (OTLP logs, JSON, gzip). It works with:
 //
 //   - OpenTelemetry Collector (/v1/logs)
 //   - Grafana Loki (/otlp/v1/logs)
 //   - VictoriaLogs (/insert/opentelemetry/v1/logs)
-type otlpSink struct {
+type OTLPSink struct {
 	// dependencies
 	endpoint           string
 	node               string
@@ -74,9 +74,9 @@ type otlpAnyValue struct {
 	IntValue    *string `json:"intValue,omitempty"`
 }
 
-// newOTLPSink reads the credentials from their files.
-func newOTLPSink(cfg config.OTLPExport, node string) (*otlpSink, error) {
-	s := &otlpSink{
+// NewOTLPSink reads the credentials from their files.
+func NewOTLPSink(cfg config.OTLPExport, node string) (*OTLPSink, error) {
+	s := &OTLPSink{
 		endpoint: cfg.Endpoint,
 		node:     node,
 		client: &http.Client{
@@ -116,9 +116,9 @@ func newOTLPSink(cfg config.OTLPExport, node string) (*otlpSink, error) {
 	return s, nil
 }
 
-func (s *otlpSink) Name() string { return "otlp" }
+func (s *OTLPSink) Name() string { return "otlp" }
 
-func (s *otlpSink) buildPayload(batch []record) otlpExportLogsRequest {
+func (s *OTLPSink) buildPayload(batch []ExportRecord) otlpExportLogsRequest {
 	resAttrs := []otlpKeyValue{
 		otlpStr("service.name", "schild-gateway"),
 		otlpStr("host.name", s.node),
@@ -213,9 +213,9 @@ func (s *otlpSink) buildPayload(batch []record) otlpExportLogsRequest {
 }
 
 // Connect has nothing to do: each batch is an HTTP request of its own.
-func (s *otlpSink) Connect() {}
+func (s *OTLPSink) Connect() {}
 
-func (s *otlpSink) Send(ctx context.Context, batch []record) (sent int, err error) {
+func (s *OTLPSink) Send(ctx context.Context, batch []ExportRecord) (sent int, err error) {
 	raw, err := json.Marshal(s.buildPayload(batch))
 	if err != nil {
 		return 0, err
@@ -260,7 +260,7 @@ func (s *otlpSink) Send(ctx context.Context, batch []record) (sent int, err erro
 	return len(batch), nil
 }
 
-func (s *otlpSink) Close() error {
+func (s *OTLPSink) Close() error {
 	s.client.CloseIdleConnections()
 	return nil
 }
@@ -286,4 +286,4 @@ func otlpSeverity(outcome string) (int, string) {
 	}
 }
 
-var _ sink = (*otlpSink)(nil)
+var _ ExportSink = (*OTLPSink)(nil)
