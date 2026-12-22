@@ -17,13 +17,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-)
-
-// Levels.
-const (
-	NoBlock   = "no_block"
-	BypassWAF = "bypass_waf"
 )
 
 // Entry is a compiled entry.
@@ -39,13 +34,21 @@ func (e *Entry) Expired(now time.Time) bool { return !e.Until.IsZero() && !now.B
 
 type snapshot struct{ entries []*Entry }
 
-// List is the hot-swappable allowlist.
+// List is the hot-swappable allowlist of a gateway. It outlives a reload: the
+// addresses of DynDNS names cannot be read again at once, and a change made
+// through the instance of the config before has to be seen by the new one.
 type List struct {
 	cur      atomic.Pointer[snapshot]
-	mu       sync.Mutex
+	mu       sync.Mutex // around changes of cur and hosts
 	hosts    map[string][]netip.Addr
 	Resolver func(ctx context.Context, host string) ([]netip.Addr, error)
+
+	reload     sync.Mutex   // one Service.Reload at a time
+	version    atomic.Int64 // store.AllowVersion of the entries in cur
+	websitesMu sync.Mutex   // one change of the entries under WebsitesKey at a time
 }
+
+var _ modules.Allowlist = (*List)(nil)
 
 // New returns an empty list using the system resolver for DynDNS names.
 func New() *List {
@@ -62,8 +65,7 @@ func (l *List) Set(entries []store.AllowEntry) []error {
 	var errs []error
 	snap := &snapshot{}
 	l.mu.Lock()
-	hosts := l.hosts
-	l.mu.Unlock()
+	defer l.mu.Unlock()
 	for _, e := range entries {
 		c, err := compile(e)
 		if err != nil {
@@ -71,7 +73,7 @@ func (l *List) Set(entries []store.AllowEntry) []error {
 			continue
 		}
 		if c.Host != "" {
-			c.Resolved = hosts[c.Host]
+			c.Resolved = l.hosts[c.Host]
 		}
 		snap.entries = append(snap.entries, c)
 	}
@@ -98,7 +100,7 @@ func compile(e store.AllowEntry) (*Entry, error) {
 	case e.Host == "":
 		return nil, errors.New("needs ip, cidr or host")
 	}
-	if e.Level != NoBlock && e.Level != BypassWAF {
+	if e.Level != modules.AllowNoBlock && e.Level != modules.AllowBypassWAF {
 		return nil, fmt.Errorf("level %q", e.Level)
 	}
 	if e.Expires != "" && e.Expires != "never" {
@@ -146,10 +148,10 @@ func (l *List) MatchFor(addr netip.Addr, website string, now time.Time) (string,
 			continue
 		}
 		if e.Website == "" {
-			if e.Level == BypassWAF {
-				return BypassWAF, e, false
+			if e.Level == modules.AllowBypassWAF {
+				return modules.AllowBypassWAF, e, false
 			}
-			opLevel, opMatch = NoBlock, e
+			opLevel, opMatch = modules.AllowNoBlock, e
 		} else if siteMatch == nil {
 			siteMatch = e
 		}
@@ -158,9 +160,15 @@ func (l *List) MatchFor(addr netip.Addr, website string, now time.Time) (string,
 		return opLevel, opMatch, false
 	}
 	if siteMatch != nil {
-		return NoBlock, siteMatch, true
+		return modules.AllowNoBlock, siteMatch, true
 	}
 	return "", nil, false
+}
+
+// Allowed implements modules.Allowlist.
+func (l *List) Allowed(addr netip.Addr, website string, now time.Time) (level string, ofWebsite bool) {
+	level, _, ofWebsite = l.MatchFor(addr, website, now)
+	return level, ofWebsite
 }
 
 // Overlaps reports whether an entry that runs at now shares an address with
@@ -191,19 +199,12 @@ func (l *List) Overlaps(p netip.Prefix, now time.Time) bool {
 // Entries returns the compiled entries.
 func (l *List) Entries() []*Entry { return l.cur.Load().entries }
 
-// RefreshDNS resolves every host entry (never in the request path). The
-// resolved addresses are swapped as a new map, never written into the one in
-// use: Set and other refreshes read it without the lock.
+// RefreshDNS resolves every host entry (never in the request path). At a
+// reload two instances may do so at once, so each adds what it found.
 func (l *List) RefreshDNS(ctx context.Context) {
-	snap := l.cur.Load()
-	l.mu.Lock()
-	hosts := maps.Clone(l.hosts)
-	l.mu.Unlock()
-	if hosts == nil {
-		hosts = map[string][]netip.Addr{}
-	}
+	found := map[string][]netip.Addr{}
 	seen := map[string]bool{}
-	for _, e := range snap.entries {
+	for _, e := range l.cur.Load().entries {
 		if e.Host == "" || seen[e.Host] {
 			continue
 		}
@@ -215,20 +216,20 @@ func (l *List) RefreshDNS(ctx context.Context) {
 			continue // keep the last known addresses
 		}
 		sort.Slice(addrs, func(i, j int) bool { return addrs[i].Less(addrs[j]) })
-		hosts[e.Host] = addrs
+		found[e.Host] = addrs
 	}
 	l.mu.Lock()
-	l.hosts = hosts
-	l.mu.Unlock()
+	defer l.mu.Unlock()
+	maps.Copy(l.hosts, found)
 	next := &snapshot{}
-	for _, e := range snap.entries {
+	for _, e := range l.cur.Load().entries {
 		c := *e
 		if c.Host != "" {
-			c.Resolved = hosts[c.Host]
+			c.Resolved = l.hosts[c.Host]
 		}
 		next.entries = append(next.entries, &c)
 	}
-	l.cur.CompareAndSwap(snap, next)
+	l.cur.Store(next)
 }
 
 var hostRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)+[A-Za-z]{2,63}$`)
@@ -284,7 +285,7 @@ func Validate(in Input, now time.Time) (*store.AllowEntry, map[string]string) {
 	if l := len(in.Label); l < 1 || l > 64 {
 		errs["label"] = "1 to 64 characters"
 	}
-	if in.Level != NoBlock && in.Level != BypassWAF {
+	if in.Level != modules.AllowNoBlock && in.Level != modules.AllowBypassWAF {
 		errs["level"] = "no_block or bypass_waf"
 	}
 	exp, err := Expiry(in.TTL, now)

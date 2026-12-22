@@ -22,7 +22,6 @@ type ForIntegrationAPI struct {
 	// Website returns the detail of a website as the dashboard shows it.
 	Website    func(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
 	Exceptions *ExceptionDeps
-	Allowlist  *AllowlistDeps
 	Blocks     *BlockDeps
 }
 
@@ -52,28 +51,6 @@ type ErrExceptionRefused struct {
 }
 
 func (e *ErrExceptionRefused) Error() string { return e.Code + ": " + e.Detail }
-
-// AllowlistEntryRecord is the app-level record for website-scoped own IPs.
-type AllowlistEntryRecord struct {
-	ID        string
-	IP        string
-	CIDR      string
-	Host      string
-	Label     string
-	Level     string
-	Expires   string
-	SetBy     string
-	CreatedAt time.Time
-}
-
-// AllowlistDeps are website-scoped own IPs, implemented by the app.
-type AllowlistDeps struct {
-	List   func(ctx context.Context, website string) []AllowlistEntryRecord
-	Create func(ctx context.Context, website, ip, cidr, host, label, expires, keyID, keyLabel, actor string) (AllowlistEntryRecord, error)
-	Remove func(ctx context.Context, website, id string) (found, own bool, err error)
-	// IsCap reports whether err is the per-website allowlist cap.
-	IsCap func(err error) bool
-}
 
 // WebsiteBlock is one website-scoped manual block (FEAT-10 / portal blocks).
 type WebsiteBlock struct {

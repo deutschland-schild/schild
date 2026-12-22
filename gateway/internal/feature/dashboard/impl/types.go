@@ -213,51 +213,6 @@ type (
 	RulePage           = ruleset.RulePage
 )
 
-// AllowlistEntry is one entry.
-type AllowlistEntry struct {
-	ID        string   `json:"id"`
-	IP        string   `json:"ip,omitempty"`
-	CIDR      string   `json:"cidr,omitempty"`
-	Host      string   `json:"host,omitempty"`
-	Resolved  []string `json:"resolved,omitempty"`
-	Label     string   `json:"label"`
-	Level     string   `json:"level"`
-	Expires   string   `json:"expires"`
-	Expired   bool     `json:"expired"`
-	CreatedAt string   `json:"created_at"`
-	Source    string   `json:"source"`
-}
-
-// AllowlistPage is a page of entries.
-type AllowlistPage struct {
-	Items      []AllowlistEntry `json:"items"`
-	NextCursor *string          `json:"next_cursor"`
-}
-
-// AllowlistInput adds an entry.
-type AllowlistInput struct {
-	IP            string `json:"ip"`
-	CIDR          string `json:"cidr"`
-	Host          string `json:"host"`
-	Label         string `json:"label"`
-	Level         string `json:"level"`
-	TTL           string `json:"ttl"`
-	ConfirmBypass bool   `json:"confirm_bypass"`
-}
-
-// MyIP is the caller's address.
-type MyIP struct {
-	IP          string `json:"ip"`
-	Attribution string `json:"attribution"`
-	Allowlisted bool   `json:"allowlisted"`
-}
-
-// AllowMineRequest allowlists the caller.
-type AllowMineRequest struct {
-	Label string `json:"label"`
-	TTL   string `json:"ttl"`
-}
-
 // Settings are the editable settings.
 type Settings struct {
 	Profile   string            `json:"profile"`

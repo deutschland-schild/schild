@@ -14,7 +14,7 @@ type HasSharedValues interface {
 	SharedValues() []SharedValue
 }
 
-// SharedValue is a JSON object in schild.db that every gateway of a group
+// SharedValue is a JSON object or list in schild.db that every gateway of a group
 // has. The group sees a change of it by itself; the module does not tell it.
 type SharedValue struct {
 	// Key is the key of the value in schild.db.
@@ -23,6 +23,9 @@ type SharedValue struct {
 	// change different entries both keep their change. With 2, in
 	// {"entries": {"shop.example": {…}}} each website is one entry.
 	Depth int
+	// ListID, when set, says that the value is a list of objects and no object:
+	// each is one entry, named by this field.
+	ListID string
 	// Take stores value and makes it effective. old is what schild.db held
 	// when the group put value together: Take stores with store.Swap, so that a
 	// change made here meanwhile is not lost.

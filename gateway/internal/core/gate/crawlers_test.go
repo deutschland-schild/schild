@@ -14,7 +14,6 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
@@ -65,7 +64,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Contr
 		}
 	}
 	e.g.Bots = eng
-	e.g.UseModules(Modules{Crawlers: c, Geo: e.g.mods.Load().Geo})
+	e.g.UseModules(Modules{Allowlist: e.allow, Crawlers: c, Geo: e.g.mods.Load().Geo})
 	return e, c, m
 }
 
@@ -130,7 +129,7 @@ func TestCrawlerObserveOnlyRecords(t *testing.T) {
 
 func TestCrawlerAllowlistedOnlyRecords(t *testing.T) {
 	e, c, _ := crawlerEnv(t, decide.ModeAutoblock, blockTraining())
-	e.g.Allow.Set([]store.AllowEntry{{ID: "a", IP: otherIP, Label: "büro", Level: allowlist.NoBlock, Expires: "never"}})
+	e.allow.Set([]store.AllowEntry{{ID: "a", IP: otherIP, Label: "büro", Level: modules.AllowNoBlock, Expires: "never"}})
 	if r := crawlerReq(e, t, uaGPTBot, otherIP); r.StatusCode != 200 {
 		t.Fatalf("allowlisted: %d", r.StatusCode)
 	}
@@ -173,7 +172,7 @@ func TestCrawlerDefaultUnchanged(t *testing.T) {
 	run := func(p *cc.Policy, with bool) (codes []int, events int, cnt string) {
 		e, _, m := crawlerEnv(t, decide.ModeAutoblock, p)
 		if !with {
-			e.g.UseModules(Modules{Geo: e.g.mods.Load().Geo})
+			e.g.UseModules(Modules{Allowlist: e.allow, Geo: e.g.mods.Load().Geo})
 		}
 		for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox, "", "curl/8.5.0"} {
 			codes = append(codes, crawlerReq(e, t, ua, otherIP).StatusCode)
@@ -306,7 +305,7 @@ func TestCrawlerSources(t *testing.T) {
 func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	e, _, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
 	e.g.Monitor = nil
-	e.g.UseModules(Modules{Geo: e.g.mods.Load().Geo})
+	e.g.UseModules(Modules{Allowlist: e.allow, Geo: e.g.mods.Load().Geo})
 	e.g.Behaviour = behaviour.New(behaviour.Config{Behaviour: config.Behaviour{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()})
 	for ip, want := range map[string]bool{googleIP: false, otherIP: true} {
 		r := httptest.NewRequest("GET", "/", nil)

@@ -31,6 +31,8 @@ type Call struct {
 	Website string
 	// Actor is the user of the portal, as the portal named it.
 	Actor string
+	// KeyID and KeyLabel name the portal key the session was opened with.
+	KeyID, KeyLabel string
 	// CountChange takes one change out of the budget of the website and of the
 	// gateway. A handler calls it once the body is valid, before it changes
 	// something. false: the budget is used up and the caller has been answered.

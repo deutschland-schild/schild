@@ -6,52 +6,16 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
 // The management packages (dashboard, agentapi, integrationapi) name what
 // they read through consumer-side interfaces and DTOs of their own; the
-// adapters in this file convert the gateway's feature types (behaviour,
-// allowlist) at the boundary. This keeps
-// the management APIs free of imports from the protections.
-
-// ---------------------------------------------------------------- allowlist
-
-// dashboardAllowAPI wraps the gateway's allowlist for the dashboard.
-type dashboardAllowAPI struct{ l *allowlist.List }
-
-func (w dashboardAllowAPI) Match(ip netip.Addr, now time.Time) (string, *dashboard.AllowEntry) {
-	level, e := w.l.Match(ip, now)
-	if e == nil {
-		return level, nil
-	}
-	return level, dashboardAllowEntry(e)
-}
-
-func (w dashboardAllowAPI) Entries() []*dashboard.AllowEntry {
-	in := w.l.Entries()
-	out := make([]*dashboard.AllowEntry, 0, len(in))
-	for _, e := range in {
-		out = append(out, dashboardAllowEntry(e))
-	}
-	return out
-}
-
-func dashboardAllowEntry(e *allowlist.Entry) *dashboard.AllowEntry {
-	return &dashboard.AllowEntry{AllowEntry: e.AllowEntry, Resolved: e.Resolved, Until: e.Until}
-}
-
-func dashboardAllowValidate(in dashboard.AllowInput, now time.Time) (*store.AllowEntry, map[string]string) {
-	return allowlist.Validate(allowlist.Input{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: in.Level, TTL: in.TTL}, now)
-}
-
-func dashboardAllowExpiry(ttl string, now time.Time) (string, error) {
-	return allowlist.Expiry(ttl, now)
-}
+// adapters in this file convert the gateway's feature types (behaviour)
+// at the boundary. This keeps the management APIs free of imports from the
+// protections.
 
 // ---------------------------------------------------------------- behaviour
 

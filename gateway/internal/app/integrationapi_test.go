@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
@@ -469,17 +470,20 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 
 	// 3. Website-scoped own IP: beats A's manual block (own IP > website block),
 	// and never leaks to B.
-	var allowA integrationapi.AllowlistEntry
-	_ = json.Unmarshal([]byte(p.ok(integrationapi.OpCreateAllowlistEntry, 201, "POST", "/allowlist", shA, map[string]any{
+	var allowA allowlist.PortalEntry
+	_ = json.Unmarshal([]byte(p.ok("createAllowlistEntry", 201, "POST", "/allowlist", shA, map[string]any{
 		"ip": "127.0.0.1", "label": "office a",
 	})), &allowA)
 	if allowA.ID == "" || allowA.Level != "no_block" || !allowA.Removable {
 		t.Fatalf("createAllowlistEntry: %+v", allowA)
 	}
-	if b := p.ok(integrationapi.OpListAllowlist, 200, "GET", "/allowlist", shA, nil); !strings.Contains(b, allowA.ID) {
+	if raw, err := h.App.Store.Get(context.Background(), allowlist.WebsitesKey); err != nil || !strings.Contains(string(raw), `"token_label":"hoster-a"`) {
+		t.Errorf("the stored own IP does not name the portal key that set it: %v %s", err, raw)
+	}
+	if b := p.ok("listAllowlist", 200, "GET", "/allowlist", shA, nil); !strings.Contains(b, allowA.ID) {
 		t.Errorf("listAllowlist A missing %s: %s", allowA.ID, b)
 	}
-	if b := p.ok(integrationapi.OpListAllowlist, 200, "GET", "/allowlist", shB, nil); strings.Contains(b, allowA.ID) {
+	if b := p.ok("listAllowlist", 200, "GET", "/allowlist", shB, nil); strings.Contains(b, allowA.ID) {
 		t.Errorf("listAllowlist B leaks A's allowlist: %s", b)
 	}
 	if code := visit("a.example", "/only-a"); code != 200 {
@@ -489,7 +493,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if code, _ := p.do("DELETE", "/allowlist/"+allowA.ID, shB, nil); code != 404 {
 		t.Errorf("B removeAllowlistEntry A: %d, want 404", code)
 	}
-	p.ok(integrationapi.OpRemoveAllowlistEntry, 204, "DELETE", "/allowlist/"+allowA.ID, shA, nil)
+	p.ok("removeAllowlistEntry", 204, "DELETE", "/allowlist/"+allowA.ID, shA, nil)
 	p.ok(integrationapi.OpRemoveBlock, 204, "DELETE", "/blocks/"+blkA.ID, shA, nil)
 	if code := visit("a.example", "/only-a"); code != 200 {
 		t.Errorf("website A after removing manual block: got %d, want 200", code)

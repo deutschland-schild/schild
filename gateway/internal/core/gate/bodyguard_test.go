@@ -25,8 +25,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
@@ -286,7 +286,7 @@ func TestBodyLimitsAndAllowlist(t *testing.T) {
 		s := e.g.Settings()
 		s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1, 1
 		e.g.SetSettings(s)
-		e.g.Allow.Set([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: allowlist.NoBlock, Expires: "never"}, {ID: "b", IP: "192.0.2.7", Label: "me", Level: allowlist.BypassWAF, Expires: "never"}})
+		e.allow.Set([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: modules.AllowNoBlock, Expires: "never"}, {ID: "b", IP: "192.0.2.7", Label: "me", Level: modules.AllowBypassWAF, Expires: "never"}})
 		o := startBody(h, "198.51.100.7", "text/plain")
 		synctest.Wait()
 		if e.inFlight() != 1 {

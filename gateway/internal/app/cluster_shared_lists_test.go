@@ -14,6 +14,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
 // The rule exceptions (rule_exceptions_v3): the first one of a group, a
@@ -168,14 +169,15 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	}
 
 	// Own addresses.
+	own := func(g *groupNode) *allowlist.Service { return app.RunningModule[*allowlist.Service](t, g.h.App) }
 	passes := func(g *groupNode, ip string) bool {
-		lvl, _, _ := g.h.App.Allow.MatchFor(netip.MustParseAddr(ip), website, time.Now())
+		lvl, _, _ := own(g).MatchFor(netip.MustParseAddr(ip), website, time.Now())
 		return lvl != ""
 	}
 	const allowKey = app.WebsiteAllowlistKey
 	allow := func(g *groupNode, ip string) string {
 		t.Helper()
-		e, err := g.h.App.AddWebsiteAllow(ctx, website, ip, "office")
+		e, err := own(g).AddToWebsite(ctx, allowlist.WebsiteEntry{Website: website, IP: ip, Label: "office", TokenID: "pk_test", TokenLabel: "portal"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -187,12 +189,12 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	x, y := allow(a, "198.51.100.11"), allow(b, "198.51.100.12")
 	onBoth(t, nodes, allowKey, "two own addresses added at the same moment are not both on both gateways", ids(allowKey, sorted(first, x, y)))
 	for _, id := range []string{first, x} {
-		if ok, err := b.h.App.RemoveWebsiteAllow(ctx, website, id); err != nil || !ok {
+		if ok, _, err := own(b).RemoveFromWebsite(ctx, website, id); err != nil || !ok {
 			t.Fatalf("remove %s: %v %v", id, ok, err)
 		}
 	}
 	onBoth(t, nodes, allowKey, "the removal of two own addresses did not reach both gateways", ids(allowKey, y))
-	if ok, err := a.h.App.RemoveWebsiteAllow(ctx, website, y); err != nil || !ok {
+	if ok, _, err := own(a).RemoveFromWebsite(ctx, website, y); err != nil || !ok {
 		t.Fatalf("remove %s: %v %v", y, ok, err)
 	}
 	onBoth(t, nodes, allowKey, "the removal of the last own address did not reach both gateways", ids(allowKey, ""))

@@ -13,8 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
 func siteFile(t *testing.T, h *apptest.Harness) (path, text string) {
@@ -27,8 +29,8 @@ func siteFile(t *testing.T, h *apptest.Harness) (path, text string) {
 	return path, string(b)
 }
 
-func onAllowlist(h *apptest.Harness, ip string) bool {
-	level, _, _ := h.App.Allow.MatchFor(netip.MustParseAddr(ip), "", time.Now())
+func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {
+	level, _, _ := app.RunningModule[*allowlist.Service](t, h.App).MatchFor(netip.MustParseAddr(ip), "", time.Now())
 	return level != ""
 }
 
@@ -43,18 +45,18 @@ func TestReloadOfSettings(t *testing.T) {
 
 	next := strings.Replace(text, "ip: 192.0.2.10,", "ip: 192.0.2.77,", 1) +
 		"behaviour: {rate_limits: [{id: shop-search, route: /suche, limit: 5, per: 1m, mode: observe}]}\nwaiting_page: {enabled: false}\nretention: {max_size_mb: 300}\n"
-	change, err := h.App.CheckSite(path, []byte(next))
+	change, err := h.App.CheckLoad(t.Context(), path, []byte(next), nil, false, caddyplugin.Modules())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !onAllowlist(h, "192.0.2.10") || len(h.App.Config().Behaviour.RateLimits) != 0 {
+	if !onAllowlist(t, h, "192.0.2.10") || len(h.App.Config().Behaviour.RateLimits) != 0 {
 		t.Fatal("the check changed the running settings")
 	}
 	if err := change.Apply(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	c := h.App.Config()
-	if onAllowlist(h, "192.0.2.10") || !onAllowlist(h, "192.0.2.77") {
+	if onAllowlist(t, h, "192.0.2.10") || !onAllowlist(t, h, "192.0.2.77") {
 		t.Error("the allowlist of the new file is not in force")
 	}
 	if len(c.Behaviour.RateLimits) != 1 || c.WaitingPage.On() || c.Retention.MaxSizeMB != 300 {
@@ -63,14 +65,14 @@ func TestReloadOfSettings(t *testing.T) {
 	if h.App.Store != store || h.App.Gate != gate || h.App.Behaviour != engine {
 		t.Error("the reload built new state")
 	}
-	back, err := h.App.CheckSite(path, []byte(text))
+	back, err := h.App.CheckLoad(t.Context(), path, []byte(text), nil, false, caddyplugin.Modules())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := back.Apply(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if !onAllowlist(h, "192.0.2.10") || onAllowlist(h, "192.0.2.77") || len(h.App.Config().Behaviour.RateLimits) != 0 {
+	if !onAllowlist(t, h, "192.0.2.10") || onAllowlist(t, h, "192.0.2.77") || len(h.App.Config().Behaviour.RateLimits) != 0 {
 		t.Error("the old file did not bring its settings back")
 	}
 }

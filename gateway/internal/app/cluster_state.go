@@ -103,7 +103,11 @@ func (a *App) sharedThings() []sharedThing {
 		a.kvThing(ownersKey, objectCodec{depth: 1}, nil),
 	}
 	for _, v := range a.sharedValues() {
-		t := a.kvThing(v.Key, objectCodec{depth: v.Depth}, a.takeModuleValue(v.Key))
+		var codec entryCodec = objectCodec{depth: v.Depth}
+		if v.ListID != "" {
+			codec = listCodec{id: v.ListID}
+		}
+		t := a.kvThing(v.Key, codec, a.takeModuleValue(v.Key))
 		if v.OnceForGroup {
 			t = a.firstOnce(t)
 		}
@@ -111,7 +115,6 @@ func (a *App) sharedThings() []sharedThing {
 	}
 	things = append(things,
 		a.kvThing(ruleExceptionsKey, exceptionCodec{}, a.takeRuleExceptions),
-		a.kvThing(websiteAllowlistKey, listCodec{id: "id"}, a.takeWebsiteAllow),
 		a.kvThing(websiteBlocksKey, listCodec{id: "id"}, a.takeWebsiteBlocks))
 	if _, ok := a.hostReports(); ok {
 		things = append(things, a.acceptedFindings())
@@ -121,10 +124,7 @@ func (a *App) sharedThings() []sharedThing {
 		// served agents before it joined names clients its own way until
 		// its next start.
 		a.kvThing("agent_pseudonym_key_v1", wholeCodec{}, nil),
-		a.tableThing(contract.ClassAccess, "allowlist", 1, func(ctx context.Context) {
-			_ = a.ReloadAllow(ctx)
-			a.dropAllowlistedBlocks()
-		}),
+		a.tableThing(contract.ClassAccess, "allowlist", 1, a.reloadAllowlist),
 		// An exception is the same on every node by all it says.
 		a.tableThing(contract.ClassAccess, "ip_exceptions", 4, func(ctx context.Context) {
 			if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
@@ -511,7 +511,7 @@ func (a *App) takeErasure(ctx context.Context, rec *contract.Record) {
 	if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
 		a.Gate.Exceptions.Load(xs)
 	}
-	_ = a.ReloadAllow(ctx)
+	a.reloadAllowlist(ctx)
 	if a.Requests != nil {
 		if _, err := a.Requests.ForgetIP(ctx, ip); err != nil {
 			a.log.Error("cluster: requests of an address erased on another node were not erased here", "from", e.Node, "err", err)

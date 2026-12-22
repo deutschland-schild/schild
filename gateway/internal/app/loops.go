@@ -16,9 +16,16 @@ var loopRestart = time.Minute
 // of them may take the proxy down, nor stop for good without a trace. Run
 // waits for every loop before it closes the stores.
 func (a *App) goLoop(ctx context.Context, name string, f func(context.Context)) {
+	a.startLoop(ctx, name, f)
+}
+
+// startLoop is goLoop with a channel that is closed when the loop has ended.
+func (a *App) startLoop(ctx context.Context, name string, f func(context.Context)) (ended <-chan struct{}) {
+	done := make(chan struct{})
 	a.loops.Add(1)
 	go func() {
 		defer a.loops.Done()
+		defer close(done)
 		for a.runLoop(ctx, name, f) {
 			select {
 			case <-ctx.Done():
@@ -27,6 +34,17 @@ func (a *App) goLoop(ctx context.Context, name string, f func(context.Context)) 
 			}
 		}
 	}()
+	return done
+}
+
+// moduleLoop is modules.Core.Loop.
+func (a *App) moduleLoop(name string, f func(context.Context)) (stop func()) {
+	ctx, cancel := context.WithCancel(a.loopsCtx)
+	ended := a.startLoop(ctx, name, f)
+	return func() {
+		cancel()
+		<-ended
+	}
 }
 
 // runLoop runs f once and reports whether it panicked.

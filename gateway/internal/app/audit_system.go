@@ -177,7 +177,7 @@ func (a *App) allowExpired(ctx context.Context, gone []store.AllowEntry) error {
 	var entries []auditlog.Entry
 	for i := range gone {
 		entries = append(entries, auditlog.Entry{Action: "allowlist.remove", Operation: "system:expiry", Actor: auditlog.System(),
-			Subject: gone[i].ID, Before: dashboard.AllowState(&gone[i])})
+			Subject: gone[i].ID, Before: gone[i].AuditState()})
 	}
 	return a.Audit.Write(ctx, entries...)
 }

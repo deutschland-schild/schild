@@ -155,16 +155,6 @@ func (a *App) registerDefaultComponents() {
 	// Reports the suppressed tail of rate-limited warnings (ADR-0011 section 5).
 	a.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
 	a.registerComponent(newLoopComponent("crowdsec", a.Repos.Run))
-	a.registerComponent(newLoopComponent("allowlist-reload", func(ctx context.Context) {
-		every(ctx, 2*time.Second, func() {
-			if v := a.Store.AllowVersion(ctx); v != a.allowVersion.Load() {
-				_ = a.ReloadAllow(ctx)
-			}
-		})
-	}))
-	a.registerComponent(newLoopComponent("allowlist-dns", func(ctx context.Context) {
-		every(ctx, 5*time.Minute, func() { a.Allow.RefreshDNS(ctx) })
-	}))
 	a.registerComponent(newLoopComponent("behaviour-sweep", tick(time.Minute, a.Behaviour.Sweep)))
 	a.registerComponent(newLoopComponent("summaries", func(ctx context.Context) {
 		every(ctx, time.Minute, func() {

@@ -70,6 +70,7 @@ var (
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
 	modulePackages = []string{
 		"internal/feature/accesslock",
+		"internal/feature/allowlist",
 		"internal/feature/crawlers",
 		"internal/feature/export",
 		"internal/feature/geo",
@@ -225,6 +226,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 var moduleImportsForNow = map[string]string{
 	"internal/feature/crawlers -> internal/feature/bots":                  "when bots is a module",
 	"internal/feature/integrationapi/impl -> internal/feature/monitoring": "when monitoring is a module",
+	"cmd/schild -> internal/feature/allowlist":                            "when the module brings the commands `schild allow`",
 	"cmd/schild -> internal/feature/geo":                                  "when the module brings its lines of `schild preflight` and the command `schild geo-fixture`",
 	"internal/apptest -> internal/feature/geo":                            "when the database for tests is a package of its own",
 	"cmd/schild -> internal/feature/integrationapi/impl":                  "when the module brings the commands `schild portal`",

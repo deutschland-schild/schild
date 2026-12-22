@@ -120,6 +120,10 @@ func TestBehaviourEndToEnd(t *testing.T) {
 		if x.IP == "192.0.2.10" && x.Reason != "allowlisted" {
 			t.Fatalf("allowlisted hit: %+v", x)
 		}
+		d := decode[dashboard.BehaviourHitDetail](t, expect(t, h, "GET", "/behaviour/hits/"+x.ID, nil, 200, ""))
+		if d.Allowlisted != (x.IP == "192.0.2.10") {
+			t.Fatalf("hit of %s: allowlisted %v in its detail", x.IP, d.Allowlisted)
+		}
 	}
 	if block == nil || !block.Active || block.IP != attacker || block.Incident != incident || block.Level != 1 || kinds["rate_limit"] == 0 {
 		t.Fatalf("hits: %s", b)

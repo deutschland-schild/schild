@@ -5,6 +5,7 @@ package dashboard
 import (
 	"context"
 	"net/http"
+	"net/netip"
 
 	"github.com/deutschland-schild/schild/contract/websites"
 )
@@ -35,6 +36,10 @@ type Call struct {
 	Website websites.Website
 	// User is the account of the dashboard.
 	User string
+	// IP is the address the call came from, Attribution how it is known
+	// (clientip.Result, or localhost).
+	IP          netip.Addr
+	Attribution string
 }
 
 // HasServers is the module that knows the servers of the operator.

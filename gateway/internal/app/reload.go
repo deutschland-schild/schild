@@ -188,12 +188,6 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	a.cfg.Store(next)
 	a.auditConfigApplied(ctx, next)
 	a.applyRuntime(ctx, prev, next)
-	if err := a.ReloadAllow(ctx); err != nil {
-		// The matcher still has the entries before. No version is stored
-		// under -1, so the loop allowlist-reload reads them again.
-		a.allowVersion.Store(-1)
-		a.log.Error("allowlist not read after the reload, schild tries again", "err", err)
-	}
 	return nil
 }
 

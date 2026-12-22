@@ -56,7 +56,7 @@ func testGate(t testing.TB) *gate.Gate {
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
 	g.Engine = &waf.Engine{}
 	g.Engine.Swap(inst)
-	g.Allow = allowlist.New()
+	g.UseModules(gate.Modules{Allowlist: allowlist.New()})
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
 	return g

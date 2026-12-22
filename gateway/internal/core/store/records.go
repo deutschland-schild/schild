@@ -225,6 +225,21 @@ type AllowEntry struct {
 	Source    string // config | dashboard | cli | integration
 }
 
+// AuditState is an own IP as the audit log records it (allowlist.add,
+// allowlist.remove).
+func (e *AllowEntry) AuditState() map[string]any {
+	m := map[string]any{"label": e.Label, "level": e.Level, "expires": e.Expires}
+	if e.Expires == "" {
+		m["expires"] = "never"
+	}
+	for k, v := range map[string]string{"ip": e.IP, "cidr": e.CIDR, "host": e.Host} {
+		if v != "" {
+			m[k] = v
+		}
+	}
+	return m
+}
+
 type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
