@@ -57,6 +57,11 @@ var (
 		"internal/feature/dashboard",
 		"internal/feature/integrationapi",
 	}
+	// modulePackages are the features that are modules: a build can leave
+	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
+	modulePackages = []string{
+		"internal/feature/integrationapi",
+	}
 	// notYetModules lie in internal/feature and keep no import rule yet.
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
@@ -83,7 +88,7 @@ func oneOf(list []string, pkg string) (string, bool) {
 // the rules in this file, the strict budget in quality_test.go and the list of
 // what schild-agent must not link.
 func TestNamedPackagesExist(t *testing.T) {
-	named := slices.Concat([]string{verdictPackage, gatePackage, appPackage, storePackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, notYetModules)
+	named := slices.Concat([]string{verdictPackage, gatePackage, appPackage, storePackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, modulePackages, notYetModules)
 	agent, err := parser.ParseFile(token.NewFileSet(), "cmd/schild-agent/main_test.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -189,11 +194,63 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 	})
 }
 
+// moduleImportsForNow are the imports TestModuleImports lets pass, as
+// "importer -> imported". TEMPORARY: never add one without a line that says
+// when it goes.
+var moduleImportsForNow = map[string]string{
+	"internal/feature/integrationapi -> internal/feature/monitoring": "when monitoring is a module",
+	"cmd/schild -> internal/feature/integrationapi":                  "when the module brings the commands `schild portal`",
+	"cmd/schild -> internal/feature/integrationapi/portal_api_keys":  "when the module brings the commands `schild portal`",
+}
+
+// TestModuleImports: a module can be left out of a build. Nobody imports it
+// but its own packages and the list of a build, it imports no other feature
+// and not the app, and it speaks to Caddy in its package caddymodule only.
+func TestModuleImports(t *testing.T) {
+	used := map[string]bool{}
+	for _, root := range []string{"internal", "caddyplugin", "cmd"} {
+		walkNonTestGoFiles(t, root, func(path, pkgRel string, file *ast.File) {
+			own, inModule := oneOf(modulePackages, pkgRel)
+			for _, imp := range file.Imports {
+				target, err := strconv.Unquote(imp.Path.Value)
+				if err != nil {
+					continue
+				}
+				if inModule && strings.HasPrefix(target, "github.com/caddyserver/") && pkgRel != own+"/caddymodule" {
+					t.Errorf("%s: only %s/caddymodule imports Caddy", path, own)
+				}
+				target, ours := strings.CutPrefix(target, modulePrefix)
+				if !ours {
+					continue
+				}
+				pair := pkgRel + " -> " + target
+				if _, ok := moduleImportsForNow[pair]; ok {
+					used[pair] = true
+					continue
+				}
+				if other, ok := oneOf(modulePackages, target); ok && other != own && pkgRel != "caddyplugin/standard" {
+					t.Errorf("%s: %s is a module, a build can leave it out", path, target)
+				}
+				_, toApp := oneOf([]string{appPackage}, target)
+				if inModule && (toApp || strings.HasPrefix(target, "internal/feature/") && !strings.HasPrefix(target+"/", own+"/")) {
+					t.Errorf("%s: the module %s must not import %s", path, own, target)
+				}
+			}
+		})
+	}
+	for pair, until := range moduleImportsForNow {
+		if !used[pair] {
+			t.Errorf("%s is gone (it was allowed until %q): take it out of moduleImportsForNow", pair, until)
+		}
+	}
+}
+
 // TestNoInitInFeaturesOrApp enforces explicit wiring instead of hidden init()
 // registration magic in the app, the featurePackages and the verdict package.
 func TestNoInitInFeaturesOrApp(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
-		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != appPackage && pkgRel != verdictPackage {
+		own, isModule := oneOf(modulePackages, pkgRel)
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && !isModule && pkgRel != appPackage && pkgRel != verdictPackage || isModule && pkgRel == own+"/caddymodule" {
 			return
 		}
 		for _, decl := range file.Decls {
