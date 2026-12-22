@@ -84,7 +84,8 @@ func Load(ctx context.Context, core modules.SchildCore) (*CrawlersState, error) 
 	}
 	c := New(nil, time.Now())
 	c.Set(st)
-	if err := core.Metrics.Reg.Register(Collector(c)); err != nil {
+	c.registry = core.Metrics.Reg
+	if err := c.registry.Register(Collector(c)); err != nil {
 		core.Log.Warn("crawler policy: prometheus collector not registered", "err", err)
 	}
 	return c, nil

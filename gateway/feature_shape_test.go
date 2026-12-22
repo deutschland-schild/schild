@@ -99,59 +99,55 @@ func TestInterfaceGuardsAreLast(t *testing.T) {
 	}
 }
 
-// TestStateIsKeyedByTheStore: what outlives a reload lies in a caddy.UsagePool, one value
-// for each running gateway. With another key a reload may not find the state of the config
-// before, or two gateways share one. A state that is not given back is never closed.
-func TestStateIsKeyedByTheStore(t *testing.T) {
-	const rule = "(CODING_GUIDELINES.md, section 8)"
+// TestStateLiesInAStatePool: what outlives a reload lies in a state_pool.StatePool, which
+// knows the key, and whose state the core gives back. A module that does it by hand can
+// take a wrong key, or never close its state.
+func TestStateLiesInAStatePool(t *testing.T) {
+	const rule = "(CODING_GUIDELINES.md, section 9)"
 	pools := 0
 	for _, file := range parseGateway(t).files {
-		if file.isTest || !strings.HasPrefix(file.folder, "internal/") {
+		if file.isTest {
 			continue
 		}
-		for _, pool := range file.usagePools() {
-			pools++
-			if !strings.HasPrefix(file.folder, "internal/feature/") || filepath.Base(file.folder) != "caddymodule" {
-				t.Errorf("%s: the pool %s belongs into the caddymodule of a feature %s", file.path, pool, rule)
+		feature := strings.HasPrefix(file.folder, "internal/feature/")
+		inCaddyModule := feature && filepath.Base(file.folder) == "caddymodule"
+		atTop := map[ast.Node]bool{}
+		for _, decl := range file.syntax.Decls {
+			if function, ok := decl.(*ast.FuncDecl); ok {
+				if inCaddyModule && function.Recv != nil && function.Name.Name == "Cleanup" {
+					t.Errorf("%s: a module has no Cleanup: a StatePool gives its state back, and Stop ends its work %s", file.position(function), rule)
+				}
 				continue
 			}
-			var taken, remembered, givenBack bool
-			for _, decl := range file.syntax.Decls {
-				function, ok := decl.(*ast.FuncDecl)
-				if !ok || function.Recv == nil {
-					continue
-				}
-				receiver := nameOfFirst(function.Recv)
-				coreStore := parameterOfType(function, "SchildCore") + ".Store"
-				ast.Inspect(function, func(node ast.Node) bool {
-					switch node := node.(type) {
-					case *ast.AssignStmt:
-						if selectorText(node.Lhs[0]) == receiver+".store" && selectorText(node.Rhs[0]) == coreStore {
-							remembered = true
-						}
-					case *ast.CallExpr:
-						switch selectorText(node.Fun) {
-						case pool + ".LoadOrNew", pool + ".LoadOrStore":
-							taken = true
-							if selectorText(node.Args[0]) != coreStore {
-								t.Errorf("%s: the key of %s has to be the Store of the SchildCore %s", file.position(node), pool, rule)
-							}
-						case pool + ".Delete":
-							if function.Name.Name == "Cleanup" && selectorText(node.Args[0]) == receiver+".store" {
-								givenBack = true
-							}
-						}
+			for _, spec := range decl.(*ast.GenDecl).Specs {
+				if spec, ok := spec.(*ast.ValueSpec); ok {
+					for _, value := range spec.Values {
+						atTop[value] = true
 					}
-					return true
-				})
-			}
-			if !taken || !remembered || !givenBack {
-				t.Errorf("%s: %s needs three steps: LoadOrStore or LoadOrNew with c.Store, m.store = c.Store, and Delete(m.store) in Cleanup %s", file.path, pool, rule)
+				}
 			}
 		}
+		ast.Inspect(file.syntax, func(node ast.Node) bool {
+			switch node := node.(type) {
+			case *ast.SelectorExpr:
+				if name := selectorText(node); (name == "caddy.NewUsagePool" || name == "caddy.UsagePool") && file.folder != "internal/core/state_pool" && file.folder != "caddyplugin" {
+					t.Errorf("%s: take a state_pool.StatePool instead of %s %s", file.position(node), name, rule)
+				}
+			case *ast.CallExpr:
+				made, ok := node.Fun.(*ast.IndexExpr)
+				if !ok || selectorText(made.X) != "state_pool.New" {
+					return true
+				}
+				pools++
+				if !inCaddyModule || !atTop[node] {
+					t.Errorf("%s: a StatePool is a package variable in the caddymodule of a feature, or a reload does not find the state again %s", file.position(node), rule)
+				}
+			}
+			return true
+		})
 	}
 	if pools == 0 {
-		t.Error("no caddy.UsagePool found: the test does not see them any more")
+		t.Error("no StatePool found: the test does not see them any more")
 	}
 }
 
@@ -507,42 +503,6 @@ func guardsOf(decl ast.Decl) []*ast.ValueSpec {
 		}
 	}
 	return guards
-}
-
-// usagePools are the names of the package variables made with caddy.NewUsagePool.
-func (f *sourceFile) usagePools() []string {
-	var pools []string
-	for _, decl := range f.syntax.Decls {
-		general, ok := decl.(*ast.GenDecl)
-		if !ok || general.Tok != token.VAR {
-			continue
-		}
-		for _, spec := range general.Specs {
-			value := spec.(*ast.ValueSpec)
-			for i, made := range value.Values {
-				if call, ok := made.(*ast.CallExpr); ok && selectorText(call.Fun) == "caddy.NewUsagePool" {
-					pools = append(pools, value.Names[i].Name)
-				}
-			}
-		}
-	}
-	return pools
-}
-
-func nameOfFirst(fields *ast.FieldList) string {
-	if len(fields.List) == 0 || len(fields.List[0].Names) == 0 {
-		return ""
-	}
-	return fields.List[0].Names[0].Name
-}
-
-func parameterOfType(function *ast.FuncDecl, name string) string {
-	for _, field := range function.Type.Params.List {
-		if typeName(field.Type) == name && len(field.Names) > 0 {
-			return field.Names[0].Name
-		}
-	}
-	return ""
 }
 
 // selectorText is "a.B" for the expression a.B, and "" for any other.

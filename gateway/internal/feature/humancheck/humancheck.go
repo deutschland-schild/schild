@@ -164,6 +164,9 @@ func New() *HumanCheckState {
 	return g
 }
 
+// Destruct has nothing to close. A StatePool takes only states that have it.
+func (*HumanCheckState) Destruct() error { return nil }
+
 // Store puts a new value in force. It does not write it to schild.db.
 func (g *HumanCheckState) Store(s *PersistentHumanCheckState) {
 	if s == nil {

@@ -17,6 +17,8 @@ import (
 	"time"
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
@@ -128,6 +130,8 @@ type CrawlersState struct {
 	// the build.
 	counts map[string]*Counts
 	since  time.Time
+
+	registry *prometheus.Registry // shows the counts, set by Load
 }
 
 // snapshot is what is in force, replaced as a whole: the bot ids in tables are
@@ -144,6 +148,12 @@ func New(b modules.Bots, now time.Time) *CrawlersState {
 	c := &CrawlersState{counts: map[string]*Counts{}, since: now.UTC()}
 	c.cur.Store(&snapshot{state: NewPersistentCrawlersState(), tables: map[string]*Table{}, bots: b})
 	return c
+}
+
+// Destruct takes the counts out of the metrics, when no config uses them any more.
+func (c *CrawlersState) Destruct() error {
+	c.registry.Unregister(Collector(c))
+	return nil
 }
 
 // Since is the start of the counts.

@@ -57,6 +57,9 @@ func New() *AllowlistState {
 	return l
 }
 
+// Destruct has nothing to close. A StatePool takes only states that have it.
+func (*AllowlistState) Destruct() error { return nil }
+
 // Set replaces all entries. Invalid entries are skipped and reported.
 func (l *AllowlistState) Set(entries []store.AllowEntry) []error {
 	var errs []error

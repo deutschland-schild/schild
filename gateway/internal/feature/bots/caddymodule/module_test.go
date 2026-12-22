@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
@@ -21,40 +22,32 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 	}
 	defer st.Close()
 	core := modules.SchildCore{Store: st, Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (*BotsModule, *bots.BotsState) {
+	load := func() (end func(), state *bots.BotsState) {
 		t.Helper()
-		m := new(BotsModule)
-		s, err := m.Build(t.Context(), core)
+		c, end := test_config.New(t, core)
+		s, err := new(BotsModule).Build(t.Context(), c)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return m, s.(*bots.Service).Learned()
+		return end, s.(*bots.Service).Learned()
 	}
-	end := func(m *BotsModule) {
-		t.Helper()
-		if err := m.Cleanup(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	first, a := load()
-	second, b := load()
+	endFirst, a := load()
+	endSecond, b := load()
 	if a != b {
 		t.Error("a second config has to learn everything again")
 	}
-	end(first)
-	third, c := load()
+	endFirst()
+	endThird, c := load()
 	if c != b {
 		t.Error("what is learned left with the first config")
 	}
-	end(second)
-	end(third)
-	fourth, d := load()
-	defer end(fourth)
+	endSecond()
+	endThird()
+	endFourth, d := load()
+	defer endFourth()
 	if d == a {
 		t.Error("what is learned outlived the last config")
 	}
-	// Caddy cleans up a module whose config was refused before Build ran too.
-	end(new(BotsModule))
 }
 
 // The catalogue and its contract number the results of Verify alike.

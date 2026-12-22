@@ -49,6 +49,9 @@ type IntegrationAPIState struct {
 	writes writeBudget
 }
 
+// Destruct has nothing to close. A StatePool takes only states that have it.
+func (*IntegrationAPIState) Destruct() error { return nil }
+
 // limiter bounds the calls per portal key and per session. Entries without
 // a call in the last minute are dropped, so a portal that opens a session
 // per visit leaves nothing behind.

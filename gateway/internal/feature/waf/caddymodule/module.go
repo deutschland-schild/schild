@@ -9,7 +9,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
 
@@ -19,20 +19,10 @@ func init() {
 
 // opened holds the rules of each running gateway, by its database. They
 // outlive a reload (impl.WAFState says why).
-var opened = caddy.NewUsagePool()
-
-type pooled struct{ *impl.WAFState }
-
-// Destruct gives the compiled rules back, when no config uses them any more.
-func (p pooled) Destruct() error {
-	p.Close()
-	return nil
-}
+var opened = state_pool.New[*impl.WAFState]()
 
 // WAFModule is the Caddy module schild.waf.
-type WAFModule struct {
-	store *store.Store // the key in opened, nil before Build
-}
+type WAFModule struct{}
 
 // CaddyModule gives the module its name in the config, schild.waf.
 func (*WAFModule) CaddyModule() caddy.ModuleInfo {
@@ -41,29 +31,12 @@ func (*WAFModule) CaddyModule() caddy.ModuleInfo {
 
 // Build makes the WAF of one config. The first one compiles the rules, the next
 // take them over as they are.
-func (m *WAFModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	r, _, err := opened.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
-		r, err := impl.Open(ctx, c)
-		return pooled{r}, err
-	})
+func (*WAFModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state, err := opened.TakeOrLoad(c, func() (*impl.WAFState, error) { return impl.Open(ctx, c) })
 	if err != nil {
 		return nil, err
 	}
-	m.store = c.Store
-	return impl.NewService(r.(pooled).WAFState), nil
+	return impl.NewService(state), nil
 }
 
-// Cleanup runs when the config ends or was refused. The last config that gives
-// the rules back ends them.
-func (m *WAFModule) Cleanup() error {
-	if m.store == nil {
-		return nil
-	}
-	_, err := opened.Delete(m.store)
-	return err
-}
-
-var (
-	_ modules.SchildServiceFactory = (*WAFModule)(nil)
-	_ caddy.CleanerUpper           = (*WAFModule)(nil)
-)
+var _ modules.SchildServiceFactory = (*WAFModule)(nil)

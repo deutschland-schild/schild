@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -21,20 +22,14 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 	}
 	defer st.Close()
 	core := modules.SchildCore{Store: st, Metrics: metrics.New(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (*CrawlersModule, *crawlers.CrawlersState) {
+	load := func() (end func(), state *crawlers.CrawlersState) {
 		t.Helper()
-		m := new(CrawlersModule)
-		s, err := m.Build(t.Context(), core)
+		c, end := test_config.New(t, core)
+		s, err := new(CrawlersModule).Build(t.Context(), c)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return m, s.(*crawlers.Service).CrawlersState
-	}
-	end := func(m *CrawlersModule) {
-		t.Helper()
-		if err := m.Cleanup(); err != nil {
-			t.Fatal(err)
-		}
+		return end, s.(*crawlers.Service).CrawlersState
 	}
 	// registered: the counts of c are in the metrics of the gateway.
 	registered := func(c *crawlers.CrawlersState) bool {
@@ -44,27 +39,25 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 		}
 		return err != nil
 	}
-	first, a := load()
-	second, b := load()
+	endFirst, a := load()
+	endSecond, b := load()
 	if a != b {
 		t.Error("a second config has policies of its own")
 	}
-	end(first)
+	endFirst()
 	if !registered(b) {
 		t.Error("the counts left the metrics with the first config")
 	}
-	end(second)
+	endSecond()
 	if registered(b) {
 		t.Error("the counts are in the metrics after the last config")
 	}
-	third, c := load()
-	defer end(third)
+	endThird, c := load()
+	defer endThird()
 	if c == a {
 		t.Error("the policies outlived the last config")
 	}
 	if !registered(c) {
 		t.Error("the counts of a new start are not in the metrics")
 	}
-	// Caddy cleans up a module whose config was refused before Build ran too.
-	end(new(CrawlersModule))
 }

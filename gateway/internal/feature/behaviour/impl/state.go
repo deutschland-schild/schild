@@ -54,6 +54,9 @@ func Open(ctx context.Context, core modules.SchildCore) *BehaviourState {
 	return s
 }
 
+// Destruct has nothing to close: the last config wrote what waited when it stopped.
+func (*BehaviourState) Destruct() error { return nil }
+
 // isWebsite reports whether host belongs to a configured website, so that
 // invented Host headers cannot push real websites out of the tables. A website
 // without hosts takes every one.

@@ -66,11 +66,12 @@ func Open(ctx context.Context, c modules.SchildCore) (*WAFState, error) {
 	return s, nil
 }
 
-// Close gives the compiled rules back. Requests on their way may still use them.
-func (s *WAFState) Close() {
+// Destruct gives the compiled rules back. Requests on their way may still use them.
+func (s *WAFState) Destruct() error {
 	if inst := s.Engine.Current(); inst != nil {
 		inst.Close()
 	}
+	return nil
 }
 
 // Instance is asked for every request, so a swap acts from the next one on.
