@@ -278,7 +278,7 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 		return true
 	}
 	// Crawlers that name themselves, before any work for them (FEAT-07).
-	if g.Crawlers != nil && g.crawlerStop(w, r, ri) {
+	if ri.mods.Crawlers != nil && g.crawlerStop(w, r, ri) {
 		return true
 	}
 	// Manual block scoped to this website (FEAT-04 §6-7, ADR-0009). Own IPs of

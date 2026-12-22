@@ -3,17 +3,24 @@ package gate
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
+	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -57,7 +64,8 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Contr
 			t.Fatalf("unknown bots %v", unk)
 		}
 	}
-	e.g.Crawlers = c
+	e.g.Bots = eng
+	e.g.UseModules(Modules{Crawlers: c})
 	return e, c, m
 }
 
@@ -165,7 +173,7 @@ func TestCrawlerDefaultUnchanged(t *testing.T) {
 	run := func(p *cc.Policy, with bool) (codes []int, events int, cnt string) {
 		e, _, m := crawlerEnv(t, decide.ModeAutoblock, p)
 		if !with {
-			e.g.Crawlers = nil
+			e.g.UseModules(Modules{})
 		}
 		for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox, "", "curl/8.5.0"} {
 			codes = append(codes, crawlerReq(e, t, ua, otherIP).StatusCode)
@@ -231,19 +239,92 @@ func TestCrawlerHeadNoBody(t *testing.T) {
 	}
 }
 
-// The request path: Lookup, BotID and Rule do not allocate.
+// The request path: CrawlerPolicy, BotID and Match do not allocate.
 func TestCrawlerHotPathNoAlloc(t *testing.T) {
 	_, c, m := crawlerEnv(t, decide.ModeAutoblock, &cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block})
 	a := netip.MustParseAddr(otherIP)
 	for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
 		m.BotID(ua) // fill the UA cache
+		var asked modules.CrawlerControl = c
 		n := testing.AllocsPerRun(200, func() {
-			t := c.Lookup("shop.example")
-			_ = t.Rule(m.BotID(ua), a)
-			_ = c.Lookup("other.example")
+			t := asked.CrawlerPolicy("shop.example")
+			_ = t.Match(m.BotID(ua), a)
+			_ = asked.CrawlerPolicy("other.example")
 		})
 		if n != 0 {
 			t.Fatalf("%q: %.1f allocations", ua, n)
+		}
+	}
+}
+
+// The whole stage in the gate allocates nothing for a request it lets go on,
+// one that only would be blocked included. With monitoring off too.
+func TestCrawlerStopNoAlloc(t *testing.T) {
+	e, c, _ := crawlerEnv(t, decide.ModeObserve, blockTraining())
+	for _, monitor := range []*monitoring.Monitor{e.g.Monitor, nil} {
+		e.g.Monitor = monitor
+		for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
+			r := httptest.NewRequest("GET", "/", nil)
+			r.Header.Set("User-Agent", ua)
+			ri := &reqInfo{mods: e.g.mods.Load(), mode: decide.ModeObserve, client: clientip.Result{IP: netip.MustParseAddr(otherIP)}}
+			e.g.crawlerStop(nil, r, ri) // fill the caches
+			if n := testing.AllocsPerRun(200, func() { e.g.crawlerStop(nil, r, ri) }); n != 0 {
+				t.Errorf("monitor %v, %q: %.1f allocations", monitor != nil, ua, n)
+			}
+			if hit := ri.crawler == crawlerWould; hit != (ua == uaGPTBot) {
+				t.Errorf("%q: would be blocked %v", ua, hit)
+			}
+		}
+	}
+	if got := c.Counts("shop.example"); len(got) != 1 || got[0].WouldBlock == 0 || got[0].Blocked != 0 {
+		t.Errorf("counts %+v", got)
+	}
+}
+
+// The decision of a request that would have been blocked names the rule the
+// policy matched.
+func TestCrawlerSources(t *testing.T) {
+	for want, policy := range map[string]*cc.Policy{
+		"crawler:bot":          {Bots: map[string]string{"googlebot": cc.Block}},
+		"crawler:category":     {Categories: map[string]string{"search_engine": cc.Block}},
+		"crawler:impersonator": {Impersonators: cc.Block},
+	} {
+		e, _, _ := crawlerEnv(t, decide.ModeObserve, policy)
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("User-Agent", uaGooglebot)
+		ri := &reqInfo{mods: e.g.mods.Load(), mode: decide.ModeObserve, client: clientip.Result{IP: netip.MustParseAddr(otherIP)}}
+		ri.decision.Outcome = decide.Passed
+		if e.g.crawlerStop(nil, r, ri) || !crawlerOutcome(ri) || !slices.Equal(ri.decision.Sources, []string{want}) {
+			t.Errorf("%+v, want would_block by %s", ri.decision, want)
+		}
+	}
+}
+
+// The catalogue of the gate, with monitoring off and in a build without the
+// module schild.crawlers: an impersonator is known, and a verified search
+// engine passes the browser check.
+func TestBotsWithoutMonitorAndModule(t *testing.T) {
+	e, _, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
+	e.g.Monitor = nil
+	e.g.UseModules(Modules{})
+	e.g.Behaviour = behaviour.New(behaviour.Config{Behaviour: config.Behaviour{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()})
+	for ip, want := range map[string]bool{googleIP: false, otherIP: true} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("User-Agent", uaGooglebot)
+		ri := &reqInfo{mods: e.g.mods.Load(), client: clientip.Result{IP: netip.MustParseAddr(ip)}}
+		if got := e.g.behaviourRequest(r, ri).BotImpersonator; got != want {
+			t.Errorf("googlebot from %s: impersonator %v, want %v", ip, got, want)
+		}
+	}
+	e.g.Behaviour = nil
+	hcg, st := humancheck.New(), humancheck.NewState(time.Now())
+	st.Entries["shop.example"] = &humancheck.Entry{Policy: hc.Policy{Website: "shop.example", Mode: hc.ModeAlways}}
+	hcg.Store(st)
+	e.g.HumanCheck = hcg
+	for ip, want := range map[string]int{googleIP: 200, otherIP: 403} {
+		res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": ip, "User-Agent": uaGooglebot, "Accept": "text/html"})
+		if res.StatusCode != want {
+			t.Errorf("browser check, googlebot from %s: %d, want %d", ip, res.StatusCode, want)
 		}
 	}
 }

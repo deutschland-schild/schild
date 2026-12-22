@@ -297,7 +297,7 @@ func (a *App) openRules(ctx context.Context, cfg *config.Site) error {
 }
 
 // wireManagement builds the dashboard server, the host agents, the
-// monitoring, crawler and behaviour state, and the agent and integration
+// monitoring and behaviour state, the modules, and the agent and integration
 // APIs the dashboard reports from.
 func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	a.newDashboard(cfg)
@@ -307,10 +307,12 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	a.Monitor = a.newMonitor(cfg)
 	a.Gate.Monitor = a.Monitor
 	a.Dashboard.Monitor = a.Monitor
-	// FEAT-07: after the monitor, so the policies use its bot engine.
-	if err := a.newCrawlers(ctx); err != nil {
-		return err
+	// The engine of schild.yaml bots, also with monitoring off, so
+	// bots.verify holds then too.
+	if a.botEngine == nil {
+		a.botEngine = a.newBots(a.Config())
 	}
+	a.Gate.Bots = a.botEngine
 	a.wireDashboardSources()
 	a.AgentAPI = a.newAgentAPI()
 	a.AgentAPI.ModuleRoutes, a.Dashboard.ModuleRoutes = a.agentRoutes, a.dashboardRoutes
@@ -394,10 +396,9 @@ func (a *App) wireDashboardHosts(ctx context.Context, cfg *config.Site) error {
 	return nil
 }
 
-// wireDashboardSources attaches the crawlers, the rule exceptions, the
-// request ring, the bot catalogue and the sites to the dashboard.
+// wireDashboardSources attaches the rule exceptions, the request
+// ring, the bot catalogue and the sites to the dashboard.
 func (a *App) wireDashboardSources() {
-	a.Dashboard.Crawlers = a.dashboardCrawlers()
 	a.Dashboard.Exceptions = a.listRuleExceptions
 	a.Dashboard.CreateException = func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {
 		x, err := a.createRuleException(ctx, req, "", "")

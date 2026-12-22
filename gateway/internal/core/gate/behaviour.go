@@ -34,9 +34,9 @@ func (g *Gate) behaviourRequest(r *http.Request, ri *reqInfo) *behaviour.Request
 	if ip.IsValid() && ua != "" {
 		if g.Monitor != nil {
 			impersonator = g.Monitor.ClassifyBot(ua, ip).Verification == bots.VerMismatch
-		} else if g.Crawlers != nil && g.Crawlers.Engine() != nil {
-			if id, _ := g.Crawlers.Engine().MatchUA(ua); id != 0 {
-				impersonator = g.Crawlers.Engine().Verify(id, ip) == bots.VerMismatch
+		} else if g.Bots != nil {
+			if id, _ := g.Bots.MatchUA(ua); id != 0 {
+				impersonator = g.Bots.Verify(id, ip) == bots.VerMismatch
 			}
 		}
 	}

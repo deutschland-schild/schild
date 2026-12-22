@@ -126,13 +126,13 @@ func TestGroupSharesCrawlerPolicies(t *testing.T) {
 	const key = crawlers.StoreKey
 	set := func(g *groupNode, categories map[string]string) {
 		t.Helper()
-		if _, err := g.h.App.SetCrawlers(ctx, website, cc.Input{Categories: categories}.Next, app.CrawlerChange{Actor: cc.ActorDashboard, User: "admin"}); err != nil {
+		if _, err := policies(t, g.h.App).SetPolicy(ctx, website, cc.Input{Categories: categories}.Next, crawlers.Change{Actor: cc.ActorDashboard, User: "admin"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	holds := func(category, want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
-			e := g.h.App.Crawlers.State().Entries[website]
+			e := policies(t, g.h.App).State().Entries[website]
 			return e != nil && e.Policy.Categories[category] == want
 		}
 	}
@@ -216,7 +216,7 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 	fill := func(h *apptest.Harness) string {
 		t.Helper()
 		website := h.App.Sites.View().Websites()[0].ID
-		if _, err := h.App.SetCrawlers(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, app.CrawlerChange{Actor: cc.ActorDashboard}); err != nil {
+		if _, err := policies(t, h.App).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.Change{Actor: cc.ActorDashboard}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := locks(t, h.App).SetAccess(ctx, website, accesslock.Change{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
@@ -252,7 +252,7 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 	all := func(g *groupNode) bool {
 		e := locks(t, g.h.App).Lookup(website)
 		m := locks(t, g.h.App).MaintenanceOf(website)
-		c := g.h.App.Crawlers.State().Entries[website]
+		c := policies(t, g.h.App).State().Entries[website]
 		return e != nil && e.Protection.Scope == access.ScopeSite && m != nil && m.Message == "back at noon" &&
 			c != nil && c.Policy.Categories["ai_training"] == cc.Block
 	}

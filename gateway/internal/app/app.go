@@ -42,7 +42,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
@@ -208,9 +207,6 @@ type App struct {
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut).
 	HumanCheck   *humancheck.Gate
 	humanCheckMu sync.Mutex
-	// Crawlers is crawler control (FEAT-07); crawlersMu around changes.
-	Crawlers   *crawlers.Control
-	crawlersMu sync.Mutex
 	// Cluster is this gateway as a node of its group (ADR-0010); nil
 	// without cluster.enabled or before the node joined a group.
 	Cluster     *cluster.Node

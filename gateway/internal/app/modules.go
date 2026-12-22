@@ -24,6 +24,7 @@ import (
 type moduleSet struct {
 	ids     []string
 	running []modules.Running
+	gate    gate.Modules // those the gate asks
 	// takeEvents and takeRequests are those of running that want events and
 	// requests (module_listeners.go).
 	takeEvents   []modules.TakesEvents
@@ -36,7 +37,7 @@ type moduleSet struct {
 func (a *App) core() modules.Core { return a.coreOf(a.modules.Load()) }
 
 func (a *App) coreOf(set *moduleSet) modules.Core {
-	return modules.Core{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log,
+	return modules.Core{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, Bots: a.botEngine,
 		Listen:  a.opts.Listen,
 		Running: func() []modules.Running { return set.running },
 		Config: func() *config.Site {
@@ -64,6 +65,11 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 		}
 		set.running = append(set.running, m)
 	}
+	var err error
+	set.gate.Guards = modules.All[modules.Guard](core)
+	if set.gate.Crawlers, _, err = modules.Find[modules.CrawlerControl](core); err != nil {
+		return nil, err
+	}
 	set.takeEvents = modules.All[modules.TakesEvents](core)
 	for _, m := range modules.All[modules.TakesRequests](core) {
 		if m.WantsRequests() {
@@ -79,7 +85,7 @@ func (a *App) useModules(set *moduleSet) {
 	a.handover.Lock()
 	a.modules.Store(set)
 	a.handover.Unlock()
-	a.Gate.UseModules(gate.Modules{Guards: modules.All[modules.Guard](a.core())})
+	a.Gate.UseModules(set.gate)
 }
 
 // checkSameModules refuses a reload that changes which modules run.

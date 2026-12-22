@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"maps"
 	"net"
 	"net/netip"
@@ -13,7 +12,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
-	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -42,13 +40,6 @@ func (a *App) newAgentAPI() *agentapi.Server {
 		Repos:      a.Repos,
 		Exceptions: &agentapi.ExceptionDeps{List: a.listRuleExceptions, Create: a.createRuleException, Remove: a.removeRuleException},
 		Firewall:   &agentapi.FirewallDeps{Blocks: a.firewallBlocks},
-		Crawlers: &agentapi.CrawlerDeps{List: a.agentCrawlers, Set: func(ctx context.Context, req cc.SetRequest, tokenID, label string) (cc.AgentPolicy, error) {
-			out, err := a.agentSetCrawlers(ctx, req, tokenID, label)
-			if errors.Is(err, ErrCrawlerWebsite) {
-				err = agentapi.ErrUnknownWebsite
-			}
-			return out, err
-		}, Known: func(id string) bool { _, ok := a.Sites.View().Website(id); return ok }},
 		Rules: &agentapi.RuleDeps{WAF: a.Engine.Current, Mode: func() string { return a.Gate.Settings().Mode },
 			Hosts: func(id string) ([]string, bool) {
 				w, ok := a.Sites.View().Website(id)

@@ -26,7 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -64,6 +64,9 @@ type Counters struct {
 type Modules struct {
 	// Guards answer requests themselves, asked in this order.
 	Guards []modules.Guard
+	// Crawlers is the crawler policy of the websites (FEAT-07), nil without
+	// its module.
+	Crawlers modules.CrawlerControl
 }
 
 // UseModules puts the modules of a config in place of those of the config
@@ -129,9 +132,8 @@ type Gate struct {
 	mods atomic.Pointer[Modules]
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut); nil disables it.
 	HumanCheck *humancheck.Gate
-	// Crawlers is the crawler policy of the websites (FEAT-07); nil
-	// disables it.
-	Crawlers *crawlers.Control
+	// Bots is the bot catalogue and its verification. TEMPORARY: until bots is a module.
+	Bots *bots.Engine
 
 	// waitingOff is waiting_page.enabled false (FEAT-03; the default is on).
 	waitingOff atomic.Bool
@@ -227,12 +229,12 @@ type reqInfo struct {
 	end   time.Time
 	timed bool
 	// FEAT-07 crawler control: crawlerNone, crawlerWould or crawlerBlocked,
-	// the rule that hit, the reason of a would_block, and whether the
-	// outcome would_block is the crawler rule's alone (crawlerOutcome).
-	crawler       uint8
-	crawlerRule   uint8
-	crawlerReason string
-	crawlerOnly   bool
+	// the rule that hit as sources, the reason of a would_block, and whether
+	// the outcome would_block is the crawler rule's alone (crawlerOutcome).
+	crawler        uint8
+	crawlerSources []string
+	crawlerReason  string
+	crawlerOnly    bool
 	// site is the website of the request once reqSite looked it up, or
 	// the website of the Caddy route from the start (ServeRouted).
 	site      string

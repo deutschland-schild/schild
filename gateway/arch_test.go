@@ -68,6 +68,7 @@ var (
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
 	modulePackages = []string{
 		"internal/feature/accesslock",
+		"internal/feature/crawlers",
 		"internal/feature/export",
 		"internal/feature/integrationapi",
 	}
@@ -218,6 +219,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // "importer -> imported". TEMPORARY: never add one without a line that says
 // when it goes.
 var moduleImportsForNow = map[string]string{
+	"internal/feature/crawlers -> internal/feature/bots":                  "when bots is a module",
 	"internal/feature/integrationapi/impl -> internal/feature/monitoring": "when monitoring is a module",
 	"cmd/schild -> internal/feature/integrationapi/impl":                  "when the module brings the commands `schild portal`",
 	"cmd/schild -> internal/feature/integrationapi/portal_api_keys":       "when the module brings the commands `schild portal`",

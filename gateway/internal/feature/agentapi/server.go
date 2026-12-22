@@ -63,8 +63,6 @@ type Server struct {
 	Hints func(ctx context.Context, site string, from, to time.Time) (any, error)
 	// Rules: the rule list and the request test (FEAT-13); nil: they answer 404.
 	Rules *RuleDeps
-	// Crawlers: crawler control (FEAT-07); nil: it answers 404.
-	Crawlers *CrawlerDeps
 	// ModuleRoutes are the routes modules add to this API, nil without any.
 	ModuleRoutes func() []modules.AgentRoute
 	// Audit is the audit log (FEAT-16); nil in tests of a part: a change
@@ -189,12 +187,16 @@ func (s *Server) init() {
 		h("GET "+prefix+"/requests/false-positives", "listAgentFalsePositiveHints", s.listHints)
 		h("GET "+prefix+"/rules", "listAgentRules", s.listRules)
 		h("POST "+prefix+"/rules/test", contractapi.OpTestRequest, s.testRequest)
-		h("GET "+prefix+"/crawlers", "getAgentCrawlers", s.getCrawlers)
-		h("POST "+prefix+"/crawlers", contractapi.OpSetCrawlers, s.setCrawlers)
+		var added []modules.AgentRoute
 		if s.ModuleRoutes != nil {
-			for _, r := range s.ModuleRoutes() {
-				h(r.Method+" "+prefix+r.Path, r.Operation, s.moduleRoute(r))
-			}
+			added = s.ModuleRoutes()
+		}
+		for _, r := range added {
+			h(r.Method+" "+prefix+r.Path, r.Operation, s.moduleRoute(r))
+		}
+		if !hasCrawlers(added) {
+			h("GET "+prefix+"/crawlers", "getAgentCrawlers", s.noCrawlers)
+			h("POST "+prefix+"/crawlers", contractapi.OpSetCrawlers, s.noCrawlers)
 		}
 		h("POST "+prefix+"/firewall/sync", contractapi.OpSyncFirewall, s.syncFirewall)
 		h("GET "+prefix+"/audit", OpListAudit, s.listAudit)
@@ -205,12 +207,21 @@ func (s *Server) init() {
 	})
 }
 
+// mayCall reports whether a token with scope may call a route of a module. A
+// write without a scope is a mistake of the module: nobody may call it.
+func mayCall(scope string, route modules.AgentRoute) bool {
+	if route.Scope == "" {
+		return route.Method == http.MethodGet && contractapi.CanRead(scope)
+	}
+	return scope == route.Scope
+}
+
 // moduleRoute is the handler of a route of a module, for tokens of its scope. A
 // reload makes the modules anew, so every call asks the module that runs then.
 func (s *Server) moduleRoute(route modules.AgentRoute) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ci, _ := r.Context().Value(ctxKey{}).(*callInfo)
-		if ci == nil || ci.token == nil || ci.token.Scope != route.Scope {
+		if ci == nil || ci.token == nil || !mayCall(ci.token.Scope, route) {
 			Problem(w, http.StatusForbidden, contractapi.CodeScopeRequired, route.NoScope)
 			return
 		}
