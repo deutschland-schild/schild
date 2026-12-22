@@ -192,7 +192,7 @@ func TestGroupSharesRuleDecisions(t *testing.T) {
 	// off: the rule is switched off on a gateway, with this note.
 	off := func(rule string, want bool, note string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
-			d, err := apptest.Module[*impl.Service](g.h).Rule("crs", rule)
+			d, err := apptest.Module[*impl.WAFService](g.h).Rule("crs", rule)
 			if err != nil || (d.DisabledBy != "") != want {
 				return false
 			}

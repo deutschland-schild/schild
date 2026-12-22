@@ -13,15 +13,15 @@ import (
 // Its Stop does not end the updates of the config that runs.
 func TestStopWithoutStart(t *testing.T) {
 	ended := false
-	f := &WAFState{users: 1, stop: func() { ended = true }}
-	refused := NewService(f)
+	f := &WAFState{runningConfigs: 1, stopHubUpdates: func() { ended = true }}
+	refused := NewWAFService(f)
 	refused.Stop()
-	if f.users != 1 || ended {
-		t.Fatalf("%d configs run, updates ended: %v", f.users, ended)
+	if f.runningConfigs != 1 || ended {
+		t.Fatalf("%d configs run, updates ended: %v", f.runningConfigs, ended)
 	}
-	NewService(f).Start()
-	if f.users != 2 {
-		t.Fatalf("%d configs run, want 2", f.users)
+	NewWAFService(f).Start()
+	if f.runningConfigs != 2 {
+		t.Fatalf("%d configs run, want 2", f.runningConfigs)
 	}
 }
 
@@ -30,7 +30,7 @@ func TestStopWithoutStart(t *testing.T) {
 func TestCrashOfTheHubUpdate(t *testing.T) {
 	var log strings.Builder
 	f := &WAFState{core: modules.SchildCore{Log: slog.New(slog.NewTextHandler(&log, nil))}} // no registry: Run panics
-	if !f.updateHub(context.Background()) {
+	if !f.updateHubRules(context.Background()) {
 		t.Error("the panic is not reported")
 	}
 	if !strings.Contains(log.String(), "background loop crashed") || !strings.Contains(log.String(), "loop=crowdsec") {

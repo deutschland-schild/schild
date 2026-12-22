@@ -1,10 +1,16 @@
-// Package impl is the module schild.waf (FEAT-02): it inspects every request with
-// the OWASP CRS, the rules of the operator and those of the CrowdSec Hub.
+// Package impl builds the rules of all repositories into one set, and swaps it while
+// requests go on:
 //
-//	engine    compiles the rules with Coraza and analyses the matches
-//	registry  the repositories crs, crowdsec and local with their states
+//		crs ------+
+//		crowdsec -+--> registry.RuleRegistry --> registry.Composer --> engine.Engine --> matches
+//		local ----+                                                         ^
+//		                                                                 request
 //
-// What the gateway knows of it is package waf above and modules.WAF. How a
-// request is held against the limits, the slots and the time of an evaluation
-// is the business of the gate.
+//	  - RuleRegistry: which repository is on, and which rules are disabled
+//	  - Composer: compiles the new set next to the running one. When that fails, the
+//	    running one stays. At the start, crowdsec rules that do not compile are left out;
+//	    rules of rules.d that do not compile stop the start
+//	  - Engine: holds the engine.Instance that runs. A request keeps the one it began with
+//
+// WAFState holds all of this and outlives a reload, so the rules are not compiled again.
 package impl

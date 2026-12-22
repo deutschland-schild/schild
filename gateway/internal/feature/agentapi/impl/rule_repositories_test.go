@@ -134,7 +134,7 @@ func TestAgentRuleWritesNeedTheirScope(t *testing.T) {
 	if st := a.h.App.Config().Rules.Crowdsec.State; st != rules.StateDetect {
 		t.Fatalf("changed by a token without the scope: %s", st)
 	}
-	if d, _ := apptest.Module[*impl.Service](a.h).Rule("crs", "942100"); d.Status != rules.StatusActive {
+	if d, _ := apptest.Module[*impl.WAFService](a.h).Rule("crs", "942100"); d.Status != rules.StatusActive {
 		t.Fatalf("disabled by a token without the scope: %+v", d)
 	}
 }
@@ -221,7 +221,7 @@ func TestAgentDisableRule(t *testing.T) {
 	const xss = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"
 	matches := func(id int) bool {
 		t.Helper()
-		an, _, err := apptest.Module[*impl.Service](a.h).Engine.Current().Probe(httptest.NewRequest("GET", xss, nil), 2*time.Second)
+		an, _, err := apptest.Module[*impl.WAFService](a.h).Engine.Current().Probe(httptest.NewRequest("GET", xss, nil), 2*time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -274,7 +274,7 @@ func TestAgentExceptionRepositories(t *testing.T) {
 	a := hubAgent(t)
 	a.h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	tok := a.token(contractapi.ScopeExceptionsWrite, "Coding-Agent")
-	cs := apptest.Module[*impl.Service](a.h).Rules(ruleset.Filter{Repository: "crowdsec"})
+	cs := apptest.Module[*impl.WAFService](a.h).Rules(ruleset.Filter{Repository: "crowdsec"})
 	if len(cs) == 0 {
 		t.Fatal("no crowdsec rules in the image")
 	}

@@ -40,7 +40,7 @@ func TestArgumentsLimitReached(t *testing.T) {
 		t.Fatalf("array over the limit: ArgsLimit not set (ids %v, anomaly %d): tail would pass uninspected", a.MatchedIDs, a.CRSAnomaly)
 	}
 	for _, m := range a.Matches {
-		if m.ID == InternalArgsLimitPost && m.Source != "internal" {
+		if m.ID == internalArgsLimitPost && m.Source != "internal" {
 			t.Fatalf("200005 source %q", m.Source)
 		}
 	}

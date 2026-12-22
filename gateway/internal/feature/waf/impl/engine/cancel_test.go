@@ -7,9 +7,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
-func evalWithCancel(t *testing.T, inst *Instance, body string, onCheck func(int64, *Cancel)) (c *Cancel, cancelled bool, matched int) {
+func evalWithCancel(t *testing.T, inst *Instance, body string, onCheck func(int64, *evaluationCancel)) (c *evaluationCancel, cancelled bool, matched int) {
 	t.Helper()
-	var cc *Cancel
+	var cc *evaluationCancel
 	tx, c := inst.newTransaction(func(n int64) {
 		if onCheck != nil {
 			onCheck(n, cc)
@@ -56,7 +56,7 @@ func TestCancelStopsEvaluationAtNextCheckpoint(t *testing.T) {
 	// further checkpoint is passed, the evaluation stops right there.
 	const at = 50
 	var after int64
-	c, cancelled, _ := evalWithCancel(t, inst, body, func(n int64, c *Cancel) {
+	c, cancelled, _ := evalWithCancel(t, inst, body, func(n int64, c *evaluationCancel) {
 		if n == at {
 			c.Cancel()
 		}

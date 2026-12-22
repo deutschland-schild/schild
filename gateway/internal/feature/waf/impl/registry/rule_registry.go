@@ -23,14 +23,30 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
-// Settings is where the state of a repository lives.
-type Settings = modules.RuleSettings
+// RuleRegistry holds the repositories, answers what a rule does now and is the
+// one write path of states, syncs, resets and decisions, for the dashboard
+// and the agent API alike.
+type RuleRegistry struct {
+	// dependencies
+	options RuleRegistryOptions
 
-// Options of a Registry.
-type Options struct {
+	// instantiated
+	crs          *crsRepository
+	crowdsec     *crowdsecRepository
+	local        *localRepository
+	repositories []Repository // the three above, in the order of the lists
+
+	// state
+	writeLock     sync.Mutex                               // one write of the APIs at a time
+	decisionsLock sync.Mutex                               // guards decisions
+	decisions     map[string]map[string]store.RuleDecision // decisionKey -> kind
+}
+
+// RuleRegistryOptions are what NewRuleRegistry gets. Now, Log and Mode have a default.
+type RuleRegistryOptions struct {
 	Store    *store.Store
 	Composer *Composer
-	Settings Settings
+	Settings modules.RuleSettings
 	Events   *eventlog.Log
 	Log      *slog.Logger
 	Metrics  *metrics.Metrics
@@ -51,28 +67,12 @@ type Options struct {
 	Hub waf_crowdsec.Options
 }
 
-// Registry holds the repositories, answers what a rule does now and is the
-// one write path of states, syncs, resets and decisions, for the dashboard
-// and the agent API alike.
-type Registry struct {
-	o        Options
-	crs      *crsRepo
-	crowdsec *crowdsecRepo
-	local    *localRepo
-	repos    []Repository
+// crowdsecDecisions are the decisions as internal/feature/waf_crowdsec reads them.
+type crowdsecDecisions struct{ registry *RuleRegistry }
 
-	// mu guards decisions, the repository/rule -> kind map: the request path
-	// and the reads of both APIs take it, the write path takes it through
-	// setDecision, dropDecision and decision only.
-	mu        sync.Mutex
-	decisions map[string]map[string]store.RuleDecision // repository/rule -> kind
-	// opMu serialises the writes of the APIs.
-	opMu sync.Mutex
-}
-
-// New loads the decisions and the repositories. rules.d is read here: a file
+// NewRuleRegistry loads the decisions and the repositories. rules.d is read here: a file
 // that cannot be read stops the start.
-func New(ctx context.Context, o Options) (*Registry, error) {
+func NewRuleRegistry(ctx context.Context, o RuleRegistryOptions) (*RuleRegistry, error) {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
@@ -82,7 +82,7 @@ func New(ctx context.Context, o Options) (*Registry, error) {
 	if o.Mode == nil {
 		o.Mode = func() string { return o.Settings.Config().Mode }
 	}
-	r := &Registry{o: o, decisions: map[string]map[string]store.RuleDecision{}}
+	r := &RuleRegistry{options: o, decisions: map[string]map[string]store.RuleDecision{}}
 	ds, err := o.Store.RuleDecisions(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("rule decisions: %w", err)
@@ -92,28 +92,28 @@ func New(ctx context.Context, o Options) (*Registry, error) {
 			r.setDecision(d)
 		}
 	}
-	r.crs = &crsRepo{reg: r, version: o.CRSVersion}
-	r.local = &localRepo{reg: r}
+	r.crs = &crsRepository{registry: r, version: o.CRSVersion}
+	r.local = &localRepository{registry: r}
 	if err := r.local.load(); err != nil {
 		return nil, err
 	}
 	ho := o.Hub
 	ho.Store, ho.Config, ho.Events, ho.Log, ho.Now = o.Store, o.Settings.Config, o.Events, o.Log, o.Now
 	ho.Builder, ho.Decisions = o.Composer.HubBuilder(), crowdsecDecisions{r}
-	r.crowdsec = &crowdsecRepo{reg: r, src: waf_crowdsec.New(ho)}
-	r.repos = []Repository{r.crs, r.crowdsec, r.local}
+	r.crowdsec = &crowdsecRepository{registry: r, source: waf_crowdsec.New(ho)}
+	r.repositories = []Repository{r.crs, r.crowdsec, r.local}
 	return r, nil
 }
 
 // Hub is the source of the repository crowdsec.
-func (r *Registry) Hub() *waf_crowdsec.Source { return r.crowdsec.src }
+func (r *RuleRegistry) Hub() *waf_crowdsec.Source { return r.crowdsec.source }
 
-func (r *Registry) cfg() *config.Site    { return r.o.Settings.Config() }
-func (r *Registry) now() time.Time       { return r.o.Now().UTC().Truncate(time.Second) }
-func (r *Registry) log() *slog.Logger    { return r.o.Log }
-func key(repository, rule string) string { return repository + "\x00" + rule }
-func (r *Registry) repo(id string) Repository {
-	for _, x := range r.repos {
+func (r *RuleRegistry) cfg() *config.Site        { return r.options.Settings.Config() }
+func (r *RuleRegistry) now() time.Time           { return r.options.Now().UTC().Truncate(time.Second) }
+func (r *RuleRegistry) log() *slog.Logger        { return r.options.Log }
+func decisionKey(repository, rule string) string { return repository + "\x00" + rule }
+func (r *RuleRegistry) repository(id string) Repository {
+	for _, x := range r.repositories {
 		if x.ID() == id {
 			return x
 		}
@@ -121,42 +121,42 @@ func (r *Registry) repo(id string) Repository {
 	return nil
 }
 
-// State is the effective state of a repository.
-func (r *Registry) State(repository string) string { return r.cfg().Rules.State(repository) }
+// state is off, detect or block: the overlay counts before schild.yaml.
+func (r *RuleRegistry) state(repository string) string { return r.cfg().Rules.State(repository) }
 
 // Prepare puts crs and local into the first build and chooses the crowdsec
 // set; Start builds. A start never fails because of crowdsec.
-func (r *Registry) Prepare(ctx context.Context) {
-	r.o.Composer.Init(func(cfg *engine.Config) {
-		r.crs.Apply(cfg, r.State(rules.RepoCRS), r.removeIDs(rules.RepoCRS, nil))
+func (r *RuleRegistry) Prepare(ctx context.Context) {
+	r.options.Composer.changeFirstConfig(func(cfg *engine.Config) {
+		r.crs.Apply(cfg, r.state(rules.RepoCRS), r.removeIDs(rules.RepoCRS, nil))
 		set := r.local.current()
-		r.local.Apply(cfg, r.State(rules.RepoLocal), r.removeIDs(rules.RepoLocal, r.local.idsOf(set)))
+		r.local.Apply(cfg, r.state(rules.RepoLocal), r.removeIDs(rules.RepoLocal, r.local.idsOf(set)))
 	})
-	r.crowdsec.src.Prepare(ctx)
+	r.crowdsec.source.Prepare(ctx)
 }
 
 // Start builds the first WAF.
-func (r *Registry) Start() error {
-	if err := r.o.Composer.Start(); err != nil {
+func (r *RuleRegistry) Start() error {
+	if err := r.options.Composer.Start(); err != nil {
 		return err
 	}
-	r.crowdsec.src.AfterStart()
+	r.crowdsec.source.AfterStart()
 	return nil
 }
 
 // Run updates the crowdsec rules until ctx ends.
-func (r *Registry) Run(ctx context.Context) { r.crowdsec.src.Run(ctx) }
+func (r *RuleRegistry) Run(ctx context.Context) { r.crowdsec.source.Run(ctx) }
 
 // LocalText is the text of the running local rules.
-func (r *Registry) LocalText() string { return r.local.current().text }
+func (r *RuleRegistry) LocalText() string { return r.local.current().text }
 
 // LocalRules counts the local rules.
-func (r *Registry) LocalRules() int { return len(r.local.current().rules) }
+func (r *RuleRegistry) LocalRules() int { return len(r.local.current().rules) }
 
 // ---------------------------------------------------------------- decisions
 
-func (r *Registry) setDecision(d store.RuleDecision) {
-	k := key(d.Repository, d.Rule)
+func (r *RuleRegistry) setDecision(d store.RuleDecision) {
+	k := decisionKey(d.Repository, d.Rule)
 	m := r.decisions[k]
 	if m == nil {
 		m = map[string]store.RuleDecision{}
@@ -165,34 +165,31 @@ func (r *Registry) setDecision(d store.RuleDecision) {
 	m[d.Kind] = d
 }
 
-func (r *Registry) dropDecision(repository, rule, kind string) {
-	if m := r.decisions[key(repository, rule)]; m != nil {
+func (r *RuleRegistry) dropDecision(repository, rule, kind string) {
+	if m := r.decisions[decisionKey(repository, rule)]; m != nil {
 		delete(m, kind)
 	}
 }
 
-func (r *Registry) decision(repository, rule, kind string) (store.RuleDecision, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	d, ok := r.decisions[key(repository, rule)][kind]
+func (r *RuleRegistry) decision(repository, rule, kind string) (store.RuleDecision, bool) {
+	r.decisionsLock.Lock()
+	defer r.decisionsLock.Unlock()
+	d, ok := r.decisions[decisionKey(repository, rule)][kind]
 	return d, ok
 }
 
 // disabledBy says whether a person or an agent disabled the rule.
-func (r *Registry) disabledBy(repository, rule string) (string, bool) {
+func (r *RuleRegistry) disabledBy(repository, rule string) (string, bool) {
 	d, ok := r.decision(repository, rule, store.DecisionDisabled)
 	return d.By, ok
 }
 
-// crowdsecDecisions are the decisions as internal/feature/waf_crowdsec reads them.
-type crowdsecDecisions struct{ r *Registry }
-
 func (c crowdsecDecisions) Disabled(rule string) (string, bool) {
-	return c.r.disabledBy(rules.RepoCrowdsec, rule)
+	return c.registry.disabledBy(rules.RepoCrowdsec, rule)
 }
 
 // configDisabled are the disabled_rules of schild.yaml.
-func (r *Registry) configDisabled(repository string) map[string]bool {
+func (r *RuleRegistry) configDisabled(repository string) map[string]bool {
 	list := r.cfg().Rules.Disabled(repository)
 	m := make(map[string]bool, len(list))
 	for _, x := range list {
@@ -203,7 +200,7 @@ func (r *Registry) configDisabled(repository string) map[string]bool {
 
 // removeIDs are the disabled rules of crs or local as SecRule ids, those of
 // present only when present is not nil.
-func (r *Registry) removeIDs(repository string, present map[int]bool) []int {
+func (r *RuleRegistry) removeIDs(repository string, present map[int]bool) []int {
 	set := r.configDisabledIDs(repository)
 	r.addDecisionIDs(set, repository)
 	var out []int
@@ -218,7 +215,7 @@ func (r *Registry) removeIDs(repository string, present map[int]bool) []int {
 
 // configDisabledIDs are the disabled rules of schild.yaml as SecRule ids, the
 // entries that are not ids left out.
-func (r *Registry) configDisabledIDs(repository string) map[int]bool {
+func (r *RuleRegistry) configDisabledIDs(repository string) map[int]bool {
 	set := map[int]bool{}
 	for id := range r.configDisabled(repository) {
 		if n, err := strconv.Atoi(id); err == nil {
@@ -229,9 +226,9 @@ func (r *Registry) configDisabledIDs(repository string) map[int]bool {
 }
 
 // addDecisionIDs adds the rules disabled by a decision to set.
-func (r *Registry) addDecisionIDs(set map[int]bool, repository string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+func (r *RuleRegistry) addDecisionIDs(set map[int]bool, repository string) {
+	r.decisionsLock.Lock()
+	defer r.decisionsLock.Unlock()
 	prefix := repository + "\x00"
 	for k, m := range r.decisions {
 		if rule, ok := strings.CutPrefix(k, prefix); ok {
@@ -246,7 +243,7 @@ func (r *Registry) addDecisionIDs(set map[int]bool, repository string) {
 
 // facts are the facts of contract/rules for one rule: crowdsec brings its
 // own, crs and local get the decisions here.
-func (r *Registry) facts(repository string, e Entry) rules.Input {
+func (r *RuleRegistry) facts(repository string, e RepositoryRule) rules.Input {
 	in := e.Input
 	if repository == rules.RepoCrowdsec {
 		return in
@@ -270,7 +267,7 @@ func (r *Registry) facts(repository string, e Entry) rules.Input {
 // website is the website of the request, "" without one: the state of the
 // repository is the one the website sets in schild.yaml, else the one of the
 // gateway (FEAT-02, FEAT-04, contracts/website-scope.md sections 3 and 4).
-func (r *Registry) Effect(website, repository string, id int, mode string, now time.Time) rules.Rule {
+func (r *RuleRegistry) Effect(website, repository string, id int, mode string, now time.Time) rules.Rule {
 	var in rules.Input
 	switch repository {
 	case rules.RepoCRS:
@@ -278,7 +275,7 @@ func (r *Registry) Effect(website, repository string, id int, mode string, now t
 	case rules.RepoLocal:
 		in = rules.Input{Origin: rules.OriginOperator}
 	case rules.RepoCrowdsec:
-		in = r.crowdsec.src.Lookup(id)
+		in = r.crowdsec.source.Lookup(id)
 	default:
 		return rules.Rule{Status: rules.StatusActive, Effect: rules.EffectDetect}
 	}
@@ -288,16 +285,16 @@ func (r *Registry) Effect(website, repository string, id int, mode string, now t
 
 // ---------------------------------------------------------------- reads
 
-func (r *Registry) rule(repository string, e Entry, mode string, now time.Time, hits map[string]int64, total int64) Rule {
+func (r *RuleRegistry) rule(repository string, e RepositoryRule, mode string, now time.Time, hits map[string]int64, total int64) ruleset.Rule {
 	in := r.facts(repository, e)
-	in.Mode, in.State, in.Now = mode, r.State(repository), now.Unix()
+	in.Mode, in.State, in.Now = mode, r.state(repository), now.Unix()
 	c := rules.Compute(in)
-	return Rule{Repository: repository, ID: e.ID, Name: e.Name, Msg: e.Msg, Version: e.Version, Origin: in.Origin, Status: c.Status, Effect: c.Effect,
-		LimitedBy: c.LimitedBy, DisabledBy: c.DisabledBy, Hits24h: hits[e.ID], MatchShare24h: share(hits[e.ID], total), ParanoiaLevel: e.Paranoia,
+	return ruleset.Rule{Repository: repository, ID: e.ID, Name: e.Name, Msg: e.Msg, Version: e.Version, Origin: in.Origin, Status: c.Status, Effect: c.Effect,
+		LimitedBy: c.LimitedBy, DisabledBy: c.DisabledBy, Hits24h: hits[e.ID], MatchShare24h: matchShare(hits[e.ID], total), ParanoiaLevel: e.Paranoia,
 		Crowdsec: e.Crowdsec}
 }
 
-func share(hits, total int64) *float64 {
+func matchShare(hits, total int64) *float64 {
 	if total <= 0 {
 		return nil
 	}
@@ -305,15 +302,15 @@ func share(hits, total int64) *float64 {
 	return &v
 }
 
-func (r *Registry) hits(now time.Time) (map[string]int64, int64) {
-	if r.o.Hits == nil {
+func (r *RuleRegistry) hits(now time.Time) (map[string]int64, int64) {
+	if r.options.Hits == nil {
 		return map[string]int64{}, 0
 	}
-	return r.o.Hits(now)
+	return r.options.Hits(now)
 }
 
 // view builds the RuleRepository of one repository.
-func (r *Registry) view(repo Repository, mode string, now time.Time) RepositoryView {
+func (r *RuleRegistry) view(repo Repository, mode string, now time.Time) ruleset.RepositoryView {
 	id := repo.ID()
 	st, v := r.repositoryHeader(id, mode)
 	v.Websites = r.websiteStates(id, mode)
@@ -329,21 +326,21 @@ func (r *Registry) view(repo Repository, mode string, now time.Time) RepositoryV
 
 // repositoryHeader is the state and the effective state of a repository, the
 // part of the view that comes before the repository describes itself.
-func (r *Registry) repositoryHeader(id, mode string) (string, RepositoryView) {
-	base, overlay, owner := r.o.Settings.RuleState(id)
+func (r *RuleRegistry) repositoryHeader(id, mode string) (string, ruleset.RepositoryView) {
+	base, overlay, owner := r.options.Settings.RuleState(id)
 	st, src := rules.EffectiveState(id, base, overlay, owner.By)
 	sw := rules.ApplySwitch(id, base, overlay, owner.By, "", owner.By, false)
 	cs := base
 	if cs == "" {
 		cs = rules.DefaultState(id)
 	}
-	v := RepositoryView{ID: id, State: st, ConfigState: cs, StateSource: src, Differs: sw.Differs}
+	v := ruleset.RepositoryView{ID: id, State: st, ConfigState: cs, StateSource: src, Differs: sw.Differs}
 	if overlay != "" && owner.At != "" {
 		at := owner.At
 		v.StateSetAt = &at
 	}
 	if src == rules.ByAgent {
-		v.StateSetBy = &TokenRef{TokenID: owner.TokenID, Label: owner.Label}
+		v.StateSetBy = &ruleset.TokenRef{TokenID: owner.TokenID, Label: owner.Label}
 	}
 	e := rules.EffectOfRepository(st, mode)
 	v.Effect, v.LimitedBy = e.Effect, e.LimitedBy
@@ -351,7 +348,7 @@ func (r *Registry) repositoryHeader(id, mode string) (string, RepositoryView) {
 }
 
 // countStatus counts one rule of a repository by its status.
-func countStatus(c *Counts, status string) {
+func countStatus(c *ruleset.Counts, status string) {
 	switch status {
 	case rules.StatusDisabled:
 		c.Disabled++
@@ -363,17 +360,17 @@ func countStatus(c *Counts, status string) {
 // websiteStates lists the websites that set a state of their own for a
 // repository in schild.yaml, in the order of their ids, with what the
 // repository does there: off while the gateway has it off.
-func (r *Registry) websiteStates(repository, mode string) []WebsiteState {
-	if r.o.Websites == nil {
+func (r *RuleRegistry) websiteStates(repository, mode string) []ruleset.WebsiteState {
+	if r.options.Websites == nil {
 		return nil
 	}
 	cfg := r.cfg()
 	if len(cfg.Websites) == 0 {
 		return nil
 	}
-	ids := r.o.Websites()
+	ids := r.options.Websites()
 	sort.Strings(ids)
-	var out []WebsiteState
+	var out []ruleset.WebsiteState
 	for _, id := range ids {
 		w, ok := cfg.Websites[id]
 		if !ok {
@@ -383,39 +380,39 @@ func (r *Registry) websiteStates(repository, mode string) []WebsiteState {
 		if own == "" {
 			continue
 		}
-		out = append(out, WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(cfg.RuleState(id, repository), mode).Effect})
+		out = append(out, ruleset.WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(cfg.RuleState(id, repository), mode).Effect})
 	}
 	return out
 }
 
 // Repositories lists every repository: crs, crowdsec, local.
-func (r *Registry) Repositories() RepositoryList {
-	mode, now := r.o.Mode(), r.now()
-	out := RepositoryList{Items: make([]RepositoryView, 0, len(r.repos))}
-	for _, x := range r.repos {
+func (r *RuleRegistry) Repositories() ruleset.RepositoryList {
+	mode, now := r.options.Mode(), r.now()
+	out := ruleset.RepositoryList{Items: make([]ruleset.RepositoryView, 0, len(r.repositories))}
+	for _, x := range r.repositories {
 		out.Items = append(out.Items, r.view(x, mode, now))
 	}
 	return out
 }
 
 // Repository returns one repository.
-func (r *Registry) Repository(id string) (RepositoryView, error) {
-	x := r.repo(id)
+func (r *RuleRegistry) Repository(id string) (ruleset.RepositoryView, error) {
+	x := r.repository(id)
 	if x == nil {
-		return RepositoryView{}, ruleset.ErrNotFound
+		return ruleset.RepositoryView{}, ruleset.ErrNotFound
 	}
-	return r.view(x, r.o.Mode(), r.now()), nil
+	return r.view(x, r.options.Mode(), r.now()), nil
 }
 
-var repoOrder = map[string]int{rules.RepoCRS: 0, rules.RepoCrowdsec: 1, rules.RepoLocal: 2}
+var repositoryOrder = map[string]int{rules.RepoCRS: 0, rules.RepoCrowdsec: 1, rules.RepoLocal: 2}
 
 // Rules lists every rule of every repository: rules with hits first, then by
 // repository and id.
-func (r *Registry) Rules(f Filter) []Rule {
-	mode, now := r.o.Mode(), r.now()
+func (r *RuleRegistry) Rules(f ruleset.Filter) []ruleset.Rule {
+	mode, now := r.options.Mode(), r.now()
 	hits, total := r.hits(now)
-	var out []Rule
-	for _, x := range r.repos {
+	var out []ruleset.Rule
+	for _, x := range r.repositories {
 		if f.Repository != "" && x.ID() != f.Repository {
 			continue
 		}
@@ -426,7 +423,7 @@ func (r *Registry) Rules(f Filter) []Rule {
 }
 
 // appendRules adds the rules of one repository that match the status filter.
-func (r *Registry) appendRules(out []Rule, repository string, entries []Entry, status, mode string, now time.Time, hits map[string]int64, total int64) []Rule {
+func (r *RuleRegistry) appendRules(out []ruleset.Rule, repository string, entries []RepositoryRule, status, mode string, now time.Time, hits map[string]int64, total int64) []ruleset.Rule {
 	for _, e := range entries {
 		rl := r.rule(repository, e, mode, now, hits, total)
 		if status == "" || rl.Status == status {
@@ -438,53 +435,53 @@ func (r *Registry) appendRules(out []Rule, repository string, entries []Entry, s
 
 // ruleLess is the order of the rule list: hits first, then by repository and
 // id.
-func ruleLess(a, b Rule) bool {
+func ruleLess(a, b ruleset.Rule) bool {
 	if a.Hits24h != b.Hits24h {
 		return a.Hits24h > b.Hits24h
 	}
 	if a.Repository != b.Repository {
-		return repoOrder[a.Repository] < repoOrder[b.Repository]
+		return repositoryOrder[a.Repository] < repositoryOrder[b.Repository]
 	}
 	x, _ := strconv.Atoi(a.ID)
 	y, _ := strconv.Atoi(b.ID)
 	return x < y
 }
 
-func (r *Registry) entry(repository, id string) (Entry, bool) {
-	x := r.repo(repository)
+func (r *RuleRegistry) findRule(repository, id string) (RepositoryRule, bool) {
+	x := r.repository(repository)
 	if x == nil {
-		return Entry{}, false
+		return RepositoryRule{}, false
 	}
 	for _, e := range x.Rules() {
 		if e.ID == id {
 			return e, true
 		}
 	}
-	return Entry{}, false
+	return RepositoryRule{}, false
 }
 
 // HasRule reports whether a repository has the rule.
-func (r *Registry) HasRule(repository, id string) bool {
-	_, ok := r.entry(repository, id)
+func (r *RuleRegistry) HasRule(repository, id string) bool {
+	_, ok := r.findRule(repository, id)
 	return ok
 }
 
 // Rule returns one rule with its SecLang and the decisions on it.
-func (r *Registry) Rule(repository, id string) (RuleDetail, error) {
-	e, ok := r.entry(repository, id)
+func (r *RuleRegistry) Rule(repository, id string) (ruleset.RuleDetail, error) {
+	e, ok := r.findRule(repository, id)
 	if !ok {
-		return RuleDetail{}, ruleset.ErrNotFound
+		return ruleset.RuleDetail{}, ruleset.ErrNotFound
 	}
 	now := r.now()
 	hits, total := r.hits(now)
-	d := RuleDetail{Rule: r.rule(repository, e, r.o.Mode(), now, hits, total), SecLang: e.SecLang, File: e.File}
+	d := ruleset.RuleDetail{Rule: r.rule(repository, e, r.options.Mode(), now, hits, total), SecLang: e.SecLang, File: e.File}
 	if r.decisionByConfig(repository, id, e.Name) {
-		d.Decisions = append(d.Decisions, Decision{Kind: store.DecisionDisabled, By: rules.ByConfig})
+		d.Decisions = append(d.Decisions, ruleset.Decision{Kind: store.DecisionDisabled, By: rules.ByConfig})
 	}
 	if x, ok := r.decision(repository, id, store.DecisionDisabled); ok {
-		dec := Decision{Kind: store.DecisionDisabled, Version: x.Version, By: x.By, Note: x.Note, At: msg.FormatTime(x.At)}
+		dec := ruleset.Decision{Kind: store.DecisionDisabled, Version: x.Version, By: x.By, Note: x.Note, At: msg.FormatTime(x.At)}
 		if x.By == rules.ByAgent {
-			dec.Token = &TokenRef{TokenID: x.TokenID, Label: x.TokenLabel}
+			dec.Token = &ruleset.TokenRef{TokenID: x.TokenID, Label: x.TokenLabel}
 		}
 		if len(d.Decisions) == 0 { // schild.yaml decides
 			d.Decisions = append(d.Decisions, dec)
@@ -495,10 +492,12 @@ func (r *Registry) Rule(repository, id string) (RuleDetail, error) {
 
 // decisionByConfig says whether schild.yaml disables the rule: crowdsec names
 // its rules there by name, crs and local by id.
-func (r *Registry) decisionByConfig(repository, id, name string) bool {
+func (r *RuleRegistry) decisionByConfig(repository, id, name string) bool {
 	disabled := r.configDisabled(repository)
 	if repository == rules.RepoCrowdsec {
 		return disabled[name]
 	}
 	return disabled[id]
 }
+
+var _ waf_crowdsec.Decisions = crowdsecDecisions{}

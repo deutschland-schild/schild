@@ -6,10 +6,39 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
+// WAFService is the WAF of one config. The rules lie in the WAFState, which it shares
+// with the configs before and after it:
+//
+//   - Start updates the crowdsec rules in the background, once for all configs
+//   - Stop ends that with the last config
+type WAFService struct {
+	// dependencies
+	*WAFState
+
+	// state
+	started bool
+}
+
+func NewWAFService(s *WAFState) *WAFService { return &WAFService{WAFState: s} }
+
+func (s *WAFService) Start() {
+	s.started = true
+	s.addRunningConfig()
+}
+
+// Stop also comes for a config that never started: it must not count that one.
+func (s *WAFService) Stop() {
+	if s.started {
+		s.started = false
+		s.removeRunningConfig()
+	}
+}
+
 // HostCommands are `schild rules sync` and `schild rules reset`.
-func (s *Service) HostCommands() []host_commands.Command {
+func (s *WAFService) HostCommands() []host_commands.Command {
 	return []host_commands.Command{
 		{Op: host_commands.OpRulesSync, Operation: "rules sync", Handler: s.syncRules},
 		{Op: host_commands.OpRulesReset, Operation: "rules reset", Handler: s.resetRules},
@@ -17,7 +46,7 @@ func (s *Service) HostCommands() []host_commands.Command {
 }
 
 // syncRules is `schild rules sync` on the control path.
-func (s *Service) syncRules(ctx context.Context, req host_commands.Request) host_commands.Response {
+func (s *WAFService) syncRules(ctx context.Context, req host_commands.Request) host_commands.Response {
 	o, _ := auditlog.OriginOf(ctx) // the command and the host account
 	before := s.ruleSetOf(req.Repository)
 	res, err := s.Sync(ctx, req.Repository)
@@ -40,7 +69,7 @@ func (s *Service) syncRules(ctx context.Context, req host_commands.Request) host
 }
 
 // resetRules is `schild rules reset` on the control path.
-func (s *Service) resetRules(ctx context.Context, req host_commands.Request) host_commands.Response {
+func (s *WAFService) resetRules(ctx context.Context, req host_commands.Request) host_commands.Response {
 	o, _ := auditlog.OriginOf(ctx) // the command and the host account
 	before := s.ruleSetOf(req.Repository)
 	if err := s.Reset(ctx, req.Repository); err != nil {
@@ -64,7 +93,7 @@ func (s *Service) resetRules(ctx context.Context, req host_commands.Request) hos
 // auditStands writes the entry of a change that is made already and is no
 // part of schild.db. When the entry cannot be written the answer is an
 // error that says the change stands (contracts/audit.md section 4).
-func (s *Service) auditStands(ctx context.Context, resp host_commands.Response, e auditlog.Entry) host_commands.Response {
+func (s *WAFService) auditStands(ctx context.Context, resp host_commands.Response, e auditlog.Entry) host_commands.Response {
 	if err := s.core.Audit.Write(ctx, e); err != nil {
 		s.core.Log.Error("audit entry not written, the change stands", "action", e.Action, "operation", e.Operation, "err", err)
 		resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+err.Error()
@@ -72,4 +101,8 @@ func (s *Service) auditStands(ctx context.Context, resp host_commands.Response, 
 	return resp
 }
 
-var _ host_commands.HasCommands = (*Service)(nil)
+var (
+	_ modules.SchildService     = (*WAFService)(nil)
+	_ modules.Rules             = (*WAFService)(nil)
+	_ host_commands.HasCommands = (*WAFService)(nil)
+)

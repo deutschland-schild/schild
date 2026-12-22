@@ -16,231 +16,29 @@ import (
 	"syscall"
 
 	"github.com/corazawaf/coraza/v3/types"
-
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 )
 
-// Hard limit violations. They are rejected in every mode: a request that
-// cannot be inspected never reaches the backend (M1, K3).
-var (
-	ErrBodyTooLarge    = &LimitError{Status: http.StatusRequestEntityTooLarge, Code: bodylimit.CodeTooLarge}
-	ErrRawTooLarge     = &LimitError{Status: http.StatusRequestEntityTooLarge, Code: bodylimit.CodeRawTooLarge}
-	ErrBodyEncoding    = &LimitError{Status: http.StatusUnsupportedMediaType, Code: "body_encoding"}
-	ErrTooManyArgs     = &LimitError{Status: http.StatusBadRequest, Code: "too_many_args"}
-	ErrJSONTooDeep     = &LimitError{Status: http.StatusBadRequest, Code: "json_too_deep"}
-	ErrMultipartParts  = &LimitError{Status: http.StatusBadRequest, Code: "multipart_too_many_parts"}
-	ErrBodyUnparseable = &LimitError{Status: http.StatusBadRequest, Code: "body_unparseable"}
-	ErrBodyRead        = &LimitError{Status: http.StatusBadRequest, Code: bodylimit.CodeBodyRead}
-	ErrTimeout         = &LimitError{Status: http.StatusServiceUnavailable, Code: "waf_timeout"}
-	// ErrBusy: every evaluation slot was taken for longer than the queue wait.
-	ErrBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: "waf_busy"}
-	// Request shape limits checked before any rule (ADR-0014 re-measurement,
-	// finding 2): every argument, header and cookie costs evaluation memory
-	// and CPU in Coraza, so their number and size are bounded up front.
-	ErrQueryTooLong    = &LimitError{Status: http.StatusBadRequest, Code: "query_too_long"}
-	ErrTargetTooLong   = &LimitError{Status: http.StatusRequestURITooLong, Code: "uri_too_long"}
-	ErrTooManyHeaders  = &LimitError{Status: http.StatusBadRequest, Code: "too_many_headers"}
-	ErrHeadersTooLarge = &LimitError{Status: http.StatusBadRequest, Code: "headers_too_large"}
-	ErrTooManyCookies  = &LimitError{Status: http.StatusBadRequest, Code: "too_many_cookies"}
-	// Body limits (ADR-0003, contracts/body-limits.md). They act in every mode and
-	// write no incident. ErrBodyShare is a client over its share, ErrBodyShareBusy
-	// the same on a shared address, which never gets a 429 (FEAT-05).
-	ErrBodyShare     = &LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeClientShare}
-	ErrBodyShareBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeClientShare}
-	ErrBodyBusy      = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeBusy}
-	// ErrBodyWaitShare: a client or network holds its share of memory in bodies
-	// waiting for the backend (ADR-0003), ErrBodyWaitShareBusy the same on a shared
-	// address.
-	ErrBodyWaitShare     = &LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeWaitingShare}
-	ErrBodyWaitShareBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeWaitingShare}
-	// ErrRequestShare: a client or network holds its share of the requests
-	// waiting for the backend (ADR-0003), ErrRequestShareBusy the same on a shared
-	// address, ErrRequestBusy the whole gateway. No incident, in every mode.
-	ErrRequestShare     = &LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeRequestShare}
-	ErrRequestShareBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeRequestShare}
-	ErrRequestBusy      = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeRequestBusy}
-	// ErrClientGone: the client left, or stalled until a read timeout of the
-	// server, while its body was read (ADR-0003). The status is what the request is
-	// recorded with; a client that only stalled gets to read it.
-	ErrClientGone = &LimitError{Status: http.StatusBadRequest, Code: bodylimit.CodeClientGone}
-)
-
-// LimitError is a hard limit violation with its HTTP status.
-type LimitError struct {
-	Status int
-	Code   string
+// BodyInfo describes a buffered request body for the cost estimate.
+type BodyInfo struct {
+	Bytes int64
+	// Args: urlencoded arguments, JSON keys and values, multipart parts.
+	Args int
+	// Files: a body of the class multipart (file content is cheap to inspect;
+	// the CRS looks at names and headers of the parts, not at the content). Any
+	// other body is text for the rules, whatever its header says (ADR-0003).
+	Files bool
+	// Text: the bytes of a multipart body the rules read as text, its parts
+	// without a file name.
+	Text int64
 }
 
-func (e *LimitError) Error() string { return "waf: " + e.Code }
-
-// Limits are the hard parse limits.
-type Limits struct {
-	Body int64
-	// Raw bounds a body of no known text or multipart type (ADR-0003), at most Body.
-	Raw       int64
-	Args      int
-	JSONDepth int
-	// QueryBytes bounds the raw query string, TargetBytes the request target
-	// (path and query), Headers the number of header values, HeaderBytes
-	// their total size (names and values, Host included) and Cookies the
-	// number of cookies (each one is an argument for the CRS).
-	QueryBytes  int
-	TargetBytes int
-	Headers     int
-	HeaderBytes int
-	Cookies     int
-}
-
-// DefaultLimits mirror schild.yaml defaults (Body) and schild's fixed hard
-// limits. Args 1000 is PHP's default max_input_vars, so a Laravel or
-// WordPress backend never sees more anyway. The query, header and cookie
-// limits are far above what browsers, Laravel, WordPress and Livewire send
-// (nginx and Apache refuse request lines over 8 KiB by default; browsers send
-// 10-20 headers in a few KiB), so they only stop requests built to be
-// expensive. The request target may hold the whole query plus 8 KiB of path.
-var DefaultLimits = Limits{Body: 13107200, Raw: bodylimit.DefaultRawLimitBytes, Args: 1000, JSONDepth: 64, QueryBytes: 32 << 10, TargetBytes: 40 << 10,
-	Headers: 100, HeaderBytes: 64 << 10, Cookies: 150}
-
-func (l Limits) norm() Limits {
-	if l.Body <= 0 {
-		l.Body = DefaultLimits.Body
-	}
-	if l.Raw <= 0 {
-		l.Raw = DefaultLimits.Raw
-	}
-	if l.Args <= 0 {
-		l.Args = DefaultLimits.Args
-	}
-	if l.JSONDepth <= 0 {
-		l.JSONDepth = DefaultLimits.JSONDepth
-	}
-	if l.QueryBytes <= 0 {
-		l.QueryBytes = DefaultLimits.QueryBytes
-	}
-	if l.TargetBytes <= 0 {
-		l.TargetBytes = DefaultLimits.TargetBytes
-	}
-	if l.Headers <= 0 {
-		l.Headers = DefaultLimits.Headers
-	}
-	if l.HeaderBytes <= 0 {
-		l.HeaderBytes = DefaultLimits.HeaderBytes
-	}
-	if l.Cookies <= 0 {
-		l.Cookies = DefaultLimits.Cookies
-	}
-	return l
-}
-
-// Precheck runs the cheap checks before any rule: declared body size,
-// compressed request bodies (cannot be inspected) and the request shape.
-func Precheck(r *http.Request, lim Limits) error {
-	lim = lim.norm()
-	if err := sizeError(BodyClass(r), r.ContentLength, lim); err != nil {
-		return err
-	}
-	if HasBody(r) && encoded(r.Header.Values("Content-Encoding")) {
-		return ErrBodyEncoding
-	}
-	q := r.URL.RawQuery
-	if len(q) > lim.QueryBytes {
-		return ErrQueryTooLong
-	}
-	if q != "" && QueryArgs(q) > lim.Args {
-		return ErrTooManyArgs
-	}
-	if TargetBytes(r) > lim.TargetBytes {
-		return ErrTargetTooLong
-	}
-	// net/http keeps Host out of r.Header; the rules read it as a header.
-	n, size := 0, len("Host")+len(r.Host)
-	for k, vs := range r.Header {
-		n += len(vs)
-		for _, v := range vs {
-			size += len(k) + len(v)
-		}
-	}
-	if n > lim.Headers {
-		return ErrTooManyHeaders
-	}
-	if size > lim.HeaderBytes {
-		return ErrHeadersTooLarge
-	}
-	if CookieCount(r) > lim.Cookies {
-		return ErrTooManyCookies
-	}
-	return nil
-}
-
-// TargetBytes is the length of the request target as the client sent it
-// (path and query).
-func TargetBytes(r *http.Request) int {
-	if r.RequestURI != "" {
-		return len(r.RequestURI)
-	}
-	return len(r.URL.RequestURI())
-}
-
-// encoded reports whether any Content-Encoding value names a coding other than
-// identity. Every header line and every listed coding counts: a backend that
-// decodes "identity" followed by "gzip" would see a body the rules never read.
-func encoded(values []string) bool {
-	for _, v := range values {
-		for _, c := range strings.Split(v, ",") {
-			if c = strings.TrimSpace(strings.ToLower(c)); c != "" && c != "identity" {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// QueryArgs counts the arguments of a raw query string as Coraza splits them.
-func QueryArgs(q string) int {
-	if q == "" {
-		return 0
-	}
-	return strings.Count(q, "&") + 1
-}
-
-// CookieCount counts the cookies of all Cookie headers.
-func CookieCount(r *http.Request) int {
-	n := 0
-	for _, v := range r.Header.Values("Cookie") {
-		if strings.TrimSpace(v) != "" {
-			n += strings.Count(v, ";") + 1
-		}
-	}
-	return n
-}
-
-// sizeError applies the size limits to n bytes of a body of class.
-func sizeError(class string, n int64, lim Limits) error {
-	switch bodylimit.CheckSize(class, n, lim.Raw, lim.Body) {
-	case bodylimit.CodeTooLarge:
-		return ErrBodyTooLarge
-	case bodylimit.CodeRawTooLarge:
-		return ErrRawTooLarge
-	}
-	return nil
-}
-
-// BodyClass is the class of a request's body, from every Content-Type value.
-func BodyClass(r *http.Request) string {
-	return bodylimit.ClassifyValues(r.Header.Values("Content-Type"))
-}
-
-// corazaMultipart reports whether Coraza picks its multipart parser for this
-// Content-Type value, in its own words (Transaction.AddRequestHeader). It is
-// wider than the class: a longer subtype is parsed there and raw here.
-func corazaMultipart(contentType string) bool {
-	return strings.HasPrefix(strings.TrimSpace(strings.ToLower(contentType)), bodylimit.MultipartForm)
-}
-
-// HasBody reports whether a request has a body: its declared length is above
-// 0 or unknown (chunked, HTTP/2 and HTTP/3 without a length).
-func HasBody(r *http.Request) bool {
-	return r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0
+type limitedReader struct {
+	body           io.Reader
+	bytesLeft      int64
+	limitExceeded  bool
+	limitedInFront bool // a body limit in front of schild ended the body, not this one
+	bytesRead      int64
 }
 
 // ProcessHeaders feeds connection, URI and headers into tx and runs phase 1.
@@ -294,66 +92,22 @@ func splitPort(v any) (string, int) {
 	return h, n
 }
 
-type limitedReader struct {
-	r     io.Reader
-	left  int64
-	over  bool
-	front bool // a body limit in front of schild ended the body, not this one
-	total int64
+// HasBody reports whether a request has a body: its declared length is above
+// 0 or unknown (chunked, HTTP/2 and HTTP/3 without a length).
+func HasBody(r *http.Request) bool {
+	return r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0
 }
 
-func (l *limitedReader) Read(p []byte) (int, error) {
-	if l.left < 0 {
-		l.over = true
-		return 0, ErrBodyTooLarge
-	}
-	if int64(len(p)) > l.left+1 {
-		p = p[:l.left+1]
-	}
-	n, err := l.r.Read(p)
-	l.left -= int64(n)
-	l.total += int64(n)
-	if l.left < 0 {
-		l.over = true
-		return n, ErrBodyTooLarge
-	}
-	var mbe *http.MaxBytesError
-	if err != nil && errors.As(err, &mbe) {
-		// A body limit in front of schild (Caddy's request_body max_size
-		// wraps the body in http.MaxBytesReader): 413 as in stock Caddy,
-		// not a read error.
-		l.over, l.front = true, true
-		return n, ErrBodyTooLarge
-	}
-	return n, err
+// BodyClass is the class of a request's body, from every Content-Type value.
+func BodyClass(r *http.Request) string {
+	return bodylimit.ClassifyValues(r.Header.Values("Content-Type"))
 }
 
-// refusal is why the body was refused after a copy that ended with err, nil
-// when all of it was read within the limits.
-func (l *limitedReader) refusal(class string, err error, lim Limits) error {
-	if l.over {
-		if serr := sizeError(class, l.total, lim); serr != nil && !l.front {
-			return serr
-		}
-		return ErrBodyTooLarge
-	}
-	if err != nil {
-		if errors.Is(err, syscall.ENOSPC) {
-			return ErrBodyBusy // our disk, not the client's fault
-		}
-		return ErrBodyRead
-	}
-	return nil
-}
-
-// CopyBody copies the request body to w within the hard size limits, for a
-// gateway that has no rules to read it.
-func CopyBody(w io.Writer, r *http.Request, lim Limits) (BodyInfo, error) {
-	lim = lim.norm()
-	class := BodyClass(r)
-	lr := &limitedReader{r: r.Body, left: bodylimit.LimitOf(class, lim.Raw, lim.Body)}
-	_, err := io.Copy(w, lr)
-	return BodyInfo{Bytes: lr.total, Files: class == bodylimit.BodyMultipart}, lr.refusal(class, err, lim)
+// corazaMultipart reports whether Coraza picks its multipart parser for this
+// Content-Type value, in its own words (Transaction.AddRequestHeader). It is
+// wider than the class: a longer subtype is parsed there and raw here.
+func corazaMultipart(contentType string) bool {
+	return strings.HasPrefix(strings.TrimSpace(strings.ToLower(contentType)), bodylimit.MultipartForm)
 }
 
 // ReadBody buffers the request body into tx (Coraza keeps up to 128 KiB in
@@ -363,20 +117,6 @@ func CopyBody(w io.Writer, r *http.Request, lim Limits) (BodyInfo, error) {
 func ReadBody(tx types.Transaction, r *http.Request, lim Limits) (io.Reader, int64, error) {
 	rd, info, err := ReadBodyInfo(tx, r, lim)
 	return rd, info.Bytes, err
-}
-
-// BodyInfo describes a buffered request body for the cost estimate.
-type BodyInfo struct {
-	Bytes int64
-	// Args: urlencoded arguments, JSON keys and values, multipart parts.
-	Args int
-	// Files: a body of the class multipart (file content is cheap to inspect;
-	// the CRS looks at names and headers of the parts, not at the content). Any
-	// other body is text for the rules, whatever its header says (ADR-0003).
-	Files bool
-	// Text: the bytes of a multipart body the rules read as text, its parts
-	// without a file name.
-	Text int64
 }
 
 // ReadBodyInfo is ReadBody that also reports the body's shape.
@@ -393,9 +133,9 @@ func ReadBodyInfo(tx types.Transaction, r *http.Request, lim Limits) (io.Reader,
 		// (checkEngineSettings); this is the net behind it.
 		return nil, BodyInfo{}, ErrBodyBusy
 	}
-	lr := &limitedReader{r: r.Body, left: bodylimit.LimitOf(class, lim.Raw, lim.Body)}
+	lr := &limitedReader{body: r.Body, bytesLeft: bodylimit.LimitOf(class, lim.Raw, lim.Body)}
 	_, _, err := tx.ReadRequestBodyFrom(lr)
-	info := BodyInfo{Bytes: lr.total}
+	info := BodyInfo{Bytes: lr.bytesRead}
 	if err := lr.refusal(class, err, lim); err != nil {
 		return nil, info, err
 	}
@@ -416,6 +156,60 @@ func ReadBodyInfo(tx types.Transaction, r *http.Request, lim Limits) (io.Reader,
 		return nil, info, ErrBodyRead
 	}
 	return fwd, info, nil
+}
+
+// CopyBody copies the request body to w within the hard size limits, for a
+// gateway that has no rules to read it.
+func CopyBody(w io.Writer, r *http.Request, lim Limits) (BodyInfo, error) {
+	lim = lim.norm()
+	class := BodyClass(r)
+	lr := &limitedReader{body: r.Body, bytesLeft: bodylimit.LimitOf(class, lim.Raw, lim.Body)}
+	_, err := io.Copy(w, lr)
+	return BodyInfo{Bytes: lr.bytesRead, Files: class == bodylimit.BodyMultipart}, lr.refusal(class, err, lim)
+}
+
+func (l *limitedReader) Read(p []byte) (int, error) {
+	if l.bytesLeft < 0 {
+		l.limitExceeded = true
+		return 0, ErrBodyTooLarge
+	}
+	if int64(len(p)) > l.bytesLeft+1 {
+		p = p[:l.bytesLeft+1]
+	}
+	n, err := l.body.Read(p)
+	l.bytesLeft -= int64(n)
+	l.bytesRead += int64(n)
+	if l.bytesLeft < 0 {
+		l.limitExceeded = true
+		return n, ErrBodyTooLarge
+	}
+	var mbe *http.MaxBytesError
+	if err != nil && errors.As(err, &mbe) {
+		// A body limit in front of schild (Caddy's request_body max_size
+		// wraps the body in http.MaxBytesReader): 413 as in stock Caddy,
+		// not a read error.
+		l.limitExceeded, l.limitedInFront = true, true
+		return n, ErrBodyTooLarge
+	}
+	return n, err
+}
+
+// refusal is why the body was refused after a copy that ended with err, nil
+// when all of it was read within the limits.
+func (l *limitedReader) refusal(class string, err error, lim Limits) error {
+	if l.limitExceeded {
+		if serr := sizeError(class, l.bytesRead, lim); serr != nil && !l.limitedInFront {
+			return serr
+		}
+		return ErrBodyTooLarge
+	}
+	if err != nil {
+		if errors.Is(err, syscall.ENOSPC) {
+			return ErrBodyBusy // our disk, not the client's fault
+		}
+		return ErrBodyRead
+	}
+	return nil
 }
 
 // multipartText counts the bytes of the parts Coraza hands to the rules as
@@ -617,13 +411,4 @@ func scanJSON(br *bufio.Reader, lim Limits) (int, error) {
 			}
 		}
 	}
-}
-
-// IsLimit reports whether err is a hard limit violation.
-func IsLimit(err error) (*LimitError, bool) {
-	var le *LimitError
-	if errors.As(err, &le) {
-		return le, true
-	}
-	return nil, false
 }

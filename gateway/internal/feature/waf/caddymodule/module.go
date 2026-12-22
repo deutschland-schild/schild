@@ -14,29 +14,30 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(WAFModule))
+	caddy.RegisterModule(new(WAFServiceFactory))
 }
 
-// opened holds the rules of each running gateway, by its database. They
-// outlive a reload (impl.WAFState says why).
-var opened = state_pool.New[*impl.WAFState]()
+// wafStates has the rules of each running gateway. impl.WAFState says why they outlive
+// a reload.
+var wafStates = state_pool.New[*impl.WAFState]()
 
-// WAFModule is the Caddy module schild.waf.
-type WAFModule struct{}
+// WAFServiceFactory is the Caddy module schild.waf. Caddy makes an empty one for every
+// config, and Build makes the WAFService that runs.
+type WAFServiceFactory struct{}
 
 // CaddyModule gives the module its name in the config, schild.waf.
-func (*WAFModule) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.waf", New: func() caddy.Module { return new(WAFModule) }}
+func (*WAFServiceFactory) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.waf", New: func() caddy.Module { return new(WAFServiceFactory) }}
 }
 
-// Build makes the WAF of one config. The first one compiles the rules, the next
-// take them over as they are.
-func (*WAFModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state, err := opened.TakeOrLoad(c, func() (*impl.WAFState, error) { return impl.Open(ctx, c) })
+// Build compiles the rules for the first config only. The next ones take them over as
+// they are.
+func (*WAFServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state, err := wafStates.TakeOrLoad(c, func() (*impl.WAFState, error) { return impl.LoadWAFState(ctx, c) })
 	if err != nil {
 		return nil, err
 	}
-	return impl.NewService(state), nil
+	return impl.NewWAFService(state), nil
 }
 
-var _ modules.SchildServiceFactory = (*WAFModule)(nil)
+var _ modules.SchildServiceFactory = (*WAFServiceFactory)(nil)

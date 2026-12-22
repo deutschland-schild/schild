@@ -28,7 +28,6 @@ var notYetInShape = []string{
 	"dynamic_routes",
 	"monitoring",
 	"servercheck",
-	"waf",
 	"waf_crowdsec",
 }
 

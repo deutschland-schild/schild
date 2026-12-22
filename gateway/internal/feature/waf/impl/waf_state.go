@@ -2,12 +2,16 @@ package impl
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"reflect"
 	"runtime/debug"
 	"sync"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -24,18 +28,24 @@ import (
 // both sets in the same order; with one set a change made during a reload
 // cannot get lost, and the rules never stop.
 type WAFState struct {
-	*registry.Registry
+	// dependencies
+	core modules.SchildCore
+
+	// instantiated
+	*registry.RuleRegistry
 	Engine   *engine.Engine
 	Composer *registry.Composer
-	core     modules.SchildCore
 
-	mu    sync.Mutex
-	users int    // the configs that run
-	stop  func() // ends the updates of the hub
+	// state
+	runningConfigsLock sync.Mutex
+	runningConfigs     int
+	stopHubUpdates     func() // set by the first config that runs
 }
 
-// Open loads the repositories and builds the first WAF.
-func Open(ctx context.Context, c modules.SchildCore) (*WAFState, error) {
+// LoadWAFState reads the repositories and compiles the first rules. It fails when the
+// rules of rules.d do not compile: a gateway without them would let requests pass that
+// the operator blocks.
+func LoadWAFState(ctx context.Context, c modules.SchildCore) (*WAFState, error) {
 	cfg := c.Config()
 	base := engine.Config{BodyLimit: int64(cfg.WAF.RequestBodyLimitBytes), ArgsLimit: waf.DefaultLimits.Args}
 	var err error
@@ -45,13 +55,13 @@ func Open(ctx context.Context, c modules.SchildCore) (*WAFState, error) {
 	s := &WAFState{Engine: &engine.Engine{}, core: c}
 	s.Composer = registry.NewComposer(s.Engine, base, c.Log, c.Metrics)
 	start := time.Now()
-	s.Registry, err = registry.New(ctx, registry.Options{Store: c.Store, Composer: s.Composer, Settings: c.ForWAF.Settings, Events: c.Events, Log: c.Log, Metrics: c.Metrics,
+	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: c.Store, Composer: s.Composer, Settings: c.ForWAF.Settings, Events: c.Events, Log: c.Log, Metrics: c.Metrics,
 		Now: c.ForWAF.Now, Mode: c.ForWAF.Mode, Hits: c.ForWAF.Hits, CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: c.ForWAF.Websites})
 	if err != nil {
 		return nil, err
 	}
 	s.Prepare(ctx)
-	if err := s.Registry.Start(); err != nil {
+	if err := s.RuleRegistry.Start(); err != nil {
 		return nil, fmt.Errorf("build WAF: %w", err)
 	}
 	c.Log.Info("WAF ready", "crs", cfg.Rules.CRS.State, "crs_version", buildinfo.CRSVersion, "crowdsec", cfg.Rules.Crowdsec.State,
@@ -60,7 +70,7 @@ func Open(ctx context.Context, c modules.SchildCore) (*WAFState, error) {
 	if cfg.Rules.CRS.State != rules.StateOff {
 		c.Metrics.BaselineProtection.Set(1)
 	}
-	s.Registry.Hub().AroundCheck(func(ctx context.Context, check func()) {
+	s.RuleRegistry.Hub().AroundCheck(func(ctx context.Context, check func()) {
 		s.auditRulesLoaded(ctx, rules.RepoCrowdsec, "system:hub_update", check)
 	})
 	return s, nil
@@ -101,21 +111,21 @@ func (s *WAFState) ReloadShared(ctx context.Context) (crs bool, err error) {
 }
 
 // Hub lets the group hand on the index one node downloaded.
-func (s *WAFState) Hub() modules.HubOfGroup { return s.Registry.Hub() }
+func (s *WAFState) Hub() modules.HubOfGroup { return s.RuleRegistry.Hub() }
 
-// use starts the updates of the hub with the first config that runs, leave
-// ends them with the last one. A reload does not disturb their schedule.
-func (s *WAFState) use() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.users++; s.users > 1 {
+// addRunningConfig starts the updates of the hub with the first config that runs,
+// removeRunningConfig ends them with the last one. A reload does not disturb their schedule.
+func (s *WAFState) addRunningConfig() {
+	s.runningConfigsLock.Lock()
+	defer s.runningConfigsLock.Unlock()
+	if s.runningConfigs++; s.runningConfigs > 1 {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	ended := make(chan struct{})
 	go func() {
 		defer close(ended)
-		for s.updateHub(ctx) {
+		for s.updateHubRules(ctx) {
 			select {
 			case <-ctx.Done():
 				return
@@ -123,24 +133,24 @@ func (s *WAFState) use() {
 			}
 		}
 	}()
-	s.stop = func() {
+	s.stopHubUpdates = func() {
 		cancel()
 		<-ended
 	}
 }
 
-func (s *WAFState) leave() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.users--; s.users == 0 {
-		s.stop()
+func (s *WAFState) removeRunningConfig() {
+	s.runningConfigsLock.Lock()
+	defer s.runningConfigsLock.Unlock()
+	if s.runningConfigs--; s.runningConfigs == 0 {
+		s.stopHubUpdates()
 	}
 }
 
-// updateHub updates the crowdsec rules until ctx ends and reports whether it
+// updateHubRules updates the crowdsec rules until ctx ends and reports whether it
 // panicked: they are data from outside, and may neither take the proxy down
 // nor stop for good without a trace.
-func (s *WAFState) updateHub(ctx context.Context) (panicked bool) {
+func (s *WAFState) updateHubRules(ctx context.Context) (panicked bool) {
 	defer func() {
 		if p := recover(); p != nil {
 			panicked = true
@@ -152,29 +162,47 @@ func (s *WAFState) updateHub(ctx context.Context) (panicked bool) {
 	return false
 }
 
-// Service is the module in one config: the WAFState of the gateway while the
-// config runs.
-type Service struct {
-	*WAFState
-	started bool
-}
-
-func NewService(s *WAFState) *Service { return &Service{WAFState: s} }
-
-func (s *Service) Start() {
-	s.started = true
-	s.use()
-}
-
-// Stop also comes for a config that never started: it must not count that one.
-func (s *Service) Stop() {
-	if s.started {
-		s.started = false
-		s.leave()
+// auditRulesLoaded writes rule_repository.sync for rules the gateway loaded
+// without a call: an update of the crowdsec rules in the background
+// (system:hub_update) or rules.d after SIGHUP (system:sighup). load loads
+// them; no entry when the rules that run are the same afterwards.
+func (s *WAFState) auditRulesLoaded(ctx context.Context, repository, operation string, load func()) {
+	before := s.ruleSetOf(repository)
+	mark := s.ruleSetMark(repository)
+	load()
+	after := s.ruleSetOf(repository)
+	if s.core.Audit == nil || (reflect.DeepEqual(before, after) && mark == s.ruleSetMark(repository)) {
+		return
+	}
+	if err := s.core.Audit.Write(ctx, auditlog.Entry{Action: "rule_repository.sync", Operation: operation, Actor: auditlog.System(), Subject: repository,
+		Before: before, After: after}); err != nil {
+		s.core.Log.Error("audit log: loaded rules are not recorded; they run", "repository", repository, "err", err)
 	}
 }
 
-var (
-	_ modules.SchildService = (*Service)(nil)
-	_ modules.Rules         = (*Service)(nil)
-)
+// ruleSetOf is what the rule_repository actions record of the rules a
+// repository runs.
+func (s *WAFState) ruleSetOf(id string) map[string]any {
+	v, err := s.Repository(id)
+	if err != nil {
+		return nil
+	}
+	return v.AuditState()
+}
+
+// ruleSetMark names the set of rules a repository runs, so a new set with
+// as many rules as the one before still counts as another one.
+func (s *WAFState) ruleSetMark(repository string) string {
+	v, err := s.Repository(repository)
+	if err != nil {
+		return ""
+	}
+	switch {
+	case repository == rules.RepoLocal:
+		h := sha256.Sum256([]byte(s.LocalText()))
+		return hex.EncodeToString(h[:8])
+	case v.Crowdsec != nil:
+		return v.Crowdsec.SetSource + "/" + v.Crowdsec.IndexSHA256 + "/" + v.Crowdsec.HubCommit
+	}
+	return ""
+}

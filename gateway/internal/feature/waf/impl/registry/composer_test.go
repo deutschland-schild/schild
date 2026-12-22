@@ -65,7 +65,7 @@ func TestRebuildAfterAnotherSwap(t *testing.T) {
 			}
 		}
 	}
-	inst, err := c.Rebuild(setLocal(localBlock))
+	inst, err := c.rebuild(setLocal(localBlock))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestHubAfterRebuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Rebuild(setLocal(localBlock)); err != nil {
+	if _, err := c.rebuild(setLocal(localBlock)); err != nil {
 		t.Fatal(err)
 	}
 	if b.CommitHub(inst, gen, hubRules) {
@@ -107,8 +107,8 @@ func TestLocalRuleIDRanges(t *testing.T) {
 	c, eng := newComposer(t)
 	before := eng.Current()
 	for _, id := range []string{"942100", "200005", "60000000", "1900001", "7700001"} {
-		_, err := c.Rebuild(setLocal(`SecRule REQUEST_URI "@beginsWith /x" "id:` + id + `,phase:1,deny"`))
-		if !errors.Is(err, ErrIDRange) {
+		_, err := c.rebuild(setLocal(`SecRule REQUEST_URI "@beginsWith /x" "id:` + id + `,phase:1,deny"`))
+		if !errors.Is(err, errIDRange) {
 			t.Errorf("id %s: %v", id, err)
 		}
 	}
@@ -116,11 +116,11 @@ func TestLocalRuleIDRanges(t *testing.T) {
 		t.Fatal("a refused build changed something")
 	}
 	for _, id := range []string{"1", "10001", "1000001", "199999", "2000000", "59999999"} {
-		if _, err := c.Rebuild(setLocal(`SecRule REQUEST_URI "@beginsWith /x" "id:` + id + `,phase:1,deny"`)); err != nil {
+		if _, err := c.rebuild(setLocal(`SecRule REQUEST_URI "@beginsWith /x" "id:` + id + `,phase:1,deny"`)); err != nil {
 			t.Errorf("id %s refused: %v", id, err)
 		}
 	}
-	if _, err := c.SetExceptions(`SecRule REQUEST_URI "@beginsWith /x" "id:10002,phase:1,pass,nolog,ctl:ruleRemoveById=942100"`); !errors.Is(err, ErrIDRange) {
+	if _, err := c.SetExceptions(`SecRule REQUEST_URI "@beginsWith /x" "id:10002,phase:1,pass,nolog,ctl:ruleRemoveById=942100"`); !errors.Is(err, errIDRange) {
 		t.Fatalf("an agent exception outside its range: %v", err)
 	}
 }
@@ -142,7 +142,7 @@ func matched(t *testing.T, inst *engine.Instance, path string) map[int]bool {
 // Disabled rules leave with SecRuleRemoveById after their repository.
 func TestRemoveDisabledRules(t *testing.T) {
 	c, _ := newComposer(t)
-	inst, err := c.Rebuild(func(cfg *engine.Config) {
+	inst, err := c.rebuild(func(cfg *engine.Config) {
 		cfg.LocalRules = localBlock + "\n" + `SecRule REQUEST_URI "@beginsWith /also" "id:1000002,phase:1,deny,status:403,log"`
 		cfg.LocalRemove = []int{1000001}
 	})
@@ -152,7 +152,7 @@ func TestRemoveDisabledRules(t *testing.T) {
 	if matched(t, inst, "/stop")[1000001] || !matched(t, inst, "/also")[1000002] {
 		t.Fatal("the disabled local rule still runs, or the other one does not")
 	}
-	inst, err = c.Rebuild(func(cfg *engine.Config) { cfg.CRS, cfg.ParanoiaLevel, cfg.AnomalyThreshold = true, 1, 5 })
+	inst, err = c.rebuild(func(cfg *engine.Config) { cfg.CRS, cfg.ParanoiaLevel, cfg.AnomalyThreshold = true, 1, 5 })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestRemoveDisabledRules(t *testing.T) {
 	if !matched(t, inst, attack)[941100] {
 		t.Fatal("941100 does not match the probe")
 	}
-	inst, err = c.Rebuild(func(cfg *engine.Config) { cfg.CRSRemove = []int{941100} })
+	inst, err = c.rebuild(func(cfg *engine.Config) { cfg.CRSRemove = []int{941100} })
 	if err != nil {
 		t.Fatal(err)
 	}

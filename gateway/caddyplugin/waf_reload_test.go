@@ -153,10 +153,10 @@ func TestNoAttackPassesAReload(t *testing.T) {
 }
 
 // wafOf is the module of the gateway that runs now.
-func wafOf(t *testing.T, s *ingressSite) *impl.Service {
+func wafOf(t *testing.T, s *ingressSite) *impl.WAFService {
 	t.Helper()
 	for _, m := range s.app.RunningModules() {
-		if w, ok := m.(*impl.Service); ok {
+		if w, ok := m.(*impl.WAFService); ok {
 			return w
 		}
 	}
@@ -205,7 +205,7 @@ func TestRulesChangedDuringAReload(t *testing.T) {
 				}
 				s.write(filepath.Join(dir, "a.conf"), `SecRule REQUEST_URI "@beginsWith /stop-here" "id:1000001,phase:1,deny,status:403,log"`+"\n")
 				before.ReloadLocal(t.Context())
-				before.Registry.Hub().Check(t.Context())
+				before.RuleRegistry.Hub().Check(t.Context())
 			}
 			if fails {
 				refusedWith(t, cfg, change)
