@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
 // Crawler control (FEAT-07): the crawler policy of each website, set

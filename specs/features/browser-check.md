@@ -48,7 +48,7 @@ Raises the computational cost of automated scraping and distributed attacks on H
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/humancheck/`, `gateway/internal/core/gate/humancheck.go`, `gateway/internal/feature/dashboard/humancheck.go`
+- **Implementation:** `gateway/internal/feature/humancheck/`, `gateway/internal/core/gate/humancheck.go`, `gateway/internal/feature/dashboard/impl/humancheck.go`
 - **Contracts:** `contract/humancheck/`, `contracts/vectors/human-check/`
 - **Tests:** `gateway/internal/feature/humancheck/*_test.go`, `gateway/internal/core/gate/humancheck_test.go`
 - **Related ADRs:** [`ADR-0001`](../adr/0001-contracts-first-dual-crosscheck.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0017`](../adr/0017-stateless-browser-check-without-third-parties.md)
