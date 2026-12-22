@@ -223,7 +223,9 @@ type Sink interface {
 	// Connect opens a connection that Send would open otherwise. It logs a
 	// failure, and Send tries again.
 	Connect()
-	Send(ctx context.Context, batch []Record) error
+	// Send delivers the records in their order. After an error, sent is how
+	// many from the front of batch have arrived for sure.
+	Send(ctx context.Context, batch []Record) (sent int, err error)
 	Close() error
 }
 
@@ -253,20 +255,21 @@ func (w *worker) run(ctx context.Context) {
 		if len(buf) == 0 {
 			return
 		}
-		err := ctx.Err()
+		sent, err := 0, ctx.Err()
 		if err == nil {
 			sctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-			err = w.sink.Send(sctx, buf)
+			sent, err = w.sink.Send(sctx, buf)
 			cancel()
 		}
 		if err != nil {
-			ratelog.Warn(w.log, "export send failed", "sink", name, "n", len(buf), "err", err)
+			ratelog.Warn(w.log, "export send failed", "sink", name, "n", len(buf)-sent, "err", err)
 			if w.metrics != nil {
 				w.metrics.ExportErrors.WithLabelValues(name).Inc()
-				w.metrics.ExportDropped.WithLabelValues(name).Add(float64(len(buf)))
+				w.metrics.ExportDropped.WithLabelValues(name).Add(float64(len(buf) - sent))
 			}
-		} else if w.metrics != nil {
-			w.metrics.ExportSent.WithLabelValues(name).Add(float64(len(buf)))
+		}
+		if w.metrics != nil {
+			w.metrics.ExportSent.WithLabelValues(name).Add(float64(sent))
 		}
 		buf = buf[:0]
 		if w.metrics != nil {

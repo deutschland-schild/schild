@@ -130,10 +130,11 @@ func (s *NATSSink) Subject(rec Record) string {
 	return prefix + ".events." + short
 }
 
-// Send publishes every record in batch as JSON to NATS.
-func (s *NATSSink) Send(ctx context.Context, batch []Record) error {
+// Send publishes every record in batch as JSON to NATS. JetStream confirms each
+// one, Core NATS only the whole batch.
+func (s *NATSSink) Send(ctx context.Context, batch []Record) (sent int, err error) {
 	if err := s.ensureConnected(); err != nil {
-		return err
+		return 0, err
 	}
 	s.mu.Lock()
 	nc := s.nc
@@ -141,35 +142,38 @@ func (s *NATSSink) Send(ctx context.Context, batch []Record) error {
 	s.mu.Unlock()
 
 	if nc == nil || nc.IsClosed() {
-		return fmt.Errorf("nats connection is closed")
+		return 0, fmt.Errorf("nats connection is closed")
 	}
 
 	if s.cfg.JetStream && js != nil {
-		for _, rec := range batch {
+		for i, rec := range batch {
 			payload, err := json.Marshal(rec)
 			if err != nil {
-				return err
+				return i, err
 			}
 			pctx, cancel := context.WithTimeout(ctx, s.cfg.Timeout())
 			_, err = js.Publish(pctx, s.Subject(rec), payload)
 			cancel()
 			if err != nil {
-				return err
+				return i, err
 			}
 		}
-		return nil
+		return len(batch), nil
 	}
 
 	for _, rec := range batch {
 		payload, err := json.Marshal(rec)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if err := nc.Publish(s.Subject(rec), payload); err != nil {
-			return err
+			return 0, err
 		}
 	}
-	return nc.FlushTimeout(s.cfg.Timeout())
+	if err := nc.FlushTimeout(s.cfg.Timeout()); err != nil {
+		return 0, err
+	}
+	return len(batch), nil
 }
 
 // Close drains and closes the NATS connection.

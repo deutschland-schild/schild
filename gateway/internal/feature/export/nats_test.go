@@ -34,6 +34,7 @@ type publishedMsg struct {
 type mockNATSServer struct {
 	ln           net.Listener
 	requireToken string
+	acks         uint64 // JetStream confirms that many messages, 0: all
 	mu           sync.Mutex
 	msgs         []publishedMsg
 	jsSeq        uint64
@@ -118,7 +119,7 @@ func (s *mockNATSServer) handleConn(c net.Conn) {
 			s.jsSeq++
 			seq := s.jsSeq
 			s.mu.Unlock()
-			if reply != "" {
+			if reply != "" && (s.acks == 0 || seq <= s.acks) {
 				// Reply with a JetStream PubAck if a reply inbox was provided.
 				ack := fmt.Sprintf(`{"stream":"SCHILD","seq":%d}`, seq)
 				sid := "1"
@@ -154,7 +155,7 @@ func (s *mockNATSServer) handleConn(c net.Conn) {
 			s.jsSeq++
 			seq := s.jsSeq
 			s.mu.Unlock()
-			if reply != "" {
+			if reply != "" && (s.acks == 0 || seq <= s.acks) {
 				ack := fmt.Sprintf(`{"stream":"SCHILD","seq":%d}`, seq)
 				sid := "1"
 				for pat, id := range subs {
@@ -306,5 +307,28 @@ func TestNATSConnectsAtStart(t *testing.T) {
 	case <-accepted:
 	case <-time.After(5 * time.Second):
 		t.Error("Start does not connect")
+	}
+}
+
+// TestJetStreamCountsWhatArrived: when the target stops in the middle of a batch,
+// the records before that are sent, and only the rest is dropped.
+func TestJetStreamCountsWhatArrived(t *testing.T) {
+	srv := startMockNATS(t, "")
+	srv.acks = 2
+	m := metrics.New()
+	e, err := New(config.Export{BatchSize: 5, FlushIntervalMS: 60_000, NATS: config.NATSExport{
+		Enabled: true, URLs: []string{srv.URL()}, JetStream: true, TimeoutMS: 200,
+	}}, "gw-1", m, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 5 {
+		e.TakeEvents([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
+	}
+	e.Start()
+	e.Stop()
+	sent, dropped := testutil.ToFloat64(m.ExportSent.WithLabelValues("nats")), testutil.ToFloat64(m.ExportDropped.WithLabelValues("nats"))
+	if sent != 2 || dropped != 3 {
+		t.Errorf("%v records sent and %v dropped, want 2 and 3", sent, dropped)
 	}
 }
