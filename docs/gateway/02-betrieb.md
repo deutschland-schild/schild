@@ -68,8 +68,8 @@ Mit Docker Compose stellst du `docker compose exec schild` vor beide Befehle und
 
 Ohne Neustart übernimmt Schild diese Schlüssel:
 
-- `mode`, `allowlist`, `behaviour`, `bots`, `export`, `geo`, `host_check`, `integration_api` und `waiting_page`
-- `listen.proxy`, `upstream.url` und `upstream.timeout_ms`
+- `mode`, `agent_api`, `allowlist`, `behaviour`, `bots`, `dashboard`, `export`, `geo`, `host_check`, `integration_api` und `waiting_page`
+- `listen.dashboard`, `listen.proxy`, `upstream.url` und `upstream.timeout_ms`
 - `audit.keep_days`, `retention.max_size_mb` und `retention.summaries_days`
 
 Alle anderen liest Schild vorerst nur beim Start, zum Beispiel die übrigen Adressen unter `listen`, `ingress.trusted_proxies`, die Limits für Anfragen und `cluster`. Hast du so einen Schlüssel geändert, lehnt `schild reload` die ganze Datei ab und nennt ihn. Dann startest du Schild neu (`sudo systemctl restart schild` oder `docker compose restart`).
@@ -193,7 +193,7 @@ dashboard:
   allowed_hosts: ["schild.example.org"]
 ```
 
-Die Namen stehen ohne Port, ohne `https://` und ohne Platzhalter (`*`), höchstens 32. Groß- und Kleinschreibung ist egal. Jeder Name gilt nur für sich, Subdomains trägst du einzeln ein. Nach der Änderung startest du Schild neu.
+Die Namen stehen ohne Port, ohne `https://` und ohne Platzhalter (`*`), höchstens 32. Groß- und Kleinschreibung ist egal. Jeder Name gilt nur für sich, Subdomains trägst du einzeln ein. Die Änderung übernimmst du mit `schild reload`.
 
 ## Aktualisieren
 
