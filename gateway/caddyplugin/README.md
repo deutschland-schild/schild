@@ -3,7 +3,7 @@
 A thin entry package that puts the Schild protection from `schild run` into
 an existing Caddy v2 built with [xcaddy](https://github.com/caddyserver/xcaddy).
 The `schild` directive is the same `http.handlers.schild` module of
-`internal/hotpath/caddymod` that the standalone `schild` binary embeds, plus a
+`internal/core/caddymodule` that the standalone `schild` binary embeds, plus a
 Caddy app module (`schild`) that owns the Schild instance when no
 `schild run` process is around.
 
@@ -130,9 +130,9 @@ directory. Every Caddy config that uses the directory holds one reference:
 
 ## How it works
 
-- `internal/hotpath/caddymod` registers `http.handlers.schild` and the
+- `internal/core/caddymodule` registers `http.handlers.schild` and the
   `schild` directive (ordered before `redir`). Its `Provision` asks the
-  `schild` app module (`caddymod.ExternalProvider`) for the gateway, in the
+  `schild` app module (`caddymodule.ExternalProvider`) for the gateway, in the
   `schild` binary as well. Caddy starts its apps in random order: a request that arrives
   before `schild` has started waits for it, up to 10 seconds, then it is
   answered 503.

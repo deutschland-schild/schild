@@ -5,20 +5,24 @@ are, and what the automated checks enforce. For the rules behind it, see
 [CODING_GUIDELINES.md](CODING_GUIDELINES.md). For the day-to-day module map
 and fast feedback loop, start at [AGENTS.md](AGENTS.md).
 
-## 1. The five layers
+## 1. The layout
 
-`gateway/internal/` is laid out in layers. Imports only point downwards
-(towards `verdict` and the standard library), never back up the stack:
+`gateway/internal/` is laid out by what a package is for. The target is
+[RFC-0153](../specs/rfcs/0153-schild-core-caddy-module.md): a core every build
+needs, and features that can be left out. The packages lie in their folders;
+the features become Caddy modules one at a time.
 
-| Layer | Packages | Role |
-| --- | --- | --- |
-| Verdict core | `verdict` | Shared hot-path interfaces: `Stage`, `Observer`, `Chain`, `Request`, `Verdict`. No internal imports at all |
-| Hot path | `hotpath/*` | Everything on the request path: Caddy module (`caddymod`), Coraza engine (`waf`), decision (`decide`), client attribution (`clientip`), connection limits (`connlimit`), geo lookup (`geo`), pages (`blockpage`, `waitpage`, `pagekit`), fail-open reference proxy (`failopen`) |
-| Features | `feature/*` | Self-contained protections wired into the gate: `accesslock`, `allowlist`, `behaviour`, `blockrules`, `crawlers`, `humancheck` |
-| Management | `management/*` | Operator APIs on their own listeners: dashboard (`/api/v0`), agent API (`agentapi`, `/agent/v0`), integration API (`integrationapi`) |
-| Host / platform | `host/*`, `platform/*` | Host-side tooling (`hostagent`, `hostcheck`, `hostcli`, `hosts`, `hostsetup`, `nftfw`) and small shared utilities (`diskbudget`, `memlimit`, `metrics`, `passhash`, `pathtpl`, `portalkeys`, `ratelog`, `redact`, `stats`, `testport`) |
+| Folder | What lies there |
+| --- | --- |
+| `core/` | What every feature needs: the interfaces of the request path (`verdict`, no internal imports at all), the pipeline (`gate`), the Caddy modules and the checks of a Caddyfile (`caddymodule`), `store` (SQLite), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`) |
+| `feature/` | One folder for each capability. Protections wired into the gate: `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `export`, `geo`, `monitoring`, `servercheck`, `waf`, `waf_crowdsec` |
+| `lib/` | Libraries without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `redact`, `useragent`. A package that keeps state belongs to the core or to a feature |
+| `host/` | What runs outside the gateway: `hostagent`, `hostcheck`, `hostcli`, `hostsetup`, `nftfw`, `logcheck`, `failopen` (`schild front`) |
+| `cluster/` | This gateway as a node of its group. It moves to `feature/` later |
+| `app/` | The wiring root |
+| `apptest/`, `tools/` | Helpers for tests and builds |
 
-`internal/gate` is the request path proper: it drives one HTTP request through
+`internal/core/gate` is the request path proper: it drives one HTTP request through
 attribution, limits, the timed WAF phases, the decision and the hand-over to
 the reverse proxy. `internal/app` is the **explicit wiring root**: it loads
 configuration, opens local storage, constructs every component and runs the
@@ -26,19 +30,14 @@ background loops. Caddy starts it: `caddyplugin` holds the app module `schild`,
 which checks a config in `Provision`, starts `internal/app` in `Start`, keeps it
 across reloads in a pool keyed by the data directory, and hands the gate to the
 other Caddy modules. The `schild` binary is Caddy's command line with this
-module compiled in. Nothing in `feature/*` imports
+module compiled in. No protection imports
 `internal/app`; features are handed to the wiring root, never the other way
 round.
-
-Other packages are supporting libraries: `store` (SQLite), `cluster`,
-`auditlog`, `eventlog`, `ruleset`, `hub`, `jobs`, `monitoring`, `reqring`,
-`sites`, `bots`, `control`, `ingressfile`, `agent` and the tooling under
-`tools/`.
 
 ## 2. How a request travels
 
 Caddy terminates HTTP and calls the module `http.handlers.schild`
-(`hotpath/caddymod`), which got the one `gate.Gate` from the app module `schild`
+(`core/caddymodule`), which got the one `gate.Gate` from the app module `schild`
 when Caddy provisioned the config.
 Inside `Gate.Serve` the request moves through these stages:
 
@@ -50,7 +49,7 @@ Inside `Gate.Serve` the request moves through these stages:
 4. **evaluate** — the two timed Coraza phases through `EvalLimits`: bounded
    slots (`MaxConcurrent`, `MaxHeavy`), a per-client share, a memory budget
    and an evaluation timeout. No slot within the wait is a 503, never a pass.
-5. **decideRequest** — `hotpath/decide` turns the matched rule ids into an
+5. **decideRequest** — `lib/decide` turns the matched rule ids into an
    outcome (observe, challenge, block) and stop policies write the block page.
 6. **handover** — the body hand-over and forwarding to `next`.
 
@@ -61,7 +60,7 @@ in flight keeps the instance it started with and is never dropped.
 ## 3. Lifecycle interfaces (no `init()` magic)
 
 Caddy registers modules with `init()`. Schild does not: in `internal/app`,
-`internal/feature/*` and `internal/verdict` a bare `func init()` is forbidden,
+the protections and `internal/core/verdict` a bare `func init()` is forbidden,
 so a dependency is always traceable with "Go to Definition". The wiring root
 constructs components and registers them explicitly in `App.New` through
 these interfaces (`internal/app/lifecycle.go`):
@@ -79,9 +78,9 @@ these interfaces (`internal/app/lifecycle.go`):
   registration order; one error is logged and does not stop the others.
 - `Route` — `{Pattern, Handler}`: a feature exposes management endpoints by
   returning routes (inspired by Caddy's admin routes) instead of importing
-  `management/dashboard` or `management/agentapi`.
+  `feature/dashboard` or `feature/agentapi`.
 
-`caddymod` and `caddyplugin` keep the Caddy-style `init()` calls because they only register
+`caddymodule` and `caddyplugin` keep the Caddy-style `init()` calls because they only register
 Caddy modules with Caddy itself, never gateway components.
 
 ## 4. Hot-path discipline
@@ -110,22 +109,25 @@ Caddy modules with Caddy itself, never gateway components.
 `internal/` and enforces:
 
 - **Import boundaries** (`TestArchitectureImportBoundaries`): `verdict` has
-  zero internal imports; `feature/A` never imports `internal/app` or
-  `feature/B`; `hotpath/*` never imports `store` or `management/*`;
-  `management/*` never imports `feature/*` (management reaches features
+  zero internal imports; a protection never imports `internal/app` or another
+  protection; a hot-path package never imports `store` or a management API;
+  a management API never imports a protection (it reaches them
   only through consumer-side interfaces and DTOs wired in `internal/app`;
   `legacyManagementFeatureImports` is empty and stays empty).
-- **No `init()`** in `app`, `feature/*` or `verdict`
+- **No rule without its package** (`TestNamedPackagesExist`): the rules name
+  their packages one by one, each has to exist, and every folder of `feature/`
+  is in a list. `notYetModules` keep no rule until phase 4 of RFC-0153.
+- **No `init()`** in `app`, the protections or `verdict`
   (`TestNoInitInFeaturesOrApp`).
-- **No `fmt.Print*`** in `gate`, `verdict` or `feature/*`
+- **No `fmt.Print*`** in `gate`, `verdict` or a protection
   (`TestNoFmtPrintInFeaturesOrGate`).
-- **No `time.Sleep`** in `verdict` or `feature/*`
+- **No `time.Sleep`** in `verdict` or a protection
   (`TestNoTimeSleepOnHotPath`).
 
 [quality_test.go](quality_test.go) computes a scorecard (largest files,
 cyclomatic complexity, internal fan-out) and ratchets it:
 
-- **`TestCodeQualityRatchet`** — strict limits for `internal/verdict`
+- **`TestCodeQualityRatchet`** — strict limits for `internal/core/verdict`
   (complexity ≤ 15, function length ≤ 80 lines) and global budgets locked at
   `0 / 0 / 0`: 0 files over 700 lines, 0 functions over 150 lines and 0
   functions with cyclomatic complexity above 25. Never raise them.
@@ -151,11 +153,11 @@ gateways and measure time windows, so they run in `gateway-test` as
 | Topic | File |
 | --- | --- |
 | Rules for contributors | [CODING_GUIDELINES.md](CODING_GUIDELINES.md) |
-| Request pipeline | [internal/gate/gate.go](internal/gate/gate.go) |
-| Shared hot-path contracts | [internal/verdict/verdict.go](internal/verdict/verdict.go) |
+| Request pipeline | [internal/core/gate/gate.go](internal/core/gate/gate.go) |
+| Shared hot-path contracts | [internal/core/verdict/verdict.go](internal/core/verdict/verdict.go) |
 | Lifecycle interfaces | [internal/app/lifecycle.go](internal/app/lifecycle.go) |
 | Wiring root | [internal/app/doc.go](internal/app/doc.go) |
-| Caddy module and ingress | [internal/hotpath/caddymod/caddymod.go](internal/hotpath/caddymod/caddymod.go) |
-| WAF engine and rule sets | [internal/hotpath/waf/waf.go](internal/hotpath/waf/waf.go) |
+| Caddy module and ingress | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
+| WAF engine and rule sets | [internal/feature/waf/waf.go](internal/feature/waf/waf.go) |
 | One feature, start to finish | [internal/feature/crawlers/crawlers.go](internal/feature/crawlers/crawlers.go) |
 | Boundaries and ratchets | [arch_test.go](arch_test.go), [quality_test.go](quality_test.go) |

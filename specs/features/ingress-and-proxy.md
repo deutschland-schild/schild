@@ -11,7 +11,7 @@ summary: Runs schild as an embedded Caddy v2 ingress (default) or HTTP reverse p
 
 ## 1. Purpose & Scope
 
-Schild operates in two deployment modes feeding the exact same request pipeline (`internal/gate`):
+Schild operates in two deployment modes feeding the exact same request pipeline (`internal/core/gate`):
 
 1. **Ingress mode (default):** Embedded Caddy v2 (`v2.11.9`) on ports `80`/`443` with TLS/ACME, loading the operator's Caddyfile with the `schild` directive.
 2. **Proxy mode:** Plain HTTP reverse proxy (`listen.proxy`, default `0.0.0.0:8080`, `schild init` writes `127.0.0.1:8080`) behind nginx, Apache, `schild front`, or a load balancer.
@@ -52,7 +52,7 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/hotpath/caddymod/`, `gateway/caddyplugin/`, `gateway/internal/app/run.go`, `gateway/internal/hotpath/clientip/`, `gateway/internal/hotpath/failopen/`, `gateway/internal/app/ingressload.go`, `gateway/internal/app/ingress.go`, `gateway/internal/app/routes_caddy.go`, `gateway/cmd/schild/`
+- **Implementation:** `gateway/internal/core/caddymodule/`, `gateway/caddyplugin/`, `gateway/internal/app/run.go`, `gateway/internal/lib/clientip/`, `gateway/internal/host/failopen/`, `gateway/internal/app/ingressload.go`, `gateway/internal/app/ingress.go`, `gateway/internal/app/routes_caddy.go`, `gateway/cmd/schild/`
 - **Contracts:** `contract/ingress/`, `contracts/vectors/ingress-order/`
-- **Tests:** `gateway/internal/hotpath/caddymod/*_test.go`, `gateway/caddyplugin/*_test.go`, `gateway/internal/hotpath/failopen/*_test.go`, `gateway/caddyplugin/ingressload_test.go`, `gateway/internal/app/ingressreload_test.go`
+- **Tests:** `gateway/internal/core/caddymodule/*_test.go`, `gateway/caddyplugin/*_test.go`, `gateway/internal/host/failopen/*_test.go`, `gateway/caddyplugin/ingressload_test.go`, `gateway/internal/app/ingressreload_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0014`](../adr/0014-embedded-caddy-ingress-runtime.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md)

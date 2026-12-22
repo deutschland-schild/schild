@@ -4,10 +4,10 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 ## 1. Package boundaries
 
-- **Hot path vs. management:** Keep request-path logic (`internal/gate`, `internal/hotpath/caddymod`, `internal/verdict`, `internal/feature/*`) strictly separate from management APIs (`internal/management/dashboard`, `internal/management/agentapi`, `internal/management/integrationapi`).
-- **No cross-feature imports:** `internal/feature/<A>` must never import `internal/feature/<B>` or `internal/app`. Share hot-path contracts through `internal/verdict` or `contract/*`.
+- **Hot path vs. management:** Keep request-path logic (`internal/core/gate`, `internal/core/caddymodule`, `internal/core/verdict`, `internal/feature/*`) strictly separate from management APIs (`internal/feature/dashboard`, `internal/feature/agentapi`, `internal/feature/integrationapi`).
+- **No cross-feature imports:** `internal/feature/<A>` must never import `internal/feature/<B>` or `internal/app`. Share hot-path contracts through `internal/core/verdict` or `contract/*`.
 - **Package names with several words use underscores** (`portal_api_keys`, `waf_crowdsec`), and the folder has the same name. This differs from the Go convention on purpose: long names stay readable. Existing names stay as they are.
-- **No `internal/*` imports in `internal/verdict`:** `internal/verdict` stays dependency-free so both `gate` and `feature/*` can import it without cycles.
+- **No `internal/*` imports in `internal/core/verdict`:** `internal/core/verdict` stays dependency-free so both `gate` and `feature/*` can import it without cycles.
 - **No SQLite or management imports on the hot path:** Hot-path stages read compiled in-memory state (`atomic.Pointer`) only — never synchronous SQLite queries or management packages.
 
 ## 2. Explicit wiring & lifecycle (Caddy-inspired, without `init()` magic)

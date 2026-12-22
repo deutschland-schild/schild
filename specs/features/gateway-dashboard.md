@@ -11,7 +11,7 @@ summary: Serves an embedded German Vue 3 SPA on its own local/TLS-1.3 listener w
 
 ## 1. Purpose & Scope
 
-Gives operators a calm, zero-setup German web interface (`du`-form) compiled straight into the `schild` binary (`//go:embed` in `gateway/internal/webui`) for inspecting traffic, triaging incidents, managing rules/exceptions/blocks/access/crawlers/human-check, viewing cluster servers, and handling GDPR data requests.
+Gives operators a calm, zero-setup German web interface (`du`-form) compiled straight into the `schild` binary (`//go:embed` in `gateway/internal/feature/dashboard/webui`) for inspecting traffic, triaging incidents, managing rules/exceptions/blocks/access/crawlers/human-check, viewing cluster servers, and handling GDPR data requests.
 
 ## 2. Behavior & Rules
 
@@ -46,7 +46,7 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/management/dashboard/`, `gateway/internal/webui/`, `dashboard/apps/client-dashboard/`, `dashboard/packages/{ui,app-kit}/`
+- **Implementation:** `gateway/internal/feature/dashboard/`, `gateway/internal/feature/dashboard/webui/`, `dashboard/apps/client-dashboard/`, `dashboard/packages/{ui,app-kit}/`
 - **Contracts:** `contracts/api/client-dashboard.openapi.yaml`, `contract/apispec/`
-- **Tests:** `gateway/internal/management/dashboard/*_test.go`, `dashboard/` Vitest + Playwright E2E
+- **Tests:** `gateway/internal/feature/dashboard/*_test.go`, `dashboard/` Vitest + Playwright E2E
 - **Related ADRs:** [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)

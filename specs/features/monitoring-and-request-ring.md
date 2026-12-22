@@ -15,21 +15,21 @@ Provides real-time and historical traffic/server visibility without external APM
 
 ## 2. Behavior & Rules
 
-- **Fixed-size metric rings (`metrics.db`, layout 3, `gateway/internal/monitoring`):**
+- **Fixed-size metric rings (`metrics.db`, layout 3, `gateway/internal/feature/monitoring`):**
   - Records every request at `gate.finish` (~0.55 µs, 0 allocations on common path) into three fixed rings (`10 s`, `1 min`, `10 min` slots: defaults `2160 + 2880 + 2016`), plus 10-second `/proc` & `/sys` host metrics (CPU, RAM, disk, network, bounded socket sampling).
   - Tracks up to `monitoring.websites.max_tracked` websites individually (default `32`, configurable `1..4096`, overflow under `_other`). Unique visitors use HyperLogLog (~±3.3% standard error) and 7-day in-memory Bloom filters. Top-K lists (`K = 64`) report maximum overcount `error` and truncate keys at 64 bytes.
   - File size stops growing once every ring slot is filled (`MetricsBoundBytes` formula: ~157 MiB with 0 websites, ~573 MiB worst-case with 32 websites).
-- **Local request ring (`gateway/internal/reqring`):**
+- **Local request ring (`gateway/internal/feature/monitoring/reqring`):**
   - Stores individual requests (redacted real path, full IP, full User-Agent, status, latency, rules, geo) in bounded local segments (`monitoring.requests.max_size_mb`, `keep_hours` default `720` capped by `retention.raw_ip_days * 24` = **14 days / 336 h** by default).
   - Pins context around incidents for `min(events_days, raw_ip_days)` days.
-- **Local GeoIP (`gateway/internal/hotpath/geo`):**
+- **Local GeoIP (`gateway/internal/feature/geo`):**
   - Default image embeds pinned DB-IP Lite (country + ASN, CC BY 4.0) with AS-org net-class heuristic (`hosting`, `education`, etc.).
   - Optional BYOK enrichment (`geo.provider: ipinfo | maxmind`, `geo.token_file` or `SCHILD_GEO_TOKEN`, `geo.refresh_hours` = 24): downloads database locally over HTTPS with zero visitor data sent outbound.
-- **Disk budget & fill projection (`gateway/internal/platform/diskbudget`):**
+- **Disk budget & fill projection (`gateway/internal/core/diskbudget`):**
   - Startup/preflight refuses if `retention.max_size_mb` (+10% + WALs) + `MetricsBoundBytes` + `monitoring.requests.max_size_mb` exceeds filesystem total capacity.
   - Hourly runtime check raises `storage_budget` and `disk_fill_projection` (<14 days left) health hints.
 - **Prometheus listener (`listen.metrics`, default `127.0.0.1:9101`):** Serves `/metrics` (zero visitor-identifying labels), `/healthz`, and `/readyz`.
-- **Optional external event/request export (`gateway/internal/exporter`, `RFC-0145`):** Off by default (`export:` in `schild.yaml`). Fans out locally written events (`eventlog.OnWritten`) and optional local requests (`reqring.OnLocal`) via bounded non-blocking queues to **OTLP/HTTP** (gzip JSON) and/or **NATS** (Core / JetStream). Defaults to `ip_mode: truncated` (IPv4 `/24`, IPv6 `/48`), requires file-based secrets (`*_file`), never re-exports cluster-replicated peer records, and exposes `schild_export_{sent,dropped,errors}_total` and `schild_export_queue_len` metrics.
+- **Optional external event/request export (`gateway/internal/feature/export`, `RFC-0145`):** Off by default (`export:` in `schild.yaml`). Fans out locally written events (`eventlog.OnWritten`) and optional local requests (`reqring.OnLocal`) via bounded non-blocking queues to **OTLP/HTTP** (gzip JSON) and/or **NATS** (Core / JetStream). Defaults to `ip_mode: truncated` (IPv4 `/24`, IPv6 `/48`), requires file-based secrets (`*_file`), never re-exports cluster-replicated peer records, and exposes `schild_export_{sent,dropped,errors}_total` and `schild_export_queue_len` metrics.
 
 ## 3. Interfaces & Configuration
 
@@ -50,7 +50,7 @@ Provides real-time and historical traffic/server visibility without external APM
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/monitoring/`, `gateway/internal/reqring/`, `gateway/internal/exporter/`, `gateway/internal/hotpath/geo/`, `gateway/internal/platform/diskbudget/`, `gateway/internal/platform/metrics/`, `gateway/internal/platform/redact/`
+- **Implementation:** `gateway/internal/feature/monitoring/`, `gateway/internal/feature/monitoring/reqring/`, `gateway/internal/feature/export/`, `gateway/internal/feature/geo/`, `gateway/internal/core/diskbudget/`, `gateway/internal/core/metrics/`, `gateway/internal/lib/redact/`
 - **Contracts:** `contract/monitoring/`, `contract/requests/`, `contract/storage/`, `contract/geo/`, `contract/config/export.go`
-- **Tests:** `gateway/internal/monitoring/*_test.go`, `gateway/internal/reqring/*_test.go`, `gateway/internal/exporter/*_test.go`, `gateway/internal/platform/diskbudget/*_test.go`
+- **Tests:** `gateway/internal/feature/monitoring/*_test.go`, `gateway/internal/feature/monitoring/reqring/*_test.go`, `gateway/internal/feature/export/*_test.go`, `gateway/internal/core/diskbudget/*_test.go`
 - **Related ADRs & RFCs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md), [`RFC-0145`](../rfcs/0145-event-export.md)

@@ -46,7 +46,7 @@ Enables hosters and agencies to embed per-website traffic reports, blocked event
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/management/integrationapi/`, `gateway/internal/platform/portalkeys/`, `gateway/cmd/schild/portal.go`, `gateway/internal/management/agentapi/portal.go`
+- **Implementation:** `gateway/internal/feature/integrationapi/`, `gateway/internal/feature/integrationapi/portal_api_keys/`, `gateway/cmd/schild/portal.go`, `gateway/internal/feature/agentapi/portal.go`
 - **Contracts:** `contract/integration/`, `contracts/api/integration.openapi.yaml`
 - **Tests:** `contract/integration/*_test.go`, `gateway/internal/app/` integration API isolation tests
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)

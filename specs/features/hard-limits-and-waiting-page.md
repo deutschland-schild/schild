@@ -27,7 +27,7 @@ Protects the gateway and backend applications from resource exhaustion (body flo
 - **Body, waiting-request & connection budgets (`contract/bodylimit`):**
   - Bodies >128 KiB spool to `<storage.path>/tmp`; stalled bodies below minimum rate abort with `400`.
   - Memory-derived defaults: `waf.requests.max_waiting` = quarter of memory at 128 KiB (`4096` at 2 GiB); `waf.connections.max_open` = quarter of memory at 64 KiB (`8192` at 2 GiB).
-  - Pre-TLS connection limits (`gateway/internal/hotpath/connlimit`): evicts oldest idle (>5 s) connection before closing new connections.
+  - Pre-TLS connection limits (`gateway/internal/core/limits/connlimit`): evicts oldest idle (>5 s) connection before closing new connections.
   - `GOMEMLIMIT` auto-set at startup to `min(80% total, total - 256 MiB)` (half below 512 MiB) unless explicitly set in env.
 - **Calm waiting page (`waiting_page.enabled`, default `true`):**
   - Served on `503` caused by `waf_busy`, `waf_timeout`, or `body_busy` for document navigations (`GET`/`HEAD`/`POST` with `Sec-Fetch-Dest: document` or `Accept` preferring HTML).
@@ -52,7 +52,7 @@ Protects the gateway and backend applications from resource exhaustion (body flo
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/gate/bodyguard.go`, `gateway/internal/gate/evaluate.go`, `gateway/internal/hotpath/connlimit/`, `gateway/internal/hotpath/waitpage/`, `gateway/internal/platform/memlimit/`, `gateway/internal/logcheck/`
+- **Implementation:** `gateway/internal/core/gate/bodyguard.go`, `gateway/internal/core/gate/evaluate.go`, `gateway/internal/core/limits/connlimit/`, `gateway/internal/core/limits/waitpage/`, `gateway/internal/core/memlimit/`, `gateway/internal/host/logcheck/`
 - **Contracts:** `contract/bodylimit/`, `contract/waitingpage/`
-- **Tests:** `gateway/internal/gate/{bodyguard,bodywait,cost,requestwait,waiting,argslimit}_test.go`, `gateway/internal/hotpath/connlimit/*_test.go`
+- **Tests:** `gateway/internal/core/gate/{bodyguard,bodywait,cost,requestwait,waiting,argslimit}_test.go`, `gateway/internal/core/limits/connlimit/*_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md)
