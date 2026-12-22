@@ -439,7 +439,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] The contracts between the core and its modules (`core/modules`, one file for each package a contract is for), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10, for `integration_api`)
 - [x] `integrationapi`: `schild.integrationapi`, with its listener and its routes of the agent API; import rules in `arch_test.go`
 - [ ] `integrationapi`: the commands `schild portal`; what `internal/app` still does for it (`core/modules/integrationapi.go`), with each feature that becomes a module
-- [ ] `impl/` in every module, a move for each. Done: `export`, `integrationapi`, `waf`, `behaviour`, `dashboard`
+- [ ] Every module in the shape of `export` (`gateway/CODING_GUIDELINES.md`, section 8), one commit for each. Those with `impl/` already: `integrationapi`, `waf`, `behaviour`, `dashboard`, `monitoring`
 - [x] `modules.Find` and `modules.All`; `dashboard` and `integrationapi` split into contract and `impl/` (a move)
 - [x] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`; a stored lock without the module refuses the start (AC-11)
 - [ ] The order of the guards, when a second module answers requests itself. Today the gate asks them in the order of their module names, and there is one
