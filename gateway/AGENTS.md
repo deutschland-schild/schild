@@ -46,6 +46,7 @@ Decision table — pick the row before creating a file:
 | New cluster sync record | `internal/cluster` + an `internal/app/cluster_*.go` adapter | `contract/cluster.md`, `Roster.Check` |
 | New background loop / reload | `internal/app` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `App.New` |
 | Rules source or effect | `internal/feature/waf/ruleset` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |
+| New module, or a contract between modules | `internal/feature/<name>/caddymodule`, `internal/core/modules/<package it is for>.go` | `modules.Module`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go` |
 | Wire everything together | `internal/app` only | `App.New` |
 
 Cross-feature imports are refused: a protection never imports another one or
@@ -72,7 +73,7 @@ These are contracts, not style:
 - **No `fmt.Print*`** in `verdict`, `gate`, `feature/*`: log through an
   injected `log/slog` logger.
 - **No `init()`** in `app`, `feature/*`, `verdict`. Wire explicitly in
-  `App.New`. (`core/caddymodule` keeps Caddy's own module `init()`.)
+  `App.New`. (Only the packages `caddymodule` register with Caddy in `init()`.)
 - **Never block a request on storage**: events, incidents, audit entries and
   every SQLite write go to background writers through non-blocking sends (a
   full queue drops the record and counts it, never waits). Request-path code
