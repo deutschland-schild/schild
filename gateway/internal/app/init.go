@@ -173,7 +173,7 @@ func (a *App) buildEngines(ctx context.Context, cfg *config.Site) error {
 	if a.Access, err = accesslock.Open(ctx, a.core()); err != nil {
 		return err
 	}
-	a.Gate.Access = a.Access.Lock
+	a.Gate.Guards = append(a.Gate.Guards, a.Access)
 	if err := a.newHumanCheck(ctx); err != nil {
 		return err
 	}

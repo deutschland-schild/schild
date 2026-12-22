@@ -19,11 +19,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
@@ -115,8 +115,9 @@ type Gate struct {
 	// Sites resolves the website of an incident (v0.5, FEAT-04) and the
 	// website name of the waiting page (FEAT-03).
 	Sites *sites.Registry
-	// Access is the access lock (FEAT-09 step 1); nil disables it.
-	Access *accesslock.Lock
+	// Guards are the modules that answer requests themselves, asked in this
+	// order.
+	Guards []modules.Guard
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut); nil disables it.
 	HumanCheck *humancheck.Gate
 	// Crawlers is the crawler policy of the websites (FEAT-07); nil

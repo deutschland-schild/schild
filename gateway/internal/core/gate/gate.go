@@ -267,9 +267,9 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 // website-scoped manual block, the behaviour scenarios and browser
 // verification. It reports whether the request was answered here.
 func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
-	// The access lock comes before everything that could pass a request on
+	// The guards, among them the access lock, come before everything that could pass a request on
 	// (FEAT-09): nothing of a locked website reaches the app without a way in.
-	if g.Access != nil && g.accessStop(w, r, ri) {
+	if g.guarded(w, r, ri) {
 		return true
 	}
 	// Browser verification endpoints ({prefix}verify and {prefix}continue).

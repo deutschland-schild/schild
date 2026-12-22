@@ -1,0 +1,31 @@
+package gate
+
+import (
+	"net/http"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
+)
+
+// guarded asks the modules that answer requests themselves and reports whether
+// one did. Like a rate limit such an answer is no incident and its event is
+// sampled.
+func (g *Gate) guarded(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
+	for _, m := range g.Guards {
+		a := m.Guard(r, modules.GuardRequest{Website: g.reqSite(r, ri), Client: ri.client.IP, Own: ri.allow != "", Time: ri.start})
+		if a == nil {
+			continue
+		}
+		ri.stopped = true
+		outcome := decide.Passed
+		if !a.Endpoint {
+			outcome = decide.Blocked
+			g.drain(w, r, ri)
+		}
+		ri.status = a.Write(w, r)
+		ri.decision = decide.Output{Outcome: outcome, Status: ri.status, Sources: []string{a.Source}}
+		g.finish(r, ri)
+		return true
+	}
+	return false
+}
