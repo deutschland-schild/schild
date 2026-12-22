@@ -21,16 +21,16 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 	}
 	defer st.Close()
 	core := modules.Core{Store: st, Metrics: metrics.New(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (*Module, *crawlers.Control) {
+	load := func() (*CrawlersModule, *crawlers.Control) {
 		t.Helper()
-		m := new(Module)
+		m := new(CrawlersModule)
 		s, err := m.New(t.Context(), core)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return m, s.(*crawlers.Service).Control
 	}
-	end := func(m *Module) {
+	end := func(m *CrawlersModule) {
 		t.Helper()
 		if err := m.Cleanup(); err != nil {
 			t.Fatal(err)
@@ -66,5 +66,5 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 		t.Error("the counts of a new start are not in the metrics")
 	}
 	// Caddy cleans up a module whose config was refused before New ran too.
-	end(new(Module))
+	end(new(CrawlersModule))
 }

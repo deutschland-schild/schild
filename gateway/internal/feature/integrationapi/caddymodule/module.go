@@ -13,7 +13,7 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(Module))
+	caddy.RegisterModule(new(IntegrationAPIModule))
 }
 
 // limits holds the counted calls and changes of each running gateway, by its
@@ -25,25 +25,25 @@ type counted struct{ *integrationapi.Limits }
 // Destruct implements caddy.Destructor.
 func (counted) Destruct() error { return nil }
 
-// Module is the Caddy module schild.integrationapi.
-type Module struct {
+// IntegrationAPIModule is the Caddy module schild.integrationapi.
+type IntegrationAPIModule struct {
 	store *store.Store // the key in limits, nil before New
 }
 
 // CaddyModule implements caddy.Module.
-func (*Module) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.integrationapi", New: func() caddy.Module { return new(Module) }}
+func (*IntegrationAPIModule) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.integrationapi", New: func() caddy.Module { return new(IntegrationAPIModule) }}
 }
 
 // New implements modules.Module.
-func (m *Module) New(_ context.Context, c modules.Core) (modules.Running, error) {
+func (m *IntegrationAPIModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	l, _ := limits.LoadOrStore(c.Store, counted{new(integrationapi.Limits)})
 	m.store = c.Store
 	return integrationapi.New(c, l.(counted).Limits), nil
 }
 
 // Cleanup implements caddy.CleanerUpper.
-func (m *Module) Cleanup() error {
+func (m *IntegrationAPIModule) Cleanup() error {
 	if m.store == nil {
 		return nil
 	}
@@ -52,6 +52,6 @@ func (m *Module) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*Module)(nil)
-	_ caddy.CleanerUpper = (*Module)(nil)
+	_ modules.Module     = (*IntegrationAPIModule)(nil)
+	_ caddy.CleanerUpper = (*IntegrationAPIModule)(nil)
 )

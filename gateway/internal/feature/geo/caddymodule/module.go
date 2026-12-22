@@ -12,7 +12,7 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(Module))
+	caddy.RegisterModule(new(GeoModule))
 }
 
 // directories holds what outlives a reload, by the directory the databases are
@@ -25,18 +25,18 @@ type directory struct{ *geo.Shared }
 // Destruct implements caddy.Destructor.
 func (directory) Destruct() error { return nil }
 
-// Module is the Caddy module schild.geo.
-type Module struct {
+// GeoModule is the Caddy module schild.geo.
+type GeoModule struct {
 	dir string // the key in directories, "" before New
 }
 
 // CaddyModule implements caddy.Module.
-func (*Module) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.geo", New: func() caddy.Module { return new(Module) }}
+func (*GeoModule) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.geo", New: func() caddy.Module { return new(GeoModule) }}
 }
 
 // New implements modules.Module.
-func (m *Module) New(_ context.Context, c modules.Core) (modules.Running, error) {
+func (m *GeoModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	g := c.Config().Geo
 	dir := geo.ProviderDir(g)
 	d, _, err := directories.LoadOrNew(dir, func() (caddy.Destructor, error) { return directory{geo.NewShared()}, nil })
@@ -48,7 +48,7 @@ func (m *Module) New(_ context.Context, c modules.Core) (modules.Running, error)
 }
 
 // Cleanup implements caddy.CleanerUpper.
-func (m *Module) Cleanup() error {
+func (m *GeoModule) Cleanup() error {
 	if m.dir == "" {
 		return nil
 	}
@@ -57,6 +57,6 @@ func (m *Module) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*Module)(nil)
-	_ caddy.CleanerUpper = (*Module)(nil)
+	_ modules.Module     = (*GeoModule)(nil)
+	_ caddy.CleanerUpper = (*GeoModule)(nil)
 )

@@ -13,7 +13,7 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(Module))
+	caddy.RegisterModule(new(AllowlistModule))
 }
 
 // lists holds the list of each running gateway with the resolved DynDNS names,
@@ -25,18 +25,18 @@ type list struct{ *allowlist.List }
 // Destruct implements caddy.Destructor.
 func (list) Destruct() error { return nil }
 
-// Module is the Caddy module schild.allowlist.
-type Module struct {
+// AllowlistModule is the Caddy module schild.allowlist.
+type AllowlistModule struct {
 	store *store.Store // the key in lists, nil before New
 }
 
 // CaddyModule implements caddy.Module.
-func (*Module) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.allowlist", New: func() caddy.Module { return new(Module) }}
+func (*AllowlistModule) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.allowlist", New: func() caddy.Module { return new(AllowlistModule) }}
 }
 
 // New implements modules.Module.
-func (m *Module) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *AllowlistModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
 	l, loaded, err := lists.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		l, err := allowlist.Load(ctx, c)
 		return list{l}, err
@@ -49,7 +49,7 @@ func (m *Module) New(ctx context.Context, c modules.Core) (modules.Running, erro
 }
 
 // Cleanup implements caddy.CleanerUpper.
-func (m *Module) Cleanup() error {
+func (m *AllowlistModule) Cleanup() error {
 	if m.store == nil {
 		return nil
 	}
@@ -58,6 +58,6 @@ func (m *Module) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*Module)(nil)
-	_ caddy.CleanerUpper = (*Module)(nil)
+	_ modules.Module     = (*AllowlistModule)(nil)
+	_ caddy.CleanerUpper = (*AllowlistModule)(nil)
 )

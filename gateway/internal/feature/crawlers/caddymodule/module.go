@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(Module))
+	caddy.RegisterModule(new(CrawlersModule))
 }
 
 // controls holds the policies in force and the counts of each running gateway,
@@ -32,18 +32,18 @@ func (c control) Destruct() error {
 	return nil
 }
 
-// Module is the Caddy module schild.crawlers.
-type Module struct {
+// CrawlersModule is the Caddy module schild.crawlers.
+type CrawlersModule struct {
 	store *store.Store // the key in controls, nil before New
 }
 
 // CaddyModule implements caddy.Module.
-func (*Module) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.crawlers", New: func() caddy.Module { return new(Module) }}
+func (*CrawlersModule) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.crawlers", New: func() caddy.Module { return new(CrawlersModule) }}
 }
 
 // New implements modules.Module.
-func (m *Module) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *CrawlersModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
 	l, _, err := controls.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		l, err := crawlers.Load(ctx, c)
 		return control{l, c.Metrics.Reg}, err
@@ -56,7 +56,7 @@ func (m *Module) New(ctx context.Context, c modules.Core) (modules.Running, erro
 }
 
 // Cleanup implements caddy.CleanerUpper.
-func (m *Module) Cleanup() error {
+func (m *CrawlersModule) Cleanup() error {
 	if m.store == nil {
 		return nil
 	}
@@ -65,6 +65,6 @@ func (m *Module) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*Module)(nil)
-	_ caddy.CleanerUpper = (*Module)(nil)
+	_ modules.Module     = (*CrawlersModule)(nil)
+	_ caddy.CleanerUpper = (*CrawlersModule)(nil)
 )

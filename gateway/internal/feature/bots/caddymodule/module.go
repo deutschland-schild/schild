@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(Module))
+	caddy.RegisterModule(new(BotsModule))
 }
 
 // learned holds what each running gateway learned over the network, by its
@@ -26,18 +26,18 @@ type memory struct{ *bots.Learned }
 // Destruct implements caddy.Destructor.
 func (memory) Destruct() error { return nil }
 
-// Module is the Caddy module schild.bots.
-type Module struct {
+// BotsModule is the Caddy module schild.bots.
+type BotsModule struct {
 	store *store.Store // the key in learned, nil before New
 }
 
 // CaddyModule implements caddy.Module.
-func (*Module) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.bots", New: func() caddy.Module { return new(Module) }}
+func (*BotsModule) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.bots", New: func() caddy.Module { return new(BotsModule) }}
 }
 
 // New implements modules.Module.
-func (m *Module) New(_ context.Context, c modules.Core) (modules.Running, error) {
+func (m *BotsModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	l, _, err := learned.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		return memory{bots.NewLearned(c.BotsNow)}, nil
 	})
@@ -53,7 +53,7 @@ func (m *Module) New(_ context.Context, c modules.Core) (modules.Running, error)
 }
 
 // Cleanup implements caddy.CleanerUpper.
-func (m *Module) Cleanup() error {
+func (m *BotsModule) Cleanup() error {
 	if m.store == nil {
 		return nil
 	}
@@ -62,7 +62,7 @@ func (m *Module) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*Module)(nil)
-	_ caddy.CleanerUpper = (*Module)(nil)
+	_ modules.Module     = (*BotsModule)(nil)
+	_ caddy.CleanerUpper = (*BotsModule)(nil)
 	_ modules.Bots       = (*bots.Service)(nil)
 )

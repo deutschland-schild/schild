@@ -13,7 +13,7 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(Module))
+	caddy.RegisterModule(new(AccessLockModule))
 }
 
 // locks holds the access lock of each running gateway, by its database. It
@@ -25,18 +25,18 @@ type lock struct{ *accesslock.Lock }
 // Destruct implements caddy.Destructor.
 func (lock) Destruct() error { return nil }
 
-// Module is the Caddy module schild.accesslock.
-type Module struct {
+// AccessLockModule is the Caddy module schild.accesslock.
+type AccessLockModule struct {
 	store *store.Store // the key in locks, nil before New
 }
 
 // CaddyModule implements caddy.Module.
-func (*Module) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.accesslock", New: func() caddy.Module { return new(Module) }}
+func (*AccessLockModule) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.accesslock", New: func() caddy.Module { return new(AccessLockModule) }}
 }
 
 // New implements modules.Module.
-func (m *Module) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *AccessLockModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
 	l, _, err := locks.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		l, err := accesslock.Load(ctx, c)
 		return lock{l}, err
@@ -49,7 +49,7 @@ func (m *Module) New(ctx context.Context, c modules.Core) (modules.Running, erro
 }
 
 // Cleanup implements caddy.CleanerUpper.
-func (m *Module) Cleanup() error {
+func (m *AccessLockModule) Cleanup() error {
 	if m.store == nil {
 		return nil
 	}
@@ -58,6 +58,6 @@ func (m *Module) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*Module)(nil)
-	_ caddy.CleanerUpper = (*Module)(nil)
+	_ modules.Module     = (*AccessLockModule)(nil)
+	_ caddy.CleanerUpper = (*AccessLockModule)(nil)
 )

@@ -17,16 +17,16 @@ func TestRoutesLiveAsLongAsAConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	load := func() (*Module, *dynamic_routes.Routes) {
+	load := func() (*DynamicRoutesModule, *dynamic_routes.Routes) {
 		t.Helper()
-		m := new(Module)
+		m := new(DynamicRoutesModule)
 		s, err := m.New(t.Context(), modules.Core{Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return m, s.(*dynamic_routes.Service).Routes
 	}
-	end := func(m *Module) {
+	end := func(m *DynamicRoutesModule) {
 		t.Helper()
 		if err := m.Cleanup(); err != nil {
 			t.Fatal(err)
@@ -50,5 +50,5 @@ func TestRoutesLiveAsLongAsAConfig(t *testing.T) {
 		t.Error("the routes outlived the last config")
 	}
 	// Caddy cleans up a module whose config was refused before New ran too.
-	end(new(Module))
+	end(new(DynamicRoutesModule))
 }

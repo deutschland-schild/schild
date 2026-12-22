@@ -13,7 +13,7 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(Module))
+	caddy.RegisterModule(new(HumanCheckModule))
 }
 
 // gates holds the browser check of each running gateway, by its database: the
@@ -26,18 +26,18 @@ type gate struct{ *humancheck.Gate }
 // Destruct implements caddy.Destructor.
 func (gate) Destruct() error { return nil }
 
-// Module is the Caddy module schild.humancheck.
-type Module struct {
+// HumanCheckModule is the Caddy module schild.humancheck.
+type HumanCheckModule struct {
 	store *store.Store // the key in gates, nil before New
 }
 
 // CaddyModule implements caddy.Module.
-func (*Module) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.humancheck", New: func() caddy.Module { return new(Module) }}
+func (*HumanCheckModule) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.humancheck", New: func() caddy.Module { return new(HumanCheckModule) }}
 }
 
 // New implements modules.Module.
-func (m *Module) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *HumanCheckModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
 	g, _, err := gates.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		g, err := humancheck.Load(ctx, c)
 		return gate{g}, err
@@ -50,7 +50,7 @@ func (m *Module) New(ctx context.Context, c modules.Core) (modules.Running, erro
 }
 
 // Cleanup implements caddy.CleanerUpper.
-func (m *Module) Cleanup() error {
+func (m *HumanCheckModule) Cleanup() error {
 	if m.store == nil {
 		return nil
 	}
@@ -59,6 +59,6 @@ func (m *Module) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*Module)(nil)
-	_ caddy.CleanerUpper = (*Module)(nil)
+	_ modules.Module     = (*HumanCheckModule)(nil)
+	_ caddy.CleanerUpper = (*HumanCheckModule)(nil)
 )
