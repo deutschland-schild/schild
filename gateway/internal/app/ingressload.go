@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -172,10 +171,6 @@ func (a *App) loadThroughCaddy(n *nextIngress, replaces string) error {
 // schild: the app schild, and the admin API on a socket that only the user of
 // schild opens. file is nil without a Caddyfile.
 func withSchild(m map[string]any, path string, base map[string]any, dataDir string, file *Caddyfile) ([]byte, error) {
-	dataDir, err := filepath.Abs(dataDir)
-	if err != nil {
-		return nil, err
-	}
 	m["admin"] = map[string]any{
 		"listen": "unix/" + control.SocketPath(dataDir) + "|0600",
 		// The files of the operator are the configuration. A stored copy
