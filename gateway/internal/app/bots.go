@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	contractbots "github.com/deutschland-schild/schild/contract/bots"
@@ -45,10 +46,18 @@ func (a *App) newRobots(cfg *config.Site) *bots.Robots {
 	if cfg.CaddyIngress() || cfg.Upstream.URL == "" {
 		return nil
 	}
-	fetch, err := bots.ProxyFetch(cfg.Upstream.URL, 10*time.Second)
-	if err != nil {
+	if _, err := bots.ProxyFetch(cfg.Upstream.URL, 0); err != nil {
 		a.log.Warn("robots.txt observation off", "err", err)
 		return nil
+	}
+	// A reload may change upstream.url. One fetch per website and hour needs
+	// no client that lives longer.
+	fetch := func(ctx context.Context, host string) (*http.Response, error) {
+		f, err := bots.ProxyFetch(a.Config().Upstream.URL, 10*time.Second)
+		if err != nil {
+			return nil, err
+		}
+		return f(ctx, host)
 	}
 	var sites []bots.RobotsSite
 	if a.Sites != nil {
