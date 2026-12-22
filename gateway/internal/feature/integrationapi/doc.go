@@ -13,4 +13,7 @@
 // request: it comes from the verified token, and every read of the store, the
 // rings and the audit log names it. An id of another website (an event, an
 // exception) answers as an id nobody knows.
+//
+// The API itself lies in impl. This package is its contract for the modules
+// that add to it (RFC-0153).
 package integrationapi

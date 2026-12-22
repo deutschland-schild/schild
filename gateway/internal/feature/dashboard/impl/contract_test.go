@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
@@ -159,9 +160,9 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"getGroupStatus": {"GroupStatus", dashboard.GroupStatus{}},
 		"createBlock":    {"RunningBlock", dashboard.RunningBlock{}},
 		// FEAT-09 step 1
-		"getAccessProtection": {"AccessProtectionState", dashboard.AccessProtectionState{}}, "setAccessProtection": {"AccessProtectionState", dashboard.AccessProtectionState{}},
+		"getAccessProtection": {"AccessProtectionState", accesslock.AccessProtectionState{}}, "setAccessProtection": {"AccessProtectionState", accesslock.AccessProtectionState{}},
 		// FEAT-09
-		"setMaintenance": {"AccessProtectionState", dashboard.AccessProtectionState{}},
+		"setMaintenance": {"AccessProtectionState", accesslock.AccessProtectionState{}},
 		// FEAT-07
 		"getCrawlerPolicy": {"CrawlerPolicyState", crawlers.State{}}, "setCrawlerPolicy": {"CrawlerPolicyState", crawlers.State{}},
 		// FEAT-16: the audit log.

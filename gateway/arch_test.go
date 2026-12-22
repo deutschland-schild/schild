@@ -57,6 +57,12 @@ var (
 		"internal/feature/dashboard",
 		"internal/feature/integrationapi",
 	}
+	// contractPackages are what an API lets the modules know of it. The API
+	// itself lies in impl below them.
+	contractPackages = []string{
+		"internal/feature/dashboard",
+		"internal/feature/integrationapi",
+	}
 	// modulePackages are the features that are modules: a build can leave
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
 	modulePackages = []string{
@@ -88,7 +94,7 @@ func oneOf(list []string, pkg string) (string, bool) {
 // the rules in this file, the strict budget in quality_test.go and the list of
 // what schild-agent must not link.
 func TestNamedPackagesExist(t *testing.T) {
-	named := slices.Concat([]string{verdictPackage, gatePackage, appPackage, storePackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, modulePackages, notYetModules)
+	named := slices.Concat([]string{verdictPackage, gatePackage, appPackage, storePackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules)
 	agent, err := parser.ParseFile(token.NewFileSet(), "cmd/schild-agent/main_test.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -178,6 +184,18 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 				t.Errorf("%s: %s must not import %s", path, own, target)
 			}
 
+			// Rule 2a: of an API it imports the contract only.
+			_, toAPI := oneOf(managementPackages, target)
+			if isFeature && toAPI && !slices.Contains(contractPackages, target) {
+				t.Errorf("%s: %s must not import %s, only the contract of an API", path, own, target)
+			}
+
+			// Rule 2b: a contract knows no feature, not even its own API, so that
+			// a build with a contract has no implementation in it (RFC-0153).
+			if slices.Contains(contractPackages, pkgRel) && (strings.HasPrefix(target, "internal/feature/") || target == appPackage) {
+				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
+			}
+
 			// Rule 3: the hot path imports neither the SQLite store nor a management API.
 			_, toManagement := oneOf(managementPackages, target)
 			if own, ok := oneOf(hotPathPackages, pkgRel); ok && !slices.Contains(notHotPath, pkgRel) && (target == storePackage || toManagement) {
@@ -204,7 +222,7 @@ var moduleImportsForNow = map[string]string{
 }
 
 // TestModuleImports: a module can be left out of a build. Nobody imports it
-// but its own packages and the list of a build, it imports no other feature
+// but its own packages and the list of a build (its contract stays), it imports no other feature
 // and not the app, and it speaks to Caddy in its package caddymodule only.
 func TestModuleImports(t *testing.T) {
 	used := map[string]bool{}
@@ -228,7 +246,7 @@ func TestModuleImports(t *testing.T) {
 					used[pair] = true
 					continue
 				}
-				if other, ok := oneOf(modulePackages, target); ok && other != own && pkgRel != "caddyplugin/standard" {
+				if other, ok := oneOf(modulePackages, target); ok && other != own && pkgRel != "caddyplugin/standard" && !slices.Contains(contractPackages, target) {
 					t.Errorf("%s: %s is a module, a build can leave it out", path, target)
 				}
 				_, toApp := oneOf([]string{appPackage}, target)

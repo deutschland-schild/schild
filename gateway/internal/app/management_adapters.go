@@ -7,7 +7,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -204,38 +203,6 @@ func (w agentapiBlockEngine) IncidentRunning(incident string) bool {
 	return w.e.IncidentRunning(incident)
 }
 func (w agentapiBlockEngine) LiftIncident(incident string) bool { return w.e.LiftIncident(incident) }
-
-// ---------------------------------------------------------------- access
-
-// dashboardAccess converts the gateway's access lock entries for the
-// dashboard API.
-func dashboardAccessEntry(e *accesslock.Entry) *dashboard.AccessEntry {
-	if e == nil {
-		return nil
-	}
-	return &dashboard.AccessEntry{Protection: e.Protection, UpdatedAt: e.UpdatedAt, Actor: e.Actor}
-}
-
-func dashboardAccessMaintenance(m *accesslock.Maintenance) *dashboard.AccessMaintenance {
-	if m == nil {
-		return nil
-	}
-	return &dashboard.AccessMaintenance{Message: m.Message, UpdatedAt: m.UpdatedAt, Actor: m.Actor}
-}
-
-func integrationAccessEntry(e *accesslock.Entry) *modules.AccessEntry {
-	if e == nil {
-		return nil
-	}
-	return &modules.AccessEntry{Protection: e.Protection, UpdatedAt: e.UpdatedAt, Actor: e.Actor}
-}
-
-func integrationAccessMaintenance(m *accesslock.Maintenance) *modules.AccessMaintenance {
-	if m == nil {
-		return nil
-	}
-	return &modules.AccessMaintenance{Message: m.Message, UpdatedAt: m.UpdatedAt, Actor: m.Actor}
-}
 
 // ---------------------------------------------------------------- human check
 

@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
 // init builds the route table on first use: the session, read, control and
@@ -37,6 +39,7 @@ func (s *Server) mountRoutes(mux *http.ServeMux) {
 	s.mountReadRoutes(h)
 	s.mountControlRoutes(h)
 	s.mountChangeRoutes(h)
+	s.mountModuleRoutes(h)
 }
 
 // mountDocument serves the OpenAPI document itself.
@@ -67,8 +70,8 @@ func (s *Server) mountReadRoutes(h func(string, operation, http.HandlerFunc)) {
 	h("GET "+prefix+"/events/{event}/exception", operation{id: OpSuggestException, by: bySession, capability: contract.CapEventsRead}, s.suggestException)
 }
 
-// mountControlRoutes serves the rule exceptions, own IPs, blocks, access
-// protection and maintenance mode of one website.
+// mountControlRoutes serves the rule exceptions, own IPs and blocks of one
+// website.
 func (s *Server) mountControlRoutes(h func(string, operation, http.HandlerFunc)) {
 	h("GET "+prefix+"/exceptions", operation{id: OpListExceptions, by: bySession, capability: contract.CapExceptionsWrite}, s.listExceptions)
 	h("POST "+prefix+"/exceptions", operation{id: OpCreateException, by: bySession, capability: contract.CapExceptionsWrite, write: true}, s.createException)
@@ -80,14 +83,23 @@ func (s *Server) mountControlRoutes(h func(string, operation, http.HandlerFunc))
 	h("POST "+prefix+"/blocks", operation{id: OpCreateBlock, by: bySession, capability: contract.CapBlocksWrite, write: true}, s.createBlock)
 	h("DELETE "+prefix+"/blocks/{id}", operation{id: OpRemoveBlock, by: bySession, capability: contract.CapBlocksWrite, write: true}, s.removeBlock)
 	h("POST "+prefix+"/blocks/{incident}/release", operation{id: OpReleaseBlock, by: bySession, capability: contract.CapBlocksRelease, write: true}, s.releaseBlock)
-	h("GET "+prefix+"/access", operation{id: OpGetAccess, by: bySession, capability: contract.CapAccessWrite}, s.getAccess)
-	h("PUT "+prefix+"/access", operation{id: OpSetAccess, by: bySession, capability: contract.CapAccessWrite, write: true}, s.setAccess)
-	h("DELETE "+prefix+"/access", operation{id: OpRemoveAccess, by: bySession, capability: contract.CapAccessWrite, write: true}, s.removeAccess)
-	h("PUT "+prefix+"/maintenance", operation{id: OpSetMaintenance, by: bySession, capability: contract.CapAccessWrite, write: true}, s.setMaintenance)
 }
 
 // mountChangeRoutes registers the change list, which a session of any
 // write-side capability may read.
 func (s *Server) mountChangeRoutes(h func(string, operation, http.HandlerFunc)) {
 	h("GET "+prefix+"/changes", operation{id: OpListChanges, by: bySession, anyOf: []string{contract.CapExceptionsWrite, contract.CapAllowlistWrite, contract.CapBlocksWrite, contract.CapBlocksRelease, contract.CapAccessWrite}}, s.listChanges)
+}
+
+// mountModuleRoutes registers the operations the modules bring.
+func (s *Server) mountModuleRoutes(h func(string, operation, http.HandlerFunc)) {
+	for _, m := range modules.All[integrationapi.HasRoutes](s.core) {
+		for _, rt := range m.IntegrationRoutes() {
+			op := operation{id: rt.Operation, by: bySession, capability: rt.Capability, write: rt.Change != "", change: rt.Change}
+			h(rt.Method+" "+prefix+rt.Path, op, func(w http.ResponseWriter, r *http.Request) {
+				c := callerOf(r).session
+				rt.Handler(w, r, integrationapi.Call{Website: c.Website, Actor: c.Actor, CountChange: func() bool { return s.budget(w, r) }})
+			})
+		}
+	}
 }

@@ -1,4 +1,6 @@
-package impl
+//go:build !release
+
+package impl_test
 
 import (
 	"os"
@@ -8,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
 // FEAT-16 (contracts/audit.md section 2): the list of actions is compared
@@ -44,8 +47,21 @@ func TestEveryWritingRouteIsInTheAuditCatalogue(t *testing.T) {
 			routes["dashboard:"+op[1]] = m[1] + " " + m[2]
 		}
 	}
-	if len(routes) < 40 {
-		t.Fatalf("found %d writing routes, the scan misses most of them", len(routes))
+	// The routes the modules bring are no text of this package.
+	fromModules := 0
+	for _, r := range apptest.New(t, apptest.Options{}).App.Dashboard.ModuleRoutes {
+		if r.Method == "GET" {
+			continue
+		}
+		if r.Operation == "" {
+			t.Errorf("%s %s of a module names no operation", r.Method, r.Path)
+			continue
+		}
+		routes["dashboard:"+r.Operation] = r.Method + " " + r.Path
+		fromModules++
+	}
+	if len(routes) < 40 || fromModules == 0 {
+		t.Fatalf("found %d writing routes, %d of modules: the scan misses most of them", len(routes), fromModules)
 	}
 	listed := map[string]bool{}
 	for _, a := range audit.Actions.Actions {

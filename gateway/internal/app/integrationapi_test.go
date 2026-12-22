@@ -503,17 +503,17 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 
 	// 5. Access protection & maintenance mode: affects A only, never B, never
 	// returns password.
-	p.ok(integrationapi.OpGetAccess, 200, "GET", "/access", shA, nil)
-	accBody := p.ok(integrationapi.OpSetAccess, 200, "PUT", "/access", shA, map[string]any{
+	p.ok("getAccess", 200, "GET", "/access", shA, nil)
+	accBody := p.ok("setAccess", 200, "PUT", "/access", shA, map[string]any{
 		"scope": "site", "password": "super-secret-password-123", "own_networks": true, "message": "Staging A", "reason": "lock staging",
 	})
 	if !strings.Contains(accBody, `"password":true`) || strings.Contains(accBody, "super-secret-password-123") {
 		t.Errorf("setAccess leaked password or wrong state: %s", accBody)
 	}
-	if b := p.ok(integrationapi.OpGetAccess, 200, "GET", "/access", shB, nil); !strings.Contains(b, `"protection":null`) {
+	if b := p.ok("getAccess", 200, "GET", "/access", shB, nil); !strings.Contains(b, `"protection":null`) {
 		t.Errorf("getAccess B affected by A: %s", b)
 	}
-	p.ok(integrationapi.OpSetMaintenance, 200, "PUT", "/maintenance", shA, map[string]any{
+	p.ok("setMaintenance", 200, "PUT", "/maintenance", shA, map[string]any{
 		"enabled": true, "message": "Wartung A", "reason": "deploy",
 	})
 	if code := visit("a.example", "/only-a"); code != 503 {
@@ -522,8 +522,8 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if code := visit("b.example", "/only-b"); code != 200 {
 		t.Errorf("website B affected by A's maintenance: got %d, want 200", code)
 	}
-	p.ok(integrationapi.OpSetMaintenance, 200, "PUT", "/maintenance", shA, map[string]any{"enabled": false, "reason": "done"})
-	p.ok(integrationapi.OpRemoveAccess, 204, "DELETE", "/access", shA, nil)
+	p.ok("setMaintenance", 200, "PUT", "/maintenance", shA, map[string]any{"enabled": false, "reason": "done"})
+	p.ok("removeAccess", 204, "DELETE", "/access", shA, nil)
 
 	// The test called every operation the server serves, and the server
 	// serves the operations of the OpenAPI document, no more and no less.

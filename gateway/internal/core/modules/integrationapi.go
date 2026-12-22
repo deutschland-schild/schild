@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -25,7 +24,6 @@ type ForIntegrationAPI struct {
 	Exceptions *ExceptionDeps
 	Allowlist  *AllowlistDeps
 	Blocks     *BlockDeps
-	Access     *AccessDeps
 }
 
 // ExceptionDeps are the rule exceptions, implemented by the app. Every call
@@ -99,27 +97,4 @@ type BlockDeps struct {
 	Remove  func(ctx context.Context, website, id string) (found, own bool, err error)
 	Release func(ctx context.Context, website, incident, reason string) (found, released bool, err error)
 	IsCap   func(err error) bool
-}
-
-// AccessEntry is the access protection of one website.
-type AccessEntry struct {
-	Protection access.Protection
-	UpdatedAt  time.Time
-	Actor      string
-}
-
-// AccessMaintenance is the maintenance mode of one website (FEAT-09).
-type AccessMaintenance struct {
-	Message   string
-	UpdatedAt time.Time
-	Actor     string
-}
-
-// AccessDeps are per-website access protection and maintenance mode,
-// implemented by the app.
-type AccessDeps struct {
-	Get            func(website string) (*AccessEntry, *AccessMaintenance)
-	SetAccess      func(ctx context.Context, website string, p access.Protection, password *string, removePassword bool, user string) (*AccessEntry, error)
-	RemoveAccess   func(ctx context.Context, website, user string) (bool, error)
-	SetMaintenance func(ctx context.Context, website string, on bool, message, user string) (*AccessMaintenance, error)
 }
