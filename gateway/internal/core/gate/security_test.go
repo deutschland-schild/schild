@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -33,7 +33,7 @@ func TestWPLoginActionThroughGate(t *testing.T) {
 			e := newEnv(t, decide.ModeAutoblock)
 			b := config.Behaviour{Presets: []string{"wordpress"}}
 			b.Scenarios.Get(config.ScenarioLoginBruteforce).Mode = config.BehaviourBlock
-			eng := behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+			eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 			useBehaviour(e.g, eng)
 			for i := 0; i < 15; i++ {
 				e.do(t, "POST", tc.path, tc.ct, tc.body, map[string]string{"X-Forwarded-For": tc.ip})
@@ -51,7 +51,7 @@ func TestTrustedProxyFallbackNotAutoBlocked(t *testing.T) {
 		Presets: []string{"wordpress"},
 	}
 	b.Scenarios.Get(config.ScenarioLoginBruteforce).Mode = config.BehaviourBlock
-	eng := behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 	useBehaviour(e.g, eng)
 
 	// Requests come from 127.0.0.1 (a trusted proxy in newEnv) without X-Forwarded-For,
@@ -86,7 +86,7 @@ func TestSpoofedSearchBotNotExemptFromAggressiveCrawl(t *testing.T) {
 	e, _, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
 	b := config.Behaviour{}
 	b.Scenarios.Get(config.ScenarioAggressiveCrawl).Mode = config.BehaviourBlock
-	eng := behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 	useBehaviour(e.g, eng)
 
 	// Spoofed Googlebot from non-Google IP (VerMismatch) must get blocked by aggressive_crawl.

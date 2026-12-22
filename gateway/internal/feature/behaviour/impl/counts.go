@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"net/netip"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
 
-func (m *Behaviour) ShareCounts() { m.Engine.EnableSharing() }
+func (m *BehaviourService) ShareCounts() { m.Engine.EnableSharing() }
 
-func (m *Behaviour) NewCounts() []byte {
+func (m *BehaviourService) NewCounts() []byte {
 	c := m.Engine.TakeCounts()
 	if c == nil {
 		return nil
@@ -21,23 +21,23 @@ func (m *Behaviour) NewCounts() []byte {
 	return body
 }
 
-func (m *Behaviour) TakeCounts(counts []byte) {
-	var c behaviour.Counts
+func (m *BehaviourService) TakeCounts(counts []byte) {
+	var c behaviour_engine.Counts
 	if json.Unmarshal(counts, &c) == nil {
 		m.Engine.ApplyCounts(&c)
 	}
 }
 
-func (m *Behaviour) AllCounts(cursor int) (page []byte, next int, err error) {
+func (m *BehaviourService) AllCounts(cursor int) (page []byte, next int, err error) {
 	w, next := m.Engine.WarmPage(cursor)
 	page, err = json.Marshal(w)
 	return page, next, err
 }
 
-func (m *Behaviour) TakeAllCounts(pages [][]byte, raise bool, skip func(client netip.Prefix) bool) error {
-	states := make([]*behaviour.Warm, 0, len(pages))
+func (m *BehaviourService) TakeAllCounts(pages [][]byte, raise bool, skip func(client netip.Prefix) bool) error {
+	states := make([]*behaviour_engine.Warm, 0, len(pages))
 	for _, p := range pages {
-		var w *behaviour.Warm
+		var w *behaviour_engine.Warm
 		if err := json.Unmarshal(p, &w); err != nil {
 			return err
 		}

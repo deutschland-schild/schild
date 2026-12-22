@@ -42,6 +42,8 @@ var (
 	// hotPathPackages must reach neither the store nor the management APIs.
 	hotPathPackages = []string{
 		"internal/feature/behaviour",
+		"internal/feature/behaviour/impl/behaviour_engine",
+		"internal/feature/behaviour/impl/requests",
 		"internal/lib/blockpage",
 		"internal/core/caddymodule",
 		"internal/lib/clientip",

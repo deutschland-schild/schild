@@ -20,8 +20,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
@@ -286,6 +286,6 @@ func TestBlockByHandObserves(t *testing.T) {
 }
 
 // engine is the engine of the module schild.behaviour of h.
-func engine(h *apptest.Harness) *behaviour.Engine {
-	return apptest.Module[*behaviourimpl.Behaviour](h).Engine
+func engine(h *apptest.Harness) *behaviour_engine.Engine {
+	return apptest.Module[*behaviourimpl.BehaviourService](h).Engine
 }

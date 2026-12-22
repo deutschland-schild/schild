@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -253,16 +253,16 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 			b.Scenarios.Get(id).Mode = config.BehaviourObserve
 		}
 		b.Scenarios.Get(config.ScenarioWAFRepeat).Mode = config.BehaviourBlock
-		eng := behaviour.New(behaviour.Config{Behaviour: b, InstalledAt: time.Now().Add(-365 * 24 * time.Hour)})
+		eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-365 * 24 * time.Hour)})
 		useBehaviour(e.g, eng)
 		var triggered atomic.Int64
-		eng.Sink = behaviour.Sink{
+		eng.Sink = behaviour_engine.Sink{
 			Emit: func(_, typ string, _ time.Time, _ any, _ eventlog.Index) {
 				if typ == events.BehaviourTriggered {
 					triggered.Add(1)
 				}
 			},
-			Incident: func(behaviour.Incident) {},
+			Incident: func(behaviour_engine.Incident) {},
 		}
 		for range 10 {
 			c := e.sendFrom("203.0.113.5", "GET", hubAttack, "", "", nil)

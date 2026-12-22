@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -23,7 +23,7 @@ import (
 func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	Parallel(t)
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	eng := behaviour.New(behaviour.Config{Behaviour: config.Behaviour{}})
+	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: config.Behaviour{}})
 	eng.Now = func() time.Time { return now }
 
 	res, err := clientip.New([]string{"198.51.100.2/32"}, nil)
@@ -100,7 +100,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 // engineBlocks is the module schild.behaviour as far as the firewall asks it.
 type engineBlocks struct {
 	modules.Blocks
-	e *behaviour.Engine
+	e *behaviour_engine.Engine
 }
 
 func (engineBlocks) Start() {}

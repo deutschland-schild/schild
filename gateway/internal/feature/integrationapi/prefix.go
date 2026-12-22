@@ -8,8 +8,8 @@ import (
 
 // ParseWebsitePrefix validates an IP or CIDR for a website-scoped entry:
 // exactly one of ip or cidr; IPv4 networks /24 or smaller, IPv6 /48 or
-// smaller. behaviour.ParseWebsitePrefix is the same with the same messages: this
-// API checks its input without that module.
+// smaller. behaviour_engine has the same check with the same messages: this API checks its
+// input without that module.
 func ParseWebsitePrefix(ipStr, cidrStr string) (netip.Prefix, error) {
 	if (ipStr == "" && cidrStr == "") || (ipStr != "" && cidrStr != "") {
 		return netip.Prefix{}, errors.New("give exactly one of ip or cidr")
