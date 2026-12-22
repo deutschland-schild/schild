@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -59,21 +61,46 @@ type SiteChange struct {
 
 // CheckLoad checks whether a config with the schild.yaml body, read from
 // path, and the Caddyfile file (nil: none) can take the place of the running
-// one. It changes nothing. Until Discard nobody sets an access lock or a
-// maintenance mode, so none is set for a website the config takes away.
-func (a *App) CheckLoad(path string, body []byte, file *Caddyfile) (*SiteChange, error) {
+// one. ownSites: the operator wrote the sites of the config for Caddy, and
+// schild does not know them (an xcaddy build). It changes nothing. Until
+// Discard nobody sets an access lock or a maintenance mode, so none is set for
+// a website the config takes away.
+func (a *App) CheckLoad(path string, body []byte, file *Caddyfile, ownSites bool) (*SiteChange, error) {
 	c, err := a.CheckSite(path, body)
-	if err != nil || file == nil {
-		return c, err
+	if err != nil {
+		return nil, err
 	}
 	a.accessMu.Lock()
 	c.unlock = sync.OnceFunc(a.accessMu.Unlock)
-	c.byCommand = file.Replaces != ""
-	if c.next, err = a.checkLoaded(a.Config(), file); err != nil {
+	switch {
+	case file != nil:
+		c.byCommand = file.Replaces != ""
+		c.next, err = a.checkLoaded(a.Config(), file)
+	case a.opts.Caddyfile != nil:
+		err = errors.New("ingress: this gateway runs a Caddyfile that schild checks, and the config comes without one: load it with schild reload")
+	case ownSites:
+		err = a.checkNothingLocked()
+	}
+	if err != nil {
 		c.unlock()
 		return nil, err
 	}
 	return c, nil
+}
+
+// checkNothingLocked refuses a config with sites schild does not know while a
+// website has an access lock or a maintenance mode: the config may serve it
+// without them. Called with accessMu held.
+func (a *App) checkNothingLocked() error {
+	cur := a.Sites.View()
+	on := slices.DeleteFunc(a.lockedWebsites(), func(id string) bool {
+		_, ok := cur.Website(id)
+		return !ok
+	})
+	if len(on) == 0 {
+		return nil
+	}
+	return fmt.Errorf("the access lock or the maintenance mode is on for %s, and schild cannot tell whether the new config still serves it that way. End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), then reload", strings.Join(on, ", "))
 }
 
 // Discard ends the change, applied or not.

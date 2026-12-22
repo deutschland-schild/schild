@@ -7,10 +7,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -515,19 +515,8 @@ func sameListeners(running, next []byte) error {
 // a way out in every review: the order Caddy gives the blocks, a path, a
 // port, a branch without schild, the errors of a block.
 func (a *App) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJSON []byte) ([]string, error) {
-	if a.Access == nil {
-		return nil, nil
-	}
-	st := a.Access.State()
-	ids := map[string]bool{}
-	for id := range st.Entries {
-		ids[id] = true
-	}
-	for id := range st.Maintenance {
-		ids[id] = true
-	}
 	var out []string
-	for id := range ids {
+	for _, id := range a.lockedWebsites() {
 		old, ok := cur.Website(id)
 		if !ok {
 			continue // was not in force before either
@@ -556,8 +545,20 @@ func (a *App) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJ
 			out = append(out, id)
 		}
 	}
-	sort.Strings(out)
 	return out, nil
+}
+
+// lockedWebsites lists the ids with an access lock or a maintenance mode,
+// sorted.
+func (a *App) lockedWebsites() []string {
+	if a.Access == nil {
+		return nil
+	}
+	st := a.Access.State()
+	ids := slices.Collect(maps.Keys(st.Entries))
+	ids = slices.AppendSeq(ids, maps.Keys(st.Maintenance))
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }
 
 // settingsLeft names the websites of cur that next no longer has and that
