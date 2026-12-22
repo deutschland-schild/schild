@@ -17,14 +17,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
-// RecordExporter takes records and hands them to the sinks:
+// ExportService takes records and hands them to the sinks:
 //
-//   - New reads the config and the secrets, and opens no connection
+//   - NewExportService reads the config and the secrets, and opens no connection
 //   - Start connects and starts one worker per sink
 //   - Stop sends what is still queued, for stopWait at most
 //
 // It lives as long as its config. A reload makes a new one.
-type RecordExporter struct {
+type ExportService struct {
 	// dependencies
 	cfg     config.Export
 	node    string
@@ -68,9 +68,9 @@ type worker struct {
 	log     *slog.Logger
 }
 
-// New fails when a secret cannot be read. Without an enabled target the
-// RecordExporter does nothing.
-func New(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger) (*RecordExporter, error) {
+// NewExportService fails when a secret cannot be read. Without an enabled target the
+// ExportService does nothing.
+func NewExportService(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger) (*ExportService, error) {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -89,11 +89,11 @@ func New(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger) (
 		}
 		sinks = append(sinks, ns)
 	}
-	return newWithSinks(cfg, node, m, log, sinks...), nil
+	return newExportServiceWithSinks(cfg, node, m, log, sinks...), nil
 }
 
-// newWithSinks is New for sinks that exist already, those of a test for example.
-func newWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger, sinks ...sink) *RecordExporter {
+// newExportServiceWithSinks is NewExportService for sinks that exist already, those of a test for example.
+func newExportServiceWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger, sinks ...sink) *ExportService {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -106,7 +106,7 @@ func newWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.
 		bSize = config.DefaultExportBatchSize
 	}
 	flush := cfg.FlushInterval()
-	e := &RecordExporter{
+	e := &ExportService{
 		cfg:     cfg,
 		node:    node,
 		metrics: m,
@@ -126,7 +126,7 @@ func newWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.
 	return e
 }
 
-func (e *RecordExporter) Start() {
+func (e *ExportService) Start() {
 	if !e.started.CompareAndSwap(false, true) {
 		return
 	}
@@ -141,7 +141,7 @@ func (e *RecordExporter) Start() {
 
 // OnEventsStored queues events. It never waits for a sink: what does not fit into a
 // queue is dropped and counted.
-func (e *RecordExporter) OnEventsStored(rows []*store.EventRow) {
+func (e *ExportService) OnEventsStored(rows []*store.EventRow) {
 	if len(e.workers) == 0 || !e.cfg.EventsEnabled() || len(rows) == 0 {
 		return
 	}
@@ -162,10 +162,10 @@ func (e *RecordExporter) OnEventsStored(rows []*store.EventRow) {
 
 // ObservesRequests reports whether served requests are sent at all, that is, whether
 // streams.requests is on and there is a sink. If not, OnRequestServed drops them.
-func (e *RecordExporter) ObservesRequests() bool { return len(e.workers) > 0 && e.cfg.Streams.Requests }
+func (e *ExportService) ObservesRequests() bool { return len(e.workers) > 0 && e.cfg.Streams.Requests }
 
 // OnRequestServed queues a request, as OnEventsStored does with events.
-func (e *RecordExporter) OnRequestServed(r modules.ServedRequest) {
+func (e *ExportService) OnRequestServed(r modules.ServedRequest) {
 	if !e.ObservesRequests() {
 		return
 	}
@@ -180,7 +180,7 @@ func (e *RecordExporter) OnRequestServed(r modules.ServedRequest) {
 }
 
 // enqueue puts rec into the queue of every sink that has room. e.mu is held.
-func (e *RecordExporter) enqueue(rec record) {
+func (e *ExportService) enqueue(rec record) {
 	for _, w := range e.workers {
 		select {
 		case w.ch <- rec:
@@ -199,7 +199,7 @@ func (e *RecordExporter) enqueue(rec record) {
 const stopWait = 5 * time.Second
 
 // Stop sends what is queued, for stopWait at most.
-func (e *RecordExporter) Stop() {
+func (e *ExportService) Stop() {
 	ctx, cancel := context.WithTimeout(context.Background(), stopWait)
 	defer cancel()
 	e.close(ctx)
@@ -208,7 +208,7 @@ func (e *RecordExporter) Stop() {
 // close stops accepting new records and drains queued batches until ctx
 // expires. What is left then is dropped and counted. Each worker closes its sink
 // when it ends.
-func (e *RecordExporter) close(ctx context.Context) {
+func (e *ExportService) close(ctx context.Context) {
 	e.mu.Lock()
 	if e.closed {
 		e.mu.Unlock()
@@ -303,7 +303,7 @@ func readSecretFile(path string) (string, error) {
 }
 
 var (
-	_ modules.SchildService    = (*RecordExporter)(nil)
-	_ modules.EventLogObserver = (*RecordExporter)(nil)
-	_ modules.RequestObserver  = (*RecordExporter)(nil)
+	_ modules.SchildService    = (*ExportService)(nil)
+	_ modules.EventLogObserver = (*ExportService)(nil)
+	_ modules.RequestObserver  = (*ExportService)(nil)
 )

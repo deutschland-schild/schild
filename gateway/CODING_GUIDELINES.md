@@ -79,6 +79,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 ## 6. Names
 
 - **Name the thing, not its technical role:** A type is named after what it is in the domain. `Service`, `Manager`, `Entry`, `Data`, `Info`, `Answer` or `Verdict` alone say nothing. Existing ones change step by step.
+- **Explicit names, more than Go code usually has:** `impl.NewExportService`, not `impl.New`; `ExportService`, built by the `ExportServiceFactory`, not `Exporter`. A name says what the thing is where it is used, without a look at the package or the declaration.
 - **Look at other projects first:** Before you propose a name, look up what established open source projects call the same thing, in Go above all, and say which. A name readers know from there needs no explanation.
 - **What looks after many things is not named like one of them:** `accesslock.AccessLock` reads like a single lock, but the type stores, lifts and enforces all of them.
 - **One word, one meaning:** Before you use a word, look at what it means elsewhere in the code. The German [glossary](../docs/brand/01-marke.md#glossar) names the terms users see.

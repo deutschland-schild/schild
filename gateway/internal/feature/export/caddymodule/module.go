@@ -15,7 +15,7 @@ func init() {
 }
 
 // ExportServiceFactory is the Caddy module schild.export. Caddy makes an empty one for
-// every config, and Build makes the RecordExporter that runs.
+// every config, and Build makes the ExportService that runs.
 type ExportServiceFactory struct{}
 
 // CaddyModule gives the module its name in the config, schild.export.
@@ -24,7 +24,7 @@ func (*ExportServiceFactory) CaddyModule() caddy.ModuleInfo {
 }
 
 func (*ExportServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	e, err := impl.New(c.Config().Export, c.Events.Node(), c.Metrics, c.Log)
+	e, err := impl.NewExportService(c.Config().Export, c.Events.Node(), c.Metrics, c.Log)
 	if err != nil {
 		return nil, err // not e: a nil pointer is no nil interface
 	}

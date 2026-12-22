@@ -208,7 +208,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 				},
 			}
 			m := metrics.New()
-			d, err := New(cfg, "gw-2", m, nil)
+			d, err := NewExportService(cfg, "gw-2", m, nil)
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}
@@ -292,7 +292,7 @@ func TestNATSConnectsAtStart(t *testing.T) {
 			_ = c.Close()
 		}
 	}()
-	d, err := New(config.Export{NATS: config.NATSExport{Enabled: true, URLs: []string{"nats://" + ln.Addr().String()}, TimeoutMS: 500}}, "gw-1", metrics.New(), nil)
+	d, err := NewExportService(config.Export{NATS: config.NATSExport{Enabled: true, URLs: []string{"nats://" + ln.Addr().String()}, TimeoutMS: 500}}, "gw-1", metrics.New(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,7 @@ func TestJetStreamCountsWhatArrived(t *testing.T) {
 	srv := startMockNATS(t, "")
 	srv.acks = 2
 	m := metrics.New()
-	e, err := New(config.Export{BatchSize: 5, FlushIntervalMS: 60_000, NATS: config.NATSExport{
+	e, err := NewExportService(config.Export{BatchSize: 5, FlushIntervalMS: 60_000, NATS: config.NATSExport{
 		Enabled: true, URLs: []string{srv.URL()}, JetStream: true, TimeoutMS: 200,
 	}}, "gw-1", m, nil)
 	if err != nil {
