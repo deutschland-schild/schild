@@ -234,10 +234,10 @@ func applyIngressStorage(m map[string]any, ing *Ingress, o IngressOptions) (stri
 			ing.Check.Warnings = append(ing.Check.Warnings, "the storage option of the Caddyfile is replaced by ingress.storage "+root)
 		}
 	case cur != nil:
-		if o.Cluster && cur["module"] != "file_system" && cur["module"] != clusterStorageName {
+		if o.Cluster && cur["module"] != "file_system" && cur["module"] != GroupStorage {
 			return "", errors.New("caddyfile: cluster.enabled and a storage module of its own in the Caddyfile: in a group schild shares the certificates itself, remove the storage option")
 		}
-		if cur["module"] != "file_system" && cur["module"] != clusterStorageName {
+		if cur["module"] != "file_system" && cur["module"] != GroupStorage {
 			return "", nil
 		}
 		root, _ = cur["root"].(string)
@@ -252,11 +252,15 @@ func applyIngressStorage(m map[string]any, ing *Ingress, o IngressOptions) (stri
 	return root, nil
 }
 
+// GroupStorage is the storage a group shares its certificates with, as
+// caddy.storage.<GroupStorage>. The module schild.cluster brings it.
+const GroupStorage = "schild_cluster"
+
 // applyClusterIngress sets the group storage: the same files, and the group
-// next to them (ClusterStorage), with shared TLS session ticket keys and the
+// next to them (feature/cluster/caddymodule), with shared TLS session ticket keys and the
 // drain grace of the cluster config.
 func applyClusterIngress(m map[string]any, root string, o IngressOptions) {
-	m["storage"] = map[string]any{"module": clusterStorageName, "root": root}
+	m["storage"] = map[string]any{"module": GroupStorage, "root": root}
 	shareTicketKeys(m)
 	if apps, _ := m["apps"].(map[string]any); apps != nil && o.Grace > 0 {
 		if h, _ := apps["http"].(map[string]any); h != nil {

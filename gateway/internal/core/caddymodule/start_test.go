@@ -1,13 +1,10 @@
 package caddymodule
 
 import (
-	"context"
 	"errors"
 	"net"
 	"testing"
 	"time"
-
-	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
 )
@@ -76,39 +73,5 @@ func TestListenerWaitsForTheStart(t *testing.T) {
 	close(failed.Started)
 	if a := <-accept(listen(failed)); !errors.Is(a.err, net.ErrClosed) {
 		t.Fatalf("after a failed start: %v", a.err)
-	}
-}
-
-// TestOrderWaitsForTheStart: the lock of an order waits for the group of the
-// gateway. The locks Caddy takes while it provisions a config do not.
-func TestOrderWaitsForTheStart(t *testing.T) {
-	gw := &Gateway{Started: make(chan struct{})}
-	st := &ClusterStorage{Root: t.TempDir()}
-	if err := st.Provision(caddy.Context{}); err != nil {
-		t.Fatal(err)
-	}
-	st.gateway = gw
-	if err := st.Lock(t.Context(), "stek_check"); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.Unlock(t.Context(), "stek_check"); err != nil {
-		t.Fatal(err)
-	}
-	short, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
-	defer cancel()
-	if err := st.Lock(short, "issue_cert_shop.example"); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("an order did not wait: %v", err)
-	}
-	g := &stubGroup{}
-	gw.Group = g
-	close(gw.Started)
-	if err := st.Lock(t.Context(), "issue_cert_shop.example"); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.Unlock(t.Context(), "issue_cert_shop.example"); err != nil {
-		t.Fatal(err)
-	}
-	if len(g.locked) != 1 || len(g.unlocked) != 1 {
-		t.Errorf("the group's lock: %v, %v", g.locked, g.unlocked)
 	}
 }

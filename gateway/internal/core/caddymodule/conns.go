@@ -55,7 +55,7 @@ func (ConnWrapper) CaddyModule() caddy.ModuleInfo {
 // which of them run a request.
 func (w *ConnWrapper) Provision(ctx caddy.Context) (err error) {
 	w.fresh = new(atomic.Int64)
-	if w.gateway, err = configuredGateway(ctx); err != nil {
+	if w.gateway, err = ConfiguredGateway(ctx); err != nil {
 		return err
 	}
 	if srv, ok := ctx.Value(caddyhttp.ServerCtxKey).(*caddyhttp.Server); ok {

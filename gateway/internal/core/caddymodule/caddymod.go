@@ -47,6 +47,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
 
@@ -60,7 +61,7 @@ type Gateway struct {
 	Started chan struct{}
 	Gate    *gate.Gate // nil: the start failed
 	Conns   *connlimit.Limiter
-	Group   GroupFiles // nil: this gateway is alone
+	Group   cluster.Files // nil: this gateway is alone
 }
 
 // startWait bounds how long a request waits for the start of the gateway.
@@ -119,9 +120,9 @@ func siteGateway(ctx caddy.Context, config string) (*Gateway, error) {
 	return acquire(mod, config)
 }
 
-// configuredGateway is the gateway of the config of ctx; nil when the config
+// ConfiguredGateway is the gateway of the config of ctx; nil when the config
 // has no app schild.
-func configuredGateway(ctx caddy.Context) (*Gateway, error) {
+func ConfiguredGateway(ctx caddy.Context) (*Gateway, error) {
 	if standIn != nil {
 		return standIn, nil
 	}
