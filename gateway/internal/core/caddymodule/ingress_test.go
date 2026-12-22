@@ -20,7 +20,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -54,7 +54,7 @@ func testGate(t testing.TB) *gate.Gate {
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.UseModules(gate.Modules{Allowlist: allowlist.New(), WAF: blocking{inst}})
+	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: blocking{inst}})
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
 	return g

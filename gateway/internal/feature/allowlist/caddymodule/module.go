@@ -1,5 +1,4 @@
-// Package caddymodule registers the allowlist with Caddy. A build that does
-// not import it has no own addresses, neither of the operator nor of a website.
+// Package caddymodule registers the allowlist with Caddy, as schild.allowlist.
 package caddymodule
 
 import (
@@ -9,36 +8,34 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
 func init() {
-	caddy.RegisterModule(new(AllowlistModule))
+	caddy.RegisterModule(new(AllowlistServiceFactory))
 }
 
-// lists holds the list of each running gateway with the resolved DynDNS names,
-// by its database. It outlives a reload, the rest of the module does not.
-var lists = state_pool.New[*allowlist.AllowlistState]()
+var allowlistStates = state_pool.New[*impl.AllowlistState]()
 
-type AllowlistModule struct{}
+// AllowlistServiceFactory is the Caddy module schild.allowlist. Caddy makes an empty one
+// for every config, and Build makes the AllowlistService that runs.
+type AllowlistServiceFactory struct{}
 
 // CaddyModule gives the module its name in the config, schild.allowlist.
-func (*AllowlistModule) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.allowlist", New: func() caddy.Module { return new(AllowlistModule) }}
+func (*AllowlistServiceFactory) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.allowlist", New: func() caddy.Module { return new(AllowlistServiceFactory) }}
 }
 
-// Build makes the allowlist of one config. The addresses of DynDNS names that are
-// already known come from the config before.
-func (*AllowlistModule) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	first := false
-	state, err := lists.TakeOrLoad(c, func() (*allowlist.AllowlistState, error) {
-		first = true
-		return allowlist.Load(ctx, c)
+func (*AllowlistServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	isFirstConfig := false
+	state, err := allowlistStates.TakeOrLoad(c, func() (*impl.AllowlistState, error) {
+		isFirstConfig = true
+		return impl.LoadAllowlistState(ctx, c)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return allowlist.NewService(c, state, first), nil
+	return impl.NewAllowlistService(c, state, isFirstConfig), nil
 }
 
-var _ modules.SchildServiceFactory = (*AllowlistModule)(nil)
+var _ modules.SchildServiceFactory = (*AllowlistServiceFactory)(nil)

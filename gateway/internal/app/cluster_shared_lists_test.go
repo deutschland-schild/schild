@@ -14,7 +14,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
 // The rule exceptions (rule_exceptions_v3): the first one of a group, a
@@ -169,7 +169,9 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	}
 
 	// Own addresses.
-	own := func(g *groupNode) *allowlist.Service { return app.RunningModule[*allowlist.Service](t, g.h.App) }
+	own := func(g *groupNode) *allowlist.AllowlistService {
+		return app.RunningModule[*allowlist.AllowlistService](t, g.h.App)
+	}
 	passes := func(g *groupNode, ip string) bool {
 		lvl, _, _ := own(g).MatchFor(netip.MustParseAddr(ip), website, time.Now())
 		return lvl != ""
@@ -177,7 +179,7 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	const allowKey = app.WebsiteAllowlistKey
 	allow := func(g *groupNode, ip string) string {
 		t.Helper()
-		e, err := own(g).AddToWebsite(ctx, allowlist.WebsiteEntry{Website: website, IP: ip, Label: "office", TokenID: "pk_test", TokenLabel: "portal"})
+		e, err := own(g).AddToWebsite(ctx, allowlist.WebsiteAllowlistEntry{Website: website, IP: ip, Label: "office", TokenID: "pk_test", TokenLabel: "portal"})
 		if err != nil {
 			t.Fatal(err)
 		}

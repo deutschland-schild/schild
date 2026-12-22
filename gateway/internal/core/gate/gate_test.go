@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -86,7 +86,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 	g := New(Settings{Mode: mode, Limits: waf.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
 	useEngine(g, crsInstance(t))
-	e.allow = allowlist.New()
+	e.allow = allowlist.NewAllowlistState()
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
 	_ = geo.WriteFixture(gp)
 	db, _ := geo.OpenGeoDatabase(gp)
@@ -148,7 +148,7 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		e.ev.Validate = true
 		g := New(Settings{Mode: mode, Limits: waf.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
 		useEngine(g, inst)
-		e.allow = allowlist.New()
+		e.allow = allowlist.NewAllowlistState()
 		alsoUse(g, Modules{Allowlist: e.allow, Geo: geoReader})
 		g.Events = e.ev
 		g.Counters = NewCounters()
@@ -372,14 +372,14 @@ func TestHardLimitsInEveryMode(t *testing.T) {
 
 func TestAllowlist(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
-	e.allow.Set([]store.AllowEntry{{ID: "a", IP: "127.0.0.1", Label: "me", Level: modules.AllowNoBlock, Expires: "never"}})
+	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "127.0.0.1", Label: "me", Level: modules.AllowNoBlock, Expires: "never"}})
 	if r := e.do(t, "GET", sqli, "", "", nil); r.StatusCode != 200 {
 		t.Fatalf("no_block: %d", r.StatusCode)
 	}
 	if wb := wouldBlockReasons(t, e.events(t, store.EventFilter{Outcome: decide.WouldBlock})); len(wb) != 1 || wb[0] != decide.ReasonAllowlist {
 		t.Fatalf("would_block_reason %v", wb)
 	}
-	e.allow.Set([]store.AllowEntry{{ID: "a", IP: "127.0.0.1", Label: "me", Level: modules.AllowBypassWAF, Expires: "never"}})
+	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "127.0.0.1", Label: "me", Level: modules.AllowBypassWAF, Expires: "never"}})
 	if r := e.do(t, "POST", "/x", "text/plain", strings.Repeat("a", 70<<10), nil); r.StatusCode != 200 {
 		t.Fatalf("bypass_waf: %d", r.StatusCode)
 	}
@@ -507,7 +507,7 @@ func BenchmarkGateOverhead(b *testing.B) {
 			res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 			g := New(Settings{Mode: decide.ModeAutoblock, EvalTimeout: time.Second, Resolver: res})
 			useEngine(g, crsInstance(b))
-			alsoUse(g, Modules{Allowlist: allowlist.New()})
+			alsoUse(g, Modules{Allowlist: allowlist.NewAllowlistState()})
 			g.Counters = NewCounters()
 			backend := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok") })
 			var h http.Handler = backend

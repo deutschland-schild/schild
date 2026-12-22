@@ -8,7 +8,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
 // The keys of the store behind shared things, and the calls of the dashboard
@@ -19,7 +19,7 @@ const (
 	DashLimitsKey       = dashLimitsKey
 	RuleStateByKey      = ownersKey
 	RuleExceptionsKey   = ruleExceptionsKey
-	WebsiteAllowlistKey = allowlist.WebsitesKey
+	WebsiteAllowlistKey = allowlist.WebsiteAllowlistKey
 	WebsiteBlocksKey    = websiteBlocksKey
 )
 

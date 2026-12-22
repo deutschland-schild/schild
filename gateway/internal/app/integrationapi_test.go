@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
@@ -470,14 +470,14 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 
 	// 3. Website-scoped own IP: beats A's manual block (own IP > website block),
 	// and never leaks to B.
-	var allowA allowlist.PortalEntry
+	var allowA allowlist.PortalAllowlistEntry
 	_ = json.Unmarshal([]byte(p.ok("createAllowlistEntry", 201, "POST", "/allowlist", shA, map[string]any{
 		"ip": "127.0.0.1", "label": "office a",
 	})), &allowA)
 	if allowA.ID == "" || allowA.Level != "no_block" || !allowA.Removable {
 		t.Fatalf("createAllowlistEntry: %+v", allowA)
 	}
-	if raw, err := h.App.Store.Get(context.Background(), allowlist.WebsitesKey); err != nil || !strings.Contains(string(raw), `"token_label":"hoster-a"`) {
+	if raw, err := h.App.Store.Get(context.Background(), allowlist.WebsiteAllowlistKey); err != nil || !strings.Contains(string(raw), `"token_label":"hoster-a"`) {
 		t.Errorf("the stored own IP does not name the portal key that set it: %v %s", err, raw)
 	}
 	if b := p.ok("listAllowlist", 200, "GET", "/allowlist", shA, nil); !strings.Contains(b, allowA.ID) {

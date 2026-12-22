@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -85,7 +85,7 @@ func TestEmbeddedCaddy(t *testing.T) {
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.UseModules(gate.Modules{Allowlist: allowlist.New(), WAF: blocking{inst}})
+	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: blocking{inst}})
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
 	bind(t, g)
@@ -153,7 +153,7 @@ func BenchmarkCaddyPath(b *testing.B) {
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.UseModules(gate.Modules{Allowlist: allowlist.New(), WAF: blocking{inst}})
+	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: blocking{inst}})
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
 	bind(b, g)

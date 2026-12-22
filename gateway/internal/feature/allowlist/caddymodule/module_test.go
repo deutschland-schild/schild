@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
 // The configs of a gateway share one list as long as one of them is there, and
@@ -26,11 +26,11 @@ func TestConfigsShareTheList(t *testing.T) {
 	newConfig := func() (end func(), state *allowlist.AllowlistState) {
 		t.Helper()
 		c, end := test_config.New(t, core)
-		r, err := new(AllowlistModule).Build(context.Background(), c)
+		r, err := new(AllowlistServiceFactory).Build(context.Background(), c)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return end, r.(*allowlist.Service).AllowlistState
+		return end, r.(*allowlist.AllowlistService).AllowlistState
 	}
 	endFirst, l := newConfig()
 	endSecond, l2 := newConfig()

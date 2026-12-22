@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -30,8 +30,8 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	al := allowlist.New()
-	al.Set([]store.AllowEntry{
+	al := allowlist.NewAllowlistState()
+	al.ReplaceEntries([]store.AllowEntry{
 		{ID: "allow-1", CIDR: "198.51.100.3/32", Level: modules.AllowNoBlock},
 		// One address inside an IPv6 /64: the block of the /64 would drop it.
 		{ID: "allow-2", CIDR: "2001:db8:1:2::5/128", Level: modules.AllowNoBlock},
@@ -40,7 +40,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	a := &App{
 		Gate: gate.New(gate.Settings{Resolver: res}),
 	}
-	a.modules.Store(&moduleSet{running: []modules.SchildService{allowlist.NewService(modules.SchildCore{}, al, true), engineBlocks{e: eng}}})
+	a.modules.Store(&moduleSet{running: []modules.SchildService{allowlist.NewAllowlistService(modules.SchildCore{}, al, true), engineBlocks{e: eng}}})
 	api := agentapi.NewAgentAPIService(a.core(), new(agentapi.AgentAPIState))
 
 	addBlock := func(ip string, dur time.Duration, inc string) {

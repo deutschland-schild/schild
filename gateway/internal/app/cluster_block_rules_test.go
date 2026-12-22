@@ -26,7 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
 // The rules of the blocks of a group that a review of the first build of
@@ -1376,7 +1376,7 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 		return out.AllowlistEntry
 	}
 	allowed := func(ip string) bool {
-		lvl, _ := app.RunningModule[*allowlist.Service](t, h.App).Match(netip.MustParseAddr(ip), time.Now())
+		lvl, _ := app.RunningModule[*allowlist.AllowlistService](t, h.App).Match(netip.MustParseAddr(ip), time.Now())
 		return lvl != ""
 	}
 	released := func(ip string) bool { return h.App.Gate.Exceptions.Running(netip.MustParseAddr(ip), time.Now()) }

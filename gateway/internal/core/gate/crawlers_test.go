@@ -138,7 +138,7 @@ func TestCrawlerObserveOnlyRecords(t *testing.T) {
 
 func TestCrawlerAllowlistedOnlyRecords(t *testing.T) {
 	e, c, _ := crawlerEnv(t, decide.ModeAutoblock, blockTraining())
-	e.allow.Set([]store.AllowEntry{{ID: "a", IP: otherIP, Label: "büro", Level: modules.AllowNoBlock, Expires: "never"}})
+	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: otherIP, Label: "büro", Level: modules.AllowNoBlock, Expires: "never"}})
 	if r := crawlerReq(e, t, uaGPTBot, otherIP); r.StatusCode != 200 {
 		t.Fatalf("allowlisted: %d", r.StatusCode)
 	}

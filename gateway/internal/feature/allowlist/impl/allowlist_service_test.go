@@ -1,4 +1,4 @@
-package allowlist
+package impl
 
 import (
 	"context"
@@ -70,7 +70,7 @@ func addStored(t *testing.T, st *store.Store, ip string) {
 // version of the new entry without the entry, and the loop saw no change.
 func TestAllowEntryStoredDuringAReloadIsLoaded(t *testing.T) {
 	core := testCore(t, &config.Site{})
-	s := NewService(core, New(), true)
+	s := NewAllowlistService(core, NewAllowlistState(), true)
 	ctx := t.Context()
 	addStored(t, core.Store, "203.0.113.66")
 	old := entriesRead
@@ -83,7 +83,7 @@ func TestAllowEntryStoredDuringAReloadIsLoaded(t *testing.T) {
 		t.Fatal("the entry stored before the reload is not in the matcher")
 	}
 	// What the loop does at its next look.
-	if v := core.Store.AllowVersion(ctx); v != s.version.Load() {
+	if v := core.Store.AllowVersion(ctx); v != s.loadedVersion.Load() {
 		if err := s.Reload(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -93,7 +93,7 @@ func TestAllowEntryStoredDuringAReloadIsLoaded(t *testing.T) {
 	}
 }
 
-// A reload of the config makes a new Service on the same list. Nothing changes
+// A reload of the config makes a new AllowlistService on the same list. Nothing changes
 // before it starts, a resolved name keeps its addresses when it cannot be
 // resolved now, and a change through the old instance counts for the new one.
 func TestReloadOfTheConfig(t *testing.T) {
@@ -101,7 +101,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 	host := config.Allow{Host: "home.dyndns.example", Label: "home", Level: modules.AllowNoBlock}
 	cfg := &config.Site{Allowlist: []config.Allow{host, {IP: "192.0.2.10", Label: "admin", Level: modules.AllowNoBlock}}}
 	core := testCore(t, cfg)
-	l, err := Load(t.Context(), core)
+	l, err := LoadAllowlistState(t.Context(), core)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 	}
 	var mu sync.Mutex
 	fails := false
-	l.Resolver = func(context.Context, string) ([]netip.Addr, error) {
+	l.resolveHost = func(context.Context, string) ([]netip.Addr, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if fails {
@@ -118,7 +118,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 		}
 		return []netip.Addr{netip.MustParseAddr(home)}, nil
 	}
-	first := NewService(core, l, true)
+	first := NewAllowlistService(core, l, true)
 	first.Start()
 	if !listed(first, home, "") {
 		t.Fatal("the gateway goes on before the names are resolved")
@@ -128,7 +128,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 	mu.Unlock()
 
 	cfg.Allowlist = []config.Allow{host, {IP: "192.0.2.77", Label: "admin", Level: modules.AllowNoBlock}}
-	second := NewService(core, l, false)
+	second := NewAllowlistService(core, l, false)
 	if !listed(second, "192.0.2.10", "") || listed(second, "192.0.2.77", "") {
 		t.Fatal("a config that does not run yet changed the list")
 	}
@@ -141,7 +141,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 	if !listed(second, home, "") {
 		t.Error("the reload lost the addresses of a name")
 	}
-	if _, err := first.AddToWebsite(t.Context(), WebsiteEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
+	if _, err := first.AddToWebsite(t.Context(), WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
 		t.Fatal(err)
 	}
 	if !listed(second, "203.0.113.5", "shop.example") || listed(second, "203.0.113.5", "") {
@@ -154,12 +154,12 @@ func TestReloadOfTheConfig(t *testing.T) {
 func TestReloadThatCannotRead(t *testing.T) {
 	cfg := &config.Site{Allowlist: []config.Allow{{IP: "192.0.2.10", Label: "admin", Level: modules.AllowNoBlock}}}
 	core := testCore(t, cfg)
-	l, err := Load(t.Context(), core)
+	l, err := LoadAllowlistState(t.Context(), core)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := NewService(core, l, false)
-	if _, err := s.AddToWebsite(t.Context(), WebsiteEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
+	s := NewAllowlistService(core, l, false)
+	if _, err := s.AddToWebsite(t.Context(), WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
 		t.Fatal(err)
 	}
 	ended, cancel := context.WithCancel(t.Context())
@@ -171,13 +171,13 @@ func TestReloadThatCannotRead(t *testing.T) {
 		t.Error("a reload whose context has ended lost the entries of a website")
 	}
 	core.Loop = func(string, func(context.Context)) func() { return func() {} }
-	s = NewService(core, l, false)
+	s = NewAllowlistService(core, l, false)
 	core.Store.Close()
 	s.Start()
-	if !listed(s, "192.0.2.10", "") || s.version.Load() != -1 {
-		t.Errorf("listed %v, version %d after a start that cannot read", listed(s, "192.0.2.10", ""), s.version.Load())
+	if !listed(s, "192.0.2.10", "") || s.loadedVersion.Load() != -1 {
+		t.Errorf("listed %v, version %d after a start that cannot read", listed(s, "192.0.2.10", ""), s.loadedVersion.Load())
 	}
-	if _, err := Load(t.Context(), core); err == nil {
+	if _, err := LoadAllowlistState(t.Context(), core); err == nil {
 		t.Error("a gateway starts without its allowlist")
 	}
 }
@@ -186,14 +186,14 @@ func TestReloadThatCannotRead(t *testing.T) {
 // replace all others.
 func TestUnreadableWebsiteEntriesAreAnError(t *testing.T) {
 	core := testCore(t, &config.Site{})
-	s := NewService(core, New(), true)
-	if list, err := s.readWebsites(t.Context()); err != nil || len(list) != 0 {
+	s := NewAllowlistService(core, NewAllowlistState(), true)
+	if list, err := s.readWebsiteEntries(t.Context()); err != nil || len(list) != 0 {
 		t.Fatalf("nothing stored: %v %v", list, err)
 	}
 	if err := core.Store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.readWebsites(t.Context()); err == nil {
+	if _, err := s.readWebsiteEntries(t.Context()); err == nil {
 		t.Error("a database that cannot be read gives an empty list")
 	}
 }
@@ -205,9 +205,9 @@ func TestReloadEndsBlocks(t *testing.T) {
 	core := testCore(t, &config.Site{})
 	b := &blocks{running: map[netip.Addr]bool{own: true, ofWebsite: true, other: true}}
 	core.Services = func() []modules.SchildService { return []modules.SchildService{b} }
-	s := NewService(core, New(), true)
+	s := NewAllowlistService(core, NewAllowlistState(), true)
 	addStored(t, core.Store, own.String())
-	if _, err := s.AddToWebsite(t.Context(), WebsiteEntry{Website: "shop.example", IP: ofWebsite.String(), Label: "office"}); err != nil {
+	if _, err := s.AddToWebsite(t.Context(), WebsiteAllowlistEntry{Website: "shop.example", IP: ofWebsite.String(), Label: "office"}); err != nil {
 		t.Fatal(err)
 	}
 	if b.running[own] || !b.running[ofWebsite] || !b.running[other] {
@@ -218,33 +218,33 @@ func TestReloadEndsBlocks(t *testing.T) {
 // At a reload of the config the old and the new instance may resolve names at
 // once: neither loses what the other found, nor entries set meanwhile.
 func TestRefreshDNSAddsToTheList(t *testing.T) {
-	l := New()
+	l := NewAllowlistState()
 	a := store.AllowEntry{ID: "a", Host: "a.example", Label: "a", Level: modules.AllowNoBlock}
 	b := store.AllowEntry{ID: "b", Host: "b.example", Label: "b", Level: modules.AllowNoBlock}
-	l.Set([]store.AllowEntry{a})
+	l.ReplaceEntries([]store.AllowEntry{a})
 	inner := false
-	l.Resolver = func(ctx context.Context, host string) ([]netip.Addr, error) {
+	l.resolveHost = func(ctx context.Context, host string) ([]netip.Addr, error) {
 		if host == "b.example" {
 			return []netip.Addr{netip.MustParseAddr("198.51.100.2")}, nil
 		}
 		if !inner {
 			inner = true
-			l.Set([]store.AllowEntry{a, b})
-			l.RefreshDNS(ctx)
+			l.ReplaceEntries([]store.AllowEntry{a, b})
+			l.refreshDNS(ctx)
 		}
 		return []netip.Addr{netip.MustParseAddr("198.51.100.1")}, nil
 	}
-	l.RefreshDNS(t.Context())
-	l.Set([]store.AllowEntry{a, b})
+	l.refreshDNS(t.Context())
+	l.ReplaceEntries([]store.AllowEntry{a, b})
 	if !listed(l, "198.51.100.1", "") || !listed(l, "198.51.100.2", "") {
-		t.Fatalf("resolved addresses lost: %+v", l.Entries())
+		t.Fatalf("resolved addresses lost: %+v", l.entries())
 	}
 }
 
 // The gate asks for every request.
 func TestAllowedDoesNotAllocate(t *testing.T) {
-	l := New()
-	l.Set([]store.AllowEntry{
+	l := NewAllowlistState()
+	l.ReplaceEntries([]store.AllowEntry{
 		{ID: "a", IP: "192.0.2.10", Label: "admin", Level: modules.AllowNoBlock, Expires: "never"},
 		{ID: "b", Website: "shop.example", CIDR: "203.0.113.0/24", Label: "office", Level: modules.AllowNoBlock, Expires: "never"},
 	})

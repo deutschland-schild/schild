@@ -1,4 +1,4 @@
-package allowlist
+package impl
 
 import (
 	"errors"
@@ -13,18 +13,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
-// IntegrationRoutes are the operations of the own IPs of a website in the
-// integration API.
-func (s *Service) IntegrationRoutes() []integrationapi.Route {
-	return []integrationapi.Route{
-		{Method: "GET", Path: "/allowlist", Operation: "listAllowlist", Capability: contract.CapAllowlistWrite, Handler: s.portalList},
-		{Method: "POST", Path: "/allowlist", Operation: "createAllowlistEntry", Capability: contract.CapAllowlistWrite, Change: "allowlist.add", Handler: s.portalAdd},
-		{Method: "DELETE", Path: "/allowlist/{id}", Operation: "removeAllowlistEntry", Capability: contract.CapAllowlistWrite, Change: "allowlist.remove", Handler: s.portalRemove},
-	}
-}
-
-// PortalEntry is one own IP of a website in the integration API.
-type PortalEntry struct {
+// PortalAllowlistEntry is an own IP of a website as the integration API shows it.
+type PortalAllowlistEntry struct {
 	ID        string `json:"id"`
 	IP        string `json:"ip,omitempty"`
 	CIDR      string `json:"cidr,omitempty"`
@@ -37,41 +27,31 @@ type PortalEntry struct {
 	Created   string `json:"created"`
 }
 
-// PortalList is the answer of listAllowlist.
-type PortalList struct {
-	Items []PortalEntry `json:"items"`
-	Max   int           `json:"max"`
+// portalAllowlist is the answer of listAllowlist.
+type portalAllowlist struct {
+	Items []PortalAllowlistEntry `json:"items"`
+	Max   int                    `json:"max"`
 }
 
-var dyndnsHostRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
+var websiteHostPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
-func portalView(e WebsiteEntry) PortalEntry {
-	out := PortalEntry{
-		ID:      e.ID,
-		IP:      e.IP,
-		CIDR:    e.CIDR,
-		Host:    contractapi.Sanitize(e.Host, 253),
-		Label:   contractapi.Sanitize(e.Label, contract.MaxAllowlistLabel),
-		Level:   modules.AllowNoBlock,
-		Expires: e.Expires,
-		SetBy:   "operator",
-		Created: ts(e.CreatedAt),
+func (s *AllowlistService) IntegrationRoutes() []integrationapi.Route {
+	return []integrationapi.Route{
+		{Method: "GET", Path: "/allowlist", Operation: "listAllowlist", Capability: contract.CapAllowlistWrite, Handler: s.portalList},
+		{Method: "POST", Path: "/allowlist", Operation: "createAllowlistEntry", Capability: contract.CapAllowlistWrite, Change: "allowlist.add", Handler: s.portalAdd},
+		{Method: "DELETE", Path: "/allowlist/{id}", Operation: "removeAllowlistEntry", Capability: contract.CapAllowlistWrite, Change: "allowlist.remove", Handler: s.portalRemove},
 	}
-	if e.SetBy == contractapi.SetByIntegration {
-		out.SetBy, out.Removable = "portal", true
-	}
-	return out
 }
 
-func (s *Service) portalList(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
-	out := PortalList{Items: []PortalEntry{}, Max: contract.MaxAllowlistPerWebsite}
-	for _, e := range s.Website(r.Context(), c.Website) {
-		out.Items = append(out.Items, portalView(e))
+func (s *AllowlistService) portalList(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+	list := portalAllowlist{Items: []PortalAllowlistEntry{}, Max: contract.MaxAllowlistPerWebsite}
+	for _, e := range s.entriesOfWebsite(r.Context(), c.Website) {
+		list.Items = append(list.Items, portalEntry(e))
 	}
-	integrationapi.WriteJSON(w, out)
+	integrationapi.WriteJSON(w, list)
 }
 
-func (s *Service) portalAdd(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (s *AllowlistService) portalAdd(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
 	var req struct {
 		IP      string `json:"ip"`
 		CIDR    string `json:"cidr"`
@@ -88,31 +68,31 @@ func (s *Service) portalAdd(w http.ResponseWriter, r *http.Request, c integratio
 	req.Label = strings.TrimSpace(req.Label)
 	req.Expires = strings.TrimSpace(req.Expires)
 
-	nTargets := 0
+	given := 0
 	for _, v := range []string{req.IP, req.CIDR, req.Host} {
 		if v != "" {
-			nTargets++
+			given++
 		}
 	}
-	if nTargets != 1 {
+	if given != 1 {
 		integrationapi.Problem(w, http.StatusBadRequest, "invalid", "Give exactly one of ip, cidr or host.")
 		return
 	}
 	if req.Host != "" {
-		if len(req.Host) > 253 || !dyndnsHostRe.MatchString(req.Host) {
+		if len(req.Host) > 253 || !websiteHostPattern.MatchString(req.Host) {
 			integrationapi.Problem(w, http.StatusBadRequest, "invalid", "host must be a valid DNS hostname.")
 			return
 		}
 	} else {
-		p, err := integrationapi.ParseWebsitePrefix(req.IP, req.CIDR)
+		prefix, err := integrationapi.ParseWebsitePrefix(req.IP, req.CIDR)
 		if err != nil {
 			integrationapi.Problem(w, http.StatusBadRequest, "invalid", err.Error())
 			return
 		}
 		if req.IP != "" {
-			req.IP = p.Addr().String()
+			req.IP = prefix.Addr().String()
 		} else {
-			req.CIDR = p.String()
+			req.CIDR = prefix.String()
 		}
 	}
 	if req.Label == "" || len(req.Label) > contract.MaxAllowlistLabel || contractapi.Sanitize(req.Label, contract.MaxAllowlistLabel) != req.Label {
@@ -120,21 +100,21 @@ func (s *Service) portalAdd(w http.ResponseWriter, r *http.Request, c integratio
 		return
 	}
 	if req.Expires != "" && req.Expires != "never" {
-		t, err := time.Parse(time.RFC3339, req.Expires)
-		if err != nil || !t.After(time.Now()) {
+		expires, err := time.Parse(time.RFC3339, req.Expires)
+		if err != nil || !expires.After(time.Now()) {
 			integrationapi.Problem(w, http.StatusBadRequest, "invalid", "expires must be 'never' or an RFC 3339 timestamp in the future.")
 			return
 		}
-		req.Expires = t.UTC().Format(time.RFC3339)
+		req.Expires = expires.UTC().Format(time.RFC3339)
 	} else {
 		req.Expires = "never"
 	}
 	if !c.CountChange() {
 		return
 	}
-	e, err := s.AddToWebsite(r.Context(), WebsiteEntry{Website: c.Website, IP: req.IP, CIDR: req.CIDR, Host: req.Host, Label: req.Label, Expires: req.Expires,
+	e, err := s.AddToWebsite(r.Context(), WebsiteAllowlistEntry{Website: c.Website, IP: req.IP, CIDR: req.CIDR, Host: req.Host, Label: req.Label, Expires: req.Expires,
 		TokenID: c.KeyID, TokenLabel: c.KeyLabel, Actor: c.Actor})
-	if errors.Is(err, ErrWebsiteFull) {
+	if errors.Is(err, errWebsiteAllowlistFull) {
 		integrationapi.Problem(w, http.StatusConflict, contract.CodeAllowlistCap, "This website already holds the maximum of 50 own IPs.")
 		return
 	}
@@ -143,10 +123,10 @@ func (s *Service) portalAdd(w http.ResponseWriter, r *http.Request, c integratio
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
-	integrationapi.WriteJSON(w, portalView(e))
+	integrationapi.WriteJSON(w, portalEntry(e))
 }
 
-func (s *Service) portalRemove(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (s *AllowlistService) portalRemove(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
 	id := r.PathValue("id")
 	if id == "" || len(id) > 64 {
 		integrationapi.Problem(w, http.StatusNotFound, "not_found", "No such own IP entry for this website.")
@@ -168,4 +148,22 @@ func (s *Service) portalRemove(w http.ResponseWriter, r *http.Request, c integra
 	}
 }
 
-var _ integrationapi.HasRoutes = (*Service)(nil)
+func portalEntry(e WebsiteAllowlistEntry) PortalAllowlistEntry {
+	view := PortalAllowlistEntry{
+		ID:      e.ID,
+		IP:      e.IP,
+		CIDR:    e.CIDR,
+		Host:    contractapi.Sanitize(e.Host, 253),
+		Label:   contractapi.Sanitize(e.Label, contract.MaxAllowlistLabel),
+		Level:   modules.AllowNoBlock,
+		Expires: e.Expires,
+		SetBy:   "operator",
+		Created: formatTime(e.CreatedAt),
+	}
+	if e.SetBy == contractapi.SetByIntegration {
+		view.SetBy, view.Removable = "portal", true
+	}
+	return view
+}
+
+var _ integrationapi.HasRoutes = (*AllowlistService)(nil)

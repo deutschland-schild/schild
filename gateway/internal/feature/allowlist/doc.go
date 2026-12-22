@@ -1,15 +1,14 @@
-// Package allowlist matches visitor addresses against the local allowlist:
-// own IPs, ranges and DynDNS names with expiry.
+// Package allowlist knows the own addresses, so that nobody locks themselves out:
 //
-// Architecture: feature layer (internal/feature). The allowlist is local
-// only: it is never sent anywhere, and allowlisted requests never produce
-// signals. The request path only reads the compiled entries.
+//   - addresses, ranges and DynDNS names (e.g. 203.0.113.7, 203.0.113.0/24, home.dyndns.example)
+//   - of the operator, for every website, or of a single website
+//   - until a date, or for good
 //
-// It is the module schild.allowlist (caddymodule). Service is the module in one
-// config: it fills the list from schild.yaml and schild.db, and changes it. AllowlistState
-// outlives a reload: the addresses of DynDNS names cannot be looked up while Caddy
-// waits for the new config.
+// Levels of an entry:
 //
-// It never imports internal/app or another feature, and never sleeps or uses
-// the SQLite store on the request path. See gateway/ARCHITECTURE.md.
+//   - no_block: requests are checked and recorded, never blocked
+//   - bypass_waf: requests are not checked at all. Only the operator can set it
+//
+// The list is sent to no third party, and requests of own addresses never produce
+// signals.
 package allowlist
