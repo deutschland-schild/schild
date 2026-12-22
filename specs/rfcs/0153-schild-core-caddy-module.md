@@ -165,6 +165,7 @@ gateway/
   | `export` | Event stream to an external target | export state | — |
   | `servercheck` | Takes the reports of `schild-agent` | last report per host | — |
   | `dashboard`, `agentapi`, `integrationapi` | Their own listener, login or keys | sessions, tokens, portal keys | the routes other modules offer |
+  | `dynamic_routes` | Websites added while the gateway runs, over the dashboard API `/api/v0/routes`, in addition to the Caddyfile | `routes.json`, the routes of the group | — |
   | `cluster` | This gateway as a node of its group; certificate storage shared with the group | mesh, replication | the state other modules share |
 
   - **Rule for what becomes a module:** one capability an operator can name and switch off. It owns its data, its check on the request path, its routes, its commands and what it shares in the cluster. The cut follows `specs/features/`.
@@ -236,16 +237,19 @@ gateway/
      - Each API owns its keys, in a package below its folder: `integrationapi/portal_api_keys` and `agentapi/agent_api_keys` (or a file of `agentapi`, when it stays small). There is no shared package for keys: a portal key is exchanged for short sessions of one website, an agent key is sent with each call and has a scope.
      - A module brings its routes for another interface: `integrationapi` the routes `/portal-keys` of the agent API, `agentapi` the dashboard's list of keys and calls. The URLs stay.
      - The table `agent_tokens` stays as it is, the nodes of a group share it.
+     - `dynamic_routes` takes the code out of `internal/app/routes*.go` and `management/dashboard/routes.go`. The core loads the websites the module hands it and does not know `routes.json`. The API path, the file and the record class `routes` keep their names. The provisioning API may later replace this module or build on it.
   5. **Phase 5 — Configuration in Caddy:** the `schild` app reads its JSON (`apps.schild`) and the Caddyfile global option `schild { … }`; the schema describes that JSON; `--adapter schild` keeps reading `schild.yaml`. Before it starts, every key gets its kind ("Three kinds of data").
 
 - **TODO (not part of phases 1 and 2):**
-  - *`sent.caddyfile` at the upgrade:* it is the Caddyfile in force where it exists. When the file goes (open question 1), decide what an upgraded gateway does with it: refuse to start with instructions, keep reading it, or ignore it with a warning.
+  - *`sent.caddyfile` at the upgrade (decided):* a copy that holds the Caddyfile of `schild.yaml` and the routes only is removed at the start, nothing is lost with it. With any other copy the gateway refuses to start and says what to do: copy it over the Caddyfile, or delete it.
+  - *`schild ingress validate`:* is to be dropped. `schild validate` and `schild preflight` check most of it. What is left (file access, certificate storage, DNS token) comes back in a setup wizard, if one is needed.
+  - *Provisioning API:* takes the place of `schild ingress load` for a program that manages websites. `PUT /api/v0/routes/{id}` is a possible start. Nothing is designed yet.
   - *Settings read only at the start:* trusted proxies, body and connection limits, geo, export, cluster and others are fixed when the state is built. AC-2 wants every changed `schild` setting to reach the running state. Until a module can do that, a reload that changes such a key is refused and names the key. Each module of phase 4 shortens the list.
   - *The app must not own the Caddyfile (before phase 3):* the Caddyfile is Caddy's input, the `schild` app needs only what follows from it. Today `apps.schild.caddyfile` carries the text, and the module adapts it a second time.
     - [ ] The adapter writes the websites into `apps.schild`, with a fingerprint of the routes that serve each one. `app.Options.Caddyfile` becomes `app.Options.Websites`. The second adapting goes, and with it the check for an import that changed while it was read.
     - [ ] Show first that the fingerprint can replace the check of locked websites, which compares the routes of both configs today: it must let nothing through that is refused now. The existing tests of that check are the measure.
     - [ ] The audit entry `config.apply` of the Caddyfile takes a digest from the config instead of the adapted JSON.
-    - [ ] `schild ingress reload|load` and the routes of a group still need the text. It moves into the ingress code, marked as temporary, until open question 1 is answered.
+    - [ ] The dynamic routes still need the text: they are put behind the Caddyfile that runs. It moves into the ingress code, marked as temporary, until `dynamic_routes` is a module.
 
 - **Later (optional, no part of this RFC's phases):** nothing in the move to Caddy needs these.
   - *Request placeholders:* `{http.vars.schild.outcome}` and `{http.vars.schild.website}`, so that Caddy's access log and the handlers behind `schild` see what Schild decided.
@@ -270,10 +274,7 @@ gateway/
   - *Logging* moves to Caddy in every phase for the code that phase touches, not at the end.
 
 - **Open Questions for Review:**
-  1. **TO DISCUSS** *Ingress commands:* What happens to `schild ingress reload`, `load` and `validate`? `reload` and `validate` could become thin aliases of Caddy's commands or go. `load` takes a whole Caddyfile (from a hoster's panel, for example) and keeps it as `sent.caddyfile`; without that file it needs a replacement or goes too. Until this is decided the three commands and `sent.caddyfile`
-        - ALTLAST ggf...
-
-  2. behave as before the change, so phase 2 does not remove `sent.caddyfile` yet.
+  1. *Ingress commands:* Answered: `schild ingress reload` and `load` go now, together with the stored copy `sent.caddyfile`. `schild reload` takes the place of `reload`. `validate` stays for now and is to be dropped (TODO in section 3).
   2. *Lifetime of `--adapter schild`:* the adapter keeps `schild.yaml` working for now, and `schild.yaml` goes later (decided). Open: when, and what operators get (a one-time `schild migrate` that writes a Caddyfile, or update instructions only).
     - ggf. Caddyfile?
   3. *Protection policy:* Answered: yes, it leaves the configuration later ("Three kinds of data" in section 3).
