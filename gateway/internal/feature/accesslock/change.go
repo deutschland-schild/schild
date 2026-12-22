@@ -53,8 +53,6 @@ func NewService(core modules.SchildCore, l *AccessLockState) *Service {
 	return &Service{AccessLockState: l, core: core}
 }
 
-var _ modules.LocksWebsites = (*Service)(nil)
-
 // HoldLocks lets a reload finish before a lock changes: nobody locks a website that
 // the reload takes away.
 func (a *Service) HoldLocks() (release func()) {
@@ -319,3 +317,5 @@ func newEpoch(old *Entry) uint64 {
 func (a *Service) Start() {}
 
 func (a *Service) Stop() {}
+
+var _ modules.LocksWebsites = (*Service)(nil)

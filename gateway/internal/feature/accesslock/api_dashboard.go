@@ -9,8 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-var _ dashboard.HasRoutes = (*Service)(nil)
-
 // DashboardRoutes are the operations of the access lock and the maintenance
 // mode in the dashboard API.
 func (a *Service) DashboardRoutes() []dashboard.Route {
@@ -137,3 +135,5 @@ func (a *Service) dashboardRefuse(w http.ResponseWriter, err error, notAll strin
 		dashboard.Internal(w, a.core.Log, err)
 	}
 }
+
+var _ dashboard.HasRoutes = (*Service)(nil)

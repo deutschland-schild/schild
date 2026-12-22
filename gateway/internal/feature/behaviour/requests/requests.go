@@ -30,8 +30,6 @@ type Protection struct {
 	Released modules.ReleasedClients
 }
 
-var _ modules.Behaviour = (*Protection)(nil)
-
 // watched is the one object of a request, so that the three calls of the gate
 // allocate no more than the first.
 type watched struct {
@@ -289,3 +287,5 @@ func loginUserHash(r *http.Request, body func() (io.Reader, error), fields []str
 }
 
 func trim(s string, n int) string { return s[:min(len(s), n)] }
+
+var _ modules.Behaviour = (*Protection)(nil)

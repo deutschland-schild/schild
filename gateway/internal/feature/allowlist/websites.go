@@ -166,8 +166,6 @@ func (s *Service) putWebsites(ctx context.Context, list []WebsiteEntry, entries 
 	return nil
 }
 
-var _ modules.HasSharedValues = (*Service)(nil)
-
 // SharedValues are the own IPs of the websites. Those of the operator are a
 // table of schild.db, which the group shares by itself.
 func (s *Service) SharedValues() []modules.SharedValue {
@@ -183,3 +181,5 @@ func (s *Service) takeWebsites(ctx context.Context, old, v []byte) error {
 	_ = s.Reload(ctx)
 	return nil
 }
+
+var _ modules.HasSharedValues = (*Service)(nil)

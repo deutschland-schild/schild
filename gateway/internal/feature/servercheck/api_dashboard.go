@@ -20,11 +20,6 @@ import (
 // are shown here only; they never go into signals, feedback or anything
 // else that leaves the server.
 
-var (
-	_ dashboard.HasRoutes  = (*Service)(nil)
-	_ dashboard.HasServers = (*Service)(nil)
-)
-
 // DashboardRoutes are the operations of the Server section.
 func (s *Service) DashboardRoutes() []dashboard.Route {
 	return []dashboard.Route{
@@ -418,3 +413,8 @@ func (s *Service) revokeAgent(w http.ResponseWriter, r *http.Request, _ dashboar
 	}
 	dashboard.WriteJSON(w, 200, a)
 }
+
+var (
+	_ dashboard.HasRoutes  = (*Service)(nil)
+	_ dashboard.HasServers = (*Service)(nil)
+)

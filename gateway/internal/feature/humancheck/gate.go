@@ -7,8 +7,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-var _ modules.HumanCheck = (*HumanCheckState)(nil)
-
 const source = "human_check:"
 
 // Endpoint answers POST {prefix}verify and POST {prefix}continue.
@@ -47,3 +45,5 @@ func (g *HumanCheckState) Challenge(r *http.Request, q modules.HumanCheckRequest
 		return status
 	}}
 }
+
+var _ modules.HumanCheck = (*HumanCheckState)(nil)

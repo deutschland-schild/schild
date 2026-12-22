@@ -40,8 +40,6 @@ func NewService(core modules.SchildCore, c *CrawlersState) *Service {
 	return &Service{CrawlersState: c, core: core}
 }
 
-var _ modules.HasWebsiteSettings = (*Service)(nil)
-
 // HasSettings reports whether a website has a policy that a reload could leave
 // behind. One that blocks nothing does not count: nobody would miss it.
 func (s *Service) HasSettings(website string) bool { return s.Lookup(website) != nil }
@@ -156,3 +154,5 @@ func (s *Service) store(ctx context.Context, st *PersistentCrawlersState, websit
 	}
 	return s.core.Audit.Change(ctx, entries, func(ctx context.Context) error { return s.core.Store.Put(ctx, StoreKey, raw) })
 }
+
+var _ modules.HasWebsiteSettings = (*Service)(nil)

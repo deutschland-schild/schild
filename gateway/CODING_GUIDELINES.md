@@ -89,7 +89,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 
 ## 7. Shape of the code
 
-- **Order in a file:** the main data structure, the secondary ones, the factory (`New`), then the methods.
+- **Order in a file:** the main data structure, the secondary ones, the factory (`NewExportService`), then the methods. Interface guards, `var _ modules.SchildService = (*ExportService)(nil)`, are always the last lines.
 - **Fields in groups:** `// dependencies` is what the factory gets, `// instantiated` what it makes, `// state` what changes afterwards.
 - **Private by default:** A type, function, method, field or constant is exported only when another package needs it, or an encoder such as JSON.
 - **Deep modules** (Ousterhout, *A Philosophy of Software Design*): a small interface with a lot behind it. A module makes sense on its own, and calls rarely cross its boundary.

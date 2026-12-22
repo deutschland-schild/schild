@@ -169,12 +169,6 @@ func (RequestSeen) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyh
 	return next.ServeHTTP(w, r)
 }
 
-var (
-	_ caddy.Provisioner           = (*ConnWrapper)(nil)
-	_ caddy.ListenerWrapper       = (*ConnWrapper)(nil)
-	_ caddyhttp.MiddlewareHandler = (*RequestSeen)(nil)
-)
-
 // limitConns puts the wrapper in front of a server's wrappers, and RequestSeen in
 // front of its routes. Caddy runs what
 // stands before the tls placeholder below TLS, and adds the placeholder at the
@@ -294,3 +288,9 @@ func hasHost(server map[string]any) bool {
 	}
 	return false
 }
+
+var (
+	_ caddy.Provisioner           = (*ConnWrapper)(nil)
+	_ caddy.ListenerWrapper       = (*ConnWrapper)(nil)
+	_ caddyhttp.MiddlewareHandler = (*RequestSeen)(nil)
+)

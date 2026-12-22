@@ -126,12 +126,6 @@ func newWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.
 	return e
 }
 
-var (
-	_ modules.SchildService    = (*RecordExporter)(nil)
-	_ modules.EventLogObserver = (*RecordExporter)(nil)
-	_ modules.RequestObserver  = (*RecordExporter)(nil)
-)
-
 func (e *RecordExporter) Start() {
 	if !e.started.CompareAndSwap(false, true) {
 		return
@@ -307,3 +301,9 @@ func readSecretFile(path string) (string, error) {
 	}
 	return s, nil
 }
+
+var (
+	_ modules.SchildService    = (*RecordExporter)(nil)
+	_ modules.EventLogObserver = (*RecordExporter)(nil)
+	_ modules.RequestObserver  = (*RecordExporter)(nil)
+)

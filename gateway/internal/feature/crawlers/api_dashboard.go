@@ -9,8 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-var _ dashboard.HasRoutes = (*Service)(nil)
-
 // DashboardRoutes are the operations of crawler control in the dashboard API.
 func (s *Service) DashboardRoutes() []dashboard.Route {
 	return []dashboard.Route{
@@ -73,3 +71,5 @@ func (s *Service) dashboardSet(w http.ResponseWriter, r *http.Request, c dashboa
 	}
 	dashboard.WriteJSON(w, http.StatusOK, s.dashboardState(c.Website.ID))
 }
+
+var _ dashboard.HasRoutes = (*Service)(nil)

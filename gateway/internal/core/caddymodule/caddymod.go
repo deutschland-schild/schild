@@ -330,13 +330,6 @@ func (t *trackWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 
 func (t *trackWriter) Unwrap() http.ResponseWriter { return t.ResponseWriter }
 
-var (
-	_ caddy.Provisioner           = (*Handler)(nil)
-	_ caddyhttp.MiddlewareHandler = (*Handler)(nil)
-	_ http.Flusher                = (*trackWriter)(nil)
-	_ http.Hijacker               = (*trackWriter)(nil)
-)
-
 // CaddyVersion is the version of the embedded Caddy (module version from the
 // build info; "unknown" without it).
 func CaddyVersion() string {
@@ -434,3 +427,10 @@ func httpApp(server map[string]any, grace time.Duration) map[string]any {
 	}
 	return h
 }
+
+var (
+	_ caddy.Provisioner           = (*Handler)(nil)
+	_ caddyhttp.MiddlewareHandler = (*Handler)(nil)
+	_ http.Flusher                = (*trackWriter)(nil)
+	_ http.Hijacker               = (*trackWriter)(nil)
+)

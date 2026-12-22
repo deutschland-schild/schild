@@ -15,8 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-var _ dashboard.HasRoutes = (*Service)(nil)
-
 // DashboardRoutes are the operations of the allowlist in the dashboard API.
 func (s *Service) DashboardRoutes() []dashboard.Route {
 	return []dashboard.Route{
@@ -233,3 +231,5 @@ func (s *Service) dashboardReload(ctx context.Context) {
 		s.core.Log.Error("reload allowlist", "err", err)
 	}
 }
+
+var _ dashboard.HasRoutes = (*Service)(nil)

@@ -285,3 +285,5 @@ func otlpSeverity(outcome string) (int, string) {
 		return 9, "INFO" // SEVERITY_NUMBER_INFO
 	}
 }
+
+var _ sink = (*otlpSink)(nil)

@@ -35,8 +35,6 @@ func (a *App) groupRoutes() modules.GroupRoutes {
 // methods it does not name are those of the node as they are.
 type groupRoutes struct{ *cluster.Node }
 
-var _ modules.GroupRoutes = groupRoutes{}
-
 func (g groupRoutes) State() ([]*contract.Record, error) { return g.Node.State(contract.ClassRoutes) }
 
 func (g groupRoutes) Get(id string) (*contract.Record, error) {
@@ -89,3 +87,5 @@ func held(err error) error {
 	}
 	return err
 }
+
+var _ modules.GroupRoutes = groupRoutes{}

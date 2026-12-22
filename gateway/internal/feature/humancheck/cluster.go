@@ -11,11 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-var (
-	_ modules.HasSharedValues = (*Service)(nil)
-	_ modules.HasGroupJobs    = (*Service)(nil)
-)
-
 // SharedValues are the policies of all websites and the keys behind the
 // cookies, so a visitor who passed on one node passes on the next.
 func (s *Service) SharedValues() []modules.SharedValue {
@@ -99,3 +94,8 @@ func (s *Service) rotateKeys(ctx context.Context) error {
 	s.core.Log.Info("browser check: keys rotated for the group")
 	return nil
 }
+
+var (
+	_ modules.HasSharedValues = (*Service)(nil)
+	_ modules.HasGroupJobs    = (*Service)(nil)
+)

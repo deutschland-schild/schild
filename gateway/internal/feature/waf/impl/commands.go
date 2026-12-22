@@ -8,8 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
-var _ host_commands.HasCommands = (*Service)(nil)
-
 // HostCommands are `schild rules sync` and `schild rules reset`.
 func (s *Service) HostCommands() []host_commands.Command {
 	return []host_commands.Command{
@@ -73,3 +71,5 @@ func (s *Service) auditStands(ctx context.Context, resp host_commands.Response, 
 	}
 	return resp
 }
+
+var _ host_commands.HasCommands = (*Service)(nil)

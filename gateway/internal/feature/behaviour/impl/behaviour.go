@@ -31,19 +31,6 @@ type Behaviour struct {
 	stops []func()
 }
 
-var (
-	_ modules.SchildService   = (*Behaviour)(nil)
-	_ modules.Behaviour       = (*Behaviour)(nil)
-	_ modules.TakesSettings   = (*Behaviour)(nil)
-	_ modules.Blocks          = (*Behaviour)(nil)
-	_ modules.EndsBlocks      = (*Behaviour)(nil)
-	_ modules.WebsiteBlocks   = (*Behaviour)(nil)
-	_ modules.BehaviourRules  = (*Behaviour)(nil)
-	_ modules.SharesBlocks    = (*Behaviour)(nil)
-	_ modules.SharesCounts    = (*Behaviour)(nil)
-	_ modules.HasSharedValues = (*Behaviour)(nil)
-)
-
 // New returns the module of a config. It leaves the state as it is: the config
 // may still be refused.
 func New(core modules.SchildCore, s *BehaviourState) *Behaviour {
@@ -99,3 +86,16 @@ func every(d time.Duration, f func()) func(context.Context) {
 		}
 	}
 }
+
+var (
+	_ modules.SchildService   = (*Behaviour)(nil)
+	_ modules.Behaviour       = (*Behaviour)(nil)
+	_ modules.TakesSettings   = (*Behaviour)(nil)
+	_ modules.Blocks          = (*Behaviour)(nil)
+	_ modules.EndsBlocks      = (*Behaviour)(nil)
+	_ modules.WebsiteBlocks   = (*Behaviour)(nil)
+	_ modules.BehaviourRules  = (*Behaviour)(nil)
+	_ modules.SharesBlocks    = (*Behaviour)(nil)
+	_ modules.SharesCounts    = (*Behaviour)(nil)
+	_ modules.HasSharedValues = (*Behaviour)(nil)
+)
