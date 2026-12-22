@@ -35,9 +35,9 @@ __pycache__/
 # Dashboard build copies (produced by `make ui`, embedded via go:embed)
 # (dist/.gitkeep stays so `//go:embed all:dist` always compiles)
 # (`dist` is ignored above, so re-include these two dirs first)
-!/gateway/internal/webui/dist/
-/gateway/internal/webui/dist/*
-!/gateway/internal/webui/dist/.gitkeep
+!/gateway/internal/feature/dashboard/webui/dist/
+/gateway/internal/feature/dashboard/webui/dist/*
+!/gateway/internal/feature/dashboard/webui/dist/.gitkeep
 !/lab/internal/webui/dist/
 /lab/internal/webui/dist/*
 !/lab/internal/webui/dist/.gitkeep

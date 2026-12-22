@@ -12,9 +12,9 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
 )
 
 // The settings the dashboard changes of schild.yaml (settings_overlay_v1)
@@ -95,10 +95,10 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	const key = portalkeys.StoreKey
-	update := func(g *groupNode, f func(list []portalkeys.Key) []portalkeys.Key) {
+	const key = portal_api_keys.StoreKey
+	update := func(g *groupNode, f func(list []portal_api_keys.Key) []portal_api_keys.Key) {
 		t.Helper()
-		err := portalkeys.New(g.h.App.Store).Update(ctx, func(list []portalkeys.Key) ([]portalkeys.Key, error) { return f(list), nil })
+		err := portal_api_keys.New(g.h.App.Store).Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return f(list), nil })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -107,15 +107,15 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 		t.Helper()
 		secret := contract.NewKey()
 		now := time.Now()
-		k := portalkeys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-			Label: label, AllWebsites: true, Allow: []string{}, Created: portalkeys.Time(now), Expires: portalkeys.Time(now.Add(24 * time.Hour))}
-		update(g, func(list []portalkeys.Key) []portalkeys.Key { return append(list, k) })
+		k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
+			Label: label, AllWebsites: true, Allow: []string{}, Created: portal_api_keys.Time(now), Expires: portal_api_keys.Time(now.Add(24 * time.Hour))}
+		update(g, func(list []portal_api_keys.Key) []portal_api_keys.Key { return append(list, k) })
 		return k.ID
 	}
 	drop := func(g *groupNode, id string) {
 		t.Helper()
-		update(g, func(list []portalkeys.Key) []portalkeys.Key {
-			out := []portalkeys.Key{}
+		update(g, func(list []portal_api_keys.Key) []portal_api_keys.Key {
+			out := []portal_api_keys.Key{}
 			for _, k := range list {
 				if k.ID != id {
 					out = append(out, k)
@@ -128,7 +128,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	holds := func(want ...string) func(g *groupNode) bool {
 		sort.Strings(want)
 		return func(g *groupNode) bool {
-			list, err := portalkeys.New(g.h.App.Store).List(ctx)
+			list, err := portal_api_keys.New(g.h.App.Store).List(ctx)
 			if err != nil {
 				return false
 			}
@@ -145,7 +145,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	onBoth(t, nodes, key, "the first portal key did not reach both gateways", holds(first+"=shop"))
 	x, y := add(a, "blog"), add(b, "wiki")
 	onBoth(t, nodes, key, "two portal keys added at the same moment are not both on both gateways", holds(first+"=shop", x+"=blog", y+"=wiki"))
-	update(b, func(list []portalkeys.Key) []portalkeys.Key {
+	update(b, func(list []portal_api_keys.Key) []portal_api_keys.Key {
 		for i := range list {
 			if list[i].ID == first {
 				list[i].Label = "shop of the customer"

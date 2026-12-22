@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 func getHost(t *testing.T, h *apptest.Harness, path, host string) (int, string) {

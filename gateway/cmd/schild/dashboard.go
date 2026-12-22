@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 const dashboardUsage = `schild dashboard setup-code [--config FILE] [--data DIR]

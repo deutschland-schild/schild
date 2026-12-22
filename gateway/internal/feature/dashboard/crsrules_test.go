@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // FEAT-02: the rule list shows what runs, also without a hit, and a rule with hits first.

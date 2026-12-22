@@ -9,7 +9,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 // ---------------------------------------------------------------- sessions
@@ -62,7 +62,7 @@ func (s *Server) openSession(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	// The session never outlives its key.
 	exp := now.Add(time.Duration(p.ttl) * time.Second)
-	if end := portalkeys.ParseTime(c.key.Expires); end.Before(exp) {
+	if end := portal_api_keys.ParseTime(c.key.Expires); end.Before(exp) {
 		exp = end
 	}
 	claims := contract.Claims{Key: c.key.ID, ID: contract.NewSessionID(), Website: p.website, Capabilities: p.caps, Actor: p.actor, Addresses: p.addresses, Issued: now.Unix(), Expires: exp.Unix()}
@@ -163,7 +163,7 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 func (s *Server) endSession(w http.ResponseWriter, r *http.Request) {
 	c := callerOf(r).session
 	err := s.Keys.End(context.WithoutCancel(r.Context()), c.ID, time.Unix(c.Expires, 0), s.now())
-	if errors.Is(err, portalkeys.ErrEndedFull) {
+	if errors.Is(err, portal_api_keys.ErrEndedFull) {
 		w.Header().Set("Retry-After", "60")
 		Problem(w, http.StatusTooManyRequests, "rate_limited", "Too many sessions were ended early within an hour; this one ends with its time.")
 		return

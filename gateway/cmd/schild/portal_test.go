@@ -14,7 +14,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 // TestPortalCLI: a portal key is created, narrowed, revoked and removed on
@@ -53,11 +53,11 @@ func TestPortalCLI(t *testing.T) {
 		t.Fatalf("add: %s", out)
 	}
 	ctx := context.Background()
-	raw, err := h.App.Store.Get(ctx, portalkeys.StoreKey)
+	raw, err := h.App.Store.Get(ctx, portal_api_keys.StoreKey)
 	if err != nil || bytes.Contains(raw, []byte(secret)) || bytes.Contains(raw, []byte(secret[5:])) {
 		t.Fatalf("the store holds the key: %v", err)
 	}
-	keys := portalkeys.New(h.App.Store)
+	keys := portal_api_keys.New(h.App.Store)
 	k, err := keys.ByHash(ctx, contract.HashKey(secret))
 	if err != nil || !k.Active(now) || !k.Covers("blog.example") || k.Covers("other.example") || len(k.Rights("shop.example")) != 3 || k.Rights("other.example") != nil {
 		t.Fatalf("stored key: %+v %v", k, err)

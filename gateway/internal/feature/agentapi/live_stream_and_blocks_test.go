@@ -15,7 +15,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/management/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 )
 
 type sseFrame struct {

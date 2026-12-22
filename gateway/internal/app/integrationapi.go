@@ -11,8 +11,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/management/integrationapi"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 // integrationListener is the listener of the integration API (ADR-0009).
@@ -26,7 +26,7 @@ type integrationListener struct {
 // and writes rule exceptions, website own IPs, website manual blocks and
 // access protection as the portal key.
 func (a *App) newIntegrationAPI() *integrationapi.Server {
-	return &integrationapi.Server{St: a.Store, Keys: portalkeys.New(a.Store), Monitor: a.Monitor, Sites: a.Sites, Config: a.Config, Audit: a.Audit, Log: a.log,
+	return &integrationapi.Server{St: a.Store, Keys: portal_api_keys.New(a.Store), Monitor: a.Monitor, Sites: a.Sites, Config: a.Config, Audit: a.Audit, Log: a.log,
 		Website: a.Dashboard.WebsiteDetail,
 		Exceptions: &integrationapi.ExceptionDeps{List: a.portalExceptions,
 			Create: func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error) {

@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 // The audit log as the agent API writes and serves it (FEAT-16,
@@ -188,12 +188,12 @@ func TestAuditMatrixAgent(t *testing.T) {
 		pk := integration.NewKey()
 		pkID := integration.KeyID(pk)
 		signKey := base64.StdEncoding.EncodeToString(integration.NewSignKey())
-		pks := portalkeys.New(a.h.App.Store)
-		if err := pks.Update(context.Background(), func(list []portalkeys.Key) ([]portalkeys.Key, error) {
-			return append(list, portalkeys.Key{
+		pks := portal_api_keys.New(a.h.App.Store)
+		if err := pks.Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
+			return append(list, portal_api_keys.Key{
 				ID: pkID, Hash: integration.HashKey(pk), SignKey: signKey,
 				Label: "PrioHost", AllWebsites: true, Allow: []string{integration.CapTrafficRead},
-				Created: portalkeys.Time(time.Now()), Expires: portalkeys.Time(time.Now().Add(24 * time.Hour)),
+				Created: portal_api_keys.Time(time.Now()), Expires: portal_api_keys.Time(time.Now().Add(24 * time.Hour)),
 			}), nil
 		}); err != nil {
 			t.Fatal(err)
@@ -724,7 +724,7 @@ func TestAuditAgentRefused(t *testing.T) {
 // stops while their entries are written for the first time. It depends on
 // the moment of the stop, so it runs only when asked:
 //
-//	SCHILD_AUDIT_STOP_RACE=1 go test -run TestAuditRefusedAtStop ./internal/management/agentapi/
+//	SCHILD_AUDIT_STOP_RACE=1 go test -run TestAuditRefusedAtStop ./internal/feature/agentapi/
 //
 // Twenty tokens of the wrong scope each try one write, then the gateway
 // stops at once and starts on the same data: every one of the twenty calls

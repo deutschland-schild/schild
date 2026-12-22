@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/portalkeys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 const integrationDataFromKey = "integration_data_from_v1"
@@ -37,7 +37,7 @@ type PortalKeyList struct {
 	Items []PortalKeyInfo `json:"items"`
 }
 
-func toPortalKeyInfo(k portalkeys.Key) PortalKeyInfo {
+func toPortalKeyInfo(k portal_api_keys.Key) PortalKeyInfo {
 	ws := k.Websites
 	if ws == nil {
 		ws = []string{}
@@ -114,12 +114,12 @@ func (s *Server) setPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 		Problem(w, http.StatusBadRequest, "invalid", err.Error())
 		return
 	}
-	var updated *portalkeys.Key
+	var updated *portal_api_keys.Key
 	var before, after map[string]any
 	errNotFound := errors.New("not_found")
 	errNotCovered := errors.New("not_covered")
 	err = s.portalAudited(r.Context(), "portal_key.rights", keyID, website, func(ctx context.Context) (any, any, error) {
-		err := s.PortalKeys.Update(ctx, func(keys []portalkeys.Key) ([]portalkeys.Key, error) {
+		err := s.PortalKeys.Update(ctx, func(keys []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			for i := range keys {
 				if keys[i].ID != keyID {
 					continue
@@ -169,11 +169,11 @@ func (s *Server) resetPortalKeyWebsite(w http.ResponseWriter, r *http.Request) {
 		Problem(w, http.StatusBadRequest, "invalid", "Invalid portal key id or website.")
 		return
 	}
-	var updated *portalkeys.Key
+	var updated *portal_api_keys.Key
 	var before, after map[string]any
 	errNotFound := errors.New("not_found")
 	err := s.portalAudited(r.Context(), "portal_key.rights", keyID, website, func(ctx context.Context) (any, any, error) {
-		err := s.PortalKeys.Update(ctx, func(keys []portalkeys.Key) ([]portalkeys.Key, error) {
+		err := s.PortalKeys.Update(ctx, func(keys []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			for i := range keys {
 				if keys[i].ID != keyID {
 					continue

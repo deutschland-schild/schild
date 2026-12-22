@@ -26,9 +26,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
-	"github.com/deutschland-schild/schild/gateway/internal/management/dashboard"
 )
 
 const apiDoc = "../../../../contracts/api/client-dashboard.openapi.yaml"
