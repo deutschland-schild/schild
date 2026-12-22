@@ -73,6 +73,7 @@ var (
 	// itself lies in impl below them. What only features need of each other lies
 	// here, not in contractsPackage (TestCoreHoldsOnlyItsOwnContracts).
 	contractPackages = []string{
+		"internal/feature/agentapi",
 		"internal/feature/dashboard",
 		"internal/feature/geo",
 		"internal/feature/integrationapi",

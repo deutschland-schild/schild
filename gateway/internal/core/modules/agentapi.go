@@ -2,40 +2,13 @@ package modules
 
 import (
 	"context"
-	"net/http"
 	"net/netip"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 )
 
-// What the agent API and the modules that add to it know of each other, and
-// what it needs from features that are no modules yet.
-
-// HasAgentRoutes is a SchildService with routes in the agent API.
-type HasAgentRoutes interface {
-	AgentRoutes() []AgentRoute
-}
-
-// AgentRoute is a route a module adds to the agent API. The agent API checks
-// the token, its scope and its limits, and logs the call.
-type AgentRoute struct {
-	Method string
-	// Path is the path below the prefix of the agent API, as a pattern of
-	// http.ServeMux.
-	Path string
-	// Operation is the operation id of contracts/api/gateway-agent.openapi.yaml.
-	Operation string
-	// Writes: the route changes something. The change gets its origin in the
-	// audit log and counts against what one token may write there in an hour. A
-	// call that neither writes nor is a GET is refused.
-	Writes bool
-	// Scope is the one scope a token needs for it. Another token gets the
-	// answer 403 with NoScope. Empty, for a GET that does not write: every token
-	// that may read. Of a write, auditlog.OriginOf names the token that calls.
-	Scope, NoScope string
-	Handler        http.HandlerFunc
-}
+// What the agent API needs from features that are no modules yet.
 
 // ForAgentAPI is what the app does for the agent API in place of features that
 // are no modules yet: the rule exceptions and the settings of the gate. TEMPORARY (RFC-0153, phase 4), as ForIntegrationAPI.
