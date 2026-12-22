@@ -129,7 +129,7 @@ func TestSingleGatewayRotatesBrowserCheckKeysWhileItRuns(t *testing.T) {
 	if string(humanCheck(t, h.App).Current().ClearanceKey) != key {
 		t.Fatal("young keys were rotated")
 	}
-	if err := h.App.StateAlone().AgeHumanCheckKeys(context.Background(), time.Now().UTC().Add(-48*time.Hour)); err != nil {
+	if err := h.App.AgeHumanCheckKeys(context.Background(), time.Now().UTC().Add(-48*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	clock.add(time.Hour + time.Second)

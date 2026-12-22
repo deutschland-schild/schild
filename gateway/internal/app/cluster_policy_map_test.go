@@ -16,8 +16,8 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
@@ -90,7 +90,7 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 			// Short, so the handover happens within the test; not parallel,
 			// the times are shared by every node of the process. Undone
 			// after the nodes stopped: cleanups run last first.
-			t.Cleanup(app.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
+			t.Cleanup(clusterimpl.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
 			nodes := newGroup(t, "web-1", "web-2")
 			held, fresh := nodes[0], nodes[1]
 			keys := nodeKeys(t, 2)
@@ -173,7 +173,7 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 // and the policy of the website arrives, in one round on the other node.
 // The removal of `["entries"]` must not take the new policy with it.
 func TestFirstWebsitePolicyOfAGroupReachesTheOtherNode(t *testing.T) {
-	t.Cleanup(app.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
+	t.Cleanup(clusterimpl.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
 	a, b := pair(t)
 	for _, g := range []*groupNode{a, b} {
 		g := g
@@ -218,7 +218,7 @@ func TestFirstWebsitePolicyOfAGroupReachesTheOtherNode(t *testing.T) {
 // after that on the other node reaches the first one again. The empty map
 // that comes back as one entry must not stand against the removal.
 func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
-	t.Cleanup(app.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
+	t.Cleanup(clusterimpl.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
 	a, b := pair(t)
 	nodes := []*groupNode{a, b}
 	for _, g := range nodes {

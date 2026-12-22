@@ -20,8 +20,9 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // The blocks of a group by incident (contracts/cluster.md section 5, ADR-0010): one record per block, a lift as a record of its own.
@@ -145,9 +146,9 @@ func (g *groupNode) agentLift(t *testing.T, incident, ip string) {
 
 // writeStopped writes into the store of a node that is stopped, with the
 // node's key and the clock now (nil: the clock of the machine).
-func (g *groupNode) writeStopped(t *testing.T, now func() time.Time, f func(n *cluster.Node)) {
+func (g *groupNode) writeStopped(t *testing.T, now func() time.Time, f func(n *mesh.Node)) {
 	t.Helper()
-	n, err := cluster.Open(cluster.Options{Dir: g.clusterDir(), Listen: g.addr, Now: now})
+	n, err := mesh.Open(mesh.Options{Dir: g.clusterDir(), Listen: g.addr, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -648,7 +649,7 @@ func TestBlockRecordWithALaterClockDoesNotBeatItsLift(t *testing.T) {
 	}
 	// web-2 writes the block of that incident with a clock 50 s ahead.
 	ahead := func() time.Time { return time.Now().Add(50 * time.Second) }
-	b.writeStopped(t, ahead, func(n *cluster.Node) {
+	b.writeStopped(t, ahead, func(n *mesh.Node) {
 		until := blockUntil()
 		rec, err := n.Publish(contract.ClassIncidentBlocks, x, writtenBlock(ip, "web-2", until), false, until)
 		if err != nil {
@@ -754,7 +755,7 @@ func TestBoundOfBlocksDoesNotHoldALiftBack(t *testing.T) {
 // lifts settled, and it covers what the contract says: the blocks the node
 // holds a record of that are not lifted.
 func TestHashOfBlocksIsTheSameOnEveryNode(t *testing.T) {
-	t.Cleanup(app.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second))
+	t.Cleanup(clusterimpl.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second))
 	nodes := trio(t)
 	a, b, c := nodes[0], nodes[1], nodes[2]
 	b.h.Login()

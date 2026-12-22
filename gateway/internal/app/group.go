@@ -11,11 +11,12 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // What the app and the group of gateways (ADR-0010) do for each other.
@@ -30,7 +31,7 @@ func (a *App) Group() group.Group {
 
 func (a *App) openCluster(cfg *config.Site) (err error) {
 	if cfg.Cluster.Enabled {
-		a.clusterState, err = newClusterState(a.core())
+		a.clusterState, err = clusterimpl.NewClusterState(a.core())
 	}
 	return err
 }
@@ -157,31 +158,31 @@ func (a *App) prepareCluster(cfg *config.Site) error {
 	// From the start: no release on this node goes without its lift for
 	// the group (store/outbox.go).
 	a.Store.ShareLifts()
-	dir := ClusterDir(a.dataDir)
+	dir := clusterimpl.ClusterDir(a.dataDir)
 	if cfg.Cluster.SecretFile != "" {
 		// The same files were deployed to every node.
-		secret, err := cluster.ReadSecret(cfg.Cluster.SecretFile)
+		secret, err := mesh.ReadSecret(cfg.Cluster.SecretFile)
 		if err != nil {
 			return fmt.Errorf("cluster: the node is not set up (%w); deploy the group secret to cluster.secret_file (schild cluster secret makes one), or set cluster.enabled false", err)
 		}
 		host, _ := os.Hostname()
-		_, moved, err := cluster.Configure(dir, cfg.MemberName(host), cfg.Cluster.Address(), secret, nil)
+		_, moved, err := mesh.Configure(dir, cfg.MemberName(host), cfg.Cluster.Address(), secret, nil)
 		if moved != nil {
 			a.log.Warn("cluster: cluster.secret_file names another group than this node was in: it moved there and took along what it held. The other nodes follow when they start with the same file",
 				"from", moved.From, "to", moved.To, "records", moved.Carried, "left", moved.Skipped, "old_directory", moved.Aside)
 		}
 		switch {
-		case errors.Is(err, cluster.ErrRemovedSelf):
+		case errors.Is(err, mesh.ErrRemovedSelf):
 			// A removed node serves with the state it has and shares
 			// nothing, as it did before its stop (startCluster).
 		case err != nil:
 			return fmt.Errorf("cluster: the node is not set up from cluster.secret_file (%w); the cluster directory %s stays as it was. Fix the cause, or set cluster.enabled false", err, dir)
 		}
 	}
-	if id, ok := cluster.Identity(dir); ok {
+	if id, ok := mesh.Identity(dir); ok {
 		a.groupNodeID = id
 	}
-	if key, ok := cluster.HashKey(dir); ok {
+	if key, ok := mesh.HashKey(dir); ok {
 		if testGroupHashKey != nil {
 			key = *testGroupHashKey
 		}

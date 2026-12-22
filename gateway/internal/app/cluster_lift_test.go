@@ -13,7 +13,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // trio: three gateways in one group, set up by their configuration.
@@ -185,7 +185,7 @@ func TestReleaseBeforeTheRecordCameKeepsTheBlockFromRunning(t *testing.T) {
 	if err := a.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a.writeStopped(t, nil, func(n *cluster.Node) {
+	a.writeStopped(t, nil, func(n *mesh.Node) {
 		until := blockUntil()
 		if _, err := n.Publish(contract.ClassIncidentBlocks, incident, writtenBlock(ip, "web-1", until), false, until); err != nil {
 			t.Fatal(err)

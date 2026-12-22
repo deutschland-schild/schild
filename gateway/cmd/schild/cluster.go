@@ -13,10 +13,11 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 const clusterUsage = `schild cluster secret                  print a new group secret for cluster.secret_file
@@ -49,7 +50,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	}
 	sub := args[0]
 	if sub == "secret" {
-		secret, err := cluster.NewSecret()
+		secret, err := mesh.NewSecret()
 		if err != nil {
 			return err
 		}
@@ -65,7 +66,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	if err != nil {
 		return err
 	}
-	dir := app.ClusterDir(app.DataDir(cfg, *data))
+	dir := clusterimpl.ClusterDir(app.DataDir(cfg, *data))
 	switch sub {
 	case "remove":
 		if len(pos) != 1 {
@@ -81,7 +82,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 		defer st.Close()
 		ctx := context.Background()
 		al := auditlog.ForStore(ctx, st, cfg.NodeName)
-		e, err := cluster.Remove(dir, pos[0], now)
+		e, err := mesh.Remove(dir, pos[0], now)
 		if err != nil {
 			return err
 		}
@@ -103,7 +104,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 		host, _ := os.Hostname()
 		fmt.Fprintln(out, drainMessage(cfg, host))
 	case "status":
-		st, err := cluster.ReadStatus(dir, now)
+		st, err := mesh.ReadStatus(dir, now)
 		if err != nil {
 			return err
 		}
@@ -120,7 +121,7 @@ func drainMessage(cfg *config.Site, hostname string) string {
 	return fmt.Sprintf("%s left traffic: /.schild/readyz answers 503. It stops in %s, running requests get %s to finish.", cfg.MemberName(hostname), cfg.Cluster.Drain.Delay(), cfg.Cluster.Drain.Grace())
 }
 
-func printClusterStatus(out io.Writer, st *cluster.Status, cfg *config.Site, now time.Time) {
+func printClusterStatus(out io.Writer, st *mesh.Status, cfg *config.Site, now time.Time) {
 	fmt.Fprintf(out, "Group %s\n", st.Group)
 	running := !st.Seen.IsZero() && now.Sub(st.Seen) < 10*time.Second
 	switch {

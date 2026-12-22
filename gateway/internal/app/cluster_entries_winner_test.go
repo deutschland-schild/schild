@@ -16,7 +16,8 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
@@ -64,7 +65,7 @@ func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
 	// the 30 s to the repair under the race detector next to other groups.
 	// With the repair two minutes away the wait below can be long, and the
 	// test still says that no repair ran.
-	t.Cleanup(app.SetStateDiffTimes(10*time.Second, 2*time.Minute, 2*time.Minute))
+	t.Cleanup(clusterimpl.SetStateDiffTimes(10*time.Second, 2*time.Minute, 2*time.Minute))
 	a, b := pair(t)
 	ctx := context.Background()
 	for _, g := range []*groupNode{a, b} {
@@ -179,7 +180,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	// Nobody hands its own over for the length of this test.
 	// Undone after the nodes stopped: cleanups run after a defer, and a
 	// node that still runs reads the times.
-	t.Cleanup(app.SetFirstKeysTimes(time.Minute, time.Minute))
+	t.Cleanup(clusterimpl.SetFirstKeysTimes(time.Minute, time.Minute))
 	a, b := pair(t)
 	for _, g := range []*groupNode{a, b} {
 		g := g
@@ -249,9 +250,9 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 	// takes at least.
 	// Undone after the nodes stopped: cleanups run after a defer, and a
 	// node that still runs reads the times.
-	t.Cleanup(app.SetFirstKeysTimes(15*time.Second, 60*time.Second))
+	t.Cleanup(clusterimpl.SetFirstKeysTimes(15*time.Second, 60*time.Second))
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
-	secret, err := cluster.NewSecret()
+	secret, err := mesh.NewSecret()
 	if err != nil {
 		t.Fatal(err)
 	}

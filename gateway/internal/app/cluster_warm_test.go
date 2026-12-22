@@ -12,6 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 
 // loginsOf is what the scenarios of a node count of failed logins of one
@@ -99,7 +100,7 @@ func TestClockOddRule(t *testing.T) {
 		{"the majority straddles this node's clock", []time.Duration{58 * s, 62 * s, 61 * s}, false},
 		{"unsorted, a majority 70 s ahead", []time.Duration{71 * s, 0, 70 * s, 73 * s, 70 * s}, true},
 	} {
-		if got := app.ClockOdd(c.skews); got != c.want {
+		if got := clusterimpl.ClockOdd(c.skews); got != c.want {
 			t.Errorf("%s: clockOdd(%v) = %v, want %v", c.name, c.skews, got, c.want)
 		}
 	}
@@ -137,7 +138,7 @@ func TestClockOddRuleAcrossTheGroup(t *testing.T) {
 					skews = append(skews, theirs-mine)
 				}
 			}
-			if app.ClockOdd(skews) {
+			if clusterimpl.ClockOdd(skews) {
 				out = append(out, i)
 			}
 		}
@@ -223,7 +224,7 @@ func TestWarmStartAbortedPageDoesNotDoubleCount(t *testing.T) {
 // When the initial warm handover fails, the node serves with
 // cluster_counts_not_taken and clears it once a later pass succeeds.
 func TestWarmFailedClearsOnLaterPass(t *testing.T) {
-	t.Cleanup(app.SetWarmRetry(200 * time.Millisecond))
+	t.Cleanup(clusterimpl.SetWarmRetry(200 * time.Millisecond))
 	a, b := pair(t)
 	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
 	if err := b.h.Stop(); err != nil {

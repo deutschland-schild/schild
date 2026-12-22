@@ -23,10 +23,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // The rules of the blocks of a group that a review of the first build of
@@ -91,7 +91,7 @@ func TestHeldBlockStartsWhenAnErasureEndsTheOneThatRan(t *testing.T) {
 	if err := a.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a.writeStopped(t, nil, func(n *cluster.Node) {
+	a.writeStopped(t, nil, func(n *mesh.Node) {
 		if _, err := n.Publish(contract.ClassErasure, ip, &contract.Erasure{IP: ip, Node: "web-1"}, false, time.Now().Add(contract.ErasureKeepS*time.Second)); err != nil {
 			t.Fatal(err)
 		}
@@ -732,7 +732,7 @@ func TestErasureEndsTheBlocksAlsoWhenTheStoreFails(t *testing.T) {
 	if err := a.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a.writeStopped(t, nil, func(n *cluster.Node) {
+	a.writeStopped(t, nil, func(n *mesh.Node) {
 		if _, err := n.Publish(contract.ClassErasure, ip, &contract.Erasure{IP: ip, Node: "web-1"}, false, time.Now().Add(contract.ErasureKeepS*time.Second)); err != nil {
 			t.Fatal(err)
 		}

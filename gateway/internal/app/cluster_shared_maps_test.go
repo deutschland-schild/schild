@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
@@ -160,7 +161,7 @@ func TestGroupSharesCrawlerPolicies(t *testing.T) {
 // open: a change of the policy of a website, and after the removal of the
 // last policy both gateways store the same value.
 func TestGroupSharesChangesOfTheBrowserCheck(t *testing.T) {
-	t.Cleanup(app.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
+	t.Cleanup(clusterimpl.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
 	a, b := pair(t)
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)

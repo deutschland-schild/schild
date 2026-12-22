@@ -19,11 +19,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // auditEntry is an audit entry as a test reads it.
@@ -993,10 +993,10 @@ func TestAuditCheck(t *testing.T) {
 }
 
 // nodeOf is the node of a gateway in its group, nil without one.
-func nodeOf(h *apptest.Harness) *cluster.Node {
+func nodeOf(h *apptest.Harness) *mesh.Node {
 	g := h.App.Group()
 	if g == nil {
 		return nil
 	}
-	return g.Records().(*cluster.Node)
+	return g.Records().(*mesh.Node)
 }

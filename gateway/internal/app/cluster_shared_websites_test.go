@@ -15,6 +15,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
@@ -29,7 +30,7 @@ import (
 func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 	// Not parallel: the times of the first keys are shared by every node of
 	// the process, and three websites need a Caddyfile.
-	t.Cleanup(app.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
+	t.Cleanup(clusterimpl.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
 	a, b := websitesPair(t)
 	nodes := []*groupNode{a, b}
 	ctx := context.Background()

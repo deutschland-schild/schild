@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 
 // A group that has nothing to say asks nothing: the nodes ask each other
@@ -56,7 +56,7 @@ func TestIdleGroupAsksAlmostNothing(t *testing.T) {
 // directions, and nothing is lost or doubled when the older one is
 // upgraded (a rolling upgrade).
 func TestNodeOfTheBuildBeforeAndThisOneExchangeEverything(t *testing.T) {
-	undo := app.StartAsBuildBefore()
+	undo := clusterimpl.StartAsBuildBefore()
 	a, b := pair(t) // both as the build before
 	undo()
 	visits := func(g *groupNode, ip string, n int) {
