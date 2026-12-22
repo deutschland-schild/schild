@@ -216,6 +216,9 @@ func TestRouteRemovedBeforeItsHandoverLeavesTheRouteOfTheGroup(t *testing.T) {
 	if app.RouteCode(err) != app.RouteNotStored {
 		t.Fatalf("the removal of a route the group wrote a record of meanwhile: %v, want a refusal with the code %s", err, app.RouteNotStored)
 	}
+	if !strings.Contains(err.Error(), "the group wrote a record of route") {
+		t.Errorf("the refusal does not say that the group has a route with the id: %v", err)
+	}
 	if got := a.notes(t); got != "" {
 		t.Fatalf("web-1 noted the removal although the group holds a record of the id: %q", got)
 	}

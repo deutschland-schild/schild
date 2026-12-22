@@ -1,11 +1,14 @@
 package caddyplugin
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,6 +25,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/caddymodule" // the module schild.accesslock
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes
 )
 
 // ingressSite is a gateway that runs from a schild.yaml with a Caddyfile, as
@@ -153,6 +158,37 @@ func (s *ingressSite) route(host string) routes.Route {
 	return routes.Route{ID: host, Hosts: []string{host + ":" + s.port}, Upstreams: []string{"http://" + s.backend}, TLS: routes.TLSOff}
 }
 
+// putRoute and deleteRoute are the calls of the route API, as the dashboard
+// hands them to the module schild.dynamic_routes.
+func (s *ingressSite) putRoute(ctx context.Context, r routes.Route) error {
+	return s.callRoute(ctx, http.MethodPut, r)
+}
+
+func (s *ingressSite) deleteRoute(ctx context.Context, id string) error {
+	return s.callRoute(ctx, http.MethodDelete, routes.Route{ID: id})
+}
+
+func (s *ingressSite) callRoute(ctx context.Context, method string, r routes.Route) error {
+	body, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	req := httptest.NewRequestWithContext(ctx, method, "/routes/"+r.ID, bytes.NewReader(body))
+	req.SetPathValue("id", r.ID)
+	for _, rt := range s.app.Dashboard.ModuleRoutes() {
+		if rt.Method != method || rt.Path != "/routes/{id}" {
+			continue
+		}
+		w := httptest.NewRecorder()
+		rt.Handler(w, req, dashboard.Call{})
+		if w.Code >= 300 {
+			return fmt.Errorf("%d %s", w.Code, w.Body)
+		}
+		return nil
+	}
+	return errors.New("the gateway runs no module schild.dynamic_routes")
+}
+
 // TestCaddyfileAndRoutes: `schild reload` and a route each change what runs,
 // and each keeps what the other put in force.
 func TestCaddyfileAndRoutes(t *testing.T) {
@@ -165,7 +201,7 @@ func TestCaddyfileAndRoutes(t *testing.T) {
 	}
 	s.serves("a.example.test", "b.example.test")
 
-	if err := s.app.PutRoute(t.Context(), s.route("c.example.test")); err != nil {
+	if err := s.putRoute(t.Context(), s.route("c.example.test")); err != nil {
 		t.Fatal(err)
 	}
 	s.serves("a.example.test", "b.example.test", "c.example.test")
@@ -180,7 +216,7 @@ func TestCaddyfileAndRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.serves("a.example.test", "c.example.test")
-	if err := s.app.DeleteRoute(t.Context(), "c.example.test"); err != nil {
+	if err := s.deleteRoute(t.Context(), "c.example.test"); err != nil {
 		t.Fatal(err)
 	}
 	s.serves("a.example.test")
@@ -191,12 +227,12 @@ func TestCaddyfileAndRoutes(t *testing.T) {
 // refusal another lock can be set.
 func TestLockedWebsiteStays(t *testing.T) {
 	s := startIngress(t, "a.example.test", "b.example.test", "c.example.test")
-	if err := s.app.PutRoute(t.Context(), s.route("d.example.test")); err != nil {
+	if err := s.putRoute(t.Context(), s.route("d.example.test")); err != nil {
 		t.Fatal(err)
 	}
 	s.lock("b.example.test")
 	s.lock("d.example.test")
-	if err := s.app.DeleteRoute(t.Context(), "d.example.test"); err == nil || !strings.Contains(err.Error(), "access lock") || !strings.Contains(err.Error(), "d.example.test") {
+	if err := s.deleteRoute(t.Context(), "d.example.test"); err == nil || !strings.Contains(err.Error(), "access lock") || !strings.Contains(err.Error(), "d.example.test") {
 		t.Fatalf("the removal of the route: %v", err)
 	}
 	// A lock on a route does not hold up a reload that keeps it.
@@ -272,7 +308,7 @@ func TestLoadsAtTheSameTime(t *testing.T) {
 	for i := range 4 {
 		wg.Go(func() { _ = s.reload() })
 		wg.Go(func() {
-			_ = s.app.PutRoute(t.Context(), s.route(fmt.Sprintf("x%d.example.test", i)))
+			_ = s.putRoute(t.Context(), s.route(fmt.Sprintf("x%d.example.test", i)))
 		})
 		wg.Go(func() { _ = unlockWebsite(t.Context(), s.app, "a.example.test") })
 	}
@@ -372,7 +408,7 @@ func TestRelativeDataDirectory(t *testing.T) {
 	if err := s.reload(); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.app.PutRoute(t.Context(), s.route("c.example.test")); err != nil {
+	if err := s.putRoute(t.Context(), s.route("c.example.test")); err != nil {
 		t.Fatal(err)
 	}
 	s.serves("a.example.test", "b.example.test", "c.example.test")

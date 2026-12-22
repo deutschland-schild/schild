@@ -93,7 +93,6 @@ type App struct {
 	// ingress is the Caddyfile that runs (ReloadIngress).
 	ingress runningIngress
 	first   *nextIngress // the Caddyfile of Options.Caddyfile
-	routes  routeManager
 	mem     memlimit.Result
 	opts    Options
 	log     *slog.Logger
@@ -524,10 +523,6 @@ func (a *App) Loops(ctx context.Context) {
 	})
 	a.startComponents(ctx)
 	a.startCluster(ctx)
-	if a.Cluster == nil {
-		// A gateway of a group starts this look with its group (startSharedState).
-		a.goLoop(ctx, "routes", tick(routesLookEvery, a.syncRoutes))
-	}
 	a.startJobs(ctx)
 	a.modules.Load().start()
 }

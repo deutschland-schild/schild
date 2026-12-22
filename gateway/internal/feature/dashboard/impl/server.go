@@ -81,8 +81,6 @@ type Server struct {
 	// ModuleRoutes are the operations of the modules (dashboard.HasRoutes).
 	// TEMPORARY: the dashboard collects them itself once it is a module.
 	ModuleRoutes func() []dashboard.Route
-	// Routes is the declarative cluster route API (ClassRoutes).
-	Routes RouteFuncs
 	// Exceptions lists the rule exceptions in force (FEAT-02); nil: none.
 	Exceptions func(ctx context.Context) []contractapi.RuleException
 	// CreateException and RemoveException set and remove one in the dashboard
@@ -254,7 +252,6 @@ func (s *Server) Handler() http.Handler {
 		a(pattern, h)
 	}, apiPrefix)
 	s.websiteRoutes(a)
-	s.routeEndpoints(a)
 	s.moduleRoutes(a)
 	mux.HandleFunc(apiPrefix+"/", func(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "not_found", "Diese Schnittstelle gibt es nicht.", nil)

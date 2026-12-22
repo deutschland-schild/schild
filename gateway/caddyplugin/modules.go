@@ -11,20 +11,13 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // Modules returns the modules of Schild this Caddy was built with, by the ID
 // they have in Caddy.
-func Modules() map[string]modules.Module {
-	found := map[string]modules.Module{}
-	for _, info := range caddy.GetModules("schild") {
-		if m, ok := info.New().(modules.Module); ok {
-			found[string(info.ID)] = m
-		}
-	}
-	return found
-}
+func Modules() map[string]modules.Module { return caddymodule.Modules() }
 
 // loadModules has Caddy load the modules as guests of the app.
 func (a *App) loadModules(ctx caddy.Context) error {

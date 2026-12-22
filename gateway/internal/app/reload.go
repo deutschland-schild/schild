@@ -213,7 +213,6 @@ func (c *SiteChange) applyCaddyfile(ctx context.Context) {
 	}
 	a.auditLoaded(ctx, c.next)
 	if changed {
-		a.routes.replaced.Store(true)
 		a.logIngressRuns(a.Config(), c.next.ing)
 	}
 }

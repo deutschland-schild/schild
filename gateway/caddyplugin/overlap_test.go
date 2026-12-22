@@ -77,7 +77,7 @@ func TestRouteKeepsNewerSettings(t *testing.T) {
 		}
 	}, func() {})
 	s = startIngress(t, "a.example.test")
-	if err := s.app.PutRoute(t.Context(), s.route("b.example.test")); err != nil {
+	if err := s.putRoute(t.Context(), s.route("b.example.test")); err != nil {
 		t.Fatal(err)
 	}
 	s.serves("a.example.test", "b.example.test")
@@ -97,7 +97,7 @@ func TestRouteSeesTheReloadItWaitedFor(t *testing.T) {
 	}
 	got := make(chan error, 1)
 	err = loadWith(t, cfg, func() {
-		go func() { got <- s.app.PutRoute(t.Context(), s.route("c.example.test")) }()
+		go func() { got <- s.putRoute(t.Context(), s.route("c.example.test")) }()
 		time.Sleep(500 * time.Millisecond) // the call gets as far as it can
 	})
 	if err != nil {
@@ -128,7 +128,7 @@ func TestReloadWithOlderRoutesRefused(t *testing.T) {
 	if older, err = s.adapt(); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.app.PutRoute(t.Context(), s.route("b.example.test")); err != nil {
+	if err := s.putRoute(t.Context(), s.route("b.example.test")); err != nil {
 		t.Fatal(err)
 	}
 	refused()

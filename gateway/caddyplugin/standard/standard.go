@@ -12,6 +12,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/caddymodule"      // schild.allowlist
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/bots/caddymodule"           // schild.bots
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/caddymodule"       // schild.crawlers
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // schild.dynamic_routes
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/export/caddymodule"         // schild.export
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/geo/caddymodule"            // schild.geo
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/caddymodule"     // schild.humancheck
