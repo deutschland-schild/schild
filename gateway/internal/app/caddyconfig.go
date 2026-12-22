@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -26,10 +25,7 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	if err := CheckHostAgents(cfg, os.Getenv); err != nil {
 		return nil, nil, err
 	}
-	dataDir, err := filepath.Abs(DataDir(cfg, ""))
-	if err != nil {
-		return nil, nil, err
-	}
+	dataDir := DataDir(cfg, "")
 	var m map[string]any
 	var file *Caddyfile
 	if cfg.CaddyIngress() {

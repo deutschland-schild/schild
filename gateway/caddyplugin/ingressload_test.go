@@ -333,3 +333,24 @@ func TestPortInUse(t *testing.T) {
 		}
 	}
 }
+
+// TestRelativeDataDirectory: SCHILD_DATA_DIR may be a relative path, for the
+// start and for what comes after it.
+func TestRelativeDataDirectory(t *testing.T) {
+	s := writeIngress(t, "a.example.test")
+	data := filepath.Join(s.dir, "data")
+	if err := os.Mkdir(data, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(s.dir)
+	t.Setenv("SCHILD_DATA_DIR", "data")
+	s.start(data)
+	s.write(s.caddyfile, s.text("a.example.test", "b.example.test"))
+	if err := s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.app.LoadIngress([]byte(s.text("a.example.test")), false); err != nil {
+		t.Fatal(err)
+	}
+	s.serves("a.example.test")
+}

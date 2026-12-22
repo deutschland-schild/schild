@@ -16,6 +16,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -326,15 +327,19 @@ func (a *App) Config() *config.Site { return a.cfg.Load() }
 // SetupCode returns the first-run code ("" when a password exists).
 func (a *App) SetupCode() string { return a.setupCode }
 
-// DataDir resolves the data directory.
+// DataDir resolves the data directory to an absolute path.
 func DataDir(cfg *config.Site, override string) string {
-	if override != "" {
-		return override
-	}
+	dir := cfg.Storage.Path
 	if v := os.Getenv("SCHILD_DATA_DIR"); v != "" {
-		return v
+		dir = v
 	}
-	return cfg.Storage.Path
+	if override != "" {
+		dir = override
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		return abs
+	}
+	return dir // the working directory is gone
 }
 
 // New builds the app without starting listeners or loops. The phase helpers
