@@ -4,12 +4,26 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 )
 
-type gaugeAgg struct {
+// hostValues aggregates host samples into the MetricValues of one bucket.
+type hostValues struct {
+	gauges   map[string]*gaugeValues
+	counters map[string]float64
+	objects  map[string]*hostObjectValues
+	order    []string
+}
+
+type hostObjectValues struct {
+	object, kind string
+	gauges       map[string]*gaugeValues
+	counters     map[string]float64
+}
+
+type gaugeValues struct {
 	sum, min, max float64
 	n             int
 }
 
-func (g *gaugeAgg) add(v float64) {
+func (g *gaugeValues) add(v float64) {
 	if g.n == 0 || v < g.min {
 		g.min = v
 	}
@@ -20,36 +34,22 @@ func (g *gaugeAgg) add(v float64) {
 	g.n++
 }
 
-type objAgg struct {
-	object, kind string
-	gauges       map[string]*gaugeAgg
-	counters     map[string]float64
+func newHostValues() *hostValues {
+	return &hostValues{gauges: map[string]*gaugeValues{}, counters: map[string]float64{}, objects: map[string]*hostObjectValues{}}
 }
 
-// valAgg aggregates host samples into the MetricValues of one bucket.
-type valAgg struct {
-	gauges   map[string]*gaugeAgg
-	counters map[string]float64
-	objects  map[string]*objAgg
-	order    []string
-}
-
-func newValAgg() *valAgg {
-	return &valAgg{gauges: map[string]*gaugeAgg{}, counters: map[string]float64{}, objects: map[string]*objAgg{}}
-}
-
-func (v *valAgg) reset() {
+func (v *hostValues) reset() {
 	clear(v.gauges)
 	clear(v.counters)
 	clear(v.objects)
 	v.order = v.order[:0]
 }
 
-func (v *valAgg) add(s *sample) {
+func (v *hostValues) add(s *hostSample) {
 	for k, x := range s.gauges {
 		g := v.gauges[k]
 		if g == nil {
-			g = &gaugeAgg{}
+			g = &gaugeValues{}
 			v.gauges[k] = g
 		}
 		g.add(x)
@@ -64,14 +64,14 @@ func (v *valAgg) add(s *sample) {
 			if len(v.objects) >= 48 {
 				continue
 			}
-			a = &objAgg{object: o.object, kind: o.kind, gauges: map[string]*gaugeAgg{}, counters: map[string]float64{}}
+			a = &hostObjectValues{object: o.object, kind: o.kind, gauges: map[string]*gaugeValues{}, counters: map[string]float64{}}
 			v.objects[key] = a
 			v.order = append(v.order, key)
 		}
 		for k, x := range o.gauges {
 			g := a.gauges[k]
 			if g == nil {
-				g = &gaugeAgg{}
+				g = &gaugeValues{}
 				a.gauges[k] = g
 			}
 			g.add(x)
@@ -82,7 +82,7 @@ func (v *valAgg) add(s *sample) {
 	}
 }
 
-func metricValues(g map[string]*gaugeAgg, c map[string]float64) cm.MetricValues {
+func metricValues(g map[string]*gaugeValues, c map[string]float64) cm.MetricValues {
 	var out cm.MetricValues
 	if len(g) > 0 {
 		out.Gauges = map[string]cm.GaugeStats{}
@@ -99,7 +99,7 @@ func metricValues(g map[string]*gaugeAgg, c map[string]float64) cm.MetricValues 
 	return out
 }
 
-func (v *valAgg) values() (cm.MetricValues, []cm.ObjectValues) {
+func (v *hostValues) values() (cm.MetricValues, []cm.ObjectValues) {
 	var objs []cm.ObjectValues
 	for _, k := range v.order {
 		o := v.objects[k]

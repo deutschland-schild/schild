@@ -12,7 +12,7 @@ import (
 // Hints of the audit log (contracts/audit.md sections 4, 6 and 10):
 // audit_stuck and audit_size. The state of the log is read on a slow path (it
 // lies in two databases); the evaluation every 10 s sees only the last state
-// (SetAuditStatus).
+// (setAuditStatus).
 
 // AuditStatus is the state of the audit log as watchAudit read it.
 type AuditStatus struct {
@@ -30,25 +30,25 @@ type AuditStatus struct {
 	TopActor      string
 }
 
-// auditState holds the last state that was read.
-type auditState struct {
+// auditHintInputs holds the last state that was read.
+type auditHintInputs struct {
 	status atomic.Pointer[AuditStatus]
 }
 
-// SetAuditStatus sets the inputs of audit_stuck and audit_size.
-func (m *Monitor) SetAuditStatus(s AuditStatus) {
-	m.audit.status.Store(&s)
+// setAuditStatus sets the inputs of audit_stuck and audit_size.
+func (m *Monitor) setAuditStatus(s AuditStatus) {
+	m.auditHintInputs.status.Store(&s)
 }
 
 // AuditStatus returns the last state handed in (nil before the first one).
 func (m *Monitor) AuditStatus() *AuditStatus {
-	return m.audit.status.Load()
+	return m.auditHintInputs.status.Load()
 }
 
 // auditHints sets audit_stuck and audit_size from the last state (every
 // 10 s from evaluate, mu held; no I/O).
-func (st *hintState) auditHints(m *Monitor, now time.Time) {
-	s := m.audit.status.Load()
+func (st *healthHints) auditHints(m *Monitor, now time.Time) {
+	s := m.auditHintInputs.status.Load()
 	if s == nil {
 		return
 	}
@@ -106,7 +106,7 @@ func (s *MonitoringState) checkAuditStatus(ctx context.Context) {
 	}
 	now := auditHintStatus(c.Audit.Status(ctx))
 	prev := s.monitor.AuditStatus()
-	s.monitor.SetAuditStatus(now)
+	s.monitor.setAuditStatus(now)
 	was := prev != nil && prev.Stuck
 	switch {
 	case now.Stuck && !was:

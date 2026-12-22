@@ -8,47 +8,49 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 
-// Bots is what the monitoring asks the bot catalogue for each request.
-type Bots interface {
+// BotCatalogue is what the monitoring asks the bot catalogue for each request.
+type BotCatalogue interface {
 	modules.BotMatcher
 	Settings() requests.VerificationSettings
 }
 
-// noBots stands in for the bot catalogue in a build without it. It names and
+// noBotCatalogue stands in for the bot catalogue in a build without it. It names and
 // verifies no bot.
-type noBots struct{ uaclass.NoBots }
+type noBotCatalogue struct{ uaclass.NoBots }
 
-func (noBots) Category(uint16) int                     { return -1 }
-func (noBots) Verify(uint16, netip.Addr) uint8         { return 0 }
-func (noBots) Settings() requests.VerificationSettings { return requests.VerificationSettings{} }
+func (noBotCatalogue) Category(uint16) int             { return -1 }
+func (noBotCatalogue) Verify(uint16, netip.Addr) uint8 { return 0 }
+func (noBotCatalogue) Settings() requests.VerificationSettings {
+	return requests.VerificationSettings{}
+}
 
-// BotInfo is the bot classification of one request (FEAT-07), as
+// botClassification is the bot classification of one request (FEAT-07), as
 // record computes it for the counters and the request ring.
-type BotInfo struct {
+type botClassification struct {
 	// ID is the catalogue entry, 0 for none.
 	ID uint16
 	// Category is an index into contract/monitoring BotCategories: the
 	// entry's category, else likely_automated or likely_browser.
 	Category uint8
-	// Verification is reqring.VerifNone for no entry, else VerifVerified,
-	// VerifClaimed, VerifMismatch or VerifUnknownStale (index+1 into
+	// Verification is reqring.VerificationNone for no entry, else VerificationVerified,
+	// VerificationClaimed, VerificationMismatch or VerificationUnknownStale (index+1 into
 	// contract/bots Verifications).
 	Verification uint8
 }
 
 // UseBots sets the bot catalogue of the config that runs, nil for none. A
 // request is classified and verified with one of them, the one before or b.
-func (m *Monitor) UseBots(b Bots) {
+func (m *Monitor) UseBots(b BotCatalogue) {
 	if b == nil {
-		b = noBots{}
+		b = noBotCatalogue{}
 	}
-	if m.rec.ua.Load().bots != b { // the cache holds ids of its catalogue
-		m.rec.ua.Store(newUACache(b))
+	if m.recorder.userAgents.Load().bots != b { // the cache holds ids of its catalogue
+		m.recorder.userAgents.Store(newUserAgentCache(b))
 	}
 }
 
 // BotVerification reports whether claimed bots are verified (FEAT-11).
 func (m *Monitor) BotVerification() bool {
-	s := m.rec.ua.Load().bots.Settings()
+	s := m.recorder.userAgents.Load().bots.Settings()
 	return s.Ranges || s.FCrDNS
 }

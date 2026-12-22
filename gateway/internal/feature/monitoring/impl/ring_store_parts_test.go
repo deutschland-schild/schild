@@ -23,7 +23,7 @@ func heavySiteBucket(start time.Time) cm.MetricBucket {
 // that website's numbers and list only.
 func TestStoreLayout3RoundTrip(t *testing.T) {
 	dir := t.TempDir()
-	m, err := New(Config{StoragePath: dir}, time.Now())
+	m, err := NewMonitor(MonitorConfig{StoragePath: dir}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

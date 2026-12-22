@@ -9,8 +9,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
-// siteSel is a resolved site filter.
-type siteSel struct {
+// siteSelection is a resolved site filter.
+type siteSelection struct {
 	id    string
 	slot  int
 	whole bool // the whole traffic of the gateway (no filter, or its only website)
@@ -20,22 +20,22 @@ type siteSel struct {
 // selectSite resolves the site parameter (FEAT-04): "" is the whole gateway; a
 // website id of this gateway its slot; a gateway with one protected
 // website answers it from the whole traffic. Unknown ids: ErrUnknownSite.
-func (m *Monitor) selectSite(site string) (siteSel, error) {
+func (m *Monitor) selectSite(site string) (siteSelection, error) {
 	if site == "" {
-		return siteSel{whole: true, slot: sites.NoSlot}, nil
+		return siteSelection{whole: true, slot: sites.NoSlot}, nil
 	}
 	v := m.view()
 	if v == nil {
-		if site == DefaultSite {
-			return siteSel{id: site, whole: true, slot: sites.NoSlot}, nil
+		if site == defaultSite {
+			return siteSelection{id: site, whole: true, slot: sites.NoSlot}, nil
 		}
-		return siteSel{}, monitoring.ErrUnknownSite
+		return siteSelection{}, monitoring.ErrUnknownSite
 	}
 	w, ok := v.Website(site)
 	if !ok {
-		return siteSel{}, monitoring.ErrUnknownSite
+		return siteSelection{}, monitoring.ErrUnknownSite
 	}
-	sel := siteSel{id: site, slot: v.SlotOf(site)}
+	sel := siteSelection{id: site, slot: v.SlotOf(site)}
 	switch {
 	case w.Protection == websites.Unprotected:
 		sel.none = true
@@ -47,8 +47,8 @@ func (m *Monitor) selectSite(site string) (siteSel, error) {
 	return sel, nil
 }
 
-// CheckSite reports whether site is empty or a website of this gateway.
-func (m *Monitor) CheckSite(site string) error {
+// checkSite reports whether site is empty or a website of this gateway.
+func (m *Monitor) checkSite(site string) error {
 	_, err := m.selectSite(site)
 	return err
 }
@@ -56,7 +56,7 @@ func (m *Monitor) CheckSite(site string) error {
 // siteBucket returns the part of b that belongs to the selected website:
 // its counters, latency and estimates with the server values of b. nil
 // for a website without numbers.
-func siteBucket(b *cm.MetricBucket, sel siteSel) *cm.MetricBucket {
+func siteBucket(b *cm.MetricBucket, sel siteSelection) *cm.MetricBucket {
 	if sel.whole {
 		return b
 	}
@@ -83,9 +83,9 @@ func siteBucket(b *cm.MetricBucket, sel siteSel) *cm.MetricBucket {
 	return out
 }
 
-// onlyOf is the website a read needs (readParts.only): none for the whole
+// siteToRead is the website a read needs (readParts.only): none for the whole
 // gateway, else the selected one.
-func onlyOf(sel siteSel) string {
+func siteToRead(sel siteSelection) string {
 	if sel.whole || sel.none || sel.id == "" {
 		return "-"
 	}
@@ -140,7 +140,7 @@ func filterEntry(top *cm.BucketTop, t *cm.TrafficCounters, f monitoring.Filter) 
 // comes off 4xx (FEAT-04 fix round 2, re-measurement B 3.3 a: 342 fail_closed
 // gave 4xx 211 and 5xx 342 for a truth of 511 and 0). The counters do not
 // keep the status per stop, so the split stays marked as an estimate
-// (StatusStoppedExact).
+// (statusStoppedExact).
 func stoppedOfClass(t *cm.TrafficCounters, class string) int64 {
 	if class == "4xx" {
 		return t.Stopped
@@ -148,10 +148,10 @@ func stoppedOfClass(t *cm.TrafficCounters, class string) int64 {
 	return 0
 }
 
-// StatusStoppedExact: under a status_class filter, stopped is split by
+// statusStoppedExact: under a status_class filter, stopped is split by
 // stoppedOfClass (an estimate) and would_block is not known (forwarded
 // requests get the backend's status).
-const StatusStoppedExact = false
+const statusStoppedExact = false
 
 // filteredTraffic is the TrafficCounters of a bucket under one filter:
 // requests, stopped, would_block and detections only.

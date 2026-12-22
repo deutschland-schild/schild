@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sort"
@@ -18,8 +19,8 @@ import (
 )
 
 // The served log on disk (ADR-0010). A node of a group numbers every
-// request it serves itself (Entry.Seq). The newest are held in memory
-// (teeBuf); all of them are in the segments, as long as the ring keeps
+// request it serves itself (RequestEntry.Seq). The newest are held in memory
+// (servedLog); all of them are in the segments, as long as the ring keeps
 // those. Another node asks for what came after its cursor (Served) and so
 // catches up on everything it missed, however long it was away and whether
 // or not this node restarted meanwhile.
@@ -40,11 +41,31 @@ const (
 	servedJump = 1 << 20
 )
 
-type servedState struct {
+// servedLog has the requests this node served itself, each with a sequence number, for the other nodes of a group (ADR-0010). They ask for
+// what came after their cursor (Served), so a node that was away catches up
+// from where it stopped, as far back as the log reaches.
+//
+// It is a ring of a fixed number of entries, made once and filled by value:
+// Add hands its entry to nobody and stays free of allocations. The strings
+// of an entry are memory the request owns; the log keeps them alive, so it
+// is bounded by their bytes too.
+type servedLog struct {
+	mu  sync.Mutex
+	buf []reqring.RequestEntry
+	// head is the index of the oldest entry held, n how many are held.
+	head, n int
+	// next is the sequence number the next entry gets; the first is 1.
+	next uint64
+	// bytes of the strings the entries held reference, at most maxBytes.
+	bytes, maxBytes int
+}
+
+// servedLogFiles is what served.seq and served.idx hold.
+type servedLogFiles struct {
 	// file guards epoch, next and what was last written.
 	file       sync.Mutex
 	epoch      string
-	next       uint64 // as read at New (0: no file)
+	next       uint64 // as read at the start (0: no file)
 	saved      uint64
 	savedFloor uint64
 	// floor: numbers up to it may be gone with a deleted segment.
@@ -55,20 +76,50 @@ type servedState struct {
 	scan sync.Mutex
 }
 
-// left notes that a file was deleted (under Ring.mu).
-func (s *servedState) left(f *fileInfo) {
-	if f.kind == kindSeg && f.seqMax > s.floor.Load() {
+// entryBytes is what an entry keeps alive beyond its own size.
+func entryBytes(e *reqring.RequestEntry) int {
+	n := len(e.Site) + len(e.Host) + len(e.RawPath) + len(e.Template) + len(e.Referrer) + len(e.UA) + len(e.EventID)
+	for i := range e.Rules {
+		n += len(e.Rules[i])
+	}
+	return n
+}
+
+func (t *servedLog) add(e *reqring.RequestEntry) uint64 {
+	sz := entryBytes(e)
+	t.mu.Lock()
+	for t.n > 0 && (t.n == len(t.buf) || t.bytes+sz > t.maxBytes) {
+		old := &t.buf[t.head]
+		t.bytes -= entryBytes(old)
+		*old = reqring.RequestEntry{}
+		t.head = (t.head + 1) % len(t.buf)
+		t.n--
+	}
+	seq := t.next
+	slot := &t.buf[(t.head+t.n)%len(t.buf)]
+	*slot = *e
+	slot.Seq = seq
+	t.n++
+	t.bytes += sz
+	t.next++
+	t.mu.Unlock()
+	return seq
+}
+
+// left notes that a file was deleted (under RequestRing.filesLock).
+func (s *servedLogFiles) left(f *segmentFile) {
+	if f.kind == kindSampled && f.seqMax > s.floor.Load() {
 		s.floor.Store(f.seqMax)
 	}
 	s.dirty.Store(true)
 }
 
-func seqName(f *fileInfo) string { return fileName(f.kind, f.start, "") }
+func servedIndexName(f *segmentFile) string { return segmentFileName(f.kind, f.start, "") }
 
-// loadSeqIndex reads served.seq and served.idx at New. A file the index
+// loadServedIndex reads served.seq and served.idx at the start. A file the index
 // does not name stays unknown and is read when an answer first needs it.
-func (r *Ring) loadSeqIndex() {
-	s := &r.served
+func (r *RequestRing) loadServedIndex() {
+	s := &r.servedFiles
 	if b, err := os.ReadFile(filepath.Join(r.dir, servedSeqFile)); err == nil {
 		f := strings.Fields(string(b))
 		if len(f) == 4 && f[0] == "v1" && len(f[1]) == 32 {
@@ -100,7 +151,7 @@ func (r *Ring) loadSeqIndex() {
 		}
 	}
 	for _, f := range r.files {
-		if rg, ok := ranges[seqName(f)]; ok {
+		if rg, ok := ranges[servedIndexName(f)]; ok {
 			f.seqMin, f.seqMax, f.seqKnown = rg[0], rg[1], true
 		}
 	}
@@ -110,8 +161,8 @@ func (r *Ring) loadSeqIndex() {
 // served log: the newest max entries whose strings fit maxBytes. A single
 // gateway keeps none. The numbers go on where the last run stopped, with a
 // jump, so none is handed out twice.
-func (r *Ring) Tee(max, maxBytes int) {
-	s := &r.served
+func (r *RequestRing) Tee(max, maxBytes int) {
+	s := &r.servedFiles
 	s.file.Lock()
 	next := uint64(1)
 	if s.epoch != "" {
@@ -124,48 +175,78 @@ func (r *Ring) Tee(max, maxBytes int) {
 		s.epoch = hex.EncodeToString(b[:])
 		// Segments that hold numbers without the file that counts them (it
 		// was removed): go on above them.
-		r.mu.Lock()
+		r.filesLock.Lock()
 		for _, f := range r.files {
 			if f.seqMax >= next {
 				next = f.seqMax + servedJump
 			}
 		}
-		r.mu.Unlock()
+		r.filesLock.Unlock()
 	}
 	s.next = next
 	s.file.Unlock()
-	r.tee.Store(&teeBuf{buf: make([]reqring.Entry, max), maxBytes: maxBytes, next: next})
+	r.servedLog.Store(&servedLog{buf: make([]reqring.RequestEntry, max), maxBytes: maxBytes, next: next})
 	r.saveServed()
 }
 
 // ServedEpoch names the run of numbers of the served log: it stays the
 // same over restarts and changes only when the ring directory is new.
 // Empty without a served log.
-func (r *Ring) ServedEpoch() string {
-	r.served.file.Lock()
-	defer r.served.file.Unlock()
-	if r.tee.Load() == nil {
+func (r *RequestRing) ServedEpoch() string {
+	r.servedFiles.file.Lock()
+	defer r.servedFiles.file.Unlock()
+	if r.servedLog.Load() == nil {
 		return ""
 	}
-	return r.served.epoch
+	return r.servedFiles.epoch
+}
+
+// ServedNext is the number the next request this node serves gets: it
+// moves whenever the served log grows. 0 without a served log.
+func (r *RequestRing) ServedNext() uint64 {
+	t := r.servedLog.Load()
+	if t == nil {
+		return 0
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.next
+}
+
+// forgetServed takes the requests of an erased address out of the served
+// log, so no node that asks later gets them.
+func (r *RequestRing) forgetServed(ip netip.Addr) {
+	t := r.servedLog.Load()
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for i := 0; i < t.n; i++ {
+		e := &t.buf[(t.head+i)%len(t.buf)]
+		if e.Client.IsValid() && e.Client.Unmap().WithZone("") == ip {
+			t.bytes -= entryBytes(e)
+			*e = reqring.RequestEntry{}
+		}
+	}
 }
 
 // saveServed writes the next number and, when they changed, the ranges of
 // the closed files (writer tick, Tee, close). Errors are logged and tried
 // again with the next tick.
-func (r *Ring) saveServed() {
-	t := r.tee.Load()
+func (r *RequestRing) saveServed() {
+	t := r.servedLog.Load()
 	if t == nil {
 		return
 	}
-	s := &r.served
+	s := &r.servedFiles
 	t.mu.Lock()
 	next := t.next
 	t.mu.Unlock()
 	s.file.Lock()
 	defer s.file.Unlock()
 	if floor := s.floor.Load(); next != s.saved || floor != s.savedFloor {
-		if err := writeSmall(filepath.Join(r.dir, servedSeqFile), fmt.Sprintf("v1 %s %d %d\n", s.epoch, next, floor)); err != nil {
+		if err := replaceSmallFile(filepath.Join(r.dir, servedSeqFile), fmt.Sprintf("v1 %s %d %d\n", s.epoch, next, floor)); err != nil {
 			r.logs.Warn(r.cfg.Log, "request ring: cannot write the number of the served log", "err", err)
 		} else {
 			s.saved, s.savedFloor = next, floor
@@ -175,21 +256,21 @@ func (r *Ring) saveServed() {
 		return
 	}
 	var b strings.Builder
-	r.mu.Lock()
+	r.filesLock.Lock()
 	for _, f := range r.files {
 		if !f.open && f.seqKnown && !f.gone {
-			fmt.Fprintf(&b, "%s %d %d\n", seqName(f), f.seqMin, f.seqMax)
+			fmt.Fprintf(&b, "%s %d %d\n", servedIndexName(f), f.seqMin, f.seqMax)
 		}
 	}
-	r.mu.Unlock()
-	if err := writeSmall(filepath.Join(r.dir, servedIdxFile), b.String()); err != nil {
+	r.filesLock.Unlock()
+	if err := replaceSmallFile(filepath.Join(r.dir, servedIdxFile), b.String()); err != nil {
 		s.dirty.Store(true)
 		r.logs.Warn(r.cfg.Log, "request ring: cannot write the index of the served log", "err", err)
 	}
 }
 
-// writeSmall replaces a small file through a temp file.
-func writeSmall(path, text string) error {
+// replaceSmallFile replaces a small file through a temp file.
+func replaceSmallFile(path, text string) error {
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(text), 0o600); err != nil {
 		return err
@@ -209,12 +290,12 @@ func writeSmall(path, text string) error {
 // missed requests for good. next is the cursor for the following call.
 // Numbers have holes (a start jumps ahead, a record can be sampled out,
 // dropped or erased); a request of an erased address is never returned.
-func (r *Ring) Served(after uint64, limit, maxBytes int) (rows []reqring.Entry, first, next uint64) {
-	t := r.tee.Load()
+func (r *RequestRing) Served(after uint64, limit, maxBytes int) (rows []reqring.RequestEntry, first, next uint64) {
+	t := r.servedLog.Load()
 	if t == nil {
 		return nil, 0, after
 	}
-	first = r.served.floor.Load() + 1
+	first = r.servedFiles.floor.Load() + 1
 	t.mu.Lock()
 	memFirst, end := t.next-uint64(t.n), t.next
 	t.mu.Unlock()
@@ -252,15 +333,15 @@ func (r *Ring) Served(after uint64, limit, maxBytes int) (rows []reqring.Entry, 
 // bound from the segments, in the order of their numbers. Pinned segments
 // are read too: they hold what sampling left out of the others; a request
 // in both counts once.
-func (r *Ring) servedDisk(after, below uint64, limit, maxBytes int) []reqring.Entry {
-	s := &r.served
+func (r *RequestRing) servedDisk(after, below uint64, limit, maxBytes int) []reqring.RequestEntry {
+	s := &r.servedFiles
 	s.scan.Lock()
 	defer s.scan.Unlock()
 	r.Flush()
-	r.mu.Lock()
-	files := append([]*fileInfo(nil), r.files...)
-	r.mu.Unlock()
-	var cand []reqring.Entry
+	r.filesLock.Lock()
+	files := append([]*segmentFile(nil), r.files...)
+	r.filesLock.Unlock()
+	var cand []reqring.RequestEntry
 	ceil := below // exclusive
 	compact := func() {
 		sort.Slice(cand, func(i, j int) bool { return cand[i].Seq < cand[j].Seq })
@@ -285,9 +366,9 @@ func (r *Ring) servedDisk(after, below uint64, limit, maxBytes int) []reqring.En
 	reached := int64(-1)
 	margin := 2 * cr.SegmentStep.Milliseconds()
 	for _, f := range files {
-		r.mu.Lock()
+		r.filesLock.Lock()
 		info := *f
-		r.mu.Unlock()
+		r.filesLock.Unlock()
 		if info.gone {
 			continue
 		}
@@ -295,12 +376,12 @@ func (r *Ring) servedDisk(after, below uint64, limit, maxBytes int) []reqring.En
 			break
 		}
 		if !info.seqKnown {
-			info.seqMin, info.seqMax = r.scanSeq(f)
+			info.seqMin, info.seqMax = r.scanServedNumbers(f)
 		}
 		if info.seqMax <= after || info.seqMin >= ceil {
 			continue
 		}
-		_ = r.load(&info, func(_ int, x *Rec) bool {
+		_ = r.load(&info, func(_ int, x *ringRecord) bool {
 			if x.Seq > after && x.Seq < ceil && x.IP.IsValid() {
 				cand = append(cand, entryOf(x))
 				if len(cand) >= 4*limit+64 {
@@ -324,15 +405,15 @@ func (r *Ring) servedDisk(after, below uint64, limit, maxBytes int) []reqring.En
 	return cand
 }
 
-// scanSeq reads a file once for the range of its numbers and keeps it.
-func (r *Ring) scanSeq(f *fileInfo) (mn, mx uint64) {
-	r.mu.Lock()
+// scanServedNumbers reads a file once for the range of its numbers and keeps it.
+func (r *RequestRing) scanServedNumbers(f *segmentFile) (mn, mx uint64) {
+	r.filesLock.Lock()
 	info := *f
-	r.mu.Unlock()
+	r.filesLock.Unlock()
 	if info.open {
 		return info.seqMin, info.seqMax
 	}
-	if err := r.load(&info, func(_ int, x *Rec) bool {
+	if err := r.load(&info, func(_ int, x *ringRecord) bool {
 		if x.Seq != 0 {
 			if mn == 0 || x.Seq < mn {
 				mn = x.Seq
@@ -343,12 +424,12 @@ func (r *Ring) scanSeq(f *fileInfo) (mn, mx uint64) {
 	}); err != nil {
 		return 0, 0 // unreadable now: asked again with the next answer
 	}
-	r.mu.Lock()
+	r.filesLock.Lock()
 	if !f.seqKnown {
 		f.seqMin, f.seqMax, f.seqKnown = mn, mx, true
 	}
-	r.mu.Unlock()
-	r.served.dirty.Store(true)
+	r.filesLock.Unlock()
+	r.servedFiles.dirty.Store(true)
 	return mn, mx
 }
 
@@ -356,8 +437,8 @@ func (r *Ring) scanSeq(f *fileInfo) (mn, mx uint64) {
 // takes (AddForeign). The record holds the redacted path, not the template
 // it was made from, and no pin: the node that takes it writes it as it
 // would write its own.
-func entryOf(x *Rec) reqring.Entry {
-	e := reqring.Entry{T: x.T, Client: x.IP, Site: x.Site, Host: x.Host, Template: x.Path, Referrer: x.Ref, UA: x.UA, Rules: x.Rules, NRules: x.NRules,
+func entryOf(x *ringRecord) reqring.RequestEntry {
+	e := reqring.RequestEntry{T: x.T, Client: x.IP, Site: x.Site, Host: x.Host, Template: x.Path, Referrer: x.Ref, UA: x.UA, Rules: x.Rules, NRules: x.NRules,
 		Score: x.Score, Status: x.Status, BytesOut: x.BytesOut, ASN: x.ASN, Country: x.Country, Method: x.Method, Outcome: x.Outcome, WBReason: x.WBReason,
 		NetClass: x.NetClass, UAClass: x.UAClass, Browser: x.Browser, OS: x.OS, Device: x.Device, BotCat: x.BotCat, Verif: x.Verif, Bot: x.Bot,
 		Dur: x.Dur, PageView: x.PageView, Crawler: x.Crawler, Seq: x.Seq}

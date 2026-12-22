@@ -82,9 +82,9 @@ func TestWhenANodeAsksAMember(t *testing.T) {
 // broken compact answer is refused as a whole.
 func TestAnswerWithRequestsInBothForms(t *testing.T) {
 	Parallel(t)
-	rows := []reqring.Entry{
+	rows := []reqring.RequestEntry{
 		{T: 1795000000123, Seq: 11, Client: netip.MustParseAddr("203.0.113.7"), Site: "shop.example", Host: "shop.example", RawPath: "/a", Template: "/a", UA: "curl/8", Status: 200, Country: [2]byte{'D', 'E'}},
-		{T: 1795000000456, Seq: 12, Client: netip.MustParseAddr("2001:db8::9"), Site: "shop.example", Host: "shop.example", RawPath: "/b/7", Template: "/b/{n}", UA: "curl/8", Status: 403, Outcome: reqring.OutBlockedWAF,
+		{T: 1795000000456, Seq: 12, Client: netip.MustParseAddr("2001:db8::9"), Site: "shop.example", Host: "shop.example", RawPath: "/b/7", Template: "/b/{n}", UA: "curl/8", Status: 403, Outcome: reqring.OutcomeBlockedWAF,
 			EventID: "0195f3c2-7b1e-7c3a-9d11-5a4b3c2d1e0f", Rules: [3]string{"942100"}, NRules: 1, Score: 5, Pin: true},
 	}
 	ans := requestsAnswer{Epoch: "n-1@abc", First: 3, Next: 12, Rows: rows, Heads: &heads{Boot: "b1", Store: 9, Requests: 13}}

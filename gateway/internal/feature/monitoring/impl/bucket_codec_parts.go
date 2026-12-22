@@ -33,8 +33,8 @@ const (
 	partSiteTotals = 64
 )
 
-// part is one part row of a bucket.
-type part struct {
+// bucketPart is one part row of a bucket.
+type bucketPart struct {
 	owner string
 	kind  int
 	z     []byte
@@ -43,34 +43,34 @@ type part struct {
 // splitBucket returns the gateway core (the bucket without websites and top
 // lists; a non-nil Sites stays non-nil), the top flag (non-nil when the
 // gateway-wide lists exist) and the parts.
-func splitBucket(b *cm.MetricBucket) (core, topFlag []byte, parts []part) {
+func splitBucket(b *cm.MetricBucket) (core, topFlag []byte, parts []bucketPart) {
 	g := *b
 	g.Top = nil
 	if b.Sites != nil {
 		g.Sites = []cm.SiteTraffic{}
 	}
 	core = encodeCore(&g)
-	var w wbuf
+	var w bucketEncoder
 	if b.Top != nil {
 		topFlag = []byte{topVersion}
 		for i, d := range topDims {
 			if es := *topField(b.Top, d); len(es) > 0 {
-				parts = append(parts, part{owner: "", kind: partTop + i, z: encodeSection(&w, es)})
+				parts = append(parts, bucketPart{owner: "", kind: partTop + i, z: encodeSection(&w, es)})
 			}
 		}
 	}
 	for j := range b.Sites {
-		parts = append(parts, part{owner: b.Sites[j].Site, kind: partSite, z: encodeSitePart(&w, &b.Sites[j], j)})
+		parts = append(parts, bucketPart{owner: b.Sites[j].Site, kind: partSite, z: encodeSitePart(&w, &b.Sites[j], j)})
 	}
 	if b.Sites != nil && b.Resolution != cm.Res10s {
-		parts = append(parts, part{owner: "", kind: partSiteTotals, z: encodeSiteTotals(&w, b.Sites)})
+		parts = append(parts, bucketPart{owner: "", kind: partSiteTotals, z: encodeSiteTotals(&w, b.Sites)})
 	}
 	return core, topFlag, parts
 }
 
 // encodeSiteTotals: version, count, then per website its id, requests,
 // stopped and would_block, flate compressed. An empty list is written too.
-func encodeSiteTotals(w *wbuf, ss []cm.SiteTraffic) []byte {
+func encodeSiteTotals(w *bucketEncoder, ss []cm.SiteTraffic) []byte {
 	w.reset()
 	w.byte1(codecVersion)
 	w.uv(uint64(len(ss)))
@@ -90,7 +90,7 @@ func decodeSiteTotals(z []byte, only string, scratch *bytes.Buffer, intern map[s
 	if err := inflate(scratch, z); err != nil {
 		return nil, err
 	}
-	r := &rbuf{b: scratch.Bytes(), intern: intern}
+	r := &bucketDecoder{b: scratch.Bytes(), intern: intern}
 	if r.byte1() != codecVersion {
 		return nil, errCodec
 	}
@@ -109,7 +109,7 @@ func decodeSiteTotals(z []byte, only string, scratch *bytes.Buffer, intern map[s
 	return out, nil
 }
 
-func encodeSection(w *wbuf, es []cm.TopEntry) []byte {
+func encodeSection(w *bucketEncoder, es []cm.TopEntry) []byte {
 	w.reset()
 	encodeEntries(w, es)
 	return deflate(w.bytes())
@@ -122,7 +122,7 @@ func decodeSection(z []byte, scratch *bytes.Buffer) ([]cm.TopEntry, error) {
 	if err := inflate(scratch, z); err != nil {
 		return nil, err
 	}
-	r := &rbuf{b: scratch.Bytes()}
+	r := &bucketDecoder{b: scratch.Bytes()}
 	es := decodeEntries(r)
 	if r.bad {
 		return nil, errCodec
@@ -133,7 +133,7 @@ func decodeSection(z []byte, scratch *bytes.Buffer) ([]cm.TopEntry, error) {
 // encodeSitePart: version, position in the bucket, length and flate of the
 // core (traffic, latency, clients), a top flag (1: the website has top
 // lists), then per non-empty list its dimension index, length and flate.
-func encodeSitePart(w *wbuf, s *cm.SiteTraffic, ord int) []byte {
+func encodeSitePart(w *bucketEncoder, s *cm.SiteTraffic, ord int) []byte {
 	w.reset()
 	w.byte1(codecVersion)
 	w.traffic(&s.Traffic)
@@ -180,7 +180,7 @@ func encodeSitePart(w *wbuf, s *cm.SiteTraffic, ord int) []byte {
 // every list).
 func decodeSitePart(z []byte, site string, core, top bool, dim string, scratch *bytes.Buffer, intern map[string]string) (cm.SiteTraffic, int, error) {
 	s := cm.SiteTraffic{Site: site}
-	r := &rbuf{b: z}
+	r := &bucketDecoder{b: z}
 	if r.byte1() != codecVersion {
 		return s, 0, errCodec
 	}
@@ -195,7 +195,7 @@ func decodeSitePart(z []byte, site string, core, top bool, dim string, scratch *
 		if err := inflate(scratch, cz); err != nil {
 			return s, 0, err
 		}
-		cr := &rbuf{b: scratch.Bytes(), intern: intern}
+		cr := &bucketDecoder{b: scratch.Bytes(), intern: intern}
 		if cr.byte1() != codecVersion {
 			return s, 0, errCodec
 		}

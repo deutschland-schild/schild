@@ -54,7 +54,7 @@ func TestTransferRateOfRequests(t *testing.T) {
 				time.Sleep(d)
 			}
 		}
-		e := reqring.Entry{T: time.Now().UnixMilli(), Client: netip.AddrFrom4([4]byte{203, 0, byte(113 + i%3), byte(i % 250)}), Site: "shop.example", Host: "shop.example",
+		e := reqring.RequestEntry{T: time.Now().UnixMilli(), Client: netip.AddrFrom4([4]byte{203, 0, byte(113 + i%3), byte(i % 250)}), Site: "shop.example", Host: "shop.example",
 			RawPath: "/produkte/" + strconv.Itoa(i%5000), Template: "/produkte/{n}", UA: uas[i%2], Status: 200, BytesOut: 5120, Country: [2]byte{'D', 'E'}}
 		ra.Add(&e)
 	}

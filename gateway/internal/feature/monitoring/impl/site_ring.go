@@ -29,27 +29,27 @@ type siteStep struct {
 type siteRecent struct {
 	sec    int64
 	hist   [nHist][cm.HistogramBuckets]int64
-	unique hll
+	unique clientSketch
 }
 
-type siteRing struct {
+type siteHistory struct {
 	hour   [siteHourSteps]siteStep
 	recent [siteRecentSteps]siteRecent
 	pos    int // steps written
-	hints  *hintState
+	hints  *healthHints
 }
 
 // push stores the 10 s step that starts at sec (mu held).
-func (r *siteRing) push(sec int64, s *siteAcc) {
+func (r *siteHistory) push(sec int64, s *siteAccumulator) {
 	h := &r.hour[r.pos%siteHourSteps]
-	h.sec, h.c = sec, s.c
+	h.sec, h.c = sec, s.counters
 	rc := &r.recent[r.pos%siteRecentSteps]
-	rc.sec, rc.hist, rc.unique = sec, s.hist, s.unique
+	rc.sec, rc.hist, rc.unique = sec, s.histograms, s.unique
 	r.pos++
 }
 
 // sum adds the counters of the steps that start at or after since.
-func (r *siteRing) sum(since int64) (c [nCounters]int64, n int) {
+func (r *siteHistory) sum(since int64) (c [nCounters]int64, n int) {
 	for i := 0; i < min(r.pos, siteHourSteps); i++ {
 		h := &r.hour[i]
 		if h.sec < since {
@@ -65,7 +65,7 @@ func (r *siteRing) sum(since int64) (c [nCounters]int64, n int) {
 
 // recentSum merges the histograms and sketches of the steps that start at
 // or after since.
-func (r *siteRing) recentSum(since int64) (h [nHist][cm.HistogramBuckets]int64, u hll, n int) {
+func (r *siteHistory) recentSum(since int64) (h [nHist][cm.HistogramBuckets]int64, u clientSketch, n int) {
 	for i := 0; i < min(r.pos, siteRecentSteps); i++ {
 		x := &r.recent[i]
 		if x.sec < since {
@@ -82,42 +82,42 @@ func (r *siteRing) recentSum(since int64) (h [nHist][cm.HistogramBuckets]int64, 
 	return
 }
 
-// siteState is the per-website state of the monitor (mu held for every
+// siteHistories is the per-website state of the monitor (mu held for every
 // access).
-type siteState struct {
-	rings  []*siteRing
-	day    []hll
-	dayAll hll
+type siteHistories struct {
+	rings  []*siteHistory
+	day    []clientSketch
+	dayAll clientSketch
 	dayNum int64
 }
 
-func (s *siteState) ensure(n int) {
+func (s *siteHistories) ensure(n int) {
 	if n <= len(s.rings) {
 		return
 	}
-	rings := make([]*siteRing, n)
+	rings := make([]*siteHistory, n)
 	copy(rings, s.rings)
 	s.rings = rings
-	day := make([]hll, n)
+	day := make([]clientSketch, n)
 	copy(day, s.day)
 	s.day = day
 }
 
 // pushTen stores the finished 10 s accumulator a (ends at now) per slot.
-func (m *Monitor) pushTen(now time.Time, a *accum) {
+func (m *Monitor) pushTen(now time.Time, a *trafficAccumulator) {
 	sec := now.Unix() - 10
-	m.site.ensure(len(a.sites))
+	m.siteHistories.ensure(len(a.sites))
 	for i, s := range a.sites {
-		r := m.site.rings[i]
+		r := m.siteHistories.rings[i]
 		if r == nil {
 			if !s.used() {
 				continue
 			}
-			r = &siteRing{hints: newHintState()}
-			m.site.rings[i] = r
+			r = &siteHistory{hints: newHealthHints()}
+			m.siteHistories.rings[i] = r
 		}
 		if s == nil {
-			var zero siteAcc
+			var zero siteAccumulator
 			r.push(sec, &zero)
 			continue
 		}
@@ -126,12 +126,12 @@ func (m *Monitor) pushTen(now time.Time, a *accum) {
 }
 
 // addDay merges one second into the day-long sketches.
-func (m *Monitor) addDay(a *accum) {
-	m.site.dayAll.merge(&a.unique)
-	m.site.ensure(len(a.sites))
+func (m *Monitor) addDay(a *trafficAccumulator) {
+	m.siteHistories.dayAll.merge(&a.unique)
+	m.siteHistories.ensure(len(a.sites))
 	for i, s := range a.sites {
 		if s.used() {
-			m.site.day[i].merge(&s.unique)
+			m.siteHistories.day[i].merge(&s.unique)
 		}
 	}
 }
@@ -141,14 +141,14 @@ func (m *Monitor) addDay(a *accum) {
 // seen clients on, so "new" means not seen in the last seven days.
 func (m *Monitor) rollDay(now time.Time) {
 	d := now.Unix() / 86400
-	if d == m.site.dayNum {
+	if d == m.siteHistories.dayNum {
 		return
 	}
-	m.site.dayNum = d
-	m.rec.seen.rotate(d)
-	m.site.dayAll.reset()
-	for i := range m.site.day {
-		m.site.day[i].reset()
+	m.siteHistories.dayNum = d
+	m.recorder.seenClients.rotate(d)
+	m.siteHistories.dayAll.reset()
+	for i := range m.siteHistories.day {
+		m.siteHistories.day[i].reset()
 	}
 }
 
@@ -167,7 +167,7 @@ func (m *Monitor) siteHints(now time.Time) {
 		return
 	}
 	sec := now.Unix()
-	for i, r := range m.site.rings {
+	for i, r := range m.siteHistories.rings {
 		if r == nil {
 			continue
 		}
@@ -187,7 +187,7 @@ func (m *Monitor) siteHints(now time.Time) {
 // slot NoSlot (mu held).
 func (m *Monitor) siteHintList(now time.Time, slot int) []cm.HealthHint {
 	var out []cm.HealthHint
-	for i, r := range m.site.rings {
+	for i, r := range m.siteHistories.rings {
 		if r == nil || (slot != sites.NoSlot && i != slot) {
 			continue
 		}
@@ -203,10 +203,10 @@ func (m *Monitor) Site(slot int, now time.Time) monitoring.SiteNumbers {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if slot >= len(m.site.rings) {
+	if slot >= len(m.siteHistories.rings) {
 		return monitoring.SiteNumbers{}
 	}
-	r := m.site.rings[slot]
+	r := m.siteHistories.rings[slot]
 	if r == nil {
 		return monitoring.SiteNumbers{}
 	}
@@ -233,18 +233,18 @@ func (m *Monitor) Site(slot int, now time.Time) monitoring.SiteNumbers {
 	return out
 }
 
-// Recent returns the requests, stopped, would_block and distinct clients of
+// recentOfSite returns the requests, stopped, would_block and distinct clients of
 // a website slot over the last d (at most 5 minutes, 10 s steps).
-func (m *Monitor) Recent(slot int, d time.Duration, now time.Time) (req, stopped, would int64, visitors *int64) {
+func (m *Monitor) recentOfSite(slot int, d time.Duration, now time.Time) (req, stopped, would int64, visitors *int64) {
 	if slot < 0 {
 		return
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if slot >= len(m.site.rings) {
+	if slot >= len(m.siteHistories.rings) {
 		return
 	}
-	r := m.site.rings[slot]
+	r := m.siteHistories.rings[slot]
 	if r == nil {
 		return
 	}
@@ -281,8 +281,8 @@ func trafficNow(c *[nCounters]int64, h *[nHist][cm.HistogramBuckets]int64, windo
 
 // siteNow is MonitoringNow of one website: its last 60 s, the server-wide
 // hints and its own.
-func (m *Monitor) siteNow(sel siteSel, now time.Time) monitoring.MonitoringNow {
-	out := monitoring.MonitoringNow{GeneratedAt: ts(now), StartedAt: ts(m.started), Site: sel.id, Traffic: monitoring.TrafficNow{WindowS: 60}}
+func (m *Monitor) siteNow(sel siteSelection, now time.Time) monitoring.MonitoringNow {
+	out := monitoring.MonitoringNow{GeneratedAt: timestamp(now), StartedAt: timestamp(m.started), Site: sel.id, Traffic: monitoring.TrafficNow{WindowS: 60}}
 	if !sel.none {
 		if n := m.Site(sel.slot, now); n.Now != nil {
 			out.Traffic = *n.Now
@@ -294,7 +294,7 @@ func (m *Monitor) siteNow(sel siteSel, now time.Time) monitoring.MonitoringNow {
 		out.Hints = append(out.Hints, m.siteHintList(now, sel.slot)...)
 	}
 	m.mu.Unlock()
-	if s := m.last.Load(); s != nil {
+	if s := m.lastSample.Load(); s != nil {
 		sn := s.now
 		out.Server = &sn
 	}

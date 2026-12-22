@@ -14,15 +14,15 @@ import (
 // (listAnnotations). Primary key range reads of the rings; nothing here
 // scans or returns an address.
 
-// Totals sums the counters of a website (or the gateway for "") over
+// totals sums the counters of a website (or the gateway for "") over
 // [from, to) from the 10 min ring, lost 10 min buckets from the 1 min ring
 // (readFilled). nil: no numbers for the website.
-func (m nodeView) Totals(site string, from, to, now time.Time) (*cm.TrafficCounters, error) {
+func (m nodeView) totals(site string, from, to, now time.Time) (*cm.TrafficCounters, error) {
 	tc, _, err := m.TotalsCovered(site, from, to, now)
 	return tc, err
 }
 
-// TotalsCovered is Totals with the coverage of the range.
+// TotalsCovered is totals with the coverage of the range.
 func (m nodeView) TotalsCovered(site string, from, to, now time.Time) (*cm.TrafficCounters, monitoring.Coverage, error) {
 	var out monitoring.Coverage
 	sel, err := m.selectSite(site)
@@ -124,13 +124,13 @@ type kpiRead struct {
 	start, end time.Time
 	parts      readParts
 	fine       bool
-	agg        kpiAgg
+	agg        kpiSums
 }
 
-// kpiAgg is what the KPI read accumulates over the buckets: the traffic
+// kpiSums is what the KPI read accumulates over the buckets: the traffic
 // counters, the latency histogram and the newest unique-day value per UTC
 // day. n counts the buckets that carried the selected website.
-type kpiAgg struct {
+type kpiSums struct {
 	tc   cm.TrafficCounters
 	hist [cm.HistogramBuckets]int64
 	days map[int64]int64     // UTC day -> unique_day of its newest bucket
@@ -143,7 +143,7 @@ type kpiAgg struct {
 // and the website's part when the whole gateway is not selected. fine says
 // whether the 1 min ring may refill lost 10 min buckets - the per-website
 // top lists are in the 10 min ring only.
-func (m nodeView) kpiWindow(sel siteSel, fs []monitoring.Filter, from, to, now time.Time) kpiRead {
+func (m nodeView) kpiWindow(sel siteSelection, fs []monitoring.Filter, from, to, now time.Time) kpiRead {
 	ring := m.rings[2]
 	start, end := ring.Start(from), ring.Start(to.Add(-time.Nanosecond))
 	if o := ring.Oldest(now); start.Before(o) {
@@ -156,20 +156,20 @@ func (m nodeView) kpiWindow(sel siteSel, fs []monitoring.Filter, from, to, now t
 			parts.site = sel.id
 		}
 	}
-	parts.only = onlyOf(sel)
+	parts.only = siteToRead(sel)
 	if !sel.whole {
 		parts.core = coreSites // the website's numbers are in its part
 	}
 	// Per-website top lists are in the 10 min ring only.
 	return kpiRead{start: start, end: end, parts: parts, fine: len(fs) == 0 || sel.whole,
-		agg: kpiAgg{days: map[int64]int64{}, dayT: map[int64]time.Time{}}}
+		agg: kpiSums{days: map[int64]int64{}, dayT: map[int64]time.Time{}}}
 }
 
 // fillKpis reads the buckets of the range and adds each one that carries the
 // selected website to the read's aggregates: the filtered traffic counters
 // under one filter, else the traffic counters, the latency histogram and the
 // unique-day value.
-func (m nodeView) fillKpis(sel siteSel, fs []monitoring.Filter, r *kpiRead, now time.Time, cov *coverage) error {
+func (m nodeView) fillKpis(sel siteSelection, fs []monitoring.Filter, r *kpiRead, now time.Time, cov *coverage) error {
 	return m.readFilled(r.start, r.end, now, r.parts, r.fine, cov, func(t time.Time, b *cm.MetricBucket) {
 		sb := siteBucket(b, sel)
 		if sb == nil {
@@ -189,7 +189,7 @@ func (m nodeView) fillKpis(sel siteSel, fs []monitoring.Filter, r *kpiRead, now 
 }
 
 // addLatency adds the bucket's latency histogram to agg.
-func (a *kpiAgg) addLatency(sb *cm.MetricBucket) {
+func (a *kpiSums) addLatency(sb *cm.MetricBucket) {
 	for k, v := range sb.Latency.Total.Counts {
 		if i := atoiKey(k); i >= 0 && i < len(a.hist) {
 			a.hist[i] += v
@@ -198,7 +198,7 @@ func (a *kpiAgg) addLatency(sb *cm.MetricBucket) {
 }
 
 // addDay keeps unique_day of the newest bucket of the UTC day t falls in.
-func (a *kpiAgg) addDay(t time.Time, sb *cm.MetricBucket) {
+func (a *kpiSums) addDay(t time.Time, sb *cm.MetricBucket) {
 	if p := sb.Clients.UniqueDay; p != nil {
 		d := t.Unix() / 86400
 		if t.After(a.dayT[d]) || a.dayT[d].IsZero() {
@@ -210,20 +210,20 @@ func (a *kpiAgg) addDay(t time.Time, sb *cm.MetricBucket) {
 // exactOf says whether the numbers under one filter are counted, not
 // estimated: not an estimated dimension, and country only for the whole
 // gateway (a website keeps no country top list).
-func exactOf(sel siteSel, f monitoring.Filter) bool {
+func exactOf(sel siteSelection, f monitoring.Filter) bool {
 	return !cm.EstimatedDimensions[f.Dim] && (sel.whole || f.Dim != "country")
 }
 
 // kpiFilteredSet fills the KPI row answered by one filter: requests, stopped
 // and would_block come from the top lists, the other KPIs need the request
 // ring (unavailable filter_needs_requests). Under status_class, stopped is
-// an estimate and would_block is unknown (StatusStoppedExact).
-func kpiFilteredSet(out websites.KpiSet, sel siteSel, f monitoring.Filter) websites.KpiSet {
+// an estimate and would_block is unknown (statusStoppedExact).
+func kpiFilteredSet(out websites.KpiSet, sel siteSelection, f monitoring.Filter) websites.KpiSet {
 	exact := exactOf(sel, f)
 	out.Requests.Exact, out.Stopped.Exact, out.WouldBlock.Exact = exact, exact, exact
 	need := websites.KpiValue{Unavailable: "filter_needs_requests"}
 	if f.Dim == "status_class" {
-		out.Stopped.Exact = exact && StatusStoppedExact
+		out.Stopped.Exact = exact && statusStoppedExact
 		out.WouldBlock = need
 	}
 	out.Visitors, out.PageViews, out.LatencyP95MS, out.ErrorRate = need, need, need, need
@@ -232,7 +232,7 @@ func kpiFilteredSet(out websites.KpiSet, sel siteSel, f monitoring.Filter) websi
 
 // kpiWholeSet fills the KPIs of the whole range (no filter): page views,
 // error rate, latency P95 and visitors from the read aggregates.
-func kpiWholeSet(out *websites.KpiSet, agg *kpiAgg, partial bool, gap string, val func(float64, bool) websites.KpiValue) {
+func kpiWholeSet(out *websites.KpiSet, agg *kpiSums, partial bool, gap string, val func(float64, bool) websites.KpiValue) {
 	out.PageViews = val(float64(agg.tc.PageViews), true)
 	if agg.tc.Requests > 0 {
 		out.ErrorRate = val(float64(agg.tc.Status.S5xx)/float64(agg.tc.Requests), true)
@@ -256,7 +256,7 @@ func (m nodeView) Realtime(site string, now time.Time) (websites.Realtime, error
 	if err != nil {
 		return websites.Realtime{}, err
 	}
-	out := websites.Realtime{Site: site, GeneratedAt: ts(now), Points: []websites.RealtimePoint{}}
+	out := websites.Realtime{Site: site, GeneratedAt: timestamp(now), Points: []websites.RealtimePoint{}}
 	if sel.none {
 		return out, nil
 	}
@@ -266,16 +266,16 @@ func (m nodeView) Realtime(site string, now time.Time) (websites.Realtime, error
 	}
 	// What is in memory is this gateway's: the group and another member
 	// take the last five minutes from the minute points below.
-	fromRing := m.Merged() || m.Foreign()
+	fromRing := m.addsUpNodes() || m.isOtherNode()
 	if !fromRing {
-		out.Requests5m, out.Stopped5m, out.WouldBlock5m, out.Visitors5m = m.Recent(slot, 5*time.Minute, now)
+		out.Requests5m, out.Stopped5m, out.WouldBlock5m, out.Visitors5m = m.recentOfSite(slot, 5*time.Minute, now)
 	}
 	ring := m.rings[1]
 	cur := ring.Start(now)
 	first := cur.Add(-30 * ring.Step)
 	pts := map[int64]websites.RealtimePoint{}
 	parts := readSeries
-	parts.only = onlyOf(sel)
+	parts.only = siteToRead(sel)
 	if !sel.whole {
 		parts.core = coreSites
 	}
@@ -284,13 +284,13 @@ func (m nodeView) Realtime(site string, now time.Time) (websites.Realtime, error
 		if sb == nil {
 			return
 		}
-		pts[t.Unix()] = websites.RealtimePoint{T: ts(t), Requests: sb.Traffic.Requests, Stopped: sb.Traffic.Stopped, WouldBlock: sb.Traffic.WouldBlock,
+		pts[t.Unix()] = websites.RealtimePoint{T: timestamp(t), Requests: sb.Traffic.Requests, Stopped: sb.Traffic.Stopped, WouldBlock: sb.Traffic.WouldBlock,
 			Visitors: sb.Clients.Unique, Partial: sb.Partial}
 	})
 	for t := first; t.Before(cur); t = t.Add(ring.Step) {
 		p, ok := pts[t.Unix()]
 		if !ok {
-			p = websites.RealtimePoint{T: ts(t)}
+			p = websites.RealtimePoint{T: timestamp(t)}
 		}
 		out.Points = append(out.Points, p)
 	}
@@ -306,20 +306,20 @@ func (m nodeView) Realtime(site string, now time.Time) (websites.Realtime, error
 		}
 	}
 	// The minute that runs now (partial).
-	p := websites.RealtimePoint{T: ts(cur), Partial: true}
-	if m.Foreign() {
+	p := websites.RealtimePoint{T: timestamp(cur), Partial: true}
+	if m.isOtherNode() {
 		out.Points = append(out.Points, p)
 		return out, nil
 	}
 	m.mu.Lock()
-	var s *siteAcc
+	var s *siteAccumulator
 	if sel.whole && (m.view() == nil || slot < 0) {
-		s = &siteAcc{c: m.a1m.c, unique: m.a1m.unique}
-	} else if slot >= 0 && slot < len(m.a1m.sites) {
-		s = m.a1m.sites[slot]
+		s = &siteAccumulator{counters: m.open1m.counters, unique: m.open1m.unique}
+	} else if slot >= 0 && slot < len(m.open1m.sites) {
+		s = m.open1m.sites[slot]
 	}
 	if s.used() {
-		p.Requests, p.Stopped, p.WouldBlock = s.c[cRequests], s.c[cStopped], s.c[cWouldBlock]
+		p.Requests, p.Stopped, p.WouldBlock = s.counters[cRequests], s.counters[cStopped], s.counters[cWouldBlock]
 		v := s.unique.estimate()
 		p.Visitors = &v
 	}

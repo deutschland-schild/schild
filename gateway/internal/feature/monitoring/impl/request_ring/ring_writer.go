@@ -12,26 +12,26 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
-// keep reports whether a visitor is in the sample of a level.
-func keep(v [8]byte, level uint8) bool {
+// inSample reports whether a visitor is in the sample of a level.
+func inSample(v [8]byte, level uint8) bool {
 	if level == 0 {
 		return true
 	}
 	return binary.BigEndian.Uint64(v[:])>>(64-level) == 0
 }
 
-func (r *Ring) handle(e *reqring.Entry) {
+func (r *RequestRing) writeEntry(e *reqring.RequestEntry) {
 	now := r.cfg.Now()
-	rec := &r.scratch
-	r.toRec(e, rec, now)
-	r.mem.add(rec)
-	r.pinWrite(e, rec, now)
-	seg := r.segFor(rec.T, now)
+	rec := &r.scratchRecord
+	r.toRecord(e, rec, now)
+	r.memory.add(rec)
+	r.keepContext(e, rec, now)
+	seg := r.segmentFor(rec.T, now)
 	if seg == nil {
 		return
 	}
-	if !keep(rec.Visitor, seg.info.level) {
-		r.sampled.Add(1)
+	if !inSample(rec.Visitor, seg.info.level) {
+		r.sampledOut.Add(1)
 		return
 	}
 	if err := seg.write(rec); err != nil {
@@ -39,11 +39,11 @@ func (r *Ring) handle(e *reqring.Entry) {
 		return
 	}
 	r.written.Add(1)
-	r.noteRec(seg, rec.T, rec.Seq)
+	r.noteRecord(seg, rec.T, rec.Seq)
 }
 
-func (r *Ring) noteRec(s *segWriter, t int64, seq uint64) {
-	r.mu.Lock()
+func (r *RequestRing) noteRecord(s *segmentWriter, t int64, seq uint64) {
+	r.filesLock.Lock()
 	fi := s.info
 	if seq != 0 {
 		if fi.seqMin == 0 || seq < fi.seqMin {
@@ -60,14 +60,14 @@ func (r *Ring) noteRec(s *segWriter, t int64, seq uint64) {
 	fi.count++
 	d := s.size - fi.size
 	fi.size = s.size
-	r.bytes += d
-	r.mu.Unlock()
+	r.fileBytes += d
+	r.filesLock.Unlock()
 }
 
-// toRec builds the record of an entry: visitor key instead of the address,
+// toRecord builds the record of an entry: visitor key instead of the address,
 // normalised host, template or redacted path, robots.txt check.
-func (r *Ring) toRec(e *reqring.Entry, rec *Rec, now time.Time) {
-	*rec = Rec{T: e.T, Site: e.Site, Host: normHost(e.Host), Ref: e.Referrer, Rules: e.Rules, NRules: min(e.NRules, 3),
+func (r *RequestRing) toRecord(e *reqring.RequestEntry, rec *ringRecord, now time.Time) {
+	*rec = ringRecord{T: e.T, Site: e.Site, Host: normalizedHost(e.Host), Ref: e.Referrer, Rules: e.Rules, NRules: min(e.NRules, 3),
 		PageView: e.PageView, Method: e.Method, Status: e.Status, Outcome: e.Outcome, WBReason: e.WBReason, Score: e.Score,
 		Country: e.Country, ASN: e.ASN, NetClass: e.NetClass, UAClass: e.UAClass, Browser: e.Browser, OS: e.OS, Device: e.Device, BotCat: e.BotCat,
 		Bot: e.Bot, Verif: e.Verif, HasBot: e.Bot != 0, Dur: e.Dur, BytesOut: e.BytesOut, Crawler: e.Crawler, Seq: e.Seq}
@@ -85,8 +85,8 @@ func (r *Ring) toRec(e *reqring.Entry, rec *Rec, now time.Time) {
 	if id, ok := parseUUID(e.EventID); ok {
 		rec.EventID, rec.HasEvent = id, true
 	}
-	if rec.HasBot && r.cfg.Robots != nil && e.RawPath != "" {
-		rec.Disallowed = r.cfg.Robots(rec.Site, e.Bot, e.RawPath)
+	if rec.HasBot && r.cfg.RobotsDisallowed != nil && e.RawPath != "" {
+		rec.Disallowed = r.cfg.RobotsDisallowed(rec.Site, e.Bot, e.RawPath)
 	}
 	rec.NetClass = clampToLen(rec.NetClass, len(reqring.NetClasses))
 	rec.Method = clampToLen(rec.Method, len(reqring.Methods))
@@ -116,11 +116,11 @@ func clampBotCat(v uint8) uint8 {
 
 // userAgent cleans a User-Agent (length, control characters) once: there are few distinct ones, and this
 // runs for every request (writer goroutine). The cache starts over when full.
-func (r *Ring) userAgent(ua string) string {
+func (r *RequestRing) userAgent(ua string) string {
 	if ua == "" {
 		return ""
 	}
-	if v, ok := r.uas[ua]; ok {
+	if v, ok := r.userAgents[ua]; ok {
 		return v
 	}
 	v := strings.Map(func(c rune) rune {
@@ -129,15 +129,15 @@ func (r *Ring) userAgent(ua string) string {
 		}
 		return c
 	}, redact.UserAgent(ua))
-	if len(r.uas) >= maxUAs {
-		clear(r.uas)
+	if len(r.userAgents) >= maxUserAgents {
+		clear(r.userAgents)
 	}
-	r.uas[strings.Clone(ua)] = v
+	r.userAgents[strings.Clone(ua)] = v
 	return v
 }
 
-// maxUAs bounds the User-Agent cache of the writer (about 8 MiB at worst).
-const maxUAs = 8192
+// maxUserAgents bounds the User-Agent cache of the writer (about 8 MiB at worst).
+const maxUserAgents = 8192
 
 // cutPath bounds a path at 512 bytes on a UTF-8 boundary and drops control
 // characters (RequestRecord.path).
@@ -164,9 +164,9 @@ func cutPath(p string) string {
 	return p
 }
 
-// normHost lower-cases a Host header and drops the port and a trailing
+// normalizedHost lower-cases a Host header and drops the port and a trailing
 // dot; control characters make it empty.
-func normHost(h string) string {
+func normalizedHost(h string) string {
 	if strings.HasPrefix(h, "[") {
 		if i := strings.IndexByte(h, ']'); i > 0 {
 			h = h[:i+1]
@@ -190,45 +190,45 @@ func normHost(h string) string {
 	return h
 }
 
-// segFor returns the open segment for a record, rotating at the 10 min
+// segmentFor returns the open segment for a record, rotating at the 10 min
 // boundary of the writer's clock and when a segment outgrows its share of
 // the cap or its dictionaries.
-func (r *Ring) segFor(t int64, now time.Time) *segWriter {
+func (r *RequestRing) segmentFor(t int64, now time.Time) *segmentWriter {
 	nowMs := now.UnixMilli()
 	slot := nowMs - nowMs%cr.SegmentStep.Milliseconds()
-	if r.seg != nil && (r.seg.info.start < slot || r.seg.full()) {
+	if r.openSampled != nil && (r.openSampled.info.start < slot || r.openSampled.full()) {
 		r.rotate(false)
 	}
-	if r.seg != nil && r.seg.size > r.segRawLimit() {
+	if r.openSampled != nil && r.openSampled.size > r.rawSegmentLimit() {
 		r.rotate(true)
 	}
-	if r.seg == nil {
-		if r.seg = r.openSeg(kindSeg, slot, r.level); r.seg == nil {
+	if r.openSampled == nil {
+		if r.openSampled = r.openSegment(kindSampled, slot, r.sampleLevel); r.openSampled == nil {
 			return nil
 		}
 	}
-	return r.seg
+	return r.openSampled
 }
 
-// openSeg creates a segment for the 10 min slot, or the next millisecond when
+// openSegment creates a segment for the 10 min slot, or the next millisecond when
 // the slot was already cut early; the new segment and its start are indexed.
 // The watermark advances before the attempt, so a failure moves the next
 // try on by one millisecond instead of retrying the same path. A nil result
 // means the segment could not be opened.
-func (r *Ring) openSeg(kind byte, slot int64, level uint8) *segWriter {
+func (r *RequestRing) openSegment(kind byte, slot int64, level uint8) *segmentWriter {
 	start := slot
-	last := &r.lastSegStart
-	if kind == kindPin {
+	last := &r.lastSampledStart
+	if kind == kindPinned {
 		last = &r.lastPinStart
 	}
 	if start <= *last {
 		start = *last + 1 // a segment cut early: the next one of the same 10 min
 	}
 	*last = start
-	s, err := createSeg(r.dir, kind, level, start)
+	s, err := createSegment(r.dir, kind, level, start)
 	if err != nil {
 		msg := "request ring: cannot open a segment"
-		if kind == kindPin {
+		if kind == kindPinned {
 			msg = "request ring: cannot open a pinned segment"
 		}
 		r.logs.Warn(r.cfg.Log, msg, "err", err)
@@ -238,72 +238,72 @@ func (r *Ring) openSeg(kind byte, slot int64, level uint8) *segWriter {
 	return s
 }
 
-func (r *Ring) addFile(fi *fileInfo) {
-	r.mu.Lock()
+func (r *RequestRing) addFile(fi *segmentFile) {
+	r.filesLock.Lock()
 	r.files = append(r.files, fi)
-	r.bytes += fi.size
+	r.fileBytes += fi.size
 	r.sortFiles()
-	r.mu.Unlock()
+	r.filesLock.Unlock()
 }
 
-// slotBudget is the share of the cap of one 10 min segment: 48 h of
+// segmentBudget is the share of the cap of one 10 min segment: 48 h of
 // segments fill the cap (FEAT-11). A longer keep_hours does not make it
 // smaller: quiet days stay complete and the oldest go first above the cap;
 // only a wave samples, so it cannot push out the history at once.
-func (r *Ring) slotBudget() int64 {
+func (r *RequestRing) segmentBudget() int64 {
 	return r.cfg.MaxBytes / int64(min(r.cfg.KeepHours, cr.SampleBudgetHours)*6)
 }
 
-// segRawLimit: a raw segment larger than this is cut early and the next
+// rawSegmentLimit: a raw segment larger than this is cut early and the next
 // one samples harder (the compressed form is about rawRatio smaller).
-func (r *Ring) segRawLimit() int64 {
-	r.mu.Lock()
+func (r *RequestRing) rawSegmentLimit() int64 {
+	r.filesLock.Lock()
 	ratio := r.rawRatio // written by the closer
-	r.mu.Unlock()
-	l := int64(float64(r.slotBudget()) * max(ratio, 1) * 1.5)
+	r.filesLock.Unlock()
+	l := int64(float64(r.segmentBudget()) * max(ratio, 1) * 1.5)
 	return max(l, 64<<10)
 }
 
 // rotate closes the open segment. cut: it outgrew its budget, the next one
 // keeps half the visitors.
-func (r *Ring) rotate(cut bool) {
-	s := r.seg
-	r.seg = nil
-	r.closeSeg(s)
-	if cut && r.level < maxLevel {
-		r.level++
+func (r *RequestRing) rotate(cut bool) {
+	s := r.openSampled
+	r.openSampled = nil
+	r.closeSegment(s)
+	if cut && r.sampleLevel < maxLevel {
+		r.sampleLevel++
 	}
 }
 
-func (r *Ring) closeSeg(s *segWriter) {
+func (r *RequestRing) closeSegment(s *segmentWriter) {
 	if err := s.close(); err != nil {
 		r.logs.Warn(r.cfg.Log, "request ring: closing a segment failed", "err", err)
 	}
-	r.mu.Lock()
+	r.filesLock.Lock()
 	s.info.open = false
 	d := s.size - s.info.size
 	s.info.size = s.size
-	r.bytes += d
-	r.mu.Unlock()
-	r.served.dirty.Store(true) // its range of numbers goes into the index
+	r.fileBytes += d
+	r.filesLock.Unlock()
+	r.servedFiles.dirty.Store(true) // its range of numbers goes into the index
 	select {
 	case r.closing <- s.info:
 	default:
-		r.closeFile(s.info) // the closer is behind: close here
+		r.compressClosed(s.info) // the closer is behind: close here
 	}
 }
 
-// closeFile compresses a closed raw segment (closer goroutine).
-func (r *Ring) closeFile(fi *fileInfo) {
-	r.mu.Lock()
+// compressClosed compresses a closed raw segment (closer goroutine).
+func (r *RequestRing) compressClosed(fi *segmentFile) {
+	r.filesLock.Lock()
 	gone, path, rawSize := fi.gone, fi.path, fi.size
-	r.mu.Unlock()
+	r.filesLock.Unlock()
 	if gone {
 		return
 	}
-	nfi, err := compressFile(path)
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	nfi, err := compressSegment(path)
+	r.filesLock.Lock()
+	defer r.filesLock.Unlock()
 	if err != nil {
 		r.logs.Warn(r.cfg.Log, "request ring: compressing a segment failed, removed", "err", err)
 		os.Remove(path)
@@ -314,27 +314,27 @@ func (r *Ring) closeFile(fi *fileInfo) {
 		os.Remove(nfi.path)
 		return
 	}
-	r.bytes += nfi.size - fi.size
+	r.fileBytes += nfi.size - fi.size
 	fi.path, fi.size, fi.raw, fi.min, fi.max, fi.count = nfi.path, nfi.size, false, nfi.min, nfi.max, nfi.count
-	if fi.kind == kindSeg && nfi.size > 0 {
-		r.lastZ, r.lastLevel = nfi.size, fi.level
+	if fi.kind == kindSampled && nfi.size > 0 {
+		r.lastClosedSize, r.lastClosedLevel = nfi.size, fi.level
 		r.rawRatio = float64(rawSize) / float64(nfi.size)
 	}
 }
 
-func (r *Ring) dropFileLocked(fi *fileInfo) {
+func (r *RequestRing) dropFileLocked(fi *segmentFile) {
 	for i, f := range r.files {
 		if f == fi {
 			r.files = append(r.files[:i], r.files[i+1:]...)
-			r.bytes -= fi.size
+			r.fileBytes -= fi.size
 			fi.gone = true
 			return
 		}
 	}
 }
 
-func (r *Ring) flushOpen() {
-	for _, s := range []*segWriter{r.seg, r.pin} {
+func (r *RequestRing) flushOpen() {
+	for _, s := range []*segmentWriter{r.openSampled, r.openPinned} {
 		if s != nil {
 			if err := s.flush(); err != nil {
 				r.logs.Warn(r.cfg.Log, "request ring: flush failed", "err", err)
@@ -345,24 +345,24 @@ func (r *Ring) flushOpen() {
 
 // housekeep runs every second: flush, rotation of an idle segment, the
 // sampling level, retention, the cap, expired pins and the memory ring.
-func (r *Ring) housekeep(now time.Time) {
+func (r *RequestRing) housekeep(now time.Time) {
 	r.flushOpen()
 	nowMs := now.UnixMilli()
 	slot := nowMs - nowMs%cr.SegmentStep.Milliseconds()
-	if r.seg != nil && r.seg.info.start < slot {
+	if r.openSampled != nil && r.openSampled.info.start < slot {
 		r.rotate(false)
 		r.adjustLevel()
 	}
-	if r.pin != nil && r.pin.info.start < slot {
-		r.closeSeg(r.pin)
-		r.pin = nil
+	if r.openPinned != nil && r.openPinned.info.start < slot {
+		r.closeSegment(r.openPinned)
+		r.openPinned = nil
 	}
-	for v, p := range r.pins {
+	for v, p := range r.pinnedVisitors {
 		if p.until < nowMs {
-			delete(r.pins, v)
+			delete(r.pinnedVisitors, v)
 		}
 	}
-	r.mem.expire(nowMs - cr.ContextRingWindow.Milliseconds())
+	r.memory.expire(nowMs - cr.ContextRingWindow.Milliseconds())
 	r.retain(now)
 	r.saveServed()
 	r.logs.Flush()
@@ -372,11 +372,11 @@ func (r *Ring) housekeep(now time.Time) {
 // of the last closed one: a segment may use its share of the cap
 // (max_size_mb / (min(keep_hours, 48) x 6)); above it the next keeps half the
 // visitors per step, below 40 % of it twice as many.
-func (r *Ring) adjustLevel() {
-	r.mu.Lock()
-	z, lv := r.lastZ, r.lastLevel
-	r.mu.Unlock()
-	b := r.slotBudget()
+func (r *RequestRing) adjustLevel() {
+	r.filesLock.Lock()
+	z, lv := r.lastClosedSize, r.lastClosedLevel
+	r.filesLock.Unlock()
+	b := r.segmentBudget()
 	if z <= 0 || b <= 0 {
 		return
 	}
@@ -386,10 +386,10 @@ func (r *Ring) adjustLevel() {
 		l++
 	}
 	switch {
-	case l > r.level:
-		r.level = l
-	case l < r.level && float64(z) < float64(b)*0.4:
-		r.level--
+	case l > r.sampleLevel:
+		r.sampleLevel = l
+	case l < r.sampleLevel && float64(z) < float64(b)*0.4:
+		r.sampleLevel--
 	}
 }
 
@@ -397,39 +397,39 @@ func (r *Ring) adjustLevel() {
 // older than PinKeepHours (FEAT-12, FEAT-11) and, above max_size_mb, the oldest files
 // first, pinned or not (ADR-0011). An open segment that alone exceeds the cap is
 // cut.
-func (r *Ring) retain(now time.Time) {
+func (r *RequestRing) retain(now time.Time) {
 	cutoff := now.Add(-time.Duration(r.cfg.KeepHours) * time.Hour).UnixMilli()
 	pinCutoff := now.Add(-time.Duration(r.cfg.PinKeepHours) * time.Hour).UnixMilli()
-	r.mu.Lock()
+	r.filesLock.Lock()
 	del, over := r.retainLocked(cutoff, pinCutoff)
-	r.mu.Unlock()
+	r.filesLock.Unlock()
 	removeSegments(del)
-	if over && r.seg != nil {
+	if over && r.openSampled != nil {
 		r.rotate(true)
 	}
 }
 
-// retainLocked applies the age cutoffs and the cap under r.mu and reports
+// retainLocked applies the age cutoffs and the cap under filesLock and reports
 // the files to remove and whether the cap is still exceeded.
-func (r *Ring) retainLocked(cutoff, pinCutoff int64) ([]string, bool) {
+func (r *RequestRing) retainLocked(cutoff, pinCutoff int64) ([]string, bool) {
 	var del []string
 	keepF := r.files[:0]
 	for _, f := range r.files {
 		cut := cutoff
-		if f.kind == kindPin {
+		if f.kind == kindPinned {
 			cut = pinCutoff
 		}
 		if !f.open && f.max < cut && f.start < cut {
 			del = append(del, f.path)
-			r.bytes -= f.size
+			r.fileBytes -= f.size
 			f.gone = true
-			r.served.left(f)
+			r.servedFiles.left(f)
 			continue
 		}
 		keepF = append(keepF, f)
 	}
 	r.files = keepF
-	for r.bytes > r.cfg.MaxBytes {
+	for r.fileBytes > r.cfg.MaxBytes {
 		i := 0
 		for i < len(r.files) && r.files[i].open {
 			i++
@@ -439,12 +439,12 @@ func (r *Ring) retainLocked(cutoff, pinCutoff int64) ([]string, bool) {
 		}
 		f := r.files[i]
 		del = append(del, f.path)
-		r.bytes -= f.size
+		r.fileBytes -= f.size
 		f.gone = true
-		r.served.left(f)
+		r.servedFiles.left(f)
 		r.files = append(r.files[:i], r.files[i+1:]...)
 	}
-	return del, r.bytes > r.cfg.MaxBytes
+	return del, r.fileBytes > r.cfg.MaxBytes
 }
 
 // removeSegments removes the files retention dropped, and the compressed

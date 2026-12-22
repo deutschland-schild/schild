@@ -8,8 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-// ---------------------------------------------------------------- alerts
-
 const maxAlertSets = 16
 
 // Bounds of an alert scan.
@@ -20,15 +18,15 @@ const (
 
 // Alerts scans the range twice: the first pass counts pages and rules and
 // finds the visitors with alerts, the second summarises those visitors.
-func (r *Ring) Alerts(ctx context.Context, site string, from, to time.Time) (*reqring.AlertStats, error) {
-	if err := r.wait(ctx); err != nil {
+func (r *RequestRing) Alerts(ctx context.Context, site string, from, to time.Time) (*reqring.AlertStats, error) {
+	if err := r.lockForQuery(ctx); err != nil {
 		return nil, err
 	}
-	defer r.unlock()
-	k := newKeyer()
+	defer r.unlockAfterQuery()
+	k := newDimensionKeys()
 	st := &reqring.AlertStats{Pages: map[string]*reqring.PageStats{}, Rules: map[string]*reqring.RuleStats{}, Visitors: map[[8]byte]*reqring.VisitorStats{}}
 	f, t := from.UnixMilli(), to.UnixMilli()
-	info, err := r.aggScan(ctx, f, t, func(x *Rec, w float64) {
+	info, err := r.scanRecords(ctx, f, t, func(x *ringRecord, w float64) {
 		if site != "" && x.Site != site {
 			return
 		}
@@ -38,7 +36,7 @@ func (r *Ring) Alerts(ctx context.Context, site string, from, to time.Time) (*re
 		return nil, err
 	}
 	if len(st.Visitors) > 0 {
-		if _, err := r.aggScan(ctx, f, t, func(x *Rec, _ float64) {
+		if _, err := r.scanRecords(ctx, f, t, func(x *ringRecord, _ float64) {
 			if site != "" && x.Site != site {
 				return
 			}
@@ -56,7 +54,7 @@ func (r *Ring) Alerts(ctx context.Context, site string, from, to time.Time) (*re
 
 // addAlertRecord counts one record of the first alert pass in its page entry,
 // its rule entries and the visitor set.
-func addAlertRecord(st *reqring.AlertStats, k *keyer, x *Rec, w float64) {
+func addAlertRecord(st *reqring.AlertStats, k *dimensionKeys, x *ringRecord, w float64) {
 	key := reqring.PageKey(x.Site, k.path(x))
 	p := st.Pages[key]
 	if p == nil {
@@ -69,11 +67,11 @@ func addAlertRecord(st *reqring.AlertStats, k *keyer, x *Rec, w float64) {
 	p.Requests += w
 	p.Status[min(max(int(x.Status/100)-1, 0), 4)] += w
 	p.Hist[min(int(x.Dur), cm.HistogramBuckets-1)] += w
-	if !alert(x) {
+	if !isWAFAlert(x) {
 		return
 	}
 	p.Detections += w
-	if x.Outcome == reqring.OutBlockedWAF {
+	if x.Outcome == reqring.OutcomeBlockedWAF {
 		p.Blocked += w
 	} else {
 		p.WouldBlock += w
@@ -101,7 +99,7 @@ func newPageStats(site string) *reqring.PageStats {
 
 // addRuleHit counts an alert record of rule id in the page entry of key and
 // the rule entry of id.
-func addRuleHit(st *reqring.AlertStats, p *reqring.PageStats, key, id string, x *Rec, w float64) {
+func addRuleHit(st *reqring.AlertStats, p *reqring.PageStats, key, id string, x *ringRecord, w float64) {
 	p.Rules[id] += w
 	if f, ok := p.AlertFirst[id]; !ok || x.T < f {
 		p.AlertFirst[id] = x.T
@@ -123,7 +121,7 @@ func addRuleHit(st *reqring.AlertStats, p *reqring.PageStats, key, id string, x 
 		st.Rules[id] = rs
 	}
 	rs.Detections += w
-	if x.Outcome == reqring.OutBlockedWAF {
+	if x.Outcome == reqring.OutcomeBlockedWAF {
 		rs.Blocked += w
 	} else {
 		rs.WouldBlock += w
@@ -136,7 +134,7 @@ func addRuleHit(st *reqring.AlertStats, p *reqring.PageStats, key, id string, x 
 
 // addVisitorRecord counts one record of the second alert pass in the stats of the
 // visitor with alerts (the caller found that visitor).
-func addVisitorRecord(v *reqring.VisitorStats, x *Rec) {
+func addVisitorRecord(v *reqring.VisitorStats, x *ringRecord) {
 	v.Requests++
 	if x.PageView {
 		v.PageViews++
@@ -144,10 +142,10 @@ func addVisitorRecord(v *reqring.VisitorStats, x *Rec) {
 	if x.Status/100 == 2 {
 		v.S2xx++
 	}
-	if browserFwd(x) || int(x.BotCat) == len(cm.BotCategories)-1 && !x.HasBot {
+	if isForwardedBrowser(x) || int(x.BotCat) == len(cm.BotCategories)-1 && !x.HasBot {
 		v.Browser = true
 	}
-	if alert(x) {
+	if isWAFAlert(x) {
 		v.Alerts++
 		if len(v.AlertRules) < maxAlertSets {
 			var set [3]string
@@ -159,13 +157,11 @@ func addVisitorRecord(v *reqring.VisitorStats, x *Rec) {
 	}
 }
 
-// ---------------------------------------------------------------- bots
-
-// BotStats of one catalogue bot.
-type BotStats struct {
+// botCounts of one catalogue bot.
+type botCounts struct {
 	Requests, BytesOut float64
 	LastSeen           int64
-	Verif              [5]float64 // by Entry.Verif
+	Verif              [5]float64 // by RequestEntry.Verif
 	Disallowed         float64
 	Blocked            float64 // FEAT-07: blocked_crawler
 	WouldBlock         float64 // FEAT-07: would_block of the crawler policy alone
@@ -173,22 +169,22 @@ type BotStats struct {
 	Category           uint8
 }
 
-// BotScan is the result of a bot scan.
-type BotScan struct {
-	Bots       map[uint16]*BotStats
+// botScan is the result of a bot scan.
+type botScan struct {
+	Bots       map[uint16]*botCounts
 	Categories map[uint8]*[3]float64 // requests, bytes, distinct bots
 	MinRate    float64
 }
 
-// Bots scans the range for the bot overview.
-func (r *Ring) Bots(ctx context.Context, site string, from, to time.Time) (*BotScan, error) {
-	if err := r.wait(ctx); err != nil {
+// scanBots scans the range for the bot overview.
+func (r *RequestRing) scanBots(ctx context.Context, site string, from, to time.Time) (*botScan, error) {
+	if err := r.lockForQuery(ctx); err != nil {
 		return nil, err
 	}
-	defer r.unlock()
-	out := &BotScan{Bots: map[uint16]*BotStats{}, Categories: map[uint8]*[3]float64{}}
+	defer r.unlockAfterQuery()
+	out := &botScan{Bots: map[uint16]*botCounts{}, Categories: map[uint8]*[3]float64{}}
 	seen := map[uint16]bool{}
-	info, err := r.aggScan(ctx, from.UnixMilli(), to.UnixMilli(), func(x *Rec, w float64) {
+	info, err := r.scanRecords(ctx, from.UnixMilli(), to.UnixMilli(), func(x *ringRecord, w float64) {
 		if site != "" && x.Site != site {
 			return
 		}
@@ -208,7 +204,7 @@ func (r *Ring) Bots(ctx context.Context, site string, from, to time.Time) (*BotS
 		}
 		b := out.Bots[x.Bot]
 		if b == nil {
-			b = &BotStats{Category: x.BotCat}
+			b = &botCounts{Category: x.BotCat}
 			out.Bots[x.Bot] = b
 		}
 		b.Requests += w
@@ -219,7 +215,7 @@ func (r *Ring) Bots(ctx context.Context, site string, from, to time.Time) (*BotS
 			b.Disallowed += w
 		}
 		switch {
-		case x.Outcome == reqring.OutBlockedCrawler:
+		case x.Outcome == reqring.OutcomeBlockedCrawler:
 			b.Blocked += w
 		case x.Crawler:
 			b.WouldBlock += w

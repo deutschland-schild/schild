@@ -10,8 +10,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
-// MaxBreakdownBuckets bounds one breakdown: the default 10 min ring (14 d).
-const MaxBreakdownBuckets = 2016
+// maxBreakdownBuckets bounds one breakdown: the default 10 min ring (14 d).
+const maxBreakdownBuckets = 2016
 
 type mergedEntry struct {
 	e          cm.TopEntry
@@ -25,10 +25,10 @@ type breakdownWindow struct {
 	now        time.Time
 }
 
-// breakdownAgg accumulates the buckets of one breakdown.
-type breakdownAgg struct {
+// breakdownSums accumulates the buckets of one breakdown.
+type breakdownSums struct {
 	by        string
-	sel       siteSel
+	sel       siteSelection
 	view      *sites.View
 	single    bool
 	estimated bool
@@ -38,13 +38,13 @@ type breakdownAgg struct {
 	missSum   int64
 }
 
-func newBreakdownAgg(m nodeView, by string, sel siteSel) *breakdownAgg {
+func newBreakdownSums(m nodeView, by string, sel siteSelection) *breakdownSums {
 	v := m.view()
 	listK := cm.TopK
 	if !sel.whole {
 		listK = cm.SiteTopK
 	}
-	return &breakdownAgg{
+	return &breakdownSums{
 		by:        by,
 		sel:       sel,
 		view:      v,
@@ -76,14 +76,14 @@ func validateBreakdown(by string, from, to time.Time) (bool, error) {
 	return ringDim, nil
 }
 
-func (m nodeView) breakdownRange(sel siteSel, from, to, now time.Time) (breakdownWindow, error) {
+func (m nodeView) breakdownRange(sel siteSelection, from, to, now time.Time) (breakdownWindow, error) {
 	ring := m.rings[1]
 	if from.Before(ring.Oldest(now)) || int(to.Sub(from)/ring.Step) > cm.MaxPoints || !sel.whole {
 		// Per-website top lists live in the 10 min ring only (FEAT-04).
 		ring = m.rings[2]
 	}
-	if int(to.Sub(from)/ring.Step) > MaxBreakdownBuckets {
-		return breakdownWindow{}, &monitoring.ErrInvalid{Param: "from", Msg: fmt.Sprintf("at most %d buckets", MaxBreakdownBuckets)}
+	if int(to.Sub(from)/ring.Step) > maxBreakdownBuckets {
+		return breakdownWindow{}, &monitoring.ErrInvalid{Param: "from", Msg: fmt.Sprintf("at most %d buckets", maxBreakdownBuckets)}
 	}
 	start, end := ring.Start(from), ring.Start(to.Add(-time.Nanosecond))
 	if o := ring.Oldest(now); start.Before(o) {
@@ -95,7 +95,7 @@ func (m nodeView) breakdownRange(sel siteSel, from, to, now time.Time) (breakdow
 	return breakdownWindow{ring: ring, start: start, end: end, now: now}, nil
 }
 
-func breakdownParts(by string, sel siteSel) readParts {
+func breakdownParts(by string, sel siteSelection) readParts {
 	parts := readBreakdown(by)
 	if !sel.whole {
 		parts.core = coreSites // the website's counters are in its part
@@ -104,7 +104,7 @@ func breakdownParts(by string, sel siteSel) readParts {
 	if by == "status_class" || by == "site" {
 		parts.top = false // from the counters
 	}
-	parts.only = onlyOf(sel)
+	parts.only = siteToRead(sel)
 	if by == "site" {
 		// One totals row per bucket, not every website's part (evening
 		// measurement 2026-10-29 4.2).
@@ -113,7 +113,7 @@ func breakdownParts(by string, sel siteSel) readParts {
 	return parts
 }
 
-func (m nodeView) readBreakdownBuckets(win breakdownWindow, parts readParts, sel siteSel, by string, cov *coverage, fn func(time.Time, *cm.MetricBucket)) error {
+func (m nodeView) readBreakdownBuckets(win breakdownWindow, parts readParts, sel siteSelection, by string, cov *coverage, fn func(time.Time, *cm.MetricBucket)) error {
 	if win.ring.Resolution != m.rings[2].Resolution {
 		return m.readNodes(win.ring, win.start, win.end, parts, func(t time.Time, b *cm.MetricBucket) {
 			cov.add(t, b.Partial, b.GapKind)
@@ -129,7 +129,7 @@ func (m nodeView) readBreakdownBuckets(win breakdownWindow, parts readParts, sel
 	return m.readFilledMerged(win.start, win.end, win.now, parts, fine, cov, func(t time.Time, b *cm.MetricBucket, _ float64) { fn(t, b) })
 }
 
-func (a *breakdownAgg) add(_ time.Time, b0 *cm.MetricBucket) {
+func (a *breakdownSums) add(_ time.Time, b0 *cm.MetricBucket) {
 	b := siteBucket(b0, a.sel)
 	if b == nil {
 		return
@@ -168,7 +168,7 @@ func (a *breakdownAgg) add(_ time.Time, b0 *cm.MetricBucket) {
 	}
 }
 
-func (a *breakdownAgg) listFor(b *cm.MetricBucket) []cm.TopEntry {
+func (a *breakdownSums) listFor(b *cm.MetricBucket) []cm.TopEntry {
 	switch a.by {
 	case "status_class":
 		s := b.Traffic.Status
@@ -183,7 +183,7 @@ func (a *breakdownAgg) listFor(b *cm.MetricBucket) []cm.TopEntry {
 			}
 			return list
 		case a.single:
-			key := DefaultSite
+			key := defaultSite
 			if a.view != nil && len(a.view.Websites()) > 0 {
 				key = a.view.Websites()[0].ID
 			}
@@ -197,7 +197,7 @@ func (a *breakdownAgg) listFor(b *cm.MetricBucket) []cm.TopEntry {
 	return nil
 }
 
-func (a *breakdownAgg) items() []cm.TopEntry {
+func (a *breakdownSums) items() []cm.TopEntry {
 	items := make([]cm.TopEntry, 0, len(a.merged))
 	for _, x := range a.merged {
 		e := x.e

@@ -23,6 +23,41 @@ type seriesReadPlan struct {
 	merge int
 }
 
+// seriesPoint merges the buckets of one point: counters and histograms
+// summed, gauges avg of averages, min of minima, max of maxima, estimates
+// the mean of the bucket values.
+type seriesPoint struct {
+	n       int
+	first   *cm.MetricBucket
+	traffic cm.TrafficCounters
+	hist    [nHist]map[string]int64
+	uniq    mergedEstimate
+	fresh   mergedEstimate
+	day     mergedEstimate
+	bots    mergedEstimate
+	values  mergedValues
+	objects map[string]*mergedValues
+	order   []string
+	kinds   map[string]string
+	partial bool
+	span    float64
+}
+
+type mergedEstimate struct {
+	sum int64
+	n   int64
+}
+
+type gaugeMerge struct {
+	sumAvg, min, max float64
+	n                int
+}
+
+type mergedValues struct {
+	gauges   map[string]*gaugeMerge
+	counters map[string]float64
+}
+
 func newSeriesReadPlan(plan cm.SeriesPlan, now time.Time) seriesReadPlan {
 	pl := seriesReadPlan{
 		ring:  plan.Ring,
@@ -79,13 +114,13 @@ func (m nodeView) Series(q monitoring.SeriesQuery, now time.Time) (cm.SeriesResu
 	if err != nil {
 		return cm.SeriesResult{}, err
 	}
-	res := cm.SeriesResult{From: ts(pl.first), To: ts(pl.end), Resolution: pl.ring.Resolution, StepS: int(pl.step.Seconds()), Points: pl.n,
+	res := cm.SeriesResult{From: timestamp(pl.first), To: timestamp(pl.end), Resolution: pl.ring.Resolution, StepS: int(pl.step.Seconds()), Points: pl.n,
 		Site: q.Site, Series: []cm.MetricSeries{}, Restarts: []string{}}
 	if pl.merge > 1 {
 		res.BucketsPerPoint = pl.merge
 	}
 	for _, t := range starts {
-		res.Restarts = append(res.Restarts, ts(t))
+		res.Restarts = append(res.Restarts, timestamp(t))
 	}
 	if len(filters) == 1 {
 		res.Filters, res.Source = q.Filters, "rings"
@@ -96,23 +131,23 @@ func (m nodeView) Series(q monitoring.SeriesQuery, now time.Time) (cm.SeriesResu
 	return res, nil
 }
 
-func (m nodeView) parseSeriesQuery(q monitoring.SeriesQuery) (siteSel, []monitoring.Filter, []cm.Query, error) {
+func (m nodeView) parseSeriesQuery(q monitoring.SeriesQuery) (siteSelection, []monitoring.Filter, []cm.Query, error) {
 	sel, err := m.selectSite(q.Site)
 	if err != nil {
-		return siteSel{}, nil, nil, &monitoring.ErrInvalid{Param: "site", Msg: "unknown site"}
+		return siteSelection{}, nil, nil, &monitoring.ErrInvalid{Param: "site", Msg: "unknown site"}
 	}
 	filters, err := monitoring.ParseFilters(q.Filters)
 	if err != nil {
-		return siteSel{}, nil, nil, err
+		return siteSelection{}, nil, nil, err
 	}
 	if len(q.Metrics) == 0 || len(q.Metrics) > cm.MaxSeries {
-		return siteSel{}, nil, nil, &monitoring.ErrInvalid{Param: "metric", Msg: "1 to 16 metrics"}
+		return siteSelection{}, nil, nil, &monitoring.ErrInvalid{Param: "metric", Msg: "1 to 16 metrics"}
 	}
 	var qs []cm.Query
 	for _, s := range q.Metrics {
 		p, err := cm.ParseQuery(s)
 		if err != nil {
-			return siteSel{}, nil, nil, &monitoring.ErrInvalid{Param: "metric", Msg: err.Error()}
+			return siteSelection{}, nil, nil, &monitoring.ErrInvalid{Param: "metric", Msg: err.Error()}
 		}
 		qs = append(qs, p)
 	}
@@ -137,7 +172,7 @@ func seriesResolutionAllowed(res string, rings []cm.Ring) bool {
 	return len(rings) > 1 && res == string(rings[1].Resolution)
 }
 
-func seriesParts(sel siteSel, filters []monitoring.Filter) readParts {
+func seriesParts(sel siteSelection, filters []monitoring.Filter) readParts {
 	parts := readSeries
 	if len(filters) == 1 {
 		parts = readParts{core: coreAll, top: true, dim: filters[0].Dim}
@@ -148,13 +183,13 @@ func seriesParts(sel siteSel, filters []monitoring.Filter) readParts {
 			parts.top = false
 		}
 	}
-	parts.only = onlyOf(sel)
+	parts.only = siteToRead(sel)
 	return parts
 }
 
 // readSeries reads the planned range and passes each bucket with its
 // covered span to fn.
-func (m nodeView) readSeries(pl seriesReadPlan, sel siteSel, filters []monitoring.Filter, parts readParts, starts []time.Time, now time.Time, fn func(time.Time, *cm.MetricBucket, float64)) error {
+func (m nodeView) readSeries(pl seriesReadPlan, sel siteSelection, filters []monitoring.Filter, parts readParts, starts []time.Time, now time.Time, fn func(time.Time, *cm.MetricBucket, float64)) error {
 	if pl.ring.Resolution != m.rings[2].Resolution {
 		return m.readNodes(pl.ring, pl.from, pl.end.Add(-pl.ring.Step), parts, func(t time.Time, b *cm.MetricBucket) {
 			fn(t, b, bucketSpan(t, pl.ring.Step, b.Partial, starts))
@@ -170,8 +205,8 @@ func (m nodeView) readSeries(pl seriesReadPlan, sel siteSel, filters []monitorin
 }
 
 // aggregateSeries reads the planned range and merges the buckets per point.
-func (m nodeView) aggregateSeries(pl seriesReadPlan, sel siteSel, filters []monitoring.Filter, parts readParts, starts []time.Time, now time.Time) ([]*pointAgg, error) {
-	points := make([]*pointAgg, pl.n)
+func (m nodeView) aggregateSeries(pl seriesReadPlan, sel siteSelection, filters []monitoring.Filter, parts readParts, starts []time.Time, now time.Time) ([]*seriesPoint, error) {
+	points := make([]*seriesPoint, pl.n)
 	add := func(t time.Time, b *cm.MetricBucket, span float64) {
 		i := int(t.Sub(pl.first) / pl.step)
 		if i < 0 || i >= pl.n {
@@ -189,7 +224,7 @@ func (m nodeView) aggregateSeries(pl seriesReadPlan, sel siteSel, filters []moni
 			sb = &cm.MetricBucket{T: sb.T, Resolution: sb.Resolution, StepS: sb.StepS, Partial: sb.Partial, Traffic: tr}
 		}
 		if points[i] == nil {
-			points[i] = &pointAgg{}
+			points[i] = &seriesPoint{}
 		}
 		points[i].add(sb, span)
 	}
@@ -200,7 +235,7 @@ func (m nodeView) aggregateSeries(pl seriesReadPlan, sel siteSel, filters []moni
 }
 
 // seriesPartial marks partial or current (unwritten) points.
-func seriesPartial(points []*pointAgg, first time.Time, step time.Duration, cur time.Time) []bool {
+func seriesPartial(points []*seriesPoint, first time.Time, step time.Duration, cur time.Time) []bool {
 	partial := make([]bool, len(points))
 	anyPartial := false
 	for i := range points {
@@ -214,7 +249,7 @@ func seriesPartial(points []*pointAgg, first time.Time, step time.Duration, cur 
 	return partial
 }
 
-func seriesBuckets(points []*pointAgg) ([]*cm.MetricBucket, []float64) {
+func seriesBuckets(points []*seriesPoint) ([]*cm.MetricBucket, []float64) {
 	buckets := make([]*cm.MetricBucket, len(points))
 	spans := make([]float64, len(points))
 	for i, p := range points {
@@ -242,7 +277,7 @@ func (m nodeView) seriesObjects(object string, buckets []*cm.MetricBucket, kind 
 			}
 		}
 	}
-	if s := m.last.Load(); s != nil {
+	if s := m.lastSample.Load(); s != nil {
 		for _, o := range s.objects {
 			if o.kind == kind && !seen[o.object] {
 				seen[o.object] = true
@@ -255,7 +290,7 @@ func (m nodeView) seriesObjects(object string, buckets []*cm.MetricBucket, kind 
 }
 
 // seriesList builds at most maxSeries series: the cap ends both loops.
-func (m nodeView) seriesList(q monitoring.SeriesQuery, qs []cm.Query, filters []monitoring.Filter, sel siteSel, buckets []*cm.MetricBucket, spans []float64) []cm.MetricSeries {
+func (m nodeView) seriesList(q monitoring.SeriesQuery, qs []cm.Query, filters []monitoring.Filter, sel siteSelection, buckets []*cm.MetricBucket, spans []float64) []cm.MetricSeries {
 	out := []cm.MetricSeries{}
 series:
 	for _, p := range qs {
@@ -302,39 +337,14 @@ func bucketSpan(t time.Time, step time.Duration, partial bool, starts []time.Tim
 	return span
 }
 
-// pointAgg merges the buckets of one point: counters and histograms
-// summed, gauges avg of averages, min of minima, max of maxima, estimates
-// the mean of the bucket values.
-type pointAgg struct {
-	n       int
-	first   *cm.MetricBucket
-	traffic cm.TrafficCounters
-	hist    [nHist]map[string]int64
-	uniq    estAgg
-	fresh   estAgg
-	day     estAgg
-	bots    estAgg
-	values  valuesAgg
-	objects map[string]*valuesAgg
-	order   []string
-	kinds   map[string]string
-	partial bool
-	span    float64
-}
-
-type estAgg struct {
-	sum int64
-	n   int64
-}
-
-func (e *estAgg) add(p *int64) {
+func (e *mergedEstimate) add(p *int64) {
 	if p != nil {
 		e.sum += *p
 		e.n++
 	}
 }
 
-func (e *estAgg) value() *int64 {
+func (e *mergedEstimate) value() *int64 {
 	if e.n == 0 {
 		return nil
 	}
@@ -342,17 +352,7 @@ func (e *estAgg) value() *int64 {
 	return &v
 }
 
-type gaugeMerge struct {
-	sumAvg, min, max float64
-	n                int
-}
-
-type valuesAgg struct {
-	gauges   map[string]*gaugeMerge
-	counters map[string]float64
-}
-
-func (v *valuesAgg) add(x *cm.MetricValues) {
+func (v *mergedValues) add(x *cm.MetricValues) {
 	for k, g := range x.Gauges {
 		if v.gauges == nil {
 			v.gauges = map[string]*gaugeMerge{}
@@ -375,7 +375,7 @@ func (v *valuesAgg) add(x *cm.MetricValues) {
 	}
 }
 
-func (v *valuesAgg) wire() cm.MetricValues {
+func (v *mergedValues) wire() cm.MetricValues {
 	var out cm.MetricValues
 	if len(v.gauges) > 0 {
 		out.Gauges = map[string]cm.GaugeStats{}
@@ -389,7 +389,7 @@ func (v *valuesAgg) wire() cm.MetricValues {
 	return out
 }
 
-func (p *pointAgg) add(b *cm.MetricBucket, span float64) {
+func (p *seriesPoint) add(b *cm.MetricBucket, span float64) {
 	p.n++
 	p.span += span
 	p.partial = p.partial || b.Partial
@@ -414,11 +414,11 @@ func (p *pointAgg) add(b *cm.MetricBucket, span float64) {
 		o := &b.Objects[i]
 		key := o.Kind + "\x00" + o.Object
 		if p.objects == nil {
-			p.objects, p.kinds = map[string]*valuesAgg{}, map[string]string{}
+			p.objects, p.kinds = map[string]*mergedValues{}, map[string]string{}
 		}
 		a := p.objects[key]
 		if a == nil {
-			a = &valuesAgg{}
+			a = &mergedValues{}
 			p.objects[key] = a
 			p.order = append(p.order, key)
 			p.kinds[key] = o.Kind
@@ -428,7 +428,7 @@ func (p *pointAgg) add(b *cm.MetricBucket, span float64) {
 }
 
 // bucket returns the merged bucket (the bucket itself for one).
-func (p *pointAgg) bucket() *cm.MetricBucket {
+func (p *seriesPoint) bucket() *cm.MetricBucket {
 	if p.n == 1 {
 		return p.first
 	}

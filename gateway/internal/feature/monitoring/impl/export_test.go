@@ -15,7 +15,7 @@ func (m *Monitor) flushWrites() {
 	for {
 		select {
 		case j := <-m.writes:
-			m.writeJob(j)
+			m.writeBucket(j)
 		default:
 			return
 		}
@@ -29,7 +29,7 @@ func (m *Monitor) flushWrites() {
 func (m *Monitor) distinctRegisters(ips ...string) bool {
 	used := map[uint64]bool{}
 	for _, ip := range ips {
-		h, _ := m.rec.clientHash(netip.MustParseAddr(ip))
+		h, _ := m.recorder.clientHash(netip.MustParseAddr(ip))
 		i := h >> (64 - hllP)
 		if used[i] {
 			return false
@@ -54,7 +54,7 @@ func (m *Monitor) Breakdown(by string, from, to time.Time, site string, filters 
 
 // Totals sums the traffic counters of [from, to) for every node.
 func (m *Monitor) Totals(site string, from, to, now time.Time) (*cm.TrafficCounters, error) {
-	return m.group().Totals(site, from, to, now)
+	return m.group().totals(site, from, to, now)
 }
 
 // TotalsCovered is Totals with what the rings covered, for every node.
@@ -83,8 +83,8 @@ func (m *Monitor) Strip(site string, from, to time.Time) []cr.StripPoint {
 }
 
 // ClassifyBot classifies a request the way record does, without counting it.
-func (m *Monitor) ClassifyBot(ua string, client netip.Addr) BotInfo {
-	known := m.rec.ua.Load()
+func (m *Monitor) ClassifyBot(ua string, client netip.Addr) botClassification {
+	known := m.recorder.userAgents.Load()
 	u := known.classify(ua)
-	return BotInfo{ID: u.ID, Category: uint8(u.Bot), Verification: known.bots.Verify(u.ID, client)}
+	return botClassification{ID: u.ID, Category: uint8(u.Bot), Verification: known.bots.Verify(u.ID, client)}
 }

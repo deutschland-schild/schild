@@ -9,12 +9,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-// ---------------------------------------------------------------- context
-
 // contextAnchor names the visitor of an event: either a pinned anchor
 // (the pin names the visitor) or the record with the event id.
 type contextAnchor struct {
-	rec     *Rec
+	rec     *ringRecord
 	visitor [8]byte
 	pinned  bool
 	t       int64
@@ -23,7 +21,7 @@ type contextAnchor struct {
 // contextScan is the state of one Context call: the ring, the caller's
 // event and time and the wire bot names.
 type contextScan struct {
-	r  *Ring
+	r  *RequestRing
 	ev [16]byte
 	tm int64
 	bn reqring.BotNames
@@ -32,17 +30,17 @@ type contextScan struct {
 // Context answers getRequestContext for an event at t (the event's time):
 // the requests of the same visitor from 5 min before to 5 min after it.
 // The site strip and sites_affected are added by the caller.
-func (r *Ring) Context(ctx context.Context, eventID string, t time.Time, now time.Time) (cr.Context, error) {
+func (r *RequestRing) Context(ctx context.Context, eventID string, t time.Time, now time.Time) (cr.Context, error) {
 	ev, ok := parseUUID(eventID)
 	if !ok {
 		return cr.Context{}, &reqring.ErrInvalid{Param: "event_id", Msg: "keine Ereignis-ID"}
 	}
-	if err := r.wait(ctx); err != nil {
+	if err := r.lockForQuery(ctx); err != nil {
 		return cr.Context{}, err
 	}
-	defer r.unlock()
+	defer r.unlockAfterQuery()
 	r.Flush()
-	bn := r.bots()
+	bn := r.currentBotNames()
 	w := cr.ContextWindow.Milliseconds()
 	out := cr.Context{EventID: eventID, State: "expired", From: reqring.FormatMs(t.UnixMilli() - w), To: reqring.FormatMs(t.UnixMilli() + w),
 		VisitorRequests: []cr.Record{}, SiteStrip: []cr.StripPoint{}}
@@ -88,8 +86,8 @@ func (cs *contextScan) anchor(w int64) *contextAnchor {
 // pinAnchor looks for a pin of the event in the pin files around tm and
 // returns its visitor and time; pinned is false when there is none.
 func (cs *contextScan) pinAnchor(w int64) (pinned bool, visitor [8]byte, at int64) {
-	for _, f := range cs.r.snapshot(kindPin, cs.tm-2*w, cs.tm+2*w) {
-		_ = cs.r.loadAnchors(&f, func(int, *Rec) bool { return !pinned }, func(e [16]byte, v [8]byte, t int64) {
+	for _, f := range cs.r.snapshot(kindPinned, cs.tm-2*w, cs.tm+2*w) {
+		_ = cs.r.loadAnchors(&f, func(int, *ringRecord) bool { return !pinned }, func(e [16]byte, v [8]byte, t int64) {
 			if e == cs.ev && !pinned {
 				pinned, visitor, at = true, v, t
 			}
@@ -104,18 +102,18 @@ func (cs *contextScan) pinAnchor(w int64) (pinned bool, visitor [8]byte, at int6
 // recordAnchor finds the record with the event id in the memory ring or the
 // segments around tm; nil when there is none.
 func (cs *contextScan) recordAnchor() *contextAnchor {
-	var rec *Rec
-	find := func(x *Rec) {
+	var rec *ringRecord
+	find := func(x *ringRecord) {
 		if rec == nil && x.HasEvent && x.EventID == cs.ev {
 			y := *x
 			rec = &y
 		}
 	}
 	lo, hi := cs.tm-time.Minute.Milliseconds(), cs.tm+time.Minute.Milliseconds()
-	cs.r.mem.scan(lo, hi, find)
+	cs.r.memory.scan(lo, hi, find)
 	if rec == nil {
-		for _, f := range cs.r.snapshot(kindSeg, lo, hi) {
-			_ = cs.r.load(&f, func(_ int, x *Rec) bool { find(x); return rec == nil })
+		for _, f := range cs.r.snapshot(kindSampled, lo, hi) {
+			_ = cs.r.load(&f, func(_ int, x *ringRecord) bool { find(x); return rec == nil })
 			if rec != nil {
 				break
 			}
@@ -131,10 +129,10 @@ func (cs *contextScan) recordAnchor() *contextAnchor {
 // from the pin files for a pinned anchor, else from the memory ring (when
 // it reaches back far enough) or the segments. It returns the state
 // ("complete" or "sampled") and the records.
-func (cs *contextScan) collect(a *contextAnchor, w int64) (string, []Rec) {
+func (cs *contextScan) collect(a *contextAnchor, w int64) (string, []ringRecord) {
 	from, to := a.t-w, a.t+w+1
-	var recs []Rec
-	collect := func(x *Rec) {
+	var recs []ringRecord
+	collect := func(x *ringRecord) {
 		if x.Visitor == a.visitor && x.T >= from && x.T < to {
 			recs = append(recs, *x)
 		}
@@ -142,11 +140,11 @@ func (cs *contextScan) collect(a *contextAnchor, w int64) (string, []Rec) {
 	state := "complete"
 	switch {
 	case a.pinned:
-		for _, f := range cs.r.snapshot(kindPin, from-w, to+w) {
-			_ = cs.r.load(&f, func(_ int, x *Rec) bool { collect(x); return true })
+		for _, f := range cs.r.snapshot(kindPinned, from-w, to+w) {
+			_ = cs.r.load(&f, func(_ int, x *ringRecord) bool { collect(x); return true })
 		}
-	case cs.r.mem.oldest() != 0 && cs.r.mem.oldest() <= from:
-		cs.r.mem.scan(from, to, collect)
+	case cs.r.memory.oldest() != 0 && cs.r.memory.oldest() <= from:
+		cs.r.memory.scan(from, to, collect)
 	default:
 		state = cs.collectSegments(from, to, collect)
 	}
@@ -155,20 +153,20 @@ func (cs *contextScan) collect(a *contextAnchor, w int64) (string, []Rec) {
 
 // collectSegments collects the visitor's records from the segments of the
 // window; any sampled segment downgrades the state to "sampled".
-func (cs *contextScan) collectSegments(from, to int64, collect func(*Rec)) string {
+func (cs *contextScan) collectSegments(from, to int64, collect func(*ringRecord)) string {
 	state := "complete"
-	for _, f := range cs.r.snapshot(kindSeg, from, to) {
+	for _, f := range cs.r.snapshot(kindSampled, from, to) {
 		if f.level > 0 {
 			state = "sampled"
 		}
-		_ = cs.r.load(&f, func(_ int, x *Rec) bool { collect(x); return true })
+		_ = cs.r.load(&f, func(_ int, x *ringRecord) bool { collect(x); return true })
 	}
 	return state
 }
 
 // fillVisitor counts the visitor summary, the truncated visitor requests
 // and the anchor record of the answer.
-func (cs *contextScan) fillVisitor(out *cr.Context, a *contextAnchor, recs []Rec) {
+func (cs *contextScan) fillVisitor(out *cr.Context, a *contextAnchor, recs []ringRecord) {
 	anchorRec := a.rec
 	sum := cr.VisitorSummary{}
 	for i := range recs {
@@ -184,11 +182,11 @@ func (cs *contextScan) fillVisitor(out *cr.Context, a *contextAnchor, recs []Rec
 		if x.Status/100 == 2 {
 			sum.Status2xx++
 		}
-		if alert(x) {
+		if isWAFAlert(x) {
 			sum.Alerts++
 		}
 		if len(out.VisitorRequests) < cr.MaxContextRequests {
-			out.VisitorRequests = append(out.VisitorRequests, wire(x, cs.bn))
+			out.VisitorRequests = append(out.VisitorRequests, wireRecord(x, cs.bn))
 		} else {
 			out.Truncated = true
 		}
@@ -198,7 +196,7 @@ func (cs *contextScan) fillVisitor(out *cr.Context, a *contextAnchor, recs []Rec
 		out.VisitorSummary = &sum
 	}
 	if anchorRec != nil {
-		rec := wire(anchorRec, cs.bn)
+		rec := wireRecord(anchorRec, cs.bn)
 		out.Anchor = &rec
 	}
 }
@@ -216,7 +214,7 @@ func visitorPattern(sum cr.VisitorSummary) string {
 }
 
 // dedupe drops repeated records (two overlapping pins of one visitor).
-func dedupe(recs []Rec) []Rec {
+func dedupe(recs []ringRecord) []ringRecord {
 	if len(recs) < 2 {
 		return recs
 	}

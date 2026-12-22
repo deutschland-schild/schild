@@ -21,7 +21,7 @@ const (
 // holds the last hour, and it holds the same hour of one other member.
 func groupMonitor(t *testing.T, end time.Time) *Monitor {
 	t.Helper()
-	m, err := New(Config{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func groupMonitor(t *testing.T, end time.Time) *Monitor {
 
 func requestsOf(t *testing.T, v monitoring.NodeView, from, to, now time.Time) int64 {
 	t.Helper()
-	c, err := v.(nodeView).Totals("", from, to, now)
+	c, err := v.(nodeView).totals("", from, to, now)
 	if err != nil || c == nil {
 		t.Fatalf("totals: %v %v", c, err)
 	}
@@ -135,7 +135,7 @@ func TestGroupNamesANodeWhoseHistoryEndsEarly(t *testing.T) {
 	}
 	all := m.group()
 	sc := all.Scope(end.Add(-30*time.Minute), later, later)
-	if len(sc.PartialNodes) != 1 || sc.PartialNodes[0].Node != nodeOther || sc.PartialNodes[0].Until == nil || *sc.PartialNodes[0].Until != ts(end) {
+	if len(sc.PartialNodes) != 1 || sc.PartialNodes[0].Node != nodeOther || sc.PartialNodes[0].Until == nil || *sc.PartialNodes[0].Until != timestamp(end) {
 		t.Fatalf("the node whose history ends early is not named: %+v", sc.PartialNodes)
 	}
 	// A span that ends before its history does lacks nothing.
@@ -179,7 +179,7 @@ func TestGroupNamesASilentNodeInShortSpansAndNow(t *testing.T) {
 		now := last.Add(after)
 		for _, span := range []time.Duration{2 * time.Minute, time.Minute, 30 * time.Second} {
 			sc := all.Scope(now.Add(-span), now, now)
-			if len(sc.PartialNodes) != 1 || sc.PartialNodes[0].Node != nodeOther || sc.PartialNodes[0].Until == nil || *sc.PartialNodes[0].Until != ts(last) {
+			if len(sc.PartialNodes) != 1 || sc.PartialNodes[0].Node != nodeOther || sc.PartialNodes[0].Until == nil || *sc.PartialNodes[0].Until != timestamp(last) {
 				t.Fatalf("%s after the stop, span %s: the silent node is not named with the end of what is held: %+v", after, span, sc.PartialNodes)
 			}
 		}

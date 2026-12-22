@@ -25,11 +25,11 @@ import (
 // and adds what it finds per bucket (mergeNodes). A single gateway has no
 // such store and reads as it always did.
 
-// NodesDir is the directory of the members' ring stores below storage.path.
-const NodesDir = "metrics-nodes"
+// nodesDir is the directory of the members' ring stores below storage.path.
+const nodesDir = "metrics-nodes"
 
-// MaxNodes bounds the ring stores of other members a gateway keeps.
-const MaxNodes = 32
+// maxNodes bounds the ring stores of other members a gateway keeps.
+const maxNodes = 32
 
 var nodeIDPattern = regexp.MustCompile(`^n-[0-9a-f]{32}$`)
 
@@ -57,7 +57,7 @@ func (m *Monitor) SetSelf(id, name string) {
 	m.nodes.mu.Unlock()
 }
 
-func (m *Monitor) nodesPath() string { return filepath.Join(m.cfg.StoragePath, NodesDir) }
+func (m *Monitor) nodesPath() string { return filepath.Join(m.cfg.StoragePath, nodesDir) }
 
 // node returns the ring store of a member, opened on first use.
 func (m *Monitor) node(id, name string) (*nodeStore, error) {
@@ -75,7 +75,7 @@ func (m *Monitor) node(id, name string) (*nodeStore, error) {
 		}
 		return n, nil
 	}
-	if len(m.nodes.nodes) >= MaxNodes {
+	if len(m.nodes.nodes) >= maxNodes {
 		return nil, errors.New("monitoring: too many nodes")
 	}
 	if err := os.MkdirAll(m.nodesPath(), 0o700); err != nil {
@@ -207,9 +207,9 @@ type nodeView struct {
 	only string
 }
 
-// ErrNoNode is returned for a node that is no member this gateway holds
+// errNoNode is returned for a node that is no member this gateway holds
 // history of.
-var ErrNoNode = &monitoring.ErrInvalid{Param: "node", Msg: "no such node of the group"}
+var errNoNode = &monitoring.ErrInvalid{Param: "node", Msg: "no such node of the group"}
 
 // Nodes returns the history of every node of the group ("" or "all") or of
 // one node by its id. A single gateway knows no node id but "" and "all".
@@ -220,7 +220,7 @@ func (m *Monitor) Nodes(id string) (monitoring.NodeView, error) {
 	m.nodes.mu.RLock()
 	defer m.nodes.mu.RUnlock()
 	if _, ok := m.nodes.nodes[id]; !ok && id != m.nodes.self {
-		return nil, ErrNoNode
+		return nil, errNoNode
 	}
 	return nodeView{Monitor: m, only: id}, nil
 }
@@ -250,23 +250,23 @@ func (v nodeView) chosen() (own bool, others []*nodeStore) {
 	return true, others
 }
 
-// Merged reports whether the view adds up more than one node.
-func (v nodeView) Merged() bool {
+// addsUpNodes reports whether the view adds up more than one node.
+func (v nodeView) addsUpNodes() bool {
 	_, others := v.chosen()
 	return v.only == "" && len(others) > 0
 }
 
-// Foreign reports whether the view shows one other member alone: nothing
+// isOtherNode reports whether the view shows one other member alone: nothing
 // this gateway holds in memory belongs to it.
-func (v nodeView) Foreign() bool {
+func (v nodeView) isOtherNode() bool {
 	own, _ := v.chosen()
 	return !own
 }
 
-// One reports whether the view shows a single node of a group, not the
+// isSingleNode reports whether the view shows a single node of a group, not the
 // group: the request ring, which holds every node's requests without
 // their node, cannot answer it.
-func (v nodeView) One() bool { return v.only != "" }
+func (v nodeView) isSingleNode() bool { return v.only != "" }
 
 // readNodes is ringStore.read over the nodes of the view: fn gets one
 // bucket per start, oldest first, the buckets of the nodes added up
@@ -445,7 +445,7 @@ func (v nodeView) Scope(from, to, now time.Time) *cm.ClusterScope {
 		case held.IsZero():
 			out.PartialNodes = append(out.PartialNodes, cm.ClusterPartialNode{Node: n.id, Name: name})
 		case held.Before(need):
-			u := ts(held)
+			u := timestamp(held)
 			out.PartialNodes = append(out.PartialNodes, cm.ClusterPartialNode{Node: n.id, Name: name, Until: &u})
 		}
 	}

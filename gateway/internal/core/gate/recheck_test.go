@@ -21,7 +21,7 @@ import (
 // evaluates again).
 func recheckEnv(t *testing.T, mode string) (*tenv, *impl.Monitor) {
 	e := newEnv(t, mode)
-	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

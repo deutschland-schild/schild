@@ -241,12 +241,12 @@ func topKeys(m map[string]int64, k int) []string {
 func TestSeriesCapped(t *testing.T) {
 	minute := time.Now().UTC().Truncate(time.Hour).Add(-2 * time.Hour)
 	m := newTestMonitor(t, minute)
-	s := &sample{at: minute}
+	s := &hostSample{at: minute}
 	for i := 0; i < 40; i++ {
-		s.objects = append(s.objects, objectSample{object: fmt.Sprintf("/m%02d", i), kind: "mount"},
-			objectSample{object: fmt.Sprintf("eth%02d", i), kind: "interface"})
+		s.objects = append(s.objects, hostObjectSample{object: fmt.Sprintf("/m%02d", i), kind: "mount"},
+			hostObjectSample{object: fmt.Sprintf("eth%02d", i), kind: "interface"})
 	}
-	m.last.Store(s)
+	m.lastSample.Store(s)
 	metrics := []string{"server.disk_used", "server.disk_used_ratio", "server.disk_inodes_used_ratio",
 		"server.net_rx_bytes", "server.net_tx_bytes", "server.net_errors", "server.net_drops"}
 	res, err := m.Series(monitoring.SeriesQuery{Metrics: metrics, From: minute, To: minute.Add(2 * time.Minute), Resolution: "1m"}, minute.Add(2*time.Minute))

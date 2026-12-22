@@ -57,33 +57,33 @@ func (m *Monitor) flush() {
 	for drained := false; !drained; {
 		select {
 		case j := <-m.writes:
-			m.writeJob(j)
+			m.writeBucket(j)
 		default:
 			drained = true
 		}
 	}
 	m.mu.Lock()
-	m.sec.reset()
-	m.rec.swap(func(o *accum) {
-		m.sec.merge(o)
-		m.a1m.merge(o)
-		m.a10m.merge(o)
+	m.currentSecond.reset()
+	m.recorder.swap(func(o *trafficAccumulator) {
+		m.currentSecond.merge(o)
+		m.open1m.merge(o)
+		m.open10m.merge(o)
 	})
-	m.a10.merge(m.sec)
-	m.total.merge(m.sec)
-	m.addDay(m.sec)
+	m.open10s.merge(m.currentSecond)
+	m.sinceStart.merge(m.currentSecond)
+	m.addDay(m.currentSecond)
 	last := time.Unix(m.lastSec, 0).UTC()
-	var jobs []writeJob
+	var jobs []bucketWrite
 	for i, ag := range []struct {
-		a *accum
-		v *valAgg
-	}{{m.a10, m.v10}, {m.a1m, m.v1m}, {m.a10m, m.v10m}} {
+		a *trafficAccumulator
+		v *hostValues
+	}{{m.open10s, m.values10s}, {m.open1m, m.values1m}, {m.open10m, m.values10m}} {
 		start := m.rings[i].Start(last)
 		jobs = append(jobs, m.finishAt(i, start, true, ag.a, ag.v))
 	}
 	m.mu.Unlock()
 	for _, j := range jobs {
-		m.writeJob(j)
+		m.writeBucket(j)
 	}
 }
 
@@ -145,15 +145,15 @@ func (m *Monitor) Sample(now time.Time) {
 		si.StoreBytes, si.StoreMaxBytes = in.StoreBytes, in.StoreMaxBytes
 		si.StoreCapUnreachable = in.StoreCapUnreachable
 		m.mu.Lock()
-		if prev := m.lastDrop; in.EventsDroppedTotal >= prev {
+		if prev := m.lastEventsDropped; in.EventsDroppedTotal >= prev {
 			s.counters["schild.events_dropped"] = float64(in.EventsDroppedTotal - prev)
 		}
-		m.lastDrop = in.EventsDroppedTotal
-		m.dropped = append(m.dropped, dropPoint{now, in.EventsDroppedTotal})
-		for len(m.dropped) > 1 && now.Sub(m.dropped[0].at) > time.Hour {
-			m.dropped = m.dropped[1:]
+		m.lastEventsDropped = in.EventsDroppedTotal
+		m.eventsDroppedPoints = append(m.eventsDroppedPoints, dropPoint{now, in.EventsDroppedTotal})
+		for len(m.eventsDroppedPoints) > 1 && now.Sub(m.eventsDroppedPoints[0].at) > time.Hour {
+			m.eventsDroppedPoints = m.eventsDroppedPoints[1:]
 		}
-		si.EventsDropped1h = in.EventsDroppedTotal - m.dropped[0].n
+		si.EventsDropped1h = in.EventsDroppedTotal - m.eventsDroppedPoints[0].n
 		m.mu.Unlock()
 		if si.EventQueueCapacity > 0 {
 			s.gauges["schild.event_queue_fill"] = clamp01(float64(si.EventQueueUsed) / float64(si.EventQueueCapacity))
@@ -168,12 +168,12 @@ func (m *Monitor) Sample(now time.Time) {
 	if s.took > samplerBudget {
 		m.degraded.Store(now.Unix())
 	}
-	m.last.Store(s)
+	m.lastSample.Store(s)
 	m.refreshProjection(now.UTC())
 	m.mu.Lock()
-	m.v10.add(s)
-	m.v1m.add(s)
-	m.v10m.add(s)
+	m.values10s.add(s)
+	m.values1m.add(s)
+	m.values10m.add(s)
 	m.mu.Unlock()
 }
 
@@ -181,52 +181,52 @@ func (m *Monitor) Sample(now time.Time) {
 func (m *Monitor) Tick(now time.Time) {
 	sec := now.Unix() // the second [sec-1, sec) ended
 	m.mu.Lock()
-	m.sec.reset()
-	m.rec.swap(func(o *accum) {
-		m.sec.merge(o)
-		m.a1m.merge(o)
-		m.a10m.merge(o)
+	m.currentSecond.reset()
+	m.recorder.swap(func(o *trafficAccumulator) {
+		m.currentSecond.merge(o)
+		m.open1m.merge(o)
+		m.open10m.merge(o)
 	})
-	m.a10.merge(m.sec)
-	m.total.merge(m.sec)
-	m.addDay(m.sec)
+	m.open10s.merge(m.currentSecond)
+	m.sinceStart.merge(m.currentSecond)
+	m.addDay(m.currentSecond)
 	// Rolling minute.
-	w := &m.window[m.winPos]
-	w.sec, w.c, w.hist = sec-1, m.sec.c, m.sec.hist
-	w.unique = m.sec.unique
-	m.winPos = (m.winPos + 1) % len(m.window)
-	m.winN = min(m.winN+1, len(m.window))
-	tick := m.liveTick(sec-1, m.sec)
+	w := &m.window[m.windowPos]
+	w.sec, w.c, w.hist = sec-1, m.currentSecond.counters, m.currentSecond.histograms
+	w.unique = m.currentSecond.unique
+	m.windowPos = (m.windowPos + 1) % len(m.window)
+	m.windowFilled = min(m.windowFilled+1, len(m.window))
+	tick := m.liveTick(sec-1, m.currentSecond)
 	if sec%10 == 0 {
-		if s := m.last.Load(); s != nil {
+		if s := m.lastSample.Load(); s != nil {
 			n := s.now
 			tick.Server = &n
 		}
 	}
 	data, _ := json.Marshal(tick)
-	m.live[m.livePos] = liveEntry{sec - 1, data}
-	m.livePos = (m.livePos + 1) % len(m.live)
-	for ch := range m.subs {
+	m.liveTicks[m.liveTicksPos] = liveTickEntry{sec - 1, data}
+	m.liveTicksPos = (m.liveTicksPos + 1) % len(m.liveTicks)
+	for ch := range m.liveSubscribers {
 		select {
 		case ch <- data:
 		default: // a slow subscriber misses a tick; it can resume with Last-Event-ID
 		}
 	}
-	var jobs []writeJob
+	var jobs []bucketWrite
 	if sec%10 == 0 {
-		t := &m.tenS[m.tenPos]
-		t.sec, t.c, t.up = sec-10, m.a10.c, m.a10.hist[hUpstream]
-		m.tenPos = (m.tenPos + 1) % len(m.tenS)
-		m.tenN = min(m.tenN+1, len(m.tenS))
-		m.pushTen(now, m.a10)
-		jobs = append(jobs, m.finish(0, now, m.a10, m.v10))
+		t := &m.lastHour[m.lastHourPos]
+		t.sec, t.c, t.up = sec-10, m.open10s.counters, m.open10s.histograms[hUpstream]
+		m.lastHourPos = (m.lastHourPos + 1) % len(m.lastHour)
+		m.lastHourFilled = min(m.lastHourFilled+1, len(m.lastHour))
+		m.pushTen(now, m.open10s)
+		jobs = append(jobs, m.finish(0, now, m.open10s, m.values10s))
 		m.hints.evaluate(m, now)
 	}
 	if sec%60 == 0 {
-		jobs = append(jobs, m.finish(1, now, m.a1m, m.v1m))
+		jobs = append(jobs, m.finish(1, now, m.open1m, m.values1m))
 	}
 	if sec%600 == 0 {
-		jobs = append(jobs, m.finish(2, now, m.a10m, m.v10m))
+		jobs = append(jobs, m.finish(2, now, m.open10m, m.values10m))
 	} else if sec%cm.CheckpointIntervalS == 0 {
 		jobs = append(jobs, m.checkpoint(now))
 	}
@@ -244,13 +244,13 @@ func (m *Monitor) Tick(now time.Time) {
 }
 
 // finish builds the bucket of ring i that ends at now and resets it (mu held).
-func (m *Monitor) finish(i int, now time.Time, a *accum, v *valAgg) writeJob {
+func (m *Monitor) finish(i int, now time.Time, a *trafficAccumulator, v *hostValues) bucketWrite {
 	return m.finishAt(i, now.Add(-m.rings[i].Step), false, a, v)
 }
 
 // finishAt builds the bucket of ring i that starts at start and resets the
 // accumulators (mu held); cut marks a bucket that ends early (shutdown).
-func (m *Monitor) finishAt(i int, start time.Time, cut bool, a *accum, v *valAgg) writeJob {
+func (m *Monitor) finishAt(i int, start time.Time, cut bool, a *trafficAccumulator, v *hostValues) bucketWrite {
 	byStart := m.partial[i] || start.Before(m.started)
 	degraded := m.degraded.Load() >= start.Unix()
 	partial := cut || byStart || degraded
@@ -266,32 +266,32 @@ func (m *Monitor) finishAt(i int, start time.Time, cut bool, a *accum, v *valAgg
 	}
 	if i == 2 {
 		m.addBase(&b, start)
-		m.base10m = nil
+		m.resumedBucket = nil
 	}
 	a.reset()
 	v.reset()
-	return writeJob{ring: m.rings[i], start: start, b: b, replace: i == 2}
+	return bucketWrite{ring: m.rings[i], start: start, b: b, replace: i == 2}
 }
 
 // build returns the bucket of ring i starting at start from a and v
 // without resetting them (mu held).
-func (m *Monitor) build(i int, start time.Time, partial bool, a *accum, v *valAgg) cm.MetricBucket {
+func (m *Monitor) build(i int, start time.Time, partial bool, a *trafficAccumulator, v *hostValues) cm.MetricBucket {
 	r := m.rings[i]
 	values, objects := v.values()
 	b := a.bucket(start, r.Resolution, int(r.Step.Seconds()), partial, values, objects)
-	b.Sites = a.siteBuckets(m.view(), m.site.day)
+	b.Sites = a.siteBuckets(m.view(), m.siteHistories.day)
 	if b.Clients.Unique != nil {
-		d := m.site.dayAll.estimate()
+		d := m.siteHistories.dayAll.estimate()
 		b.Clients.UniqueDay = &d
 	}
 	return b
 }
 
 // addBase adds the stored part of the 10 min bucket this process started
-// in (base10m) to b (mu held).
+// in (resumedBucket) to b (mu held).
 func (m *Monitor) addBase(b *cm.MetricBucket, start time.Time) {
-	if m.base10m != nil && m.baseStart.Equal(start) {
-		mergeBucket(b, m.base10m)
+	if m.resumedBucket != nil && m.resumedBucketStart.Equal(start) {
+		mergeBucket(b, m.resumedBucket)
 	}
 }
 
@@ -301,13 +301,13 @@ func (m *Monitor) addBase(b *cm.MetricBucket, start time.Time) {
 // gap_kind lost, written into its slot; the final write at the end of the
 // bucket (or at an orderly shutdown) replaces it. After a hard stop the
 // row stays, so at most the last minute is lost (mu held).
-func (m *Monitor) checkpoint(now time.Time) writeJob {
+func (m *Monitor) checkpoint(now time.Time) bucketWrite {
 	start := m.rings[2].Start(now.Add(-time.Second))
-	b := m.build(2, start, true, m.a10m, m.v10m)
+	b := m.build(2, start, true, m.open10m, m.values10m)
 	m.addBase(&b, start)
 	b.Partial, b.GapKind = true, cm.GapLost
 	m.store.hide.Store(start.Unix())
-	return writeJob{ring: m.rings[2], start: start, b: b, replace: true, checkpoint: true}
+	return bucketWrite{ring: m.rings[2], start: start, b: b, replace: true, checkpoint: true}
 }
 
 func (m *Monitor) writer(ctx context.Context) {
@@ -316,12 +316,12 @@ func (m *Monitor) writer(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case j := <-m.writes:
-			m.writeJob(j)
+			m.writeBucket(j)
 		}
 	}
 }
 
-func (m *Monitor) writeJob(j writeJob) {
+func (m *Monitor) writeBucket(j bucketWrite) {
 	put := m.store.putMerging
 	if j.replace {
 		put = m.store.put
@@ -337,14 +337,14 @@ func (m *Monitor) writeJob(j writeJob) {
 	}
 }
 
-func (m *Monitor) liveTick(sec int64, a *accum) cm.LiveTick {
-	t := cm.LiveTick{T: ts(time.Unix(sec, 0)), Traffic: a.traffic(), LatencyTotalP95MS: a.quantile(hTotal, 0.95), LatencyOverheadP95MS: a.quantile(hOverhead, 0.95),
+func (m *Monitor) liveTick(sec int64, a *trafficAccumulator) cm.LiveTick {
+	t := cm.LiveTick{T: timestamp(time.Unix(sec, 0)), Traffic: a.traffic(), LatencyTotalP95MS: a.quantile(hTotal, 0.95), LatencyOverheadP95MS: a.quantile(hOverhead, 0.95),
 		Schild: m.liveSchild()}
 	// v0.5 (FEAT-04): the websites of this second (Echtzeit per website).
 	if v := m.view(); v != nil {
 		for i, s := range a.sites {
 			if s.used() && v.SlotName(i) != "" {
-				t.Sites = append(t.Sites, cm.LiveSite{Site: v.SlotName(i), Requests: s.c[cRequests], Stopped: s.c[cStopped]})
+				t.Sites = append(t.Sites, cm.LiveSite{Site: v.SlotName(i), Requests: s.counters[cRequests], Stopped: s.counters[cStopped]})
 			}
 		}
 	}

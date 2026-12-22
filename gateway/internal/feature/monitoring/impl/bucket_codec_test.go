@@ -28,7 +28,7 @@ func jsonFlateSize(t *testing.T, b *cm.MetricBucket) int {
 func TestCodecRoundTrip(t *testing.T) {
 	start := time.Unix(1_800_000_000, 0)
 	for _, b := range []cm.MetricBucket{heavyBucket(start, cm.Res1m, 60, 7), heavyBucket(start, cm.Res10s, 10, 1),
-		{T: ts(start), Resolution: cm.Res10m, StepS: 600, Partial: true, GapKind: cm.GapRestart, Sites: []cm.SiteTraffic{}, Latency: cm.BucketLatency{Total: cm.LatencyHistogram{Scheme: cm.HistogramScheme, Counts: map[string]int64{}}}}} {
+		{T: timestamp(start), Resolution: cm.Res10m, StepS: 600, Partial: true, GapKind: cm.GapRestart, Sites: []cm.SiteTraffic{}, Latency: cm.BucketLatency{Total: cm.LatencyHistogram{Scheme: cm.HistogramScheme, Counts: map[string]int64{}}}}} {
 		b.Sites = append(b.Sites, cm.SiteTraffic{Site: "shop", Traffic: cm.TrafficCounters{Requests: 3, Forwarded: 1, FailClosed: 2,
 			FailClosedBy: cm.FailClosedBy{WAFBusy: 2}, WaitingPageShown: 1, Rechecked: 1}})
 		b.Traffic.WaitingPageShown = 9      // codec version 4
@@ -124,7 +124,7 @@ INSERT INTO meta VALUES ('ring_1m', '2880'); INSERT INTO ring_1m VALUES (1, 60, 
 		t.Fatal(err)
 	}
 	db.Close()
-	m, err := New(Config{StoragePath: dir}, time.Now())
+	m, err := NewMonitor(MonitorConfig{StoragePath: dir}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

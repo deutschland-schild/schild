@@ -217,7 +217,7 @@ type SharesRequests interface {
 	Tee(max, maxBytes int)
 	// Served returns the requests after a number, the lowest number that can
 	// still be had, and the number to ask with next.
-	Served(after uint64, limit, maxBytes int) (rows []reqring.Entry, first, next uint64)
+	Served(after uint64, limit, maxBytes int) (rows []reqring.RequestEntry, first, next uint64)
 	// ServedNext is the number the next request gets. ServedEpoch names the run
 	// of numbers: with another one they begin anew.
 	ServedNext() uint64
@@ -225,7 +225,7 @@ type SharesRequests interface {
 	// AddForeignWait stores requests of another gateway, in order, and waits while
 	// the disk is behind. It returns how many it took before ctx ended. Backlog is
 	// how many wait for the disk, and how many fit.
-	AddForeignWait(ctx context.Context, rows []reqring.Entry) int
+	AddForeignWait(ctx context.Context, rows []reqring.RequestEntry) int
 	Backlog() (waiting, room int)
 }
 

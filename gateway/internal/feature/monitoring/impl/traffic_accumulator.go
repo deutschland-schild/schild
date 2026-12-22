@@ -52,66 +52,66 @@ const (
 	nHist
 )
 
-// dimCount counts requests, stopped and would_block of one dimension value.
-type dimCount [3]int64
+// dimensionCount counts requests, stopped and would_block of one dimension value.
+type dimensionCount [3]int64
 
 // Fixed-size dimensions (exact breakdowns).
-type dims struct {
-	country  [nCountries]dimCount
-	netClass [11]dimCount
-	uaClass  [6]dimCount
-	method   [10]dimCount
-	status   [5]dimCount
-	browser  [9]dimCount
-	os       [8]dimCount
-	device   [5]dimCount
-	bot      [13]dimCount
+type dimensionCounts struct {
+	country  [nCountries]dimensionCount
+	netClass [11]dimensionCount
+	uaClass  [6]dimensionCount
+	method   [10]dimensionCount
+	status   [5]dimensionCount
+	browser  [9]dimensionCount
+	os       [8]dimensionCount
+	device   [5]dimensionCount
+	bot      [13]dimensionCount
 }
 
-// accum collects one interval. Top lists (path, asn, referrer, rule) are
+// trafficAccumulator collects one interval. Top lists (path, asn, referrer, rule) are
 // only kept where withTop is set (per-second shard accumulators and the
 // 1 min and 10 min aggregates).
-type accum struct {
-	c    [nCounters]int64
-	hist [nHist][cm.HistogramBuckets]int64
-	dims dims
+type trafficAccumulator struct {
+	counters   [nCounters]int64
+	histograms [nHist][cm.HistogramBuckets]int64
+	dimensions dimensionCounts
 	// unique and fresh count visitors (FEAT-04 amendment), bots the bot clients.
-	unique hll
-	fresh  hll
-	bots   hll
+	unique clientSketch
+	fresh  clientSketch
+	bots   clientSketch
 	// asnOrg remembers the AS organisation of top ASNs.
-	path, asn, ref, rule *topTable
-	withTop              bool
-	// sites are the per-website parts (FEAT-04); siteTop keeps their top lists.
-	sites            []*siteAcc
+	path, asn, referrer, rule *topTable
+	withTop                   bool
+	// sites are the per-website parts (FEAT-04); siteTopLists keeps their top lists.
+	sites            []*siteAccumulator
 	siteTop          bool
 	siteTopK         int
 	siteTopActiveCap int
 }
 
-func newAccum(withTop bool, topCap int, slots ...int) *accum {
+func newTrafficAccumulator(withTop bool, topCap int, slots ...int) *trafficAccumulator {
 	n := sites.Slots
 	if len(slots) > 0 && slots[0] > 0 {
 		n = slots[0]
 	}
-	a := &accum{withTop: withTop, sites: make([]*siteAcc, n), siteTopK: cm.SiteTopK}
+	a := &trafficAccumulator{withTop: withTop, sites: make([]*siteAccumulator, n), siteTopK: cm.SiteTopK}
 	if withTop {
-		a.path, a.asn, a.ref, a.rule = newTopTable(topCap), newTopTable(topCap), newTopTable(topCap), newTopTable(topCap)
+		a.path, a.asn, a.referrer, a.rule = newTopTable(topCap), newTopTable(topCap), newTopTable(topCap), newTopTable(topCap)
 	}
 	return a
 }
 
-func (a *accum) reset() {
-	a.c = [nCounters]int64{}
-	a.hist = [nHist][cm.HistogramBuckets]int64{}
-	a.dims = dims{}
+func (a *trafficAccumulator) reset() {
+	a.counters = [nCounters]int64{}
+	a.histograms = [nHist][cm.HistogramBuckets]int64{}
+	a.dimensions = dimensionCounts{}
 	a.unique.reset()
 	a.fresh.reset()
 	a.bots.reset()
 	if a.withTop {
 		a.path.reset()
 		a.asn.reset()
-		a.ref.reset()
+		a.referrer.reset()
 		a.rule.reset()
 	}
 	for _, st := range a.sites {
@@ -121,7 +121,7 @@ func (a *accum) reset() {
 	}
 }
 
-func addDims(dst, src []dimCount) {
+func addDimensionCounts(dst, src []dimensionCount) {
 	for i := range src {
 		dst[i][0] += src[i][0]
 		dst[i][1] += src[i][1]
@@ -131,31 +131,31 @@ func addDims(dst, src []dimCount) {
 
 // merge adds o (counters, histograms, dimensions, sketches; top lists when
 // both keep them).
-func (a *accum) merge(o *accum) {
-	for i, v := range o.c {
-		a.c[i] += v
+func (a *trafficAccumulator) merge(o *trafficAccumulator) {
+	for i, v := range o.counters {
+		a.counters[i] += v
 	}
-	for p := range o.hist {
-		for i, v := range o.hist[p] {
-			a.hist[p][i] += v
+	for p := range o.histograms {
+		for i, v := range o.histograms[p] {
+			a.histograms[p][i] += v
 		}
 	}
-	addDims(a.dims.country[:], o.dims.country[:])
-	addDims(a.dims.netClass[:], o.dims.netClass[:])
-	addDims(a.dims.uaClass[:], o.dims.uaClass[:])
-	addDims(a.dims.method[:], o.dims.method[:])
-	addDims(a.dims.status[:], o.dims.status[:])
-	addDims(a.dims.browser[:], o.dims.browser[:])
-	addDims(a.dims.os[:], o.dims.os[:])
-	addDims(a.dims.device[:], o.dims.device[:])
-	addDims(a.dims.bot[:], o.dims.bot[:])
+	addDimensionCounts(a.dimensions.country[:], o.dimensions.country[:])
+	addDimensionCounts(a.dimensions.netClass[:], o.dimensions.netClass[:])
+	addDimensionCounts(a.dimensions.uaClass[:], o.dimensions.uaClass[:])
+	addDimensionCounts(a.dimensions.method[:], o.dimensions.method[:])
+	addDimensionCounts(a.dimensions.status[:], o.dimensions.status[:])
+	addDimensionCounts(a.dimensions.browser[:], o.dimensions.browser[:])
+	addDimensionCounts(a.dimensions.os[:], o.dimensions.os[:])
+	addDimensionCounts(a.dimensions.device[:], o.dimensions.device[:])
+	addDimensionCounts(a.dimensions.bot[:], o.dimensions.bot[:])
 	a.unique.merge(&o.unique)
 	a.fresh.merge(&o.fresh)
 	a.bots.merge(&o.bots)
 	if a.withTop && o.withTop {
 		a.path.merge(o.path)
 		a.asn.merge(o.asn)
-		a.ref.merge(o.ref)
+		a.referrer.merge(o.referrer)
 		a.rule.merge(o.rule)
 	}
 	for i, st := range o.sites {
@@ -166,9 +166,9 @@ func (a *accum) merge(o *accum) {
 }
 
 // traffic returns the counters on the wire.
-func (a *accum) traffic() cm.TrafficCounters { return trafficOf(&a.c) }
+func (a *trafficAccumulator) traffic() cm.TrafficCounters { return wireCounters(&a.counters) }
 
-func trafficOf(c *[nCounters]int64) cm.TrafficCounters {
+func wireCounters(c *[nCounters]int64) cm.TrafficCounters {
 	return cm.TrafficCounters{
 		Requests: c[cRequests], Forwarded: c[cForwarded], Stopped: c[cStopped], BlockedWAF: c[cBlockedWAF],
 		BlockedBehaviour: c[cBlockedBehaviour], RateLimited: c[cRateLimited], RejectedLimit: c[cRejectedLimit], Challenged: c[cChallenged],
@@ -181,7 +181,7 @@ func trafficOf(c *[nCounters]int64) cm.TrafficCounters {
 	}
 }
 
-func histOf(h *[cm.HistogramBuckets]int64) cm.LatencyHistogram {
+func wireHistogram(h *[cm.HistogramBuckets]int64) cm.LatencyHistogram {
 	out := cm.LatencyHistogram{Scheme: cm.HistogramScheme, Counts: map[string]int64{}}
 	for i, v := range h {
 		if v > 0 {
@@ -192,8 +192,8 @@ func histOf(h *[cm.HistogramBuckets]int64) cm.LatencyHistogram {
 }
 
 // quantile of one histogram part in ms (nil without data).
-func (a *accum) quantile(part int, q float64) *float64 {
-	return quantileOf(&a.hist[part], q)
+func (a *trafficAccumulator) quantile(part int, q float64) *float64 {
+	return quantileOf(&a.histograms[part], q)
 }
 
 func quantileOf(h *[cm.HistogramBuckets]int64, q float64) *float64 {
@@ -210,7 +210,7 @@ func quantileOf(h *[cm.HistogramBuckets]int64, q float64) *float64 {
 	return &v
 }
 
-func dimTop(d []dimCount, key func(int) string) []cm.TopEntry {
+func dimensionTopList(d []dimensionCount, key func(int) string) []cm.TopEntry {
 	var out []cm.TopEntry
 	for i, v := range d {
 		if v[0] == 0 {
@@ -224,26 +224,26 @@ func dimTop(d []dimCount, key func(int) string) []cm.TopEntry {
 func listKey(l []string) func(int) string { return func(i int) string { return l[i] } }
 
 // bucket builds the wire bucket of a finished interval.
-func (a *accum) bucket(start time.Time, res cm.Resolution, step int, partial bool, values cm.MetricValues, objects []cm.ObjectValues) cm.MetricBucket {
+func (a *trafficAccumulator) bucket(start time.Time, res cm.Resolution, step int, partial bool, values cm.MetricValues, objects []cm.ObjectValues) cm.MetricBucket {
 	b := cm.MetricBucket{
-		T: ts(start), Resolution: res, StepS: step, Partial: partial, Traffic: a.traffic(),
-		Latency: cm.BucketLatency{Total: histOf(&a.hist[hTotal]), Overhead: histOf(&a.hist[hOverhead]), Upstream: histOf(&a.hist[hUpstream])},
+		T: timestamp(start), Resolution: res, StepS: step, Partial: partial, Traffic: a.traffic(),
+		Latency: cm.BucketLatency{Total: wireHistogram(&a.histograms[hTotal]), Overhead: wireHistogram(&a.histograms[hOverhead]), Upstream: wireHistogram(&a.histograms[hUpstream])},
 		Sites:   []cm.SiteTraffic{}, Values: values, Objects: objects,
 	}
-	if a.c[cRequests] > 0 || !a.unique.empty() || !a.bots.empty() {
+	if a.counters[cRequests] > 0 || !a.unique.empty() || !a.bots.empty() {
 		u, n, bt := a.unique.estimate(), a.fresh.estimate(), a.bots.estimate()
 		b.Clients = cm.BucketClients{Unique: &u, New: &n, Bots: &bt}
 	}
 	if a.withTop {
-		d := &a.dims
+		d := &a.dimensions
 		b.Top = &cm.BucketTop{
-			Path: a.path.top(cm.TopK, true), ASN: a.asn.top(cm.TopK, false), Referrer: a.ref.top(cm.TopK, false), Rule: a.rule.top(cm.TopK, false),
-			Country: dimTop(d.country[:], countryCode), NetClass: dimTop(d.netClass[:], listKey(reqring.NetClasses)), UAClass: dimTop(d.uaClass[:], listKey(cm.UAClasses)),
-			Method: dimTop(d.method[:], listKey(reqring.Methods)), Browser: dimTop(d.browser[:], listKey(cm.BrowserFamilies)), OS: dimTop(d.os[:], listKey(cm.OSFamilies)),
-			Device: dimTop(d.device[:], listKey(cm.DeviceClasses)), BotCategory: dimTop(d.bot[:], listKey(cm.BotCategories)),
+			Path: a.path.top(cm.TopK, true), ASN: a.asn.top(cm.TopK, false), Referrer: a.referrer.top(cm.TopK, false), Rule: a.rule.top(cm.TopK, false),
+			Country: dimensionTopList(d.country[:], countryCode), NetClass: dimensionTopList(d.netClass[:], listKey(reqring.NetClasses)), UAClass: dimensionTopList(d.uaClass[:], listKey(cm.UAClasses)),
+			Method: dimensionTopList(d.method[:], listKey(reqring.Methods)), Browser: dimensionTopList(d.browser[:], listKey(cm.BrowserFamilies)), OS: dimensionTopList(d.os[:], listKey(cm.OSFamilies)),
+			Device: dimensionTopList(d.device[:], listKey(cm.DeviceClasses)), BotCategory: dimensionTopList(d.bot[:], listKey(cm.BotCategories)),
 		}
 	}
 	return b
 }
 
-func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
+func timestamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }

@@ -36,7 +36,7 @@ func heavyBucket(start time.Time, res cm.Resolution, step int, seed int) cm.Metr
 		objs = append(objs, cm.ObjectValues{Object: fmt.Sprintf("eth%d", i), Kind: "interface", Values: cm.MetricValues{
 			Counters: map[string]float64{"server.net_rx_bytes": 1e7, "server.net_tx_bytes": 2e7, "server.net_errors": 0, "server.net_drops": 0}}})
 	}
-	b := cm.MetricBucket{T: ts(start), Resolution: res, StepS: step, Traffic: tc, Latency: cm.BucketLatency{Total: h, Overhead: h, Upstream: h},
+	b := cm.MetricBucket{T: timestamp(start), Resolution: res, StepS: step, Traffic: tc, Latency: cm.BucketLatency{Total: h, Overhead: h, Upstream: h},
 		Clients: cm.BucketClients{Unique: &u, New: &n}, Sites: []cm.SiteTraffic{}, Values: vals, Objects: objs}
 	if res == cm.Res10s {
 		return b
@@ -61,7 +61,7 @@ func heavyBucket(start time.Time, res cm.Resolution, step int, seed int) cm.Metr
 // filledMonitor writes full 1 min (1000 points) and 10 min (14 days) rings.
 func filledMonitor(tb testing.TB, end time.Time) *Monitor {
 	tb.Helper()
-	m, err := New(Config{StoragePath: tb.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
+	m, err := NewMonitor(MonitorConfig{StoragePath: tb.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
 	if err != nil {
 		tb.Fatal(err)
 	}

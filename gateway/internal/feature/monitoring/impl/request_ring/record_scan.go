@@ -14,12 +14,12 @@ import (
 
 // Aggregates over the ring (FEAT-04: two or more filters, a breakdown under a
 // filter, visitors or latency under a filter within 48 h; FEAT-11 alert
-// statistics). One scan at a time (the query lock); at most MaxAggRecords
+// statistics). One scan at a time (the query lock); at most maxScannedRecords
 // records are read, a larger range reads every n-th segment and scales
 // (Näherungswert). Records of a sampled segment count 2^level times.
 
-// MaxAggRecords bounds the records one aggregate scan reads.
-const MaxAggRecords = 3_000_000
+// maxScannedRecords bounds the records one aggregate scan reads.
+const maxScannedRecords = 3_000_000
 
 type scanInfo struct {
 	records  int
@@ -32,11 +32,11 @@ type scanInfo struct {
 // exact: every record of the range was read unsampled.
 func (s *scanInfo) exact() bool { return s.minRate == 1 && !s.strided }
 
-// aggScan calls fn for every record in [from, to) with its weight. The
+// scanRecords calls fn for every record in [from, to) with its weight. The
 // caller holds the query lock.
-func (r *Ring) aggScan(ctx context.Context, from, to int64, fn func(x *Rec, w float64)) (scanInfo, error) {
+func (r *RequestRing) scanRecords(ctx context.Context, from, to int64, fn func(x *ringRecord, w float64)) (scanInfo, error) {
 	r.Flush()
-	files := r.snapshot(kindSeg, from, to)
+	files := r.snapshot(kindSampled, from, to)
 	total := 0
 	info := scanInfo{minRate: 1, covered: r.coveredFrom()}
 	for i := range files {
@@ -44,8 +44,8 @@ func (r *Ring) aggScan(ctx context.Context, from, to int64, fn func(x *Rec, w fl
 		info.maxLevel = max(info.maxLevel, files[i].level)
 	}
 	stride := 1
-	if total > MaxAggRecords {
-		stride = (total + MaxAggRecords - 1) / MaxAggRecords
+	if total > maxScannedRecords {
+		stride = (total + maxScannedRecords - 1) / maxScannedRecords
 		info.strided = true
 	}
 	for i := range files {
@@ -58,7 +58,7 @@ func (r *Ring) aggScan(ctx context.Context, from, to int64, fn func(x *Rec, w fl
 		f := &files[i]
 		w := float64(uint64(1)<<f.level) * float64(stride)
 		info.minRate = min(info.minRate, f.rate())
-		if err := r.load(f, func(_ int, x *Rec) bool {
+		if err := r.load(f, func(_ int, x *ringRecord) bool {
 			if x.T >= from && x.T < to {
 				info.records++
 				fn(x, w)
@@ -71,18 +71,16 @@ func (r *Ring) aggScan(ctx context.Context, from, to int64, fn func(x *Rec, w fl
 	return info, nil
 }
 
-// ---------------------------------------------------------------- dimension filters
-
-// keyer derives breakdown keys of records; it caches path templates of
+// dimensionKeys derives breakdown keys of records; it caches path templates of
 // raw paths and ASN strings for one scan.
-type keyer struct {
+type dimensionKeys struct {
 	tpl  map[string]string
 	asn  map[uint32]string
 	addr map[string]netip.Addr // ip filter values (invalid: matches nothing)
 }
 
-func newKeyer() *keyer {
-	return &keyer{tpl: map[string]string{}, asn: map[uint32]string{}, addr: map[string]netip.Addr{}}
+func newDimensionKeys() *dimensionKeys {
+	return &dimensionKeys{tpl: map[string]string{}, asn: map[uint32]string{}, addr: map[string]netip.Addr{}}
 }
 
 var statusKeys = []string{"1xx", "2xx", "3xx", "4xx", "5xx"}
@@ -98,7 +96,7 @@ func statusKey(s uint16) string {
 	return statusKeys[i]
 }
 
-func (k *keyer) path(x *Rec) string {
+func (k *dimensionKeys) path(x *ringRecord) string {
 	if !x.PathRaw {
 		return x.Path
 	}
@@ -113,7 +111,7 @@ func (k *keyer) path(x *Rec) string {
 }
 
 // key of a record in a dimension ("" none; rule is handled by the caller).
-func (k *keyer) key(dim string, x *Rec) string {
+func (k *dimensionKeys) key(dim string, x *ringRecord) string {
 	switch dim {
 	case "path":
 		return k.path(x)
@@ -156,7 +154,7 @@ func referrerKey(ref string) string {
 
 // asnKey is the asn key of a record ("" without ASN); the decimal string is
 // cached for one scan.
-func (k *keyer) asnKey(asn uint32) string {
+func (k *dimensionKeys) asnKey(asn uint32) string {
 	if asn == 0 {
 		return ""
 	}
@@ -168,13 +166,13 @@ func (k *keyer) asnKey(asn uint32) string {
 	return s
 }
 
-// uaKey is the user_agent key of a User-Agent: cut at maxUAKey bytes on a
+// userAgentKey is the user_agent key of a User-Agent: cut at maxUserAgentKey bytes on a
 // UTF-8 boundary.
-func uaKey(ua string) string {
-	if len(ua) <= maxUAKey {
+func userAgentKey(ua string) string {
+	if len(ua) <= maxUserAgentKey {
 		return ua
 	}
-	ua = ua[:maxUAKey]
+	ua = ua[:maxUserAgentKey]
 	for len(ua) > 0 && !utf8.RuneStart(ua[len(ua)-1]) {
 		ua = ua[:len(ua)-1]
 	}
@@ -184,7 +182,7 @@ func uaKey(ua string) string {
 	return ua
 }
 
-func (k *keyer) match(fs []reqring.DimFilter, x *Rec) bool {
+func (k *dimensionKeys) match(fs []reqring.DimensionFilter, x *ringRecord) bool {
 	for _, f := range fs {
 		if !k.matchFilter(f, x) {
 			return false
@@ -195,7 +193,7 @@ func (k *keyer) match(fs []reqring.DimFilter, x *Rec) bool {
 
 // matchFilter reports whether a record passes one dimension filter; the
 // caller has already checked the filters before it in the set.
-func (k *keyer) matchFilter(f reqring.DimFilter, x *Rec) bool {
+func (k *dimensionKeys) matchFilter(f reqring.DimensionFilter, x *ringRecord) bool {
 	if f.Dim == "rule" {
 		return matchRule(f.Value, x)
 	}
@@ -220,10 +218,10 @@ func (k *keyer) matchFilter(f reqring.DimFilter, x *Rec) bool {
 }
 
 // matchRule reports whether a record carries the rule and counts as an alert.
-func matchRule(rule string, x *Rec) bool {
+func matchRule(rule string, x *ringRecord) bool {
 	ok := false
 	for i := uint8(0); i < x.NRules; i++ {
 		ok = ok || x.Rules[i] == rule
 	}
-	return ok && alert(x)
+	return ok && isWAFAlert(x)
 }

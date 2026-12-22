@@ -11,12 +11,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// ---------------------------------------------------------------- CPU, load
-
 func parseCPU(f []string) cpuTimes {
 	g := func(i int) float64 {
 		if i < len(f) {
-			return f64(f[i])
+			return parseFloatOrZero(f[i])
 		}
 		return 0
 	}
@@ -40,7 +38,7 @@ func clamp01(v float64) float64 {
 	return v
 }
 
-func (s *sampler) cpu(out *sample, dt float64, unav func(string, string)) {
+func (s *hostSampler) cpu(out *hostSample, dt float64, unav func(string, string)) {
 	b, err := s.read("proc/stat")
 	if err != nil {
 		unav("cpu", reasonOf(err))
@@ -68,8 +66,8 @@ func (s *sampler) cpu(out *sample, dt float64, unav func(string, string)) {
 		snapScope = "container"
 	}
 	c := &CPUSnapshot{Scope: snapScope, Cores: n}
-	if s.p.ok && s.p.cpu.total() > 0 {
-		p := s.p.cpu
+	if s.previous.ok && s.previous.cpu.total() > 0 {
+		p := s.previous.cpu
 		d := total.total() - p.total()
 		idle := (total.idle - p.idle) + (total.iowait - p.iowait)
 		c.Usage = ratio(d-idle, d)
@@ -77,10 +75,10 @@ func (s *sampler) cpu(out *sample, dt float64, unav func(string, string)) {
 		c.System = ratio(total.system+total.irq+total.softirq-p.system-p.irq-p.softirq, d)
 		c.IOWait = ratio(total.iowait-p.iowait, d)
 		c.Steal = ratio(total.steal-p.steal, d)
-		if len(s.p.cores) == len(cores) {
+		if len(s.previous.cores) == len(cores) {
 			c.PerCore = make([]float64, len(cores))
 			for i, x := range cores {
-				q := s.p.cores[i]
+				q := s.previous.cores[i]
 				dd := x.total() - q.total()
 				c.PerCore[i] = ratio(dd-((x.idle-q.idle)+(x.iowait-q.iowait)), dd)
 			}
@@ -90,11 +88,11 @@ func (s *sampler) cpu(out *sample, dt float64, unav func(string, string)) {
 		out.gauges["server.cpu_steal"] = c.Steal
 		out.now.CPUUsage = ptr(c.Usage)
 	}
-	s.p.cpu, s.p.cores = total, cores
+	s.previous.cpu, s.previous.cores = total, cores
 	out.now.Cores = ptr(n)
 	if lb, err := s.read("proc/loadavg"); err == nil {
 		if f := strings.Fields(string(lb)); len(f) >= 3 {
-			c.Load1, c.Load5, c.Load15 = ptr(f64(f[0])), ptr(f64(f[1])), ptr(f64(f[2]))
+			c.Load1, c.Load5, c.Load15 = ptr(parseFloatOrZero(f[0])), ptr(parseFloatOrZero(f[1])), ptr(parseFloatOrZero(f[2]))
 			out.gauges["server.load1"], out.gauges["server.load5"], out.gauges["server.load15"] = *c.Load1, *c.Load5, *c.Load15
 			out.now.Load1 = c.Load1
 		}
@@ -105,9 +103,7 @@ func (s *sampler) cpu(out *sample, dt float64, unav func(string, string)) {
 	_ = dt
 }
 
-// ---------------------------------------------------------------- memory
-
-func (s *sampler) memory(out *sample, now time.Time, unav func(string, string)) {
+func (s *hostSampler) memory(out *hostSample, now time.Time, unav func(string, string)) {
 	b, err := s.read("proc/meminfo")
 	if err != nil {
 		unav("memory", reasonOf(err))
@@ -143,21 +139,21 @@ func (s *sampler) memory(out *sample, now time.Time, unav func(string, string)) 
 	if vb, err := s.read("proc/vmstat"); err == nil {
 		for _, l := range strings.Split(string(vb), "\n") {
 			if v, ok := strings.CutPrefix(l, "pswpin "); ok {
-				n := f64(v)
-				if s.p.ok && s.p.pswpin > 0 {
-					if dt := now.Sub(s.p.at).Seconds(); dt > 0 {
-						out.swapIn = nonNeg(n-s.p.pswpin) * float64(os.Getpagesize()) / dt
+				n := parseFloatOrZero(v)
+				if s.previous.ok && s.previous.pswpin > 0 {
+					if dt := now.Sub(s.previous.at).Seconds(); dt > 0 {
+						out.swapIn = nonNeg(n-s.previous.pswpin) * float64(os.Getpagesize()) / dt
 					}
 				}
-				s.p.pswpin = n
+				s.previous.pswpin = n
 			}
 			if strings.HasPrefix(l, "oom_kill ") {
-				n := f64(strings.TrimPrefix(l, "oom_kill "))
-				s.p.oomHist = append(s.p.oomHist, oomPoint{now, n})
-				for len(s.p.oomHist) > 1 && now.Sub(s.p.oomHist[0].at) > 24*time.Hour {
-					s.p.oomHist = s.p.oomHist[1:]
+				n := parseFloatOrZero(strings.TrimPrefix(l, "oom_kill "))
+				s.previous.oomHist = append(s.previous.oomHist, oomPoint{now, n})
+				for len(s.previous.oomHist) > 1 && now.Sub(s.previous.oomHist[0].at) > 24*time.Hour {
+					s.previous.oomHist = s.previous.oomHist[1:]
 				}
-				k := int64(n - s.p.oomHist[0].n)
+				k := int64(n - s.previous.oomHist[0].n)
 				m.OOMKills24h = &k
 			}
 		}
@@ -171,8 +167,6 @@ func (s *sampler) memory(out *sample, now time.Time, unav func(string, string)) 
 	out.now.SwapUsedBytes = ptr(m.SwapUsedBytes)
 }
 
-// ---------------------------------------------------------------- disks
-
 var blockFS = map[string]bool{"ext2": true, "ext3": true, "ext4": true, "xfs": true, "btrfs": true, "zfs": true, "f2fs": true, "vfat": true}
 
 type mountInfo struct{ point, device, fs, major string }
@@ -185,7 +179,7 @@ func unescapeMount(s string) string {
 	return r.Replace(s)
 }
 
-func (s *sampler) mountList() ([]mountInfo, error) {
+func (s *hostSampler) mountList() ([]mountInfo, error) {
 	b, err := s.read("proc/self/mountinfo")
 	if err != nil {
 		return nil, err
@@ -208,7 +202,7 @@ func (s *sampler) mountList() ([]mountInfo, error) {
 
 // chosenMounts: monitoring.mounts, else one block file system per device
 // (max 16), plus the storage path's file system.
-func (s *sampler) chosenMounts(all []mountInfo) []mountInfo {
+func (s *hostSampler) chosenMounts(all []mountInfo) []mountInfo {
 	var out []mountInfo
 	seen := map[string]bool{}
 	if len(s.cfg.Mounts) > 0 {
@@ -270,7 +264,7 @@ const (
 // the same disk is then the same disk once more, so it is left out and the
 // root takes its device (the overlay has none, and with it no disk I/O).
 // Mounts named in monitoring.mounts stay as they are.
-func (s *sampler) foldOverlayRoot(in []mountInfo) []mountInfo {
+func (s *hostSampler) foldOverlayRoot(in []mountInfo) []mountInfo {
 	root := -1
 	for i, m := range in {
 		if m.point == "/" && m.fs == "overlay" {
@@ -306,7 +300,7 @@ func (s *sampler) foldOverlayRoot(in []mountInfo) []mountInfo {
 // under heavy writes does not come and go between samples, and is taken back
 // when the two drift apart: a disk taken for another one would never show.
 // The fsid does not tell: overlayfs has its own since Linux 6.6.
-func (s *sampler) sameFS(root, m mountInfo) bool {
+func (s *hostSampler) sameFS(root, m mountInfo) bool {
 	k := rootPair{root.major, m.major}
 	against, kept := s.rootOn[k]
 	apart := true
@@ -341,6 +335,16 @@ func (s *sampler) sameFS(root, m mountInfo) bool {
 	return true
 }
 
+type fsStat struct{ blocks, bfree, bavail, bsize, files, ffree int64 }
+
+func statfs(p string) (fsStat, error) {
+	var st unix.Statfs_t
+	if err := unix.Statfs(p, &st); err != nil {
+		return fsStat{}, err
+	}
+	return fsStat{int64(st.Blocks), int64(st.Bfree), int64(st.Bavail), int64(st.Bsize), int64(st.Files), int64(st.Ffree)}, nil //nolint:unconvert // field types differ per OS
+}
+
 // apart: the two differ by more than writes between two calls explain.
 func (a fsStat) apart(b fsStat) bool {
 	if a.blocks != b.blocks || a.bsize != b.bsize {
@@ -350,7 +354,7 @@ func (a fsStat) apart(b fsStat) bool {
 	return d > overlayApart || d < -overlayApart
 }
 
-func (s *sampler) mounts(out *sample, dt float64, unav func(string, string)) {
+func (s *hostSampler) mounts(out *hostSample, dt float64, unav func(string, string)) {
 	all, err := s.mountList()
 	if err != nil {
 		unav("mounts", reasonOf(err))
@@ -381,7 +385,7 @@ func (s *sampler) mounts(out *sample, dt float64, unav func(string, string)) {
 		if d, ok := stats[dev]; ok && dt > 0 {
 			ms.ReadBytesPerS, ms.WriteBytesPerS = ptr(d.rdSect*512/dt), ptr(d.wrSect*512/dt)
 			ms.ReadsPerS, ms.WritesPerS, ms.Busy = ptr(d.reads/dt), ptr(d.writes/dt), ptr(clamp01(d.ioMS/1000/dt))
-			out.objects = append(out.objects, objectSample{object: dev, kind: "device",
+			out.objects = append(out.objects, hostObjectSample{object: dev, kind: "device",
 				gauges:   map[string]float64{"server.disk_busy": *ms.Busy},
 				counters: map[string]float64{"server.disk_read_bytes": d.rdSect * 512, "server.disk_write_bytes": d.wrSect * 512}})
 		}
@@ -393,7 +397,7 @@ func (s *sampler) mounts(out *sample, dt float64, unav func(string, string)) {
 		if ms.InodesTotal > 0 {
 			inodeRatio = float64(ms.InodesUsed) / float64(ms.InodesTotal)
 		}
-		out.objects = append(out.objects, objectSample{object: m.point, kind: "mount", gauges: map[string]float64{
+		out.objects = append(out.objects, hostObjectSample{object: m.point, kind: "mount", gauges: map[string]float64{
 			"server.disk_used": float64(used), "server.disk_used_ratio": ms.UsedRatio, "server.disk_inodes_used_ratio": inodeRatio}})
 		r := max(ms.UsedRatio, inodeRatio)
 		if fullest == nil || r > fullest.UsedRatio {
@@ -434,7 +438,7 @@ func validObject(s string) bool {
 }
 
 // diskstats returns the deltas per device since the last sample.
-func (s *sampler) diskstats(dt float64, unav func(string, string)) map[string]diskCounters {
+func (s *hostSampler) diskstats(dt float64, unav func(string, string)) map[string]diskCounters {
 	b, err := s.read("proc/diskstats")
 	if err != nil {
 		unav("disk_io", reasonOf(err))
@@ -446,17 +450,17 @@ func (s *sampler) diskstats(dt float64, unav func(string, string)) map[string]di
 		if len(f) < 13 {
 			continue
 		}
-		cur[f[2]] = diskCounters{reads: f64(f[3]), rdSect: f64(f[5]), writes: f64(f[7]), wrSect: f64(f[9]), ioMS: f64(f[12])}
+		cur[f[2]] = diskCounters{reads: parseFloatOrZero(f[3]), rdSect: parseFloatOrZero(f[5]), writes: parseFloatOrZero(f[7]), wrSect: parseFloatOrZero(f[9]), ioMS: parseFloatOrZero(f[12])}
 	}
 	delta := map[string]diskCounters{}
-	if s.p.disks != nil && dt > 0 {
+	if s.previous.disks != nil && dt > 0 {
 		for k, c := range cur {
-			if p, ok := s.p.disks[k]; ok {
+			if p, ok := s.previous.disks[k]; ok {
 				delta[k] = diskCounters{rdSect: nonNeg(c.rdSect - p.rdSect), wrSect: nonNeg(c.wrSect - p.wrSect), reads: nonNeg(c.reads - p.reads), writes: nonNeg(c.writes - p.writes), ioMS: nonNeg(c.ioMS - p.ioMS)}
 			}
 		}
 	}
-	s.p.disks = cur
+	s.previous.disks = cur
 	return delta
 }
 
@@ -488,14 +492,4 @@ func histQuantile(h *metrics.Float64Histogram, q float64) float64 {
 		}
 	}
 	return 0
-}
-
-type fsStat struct{ blocks, bfree, bavail, bsize, files, ffree int64 }
-
-func statfs(p string) (fsStat, error) {
-	var st unix.Statfs_t
-	if err := unix.Statfs(p, &st); err != nil {
-		return fsStat{}, err
-	}
-	return fsStat{int64(st.Blocks), int64(st.Bfree), int64(st.Bavail), int64(st.Bsize), int64(st.Files), int64(st.Ffree)}, nil //nolint:unconvert // field types differ per OS
 }

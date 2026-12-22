@@ -319,7 +319,7 @@ func TestBackendCannotFakeWaitingMarker(t *testing.T) {
 func TestWaitingPageUnderLoadSkipsWAF(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
 	g := e.g
-	m, err := impl.New(impl.Config{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

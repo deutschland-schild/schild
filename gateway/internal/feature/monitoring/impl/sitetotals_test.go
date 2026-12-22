@@ -13,7 +13,7 @@ import (
 // websites, each with its top lists, and different counters per website.
 func sitesMonitor(tb testing.TB, end time.Time, w int) *Monitor {
 	tb.Helper()
-	m, err := New(Config{StoragePath: tb.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
+	m, err := NewMonitor(MonitorConfig{StoragePath: tb.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
 	if err != nil {
 		tb.Fatal(err)
 	}

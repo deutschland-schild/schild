@@ -11,9 +11,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-func servedRing(t *testing.T, max, maxBytes int) *Ring {
+func servedRing(t *testing.T, max, maxBytes int) *RequestRing {
 	t.Helper()
-	r, err := New(Config{StoragePath: t.TempDir(), RawPath: rawPaths})
+	r, err := NewRequestRing(RequestRingConfig{StoragePath: t.TempDir(), RawPath: rawPaths})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,8 +25,8 @@ func servedRing(t *testing.T, max, maxBytes int) *Ring {
 // rawPaths: records keep the real path, as on the gateway (FEAT-11).
 func rawPaths(string) bool { return true }
 
-func served(i int, ip string) *reqring.Entry {
-	return &reqring.Entry{T: time.Now().UnixMilli(), Client: netip.MustParseAddr(ip), Host: "shop.example", RawPath: fmt.Sprintf("/p/%d", i), Template: "/p/{n}"}
+func served(i int, ip string) *reqring.RequestEntry {
+	return &reqring.RequestEntry{T: time.Now().UnixMilli(), Client: netip.MustParseAddr(ip), Host: "shop.example", RawPath: fmt.Sprintf("/p/%d", i), Template: "/p/{n}"}
 }
 
 // The served log hands out what came after a cursor, once, in order.
@@ -108,8 +108,8 @@ func TestServedLogIsBoundedAndTheDiskGoesOn(t *testing.T) {
 // twice.
 func TestServedLogSurvivesARestart(t *testing.T) {
 	dir := t.TempDir()
-	open := func() *Ring {
-		r, err := New(Config{StoragePath: dir, RawPath: rawPaths})
+	open := func() *RequestRing {
+		r, err := NewRequestRing(RequestRingConfig{StoragePath: dir, RawPath: rawPaths})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +121,7 @@ func TestServedLogSurvivesARestart(t *testing.T) {
 	for i := 1; i <= 30; i++ {
 		e := served(i, "203.0.113.5")
 		e.UA, e.Referrer, e.EventID, e.Status, e.Site = "curl/8", "example.org", "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", 403, "shop"
-		e.Rules[0], e.NRules, e.Score, e.Outcome, e.Country = "942100", 1, 5, reqring.OutBlockedWAF, [2]byte{'D', 'E'}
+		e.Rules[0], e.NRules, e.Score, e.Outcome, e.Country = "942100", 1, 5, reqring.OutcomeBlockedWAF, [2]byte{'D', 'E'}
 		r.Add(e)
 	}
 	rows, _, cursor := r.Served(0, 10, 1<<20) // another node took the first ten, then went away
@@ -138,7 +138,7 @@ func TestServedLogSurvivesARestart(t *testing.T) {
 	for i := 31; i <= 35; i++ {
 		r.Add(served(i, "203.0.113.5"))
 	}
-	var got []reqring.Entry
+	var got []reqring.RequestEntry
 	for round := 0; round < 20; round++ {
 		rows, first, next := r.Served(cursor, 7, 1<<20)
 		if first != 1 {
@@ -165,7 +165,7 @@ func TestServedLogSurvivesARestart(t *testing.T) {
 	e := got[0]
 	if e.Client.String() != "203.0.113.5" || e.Host != "shop.example" || e.UA != "curl/8" || e.Referrer != "example.org" || e.Site != "shop" ||
 		e.EventID != "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" || e.Status != 403 || e.Rules[0] != "942100" || e.NRules != 1 || e.Score != 5 ||
-		e.Outcome != reqring.OutBlockedWAF || e.Country != [2]byte{'D', 'E'} {
+		e.Outcome != reqring.OutcomeBlockedWAF || e.Country != [2]byte{'D', 'E'} {
 		t.Errorf("a request from disk lost fields: %+v", e)
 	}
 	if got[20].Seq <= got[19].Seq+1000 {
@@ -183,7 +183,7 @@ func TestForeignRequestsAreNotServedOn(t *testing.T) {
 		f.Seq = uint64(5000 + i) // the number it had on the node that served it
 		r.AddForeign(f)
 	}
-	var got []reqring.Entry
+	var got []reqring.RequestEntry
 	cursor := uint64(0)
 	for round := 0; round < 10; round++ {
 		rows, _, next := r.Served(cursor, 100, 1<<20)
@@ -218,7 +218,7 @@ func TestForgetIPHoldsForTheServedLogOnDisk(t *testing.T) {
 	if _, err := r.ForgetIP(context.Background(), netip.MustParseAddr("203.0.113.6")); err != nil {
 		t.Fatal(err)
 	}
-	var got []reqring.Entry
+	var got []reqring.RequestEntry
 	cursor := uint64(0)
 	for round := 0; round < 10; round++ {
 		rows, _, next := r.Served(cursor, 100, 1<<20)
@@ -243,7 +243,7 @@ func TestForgetIPHoldsForTheServedLogOnDisk(t *testing.T) {
 // lies below knows it missed requests for good.
 func TestServedLogNamesWhatRetentionDeleted(t *testing.T) {
 	now := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
-	r, err := New(Config{StoragePath: t.TempDir(), RawPath: rawPaths, KeepHours: 1, Now: func() time.Time { return now }})
+	r, err := NewRequestRing(RequestRingConfig{StoragePath: t.TempDir(), RawPath: rawPaths, KeepHours: 1, Now: func() time.Time { return now }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,18 +276,18 @@ func TestServedLogNamesWhatRetentionDeleted(t *testing.T) {
 // A segment of a version without numbers still reads, and holds nothing to
 // hand out.
 func TestRecordWithoutNumberStillDecodes(t *testing.T) {
-	rec := Rec{T: 1000, Site: "s", Host: "h", Path: "/", UA: "ua", IP: netip.MustParseAddr("203.0.113.5")}
-	old := appendRec(nil, &rec, 0, nil)
+	rec := ringRecord{T: 1000, Site: "s", Host: "h", Path: "/", UA: "ua", IP: netip.MustParseAddr("203.0.113.5")}
+	old := appendRecord(nil, &rec, 0, nil)
 	rec.Seq = 77
-	withSeq := appendRec(nil, &rec, 0, nil)
+	withSeq := appendRecord(nil, &rec, 0, nil)
 	if len(withSeq) != len(old)+1 {
 		t.Fatalf("the number costs %d bytes", len(withSeq)-len(old))
 	}
-	var got Rec
-	if err := decodeRec(old, 0, nil, &got); err != nil || got.Seq != 0 || got.UA != "ua" {
+	var got ringRecord
+	if err := decodeRecord(old, 0, nil, &got); err != nil || got.Seq != 0 || got.UA != "ua" {
 		t.Fatalf("old record: %v, %+v", err, got)
 	}
-	if err := decodeRec(withSeq, 0, nil, &got); err != nil || got.Seq != 77 || got.UA != "ua" {
+	if err := decodeRecord(withSeq, 0, nil, &got); err != nil || got.Seq != 77 || got.UA != "ua" {
 		t.Fatalf("record with a number: %v, %+v", err, got)
 	}
 }
@@ -336,7 +336,7 @@ func TestAddWithServedLogDoesNotAllocate(t *testing.T) {
 
 // A ring without a served log (a single gateway) answers nothing.
 func TestServedWithoutLog(t *testing.T) {
-	r, err := New(Config{StoragePath: t.TempDir()})
+	r, err := NewRequestRing(RequestRingConfig{StoragePath: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}

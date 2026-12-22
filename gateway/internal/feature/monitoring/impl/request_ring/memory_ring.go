@@ -6,18 +6,18 @@ import (
 	"sync"
 )
 
-// memRing keeps every request of the last ContextRingWindow (10 min),
+// memoryRing keeps every request of the last ContextRingWindow (10 min),
 // unsampled, in at most ContextRingBytes (16 MiB) of encoded records with
 // inline strings: chunks of chunkBytes, the oldest chunk goes first. At a
 // high request rate it therefore covers less than 10 min.
-type memRing struct {
+type memoryRing struct {
 	mu     sync.Mutex
-	chunks []*memChunk // oldest first
+	chunks []*memoryChunk // oldest first
 	max    int
 	buf    []byte
 }
 
-type memChunk struct {
+type memoryChunk struct {
 	b           []byte
 	first, last int64 // ms
 	n           int
@@ -25,18 +25,18 @@ type memChunk struct {
 
 const chunkBytes = 256 << 10
 
-func newMemRing(maxBytes int) *memRing {
-	return &memRing{max: max(maxBytes/chunkBytes, 2)}
+func newMemoryRing(maxBytes int) *memoryRing {
+	return &memoryRing{max: max(maxBytes/chunkBytes, 2)}
 }
 
-func (m *memRing) add(r *Rec) {
-	m.buf = appendRec(m.buf[:0], r, 0, nil)
+func (m *memoryRing) add(r *ringRecord) {
+	m.buf = appendRecord(m.buf[:0], r, 0, nil)
 	var hdr [binary.MaxVarintLen64]byte
 	hn := binary.PutUvarint(hdr[:], uint64(len(m.buf)))
 	need := hn + len(m.buf)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var c *memChunk
+	var c *memoryChunk
 	if n := len(m.chunks); n > 0 && len(m.chunks[n-1].b)+need <= chunkBytes {
 		c = m.chunks[n-1]
 	} else {
@@ -47,7 +47,7 @@ func (m *memRing) add(r *Rec) {
 			old.b, old.n = old.b[:0], 0
 			c = old
 		} else {
-			c = &memChunk{b: make([]byte, 0, chunkBytes)}
+			c = &memoryChunk{b: make([]byte, 0, chunkBytes)}
 		}
 		c.first = r.T
 		m.chunks = append(m.chunks, c)
@@ -64,7 +64,7 @@ func (m *memRing) add(r *Rec) {
 }
 
 // expire drops chunks whose newest record is older than before.
-func (m *memRing) expire(before int64) {
+func (m *memoryRing) expire(before int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	i := 0
@@ -78,10 +78,10 @@ func (m *memRing) expire(before int64) {
 
 // clear empties the ring: it holds addresses, and a rare erasure is not worth
 // rewriting its chunks for.
-func (m *memRing) clear() { m.expire(math.MaxInt64) }
+func (m *memoryRing) clear() { m.expire(math.MaxInt64) }
 
 // oldest is the time from which the ring is complete (ms; 0 when empty).
-func (m *memRing) oldest() int64 {
+func (m *memoryRing) oldest() int64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(m.chunks) == 0 {
@@ -92,10 +92,10 @@ func (m *memRing) oldest() int64 {
 
 // scan calls fn for every record with from <= t < to, oldest chunk first.
 // fn must not keep r.
-func (m *memRing) scan(from, to int64, fn func(r *Rec)) {
+func (m *memoryRing) scan(from, to int64, fn func(r *ringRecord)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var r Rec
+	var r ringRecord
 	for _, c := range m.chunks {
 		if c.last < from || c.first >= to {
 			continue
@@ -106,7 +106,7 @@ func (m *memRing) scan(from, to int64, fn func(r *Rec)) {
 			if k <= 0 || int(n) > len(b)-k {
 				break
 			}
-			if decodeRec(b[k:k+int(n)], 0, nil, &r) == nil && r.T >= from && r.T < to {
+			if decodeRecord(b[k:k+int(n)], 0, nil, &r) == nil && r.T >= from && r.T < to {
 				fn(&r)
 			}
 			b = b[k+int(n):]
@@ -114,7 +114,7 @@ func (m *memRing) scan(from, to int64, fn func(r *Rec)) {
 	}
 }
 
-func (m *memRing) bytes() int {
+func (m *memoryRing) bytes() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0

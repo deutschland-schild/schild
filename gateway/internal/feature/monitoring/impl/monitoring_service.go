@@ -11,8 +11,11 @@ import (
 // outlives the config, which modules run now. No setting of `monitoring` can
 // change at a reload, since the files and the tables have their sizes from them.
 type MonitoringService struct {
-	core    modules.SchildCore
-	state   *MonitoringState
+	// dependencies
+	core  modules.SchildCore
+	state *MonitoringState
+
+	// state
 	started bool
 }
 

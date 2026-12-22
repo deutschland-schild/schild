@@ -21,28 +21,28 @@ import (
 // ringTimeout bounds one aggregate over the request ring.
 const ringTimeout = 30 * time.Second
 
-func dimFilters(fs []monitoring.Filter) []reqring.DimFilter {
-	out := make([]reqring.DimFilter, len(fs))
+func dimFilters(fs []monitoring.Filter) []reqring.DimensionFilter {
+	out := make([]reqring.DimensionFilter, len(fs))
 	for i, f := range fs {
-		out[i] = reqring.DimFilter{Dim: f.Dim, Value: f.Value}
+		out[i] = reqring.DimensionFilter{Dim: f.Dim, Value: f.Value}
 	}
 	return out
 }
 
 // ringFor returns the request ring when it covers [from, to) and the view
 // is not one node of a group.
-func (m nodeView) ringFor(from, to, now time.Time) *request_ring.Ring {
-	r := m.cfg.Requests
+func (m nodeView) ringFor(from, to, now time.Time) *request_ring.RequestRing {
+	r := m.cfg.RequestRing
 	// The ring holds the requests of every node without their node: it
 	// answers for the group, never for one node of it.
-	if r == nil || m.One() || !r.Covers(from, to, now) {
+	if r == nil || m.isSingleNode() || !r.Covers(from, to, now) {
 		return nil
 	}
 	return r
 }
 
 // ringSite is the site filter of the ring: none for the whole gateway.
-func ringSite(sel siteSel) string {
+func ringSite(sel siteSelection) string {
 	if sel.whole {
 		return ""
 	}
@@ -117,7 +117,7 @@ func (m nodeView) KpisSource(filters []string, from, to, now time.Time) string {
 }
 
 // breakdownRing answers a breakdown under filters from the request ring.
-func (m nodeView) breakdownRing(by string, from, to time.Time, site string, sel siteSel, fs []monitoring.Filter, top int, now time.Time) (monitoring.TrafficBreakdown, error) {
+func (m nodeView) breakdownRing(by string, from, to time.Time, site string, sel siteSelection, fs []monitoring.Filter, top int, now time.Time) (monitoring.TrafficBreakdown, error) {
 	r := m.ringFor(from, to, now)
 	if r == nil {
 		return monitoring.TrafficBreakdown{}, monitoring.ErrFilterUnavailable
@@ -128,7 +128,7 @@ func (m nodeView) breakdownRing(by string, from, to time.Time, site string, sel 
 	if err != nil {
 		return monitoring.TrafficBreakdown{}, ringErr(err)
 	}
-	out := monitoring.TrafficBreakdown{By: by, From: ts(from), To: ts(to), Resolution: string(cm.Res1m), Site: site, Exact: b.Exact, Partial: b.Partial,
+	out := monitoring.TrafficBreakdown{By: by, From: timestamp(from), To: timestamp(to), Resolution: string(cm.Res1m), Site: site, Exact: b.Exact, Partial: b.Partial,
 		Source: "requests", Items: b.Items,
 		Total: monitoring.BreakdownCounts{Requests: b.Total[0], Stopped: b.Total[1], WouldBlock: b.Total[2]},
 		Other: monitoring.BreakdownCounts{Requests: b.Other[0], Stopped: b.Other[1], WouldBlock: b.Other[2]}}
@@ -140,17 +140,17 @@ func (m nodeView) breakdownRing(by string, from, to time.Time, site string, sel 
 }
 
 // ringMetrics are the counters the request ring answers per step.
-var ringMetrics = map[string]func(p *request_ring.SeriesPoint) float64{
-	"traffic.requests":    func(p *request_ring.SeriesPoint) float64 { return p.Requests },
-	"traffic.stopped":     func(p *request_ring.SeriesPoint) float64 { return p.Stopped },
-	"traffic.would_block": func(p *request_ring.SeriesPoint) float64 { return p.WouldBlock },
-	"traffic.detections":  func(p *request_ring.SeriesPoint) float64 { return p.Detections },
-	"traffic.page_views":  func(p *request_ring.SeriesPoint) float64 { return p.PageViews },
+var ringMetrics = map[string]func(p *request_ring.RingSeriesPoint) float64{
+	"traffic.requests":    func(p *request_ring.RingSeriesPoint) float64 { return p.Requests },
+	"traffic.stopped":     func(p *request_ring.RingSeriesPoint) float64 { return p.Stopped },
+	"traffic.would_block": func(p *request_ring.RingSeriesPoint) float64 { return p.WouldBlock },
+	"traffic.detections":  func(p *request_ring.RingSeriesPoint) float64 { return p.Detections },
+	"traffic.page_views":  func(p *request_ring.RingSeriesPoint) float64 { return p.PageViews },
 }
 
 // seriesRing answers a series under filters the rings cannot serve: the
 // request counters of the ring per point (sum or rate).
-func (m nodeView) seriesRing(q monitoring.SeriesQuery, sel siteSel, fs []monitoring.Filter, qs []cm.Query, now time.Time) (cm.SeriesResult, error) {
+func (m nodeView) seriesRing(q monitoring.SeriesQuery, sel siteSelection, fs []monitoring.Filter, qs []cm.Query, now time.Time) (cm.SeriesResult, error) {
 	r := m.ringFor(q.From, q.To, now)
 	if r == nil {
 		return cm.SeriesResult{}, monitoring.ErrFilterUnavailable
@@ -172,7 +172,7 @@ func (m nodeView) seriesRing(q monitoring.SeriesQuery, sel siteSel, fs []monitor
 	}
 	n := plan.Points
 	end := plan.First.Add(time.Duration(n) * plan.Step)
-	res := cm.SeriesResult{From: ts(plan.First), To: ts(end), Resolution: plan.Ring.Resolution, StepS: int(plan.Step.Seconds()), Points: n,
+	res := cm.SeriesResult{From: timestamp(plan.First), To: timestamp(end), Resolution: plan.Ring.Resolution, StepS: int(plan.Step.Seconds()), Points: n,
 		Site: q.Site, Series: []cm.MetricSeries{}, Restarts: []string{}, Filters: q.Filters, Source: "requests"}
 	if plan.Merge > 1 {
 		res.BucketsPerPoint = plan.Merge
@@ -226,7 +226,7 @@ func (m nodeView) Strip(site string, from, to time.Time) []cr.StripPoint {
 		first = last.Add(-60 * ring.Step)
 	}
 	parts := readSeries
-	parts.only = onlyOf(sel)
+	parts.only = siteToRead(sel)
 	if !sel.whole {
 		parts.core = coreSites
 	}
@@ -237,12 +237,12 @@ func (m nodeView) Strip(site string, from, to time.Time) []cr.StripPoint {
 			return
 		}
 		tr := sb.Traffic
-		pts[t.Unix()] = cr.StripPoint{T: ts(t), Requests: tr.Requests, Stopped: tr.Stopped, WouldBlock: tr.WouldBlock, Detections: tr.Detections}
+		pts[t.Unix()] = cr.StripPoint{T: timestamp(t), Requests: tr.Requests, Stopped: tr.Stopped, WouldBlock: tr.WouldBlock, Detections: tr.Detections}
 	})
 	for t := first; !t.After(last); t = t.Add(ring.Step) {
 		p, ok := pts[t.Unix()]
 		if !ok {
-			p = cr.StripPoint{T: ts(t)}
+			p = cr.StripPoint{T: timestamp(t)}
 		}
 		out = append(out, p)
 	}

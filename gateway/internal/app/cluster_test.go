@@ -923,13 +923,13 @@ func TestGroupNodeCatchesUpOnRequestsAfterAnOutage(t *testing.T) {
 	// served before the erasure is not stored, whoever hands it over. One
 	// served after it is a new request.
 	b.h.WaitFor("web-2 took the erasure", func() bool {
-		return !b.h.App.TakesForeignRequest(&reqring.Entry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(erased), Host: "shop.example"})
+		return !b.h.App.TakesForeignRequest(&reqring.RequestEntry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(erased), Host: "shop.example"})
 	})
-	if !b.h.App.TakesForeignRequest(&reqring.Entry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(missed), Host: "shop.example"}) {
+	if !b.h.App.TakesForeignRequest(&reqring.RequestEntry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(missed), Host: "shop.example"}) {
 		t.Error("web-2 refuses the request of an address that was not erased")
 	}
 	// What a member hands over is bounded.
-	for name, e := range map[string]reqring.Entry{
+	for name, e := range map[string]reqring.RequestEntry{
 		"no address":       {T: time.Now().UnixMilli()},
 		"from the future":  {T: time.Now().Add(time.Hour).UnixMilli(), Client: netip.MustParseAddr(missed)},
 		"older than kept":  {T: time.Now().Add(-100 * 24 * time.Hour).UnixMilli(), Client: netip.MustParseAddr(missed)},

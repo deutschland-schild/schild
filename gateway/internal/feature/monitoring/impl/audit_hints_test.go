@@ -15,9 +15,9 @@ import (
 // and clear with the condition.
 func TestAuditHints(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Minute).Add(-time.Hour)
-	m, err := New(Config{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler:   SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
-		Internals: func(bool) Internals { return Internals{EventQueueCapacity: 8192, EvalSlotsMax: 16} },
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+		Sampler:   HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
+		Internals: func(bool) GatewayInternals { return GatewayInternals{EventQueueCapacity: 8192, EvalSlotsMax: 16} },
 	}, now.Add(-time.Second))
 	if err != nil {
 		t.Fatal(err)
@@ -41,14 +41,14 @@ func TestAuditHints(t *testing.T) {
 	}
 	// Nothing handed in, and a log in order: no hint.
 	step()
-	m.SetAuditStatus(AuditStatus{SizeBytes: 4 << 20, SizeHintBytes: 1 << 30})
+	m.setAuditStatus(AuditStatus{SizeBytes: 4 << 20, SizeHintBytes: 1 << 30})
 	step()
 	if h := append(find(at, cm.HintAuditStuck), find(at, cm.HintAuditSize)...); len(h) != 0 {
 		t.Fatalf("hints of a log in order: %+v", h)
 	}
 
 	const gib = 1 << 30
-	m.SetAuditStatus(AuditStatus{Stuck: true, Waiting: 7, Large: true, SizeBytes: 3 * gib / 2, SizeHintBytes: gib, Entries30d: 412000, TopActor: "tok_0123456789ab"})
+	m.setAuditStatus(AuditStatus{Stuck: true, Waiting: 7, Large: true, SizeBytes: 3 * gib / 2, SizeHintBytes: gib, Entries30d: 412000, TopActor: "tok_0123456789ab"})
 	step()
 	stuck := find(at, cm.HintAuditStuck)
 	if len(stuck) != 1 || stuck[0].Level != "warning" || stuck[0].Value == nil || *stuck[0].Value != 7 || stuck[0].Object != "" || stuck[0].Site != "" || stuck[0].Count != nil {
@@ -62,7 +62,7 @@ func TestAuditHints(t *testing.T) {
 	since := size[0].Since
 
 	// Another actor leads: one hint, with the new figures and the old start.
-	m.SetAuditStatus(AuditStatus{Stuck: true, Waiting: 9, Large: true, SizeBytes: 2 * gib, SizeHintBytes: gib, Entries30d: 500000, TopActor: "dashboard"})
+	m.setAuditStatus(AuditStatus{Stuck: true, Waiting: 9, Large: true, SizeBytes: 2 * gib, SizeHintBytes: gib, Entries30d: 500000, TopActor: "dashboard"})
 	for i := 0; i < 3; i++ {
 		step()
 	}
@@ -75,7 +75,7 @@ func TestAuditHints(t *testing.T) {
 	}
 
 	// Both conditions gone: the hints clear like every other one.
-	m.SetAuditStatus(AuditStatus{SizeBytes: gib / 2, SizeHintBytes: gib})
+	m.setAuditStatus(AuditStatus{SizeBytes: gib / 2, SizeHintBytes: gib})
 	for s := 0; s < 400; s += 10 {
 		step()
 	}

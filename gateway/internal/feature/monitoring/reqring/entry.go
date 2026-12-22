@@ -7,10 +7,10 @@ import (
 	cr "github.com/deutschland-schild/schild/contract/requests"
 )
 
-// Entry is one finished request as the request path hands it over. Strings
+// RequestEntry is one finished request as the request path hands it over. Strings
 // reference memory the request already owns (no copies); the writer keeps
 // none of them beyond the record it writes.
-type Entry struct {
+type RequestEntry struct {
 	T        int64 // request start, unix ms
 	Client   netip.Addr
 	Site     string // website id ("" none)
@@ -47,9 +47,9 @@ type Entry struct {
 	// to 5 min after this one unsampled (an incident or an alert).
 	Pin bool
 	// Seq is the number of a request this node served itself as a node of a
-	// group (Ring.Tee): set by Add, kept in the record on disk, so the other
+	// group (modules.SharesRequests): set when it is written, kept in the record on disk, so the other
 	// nodes can ask for what came after their cursor also from the segments
-	// (Ring.Served). 0: a single gateway, or a request another node served.
+	// . 0: a single gateway, or a request another node served.
 	Seq uint64
 }
 
@@ -62,27 +62,27 @@ var NetClasses = []string{"residential", "mobile", "cgnat", "hosting", "business
 
 // Outcome indices (cr.Outcomes order).
 const (
-	OutPassed uint8 = iota
-	OutWouldBlock
-	OutBlockedWAF
-	OutBlockedBehaviour
-	OutRateLimited
-	OutRejectedLimit
-	OutFailClosed
-	OutBlockedCrawler // FEAT-07
+	OutcomePassed uint8 = iota
+	OutcomeWouldBlock
+	OutcomeBlockedWAF
+	OutcomeBlockedBehaviour
+	OutcomeRateLimited
+	OutcomeRejectedLimit
+	OutcomeFailClosed
+	OutcomeBlockedCrawler // FEAT-07
 )
 
-// Verification indices of Entry.Verif (1 + contract order).
+// Verification indices of RequestEntry.Verif (1 + contract order).
 const (
-	VerifNone uint8 = iota
-	VerifVerified
-	VerifClaimed
-	VerifMismatch
-	VerifUnknownStale
+	VerificationNone uint8 = iota
+	VerificationVerified
+	VerificationClaimed
+	VerificationMismatch
+	VerificationUnknownStale
 )
 
-// WBReasonIndex returns the Entry.WBReason of a would_block reason.
-func WBReasonIndex(s string) uint8 {
+// WouldBlockReasonIndex returns the RequestEntry.WBReason of a would_block reason.
+func WouldBlockReasonIndex(s string) uint8 {
 	for i, r := range events.WouldBlockReasons {
 		if r == s {
 			return uint8(i + 1)

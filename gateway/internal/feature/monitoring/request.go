@@ -74,9 +74,8 @@ type Request struct {
 	Crawler bool
 }
 
-// Upstream error kinds of Request.Upstream.
+// Upstream error kinds of Request.Upstream; 0 is no error.
 const (
-	UpstreamOK uint8 = iota
-	UpstreamError
+	UpstreamError uint8 = iota + 1
 	UpstreamTimeout
 )

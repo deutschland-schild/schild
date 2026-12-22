@@ -176,8 +176,8 @@ func (m nodeView) applySlots(redo []time.Time, slots map[int64]*fillSlot, seen m
 // websites and top lists; server values averaged over all minutes at once.
 func mergeMinutes(t time.Time, ring cm.Ring, minutes []*cm.MetricBucket, partial bool, kind string) *cm.MetricBucket {
 	dst := minutes[0]
-	var vals valuesAgg
-	objs := map[string]*valuesAgg{}
+	var vals mergedValues
+	objs := map[string]*mergedValues{}
 	var order []string
 	kinds := map[string]string{}
 	for i, b := range minutes {
@@ -187,7 +187,7 @@ func mergeMinutes(t time.Time, ring cm.Ring, minutes []*cm.MetricBucket, partial
 			key := o.Kind + "\x00" + o.Object
 			a := objs[key]
 			if a == nil {
-				a = &valuesAgg{}
+				a = &mergedValues{}
 				objs[key] = a
 				order = append(order, key)
 				kinds[key] = o.Kind
@@ -203,7 +203,7 @@ func mergeMinutes(t time.Time, ring cm.Ring, minutes []*cm.MetricBucket, partial
 	for _, k := range order {
 		dst.Objects = append(dst.Objects, cm.ObjectValues{Object: k[len(kinds[k])+1:], Kind: kinds[k], Values: objs[k].wire()})
 	}
-	dst.T, dst.Resolution, dst.StepS, dst.Partial, dst.GapKind = ts(t), ring.Resolution, int(ring.Step.Seconds()), partial, kind
+	dst.T, dst.Resolution, dst.StepS, dst.Partial, dst.GapKind = timestamp(t), ring.Resolution, int(ring.Step.Seconds()), partial, kind
 	return dst
 }
 

@@ -25,19 +25,19 @@ func writeJSON(w http.ResponseWriter, v any) {
 	_ = enc.Encode(v)
 }
 
-func invalid(w http.ResponseWriter, param, detail string) {
+func writeInvalid(w http.ResponseWriter, param, detail string) {
 	problem.Write(w, http.StatusBadRequest, "invalid", detail, problem.FieldError{Pointer: "#/query/" + param, Detail: detail})
 }
 
-func (m *Monitor) failed(w http.ResponseWriter, err error) {
+func (m *Monitor) writeQueryError(w http.ResponseWriter, err error) {
 	var inv *monitoring.ErrInvalid
 	switch {
 	case errors.As(err, &inv):
-		invalid(w, inv.Param, inv.Msg)
+		writeInvalid(w, inv.Param, inv.Msg)
 	case errors.Is(err, cm.ErrTooManyPoints):
 		problem.Write(w, http.StatusBadRequest, "too_many_points", "More than 1000 points: choose a coarser resolution or a shorter range.", problem.FieldError{Pointer: "#/query/resolution", Detail: "more than 1000 points"})
 	case errors.Is(err, monitoring.ErrUnknownSite):
-		invalid(w, "site", "unknown site")
+		writeInvalid(w, "site", "unknown site")
 	case errors.Is(err, monitoring.ErrFilterUnavailable):
 		problem.Write(w, http.StatusConflict, "filter_unavailable", m.FilterUnavailableText(),
 			problem.FieldError{Pointer: "#/query/filter", Detail: "needs the request ring"})
@@ -51,7 +51,7 @@ func (m *Monitor) failed(w http.ResponseWriter, err error) {
 
 // FilterUnavailableText explains a 409 filter_unavailable (German, du).
 func (m *Monitor) FilterUnavailableText() string {
-	if m.cfg.Requests == nil {
+	if m.cfg.RequestRing == nil {
 		return "Diese Filter-Kombination braucht die Einzelanfragen, und die hebt dieser Server nicht auf (Anfrage-Speicher aus)."
 	}
 	return "Diese Filter-Kombination geht nur mit den Einzelanfragen der letzten 48 Stunden. Wähl einen kürzeren Zeitraum oder nimm einen Filter weg."
@@ -64,7 +64,7 @@ func parseTime(w http.ResponseWriter, r *http.Request, name string, def time.Tim
 	}
 	t, err := time.Parse(time.RFC3339, v)
 	if err != nil {
-		invalid(w, name, "RFC 3339 time expected")
+		writeInvalid(w, name, "RFC 3339 time expected")
 		return time.Time{}, false
 	}
 	return t.UTC(), true
@@ -88,12 +88,12 @@ func (m *Monitor) ServeRoutes(handle func(pattern string, h http.HandlerFunc), p
 func (m *Monitor) serveNow(w http.ResponseWriter, r *http.Request, now time.Time) {
 	v, err := m.Nodes(r.URL.Query().Get("node"))
 	if err != nil {
-		m.failed(w, err)
+		m.writeQueryError(w, err)
 		return
 	}
 	out, err := v.Now(r.URL.Query().Get("site"), now)
 	if err != nil {
-		m.failed(w, err)
+		m.writeQueryError(w, err)
 		return
 	}
 	writeJSON(w, out)
@@ -104,7 +104,7 @@ func (m *Monitor) serveServer(w http.ResponseWriter, _ *http.Request, now time.T
 }
 
 func (m *Monitor) serveCatalogue(w http.ResponseWriter, _ *http.Request, now time.Time) {
-	writeJSON(w, m.Catalogue(now))
+	writeJSON(w, m.catalogue(now))
 }
 
 func (m *Monitor) serveSeries(w http.ResponseWriter, r *http.Request, now time.Time) {
@@ -119,22 +119,22 @@ func (m *Monitor) serveSeries(w http.ResponseWriter, r *http.Request, now time.T
 	}
 	res := q.Get("resolution")
 	if res != "" && res != "auto" && res != "10s" && res != "1m" && res != "10m" {
-		invalid(w, "resolution", "auto, 10s, 1m or 10m")
+		writeInvalid(w, "resolution", "auto, 10s, 1m or 10m")
 		return
 	}
 	obj := q.Get("object")
 	if obj != "" && !validObject(obj) {
-		invalid(w, "object", "mount, device or interface name")
+		writeInvalid(w, "object", "mount, device or interface name")
 		return
 	}
 	v, err := m.Nodes(q.Get("node"))
 	if err != nil {
-		m.failed(w, err)
+		m.writeQueryError(w, err)
 		return
 	}
 	out, err := v.Series(monitoring.SeriesQuery{Metrics: q["metric"], From: from, To: to, Resolution: res, Site: q.Get("site"), Object: obj, Filters: q["filter"]}, now)
 	if err != nil {
-		m.failed(w, err)
+		m.writeQueryError(w, err)
 		return
 	}
 	out.Cluster = v.Scope(from, to, now)
@@ -155,19 +155,19 @@ func (m *Monitor) serveBreakdown(w http.ResponseWriter, r *http.Request, now tim
 	if v := q.Get("top"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 100 {
-			invalid(w, "top", "1 to 100")
+			writeInvalid(w, "top", "1 to 100")
 			return
 		}
 		top = n
 	}
 	v, err := m.Nodes(q.Get("node"))
 	if err != nil {
-		m.failed(w, err)
+		m.writeQueryError(w, err)
 		return
 	}
 	out, err := v.Breakdown(q.Get("by"), from, to, q.Get("site"), q["filter"], top, now)
 	if err != nil {
-		m.failed(w, err)
+		m.writeQueryError(w, err)
 		return
 	}
 	out.Cluster = v.Scope(from, to, now)
@@ -184,14 +184,14 @@ func (m *Monitor) serveBuckets(w http.ResponseWriter, r *http.Request, now time.
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 500 {
-			invalid(w, "limit", "1 to 500")
+			writeInvalid(w, "limit", "1 to 500")
 			return
 		}
 		limit = n
 	}
 	out, err := m.Buckets(q.Get("resolution"), from, q.Get("cursor"), limit, now)
 	if err != nil {
-		m.failed(w, err)
+		m.writeQueryError(w, err)
 		return
 	}
 	writeJSON(w, out)
@@ -201,8 +201,8 @@ func (m *Monitor) serveBuckets(w http.ResponseWriter, r *http.Request, now time.
 const streamKeepAlive = 15 * time.Second
 
 func (m *Monitor) serveStream(w http.ResponseWriter, r *http.Request, _ time.Time) {
-	if err := m.CheckSite(r.URL.Query().Get("site")); err != nil {
-		invalid(w, "site", "unknown site")
+	if err := m.checkSite(r.URL.Query().Get("site")); err != nil {
+		writeInvalid(w, "site", "unknown site")
 		return
 	}
 	var last int64
@@ -228,7 +228,7 @@ func (m *Monitor) serveStream(w http.ResponseWriter, r *http.Request, _ time.Tim
 	h.Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 	send := func(data []byte) bool {
-		if _, err := w.Write([]byte("id: " + TickID(data) + "\nevent: tick\ndata: ")); err != nil {
+		if _, err := w.Write([]byte("id: " + tickID(data) + "\nevent: tick\ndata: ")); err != nil {
 			return false
 		}
 		if _, err := w.Write(data); err != nil {

@@ -129,7 +129,7 @@ func TestReferrerKey(t *testing.T) {
 		{"https://User@WWW.Example.ORG:8443/p", "verein.example", "example.org", ""},
 	}
 	for _, c := range cases {
-		var d domainCache
+		var d registrableDomainCache
 		d.init()
 		k, l := referrerKey(c.ref, c.host, d.registrable, nil)
 		if k != c.key || l != c.label {
@@ -142,7 +142,7 @@ func TestReferrerKey(t *testing.T) {
 }
 
 func TestSketches(t *testing.T) {
-	var h hll
+	var h clientSketch
 	for i := 0; i < 20000; i++ {
 		h.add(splitmix(uint64(i)))
 	}
@@ -178,16 +178,16 @@ func TestSketches(t *testing.T) {
 func TestSeenFilterRotatesWithTick(t *testing.T) {
 	now := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
 	m := newTestMonitor(t, now)
-	if m.rec.seen.seen(42) {
+	if m.recorder.seenClients.seen(42) {
 		t.Fatal("first sight must be new")
 	}
 	for d := 1; d <= 8; d++ {
 		m.Tick(now.Add(time.Duration(d) * 24 * time.Hour))
 	}
-	if got, want := m.rec.seen.cur.Load(), now.Add(8*24*time.Hour).Unix()/86400; got != want {
+	if got, want := m.recorder.seenClients.cur.Load(), now.Add(8*24*time.Hour).Unix()/86400; got != want {
 		t.Fatalf("seen filter at day %d, want %d", got, want)
 	}
-	if m.rec.seen.seen(42) {
+	if m.recorder.seenClients.seen(42) {
 		t.Error("a client seen eight days ago must be new again")
 	}
 }
@@ -228,7 +228,7 @@ func newReq(path, ua, ref string) *http.Request {
 const chromeUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 
 func TestRecordDoesNotAllocate(t *testing.T) {
-	rc := newRecorder(time.Now())
+	rc := newTestRecorder(time.Now())
 	r := newReq("/blog/my-post", chromeUA, "https://www.google.com/search")
 	q := monitoring.Request{R: r, Class: monitoring.Forwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond, UpstreamDur: 2 * time.Millisecond,
 		Client: netip.MustParseAddr("192.0.2.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: "residential"}
@@ -244,10 +244,10 @@ func TestRecordDoesNotAllocate(t *testing.T) {
 
 func newTestMonitor(t *testing.T, now time.Time) *Monitor {
 	t.Helper()
-	m, err := New(Config{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
-		Internals: func(bool) Internals {
-			return Internals{EventQueueUsed: 3, EventQueueCapacity: 8192, EvalSlotsUsed: 1, EvalSlotsMax: 16, StoreBytes: 1 << 20, StoreMaxBytes: 500 << 20}
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+		Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
+		Internals: func(bool) GatewayInternals {
+			return GatewayInternals{EventQueueUsed: 3, EventQueueCapacity: 8192, EvalSlotsUsed: 1, EvalSlotsMax: 16, StoreBytes: 1 << 20, StoreMaxBytes: 500 << 20}
 		},
 	}, now)
 	if err != nil {
@@ -426,8 +426,8 @@ func TestStreamReplaysAndLimitsSubscribers(t *testing.T) {
 		t.Errorf("tick %+v", tick.Traffic)
 	}
 	validate(t, "LiveTick", replay[0])
-	if TickID(replay[0]) != fmt.Sprint(now.Unix()+3) {
-		t.Errorf("tick id %s", TickID(replay[0]))
+	if tickID(replay[0]) != fmt.Sprint(now.Unix()+3) {
+		t.Errorf("tick id %s", tickID(replay[0]))
 	}
 	var cancels []func()
 	for i := 0; i < cm.MaxStreamSubscribers; i++ {
@@ -446,12 +446,12 @@ func TestStreamReplaysAndLimitsSubscribers(t *testing.T) {
 }
 
 func TestHintsHoldAndClear(t *testing.T) {
-	st := newHintState()
+	st := newHealthHints()
 	t0 := time.Unix(1_800_000_000, 0)
 	for i := 0; i <= 30; i++ {
 		st.set(t0.Add(time.Duration(i)*10*time.Second), true, hintHold, cm.HintCPUHigh, "warning", "", 0.95, 0.9)
 	}
-	if l := st.list(t0.Add(300 * time.Second)); len(l) != 1 || l[0].Since != ts(t0) {
+	if l := st.list(t0.Add(300 * time.Second)); len(l) != 1 || l[0].Since != timestamp(t0) {
 		t.Fatalf("cpu_high after 5 min: %+v", l)
 	}
 	st.set(t0.Add(310*time.Second), false, hintHold, cm.HintCPUHigh, "warning", "", 0.2, 0.9)

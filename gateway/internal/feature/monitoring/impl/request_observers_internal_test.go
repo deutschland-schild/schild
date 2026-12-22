@@ -18,15 +18,15 @@ func coreWith(services ...modules.SchildService) modules.SchildCore {
 func TestServedRequest(t *testing.T) {
 	at := time.UnixMilli(1_797_000_000_123)
 	client := netip.MustParseAddr("203.0.113.42")
-	got := servedRequest(&reqring.Entry{T: at.UnixMilli(), Client: client, Site: "shop", Host: "Shop.example", RawPath: "/a", UA: "curl", EventID: "ev-1",
-		Rules: [3]string{"942100", "941100"}, NRules: 2, Score: 10, Status: 403, BytesOut: 7, ASN: 64500, Country: [2]byte{'D', 'E'}, Method: 2, Outcome: reqring.OutBlockedWAF})
+	got := servedRequest(&reqring.RequestEntry{T: at.UnixMilli(), Client: client, Site: "shop", Host: "Shop.example", RawPath: "/a", UA: "curl", EventID: "ev-1",
+		Rules: [3]string{"942100", "941100"}, NRules: 2, Score: 10, Status: 403, BytesOut: 7, ASN: 64500, Country: [2]byte{'D', 'E'}, Method: 2, Outcome: reqring.OutcomeBlockedWAF})
 	want := monitoring.ServedRequest{Time: at, Client: client, Site: "shop", Host: "Shop.example", RawPath: "/a", UA: "curl", EventID: "ev-1",
 		Rules: []string{"942100", "941100"}, Score: 10, Status: 403, BytesOut: 7, ASN: 64500, Country: "DE", Method: "POST", Outcome: "blocked_waf"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 	// Values out of range name nothing.
-	if r := servedRequest(&reqring.Entry{Method: 200, Outcome: 200, NRules: 200}); r.Method != "" || r.Outcome != "" || r.Country != "" || len(r.Rules) != 3 {
+	if r := servedRequest(&reqring.RequestEntry{Method: 200, Outcome: 200, NRules: 200}); r.Method != "" || r.Outcome != "" || r.Country != "" || len(r.Rules) != 3 {
 		t.Errorf("out of range: %+v", r)
 	}
 }
@@ -35,7 +35,7 @@ func TestServedRequest(t *testing.T) {
 func TestRequestWithoutObserverIsFree(t *testing.T) {
 	o := new(requestObservers)
 	o.use(coreWith())
-	e := reqring.Entry{Host: "shop.example", NRules: 1}
+	e := reqring.RequestEntry{Host: "shop.example", NRules: 1}
 	if n := testing.AllocsPerRun(1000, func() { o.requestServed(e) }); n != 0 {
 		t.Errorf("%v allocations", n)
 	}
@@ -68,7 +68,7 @@ func TestReloadWaitsForARequestOnItsWay(t *testing.T) {
 	o := new(requestObservers)
 	o.use(coreWith(old))
 	given, replaced := make(chan struct{}), make(chan struct{})
-	go func() { o.requestServed(reqring.Entry{}); close(given) }()
+	go func() { o.requestServed(reqring.RequestEntry{}); close(given) }()
 	<-old.busy
 	go func() { o.use(coreWith(next, off)); close(replaced) }()
 	select {
@@ -79,7 +79,7 @@ func TestReloadWaitsForARequestOnItsWay(t *testing.T) {
 	close(old.finish)
 	<-given
 	<-replaced
-	o.requestServed(reqring.Entry{})
+	o.requestServed(reqring.RequestEntry{})
 	if old.got != 1 || next.got != 1 || off.got != 0 {
 		t.Errorf("old %d, new %d, off %d requests, want 1, 1, 0", old.got, next.got, off.got)
 	}

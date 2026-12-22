@@ -1,12 +1,25 @@
-// Package impl is the traffic and server monitoring of the gateway (FEAT-11,
-// FEAT-13), behind the module schild.monitoring: exact counters of every request
-// that reaches the schild handler, host samples from /proc and /sys every
-// 10 s, three fixed rings in <storage.path>/metrics.db, health hints, and the
-// read handlers of the dashboard tag `monitoring` (also served by the agent
-// API). Aggregates only: no IP address, client key, keyed hash or sketch is
-// ever written or returned.
+// Package impl counts every request, measures the server and stores both in metrics.db:
 //
-// Request path (Record): no allocation for a request whose path, ASN,
-// referrer and rules are already in the per-second top tables; nothing
-// blocks on the aggregation or on metrics.db.
+//		request --> recorder --> trafficAccumulator --+
+//		               |          (every second)      |
+//		               |                              +--> Monitor --> ringStore --> NodeView --> answers
+//		               |                              |                (metrics.db)
+//		               |         hostSampler ---------+                    ^
+//		               |          (every 10 s)                             |
+//		               |                                        buckets of the other nodes
+//		               +--> request_ring --> RequestObserver
+//		                    (single requests)
+//
+//	  - recorder: runs while the request is served. It waits for no disk, and allocates
+//	    nothing for a path, network, referrer and rule it counted in this second before
+//	  - hostSampler: reads /proc and /sys. What it cannot read is missing in the answer,
+//	    with the reason
+//	  - Monitor: makes buckets of 10 s, 1 min and 10 min, keeps the last minutes in memory
+//	    and evaluates the hints
+//	  - ringStore: has a fixed number of slots for each size of bucket, the oldest one is
+//	    overwritten. When a write fails, the bucket is missing and a hint says so
+//	  - NodeView: adds up the nodes of a group. It asks request_ring for what the sums
+//	    cannot answer, such as two filters at once
+//
+// No IP address, key of a client or sketch of them is written to metrics.db or returned.
 package impl

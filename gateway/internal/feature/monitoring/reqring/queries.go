@@ -10,8 +10,8 @@ import (
 	cr "github.com/deutschland-schild/schild/contract/requests"
 )
 
-// DimFilter is one `dimension:value` of the click-to-filter (FEAT-04).
-type DimFilter struct{ Dim, Value string }
+// DimensionFilter is one `dimension:value` of the click-to-filter (FEAT-04).
+type DimensionFilter struct{ Dim, Value string }
 
 // BotDirectory is what the bot overview needs from the bot engine
 // (catalogue, range snapshots, switches, robots.txt fetches).
@@ -40,7 +40,7 @@ func FormatUUIDBytes(b [16]byte) string {
 	return string(buf[:])
 }
 
-// ErrBusy: another query held the lock longer than maxWait (one at a time
+// ErrBusy: another query held the lock longer than maxQueryWait (one at a time
 // per gateway; 429).
 var ErrBusy = errors.New("reqring: another request query is running")
 

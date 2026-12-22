@@ -5,8 +5,8 @@ package impl
 // and now types; the snapshot is served only by the gateway, so its types
 // live here. Field names and optionality follow the OpenAPI schemas.
 
-// Environment says what is visible from here.
-type Environment struct {
+// EnvironmentSnapshot says what is visible from here.
+type EnvironmentSnapshot struct {
 	OSFamily     string `json:"os_family"` // linux | other
 	Container    bool   `json:"container"`
 	Cgroup       string `json:"cgroup"`        // v2 | v1 | none
@@ -108,14 +108,14 @@ type TCPSnapshot struct {
 	RetransPerS     *float64 `json:"retransmits_per_s,omitempty"`
 }
 
-// Conntrack table use.
-type Conntrack struct {
+// ConntrackSnapshot table use.
+type ConntrackSnapshot struct {
 	Count int64 `json:"count"`
 	Max   int64 `json:"max"`
 }
 
-// Files: system-wide open files.
-type Files struct {
+// OpenFilesSnapshot: system-wide open files.
+type OpenFilesSnapshot struct {
 	Open int64 `json:"open"`
 	Max  int64 `json:"max"`
 }
@@ -151,8 +151,8 @@ type SchildInternals struct {
 	StoreCapUnreachable bool `json:"-"`
 }
 
-// Unavailable names an area that cannot be read here.
-type Unavailable struct {
+// UnavailableArea names an area that cannot be read here.
+type UnavailableArea struct {
 	Area   string `json:"area"`
 	Reason string `json:"reason"`
 }
@@ -162,7 +162,7 @@ type ServerSnapshot struct {
 	GeneratedAt string              `json:"generated_at"`
 	SampledAt   *string             `json:"sampled_at"`
 	IntervalS   int                 `json:"interval_s"`
-	Environment Environment         `json:"environment"`
+	Environment EnvironmentSnapshot `json:"environment"`
 	OS          *HostOS             `json:"os"`
 	UptimeS     *int64              `json:"uptime_s,omitempty"`
 	CPU         *CPUSnapshot        `json:"cpu"`
@@ -171,9 +171,9 @@ type ServerSnapshot struct {
 	Mounts      []MountSnapshot     `json:"mounts"`
 	Interfaces  []InterfaceSnapshot `json:"interfaces"`
 	TCP         *TCPSnapshot        `json:"tcp"`
-	Conntrack   *Conntrack          `json:"conntrack"`
-	Files       *Files              `json:"files"`
+	Conntrack   *ConntrackSnapshot  `json:"conntrack"`
+	Files       *OpenFilesSnapshot  `json:"files"`
 	Process     ProcessSnapshot     `json:"process"`
 	Schild      SchildInternals     `json:"schild"`
-	Unavailable []Unavailable       `json:"unavailable"`
+	Unavailable []UnavailableArea   `json:"unavailable"`
 }

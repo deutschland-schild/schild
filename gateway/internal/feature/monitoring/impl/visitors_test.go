@@ -50,16 +50,16 @@ func TestVisitorRuleMatchesContract(t *testing.T) {
 				if would && c != monitoring.Forwarded {
 					continue
 				}
-				rc := newRecorder(time.Now())
+				rc := newTestRecorder(time.Now())
 				rc.sites = reg
 				r := siteReq("shop.example.org", "/")
 				r.Header.Set("User-Agent", ua)
 				rc.record(&monitoring.Request{R: r, Class: c, WouldBlock: would, Status: 200, Client: netip.MustParseAddr("198.51.100.7")})
-				info := rc.ua.Load().classify(ua)
+				info := rc.userAgents.Load().classify(ua)
 				uaClass, cat := cm.UAClasses[info.Class], cm.BotCategories[info.Bot]
 				out := outcomeOf(c, would)
 				wantV, wantB := cm.Visitor(uaClass, cat, out), cm.BotClient(uaClass, cat)
-				var a accum
+				var a trafficAccumulator
 				for i := range rc.shards {
 					a.merge(rc.shards[i].cur)
 				}
@@ -79,7 +79,7 @@ func TestVisitorRuleMatchesContract(t *testing.T) {
 
 // TestRecordBotDoesNotAllocate: the bot client path stays allocation-free.
 func TestRecordBotDoesNotAllocate(t *testing.T) {
-	rc := newRecorder(time.Now())
+	rc := newTestRecorder(time.Now())
 	rc.sites = testSites(t)
 	r := siteReq("shop.example.org", "/robots.txt")
 	r.Header.Set("User-Agent", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")
@@ -104,8 +104,8 @@ func TestVisitorEstimates(t *testing.T) {
 	var m *Monitor
 	for {
 		var err error
-		m, err = New(Config{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-			Sampler: SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
+		m, err = NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+			Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -193,7 +193,7 @@ func ownSites(t *testing.T) *sites.Registry {
 // the catch-all.
 func TestReferrerOwnHosts(t *testing.T) {
 	own := ownSites(t)
-	var d domainCache
+	var d registrableDomainCache
 	d.init()
 	for ref, want := range map[string]string{
 		"https://shop.example.org/warenkorb": "_intern",
@@ -222,7 +222,7 @@ func TestReferrerOwnHosts(t *testing.T) {
 
 // TestRecordOwnReferrerDoesNotAllocate: the own-host check is cached.
 func TestRecordOwnReferrerDoesNotAllocate(t *testing.T) {
-	rc := newRecorder(time.Now())
+	rc := newTestRecorder(time.Now())
 	rc.sites = ownSites(t)
 	for _, ref := range []string{"https://a.kunden.example.org/start", "https://www.google.com/search"} {
 		r := newReq("/produkt", chromeUA, ref)

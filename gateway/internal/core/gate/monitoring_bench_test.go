@@ -25,17 +25,17 @@ func (noChallenge) Challenge(*http.Request, modules.HumanCheckRequest) *modules.
 }
 
 func benchMonitor(b *testing.B, g *Gate, eng *bots.BotDetector, withRing bool) {
-	cfg := impl.Config{StoragePath: b.TempDir(), Log: quiet}
+	cfg := impl.MonitorConfig{StoragePath: b.TempDir(), Log: quiet}
 	if withRing {
-		r, err := request_ring.New(request_ring.Config{StoragePath: cfg.StoragePath, RawPath: func(string) bool { return true }})
+		r, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: cfg.StoragePath, RawPath: func(string) bool { return true }})
 		if err != nil {
 			b.Fatal(err)
 		}
 		r.Start(context.Background())
 		b.Cleanup(func() { _ = r.Close() })
-		cfg.Requests = r
+		cfg.RequestRing = r
 	}
-	m, err := impl.New(cfg, time.Now())
+	m, err := impl.NewMonitor(cfg, time.Now())
 	if err != nil {
 		b.Fatal(err)
 	}

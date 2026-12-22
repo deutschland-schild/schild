@@ -58,9 +58,9 @@ func TestReloadOfBots(t *testing.T) {
 	// and only a claim without them.
 	check := func(when string, ranges bool) *bots.BotsService {
 		t.Helper()
-		status, verdict := http.StatusOK, reqring.VerifClaimed
+		status, verdict := http.StatusOK, reqring.VerificationClaimed
 		if ranges {
-			status, verdict = http.StatusForbidden, reqring.VerifMismatch
+			status, verdict = http.StatusForbidden, reqring.VerificationMismatch
 		}
 		s := app.RunningModule[*bots.BotsService](t, h.App)
 		if h.App.GateBots() != s {

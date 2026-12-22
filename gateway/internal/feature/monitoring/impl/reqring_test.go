@@ -15,13 +15,13 @@ import (
 // The request ring (FEAT-11) on the request path: building the entry and the
 // non-blocking send allocate nothing; a full channel drops.
 func TestRecordWithRingDoesNotAllocate(t *testing.T) {
-	ring, err := request_ring.New(request_ring.Config{StoragePath: t.TempDir()})
+	ring, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ring.Close()
-	rc := newRecorder(time.Now())
-	rc.ring = ring
+	rc := newTestRecorder(time.Now())
+	rc.requestRing = ring
 	r := newReq("/blog/my-post", chromeUA, "https://www.google.com/search")
 	q := monitoring.Request{R: r, Class: monitoring.Forwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond, UpstreamDur: 2 * time.Millisecond,
 		Client: netip.MustParseAddr("192.0.2.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: "residential",
@@ -39,13 +39,13 @@ func TestRecordWithRingDoesNotAllocate(t *testing.T) {
 
 // The ring sees what the counters see: outcome, site, template, visitor.
 func TestRecordFeedsRing(t *testing.T) {
-	ring, err := request_ring.New(request_ring.Config{StoragePath: t.TempDir()})
+	ring, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ring.Close()
-	rc := newRecorder(time.Now())
-	rc.ring = ring
+	rc := newTestRecorder(time.Now())
+	rc.requestRing = ring
 	now := time.Now()
 	ev := msg.NewID()
 	q := monitoring.Request{R: newReq("/user/12345/edit", chromeUA, "https://chatgpt.com/"), Class: monitoring.BlockedWAF, Status: 403, Total: time.Millisecond,
@@ -64,7 +64,7 @@ func TestRecordFeedsRing(t *testing.T) {
 }
 
 func BenchmarkRecordWithRing(b *testing.B) {
-	ring, err := request_ring.New(request_ring.Config{StoragePath: b.TempDir()})
+	ring, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: b.TempDir()})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -76,9 +76,9 @@ func BenchmarkRecordWithRing(b *testing.B) {
 			name = "ring_on"
 		}
 		b.Run(name, func(b *testing.B) {
-			rc := newRecorder(time.Now())
+			rc := newTestRecorder(time.Now())
 			if on {
-				rc.ring = ring
+				rc.requestRing = ring
 			}
 			r := newReq("/blog/my-post", chromeUA, "https://www.google.com/search")
 			q := monitoring.Request{R: r, Class: monitoring.Forwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond, Client: netip.MustParseAddr("192.0.2.10"),
@@ -95,13 +95,13 @@ func BenchmarkRecordWithRing(b *testing.B) {
 // FEAT-11: ip and user_agent filter the request ring like any dimension, and
 // only the request ring answers them.
 func TestRingFiltersIPAndUserAgent(t *testing.T) {
-	ring, err := request_ring.New(request_ring.Config{StoragePath: t.TempDir()})
+	ring, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ring.Close()
-	rc := newRecorder(time.Now())
-	rc.ring = ring
+	rc := newTestRecorder(time.Now())
+	rc.requestRing = ring
 	now := time.Now()
 	add := func(path, ua, ip string) {
 		q := monitoring.Request{R: newReq(path, ua, ""), Class: monitoring.Forwarded, Status: 200, Total: time.Millisecond,

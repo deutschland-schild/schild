@@ -77,7 +77,7 @@ type aBrowser struct{}
 
 func (aBrowser) MatchUA(string) (uint16, int) { return 0, uaclass.BotLikelyBrowser }
 
-// standInTokens is the stand-in token list classify.go used before the
+// standInTokens is the stand-in token list request_classification.go used before the
 // FEAT-11 catalogue (lower case, by category). Every token still names a
 // catalogue entry or an automation token; the categories that changed
 // are listed in categoryChanges.
@@ -130,7 +130,7 @@ var uaCorpus = []string{
 }
 
 func TestClassifyUAMatchesReference(t *testing.T) {
-	c := newUACache(bots.SharedBotDetector())
+	c := newUserAgentCache(bots.SharedBotDetector())
 	for _, ua := range uaCorpus {
 		want := referenceClassifyUA(ua)
 		if got := classifyUA(ua); got != want {
@@ -186,7 +186,7 @@ func TestStandInTokensKeepTheirCategory(t *testing.T) {
 // The cache is fixed in size: a flood of distinct user agents only replaces
 // slots and never returns a wrong class.
 func TestUACacheBoundedAndCorrect(t *testing.T) {
-	c := newUACache(bots.SharedBotDetector())
+	c := newUserAgentCache(bots.SharedBotDetector())
 	for i := 0; i < 50000; i++ {
 		ua := uaCorpus[i%len(uaCorpus)] + " v" + strconv.Itoa(i)
 		if got, want := c.classify(ua), referenceClassifyUA(ua[:min(len(ua), uaclass.MaxBytes)]); got != want {
@@ -208,7 +208,7 @@ func TestUACacheBoundedAndCorrect(t *testing.T) {
 // Record on the common request (same path, UA, referrer, client): the spec
 // budget is at most 2 µs at p50. Run: go test -run - -bench Record ./internal/feature/monitoring
 func BenchmarkRecordCommon(b *testing.B) {
-	rc := newRecorder(time.Now())
+	rc := newTestRecorder(time.Now())
 	q := monitoring.Request{R: newReq("/products/123", chromeUA, "https://www.google.com/search?q=x"), Class: monitoring.Forwarded, Status: 200, Timed: true,
 		Total: 3 * time.Millisecond, UpstreamDur: 2 * time.Millisecond, BytesOut: 12000,
 		Client: netip.MustParseAddr("198.51.100.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom AG", NetClass: "residential"}
@@ -224,7 +224,7 @@ func BenchmarkRecordCommon(b *testing.B) {
 
 // Record with a rotating set of 64 user agents (cache hits, several classes).
 func BenchmarkRecordMixedUA(b *testing.B) {
-	rc := newRecorder(time.Now())
+	rc := newTestRecorder(time.Now())
 	reqs := make([]*http.Request, 64)
 	for i := range reqs {
 		reqs[i] = newReq("/products/123", uaCorpus[i%len(uaCorpus)]+fmt.Sprint(i), "")

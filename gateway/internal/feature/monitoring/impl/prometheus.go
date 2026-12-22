@@ -28,23 +28,23 @@ var promClasses = []struct {
 	{"fail_closed_not_ready", cFCNotReady}, {"fail_closed_panic", cFCPanic}, {"blocked_crawler", cBlockedCrawler},
 }
 
-type collector struct{ m *Monitor }
+type trafficCollector struct{ m *Monitor }
 
-// Collector returns the Prometheus collector of the traffic totals.
-func (m *Monitor) Collector() prometheus.Collector { return collector{m} }
+// prometheusCollector returns the Prometheus collector of the traffic totals.
+func (m *Monitor) prometheusCollector() prometheus.Collector { return trafficCollector{m} }
 
-func (c collector) Describe(ch chan<- *prometheus.Desc) {
+func (c trafficCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- descRequests
 	ch <- descBytes
 	ch <- descLatency
 	ch <- descWaitingPage
 }
 
-func (c collector) Collect(ch chan<- prometheus.Metric) {
+func (c trafficCollector) Collect(ch chan<- prometheus.Metric) {
 	m := c.m
 	m.mu.Lock()
-	tot := m.total.c
-	hist := m.total.hist
+	tot := m.sinceStart.counters
+	hist := m.sinceStart.histograms
 	m.mu.Unlock()
 	for _, k := range promClasses {
 		ch <- prometheus.MustNewConstMetric(descRequests, prometheus.CounterValue, float64(tot[k.slot]), k.name)

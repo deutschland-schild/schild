@@ -35,7 +35,7 @@ var GroupConfigVersion = groupConfigVersion
 
 // TakesForeignRequest reports whether this node would store a request a
 // member of its group hands over (tests).
-func (a *App) TakesForeignRequest(e *reqring.Entry) bool {
+func (a *App) TakesForeignRequest(e *reqring.RequestEntry) bool {
 	return a.groupData != nil && a.groupData.takesRequest(e, time.Now())
 }
 
@@ -203,7 +203,7 @@ func (a *App) SharesStoreKey(id string) bool {
 // MonitorImpl and Ring are the monitoring behind Monitor and Requests.
 func (a *App) MonitorImpl() *monitoringimpl.Monitor { return a.Monitor.(*monitoringimpl.Monitor) }
 
-func (a *App) Ring() *request_ring.Ring { return a.Requests.(*request_ring.Ring) }
+func (a *App) Ring() *request_ring.RequestRing { return a.Requests.(*request_ring.RequestRing) }
 
 // SetCapUnreachable says whether schild.db stays above its limit.
 func (a *App) SetCapUnreachable(is bool) { a.capUnreachable.Store(is) }

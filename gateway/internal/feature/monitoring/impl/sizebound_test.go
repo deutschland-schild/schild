@@ -45,8 +45,8 @@ func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
 	t.Helper()
 	dir := t.TempDir()
 	base := time.Now().UTC().Truncate(10 * time.Minute).Add(-time.Hour)
-	m, err := New(Config{StoragePath: dir, Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: SamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: base, Version: "test"}, Sites: sizeSites(t, max(n, 1))}, base)
+	m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+		Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: base, Version: "test"}, Sites: sizeSites(t, max(n, 1))}, base)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
 
 // TestMetricsSizeBound: the stored rows of the worst case stay within the
 // per-row sizes of MetricsBoundBytes for 1 and 32 websites, and every top
-// list key is at most MaxTopKeyBytes long.
+// list key is at most maxTopKeyBytes long.
 func TestMetricsSizeBound(t *testing.T) {
 	if testing.Short() {
 		t.Skip("fills a bucket of every ring")
@@ -177,15 +177,15 @@ func TestTopKeysAreCut(t *testing.T) {
 	tt.add(long, randWord(rand.New(rand.NewPCG(3, 4)), 300), 1, 0, 0, 0, 0)
 	tt.add(long[:200]+"other", "", 1, 0, 0, 0, 0) // same first bytes: same key
 	es := tt.top(4, false)
-	if len(es) != 1 || len(es[0].Key) > MaxTopKeyBytes || len(es[0].Label) > MaxTopKeyBytes || es[0].Requests != 2 {
+	if len(es) != 1 || len(es[0].Key) > maxTopKeyBytes || len(es[0].Label) > maxTopKeyBytes || es[0].Requests != 2 {
 		t.Fatalf("%+v", es)
 	}
-	if es[0].Key[len(es[0].Key)-len(TruncMarker):] != TruncMarker {
+	if es[0].Key[len(es[0].Key)-len(truncationMarker):] != truncationMarker {
 		t.Fatalf("no marker: %q", es[0].Key)
 	}
 	// A multi-byte character at the cut is never split.
 	k := truncKey(string(make([]byte, 124)) + "äöü")
-	if len(k) > MaxTopKeyBytes || k[len(k)-len(TruncMarker):] != TruncMarker {
+	if len(k) > maxTopKeyBytes || k[len(k)-len(truncationMarker):] != truncationMarker {
 		t.Fatalf("%q", k)
 	}
 	if n := testing.AllocsPerRun(100, func() { tt.add(long, "", 1, 0, 0, 0, 0) }); n != 0 {
