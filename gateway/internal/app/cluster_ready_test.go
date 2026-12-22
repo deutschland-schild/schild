@@ -15,7 +15,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // An address with a running block is erased while a node is down. When the
@@ -52,9 +53,9 @@ func TestReturningNodeDropsTheBlockOfAnErasedAddressBeforeItIsInStep(t *testing.
 // hardening measurement: it answered ready after ten seconds and let an
 // address pass that the group blocks).
 func TestFreshNodeThatReachesNoMemberStaysOutOfTraffic(t *testing.T) {
-	t.Cleanup(app.SetFirstSyncWait(300 * time.Millisecond))
+	t.Cleanup(clusterimpl.SetFirstSyncWait(300 * time.Millisecond))
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
-	secret, err := cluster.NewSecret()
+	secret, err := mesh.NewSecret()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +86,7 @@ func TestFreshNodeThatReachesNoMemberStaysOutOfTraffic(t *testing.T) {
 // node that reached nobody refused every connection on its web ports).
 func TestNodeNotInStepListensAndAnswers503(t *testing.T) {
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
-	secret, err := cluster.NewSecret()
+	secret, err := mesh.NewSecret()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +129,7 @@ func TestNodeNotInStepListensAndAnswers503(t *testing.T) {
 // 503 during the wait and 200 after it (N3: its ports were closed for the
 // ten seconds of the wait, and with them the certificate it holds).
 func TestNodeThatRestartsAloneListensDuringTheWait(t *testing.T) {
-	t.Cleanup(app.SetFirstSyncWait(3 * time.Second))
+	t.Cleanup(clusterimpl.SetFirstSyncWait(3 * time.Second))
 	a, b := pair(t)
 	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
 	if err := a.h.Stop(); err != nil {
@@ -184,7 +185,7 @@ func TestNodeThatWasInStepServesAloneAfterTheWait(t *testing.T) {
 	// take longer to start the node than the wait itself, and a look "right
 	// after the start" would then come after the wait.
 	const wait = 3 * time.Second
-	t.Cleanup(app.SetFirstSyncWait(wait))
+	t.Cleanup(clusterimpl.SetFirstSyncWait(wait))
 	a, b := pair(t)
 	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
 	if err := stateOf(b.h).WaitInStep(context.Background()); err != nil {
@@ -212,7 +213,7 @@ func TestNodeThatWasInStepServesAloneAfterTheWait(t *testing.T) {
 // handler, and no handler is added once the mesh runs.
 func TestEveryClusterHandlerIsRegisteredBeforeTheMeshRuns(t *testing.T) {
 	var before []string
-	undo := app.SetBeforeMesh(func(s *app.ClusterState) {
+	undo := clusterimpl.SetBeforeMesh(func(s *clusterimpl.ClusterState) {
 		if s.Node().Addr() != "" {
 			t.Error("the mesh runs before the handlers are registered")
 		}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 
 // The config version a node tells its group leaves out what differs from
@@ -19,20 +20,20 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	app.Parallel(t)
 	one := "node_name: web-1\nmode: autoblock\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
 	two := "cluster:\n  peers: [\"10.0.0.2:8790\", \"10.0.0.1:8790\"]\n  advertise: \"10.0.0.2:8790\"\n  enabled: true\n  listen: \"0.0.0.0:8790\"\nmode: autoblock\nnode_name: web-2\nlisten: {dashboard: \"10.0.0.2:8443\", metrics: \"10.0.0.2:9090\", health: \"10.0.0.2:8789\"}\n"
-	v := app.GroupConfigVersion([]byte(one), "rules")
+	v := clusterimpl.GroupConfigVersion([]byte(one), "rules")
 	if len(v) != 64 {
 		t.Fatalf("version %q", v)
 	}
-	if got := app.GroupConfigVersion([]byte(two), "rules"); got != v {
+	if got := clusterimpl.GroupConfigVersion([]byte(two), "rules"); got != v {
 		t.Error("two nodes of one deployment (other name, listen, advertise, dashboard, metrics and health listeners, order of keys and peers) have different config versions")
 	}
 	// listen.health is bound to the private address of each server.
 	h1 := "mode: autoblock\nlisten: {health: \"10.0.0.1:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
 	h2 := "mode: autoblock\nlisten: {health: \"10.0.0.2:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	if app.GroupConfigVersion([]byte(h1), "rules") != app.GroupConfigVersion([]byte(h2), "rules") {
+	if clusterimpl.GroupConfigVersion([]byte(h1), "rules") != clusterimpl.GroupConfigVersion([]byte(h2), "rules") {
 		t.Error("two nodes that differ in listen.health and cluster.listen only have different config versions")
 	}
-	if app.GroupConfigVersion([]byte(h1), "rules") != v {
+	if clusterimpl.GroupConfigVersion([]byte(h1), "rules") != v {
 		t.Error("a node with listen.health and one without have different config versions")
 	}
 	// Management, API, host_check and host-specific storage/monitoring/cluster
@@ -46,7 +47,7 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 		"cluster name_from_host and allow_public_listen":    "mode: autoblock\ncluster:\n  enabled: true\n  name_from_host: true\n  allow_public_listen: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 		"storage.path and monitoring mounts/interfaces":     "mode: autoblock\nstorage: {path: \"/srv/schild\"}\nmonitoring: {mounts: [\"/\", \"/srv\"], interfaces: [\"eth0\"]}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 	} {
-		if app.GroupConfigVersion([]byte(same), "rules") != v {
+		if clusterimpl.GroupConfigVersion([]byte(same), "rules") != v {
 			t.Errorf("%s: different config version", name)
 		}
 	}
@@ -57,16 +58,16 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 		"another monitoring keep": "node_name: web-1\nmode: autoblock\nmonitoring: {mounts: [\"/\"], keep: {ten_seconds_hours: 12}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 		"another rule state":      "node_name: web-1\nmode: autoblock\nrules: {crs: {state: detect}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 	} {
-		if app.GroupConfigVersion([]byte(other), "rules") == v {
+		if clusterimpl.GroupConfigVersion([]byte(other), "rules") == v {
 			t.Errorf("%s: same config version", name)
 		}
 	}
-	if app.GroupConfigVersion([]byte(one), "other rules") == v {
+	if clusterimpl.GroupConfigVersion([]byte(one), "other rules") == v {
 		t.Error("other rules.d: same config version")
 	}
 	// A file that does not parse still has a version, and not the one of
 	// another file.
-	if a, b := app.GroupConfigVersion([]byte("a: [1"), ""), app.GroupConfigVersion([]byte("a: [2"), ""); a == b || len(a) != 64 {
+	if a, b := clusterimpl.GroupConfigVersion([]byte("a: [1"), ""), clusterimpl.GroupConfigVersion([]byte("a: [2"), ""); a == b || len(a) != 64 {
 		t.Errorf("unparsable files: %q %q", a, b)
 	}
 }
@@ -75,10 +76,10 @@ func TestVitalsOfAnotherNodeAreBounded(t *testing.T) {
 	app.Parallel(t)
 	now := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 	f := func(v float64) *float64 { return &v }
-	if app.CleanVitals(nil, now) != nil || app.CleanVitals(&modules.GroupVitals{Service: "fine"}, now) != nil {
+	if clusterimpl.CleanVitals(nil, now) != nil || clusterimpl.CleanVitals(&modules.GroupVitals{Service: "fine"}, now) != nil {
 		t.Fatal("vitals without a known service state were kept")
 	}
-	got := app.CleanVitals(&modules.GroupVitals{At: "1999-01-01T00:00:00Z", Service: "draining", StartedAt: "2030-01-01T00:00:00Z", RequestsPerS: -4,
+	got := clusterimpl.CleanVitals(&modules.GroupVitals{At: "1999-01-01T00:00:00Z", Service: "draining", StartedAt: "2030-01-01T00:00:00Z", RequestsPerS: -4,
 		StoppedShare: f(1.5), LatencyP95MS: f(-1), CPUUsage: f(0.4), MemoryUsedRatio: f(-0.1), DiskUsedRatio: f(1)}, now)
 	if got == nil {
 		t.Fatal("vitals dropped")

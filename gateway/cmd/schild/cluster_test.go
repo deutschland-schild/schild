@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 func clusterConfig(t *testing.T, name, listen, secretFile string) (cfgPath, dataDir string) {
@@ -43,13 +43,13 @@ func clusterCmd(t *testing.T, cfg string, args ...string) (string, error) {
 
 // runNode sets a node up from its secret, as schild does at its start, and
 // runs it.
-func runNode(t *testing.T, dataDir, name, listen string, secret []byte, peers []string) *cluster.Node {
+func runNode(t *testing.T, dataDir, name, listen string, secret []byte, peers []string) *mesh.Node {
 	t.Helper()
-	dir := app.ClusterDir(dataDir)
-	if _, _, err := cluster.Configure(dir, name, listen, secret, nil); err != nil {
+	dir := clusterimpl.ClusterDir(dataDir)
+	if _, _, err := mesh.Configure(dir, name, listen, secret, nil); err != nil {
 		t.Fatal(err)
 	}
-	node, err := cluster.Open(cluster.Options{Dir: dir, Listen: listen, Hold: 200 * time.Millisecond, Peers: peers})
+	node, err := mesh.Open(mesh.Options{Dir: dir, Listen: listen, Hold: 200 * time.Millisecond, Peers: peers})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestClusterCommands(t *testing.T) {
 
 	runNode(t, data1, "web-1", addr1, secret, nil)
 	// The node key is readable by its owner only.
-	if fi, err := os.Stat(filepath.Join(app.ClusterDir(data1), "node.key")); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(filepath.Join(clusterimpl.ClusterDir(data1), "node.key")); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("node key: %v, mode %v", err, fi.Mode().Perm())
 	}
 	two := runNode(t, data2, "web-2", addr2, secret, []string{addr1})

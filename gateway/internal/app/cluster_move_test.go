@@ -14,7 +14,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // secretGroup is two gateways set up by configuration, with an old and a
@@ -32,7 +32,7 @@ func newSecretGroup(t *testing.T, caddyfile string) *secretGroup {
 	t.Cleanup(app.OneGroupHashKey())
 	dir := t.TempDir()
 	write := func(name string) string {
-		secret, err := cluster.NewSecret()
+		secret, err := mesh.NewSecret()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -217,7 +217,7 @@ func TestUnusableNewSecretLeavesTheOldGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	open := filepath.Join(t.TempDir(), "open.secret")
-	secret, _ := cluster.NewSecret()
+	secret, _ := mesh.NewSecret()
 	if err := os.WriteFile(open, []byte(secret+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestUnusableNewSecretLeavesTheOldGroup(t *testing.T) {
 		if !strings.Contains(h.NewErr.Error(), "cluster.secret_file") {
 			t.Errorf("%s: the error does not name the secret file: %v", filepath.Base(file), h.NewErr)
 		}
-		st, err := cluster.ReadStatus(dir, nil)
+		st, err := mesh.ReadStatus(dir, nil)
 		if err != nil || st.Group != group {
 			t.Fatalf("%s: the node is in %v (%v), want %s", filepath.Base(file), st, err, group)
 		}

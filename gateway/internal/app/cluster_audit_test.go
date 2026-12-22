@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 
 // auditEntry is a change as a handler of the dashboard writes it.
@@ -130,7 +130,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 func TestGroupAuditAsksANodeOfTheBuildBeforeWithoutHarm(t *testing.T) {
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
-	undo := app.StartAsBuildBefore()
+	undo := clusterimpl.StartAsBuildBefore()
 	a.start(t)
 	undo()
 	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })

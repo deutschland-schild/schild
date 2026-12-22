@@ -16,8 +16,9 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // A rule exception is known by its key, the hash of what it holds for, and
@@ -418,9 +419,9 @@ func TestGroupTakesOverTheExceptionsOfTheEarlierBuild(t *testing.T) {
 	// web-2 ran the earlier build while web-1 already shared the grants. It
 	// noted the thing it did not know as a key of the store, and it holds
 	// the notes of what it brought in step of rule_exceptions_v2.
-	b.writeStopped(t, nil, func(n *cluster.Node) {
+	b.writeStopped(t, nil, func(n *mesh.Node) {
 		for mark, v := range map[string]string{
-			app.MarkGenericThings:                 `["rule_exceptions_v2","rule_exceptions_v3"]`,
+			clusterimpl.MarkGenericThings:         `["rule_exceptions_v2","rule_exceptions_v3"]`,
 			"entries:settings/rule_exceptions_v2": `{"[1900000]":"00","[1940441]":"00","[1956568]":"00","[1900007]":"00","[1900008]":"00"}`,
 		} {
 			if err := n.SetMark(mark, v); err != nil {

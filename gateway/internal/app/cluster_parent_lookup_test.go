@@ -9,7 +9,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
@@ -20,7 +20,7 @@ import (
 // lookup fails once. The removal waits for the next round; the gateway does
 // not end without a map until the repair, 30 s later.
 func TestRemovalOfTheLastPolicyWaitsForTheRecordOfTheMap(t *testing.T) {
-	t.Cleanup(app.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
+	t.Cleanup(clusterimpl.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
 	a, b := pair(t)
 	nodes := []*groupNode{a, b}
 	inService(t, a, b)

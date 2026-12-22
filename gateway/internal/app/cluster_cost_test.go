@@ -17,7 +17,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -94,7 +94,7 @@ func TestIdleCostOfAGroup(t *testing.T) {
 		secs = 30
 	}
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
-	secret, err := cluster.NewSecret()
+	secret, err := mesh.NewSecret()
 	if err != nil {
 		t.Fatal(err)
 	}

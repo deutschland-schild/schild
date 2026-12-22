@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 
 // Everything set at runtime is shared in a group, except what describes one
@@ -26,14 +27,14 @@ func TestEveryTableIsSharedOrPerNodeOnPurpose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shared, perNode := store.SharedTables(), app.PerNodeTables()
+	shared, perNode := store.SharedTables(), clusterimpl.PerNodeTables()
 	for _, name := range tables {
 		_, listed := perNode[name]
 		switch {
 		case slices.Contains(shared, name) && listed:
 			t.Errorf("table %s is shared and listed as per node: decide", name)
 		case !slices.Contains(shared, name) && !listed:
-			t.Errorf("table %s is new to the group: share it (store.sharedTables and a thing in sharedThings of cluster_state.go) or list it in perNodeTables (cluster_per_node.go) with the reason why it stays on one node", name)
+			t.Errorf("table %s is new to the group: share it (store.sharedTables and a thing in sharedThings of feature/cluster/impl/shared.go) or list it in perNodeTables (feature/cluster/impl/per_node.go) with the reason why it stays on one node", name)
 		}
 	}
 	for name, reason := range perNode {

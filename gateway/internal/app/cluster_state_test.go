@@ -3,15 +3,15 @@
 package app_test
 
 import (
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // stateOf is a gateway in its group, nodeOf its node: nil without a group.
-func stateOf(h *apptest.Harness) *app.ClusterState { return h.App.State() }
+func stateOf(h *apptest.Harness) *clusterimpl.ClusterState { return h.App.State() }
 
-func nodeOf(h *apptest.Harness) *cluster.Node {
+func nodeOf(h *apptest.Harness) *mesh.Node {
 	if s := h.App.State(); s != nil {
 		return s.Node()
 	}

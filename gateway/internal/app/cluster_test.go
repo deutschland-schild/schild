@@ -23,9 +23,10 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -45,7 +46,7 @@ type groupNode struct {
 	beforeLoops func(a *app.App)
 }
 
-func (g *groupNode) clusterDir() string { return app.ClusterDir(filepath.Join(g.dir, "data")) }
+func (g *groupNode) clusterDir() string { return clusterimpl.ClusterDir(filepath.Join(g.dir, "data")) }
 
 // clusterYAML is the cluster section of the node's schild.yaml; the node
 // takes its test name as its name in the group.
@@ -69,7 +70,7 @@ func (g *groupNode) start(t *testing.T) {
 func writeSecret(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "cluster.secret")
-	secret, err := cluster.NewSecret()
+	secret, err := mesh.NewSecret()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +190,7 @@ func TestSingleGatewayHasNoCluster(t *testing.T) {
 	if nodeOf(h) != nil {
 		t.Error("a gateway without cluster.enabled runs a node")
 	}
-	if _, err := os.Stat(app.ClusterDir(filepath.Join(h.Dir, "data"))); !os.IsNotExist(err) {
+	if _, err := os.Stat(clusterimpl.ClusterDir(filepath.Join(h.Dir, "data"))); !os.IsNotExist(err) {
 		t.Errorf("a gateway without cluster.enabled has a cluster directory: %v", err)
 	}
 }
@@ -209,7 +210,7 @@ func TestClusterEnabledWithoutSecretFileIsRefused(t *testing.T) {
 func TestGroupFromConfigurationOnly(t *testing.T) {
 	app.Parallel(t)
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
-	secret, err := cluster.NewSecret()
+	secret, err := mesh.NewSecret()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -821,7 +822,7 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 func TestFreshGroupKeepsAWriteMadeRightAfterStart(t *testing.T) {
 	app.Parallel(t)
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
-	secret, _ := cluster.NewSecret()
+	secret, _ := mesh.NewSecret()
 	if err := os.WriteFile(secretFile, []byte(secret), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -947,7 +948,7 @@ func TestGroupNodeCatchesUpOnRequestsAfterAnOutage(t *testing.T) {
 // gets everything all the same, from their request stores on disk: once
 // each, also what a node served before it restarted itself.
 func TestGroupNodeCatchesUpFromDiskAfterALongOutage(t *testing.T) {
-	defer app.SetRequestsLog(4)() // four requests in memory: the rest has to come from disk
+	defer clusterimpl.SetRequestsLog(4)() // four requests in memory: the rest has to come from disk
 	a, b := pair(t)
 	const before, away1, away2, after = "203.0.113.180", "203.0.113.181", "203.0.113.182", "203.0.113.183"
 	a.h.Visit("GET", "/before", before, "", "")
@@ -1053,7 +1054,7 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 	// The keys age two days on both nodes; the background task is paused,
 	// so only a startup rotation could change them.
 	old := time.Now().UTC().Add(-48 * time.Hour)
-	if err := stateOf(a.h).AgeHumanCheckKeys(context.Background(), old); err != nil {
+	if err := a.h.App.AgeHumanCheckKeys(context.Background(), old); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the aged keys", func() bool {
@@ -1088,12 +1089,12 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 // lost on the way, and what a server sets while the others still run the
 // old group reaches them when they follow.
 func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
-	t.Cleanup(app.SetFirstSyncWait(1500 * time.Millisecond))
+	t.Cleanup(clusterimpl.SetFirstSyncWait(1500 * time.Millisecond))
 	// Two groups run in this process for a while (see OneGroupHashKey).
 	t.Cleanup(app.OneGroupHashKey())
 	dir := apptest.ShortDir(t)
 	write := func(name string) string {
-		secret, err := cluster.NewSecret()
+		secret, err := mesh.NewSecret()
 		if err != nil {
 			t.Fatal(err)
 		}
