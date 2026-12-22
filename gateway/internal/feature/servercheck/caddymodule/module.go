@@ -25,7 +25,6 @@ type usage struct{ *servercheck.Usage }
 // Destruct has nothing to close. A caddy.UsagePool takes only values that have it.
 func (usage) Destruct() error { return nil }
 
-// ServerCheckModule is the Caddy module schild.servercheck.
 type ServerCheckModule struct {
 	store *store.Store // the key in usages, nil before New
 }

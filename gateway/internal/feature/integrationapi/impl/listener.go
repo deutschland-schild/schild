@@ -69,7 +69,6 @@ func (s *Server) Start() {
 	s.Log.Info("integration API listening (portal keys from `schild portal add`)", "addr", addr, "openapi", scheme+"://"+addr+"/integration/v0/openapi.json")
 }
 
-// Stop closes the listener.
 func (s *Server) Stop() {
 	s.listener.mu.Lock()
 	defer s.listener.mu.Unlock()

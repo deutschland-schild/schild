@@ -132,7 +132,6 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 	return a.change.Apply(ctx)
 }
 
-// newState starts a gateway.
 func newState(inst *instance, file *app.Caddyfile, mods map[string]modules.Module, log *slog.Logger) (*state, error) {
 	s := new(state)
 	s.log.set(log)

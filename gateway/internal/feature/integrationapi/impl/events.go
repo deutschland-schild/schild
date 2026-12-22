@@ -60,7 +60,6 @@ type Match struct {
 	Exception string `json:"exception"`
 }
 
-// Event is one event of the website.
 type Event struct {
 	ID   string `json:"id"`
 	Time string `json:"time"`

@@ -29,7 +29,6 @@ import (
 
 const prefix = contract.Prefix
 
-// Server serves the integration API.
 type Server struct {
 	St      *store.Store
 	Keys    *portal_api_keys.Store
@@ -155,7 +154,6 @@ func (s *Server) Operations() map[string][3]string {
 	return out
 }
 
-// Handler returns the handler for a listener on addr.
 func (s *Server) Handler(addr string) http.Handler {
 	s.init()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.serve(w, r, addr) })
@@ -341,7 +339,6 @@ func (s *Server) allowed(w http.ResponseWriter, r *http.Request, c *caller) bool
 	return true
 }
 
-// hasAnyCapability reports whether the session holds at least one of want.
 func hasAnyCapability(have, want []string) bool {
 	for _, w := range want {
 		if slices.Contains(have, w) {

@@ -29,7 +29,6 @@ type Entry struct {
 	Until    time.Time    // zero = never
 }
 
-// Expired reports whether the entry has expired at now.
 func (e *Entry) Expired(now time.Time) bool { return !e.Until.IsZero() && !now.Before(e.Until) }
 
 type snapshot struct{ entries []*Entry }
@@ -196,7 +195,6 @@ func (l *List) Overlaps(p netip.Prefix, now time.Time) bool {
 	return false
 }
 
-// Entries returns the compiled entries.
 func (l *List) Entries() []*Entry { return l.cur.Load().entries }
 
 // RefreshDNS resolves every host entry (never in the request path). At a

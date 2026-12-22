@@ -32,7 +32,6 @@ func (c control) Destruct() error {
 	return nil
 }
 
-// CrawlersModule is the Caddy module schild.crawlers.
 type CrawlersModule struct {
 	store *store.Store // the key in controls, nil before New
 }

@@ -32,7 +32,7 @@ type Module interface {
 	New(ctx context.Context, c Core) (Running, error)
 }
 
-// Running is a module in a config.
+// Running is a Module at work for one config. During a reload two configs have one.
 type Running interface {
 	// Start starts the background work and the listeners, when Caddy has
 	// started the whole config. The instance of the config before still runs.

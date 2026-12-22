@@ -212,10 +212,8 @@ func (d *DB) reloadProvider(names, paths []string) error {
 	return nil
 }
 
-// Loaded reports whether a database is available.
 func (d *DB) Loaded() bool { return d != nil && d.cur.Load() != nil }
 
-// SourceInfo reports the geo source.
 func (d *DB) SourceInfo() modules.GeoSource {
 	if d == nil {
 		return modules.GeoSource{}
@@ -242,7 +240,6 @@ func (d *DB) SourceInfo() modules.GeoSource {
 	return s
 }
 
-// Lookup returns what is known about addr.
 func (d *DB) Lookup(addr netip.Addr) modules.GeoInfo {
 	addr = addr.Unmap()
 	if !addr.IsValid() {
