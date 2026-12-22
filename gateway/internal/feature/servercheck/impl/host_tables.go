@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
 // schema of the gateway's host state. It lives in the same SQLite file as
@@ -87,7 +88,7 @@ type storedAgent struct {
 type storedReport struct {
 	ReportID          string
 	Started, Received time.Time
-	Counts            SeverityCounts
+	Counts            servercheck.SeverityCounts
 	Unreadable        int64
 }
 

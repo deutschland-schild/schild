@@ -1,4 +1,4 @@
-package dashboard
+package servercheck
 
 import "context"
 

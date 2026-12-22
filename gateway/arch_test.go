@@ -82,6 +82,7 @@ var (
 		"internal/feature/integrationapi",
 		"internal/feature/monitoring",
 		"internal/feature/monitoring/reqring",
+		"internal/feature/servercheck",
 		"internal/feature/waf",
 		"internal/feature/waf/ruleset",
 	}

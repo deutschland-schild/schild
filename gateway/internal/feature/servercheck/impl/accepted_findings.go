@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
@@ -81,12 +82,12 @@ func acceptanceCovers(accepted, now string) bool {
 
 // countWithoutAccepted counts the open findings of a report without the accepted
 // ones and returns the keys of the acceptances in force.
-func countWithoutAccepted(body []byte, rows []storedAcceptance) (SeverityCounts, map[findingKey]bool) {
+func countWithoutAccepted(body []byte, rows []storedAcceptance) (servercheck.SeverityCounts, map[findingKey]bool) {
 	by := make(map[findingKey]string, len(rows))
 	for _, r := range rows {
 		by[r.key] = r.severity
 	}
-	var c SeverityCounts
+	var c servercheck.SeverityCounts
 	active := map[findingKey]bool{}
 	for _, f := range reportFindings(body) {
 		if f.Status != "finding" {

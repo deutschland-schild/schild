@@ -1,6 +1,10 @@
 package impl
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+)
 
 // API types of the client dashboard API v0.3 (contracts/api/
 // client-dashboard.openapi.yaml, schemas HostSummary ... Enrolment). The
@@ -8,31 +12,22 @@ import "encoding/json"
 
 // HostSummary is one host in the list.
 type HostSummary struct {
-	ID              string         `json:"id"`
-	Hostname        string         `json:"hostname"`
-	Role            string         `json:"role"`
-	AgentID         *string        `json:"agent_id"`
-	Status          string         `json:"status"`
-	Silent          bool           `json:"silent"`
-	LastReportAt    *string        `json:"last_report_at"`
-	ReceivedAt      *string        `json:"received_at"`
-	IntervalMinutes *int           `json:"interval_minutes"`
-	DurationMS      *int64         `json:"duration_ms"`
-	Counts          SeverityCounts `json:"counts"`
+	ID              string                     `json:"id"`
+	Hostname        string                     `json:"hostname"`
+	Role            string                     `json:"role"`
+	AgentID         *string                    `json:"agent_id"`
+	Status          string                     `json:"status"`
+	Silent          bool                       `json:"silent"`
+	LastReportAt    *string                    `json:"last_report_at"`
+	ReceivedAt      *string                    `json:"received_at"`
+	IntervalMinutes *int                       `json:"interval_minutes"`
+	DurationMS      *int64                     `json:"duration_ms"`
+	Counts          servercheck.SeverityCounts `json:"counts"`
 	// Accepted: findings of the newest report that are accepted (FEAT-16)
 	// and therefore not in Counts.
 	Accepted   int64   `json:"accepted"`
 	Unreadable int64   `json:"unreadable"`
 	OS         *HostOS `json:"os"`
-}
-
-// SeverityCounts are open findings by severity.
-type SeverityCounts struct {
-	Critical int64 `json:"critical"`
-	High     int64 `json:"high"`
-	Medium   int64 `json:"medium"`
-	Low      int64 `json:"low"`
-	Info     int64 `json:"info"`
 }
 
 // HostOS is HostSummary.os.
@@ -62,10 +57,10 @@ type HostDetail struct {
 
 // HostReportRef is one kept report.
 type HostReportRef struct {
-	ReportID   string         `json:"report_id"`
-	StartedAt  string         `json:"started_at"`
-	ReceivedAt string         `json:"received_at"`
-	Counts     SeverityCounts `json:"counts"`
+	ReportID   string                     `json:"report_id"`
+	StartedAt  string                     `json:"started_at"`
+	ReceivedAt string                     `json:"received_at"`
+	Counts     servercheck.SeverityCounts `json:"counts"`
 }
 
 // Rejected is the newest rejected delivery of an agent.
@@ -131,17 +126,4 @@ type Enrolment struct {
 	GatewayName string  `json:"gateway_name"`
 	GatewayPin  string  `json:"gateway_pin"`
 	Command     string  `json:"command"`
-}
-
-// ServersSummary is Overview.servers.
-type ServersSummary struct {
-	// Reported: at least one host has a report. Not part of the API: the
-	// overview shows no Server card before the first report (FEAT-16), a
-	// card saying "keine offenen Befunde" would claim a check that never ran.
-	Reported      bool           `json:"-"`
-	Hosts         int64          `json:"hosts"`
-	Findings      SeverityCounts `json:"findings"`
-	Silent        int64          `json:"silent"`
-	Unreadable    int64          `json:"unreadable"`
-	PendingAgents *int64         `json:"pending_agents,omitempty"`
 }

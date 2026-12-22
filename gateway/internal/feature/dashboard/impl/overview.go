@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -25,7 +25,7 @@ type Overview struct {
 	Series24h   *overviewSeries24h `json:"series_24h,omitempty"`
 	// Servers is the v0.3 Server card (FEAT-16); nil until host_check is
 	// configured and implemented.
-	Servers *dashboard.ServersSummary `json:"servers,omitempty"`
+	Servers *servercheck.ServersSummary `json:"servers,omitempty"`
 }
 
 // overviewSeries24h holds hourly counts for the overview sparklines (contracts
@@ -184,8 +184,8 @@ func (s *DashboardService) Overview(ctx context.Context) Overview {
 }
 
 // serversSummary is the Server card of the overview, nil for none.
-func (s *DashboardService) serversSummary(ctx context.Context) *dashboard.ServersSummary {
-	m, ok, err := modules.Find[dashboard.HasServers](s.core)
+func (s *DashboardService) serversSummary(ctx context.Context) *servercheck.ServersSummary {
+	m, ok, err := modules.Find[servercheck.HasServers](s.core)
 	if err != nil {
 		ratelog.Error(s.log, "server card", "err", err)
 	}

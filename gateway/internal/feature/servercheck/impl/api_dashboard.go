@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
 // Server section of the dashboard (contracts v0.3, FEAT-16). Host reports
@@ -81,22 +82,21 @@ func (s *ServerCheckService) refuseWhenOff(w http.ResponseWriter) bool {
 }
 
 // ServersSummary is the server card on the overview of the dashboard, nil for none.
-func (s *ServerCheckService) ServersSummary(ctx context.Context) *dashboard.ServersSummary {
+func (s *ServerCheckService) ServersSummary(ctx context.Context) *servercheck.ServersSummary {
 	if !s.Enabled() {
 		return nil
 	}
-	sum, err := s.overviewSummary(ctx)
+	sum, reported, err := s.overviewSummary(ctx)
 	if err != nil {
 		ratelog.Warn(s.core.Log, "server card", "err", err)
 		return nil
 	}
 	// host_check is in every starter config (FEAT-16); until the check is set
 	// up on the host there is nothing to sum up.
-	if !sum.Reported && sum.Silent == 0 && (sum.PendingAgents == nil || *sum.PendingAgents == 0) {
+	if !reported && sum.Silent == 0 && (sum.PendingAgents == nil || *sum.PendingAgents == 0) {
 		return nil
 	}
-	return &dashboard.ServersSummary{Hosts: sum.Hosts, Silent: sum.Silent, Unreadable: sum.Unreadable, PendingAgents: sum.PendingAgents,
-		Findings: dashboard.SeverityCounts(sum.Findings)}
+	return sum
 }
 
 func pageParams(w http.ResponseWriter, r *http.Request) (string, int, bool) {
