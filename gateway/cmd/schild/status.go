@@ -1,0 +1,197 @@
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/buildinfo"
+)
+
+func cmdStatus(args []string) error {
+	fs := flag.NewFlagSet("status", flag.ExitOnError)
+	cfgPath := fs.String("config", "", "schild.yaml")
+	data := fs.String("data", "", "data directory")
+	_ = fs.Parse(args)
+	cfg, base, err := app.LoadConfig(*cfgPath)
+	if err != nil {
+		return err
+	}
+	st, dir, err := openStore(*cfgPath, *data)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	ctx := context.Background()
+	dropped := app.DroppedSettings(ctx, st, base)
+	fmt.Println(buildinfo.String())
+	if cfg.Profile == "test" {
+		fmt.Printf("profile:         test (nothing is blocked)\n")
+	} else {
+		fmt.Printf("profile:         %s\n", cfg.Profile)
+	}
+	for _, w := range cfg.Warnings() {
+		fmt.Printf("warning:         %s\n", w)
+	}
+	if cfg.CaddyIngress() {
+		if _, err := os.Stat(app.SentCaddyfilePath(dir)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			fmt.Printf("ingress:         Caddyfile %s, or one sent with schild ingress load: the data directory cannot be read (%v)\n", cfg.Ingress.Caddyfile, err)
+		} else if err == nil {
+			fmt.Printf("ingress:         Caddyfile sent with schild ingress load (%s); %s is not read\n", app.SentCaddyfilePath(dir), cfg.Ingress.Caddyfile)
+		} else {
+			fmt.Printf("ingress:         Caddyfile %s\n", cfg.Ingress.Caddyfile)
+		}
+	} else {
+		fmt.Printf("upstream:        %s\n", cfg.Upstream.URL)
+	}
+	fmt.Printf("data dir:        %s (%.1f MB)\n", dir, float64(st.SizeBytes())/(1<<20))
+	es, _ := st.ListAllow(ctx)
+	fmt.Printf("allowlist:       %d stored + %d in schild.yaml\n", len(es), len(cfg.Allowlist))
+	type statusListener struct {
+		name        string
+		addr        string
+		display     string
+		tlsCertFile string
+	}
+	dashTLS := cfg.Dashboard.TLS.On()
+	dashCert := ""
+	if dashTLS {
+		dashCert = cfg.Dashboard.TLS.CertFile
+	}
+	statusListeners := []statusListener{
+		{name: "dashboard", addr: cfg.Listen.Dashboard, display: app.DashboardURL(cfg.Listen.Dashboard, dashTLS), tlsCertFile: dashCert},
+		{name: "metrics", addr: cfg.Listen.Metrics, display: cfg.Listen.Metrics},
+	}
+	if cfg.Listen.Health != "" {
+		statusListeners = append(statusListeners, statusListener{name: "health", addr: cfg.Listen.Health, display: cfg.Listen.Health})
+	}
+	for _, p := range statusListeners {
+		state := probeReady(p.addr, p.tlsCertFile)
+		fmt.Printf("%-16s %s %s\n", p.name+":", p.display, state)
+	}
+	for _, n := range dropped {
+		fmt.Printf("WARNING:         %s\n", n)
+	}
+	return nil
+}
+
+// statusTLSConfig builds a verified TLS 1.3 client config for the local
+// /readyz probe using the configured serving certificate file as trust anchor
+// and picking ServerName from the certificate's SANs (first DNS SAN, else
+// first IP SAN).
+func statusTLSConfig(certFile string) (*tls.Config, error) {
+	pemBytes, err := os.ReadFile(certFile)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", certFile, err)
+	}
+	var leaf *x509.Certificate
+	rest := pemBytes
+	for len(rest) > 0 {
+		var blk *pem.Block
+		blk, rest = pem.Decode(rest)
+		if blk == nil {
+			break
+		}
+		if blk.Type != "CERTIFICATE" {
+			continue
+		}
+		c, err := x509.ParseCertificate(blk.Bytes)
+		if err != nil {
+			return nil, fmt.Errorf("parse %s: %w", certFile, err)
+		}
+		leaf = c
+		break
+	}
+	if leaf == nil {
+		return nil, fmt.Errorf("no certificate found in %s", certFile)
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(pemBytes) {
+		return nil, fmt.Errorf("no valid PEM certificate in %s", certFile)
+	}
+	var serverName string
+	switch {
+	case len(leaf.DNSNames) > 0:
+		serverName = leaf.DNSNames[0]
+	case len(leaf.IPAddresses) > 0:
+		serverName = leaf.IPAddresses[0].String()
+	}
+	return &tls.Config{
+		MinVersion: tls.VersionTLS13,
+		RootCAs:    pool,
+		ServerName: serverName,
+	}, nil
+}
+
+// probeReady asks the listener's /readyz endpoint and returns its HTTP status
+// or a human-readable error state without aborting `schild status`.
+func probeReady(addr, tlsCertFile string) string {
+	c := &http.Client{Timeout: 2 * time.Second}
+	if tlsCertFile != "" {
+		tc, err := statusTLSConfig(tlsCertFile)
+		if err != nil {
+			return fmt.Sprintf("tls error: %v", err)
+		}
+		c.Transport = &http.Transport{TLSClientConfig: tc}
+	}
+	resp, err := c.Get(readyURLWithScheme(addr, tlsCertFile != ""))
+	if err != nil {
+		if tlsCertFile != "" {
+			return fmt.Sprintf("not reachable (%v)", err)
+		}
+		return "not reachable (is schild running?)"
+	}
+	defer resp.Body.Close()
+	return resp.Status
+}
+
+// readyURL is the /readyz URL of a listen address as seen from this host: a
+// wildcard or empty host (":9101", "0.0.0.0:9101", "[::]:9101") is asked on
+// loopback.
+func readyURL(addr string) string { return readyURLWithScheme(addr, false) }
+
+func readyURLWithScheme(addr string, tlsOn bool) string {
+	scheme := "http://"
+	if tlsOn {
+		scheme = "https://"
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return scheme + addr + "/readyz"
+	}
+	switch host {
+	case "", "0.0.0.0":
+		host = "127.0.0.1"
+	case "::":
+		host = "::1"
+	}
+	return scheme + net.JoinHostPort(host, port) + "/readyz"
+}
+
+func cmdHealth(args []string) error {
+	fs := flag.NewFlagSet("health", flag.ExitOnError)
+	url := fs.String("url", "http://127.0.0.1:9101/readyz", "readiness URL")
+	_ = fs.Parse(args)
+	c := &http.Client{Timeout: 3 * time.Second}
+	resp, err := c.Get(*url)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("not ready: %s", resp.Status)
+	}
+	return nil
+}
