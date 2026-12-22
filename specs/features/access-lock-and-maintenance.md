@@ -22,7 +22,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
   - Runs at the very top of `internal/gate` (right after allowlist lookup) so nothing of a locked website reaches the backend or WAF without authorization.
 - **Maintenance mode:** Independent switch per website alongside the access lock; serves a calm `503` maintenance page with optional custom message to visitors while still letting own networks through when configured.
 - **Fail-closed lock file (`<storage>/access/active.json`):** Written at startup and on every lock/maintenance change so external front proxies (`schild front`, nginx/Caddy templates) refuse fail-open (`503`) whenever any lock is active or the marker file is unreadable.
-- **Reload safety:** `schild ingress reload` / `load` and `schild reload` refuse any Caddyfile change that would remove a website or host currently under an active access lock or maintenance mode (`website_locked`). A config that does not come from Schild (no `--adapter schild`) is refused by a gateway that started with a Caddyfile from Schild. A Caddy built with `xcaddy` that runs a Caddyfile of its own refuses every reload while a lock or a maintenance mode is on.
+- **Reload safety:** `schild reload` refuses any Caddyfile change that would remove a website or host currently under an active access lock or maintenance mode. A config that does not come from Schild (no `--adapter schild`) is refused by a gateway that started with a Caddyfile from Schild. A Caddy built with `xcaddy` that runs a Caddyfile of its own refuses every reload while a lock or a maintenance mode is on.
 
 ## 3. Interfaces & Configuration
 
@@ -34,7 +34,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
 
 - **AC-1:** Requests to a locked path or any subpath beneath it cannot reach the backend without satisfying all configured conditions (`AND`).
 - **AC-2:** While an access lock is active or `<storage>/access/active.json` is unreadable, `schild front` returns `503` instead of failing open (`TestFailOpenOnlyOnRefused`).
-- **AC-3:** `schild ingress reload` refuses a Caddyfile that drops a host under an active access lock or maintenance mode.
+- **AC-3:** `schild reload` refuses a Caddyfile that drops a host under an active access lock or maintenance mode.
 
 ## 5. Known Gaps & Non-Goals
 

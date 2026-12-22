@@ -249,7 +249,7 @@ gateway/
     - [ ] The adapter writes the websites into `apps.schild`, with a fingerprint of the routes that serve each one. `app.Options.Caddyfile` becomes `app.Options.Websites`. The second adapting goes, and with it the check for an import that changed while it was read.
     - [ ] Show first that the fingerprint can replace the check of locked websites, which compares the routes of both configs today: it must let nothing through that is refused now. The existing tests of that check are the measure.
     - [ ] The audit entry `config.apply` of the Caddyfile takes a digest from the config instead of the adapted JSON.
-    - [ ] The dynamic routes still need the text: they are put behind the Caddyfile that runs. It moves into the ingress code, marked as temporary, until `dynamic_routes` is a module.
+    - [ ] The dynamic routes still need the text: they are put behind the Caddyfile that runs. This is a function in `internal/app`, marked as temporary, until `dynamic_routes` is a module.
 
 - **Later (optional, no part of this RFC's phases):** nothing in the move to Caddy needs these.
   - *Request placeholders:* `{http.vars.schild.outcome}` and `{http.vars.schild.website}`, so that Caddy's access log and the handlers behind `schild` see what Schild decided.
@@ -342,7 +342,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 and 2 are built her
 - [x] State keyed by the data directory; a reload keeps it, a failed reload changes nothing
 - [x] Logging through Caddy
 - [x] Host commands registered with Caddy (`caddycmd.RegisterCommand`), and those for a running gateway on the admin socket (`admin.api.schild`)
-- [x] Every load of a Caddyfile goes through Caddy and is checked by the `schild` module (`schild reload`, `schild ingress reload|load`, the routes of the cluster)
+- [x] Every load of a Caddyfile goes through Caddy and is checked by the `schild` module (`schild reload`, the dynamic routes)
 - [x] `cmd/schild` on `caddycmd.Main()`: `--config` and `--adapter` filled in, the data directory and the gateway lock before Caddy opens its admin socket, memory limit, preflight, `SIGHUP`, leaving traffic at a stop
 - [x] A website without protection (AC-4) or on an address Schild opens for itself (AC-13) is refused at start, reload and validate with `--adapter schild`; for `xcaddy` see open question 4
 
@@ -350,7 +350,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 and 2 are built her
 
 - [x] `caddymod.Bind`, `BindConns`, `BindGroup`, `App.Run`; the tests of `internal/app` start through Caddy and the module
 - [x] The control socket
-- [x] The reload code of its own, as far as `schild ingress reload|load`, the routes of a group and `sent.caddyfile` do not need it. The rest goes with open question 1
+- [x] The reload code of its own, `schild ingress reload` and `load`, and the stored copy `sent.caddyfile`. A start and a reload put the dynamic routes behind the Caddyfile
 
 **Around it**
 
