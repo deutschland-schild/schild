@@ -453,7 +453,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] The contracts between the core and its modules (`core/modules`, one file for each package a contract is for), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10, for `integration_api`)
 - [x] `integrationapi`: `schild.integrationapi`, with its listener and its routes of the agent API; import rules in `arch_test.go`
 - [ ] `integrationapi`: the commands `schild portal`; what `internal/app` still does for it (`core/modules/integrationapi.go`), with each feature that becomes a module
-- [ ] Every module in the shape of `export` (`gateway/CODING_GUIDELINES.md`, section 8), one commit for each. The list `notYetInShape` in `gateway/feature_shape_test.go` names those that are left. Those with `impl/` already: `integrationapi`, `waf`, `behaviour`, `dashboard`, `monitoring`
+- [ ] Every module in the shape of `export` (`gateway/CODING_GUIDELINES.md`, section 8), one commit for each. The list `notYetInShape` in `gateway/feature_shape_test.go` names those that are left. Those with `impl/` already: `agentapi`, `integrationapi`, `waf`, `behaviour`, `dashboard`, `monitoring`
 - [x] `modules.Find` and `modules.All`; `dashboard` and `integrationapi` split into contract and `impl/` (a move)
 - [x] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`; a stored lock without the module refuses the start (AC-11)
 - [ ] The order of the guards, when a second module answers requests itself. Today the gate asks them in the order of their module names, and there is one
@@ -467,7 +467,10 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [ ] Before a release: `config_sha256` after a reload (list "TODO", "Bug this RFC brought")
 - [ ] LATER: B1 to B6, N1 and C1 of `export` (list "TODO", "Findings in `export`")
 - [x] `monitoring`: `schild.monitoring`. Without it the gateway starts only with `monitoring.enabled: false`
-- [ ] `agentapi` and `dashboard`; the cluster last
+- [x] `agentapi` and `dashboard`: `schild.agentapi`, `schild.dashboard`. Without them the gateway starts only while they are switched off
+- [ ] `agentapi` and `dashboard`: `SchildCore.ForAgentAPI` and `ForDashboard` go; whether the pages the agent API and the integration API share with the dashboard stay in it
+- [ ] What only features need of each other out of `core/modules`, into the feature that offers it: the list `stillInCore` in `gateway/feature_shape_test.go`
+- [ ] The cluster, last
 - [ ] `monitoring`: `SchildCore.ForMonitoring` goes, when the gate and the disk budget are asked another way
 - [ ] What is left of `internal/app` to the top level of `internal/core`
 - [ ] The dashboard shows a missing module and does not let anyone switch it on. Settings stored in `schild.db` for `crawlers`, `humancheck` or `allowlist` have no effect today when the module is missing, and nothing says so
