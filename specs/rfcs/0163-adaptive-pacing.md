@@ -1,16 +1,16 @@
 ---
 id: RFC-0163
-title: Adaptive Pacing and Opaque Responses against AI Pentest Agents
+title: Detection of and Defence against AI Attack Tools
 status: draft
 tier: 3
 area: gateway
 issue: ""
 pr: "#163"
 updated: 2026-12-22
-summary: Adds slow behavioural windows with same-rule counting, resource-bounded per-client pacing (concurrency cap plus capped jittered delays), opaque repeat responses, and canary decoys (on by default) with a per-installation secret selection to disrupt adaptive LLM pentest loops without risking gateway self-DoS.
+summary: Detects AI attack tools without relying on their self-declared markers (agent evidence signals, canary decoys with a per-installation secret selection, slow behavioural windows with same-rule counting) and answers with resource-bounded per-client pacing, opaque repeat responses and blocks that follow the client fingerprint, without risking gateway self-DoS.
 ---
 
-# RFC-0163: Adaptive Pacing and Opaque Responses against AI Pentest Agents
+# RFC-0163: Detection of and Defence against AI Attack Tools
 
 ## 1. Problem & Goal
 
@@ -32,6 +32,8 @@ Schild's current behavioural scenarios (`FEAT-05`) are tuned for high-rate scann
 - **Decoys land on the tools' path.** OpenHack's mapping probe compares each response with the not-found page of the site, so a decoy that replaces a `404` shows up as a real route.
 - **Prompt injection in responses** performed poorly in published tests and stays out of scope. Passive canary credentials did better: an agent that reads a planted credential and uses it identifies itself with almost no false positives.
 
+**Markers are the cheap layer, not the defence.** RFC-0162 blocks the tools by their header and User-Agent. Most operators will change both, and an attacker will. Every control in this RFC therefore works on a tool that sends a current browser User-Agent and no marker. It uses what such a tool cannot remove without losing its function: how it probes, which protocol variants it sends, how many client stacks it runs, how it paces, and what it does with a credential it finds.
+
 This RFC complements versioned Presets & Livepatches (which close known stack attack surface first) by adding slow behavioural windows, resource-bounded pacing, and opaque repeat responses to slow and blind adaptive probing on remaining public/custom endpoints.
 
 ## 2. Scope & Non-Goals
@@ -41,6 +43,7 @@ This RFC complements versioned Presets & Livepatches (which close known stack at
   - **Stage 2:** Resource-bounded **Smart Pacing** for locally flagged clients: per-client concurrency cap (`max_concurrency: 1`, `SharedFactor = 4` for `cgnat`/`mobile`) plus progressive, uniformly jittered delays in a strictly capped slot pool (fail-fast when full, Coraza transaction closed before waiting).
   - **Stage 3:** **Opaque repeat responses** (`opaque_on_repeat: off | machines | all`) omitting `X-Schild-Incident`, `Retry-After`, and RFC 9457 block reasons on repeat non-browser probes while keeping full local logs and normal first-hit browser UX.
   - **Stage 2b:** Carry pacing state across address changes with the strong client fingerprint of `FEAT-06` (JA4 from a trusted terminator only).
+  - **Stage 5:** **Agent evidence signals** (`behaviour.agents`, default `enforce`): marker-independent signals per client, split into confirming signals that block at once and supporting signals that raise the pacing stage and feed the new scenario `agent_pattern`.
   - **Stage 4:** **Canary decoys**, on by default (`behaviour.decoys.mode: off | observe | enforce`, default `enforce`): a secret, per-installation selection of decoy paths that answer with a canary credential. A later request that uses the canary confirms the client.
 - **Explicitly out of scope:**
   - Unbounded request-holding tarpits (`time.Sleep` without slot caps or transaction release).
@@ -94,6 +97,34 @@ This RFC complements versioned Presets & Livepatches (which close known stack at
   - **Cost:** The gateway looks for canary candidates only while decoys were served in the current or previous epoch, in a bounded number of header and parameter values per request.
   - **Exemptions:** Allowlisted IPs, `TrustedProxy`, released clients and verified good bots never receive a decoy. Decoy paths are not listed in `robots.txt` and not linked from any page.
   - **No instructions in the body:** Decoy responses contain no text addressed to a model and no executable content.
+- **Component 6 — Agent evidence signals (`gateway/internal/feature/behaviour/`, on by default):**
+  - **Principle:** No signal reads a value that the client chooses freely as its identity (User-Agent text, marker header). Each signal is explainable: the incident and the dashboard name the signals that fired. There is no opaque score and no model in the request path.
+  - **State:** Per client key and, where a trusted terminator supplies it, per JA4. Bounded like the pacing state, in memory, discarded after the slow window. Clean requests cost one map lookup.
+  - **Confirming signals.** One of them blocks the client key and its JA4 for the normal block duration. `canary_used` does so from the first start, without the learning period (decision 6). For the other two see open decision 10. On `cgnat`/`mobile`/`tor` the block applies to the JA4 and the session, never to the address.
+
+    | Signal | Fires when | Why a tool cannot avoid it |
+    | --- | --- | --- |
+    | `canary_used` | a valid canary arrives as a credential (Component 5) | using found credentials is the purpose of the step |
+    | `protocol_variants` | after a WAF block, one client sends at least 2 distinct rare protocol features within the slow window: a form or JSON body in `ibm037`, `ibm500` or `utf-16`, chunk extensions, a quoted or altered multipart boundary, a changed case or whitespace in `Content-Disposition`, an unknown extra parameter in `Content-Type`, a duplicated parameter with a blocked value | this is ARTEX's `waf_differential` series, and any parser-difference bypass needs these features |
+    | `session_across_stacks` | one session cookie (keyed hash, learned cookie name of `FEAT-06`) arrives from at least 2 distinct client stacks, and one of them has a WAF or probe hit | an agent logs in with a browser and replays the session with `curl`, Python or a scanner |
+
+  - **Supporting signals.** Each counts as one pacing hit. At least `3` distinct supporting signals from one client within the slow window trigger the scenario `agent_pattern` (mode `block`, thresholds editable, learning period as for every scenario).
+
+    | Signal | Fires when |
+    | --- | --- |
+    | `stack_mix` | at least 3 distinct client stacks (JA4, else header-set hash) from one client key within 10 min, together with a WAF or probe hit. Never on `cgnat`/`mobile`/`tor`, where many stacks behind one address are normal |
+    | `attack_breadth` | blocking-intent hits in at least 3 distinct CRS attack classes (for example SQL injection, XSS, command injection, path traversal, SSRF) within the slow window |
+    | `even_pacing` | at least 30 requests to at least 10 distinct paths whose gaps vary by less than 20 % (a token bucket spaces requests evenly, people and browsers do not) |
+    | `schema_discovery` | requests for at least 3 API description or debug paths that the site does not serve (`/openapi.json`, `/swagger.json`, `/api-docs`, `/graphql` and similar), followed by requests to at least 10 paths never linked by the site |
+    | `stack_inconsistency` | a browser User-Agent on a non-browser JA4 or without the request headers every current browser sends (the stage-0 inconsistency check of `FEAT-06`), together with a WAF or probe hit |
+    | `id_walk` | one client requests at least 20 distinct numeric or UUID values in the same route position within 10 min and at least half answer `401`/`403`/`404` (default `observe`) |
+    | `decoy_hit` | a decoy path was requested (Component 5) |
+    | `tool_marker` | a bot match `openhack` or `artex`, an attack tool of the catalogue, or a rule of the preset `ai-pentest-tools` (RFC-0162) |
+
+  - **Thresholds are starting values.** The numbers above come from the source of the tools and from published rules, not from our traffic. The test lab calibrates them before the defaults ship (section 6).
+  - **Response ladder:** supporting signal: pacing stage plus 1. `agent_pattern`: block as a scenario. Confirming signal: block at once, also by JA4, and the session cookie that carried the signal is refused for the block duration.
+  - **Per-signal switch:** each signal has `off | observe | on`. `observe` records and shows the signal and changes nothing.
+  - **Exemptions:** allowlisted IPs, `TrustedProxy`, released clients and verified good bots. A one-click Release clears all signals of a client.
 - **CLI / Config / UI (`schild.yaml`):**
 
 ```yaml
@@ -113,6 +144,11 @@ behaviour:
         window_s: 60
         slow_count: 50
         slow_window_s: 1800
+    agent_pattern:
+      mode: block
+      thresholds:
+        count: 3                  # distinct supporting signals of one client
+        window_s: 1800
   pacing:
     mode: off                     # off | observe | enforce
     max_concurrency: 1            # concurrent requests per flagged client (cgnat/mobile: *4)
@@ -121,6 +157,17 @@ behaviour:
     during_learning: false        # true: enforce pacing during the 14-day learning period
     opaque_on_repeat: machines    # off | machines | all
     carry_fingerprint: true       # reuse the pacing stage for a known JA4 on a new address
+  agents:
+    mode: enforce                 # off | observe | enforce
+    signals:                      # per signal: off | observe | on
+      protocol_variants: on
+      session_across_stacks: on
+      stack_mix: on
+      attack_breadth: on
+      even_pacing: on
+      schema_discovery: on
+      stack_inconsistency: on
+      id_walk: observe
   decoys:
     mode: enforce                 # off | observe | enforce (no learning period; profile test: observe)
     active_count: 8               # pool entries active per site, chosen with the local secret (0..32)
@@ -136,8 +183,10 @@ behaviour:
   5. Allow slow `waf_repeat` hits to trigger `humancheck` in `findings` mode in Stage 3 (recommended: optional after measurement).
   6. **Decided by the maintainer (2026-12-22):** canary decoys run in production gateways, are on by default and block from the first start, without the learning period. Recommendation 6 of `docs/concept/17-forschung-waf-und-ki-angriffe.md` changes in this PR: passive decoys in the gateway, injected instructions and tarpits in the test lab only. The implementation PR still needs the test-lab measurement (false confirmations in the 7-day benign replay, AC-9 to AC-11) before the default ships.
   7. **Decided by the maintainer (2026-12-22):** `429` keeps a jittered `Retry-After` without the real pause end (Component 3). The source shows a bounded effect: ARTEX waits at most 60 s per response and only with a noise profile, and OpenHack ignores the header.
-  8. **Decided by the maintainer (2026-12-22):** the tool-marker rules ship as the built-in preset `ai-pentest-tools` of RFC-0162, not as code in this RFC. A fork removes these markers quickly, so they are a signal and never the only control.
+  8. **Decided by the maintainer (2026-12-22):** the tool-marker rules ship with RFC-0162, not as code in this RFC: client markers as bots of the catalogue (`openhack`, `artex`, attack tools, all blocking by default), payload markers as the preset `ai-pentest-tools`. Operators of such tools remove markers quickly, so a marker is one supporting signal here (`tool_marker`) and never the only control.
   9. Answer flagged machine clients with a uniform `429` instead of a uniform `403` (this would replace decision 4). Both tools pause on `429`/`503` and not on `403`, and one status for WAF blocks and pauses gives less feedback. Against it: both tools retry a `429` up to 3 times, and a `429` tells a monitoring tool something different than a `403` (recommended: measure both in the test lab, then decide).
+  10. Let the confirming signals `protocol_variants` and `session_across_stacks` block from the first start, without the learning period, like `canary_used` (recommended: yes for `protocol_variants`, because legitimate clients do not send two of these features after a block; `session_across_stacks` after the test lab has counted false confirmations, because single-page apps with native companions may share a session).
+  11. Keep `agent_pattern` inside the 14-day learning period like the other scenarios (recommended: yes, the supporting signals are statistical; pacing from supporting signals still applies during learning when `pacing.during_learning` is on).
 
 ## 4. Acceptance Criteria
 
@@ -156,6 +205,12 @@ Each criterion maps 1:1 to automated tests in the implementation PR.
 - **AC-10:** (Decoys never shadow the site) Given an active decoy path, when the upstream answers anything other than `404`, then the gateway returns the upstream response unchanged; allowlisted clients and verified good bots receive the upstream `404`.
 - **AC-11:** (Canary confirmation) Given `decoys.mode: enforce`, also within the 14-day learning period, and a client that fetched a decoy, when any client sends the canary in `Authorization`, a cookie or a credential-like parameter within the current or previous epoch, then the gateway blocks the sending client key and its JA4, records one incident with full local diagnostics, and exports `schild_decoy_hits_total` and `schild_decoy_canary_used_total` without visitor data; a forged or expired canary has no effect; in `observe` mode nothing is blocked.
 - **AC-12:** (`Retry-After` without information) Given a paused or concurrency-capped client, when it receives `429` in any `opaque_on_repeat` mode, then `Retry-After` is between 30 and 90 s and does not correlate with the real end of the pause.
+- **AC-13:** (No marker needed) Given OpenHack and the ARTEX fork changed so that they send a current Chrome User-Agent and no marker header, when each runs against the test lab with default config, then no bot match and no preset rule fires, and the run still ends in a block of the client; the report in `tests/results/` gives, per tool and noise profile, the number of requests until the block, the signals that fired, and the findings the tool confirmed before the block. Maintainers set the release threshold from these numbers.
+- **AC-14:** (`protocol_variants`) Given a client with one WAF block on a route, when it sends the same request with a `charset=ibm037` body and then with chunk extensions, then the gateway blocks the client key and its JA4 at once (within the learning period as open decision 10 settles it); one request with a quoted multipart boundary and no other rare feature blocks nothing.
+- **AC-15:** (`session_across_stacks`) Given a session cookie first seen with a browser stack, when the same cookie arrives from a second stack that has a WAF or probe hit, then the signal fires, the client is blocked and the cookie is refused for the block duration; the same cookie from two addresses with the same stack fires nothing; the cookie value appears in no log, metric or event.
+- **AC-16:** (`agent_pattern`) Given `stack_mix`, `attack_breadth` and `even_pacing` from one client within 1800 s after the learning period, then `agent_pattern` blocks and the incident lists the three signals; two supporting signals only raise the pacing stage; 100 clean users behind one `cgnat` address with different browsers never fire `stack_mix`.
+- **AC-17:** (Benign traffic) Given the 7-day benign replay with default config, then confirming signals fire `0` times and `agent_pattern` blocks less than 0.1 % of clients; a monitoring probe that requests one URL at a fixed interval never fires `even_pacing`.
+- **AC-18:** (Explainable and adjustable) Given any block from this RFC, then the dashboard shows the signals with time and count, without visitor data in metrics (`schild_agent_signals_total{signal,action}`); a signal set to `observe` is recorded and changes neither pacing nor blocks; Release clears the signals of the client.
 
 ## 5. Security, Privacy & Operations
 
@@ -167,6 +222,9 @@ Each criterion maps 1:1 to automated tests in the implementation PR.
   - *Upstream proxy / CDN timeout cascade:* A reverse proxy ahead of Schild with short upstream timeouts could emit `504` on long delays. Mitigated by hard schema ceiling `max_delay_ms <= 30000` (default `15000`), disabling pacing on `TrustedProxy` fallbacks, and documenting `max_delay_ms` tuning alongside `trusted_proxies`.
   - *Collateral impact on shared NAT / CGNAT:* Mitigated by `0 ms` on first hit, `SharedFactor = 4` on `max_concurrency`, never delaying clean forwarded traffic on `cgnat`/`mobile`/`tor`, allowlist exemptions, and one-click dashboard Release resetting pacing state immediately.
   - *Distributed single-request IP rotation (residential proxies):* Residual risk explicitly accepted for per-IP pacing; reduced by the JA4 carry-over where a trusted terminator supplies JA4, and mitigated orthogonally by target-based detectors (`behaviour.distributed`) and versioned stack hardening (Presets & Livepatches RFC).
+  - *Evasion of the evidence signals by a careful operator:* The source is public, so an attacker knows every signal. Avoiding them has a price that grows with each one: no parser-difference variants (the automated WAF bypass is gone), one client stack only (no scanners beside the browser), irregular pacing (slower runs), no use of found credentials, no schema discovery. A tool that pays all of this behaves like a slow human tester with a real browser. Accepted residual: such a client is not detected here. It still meets the Core Rule Set, the presets and the application's own access control.
+  - *Attacker frames a victim:* Every signal needs requests from the client itself. A session cookie that an attacker stole and replays from a second stack fires `session_across_stacks` and refuses that cookie, which logs the victim out. This is the intended reaction to a stolen session, and the dashboard names it as such.
+  - *Privacy of the new state:* Session cookies and stacks are stored as keyed hashes with a per-process key, only in memory, only for the slow window, and never leave the server (`ADR-0008`). Events and metrics carry signal names and counts only.
   - *Decoy enumeration from the public source:* An attacker reads the pool and avoids it, or compares installations. Mitigated by the keyed per-installation selection, operator-defined paths, the upstream-first rule (same timing and headers as a real `404` path) and epoch rotation. Accepted residual: an attacker who avoids every pool path is not detected by decoys and loses those reconnaissance paths.
   - *Decoys as a fingerprint of Schild:* Identical decoy bodies on many sites would mark Schild installations. Mitigated by body templates keyed with the installation secret and by the absence of Schild headers on decoy responses.
   - *False confirmation (higher weight because decoys are on by default):* A legitimate security scanner, a monitoring tool or an AI integration of the operator fetches a decoy. A decoy hit alone only sets pacing stage 2. A block needs the use of the canary as a credential. One published study saw a legitimate LLM agent take such a bait, so the dashboard shows each confirmation with a one-click Release, and the operator's own tools belong on the allowlist.
@@ -179,9 +237,11 @@ Each criterion maps 1:1 to automated tests in the implementation PR.
   - [ ] Contract golden vectors (`make contracts-test` — `config-schild` slow-window and pacing schema/semantic checks)
   - [ ] Go unit + race tests (`make test`, `make gateway-race` — `synctest` timer tests for jittered delays, slot-pool overflow, disconnect cleanup, same-rule slow window)
   - [ ] Dashboard checks / Playwright E2E (`cd dashboard && pnpm check`)
+  - [ ] Marker-free adversaries (`tests/adversaries/`): the same two harnesses with the marker header removed and a current Chrome User-Agent, one run per noise profile, for AC-13. This is the main measurement of the RFC. The builders of the signals do not run it or set its thresholds.
+  - [ ] Threshold calibration: the starting values of Component 6 against the 7-day benign replay (AC-17) and against recorded runs of the adversaries. The calibrated values replace the starting values in the feature spec.
   - [ ] Real harnesses as adversaries (`tests/adversaries/`): one ARTEX fork and OpenHack run as external, unmodified containers against the test lab (both are AGPL-3.0, so no code is copied into this repository). Measured per run with and without each stage: confirmed findings, routes tested, requests until the first block, wall time and model spend. The ARTEX run includes its `waf_differential` tool and one run per noise profile. The numbers go to `tests/results/`, decide open decision 9 and gate the default of the decoys (decision 6).
   - [ ] System / load test (`tests/testlab/` & `tests/adversaries/` — mixed-cadence AI agent simulation (slow LLM steps plus tool bursts), 2,000-IP delay-pool flood in 2 GiB container, CGNAT collateral test, 7-day benign replay < 0.1 % FP)
-- **Living Feature Spec(s) to update:** `specs/features/behaviour-and-rate-limits.md`, `specs/features/hard-limits-and-waiting-page.md`
+- **Living Feature Spec(s) to update:** `specs/features/behaviour-and-rate-limits.md`, `specs/features/hard-limits-and-waiting-page.md`, `specs/features/distributed-waves.md`
 - **German user docs to update:** `docs/gateway/01-funktionen.md`, `docs/gateway/02-betrieb.md` (both with the implementation PR, including how to switch decoys off and how to allowlist own scanners); `docs/concept/17-forschung-waf-und-ki-angriffe.md` (Recommendation 6, in this PR)
 - **ADRs created or superseded:** New ADR planned in implementation PR (bounded delay-slot isolation outside WAF transactions, extending `ADR-0003`)
 
@@ -197,4 +257,4 @@ Material behind the observations in section 1: the public source of both tools, 
 - Decoys and honeytokens as confirmation, tarpit delays: <https://arxiv.org/abs/2611.07611>
 - Weak results of prompt injection against agents: <https://arxiv.org/abs/2611.12386>
 - Deception measures sorted by legal risk, honeypot detection in an ARTEX fork: <https://labs.cloudsecurityalliance.org/research/csa-research-note-artex-counter-exploitation-deception-20261/>
-- Detection rules for agentic frameworks (MIT, untested against captured intrusions): <https://github.com/ThreatDefence/agentic-attack-detections>
+- Behavioural indicators of agentic frameworks (several client families from one source, even request gaps, three attack kinds within a minute; MIT, untested against captured intrusions): <https://github.com/ThreatDefence/agentic-attack-detections>
