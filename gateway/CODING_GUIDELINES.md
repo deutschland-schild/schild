@@ -1,11 +1,12 @@
 # Gateway Coding Guidelines
 
-Practical rules for keeping `gateway/` readable, predictable, and maintainable for both human developers and AI agents. Every structural rule below is enforced automatically by [arch_test.go](arch_test.go) during `go test ./...` / `make gateway-test`.
+Practical rules for keeping `gateway/` readable, predictable, and maintainable for both human developers and AI agents. The structural rules below, except the one on names, are enforced automatically by [arch_test.go](arch_test.go) during `go test ./...` / `make gateway-test`.
 
 ## 1. Package boundaries
 
 - **Hot path vs. management:** Keep request-path logic (`internal/gate`, `internal/hotpath/caddymod`, `internal/verdict`, `internal/feature/*`) strictly separate from management APIs (`internal/management/dashboard`, `internal/management/agentapi`, `internal/management/integrationapi`).
 - **No cross-feature imports:** `internal/feature/<A>` must never import `internal/feature/<B>` or `internal/app`. Share hot-path contracts through `internal/verdict` or `contract/*`.
+- **Package names with several words use underscores** (`portal_api_keys`, `waf_crowdsec`), and the folder has the same name. This differs from the Go convention on purpose: long names stay readable. Existing names stay as they are.
 - **No `internal/*` imports in `internal/verdict`:** `internal/verdict` stays dependency-free so both `gate` and `feature/*` can import it without cycles.
 - **No SQLite or management imports on the hot path:** Hot-path stages read compiled in-memory state (`atomic.Pointer`) only — never synchronous SQLite queries or management packages.
 
