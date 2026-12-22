@@ -2,16 +2,77 @@ package impl
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"math"
 	"net/http"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
+
+// Overview is the start screen.
+type Overview struct {
+	GeneratedAt string        `json:"generated_at"`
+	Profile     string        `json:"profile"`
+	Baseline    Baseline      `json:"baseline"`
+	Counters24h Counters      `json:"counters_24h"`
+	Rules       OverviewRules `json:"rules"`
+	GeoDB       *GeoDB        `json:"geo_db,omitempty"`
+	Version     string        `json:"version,omitempty"`
+	Series24h   *Series24h    `json:"series_24h,omitempty"`
+	// Servers is the v0.3 Server card (FEAT-16); nil until host_check is
+	// configured and implemented.
+	Servers *ServersSummary `json:"servers,omitempty"`
+}
+
+// ServersSummary is Overview.servers (contracts v0.3, host-check.md).
+type ServersSummary = dashboard.ServersSummary
+
+// SeverityCounts counts open findings by severity (contracts v0.3).
+type SeverityCounts = dashboard.SeverityCounts
+
+// Series24h holds hourly counts for the overview sparklines (contracts
+// v0.1): 24 buckets each, oldest first, the last ending at generated_at.
+type Series24h struct {
+	Requests   []int64 `json:"requests"`
+	Blocked    []int64 `json:"blocked"`
+	WouldBlock []int64 `json:"would_block"`
+}
+
+// Baseline is the local baseline protection ("Grundschutz aktiv" in the dashboard).
+type Baseline struct {
+	State   string   `json:"state"`
+	Reasons []Reason `json:"reasons"`
+}
+
+// Reason is one degradation reason.
+type Reason struct {
+	Code  string `json:"code"`
+	Since string `json:"since"`
+}
+
+// Counters are 24 h counters.
+type Counters struct {
+	Requests      int64    `json:"requests"`
+	Evaluated     int64    `json:"evaluated"`
+	Blocked       int64    `json:"blocked"`
+	WouldBlock    int64    `json:"would_block"`
+	Incidents     int64    `json:"incidents"`
+	P95OverheadMS *float64 `json:"p95_overhead_ms,omitempty"`
+	// Partial and Since: the counters do not cover
+	// the full 24 h, and the start of the counted window when later than
+	// generated_at - 24 h.
+	Partial bool   `json:"partial,omitempty"`
+	Since   string `json:"since,omitempty"`
+}
+
+// OverviewRules summarises rules.
+type OverviewRules struct {
+	CRSVersion string `json:"crs_version"`
+}
 
 // Reason codes of the overview (baseline protection).
 func (s *DashboardService) reasons(now time.Time) []string {
@@ -129,163 +190,14 @@ func (s *DashboardService) Overview(ctx context.Context) Overview {
 	return ov
 }
 
-// ---------------------------------------------------------------- SSE
-
-func (s *DashboardService) streamEvents(w http.ResponseWriter, r *http.Request) {
-	q := &query{r: r}
-	f := q.eventFilter()
-	f.Site = s.siteParam(q)
-	if q.failed(w) {
-		return
+// serversSummary is the Server card of the overview, nil for none.
+func (s *DashboardService) serversSummary(ctx context.Context) *dashboard.ServersSummary {
+	m, ok, err := modules.Find[dashboard.HasServers](s.core)
+	if err != nil {
+		ratelog.Error(s.Log, "server card", "err", err)
 	}
-	fl, ok := w.(http.Flusher)
 	if !ok {
-		s.internal(w, errNoFlush)
-		return
+		return nil
 	}
-	ctx := r.Context()
-	// Subscribe first so a commit during the initial read wakes us up.
-	var changed <-chan struct{}
-	if s.Events != nil {
-		var unsubscribe func()
-		changed, unsubscribe = s.Events.Bus().Subscribe()
-		defer unsubscribe()
-	}
-	through, err := s.St.MaxSeq(ctx)
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	cursor, err := s.streamCursor(ctx, r, through)
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	writeStreamHead(w, fl)
-	every := s.streamCheck
-	if every <= 0 {
-		every = 15 * time.Second
-	}
-	keep := time.NewTicker(every)
-	defer keep.Stop()
-	heartbeat := func() bool { return s.writeHeartbeat(w, fl, r) }
-	// Read each committed range with the same SQL filter as the history.
-	// A ticker check between pages keeps session checks active during replay.
-	const pageSize = 128
-	for {
-		if !pumpStreamTick(ctx, keep, heartbeat) {
-			return
-		}
-		if cursor < through {
-			var ok bool
-			if through, cursor, ok = s.replayEvents(ctx, w, fl, f, cursor, through, pageSize); !ok {
-				return
-			}
-			continue
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-s.stopping:
-			return
-		case <-keep.C:
-			if !heartbeat() {
-				return
-			}
-		case <-changed:
-			through, err = s.St.MaxSeq(ctx)
-			if err != nil {
-				return
-			}
-		}
-	}
+	return m.ServersSummary(ctx)
 }
-
-// streamCursor resolves the resume position from the Last-Event-ID header,
-// falling back to the current head when the event is unknown or too long.
-func (s *DashboardService) streamCursor(ctx context.Context, r *http.Request, through int64) (int64, error) {
-	if last := r.Header.Get("Last-Event-ID"); last != "" && len(last) <= 64 {
-		e, err := s.St.GetEvent(ctx, last)
-		switch {
-		case err == nil:
-			return e.Seq, nil
-		case !errors.Is(err, store.ErrNotFound):
-			return 0, err
-		}
-	}
-	return through, nil
-}
-
-func writeStreamHead(w http.ResponseWriter, fl http.Flusher) {
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Accel-Buffering", "no")
-	w.WriteHeader(200)
-	_, _ = w.Write([]byte("retry: 3000\n\n"))
-	fl.Flush()
-}
-
-// writeHeartbeat reports false when the session ended or the write failed.
-func (s *DashboardService) writeHeartbeat(w http.ResponseWriter, fl http.Flusher, r *http.Request) bool {
-	if s.currentSession(r) == nil {
-		return false
-	}
-	if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
-		return false
-	}
-	fl.Flush()
-	return true
-}
-
-// pumpStreamTick serves the non-blocking ticker check at the top of the loop
-// and reports false when the stream must end.
-func pumpStreamTick(ctx context.Context, keep *time.Ticker, heartbeat func() bool) bool {
-	select {
-	case <-ctx.Done():
-		return false
-	case <-keep.C:
-		return heartbeat()
-	default:
-		return true
-	}
-}
-
-// replayEvents pages through committed events up to through. It returns the
-// advanced head, the new cursor and false when the stream must end.
-func (s *DashboardService) replayEvents(ctx context.Context, w http.ResponseWriter, fl http.Flusher, f store.EventFilter,
-	cursor, through int64, pageSize int) (int64, int64, bool) {
-	rows, err := s.St.EventsAfter(ctx, f, cursor, through, pageSize)
-	if err != nil {
-		return through, cursor, false
-	}
-	for _, row := range rows {
-		if ctx.Err() != nil || !writeEvent(w, row) {
-			return through, cursor, false
-		}
-		cursor = row.Seq
-	}
-	if len(rows) < pageSize {
-		cursor = through
-	}
-	if len(rows) > 0 {
-		fl.Flush()
-	}
-	return through, cursor, true
-}
-
-func writeEvent(w http.ResponseWriter, row *store.EventRow) bool {
-	b, err := json.Marshal(summarize(row))
-	if err != nil {
-		return true
-	}
-	if _, err := w.Write([]byte("id: " + row.ID + "\ndata: ")); err != nil {
-		return false
-	}
-	if _, err := w.Write(b); err != nil {
-		return false
-	}
-	_, err = w.Write([]byte("\n\n"))
-	return err == nil
-}
-
-var errNoFlush = errors.New("dashboard: response writer cannot flush")

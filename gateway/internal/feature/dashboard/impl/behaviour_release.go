@@ -11,8 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
-// ---------------------------------------------------------------- release
-
 // ReleaseRequest releases a client.
 type ReleaseRequest struct {
 	IP       string `json:"ip"`

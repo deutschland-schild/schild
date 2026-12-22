@@ -6,6 +6,21 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
+// GeoDB describes the geo database (v0.5: provider and download state;
+// the token is never part of it).
+type GeoDB struct {
+	Source         string   `json:"source,omitempty"`
+	BuiltAt        string   `json:"built_at,omitempty"`
+	Provider       string   `json:"provider,omitempty"`
+	Databases      []string `json:"databases,omitempty"`
+	OptionalFields []string `json:"optional_fields,omitempty"`
+	// RefreshedAt only with a downloading provider; null until the first
+	// successful download.
+	RefreshedAt *NullTime `json:"refreshed_at,omitempty"`
+	LastError   string    `json:"last_error,omitempty"`
+	LastErrorAt string    `json:"last_error_at,omitempty"`
+}
+
 // NullTime is an optional timestamp that is sent as null when empty.
 type NullTime string
 

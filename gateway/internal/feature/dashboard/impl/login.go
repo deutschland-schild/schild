@@ -2,10 +2,6 @@ package impl
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"net/http"
 	"slices"
 	"sync"
@@ -17,7 +13,23 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
 
-// ---------------------------------------------------------------- passwords
+// SetupRequest sets the first password.
+type SetupRequest struct {
+	SetupCode string `json:"setup_code,omitempty"`
+	Password  string `json:"password"`
+}
+
+// LoginRequest logs in.
+type LoginRequest struct {
+	User     string `json:"user,omitempty"`
+	Password string `json:"password"`
+}
+
+// PasswordChange changes the password.
+type PasswordChange struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
 
 // HashPassword returns an encoded argon2id hash.
 func HashPassword(pw string) string { return passhash.Hash(pw) }
@@ -29,58 +41,6 @@ var dummyHash = sync.OnceValue(func() string { return HashPassword("schild-no-su
 // CheckPassword verifies pw against an encoded argon2id hash.
 func CheckPassword(encoded, pw string) bool { return passhash.Check(encoded, pw) }
 
-// ---------------------------------------------------------------- sessions
-
-type ctxKey struct{}
-
-func hashToken(tok string) string {
-	h := sha256.Sum256([]byte(tok))
-	return hex.EncodeToString(h[:])
-}
-
-func (s *DashboardService) sessionTTL() time.Duration {
-	if s.Config != nil {
-		if c := s.Config(); c != nil && c.Dashboard.SessionTTLMinutes > 0 {
-			return time.Duration(c.Dashboard.SessionTTLMinutes) * time.Minute
-		}
-	}
-	return 12 * time.Hour
-}
-
-// newSession draws a session of user and its token. The caller stores it
-// (in the transaction of its change) and sets the cookie afterwards.
-func (s *DashboardService) newSession(user string) (*store.Session, string) {
-	tok := make([]byte, 32)
-	_, _ = rand.Read(tok)
-	t := base64.RawURLEncoding.EncodeToString(tok)
-	now := s.now()
-	return &store.Session{TokenHash: hashToken(t), User: user, CSRF: randHex(16), Created: now, Expires: now.Add(s.sessionTTL())}, t
-}
-
-// sessionCookie returns the Set-Cookie header of the session for this
-// request. value "" with maxAge -1 clears it (logout).
-//
-// The Secure attribute is conditional by design (FEAT-12): the browser drops a
-// Secure cookie that was set over plain HTTP, so the dashboard opened under
-// http://localhost or http://<vpn address> would log the user in and out
-// again on the next request if Secure were set unconditionally. secureCookie
-// decides: Secure over TLS or behind a proxy that says so, not on loopback,
-// and not when the browser states it loaded the page over plain HTTP.
-// Keep the conditional Secure: making it unconditional breaks the local
-// HTTP dashboard login (TestLoginOverPlainHTTPKeepsItsSession).
-func sessionCookie(r *http.Request, value string, maxAge int) *http.Cookie {
-	c := &http.Cookie{Name: cookieName, Value: value, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge}
-	// Secure is set from the boolean decision rather than left at its false
-	// default: the attribute is present in the header, and the value is the
-	// same conditional decision as secureCookie(r).
-	c.Secure = secureCookie(r)
-	return c
-}
-
-func (s *DashboardService) setSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
-	http.SetCookie(w, sessionCookie(r, token, int(s.sessionTTL()/time.Second)))
-}
-
 // sessionStart is the entry of a session that starts: a sign-in, the first
 // password, a changed password. The actor is the new session. The subject
 // is the user without a name: every viewer sees a subject, the name of a
@@ -89,70 +49,6 @@ func (s *DashboardService) sessionStart(r *http.Request, operation string, se *s
 	e := s.entry(r, "session.start", operation)
 	e.Actor = auditlog.Dashboard(se.User, auditlog.SessionID(se.TokenHash))
 	return e
-}
-
-func (s *DashboardService) currentSession(r *http.Request) *store.Session {
-	c, err := r.Cookie(cookieName)
-	if err != nil || c.Value == "" || len(c.Value) > 128 {
-		return nil
-	}
-	se, err := s.St.GetSession(r.Context(), hashToken(c.Value), s.now())
-	if err != nil {
-		return nil
-	}
-	return se
-}
-
-// whileSession ends a long-running answer (the monitoring stream) when its
-// session ends: the session is checked at the start of a request only, and
-// a logout, a password change, `schild dashboard reset-password` or the
-// expiry must close an open stream as well. It cancels the request context,
-// which the handler watches. The end of the config ends it too.
-func (s *DashboardService) whileSession(h http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithCancel(r.Context())
-		defer cancel()
-		every := s.streamCheck
-		if every <= 0 {
-			every = 15 * time.Second
-		}
-		go func() {
-			t := time.NewTicker(every)
-			defer t.Stop()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-s.stopping:
-					cancel()
-					return
-				case <-t.C:
-					if s.currentSession(r) == nil {
-						cancel()
-						return
-					}
-				}
-			}
-		}()
-		h(w, r.WithContext(ctx))
-	}
-}
-
-func (s *DashboardService) sessionView(se *store.Session) Session {
-	return Session{Authenticated: true, FirstRun: false, User: se.User, Role: "admin", CSRFToken: se.CSRF, ExpiresAt: ts(se.Expires), Via: "password"}
-}
-
-func (s *DashboardService) getSession(w http.ResponseWriter, r *http.Request) {
-	if !s.St.HasUsers(r.Context()) {
-		writeJSON(w, 200, Session{Authenticated: false, FirstRun: true})
-		return
-	}
-	se := s.currentSession(r)
-	if se == nil {
-		writeJSON(w, 200, Session{Authenticated: false, FirstRun: false})
-		return
-	}
-	writeJSON(w, 200, s.sessionView(se))
 }
 
 func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {

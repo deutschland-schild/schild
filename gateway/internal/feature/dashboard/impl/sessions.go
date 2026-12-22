@@ -1,0 +1,197 @@
+package impl
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+)
+
+// Session is the auth state.
+type Session struct {
+	Authenticated bool   `json:"authenticated"`
+	FirstRun      bool   `json:"first_run"`
+	User          string `json:"user,omitempty"`
+	Role          string `json:"role,omitempty"`
+	CSRFToken     string `json:"csrf_token,omitempty"`
+	ExpiresAt     string `json:"expires_at,omitempty"`
+	Via           string `json:"via,omitempty"`
+}
+
+type ctxKey struct{}
+
+// newSession draws a session of user and its token. The caller stores it
+// (in the transaction of its change) and sets the cookie afterwards.
+func (s *DashboardService) newSession(user string) (*store.Session, string) {
+	tok := make([]byte, 32)
+	_, _ = rand.Read(tok)
+	t := base64.RawURLEncoding.EncodeToString(tok)
+	now := s.now()
+	return &store.Session{TokenHash: hashToken(t), User: user, CSRF: randHex(16), Created: now, Expires: now.Add(s.sessionTTL())}, t
+}
+
+func hashToken(tok string) string {
+	h := sha256.Sum256([]byte(tok))
+	return hex.EncodeToString(h[:])
+}
+
+func (s *DashboardService) sessionTTL() time.Duration {
+	if s.Config != nil {
+		if c := s.Config(); c != nil && c.Dashboard.SessionTTLMinutes > 0 {
+			return time.Duration(c.Dashboard.SessionTTLMinutes) * time.Minute
+		}
+	}
+	return 12 * time.Hour
+}
+
+// sessionCookie returns the Set-Cookie header of the session for this
+// request. value "" with maxAge -1 clears it (logout).
+//
+// The Secure attribute is conditional by design (FEAT-12): the browser drops a
+// Secure cookie that was set over plain HTTP, so the dashboard opened under
+// http://localhost or http://<vpn address> would log the user in and out
+// again on the next request if Secure were set unconditionally. secureCookie
+// decides: Secure over TLS or behind a proxy that says so, not on loopback,
+// and not when the browser states it loaded the page over plain HTTP.
+// Keep the conditional Secure: making it unconditional breaks the local
+// HTTP dashboard login (TestLoginOverPlainHTTPKeepsItsSession).
+func sessionCookie(r *http.Request, value string, maxAge int) *http.Cookie {
+	c := &http.Cookie{Name: cookieName, Value: value, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge}
+	// Secure is set from the boolean decision rather than left at its false
+	// default: the attribute is present in the header, and the value is the
+	// same conditional decision as secureCookie(r).
+	c.Secure = secureCookie(r)
+	return c
+}
+
+func (s *DashboardService) setSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
+	http.SetCookie(w, sessionCookie(r, token, int(s.sessionTTL()/time.Second)))
+}
+
+// secureCookie decides the Secure attribute of the session cookie (FEAT-12).
+//
+// Secure whenever the browser reached the dashboard over HTTPS: TLS on this
+// connection, a proxy that says so, or an https Origin. Not Secure on
+// loopback, and not when the browser itself says it is on plain HTTP on this
+// very host (Origin http://<Host>, a VPN or LAN address): browsers drop a
+// Secure cookie set over plain HTTP, so the login would succeed and the next
+// request would be logged out again. Leaving the attribute off there takes
+// nothing away, the cookie already travels in the clear. Without an Origin
+// (no browser) the cookie stays Secure outside loopback, as before.
+func secureCookie(r *http.Request) bool {
+	if r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
+		return true
+	}
+	if loopbackHost(r.Host) {
+		return false
+	}
+	return r.Header.Get("Origin") != "http://"+r.Host
+}
+
+func (s *DashboardService) currentSession(r *http.Request) *store.Session {
+	c, err := r.Cookie(cookieName)
+	if err != nil || c.Value == "" || len(c.Value) > 128 {
+		return nil
+	}
+	se, err := s.St.GetSession(r.Context(), hashToken(c.Value), s.now())
+	if err != nil {
+		return nil
+	}
+	return se
+}
+
+func (s *DashboardService) auth(next http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		se := s.currentSession(r)
+		if se == nil {
+			problem(w, http.StatusUnauthorized, "unauthenticated", "Bitte melde dich an.", nil)
+			return
+		}
+		if unsafeMethod(r.Method) {
+			tok := r.Header.Get("X-CSRF-Token")
+			if !originOK(r) || tok == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(se.CSRF)) != 1 {
+				problem(w, http.StatusForbidden, "csrf", "Die Sitzung passt nicht zu dieser Anfrage. Lade die Seite neu und versuch es noch einmal.", nil)
+				return
+			}
+		}
+		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, se)))
+	})
+}
+
+func sessionOf(r *http.Request) *store.Session {
+	se, _ := r.Context().Value(ctxKey{}).(*store.Session)
+	return se
+}
+
+// originOK rejects cross-site requests: when a browser sends Origin it must
+// be this dashboard.
+func originOK(r *http.Request) bool {
+	o := r.Header.Get("Origin")
+	if o == "" {
+		return true
+	}
+	return o == "http://"+r.Host || o == "https://"+r.Host
+}
+
+func unsafeMethod(m string) bool {
+	return m != http.MethodGet && m != http.MethodHead && m != http.MethodOptions
+}
+
+// whileSession ends a long-running answer (the monitoring stream) when its
+// session ends: the session is checked at the start of a request only, and
+// a logout, a password change, `schild dashboard reset-password` or the
+// expiry must close an open stream as well. It cancels the request context,
+// which the handler watches. The end of the config ends it too.
+func (s *DashboardService) whileSession(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		every := s.streamCheck
+		if every <= 0 {
+			every = 15 * time.Second
+		}
+		go func() {
+			t := time.NewTicker(every)
+			defer t.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-s.stopping:
+					cancel()
+					return
+				case <-t.C:
+					if s.currentSession(r) == nil {
+						cancel()
+						return
+					}
+				}
+			}
+		}()
+		h(w, r.WithContext(ctx))
+	}
+}
+
+func (s *DashboardService) sessionView(se *store.Session) Session {
+	return Session{Authenticated: true, FirstRun: false, User: se.User, Role: "admin", CSRFToken: se.CSRF, ExpiresAt: ts(se.Expires), Via: "password"}
+}
+
+func (s *DashboardService) getSession(w http.ResponseWriter, r *http.Request) {
+	if !s.St.HasUsers(r.Context()) {
+		writeJSON(w, 200, Session{Authenticated: false, FirstRun: true})
+		return
+	}
+	se := s.currentSession(r)
+	if se == nil {
+		writeJSON(w, 200, Session{Authenticated: false, FirstRun: false})
+		return
+	}
+	writeJSON(w, 200, s.sessionView(se))
+}
