@@ -14,7 +14,7 @@ import (
 type sharedTable struct {
 	table string
 	cols  []string
-	order string
+	order string // the columns that name a row
 }
 
 var sharedTables = map[string]sharedTable{
@@ -40,6 +40,9 @@ func quoted(cols []string) string {
 	}
 	return strings.Join(q, ", ")
 }
+
+// SharedKeyColumns is how many of the first columns of a shared table name a row.
+func SharedKeyColumns(name string) int { return 1 + strings.Count(sharedTables[name].order, ",") }
 
 // DumpShared returns the rows of a shared table as JSON, the same bytes for
 // the same rows on every node.

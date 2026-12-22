@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/cluster"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
@@ -153,10 +154,13 @@ func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []Websi
 	return nil
 }
 
-// SharedValues are the own IPs of the websites. Those of the operator are a
-// table of schild.db, which the group shares by itself.
+// SharedValues are the own IPs of the websites, SharedTables those of the operator.
 func (s *AllowlistService) SharedValues() []modules.SharedValue {
 	return []modules.SharedValue{{Key: WebsiteAllowlistKey, ListID: "id", Take: s.takeSharedWebsiteEntries}}
+}
+
+func (s *AllowlistService) SharedTables() []modules.SharedTable {
+	return []modules.SharedTable{{Class: cluster.ClassAccess, Name: "allowlist", Taken: func(ctx context.Context) { _ = s.Reload(ctx) }}}
 }
 
 func (s *AllowlistService) takeSharedWebsiteEntries(ctx context.Context, old, value []byte) error {
@@ -184,4 +188,7 @@ func (e *WebsiteAllowlistEntry) expired(now time.Time) bool {
 	return err == nil && !now.Before(t)
 }
 
-var _ modules.HasSharedValues = (*AllowlistService)(nil)
+var (
+	_ modules.HasSharedValues = (*AllowlistService)(nil)
+	_ modules.HasSharedTables = (*AllowlistService)(nil)
+)

@@ -168,7 +168,7 @@ func (a *App) kvThing(id string, codec entryCodec, write func(ctx context.Contex
 
 // tableThing is a shared table. The module that runs is asked as for a value.
 func (a *App) tableThing(t modules.SharedTable) sharedThing {
-	return sharedThing{class: t.Class, id: t.Name, codec: tableCodec{pk: t.KeyColumns},
+	return sharedThing{class: t.Class, id: t.Name, codec: tableCodec{pk: store.SharedKeyColumns(t.Name)},
 		read: func(ctx context.Context) ([]byte, error) { return a.Store.DumpShared(ctx, t.Name) },
 		write: func(ctx context.Context, old, v []byte) error {
 			if err := a.Store.SwapShared(ctx, t.Name, old, v); err != nil {
