@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -148,6 +149,84 @@ func TestStateLiesInAStatePool(t *testing.T) {
 	}
 	if pools == 0 {
 		t.Error("no StatePool found: the test does not see them any more")
+	}
+}
+
+// stillInCore are contracts between features that lie in internal/core/modules. The list
+// only gets shorter: a new one is an error, and so is a line that is no longer needed.
+var stillInCore = []string{
+	// for feature/agentapi
+	"AgentRoute", "HasAgentRoutes",
+	// for feature/behaviour
+	"BehaviourRules", "Block", "Blocks", "DetectorInForce", "EndsBlocks", "LimitInForce", "LimitTrial",
+	"NewBlock", "RulesInForce", "ScenarioInForce", "Wave", "WebsiteBlocks",
+}
+
+// TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks the
+// modules, or gives them. A type that only features use lies in feature/<name> of the one
+// that offers it.
+func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
+	const contracts = "internal/core/modules"
+	source := parseGateway(t)
+	uses := map[string][]string{} // of each type, the other ones it is made of
+	for _, file := range source.code(contracts, false) {
+		for _, spec := range file.types() {
+			uses[spec.Name.Name] = nil
+		}
+	}
+	if len(uses) == 0 {
+		t.Fatalf("no types in %s: the test does not see them any more", contracts)
+	}
+	for _, file := range source.code(contracts, false) {
+		for _, spec := range file.types() {
+			ast.Inspect(spec.Type, func(node ast.Node) bool {
+				switch node := node.(type) {
+				case *ast.Field: // its name may be that of a type as well
+					node.Names = nil
+				case *ast.Ident:
+					if _, ok := uses[node.Name]; ok {
+						uses[spec.Name.Name] = append(uses[spec.Name.Name], node.Name)
+					}
+				}
+				return true
+			})
+		}
+	}
+	needed := map[string]bool{}
+	var need func(name string)
+	need = func(name string) {
+		if _, ok := uses[name]; !ok || needed[name] {
+			return
+		}
+		needed[name] = true
+		for _, other := range uses[name] {
+			need(other)
+		}
+	}
+	for _, file := range source.files {
+		if file.isTest || file.folder == contracts || strings.HasPrefix(file.folder, "internal/feature/") || strings.HasPrefix(file.folder, "internal/apptest") {
+			continue
+		}
+		ast.Inspect(file.syntax, func(node ast.Node) bool {
+			if selector, ok := node.(*ast.SelectorExpr); ok {
+				if name, ok := strings.CutPrefix(selectorText(selector), "modules."); ok {
+					need(name)
+				}
+			}
+			return true
+		})
+	}
+	for _, name := range slices.Sorted(maps.Keys(uses)) {
+		if listed := slices.Contains(stillInCore, name); ast.IsExported(name) && !needed[name] && !listed {
+			t.Errorf("modules.%s is used by features only: move it to feature/<name> of the one that offers it (CODING_GUIDELINES.md, section 8)", name)
+		} else if listed && needed[name] {
+			t.Errorf("the core uses modules.%s: take it off the list stillInCore", name)
+		}
+	}
+	for _, name := range stillInCore {
+		if _, ok := uses[name]; !ok {
+			t.Errorf("modules.%s is gone: take it off the list stillInCore", name)
+		}
 	}
 }
 

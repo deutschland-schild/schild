@@ -135,7 +135,7 @@ What to check, in this order:
 
 1. The three folders, as a move of its own that changes nothing else.
 2. `<Name>ServiceFactory` builds a `<Name>Service` through `impl.New<Name>Service`. The factory passes single dependencies on, not the whole `SchildCore`, as long as they are few.
-3. A contract that belongs to one feature lies in `feature/<name>`, such as `monitoring.RequestObserver`. `internal/core/modules` keeps what the core itself asks.
+3. What only features need of each other lies in `feature/<name>` of the one that offers it, such as `geo.DatabaseSource` for the dashboard. The others import that package, never its `impl`. `internal/core/modules` keeps what the core itself asks, and `TestCoreHoldsOnlyItsOwnContracts` refuses the rest.
 4. Explicit names for types, fields, helpers and locals (section 6). `ctx`, `err`, `cfg`, `log` and one-letter receivers stay.
 5. Order in the files, groups of fields, guards last, nothing exported without need (section 7).
 6. Comments (section 5): the package comment of the feature and that of `impl` first.

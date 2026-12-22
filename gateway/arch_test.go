@@ -26,7 +26,7 @@ var (
 	appPackage       = "internal/app"
 	storePackage     = "internal/core/store"
 
-	// featurePackages must not import each other.
+	// featurePackages import of each other the contract only.
 	featurePackages = []string{
 		"internal/feature/accesslock",
 		"internal/feature/allowlist",
@@ -63,16 +63,18 @@ var (
 		"internal/feature/waf/impl/registry",
 		"internal/feature/waf/ruleset",
 	}
-	// managementPackages must not import featurePackages.
+	// managementPackages import of featurePackages the contract only.
 	managementPackages = []string{
 		"internal/feature/agentapi",
 		"internal/feature/dashboard",
 		"internal/feature/integrationapi",
 	}
-	// contractPackages are what an API lets the modules know of it. The API
-	// itself lies in impl below them.
+	// contractPackages are what a feature lets the others know of it. The feature
+	// itself lies in impl below them. What only features need of each other lies
+	// here, not in contractsPackage (TestCoreHoldsOnlyItsOwnContracts).
 	contractPackages = []string{
 		"internal/feature/dashboard",
+		"internal/feature/geo",
 		"internal/feature/integrationapi",
 		"internal/feature/monitoring",
 		"internal/feature/monitoring/reqring",
@@ -182,7 +184,7 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 // legacyManagementFeatureImports freezes pre-existing files during the
 // incremental migration to feature-owned Routes() mounts. The migration is
 // complete: a management API reaches features only through
-// consumer-side interfaces and DTOs wired in internal/app. Keep this map
+// their contracts, and consumer-side interfaces wired in internal/app. Keep this map
 // empty; never add a new entry.
 var legacyManagementFeatureImports = map[string]bool{}
 
@@ -198,16 +200,18 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			}
 			target := strings.TrimPrefix(importPath, modulePrefix)
 
-			// Rule 2: a feature imports neither the app nor another feature.
+			toContract := slices.Contains(contractPackages, target)
+
+			// Rule 2: a feature imports neither the app nor another feature, only its contract.
 			own, isFeature := oneOf(featurePackages, pkgRel)
 			other, toFeature := oneOf(featurePackages, target)
-			if _, toApp := oneOf([]string{appPackage}, target); isFeature && (toApp || toFeature && other != own) {
+			if _, toApp := oneOf([]string{appPackage}, target); isFeature && (toApp || toFeature && other != own && !toContract) {
 				t.Errorf("%s: %s must not import %s", path, own, target)
 			}
 
 			// Rule 2a: of an API it imports the contract only.
 			_, toAPI := oneOf(managementPackages, target)
-			if isFeature && toAPI && !slices.Contains(contractPackages, target) {
+			if isFeature && toAPI && !toContract {
 				t.Errorf("%s: %s must not import %s, only the contract of an API", path, own, target)
 			}
 
@@ -223,10 +227,10 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 				t.Errorf("%s: %s is on the hot path and must not import %s", path, own, target)
 			}
 
-			// Rule 4: a management API imports no feature.
+			// Rule 4: a management API imports no feature, only its contract.
 			// legacyManagementFeatureImports freezes pre-existing files during the
 			// incremental migration to feature-owned Routes() mounts.
-			if own, ok := oneOf(managementPackages, pkgRel); ok && toFeature && !legacyManagementFeatureImports[filepath.ToSlash(path)] {
+			if own, ok := oneOf(managementPackages, pkgRel); ok && toFeature && !toContract && !legacyManagementFeatureImports[filepath.ToSlash(path)] {
 				t.Errorf("%s: management package %s must not import %s", path, own, target)
 			}
 		}

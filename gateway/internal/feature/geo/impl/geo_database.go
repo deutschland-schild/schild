@@ -13,6 +13,7 @@ import (
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/database_record"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
@@ -134,11 +135,11 @@ func (d *GeoDatabase) Lookup(addr netip.Addr) modules.GeoInfo {
 }
 
 // SourceInfo describes the files in use and the last download.
-func (d *GeoDatabase) SourceInfo() modules.GeoSource {
+func (d *GeoDatabase) SourceInfo() geo.DatabaseSource {
 	if d == nil {
-		return modules.GeoSource{}
+		return geo.DatabaseSource{}
 	}
-	source := modules.GeoSource{Provider: d.provider, Downloads: d.provider != ""}
+	source := geo.DatabaseSource{Provider: d.provider, Downloads: d.provider != ""}
 	if source.Provider == "" {
 		source.Provider = cgeo.DBIP
 	}
