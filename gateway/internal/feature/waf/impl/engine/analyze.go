@@ -9,6 +9,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
+// matchScan is the running state of one Analyze pass: the ids already filed
+// (a rule once, however many of its groups matched) and the index of the
+// match that currently carries the most points.
+type matchScan struct {
+	seen    map[int]bool
+	hubSeen map[int]bool
+	best    int // -1: no finding yet
+}
+
 var severityPoints = map[types.RuleSeverity]int{
 	types.RuleSeverityCritical: 5,
 	types.RuleSeverityError:    4,
@@ -32,14 +41,14 @@ func severityName(s types.RuleSeverity) string {
 	return ""
 }
 
-var shapeVars = map[string]bool{
+var locationVariables = map[string]bool{
 	"ARGS": true, "ARGS_GET": true, "ARGS_POST": true, "ARGS_NAMES": true, "ARGS_GET_NAMES": true, "ARGS_POST_NAMES": true,
 	"REQUEST_URI": true, "REQUEST_FILENAME": true, "REQUEST_BASENAME": true,
 	"QUERY_STRING": true, "REQUEST_BODY": true, "REQUEST_COOKIES": true, "REQUEST_COOKIES_NAMES": true, "REQUEST_HEADERS": true,
 	"REQUEST_HEADERS_NAMES": true, "FILES": true, "FILES_NAMES": true,
 }
 
-var keyRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+var argumentKeyRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
 
 func location(md types.MatchData) (string, int) {
 	if md == nil {
@@ -49,11 +58,11 @@ func location(md types.MatchData) (string, int) {
 	if name == "ARGS_GET_NAMES" || name == "ARGS_POST_NAMES" {
 		name = "ARGS_NAMES"
 	}
-	if !shapeVars[name] {
+	if !locationVariables[name] {
 		return "", len(md.Value())
 	}
 	loc := name
-	if k := md.Key(); k != "" && keyRe.MatchString(k) && waf.NoLeak(k) {
+	if k := md.Key(); k != "" && argumentKeyRe.MatchString(k) && waf.NoLeak(k) {
 		loc += ":" + k
 	}
 	if !waf.NoLeak(loc) {
@@ -83,15 +92,6 @@ func (inst *Instance) Analyze(mrs []types.MatchedRule) *waf.Analysis {
 	return a
 }
 
-// matchScan is the running state of one Analyze pass: the ids already filed
-// (a rule once, however many of its groups matched) and the index of the
-// match that currently carries the most points.
-type matchScan struct {
-	seen    map[int]bool
-	hubSeen map[int]bool
-	best    int // -1: no finding yet
-}
-
 // analyzeMatch classifies one matched rule and files it unless its kind is
 // flow control (body processor selection, built-in exception, CRS paranoia
 // skips and initialisation).
@@ -118,13 +118,13 @@ func (inst *Instance) analyzeMatch(a *waf.Analysis, mr types.MatchedRule, md typ
 func (inst *Instance) classify(a *waf.Analysis, m *waf.Match, md types.RuleMetadata, scan *matchScan) (finding, hub bool) {
 	id := md.ID()
 	switch {
-	case id == InternalBodyError || id == InternalMultipartError || id == InternalURIParseError:
+	case id == internalBodyError || id == internalMultipartError || id == internalURIParseError:
 		m.Source = waf.SourceInternal
 		a.BodyError = true
-	case id == InternalArgsLimitGet || id == InternalArgsLimitPost:
+	case id == internalArgsLimitGet || id == internalArgsLimitPost:
 		m.Source = waf.SourceInternal
 		a.ArgsLimit = true
-	case id >= 200000 && id <= InternalLivewire:
+	case id >= 200000 && id <= internalLivewire:
 		return false, false // body processor selection or built-in exception, not a finding
 	case id >= crsMin && id <= crsMax && inst.Config.CRS:
 		m.Source = "crs"

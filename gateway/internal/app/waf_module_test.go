@@ -88,7 +88,7 @@ func TestWAFReportsWhatRuns(t *testing.T) {
 	if got := h.Visit("GET", script, "203.0.113.5", "", "").StatusCode; got != http.StatusForbidden {
 		t.Fatalf("an attack: %d", got)
 	}
-	w := apptest.Module[*impl.Service](h)
+	w := apptest.Module[*impl.WAFService](h)
 	h.WaitFor("the hit in the rule list", func() bool {
 		h.Flush()
 		d, err := w.Rule("crs", "941100")

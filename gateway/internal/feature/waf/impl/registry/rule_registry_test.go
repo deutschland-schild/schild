@@ -15,12 +15,11 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-
-	"github.com/deutschland-schild/schild/contract/keys"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
+	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -34,18 +33,18 @@ type settings struct {
 	mu      sync.Mutex
 	cfg     atomic.Pointer[config.Site]
 	overlay map[string]string
-	owners  map[string]Owner
+	owners  map[string]ruleset.Owner
 }
 
 func (s *settings) Config() *config.Site { return s.cfg.Load() }
 
-func (s *settings) RuleState(repo string) (string, string, Owner) {
+func (s *settings) RuleState(repo string) (string, string, ruleset.Owner) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return "", s.overlay[repo], s.owners[repo]
 }
 
-func (s *settings) SetRuleState(_ context.Context, repo, state string, reset bool, o Owner) error {
+func (s *settings) SetRuleState(_ context.Context, repo, state string, reset bool, o ruleset.Owner) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := *s.cfg.Load()
@@ -68,9 +67,9 @@ func (s *settings) SetRuleState(_ context.Context, repo, state string, reset boo
 	return nil
 }
 
-func (s *settings) CRSSettings() CRSSettings { return CRSSettings{} }
+func (s *settings) CRSSettings() ruleset.CRSSettings { return ruleset.CRSSettings{} }
 
-func (s *settings) SetCRSSettings(_ context.Context, v CRSSettings) error {
+func (s *settings) SetCRSSettings(_ context.Context, v ruleset.CRSSettings) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := *s.cfg.Load()
@@ -121,7 +120,7 @@ func index(items ...item) []byte {
 
 type renv struct {
 	t    *testing.T
-	reg  *Registry
+	reg  *RuleRegistry
 	set  *settings
 	body atomic.Pointer[[]byte]
 	now  atomic.Pointer[time.Time]
@@ -135,7 +134,7 @@ func newRegistry(t *testing.T, mode string, rs config.Rules) *renv {
 		t.Skip("needs the test hub URL, which release builds ignore")
 	}
 	t.Helper()
-	e := &renv{t: t, set: &settings{overlay: map[string]string{}, owners: map[string]Owner{}}, dir: filepath.Join(t.TempDir(), "rules.d")}
+	e := &renv{t: t, set: &settings{overlay: map[string]string{}, owners: map[string]ruleset.Owner{}}, dir: filepath.Join(t.TempDir(), "rules.d")}
 	cfg, err := config.ParseSite([]byte("config_version: 0\nnode_name: test\nmode: " + mode + "\nupstream: {url: \"http://127.0.0.1:1\"}\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +163,7 @@ func newRegistry(t *testing.T, mode string, rs config.Rules) *renv {
 	}
 	image, _ := json.Marshal(set)
 	c := NewComposer(&engine.Engine{}, engine.Config{}, quiet, nil)
-	e.reg, err = New(context.Background(), Options{Store: st, Composer: c, Settings: e.set, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+	e.reg, err = NewRuleRegistry(context.Background(), RuleRegistryOptions{Store: st, Composer: c, Settings: e.set, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 		Hub: waf_crowdsec.Options{Image: image, Client: srv.Client(),
 			Cost: func(context.Context, []waf.HubRule, []waf.HubRule) (crowdsec.CostSample, error) {
 				return crowdsec.CostSample{BaselineNS: 1, ReferenceNS: 2, CandidateNS: 2, Rounds: 1}, nil
@@ -191,7 +190,7 @@ func (e *renv) effect(name string) rules.Rule {
 	return e.reg.Effect("", rules.RepoCrowdsec, crowdsec.BaseID("crowdsecurity/vpatch-"+name), e.set.Config().Mode, *e.now.Load())
 }
 
-var dashboardActor = Actor{Kind: rules.ByDashboard}
+var dashboardActor = ruleset.Actor{Kind: rules.ByDashboard}
 
 // ADR-0004: no approvals. A rule of the image blocks; an update only detects while
 // it settles, is counted and listed as settling, and then blocks on its own.
@@ -207,7 +206,7 @@ func TestUpdatesSettle(t *testing.T) {
 	if v, _ := e.reg.Repository(rules.RepoCrowdsec); v.Counts.Settling != 1 {
 		t.Fatalf("counts %+v", v.Counts)
 	}
-	if got := e.reg.Rules(Filter{Status: rules.StatusSettling}); len(got) != 1 || got[0].Name != "crowdsecurity/vpatch-four" {
+	if got := e.reg.Rules(ruleset.Filter{Status: rules.StatusSettling}); len(got) != 1 || got[0].Name != "crowdsecurity/vpatch-four" {
 		t.Fatalf("settling: %+v", got)
 	}
 	later := e.now.Load().Add(48 * time.Hour)
@@ -236,12 +235,12 @@ func matches(t *testing.T, inst *engine.Instance, path string, id int) bool {
 func TestDisableCRSAndLocal(t *testing.T) {
 	e := newRegistry(t, rules.ModeAutoblock, config.Rules{CRS: config.CRS{DisabledRules: []string{"942100"}}})
 	ctx := context.Background()
-	engine := func() *engine.Instance { return e.reg.o.Composer.engine.Current() }
+	engine := func() *engine.Instance { return e.reg.options.Composer.engine.Current() }
 	const xss = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"
 	if !matches(t, engine(), xss, 941100) {
 		t.Fatal("941100 does not match")
 	}
-	d, err := e.reg.SetDisabled(ctx, rules.RepoCRS, "941100", true, "note", Actor{Kind: rules.ByAgent, TokenID: "tok_000000000001", Label: "x"})
+	d, err := e.reg.SetDisabled(ctx, rules.RepoCRS, "941100", true, "note", ruleset.Actor{Kind: rules.ByAgent, TokenID: "tok_000000000001", Label: "x"})
 	if err != nil || d.Status != rules.StatusDisabled || d.DisabledBy != rules.ByAgent {
 		t.Fatalf("%v %+v", err, d)
 	}
@@ -284,7 +283,7 @@ func TestDisableCRSAndLocal(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(e.dir, "b.conf"), []byte(`SecRule REQUEST_URI "@beginsWith /x" "id:60000000,phase:1,deny"`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var se *SyncError
+	var se *ruleset.SyncError
 	if _, err := e.reg.Sync(ctx, rules.RepoLocal); !errors.As(err, &se) || se.Code != ruleset.CodeIDRange || !matches(t, engine(), "/stop", 1000001) {
 		t.Fatalf("id range: %v", err)
 	}

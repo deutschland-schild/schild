@@ -34,7 +34,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	base := a.h.App.Config().Rules.CRS.State
 	state := func(g *groupNode, s string, reset bool) {
 		t.Helper()
-		if _, err := apptest.Module[*impl.Service](g.h).SetState(ctx, "crs", s, reset, ruleset.Actor{Kind: "dashboard"}); err != nil {
+		if _, err := apptest.Module[*impl.WAFService](g.h).SetState(ctx, "crs", s, reset, ruleset.Actor{Kind: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}

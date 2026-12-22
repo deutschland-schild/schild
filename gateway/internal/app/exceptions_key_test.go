@@ -106,7 +106,7 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 	// builds and holds.
 	var many []string
 	for id := 911100; id < 945000 && len(many) < 2*contractapi.MaxExceptionRules; id += 10 {
-		if !slices.Contains(z.Rules, strconv.Itoa(id)) && apptest.Module[*impl.Service](h).HasRule("crs", strconv.Itoa(id)) {
+		if !slices.Contains(z.Rules, strconv.Itoa(id)) && apptest.Module[*impl.WAFService](h).HasRule("crs", strconv.Itoa(id)) {
 			many = append(many, strconv.Itoa(id))
 		}
 	}

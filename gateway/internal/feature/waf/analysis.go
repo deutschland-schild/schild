@@ -115,7 +115,7 @@ func (a *Analysis) score() int {
 	return s
 }
 
-var catClean = regexp.MustCompile(`[^a-z0-9-]+`)
+var notInCategoryRe = regexp.MustCompile(`[^a-z0-9-]+`)
 
 func category(m Match) string {
 	if m.Source == "local" {
@@ -124,7 +124,7 @@ func category(m Match) string {
 	for _, t := range m.Tags {
 		t = strings.ToLower(t)
 		if c, ok := strings.CutPrefix(t, "attack-"); ok {
-			c = catClean.ReplaceAllString(c, "-")
+			c = notInCategoryRe.ReplaceAllString(c, "-")
 			c = strings.Trim(c, "-")
 			if c != "" && len(c) <= 48 && NoLeak(c) {
 				return c

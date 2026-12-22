@@ -24,13 +24,13 @@ type CRSRule struct {
 }
 
 var (
-	crsActionID    = regexp.MustCompile(`\bid:(\d+)`)
-	crsActionMsg   = regexp.MustCompile(`\bmsg:'([^']*)'`)
-	crsActionPL    = regexp.MustCompile(`tag:'?paranoia-level/(\d)`)
-	crsMsgMacro    = regexp.MustCompile(`\s*\(?[^()]*%\{[^}]*\}[^()]*\)?`)
-	crsActionChain = regexp.MustCompile(`[,"\s]chain"?\s*$`)
-	crsCatalogue   []CRSRule
-	crsCatalogOne  sync.Once
+	crsActionID      = regexp.MustCompile(`\bid:(\d+)`)
+	crsActionMsg     = regexp.MustCompile(`\bmsg:'([^']*)'`)
+	crsActionPL      = regexp.MustCompile(`tag:'?paranoia-level/(\d)`)
+	crsMsgMacro      = regexp.MustCompile(`\s*\(?[^()]*%\{[^}]*\}[^()]*\)?`)
+	crsActionChain   = regexp.MustCompile(`[,"\s]chain"?\s*$`)
+	crsCatalogue     []CRSRule
+	crsCatalogueOnce sync.Once
 )
 
 // The ids between the initialisation of the CRS and its correlation report.
@@ -42,7 +42,7 @@ const (
 // CRSRules lists the rules up to the paranoia level, by number. The files are read
 // once: they are part of the binary.
 func CRSRules(paranoia int) []CRSRule {
-	crsCatalogOne.Do(func() { crsCatalogue = readCRSRules(coreruleset.FS) })
+	crsCatalogueOnce.Do(func() { crsCatalogue = readCRSRules(coreruleset.FS) })
 	out := make([]CRSRule, 0, len(crsCatalogue))
 	for _, r := range crsCatalogue {
 		if r.Paranoia <= paranoia {

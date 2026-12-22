@@ -258,8 +258,8 @@ type RulePatch struct {
 // MaxNote bounds the note of a decision.
 const MaxNote = 500
 
-// ErrCursor: a cursor that is not one of this list.
-var ErrCursor = errors.New("ruleset: bad cursor")
+// errCursor: a cursor that is not one of this list.
+var errCursor = errors.New("ruleset: bad cursor")
 
 // Page cuts one page of limit rules at cursor ("" or "o<offset>").
 func Page(items []Rule, cursor string, limit int) (RulePage, error) {
@@ -267,7 +267,7 @@ func Page(items []Rule, cursor string, limit int) (RulePage, error) {
 	if cursor != "" {
 		n, err := strconv.Atoi(strings.TrimPrefix(cursor, "o"))
 		if err != nil || n < 0 || !strings.HasPrefix(cursor, "o") {
-			return RulePage{}, ErrCursor
+			return RulePage{}, errCursor
 		}
 		off = n
 	}

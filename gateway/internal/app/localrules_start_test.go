@@ -37,7 +37,7 @@ func TestStartRefusesRulesThatTakeTheBodyAway(t *testing.T) {
 		}
 		a, err := app.New(context.Background(), app.Options{ConfigPath: p, NoListeners: true,
 			Modules: app.LoadedModules{
-				Factories:   map[string]modules.SchildServiceFactory{"schild.waf": new(caddymodule.WAFModule), "schild.behaviour": new(behaviour.BehaviourServiceFactory)},
+				Factories:   map[string]modules.SchildServiceFactory{"schild.waf": new(caddymodule.WAFServiceFactory), "schild.behaviour": new(behaviour.BehaviourServiceFactory)},
 				AtConfigEnd: func(f func() error) { t.Cleanup(func() { _ = f() }) },
 			}})
 		if err == nil || !strings.Contains(err.Error(), "not allowed in operator rules") {
