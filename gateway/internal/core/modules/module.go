@@ -34,5 +34,7 @@ type Core struct {
 	Sites  *sites.Registry
 	Config func() *config.Site // the settings that run now
 	Log    *slog.Logger
+	// Running are the modules of this gateway, for All and Find.
+	Running func() []Running
 	ForIntegrationAPI
 }

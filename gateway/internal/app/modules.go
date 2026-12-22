@@ -14,13 +14,13 @@ import (
 
 // newModules makes the modules of the build for this gateway.
 func (a *App) newModules() {
-	core := modules.Core{Store: a.Store, Audit: a.Audit, Sites: a.Sites, Config: a.Config, Log: a.log, ForIntegrationAPI: a.forIntegrationAPI()}
+	core := modules.Core{Store: a.Store, Audit: a.Audit, Sites: a.Sites, Config: a.Config, Log: a.log, Running: func() []modules.Running { return a.modules }, ForIntegrationAPI: a.forIntegrationAPI()}
 	for _, id := range slices.Sorted(maps.Keys(a.opts.Modules)) {
-		m := a.opts.Modules[id].New(core)
-		a.modules = append(a.modules, m)
-		if r, ok := m.(modules.HasAgentRoutes); ok {
-			a.AgentAPI.Routes = append(a.AgentAPI.Routes, r.AgentRoutes()...)
-		}
+		a.modules = append(a.modules, a.opts.Modules[id].New(core))
+	}
+	// TEMPORARY: the agent API collects them itself once it is a module.
+	for _, m := range modules.All[modules.HasAgentRoutes](core) {
+		a.AgentAPI.Routes = append(a.AgentAPI.Routes, m.AgentRoutes()...)
 	}
 }
 
