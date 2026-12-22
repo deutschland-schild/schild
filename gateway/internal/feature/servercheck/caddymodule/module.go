@@ -13,7 +13,7 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(Module))
+	caddy.RegisterModule(new(ServerCheckModule))
 }
 
 // usages holds the used limits of the agent listener of each running gateway,
@@ -25,25 +25,25 @@ type usage struct{ *servercheck.Usage }
 // Destruct implements caddy.Destructor.
 func (usage) Destruct() error { return nil }
 
-// Module is the Caddy module schild.servercheck.
-type Module struct {
+// ServerCheckModule is the Caddy module schild.servercheck.
+type ServerCheckModule struct {
 	store *store.Store // the key in usages, nil before New
 }
 
 // CaddyModule implements caddy.Module.
-func (*Module) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.servercheck", New: func() caddy.Module { return new(Module) }}
+func (*ServerCheckModule) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.servercheck", New: func() caddy.Module { return new(ServerCheckModule) }}
 }
 
 // New implements modules.Module.
-func (m *Module) New(ctx context.Context, c modules.Core) (modules.Running, error) {
+func (m *ServerCheckModule) New(ctx context.Context, c modules.Core) (modules.Running, error) {
 	u, _ := usages.LoadOrStore(c.Store, usage{servercheck.NewUsage(servercheck.DefaultLimits)})
 	m.store = c.Store
 	return servercheck.NewService(ctx, c, u.(usage).Usage), nil
 }
 
 // Cleanup implements caddy.CleanerUpper.
-func (m *Module) Cleanup() error {
+func (m *ServerCheckModule) Cleanup() error {
 	if m.store == nil {
 		return nil
 	}
@@ -52,6 +52,6 @@ func (m *Module) Cleanup() error {
 }
 
 var (
-	_ modules.Module     = (*Module)(nil)
-	_ caddy.CleanerUpper = (*Module)(nil)
+	_ modules.Module     = (*ServerCheckModule)(nil)
+	_ caddy.CleanerUpper = (*ServerCheckModule)(nil)
 )

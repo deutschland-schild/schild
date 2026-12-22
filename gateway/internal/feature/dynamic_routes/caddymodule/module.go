@@ -13,7 +13,7 @@ import (
 )
 
 func init() {
-	caddy.RegisterModule(new(Module))
+	caddy.RegisterModule(new(DynamicRoutesModule))
 }
 
 // pool holds the routes of each running gateway, by its database. They outlive a
@@ -29,21 +29,23 @@ func (h held) Destruct() error {
 	return nil
 }
 
-// Module is the Caddy module schild.dynamic_routes.
-type Module struct {
+// DynamicRoutesModule is the Caddy module schild.dynamic_routes.
+type DynamicRoutesModule struct {
 	store *store.Store // the key in pool, nil before New
 }
 
 // CaddyModule implements caddy.Module.
-func (*Module) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.dynamic_routes", New: func() caddy.Module { return new(Module) }}
+func (*DynamicRoutesModule) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.dynamic_routes", New: func() caddy.Module { return new(DynamicRoutesModule) }}
 }
 
 // Caddyfile implements modules.HasCaddyfile.
-func (*Module) Caddyfile(dataDir string) (string, error) { return dynamic_routes.Caddyfile(dataDir) }
+func (*DynamicRoutesModule) Caddyfile(dataDir string) (string, error) {
+	return dynamic_routes.Caddyfile(dataDir)
+}
 
 // New implements modules.Module.
-func (m *Module) New(_ context.Context, c modules.Core) (modules.Running, error) {
+func (m *DynamicRoutesModule) New(_ context.Context, c modules.Core) (modules.Running, error) {
 	r, _, err := pool.LoadOrNew(c.Store, func() (caddy.Destructor, error) {
 		return held{dynamic_routes.NewRoutes(c)}, nil
 	})
@@ -55,7 +57,7 @@ func (m *Module) New(_ context.Context, c modules.Core) (modules.Running, error)
 }
 
 // Cleanup implements caddy.CleanerUpper.
-func (m *Module) Cleanup() error {
+func (m *DynamicRoutesModule) Cleanup() error {
 	if m.store == nil {
 		return nil
 	}
@@ -64,7 +66,7 @@ func (m *Module) Cleanup() error {
 }
 
 var (
-	_ modules.Module       = (*Module)(nil)
-	_ modules.HasCaddyfile = (*Module)(nil)
-	_ caddy.CleanerUpper   = (*Module)(nil)
+	_ modules.Module       = (*DynamicRoutesModule)(nil)
+	_ modules.HasCaddyfile = (*DynamicRoutesModule)(nil)
+	_ caddy.CleanerUpper   = (*DynamicRoutesModule)(nil)
 )

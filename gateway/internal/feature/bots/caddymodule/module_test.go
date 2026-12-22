@@ -21,16 +21,16 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 	}
 	defer st.Close()
 	core := modules.Core{Store: st, Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (*Module, *bots.Learned) {
+	load := func() (*BotsModule, *bots.Learned) {
 		t.Helper()
-		m := new(Module)
+		m := new(BotsModule)
 		s, err := m.New(t.Context(), core)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return m, s.(*bots.Service).Learned()
 	}
-	end := func(m *Module) {
+	end := func(m *BotsModule) {
 		t.Helper()
 		if err := m.Cleanup(); err != nil {
 			t.Fatal(err)
@@ -54,7 +54,7 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 		t.Error("what is learned outlived the last config")
 	}
 	// Caddy cleans up a module whose config was refused before New ran too.
-	end(new(Module))
+	end(new(BotsModule))
 }
 
 // The catalogue and its contract number the results of Verify alike.

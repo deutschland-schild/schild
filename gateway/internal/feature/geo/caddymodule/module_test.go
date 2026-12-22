@@ -20,9 +20,9 @@ func TestStateLivesAsLongAsAConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	core := modules.Core{Config: func() *config.Site { return site }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (*Module, *geo.Service) {
+	load := func() (*GeoModule, *geo.Service) {
 		t.Helper()
-		m := new(Module)
+		m := new(GeoModule)
 		s, err := m.New(t.Context(), core)
 		if err != nil {
 			t.Fatal(err)
@@ -35,7 +35,7 @@ func TestStateLivesAsLongAsAConfig(t *testing.T) {
 			t.Errorf("%d configs hold the state, want %d", n, want)
 		}
 	}
-	end := func(m *Module) {
+	end := func(m *GeoModule) {
 		t.Helper()
 		if err := m.Cleanup(); err != nil {
 			t.Fatal(err)
@@ -52,5 +52,5 @@ func TestStateLivesAsLongAsAConfig(t *testing.T) {
 	end(second)
 	uses(0)
 	// Caddy cleans up a module whose config was refused before New ran too.
-	end(new(Module))
+	end(new(GeoModule))
 }
