@@ -1,11 +1,9 @@
 package caddyplugin
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"strings"
 
 	"github.com/caddyserver/caddy/v2"
@@ -44,20 +42,6 @@ func (a *App) loadModules(ctx caddy.Context) error {
 		a.modules.Factories["schild."+name] = m
 	}
 	return nil
-}
-
-// listen opens a TCP listener for a module. Two configs may listen on the same
-// address: during a reload the old one still does.
-func listen(addr string) (net.Listener, error) {
-	na, err := caddy.ParseNetworkAddress(addr)
-	if err != nil {
-		return nil, err
-	}
-	ln, err := na.Listen(context.Background(), 0, net.ListenConfig{})
-	if err != nil {
-		return nil, err
-	}
-	return ln.(net.Listener), nil
 }
 
 // checkModules refuses a schild.yaml that switches on a module that is not
