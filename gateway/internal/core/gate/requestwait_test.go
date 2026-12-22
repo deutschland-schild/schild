@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -198,12 +199,11 @@ func TestRequestDefaultsFitAnOffice(t *testing.T) {
 	e.g.SetEvalLimits(EvalLimits{QueueWait: time.Minute})
 	s.EvalTimeout = time.Minute
 	e.g.SetSettings(s)
-	light, err := waf.Build(waf.Config{})
+	light, err := engine.Build(engine.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.g.Engine = &waf.Engine{}
-	e.g.Engine.Swap(light)
+	useEngine(e.g, light)
 	hold(t, e, b, h, "198.51.100.7", 1000)
 	body := post(h, "198.51.100.7", "application/json", `{"a":1}`, "x")
 	waitFor(t, "the body at the backend", func() bool { return b.entered.Load() == 1001 })

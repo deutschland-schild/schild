@@ -11,6 +11,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
@@ -78,8 +79,7 @@ func checkModules(cfg *config.Site, loaded map[string]modules.Module) error {
 	if cfg.HostCheck != nil && loaded["schild.servercheck"] == nil {
 		return errors.New("host_check is set, and the module schild.servercheck is not loaded: " + loadIt + ", or take host_check out of schild.yaml")
 	}
-	return nil
+	return app.CheckRulesModule(cfg, loaded)
 }
 
-// loadIt is what to do when a setting needs a module that is not loaded.
-const loadIt = "build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, name the module if the Caddy config lists its modules"
+const loadIt = app.LoadModule

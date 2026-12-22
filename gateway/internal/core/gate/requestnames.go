@@ -16,8 +16,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-
-	"github.com/corazawaf/coraza/v3/types"
 )
 
 // session derives a local, daily pseudonymous session id from address and
@@ -39,7 +37,7 @@ var multipartName = regexp.MustCompile(`(?i)content-disposition:[^\r\n]*\bname="
 
 // paramNames returns query and body parameter names for the request shape
 // (names only, never values).
-func paramNames(r *http.Request, tx types.Transaction) []string {
+func paramNames(r *http.Request, tx bodyStore) []string {
 	seen := map[string]bool{}
 	var out []string
 	add := func(n string) {

@@ -389,7 +389,7 @@ func (a *App) applyRuleExceptions(ctx context.Context, next []contractapi.Except
 	if err != nil {
 		return &modules.ErrExceptionRefused{Code: contractapi.CodeExceptionRefused, Status: http.StatusConflict, Detail: err.Error()}
 	}
-	if _, err := a.Composer.SetExceptions(text); err != nil {
+	if err := a.buildExceptions(text); err != nil {
 		a.log.Error("rule exception refused, the running rules stay", "err", err)
 		return &modules.ErrExceptionRefused{Code: contractapi.CodeExceptionRefused, Status: http.StatusConflict, Detail: "The rules did not build, the running rules stay. An id in rules.d may overlap 1900000 to 1999999."}
 	}
@@ -411,7 +411,7 @@ func (a *App) applyRuleExceptions(ctx context.Context, next []contractapi.Except
 	if err != nil {
 		a.keepExceptionNumbers(ctx, wrote)
 		if old, rerr := renderRuleExceptions(a.exceptions); rerr == nil {
-			_, _ = a.Composer.SetExceptions(old)
+			_ = a.buildExceptions(old)
 		}
 		return err
 	}
@@ -476,7 +476,7 @@ func (a *App) createRuleExceptionBy(ctx context.Context, req contractapi.Excepti
 		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeWebsiteNoHosts, Status: http.StatusConflict, Detail: "This website has no hosts, an exception would hold for every website of the gateway."}
 	}
 	for _, id := range req.Rules {
-		if !a.Repos.HasRule(req.Repository, id) {
+		if a.rules() == nil || !a.rules().HasRule(req.Repository, id) {
 			return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeUnknownRule, Status: http.StatusBadRequest,
 				Detail: fmt.Sprintf("Rule %s of repository %s does not run on this gateway, see listAgentRules.", id, req.Repository)}
 		}

@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -34,13 +35,13 @@ var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 var (
 	crsOnce sync.Once
-	crsInst *waf.Instance
+	crsInst *engine.Instance
 )
 
-func crsInstance(t testing.TB) *waf.Instance {
+func crsInstance(t testing.TB) *engine.Instance {
 	crsOnce.Do(func() {
 		var err error
-		crsInst, err = waf.Build(waf.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
+		crsInst, err = engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
 		if err != nil {
 			panic(err)
 		}
@@ -84,13 +85,12 @@ func newEnv(t *testing.T, mode string) *tenv {
 	go e.ev.Run(ctx)
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 	g := New(Settings{Mode: mode, Limits: waf.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
-	g.Engine = &waf.Engine{}
-	g.Engine.Swap(crsInstance(t))
+	useEngine(g, crsInstance(t))
 	e.allow = allowlist.New()
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
 	_ = geo.WriteFixture(gp)
 	db, _ := geo.Open(gp)
-	g.UseModules(Modules{Allowlist: e.allow, Geo: db})
+	alsoUse(g, Modules{Allowlist: e.allow, Geo: db})
 	g.Events = e.ev
 	g.Counters = NewCounters()
 	g.Log = quiet
@@ -147,10 +147,9 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		e.ev = eventlog.New(st, "test-node", nil, quiet)
 		e.ev.Validate = true
 		g := New(Settings{Mode: mode, Limits: waf.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
-		g.Engine = &waf.Engine{}
-		g.Engine.Swap(inst)
+		useEngine(g, inst)
 		e.allow = allowlist.New()
-		g.UseModules(Modules{Allowlist: e.allow, Geo: geoReader})
+		alsoUse(g, Modules{Allowlist: e.allow, Geo: geoReader})
 		g.Events = e.ev
 		g.Counters = NewCounters()
 		g.Log = quiet
@@ -427,14 +426,14 @@ func TestAtomicSwapUnderLoad(t *testing.T) {
 	s := e.g.Settings()
 	s.EvalTimeout = time.Minute
 	e.g.SetSettings(s)
-	var instances []*waf.Instance
+	var instances []*engine.Instance
 	for i := 0; i < 3; i++ {
 		var local strings.Builder
 		for j := 0; j < 50*i; j++ {
 			id := 1000100 + j
 			fmt.Fprintf(&local, "SecRule ARGS:p%d \"@contains needle%d\" \"id:%d,phase:2,deny,severity:CRITICAL,msg:'probe',t:none\"\n", j, j, id)
 		}
-		inst, err := waf.Build(waf.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, LocalRules: local.String()})
+		inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, LocalRules: local.String()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -449,7 +448,7 @@ func TestAtomicSwapUnderLoad(t *testing.T) {
 				return
 			default:
 			}
-			e.g.Engine.Swap(instances[i%len(instances)])
+			useEngine(e.g, instances[i%len(instances)])
 			swaps.Add(1)
 			time.Sleep(time.Millisecond)
 		}
@@ -507,9 +506,8 @@ func BenchmarkGateOverhead(b *testing.B) {
 		b.Run(name, func(b *testing.B) {
 			res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 			g := New(Settings{Mode: decide.ModeAutoblock, EvalTimeout: time.Second, Resolver: res})
-			g.Engine = &waf.Engine{}
-			g.Engine.Swap(crsInstance(b))
-			g.UseModules(Modules{Allowlist: allowlist.New()})
+			useEngine(g, crsInstance(b))
+			alsoUse(g, Modules{Allowlist: allowlist.New()})
 			g.Counters = NewCounters()
 			backend := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok") })
 			var h http.Handler = backend

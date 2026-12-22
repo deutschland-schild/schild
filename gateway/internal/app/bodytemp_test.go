@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 )
 
 func TestPrepareBodyTempCleans(t *testing.T) {
@@ -56,7 +57,7 @@ func TestBodiesSpoolToBodyTemp(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := BodyTempDir(data)
-	inst, err := waf.Build(waf.Config{BodyLimit: 1 << 20})
+	inst, err := engine.Build(engine.Config{BodyLimit: 1 << 20})
 	if err != nil {
 		t.Fatal(err)
 	}

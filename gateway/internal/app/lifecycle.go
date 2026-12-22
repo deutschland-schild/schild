@@ -154,7 +154,6 @@ func (a *App) registerDefaultComponents() {
 	a.registerComponent(newLoopComponent("memory", a.watchMemory))
 	// Reports the suppressed tail of rate-limited warnings (ADR-0011 section 5).
 	a.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
-	a.registerComponent(newLoopComponent("crowdsec", a.Repos.Run))
 	a.registerComponent(newLoopComponent("behaviour-sweep", tick(time.Minute, a.Behaviour.Sweep)))
 	a.registerComponent(newLoopComponent("summaries", func(ctx context.Context) {
 		every(ctx, time.Minute, func() {

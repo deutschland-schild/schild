@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -13,7 +13,7 @@ import (
 // SecArgumentsLimit must be rejected in every mode (M1): Coraza >= 3.8 drops
 // the arguments beyond the limit, so they were never inspected.
 func TestArgumentsLimitInEveryMode(t *testing.T) {
-	inst, err := waf.Build(waf.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, ArgsLimit: 20})
+	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, ArgsLimit: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestArgumentsLimitInEveryMode(t *testing.T) {
 	body := "[" + strings.Join(parts, ",") + "]"
 	for _, mode := range []string{decide.ModeObserve, decide.ModeAutoblock} {
 		e := newEnv(t, mode)
-		e.g.Engine.Swap(inst)
+		useEngine(e.g, inst)
 		if r := e.do(t, "POST", "/api/items", "application/json", body, nil); r.StatusCode != 400 {
 			t.Errorf("%s: got %d want 400", mode, r.StatusCode)
 		}

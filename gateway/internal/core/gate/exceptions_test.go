@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 )
 
 // The local exceptions of the ADR-0014 measurement (runbook pattern 9.4) and
@@ -22,7 +23,7 @@ SecRule ARGS:probe "@contains quietattack" "id:1000202,phase:2,pass,nolog,setvar
 SecRule ARGS:probe "@contains quietblock" "id:1000203,phase:2,deny,nolog,status:403"
 `
 
-func analyseWith(t *testing.T, inst *waf.Instance, target, body string) *waf.Analysis {
+func analyseWith(t *testing.T, inst *engine.Instance, target, body string) *waf.Analysis {
 	t.Helper()
 	r := httptest.NewRequest("POST", target, strings.NewReader(body))
 	r.Host = "shop.example"
@@ -39,7 +40,7 @@ func analyseWith(t *testing.T, inst *waf.Instance, target, body string) *waf.Ana
 	a := inst.Analyze(tx.MatchedRules())
 	// The gate's decision marks which matches may count (every repository
 	// blocks here).
-	(&Gate{Exceptions: NewExceptions()}).applyRules(httptest.NewRequest("GET", "/", nil), &reqInfo{analysis: a, start: time.Now()}, &Settings{Mode: "autoblock"})
+	(&Gate{Exceptions: NewExceptions()}).applyRules(httptest.NewRequest("GET", "/", nil), &reqInfo{analysis: a, start: time.Now(), mods: &Modules{WAF: &testWAF{}}}, &Settings{Mode: "autoblock"})
 	return a
 }
 
@@ -55,7 +56,7 @@ func ids(a *waf.Analysis) map[int]bool {
 // only the operator's exceptions must not count towards waf_repeat; real
 // findings (CRS points, local detection and blocking rules) still do.
 func TestLocalExceptionsAreNoWAFHits(t *testing.T) {
-	inst, err := waf.Build(waf.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, LocalRules: measurementExceptions})
+	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, LocalRules: measurementExceptions})
 	if err != nil {
 		t.Fatal(err)
 	}

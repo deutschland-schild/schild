@@ -46,7 +46,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 		},
 	}
 	hcg.Store(st)
-	e.g.UseModules(Modules{Geo: e.g.mods.Load().Geo, HumanCheck: hcg})
+	alsoUse(e.g, Modules{HumanCheck: hcg})
 
 	// Verified Googlebot (real Google IP + Googlebot UA) skips the interstitial.
 	res := e.do(t, "GET", "/", "", "", map[string]string{
@@ -125,7 +125,7 @@ func TestHumanCheckMoments(t *testing.T) {
 		asked = append(asked, q)
 		return nil
 	})
-	e.g.UseModules(Modules{Geo: e.g.mods.Load().Geo, HumanCheck: check})
+	alsoUse(e.g, Modules{HumanCheck: check})
 	from := func(ip string) map[string]string { return map[string]string{"X-Forwarded-For": ip} }
 
 	if r := e.do(t, "POST", "/check", "text/plain", "42", from(blocked)); r.StatusCode != http.StatusNoContent || r.Header.Get("X-Read") != "42" {
@@ -147,7 +147,7 @@ func TestHumanCheckMoments(t *testing.T) {
 	// A crawler the website blocks still reaches the endpoints, and no more.
 	ce, c, _ := crawlerEnv(t, decide.ModeAutoblock, blockTraining())
 	asked = nil
-	ce.g.UseModules(Modules{Crawlers: c, Geo: ce.g.mods.Load().Geo, HumanCheck: check})
+	alsoUse(ce.g, Modules{Crawlers: c, HumanCheck: check})
 	if r := ce.do(t, "POST", "/check", "", "", map[string]string{"User-Agent": uaGPTBot}); r.StatusCode != http.StatusNoContent {
 		t.Errorf("endpoint for a blocked crawler: %d", r.StatusCode)
 	}
@@ -156,7 +156,7 @@ func TestHumanCheckMoments(t *testing.T) {
 	}
 
 	// A guard comes before both.
-	e.g.UseModules(Modules{Geo: e.g.mods.Load().Geo, HumanCheck: check, Guards: []modules.Guard{guardFunc(func(*http.Request) *modules.GuardAnswer {
+	alsoUse(e.g, Modules{HumanCheck: check, Guards: []modules.Guard{guardFunc(func(*http.Request) *modules.GuardAnswer {
 		return &modules.GuardAnswer{Source: "test:guard", Write: func(w http.ResponseWriter, _ *http.Request) int { w.WriteHeader(503); return 503 }}
 	})}})
 	if r := e.do(t, "POST", "/check", "", "", from(limited)); r.StatusCode != 503 {
@@ -189,7 +189,7 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	}); len(errs) > 0 {
 		t.Fatalf("allowlist set errors: %v", errs)
 	}
-	e.g.UseModules(Modules{Allowlist: al, Geo: e.g.mods.Load().Geo})
+	alsoUse(e.g, Modules{Allowlist: al})
 
 	// Website-scoped manual block on siteIPFree should be beaten by its website own IP.
 	sb := behaviour.NewWebsiteBlockList()

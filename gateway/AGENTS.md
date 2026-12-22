@@ -47,7 +47,7 @@ Decision table — pick the row before creating a file:
 | New host check or host tool | `internal/host/hostcheck`, `hostsetup`, `nftfw`, `hostcli` | Read-only, `contract/host-check.md` |
 | New cluster sync record | `internal/cluster` + an `internal/app/cluster_*.go` adapter | `contract/cluster.md`, `Roster.Check` |
 | New background loop / reload | `internal/app` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `App.New` |
-| Rules source or effect | `internal/feature/waf/ruleset` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |
+| Rules source or effect | `internal/feature/waf/impl/registry` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |
 | New module, or a contract between modules | `internal/feature/<name>/caddymodule`, `internal/core/modules/<package it is for>.go` | `modules.Module`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go` |
 | Wire everything together | `internal/app` only | `App.New` |
 
@@ -104,7 +104,7 @@ make gateway-test          # vet (dev and release tags) + full suite (internal/a
 Use `make gateway-unit` while editing and `make gateway-test` before a commit:
 `internal/app` starts real gateways and measures time windows, so `gateway-test`
 runs it in separate processes (`APP_TEST_PROCS`). `make gateway-bench` runs the
-overhead benchmarks (`internal/core/gate`, `internal/feature/waf`, `internal/core/caddymodule`).
+overhead benchmarks (`internal/core/gate`, `internal/feature/waf/impl/engine`, `internal/core/caddymodule`).
 In a sandbox with a read-only module cache, run Go with
 `GOCACHE=/tmp/... CGO_ENABLED=0` and `go test -p 1`, and never touch
 `/cache/go/mod`.

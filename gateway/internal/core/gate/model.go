@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -74,6 +73,9 @@ type Modules struct {
 	// Bots tells who a client claims to be and whether that is true. nil
 	// without its module: then nobody is verified and nobody an impersonator.
 	Bots modules.BotMatcher
+	// WAF inspects the requests (FEAT-02). nil: its module is not in the
+	// build, and requests pass only while Gate.RulesOff says so.
+	WAF modules.WAF
 }
 
 // UseModules puts the modules of a config in place of those of the config
@@ -83,13 +85,6 @@ func (g *Gate) UseModules(m Modules) { g.mods.Store(&m) }
 // NewCounters returns empty counters.
 func NewCounters() *Counters {
 	return &Counters{Hits: stats.NewHits()}
-}
-
-// RuleEffects says what a matched rule does right now (contract/rules, ADR-0004):
-// the one per-request lookup of every repository. For crs and local id is
-// any rule of the repository, for crowdsec the base id.
-type RuleEffects interface {
-	Effect(website, repository string, id int, mode string, now time.Time) rules.Rule
 }
 
 // Gate is the request handler. Guarantees (ADR-0003): a request that could not
@@ -109,9 +104,10 @@ type Gate struct {
 	// connections open through a balancer leaves before the node stops
 	// and none of its requests is cut (finding F3 of the lab measurement).
 	// On HTTP/2 the server turns the header into a GOAWAY.
-	Leaving    func() bool
-	Engine     *waf.Engine
-	Rules      RuleEffects // the rule repositories (ADR-0004); nil: every repository blocks, a crowdsec match only logs
+	Leaving func() bool
+	// RulesOff reports that the operator switched every rule repository off.
+	// Only then may a request pass without Modules.WAF; nil: never.
+	RulesOff   func() bool
 	SiteBlocks *behaviour.WebsiteBlockList
 	Events     *eventlog.Log
 	Counters   *Counters

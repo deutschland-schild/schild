@@ -3,8 +3,6 @@ package app
 import (
 	"context"
 	"os"
-
-	"github.com/deutschland-schild/schild/contract/rules"
 )
 
 // ReloadOnSignal syncs rules.d on every signal of c (SIGHUP, ADR-0003). Signals
@@ -16,9 +14,9 @@ func (a *App) ReloadOnSignal(ctx context.Context, c <-chan os.Signal) {
 		case <-ctx.Done():
 			return
 		case <-c:
-			// The result is logged, counted and an event: nobody is there to
-			// read an error.
-			a.auditRulesLoaded(ctx, rules.RepoLocal, "system:sighup", func() { _, _ = a.Repos.Sync(ctx, rules.RepoLocal) })
+			if r := a.rules(); r != nil {
+				r.ReloadLocal(ctx)
+			}
 		}
 	}
 }

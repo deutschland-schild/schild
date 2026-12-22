@@ -61,10 +61,10 @@ gateway-race: ## tests with the race detector (needs cgo; short mode like make t
 	cd gateway && export CGO_ENABLED=1 && $(call GATEWAY_GO_TEST,-race $(GO_TEST_FLAGS))
 
 gateway-bench: ## B01-style overhead benchmarks (gate, WAF, full Caddy path)
-	cd gateway && $(GO) test -run '^$$' -bench . -benchtime 3s ./internal/core/gate ./internal/feature/waf ./internal/core/caddymodule
+	cd gateway && $(GO) test -run '^$$' -bench . -benchtime 3s ./internal/core/gate ./internal/feature/waf/impl/engine ./internal/core/caddymodule
 
 gateway-coraza: ## Coraza conformance of all valid SecLang vectors
-	cd gateway && $(GO) test -count=1 -run 'TestCoraza|TestCRSLoadsAndScores|TestArgumentsLimit' -v ./internal/feature/waf
+	cd gateway && $(GO) test -count=1 -run 'TestCoraza|TestCRSLoadsAndScores|TestArgumentsLimit' -v ./internal/feature/waf/impl/engine
 
 GATEWAY_DEV_DIR := /tmp/schild-dev
 gateway-run: ## run schild locally (proxy :8080 -> 127.0.0.1:8081, dashboard 127.0.0.1:8788), test profile

@@ -14,6 +14,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
 
 const threeWebsites = `{
@@ -169,7 +170,7 @@ func TestWebsiteCannotSwitchOnARepositoryTheGatewayHasOff(t *testing.T) {
 		t.Errorf("state of crs on a.example: %q, want off", s)
 	}
 	// The view says both: what the website set, and that it does nothing.
-	crs, err := h.App.Repos.Repository("crs")
+	crs, err := apptest.Module[*impl.Service](h).Repository("crs")
 	if err != nil || len(crs.Websites) != 1 || crs.Websites[0].State != "block" || crs.Websites[0].Effect != "off" {
 		t.Errorf("websites of crs: %+v %v, want a.example with state block and effect off", crs.Websites, err)
 	}

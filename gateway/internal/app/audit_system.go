@@ -7,16 +7,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"reflect"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -218,51 +215,6 @@ func (a *App) auditTokensExpired(ctx context.Context) {
 			a.log.Warn("audit log: the end of a token is not recorded", "token", t.ID, "err", err)
 		}
 	}
-}
-
-// ruleSetOf is what the rule_repository actions record of the rules a
-// repository runs.
-func (a *App) ruleSetOf(id string) map[string]any {
-	v, err := a.Repos.Repository(id)
-	if err != nil {
-		return nil
-	}
-	return dashboard.RuleSetState(v)
-}
-
-// auditRulesLoaded writes rule_repository.sync for rules the gateway loaded
-// without a call: an update of the crowdsec rules in the background
-// (system:hub_update) or rules.d after SIGHUP (system:sighup). load loads
-// them; no entry when the rules that run are the same afterwards.
-func (a *App) auditRulesLoaded(ctx context.Context, repository, operation string, load func()) {
-	before := a.ruleSetOf(repository)
-	mark := a.ruleSetMark(repository)
-	load()
-	after := a.ruleSetOf(repository)
-	if a.Audit == nil || (reflect.DeepEqual(before, after) && mark == a.ruleSetMark(repository)) {
-		return
-	}
-	if err := a.Audit.Write(ctx, auditlog.Entry{Action: "rule_repository.sync", Operation: operation, Actor: auditlog.System(), Subject: repository,
-		Before: before, After: after}); err != nil {
-		a.log.Error("audit log: loaded rules are not recorded; they run", "repository", repository, "err", err)
-	}
-}
-
-// ruleSetMark names the set of rules a repository runs, so a new set with
-// as many rules as the one before still counts as another one.
-func (a *App) ruleSetMark(repository string) string {
-	v, err := a.Repos.Repository(repository)
-	if err != nil {
-		return ""
-	}
-	switch {
-	case repository == rules.RepoLocal:
-		h := sha256.Sum256([]byte(a.Repos.LocalText()))
-		return hex.EncodeToString(h[:8])
-	case v.Crowdsec != nil:
-		return v.Crowdsec.SetSource + "/" + v.Crowdsec.IndexSHA256 + "/" + v.Crowdsec.HubCommit
-	}
-	return ""
 }
 
 // auditClusterJoined writes cluster.join once for this node and its group:

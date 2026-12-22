@@ -18,7 +18,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -101,7 +100,7 @@ func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *
 			}
 		})
 	case waitingpage.ReasonNotReady:
-		g.Engine = &waf.Engine{}
+		g.UseModules(Modules{WAF: &testWAF{}})
 	case waitingpage.ReasonBodyBusy:
 		s := g.Settings()
 		s.Body.MaxInFlight = 1

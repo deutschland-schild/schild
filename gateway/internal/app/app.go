@@ -24,7 +24,6 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
@@ -42,8 +41,6 @@ import (
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // Options of a run.
@@ -113,15 +110,10 @@ type App struct {
 	grants        []contractapi.ExceptionGrant
 	exceptions    []contractapi.RuleException
 	exceptionNums exceptionNumbers
-	Engine        *waf.Engine
-	// Composer builds and swaps the WAF, Repos are the rule repositories
-	// crs, crowdsec and local (ADR-0004).
-	Composer  *ruleset.Composer
-	Repos     *ruleset.Registry
-	Gate      *gate.Gate
-	Events    *eventlog.Log
-	Metrics   *metrics.Metrics
-	Dashboard *dashboard.Server
+	Gate          *gate.Gate
+	Events        *eventlog.Log
+	Metrics       *metrics.Metrics
+	Dashboard     *dashboard.Server
 
 	setupCode    string
 	resetPending bool
@@ -367,7 +359,7 @@ func New(ctx context.Context, opts Options) (_ *App, err error) {
 	if err := a.buildEngines(ctx, cfg); err != nil {
 		return nil, err
 	}
-	if err := a.openRules(ctx, cfg); err != nil {
+	if err := a.openStored(ctx); err != nil {
 		return nil, err
 	}
 	if err := a.wireManagement(ctx, cfg); err != nil {
@@ -516,11 +508,6 @@ func (a *App) retentionLoop(ctx context.Context) {
 // Loops starts the background goroutines (no listeners).
 func (a *App) Loops(ctx context.Context) {
 	a.loopsCtx = ctx
-	// The crowdsec rules update in the background and never block request
-	// handling (FEAT-02).
-	a.Repos.Hub().AroundCheck(func(ctx context.Context, check func()) {
-		a.auditRulesLoaded(ctx, rules.RepoCrowdsec, "system:hub_update", check)
-	})
 	a.startComponents(ctx)
 	a.startCluster(ctx)
 	a.startJobs(ctx)

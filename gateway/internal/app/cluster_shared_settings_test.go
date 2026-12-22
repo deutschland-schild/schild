@@ -12,8 +12,10 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -32,7 +34,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	base := a.h.App.Config().Rules.CRS.State
 	state := func(g *groupNode, s string, reset bool) {
 		t.Helper()
-		if _, err := g.h.App.Repos.SetState(ctx, "crs", s, reset, ruleset.Actor{Kind: "dashboard"}); err != nil {
+		if _, err := apptest.Module[*impl.Service](g.h).SetState(ctx, "crs", s, reset, ruleset.Actor{Kind: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}

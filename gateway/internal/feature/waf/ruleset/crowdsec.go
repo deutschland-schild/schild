@@ -1,59 +1,69 @@
 package ruleset
 
 import (
-	"context"
-	"strconv"
+	"errors"
 
-	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
+	"github.com/deutschland-schild/schild/contract/crowdsec"
 )
 
-// crowdsecRepo is the repository crowdsec: the CrowdSec Hub virtual patches
-// of internal/feature/waf_crowdsec, an image snapshot plus updates fetched while the gateway
-// runs. Its rules reach the WAF through the composer's hub builder.
-type crowdsecRepo struct {
-	reg *Registry
-	src *waf_crowdsec.Source
+// ErrNoSnapshot: Reset has no image snapshot to go back to.
+var ErrNoSnapshot = errors.New("hub: no image snapshot")
+
+// Refusal is the last refused update.
+type Refusal struct {
+	At   string `json:"at"`
+	Code string `json:"code"`
 }
 
-func (c *crowdsecRepo) ID() string { return rules.RepoCrowdsec }
-
-func (c *crowdsecRepo) Rules() []Entry {
-	list := c.src.Rules()
-	out := make([]Entry, 0, len(list))
-	for i := range list {
-		r := &list[i]
-		v := r.View
-		text := ""
-		for j, g := range r.SecLang {
-			if j > 0 {
-				text += "\n"
-			}
-			text += g
-		}
-		out = append(out, Entry{ID: strconv.Itoa(r.BaseID), Name: v.Name, Msg: r.Msg, Version: v.Version, SecLang: text, Input: r.Input, Crowdsec: &v})
-	}
-	return out
+// Change counts the last change of the running set.
+type Change struct {
+	Added   int `json:"added"`
+	Changed int `json:"changed"`
+	Removed int `json:"removed"`
 }
 
-func (c *crowdsecRepo) Describe(v *RepositoryView, state string) {
-	sum := c.src.Summary(state)
-	v.Name, v.Origin, v.Licence = "CrowdSec Hub", "remote", "MIT"
-	v.Counts.Skipped, v.LastChangeAt = sum.Skipped, sum.LastChangeAt
-	info := sum.Info
-	v.Crowdsec = &info
+// CrowdsecRule is the crowdsec object of a rule in both APIs.
+type CrowdsecRule struct {
+	Name          string   `json:"name"`
+	Version       string   `json:"version"`
+	Licence       string   `json:"licence"`
+	Label         string   `json:"label,omitempty"`
+	Description   string   `json:"description,omitempty"`
+	CVEs          []string `json:"cves,omitempty"`
+	CWEs          []string `json:"cwes,omitempty"`
+	Attack        []string `json:"attack,omitempty"`
+	Notes         []string `json:"notes,omitempty"`
+	FirstSeen     string   `json:"first_seen,omitempty"`
+	ChangedAt     string   `json:"changed_at,omitempty"`
+	SettlingUntil *string  `json:"settling_until,omitempty"`
 }
 
-// Apply leaves the crowdsec rules to internal/feature/waf_crowdsec: they load, update and
-// unload through the composer's hub builder.
-func (c *crowdsecRepo) Apply(*waf.Config, string, []int) {}
-
-// Sync checks the hub now; the outcome is in the status.
-func (c *crowdsecRepo) Sync(ctx context.Context) (SyncResult, error) {
-	c.src.Check(ctx)
-	return SyncResult{Rules: len(c.src.Rules())}, nil
+// CrowdsecInfo is the crowdsec object of a RuleRepository in both APIs.
+type CrowdsecInfo struct {
+	UpdateState     string                 `json:"update_state"`
+	AutoUpdate      bool                   `json:"auto_update"`
+	IntervalS       int                    `json:"interval_s,omitempty"`
+	Pin             string                 `json:"pin,omitempty"`
+	SettlingS       int                    `json:"settling_s"`
+	SetSource       string                 `json:"set_source"`
+	Skipped         []crowdsec.SkippedRule `json:"skipped"`
+	IndexSHA256     string                 `json:"index_sha256,omitempty"`
+	HubCommit       string                 `json:"hub_commit,omitempty"`
+	LastCheckAt     *string                `json:"last_check_at,omitempty"`
+	LastChange      *Change                `json:"last_change,omitempty"`
+	LastRefusal     *Refusal               `json:"last_refusal,omitempty"`
+	SnapshotAt      *string                `json:"snapshot_at,omitempty"`
+	SnapshotAgeDays *int                   `json:"snapshot_age_days,omitempty"`
 }
 
-// Reset goes back to the image snapshot (FEAT-02).
-func (c *crowdsecRepo) Reset(ctx context.Context) error { return c.src.Reset(ctx) }
+// IndexInfo names the index a node runs from a download.
+type IndexInfo struct {
+	// Digest is the SHA-256 of the index, in hex.
+	Digest string `json:"digest"`
+	ETag   string `json:"etag,omitempty"`
+	// Pin is rules.crowdsec.pin of the node that downloaded it; only nodes
+	// with the same pin take it.
+	Pin string `json:"pin,omitempty"`
+	// FetchedAt is when the index was downloaded from the hub (RFC 3339).
+	FetchedAt string `json:"fetched_at"`
+}

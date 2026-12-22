@@ -27,8 +27,9 @@ import (
 type moduleSet struct {
 	ids     []string
 	running []modules.Running
-	gate    gate.Modules // those the gate asks
-	bots    modules.Bots // the bot catalogue, nil without its module
+	gate    gate.Modules  // those the gate asks
+	bots    modules.Bots  // the bot catalogue, nil without its module
+	rules   modules.Rules // schild.waf, nil without it
 	// takeEvents and takeRequests are those of running that want events and
 	// requests (module_listeners.go).
 	takeEvents   []modules.TakesEvents
@@ -53,7 +54,7 @@ func (a *App) coreOf(set *moduleSet) modules.Core {
 			}
 			return a.Config()
 		},
-		ForIntegrationAPI: a.forIntegrationAPI()}
+		ForIntegrationAPI: a.forIntegrationAPI(), ForWAF: a.forWAF()}
 }
 
 // makeModules makes the modules of a config with the settings next. They do
@@ -63,6 +64,13 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 		return nil, err
 	}
 	if err := checkRoutesModule(a.dataDir, from); err != nil {
+		return nil, err
+	}
+	cfg := next
+	if cfg == nil {
+		cfg = a.Config()
+	}
+	if err := CheckRulesModule(cfg, from); err != nil {
 		return nil, err
 	}
 	set := &moduleSet{ids: slices.Sorted(maps.Keys(from))}
@@ -93,6 +101,12 @@ func (a *App) makeModules(ctx context.Context, from map[string]modules.Module, n
 		return nil, err
 	}
 	set.gate.Bots = set.bots
+	if set.rules, _, err = modules.Find[modules.Rules](core); err != nil {
+		return nil, err
+	}
+	if set.rules != nil { // a nil pointer is no nil interface
+		set.gate.WAF = set.rules
+	}
 	set.takeEvents = modules.All[modules.TakesEvents](core)
 	for _, m := range modules.All[modules.TakesRequests](core) {
 		if m.WantsRequests() {

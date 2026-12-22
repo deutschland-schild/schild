@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
 
 // shopGateway is a single gateway in front of the website shop.example
@@ -105,7 +106,7 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 	// builds and holds.
 	var many []string
 	for id := 911100; id < 945000 && len(many) < 2*contractapi.MaxExceptionRules; id += 10 {
-		if !slices.Contains(z.Rules, strconv.Itoa(id)) && h.App.Repos.HasRule("crs", strconv.Itoa(id)) {
+		if !slices.Contains(z.Rules, strconv.Itoa(id)) && apptest.Module[*impl.Service](h).HasRule("crs", strconv.Itoa(id)) {
 			many = append(many, strconv.Itoa(id))
 		}
 	}

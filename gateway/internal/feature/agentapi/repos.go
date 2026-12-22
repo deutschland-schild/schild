@@ -15,7 +15,6 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // The rule repositories and their rules (ADR-0004): the same service and shapes
@@ -40,7 +39,7 @@ func RuleProblem(w http.ResponseWriter, err error) {
 		Problem(w, http.StatusConflict, "not_supported", "This repository has no such operation: crs has no sync, only crowdsec has a reset.")
 	case errors.Is(err, ruleset.ErrConfigLimit):
 		Problem(w, http.StatusConflict, "config_limit", "This rule is disabled in schild.yaml and can only be enabled there.")
-	case errors.Is(err, waf_crowdsec.ErrNoSnapshot):
+	case errors.Is(err, ruleset.ErrNoSnapshot):
 		Problem(w, http.StatusConflict, "no_snapshot", "This image ships no crowdsec rules to go back to.")
 	case errors.As(err, &se):
 		Problem(w, http.StatusConflict, "sync_refused", "The rules did not load, the running rules stay: "+se.Code+": "+se.Err.Error())

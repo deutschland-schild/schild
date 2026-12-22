@@ -10,10 +10,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -55,6 +57,16 @@ func TestBuildConfig(t *testing.T) {
 	}
 }
 
+// blocking is the module schild.waf with one instance and every repository in
+// block.
+type blocking struct{ inst *engine.Instance }
+
+func (b blocking) Instance() waf.Instance { return b.inst }
+
+func (blocking) Effect(_, _ string, _ int, mode string, now time.Time) rules.Rule {
+	return rules.Compute(rules.Input{Mode: mode, State: rules.StateBlock, Origin: rules.OriginRelease, Now: now.Unix()})
+}
+
 // TestEmbeddedCaddy runs the real Caddy server with the schild handler in
 // front of reverse_proxy.
 func TestEmbeddedCaddy(t *testing.T) {
@@ -67,15 +79,13 @@ func TestEmbeddedCaddy(t *testing.T) {
 		fmt.Fprintf(w, "ok %d", len(b))
 	}))
 	defer backend.Close()
-	inst, err := waf.Build(waf.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
+	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.Engine = &waf.Engine{}
-	g.Engine.Swap(inst)
-	g.UseModules(gate.Modules{Allowlist: allowlist.New()})
+	g.UseModules(gate.Modules{Allowlist: allowlist.New(), WAF: blocking{inst}})
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
 	bind(t, g)
@@ -137,15 +147,13 @@ func TestEmbeddedCaddy(t *testing.T) {
 func BenchmarkCaddyPath(b *testing.B) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok") }))
 	defer backend.Close()
-	inst, err := waf.Build(waf.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
+	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
 	if err != nil {
 		b.Fatal(err)
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.Engine = &waf.Engine{}
-	g.Engine.Swap(inst)
-	g.UseModules(gate.Modules{Allowlist: allowlist.New()})
+	g.UseModules(gate.Modules{Allowlist: allowlist.New(), WAF: blocking{inst}})
 	g.Counters = gate.NewCounters()
 	g.SetReady(true)
 	bind(b, g)

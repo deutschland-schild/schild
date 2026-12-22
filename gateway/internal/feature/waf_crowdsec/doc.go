@@ -3,7 +3,7 @@
 // update, the reset to the image snapshot and the per-rule facts the effect
 // needs (origin, settling, decisions). The rules themselves are
 // contract/crowdsec, the effect is contract/rules, the repository around it is
-// internal/feature/waf/ruleset.
+// internal/feature/waf/impl/registry.
 //
 // No account, no Central API, no IP lists, nothing is sent to CrowdSec: one
 // public file is fetched, and the only thing its host learns is the address of

@@ -21,8 +21,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
+const rulesOff = "rules: {crs: {state: off}, crowdsec: {state: off}, local: {state: off}}\n"
+
 // TestCoreHasNoModules: the plugin without package standard registers no
-// module, and protects a website.
+// module. It does not start with a rule repository on, as each is by default:
+// nothing would inspect the requests. With all of them off it serves the website
+// without rules.
 func TestCoreHasNoModules(t *testing.T) {
 	if n := len(caddyplugin.Modules()); n != 0 {
 		t.Fatalf("%d modules in the core", n)
@@ -36,17 +40,33 @@ func TestCoreHasNoModules(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	addr := testport.Free(t)
+	load := func(site string) error {
+		cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return caddy.Load(cfg, true)
+	}
 	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: %q}\n",
 		testport.Free(t), addr, testport.Free(t), testport.Free(t), backend.URL)
-	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := caddy.Load(cfg, true); err != nil {
-		t.Fatal(err)
-	}
 	t.Cleanup(func() { _ = caddy.Stop() })
-	for path, want := range map[string]int{"/hello": 200, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E": 403} {
+	for rules, on := range map[string]string{
+		"": "rules.crs.state, rules.crowdsec.state, rules.local.state",
+		"rules: {crs: {state: detect}, crowdsec: {state: off}, local: {state: off}}\n": "rules.crs.state",
+		"rules: {crs: {state: off}, crowdsec: {state: off}}\n":                         "rules.local.state",
+	} {
+		if err := load(site + rules); err == nil || !strings.Contains(err.Error(), "("+on+")") || !strings.Contains(err.Error(), "schild.waf") {
+			t.Fatalf("%q: %v, want an error that names %s and the module", rules, err, on)
+		}
+		// Refused by the file alone, before anything is opened.
+		if left, _ := filepath.Glob(filepath.Join(dir, "*.db")); len(left) != 0 {
+			t.Fatalf("the refused start left %v", left)
+		}
+	}
+	if err := load(site + rulesOff); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]int{"/hello": 200, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E": 200} {
 		if got := status(t, "http://"+addr+path); got != want {
 			t.Errorf("%s: %d, want %d", path, got, want)
 		}
@@ -65,7 +85,7 @@ func TestRoutesWithoutTheirModule(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte(`[{"id": "shop", "hosts": ["shop.example"]}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n",
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff,
 		testport.Free(t), testport.Free(t), testport.Free(t), testport.Free(t))
 	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err != nil {

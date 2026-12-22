@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // ---------------------------------------------------------------- rules
@@ -37,7 +36,7 @@ func ruleProblem(w http.ResponseWriter, err error) {
 		problem(w, http.StatusConflict, "not_supported", "Das geht bei dieser Regelquelle nicht.", nil)
 	case errors.Is(err, ruleset.ErrConfigLimit):
 		problem(w, http.StatusConflict, "config_limit", "Diese Regel ist in schild.yaml ausgeschaltet und lässt sich nur dort wieder einschalten.", nil)
-	case errors.Is(err, waf_crowdsec.ErrNoSnapshot):
+	case errors.Is(err, ruleset.ErrNoSnapshot):
 		problem(w, http.StatusConflict, "no_snapshot", "Dieses Image bringt keine Regeln mit, zu denen du zurück kannst.", nil)
 	case errors.As(err, &se):
 		problem(w, http.StatusConflict, "sync_refused", "Die Regeln wurden nicht geladen, die laufenden bleiben: "+se.Err.Error(), nil)
@@ -151,22 +150,12 @@ func (s *Server) ruleFiles(w http.ResponseWriter, r *http.Request, action, opera
 		// A new set is a change also when it has the same name and as many
 		// rules as before: the entry then stands without a difference.
 		en := s.entry(r, action, operation)
-		en.Subject, en.Before, en.After = id, RuleSetState(before), RuleSetState(after)
+		en.Subject, en.Before, en.After = id, before.AuditState(), after.AuditState()
 		if !s.written(w, s.Audit.Write(r.Context(), en)) {
 			return
 		}
 	}
 	writeJSON(w, 200, after)
-}
-
-// RuleSetState is what rule_repository.sync and rule_repository.reset record
-// of a repository: the set it runs and how many rules that set loaded.
-func RuleSetState(v ruleset.RepositoryView) map[string]any {
-	m := map[string]any{"rules_loaded": v.Counts.Rules}
-	if v.Crowdsec != nil {
-		m["set"] = v.Crowdsec.SetSource
-	}
-	return m
 }
 
 func (s *Server) listRules(w http.ResponseWriter, r *http.Request) {

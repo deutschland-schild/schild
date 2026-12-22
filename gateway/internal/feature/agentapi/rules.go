@@ -20,8 +20,9 @@ import (
 type RuleDeps struct {
 	// Hosts of a website; false for an unknown id.
 	Hosts func(website string) ([]string, bool)
-	// WAF is the running instance, rule exceptions included.
-	WAF  func() *waf.Instance
+	// WAF is the running instance, rule exceptions included; nil without the
+	// module schild.waf.
+	WAF  func() waf.Instance
 	Mode func() string
 	// Effect is what a rule of a repository does now on a website, "" for
 	// the gateway (contract/rules, FEAT-02, FEAT-04); nil: crs and local block, crowdsec
@@ -46,7 +47,11 @@ var sampleHeaders = map[string]string{
 }
 
 func (s *Server) testRequest(w http.ResponseWriter, r *http.Request) {
-	if s.Rules == nil {
+	var inst waf.Instance
+	if s.Rules != nil {
+		inst = s.Rules.WAF()
+	}
+	if inst == nil {
 		Problem(w, http.StatusNotFound, "not_found", "The request test is not available on this gateway.")
 		return
 	}
@@ -98,7 +103,6 @@ func (s *Server) testRequest(w http.ResponseWriter, r *http.Request) {
 	if req.Body == "" {
 		sample.Body, sample.ContentLength = http.NoBody, 0
 	}
-	inst := s.Rules.WAF()
 	a, hits, err := inst.Probe(sample, probeBudget)
 	if err != nil {
 		if le, ok := waf.IsLimit(err); ok {

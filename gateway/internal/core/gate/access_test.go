@@ -30,7 +30,7 @@ func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslock.AccessLockSt
 	}
 	st.Entries["shop.example"] = en
 	l.Store(st)
-	e.g.UseModules(Modules{Allowlist: e.allow, Guards: []modules.Guard{l}, Geo: e.g.mods.Load().Geo})
+	alsoUse(e.g, Modules{Guards: []modules.Guard{l}})
 	return e, l
 }
 

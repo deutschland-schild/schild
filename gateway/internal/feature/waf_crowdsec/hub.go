@@ -22,6 +22,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // Store rows next to crowdsec.StoreKey. The row of the dashboard's disabled
@@ -34,16 +36,13 @@ const maxListItems = 16
 //go:embed snapshot.json
 var imageSnapshot []byte
 
-// ErrNoSnapshot: Reset has no image snapshot to go back to.
-var ErrNoSnapshot = errors.New("hub: no image snapshot")
-
 // Builder puts hub rules into the running WAF (the composer of
-// internal/feature/waf/ruleset). PrepareHub runs outside every lock of the request path.
+// internal/feature/waf/impl/registry). PrepareHub runs outside every lock of the request path.
 type Builder interface {
 	SetHub(hub []waf.HubRule)
 	HubLoaded() int
-	PrepareHub(hub []waf.HubRule) (*waf.Instance, uint64, error)
-	CommitHub(inst *waf.Instance, gen uint64, hub []waf.HubRule) bool
+	PrepareHub(hub []waf.HubRule) (*engine.Instance, uint64, error)
+	CommitHub(inst *engine.Instance, gen uint64, hub []waf.HubRule) bool
 }
 
 // Options of a Source.
@@ -55,7 +54,7 @@ type Options struct {
 	Log     *slog.Logger
 	Now     func() time.Time
 	// Decisions are the decisions of people and agents on single rules
-	// (internal/feature/waf/ruleset); nil: none.
+	// (internal/feature/waf/impl/registry); nil: none.
 	Decisions Decisions
 	// Image is the snapshot of the image (nil: the embedded one).
 	Image []byte
@@ -63,7 +62,7 @@ type Options struct {
 	Client         *http.Client
 	CompileTimeout time.Duration
 	Check          func([]waf.HubRule) error
-	// Cost measures a candidate against the snapshot (nil: waf.MeasureHubCost).
+	// Cost measures a candidate against the snapshot (nil: engine.MeasureHubCost).
 	Cost func(ctx context.Context, reference, candidate []waf.HubRule) (crowdsec.CostSample, error)
 }
 
@@ -74,34 +73,17 @@ type Decisions interface {
 	Disabled(rule string) (by string, ok bool)
 }
 
-// Refusal is the last refused update.
-type Refusal struct {
-	At   string `json:"at"`
-	Code string `json:"code"`
-}
+// The types the APIs and the group know lie in the contract.
+type (
+	Refusal   = ruleset.Refusal
+	Change    = ruleset.Change
+	RuleView  = ruleset.CrowdsecRule
+	Info      = ruleset.CrowdsecInfo
+	IndexInfo = ruleset.IndexInfo
+)
 
-// Change counts the last change of the running set.
-type Change struct {
-	Added   int `json:"added"`
-	Changed int `json:"changed"`
-	Removed int `json:"removed"`
-}
-
-// RuleView is the CrowdsecRule of both APIs.
-type RuleView struct {
-	Name          string   `json:"name"`
-	Version       string   `json:"version"`
-	Licence       string   `json:"licence"`
-	Label         string   `json:"label,omitempty"`
-	Description   string   `json:"description,omitempty"`
-	CVEs          []string `json:"cves,omitempty"`
-	CWEs          []string `json:"cwes,omitempty"`
-	Attack        []string `json:"attack,omitempty"`
-	Notes         []string `json:"notes,omitempty"`
-	FirstSeen     string   `json:"first_seen,omitempty"`
-	ChangedAt     string   `json:"changed_at,omitempty"`
-	SettlingUntil *string  `json:"settling_until,omitempty"`
-}
+// ErrNoSnapshot: Reset has no image snapshot to go back to.
+var ErrNoSnapshot = ruleset.ErrNoSnapshot
 
 // Rule is one loaded rule for the rule lists.
 type Rule struct {
@@ -113,24 +95,6 @@ type Rule struct {
 	Input rules.Input
 	// SecLang of every group, for the detail.
 	SecLang []string
-}
-
-// Info is the crowdsec object of a RuleRepository in both APIs.
-type Info struct {
-	UpdateState     string                 `json:"update_state"`
-	AutoUpdate      bool                   `json:"auto_update"`
-	IntervalS       int                    `json:"interval_s,omitempty"`
-	Pin             string                 `json:"pin,omitempty"`
-	SettlingS       int                    `json:"settling_s"`
-	SetSource       string                 `json:"set_source"`
-	Skipped         []crowdsec.SkippedRule `json:"skipped"`
-	IndexSHA256     string                 `json:"index_sha256,omitempty"`
-	HubCommit       string                 `json:"hub_commit,omitempty"`
-	LastCheckAt     *string                `json:"last_check_at,omitempty"`
-	LastChange      *Change                `json:"last_change,omitempty"`
-	LastRefusal     *Refusal               `json:"last_refusal,omitempty"`
-	SnapshotAt      *string                `json:"snapshot_at,omitempty"`
-	SnapshotAgeDays *int                   `json:"snapshot_age_days,omitempty"`
 }
 
 // Summary is what the shared fields of the repository need from the source.
@@ -236,12 +200,12 @@ func New(o Options) *Source {
 		s.timeout = crowdsec.CompileTimeoutS * time.Second
 	}
 	if s.check == nil {
-		s.check = waf.CheckHub
+		s.check = engine.CheckHub
 	}
 	s.cost = o.Cost
 	if s.cost == nil {
 		s.cost = func(ctx context.Context, reference, candidate []waf.HubRule) (crowdsec.CostSample, error) {
-			return waf.MeasureHubCost(ctx, reference, candidate, crowdsec.CostBudgetS*time.Second)
+			return engine.MeasureHubCost(ctx, reference, candidate, crowdsec.CostBudgetS*time.Second)
 		}
 	}
 	return s
