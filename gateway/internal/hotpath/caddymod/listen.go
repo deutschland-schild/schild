@@ -43,9 +43,9 @@ type listenServer struct {
 // options of a "servers" block: the one schild writes out for Caddy's
 // redirects has none, the one of an http:// block has them.
 //
-// A reload compares them (ReloadIngress): a config that fails to open a port
-// half way leaves its servers running inside Caddy, on the addresses it
-// shares with the config before it, so a reload never opens one.
+// `schild ingress reload` and `load` compare them and refuse a change
+// (needs_restart). `schild reload` takes one: Caddy ends the servers of a
+// config that cannot open a port.
 func ListenAddresses(cfgJSON []byte) ([]string, error) {
 	var c struct {
 		Apps struct {
