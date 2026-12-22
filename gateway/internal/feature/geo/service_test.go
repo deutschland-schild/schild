@@ -156,6 +156,30 @@ func TestFailureOutlivesAReload(t *testing.T) {
 	waitFor(t, "a try with the new settings", func() bool { return requests.Load() == 2 })
 }
 
+// TestNewTokenIsTriedAtOnce: after a failure a reload asks the provider at once
+// when the token file changed.
+func TestNewTokenIsTriedAtOnce(t *testing.T) {
+	var requests atomic.Int64
+	r := newReloads(t, func(w http.ResponseWriter, _ *http.Request) {
+		if requests.Add(1) == 1 {
+			http.Error(w, "no", http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write(ipinfoLite(t, testBuild, nil))
+	})
+	before := r.load(r.cfg)
+	before.Start()
+	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == ErrTokenRejected })
+	time.Sleep(20 * time.Millisecond) // the file has to be newer than the failure
+	if err := os.WriteFile(r.cfg.TokenFile, []byte("another-token"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	after := r.load(r.cfg)
+	after.Start()
+	before.Stop()
+	waitFor(t, "the download with the new token", func() bool { return after.Lookup(probe).Country == "US" })
+}
+
 // TestMissingDatabaseIsNotedOnce: the start says that there is no database or
 // a broken one, a reload does not repeat it.
 func TestMissingDatabaseIsNotedOnce(t *testing.T) {
