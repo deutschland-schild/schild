@@ -25,27 +25,26 @@ import (
 // connect again.
 type NATSSink struct {
 	// dependencies
-	cfg  config.NATSExport
-	node string
-	log  *slog.Logger
+	cfg config.NATSExport
+	log *slog.Logger
 
 	// instantiated
-	opts    []nats.Option
-	urlList string
+	connectOptions []nats.Option
+	serverURLs     string
 
 	// state
-	mu sync.Mutex // for nc and js
-	nc *nats.Conn
-	js jetstream.JetStream
+	connectionLock sync.Mutex // for connection and jetStream
+	connection     *nats.Conn
+	jetStream      jetstream.JetStream
 }
 
 // NewNATSSink reads the credentials from their files. It does not connect.
-func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSink, error) {
+func NewNATSSink(cfg config.NATSExport, gatewayNodeID string, log *slog.Logger) (*NATSSink, error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	opts := []nats.Option{
-		nats.Name("schild-" + node),
+	connectOptions := []nats.Option{
+		nats.Name("schild-" + gatewayNodeID),
 		nats.Timeout(cfg.Timeout()),
 		nats.MaxReconnects(-1),
 		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
@@ -53,40 +52,39 @@ func NewNATSSink(cfg config.NATSExport, node string, log *slog.Logger) (*NATSSin
 				ratelog.Warn(log, "nats export disconnected", "err", err)
 			}
 		}),
-		nats.ReconnectHandler(func(nc *nats.Conn) {
-			log.Info("nats export reconnected", "url", nc.ConnectedUrl())
+		nats.ReconnectHandler(func(connection *nats.Conn) {
+			log.Info("nats export reconnected", "url", connection.ConnectedUrl())
 		}),
 	}
 	if cfg.CredsFile != "" {
 		if _, err := readSecretFile(cfg.CredsFile); err != nil {
 			return nil, fmt.Errorf("creds_file: %w", err)
 		}
-		opts = append(opts, nats.UserCredentials(cfg.CredsFile))
+		connectOptions = append(connectOptions, nats.UserCredentials(cfg.CredsFile))
 	}
 	if cfg.NKeyFile != "" {
 		opt, err := nats.NkeyOptionFromSeed(cfg.NKeyFile)
 		if err != nil {
 			return nil, fmt.Errorf("nkey_file: %w", err)
 		}
-		opts = append(opts, opt)
+		connectOptions = append(connectOptions, opt)
 	}
 	if cfg.TokenFile != "" {
-		tok, err := readSecretFile(cfg.TokenFile)
+		token, err := readSecretFile(cfg.TokenFile)
 		if err != nil {
 			return nil, fmt.Errorf("token_file: %w", err)
 		}
-		opts = append(opts, nats.Token(tok))
+		connectOptions = append(connectOptions, nats.Token(token))
 	}
 	if cfg.CAFile != "" {
-		opts = append(opts, nats.RootCAs(cfg.CAFile))
+		connectOptions = append(connectOptions, nats.RootCAs(cfg.CAFile))
 	}
 
 	return &NATSSink{
-		cfg:     cfg,
-		node:    node,
-		log:     log,
-		opts:    opts,
-		urlList: strings.Join(cfg.URLs, ","),
+		cfg:            cfg,
+		log:            log,
+		connectOptions: connectOptions,
+		serverURLs:     strings.Join(cfg.URLs, ","),
 	}, nil
 }
 
@@ -101,37 +99,37 @@ func (s *NATSSink) Connect() {
 func (s *NATSSink) Name() string { return "nats" }
 
 func (s *NATSSink) ensureConnected() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.nc != nil && !s.nc.IsClosed() {
+	s.connectionLock.Lock()
+	defer s.connectionLock.Unlock()
+	if s.connection != nil && !s.connection.IsClosed() {
 		return nil
 	}
-	nc, err := nats.Connect(s.urlList, s.opts...)
+	connection, err := nats.Connect(s.serverURLs, s.connectOptions...)
 	if err != nil {
 		return err
 	}
-	s.nc = nc
+	s.connection = connection
 	if s.cfg.JetStream {
-		js, err := jetstream.New(nc)
+		jetStream, err := jetstream.New(connection)
 		if err != nil {
-			nc.Close()
-			s.nc = nil
+			connection.Close()
+			s.connection = nil
 			return err
 		}
-		s.js = js
+		s.jetStream = jetStream
 	}
 	return nil
 }
 
-func (s *NATSSink) subject(rec ExportRecord) string {
+func (s *NATSSink) subject(record ExportRecord) string {
 	prefix := s.cfg.SubjectPrefix
 	if prefix == "" {
 		prefix = config.DefaultNATSSubjectPrefix
 	}
-	if rec.Stream == StreamRequest {
+	if record.Stream == StreamRequest {
 		return prefix + ".requests"
 	}
-	return prefix + ".events." + shortEventType(rec.Type)
+	return prefix + ".events." + shortEventType(record.Type)
 }
 
 // shortEventType makes the end of a NATS subject from an event type
@@ -171,23 +169,23 @@ func (s *NATSSink) Send(ctx context.Context, batch []ExportRecord) (sent int, er
 	if err := s.ensureConnected(); err != nil {
 		return 0, err
 	}
-	s.mu.Lock()
-	nc := s.nc
-	js := s.js
-	s.mu.Unlock()
+	s.connectionLock.Lock()
+	connection := s.connection
+	jetStream := s.jetStream
+	s.connectionLock.Unlock()
 
-	if nc == nil || nc.IsClosed() {
+	if connection == nil || connection.IsClosed() {
 		return 0, fmt.Errorf("nats connection is closed")
 	}
 
-	if s.cfg.JetStream && js != nil {
-		for i, rec := range batch {
-			payload, err := json.Marshal(rec)
+	if s.cfg.JetStream && jetStream != nil {
+		for i, record := range batch {
+			payload, err := json.Marshal(record)
 			if err != nil {
 				return i, err
 			}
-			pctx, cancel := context.WithTimeout(ctx, s.cfg.Timeout())
-			_, err = js.Publish(pctx, s.subject(rec), payload)
+			publishContext, cancel := context.WithTimeout(ctx, s.cfg.Timeout())
+			_, err = jetStream.Publish(publishContext, s.subject(record), payload)
 			cancel()
 			if err != nil {
 				return i, err
@@ -196,30 +194,30 @@ func (s *NATSSink) Send(ctx context.Context, batch []ExportRecord) (sent int, er
 		return len(batch), nil
 	}
 
-	for _, rec := range batch {
-		payload, err := json.Marshal(rec)
+	for _, record := range batch {
+		payload, err := json.Marshal(record)
 		if err != nil {
 			return 0, err
 		}
-		if err := nc.Publish(s.subject(rec), payload); err != nil {
+		if err := connection.Publish(s.subject(record), payload); err != nil {
 			return 0, err
 		}
 	}
-	if err := nc.FlushTimeout(s.cfg.Timeout()); err != nil {
+	if err := connection.FlushTimeout(s.cfg.Timeout()); err != nil {
 		return 0, err
 	}
 	return len(batch), nil
 }
 
 func (s *NATSSink) Close() error {
-	s.mu.Lock()
-	nc := s.nc
-	s.nc = nil
-	s.js = nil
-	s.mu.Unlock()
-	if nc != nil && !nc.IsClosed() {
-		_ = nc.Drain()
-		nc.Close()
+	s.connectionLock.Lock()
+	connection := s.connection
+	s.connection = nil
+	s.jetStream = nil
+	s.connectionLock.Unlock()
+	if connection != nil && !connection.IsClosed() {
+		_ = connection.Drain()
+		connection.Close()
 	}
 	return nil
 }

@@ -26,89 +26,91 @@ import (
 // It lives as long as its config. A reload makes a new one.
 type ExportService struct {
 	// dependencies
-	cfg     config.Export
-	node    string
-	metrics *metrics.Metrics
-	log     *slog.Logger
+	cfg           config.Export
+	gatewayNodeID string
+	metrics       *metrics.Metrics
+	log           *slog.Logger
 
 	// instantiated
-	workers []*worker // one per sink
-	// sending ends with giveUp, when close does not wait any longer.
-	sending context.Context
-	giveUp  context.CancelFunc
+	workers []*exportSinkWorker // one per sink
+	// sendContext ends with cancelSending, when drainQueuesAndClose does not wait
+	// any longer.
+	sendContext   context.Context
+	cancelSending context.CancelFunc
 
 	// state
-	started atomic.Bool
-	wg      sync.WaitGroup // the running workers
-	// mu keeps close from closing a queue somebody is writing to, which would
-	// panic. Writers share it, and close has it only while it closes the queues.
-	mu     sync.RWMutex
-	closed bool
+	started        atomic.Bool
+	runningWorkers sync.WaitGroup
+	// queuesClosedLock keeps drainQueuesAndClose from closing a queue somebody is
+	// writing to, which would panic. Writers share it, and drainQueuesAndClose has
+	// it only while it closes the queues.
+	queuesClosedLock sync.RWMutex
+	queuesClosed     bool
 }
 
-// worker sends what is in the queue of one sink, in batches.
-type worker struct {
-	sink    sink.ExportSink
-	ch      chan sink.ExportRecord
-	batch   int
-	flush   time.Duration
-	metrics *metrics.Metrics
-	log     *slog.Logger
+// exportSinkWorker sends what is in the queue of one sink, in batches.
+type exportSinkWorker struct {
+	sink          sink.ExportSink
+	queue         chan sink.ExportRecord
+	maxBatchSize  int
+	flushInterval time.Duration
+	metrics       *metrics.Metrics
+	log           *slog.Logger
 }
 
 // NewExportService fails when a secret cannot be read. Without an enabled target the
 // ExportService does nothing.
-func NewExportService(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger) (*ExportService, error) {
+func NewExportService(cfg config.Export, gatewayNodeID string, m *metrics.Metrics, log *slog.Logger) (*ExportService, error) {
 	if log == nil {
 		log = slog.Default()
 	}
 	var sinks []sink.ExportSink
 	if cfg.OTLP.Enabled {
-		osink, err := sink.NewOTLPSink(cfg.OTLP, node)
+		otlpSink, err := sink.NewOTLPSink(cfg.OTLP, gatewayNodeID)
 		if err != nil {
 			return nil, fmt.Errorf("export.otlp: %w", err)
 		}
-		sinks = append(sinks, osink)
+		sinks = append(sinks, otlpSink)
 	}
 	if cfg.NATS.Enabled {
-		ns, err := sink.NewNATSSink(cfg.NATS, node, log)
+		natsSink, err := sink.NewNATSSink(cfg.NATS, gatewayNodeID, log)
 		if err != nil {
 			return nil, fmt.Errorf("export.nats: %w", err)
 		}
-		sinks = append(sinks, ns)
+		sinks = append(sinks, natsSink)
 	}
-	return newExportServiceWithSinks(cfg, node, m, log, sinks...), nil
+	return newExportServiceWithSinks(cfg, gatewayNodeID, m, log, sinks...), nil
 }
 
-// newExportServiceWithSinks is NewExportService for sinks that exist already, those of a test for example.
-func newExportServiceWithSinks(cfg config.Export, node string, m *metrics.Metrics, log *slog.Logger, sinks ...sink.ExportSink) *ExportService {
+// newExportServiceWithSinks is NewExportService for sinks that exist already, those
+// of a test for example.
+func newExportServiceWithSinks(cfg config.Export, gatewayNodeID string, m *metrics.Metrics, log *slog.Logger, sinks ...sink.ExportSink) *ExportService {
 	if log == nil {
 		log = slog.Default()
 	}
-	qSize := cfg.QueueSize
-	if qSize <= 0 {
-		qSize = config.DefaultExportQueueSize
+	queueSize := cfg.QueueSize
+	if queueSize <= 0 {
+		queueSize = config.DefaultExportQueueSize
 	}
-	bSize := cfg.BatchSize
-	if bSize <= 0 {
-		bSize = config.DefaultExportBatchSize
+	batchSize := cfg.BatchSize
+	if batchSize <= 0 {
+		batchSize = config.DefaultExportBatchSize
 	}
-	flush := cfg.FlushInterval()
 	e := &ExportService{
-		cfg:     cfg,
-		node:    node,
-		metrics: m,
-		log:     log,
+		cfg:           cfg,
+		gatewayNodeID: gatewayNodeID,
+		metrics:       m,
+		log:           log,
 	}
-	e.sending, e.giveUp = context.WithCancel(context.Background())
+	e.sendContext, e.cancelSending = context.WithCancel(context.Background())
 	for _, s := range sinks {
-		e.workers = append(e.workers, &worker{
-			sink:    s,
-			ch:      make(chan sink.ExportRecord, qSize),
-			batch:   bSize,
-			flush:   flush,
-			metrics: m,
-			log:     log,
+		e.workers = append(e.workers, &exportSinkWorker{
+			sink:          s,
+			queue:         make(chan sink.ExportRecord, queueSize),
+			maxBatchSize:  batchSize,
+			flushInterval: cfg.FlushInterval(),
+			metrics:       m,
+			log:           log,
 		})
 	}
 	return e
@@ -119,10 +121,10 @@ func (e *ExportService) Start() {
 		return
 	}
 	for _, w := range e.workers {
-		e.wg.Add(1)
-		go func(w *worker) {
-			defer e.wg.Done()
-			w.run(e.sending)
+		e.runningWorkers.Add(1)
+		go func(w *exportSinkWorker) {
+			defer e.runningWorkers.Done()
+			w.run(e.sendContext)
 		}(w)
 	}
 }
@@ -133,19 +135,19 @@ func (e *ExportService) OnEventsStored(rows []*store.EventRow) {
 	if len(e.workers) == 0 || !e.cfg.EventsEnabled() || len(rows) == 0 {
 		return
 	}
-	e.mu.RLock()
-	if e.closed {
-		e.mu.RUnlock()
+	e.queuesClosedLock.RLock()
+	if e.queuesClosed {
+		e.queuesClosedLock.RUnlock()
 		return
 	}
 	for _, r := range rows {
 		if r == nil {
 			continue
 		}
-		rec := recordOfEvent(e.node, e.cfg.IPMode, r)
-		e.enqueue(rec)
+		record := recordOfEvent(e.gatewayNodeID, e.cfg.IPMode, r)
+		e.enqueueForAllSinks(record)
 	}
-	e.mu.RUnlock()
+	e.queuesClosedLock.RUnlock()
 }
 
 // ObservesRequests reports whether served requests are sent at all, that is, whether
@@ -157,23 +159,24 @@ func (e *ExportService) OnRequestServed(r monitoring.ServedRequest) {
 	if !e.ObservesRequests() {
 		return
 	}
-	e.mu.RLock()
-	if e.closed {
-		e.mu.RUnlock()
+	e.queuesClosedLock.RLock()
+	if e.queuesClosed {
+		e.queuesClosedLock.RUnlock()
 		return
 	}
-	rec := recordOfRequest(e.node, e.cfg.IPMode, r)
-	e.enqueue(rec)
-	e.mu.RUnlock()
+	record := recordOfRequest(e.gatewayNodeID, e.cfg.IPMode, r)
+	e.enqueueForAllSinks(record)
+	e.queuesClosedLock.RUnlock()
 }
 
-// enqueue puts rec into the queue of every sink that has room. e.mu is held.
-func (e *ExportService) enqueue(rec sink.ExportRecord) {
+// enqueueForAllSinks puts record into the queue of every sink that has room.
+// queuesClosedLock is held.
+func (e *ExportService) enqueueForAllSinks(record sink.ExportRecord) {
 	for _, w := range e.workers {
 		select {
-		case w.ch <- rec:
+		case w.queue <- record:
 			if w.metrics != nil {
-				w.metrics.ExportQueueLen.WithLabelValues(w.sink.Name()).Set(float64(len(w.ch)))
+				w.metrics.ExportQueueLen.WithLabelValues(w.sink.Name()).Set(float64(len(w.queue)))
 			}
 		default:
 			if w.metrics != nil {
@@ -190,28 +193,28 @@ const stopWait = 5 * time.Second
 func (e *ExportService) Stop() {
 	ctx, cancel := context.WithTimeout(context.Background(), stopWait)
 	defer cancel()
-	e.close(ctx)
+	e.drainQueuesAndClose(ctx)
 }
 
-// close stops accepting new records and drains queued batches until ctx
-// expires. What is left then is dropped and counted. Each worker closes its sink
+// drainQueuesAndClose stops accepting new records and drains queued batches until
+// ctx expires. What is left then is dropped and counted. Each worker closes its sink
 // when it ends.
-func (e *ExportService) close(ctx context.Context) {
-	e.mu.Lock()
-	if e.closed {
-		e.mu.Unlock()
+func (e *ExportService) drainQueuesAndClose(ctx context.Context) {
+	e.queuesClosedLock.Lock()
+	if e.queuesClosed {
+		e.queuesClosedLock.Unlock()
 		return
 	}
-	e.closed = true
+	e.queuesClosed = true
 	for _, w := range e.workers {
-		close(w.ch)
+		close(w.queue)
 	}
-	e.mu.Unlock()
-	defer e.giveUp()
+	e.queuesClosedLock.Unlock()
+	defer e.cancelSending()
 
 	done := make(chan struct{})
 	go func() {
-		e.wg.Wait()
+		e.runningWorkers.Wait()
 		close(done)
 	}()
 	select {
@@ -221,56 +224,56 @@ func (e *ExportService) close(ctx context.Context) {
 }
 
 // run sends until the queue is closed and empty. When ctx ends it drops the rest.
-func (w *worker) run(ctx context.Context) {
+func (w *exportSinkWorker) run(ctx context.Context) {
 	defer func() {
 		if err := w.sink.Close(); err != nil {
 			ratelog.Warn(w.log, "export sink close", "sink", w.sink.Name(), "err", err)
 		}
 	}()
 	w.sink.Connect()
-	tick := time.NewTicker(w.flush)
-	defer tick.Stop()
-	buf := make([]sink.ExportRecord, 0, w.batch)
-	name := w.sink.Name()
+	flushTicker := time.NewTicker(w.flushInterval)
+	defer flushTicker.Stop()
+	pendingRecords := make([]sink.ExportRecord, 0, w.maxBatchSize)
+	sinkName := w.sink.Name()
 
 	flush := func() {
-		if len(buf) == 0 {
+		if len(pendingRecords) == 0 {
 			return
 		}
 		sent, err := 0, ctx.Err()
 		if err == nil {
-			sctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-			sent, err = w.sink.Send(sctx, buf)
+			batchContext, cancel := context.WithTimeout(ctx, 15*time.Second)
+			sent, err = w.sink.Send(batchContext, pendingRecords)
 			cancel()
 		}
 		if err != nil {
-			ratelog.Warn(w.log, "export send failed", "sink", name, "n", len(buf)-sent, "err", err)
+			ratelog.Warn(w.log, "export send failed", "sink", sinkName, "n", len(pendingRecords)-sent, "err", err)
 			if w.metrics != nil {
-				w.metrics.ExportErrors.WithLabelValues(name).Inc()
-				w.metrics.ExportDropped.WithLabelValues(name).Add(float64(len(buf) - sent))
+				w.metrics.ExportErrors.WithLabelValues(sinkName).Inc()
+				w.metrics.ExportDropped.WithLabelValues(sinkName).Add(float64(len(pendingRecords) - sent))
 			}
 		}
 		if w.metrics != nil {
-			w.metrics.ExportSent.WithLabelValues(name).Add(float64(sent))
+			w.metrics.ExportSent.WithLabelValues(sinkName).Add(float64(sent))
 		}
-		buf = buf[:0]
+		pendingRecords = pendingRecords[:0]
 		if w.metrics != nil {
-			w.metrics.ExportQueueLen.WithLabelValues(name).Set(float64(len(w.ch)))
+			w.metrics.ExportQueueLen.WithLabelValues(sinkName).Set(float64(len(w.queue)))
 		}
 	}
 
 	for {
 		select {
-		case rec, ok := <-w.ch:
+		case record, ok := <-w.queue:
 			if !ok {
 				flush()
 				return
 			}
-			buf = append(buf, rec)
-			if len(buf) >= w.batch {
+			pendingRecords = append(pendingRecords, record)
+			if len(pendingRecords) >= w.maxBatchSize {
 				flush()
 			}
-		case <-tick.C:
+		case <-flushTicker.C:
 			flush()
 		}
 	}

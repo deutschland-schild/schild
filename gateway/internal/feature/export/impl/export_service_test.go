@@ -167,7 +167,7 @@ func TestOTLPSink(t *testing.T) {
 
 	sctx, scancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer scancel()
-	d.close(sctx)
+	d.drainQueuesAndClose(sctx)
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -262,7 +262,7 @@ func TestExporterNonBlockingOverflow(t *testing.T) {
 	close(bs.block)
 	sctx, scancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer scancel()
-	d.close(sctx)
+	d.drainQueuesAndClose(sctx)
 
 	dropped := testutil.ToFloat64(m.ExportDropped.WithLabelValues("slow"))
 	if dropped == 0 {
@@ -299,7 +299,7 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 	d.OnEventsStored([]*store.EventRow{{ID: "1", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	sctx, scancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer scancel()
-	d.close(sctx)
+	d.drainQueuesAndClose(sctx)
 
 	if errs := testutil.ToFloat64(m.ExportErrors.WithLabelValues("otlp")); errs < 1 {
 		t.Fatalf("schild_export_errors_total = %v, want >= 1", errs)
@@ -350,7 +350,7 @@ type closingSink struct {
 
 func (c *closingSink) Close() error { close(c.closed); return nil }
 
-// TestCloseGivesUpOnASlowSink: close returns when its time is over. What was not
+// TestCloseGivesUpOnASlowSink: drainQueuesAndClose returns when its time is over. What was not
 // sent is counted as dropped, and the worker ends and closes its sink.
 func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	m := metrics.New()
@@ -362,7 +362,7 @@ func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	d.close(ctx)
+	d.drainQueuesAndClose(ctx)
 	select {
 	case <-slowSink.closed:
 	case <-time.After(5 * time.Second):
