@@ -6,12 +6,108 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 )
 
-const internalPrefix = "github.com/deutschland-schild/schild/gateway/internal/"
+const (
+	modulePrefix   = "github.com/deutschland-schild/schild/gateway/"
+	internalPrefix = modulePrefix + "internal/"
+)
+
+// The packages the rules below are about. Each is named in full, so that
+// TestNamedPackagesExist notices when one moves: a rule about a folder that is
+// gone passes and checks nothing.
+var (
+	verdictPackage = "internal/verdict"
+	gatePackage    = "internal/gate"
+	appPackage     = "internal/app"
+	storePackage   = "internal/store"
+
+	// featurePackages must not import each other.
+	featurePackages = []string{
+		"internal/feature/accesslock",
+		"internal/feature/allowlist",
+		"internal/feature/behaviour",
+		"internal/feature/blockrules",
+		"internal/feature/crawlers",
+		"internal/feature/humancheck",
+	}
+	// hotPathPackages must reach neither the store nor the management APIs.
+	hotPathPackages = []string{
+		"internal/hotpath/blockpage",
+		"internal/hotpath/caddymod",
+		"internal/hotpath/clientip",
+		"internal/hotpath/connlimit",
+		"internal/hotpath/decide",
+		"internal/hotpath/failopen",
+		"internal/hotpath/geo",
+		"internal/hotpath/pagekit",
+		"internal/hotpath/waf",
+		"internal/hotpath/waitpage",
+	}
+	// managementPackages must not import featurePackages.
+	managementPackages = []string{
+		"internal/management/agentapi",
+		"internal/management/dashboard",
+		"internal/management/integrationapi",
+	}
+	// notYetModules lie in internal/feature and keep no import rule yet.
+	// TEMPORARY: a package leaves the list when it becomes a module
+	// (RFC-0153, phase 4).
+	notYetModules = []string{}
+)
+
+// oneOf returns the package of list that pkg is or lies in.
+func oneOf(list []string, pkg string) (string, bool) {
+	for _, p := range list {
+		if pkg == p || strings.HasPrefix(pkg, p+"/") {
+			return p, true
+		}
+	}
+	return "", false
+}
+
+// TestNamedPackagesExist: every package a check names is there. The checks are
+// the rules in this file, the strict budget in quality_test.go and the list of
+// what schild-agent must not link.
+func TestNamedPackagesExist(t *testing.T) {
+	named := slices.Concat([]string{verdictPackage, gatePackage, appPackage, storePackage}, featurePackages, hotPathPackages, managementPackages, notYetModules)
+	agent, err := parser.ParseFile(token.NewFileSet(), "cmd/schild-agent/main_test.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromAgent := 0
+	ast.Inspect(agent, func(n ast.Node) bool {
+		if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+			if s, err := strconv.Unquote(lit.Value); err == nil && strings.HasPrefix(s, internalPrefix) {
+				named, fromAgent = append(named, strings.TrimPrefix(s, modulePrefix)), fromAgent+1
+			}
+		}
+		return true
+	})
+	if fromAgent == 0 {
+		t.Error("cmd/schild-agent/main_test.go names no package of the gateway")
+	}
+	for _, pkg := range named {
+		if files, _ := filepath.Glob(filepath.Join(pkg, "*.go")); len(files) == 0 {
+			t.Errorf("a check names %s, and there is no such package", pkg)
+		}
+	}
+	// The other way round: no folder of internal/feature is without a rule by
+	// accident.
+	folders, err := filepath.Glob("internal/feature/*")
+	if err != nil || len(folders) == 0 {
+		t.Fatalf("internal/feature: %v, %d folders", err, len(folders))
+	}
+	for _, dir := range folders {
+		if !slices.Contains(slices.Concat(featurePackages, managementPackages, hotPathPackages, notYetModules), filepath.ToSlash(dir)) {
+			t.Errorf("%s is in none of the lists of this file", dir)
+		}
+	}
+}
 
 func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, file *ast.File)) {
 	t.Helper()
@@ -54,51 +150,41 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			if err != nil || !strings.HasPrefix(importPath, internalPrefix) {
 				continue
 			}
-			target := strings.TrimPrefix(importPath, internalPrefix)
+			target := strings.TrimPrefix(importPath, modulePrefix)
 
-			// Rule 1: internal/verdict must have zero internal dependencies.
-			if pkgRel == "internal/verdict" {
-				t.Errorf("%s: internal/verdict must not import internal/%s", path, target)
+			// Rule 1: the verdict package has no internal dependencies.
+			if pkgRel == verdictPackage {
+				t.Errorf("%s: %s must not import %s", path, verdictPackage, target)
 			}
 
-			// Rule 2: internal/feature/<A> must not import internal/app or another internal/feature/<B>.
-			if strings.HasPrefix(pkgRel, "internal/feature/") {
-				ownFeature := strings.Split(strings.TrimPrefix(pkgRel, "internal/feature/"), "/")[0]
-				if target == "app" || strings.HasPrefix(target, "app/") {
-					t.Errorf("%s: feature/%s must not import internal/%s", path, ownFeature, target)
-				}
-				if strings.HasPrefix(target, "feature/") {
-					otherFeature := strings.Split(strings.TrimPrefix(target, "feature/"), "/")[0]
-					if otherFeature != ownFeature {
-						t.Errorf("%s: feature/%s must not import feature/%s", path, ownFeature, otherFeature)
-					}
-				}
+			// Rule 2: a feature imports neither the app nor another feature.
+			own, isFeature := oneOf(featurePackages, pkgRel)
+			other, toFeature := oneOf(featurePackages, target)
+			if _, toApp := oneOf([]string{appPackage}, target); isFeature && (toApp || toFeature && other != own) {
+				t.Errorf("%s: %s must not import %s", path, own, target)
 			}
 
-			// Rule 3: internal/hotpath/* must never import SQLite store or management/*.
-			if strings.HasPrefix(pkgRel, "internal/hotpath/") {
-				if target == "store" || target == "platform/store" || strings.HasPrefix(target, "management/") || target == "management" {
-					t.Errorf("%s: hotpath package must not import internal/%s", path, target)
-				}
+			// Rule 3: the hot path imports neither the SQLite store nor a management API.
+			_, toManagement := oneOf(managementPackages, target)
+			if own, ok := oneOf(hotPathPackages, pkgRel); ok && (target == storePackage || toManagement) {
+				t.Errorf("%s: %s is on the hot path and must not import %s", path, own, target)
 			}
 
-			// Rule 4: internal/management/* must not import internal/feature/*.
+			// Rule 4: a management API imports no feature.
 			// legacyManagementFeatureImports freezes pre-existing files during the
 			// incremental migration to feature-owned Routes() mounts.
-			if strings.HasPrefix(pkgRel, "internal/management/") || pkgRel == "internal/management" {
-				if strings.HasPrefix(target, "feature/") && !legacyManagementFeatureImports[filepath.ToSlash(path)] {
-					t.Errorf("%s: management package must not import internal/%s", path, target)
-				}
+			if own, ok := oneOf(managementPackages, pkgRel); ok && toFeature && !legacyManagementFeatureImports[filepath.ToSlash(path)] {
+				t.Errorf("%s: management package %s must not import %s", path, own, target)
 			}
 		}
 	})
 }
 
 // TestNoInitInFeaturesOrApp enforces explicit wiring instead of hidden init()
-// registration magic in internal/app, internal/feature/*, and internal/verdict.
+// registration magic in the app, the featurePackages and the verdict package.
 func TestNoInitInFeaturesOrApp(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
-		if pkgRel != "internal/app" && !strings.HasPrefix(pkgRel, "internal/feature/") && pkgRel != "internal/verdict" {
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != appPackage && pkgRel != verdictPackage {
 			return
 		}
 		for _, decl := range file.Decls {
@@ -114,7 +200,7 @@ func TestNoInitInFeaturesOrApp(t *testing.T) {
 // fmt.Print* on the hot path and in feature packages.
 func TestNoFmtPrintInFeaturesOrGate(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
-		if pkgRel != "internal/gate" && pkgRel != "internal/verdict" && !strings.HasPrefix(pkgRel, "internal/feature/") {
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != gatePackage && pkgRel != verdictPackage {
 			return
 		}
 		ast.Inspect(file, func(n ast.Node) bool {
@@ -142,7 +228,7 @@ func TestNoFmtPrintInFeaturesOrGate(t *testing.T) {
 // verdict packages.
 func TestNoTimeSleepOnHotPath(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
-		if pkgRel != "internal/verdict" && !strings.HasPrefix(pkgRel, "internal/feature/") {
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != verdictPackage {
 			return
 		}
 		ast.Inspect(file, func(n ast.Node) bool {

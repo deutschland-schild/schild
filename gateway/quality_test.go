@@ -213,7 +213,7 @@ func TestCodeQualityRatchet(t *testing.T) {
 
 	// Strict budgets for newly designed foundation packages.
 	for _, f := range snap.Funcs {
-		if strings.HasPrefix(f.File, "internal/verdict/") {
+		if strings.HasPrefix(f.File, verdictPackage+"/") {
 			if f.Complexity > 15 {
 				t.Errorf("%s:%d %s: complexity %d exceeds strict verdict limit 15", f.File, f.Line, f.Name, f.Complexity)
 			}
