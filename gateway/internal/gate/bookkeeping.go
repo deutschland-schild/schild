@@ -22,7 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"

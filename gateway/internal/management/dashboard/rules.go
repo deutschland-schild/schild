@@ -8,8 +8,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
-	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // ---------------------------------------------------------------- rules
@@ -37,7 +37,7 @@ func ruleProblem(w http.ResponseWriter, err error) {
 		problem(w, http.StatusConflict, "not_supported", "Das geht bei dieser Regelquelle nicht.", nil)
 	case errors.Is(err, ruleset.ErrConfigLimit):
 		problem(w, http.StatusConflict, "config_limit", "Diese Regel ist in schild.yaml ausgeschaltet und lässt sich nur dort wieder einschalten.", nil)
-	case errors.Is(err, hub.ErrNoSnapshot):
+	case errors.Is(err, waf_crowdsec.ErrNoSnapshot):
 		problem(w, http.StatusConflict, "no_snapshot", "Dieses Image bringt keine Regeln mit, zu denen du zurück kannst.", nil)
 	case errors.As(err, &se):
 		problem(w, http.StatusConflict, "sync_refused", "Die Regeln wurden nicht geladen, die laufenden bleiben: "+se.Err.Error(), nil)

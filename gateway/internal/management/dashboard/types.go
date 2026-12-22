@@ -5,7 +5,7 @@ import (
 
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // The types mirror contracts/api/client-dashboard.openapi.yaml. Nullable
@@ -225,7 +225,7 @@ type UnblockRequest struct {
 	Note          string `json:"note"`
 }
 
-// The rule repositories and their rules (ADR-0004): the types of internal/ruleset,
+// The rule repositories and their rules (ADR-0004): the types of internal/feature/waf/ruleset,
 // served unchanged by both APIs.
 type (
 	RuleRepository     = ruleset.RepositoryView

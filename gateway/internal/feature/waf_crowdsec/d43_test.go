@@ -1,4 +1,4 @@
-package hub_test
+package waf_crowdsec_test
 
 import (
 	"context"
@@ -17,8 +17,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // noCost is a cost check that always passes: these tests are about the rest.
@@ -381,7 +381,7 @@ func TestResetInStateOff(t *testing.T) {
 
 func TestResetWithoutASnapshot(t *testing.T) {
 	e := newEnv(t, setup{auto: false, noImage: true})
-	if err := e.src.Reset(context.Background()); !errors.Is(err, hub.ErrNoSnapshot) {
+	if err := e.src.Reset(context.Background()); !errors.Is(err, waf_crowdsec.ErrNoSnapshot) {
 		t.Fatalf("%v", err)
 	}
 }
@@ -431,7 +431,7 @@ func TestStoredSetAboveTheBoundsFallsBackToTheImage(t *testing.T) {
 	e.close()
 	raw := index(ruleNames(crowdsec.MaxRules + 1)...)
 	u := crowdsec.CheckIndex(raw, nil, crowdsec.Limits{IndexBytes: crowdsec.MaxIndexBytes, Rules: 1000, SetBytes: crowdsec.MaxSetBytes, SetLines: crowdsec.MaxSetLines}, "2026-10-30T12:00:00Z")
-	set, _, err := hub.BuildSet(raw, u, u.Rules, "", "2026-10-30T12:00:00Z")
+	set, _, err := waf_crowdsec.BuildSet(raw, u, u.Rules, "", "2026-10-30T12:00:00Z")
 	if err != nil {
 		t.Fatal(err)
 	}

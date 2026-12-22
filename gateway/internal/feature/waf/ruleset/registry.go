@@ -17,8 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // Settings is where the state of a repository lives: schild.yaml and the
@@ -62,7 +62,7 @@ type Options struct {
 	OnLocal func(text string)
 	// Hub are the options of the crowdsec source; Store, Config, Events,
 	// Log, Now, Builder and Decisions are set here.
-	Hub hub.Options
+	Hub waf_crowdsec.Options
 }
 
 // Registry holds the repositories, answers what a rule does now and is the
@@ -114,13 +114,13 @@ func New(ctx context.Context, o Options) (*Registry, error) {
 	ho := o.Hub
 	ho.Store, ho.Config, ho.Events, ho.Log, ho.Now = o.Store, o.Settings.Config, o.Events, o.Log, o.Now
 	ho.Builder, ho.Decisions = o.Composer.HubBuilder(), crowdsecDecisions{r}
-	r.crowdsec = &crowdsecRepo{reg: r, src: hub.New(ho)}
+	r.crowdsec = &crowdsecRepo{reg: r, src: waf_crowdsec.New(ho)}
 	r.repos = []Repository{r.crs, r.crowdsec, r.local}
 	return r, nil
 }
 
 // Hub is the source of the repository crowdsec.
-func (r *Registry) Hub() *hub.Source { return r.crowdsec.src }
+func (r *Registry) Hub() *waf_crowdsec.Source { return r.crowdsec.src }
 
 func (r *Registry) cfg() *config.Site    { return r.o.Settings.Config() }
 func (r *Registry) now() time.Time       { return r.o.Now().UTC().Truncate(time.Second) }
@@ -198,7 +198,7 @@ func (r *Registry) disabledBy(repository, rule string) (string, bool) {
 	return d.By, ok
 }
 
-// crowdsecDecisions are the decisions as internal/hub reads them.
+// crowdsecDecisions are the decisions as internal/feature/waf_crowdsec reads them.
 type crowdsecDecisions struct{ r *Registry }
 
 func (c crowdsecDecisions) Disabled(rule string) (string, bool) {

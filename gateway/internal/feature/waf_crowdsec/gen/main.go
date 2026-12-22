@@ -1,12 +1,12 @@
 // Command gen writes the CrowdSec Hub snapshot shipped in the schild binary
-// (internal/hub/snapshot.json, schema schild.crowdsec_set/0.1): the items of
+// (internal/feature/waf_crowdsec/snapshot.json, schema schild.crowdsec_set/0.1): the items of
 // the virtual patching collection at one hub commit, run through the same
 // update rules as an update in the gateway, plus snapshot.NOTICE with the MIT
 // text, the commit and the rules that did not convert. The hub is data here
 // too: nothing of it is executed.
 //
 //	make crowdsec-snapshot            (from the repository root)
-//	go run ./internal/hub/gen         (from gateway)
+//	go run ./internal/feature/waf_crowdsec/gen         (from gateway)
 package main
 
 import (
@@ -24,7 +24,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 const (
@@ -35,7 +35,7 @@ const (
 var commitRe = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 func main() {
-	out := flag.String("out", "internal/hub/snapshot.json", "snapshot file to write")
+	out := flag.String("out", "internal/feature/waf_crowdsec/snapshot.json", "snapshot file to write")
 	commit := flag.String("commit", "", "hub commit (default: the head of master)")
 	commitAt := flag.String("commit-at", "", "commit time; with -index, which works without network")
 	index := flag.String("index", "", "use this .index.json file instead of downloading it; needs -commit and -commit-at")
@@ -131,7 +131,7 @@ func run(out, commit, commitAt, indexFile string) error {
 	if u.Outcome != "accepted" {
 		return fmt.Errorf("index refused: %s", u.Code)
 	}
-	set, extra, err := hub.BuildSet(raw, u, u.Rules, commit, stamp)
+	set, extra, err := waf_crowdsec.BuildSet(raw, u, u.Rules, commit, stamp)
 	if err != nil {
 		return err
 	}

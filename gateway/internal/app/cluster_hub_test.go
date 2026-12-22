@@ -9,33 +9,33 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // fakeHub stands for the hub source of a node: what it runs, and what it
 // was handed.
 type fakeHub struct {
 	mu     sync.Mutex
-	info   hub.IndexInfo
+	info   waf_crowdsec.IndexInfo
 	gz     []byte
 	has    bool
 	refuse bool
-	took   []hub.IndexInfo
+	took   []waf_crowdsec.IndexInfo
 }
 
-func (f *fakeHub) SharedIndex() (hub.IndexInfo, []byte, bool) {
+func (f *fakeHub) SharedIndex() (waf_crowdsec.IndexInfo, []byte, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.info, f.gz, f.has
 }
 
-func (f *fakeHub) WantsIndex(in hub.IndexInfo) bool {
+func (f *fakeHub) WantsIndex(in waf_crowdsec.IndexInfo) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.has || (in.Digest != f.info.Digest && in.FetchedAt > f.info.FetchedAt)
 }
 
-func (f *fakeHub) TakeIndex(_ context.Context, in hub.IndexInfo, gz []byte) error {
+func (f *fakeHub) TakeIndex(_ context.Context, in waf_crowdsec.IndexInfo, gz []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.took = append(f.took, in)
@@ -62,7 +62,7 @@ func TestGroupHandsOnTheHubIndex(t *testing.T) {
 	b.h.App.SetHubShare(fb)
 	a.h.WaitFor("the nodes reach each other", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
 
-	first := hub.IndexInfo{Digest: "aaaa", FetchedAt: "2026-11-22T10:00:00Z"}
+	first := waf_crowdsec.IndexInfo{Digest: "aaaa", FetchedAt: "2026-11-22T10:00:00Z"}
 	fa.mu.Lock()
 	fa.info, fa.gz, fa.has = first, []byte("index one"), true
 	fa.mu.Unlock()
@@ -74,7 +74,7 @@ func TestGroupHandsOnTheHubIndex(t *testing.T) {
 	fb.mu.Unlock()
 
 	// web-2 downloads a newer one: it goes the other way.
-	second := hub.IndexInfo{Digest: "bbbb", FetchedAt: "2026-11-22T11:00:00Z"}
+	second := waf_crowdsec.IndexInfo{Digest: "bbbb", FetchedAt: "2026-11-22T11:00:00Z"}
 	fb.mu.Lock()
 	fb.info, fb.gz = second, []byte("index two")
 	fb.mu.Unlock()
@@ -98,7 +98,7 @@ func TestGroupNodeKeepsItsHubRulesWhenItRefusesAnothers(t *testing.T) {
 	b.h.App.SetHubShare(fb)
 	a.h.WaitFor("the nodes reach each other", func() bool { return a.h.App.Cluster.Synced() && b.h.App.Cluster.Synced() })
 	fa.mu.Lock()
-	fa.info, fa.gz, fa.has = hub.IndexInfo{Digest: "aaaa", FetchedAt: "2026-11-22T10:00:00Z"}, []byte("index one"), true
+	fa.info, fa.gz, fa.has = waf_crowdsec.IndexInfo{Digest: "aaaa", FetchedAt: "2026-11-22T10:00:00Z"}, []byte("index one"), true
 	fa.mu.Unlock()
 	b.h.WaitFor("web-2 was handed the index", func() bool {
 		fb.mu.Lock()

@@ -1,7 +1,7 @@
 // Package waf builds Coraza WAF instances from the rules of the three rule
 // repositories (ADR-0004): the OWASP CRS (embedded via coraza-coreruleset), the
 // operator's local rules and the CrowdSec Hub rules, and analyses the matches
-// of a transaction. Which rules go in is internal/ruleset's business.
+// of a transaction. Which rules go in is internal/feature/waf/ruleset's business.
 //
 // Coraza runs in DetectionOnly mode: every rule is evaluated and recorded,
 // and Schild decides afterwards (contract/rules, package decide) what

@@ -1,4 +1,4 @@
-package hub
+package waf_crowdsec
 
 import (
 	"context"
@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // Store rows next to crowdsec.StoreKey. The row of the dashboard's disabled
@@ -38,7 +38,7 @@ var imageSnapshot []byte
 var ErrNoSnapshot = errors.New("hub: no image snapshot")
 
 // Builder puts hub rules into the running WAF (the composer of
-// internal/ruleset). PrepareHub runs outside every lock of the request path.
+// internal/feature/waf/ruleset). PrepareHub runs outside every lock of the request path.
 type Builder interface {
 	SetHub(hub []waf.HubRule)
 	HubLoaded() int
@@ -55,7 +55,7 @@ type Options struct {
 	Log     *slog.Logger
 	Now     func() time.Time
 	// Decisions are the decisions of people and agents on single rules
-	// (internal/ruleset); nil: none.
+	// (internal/feature/waf/ruleset); nil: none.
 	Decisions Decisions
 	// Image is the snapshot of the image (nil: the embedded one).
 	Image []byte

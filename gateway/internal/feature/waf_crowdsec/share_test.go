@@ -1,4 +1,4 @@
-package hub_test
+package waf_crowdsec_test
 
 import (
 	"bytes"
@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
-	"github.com/deutschland-schild/schild/gateway/internal/hub"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 func gz(t *testing.T, raw []byte) []byte {
@@ -116,7 +116,7 @@ func TestIndexOfAMemberIsCheckedLikeADownload(t *testing.T) {
 	// What the node would refuse from the hub it refuses from a member, once.
 	empty := index()
 	c := newEnv(t, setup{auto: true})
-	bad := hub.IndexInfo{Digest: digest(empty), FetchedAt: c.now.Load().Format(time.RFC3339)}
+	bad := waf_crowdsec.IndexInfo{Digest: digest(empty), FetchedAt: c.now.Load().Format(time.RFC3339)}
 	if err := c.src.TakeIndex(ctx, bad, gz(t, empty)); err == nil {
 		t.Error("an index without rules was taken")
 	}

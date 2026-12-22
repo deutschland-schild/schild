@@ -9,8 +9,8 @@ cp /tmp/m26/cost/r1/cost.tsv /tmp/m26/cost/r1/summary.json /tmp/m26/cost/startup
 for i in 1 2 3 4; do cp /tmp/m26/cost/r1/body-$i-a.json /tmp/m26/cost/r1/body-$i-b.json "$R/cost/"; done
 cp /tmp/m26/diff/res2.json /tmp/m26/diff/bodies-off.json /tmp/m26/diff/bodies-detect.json /tmp/m26/diff/score_eq.json /tmp/m26/diff/rules.json "$R/diff/"
 python3 "$U/diff/analyse.py" /tmp/m26/diff/cases.json /tmp/m26/diff/res2.json > "$R/diff/analyse.txt"
-python3 "$U/fp/weak_rules.py" "$U/../../../gateway/internal/hub/snapshot.json" > "$R/fp/weak_rules.txt"
-python3 "$U/census.py" "$U/../../../gateway/internal/hub/snapshot.json" > "$R/diff/census.txt"
+python3 "$U/fp/weak_rules.py" "$U/../../../gateway/internal/feature/waf_crowdsec/snapshot.json" > "$R/fp/weak_rules.txt"
+python3 "$U/census.py" "$U/../../../gateway/internal/feature/waf_crowdsec/snapshot.json" > "$R/diff/census.txt"
 cp /tmp/m26/fp/benign.json "$R/fp/"
 cp /tmp/m26/hub/scen.json /tmp/m26/hub/persist.json /tmp/m26/hub/extra.json /tmp/m26/hub/access.log /tmp/m26/hub/iv-load.log "$R/hub/"
 cp /tmp/m26/hub/host1/hostile.json "$R/hub/"
