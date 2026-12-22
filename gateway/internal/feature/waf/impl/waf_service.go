@@ -7,6 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // WAFService is the WAF of one config. The rules lie in the WAFState, which it shares
@@ -104,5 +105,6 @@ func (s *WAFService) auditStands(ctx context.Context, resp host_commands.Respons
 var (
 	_ modules.SchildService     = (*WAFService)(nil)
 	_ modules.Rules             = (*WAFService)(nil)
+	_ ruleset.RuleRepositories  = (*WAFService)(nil)
 	_ host_commands.HasCommands = (*WAFService)(nil)
 )
