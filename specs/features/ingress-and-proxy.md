@@ -51,7 +51,7 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/hotpath/caddymod/`, `gateway/caddyplugin/`, `gateway/internal/app/caddysession.go`, `gateway/internal/hotpath/clientip/`, `gateway/internal/hotpath/failopen/`, `gateway/internal/ingressfile/`, `gateway/internal/app/ingressreload.go`, `gateway/cmd/schild/`
+- **Implementation:** `gateway/internal/hotpath/caddymod/`, `gateway/caddyplugin/`, `gateway/internal/app/run.go`, `gateway/internal/hotpath/clientip/`, `gateway/internal/hotpath/failopen/`, `gateway/internal/ingressfile/`, `gateway/internal/app/ingressreload.go`, `gateway/cmd/schild/`
 - **Contracts:** `contract/ingress/`, `contracts/vectors/ingress-order/`
 - **Tests:** `gateway/internal/hotpath/caddymod/*_test.go`, `gateway/caddyplugin/*_test.go`, `gateway/internal/hotpath/failopen/*_test.go`, `gateway/internal/app/ingressreload_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0014`](../adr/0014-embedded-caddy-ingress-runtime.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md)

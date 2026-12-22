@@ -127,11 +127,12 @@ func ingressFor(cfg *config.Site, dataDir string, body []byte) (*caddymod.Ingres
 		Cluster: cfg.Cluster.Enabled, Grace: cfg.Cluster.Drain.Grace()})
 }
 
-func listen(s *http.Server, name string) error {
-	if err := s.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("%s listener %s: %w", name, s.Addr, err)
+func listen(name, addr string) (net.Listener, error) {
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("%s listener %s: %w", name, addr, err)
 	}
-	return nil
+	return ln, nil
 }
 
 const (
@@ -151,32 +152,37 @@ func unspecifiedAddr(addr string) bool {
 	return ip != nil && ip.IsUnspecified()
 }
 
-// listenDashboard serves the dashboard listener. When dashboard.tls is set it
-// serves TLS 1.3 using the same certificate loader as the integration API;
-// otherwise an unspecified address (0.0.0.0 / [::] / :port) requires
+// listenDashboard opens the dashboard listener: TLS 1.3 with the certificate
+// loader of the integration API when dashboard.tls is set. Without it an
+// unspecified address (0.0.0.0 / [::] / :port) requires
 // SCHILD_DASHBOARD_ANY_INTERFACE=1 both inside and outside a container (ADR-0007).
-func listenDashboard(s *http.Server, tlsCfg config.DashboardTLS, log *slog.Logger) error {
+func listenDashboard(addr string, tlsCfg config.DashboardTLS, log *slog.Logger) (net.Listener, error) {
 	if !tlsCfg.On() {
-		if unspecifiedAddr(s.Addr) {
-			if os.Getenv(dashboardAnyInterfaceEnv) != "1" {
-				return fmt.Errorf("dashboard listener %s: listen.dashboard names every interface without dashboard.tls; use 127.0.0.1, set dashboard.tls, or set %s=1 only when the port is not reachable from outside (e.g. published on 127.0.0.1 of the host)", s.Addr, dashboardAnyInterfaceEnv)
-			}
-			if log != nil {
-				log.Warn("dashboard listening in plain HTTP on every interface (SCHILD_DASHBOARD_ANY_INTERFACE=1): you are responsible for keeping this port unreachable from outside (e.g. published on 127.0.0.1 of the host only)", "listen", s.Addr)
-			}
+		if err := checkDashboardAddr(addr); err != nil {
+			return nil, err
 		}
-		return listen(s, "dashboard")
+		if unspecifiedAddr(addr) && log != nil {
+			log.Warn("dashboard listening in plain HTTP on every interface (SCHILD_DASHBOARD_ANY_INTERFACE=1): you are responsible for keeping this port unreachable from outside (e.g. published on 127.0.0.1 of the host only)", "listen", addr)
+		}
+		return listen("dashboard", addr)
 	}
-	ln, err := net.Listen("tcp", s.Addr)
+	ln, err := listen("dashboard", addr)
 	if err != nil {
-		return fmt.Errorf("dashboard listener %s: %w", s.Addr, err)
+		return nil, err
 	}
-	ln, err = wrapTLSListener(ln, tlsCfg.CertFile, tlsCfg.KeyFile)
+	tln, err := wrapTLSListener(ln, tlsCfg.CertFile, tlsCfg.KeyFile)
 	if err != nil {
-		return fmt.Errorf("dashboard listener %s: %w", s.Addr, err)
+		_ = ln.Close()
+		return nil, fmt.Errorf("dashboard listener %s: %w", addr, err)
 	}
-	if err := s.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("dashboard listener %s: %w", s.Addr, err)
+	return tln, nil
+}
+
+// checkDashboardAddr refuses plain HTTP on every interface without the
+// switch.
+func checkDashboardAddr(addr string) error {
+	if unspecifiedAddr(addr) && os.Getenv(dashboardAnyInterfaceEnv) != "1" {
+		return fmt.Errorf("dashboard listener %s: listen.dashboard names every interface without dashboard.tls; use 127.0.0.1, set dashboard.tls, or set %s=1 only when the port is not reachable from outside (e.g. published on 127.0.0.1 of the host)", addr, dashboardAnyInterfaceEnv)
 	}
 	return nil
 }
@@ -196,24 +202,21 @@ func checkMetricsListener(addr string, log *slog.Logger) error {
 	return nil
 }
 
-// listenMetrics serves the Prometheus metrics and readiness listener (listen.metrics).
-func listenMetrics(s *http.Server, log *slog.Logger) error {
-	if err := checkMetricsListener(s.Addr, log); err != nil {
-		return err
+// listenMetrics opens the Prometheus metrics and readiness listener (listen.metrics).
+func listenMetrics(addr string, log *slog.Logger) (net.Listener, error) {
+	if err := checkMetricsListener(addr, log); err != nil {
+		return nil, err
 	}
-	return listen(s, "metrics")
+	return listen("metrics", addr)
 }
 
-// listenHealth serves the readiness listener (listen.health).
-func listenHealth(s *http.Server) error {
-	ln, err := net.Listen("tcp", s.Addr)
+// listenHealth opens the readiness listener (listen.health).
+func listenHealth(addr string) (net.Listener, error) {
+	ln, err := listen("health", addr)
 	if err != nil {
-		return fmt.Errorf("health listener %s: %w", s.Addr, err)
+		return nil, err
 	}
-	if err := s.Serve(HealthListener(ln)); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("health listener %s: %w", s.Addr, err)
-	}
-	return nil
+	return HealthListener(ln), nil
 }
 
 // HealthListener wraps the listener of listen.health so that a connection

@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net/http"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -62,7 +61,7 @@ type Options struct {
 	Log        *slog.Logger
 	// Test hooks.
 	NoListeners bool // do not start Caddy, dashboard and metrics listeners
-	// BodyTemp is set by `schild run`, which owns the data directory: it
+	// BodyTemp is set by the process that owns the data directory: it
 	// empties the temp space of bodies and points this process at it. Tests
 	// leave it off, TMPDIR belongs to the whole test binary.
 	BodyTemp bool
@@ -70,15 +69,17 @@ type Options struct {
 	// BotsNow is the clock of the bot engine: the age of the range
 	// snapshots (tests; nil: time.Now).
 	BotsNow func() time.Time
-	// configBytes is schild.yaml content already read from disk (Session,
-	// Caddy plugin). When set, LoadConfig uses it instead of reading
+	// ConfigBytes is schild.yaml content already read from disk (Caddy
+	// plugin). When set, LoadConfig uses it instead of reading
 	// ConfigPath again, so the instance runs exactly the bytes whose digest
 	// identified it (no second read, no time-of-check / time-of-use gap).
-	configBytes []byte
+	ConfigBytes []byte
 }
 
 // App is one running schild.
 type App struct {
+	// run is the state of Start and Stop (run.go).
+	run runState
 	// ingress is the Caddyfile that runs (ReloadIngress).
 	ingress runningIngress
 	routes  routeManager
@@ -328,20 +329,36 @@ func DataDir(cfg *config.Site, override string) string {
 // in init.go run in order: store and configuration, shared services, the
 // protection engines, the rule repositories, the management servers, then the
 // mesh listener.
-func New(ctx context.Context, opts Options) (*App, error) {
+func New(ctx context.Context, opts Options) (_ *App, err error) {
 	log := opts.Log
 	if log == nil {
 		log = slog.Default()
 	}
-	cfg, base, err := loadConfig(opts.ConfigPath, opts.configBytes)
+	cfg, base, err := loadConfig(opts.ConfigPath, opts.ConfigBytes)
 	if err != nil {
 		return nil, err
 	}
 	if err := CheckHostAgents(cfg, os.Getenv); err != nil {
 		return nil, err
 	}
-	a := &App{opts: opts, log: log, base: base, overlay: map[string]any{}, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{})}
+	a := &App{opts: opts, log: log, base: base, overlay: map[string]any{}, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
 	a.dataDir = DataDir(cfg, opts.DataDir)
+	ctx, a.run.cancelNew = context.WithCancel(ctx)
+	defer func() {
+		if err != nil {
+			a.run.cancelNew()
+		}
+	}()
+	if opts.BodyTemp {
+		// openStore points TMPDIR at the temp space of bodies: claim it
+		// while it still holds the previous value.
+		a.run.tmpClaim = pushTmpdirClaim(BodyTempDir(a.dataDir))
+		defer func() {
+			if err != nil {
+				releaseTmpdirClaim(a.run.tmpClaim)
+			}
+		}()
+	}
 	if cfg, err = a.openStore(ctx, cfg); err != nil {
 		return nil, err
 	}
@@ -573,53 +590,13 @@ func every(ctx context.Context, d time.Duration, f func()) {
 
 // Run starts everything and blocks until ctx ends, then shuts down.
 func (a *App) Run(ctx context.Context) error {
-	cfg := a.Config()
-	inner, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	a.Loops(inner)
-	if a.setupCode != "" && *cfg.Dashboard.Enabled {
-		// One line, so `grep setup_code` on the log finds everything needed.
-		a.log.Warn("FIRST START: the dashboard has no password yet. Open dashboard_url (from your own machine through ssh -L, see docs) and set one with setup_code. Show the code again: schild dashboard setup-code",
-			"setup_code", a.setupCode, "dashboard_url", DashboardURL(cfg.Listen.Dashboard, cfg.Dashboard.TLS.On()), "dashboard", cfg.Listen.Dashboard)
-	}
-	if a.resetPending {
-		a.log.Warn("dashboard: access was reset on the host. Set a new password with the one-time setup code shown by schild dashboard reset-password",
-			"dashboard", cfg.Listen.Dashboard)
-	}
-	WarnDashboardExposed(a.log, cfg)
-	WarnMetricsExposed(a.log, cfg)
-	var servers []*http.Server
-	var startErr error
-	errc := make(chan error, 4)
-	if !a.opts.NoListeners {
-		metricsMux := http.NewServeMux()
-		metricsMux.Handle("GET /metrics", a.Metrics.Handler())
-		metricsMux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok\n")) })
-		metricsMux.HandleFunc("GET /readyz", a.readiness)
-		ms := &http.Server{Addr: cfg.Listen.Metrics, Handler: metricsMux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
-		servers = append(servers, ms)
-		go func() { errc <- listenMetrics(ms, a.log) }()
-		if cfg.Listen.Health != "" {
-			hs := &http.Server{Addr: cfg.Listen.Health, Handler: a.HealthHandler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
-			servers = append(servers, hs)
-			go func() { errc <- listenHealth(hs) }()
-		}
-		if *cfg.Dashboard.Enabled {
-			ds := &http.Server{Addr: cfg.Listen.Dashboard, Handler: a.Dashboard.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
-			servers = append(servers, ds)
-			go func() { errc <- listenDashboard(ds, cfg.Dashboard.TLS, a.log) }()
-		}
-		a.startAgentListener(func(srv *http.Server) { servers = append(servers, srv) })
-		a.startAgentAPI(inner)
-		a.startIntegrationAPI()
-		// A start that is refused here (another gate bound, a Caddyfile
-		// schild does not accept, a port in use) ends like a run: loops
-		// stopped, events flushed, stores closed. Returning at once left
-		// the loops writing into the data directory behind Run's back.
-		release, err := caddymod.Bind(a.Gate)
-		if err != nil {
-			startErr = err
-		} else {
+	// A start that is refused (a Caddyfile schild does not accept, a port in
+	// use) ends like a run: loops stopped, events flushed, stores closed.
+	defer a.Stop()
+	err := a.Start()
+	if err == nil && !a.opts.NoListeners {
+		var release func()
+		if release, err = caddymod.Bind(a.Gate); err == nil {
 			defer release()
 			defer caddymod.BindConns(a.Conns)()
 			if a.GroupFiles != nil {
@@ -627,43 +604,21 @@ func (a *App) Run(ctx context.Context) error {
 				// to the group through it (ADR-0010).
 				defer caddymod.BindGroup(a.GroupFiles)()
 			}
-			startErr = a.startCaddy(cfg)
+			err = a.startCaddy(a.Config())
 		}
+		defer func() {
+			a.ingress.stop()
+			_ = caddymod.Stop()
+		}()
 	}
-	runErr := startErr
-	if startErr == nil {
-		select {
-		case <-ctx.Done():
-		case <-a.drainCh:
-		case runErr = <-errc:
-		}
-		if runErr == nil {
-			a.leaveTraffic()
-		}
-		a.log.Info("schild stopping")
+	if err != nil {
+		return err
 	}
-	if !a.opts.NoListeners {
-		a.ingress.stop()
-		_ = caddymod.Stop()
+	select {
+	case <-ctx.Done():
+	case <-a.drainCh:
 	}
-	sctx, scancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer scancel()
-	for _, s := range servers {
-		_ = s.Shutdown(sctx)
-	}
-	a.stopAgentAPI()
-	a.stopIntegrationAPI()
-	a.Events.Flush(sctx)
-	a.flushSummaries(sctx)
-	cancel()
-	if !a.waitLoops(5 * time.Second) {
-		a.log.Warn("background loops still running at shutdown; closing the stores anyway")
-	}
-	a.cleanupComponents()
-	if a.Cluster != nil {
-		a.Cluster.Close()
-	}
-	a.closeAudit()
-	_ = a.Store.Close()
-	return runErr
+	a.leaveTraffic()
+	a.log.Info("schild stopping")
+	return nil
 }

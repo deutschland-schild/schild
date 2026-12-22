@@ -200,7 +200,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 		t.Fatalf("reload without schild: %v", err)
 	}
 	select {
-	case <-s0.Done():
+	case <-s0.Stopped():
 	case <-time.After(30 * time.Second):
 		t.Fatal("session did not stop when the schild directive left the config")
 	}
@@ -217,12 +217,12 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 }
 
 // sessionOfPool returns the Session the pool holds under key, or nil.
-func sessionOfPool(t *testing.T, key poolKey) *app.Session {
+func sessionOfPool(t *testing.T, key poolKey) *app.App {
 	t.Helper()
-	var s *app.Session
+	var s *app.App
 	shared.pool.Range(func(k, v any) bool {
 		if k == key {
-			s, _ = v.(*app.Session)
+			s, _ = v.(*app.App)
 			return false
 		}
 		return true
