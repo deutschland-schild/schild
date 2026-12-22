@@ -13,6 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 )
 
 // NATSSink publishes each record as a JSON message:
@@ -121,12 +122,12 @@ func (s *NATSSink) ensureConnected() error {
 	return nil
 }
 
-func (s *NATSSink) subject(record ExportRecord) string {
+func (s *NATSSink) subject(record export_record.ExportRecord) string {
 	prefix := s.cfg.SubjectPrefix
 	if prefix == "" {
 		prefix = config.DefaultNATSSubjectPrefix
 	}
-	if record.Stream == StreamRequest {
+	if record.Stream == export_record.StreamRequest {
 		return prefix + ".requests"
 	}
 	return prefix + ".events." + shortEventType(record.Type)
@@ -165,7 +166,7 @@ func shortEventType(evType string) string {
 	return b.String()
 }
 
-func (s *NATSSink) Send(ctx context.Context, batch []ExportRecord) (sent int, err error) {
+func (s *NATSSink) Send(ctx context.Context, batch []export_record.ExportRecord) (sent int, err error) {
 	if err := s.ensureConnected(); err != nil {
 		return 0, err
 	}

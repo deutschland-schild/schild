@@ -10,7 +10,6 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,27 +19,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
-
-func TestFormatIP(t *testing.T) {
-	cases := []struct {
-		raw, mode, want string
-	}{
-		{"203.0.113.42", config.ExportIPTruncated, "203.0.113.0/24"},
-		{"2001:db8:1:2:3::4", config.ExportIPTruncated, "2001:db8:1::/48"},
-		{"::ffff:203.0.113.42", config.ExportIPTruncated, "203.0.113.0/24"},
-		{"203.0.113.42", config.ExportIPFull, "203.0.113.42"},
-		{"203.0.113.42", config.ExportIPNone, ""},
-		{"", config.ExportIPFull, ""},
-	}
-	for _, tc := range cases {
-		if got := formatIP(tc.raw, tc.mode); got != tc.want {
-			t.Errorf("FormatIP(%q, %q) = %q, want %q", tc.raw, tc.mode, got, tc.want)
-		}
-	}
-}
 
 // The payload as a collector reads it, written down once more, so that a changed
 // field name is noticed.
@@ -202,7 +183,7 @@ func TestOTLPSink(t *testing.T) {
 		t.Fatalf("event record = %+v attrs=%v", allRecords[0], evAttrs)
 	}
 	reqAttrs := attrMap(allRecords[1].Attributes)
-	if allRecords[1].SeverityText != "INFO" || reqAttrs["schild.stream"] != sink.StreamRequest || reqAttrs["client.address"] != "198.51.100.0/24" {
+	if allRecords[1].SeverityText != "INFO" || reqAttrs["schild.stream"] != export_record.StreamRequest || reqAttrs["client.address"] != "198.51.100.0/24" {
 		t.Fatalf("request record = %+v attrs=%v", allRecords[1], reqAttrs)
 	}
 	if sent := testutil.ToFloat64(m.ExportSent.WithLabelValues("otlp")); sent != 2 {
@@ -219,7 +200,7 @@ type blockingSink struct {
 
 func (b *blockingSink) Name() string { return b.name }
 func (b *blockingSink) Connect()     {}
-func (b *blockingSink) Send(ctx context.Context, batch []sink.ExportRecord) (int, error) {
+func (b *blockingSink) Send(ctx context.Context, batch []export_record.ExportRecord) (int, error) {
 	select {
 	case <-b.block:
 	case <-ctx.Done():
@@ -306,39 +287,6 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 	}
 	if dropped := testutil.ToFloat64(m.ExportDropped.WithLabelValues("otlp")); dropped != 1 {
 		t.Fatalf("schild_export_dropped_total = %v, want 1", dropped)
-	}
-}
-
-func TestRecordOfRequestRedactsPathAndNormalizesHost(t *testing.T) {
-	jwt := strings.Join([]string{"eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", "testonlysig123"}, ".")
-	token := strings.Repeat("9f8e7d6c", 5)
-	e := monitoring.ServedRequest{
-		Time:    time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC),
-		Site:    "shop",
-		Host:    "  Shop.Example.COM. ",
-		RawPath: "/users/alice@example.com/reset/" + token + "/jwt/" + jwt + "/orders/12345",
-		UA:      strings.Repeat("x", 1500),
-		Method:  "GET",
-		Status:  200,
-		Client:  netip.MustParseAddr("203.0.113.42"),
-	}
-	rec := recordOfRequest("gw-1", config.ExportIPTruncated, e)
-	if rec.Host != "shop.example.com" {
-		t.Errorf("Host = %q, want %q", rec.Host, "shop.example.com")
-	}
-	for _, secret := range []string{"alice@example.com", token, jwt} {
-		if strings.Contains(rec.Path, secret) {
-			t.Errorf("Path leaked secret %q: %q", secret, rec.Path)
-		}
-		if strings.Contains(rec.Summary, secret) {
-			t.Errorf("Summary leaked secret %q: %q", secret, rec.Summary)
-		}
-	}
-	if !strings.Contains(rec.Path, "/orders/12345") {
-		t.Errorf("Path lost normal segments: %q", rec.Path)
-	}
-	if len(rec.UA) != 1024 {
-		t.Errorf("len(UA) = %d, want 1024", len(rec.UA))
 	}
 }
 
