@@ -137,20 +137,20 @@ gateway/
     ```text
     doc.go                 what the feature is
     impl/
-      accesslock.go, login.go, page.go   the check, the login, the pages
-      change.go            sets and ends a lock and the maintenance mode, and stores them
-      api_dashboard.go     its routes in the dashboard API
-      api_integration.go   its routes in the integration API
-      commands.go          what `schild lock` does in the running gateway
-      cluster.go           what it shares with the group
-      gate.go              how it answers a request in place of the website
+      access_lock_service.go         sets and ends a lock and the maintenance mode, and what it shares with the group
+      access_login.go, access_page.go   the login and the pages
+      access_lock_state.go           how it answers a request in place of the website, and what outlives a reload
+      persistent_access_lock_state.go   what lies in schild.db
+      api_dashboard.go               its routes in the dashboard API
+      api_integration.go             its routes in the integration API
+      host_commands.go               what `schild lock` does in the running gateway
     caddymodule/           registers it with Caddy, imports impl
     ```
 
     Example `feature/integrationapi/`, a module that others contribute to:
 
     ```text
-    integrationapi.go    the contract: Route, Session, HasRoutes. Interfaces, types, constants, and the helpers to answer as the API does
+    route.go, answer.go  the contract: Route, HasRoutes. Interfaces, types, constants, and the helpers to answer as the API does
     impl/                the listener, TLS, portal keys, sessions, limits
     caddymodule/         registers it with Caddy, imports impl
     ```
@@ -192,7 +192,7 @@ gateway/
     type HasRoutes interface{ IntegrationRoutes() []Route }
 
     // feature/accesslock/api_integration.go: the contribution
-    var _ integrationapi.HasRoutes = (*Service)(nil)
+    var _ integrationapi.HasRoutes = (*AccessLockService)(nil)
 
     // feature/integrationapi/impl: collects before it opens its port
     for _, m := range modules.All[integrationapi.HasRoutes](core) { … }
@@ -313,7 +313,7 @@ gateway/
     - **The browser check never reacts to an attack wave or to aggressive crawling.** `contracts/human-check.md` and FEAT-08 name both as triggers, and `contract/humancheck` decides by them. The gate never fills the two values (`HumanCheckRequest.DistributedWave` and `AggressiveCrawlHit`), so neither trigger ever fires. The third one, a rate limit that is exceeded in a shared network, works.
       - Before anyone fills them: a wave triggers the check on a website whose browser check is `off` as well, and `off` is the default. Visitors would see the check on websites where nobody switched it on.
       - To decide: does a wave trigger it everywhere, only where the check is on, or not at all? And does aggressive crawling trigger it, as the mode `findings` says? What is dropped leaves the contract, the vectors and FEAT-08 too.
-    - **The counts of a rate limit can move to another limit.** They lie under the client and the position of the limit in the list (`bucketKey` in `feature/behaviour/rate.go`), not under its id. After a limit is added in front of others or removed, a client goes on under another limit with the count of the one that had the position before: it is refused too early or too late, until the count has refilled.
+    - **The counts of a rate limit can move to another limit.** They lie under the client and the position of the limit in the list (`bucketKey` in `feature/behaviour/impl/behaviour_engine/rate.go`), not under its id. After a limit is added in front of others or removed, a client goes on under another limit with the count of the one that had the position before: it is refused too early or too late, until the count has refilled.
       - Agreed in principle, after the moves: count under the id of the limit. The count lies in memory only, so nothing has to be migrated.
       - The id alone is not enough: a limit in `schild.yaml` without an `id` gets one from its position (`config-1`, `config-2`, in `contract/config/behaviour.go`). Such a limit needs a key made of what it says (route, methods, limit), or the `id` becomes mandatory.
 
@@ -453,7 +453,8 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] The contracts between the core and its modules (`core/modules`, one file for each package a contract is for), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10, for `integration_api`)
 - [x] `integrationapi`: `schild.integrationapi`, with its listener and its routes of the agent API; import rules in `arch_test.go`
 - [ ] `integrationapi`: the commands `schild portal`; what `internal/app` still does for it (`core/modules/integrationapi.go`), with each feature that becomes a module
-- [ ] Every module in the shape of `export` (`gateway/CODING_GUIDELINES.md`, section 8), one commit for each. The list `notYetInShape` in `gateway/feature_shape_test.go` names those that are left. Those with `impl/` already: `agentapi`, `integrationapi`, `waf`, `behaviour`, `dashboard`, `monitoring`
+- [x] Every module in the shape of `export` (`gateway/CODING_GUIDELINES.md`, section 8), one commit for each
+- [ ] `waf_crowdsec` in the shape of `export`, the last one in the list `notYetInShape` in `gateway/feature_shape_test.go`. It knows the engine of `waf` and has to be cut from it first
 - [x] `modules.Find` and `modules.All`; `dashboard` and `integrationapi` split into contract and `impl/` (a move)
 - [x] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`; a stored lock without the module refuses the start (AC-11)
 - [ ] The order of the guards, when a second module answers requests itself. Today the gate asks them in the order of their module names, and there is one
@@ -462,14 +463,14 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] `waf`: contract, `impl/` and `schild.waf`. Without it the gateway starts only with every rule repository off
 - [ ] `waf`: the rule exceptions out of `internal/app`; `waf_crs`, `waf_crowdsec` and `waf_local` as modules
 - [x] `behaviour` with `blocks`: `schild.behaviour`. Without it the gateway starts only with every scenario, detector and rate limit off and no block for a website stored
-- [ ] `behaviour`: its routes out of the dashboard (`modules.BehaviourRules`), and its settings out of `internal/app`
+- [ ] `behaviour`: its routes out of the dashboard (`behaviour.Rules`), and its settings out of `internal/app`
 - [ ] TO DISCUSS: the two older bugs found with `behaviour` (list "TODO", "Older bugs")
 - [ ] Before a release: `config_sha256` after a reload (list "TODO", "Bug this RFC brought")
 - [ ] LATER: B1 to B6, N1 and C1 of `export` (list "TODO", "Findings in `export`")
 - [x] `monitoring`: `schild.monitoring`. Without it the gateway starts only with `monitoring.enabled: false`
 - [x] `agentapi` and `dashboard`: `schild.agentapi`, `schild.dashboard`. Without them the gateway starts only while they are switched off
 - [ ] `agentapi` and `dashboard`: `SchildCore.ForAgentAPI` and `ForDashboard` go; whether the pages the agent API and the integration API share with the dashboard stay in it
-- [ ] What only features need of each other out of `core/modules`, into the feature that offers it: the list `stillInCore` in `gateway/feature_shape_test.go`
+- [x] What only features need of each other out of `core/modules`, into the feature that offers it (`TestCoreHoldsOnlyItsOwnContracts`)
 - [ ] The cluster, last
 - [ ] `monitoring`: `SchildCore.ForMonitoring` goes, when the gate and the disk budget are asked another way
 - [ ] What is left of `internal/app` to the top level of `internal/core`

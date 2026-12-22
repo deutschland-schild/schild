@@ -46,7 +46,7 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/cluster/`, `gateway/internal/app/cluster*.go`, `gateway/internal/feature/behaviour/impl/{group_blocks,counts}.go` and `impl/group_blocks/` (blocks and counts of the group), `gateway/internal/core/jobs/`, `gateway/internal/feature/servercheck/peers.go`
+- **Implementation:** `gateway/internal/cluster/`, `gateway/internal/app/cluster*.go`, `gateway/internal/feature/behaviour/impl/{group_blocks,counts}.go` and `impl/group_blocks/` (blocks and counts of the group), `gateway/internal/core/jobs/`, `gateway/internal/feature/servercheck/impl/group_reports.go`
 - **Contracts:** `contract/cluster/`, `contracts/vectors/cluster-record/`
 - **Tests:** `gateway/internal/cluster/*_test.go`, `gateway/internal/app/cluster*_test.go`, `tests/testlab/measure/cluster-cloud/`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

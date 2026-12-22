@@ -139,7 +139,7 @@ What to check, in this order:
 4. Explicit names for types, fields, helpers and locals (section 6). `ctx`, `err`, `cfg`, `log` and one-letter receivers stay.
 5. Order in the files, groups of fields, guards last, nothing exported without need (section 7).
 6. Comments (section 5): the package comment of the feature and that of `impl` first.
-7. The tests move along with the same checks. Those of one part lie next to it, those of the whole way next to the service.
+7. The tests move along with the same checks. A test in `package impl_test` gets a private name through `export_test.go`; do not export it for a test. Those of one part lie next to it, those of the whole way next to the service.
 8. The places that name the folders: `arch_test.go`, `specs/features/`, `site/app/utils/packageNotes.ts`.
 
 ## 9. State that outlives a reload

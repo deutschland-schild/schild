@@ -173,7 +173,7 @@ Two ways to enrol an agent:
 
 ### 6.1 Listener limits (v0.3 amendment, MVP-11 review)
 
-The agent listener must not be able to affect request handling, whatever the number of senders. The reference gateway bounds it like this (values are the defaults of `gateway/internal/feature/servercheck.DefaultLimits`):
+The agent listener must not be able to affect request handling, whatever the number of senders. The reference gateway bounds it like this (values are the defaults of `gateway/internal/feature/servercheck/impl.DefaultLimits`):
 
 - Connections: at most 512 open, 8 per address (IPv6: per /64); excess connections are closed at accept, before the TLS handshake. TLS handshake and headers within 5 s, idle keep-alive connections closed after 30 s.
 - Bodies: `Content-Length` is required (411 `malformed` otherwise, also for chunked bodies) and checked before a single body byte is read (413 `oversize` above 768 KiB for reports, the enrolment limit for enrolments). The declared length must fit into the in-flight body budget (4 MiB shared, 2 MiB reserved for enrolled agents), else 503 `retry`. The body must arrive at 64 KiB/s or faster (deadline 2 s + length / rate).

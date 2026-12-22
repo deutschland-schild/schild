@@ -68,7 +68,7 @@ These are contracts, not style:
   (its path, ASN, referrer and rules already in the per-second top tables)
   must not allocate. The same holds for per-request structs and compiled
   lookup tables. Run
-  `cd gateway && go test -run '^$' -bench Record ./internal/feature/monitoring`; the
+  `cd gateway && go test -run '^$' -bench Record ./internal/feature/monitoring/impl`; the
   `testing.AllocsPerRun(...) != 0` assertions are the hard gate.
 - **No `time.Sleep`** on the request path. Timeouts come from `context.Context`
   and `EvalLimits`; periodic work is tickers in loops (`tick`, `every`).
