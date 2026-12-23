@@ -17,6 +17,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 )
 
 // Capacities of the distributed tables.
@@ -69,7 +70,7 @@ type distCompiled struct {
 	ja4Header  string
 }
 
-func compileDistributed(d config.Distributed, installed time.Time) *distCompiled {
+func compileDistributed(d behaviourconfig.DistributedConfig, installed time.Time) *distCompiled {
 	c := &distCompiled{mode: map[string]string{}, thr: map[string]config.DetectorThresholds{}, tighten: d.Responses.RouteTighten, slowdown: d.Responses.AccountSlowdown,
 		ja4Header: d.Fingerprint.JA4Header}
 	for _, id := range config.DetectorIDs {

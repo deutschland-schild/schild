@@ -814,7 +814,7 @@ func TestBlockOfADetectorIsReleasedOnAnotherNode(t *testing.T) {
 	ctx := context.Background()
 	for _, g := range nodes {
 		g.mode = "review"
-		g.extra = "behaviour:\n  presets: [wordpress]\n  scenarios:\n    login_bruteforce: {mode: block}\n"
+		g.moreSettings = map[string]string{"behaviour": `{"presets": ["wordpress"], "scenarios": {"login_bruteforce": {"mode": "block"}}}`}
 		g.start(t)
 		// Scenarios act only after the learning period.
 		if err := g.h.Gateway.SetInstalledAt(ctx, time.Now().Add(-30*24*time.Hour)); err != nil {

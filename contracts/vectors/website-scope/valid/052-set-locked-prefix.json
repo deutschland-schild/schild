@@ -4,13 +4,13 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"locked\":[\"behaviour.preset_limit\"],\"op\":\"set\",\"path\":\"behaviour.preset_limit_modes.preset-wordpress-login\"}",
+  "input_raw": "{\"locked\":[\"rules.crs.sta\"],\"op\":\"set\",\"path\":\"rules.crs.state\"}",
   "input_decoded": {
     "locked": [
-      "behaviour.preset_limit"
+      "rules.crs.sta"
     ],
     "op": "set",
-    "path": "behaviour.preset_limit_modes.preset-wordpress-login"
+    "path": "rules.crs.state"
   },
   "expect": {
     "valid": true,

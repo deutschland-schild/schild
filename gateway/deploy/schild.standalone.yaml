@@ -31,7 +31,3 @@ listen:
 storage:
   path: /var/lib/schild
 
-behaviour:
-  presets: [laravel, generic]
-  distributed:
-    learning_days: 14

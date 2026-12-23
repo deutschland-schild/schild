@@ -11,11 +11,6 @@ import (
 // website-scope.md section 2: the keys of schild.yaml a website may hold.
 // Everything below one of them has scope website too.
 var websiteKeys = []string{
-	"behaviour.preset_limit_modes",
-	"behaviour.preset_limits",
-	"behaviour.presets",
-	"behaviour.rate_limits",
-	"behaviour.scenarios",
 	"rules.crowdsec.disabled_rules",
 	"rules.crowdsec.state",
 	"rules.crs.disabled_rules",
@@ -28,7 +23,7 @@ var websiteKeys = []string{
 
 func TestEveryKeyOfTheConfigurationHasAScope(t *testing.T) {
 	all := Settings()
-	if len(all) < 150 {
+	if len(all) < 30 {
 		t.Fatalf("%d keys: the schema was not read", len(all))
 	}
 	var website []string
@@ -73,12 +68,8 @@ func TestAKeyWithoutAScopeIsFound(t *testing.T) {
 
 func TestTheKindsOfWebsiteKeys(t *testing.T) {
 	for path, want := range map[string]string{
-		"behaviour.rate_limits":                     KindItems,
-		"rules.crs.disabled_rules":                  KindUnion,
-		"behaviour.presets":                         KindValue,
-		"behaviour.scenarios.waf_repeat":            KindObject,
-		"behaviour.preset_limit_modes.preset-x":     KindValue,
-		"behaviour.scenarios.waf_repeat.thresholds": KindObject,
+		"rules.crs.disabled_rules": KindUnion,
+		"rules.crs.state":          KindValue,
 	} {
 		s, ok := SettingOf(path)
 		if !ok || s.Kind != want || s.Scope != ScopeWebsite {

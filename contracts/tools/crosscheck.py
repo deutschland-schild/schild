@@ -675,15 +675,6 @@ def _dup(seen, what, x):
 
 
 def site_config(v):
-    resp = v.get("behaviour", {}).get("distributed", {}).get("responses", {})  # v0.4 MVP-18
-    for obj, lo, hi, dlo, dhi in (("route_tighten", "minutes", "max_minutes", 20, 120), ("account_slowdown", "start_s", "max_s", 5, 60)):
-        m = resp.get(obj, {})
-        if m.get(lo, dlo) > m.get(hi, dhi):
-            raise Reject("config", "%s.%s above %s" % (obj, lo, hi))
-    lids = set()
-    for lim in v.get("behaviour", {}).get("rate_limits", []):  # v0.4: explicit rate limit ids are unique
-        if "id" in lim:
-            _dup(lids, "rate limit id", lim["id"])
     waf = v.get("waf", {})  # D41: the body limits nest; one body of the largest size fits the byte limit
     body = waf.get("body", {})
     per_client, per_net = body.get("max_per_client", 8), body.get("max_per_network", 32)

@@ -5,6 +5,7 @@ package core_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -24,11 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
 
-const (
-	noBehaviour  = "schild.behaviour"
-	behaviourOff = "behaviour:\n  preset_limits: off\n  scenarios: {login_bruteforce: {mode: off}, credential_stuffing: {mode: off}, path_probing: {mode: off}, aggressive_crawl: {mode: off}, waf_repeat: {mode: off}}\n" +
-		"  distributed: {detectors: {route_wave: {mode: off}, account_wave: {mode: off}, shape_wave: {mode: off}, fingerprint_cluster: {mode: off}, inconsistency: {mode: off}}}\n"
-)
+const noBehaviour = "schild.behaviour"
 
 // reload loads schild.yaml of h with more settings behind it.
 func reload(t *testing.T, h *apptest.Harness, more string) {
@@ -43,18 +40,42 @@ func reload(t *testing.T, h *apptest.Harness, more string) {
 	}
 }
 
-// TestBehaviourNeedsTheModule: a build without schild.behaviour does not start
-// with behaviour rules or rate limits on, as they are unless schild.yaml says
-// otherwise, nor with a block for a website in schild.db.
+// TestBehaviourNeedsTheModule: a build without schild.behaviour does not start, because the
+// rules and limits are on by default. A config that lists its modules can leave it out, but
+// not with a block for a website in schild.db, nor with a rule or a limit that somebody
+// switched on in the dashboard.
 func TestBehaviourNeedsTheModule(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Without: noBehaviour, NewFails: true})
-	for _, want := range []string{"behaviour.preset_limits", "behaviour.scenarios.path_probing.mode", "behaviour.distributed.detectors.route_wave.mode", noBehaviour} {
-		if h.NewErr == nil || !strings.Contains(h.NewErr.Error(), want) {
-			t.Errorf("%v, want an error that names %s", h.NewErr, want)
+	if h.NewErr == nil || !strings.Contains(h.NewErr.Error(), noBehaviour) || !strings.Contains(h.NewErr.Error(), core.LoadModule) {
+		t.Errorf("%v, want an error that names the module and how to load it", h.NewErr)
+	}
+	limit := func(mode string) []config.RateLimit {
+		return []config.RateLimit{{ID: "form", Route: "/form", Limit: 5, Burst: 5, Per: "1m", Mode: mode}}
+	}
+	for _, c := range []struct {
+		scenario, limit, named string
+	}{
+		{config.BehaviourOff, config.BehaviourOff, ""},
+		{config.BehaviourObserve, config.BehaviourOff, "behaviour.scenarios.path_probing.mode"},
+		{config.BehaviourOff, config.BehaviourObserve, "behaviour.rate_limits form"},
+	} {
+		h := apptest.New(t, apptest.Options{})
+		if _, err := h.Gateway.ApplyBehaviour(t.Context(), map[string]string{config.ScenarioPathProbing: c.scenario}, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.Gateway.SetDashboardLimits(t.Context(), limit(c.limit)); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.Stop(); err != nil {
+			t.Fatal(err)
+		}
+		again := apptest.New(t, apptest.Options{Dir: h.Dir, Without: noBehaviour, ListsModules: true, NewFails: c.named != ""})
+		if c.named != "" && (again.NewErr == nil || !strings.Contains(again.NewErr.Error(), "("+c.named+")") || !strings.Contains(again.NewErr.Error(), noBehaviour)) {
+			t.Errorf("%v, want an error that names %s and the module", again.NewErr, c.named)
 		}
 	}
 	for until, refused := range map[time.Duration]bool{time.Hour: true, -time.Hour: false} {
-		h := apptest.New(t, apptest.Options{Extra: behaviourOff})
+		h := apptest.New(t, apptest.Options{})
 		raw, err := json.Marshal([]behaviour.WebsiteBlock{{Website: "shop", IP: "203.0.113.5", Until: time.Now().Add(until)}})
 		if err != nil {
 			t.Fatal(err)
@@ -65,18 +86,18 @@ func TestBehaviourNeedsTheModule(t *testing.T) {
 		if err := h.Stop(); err != nil {
 			t.Fatal(err)
 		}
-		again := apptest.New(t, apptest.Options{Dir: h.Dir, Without: noBehaviour, Extra: behaviourOff, NewFails: refused})
+		again := apptest.New(t, apptest.Options{Dir: h.Dir, Without: noBehaviour, ListsModules: true, NewFails: refused})
 		if refused && (!strings.Contains(again.NewErr.Error(), "shop") || !strings.Contains(again.NewErr.Error(), noBehaviour)) {
 			t.Errorf("%v, want an error that names the website and the module", again.NewErr)
 		}
 	}
 }
 
-// TestGatewayWithoutBehaviour: with all of it off a build without the module
+// TestGatewayWithoutBehaviour: a config that leaves the module out of its list
 // serves the website, and nobody can switch on what nothing would apply.
 func TestGatewayWithoutBehaviour(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Without: noBehaviour, Extra: behaviourOff})
+	h := apptest.New(t, apptest.Options{Without: noBehaviour, ListsModules: true})
 	h.Login()
 	if got := h.Visit("GET", "/", "203.0.113.5", "", "").StatusCode; got != http.StatusOK {
 		t.Fatalf("a request: %d", got)
@@ -106,8 +127,10 @@ func TestGatewayWithoutBehaviour(t *testing.T) {
 			t.Errorf("a rule switched on without the module: %v", err)
 		}
 	}
-	if on := h.Gateway.Config().Behaviour; on.Scenarios.PathProbing.Mode != config.BehaviourOff || len(on.RateLimits) != 0 {
-		t.Errorf("a refused change is in the settings: %+v", on)
+	for _, key := range []string{"settings_overlay_v1", core.DashLimitsKey} {
+		if raw, err := h.Gateway.Store.Get(t.Context(), key); (err != nil && !errors.Is(err, store.ErrNotFound)) || strings.Contains(string(raw), "path_probing") || strings.Contains(string(raw), "form") {
+			t.Errorf("a refused change is stored: %s %v", raw, err)
+		}
 	}
 }
 
@@ -115,7 +138,7 @@ func TestGatewayWithoutBehaviour(t *testing.T) {
 // limit is still answered after a reload.
 func TestAWaveOutlivesAReload(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Extra: "behaviour: {presets: [wordpress], distributed: {detectors: {route_wave: {mode: respond}}}}\n"})
+	h := apptest.New(t, apptest.Options{ModuleSettings: map[string]string{"behaviour": `{"presets": ["wordpress"], "distributed": {"detectors": {"route_wave": {"mode": "respond"}}}}`}})
 	if err := h.Gateway.SetInstalledAt(t.Context(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}

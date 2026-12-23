@@ -20,7 +20,8 @@ func Modules() map[string]modules.SchildServiceFactory { return caddymodule.Modu
 
 // loadModules has Caddy load the modules as guests of the app.
 func (a *App) loadModules(ctx caddy.Context) error {
-	if a.ModulesRaw == nil {
+	listed := a.ModulesRaw != nil
+	if !listed {
 		a.ModulesRaw = caddy.ModuleMap{}
 		for id := range Modules() {
 			a.ModulesRaw[strings.TrimPrefix(id, "schild.")] = json.RawMessage("{}")
@@ -34,6 +35,7 @@ func (a *App) loadModules(ctx caddy.Context) error {
 	a.modules = core.LoadedModules{
 		Factories:   map[string]modules.SchildServiceFactory{},
 		Settings:    settings,
+		Listed:      listed,
 		AtConfigEnd: func(f func() error) { a.atConfigEnd = append(a.atConfigEnd, f) },
 	}
 	for name, guest := range loaded.(map[string]any) {
@@ -48,11 +50,12 @@ func (a *App) loadModules(ctx caddy.Context) error {
 
 // checkModules refuses a schild.yaml that switches on a module that is not
 // loaded, and a module with a listener on the address of another.
-func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
+func checkModules(cfg *config.Site, all core.LoadedModules) error {
+	loaded := all.Factories
 	if err := core.CheckRulesModule(cfg, loaded); err != nil {
 		return err
 	}
-	if err := core.CheckBehaviourModule(cfg, loaded); err != nil {
+	if err := core.CheckBehaviourModule(all); err != nil {
 		return err
 	}
 	return core.CheckModuleListeners(cfg, loaded)

@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // openAudit opens the audit log of this gateway (FEAT-16): audit.db in the
@@ -102,14 +103,14 @@ func modesAndThresholds(v any) (modes, thresholds map[string]any) {
 // behaviourState is what behaviour.set records of a configuration: the mode
 // and the thresholds of every scenario and the modes of the preset limits,
 // as they are in force.
-func behaviourState(c *config.Site) map[string]any {
-	modes, thresholds := modesAndThresholds(c.Behaviour.Scenarios)
-	return map[string]any{"scenarios": modes, "thresholds": thresholds, "preset_limit_modes": c.Behaviour.PresetLimitModes}
+func behaviourState(s behaviour.SettingsInForce) map[string]any {
+	modes, thresholds := modesAndThresholds(s.Scenarios)
+	return map[string]any{"scenarios": modes, "thresholds": thresholds, "preset_limit_modes": s.PresetLimitModes}
 }
 
 // distributedState is what distributed.set records.
-func distributedState(c *config.Site) map[string]any {
-	modes, thresholds := modesAndThresholds(c.Behaviour.Distributed.Detectors)
+func distributedState(s behaviour.SettingsInForce) map[string]any {
+	modes, thresholds := modesAndThresholds(s.Detectors)
 	return map[string]any{"detectors": modes, "thresholds": thresholds}
 }
 

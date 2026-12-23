@@ -305,11 +305,10 @@ func (s *DashboardService) endWave(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *DashboardService) distributedSettings(ctx context.Context) distributedSettings {
-	c := s.config().Behaviour.Distributed
-	in := s.rules().Rules()
+	c, in := s.rules().Settings(), s.rules().Rules()
 	out := distributedSettings{LearningDays: c.LearningDays, LearningUntil: timeTextOrNil(in.LearningUntil), GatewayObserve: s.config().Mode == "observe",
-		RouteTighten: c.Responses.RouteTighten, AccountSlowdown: c.Responses.AccountSlowdown, Routes: c.Routes, FingerprintKind: behaviourFPHeaders}
-	if c.Fingerprint.JA4Header != "" {
+		RouteTighten: c.RouteTighten, AccountSlowdown: c.AccountSlowdown, Routes: c.Routes, FingerprintKind: behaviourFPHeaders}
+	if c.JA4Header != "" {
 		out.FingerprintKind = behaviourFPJA4
 	}
 	for _, x := range in.Detectors {

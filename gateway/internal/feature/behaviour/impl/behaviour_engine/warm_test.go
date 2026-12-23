@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 )
 
 // hand passes the whole running state of from to to, through JSON as on the
@@ -34,7 +35,7 @@ func hand(t *testing.T, from, to *Engine, raise bool, skip func(Key) bool) (page
 
 // restart puts a fresh engine in the place of node i of the group, as a
 // node that starts: nothing counted, the clock of the group.
-func (g *group) restart(i int, b config.Behaviour) *Engine {
+func (g *group) restart(i int, b behaviourconfig.BehaviourConfig) *Engine {
 	e, r, _ := newEngine(b)
 	e.Now = g.c.now
 	e.EnableSharing()

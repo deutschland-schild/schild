@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
@@ -45,7 +44,6 @@ type Site struct {
 	WAF         WAF         `json:"waf"`
 	Storage     Storage     `json:"storage"`
 	Retention   Retention   `json:"retention"`
-	Behaviour   Behaviour   `json:"behaviour"`    // v0.4 (MVP-17)
 	WaitingPage WaitingPage `json:"waiting_page"` // v0.5 (D37, MVP-23 step 1)
 	// Websites (D110, MVP-34): settings of single websites by website id.
 	Websites map[string]Website `json:"websites,omitempty"`
@@ -363,7 +361,6 @@ func (s *Site) defaults() {
 	orInt(&s.Retention.EventsDays, 14)
 	orInt(&s.Retention.MaxSizeMB, 100)
 	orInt(&s.Retention.SummariesDays, 90)
-	s.Behaviour.defaults()
 	if s.WaitingPage.Enabled == nil {
 		s.WaitingPage.Enabled = boolp(true) // D37: default on (decided by the initiator 2026-10-29)
 	}
@@ -454,19 +451,10 @@ func (s *Site) ModeWarning() string {
 	return "schild.yaml: mode is gone (D89) and ignored; every rule repository, scenario and limit has its own switch. Remove the line mode"
 }
 
-// ChallengeWarning names the scenarios schild.yaml set to the old mode
-// challenge, "" when there are none (D92).
-func (s *Site) ChallengeWarning() string {
-	if len(s.Behaviour.LegacyChallenge) == 0 {
-		return ""
-	}
-	return "schild.yaml: behaviour mode challenge is gone (D92) and read as observe for " + strings.Join(s.Behaviour.LegacyChallenge, ", ") + "; set block or observe instead"
-}
-
-// Warnings collects what schild.yaml says that no longer applies (D89, D92).
+// Warnings collects what schild.yaml says that no longer applies (D89).
 func (s *Site) Warnings() []string {
 	var out []string
-	for _, w := range []string{s.ModeWarning(), s.ChallengeWarning()} {
+	for _, w := range []string{s.ModeWarning()} {
 		if w != "" {
 			out = append(out, w)
 		}
@@ -516,7 +504,7 @@ func (s *Site) check() error {
 	if err := s.checkHealthListen(); err != nil {
 		return err
 	}
-	return s.Behaviour.check()
+	return nil
 }
 
 // checkHealthListen ensures the optional dedicated load-balancer readiness

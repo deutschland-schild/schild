@@ -138,58 +138,11 @@ func checkStream(v map[string]any, ctx *Context) error {
 	return err
 }
 
-// maxOrder checks r[obj][lo] <= r[obj][hi] with schema defaults.
-func maxOrder(r map[string]any, obj, lo, hi string, dlo, dhi float64) error {
-	m, ok := r[obj].(map[string]any)
-	if !ok {
-		return nil
-	}
-	num := func(k string, d float64) float64 {
-		switch x := m[k].(type) {
-		case float64:
-			return x
-		case json.Number:
-			f, _ := x.Float64()
-			return f
-		}
-		return d
-	}
-	if num(lo, dlo) > num(hi, dhi) {
-		return contract.Errf(contract.CodeConfig, "%s.%s above %s", obj, lo, hi)
-	}
-	return nil
-}
-
 func dupErr(what, id string) error {
 	return contract.Errf(contract.CodeConfig, "duplicate %s %q", what, id)
 }
 
 func checkSiteConfig(v map[string]any) error {
-	// v0.4 (MVP-17): explicit rate limit ids are unique. (MVP-18): response
-	// durations within their maximum.
-	if b, ok := v["behaviour"].(map[string]any); ok {
-		if d, ok := b["distributed"].(map[string]any); ok {
-			if r, ok := d["responses"].(map[string]any); ok {
-				if err := maxOrder(r, "route_tighten", "minutes", "max_minutes", 20, 120); err != nil {
-					return err
-				}
-				if err := maxOrder(r, "account_slowdown", "start_s", "max_s", 5, 60); err != nil {
-					return err
-				}
-			}
-		}
-		lids := map[string]bool{}
-		for _, l := range asList(b["rate_limits"]) {
-			id, ok := l["id"].(string)
-			if !ok {
-				continue
-			}
-			if lids[id] {
-				return dupErr("rate limit id", id)
-			}
-			lids[id] = true
-		}
-	}
 	// v0.5 (D41): the body limits nest (defaults count).
 	if w, ok := v["waf"].(map[string]any); ok {
 		body, _ := w["body"].(map[string]any)

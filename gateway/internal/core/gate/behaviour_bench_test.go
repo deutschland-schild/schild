@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -22,7 +23,7 @@ import (
 // stopped before the WAF.
 func BenchmarkGateBehaviour(b *testing.B) {
 	const ip = "203.0.113.7"
-	set := config.Behaviour{Presets: []string{"wordpress"}, PresetLimits: config.BehaviourOff}
+	set := behaviourconfig.BehaviourConfig{Presets: []string{"wordpress"}, PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		set.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
@@ -30,7 +31,7 @@ func BenchmarkGateBehaviour(b *testing.B) {
 	limited.RateLimits = []config.RateLimit{{ID: "rl", Route: "/**", Limit: 1, Per: "24h", Burst: 1, Mode: config.BehaviourBlock}}
 	for _, bm := range []struct {
 		name, method, path, body string
-		set                      config.Behaviour
+		set                      behaviourconfig.BehaviourConfig
 		blocked                  bool
 		site                     []behaviour.WebsiteBlock
 		status                   int

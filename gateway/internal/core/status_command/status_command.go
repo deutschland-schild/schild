@@ -57,7 +57,7 @@ func runStatus(args []string) error {
 	}
 	defer st.Close()
 	ctx := context.Background()
-	dropped := core.DroppedSettings(ctx, st, base)
+	dropped := core.DroppedSettings(ctx, st, base, *cfgPath)
 	fmt.Println(buildinfo.String())
 	if cfg.Profile == "test" {
 		fmt.Printf("profile:         test (nothing is blocked)\n")

@@ -9,6 +9,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -76,27 +78,35 @@ func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 	c := s.cfg()
 	maxEvals, queueWait := s.core.ForAgentAPI.EvalLimits()
 	allowed, _ := s.store.ListAllow(ctx)
-	scenarios, counting := c.Behaviour.Scenarios, monitoring.SettingsOf(s.core)
+	counting := monitoring.SettingsOf(s.core)
 	return agentSettings{
 		Profile: profileOf(c), ConfigSHA256: s.core.ForAgentAPI.ConfigVersion(),
 		Retention: retentionSettings{RawIPDays: c.Retention.RawIPDays, EventsDays: c.Retention.EventsDays, MaxSizeMB: c.Retention.MaxSizeMB, SummariesDays: c.Retention.SummariesDays},
 		WAF: wafSettings{CRSEnabled: c.Rules.CRS.State != rules.StateOff, ParanoiaLevel: c.Rules.CRS.ParanoiaLevel, InboundAnomalyThreshold: c.Rules.CRS.InboundAnomalyThreshold,
 			EvalTimeoutMS: c.WAF.EvalTimeoutMS, MaxConcurrentEvals: max(1, maxEvals), QueueWaitMS: max(1, int(queueWait/time.Millisecond))},
-		Behaviour: behaviourSettings{Scenarios: scenarioModes(map[string]string{"login_bruteforce": scenarios.LoginBruteforce.Mode, "credential_stuffing": scenarios.CredentialStuffing.Mode,
-			"path_probing": scenarios.PathProbing.Mode, "aggressive_crawl": scenarios.AggressiveCrawl.Mode, "waf_repeat": scenarios.WAFRepeat.Mode}), ScenariosRecommended: maps.Clone(config.ScenarioRecommended),
-			RateLimits: len(c.Behaviour.RateLimits)},
+		Behaviour:        s.behaviourSettings(),
 		Monitoring:       monitoringSettings{Enabled: counting.Enabled, Host: counting.Host, Keep: counting.Keep},
 		AllowlistEntries: len(allowed),
 	}
 }
 
-func scenarioModes(m map[string]string) map[string]string {
-	for k, v := range m {
-		if v != config.BehaviourOff && v != config.BehaviourObserve && v != config.BehaviourBlock {
-			delete(m, k)
+// behaviourSettings says off for every scenario in a build without the module: nothing
+// applies them there.
+func (s *AgentAPIService) behaviourSettings() behaviourSettings {
+	out := behaviourSettings{Scenarios: map[string]string{}, ScenariosRecommended: maps.Clone(config.ScenarioRecommended)}
+	rules, ok, _ := modules.Find[behaviour.Rules](s.core) // two are refused with their config
+	if !ok {
+		for _, id := range config.ScenarioIDs {
+			out.Scenarios[id] = config.BehaviourOff
 		}
+		return out
 	}
-	return m
+	in := rules.Settings()
+	for _, id := range config.ScenarioIDs {
+		out.Scenarios[id] = in.Scenarios.Get(id).Mode
+	}
+	out.RateLimits = len(in.RateLimits)
+	return out
 }
 
 func profileOf(c *config.Site) string {

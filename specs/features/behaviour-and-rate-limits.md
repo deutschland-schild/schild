@@ -23,16 +23,18 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
   - `aggressive_crawl` (default `observe`): 120 non-static GET/HEAD / 1 min and 10× the site's per-client baseline.
   - `waf_repeat` (default `block` after `learning_days`): 2 distinct blocking-intent WAF rules across ≥2 requests / 1 min.
 - **Six CMS presets (`behaviour.presets`, default all):** WordPress, Joomla, Drupal, Nextcloud, TYPO3, Laravel (plus generic). Preset rate limits act **immediately** (no learning period): `login` (10/min), `password-reset` (3/10 min), and `xmlrpc` (10/min) default to **`block`**; `search` (30/min), `contact` (5/10 min), and `api-write` (60/min, burst 120) default to `observe`.
-- **Custom rate limits:** Configured in `schild.yaml` (`behaviour.rate_limits`) or dashboard; wildcard-only routes require `confirm_site_wide: true`. Dashboard offers 24 h dry-run replay (`POST /api/v0/behaviour/rate-limits/dry-run`).
+- **Custom rate limits:** Configured in the Caddy config (`behaviour.rate_limits`) or dashboard; wildcard-only routes require `confirm_site_wide: true`. Dashboard offers 24 h dry-run replay (`POST /api/v0/behaviour/rate-limits/dry-run`).
 - **Escalation ladder & persistence:** `15 min → 1 h → 4 h → 24 h` within 24 h repeat memory; cap `24 h` (`7 days` `hostingBlockCap` for `net_class: hosting`). Blocks ≤24 h live in memory; blocks >24 h (`persistOver`) persist in `schild.db` across restarts.
 - **Shared-network & allowlist exemptions:** `net_class` `cgnat`, `mobile`, and `tor` are **never** blocked by behaviour or rate limits (reason `net_class`); allowlisted clients, trusted proxies, and released senders are exempted. Verified/unverified search-engine UAs are not blocked by `aggressive_crawl` unless proven impersonators (`bots.VerMismatch`).
 - **Bounded memory:** Sharded fixed-capacity tables (65,536 keys, 65,536 rate-limit buckets, 16,384 blocks, 256 sites) with random eviction and 1-min idle sweeps.
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `behaviour.scenarios.*`, `behaviour.presets`, `behaviour.preset_limits`, `behaviour.preset_limit_modes`, `behaviour.rate_limits`, `behaviour.learning_days` (default `14`).
+- **Config (Caddy JSON, `apps.schild.modules.behaviour`):** `scenarios.*`, `presets`, `preset_limits`, `preset_limit_modes`, `rate_limits`, `distributed.*` (`distributed.learning_days` default `14`). `schild.yaml` has no section `behaviour`. The settings with their defaults and checks are `BehaviourConfig` in `gateway/internal/feature/behaviour/config`.
+- **Changed at run time:** the dashboard changes scenarios, thresholds, preset limits, detectors and its own rate limits (`BehaviourRuntimeConfig`). They win over the config, field by field; rate limits come after those of the config.
+- **Without the module:** a build without `schild.behaviour` does not start, unless its Caddy config lists the modules to run and leaves it out. Such a gateway warns at every start and reload, and it does not start while a rule or limit that was switched on in the dashboard, or a block for a website, is stored.
 - **APIs:** Dashboard `/api/v0/behaviour/*`, `/api/v0/settings`; events `schild.behaviour.triggered.v1`, `schild.ratelimit.exceeded.v1`.
-- **Contracts:** [`contracts/config/schild.schema.json`](../../contracts/config/schild.schema.json) (`behaviour`), [`contracts/events.schema.json`](../../contracts/events.schema.json).
+- **Contracts:** [`contracts/events.schema.json`](../../contracts/events.schema.json).
 
 ## 4. Invariants & Acceptance Criteria
 

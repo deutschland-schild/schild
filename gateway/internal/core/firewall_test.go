@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -19,6 +18,7 @@ import (
 	allowlist_config "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -27,7 +27,7 @@ import (
 func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	Parallel(t)
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: config.Behaviour{}})
+	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: behaviourconfig.BehaviourConfig{}})
 	eng.Now = func() time.Time { return now }
 
 	res, err := clientip.New([]string{"198.51.100.2/32"}, nil)

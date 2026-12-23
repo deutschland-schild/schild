@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
@@ -122,8 +123,12 @@ func WebsiteCount(cfg *config.Site, dataDir string) int {
 }
 
 // configSHA is the hash of the effective configuration (annotations).
-func configSHA(c *config.Site) string {
-	raw, _ := json.Marshal(c)
+// rules is what the module schild.behaviour applies, nil without it.
+func configSHA(c *config.Site, rules *behaviour.SettingsInForce) string {
+	raw, _ := json.Marshal(struct {
+		*config.Site
+		Behaviour *behaviour.SettingsInForce `json:"behaviour"`
+	}{c, rules})
 	h := sha256.Sum256(raw)
 	return hex.EncodeToString(h[:])
 }
@@ -131,7 +136,7 @@ func configSHA(c *config.Site) string {
 // logConfigChange appends to the configuration change log when the hash
 // or the mode differs from the last entry (start and dashboard changes).
 func (gw *Gateway) logConfigChange(ctx context.Context, at time.Time, prevMode string, c *config.Site) {
-	sha := configSHA(c)
+	sha := configSHA(c, gw.behaviourInForce())
 	last, err := gw.Store.LastConfigChange(ctx)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return

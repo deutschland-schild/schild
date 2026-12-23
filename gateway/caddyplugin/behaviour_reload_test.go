@@ -69,7 +69,7 @@ func TestNoReloadLosesABlockOrACount(t *testing.T) {
 	t.Cleanup(backend.Close)
 	s.backend = backend.Listener.Addr().String()
 	s.write(s.caddyfile, s.text("a.example.test"))
-	appendTo(t, s.yaml, "behaviour: {presets: [wordpress], scenarios: {login_bruteforce: {mode: block}}, rate_limits: [{id: form, route: /form, limit: 3, per: 1h, burst: 3, mode: block}]}\n")
+	s.behaviour = `{"presets": ["wordpress"], "scenarios": {"login_bruteforce": {"mode": "block"}}, "rate_limits": [{"id": "form", "route": "/form", "limit": 3, "per": "1h", "burst": 3, "mode": "block"}]}`
 	s.start(s.dir)
 	// The scenarios act only after the learning period.
 	if err := s.app.SetInstalledAt(t.Context(), time.Now().Add(-30*24*time.Hour)); err != nil {
@@ -177,7 +177,7 @@ func TestNoReloadLosesABlockOrACount(t *testing.T) {
 	}
 }
 
-// TestBehaviourSettingsChangedDuringAReload: the file brings another limit, and
+// TestBehaviourSettingsChangedDuringAReload: the config brings another limit, and
 // while its config loads the dashboard switches a scenario off. Both hold
 // afterwards, and only what the dashboard did when the load fails.
 func TestBehaviourSettingsChangedDuringAReload(t *testing.T) {
@@ -187,7 +187,7 @@ func TestBehaviourSettingsChangedDuringAReload(t *testing.T) {
 			s.start(s.dir)
 			http.DefaultClient.CloseIdleConnections()
 			before := behaviourOf(t, s)
-			appendTo(t, s.yaml, "behaviour: {rate_limits: [{id: form, route: /form, limit: 1, per: 1h, burst: 1, mode: block}]}\n")
+			s.behaviour = `{"rate_limits": [{"id": "form", "route": "/form", "limit": 1, "per": "1h", "burst": 1, "mode": "block"}]}`
 			cfg, err := s.adapt()
 			if err != nil {
 				t.Fatal(err)

@@ -14,6 +14,7 @@ import (
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
@@ -114,7 +115,7 @@ func TestHumanCheckMoments(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	e.g.siteID = func(string) string { return "shop.example" }
 	const blocked, limited = "203.0.113.60", "100.64.1.1" // the second is cgnat
-	b := config.Behaviour{PresetLimits: config.BehaviourOff}
+	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
@@ -172,7 +173,7 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	e.g.siteID = func(string) string { return "shop.example" }
 
-	b := config.Behaviour{PresetLimits: config.BehaviourOff}
+	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}

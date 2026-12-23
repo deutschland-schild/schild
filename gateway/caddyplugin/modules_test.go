@@ -107,11 +107,6 @@ func TestModulesOfTheConfig(t *testing.T) {
 		}
 	}
 	write(off)
-	if err := load(`{}`); err == nil || !strings.Contains(err.Error(), "behaviour.scenarios.login_bruteforce.mode") || !strings.Contains(err.Error(), "schild.behaviour") {
-		t.Fatalf("no module that applies the behaviour rules, and they are on: %v", err)
-	}
-	write(off + "behaviour:\n  preset_limits: off\n  scenarios: {login_bruteforce: {mode: off}, credential_stuffing: {mode: off}, path_probing: {mode: off}, aggressive_crawl: {mode: off}, waf_repeat: {mode: off}}\n" +
-		"  distributed: {detectors: {route_wave: {mode: off}, account_wave: {mode: off}, shape_wave: {mode: off}, fingerprint_cluster: {mode: off}, inconsistency: {mode: off}}}\n")
 	if err := load(`{}`); err != nil {
 		t.Fatal(err)
 	}
