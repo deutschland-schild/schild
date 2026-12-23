@@ -56,7 +56,6 @@ type Site struct {
 	AgentAPI   AgentAPI   `json:"agent_api"`            // v0.4 (MVP-21)
 	// IntegrationAPI (MVP-35, D107): the API for portals, off by default.
 	IntegrationAPI IntegrationAPI `json:"integration_api"`
-	Bots           Bots           `json:"bots"`         // v0.5 (MVP-22)
 	WaitingPage    WaitingPage    `json:"waiting_page"` // v0.5 (D37, MVP-23 step 1)
 	// Websites (D110, MVP-34): settings of single websites by website id.
 	Websites map[string]Website `json:"websites,omitempty"`
@@ -469,7 +468,6 @@ func (s *Site) defaults() {
 		s.WAF.RawBodyLimitBytes = bodylimit.DefaultRawLimitBytes
 	}
 	s.Geo.defaults()
-	s.Bots.defaults() // v0.5 (MVP-22)
 	orStr(&s.Storage.Path, "/var/lib/schild")
 	orInt(&s.Retention.RawIPDays, 14)
 	orInt(&s.Retention.EventsDays, 14)

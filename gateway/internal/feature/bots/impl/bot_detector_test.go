@@ -17,10 +17,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bots"
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/vectors"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 )
 
 func boolp(b bool) *bool { return &b }
@@ -102,7 +102,7 @@ func TestOfflineByDefault(t *testing.T) {
 	}}
 	t.Cleanup(func() { http.DefaultTransport, net.DefaultResolver = oldT, oldR })
 
-	e, err := NewBotDetector(config.Bots{}, time.Now)
+	e, err := NewBotDetector(config.BotsConfig{}, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestBotMatchVectors(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", f, err)
 		}
-		var cfg config.Bots
+		var cfg config.BotsConfig
 		if in.Options != nil {
 			cfg.Verify.Ranges, cfg.Verify.FCrDNS = in.Options.Ranges, in.Options.FCrDNS
 		}
@@ -327,7 +327,7 @@ func TestMatchEqualsContract(t *testing.T) {
 		cats = append(cats, c)
 	}
 	for _, c := range cats {
-		e, err := NewBotDetectorFromCatalogue(c, config.Bots{}, time.Now)
+		e, err := NewBotDetectorFromCatalogue(c, config.BotsConfig{}, time.Now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -349,7 +349,7 @@ func TestMatchTies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, _ := NewBotDetectorFromCatalogue(c, config.Bots{}, time.Now)
+	e, _ := NewBotDetectorFromCatalogue(c, config.BotsConfig{}, time.Now)
 	for _, ua := range []string{"abcd xyzw", "xyzw abcd", "abcd", "ABCD longertoken", "Mozilla/5.0 bot", "Mozilla/5.0 x"} {
 		sameMatch(t, e, c, ua)
 	}
@@ -375,7 +375,7 @@ func TestSpoofedNeverVerified(t *testing.T) {
 	c := shipped(t)
 	gen, _ := msg.ParseTime(c.GeneratedAt)
 	now := gen.Add(24 * time.Hour)
-	e, err := NewBotDetectorFromCatalogue(c, config.Bots{}, func() time.Time { return now })
+	e, err := NewBotDetectorFromCatalogue(c, config.BotsConfig{}, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -423,7 +423,7 @@ func TestVerifyEqualsContract(t *testing.T) {
 	rng := rand.New(rand.NewSource(7))
 	for _, off := range []time.Duration{time.Hour, 29 * 24 * time.Hour, 31 * 24 * time.Hour} {
 		now := gen.Add(off)
-		for _, cfg := range []config.Bots{{}, {Verify: config.BotsVerify{Ranges: boolp(false)}}} {
+		for _, cfg := range []config.BotsConfig{{}, {Verify: config.VerifyConfig{Ranges: boolp(false)}}} {
 			e, _ := NewBotDetectorFromCatalogue(c, cfg, func() time.Time { return now })
 			opt := bots.Options{Ranges: cfg.RangesOn()}
 			var addrs []netip.Addr
@@ -490,7 +490,7 @@ func TestStaleSnapshot(t *testing.T) {
 		t.Fatal("no googlebot IPv4 prefix")
 	}
 	var now time.Time
-	e, _ := NewBotDetectorFromCatalogue(c, config.Bots{}, func() time.Time { return now })
+	e, _ := NewBotDetectorFromCatalogue(c, config.BotsConfig{}, func() time.Time { return now })
 	id, _ := e.MatchUA("Mozilla/5.0 (compatible; Googlebot/2.1)")
 	for _, tc := range []struct {
 		age  time.Duration
@@ -515,7 +515,7 @@ func TestStaleSnapshot(t *testing.T) {
 		}
 	}
 	// Ranges off: claimed.
-	off, _ := NewBotDetectorFromCatalogue(c, config.Bots{Verify: config.BotsVerify{Ranges: boolp(false)}}, func() time.Time { return fetched })
+	off, _ := NewBotDetectorFromCatalogue(c, config.BotsConfig{Verify: config.VerifyConfig{Ranges: boolp(false)}}, func() time.Time { return fetched })
 	if got := off.Verify(id, inside); got != VerificationClaimed {
 		t.Errorf("ranges off: %s", VerificationName(got))
 	}
@@ -530,7 +530,7 @@ func TestFCrDNSAsyncCache(t *testing.T) {
 	c := shipped(t)
 	gen, _ := msg.ParseTime(c.GeneratedAt)
 	now := gen.Add(time.Hour)
-	e, err := NewBotDetectorFromCatalogue(c, config.Bots{Verify: config.BotsVerify{FCrDNS: boolp(true)}}, func() time.Time { return now })
+	e, err := NewBotDetectorFromCatalogue(c, config.BotsConfig{Verify: config.VerifyConfig{FCrDNS: boolp(true)}}, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -628,7 +628,7 @@ func TestHotPathDoesNotAllocate(t *testing.T) {
 	if n := testing.AllocsPerRun(2000, func() { e.Verify(g, a4); e.Verify(g, a6) }); n != 0 {
 		t.Errorf("Verify allocates %v", n)
 	}
-	fc, _ := NewBotDetector(config.Bots{Verify: config.BotsVerify{FCrDNS: boolp(true)}}, time.Now)
+	fc, _ := NewBotDetector(config.BotsConfig{Verify: config.VerifyConfig{FCrDNS: boolp(true)}}, time.Now)
 	fc.reverseDNS.store(a4, confirmedNames{expiresAt: time.Now().Add(time.Hour).Unix(), count: 1, names: [maxNamesKept]string{"crawl.googlebot.com"}})
 	if n := testing.AllocsPerRun(2000, func() { fc.Verify(g, a4); fc.Verify(g, a6) }); n != 0 {
 		t.Errorf("Verify with FCrDNS allocates %v", n)

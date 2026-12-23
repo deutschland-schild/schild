@@ -221,7 +221,7 @@ func (c *Catalogue) check() error {
 	return nil
 }
 
-// Options are the bots.verify switches of schild.yaml.
+// Options are the bots.verify switches of the gateway.
 type Options struct {
 	Ranges bool // default true
 	FCrDNS bool // default false: sends client addresses to the resolver

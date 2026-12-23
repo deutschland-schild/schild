@@ -110,37 +110,3 @@ func (m *Monitoring) check() error {
 	}
 	return nil
 }
-
-// Bots is the v0.5 (MVP-22, D35) bot verification. Observation only.
-type Bots struct {
-	Verify      BotsVerify `json:"verify"`
-	RangesFetch *bool      `json:"ranges_fetch"`
-}
-
-// BotsVerify switches the address checks of claimed bots.
-type BotsVerify struct {
-	Ranges *bool `json:"ranges"` // default true
-	FCrDNS *bool `json:"fcrdns"` // default false
-}
-
-// RangesOn reports whether shipped range snapshots are checked.
-func (b *Bots) RangesOn() bool { return b.Verify.Ranges == nil || *b.Verify.Ranges }
-
-// FCrDNSOn reports whether reverse lookups are made (sends addresses to the
-// resolver).
-func (b *Bots) FCrDNSOn() bool { return b.Verify.FCrDNS != nil && *b.Verify.FCrDNS }
-
-// FetchOn reports whether ranges are fetched from the operators directly.
-func (b *Bots) FetchOn() bool { return b.RangesFetch == nil || *b.RangesFetch }
-
-func (b *Bots) defaults() {
-	if b.Verify.Ranges == nil {
-		b.Verify.Ranges = boolp(true)
-	}
-	if b.Verify.FCrDNS == nil {
-		b.Verify.FCrDNS = boolp(false)
-	}
-	if b.RangesFetch == nil {
-		b.RangesFetch = boolp(true) // D67
-	}
-}

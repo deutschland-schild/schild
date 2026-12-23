@@ -34,9 +34,8 @@ func genSiteConfigV05(g *gen) {
 	add(true, "", "requests-off", "v0.5 MVP-22: monitoring on, request ring off.", with(siteConfig, "monitoring", req(map[string]any{"enabled": false})))
 	add(true, "", "requests-monitoring-off", "v0.5 MVP-22: monitoring off turns the ring off; its other keys may stay.", with(standaloneConfig, "monitoring", map[string]any{
 		"enabled": false, "requests": map[string]any{"keep_hours": 12}}))
-	add(true, "", "bots-defaults", "v0.5 MVP-22: empty bots section: ranges checked, no FCrDNS, daily direct range fetch (D67).", with(siteConfig, "bots", map[string]any{}))
-	add(true, "", "bots-full", "v0.5 MVP-22: FCrDNS and the direct range fetch switched on by the operator.", with(standaloneConfig, "bots", map[string]any{
-		"verify": map[string]any{"ranges": true, "fcrdns": true}, "ranges_fetch": true}))
+	g.retire(c, true) // bots-defaults (the settings lie with the module, RFC-0153)
+	g.retire(c, true) // bots-full (the settings lie with the module, RFC-0153)
 	add(true, "", "geo-ipinfo", "v0.5 MVP-22: IPinfo with the operator's own token from a file; IPinfo Lite, daily.", with(siteConfig, "geo", map[string]any{
 		"provider": "ipinfo", "token_file": "/etc/schild/ipinfo.token"}))
 	add(true, "", "geo-ipinfo-env", "v0.5 MVP-22: IPinfo with the token from SCHILD_GEO_TOKEN, every 12 h, gateway without the network.", with(standaloneConfig, "geo", map[string]any{
@@ -62,10 +61,10 @@ func genSiteConfigV05(g *gen) {
 		{"requests-store-ip", contract.CodeSchema, "monitoring", req(map[string]any{"store_ip": true}), "v0.5 MVP-22: no switch stores addresses in the ring."},
 		{"requests-query-strings", contract.CodeSchema, "monitoring", req(map[string]any{"query_strings": true}), "v0.5 MVP-22: query strings are never stored."},
 		{"requests-without-monitoring", contract.CodeConfig, "monitoring", map[string]any{"enabled": false, "requests": map[string]any{"enabled": true}}, "v0.5 MVP-22: the ring needs the monitoring counters (semantic check)."},
-		{"bots-fcrdns-string", contract.CodeSchema, "bots", map[string]any{"verify": map[string]any{"fcrdns": "on"}}, "v0.5 MVP-22: fcrdns is a boolean."},
-		{"bots-block-ai", contract.CodeSchema, "bots", map[string]any{"block_ai_crawlers": true}, "v0.5 MVP-22: no blocking or charging of AI crawlers (decided 2026-10-29: not now)."},
-		{"bots-robots-enforce", contract.CodeSchema, "bots", map[string]any{"robots_txt": map[string]any{"enforce": true}}, "v0.5 MVP-22: robots.txt is observed, never enforced."},
-		{"bots-verify-unknown", contract.CodeSchema, "bots", map[string]any{"verify": map[string]any{"whois": true}}, "v0.5 MVP-22: only ranges and FCrDNS; no lookups at third parties."},
+		{name: "bots-fcrdns-string"},
+		{name: "bots-block-ai"},
+		{name: "bots-robots-enforce"},
+		{name: "bots-verify-unknown"},
 		{"geo-token-inline", contract.CodeSchema, "geo", map[string]any{"provider": "ipinfo", "token": "TEST-ONLY-NOT-A-TOKEN"}, "v0.5 MVP-22: the token never lives in schild.yaml (token_file or SCHILD_GEO_TOKEN)."},
 		{"geo-license-key-inline", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "license_key": "TEST-ONLY-NOT-A-KEY"}, "v0.5 MVP-22: no licence key in schild.yaml either."},
 		{"geo-unknown-provider", contract.CodeSchema, "geo", map[string]any{"provider": "ip2location"}, "v0.5 MVP-22: dbip, ipinfo or maxmind."},
@@ -80,6 +79,10 @@ func genSiteConfigV05(g *gen) {
 		{"geo-database-duplicate", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "database": []string{"GeoLite2-ASN", "GeoLite2-ASN"}}, "v0.5 MVP-22: each database once."},
 		{"geo-database-path", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "database": []string{"../GeoLite2-ASN"}}, "v0.5 MVP-22: database ids, never paths."},
 	} {
+		if f.v == nil { // the settings lie with their module now (RFC-0153)
+			g.retire(c, false)
+			continue
+		}
 		add(false, f.code, f.name, f.desc, with(siteConfig, f.key, f.v))
 	}
 }

@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bots"
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/requests"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl/published_ranges"
 )
 
@@ -80,7 +80,7 @@ const rangesUserAgent = "schild-ranges/0.1"
 
 // NewBotDetector takes the shipped catalogue. It opens no connection; Start does, as far
 // as cfg allows it.
-func NewBotDetector(cfg config.Bots, now func() time.Time) (*BotDetector, error) {
+func NewBotDetector(cfg config.BotsConfig, now func() time.Time) (*BotDetector, error) {
 	catalogue, err := parseShippedCatalogue()
 	if err != nil {
 		return nil, err
@@ -90,12 +90,12 @@ func NewBotDetector(cfg config.Bots, now func() time.Time) (*BotDetector, error)
 
 // NewBotDetectorFromCatalogue takes another catalogue, which has to be checked already. It
 // is for tests and tools.
-func NewBotDetectorFromCatalogue(catalogue *bots.Catalogue, cfg config.Bots, now func() time.Time) (*BotDetector, error) {
+func NewBotDetectorFromCatalogue(catalogue *bots.Catalogue, cfg config.BotsConfig, now func() time.Time) (*BotDetector, error) {
 	return newBotDetectorWithState(catalogue, cfg, now, NewBotsState(now))
 }
 
 // newBotDetectorWithState goes on with what the one of the config before has learned.
-func newBotDetectorWithState(catalogue *bots.Catalogue, cfg config.Bots, now func() time.Time, state *BotsState) (*BotDetector, error) {
+func newBotDetectorWithState(catalogue *bots.Catalogue, cfg config.BotsConfig, now func() time.Time, state *BotsState) (*BotDetector, error) {
 	if now == nil {
 		now = time.Now
 	}
@@ -163,7 +163,7 @@ var (
 func SharedBotDetector() *BotDetector {
 	sharedBotDetectorOnce.Do(func() {
 		off := false
-		detector, err := NewBotDetector(config.Bots{RangesFetch: &off}, time.Now)
+		detector, err := NewBotDetector(config.BotsConfig{RangesFetch: &off}, time.Now)
 		if err != nil {
 			panic(err)
 		}

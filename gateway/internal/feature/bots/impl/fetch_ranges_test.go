@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl/published_ranges"
 )
 
@@ -31,7 +31,7 @@ func TestRangesFetch(t *testing.T) {
 	c := shipped(t)
 	gen, _ := msg.ParseTime(c.GeneratedAt)
 	now := gen.Add(40 * 24 * time.Hour) // release snapshot stale
-	e, err := NewBotDetectorFromCatalogue(c, config.Bots{RangesFetch: boolp(true)}, func() time.Time { return now })
+	e, err := NewBotDetectorFromCatalogue(c, config.BotsConfig{RangesFetch: boolp(true)}, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}

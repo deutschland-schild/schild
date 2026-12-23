@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 )
 
 // BotsService is the bot catalogue of one config, and the robots.txt of its websites:
@@ -33,16 +34,16 @@ type BotsService struct {
 }
 
 // NewBotsService: now is the clock for the age of the ranges, nil for time.Now.
-func NewBotsService(cfg *config.Site, websites *sites.Registry, now func() time.Time, log *slog.Logger, state *BotsState) (*BotsService, error) {
+func NewBotsService(settings bots_config.BotsConfig, site *config.Site, websites *sites.Registry, now func() time.Time, log *slog.Logger, state *BotsState) (*BotsService, error) {
 	catalogue, err := parseShippedCatalogue()
 	if err != nil {
 		return nil, err
 	}
-	detector, err := newBotDetectorWithState(catalogue, cfg.Bots, now, state)
+	detector, err := newBotDetectorWithState(catalogue, settings, now, state)
 	if err != nil {
 		return nil, err
 	}
-	return &BotsService{BotDetector: detector, robots: newRobotsObserverOf(cfg, websites, log, state), log: log}, nil
+	return &BotsService{BotDetector: detector, robots: newRobotsObserverOf(site, websites, log, state), log: log}, nil
 }
 
 // newRobotsObserverOf returns nil when nothing is observed. In proxy mode the gateway

@@ -8,9 +8,9 @@ import (
 	"time"
 
 	contractbots "github.com/deutschland-schild/schild/contract/bots"
-	"github.com/deutschland-schild/schild/contract/config"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	bots_contract "github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 )
 
@@ -27,7 +27,7 @@ func ruleName(r uint8) string {
 
 func engine(t testing.TB) *bots.BotsService {
 	t.Helper()
-	e, err := bots.NewBotDetector(config.Bots{}, func() time.Time { return clock })
+	e, err := bots.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return clock })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func other(t *testing.T) bots_contract.Bots {
 	c := *engine(t).Catalogue()
 	c.Bots = slices.Clone(c.Bots)
 	slices.Reverse(c.Bots)
-	e, err := bots.NewBotDetectorFromCatalogue(&c, config.Bots{}, func() time.Time { return clock })
+	e, err := bots.NewBotDetectorFromCatalogue(&c, bots_config.BotsConfig{}, func() time.Time { return clock })
 	if err != nil {
 		t.Fatal(err)
 	}

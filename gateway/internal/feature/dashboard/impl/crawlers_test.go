@@ -95,16 +95,16 @@ func TestCrawlerStaleBotID(t *testing.T) {
 	}
 }
 
-// Measurement 1, finding 2: crawler control uses the bots settings of
-// schild.yaml with monitoring on and off. bots.verify.ranges false: no
+// Measurement 1, finding 2: crawler control uses the settings of the
+// module bots with monitoring on and off. bots.verify.ranges false: no
 // impersonators; true: a Googlebot from outside Google's ranges is one.
 func TestCrawlerEngineFromConfig(t *testing.T) {
 	for _, tc := range []struct {
 		monitoring, ranges bool
 	}{{true, true}, {true, false}, {false, true}, {false, false}} {
 		t.Run(fmt.Sprintf("monitoring-%v-ranges-%v", tc.monitoring, tc.ranges), func(t *testing.T) {
-			extra := fmt.Sprintf("monitoring:\n  enabled: %v\nbots:\n  verify:\n    ranges: %v\n", tc.monitoring, tc.ranges)
-			h := apptest.New(t, apptest.Options{Extra: extra})
+			extra := fmt.Sprintf("monitoring:\n  enabled: %v\n", tc.monitoring)
+			h := apptest.New(t, apptest.Options{Extra: extra, ModuleSettings: map[string]string{"bots": fmt.Sprintf(`{"verify": {"ranges": %v}}`, tc.ranges)}})
 			if (h.Gateway.Monitor != nil) != tc.monitoring {
 				t.Fatalf("monitor %v", h.Gateway.Monitor != nil)
 			}

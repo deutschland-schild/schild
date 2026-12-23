@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
@@ -66,7 +66,7 @@ func BenchmarkGateMonitoring(b *testing.B) {
 			g.SetReady(true)
 			g.siteID = func(string) string { return "shop.example" }
 			g.Counters = NewCounters()
-			eng, err := bots.NewBotDetector(config.Bots{}, nil)
+			eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, nil)
 			if err != nil {
 				b.Fatal(err)
 			}

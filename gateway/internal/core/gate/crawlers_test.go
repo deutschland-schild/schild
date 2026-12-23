@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
@@ -45,7 +46,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 	t.Helper()
 	e := newEnv(t, mode)
 	e.g.siteID = func(string) string { return "shop.example" }
-	eng, err := bots.NewBotDetector(config.Bots{}, func() time.Time { return crawlerClock })
+	eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +362,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 // website with a policy: the table lookup, the bot id from the UA cache and
 // the rule (with the impersonator check).
 func BenchmarkCrawlerCheck(b *testing.B) {
-	eng, err := bots.NewBotDetector(config.Bots{}, func() time.Time { return crawlerClock })
+	eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
 	if err != nil {
 		b.Fatal(err)
 	}

@@ -257,9 +257,9 @@ func TestMonitoringAndEvalDefaults(t *testing.T) {
 	}
 }
 
-// v0.5 (MVP-22): request ring, bots and geo defaults; the ring needs
+// v0.5 (MVP-22): request ring and geo defaults; the ring needs
 // monitoring; raw paths per site.
-func TestRequestsBotsGeoDefaults(t *testing.T) {
+func TestRequestsGeoDefaults(t *testing.T) {
 	s, err := LoadSite(examples + "schild.production.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -267,9 +267,6 @@ func TestRequestsBotsGeoDefaults(t *testing.T) {
 	r := s.Monitoring.Requests
 	if !s.Monitoring.RequestsOn() || r.KeepHours != 720 || r.MaxSizeMB != 512 {
 		t.Fatalf("requests defaults: %+v", r)
-	}
-	if !s.Bots.RangesOn() || s.Bots.FCrDNSOn() || !s.Bots.FetchOn() { // fetch on since D67
-		t.Fatalf("bots defaults: %+v", s.Bots)
 	}
 	if s.Geo.Provider != GeoDBIP || s.Geo.Downloads() || s.Geo.RefreshHours != 0 || s.Geo.Database != nil {
 		t.Fatalf("geo defaults: %+v", s.Geo)
