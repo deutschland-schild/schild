@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/maxmind/mmdbwriter"
 	"github.com/maxmind/mmdbwriter/mmdbtype"
@@ -26,9 +27,18 @@ var FixtureEntries = []FixtureEntry{
 	{"10.66.0.0/16", "DE", "Testlab", "Schild Testlab", "residential", 64511},
 }
 
+// fixtureBuiltAt is the build day of WriteFixture, fixed for reproducible files.
+var fixtureBuiltAt = time.Date(2026, time.October, 1, 0, 0, 0, 0, time.UTC)
+
 // WriteFixture writes a tiny combined country+ASN database for tests and the
 // local test lab (DatabaseType "schild-geo-fixture").
 func WriteFixture(path string) error {
+	return writeFixtureBuiltAt(path, fixtureBuiltAt)
+}
+
+// writeFixtureBuiltAt is WriteFixture with another build day, for a test lab whose dashboard
+// must not call the database old.
+func writeFixtureBuiltAt(path string, builtAt time.Time) error {
 	t, err := mmdbwriter.New(mmdbwriter.Options{
 		DatabaseType:            "schild-geo-fixture",
 		Description:             map[string]string{"en": "schild-geo-fixture (TEST ONLY, documentation ranges)"},
@@ -36,7 +46,7 @@ func WriteFixture(path string) error {
 		IPVersion:               6,
 		RecordSize:              28,
 		Languages:               []string{"en"},
-		BuildEpoch:              1790812800, // 2026-10-01T00:00:00Z, fixed for reproducible files
+		BuildEpoch:              builtAt.Unix(),
 	})
 	if err != nil {
 		return err
