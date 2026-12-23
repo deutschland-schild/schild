@@ -1,4 +1,8 @@
-// Package monitoring shows what happens on a gateway and how its server is doing:
+// Package monitoring shows what happens on a gateway and how its server is doing.
+//
+// # Problem
+//
+// An operator wants to see whether the websites are fine, and what is wrong when they are not:
 //
 //   - requests now and over time (e.g. forwarded, stopped, answered by the app too late)
 //   - who asks for what (e.g. path, country, network, browser, bot)
@@ -9,11 +13,41 @@
 // The numbers are sums: no IP address and no key of a client is in them. In a group of
 // gateways they are there for each node and for all together.
 //
-// Others can use:
+// # API
 //
-//   - Monitor, NodeView: read the numbers
+// The gateway tells CountsRequests about each finished request. Others can use:
+//
+//   - Monitor, NodeView: read the numbers, as the APIs do
 //   - RequestObserver: get each request that was served
 //   - StorageBounds: how much the monitoring may store. The disk budget asks the module,
 //     and its factory (PlansStorage) before a gateway runs
 //   - SettingsOf: whether it is on, and how long it keeps what
+//
+// # Implementation idea
+//
+// Every request is counted, the server is measured, and both are stored in metrics.db:
+//
+//	request --> recorder --> trafficAccumulator --+
+//	               |          (every second)      |
+//	               |                              +--> Monitor --> ringStore --> NodeView --> answers
+//	               |                              |                (metrics.db)
+//	               |         hostSampler ---------+                    ^
+//	               |          (every 10 s)                             |
+//	               |                                        buckets of the other nodes
+//	               +--> request_ring --> RequestObserver
+//	                    (single requests)
+//
+// # Implementation details
+//
+//   - recorder: runs while the request is served. It waits for no disk, and allocates
+//     nothing for a path, network, referrer and rule it counted in this second before.
+//   - hostSampler: reads /proc and /sys. What it cannot read is missing in the answer,
+//     with the reason.
+//   - Monitor: makes buckets of 10 s, 1 min and 10 min, keeps the last minutes in memory
+//     and evaluates the hints.
+//   - ringStore: has a fixed number of slots for each size of bucket, the oldest one is
+//     overwritten. When a write fails, the bucket is missing and a hint says so.
+//   - NodeView: adds up the nodes of a group. It asks request_ring for what the sums
+//     cannot answer, such as two filters at once.
+//   - No IP address, key of a client or sketch of them is written to metrics.db or returned.
 package monitoring
