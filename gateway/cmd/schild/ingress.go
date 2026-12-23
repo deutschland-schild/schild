@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -114,6 +115,43 @@ func fprintLogrotate(w io.Writer, paths []string) {
 	}
 }
 
+var schildSnippetRe = regexp.MustCompile(`(?m)^[ \t]*\(schild\)[ \t]*\{`)
+
+// fprintImportAdvice prints the lines a Caddyfile needs so that every site
+// that reaches a backend runs schild: the snippet `(schild)` once and
+// `import schild` per site. Nothing is printed when no site lacks it.
+func fprintImportAdvice(w io.Writer, caddyfile string, sites []caddymodule.SiteCheck) {
+	var need, optional []string
+	for _, s := range sites {
+		switch {
+		case s.Schild || s.Listed:
+		case s.Errors:
+			need = append(need, s.Name()+" (its handle_errors block)")
+		case len(s.Backends) > 0:
+			need = append(need, s.Name())
+		case s.Files:
+			optional = append(optional, s.Name()+" (serves files only: optional)")
+		}
+	}
+	if len(need) == 0 {
+		return
+	}
+	need = append(need, optional...)
+	fmt.Fprintf(w, "  add to %s (schild never edits your Caddyfile):\n", caddyfile)
+	body, err := os.ReadFile(caddyfile)
+	if err != nil || !schildSnippetRe.Match(body) {
+		fmt.Fprintln(w, "    once, above the first site (below the global options block, if there is one):")
+		fmt.Fprintln(w, "        (schild) {")
+		fmt.Fprintln(w, "        \tschild")
+		fmt.Fprintln(w, "        }")
+	}
+	fmt.Fprintln(w, "    one line in the site block of each of these sites:")
+	fmt.Fprintln(w, "        import schild")
+	for _, n := range need {
+		fmt.Fprintf(w, "      - %s\n", n)
+	}
+}
+
 // cmdIngress is `schild ingress validate`.
 //
 // TODO (RFC-0153): to be dropped. What schild validate and schild preflight do
@@ -162,16 +200,26 @@ func cmdIngress(args []string) error {
 		fmt.Println("result: PASS (Caddyfile)")
 		return nil
 	}
-	// consequence says what the refusal means; not every finding keeps
-	// schild from starting.
-	refuse := func(what, consequence string, problems []string) error {
-		fmt.Printf("result: REFUSE (%s); %s\n", what, consequence)
-		return command_line.Reported(fmt.Errorf("ingress validate: %s; %s", strings.Join(problems, "; "), consequence))
+	if err := validateStorage(ing, dataDir); err != nil {
+		return err
 	}
-	asRoot := os.Geteuid() == 0
-	// Where gateway.lock and the databases go, and where the certificate
-	// storage is: after a Caddy swap a copy of Caddy's. Both are checked
-	// before the first line of the verdict, so one run names every chown.
+	if err := validateProvisioning(ing, dataDir); err != nil {
+		return err
+	}
+	return validateFileAccess(ing, dataDir)
+}
+
+// refuse prints the result of a refusal. consequence says what it means; not every
+// finding keeps schild from starting.
+func refuse(what, consequence string, problems []string) error {
+	fmt.Printf("result: REFUSE (%s); %s\n", what, consequence)
+	return command_line.Reported(fmt.Errorf("ingress validate: %s; %s", strings.Join(problems, "; "), consequence))
+}
+
+// validateStorage checks where gateway.lock and the databases go, and where the
+// certificate storage is: after a Caddy swap a copy of Caddy's. Both are checked
+// before the first line of the verdict, so one run names every chown.
+func validateStorage(ing *caddymodule.Ingress, dataDir string) error {
 	var problems []string
 	what, consequence := "certificate storage", ""
 	if p := dataDirAccess(dataDir); p != "" {
@@ -203,7 +251,7 @@ func cmdIngress(args []string) error {
 			switch {
 			case n == 0:
 				fmt.Printf("certificates: none in %s yet; schild obtains what the Caddyfile asks for at start\n", ing.StorageRoot)
-			case asRoot:
+			case os.Geteuid() == 0:
 				fmt.Printf("certificates: %d in %s, reused at start\n", n, ing.StorageRoot)
 			default:
 				fmt.Printf("certificates: %d in %s, readable and writable for this user, reused at start\n", n, ing.StorageRoot)
@@ -213,6 +261,11 @@ func cmdIngress(args []string) error {
 	if len(problems) > 0 {
 		return refuse(what, consequence, problems)
 	}
+	return nil
+}
+
+// validateProvisioning lets Caddy build the config, without running it.
+func validateProvisioning(ing *caddymodule.Ingress, dataDir string) error {
 	// The temporary directory of the provisioning: the system's, else the
 	// data directory, which was just checked (read-only container).
 	if err := caddymodule.ValidateIngress(ing, dataDir); err != nil {
@@ -228,14 +281,19 @@ func cmdIngress(args []string) error {
 		}
 		return refuse("DNS provider", "schild would start, serve the certificates it holds and obtain or renew none that needs this token", bad)
 	}
-	// Provisioning opens no log file and dials no backend; what the
-	// Caddyfile needs from the file system is checked for this user.
+	return nil
+}
+
+// validateFileAccess checks for this user what the Caddyfile needs from the file
+// system: provisioning opens no log file and dials no backend. It is the last check and
+// prints the result.
+func validateFileAccess(ing *caddymodule.Ingress, dataDir string) error {
 	problems, warnings := fileAccess(os.Stdout, ing.JSON, dataDir)
 	if len(problems) > 0 {
 		return refuse("file access", "schild would not start", problems)
 	}
 	warnings += len(ing.Check.Warnings)
-	if asRoot {
+	if os.Geteuid() == 0 {
 		fmt.Println("file access: checked as root, which may do everything; check as the service user: sudo -u schild schild ingress validate")
 		warnings++
 	} else {
