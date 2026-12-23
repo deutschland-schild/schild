@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -77,7 +78,7 @@ type Modules struct {
 	WAF waf.WAF
 	// Behaviour holds the scenarios over several requests, the rate limits and
 	// the blocks of clients (FEAT-04 to FEAT-06), nil without its module.
-	Behaviour modules.Behaviour
+	Behaviour behaviour.Behaviour
 	// Monitoring counts every finished request (FEAT-11). nil: its module is not
 	// in the build, or monitoring.enabled is false.
 	Monitoring modules.CountsRequests
@@ -177,8 +178,8 @@ type reqInfo struct {
 	params       []string
 	evaluated    bool
 	// FEAT-05
-	watched   modules.WatchedRequest // nil: the behaviour module does not follow it
-	stopped   bool                   // answered by a module
+	watched   behaviour.WatchedRequest // nil: the behaviour module does not follow it
+	stopped   bool                     // answered by a module
 	forwarded bool
 	// Monitoring (FEAT-11): the response writer and body counter live in the
 	// request info, so counting adds no allocation.

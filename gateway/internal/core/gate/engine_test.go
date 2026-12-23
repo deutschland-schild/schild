@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -85,7 +85,7 @@ func withoutMonitoring(g *Gate) {
 
 // useBehaviour puts the module schild.behaviour on e with these blocks for a
 // website, or takes it away (nil).
-func useBehaviour(g *Gate, e *behaviour_engine.Engine, blocks ...modules.WebsiteBlock) {
+func useBehaviour(g *Gate, e *behaviour_engine.Engine, blocks ...behaviour.WebsiteBlock) {
 	m := *g.mods.Load()
 	m.Behaviour = nil
 	if e != nil {

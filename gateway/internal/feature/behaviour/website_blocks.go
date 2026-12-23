@@ -4,18 +4,16 @@ import (
 	"context"
 	"errors"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // WebsiteBlocks are the blocks for one website, set by its owner through the
 // integration API. Every call names the website, and nothing of another one is
 // seen or changed.
 type WebsiteBlocks interface {
-	BlocksOfWebsite(ctx context.Context, website string) []modules.WebsiteBlock
+	BlocksOfWebsite(ctx context.Context, website string) []WebsiteBlock
 	// AddWebsiteBlock stores b for d from now on, and returns it with its id and
 	// its times. ErrTooManyBlocks: the website has the most it may have.
-	AddWebsiteBlock(ctx context.Context, b modules.WebsiteBlock, d time.Duration) (modules.WebsiteBlock, error)
+	AddWebsiteBlock(ctx context.Context, b WebsiteBlock, d time.Duration) (WebsiteBlock, error)
 	// RemoveWebsiteBlock: own is false for a block that was not set through the
 	// integration API. It stays.
 	RemoveWebsiteBlock(ctx context.Context, website, id string) (found, own bool, err error)

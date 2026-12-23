@@ -55,7 +55,7 @@ func TestBehaviourNeedsTheModule(t *testing.T) {
 	}
 	for until, refused := range map[time.Duration]bool{time.Hour: true, -time.Hour: false} {
 		h := apptest.New(t, apptest.Options{Extra: behaviourOff})
-		raw, err := json.Marshal([]modules.WebsiteBlock{{Website: "shop", IP: "203.0.113.5", Until: time.Now().Add(until)}})
+		raw, err := json.Marshal([]behaviour.WebsiteBlock{{Website: "shop", IP: "203.0.113.5", Until: time.Now().Add(until)}})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -13,19 +13,18 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // websiteBlocksKey is the key of the blocks for one website in schild.db, a
-// list of modules.WebsiteBlock.
+// list of behaviour.WebsiteBlock.
 const websiteBlocksKey = "website_blocks_v1"
 
 // storedWebsiteBlocks reads the list a change starts from: another node of the
 // group may have changed it.
-func storedWebsiteBlocks(ctx context.Context, st *store.Store) ([]modules.WebsiteBlock, error) {
+func storedWebsiteBlocks(ctx context.Context, st *store.Store) ([]behaviour.WebsiteBlock, error) {
 	raw, err := st.Get(ctx, websiteBlocksKey)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		// Not an empty list: the next change would store it over the real one.
@@ -34,7 +33,7 @@ func storedWebsiteBlocks(ctx context.Context, st *store.Store) ([]modules.Websit
 	if len(raw) == 0 {
 		return nil, nil
 	}
-	var list []modules.WebsiteBlock
+	var list []behaviour.WebsiteBlock
 	if err := json.Unmarshal(raw, &list); err != nil {
 		return nil, err
 	}
@@ -64,9 +63,9 @@ func (s *BehaviourState) loadWebsiteBlocks(ctx context.Context) {
 	s.websites.Set(list)
 }
 
-func (m *BehaviourService) BlocksOfWebsite(ctx context.Context, website string) []modules.WebsiteBlock {
+func (m *BehaviourService) BlocksOfWebsite(ctx context.Context, website string) []behaviour.WebsiteBlock {
 	now := time.Now().UTC()
-	var out []modules.WebsiteBlock
+	var out []behaviour.WebsiteBlock
 	for _, b := range m.websites.Current() {
 		if b.Website == website && !b.Expired(now) {
 			out = append(out, b)
@@ -75,15 +74,15 @@ func (m *BehaviourService) BlocksOfWebsite(ctx context.Context, website string) 
 	return out
 }
 
-func (m *BehaviourService) AddWebsiteBlock(ctx context.Context, b modules.WebsiteBlock, d time.Duration) (modules.WebsiteBlock, error) {
+func (m *BehaviourService) AddWebsiteBlock(ctx context.Context, b behaviour.WebsiteBlock, d time.Duration) (behaviour.WebsiteBlock, error) {
 	m.websites.mu.Lock()
 	defer m.websites.mu.Unlock()
 	list, err := storedWebsiteBlocks(ctx, m.core.Store)
 	if err != nil {
-		return modules.WebsiteBlock{}, err
+		return behaviour.WebsiteBlock{}, err
 	}
 	now := time.Now().UTC().Truncate(time.Second)
-	kept := make([]modules.WebsiteBlock, 0, len(list)+1)
+	kept := make([]behaviour.WebsiteBlock, 0, len(list)+1)
 	count := 0
 	for _, x := range list {
 		if x.Expired(now) {
@@ -95,7 +94,7 @@ func (m *BehaviourService) AddWebsiteBlock(ctx context.Context, b modules.Websit
 		}
 	}
 	if count >= contract.MaxBlocksPerWebsite {
-		return modules.WebsiteBlock{}, behaviour.ErrTooManyBlocks
+		return behaviour.WebsiteBlock{}, behaviour.ErrTooManyBlocks
 	}
 	b.ID, b.SetBy, b.Since, b.Until = "wb_"+msg.NewID()[:12], contractapi.SetByIntegration, now, now.Add(d)
 	kept = append(kept, b)
@@ -106,7 +105,7 @@ func (m *BehaviourService) AddWebsiteBlock(ctx context.Context, b modules.Websit
 		"effect":     "website_block",
 	}))
 	if err != nil {
-		return modules.WebsiteBlock{}, err
+		return behaviour.WebsiteBlock{}, err
 	}
 	return b, nil
 }
@@ -119,7 +118,7 @@ func (m *BehaviourService) RemoveWebsiteBlock(ctx context.Context, website, id s
 		return false, false, err
 	}
 	now := time.Now().UTC()
-	i := slices.IndexFunc(list, func(b modules.WebsiteBlock) bool { return b.ID == id && b.Website == website && !b.Expired(now) })
+	i := slices.IndexFunc(list, func(b behaviour.WebsiteBlock) bool { return b.ID == id && b.Website == website && !b.Expired(now) })
 	if i < 0 {
 		return false, false, nil
 	}
@@ -133,7 +132,7 @@ func (m *BehaviourService) RemoveWebsiteBlock(ctx context.Context, website, id s
 
 // storeWebsiteBlocks stores list with its audit entry and puts it in force.
 // Called with websites.mu held.
-func (m *BehaviourService) storeWebsiteBlocks(ctx context.Context, list []modules.WebsiteBlock, entry func(auditlog.Origin) []auditlog.Entry) error {
+func (m *BehaviourService) storeWebsiteBlocks(ctx context.Context, list []behaviour.WebsiteBlock, entry func(auditlog.Origin) []auditlog.Entry) error {
 	raw, err := json.Marshal(list)
 	if err != nil {
 		return err
@@ -145,7 +144,7 @@ func (m *BehaviourService) storeWebsiteBlocks(ctx context.Context, list []module
 	return nil
 }
 
-func clientOf(b modules.WebsiteBlock) string {
+func clientOf(b behaviour.WebsiteBlock) string {
 	if b.IP != "" {
 		return b.IP
 	}

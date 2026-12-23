@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // PersistentWebsiteBlocksState are the blocks for one website each (FEAT-04 §7,
@@ -19,12 +19,12 @@ type PersistentWebsiteBlocksState struct {
 }
 
 type websiteBlocks struct {
-	stored []modules.WebsiteBlock
+	stored []behaviour.WebsiteBlock
 	bySite map[string][]*compiledWebsiteBlock
 }
 
 type compiledWebsiteBlock struct {
-	modules.WebsiteBlock
+	behaviour.WebsiteBlock
 	prefix netip.Prefix
 	reason string // built once, not for every request it refuses
 }
@@ -37,10 +37,10 @@ func NewPersistentWebsiteBlocksState() *PersistentWebsiteBlocksState {
 }
 
 // Current returns the blocks, also those that are over. Do not change the slice.
-func (l *PersistentWebsiteBlocksState) Current() []modules.WebsiteBlock { return l.cur.Load().stored }
+func (l *PersistentWebsiteBlocksState) Current() []behaviour.WebsiteBlock { return l.cur.Load().stored }
 
 // Set replaces all website blocks. Invalid entries are skipped.
-func (l *PersistentWebsiteBlocksState) Set(blocks []modules.WebsiteBlock) {
+func (l *PersistentWebsiteBlocksState) Set(blocks []behaviour.WebsiteBlock) {
 	bySite := map[string][]*compiledWebsiteBlock{}
 	for _, b := range blocks {
 		if b.Website == "" {

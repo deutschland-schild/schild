@@ -4,15 +4,16 @@ import (
 	"net/http"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // behaviourRequest is what the gate tells of a request to the module with the
 // behaviour rules.
-func (g *Gate) behaviourRequest(r *http.Request, ri *reqInfo) modules.BehaviourRequest {
+func (g *Gate) behaviourRequest(r *http.Request, ri *reqInfo) behaviour.BehaviourRequest {
 	proxies := g.settings.Load().Resolver
-	q := modules.BehaviourRequest{GuardRequest: g.guardRequest(r, ri), OwnOfWebsite: ri.allowWebsite, Attribution: ri.client.Attribution, Geo: ri.geo}
+	q := behaviour.BehaviourRequest{GuardRequest: g.guardRequest(r, ri), OwnOfWebsite: ri.allowWebsite, Attribution: ri.client.Attribution, Geo: ri.geo}
 	ip, ua := ri.client.IP.Unmap(), r.UserAgent()
 	if proxies != nil {
 		q.ClientIsProxy = proxies.Trusted(ip)

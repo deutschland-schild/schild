@@ -96,7 +96,7 @@ func every(d time.Duration, f func()) func(context.Context) {
 
 var (
 	_ modules.SchildService   = (*BehaviourService)(nil)
-	_ modules.Behaviour       = (*BehaviourService)(nil)
+	_ behaviour.Behaviour     = (*BehaviourService)(nil)
 	_ modules.TakesSettings   = (*BehaviourService)(nil)
 	_ behaviour.Blocks        = (*BehaviourService)(nil)
 	_ behaviour.EndsBlocks    = (*BehaviourService)(nil)

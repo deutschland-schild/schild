@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // What the gateway does for the module schild.behaviour, and without it.
@@ -79,7 +80,7 @@ func (gw *Gateway) checkWebsiteBlocks(ctx context.Context, from map[string]modul
 	if len(raw) == 0 {
 		return nil
 	}
-	var list []modules.WebsiteBlock
+	var list []behaviour.WebsiteBlock
 	if err := json.Unmarshal(raw, &list); err != nil {
 		return fmt.Errorf("website blocks: %w", err)
 	}

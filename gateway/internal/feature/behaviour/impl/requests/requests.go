@@ -48,7 +48,7 @@ type watched struct {
 
 var methodRe = regexp.MustCompile(`^[A-Z]{1,16}$`)
 
-func (p *Checker) Check(r *http.Request, q modules.BehaviourRequest) (modules.WatchedRequest, *modules.Refusal) {
+func (p *Checker) Check(r *http.Request, q behaviour.BehaviourRequest) (behaviour.WatchedRequest, *modules.Refusal) {
 	if !q.Own {
 		if reason := p.WebsiteBlocks.Match(q.Website, q.Client, q.Time); reason != "" {
 			w := &watched{Request: behaviour_engine.Request{Received: q.Time}}
@@ -97,7 +97,7 @@ func (w *watched) writeTooMany(rw http.ResponseWriter, r *http.Request) int {
 	return http.StatusTooManyRequests
 }
 
-func (p *Checker) fill(b *behaviour_engine.Request, r *http.Request, q modules.BehaviourRequest) {
+func (p *Checker) fill(b *behaviour_engine.Request, r *http.Request, q behaviour.BehaviourRequest) {
 	ip := q.Client.Unmap()
 	method := strings.ToUpper(r.Method)
 	if !methodRe.MatchString(method) {
@@ -136,7 +136,7 @@ func (p *Checker) fingerprint(b *behaviour_engine.Request, r *http.Request, trus
 
 func (w *watched) OverObservedLimit() bool { return w.over }
 
-func (w *watched) Inspected(r *http.Request, found modules.Inspection) *modules.Refusal {
+func (w *watched) Inspected(r *http.Request, found behaviour.Inspection) *modules.Refusal {
 	// FEAT-06 shape_block: a malicious request shape seen from many
 	// senders is stopped for any sender while its wave runs.
 	if len(found.Rules) > 0 && !w.own {
@@ -160,7 +160,7 @@ func (w *watched) Inspected(r *http.Request, found modules.Inspection) *modules.
 	return nil
 }
 
-func (w *watched) Done(end modules.RequestEnd) {
+func (w *watched) Done(end behaviour.RequestEnd) {
 	w.Time = end.Time
 	w.outcome.Forwarded, w.outcome.WAFRules = end.Forwarded, end.Rules
 	if end.Forwarded {
@@ -289,4 +289,4 @@ func loginUserHash(r *http.Request, body func() (io.Reader, error), fields []str
 
 func trim(s string, n int) string { return s[:min(len(s), n)] }
 
-var _ modules.Behaviour = (*Checker)(nil)
+var _ behaviour.Behaviour = (*Checker)(nil)
