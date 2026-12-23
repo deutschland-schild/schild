@@ -69,12 +69,12 @@ func TestStopDuringALoadOfItsOwn(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			if err := s.PutRoute(context.Background(), testRoute("shop", "http://127.0.0.1:1")); err != nil {
+			if err := s.Put(context.Background(), testRoute("shop", "http://127.0.0.1:1")); err != nil {
 				t.Error(err)
 			}
 		}()
 		ends(t, "the call", done)
-		if _, held, err := s.GetRoute("shop"); !held || err != nil {
+		if _, held, err := s.Get("shop"); !held || err != nil {
 			t.Fatalf("held %v, %v", held, err)
 		}
 	})

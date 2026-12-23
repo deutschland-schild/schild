@@ -42,23 +42,23 @@ func TestRouteCallOutlivesItsModule(t *testing.T) {
 	if third == second {
 		t.Fatal("the reload made no new module")
 	}
-	if _, held, err := third.GetRoute("extra"); !held || err != nil {
+	if _, held, err := third.Get("extra"); !held || err != nil {
 		t.Fatalf("the route after the reload: held %v, %v", held, err)
 	}
-	if err := first.PutRoute(context.Background(), benchRoute(b, "late")); err != nil {
+	if err := first.Put(context.Background(), benchRoute(b, "late")); err != nil {
 		t.Fatalf("a call through the module of the first config: %v", err)
 	}
-	if list, err := module().ListRoutes(); err != nil || len(list) != 2 || !b.served("late.example") {
+	if list, err := module().List(); err != nil || len(list) != 2 || !b.served("late.example") {
 		t.Fatalf("after it: %d routes, %v, served %v; want both routes", len(list), err, b.served("late.example"))
 	}
 	if code, body := b.API("DELETE", "/routes/extra", nil); code != 204 || b.served("extra.example") {
 		t.Fatalf("DELETE: %d %s, still served: %v", code, body, b.served("extra.example"))
 	}
 	// The module of the first config held the route. It does not bring it back.
-	if err := first.PutRoute(context.Background(), benchRoute(b, "again")); err != nil {
+	if err := first.Put(context.Background(), benchRoute(b, "again")); err != nil {
 		t.Fatal(err)
 	}
-	if _, held, err := module().GetRoute("extra"); held || err != nil || b.served("extra.example") {
+	if _, held, err := module().Get("extra"); held || err != nil || b.served("extra.example") {
 		t.Fatalf("a call through the first module: the removed route is held %v, %v, served %v", held, err, b.served("extra.example"))
 	}
 }

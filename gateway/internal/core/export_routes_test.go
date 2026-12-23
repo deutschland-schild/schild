@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/routes"
+	dynamic_routes_contract "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
 	dynamic_routes "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/impl"
 )
 
@@ -352,7 +353,7 @@ func (gw *Gateway) PutRoute(ctx context.Context, r routes.Route) error {
 	if err != nil {
 		return err
 	}
-	return m.PutRoute(ctx, r)
+	return m.Put(ctx, r)
 }
 
 func (gw *Gateway) DeleteRoute(ctx context.Context, id string) error {
@@ -360,7 +361,7 @@ func (gw *Gateway) DeleteRoute(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	return m.DeleteRoute(ctx, id)
+	return m.Delete(ctx, id)
 }
 
 func (gw *Gateway) ListRoutes() ([]routes.Route, error) {
@@ -368,7 +369,7 @@ func (gw *Gateway) ListRoutes() ([]routes.Route, error) {
 	if err != nil {
 		return nil, err
 	}
-	return m.ListRoutes()
+	return m.List()
 }
 
 func (gw *Gateway) GetRoute(id string) (routes.Route, bool, error) {
@@ -376,7 +377,7 @@ func (gw *Gateway) GetRoute(id string) (routes.Route, bool, error) {
 	if err != nil {
 		return routes.Route{}, false, err
 	}
-	return m.GetRoute(id)
+	return m.Get(id)
 }
 
 // RouteConflicts are the routes that are held and not loaded.
@@ -397,15 +398,22 @@ func (gw *Gateway) SyncRoutes() {
 	m.Look()
 }
 
-// The codes of a refused call.
-const (
-	RouteHostTaken  = dynamic_routes.RouteHostTaken
-	RouteNotStored  = dynamic_routes.RouteNotStored
-	RouteUnreadable = dynamic_routes.RouteUnreadable
+// The errors of a refused call.
+var (
+	RouteHostTaken  = dynamic_routes_contract.ErrHostTaken
+	RouteNotStored  = dynamic_routes_contract.ErrNotStored
+	RouteUnreadable = dynamic_routes_contract.ErrUnreadable
 )
 
-// RouteCode is the code of err, "" when it has none.
-var RouteCode = dynamic_routes.RouteCode
+// RouteCode is which of them err is, nil for none.
+func RouteCode(err error) error {
+	for _, code := range []error{RouteHostTaken, RouteNotStored, RouteUnreadable} {
+		if errors.Is(err, code) {
+			return code
+		}
+	}
+	return nil
+}
 
 // RoutesHeader is the line the builds 0.1.0-alpha.8 to 0.1.0-alpha.17 wrote above the
 // blocks rendered. It is spelled out: such files are on the disks of operators.

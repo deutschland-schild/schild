@@ -84,6 +84,7 @@ var (
 		"internal/feature/cluster",
 		"internal/feature/crawlers",
 		"internal/feature/dashboard",
+		"internal/feature/dynamic_routes",
 		"internal/feature/geo",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",

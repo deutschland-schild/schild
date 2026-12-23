@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
 )
 
 // publishRoute writes the record of a route to the group: the route, or
@@ -112,7 +113,7 @@ func (m *DynamicRoutesState) sharedHostLocked(r routes.Route) error {
 	for _, id := range ids {
 		for _, h := range m.view[id].Hosts {
 			if hosts[h] {
-				return &routeError{Code: RouteHostTaken, Err: fmt.Errorf("host %q is claimed by both route %q and %q; a host belongs to one route", h, id, r.ID)}
+				return &routeError{refusal: dynamic_routes.ErrHostTaken, cause: fmt.Errorf("host %q is claimed by both route %q and %q; a host belongs to one route", h, id, r.ID)}
 			}
 		}
 	}
