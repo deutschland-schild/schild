@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
 )
 
 func (m *DynamicRoutesState) routesPath() string {
@@ -43,10 +44,10 @@ func (m *DynamicRoutesState) ensureRoutesLocked() error {
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 	case err != nil:
-		return &routeError{Code: RouteUnreadable, Err: fmt.Errorf("the routes of this gateway cannot be read: %w", err)}
+		return &routeError{refusal: dynamic_routes.ErrUnreadable, cause: fmt.Errorf("the routes of this gateway cannot be read: %w", err)}
 	default:
 		unreadable := func(err error) error {
-			return &routeError{Code: RouteUnreadable, Err: fmt.Errorf("the routes of this gateway cannot be read: %s: %w. Repair the file, or move it away: a gateway of a group takes its routes from the group again", m.routesPath(), err)}
+			return &routeError{refusal: dynamic_routes.ErrUnreadable, cause: fmt.Errorf("the routes of this gateway cannot be read: %s: %w. Repair the file, or move it away: a gateway of a group takes its routes from the group again", m.routesPath(), err)}
 		}
 		var rows []json.RawMessage
 		if err := json.Unmarshal(raw, &rows); err != nil {
@@ -73,7 +74,7 @@ func (m *DynamicRoutesState) ensureRoutesLocked() error {
 		notes, err := group.CancelledNew()
 		if err != nil {
 			// Without the notes a route that was removed could be handed over.
-			return &routeError{Code: RouteUnreadable, Err: fmt.Errorf("the routes of this gateway cannot be read: the notes of the removed routes in cluster.db: %w", err)}
+			return &routeError{refusal: dynamic_routes.ErrUnreadable, cause: fmt.Errorf("the routes of this gateway cannot be read: the notes of the removed routes in cluster.db: %w", err)}
 		}
 		cancelled = notes
 	}
@@ -319,7 +320,7 @@ func (m *DynamicRoutesState) probeStoreLocked(id string, next map[string]routes.
 			err = m.group().CanWrite()
 		}
 		if err != nil {
-			return &routeError{Code: RouteNotStored, Err: fmt.Errorf("cluster.db takes no write now, so route %q was not loaded and nothing was changed: %w", id, err)}
+			return &routeError{refusal: dynamic_routes.ErrNotStored, cause: fmt.Errorf("cluster.db takes no write now, so route %q was not loaded and nothing was changed: %w", id, err)}
 		}
 		return nil
 	}
@@ -329,12 +330,12 @@ func (m *DynamicRoutesState) probeStoreLocked(id string, next map[string]routes.
 		err = probeFile(m.routesPath(), raw)
 	}
 	if err != nil {
-		return &routeError{Code: RouteNotStored, Err: fmt.Errorf("route %q could not be stored in %s, so it was not loaded and nothing was changed: %w", id, m.routesPath(), err)}
+		return &routeError{refusal: dynamic_routes.ErrNotStored, cause: fmt.Errorf("route %q could not be stored in %s, so it was not loaded and nothing was changed: %w", id, m.routesPath(), err)}
 	}
 	return nil
 }
 
-// removeInvalidRouteLocked is DeleteRoute for an id the view does not hold:
+// removeInvalidRouteLocked is Delete for an id the view does not hold:
 // it takes the rows of routes.json with that id that do not keep the bounds
 // of a route out of the file (point 8 at the top of dynamic_routes_state.go). They were
 // never loaded and have no record, so the file is the only step.
@@ -347,7 +348,7 @@ func (m *DynamicRoutesState) removeInvalidRouteLocked(id string) error {
 	m.invalid = left
 	if err := m.saveRoutesLocked(); err != nil {
 		m.invalid, m.fileStale = old, wasStale
-		return &routeError{Code: RouteNotStored, Err: fmt.Errorf("route %q could not be taken out of %s, nothing was changed: %w", id, m.routesPath(), err)}
+		return &routeError{refusal: dynamic_routes.ErrNotStored, cause: fmt.Errorf("route %q could not be taken out of %s, nothing was changed: %w", id, m.routesPath(), err)}
 	}
 	m.core.Log.Info("routes: a route of routes.json that did not keep the bounds of a route was removed by a call", "id", id)
 	return nil
@@ -372,9 +373,9 @@ func (m *DynamicRoutesState) cancelRouteHandoverLocked(old routes.Route) error {
 	case errors.Is(err, cluster.ErrHeld):
 		// The record came in and is not put in yet: the look does that.
 		m.stale = true
-		return &routeError{Code: RouteNotStored, Err: fmt.Errorf("the group wrote a record of route %q while the call ran, nothing was changed. The gateway takes the route of the group now: look at it and call again", old.ID)}
+		return &routeError{refusal: dynamic_routes.ErrNotStored, cause: fmt.Errorf("the group wrote a record of route %q while the call ran, nothing was changed. The gateway takes the route of the group now: look at it and call again", old.ID)}
 	}
-	return &routeError{Code: RouteNotStored, Err: fmt.Errorf("the removal of route %q could not be stored in cluster.db, nothing was changed: %w", old.ID, err)}
+	return &routeError{refusal: dynamic_routes.ErrNotStored, cause: fmt.Errorf("the removal of route %q could not be stored in cluster.db, nothing was changed: %w", old.ID, err)}
 }
 
 // storeRouteLocked makes the change of one route durable and puts it into
@@ -428,7 +429,7 @@ func (m *DynamicRoutesState) storeRouteLocked(id string, r *routes.Route) error 
 		return nil
 	}
 	m.rollbackStoredRouteLocked(id, old, had, oldOrder, hadOrder)
-	return &routeError{Code: RouteNotStored, Err: fmt.Errorf("route %q could not be stored in %s, nothing was changed: %w", id, m.routesPath(), err)}
+	return &routeError{refusal: dynamic_routes.ErrNotStored, cause: fmt.Errorf("route %q could not be stored in %s, nothing was changed: %w", id, m.routesPath(), err)}
 }
 
 // recordRouteChangeLocked writes the durable step of a route change: the
@@ -449,7 +450,7 @@ func (m *DynamicRoutesState) recordRouteChangeLocked(id string, r *routes.Route,
 		} else {
 			rec, err := m.publishRoute(id, r)
 			if err != nil {
-				return &routeError{Code: RouteNotStored, Err: fmt.Errorf("the record of route %q could not be written to the group, nothing was changed: %w", id, err)}
+				return &routeError{refusal: dynamic_routes.ErrNotStored, cause: fmt.Errorf("the record of route %q could not be written to the group, nothing was changed: %w", id, err)}
 			}
 			m.order[id] = routeOrder{hlc: rec.HLC, origin: rec.Origin}
 			if _, noted := m.cancelled[id]; noted && r != nil {

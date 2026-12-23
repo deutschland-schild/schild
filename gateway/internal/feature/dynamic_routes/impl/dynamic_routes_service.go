@@ -6,6 +6,9 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/for_dashboard_api"
 )
 
 // DynamicRoutesService looks every second whether the routes, their files and what Caddy
@@ -31,6 +34,10 @@ func (s *DynamicRoutesService) Stop() {
 	if s.stopLooking != nil {
 		s.stopLooking()
 	}
+}
+
+func (s *DynamicRoutesService) DashboardEndpoints() []dashboard.Endpoint {
+	return for_dashboard_api.Endpoints(s)
 }
 
 func (s *DynamicRoutesService) lookEverySecond(ctx context.Context) {
@@ -70,7 +77,9 @@ func (s *DynamicRoutesService) load(ctx context.Context) {
 }
 
 var (
-	_ modules.SchildService    = (*DynamicRoutesService)(nil)
-	_ modules.ChangesCaddyfile = (*DynamicRoutesService)(nil)
-	_ cluster.TakesGroupRoutes = (*DynamicRoutesService)(nil)
+	_ modules.SchildService                = (*DynamicRoutesService)(nil)
+	_ modules.ChangesCaddyfile             = (*DynamicRoutesService)(nil)
+	_ dynamic_routes.DynamicRoutes         = (*DynamicRoutesService)(nil)
+	_ dashboard.ProvidesDashboardEndpoints = (*DynamicRoutesService)(nil)
+	_ cluster.TakesGroupRoutes             = (*DynamicRoutesService)(nil)
 )

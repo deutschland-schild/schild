@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
 )
 
 // The routes of this gateway: what holds, and what settles a doubt.
@@ -216,12 +217,9 @@ type routeOrder struct {
 	origin string
 }
 
-// routeError is a refusal of PutRoute or DeleteRoute that is not a refusal
-// of the load and not "no such route" (os.ErrNotExist).
-type routeError struct {
-	Code string
-	Err  error
-}
+// routeError is one of the errors of dynamic_routes. Its text is that of cause, which says
+// what happened to which route.
+type routeError struct{ refusal, cause error }
 
 // RouteConflict names a route that is held and not loaded, because a route
 // whose record is earlier has one of its hosts.
@@ -230,20 +228,6 @@ type RouteConflict struct {
 	Host   string `json:"host"`
 	HeldBy string `json:"held_by"`
 }
-
-// The codes of a routeError: a closed list.
-const (
-	// routeInvalid: the route does not keep the bounds of contract/routes.
-	routeInvalid = "invalid"
-	// RouteHostTaken: another route this gateway holds has one of the hosts.
-	RouteHostTaken = "host_taken"
-	// RouteNotStored: the change could not be made durable (the record of
-	// the group, or routes.json on a single gateway). Nothing changed,
-	// unless the text says that the routes of before are not loaded yet.
-	RouteNotStored = "not_stored"
-	// RouteUnreadable: routes.json is there and cannot be read.
-	RouteUnreadable = "unreadable"
-)
 
 const (
 	routesFileName = "routes.json"
@@ -281,22 +265,10 @@ func NewDynamicRoutesState(core modules.SchildCore) *DynamicRoutesState {
 	return &DynamicRoutesState{core: core}
 }
 
-func (e *routeError) Error() string { return e.Err.Error() }
-func (e *routeError) Unwrap() error { return e.Err }
+func (e *routeError) Error() string   { return e.cause.Error() }
+func (e *routeError) Unwrap() []error { return []error{e.refusal, e.cause} }
 
-// RouteCode is the code of err, "" when it has none.
-func RouteCode(err error) string {
-	var e *routeError
-	if errors.As(err, &e) {
-		return e.Code
-	}
-	return ""
-}
-
-// ListRoutes returns all declarative routes this gateway holds sorted by
-// ID. An error means that the routes are not known (routes.json or the
-// notes of cluster.db cannot be read): never an empty list then.
-func (m *DynamicRoutesState) ListRoutes() ([]routes.Route, error) {
+func (m *DynamicRoutesState) List() ([]routes.Route, error) {
 	m.viewLock.Lock()
 	defer m.viewLock.Unlock()
 	if err := m.ensureRoutesLocked(); err != nil {
@@ -311,9 +283,7 @@ func (m *DynamicRoutesState) ListRoutes() ([]routes.Route, error) {
 	return out, nil
 }
 
-// GetRoute returns one declarative route by ID. An error means that the
-// routes are not known, as for ListRoutes: never "no such route" then.
-func (m *DynamicRoutesState) GetRoute(id string) (routes.Route, bool, error) {
+func (m *DynamicRoutesState) Get(id string) (routes.Route, bool, error) {
 	m.viewLock.Lock()
 	defer m.viewLock.Unlock()
 	if err := m.ensureRoutesLocked(); err != nil {
@@ -367,24 +337,24 @@ func (m *DynamicRoutesState) Destruct() error {
 	return nil
 }
 
-// PutRoute checks a route, loads it into Caddy without downtime and makes
+// Put checks a route, loads it into Caddy without downtime and makes
 // it durable: the record of the group, or routes.json on a single gateway.
 // A call that returns an error changed nothing (point 3 at the top of this
 // file).
-func (m *DynamicRoutesState) PutRoute(ctx context.Context, route routes.Route) error {
+func (m *DynamicRoutesState) Put(ctx context.Context, route routes.Route) error {
 	if err := route.Validate(); err != nil {
-		return &routeError{Code: routeInvalid, Err: err}
+		return err
 	}
 	return m.changeRoute(route.ID, &route)
 }
 
-// DeleteRoute removes a declarative route: it loads the other routes, and
-// makes the removal durable as PutRoute does (in a group a tombstone).
-func (m *DynamicRoutesState) DeleteRoute(ctx context.Context, id string) error {
+// Delete removes a declarative route: it loads the other routes, and
+// makes the removal durable as Put does (in a group a tombstone).
+func (m *DynamicRoutesState) Delete(ctx context.Context, id string) error {
 	return m.changeRoute(id, nil)
 }
 
-// changeRoute is PutRoute (r set) and DeleteRoute (r nil).
+// changeRoute is Put (r set) and Delete (r nil).
 func (m *DynamicRoutesState) changeRoute(id string, route *routes.Route) error {
 	m.loadLock.Lock()
 	defer m.loadLock.Unlock()
@@ -446,7 +416,7 @@ func (m *DynamicRoutesState) changeRoute(id string, route *routes.Route) error {
 	// they do not yet.
 	if loadErr := m.loadViewLocked(); loadErr != nil {
 		m.core.Log.Error("routes: a change that could not be stored was loaded, and the routes of before could not be loaded again; trying until they run", "id", id, "err", loadErr)
-		err = &routeError{Code: RouteNotStored, Err: fmt.Errorf("%w. The change was loaded into Caddy, and the routes of before could not be loaded again (%v); the gateway tries until they run", err, loadErr)}
+		err = &routeError{refusal: dynamic_routes.ErrNotStored, cause: fmt.Errorf("%w. The change was loaded into Caddy, and the routes of before could not be loaded again (%v); the gateway tries until they run", err, loadErr)}
 	}
 	return err
 }
