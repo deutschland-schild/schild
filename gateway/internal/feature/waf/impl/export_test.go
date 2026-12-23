@@ -2,6 +2,6 @@ package impl
 
 // What the tests of `schild rules` need.
 var (
-	SyncRules = syncRules
+	SyncRules     = syncRules
 	ResetCrowdsec = resetCrowdsec
 )
