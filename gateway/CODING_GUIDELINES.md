@@ -148,10 +148,12 @@ A feature that others ask, or that adds something to another module, has two mor
 feature/dynamic_routes/
   dynamic_routes.go          DynamicRoutes: the interface of the feature, and its errors
   for_dashboard_api/         the endpoints it adds to the dashboard API
+  for_storage/               the tables it adds to schild.db
 ```
 
 - **The top level is the API of the feature:** interfaces and types others may use. `impl` fulfils them and is private: only `caddymodule` and tests import it.
 - **`for_<name>/` is what a feature adds to another one:** `for_dashboard_api`, `for_integration_api`, `for_agent_api`. The name says the direction. It translates between the two: for an API it reads the request, calls the interface at the top level and writes the answer. It does not import `impl`, and it decides nothing about the domain.
+- **`for_storage/` is what a feature adds to the storage of the core:** the definition of its tables, and what has to happen to them when old data is removed, when everything about an IP address is deleted, and when a group shares them. The core opens the database and the transaction, and it knows no table of a feature. The queries only the feature needs lie in `impl`.
 - **What belongs to the feature itself has no `for_`:** `config`, `impl`, and parts such as `impl/sink`.
 
 A module registers its endpoints, and the API collects them from all modules when it starts. So the API knows no single module, no module has to register or unregister anything, and a build without the API needs no special case:
