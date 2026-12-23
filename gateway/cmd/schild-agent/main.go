@@ -18,6 +18,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/process_log"
 )
 
 func main() {
@@ -40,7 +41,7 @@ func main() {
 		fmt.Fprint(os.Stderr, hostcli.AgentUsage)
 		os.Exit(2)
 	}
-	if err := hostcli.Agent(sub, args, hostcli.Logger("schild-agent")); err != nil {
+	if err := hostcli.Agent(sub, args, process_log.Logger("schild-agent")); err != nil {
 		fmt.Fprintln(os.Stderr, "schild-agent:", err)
 		os.Exit(1)
 	}

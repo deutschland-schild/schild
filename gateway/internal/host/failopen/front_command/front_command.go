@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/host/failopen"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/process_log"
 )
 
 // FrontCommand is `schild front`.
@@ -40,7 +40,7 @@ func runFront(args []string) error {
 	if *appURL == "" {
 		return errors.New("front: --app URL")
 	}
-	log := hostcli.Logger("schild").With("component", "schild-front")
+	log := process_log.Logger("schild").With("component", "schild-front")
 	f, err := failopen.New(*schild, *appURL, *timeout, log)
 	if err != nil {
 		return err
