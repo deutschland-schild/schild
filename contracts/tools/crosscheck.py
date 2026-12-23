@@ -698,8 +698,6 @@ def site_config(v):
     hl = lis.get("health", "")
     if hl and hl in (met, lis.get("proxy", "")):
         raise Reject("config", "listen.health shared")
-    if "agent_api" in v:  # v0.4 MVP-21: own loopback listener, never the metrics or health one
-        if al == met or (hl and al == hl):
 
 
 def lab_config(v):
