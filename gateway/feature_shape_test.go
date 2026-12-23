@@ -56,7 +56,7 @@ var commandsOnly = []string{
 // feature that has only that one and is still listed, so the list only shrinks.
 var implStillHasComment = []string{
 	"behaviour", 
-	"servercheck", "setup_wizard", "waf",
+	"servercheck", "waf",
 }
 
 // forFolders are what a feature can add something to: the APIs, and the storage of the
