@@ -47,6 +47,10 @@ type Identity struct {
 type HasGroup interface {
 	// Group is nil without cluster.enabled.
 	Group() Group
+	// TakeOver is called when the config of this service comes into force, before the
+	// group opens and at each reload. From then on the group, which outlives the config,
+	// calls the modules of this config.
+	TakeOver()
 }
 
 // Group is this gateway as a node of its group. It goes on through a reload, so the

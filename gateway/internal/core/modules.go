@@ -238,6 +238,9 @@ func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
 	set.next.Store(nil)
 	gw.handover.Lock()
 	gw.modules.Store(set)
+	if set.group != nil {
+		set.group.TakeOver()
+	}
 	gw.handover.Unlock()
 	gw.Gate.UseModules(set.gate)
 }

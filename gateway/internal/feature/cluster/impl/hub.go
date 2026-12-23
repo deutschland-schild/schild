@@ -6,9 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -50,7 +48,7 @@ func (s *ClusterState) hubOfGroup() hubIndex {
 
 // startGroupHub shares the hub index with the group.
 func (s *ClusterState) startGroupHub(ctx context.Context) {
-	rules, _, _ := modules.Find[waf.Rules](s.core.Services())
+	rules := s.connected.Load().rules
 	if rules == nil {
 		return
 	}

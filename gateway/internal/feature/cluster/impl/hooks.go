@@ -243,7 +243,7 @@ func SetWarmRetry(d time.Duration) (undo func()) {
 
 // HashedBlocks are the incident numbers the hash of blocks covers now.
 func (s *ClusterState) HashedBlocks() []string {
-	out, _ := s.groupBlocks().GroupBlocks(time.Now())
+	out, _ := s.connected.Load().blocks.GroupBlocks(time.Now())
 	sort.Strings(out)
 	return out
 }
@@ -454,6 +454,6 @@ func (s *ClusterState) BetweenRounds(f func()) {
 
 // ServeAlone is a group without a node.
 func (s *ClusterState) ServeAlone(gateway group.Gateway) *ClusterState {
-	s.serve(gateway)
+	s.gateway = gateway
 	return s
 }

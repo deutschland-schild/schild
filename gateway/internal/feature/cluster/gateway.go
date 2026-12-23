@@ -5,15 +5,11 @@ import (
 	"net/netip"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// Gateway is what the gateway does for its group. TEMPORARY, but for Running: until the
-// settings, the rule exceptions and the gate are modules.
+// Gateway is what the gateway does for its group. TEMPORARY: until the settings, the
+// rule exceptions and the gate are modules.
 type Gateway struct {
-	// Running are the services of the config that runs now. modules.SchildCore.Services are
-	// those of one config, and the group goes on through a reload.
-	Running func() []modules.SchildService
 	// Shares is what the gateway itself shares.
 	Shares SharesOfGateway
 	// Retired are values an earlier build shared. This one neither hands them over

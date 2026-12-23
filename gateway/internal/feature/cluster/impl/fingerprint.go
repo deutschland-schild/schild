@@ -263,7 +263,7 @@ func (s *ClusterState) computeStateLook(ctx context.Context, now time.Time) (loo
 	before := s.statePoints(now)
 	lines := map[string][]string{}
 	var ends time.Time
-	if b := s.groupBlocks(); b != nil {
+	if b := s.connected.Load().blocks; b != nil {
 		if lines[stateBlocks], ends = b.GroupBlocks(now); !ends.IsZero() && ends.Before(until) {
 			until = ends
 		}
@@ -583,7 +583,7 @@ func (s *ClusterState) repairState(ctx context.Context, member string, classes [
 	again := map[string]bool{}
 	for _, class := range classes {
 		if class == stateBlocks {
-			if b := s.groupBlocks(); b != nil {
+			if b := s.connected.Load().blocks; b != nil {
 				b.TakeAllBlocks()
 			}
 			continue
