@@ -266,7 +266,8 @@ Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anl
 - Ein Caddy läuft mit genau einer `schild.yaml`. Nennen zwei Websites verschiedene Dateien, lehnt Caddy die Konfiguration ab.
 - Eine geänderte `schild.yaml` übernimmt das laufende Schild bei `caddy reload`. Bisher startete dafür eine neue Instanz. Schlüssel, die nur ein Start liest, lehnt der Reload ab und nennt sie.
 - Schild schreibt sein Log nach den `log`-Optionen deines Caddyfiles. `SCHILD_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken nicht mehr.
-- Befehle wie `schild lock` erreichen das Plugin nur, wenn Caddys Admin-API auf einem Unix-Socket liegt. Trag dafür in die globalen Optionen `admin unix//pfad/zu/admin.sock|0600` ein. Auf einem Netzwerk-Port, auch auf Caddys Standard `localhost:2019`, lehnt Schild sie ab.
+- Dein Caddy bringt die Befehle der eingebauten Module mit, zum Beispiel `caddy lock` oder `caddy allow`. `caddy help` listet sie auf.
+- Befehle wie `caddy lock` erreichen das laufende Plugin nur, wenn Caddys Admin-API auf einem Unix-Socket liegt. Trag dafür in die globalen Optionen `admin unix//pfad/zu/admin.sock|0600` ein. Auf einem Netzwerk-Port, auch auf Caddys Standard `localhost:2019`, lehnt Schild sie ab.
 
 Mehr dazu steht in der [Anleitung des Plugins](../../gateway/caddyplugin/README.md).
 

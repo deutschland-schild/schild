@@ -131,6 +131,8 @@ The life of a service:
 
 What a reload must not lose goes into a `StatePool` (section 9).
 
+A feature brings its own commands: `impl/command_<name>.go` holds `<Name>Command`, a `command_line.Command`, and the `init` of `caddymodule` registers it with `command_line.Register`. What a command does in the running gateway lies in `impl/host_commands.go` instead. `feature/allowlist` is an example. Commands about the gateway as a whole, such as `schild status`, stay in `cmd/schild`.
+
 What to check, in this order:
 
 1. The three folders, as a move of its own that changes nothing else.

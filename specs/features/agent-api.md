@@ -49,7 +49,7 @@ Allows developer coding agents and host automation tools to work with the gatewa
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.agentapi`: `gateway/internal/feature/agentapi/` (routes of other modules in `route.go`, code in `impl/`, registration in `caddymodule/`), `gateway/internal/core/modules/agentapi.go` (what the app does for it), `gateway/internal/core/agentapi.go` (check at the start), `gateway/cmd/schild/token.go`
+- **Implementation:** the module `schild.agentapi`: `gateway/internal/feature/agentapi/` (routes of other modules in `route.go`, code in `impl/`, registration in `caddymodule/`), `gateway/internal/core/modules/agentapi.go` (what the app does for it), `gateway/internal/core/agentapi.go` (check at the start), `gateway/internal/feature/agentapi/impl/command_token.go`
 - **Contracts:** `contract/agentapi/`, `contracts/api/gateway-agent.openapi.yaml`
 - **Tests:** `gateway/internal/feature/agentapi/impl/*_test.go`, `gateway/internal/core/agentapi_module_test.go`, `gateway/internal/core/agentswitch_test.go`, `contract/agentapi/*_test.go`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

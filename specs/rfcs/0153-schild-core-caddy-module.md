@@ -144,6 +144,7 @@ gateway/
       api_dashboard.go               its routes in the dashboard API
       api_integration.go             its routes in the integration API
       host_commands.go               what `schild lock` does in the running gateway
+      command_lock.go                the command `schild lock` itself
     caddymodule/           registers it with Caddy, imports impl
     ```
 
@@ -452,7 +453,9 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 
 - [x] The contracts between the core and its modules (`core/modules`, one file for each package a contract is for), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10, for `integration_api`)
 - [x] `integrationapi`: `schild.integrationapi`, with its listener and its routes of the agent API; import rules in `arch_test.go`
-- [ ] `integrationapi`: the commands `schild portal`; what `internal/app` still does for it (`core/modules/integrationapi.go`), with each feature that becomes a module
+- [x] Each module brings its commands (`impl/command_*.go`, registered in `caddymodule`). `init`, `preflight`, `ingress`, `status`, `health`, `front`, `logcheck` and `audit` are about the gateway as a whole and stay in `cmd/schild`
+- [ ] `geo`: its lines of `schild preflight` still come from `cmd/schild`, the last exception for commands in `moduleImportsForNow`
+- [ ] `integrationapi`: what `internal/core` still does for it (`core/modules/integrationapi.go`), with each feature that becomes a module
 - [x] Every module in the shape of `export` (`gateway/CODING_GUIDELINES.md`, section 8), one commit for each
 - [ ] `waf_crowdsec` in the shape of `export`, the last one in the list `notYetInShape` in `gateway/feature_shape_test.go`. It knows the engine of `waf` and has to be cut from it first
 - [x] `modules.Find` and `modules.All`; `dashboard` and `integrationapi` split into contract and `impl/` (a move)
