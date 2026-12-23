@@ -233,7 +233,13 @@ func (l *AllowlistState) refreshDNS(ctx context.Context) {
 	l.current.Store(next)
 }
 
-func (l *AllowlistState) entries() []*CompiledAllowlistEntry { return l.current.Load().entries }
+func (l *AllowlistState) EntriesInForce(now time.Time) []allowlist.EntryInForce {
+	var inForce []allowlist.EntryInForce
+	for _, e := range l.current.Load().entries {
+		inForce = append(inForce, allowlist.EntryInForce{AllowEntry: e.AllowEntry, Resolved: e.resolved, Expired: e.expired(now)})
+	}
+	return inForce
+}
 
 // Destruct has nothing to close. A StatePool takes only states that have it.
 func (*AllowlistState) Destruct() error { return nil }

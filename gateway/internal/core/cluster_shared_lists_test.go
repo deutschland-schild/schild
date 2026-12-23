@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
@@ -213,7 +214,7 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	const allowKey = core.WebsiteAllowlistKey
 	allow := func(g *groupNode, ip string) string {
 		t.Helper()
-		e, err := own(g).AddToWebsite(ctx, allowlist.WebsiteAllowlistEntry{Website: website, IP: ip, Label: "office", TokenID: "pk_test", TokenLabel: "portal"})
+		e, err := own(g).AddToWebsite(ctx, allowlist_contract.WebsiteAllowlistEntry{Website: website, IP: ip, Label: "office", TokenID: "pk_test", TokenLabel: "portal"})
 		if err != nil {
 			t.Fatal(err)
 		}

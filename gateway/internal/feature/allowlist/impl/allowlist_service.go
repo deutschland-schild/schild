@@ -4,13 +4,19 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_dashboard_api"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_integration_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
 // AllowlistService is the allowlist of one config:
@@ -36,6 +42,9 @@ const (
 	lookForChangesEvery = 2 * time.Second // in schild.db, by another process (`schild allow`)
 	resolveHostsEvery   = 5 * time.Minute
 )
+
+// configEntryPrefix begins the id of an entry of the config.
+const configEntryPrefix = "cfg-"
 
 // entriesRead runs in Reload after the entries are read. Only tests set it.
 var entriesRead = func() {}
@@ -90,6 +99,14 @@ func (s *AllowlistService) Stop() {
 	s.stopLoops = nil
 }
 
+func (s *AllowlistService) DashboardEndpoints() []dashboard.Endpoint {
+	return for_dashboard_api.Endpoints(s, s.core.Log)
+}
+
+func (s *AllowlistService) IntegrationEndpoints() []integrationapi.Endpoint {
+	return for_integration_api.Endpoints(s)
+}
+
 // Reload puts the entries in the config and schild.db in force, and ends the
 // running blocks of the operator's own addresses: the allowlist always wins,
 // also over a kept 7-day block.
@@ -105,7 +122,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 	version := s.core.Store.AllowVersion(ctx)
 	var entries []store.AllowEntry
 	for i, e := range s.entriesOfConfig {
-		entries = append(entries, store.AllowEntry{ID: fmt.Sprintf("cfg-%d", i+1), IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
+		entries = append(entries, store.AllowEntry{ID: fmt.Sprintf("%s%d", configEntryPrefix, i+1), IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
 			Level: e.Level, Expires: e.Expires, CreatedAt: s.core.Started, Source: "config"})
 	}
 	stored, err := s.core.Store.ListAllow(ctx)
@@ -139,6 +156,60 @@ func (s *AllowlistService) NewEntry(ip netip.Addr, label, ttl string, now time.T
 	return e, len(errs) == 0
 }
 
+// AddEntry writes the entry and its audit entry in one transaction.
+func (s *AllowlistService) AddEntry(ctx context.Context, e *store.AllowEntry) error {
+	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		if err := s.core.Store.AddAllow(ctx, e); err != nil {
+			return err
+		}
+		if origin, ok := auditlog.OriginOf(ctx); ok {
+			entry := origin.Entry("allowlist.add")
+			entry.Subject, entry.After = e.ID, e.AuditState()
+			rec.Add(entry)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.reloadAfterChange(ctx)
+	return nil
+}
+
+func (s *AllowlistService) RemoveEntry(ctx context.Context, id string) error {
+	if strings.HasPrefix(id, configEntryPrefix) {
+		return allowlist.ErrEntryOfConfig
+	}
+	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		old, err := s.core.Store.GetAllow(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.core.Store.DeleteAllow(ctx, id); err != nil {
+			return err
+		}
+		if origin, ok := auditlog.OriginOf(ctx); ok {
+			entry := origin.Entry("allowlist.remove")
+			entry.Subject, entry.Before = id, old.AuditState()
+			rec.Add(entry)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.reloadAfterChange(ctx)
+	return nil
+}
+
+// reloadAfterChange logs an error only: the change is stored, and the loop
+// allowlist-reload reads it again.
+func (s *AllowlistService) reloadAfterChange(ctx context.Context) {
+	if err := s.Reload(ctx); err != nil {
+		s.core.Log.Error("reload allowlist", "err", err)
+	}
+}
+
 func callEvery(ctx context.Context, interval time.Duration, f func()) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -153,6 +224,10 @@ func callEvery(ctx context.Context, interval time.Duration, f func()) {
 }
 
 var (
-	_ modules.SchildService    = (*AllowlistService)(nil)
-	_ allowlist.EditsAllowlist = (*AllowlistService)(nil)
+	_ modules.SchildService                       = (*AllowlistService)(nil)
+	_ allowlist.EditsAllowlist                    = (*AllowlistService)(nil)
+	_ allowlist.OperatorEntries                   = (*AllowlistService)(nil)
+	_ allowlist.WebsiteEntries                    = (*AllowlistService)(nil)
+	_ dashboard.ProvidesDashboardEndpoints        = (*AllowlistService)(nil)
+	_ integrationapi.ProvidesIntegrationEndpoints = (*AllowlistService)(nil)
 )

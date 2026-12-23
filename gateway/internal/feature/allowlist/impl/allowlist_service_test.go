@@ -140,7 +140,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 	if !listed(second, home, "") {
 		t.Error("the reload lost the addresses of a name")
 	}
-	if _, err := first.AddToWebsite(t.Context(), WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
+	if _, err := first.AddToWebsite(t.Context(), allowlist.WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
 		t.Fatal(err)
 	}
 	if !listed(second, "203.0.113.5", "shop.example") || listed(second, "203.0.113.5", "") {
@@ -161,7 +161,7 @@ func TestReloadThatCannotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := NewAllowlistService(cfg, core, l, false)
-	if _, err := s.AddToWebsite(t.Context(), WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
+	if _, err := s.AddToWebsite(t.Context(), allowlist.WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
 		t.Fatal(err)
 	}
 	ended, cancel := context.WithCancel(t.Context())
@@ -209,7 +209,7 @@ func TestReloadEndsBlocks(t *testing.T) {
 	core.Services = func() []modules.SchildService { return []modules.SchildService{b} }
 	s := NewAllowlistService(config.AllowlistConfig{}, core, NewAllowlistState(), true)
 	addStored(t, core.Store, own.String())
-	if _, err := s.AddToWebsite(t.Context(), WebsiteAllowlistEntry{Website: "shop.example", IP: ofWebsite.String(), Label: "office"}); err != nil {
+	if _, err := s.AddToWebsite(t.Context(), allowlist.WebsiteAllowlistEntry{Website: "shop.example", IP: ofWebsite.String(), Label: "office"}); err != nil {
 		t.Fatal(err)
 	}
 	if b.running[own] || !b.running[ofWebsite] || !b.running[other] {
@@ -239,7 +239,7 @@ func TestRefreshDNSAddsToTheList(t *testing.T) {
 	l.refreshDNS(t.Context())
 	l.ReplaceEntries([]store.AllowEntry{a, b})
 	if !listed(l, "198.51.100.1", "") || !listed(l, "198.51.100.2", "") {
-		t.Fatalf("resolved addresses lost: %+v", l.entries())
+		t.Fatalf("resolved addresses lost: %+v", l.current.Load().entries)
 	}
 }
 
