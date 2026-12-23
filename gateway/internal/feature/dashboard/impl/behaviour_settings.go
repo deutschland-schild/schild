@@ -15,8 +15,8 @@ func thresholdsView(t config.Thresholds) scenarioThresholds {
 }
 
 func (s *DashboardService) behaviourSettings(ctx context.Context) behaviourSettings {
-	in := s.rules().Rules()
-	out := behaviourSettings{Presets: append([]string{}, s.rules().Settings().Presets...), LearningUntil: timeTextOrNil(in.LearningUntil),
+	in := s.rules.Rules()
+	out := behaviourSettings{Presets: append([]string{}, s.rules.Settings().Presets...), LearningUntil: timeTextOrNil(in.LearningUntil),
 		BlockCapS: events.MaxBlockDefaultS, BlockStepsS: append([]int{}, events.LadderDefault...),
 		HostingBlockStepsS: append([]int{}, events.LadderHosting...), HostingBlockCapS: events.MaxBlockHostingS}
 	for _, x := range in.Scenarios {
@@ -84,7 +84,7 @@ func (s *DashboardService) updateBehaviourSettings(w http.ResponseWriter, r *htt
 			return
 		}
 	}
-	if err := s.rules().ChangeScenarios(r.Context(), modes, thresholds, p.PresetLimitModes); err != nil {
+	if err := s.rules.ChangeScenarios(r.Context(), modes, thresholds, p.PresetLimitModes); err != nil {
 		invalid(w, "Diese Einstellung ist nicht möglich: "+err.Error())
 		return
 	}

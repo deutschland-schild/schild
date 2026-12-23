@@ -28,10 +28,9 @@ func boundedNodes(e *cluster.ErasureNodes) *cluster.ErasureNodes {
 }
 
 func (s *DashboardService) getGroupStatus(w http.ResponseWriter, r *http.Request) {
-	group := cluster.Of(s.core)
-	if group == nil {
+	if s.group == nil {
 		writeJSON(w, http.StatusOK, cluster.GroupStatus{Mode: "single"})
 		return
 	}
-	writeJSON(w, http.StatusOK, group.Status())
+	writeJSON(w, http.StatusOK, s.group.Status())
 }

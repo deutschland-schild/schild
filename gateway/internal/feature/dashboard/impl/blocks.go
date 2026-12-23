@@ -85,7 +85,7 @@ func (s *DashboardService) listBlocks(w http.ResponseWriter, r *http.Request) {
 			banned = rep.Clients
 		}
 	}
-	run := s.blocks().Running()
+	run := s.blocks.Running()
 	out := blockList{GeneratedAt: timeText(now), Items: []runningBlock{}, Total: len(run), Firewall: fw}
 	for _, b := range run[:min(len(run), maxBlockList)] {
 		rb := runningBlock{Client: firewall.ClientOf(b.Key), Since: timeText(b.Since), Until: timeText(b.Until), DurationS: max(int(b.Duration/time.Second), 1),
@@ -186,14 +186,14 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 		refuse("shared_address")
 		return
 	}
-	if bi, ok := s.blocks().RunningFor(ip); ok {
+	if bi, ok := s.blocks.RunningFor(ip); ok {
 		problem(w, http.StatusConflict, "already_blocked", fmt.Sprintf("Diese Adresse ist schon gesperrt, Vorfall %s, bis %s UTC.", bi.Incident, bi.Until.UTC().Format("2006-01-02 15:04")), nil)
 		return
 	}
 	now := s.now()
 	reason := contractapi.Sanitize(req.Reason, contractapi.MaxReason)
 	id := msg.NewID()
-	bi, created := s.blocks().Set(behaviour.NewBlock{Client: ip, By: behaviour.BlockByHand, NetClass: geo.NetClass,
+	bi, created := s.blocks.Set(behaviour.NewBlock{Client: ip, By: behaviour.BlockByHand, NetClass: geo.NetClass,
 		Duration: time.Duration(req.DurationS) * time.Second, EventID: id, Time: now})
 	if !created {
 		problem(w, http.StatusConflict, "already_blocked", fmt.Sprintf("Diese Adresse ist schon gesperrt, Vorfall %s.", bi.Incident), nil)

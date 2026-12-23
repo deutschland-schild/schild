@@ -97,7 +97,7 @@ func (s *DashboardService) unblockableIncident(w http.ResponseWriter, r *http.Re
 		return nil, false, false
 	}
 	live := false
-	if b := s.blocks(); b != nil {
+	if b := s.blocks; b != nil {
 		_, live = b.OfIncident(in.Incident)
 	}
 	if in.Status != "blocked" && !live {
@@ -139,7 +139,7 @@ func (s *DashboardService) resolveUnblockClient(in *store.Incident, now time.Tim
 	shortened := ipErr == nil && s.shortened(in, ip, now)
 	if shortened {
 		ipErr = errShortened
-		if b := s.blocks(); b != nil {
+		if b := s.blocks; b != nil {
 			if client, _ := b.OfIncident(in.Incident); client.IsValid() {
 				ip, ipErr = client, nil
 			}
@@ -178,7 +178,7 @@ func (s *DashboardService) unblockAllowEntry(in *store.Incident, req unblockRequ
 	if !req.AllowIP || ipErr != nil || (shortened && !ip.Is4()) {
 		return nil
 	}
-	list := s.allowlist()
+	list := s.allowlist
 	if list == nil {
 		return nil
 	}
@@ -215,7 +215,7 @@ func (s *DashboardService) unblockAllowEntry(in *store.Incident, req unblockRequ
 func (s *DashboardService) runUnblock(ctx context.Context, r *http.Request, p *unblockPlan) error {
 	// Without a lift (the incident of a single refused request) the blocks
 	// of the client are not asked: it is no release of the client's blocks.
-	if b := s.blocks(); p.lift && b != nil {
+	if b := s.blocks; p.lift && b != nil {
 		stored := p.in.IP
 		if p.shortened {
 			stored = ""
@@ -305,7 +305,7 @@ func (s *DashboardService) finishUnblock(ctx context.Context, p *unblockPlan) {
 	}
 	// The block of the clicked incident; in a group the next block of the
 	// client would start with it, and there is none left.
-	if b := s.blocks(); b != nil {
+	if b := s.blocks; b != nil {
 		_, _ = b.Lift(p.in.Incident, nil) // stored in runUnblockTx, and that alone can fail
 	}
 	if s.events != nil {

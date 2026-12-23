@@ -275,7 +275,6 @@ func (s *DashboardService) listFalsePositiveHints(w http.ResponseWriter, r *http
 
 // falsePositiveHints is listFalsePositiveHints for the agent API (ADR-0006).
 func (s *DashboardService) falsePositiveHints(ctx context.Context, site string, from, to time.Time) (cr.FalsePositiveHintList, error) {
-	s.findModules()
 	st, err := s.requestRing.Alerts(ctx, site, from, to)
 	if err != nil {
 		return cr.FalsePositiveHintList{}, err

@@ -16,12 +16,18 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	dashboardconfig "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -55,14 +61,24 @@ type DashboardService struct {
 
 	// instantiated
 	listener *dashboardListener // nil: the dashboard does not listen
-	// Of other modules, taken by findModules. Each is nil in a build without the
-	// module: monitor and requestRing with monitoring off as well.
-	findModulesOnce  sync.Once
+
+	// Of other modules, from Connect. Each is nil in a build without the module: monitor
+	// and requestRing with monitoring off as well, group on a gateway without one.
 	monitor          monitoring.Monitor       // nil answers 409 monitoring_off
 	requestRing      reqring.Requests         // nil answers 409 requests_off
 	RuleRepositories ruleset.RuleRepositories // nil answers 404
 	bots             bots.Bots
 	geo              geo.Geo
+	blocks           behaviour.Blocks
+	rules            behaviour.Rules
+	wafRules         waf.Rules
+	allowlist        allowlist.EditsAllowlist
+	agentAPI         agentapi.HasSwitch
+	servers          servercheck.HasServers
+	group            cluster.Group
+	// endpoints are of the modules that add operations to the dashboard.
+	endpoints []dashboard.ProvidesDashboardEndpoints
+
 	// GeoOf looks up an address for createBlock (FEAT-10): the net class of a
 	// shared one needs a confirmation.
 	GeoOf func(ip netip.Addr) events.Geo
@@ -111,31 +127,30 @@ func NewDashboardState() *DashboardState {
 	return &DashboardState{reasonsSince: map[string]time.Time{}, attempts: map[string][]time.Time{}, passwordChecks: make(chan struct{}, maxPasswordChecks)}
 }
 
-// findModules takes what the dashboard shows of other modules, when all modules
-// of the config are there.
-func (s *DashboardService) findModules() {
-	s.findModulesOnce.Do(func() {
-		if s.core.Services == nil {
-			return // tests of a part
-		}
-		// Two of a kind are refused with their config.
-		if m, ok, _ := modules.Find[monitoring.Monitoring](s.core.Services()); ok {
-			// A nil *T in an interface is not nil, so each is looked at.
-			if n := m.Numbers(); n != nil {
-				s.monitor = n
-			}
-			if r := m.Requests(); r != nil {
-				s.requestRing = r
-			}
-		}
-		s.RuleRepositories, _, _ = modules.Find[ruleset.RuleRepositories](s.core.Services())
-		s.bots, _, _ = modules.Find[bots.Bots](s.core.Services())
-		s.geo, _, _ = modules.Find[geo.Geo](s.core.Services())
-	})
+func (s *DashboardService) Connect(others modules.Others) error {
+	errs := make([]error, 11)
+	var counting monitoring.Monitoring
+	if counting, _, errs[0] = modules.Find[monitoring.Monitoring](others); counting != nil {
+		s.monitor, s.requestRing = counting.Numbers(), counting.Requests()
+	}
+	var member cluster.HasGroup
+	if member, _, errs[1] = modules.Find[cluster.HasGroup](others); member != nil {
+		s.group = member.Group()
+	}
+	s.RuleRepositories, _, errs[2] = modules.Find[ruleset.RuleRepositories](others)
+	s.bots, _, errs[3] = modules.Find[bots.Bots](others)
+	s.geo, _, errs[4] = modules.Find[geo.Geo](others)
+	s.blocks, _, errs[5] = modules.Find[behaviour.Blocks](others)
+	s.rules, _, errs[6] = modules.Find[behaviour.Rules](others)
+	s.wafRules, _, errs[7] = modules.Find[waf.Rules](others)
+	s.allowlist, _, errs[8] = modules.Find[allowlist.EditsAllowlist](others)
+	s.agentAPI, _, errs[9] = modules.Find[agentapi.HasSwitch](others)
+	s.servers, _, errs[10] = modules.Find[servercheck.HasServers](others)
+	s.endpoints = modules.All[dashboard.ProvidesDashboardEndpoints](others)
+	return errors.Join(errs...)
 }
 
 func (s *DashboardService) lookUpGeo(ip netip.Addr) events.Geo {
-	s.findModules()
 	g := modules.UnknownGeo
 	if s.geo != nil {
 		g = s.geo.Lookup(ip)
@@ -204,8 +219,9 @@ func (s *DashboardService) Discard() {
 func (*DashboardState) Destruct() error { return nil }
 
 var (
-	_ modules.SchildService = (*DashboardService)(nil)
-	_ dashboard.Pages       = (*DashboardService)(nil)
-	_ dashboard.HasListener = (*DashboardService)(nil)
-	_ modules.AnswersCalls  = (*DashboardService)(nil)
+	_ modules.SchildService    = (*DashboardService)(nil)
+	_ dashboard.Pages          = (*DashboardService)(nil)
+	_ dashboard.HasListener    = (*DashboardService)(nil)
+	_ modules.ConnectsToOthers = (*DashboardService)(nil)
+	_ modules.AnswersCalls     = (*DashboardService)(nil)
 )

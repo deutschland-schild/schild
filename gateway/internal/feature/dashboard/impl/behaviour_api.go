@@ -5,31 +5,12 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
-// blocks and rules are the module schild.behaviour of the config that runs (FEAT-05,
-// FEAT-06), nil in a build without it.
-func (s *DashboardService) blocks() behaviour.Blocks {
-	if s.core.Services == nil {
-		return nil
-	}
-	b, _, _ := modules.Find[behaviour.Blocks](s.core.Services()) // two are refused with their config
-	return b
-}
-
-func (s *DashboardService) rules() behaviour.Rules {
-	if s.core.Services == nil {
-		return nil
-	}
-	r, _, _ := modules.Find[behaviour.Rules](s.core.Services())
-	return r
-}
-
 // limitsInForce are the rate limits, nil without the module.
 func (s *DashboardService) limitsInForce() []behaviour.LimitInForce {
-	if r := s.rules(); r != nil {
+	if r := s.rules; r != nil {
 		return r.Rules().Limits
 	}
 	return nil

@@ -165,7 +165,7 @@ func (s *DashboardService) limitFromInput(w http.ResponseWriter, in rateLimitInp
 }
 
 func (s *DashboardService) saveLimits(w http.ResponseWriter, r *http.Request, limits []config.RateLimit) bool {
-	if err := s.rules().SetDashboardLimits(r.Context(), limits); err != nil {
+	if err := s.rules.SetDashboardLimits(r.Context(), limits); err != nil {
 		invalid(w, "Dieses Limit ist so nicht möglich: "+err.Error())
 		return false
 	}
@@ -193,7 +193,7 @@ func (s *DashboardService) createRateLimit(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	if !s.saveLimits(w, r, append(s.rules().DashboardLimits(), l)) {
+	if !s.saveLimits(w, r, append(s.rules.DashboardLimits(), l)) {
 		return
 	}
 	if cl := s.findLimit(l.ID); cl != nil {
@@ -205,7 +205,7 @@ func (s *DashboardService) createRateLimit(w http.ResponseWriter, r *http.Reques
 
 // ownLimit finds a dashboard limit; answers 404 or 409 otherwise.
 func (s *DashboardService) ownLimit(w http.ResponseWriter, id string) (int, bool) {
-	for i, l := range s.rules().DashboardLimits() {
+	for i, l := range s.rules.DashboardLimits() {
 		if l.ID == id {
 			return i, true
 		}
@@ -235,7 +235,7 @@ func (s *DashboardService) updateRateLimit(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	ls := s.rules().DashboardLimits()
+	ls := s.rules.DashboardLimits()
 	ls[i] = l
 	if !s.saveLimits(w, r, ls) {
 		return
@@ -251,7 +251,7 @@ func (s *DashboardService) deleteRateLimit(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	ls := s.rules().DashboardLimits()
+	ls := s.rules.DashboardLimits()
 	ls = append(ls[:i], ls[i+1:]...)
 	if !s.saveLimits(w, r, ls) {
 		return
@@ -271,7 +271,7 @@ func (s *DashboardService) dryRunRateLimit(w http.ResponseWriter, r *http.Reques
 		invalid(w, "Dieses Limit ist so nicht möglich.", fe...)
 		return
 	}
-	rules := s.rules()
+	rules := s.rules
 	if rules == nil {
 		problem(w, http.StatusServiceUnavailable, "unavailable", "Diese Einstellung lässt sich hier nicht ändern.", nil)
 		return

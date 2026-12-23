@@ -83,7 +83,7 @@ func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req releaseReque
 	case "permanent":
 		var allow *store.AllowEntry
 		ok := false
-		if list := s.allowlist(); list != nil {
+		if list := s.allowlist; list != nil {
 			allow, ok = list.NewEntry(ip, releaseLabel(req.Label), "never", now)
 		}
 		if !ok {
@@ -211,7 +211,7 @@ func (s *DashboardService) releaseClient(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	res := releaseResult{IP: ip.String()}
-	err := s.blocks().Release(ip, func(ended int, incidents []string) error {
+	err := s.blocks.Release(ip, func(ended int, incidents []string) error {
 		res.BlocksEnded = ended
 		return s.releaseTx(ctx, r, plan, incidents)
 	})

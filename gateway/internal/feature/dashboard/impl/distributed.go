@@ -183,7 +183,7 @@ func (s *DashboardService) waveOf(e *store.EventRow, now time.Time) (wave, bool)
 	if e.Type != events.DistributedDetected {
 		return wave{}, false
 	}
-	if rules := s.rules(); rules != nil {
+	if rules := s.rules; rules != nil {
 		if w, ok := rules.Wave(e.ID); ok {
 			return waveFromMemory(w, now), true
 		}
@@ -285,7 +285,7 @@ func (s *DashboardService) endWave(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	wv, known, active := s.rules().EndWave(e.ID)
+	wv, known, active := s.rules.EndWave(e.ID)
 	if !known || !active {
 		problem(w, http.StatusConflict, "not_active", "Diese Reaktion läuft nicht mehr.", nil)
 		return
@@ -305,7 +305,7 @@ func (s *DashboardService) endWave(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *DashboardService) distributedSettings(ctx context.Context) distributedSettings {
-	c, in := s.rules().Settings(), s.rules().Rules()
+	c, in := s.rules.Settings(), s.rules.Rules()
 	out := distributedSettings{LearningDays: c.LearningDays, LearningUntil: timeTextOrNil(in.LearningUntil), GatewayObserve: s.config().Mode == "observe",
 		RouteTighten: c.RouteTighten, AccountSlowdown: c.AccountSlowdown, Routes: c.Routes, FingerprintKind: behaviourFPHeaders}
 	if c.JA4Header != "" {
@@ -354,7 +354,7 @@ func (s *DashboardService) updateDistributedSettings(w http.ResponseWriter, r *h
 		invalid(w, "Diese Schwelle ist nicht möglich.", errs...)
 		return
 	}
-	if err := s.rules().ChangeDetectors(r.Context(), modes, thresholds); err != nil {
+	if err := s.rules.ChangeDetectors(r.Context(), modes, thresholds); err != nil {
 		invalid(w, "Diese Einstellung ist nicht möglich: "+err.Error())
 		return
 	}

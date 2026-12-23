@@ -7,10 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -70,19 +67,13 @@ type overviewRules struct {
 	CRSVersion string `json:"crs_version"`
 }
 
-// wafRules is the module that inspects the requests, nil without it.
-func (s *DashboardService) wafRules() waf.Rules {
-	m, _, _ := modules.Find[waf.Rules](s.core.Services()) // two are refused with their config
-	return m
-}
-
 // reasons are the codes of what is wrong with the baseline protection now.
 func (s *DashboardService) reasons(now time.Time) []string {
 	var out []string
 	if !s.Ready() {
 		out = append(out, "waf_down")
 	}
-	switch state, _ := waf.CRSInForce(s.wafRules()); state {
+	switch state, _ := waf.CRSInForce(s.wafRules); state {
 	case rules.StateOff:
 		out = append(out, "crs_off")
 	case rules.StateDetect:
@@ -97,11 +88,11 @@ func (s *DashboardService) reasons(now time.Time) []string {
 	if s.ProxyMissing(now) {
 		out = append(out, "trusted_proxies_missing")
 	}
-	if r := s.rules(); s.SettingsDropped() || r != nil && r.SettingsDropped() {
+	if r := s.rules; s.SettingsDropped() || r != nil && r.SettingsDropped() {
 		out = append(out, "dashboard_settings_dropped")
 	}
-	if group := cluster.Of(s.core); group != nil {
-		out = append(out, group.Reasons()...)
+	if s.group != nil {
+		out = append(out, s.group.Reasons()...)
 	}
 	return out
 }
@@ -129,7 +120,6 @@ func counters24hCoverage(now, started, lastDrop time.Time) (partial bool, since 
 
 // Overview builds the Overview (also served to agents in getAgentStatus).
 func (s *DashboardService) Overview(ctx context.Context) Overview {
-	s.findModules()
 	now := s.now()
 	c := s.config()
 	codes := s.reasons(now)
@@ -193,12 +183,8 @@ func (s *DashboardService) Overview(ctx context.Context) Overview {
 
 // serversSummary is the Server card of the overview, nil for none.
 func (s *DashboardService) serversSummary(ctx context.Context) *servercheck.ServersSummary {
-	m, ok, err := modules.Find[servercheck.HasServers](s.core.Services())
-	if err != nil {
-		ratelog.Error(s.log, "server card", "err", err)
-	}
-	if !ok {
+	if s.servers == nil {
 		return nil
 	}
-	return m.ServersSummary(ctx)
+	return s.servers.ServersSummary(ctx)
 }

@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/webui"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -16,7 +15,6 @@ const apiPrefix = "/api/v0"
 // Handler has the API, the pages and the health checks. Of the API only the session, the
 // setup and the login answer without a session.
 func (s *DashboardService) Handler() http.Handler {
-	s.findModules()
 	mux := http.NewServeMux()
 	withSession := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.requireSession(h)) }
 	mux.HandleFunc("GET "+apiPrefix+"/auth/session", s.getSession)
@@ -102,7 +100,7 @@ func (s *DashboardService) withSecurityHeaders(next http.Handler) http.Handler {
 
 // moduleRoutes adds the operations of the other modules (dashboard.ProvidesDashboardEndpoints).
 func (s *DashboardService) moduleRoutes(handle func(string, http.HandlerFunc)) {
-	for _, module := range modules.All[dashboard.ProvidesDashboardEndpoints](s.core.Services()) {
+	for _, module := range s.endpoints {
 		for _, route := range module.DashboardEndpoints() {
 			h := s.moduleRoute(route)
 			if unsafeMethod(route.Method) {

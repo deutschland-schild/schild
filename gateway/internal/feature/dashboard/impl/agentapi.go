@@ -9,7 +9,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/firewall"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
@@ -20,17 +19,8 @@ type agentAPIInput struct {
 	Reset   *bool `json:"reset,omitempty"`
 }
 
-// agentAPI is the module with the agent API, nil in a build without it.
-func (s *DashboardService) agentAPI() agentapi.HasSwitch {
-	if s.core.Services == nil {
-		return nil
-	}
-	m, _, _ := modules.Find[agentapi.HasSwitch](s.core.Services()) // two are refused with their config
-	return m
-}
-
 func (s *DashboardService) agentAPIState(ctx context.Context) agentapi.Switch {
-	if m := s.agentAPI(); m != nil {
+	if m := s.agentAPI; m != nil {
 		return m.AgentAPISwitch(ctx)
 	}
 	return agentapi.Switch{Source: "config", Listen: contractapi.DefaultListen}
@@ -39,7 +29,7 @@ func (s *DashboardService) agentAPIState(ctx context.Context) agentapi.Switch {
 // firewallState is the last report of `schild firewall run`; ok is false while
 // no firewall has called.
 func (s *DashboardService) firewallState() (last firewall.Report, ok bool) {
-	if m := s.agentAPI(); m != nil {
+	if m := s.agentAPI; m != nil {
 		return m.FirewallState()
 	}
 	return last, false
@@ -62,7 +52,7 @@ func (s *DashboardService) setAgentAPI(w http.ResponseWriter, r *http.Request) {
 		invalid(w, "Entweder enabled oder reset: true.", dashboard.FieldError{Pointer: "/enabled", Detail: "genau eines von enabled und reset"})
 		return
 	}
-	m := s.agentAPI()
+	m := s.agentAPI
 	if m == nil {
 		problem(w, http.StatusConflict, "conflict", "Die Agent-API lässt sich auf diesem Server nicht im Dashboard schalten.", nil)
 		return
@@ -135,7 +125,7 @@ func (s *DashboardService) listAgentCalls(w http.ResponseWriter, r *http.Request
 		from = to.Add(-30 * 24 * time.Hour)
 	}
 	logDays := contractapi.DefaultLogDays // calls from before a build without the module
-	if m := s.agentAPI(); m != nil {
+	if m := s.agentAPI; m != nil {
 		logDays = m.CallLogDays()
 	}
 	out := agentCallLog{Enabled: s.agentAPIState(r.Context()).Enabled, LogDays: logDays, Tokens: []agentToken{}, Items: []agentCall{}}
