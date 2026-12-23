@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -69,7 +70,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	// Two settings on two gateways at the same moment.
 	days := func(g *groupNode, events, summaries *int) {
 		t.Helper()
-		if _, err := g.h.Gateway.Apply(ctx, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: events, SummariesDays: summaries}}); err != nil {
+		if _, err := g.h.Gateway.Apply(ctx, modules.SettingsPatch{Retention: &retention.RetentionRuntimeConfig{EventsDays: events, SummariesDays: summaries}}); err != nil {
 			t.Fatal(err)
 		}
 	}

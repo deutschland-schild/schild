@@ -17,7 +17,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -27,9 +26,9 @@ type Retention struct {
 	// dependencies
 	store *store.Store
 	audit *auditlog.Log
-	// settings are asked for at every pass, so a change in the dashboard or a
+	// settings are the effective ones. They are asked for at every pass, so a change in the dashboard or a
 	// reload needs no restart.
-	settings func() config.Retention
+	settings func() RetentionConfig
 	log      *slog.Logger
 
 	// state
@@ -38,7 +37,7 @@ type Retention struct {
 	sizeCapWarnedAt time.Time
 }
 
-func NewRetention(st *store.Store, audit *auditlog.Log, settings func() config.Retention, log *slog.Logger) *Retention {
+func NewRetention(st *store.Store, audit *auditlog.Log, settings func() RetentionConfig, log *slog.Logger) *Retention {
 	return &Retention{store: st, audit: audit, settings: settings, log: log}
 }
 

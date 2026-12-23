@@ -101,7 +101,7 @@ func (gw *Gateway) prepareServices(ctx context.Context, cfg *config.Site) error 
 	if err := gw.openAudit(ctx, cfg); err != nil {
 		return err
 	}
-	gw.Retention = retention.NewRetention(gw.Store, gw.Audit, func() config.Retention { return gw.Config().Retention }, gw.log)
+	gw.Retention = retention.NewRetention(gw.Store, gw.Audit, func() retention.RetentionConfig { return retention.RetentionConfig(gw.Config().Retention) }, gw.log)
 	gw.Events = eventlog.New(gw.Store, gw.eventNode(cfg), gw.Metrics, gw.log)
 	gw.Sites = sites.NewRegistry(gw.websitesView(cfg))
 	if left := websiteSettingsLeft(cfg, gw.Sites.View()); len(left) > 0 {
