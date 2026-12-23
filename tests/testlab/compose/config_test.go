@@ -1,10 +1,11 @@
-// Package composecfg exists only to validate the example schild.yaml and
+// Package composecfg exists only to validate the caddy.json and
 // lab.yaml files that the compose stacks mount, against the frozen contract
 // config loaders. A drifted or invalid config fails here rather than at
 // container start (where the schild images are not yet available).
 package composecfg
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,21 +17,42 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
+// siteConfig is a caddy.json of a gateway.
+type siteConfig struct {
+	Apps struct {
+		Schild struct {
+			Site    map[string]any
+			Modules map[string]map[string]any
+		}
+	}
+}
+
+func readSiteConfig(t *testing.T, path string) (c siteConfig) {
+	t.Helper()
+	readYAML(t, path, &c) // JSON is YAML too
+	return c
+}
+
 func TestSiteConfigsValid(t *testing.T) {
-	matches, err := filepath.Glob("config/*/*/schild.yaml")
+	matches, err := filepath.Glob("config/*/*/caddy.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(matches) == 0 {
-		t.Fatal("no schild.yaml configs found")
+		t.Fatal("no caddy.json configs found")
 	}
 	for _, p := range matches {
-		b, err := os.ReadFile(p)
+		c := readSiteConfig(t, p)
+		b, err := json.Marshal(c.Apps.Schild.Site)
 		if err != nil {
 			t.Fatalf("%s: %v", p, err)
 		}
 		if _, err := config.ParseSite(b); err != nil {
 			t.Errorf("%s: invalid: %v", p, err)
+		}
+		// The gateway service and the smoke reach the dashboard from other containers.
+		if got := c.Apps.Schild.Modules["dashboard"]["listen"]; got != "0.0.0.0:8788" {
+			t.Errorf("%s: the dashboard listens on %v", p, got)
 		}
 	}
 }
@@ -110,7 +132,7 @@ func TestT12FrontProxyTopology(t *testing.T) {
 			Proxy string `yaml:"proxy"`
 		} `yaml:"listen"`
 	}
-	sb, err := os.ReadFile("config/t0/api-t12/schild.yaml")
+	sb, err := json.Marshal(readSiteConfig(t, "config/t0/api-t12/caddy.json").Apps.Schild.Site)
 	if err != nil {
 		t.Fatal(err)
 	}

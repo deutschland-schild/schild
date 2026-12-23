@@ -113,26 +113,18 @@ func TestAgentOverlayWiring(t *testing.T) {
 	}
 }
 
-// TestAgentConfigInSync: config/t1/api-agents/caddy.json is what `schild adapt` makes of
-// config/t1/api, plus the settings of the module servercheck.
+// TestAgentConfigInSync: config/t1/api-agents is config/t1/api, plus the settings of the module
+// servercheck.
 func TestAgentConfigInSync(t *testing.T) {
-	var base map[string]any
-	var agents struct {
-		Apps struct {
-			Schild struct {
-				Site    map[string]any
-				Modules map[string]map[string]any
-			}
-		}
-	}
-	readYAML(t, "config/t1/api/schild.yaml", &base)
-	readYAML(t, "config/t1/api-agents/caddy.json", &agents)
-	if !reflect.DeepEqual(base, agents.Apps.Schild.Site) {
-		t.Error("the site in config/t1/api-agents/caddy.json drifted from config/t1/api/schild.yaml")
-	}
-	check, listed := agents.Apps.Schild.Modules["servercheck"]
+	base := readSiteConfig(t, "config/t1/api/caddy.json").Apps.Schild
+	agents := readSiteConfig(t, "config/t1/api-agents/caddy.json").Apps.Schild
+	check, listed := agents.Modules["servercheck"]
 	if !listed {
 		t.Fatal("api-agents has no server check")
+	}
+	delete(agents.Modules, "servercheck")
+	if !reflect.DeepEqual(base, agents) {
+		t.Error("config/t1/api-agents drifted from config/t1/api (only servercheck may differ)")
 	}
 	a := check["agents"].(map[string]any)
 	if a["enabled"] != true || a["listen"] != "0.0.0.0:8790" {

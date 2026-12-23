@@ -1,91 +1,38 @@
 {
-  "admin": {
-    "config": {
-      "persist": false
-    },
-    "listen": "unix//var/lib/schild/caddy-admin.sock|0600"
-  },
   "apps": {
-    "http": {
-      "servers": {
-        "schild": {
-          "automatic_https": {
-            "disable": true
-          },
-          "idle_timeout": "2m",
-          "listen": [
-            "0.0.0.0:8080"
-          ],
-          "listener_wrappers": [
-            {
-              "wrapper": "schild_conns"
-            },
-            {
-              "wrapper": "tls"
-            }
-          ],
-          "max_header_bytes": 1048576,
-          "protocols": [
-            "h1"
-          ],
-          "read_header_timeout": "10s",
-          "read_timeout": "5m",
-          "routes": [
-            {
-              "handle": [
-                {
-                  "handler": "schild_request_seen"
-                }
-              ]
-            },
-            {
-              "handle": [
-                {
-                  "handler": "schild"
-                },
-                {
-                  "handler": "reverse_proxy",
-                  "transport": {
-                    "dial_timeout": "5s",
-                    "protocol": "http",
-                    "response_header_timeout": "30s"
-                  },
-                  "upstreams": [
-                    {
-                      "dial": "site-api:8080"
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "trusted_proxies": {
-            "ranges": [
-              "10.66.17.5/32",
-              "10.66.20.0/28"
-            ],
-            "source": "static"
-          }
-        }
-      }
-    },
     "schild": {
-      "config_file": "/etc/schild/schild.yaml",
+      "site": {
+        "config_version": 0,
+        "profile": "test",
+        "node_name": "site-api",
+        "listen": {
+          "metrics": "0.0.0.0:9101",
+          "proxy": "0.0.0.0:8080"
+        },
+        "upstream": {
+          "timeout_ms": 30000,
+          "url": "http://site-api:8080"
+        },
+        "ingress": {
+          "client_ip_headers": ["X-Forwarded-For"],
+          "trusted_proxies": ["10.66.17.5/32", "10.66.20.0/28"]
+        },
+        "waf": {
+          "eval_timeout_ms": 1000,
+          "request_body_limit_bytes": 13107200
+        },
+        "storage": {
+          "path": "/var/lib/schild"
+        },
+        "retention": {
+          "events_days": 14,
+          "raw_ip_days": 7
+        }
+      },
       "modules": {
-        "accesslock": {},
-        "agentapi": {},
-        "allowlist": {},
-        "behaviour": {},
-        "bots": {},
-        "cluster": {},
-        "crawlers": {},
-        "dashboard": {},
-        "dynamic_routes": {},
-        "export": {},
-        "geo": {},
-        "humancheck": {},
-        "integrationapi": {},
-        "monitoring": {},
+        "dashboard": {
+          "listen": "0.0.0.0:8788"
+        },
         "servercheck": {
           "report_dir": "/var/lib/schild/host-check",
           "keep_reports": 30,
@@ -110,81 +57,8 @@
               }
             ]
           }
-        },
-        "waf": {}
-      },
-      "site": {
-        "config_version": 0,
-        "ingress": {
-          "client_ip_headers": [
-            "X-Forwarded-For"
-          ],
-          "trusted_proxies": [
-            "10.66.17.5/32",
-            "10.66.20.0/28"
-          ]
-        },
-        "listen": {
-          "dashboard": "0.0.0.0:8788",
-          "metrics": "0.0.0.0:9101",
-          "proxy": "0.0.0.0:8080"
-        },
-        "node_name": "site-api",
-        "profile": "test",
-        "retention": {
-          "events_days": 14,
-          "raw_ip_days": 7
-        },
-        "rules": {
-          "crs": {
-            "inbound_anomaly_threshold": 5,
-            "paranoia_level": 1,
-            "state": "block"
-          }
-        },
-        "storage": {
-          "path": "/var/lib/schild"
-        },
-        "upstream": {
-          "timeout_ms": 30000,
-          "url": "http://site-api:8080"
-        },
-        "waf": {
-          "eval_timeout_ms": 1000,
-          "request_body_limit_bytes": 13107200
         }
       }
-    },
-    "tls": {
-      "disable_ocsp_stapling": true,
-      "disable_storage_check": true,
-      "disable_storage_clean": true
     }
-  },
-  "logging": {
-    "logs": {
-      "default": {
-        "encoder": {
-          "format": "json"
-        },
-        "exclude": [
-          "schild"
-        ],
-        "level": "WARN"
-      },
-      "schild": {
-        "encoder": {
-          "format": "json"
-        },
-        "include": [
-          "schild"
-        ],
-        "level": "INFO"
-      }
-    }
-  },
-  "storage": {
-    "module": "file_system",
-    "root": "/var/lib/schild/caddy"
   }
 }

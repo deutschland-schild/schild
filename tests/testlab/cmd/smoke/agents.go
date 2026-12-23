@@ -719,7 +719,7 @@ func (e *agentEnv) revoke(name, hostname string) agentStep {
 
 // ---- signed deliveries with the TEST ONLY agent keys
 
-// Hostnames of the config-enrolled test keys (config/t1/api/schild.yaml).
+// Hostnames of the config-enrolled test keys (config/t1/api-agents/caddy.json).
 const (
 	forgedHostA = "smoke-agent-a" // test-agent-a: enrolled by explicit public key
 	forgedHostC = "old-app"       // test-agent-c: revoked: true
@@ -861,7 +861,7 @@ func (e *agentEnv) forged() agentStep {
 				r["host"].(map[string]any)["agent_key_id"] = "test-agent-c"
 			})},
 			{"unknown key test-agent-b (never enrolled)", "signature", e.signReport("agent-b", nil)},
-			{"revoked key test-agent-c (schild.yaml revoked: true)", "revoked", e.signReport("agent-c", nil)},
+			{"revoked key test-agent-c (revoked: true in the config)", "revoked", e.signReport("agent-c", nil)},
 			{"environment dump in a finding", "forbidden_content", e.signReport("agent-a", func(_, r map[string]any) {
 				f := r["findings"].([]any)[0].(map[string]any)
 				f["explanation"] = "PATH=/usr/bin HOME=/root SHELL=/bin/sh"
