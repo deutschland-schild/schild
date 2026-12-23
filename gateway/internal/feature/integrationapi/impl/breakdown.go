@@ -46,7 +46,7 @@ func (s *IntegrationAPIService) getBreakdown(w http.ResponseWriter, r *http.Requ
 	if !ok || s.refuseWithoutMonitoring(w) {
 		return
 	}
-	nodes := s.monitoringNumbers()
+	nodes := s.monitoringNumbers
 	b, err := nodes.Breakdown(by, from, to, session.Website, filters, top, now)
 	if err != nil {
 		s.writeQueryProblem(w, err)

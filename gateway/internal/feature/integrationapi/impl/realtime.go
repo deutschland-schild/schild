@@ -33,7 +33,7 @@ func (s *IntegrationAPIService) getRealtime(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	now := s.now()
-	nodes := s.monitoringNumbers()
+	nodes := s.monitoringNumbers
 	rt, err := nodes.Realtime(session.Website, now)
 	if err != nil {
 		s.writeQueryProblem(w, err)

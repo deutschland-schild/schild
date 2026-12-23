@@ -161,7 +161,7 @@ func (s *IntegrationAPIService) getReport(w http.ResponseWriter, r *http.Request
 // buildReport reads the report of a website from the monitoring rings and
 // marshals it. ok is false when the query failed and the answer was written.
 func (s *IntegrationAPIService) buildReport(w http.ResponseWriter, r *http.Request, website, compare string, filters []string, from, to time.Time, cut bool, now time.Time) (body []byte, ok bool) {
-	nodes := s.monitoringNumbers()
+	nodes := s.monitoringNumbers
 	out := Report{Website: website, GeneratedAt: formatTime(now), From: formatTime(from), To: formatTime(to), DataFromCut: cut, Filters: filters, Markers: []Marker{}, Lists: []List{}}
 	if out.Filters == nil {
 		out.Filters = []string{}
