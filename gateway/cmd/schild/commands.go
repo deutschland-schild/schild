@@ -2,12 +2,9 @@ package main
 
 import (
 	"log/slog"
-	"os"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostsetup"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
 // longDescription is the head of `schild help`.
@@ -61,18 +58,6 @@ var hostCommands = []command_line.Command{
       exit 0 when ready (container health check)`, Run: cmdHealth},
 	{Name: "logcheck", Short: "Checks access logs against the hard limits", Long: `  schild logcheck [-format auto|combined|combined-rl|nginx-json|apache-check|caddy] [--json] [SITE=]FILE ...
       access logs vs. the hard limits, per site; no IPs unless --show-ips`, Run: cmdLogcheck},
-	{Name: "check", Short: "Checks the server schild runs on, read-only", Long: `  schild check [--config FILE] [--dir DIR] [--keep N] [--json] [--app PATH]... [--cert GLOB]... [--caddyfile FILE]
-                  [--hostname NAME] [--trigger-file FILE] [--fail-on SEVERITY] [--privileges]
-      read-only server check of this host, writes a host report (0640);
-      exit 0 written, 1 error, 2 usage, 3 --fail-on hit, 4 report invalid
-      (schild check -h)
-  schild check install [--mode auto|container|service] [--gid N] [--app PATH]... [--cert GLOB]... [--caddyfile FILE]
-                       [--no-start] [--dry-run]
-      as root on the host: set up the daily check and "Jetzt prüfen" as
-      systemd units from this binary and run the first check; a binary
-      copied out of the image is put at /usr/local/bin/schild
-  schild check uninstall
-      remove those units again; reports and binary stay`, Run: cmdCheck},
 	{Name: "audit", Short: "Shows the audit log", Long: `  schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]
       host only: the audit log, newest first: who changed what, when,
       through which way, and what it was before; reads only, also next
@@ -86,16 +71,6 @@ func init() {
 	for _, c := range hostCommands {
 		command_line.Register(c)
 	}
-}
-
-// cmdCheck is the server check. install and uninstall set up its systemd
-// units; the check itself stays read only (FEAT-16).
-func cmdCheck(args []string) error {
-	if len(args) > 0 && (args[0] == "install" || args[0] == "uninstall") {
-		os.Exit(hostsetup.Main(args[0], args[1:], buildinfo.Version))
-	}
-	os.Exit(hostcli.Check("schild check", args))
-	return nil
 }
 
 func logger() *slog.Logger { return hostcli.Logger("schild") }
