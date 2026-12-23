@@ -56,8 +56,8 @@ Cross-feature imports are refused: a protection never imports another one or
 API never imports a protection (the frozen legacy exceptions live in
 `arch_test.go`). The rules name their packages one by one, and every folder of
 `feature/` is in a list. The packages in `notYetModules` have no rule until they
-become a module. Features expose endpoints by returning `[]app.Route`, never
-by importing `dashboard` or `agentapi`. If you need something from another
+become a module. Features expose endpoints by returning `[]Endpoint`, never
+by importing the `impl` of `dashboard` or `agentapi`. If you need something from another
 layer, put it in `internal/core/modules` or a contract package.
 
 ## 3. Hot-path invariants
