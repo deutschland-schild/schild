@@ -3,7 +3,7 @@ id: FEAT-16
 title: Audit Log, Host Server Check & Packaging
 domain: platform
 status: partial
-updated: 2026-12-19
+updated: 2026-12-23
 summary: Records every administrative change and login in a dedicated audit.db, runs read-only host security checks (schild check) with cluster sync, and ships CI-signed Docker, tarball, and Debian/Ubuntu packages.
 ---
 
@@ -22,6 +22,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
   - Closed action catalogue (`contracts/audit-actions.json`) enforced by `TestAuditActions` against all registered API routes and CLI subcommands.
 - **Read-only host server check (`contracts/host-check.md`, `gateway/internal/host/hostcheck`, `gateway/internal/feature/servercheck`):**
   - `schild check` inspects distribution EOL, kernel, pending security updates (`apt`/`dnf` read-only cache as `nobody`), open ports, IPv4/IPv6 firewall, SSH config/failures, TLS cert expiry, runtime/CMS versions (`WordPress`, `TYPO3`, `Laravel`, `Nextcloud`), and log hygiene (Docker/journald/logrotate). Never modifies host state outside its report directory (`keep_reports`, default 30).
+  - The gateway shows the reports when the module `schild.servercheck` is listed in Caddy's JSON, also with `{}`. The adapter lists it, so it is on by default, also after `schild init`. Its settings lie in Caddy's JSON at `apps.schild.modules.servercheck`, not in `schild.yaml`.
   - `schild check install` installs systemd service/timer/path units (`"Jetzt prüfen"` trigger via `SCHILD_HOST_CHECK_TRIGGER`).
   - Operators accept findings (`POST /api/v0/hosts/{id}/findings/accept`); in a cluster, gateway reports and `host_accepted` entries sync across all nodes (`Cluster › Server-Checks`).
 - **Release packaging (`.github/workflows/release.yml`, `gateway/deploy/release/`):**
@@ -29,7 +30,8 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `audit.{keep_days,stream}`, `host_check.{report_dir,keep_reports}`.
+- **Config (`schild.yaml`):** `audit.{keep_days,stream}`.
+- **Config (Caddy's JSON, `apps.schild.modules.servercheck`):** `report_dir`, `keep_reports`, `agents.*` (refused, see section 5).
 - **CLI:** `schild audit [--website] [--token] [--action] [--since] [--json]`, `schild audit check`, `schild check [...]`, `schild check install|uninstall`.
 - **APIs:** Dashboard `GET /api/v0/audit`, `/api/v0/hosts*`; Agent `GET /agent/v0/audit`; Integration `GET /integration/v0/changes`.
 - **Contracts:** [`contracts/audit.md`](../../contracts/audit.md), [`contracts/audit-actions.json`](../../contracts/audit-actions.json), [`contracts/host-check.md`](../../contracts/host-check.md).
@@ -37,18 +39,18 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 ## 4. Invariants & Acceptance Criteria
 
 - **AC-1:** `TestAuditActions` fails CI if any mutating Dashboard, Agent, or Integration API route is missing from `contracts/audit-actions.json`.
-- **AC-2:** `schild check` executes only allowlisted read-only commands and never modifies host files outside `host_check.report_dir` (`readonly-proof`).
+- **AC-2:** `schild check` executes only allowlisted read-only commands and never modifies host files outside `servercheck.report_dir` (`readonly-proof`).
 - **AC-3:** CI `image` job verifies `-tags release` binaries, container smoke tests, tarball contents, and `.deb` install/upgrade across Debian 12/13 and Ubuntu 22.04/24.04.
 
 ## 5. Known Gaps & Non-Goals
 
-- **`schild-agent` (remote app-VM host checks)** is built only with `--build-arg AGENT=1` and refused at startup by release gateways (`host_check.agents` is currently disabled in standalone releases).
+- **`schild-agent` (remote app-VM host checks)** is built only with `--build-arg AGENT=1` and refused by release gateways: the module checks `servercheck.agents` for every config, at a start, a reload and in `schild preflight`, also while the server check is off.
 - Several non-SQLite writes (manual/agent blocks, distributed wave end, host-check ops, request-ring erasure) record audit entries immediately after the state mutation rather than inside one SQLite transaction (`contracts/audit.md` §11); rule-exception `cause` links and per-website audit timelines are not built yet.
 - Apt `Release` file does not yet include a `Valid-Until` header; `dnf`/RPM packages are not built yet.
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/core/auditlog/`, `gateway/internal/host/hostcheck/`, `gateway/internal/feature/servercheck/` (the module `schild.servercheck`, registered in `caddymodule/`, with its dashboard routes in `impl/api_dashboard.go`; what the group and the monitoring read of it is `HostReports` in `host_reports.go`), `gateway/internal/feature/cluster/impl/hostcheck.go`, `gateway/internal/host/hostsetup/`, `gateway/internal/core/auditlog/audit_command/`, `gateway/internal/feature/servercheck/impl/command_check.go`, `gateway/deploy/release/`
+- **Implementation:** `gateway/internal/core/auditlog/`, `gateway/internal/host/hostcheck/`, `gateway/internal/feature/servercheck/` (the module `schild.servercheck`, its settings in `config/`, registered in `caddymodule/`, with its dashboard routes in `impl/api_dashboard.go`; what the group and the monitoring read of it is `HostReports` in `host_reports.go`), `gateway/internal/feature/cluster/impl/hostcheck.go`, `gateway/internal/host/hostsetup/`, `gateway/internal/core/auditlog/audit_command/`, `gateway/internal/feature/servercheck/impl/command_check.go`, `gateway/deploy/release/`
 - **Contracts:** `contract/audit/`, `contract/hostcheck/`, `contracts/vectors/{audit,host-report,agent-report,agent-enrolment,agent-ack}/`
-- **Tests:** `gateway/internal/core/auditlog/*_test.go`, `gateway/internal/host/hostcheck/*_test.go`, `gateway/internal/feature/servercheck/impl/*_test.go`, `gateway/internal/core/{servercheck_reload,cluster_hostcheck}_test.go`, `gateway/internal/feature/dashboard/impl/hosts_test.go`, `.github/workflows/ci.yml` (`image`)
+- **Tests:** `gateway/internal/core/auditlog/*_test.go`, `gateway/internal/host/hostcheck/*_test.go`, `gateway/internal/feature/servercheck/{config,caddymodule,impl}/*_test.go`, `gateway/caddyplugin/standard/servercheck_test.go`, `gateway/internal/core/{servercheck_reload,cluster_hostcheck}_test.go`, `gateway/internal/feature/dashboard/impl/hosts_test.go`, `.github/workflows/ci.yml` (`image`)
 - **Related ADRs:** [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md), [`ADR-0012`](../adr/0012-release-build-hardening.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md)

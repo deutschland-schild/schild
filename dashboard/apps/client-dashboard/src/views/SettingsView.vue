@@ -324,7 +324,7 @@ async function changePassword() {
           </CardContent>
         </Card>
 
-        <!-- v0.3: server check (only when host_check is configured) -->
+        <!-- v0.3: server check (only when it is switched on) -->
         <ServersCard v-if="o?.servers" :servers="o.servers" class="lg:col-span-2" />
       </div>
 

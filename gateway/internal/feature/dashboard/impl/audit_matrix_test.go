@@ -25,12 +25,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
@@ -183,12 +183,12 @@ func (m *matrix) entries(t *testing.T, operation string, wants ...want) []auditt
 // setting that is set to what it is writes none. No secret is in the log.
 func TestAuditMatrixDashboard(t *testing.T) {
 	if keys.Release {
-		t.Skip("app servers with schild-agent need the test switch " + config_file.HostAgentsEnv + ", which release builds ignore")
+		t.Skip("app servers with schild-agent need the test switch " + servercheckconfig.AllowAgentsEnv + ", which release builds ignore")
 	}
-	t.Setenv(config_file.HostAgentsEnv, "1")
+	t.Setenv(servercheckconfig.AllowAgentsEnv, "1")
 	reports := t.TempDir()
-	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + reports + "\n  agents:\n    enabled: true\n    listen: \"0.0.0.0:8790\"\n" +
-		"behaviour:\n  presets: [wordpress]\n"})
+	h := apptest.New(t, apptest.Options{ModuleSettings: serverCheckWithAgents(reports, "0.0.0.0:8790"),
+		Extra: "behaviour:\n  presets: [wordpress]\n"})
 	oneSite(h)
 	m := &matrix{t: t, h: h, covered: map[string]bool{}}
 	ctx := context.Background()

@@ -29,14 +29,14 @@ var PreflightCommand = command_line.Command{
 // runPreflight prints what schild run checks before it starts.
 func runPreflight(args []string) error {
 	fs := flag.NewFlagSet("preflight", flag.ExitOnError)
-	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
+	cfgPath := fs.String("config", "", "schild.yaml, or a Caddy JSON with the app schild (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
 	_ = fs.Parse(args)
 	cfg, base, err := config_file.Load(*cfgPath)
 	if err != nil {
 		return err
 	}
-	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
+	if err := checkModules(*cfgPath); err != nil {
 		return err
 	}
 	membership, err := membershipIn(*cfgPath)

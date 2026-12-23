@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http/httptest"
@@ -17,8 +18,8 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
@@ -31,17 +32,27 @@ func serverCheck(h *apptest.Harness) *servercheck.ServerCheckService {
 	return apptest.Module[*servercheck.ServerCheckService](h)
 }
 
+// serverCheckOn are module settings with the reports in dir, serverCheckWithAgents with
+// the agent listener too.
+func serverCheckOn(dir string) map[string]string {
+	return map[string]string{"servercheck": fmt.Sprintf(`{"report_dir": %q}`, dir)}
+}
+
+func serverCheckWithAgents(dir, listen string) map[string]string {
+	return map[string]string{"servercheck": fmt.Sprintf(`{"report_dir": %q, "agents": {"enabled": true, "listen": %q}}`, dir, listen)}
+}
+
 // TestServerSection: the v0.3 dashboard operations against a running
-// schild with host_check, a real enrolment over the pinned TLS listener and
+// schild with the server check, a real enrolment over the pinned TLS listener and
 // an agent delivery.
 func TestServerSection(t *testing.T) {
 	reports := t.TempDir()
 	if keys.Release {
-		t.Skip("app servers with schild-agent need the test switch " + config_file.HostAgentsEnv + ", which release builds ignore (D77)")
+		t.Skip("app servers with schild-agent need the test switch " + servercheckconfig.AllowAgentsEnv + ", which release builds ignore (D77)")
 	}
-	t.Setenv(config_file.HostAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
-	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + reports + "\n  agents:\n    enabled: true\n    listen: \"0.0.0.0:8790\"\n"})
-	if !serverCheck(h).Enabled() {
+	t.Setenv(servercheckconfig.AllowAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
+	h := apptest.New(t, apptest.Options{ModuleSettings: serverCheckWithAgents(reports, "0.0.0.0:8790")})
+	if !serverCheck(h).Available() {
 		t.Fatal("hosts not set up")
 	}
 	h.Login()
@@ -136,13 +147,13 @@ func TestServerSection(t *testing.T) {
 	}
 }
 
-// TestServerSectionBeforeTheFirstReport: host_check is in every starter
-// config (FEAT-16), the check on the host may not be set up yet. The Server
+// TestServerSectionBeforeTheFirstReport: the server
+// check is on (FEAT-16), the check on the host may not be set up yet. The Server
 // page lists this server without a report, so it can say how to set the
 // check up; the overview shows no card that would read "keine offenen
 // Befunde" for a check that never ran.
 func TestServerSectionBeforeTheFirstReport(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + filepath.Join(t.TempDir(), "missing") + "\n"})
+	h := apptest.New(t, apptest.Options{ModuleSettings: serverCheckOn(filepath.Join(t.TempDir(), "missing"))})
 	h.Login()
 	hp := decode[servercheck.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
 	if len(hp.Items) != 1 || hp.Items[0].ID != "local" || hp.Items[0].LastReportAt != nil {
@@ -154,22 +165,17 @@ func TestServerSectionBeforeTheFirstReport(t *testing.T) {
 	expect(t, h, "POST", "/hosts/local/check", nil, 503, "Problem")
 }
 
-// TestServerSectionOff: without host_check there is no Server card, the
-// lists are empty (so the dashboard can explain the setup) and the other
-// operations answer 404.
+// TestServerSectionOff: a build without the module has no server check. There is no Server
+// card, and the operations of the section answer 404.
 func TestServerSectionOff(t *testing.T) {
-	h := apptest.New(t, apptest.Options{})
+	h := apptest.New(t, apptest.Options{Without: "schild.servercheck"})
 	h.Login()
 	ov := decode[dashboard.Overview](t, expect(t, h, "GET", "/overview", nil, 200, "Overview"))
-	if ov.Servers != nil || serverCheck(h).Enabled() {
-		t.Fatal("server card without host_check")
+	if ov.Servers != nil {
+		t.Fatal("server card without the server check")
 	}
-	if p := decode[servercheck.HostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage")); len(p.Items) != 0 || p.NextCursor != nil {
-		t.Fatalf("hosts without host_check: %+v", p)
-	}
-	if p := decode[servercheck.AgentPage](t, expect(t, h, "GET", "/agents", nil, 200, "AgentPage")); len(p.Items) != 0 {
-		t.Fatalf("agents without host_check: %+v", p)
-	}
+	expect(t, h, "GET", "/hosts", nil, 404, "Problem")
+	expect(t, h, "GET", "/agents", nil, 404, "Problem")
 	expect(t, h, "GET", "/hosts/local", nil, 404, "Problem")
 	expect(t, h, "POST", "/agents/enrolments", map[string]any{}, 404, "Problem")
 }
@@ -179,7 +185,7 @@ func TestServerSectionOff(t *testing.T) {
 // again when it is reopened or comes back with a higher severity.
 func TestAcceptedFindings(t *testing.T) {
 	reports := t.TempDir()
-	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + reports + "\n"})
+	h := apptest.New(t, apptest.Options{ModuleSettings: serverCheckOn(reports)})
 	h.Login()
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)

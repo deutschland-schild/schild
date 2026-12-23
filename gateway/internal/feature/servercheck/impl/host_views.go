@@ -107,7 +107,7 @@ func (m *HostInventory) summaryOf(ctx context.Context, id, hostname, role string
 }
 
 func (m *HostInventory) localHostname() string {
-	if n := m.cfg().NodeName; n != "" {
+	if n := m.site.NodeName; n != "" {
 		return n
 	}
 	return localHostID

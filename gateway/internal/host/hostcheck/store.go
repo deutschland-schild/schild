@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/verify"
 )
 
-// DefaultReportDir is host_check.report_dir's default.
+// DefaultReportDir is the default of servercheck.report_dir.
 const DefaultReportDir = "/var/lib/schild/host-check"
 
 // reportFileRe matches <started_at>-<report_id>.json (host-check.md 1).

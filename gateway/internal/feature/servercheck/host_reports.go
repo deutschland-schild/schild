@@ -6,7 +6,7 @@ import (
 
 // HostReports is the module with the reports of the server check (FEAT-16).
 // The group brings the report of each gateway to the others; the monitoring reads the system of this server from
-// the report. Without host_check in schild.yaml there is no report, and none of
+// the report. After a failure at the start there is no report, and none of
 // another gateway is stored.
 type HostReports interface {
 	// LocalReportRaw returns the newest report of this server; ok is false

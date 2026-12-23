@@ -29,7 +29,7 @@
 # (node_name of the gateway, site-api), SCHILD_AGENT_PIN_FILE,
 # SCHILD_AGENT_KEY + SCHILD_AGENT_KEYID (explicit key, optional),
 # SCHILD_AGENT_DIR (key and agent.json, default /var/lib/schild-agent),
-# SCHILD_AGENT_INTERVAL (default 5m, = host_check.agents.interval_minutes),
+# SCHILD_AGENT_INTERVAL (default 5m, = servercheck.agents.interval_minutes),
 # SCHILD_AGENT_APP (application path to inventory, default /var/www/html).
 set -eu
 export SCHILD_AGENT_DIR=${SCHILD_AGENT_DIR:-/var/lib/schild-agent}

@@ -69,7 +69,7 @@ Tag `:dev` locally; every measurement records image digests in `tests/results/<s
 | `schild` | 8081 | optional `listen.health` dedicated readiness listener (HTTP + PROXY protocol v1/v2, D112) |
 | `schild` | 8788 | client dashboard + `/api/v0` (loopback by default, or private/VPN with `dashboard.tls`, D114) |
 | `schild` | 8789 | agent API `/agent/v0` (`listen` of the module `agentapi`, loopback by default, D103) |
-| `schild` | 8790 | integration API `/integration/v0` (`listen` of the module `integrationapi`, default when enabled) or `cluster.listen` / `host_check.agents.listen` (explicitly configured; never share one port between active listeners) |
+| `schild` | 8790 | integration API `/integration/v0` (`listen` of the module `integrationapi`, default when enabled) or `cluster.listen` / `servercheck.agents.listen` (explicitly configured; never share one port between active listeners) |
 | `schild` | 9101 | Prometheus `/metrics` |
 | `schild-lab` | 7443 | ingest `POST /v0/submit` (TLS) |
 | `schild-lab` | 7444 | lab feed for relays: `GET /v0/stream`, `/v0/bundles/...`, `/v0/checkpoint`, `/v0/log`; for peers: `GET /v0/collecting` (signed peer requests), `POST /v0/signatures` (TLS, [cosign.md](cosign.md)) |

@@ -17,7 +17,7 @@ const (
 )
 
 // hostOS returns the OS of the latest local FEAT-16 host report, nil without
-// host_check or a report. The answer holds for ten minutes. Only at first is a
+// the server check or a report. The answer holds for ten minutes. Only at first is a
 // missing report asked for again sooner, each time after twice as long: the server
 // check starts next to the monitoring and may not have read the reports at the
 // first sample, but a server without any must not be asked at every sample.

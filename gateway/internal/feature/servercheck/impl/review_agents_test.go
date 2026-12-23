@@ -92,7 +92,7 @@ func historyLen(t *testing.T, g *testGW, id string) int {
 // sent is rejected with the contract code and nothing is stored.
 func TestReviewReportsThatMustNotPass(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	idA := g.enrolKey(t, "agent-a", "enrolled")
 	idB := g.enrolKey(t, "agent-b", "enrolled")
 	g.enrolKey(t, "agent-c", "pending")
@@ -147,7 +147,7 @@ func TestReviewReportsThatMustNotPass(t *testing.T) {
 // parsed; a chunked body without Content-Length too.
 func TestReviewOversize(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	g.enrolKey(t, "agent-a", "enrolled")
 	a := testkeys.Signer("agent-a")
 	p := reviewReport(t, now, a.KeyID(), "gw-1", nonceN(1))
@@ -188,7 +188,7 @@ func pad(p *hc.AgentReport, size int) {
 // covered by its nonce until it expires.
 func TestReviewReplayWindow(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	a := testkeys.Signer("agent-a")
 	pt := contract.KindAgentReport.PayloadType()
@@ -230,7 +230,7 @@ func TestReviewReplayWindow(t *testing.T) {
 // revoked, and it cannot come back through a new enrolment code.
 func TestReviewRevokedStaysOut(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	a := testkeys.Signer("agent-a")
 	if _, err := g.revokeStoredAgent(context.Background(), id, ""); err != nil {
@@ -260,7 +260,7 @@ func TestReviewRevokedStaysOut(t *testing.T) {
 // exactly one becomes pending.
 func TestReviewEnrolmentCodeRace(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	en, err := g.newEnrolment(context.Background(), "", 30, "")
 	if err != nil {
 		t.Fatal(err)
@@ -307,7 +307,7 @@ func TestReviewEnrolmentCodeRace(t *testing.T) {
 // off after the failure limit (429 retry) even with a valid code.
 func TestReviewEnrolmentBruteForceLimit(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	wrong := func(i int) []byte {
 		seed := bytes.Repeat([]byte{byte(i + 1)}, 32)
 		kid := fmt.Sprintf("bf-%d/agent/2026-10", i)
@@ -342,7 +342,7 @@ func TestReviewEnrolmentBruteForceLimit(t *testing.T) {
 // is small, but the limit the contract promises does not hold.
 func TestReviewLimiterResetByAddressFlood(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	for i := 0; i < 11; i++ {
 		_, _ = serve(t, g, "/v0/agent/enrol", "2001:db8::1", []byte("{}"))
 	}
@@ -367,7 +367,7 @@ func TestReviewLimiterResetByAddressFlood(t *testing.T) {
 // detectors (e.g. a bare token with a space).
 func TestReviewRejectDetailEchoesValues(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	a := testkeys.Signer("agent-a")
 	p := reviewReport(t, now, a.KeyID(), "gw-1", nonceN(1))

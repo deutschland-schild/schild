@@ -1,0 +1,119 @@
+//go:build !release
+
+package config
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/caddyserver/caddy/v2"
+
+	"github.com/deutschland-schild/schild/contract/testkeys"
+)
+
+// parse reads the settings as Caddy does: decode, defaults, check.
+func parse(raw string) (*ServerCheckConfig, error) {
+	c := new(ServerCheckConfig)
+	if err := caddy.StrictUnmarshalJSON([]byte(raw), c); err != nil {
+		return nil, err
+	}
+	c.SetDefaults()
+	return c, c.Check()
+}
+
+func TestServerCheckDefaults(t *testing.T) {
+	t.Parallel()
+	c, err := parse(`{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Agents.Enabled {
+		t.Errorf("agents on by default: %+v", c)
+	}
+	if c.ReportDir != "/var/lib/schild/host-check" || c.KeepReports != 30 || c.Agents.IntervalMinutes != 1440 || c.Agents.EnrolmentCodeMinutes != 30 {
+		t.Errorf("defaults: %+v", c)
+	}
+	if c.Agents.Listen != "" {
+		t.Errorf("agents.listen has the default %q, and the operator has to choose it", c.Agents.Listen)
+	}
+}
+
+func TestServerCheckAllSettings(t *testing.T) {
+	t.Parallel()
+	a, b, old := testkeys.Get("agent-a"), testkeys.Get("agent-b"), testkeys.Get("agent-c")
+	c, err := parse(fmt.Sprintf(`{"report_dir": "/var/lib/schild/host-check", "keep_reports": 365,
+		"agents": {"enabled": true, "listen": "0.0.0.0:8790", "tls_cert": "/etc/schild/tls/agents.crt", "tls_key": "/etc/schild/tls/agents.key",
+			"interval_minutes": 5, "enrolment_code_minutes": 1440,
+			"keys": [{"keyid": %q, "public_key": %q}, {"keyid": %q, "public_key": %q}, {"keyid": %q, "public_key": %q, "revoked": true, "hostname": "old-app.example"}]}}`,
+		a.KeyID, a.Public, b.KeyID, b.Public, old.KeyID, old.Public))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Agents.Enabled || len(c.Agents.Keys) != 3 || !c.Agents.Keys[2].Revoked || c.Agents.Keys[2].Hostname != "old-app.example" {
+		t.Errorf("settings: %+v", c)
+	}
+}
+
+func TestServerCheckLimits(t *testing.T) {
+	t.Parallel()
+	a, b := testkeys.Get("agent-a"), testkeys.Get("agent-b")
+	key := func(keyid, public, more string) string {
+		return fmt.Sprintf(`{"agents": {"keys": [{"keyid": %q, "public_key": %q%s}]}}`, keyid, public, more)
+	}
+	two := func(id1, pub1, id2, pub2 string) string {
+		return fmt.Sprintf(`{"agents": {"keys": [{"keyid": %q, "public_key": %q}, {"keyid": %q, "public_key": %q}]}}`, id1, pub1, id2, pub2)
+	}
+	many, _ := json.Marshal(map[string]any{"agents": map[string]any{"keys": make([]AgentKey, 257)}})
+	for _, c := range []struct{ name, raw, want string }{
+		{"no report kept", `{"keep_reports": -1}`, "servercheck.keep_reports"},
+		{"too many reports", `{"keep_reports": 366}`, "servercheck.keep_reports"},
+		{"relative report dir", `{"report_dir": "reports"}`, "servercheck.report_dir"},
+		{"long report dir", `{"report_dir": "/` + strings.Repeat("a", 512) + `"}`, "servercheck.report_dir"},
+		{"report dir with a space", `{"report_dir": "/var/my reports"}`, "servercheck.report_dir"},
+		{"relative tls_cert", `{"agents": {"tls_cert": "a.crt"}}`, "servercheck.agents.tls_cert"},
+		{"relative tls_key", `{"agents": {"tls_key": "a.key"}}`, "servercheck.agents.tls_key"},
+		{"listen without a port", `{"agents": {"listen": "10.0.0.1"}}`, "servercheck.agents.listen"},
+		{"listen with a URL", `{"agents": {"listen": "https://10.0.0.1:8790"}}`, "servercheck.agents.listen"},
+		{"interval too short", `{"agents": {"interval_minutes": 4}}`, "servercheck.agents.interval_minutes"},
+		{"interval too long", `{"agents": {"interval_minutes": 10081}}`, "servercheck.agents.interval_minutes"},
+		{"code too short", `{"agents": {"enrolment_code_minutes": 4}}`, "servercheck.agents.enrolment_code_minutes"},
+		{"code too long", `{"agents": {"enrolment_code_minutes": 1441}}`, "servercheck.agents.enrolment_code_minutes"},
+		{"too many keys", string(many), "servercheck.agents.keys: more than 256"},
+		{"no keyid", key("", a.Public, ""), "keyid"},
+		{"keyid in upper case", key("Agent", a.Public, ""), "keyid"},
+		{"long keyid", key(strings.Repeat("a", 129), a.Public, ""), "keyid"},
+		{"no public key", key("a", "", ""), "public_key of a"},
+		{"public key without its kind", key("a", strings.TrimPrefix(a.Public, "ed25519:"), ""), "public_key of a"},
+		{"hostname in upper case", key("a", a.Public, `, "hostname": "App"`), "hostname"},
+		{"long hostname", key("a", a.Public, `, "hostname": "`+strings.Repeat("a", 254)+`"`), "hostname"},
+		{"the same key id twice", two(a.KeyID, a.Public, a.KeyID, b.Public), "duplicate keyid"},
+		{"one public key under two key ids", two(a.KeyID, a.Public, b.KeyID, a.Public), "duplicate public key"},
+		{"unknown key", `{"external_scan": true}`, "external_scan"},
+		{"unknown key of the agents", `{"agents": {"no_such_key": 1}}`, "no_such_key"},
+	} {
+		if _, err := parse(c.raw); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
+		}
+	}
+	for _, valid := range []string{`{"keep_reports": 1}`, `{"agents": {"listen": ":8790"}}`, `{"agents": {"listen": "[fd00::1]:8790"}}`, `{"agents": {"interval_minutes": 10080, "enrolment_code_minutes": 5}}`} {
+		if _, err := parse(valid); err != nil {
+			t.Errorf("%s: %v", valid, err)
+		}
+	}
+}
+
+// A TEST ONLY key is found by the key itself, and one that is revoked is no finding.
+func TestTestKeys(t *testing.T) {
+	t.Parallel()
+	a, old := testkeys.Get("agent-a"), testkeys.Get("agent-c")
+	c := ServerCheckConfig{Agents: AgentsConfig{Keys: []AgentKey{
+		{KeyID: "agent-1/2026-11", PublicKey: a.Public},
+		{KeyID: old.KeyID, PublicKey: old.Public, Revoked: true},
+	}}}
+	r := c.TestKeys()
+	if len(r.Findings) != 1 || r.Findings[0].Kind != "test_key" || r.Findings[0].Where != "servercheck.agents.keys" {
+		t.Errorf("findings: %+v", r.Findings)
+	}
+}

@@ -99,6 +99,7 @@ export const packageNotes: Record<string, string> = {
   'feature/monitoring/caddymodule': 'Registers the monitoring as a Caddy module.',
   'feature/servercheck': 'Says what the server check is. It has no contract.',
   'feature/servercheck/caddymodule': 'Registers the server check as a Caddy module.',
+  'feature/servercheck/config': 'Holds the settings of the server check with their defaults and checks.',
   'feature/servercheck/impl': 'Receives and manages server check reports on the gateway.',
   'feature/setup_wizard': 'Says what the setup of a new server does. It has no contract.',
   'feature/setup_wizard/caddymodule': 'Registers the command schild init.',

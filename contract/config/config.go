@@ -48,9 +48,8 @@ type Site struct {
 	Storage     Storage     `json:"storage"`
 	Retention   Retention   `json:"retention"`
 	Dashboard   Dashboard   `json:"dashboard"`
-	HostCheck   *HostCheck  `json:"host_check,omitempty"` // v0.3 (MVP-11)
-	Behaviour   Behaviour   `json:"behaviour"`            // v0.4 (MVP-17)
-	WaitingPage WaitingPage `json:"waiting_page"`         // v0.5 (D37, MVP-23 step 1)
+	Behaviour   Behaviour   `json:"behaviour"`    // v0.4 (MVP-17)
+	WaitingPage WaitingPage `json:"waiting_page"` // v0.5 (D37, MVP-23 step 1)
 	// Websites (D110, MVP-34): settings of single websites by website id.
 	Websites map[string]Website `json:"websites,omitempty"`
 	Rules    Rules              `json:"rules"` // v0.6 (D73)
@@ -338,32 +337,6 @@ type DashboardTLS struct {
 // On reports whether both files are named.
 func (t DashboardTLS) On() bool { return t.CertFile != "" && t.KeyFile != "" }
 
-// HostCheck is the v0.3 server check and agent section (host-check.md).
-type HostCheck struct {
-	ReportDir   string      `json:"report_dir"`
-	KeepReports int         `json:"keep_reports"`
-	Agents      AgentConfig `json:"agents"`
-}
-
-// AgentConfig is the gateway side of `schild-agent`.
-type AgentConfig struct {
-	Enabled              *bool      `json:"enabled"`
-	Listen               string     `json:"listen"`
-	TLSCert              string     `json:"tls_cert,omitempty"`
-	TLSKey               string     `json:"tls_key,omitempty"`
-	IntervalMinutes      int        `json:"interval_minutes"`
-	EnrolmentCodeMinutes int        `json:"enrolment_code_minutes"`
-	Keys                 []AgentKey `json:"keys"`
-}
-
-// AgentKey is an agent enrolled by explicit public key.
-type AgentKey struct {
-	KeyID     string `json:"keyid"`
-	PublicKey string `json:"public_key"`
-	Hostname  string `json:"hostname,omitempty"`
-	Revoked   bool   `json:"revoked,omitempty"`
-}
-
 func boolp(b bool) *bool      { return &b }
 func intp(i int) *int         { return &i }
 func f64p(f float64) *float64 { return &f }
@@ -425,17 +398,6 @@ func (s *Site) defaults() {
 		s.WaitingPage.Enabled = boolp(true) // D37: default on (decided by the initiator 2026-10-29)
 	}
 	s.Rules.defaults()
-	if h := s.HostCheck; h != nil {
-		orStr(&h.ReportDir, "/var/lib/schild/host-check")
-		orInt(&h.KeepReports, 30)
-		if h.Agents.Enabled == nil {
-			h.Agents.Enabled = boolp(false)
-		}
-		// No default for agents.listen: the agent listener only starts on
-		// an address the operator chose (v0.3 amendment, host-check.md 6).
-		orInt(&h.Agents.IntervalMinutes, 1440)
-		orInt(&h.Agents.EnrolmentCodeMinutes, 30)
-	}
 }
 
 // defaults of the rule repositories (D73): crs and local block, crowdsec
@@ -641,31 +603,6 @@ func (s *Site) checkHealthListen() error {
 // instead of proxying listen.proxy to upstream (v0.4, MVP-19).
 func (s *Site) CaddyIngress() bool {
 	return s.Ingress.Caddyfile != ""
-}
-
-// AgentTrust returns the agents enrolled by explicit public key in
-// host_check.agents.keys (purpose agent) and the set of revoked key ids.
-// Agents enrolled by one-time code live in the gateway's state and are added
-// by the caller. Release builds refuse test keys here.
-func (s *Site) AgentTrust() (*keys.TrustStore, map[string]bool, error) {
-	ts := keys.NewTrustStore()
-	revoked := map[string]bool{}
-	if s.HostCheck == nil {
-		return ts, revoked, nil
-	}
-	for _, k := range s.HostCheck.Agents.Keys {
-		pub, err := keys.ParsePublicKey(k.PublicKey)
-		if err != nil {
-			return nil, nil, fmt.Errorf("agent key %s: %w", k.KeyID, err)
-		}
-		if err := ts.Add(keys.TrustedKey{KeyID: k.KeyID, Public: pub, Purposes: []contract.Purpose{contract.PurposeAgent}}); err != nil {
-			return nil, nil, err
-		}
-		if k.Revoked {
-			revoked[k.KeyID] = true
-		}
-	}
-	return ts, revoked, nil
 }
 
 // checkWAFBody: the body limits nest (D41), and one body of the largest size

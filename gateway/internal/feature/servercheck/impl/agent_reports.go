@@ -177,7 +177,7 @@ func (m *HostInventory) verifyAndStoreReport(ctx context.Context, raw []byte) (s
 		ratelog.Error(m.log, "agent trust store", "err", err)
 		return "retry", "", ""
 	}
-	vctx := &verify.Context{Now: m.now(), Trust: ts, Gateway: m.cfg().NodeName,
+	vctx := &verify.Context{Now: m.now(), Trust: ts, Gateway: m.site.NodeName,
 		Revoked: func(k string) bool { return revoked[k] },
 		Seen: func(n string) bool {
 			_, ok := m.nonceDigest(ctx, n)
@@ -234,7 +234,7 @@ func (m *HostInventory) verifyAndStoreReport(ctx context.Context, raw []byte) (s
 	if err := tx.Commit(); err != nil {
 		return "retry", "", ""
 	}
-	if err := m.dropOldReports(ctx, a.ID, m.reportsToKeep()); err != nil {
+	if err := m.dropOldReports(ctx, a.ID, m.settings.KeepReports); err != nil {
 		ratelog.Warn(m.log, "prune host reports", "err", err)
 	}
 	m.log.Info("agent report accepted", "agent", a.ID, "findings", len(ar.Report.Findings))

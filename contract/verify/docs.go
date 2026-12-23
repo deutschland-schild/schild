@@ -168,25 +168,6 @@ func dupErr(what, id string) error {
 }
 
 func checkSiteConfig(v map[string]any) error {
-	keyids := map[string]bool{}
-	pubs := map[string]bool{}
-	// v0.3: one public key, one identity.
-	if hc, ok := v["host_check"].(map[string]any); ok {
-		if ag, ok := hc["agents"].(map[string]any); ok {
-			for _, k := range asList(ag["keys"]) {
-				kid := k["keyid"].(string)
-				if keyids[kid] {
-					return dupErr("keyid", kid)
-				}
-				keyids[kid] = true
-				pub := k["public_key"].(string)
-				if pubs[pub] {
-					return dupErr("public key", pub)
-				}
-				pubs[pub] = true
-			}
-		}
-	}
 	// v0.4 (MVP-17): explicit rate limit ids are unique. (MVP-18): response
 	// durations within their maximum.
 	if b, ok := v["behaviour"].(map[string]any); ok {

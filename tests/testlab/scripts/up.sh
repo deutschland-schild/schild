@@ -15,7 +15,7 @@ docker=${DOCKER:-docker}
 export SMOKE_PASSWORD=${SMOKE_PASSWORD:-schild-testlab-passwort}
 compose=("$docker" compose -p "schild-testlab-$profile" -f "$root/tests/testlab/compose/docker-compose.$profile.yaml")
 # MVP-11 agent lab overlay (t1, on by default; SCHILD_AGENTS=0 leaves it out):
-# gateway with host_check, app VMs.
+# gateway with the server check, app VMs.
 if [ "$profile" = t1 ] && [ "${SCHILD_AGENTS:-1}" = 1 ]; then
   compose+=(-f "$root/tests/testlab/compose/docker-compose.t1.agents.yaml" --profile agents)
 fi

@@ -18,9 +18,7 @@ import (
 // anything starts, and the error names the module. That the core has no module
 // at all is a test of package coreonly.
 func TestSettingOfAModuleThatIsNotBuiltIn(t *testing.T) {
-	for _, c := range []struct{ yaml, setting, module string }{
-		{"host_check: {}\n", "host_check", "schild.servercheck"},
-	} {
+	for _, c := range []struct{ yaml, setting, module string }{} {
 		t.Run(c.setting, func(t *testing.T) {
 			if Modules()[c.module] != nil {
 				t.Fatal("the module is in the build of this test")

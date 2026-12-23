@@ -50,4 +50,3 @@ listen:
 #   docker cp <container>:/usr/local/bin/schild /tmp/schild
 #   sudo /tmp/schild check install
 # and remove the "#" of the server check lines in compose.yaml.
-host_check: {}

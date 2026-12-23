@@ -6,7 +6,6 @@ package start_checks
 
 import (
 	"log/slog"
-	"os"
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
@@ -17,9 +16,6 @@ import (
 func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
 	cfg, _, err := config_file.Load(path)
 	if err != nil {
-		return "", err
-	}
-	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return "", err
 	}
 	if err := preflight.Site(cfg).Enforce(log); err != nil {

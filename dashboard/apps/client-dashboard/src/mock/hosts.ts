@@ -30,7 +30,7 @@ interface PendingEnrolment {
 }
 
 export interface HostMock {
-  /** false: host_check is not configured (no hosts, no Overview.servers). */
+  /** false: the server check is off (no hosts, no Overview.servers). */
   configured: boolean
   /** Host details by id; the summary inside is recomputed on every read. */
   hosts: Map<string, HostDetail>

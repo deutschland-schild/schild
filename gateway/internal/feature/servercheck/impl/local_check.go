@@ -17,13 +17,13 @@ import (
 // (read-only: nothing is written there). Invalid files are logged once and
 // skipped.
 func (m *HostInventory) ImportLocalReports(ctx context.Context) error {
-	if !m.Enabled() {
+	if !m.Available() {
 		return nil
 	}
 	m.scanLock.Lock()
 	m.scannedAt = m.now()
 	m.scanLock.Unlock()
-	dir := m.reportDir()
+	dir := m.settings.ReportDir
 	names, err := hostcheck.List(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -31,7 +31,7 @@ func (m *HostInventory) ImportLocalReports(ctx context.Context) error {
 		}
 		return err
 	}
-	keep := m.reportsToKeep()
+	keep := m.settings.KeepReports
 	if len(names) > keep {
 		names = names[:keep]
 	}
@@ -163,14 +163,14 @@ func (m *HostInventory) runLocalCheckInProcess() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	r := hostcheck.Run(ctx, m.checkEnv, hostcheck.Options{Role: hc.RoleGateway, SchildVersion: m.checkVersion,
-		Previous: hostcheck.Latest(m.reportDir()), Caddyfile: m.cfg().Ingress.Caddyfile})
+		Previous: hostcheck.Latest(m.settings.ReportDir), Caddyfile: m.site.Ingress.Caddyfile})
 	b, err := hostcheck.Marshal(r)
 	if err != nil {
 		m.log.Error("local check report invalid, not stored", "err", err)
 		return
 	}
-	if _, err := hostcheck.WriteReport(m.reportDir(), r, b, m.reportsToKeep()); err != nil {
-		m.log.Error("local check report not written", "dir", m.reportDir(), "err", err)
+	if _, err := hostcheck.WriteReport(m.settings.ReportDir, r, b, m.settings.KeepReports); err != nil {
+		m.log.Error("local check report not written", "dir", m.settings.ReportDir, "err", err)
 		return
 	}
 	if err := m.ImportLocalReports(ctx); err != nil {

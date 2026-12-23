@@ -109,13 +109,6 @@ func TestAdapterTakesEveryValidSite(t *testing.T) {
 				t.Fatal(err)
 			}
 			cfg, err := adaptSite(t, "/etc/schild/schild.yaml", body)
-			if hc, _ := v.Input["host_check"].(map[string]any); hc["agents"] != nil {
-				// Valid in the contract and refused by this version (ADR-0012).
-				if err == nil || !strings.Contains(err.Error(), "host_check.agents") {
-					t.Fatalf("agents: %v", err)
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}

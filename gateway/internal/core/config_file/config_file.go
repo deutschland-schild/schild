@@ -80,6 +80,17 @@ func RunsModule(path, name string) (bool, error) {
 	return listed || app.Modules == nil, nil
 }
 
+// ModulesJSON is the JSON of every module in the config of Caddy at path, by the name in
+// apps.schild.modules. A schild.yaml has none.
+func ModulesJSON(path string) (map[string]json.RawMessage, error) {
+	path = Path(path, os.Getenv)
+	if !isCaddyJSON(path) {
+		return nil, nil
+	}
+	app, err := schildApp(path)
+	return app.Modules, err
+}
+
 func isCaddyJSON(path string) bool { return strings.EqualFold(filepath.Ext(path), ".json") }
 
 // schildAppJSON is what the commands and the adapter read of the app schild.

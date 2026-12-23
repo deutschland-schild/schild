@@ -18,7 +18,7 @@ func TestCheckRemovesTriggerBeforeConfigError(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("config_version: [broken\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if code := Check("schild check", []string{"-config", cfg, "-trigger-file", trigger}); code != ExitCheckError {
+	if code := Check("schild check", []string{"-config", cfg, "-trigger-file", trigger}, SettingsOfSchildYAML); code != ExitCheckError {
 		t.Fatalf("exit %d, want %d", code, ExitCheckError)
 	}
 	if _, err := os.Stat(trigger); !os.IsNotExist(err) {

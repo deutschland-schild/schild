@@ -42,14 +42,33 @@ type multiFlag []string
 func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
 func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 
+// GatewaySettings is what a check takes from the config of the gateway on this host.
+// Empty fields mean the defaults.
+type GatewaySettings struct {
+	ReportDir   string
+	KeepReports int
+	Caddyfile   string
+}
+
+// SettingsOfSchildYAML reads what the schild.yaml at path says. It knows nothing of the
+// settings of the module schild.servercheck, which this package must not import.
+func SettingsOfSchildYAML(path string) (GatewaySettings, error) {
+	cfg, err := config.LoadSite(path)
+	if err != nil {
+		return GatewaySettings{}, err
+	}
+	return GatewaySettings{Caddyfile: cfg.Ingress.Caddyfile}, nil
+}
+
 // Check is `schild check` and `schild-agent check` (prog is the command name
 // in messages): run every check once, read-only, and write the host report
-// (or print it with --json). It returns the process exit code.
-func Check(prog string, args []string) int {
+// (or print it with --json). settings reads the config of the gateway, when there is one.
+// It returns the process exit code.
+func Check(prog string, args []string, settings func(path string) (GatewaySettings, error)) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
-	cfgPath := fs.String("config", "", "schild.yaml for host_check.report_dir and keep_reports (optional; default $SCHILD_CONFIG or /etc/schild/schild.yaml when it exists)")
-	dir := fs.String("dir", "", "report directory (default host_check.report_dir or "+hostcheck.DefaultReportDir+")")
-	keep := fs.Int("keep", 0, "reports to keep in the directory (default host_check.keep_reports or 30)")
+	cfgPath := fs.String("config", "", "config of the gateway: its Caddyfile, and in a Caddy JSON report_dir and keep_reports of the module servercheck (optional; default $SCHILD_CONFIG or /etc/schild/schild.yaml when it exists)")
+	dir := fs.String("dir", "", "report directory (default servercheck.report_dir or "+hostcheck.DefaultReportDir+")")
+	keep := fs.Int("keep", 0, "reports to keep in the directory (default servercheck.keep_reports or 30)")
 	asJSON := fs.Bool("json", false, "print the report to stdout instead of writing a file")
 	failOn := fs.String("fail-on", "", "exit 3 when an open finding has this severity or higher (low, medium, high, critical)")
 	hostname := fs.String("hostname", "", "host name in the report (default: the system host name)")
@@ -87,19 +106,17 @@ func Check(prog string, args []string) int {
 		}
 	}
 	if path != "" {
-		cfg, err := config.LoadSite(path)
+		set, err := settings(path)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, prog+":", err)
 			return ExitCheckError
 		}
-		caddy = cfg.Ingress.Caddyfile
-		if h := cfg.HostCheck; h != nil {
-			if h.ReportDir != "" {
-				reportDir = h.ReportDir
-			}
-			if h.KeepReports > 0 {
-				keepN = h.KeepReports
-			}
+		caddy = set.Caddyfile
+		if set.ReportDir != "" {
+			reportDir = set.ReportDir
+		}
+		if set.KeepReports > 0 {
+			keepN = set.KeepReports
 		}
 	}
 	if *dir != "" {
@@ -181,7 +198,7 @@ func Agent(sub string, args []string, log *slog.Logger) error {
 	case "run", "once":
 		var apps multiFlag
 		fs.Var(&apps, "app", "application path to inventory (repeatable; overrides agent.json apps)")
-		interval := fs.Duration("interval", 0, "check interval (default agent.json interval_minutes or 24h; keep it equal to host_check.agents.interval_minutes on the gateway)")
+		interval := fs.Duration("interval", 0, "check interval (default agent.json interval_minutes or 24h; keep it equal to servercheck.agents.interval_minutes on the gateway)")
 		_ = fs.Parse(args)
 		a, err := hostagent.New(*dir, log)
 		if err != nil {
@@ -229,8 +246,8 @@ Usage:
         create the agent key (0600) and enrol it with the one-time code from the dashboard;
         prints the key fingerprint to compare in the dashboard
   schild-agent init --gateway https://GW:8790 --gateway-name NAME --pin sha256:HEX [--key FILE --keyid ID] [--dir DIR]
-        without a code: create (or use) the agent key and print the entry for
-        host_check.agents.keys in the gateway's schild.yaml; contacts nobody
+        without a code: create (or use) the agent key and print the entry for agents.keys
+        of the module servercheck in the gateway's Caddy JSON; contacts nobody
   schild-agent run  [--dir DIR] [--app PATH]... [--interval 24h]   check and deliver on an interval (systemd service)
   schild-agent once [--dir DIR] [--app PATH]...                    check and deliver once
   schild-agent status [--dir DIR]                                  show the enrolment

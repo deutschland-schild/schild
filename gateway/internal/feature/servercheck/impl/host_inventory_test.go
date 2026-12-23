@@ -21,7 +21,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/config"
+	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/dsse"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/keys"
@@ -29,6 +29,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
@@ -51,12 +52,11 @@ type testGW struct {
 	*HostInventory
 	clock *clock
 	dir   string
-	cfg   *config.Site
 }
 
-// newGW builds a gateway on a fresh SQLite store with host_check and agents
-// enabled. extra is appended to host_check.agents (YAML, 4 spaces indent).
-func newGW(t testing.TB, node string, now time.Time, keep int, agentsExtra string) *testGW {
+// newGW builds a gateway on a fresh SQLite store with the server check and
+// agents enabled. keys are the agents of the config.
+func newGW(t testing.TB, node string, now time.Time, keep int, keys ...config.AgentKey) *testGW {
 	t.Helper()
 	dir := t.TempDir()
 	b, err := os.ReadFile(exampleConfig)
@@ -64,10 +64,15 @@ func newGW(t testing.TB, node string, now time.Time, keep int, agentsExtra strin
 		t.Fatal(err)
 	}
 	y := strings.Replace(string(b), "node_name: site-wordpress", "node_name: "+node, 1)
-	y += "host_check:\n  report_dir: " + filepath.Join(dir, "reports") + "\n  keep_reports: " + itoa(keep) + "\n  agents:\n    enabled: true\n    listen: \"0.0.0.0:8790\"\n    interval_minutes: 60\n" + agentsExtra
-	cfg, err := config.ParseSite([]byte(y))
+	site, err := contractconfig.ParseSite([]byte(y))
 	if err != nil {
 		t.Fatalf("config: %v\n%s", err, y)
+	}
+	settings := config.ServerCheckConfig{ReportDir: filepath.Join(dir, "reports"), KeepReports: keep,
+		Agents: config.AgentsConfig{Enabled: true, Listen: "0.0.0.0:8790", IntervalMinutes: 60, Keys: keys}}
+	settings.SetDefaults()
+	if err := settings.Check(); err != nil {
+		t.Fatal(err)
 	}
 	st, err := store.Open(filepath.Join(dir, "schild.db"))
 	if err != nil {
@@ -75,7 +80,7 @@ func newGW(t testing.TB, node string, now time.Time, keep int, agentsExtra strin
 	}
 	t.Cleanup(func() { st.Close() })
 	c := &clock{t: now}
-	g, err := openHostInventory(context.Background(), hostInventoryOptions{DB: st.DB(), Config: func() *config.Site { return cfg }, DataDir: dir,
+	g, err := openHostInventory(context.Background(), hostInventoryOptions{DB: st.DB(), Settings: settings, Site: site, DataDir: dir,
 		Log: testLog(), Now: c.Now})
 	if err != nil {
 		t.Fatal(err)
@@ -83,10 +88,8 @@ func newGW(t testing.TB, node string, now time.Time, keep int, agentsExtra strin
 	if err := g.takeOverAgentsOfConfig(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	return &testGW{HostInventory: g, clock: c, dir: dir, cfg: cfg}
+	return &testGW{HostInventory: g, clock: c, dir: dir}
 }
-
-func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
 // enrolKey puts a test key in as enrolled (or revoked) agent.
 func (g *testGW) enrolKey(t testing.TB, name, status string) string {
@@ -120,7 +123,7 @@ func TestAgentReportVectors(t *testing.T) {
 			continue // the gateway always checks its own name
 		}
 		now, _ := msg.ParseTime(v.Context.Now)
-		g := newGW(t, v.Context.Gateway, now, 30, "")
+		g := newGW(t, v.Context.Gateway, now, 30)
 		revoked := map[string]bool{}
 		for _, r := range v.Context.Revoked {
 			revoked[r] = true
@@ -170,7 +173,7 @@ func TestEnrolmentVectors(t *testing.T) {
 			continue
 		}
 		now, _ := msg.ParseTime(v.Context.Now)
-		g := newGW(t, v.Context.Gateway, now, 30, "")
+		g := newGW(t, v.Context.Gateway, now, 30)
 		for _, id := range v.Context.SeenIDs {
 			_, _ = g.db.Exec("INSERT INTO agent_nonces(nonce, digest, expires_ms) VALUES(?, 'x', ?)", id, toMillis(now.Add(time.Hour)))
 		}
@@ -228,7 +231,7 @@ func fixtureEnv(now time.Time) *hostcheck.FixtureEnv {
 func setup(t *testing.T, confirm bool) *e2e {
 	t.Helper()
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	e := &e2e{g: g}
 	h := g.AgentHandler()
 	e.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -395,7 +398,7 @@ func TestPendingAgentIsNotTrusted(t *testing.T) {
 }
 
 func TestEnrolmentCodeOnce(t *testing.T) {
-	g := newGW(t, "gw-1", time.Now().UTC(), 30, "")
+	g := newGW(t, "gw-1", time.Now().UTC(), 30)
 	srv := httptest.NewUnstartedServer(g.AgentHandler())
 	srv.TLS = agentTLSConfig(g.certificate)
 	srv.StartTLS()
@@ -446,7 +449,7 @@ func TestGatewayDownAgentRetries(t *testing.T) {
 
 func TestRetentionAndSilent(t *testing.T) {
 	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
-	g := newGW(t, "gw-1", now, 3, "")
+	g := newGW(t, "gw-1", now, 3)
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	signer := testkeys.Signer("agent-a")
 	for i := 0; i < 5; i++ {
@@ -481,9 +484,8 @@ func TestRetentionAndSilent(t *testing.T) {
 
 func TestConfigAgents(t *testing.T) {
 	a, c := testkeys.Get("agent-a"), testkeys.Get("agent-c")
-	extra := "    keys:\n      - { keyid: " + a.KeyID + ", public_key: \"" + a.Public + "\", hostname: app-1.example }\n" +
-		"      - { keyid: " + c.KeyID + ", public_key: \"" + c.Public + "\", revoked: true }\n"
-	g := newGW(t, "gw-1", time.Now().UTC(), 30, extra)
+	configured := []config.AgentKey{{KeyID: a.KeyID, PublicKey: a.Public, Hostname: "app-1.example"}, {KeyID: c.KeyID, PublicKey: c.Public, Revoked: true}}
+	g := newGW(t, "gw-1", time.Now().UTC(), 30, configured...)
 	as, _ := g.Agents(context.Background(), "")
 	if len(as) != 2 {
 		t.Fatalf("%+v", as)
@@ -510,7 +512,7 @@ func TestConfigAgents(t *testing.T) {
 
 func TestLocalReportsAndCheck(t *testing.T) {
 	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	ctx := context.Background()
 	// No way to run the check from the dashboard: 503 path.
 	if _, err := g.requestLocalCheck(ctx); err != errCheckUnavailable {
@@ -521,7 +523,7 @@ func TestLocalReportsAndCheck(t *testing.T) {
 		t.Fatalf("%+v", hs[0])
 	}
 	// schild check writes into the directory; the gateway imports it.
-	dir := g.reportDir()
+	dir := g.settings.ReportDir
 	r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian12", Time: now}, hostcheck.Options{Role: hc.RoleGateway})
 	b, _ := hostcheck.Marshal(r)
 	if _, err := hostcheck.WriteReport(dir, r, b, 30); err != nil {
@@ -570,7 +572,7 @@ func TestLocalReportsAndCheck(t *testing.T) {
 // once; reads run in parallel (race detector).
 func TestConcurrentIngest(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	id := g.enrolKey(t, "agent-b", "enrolled")
 	signer := testkeys.Signer("agent-b")
 	r := hostcheck.Run(context.Background(), &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/alma9", Time: now},
@@ -609,13 +611,8 @@ func TestConcurrentIngest(t *testing.T) {
 }
 
 func TestAgentsDisabled(t *testing.T) {
-	g := newGW(t, "gw-1", time.Now().UTC(), 30, "")
-	cfg := *g.cfg
-	h := *cfg.HostCheck
-	f := false
-	h.Agents.Enabled = &f
-	cfg.HostCheck = &h
-	g.HostInventory.cfg = func() *config.Site { return &cfg }
+	g := newGW(t, "gw-1", time.Now().UTC(), 30)
+	g.settings.Agents.Enabled = false
 	raw := sign(t, hc.AgentReport{Schema: hc.SchemaAgentReport, Gateway: "gw-1", IssuedAt: msg.FormatTime(time.Now()), Nonce: strings.Repeat("a", 32)}, testkeys.Signer("agent-a"))
 	if st, _, _ := g.verifyAndStoreReport(context.Background(), raw); st != "rejected" {
 		t.Fatal(st)
@@ -633,13 +630,13 @@ func testLog() *slog.Logger {
 }
 
 // TestConfigAgentInit: `schild-agent init` with an existing key (enrolled
-// by public key in schild.yaml) delivers without a code; the printed entry
-// is exactly what schild.yaml needs.
+// by public key in the config) delivers without a code; the printed entry
+// is exactly what agents.keys needs.
 func TestConfigAgentInit(t *testing.T) {
 	a := testkeys.Get("agent-a")
-	extra := "    keys:\n      - { keyid: " + a.KeyID + ", public_key: \"" + a.Public + "\", hostname: app-1.example }\n"
+	configured := config.AgentKey{KeyID: a.KeyID, PublicKey: a.Public, Hostname: "app-1.example"}
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, extra)
+	g := newGW(t, "gw-1", now, 30, configured)
 	srv := httptest.NewUnstartedServer(g.AgentHandler())
 	srv.TLS = agentTLSConfig(g.certificate)
 	srv.StartTLS()
@@ -658,7 +655,7 @@ func TestConfigAgentInit(t *testing.T) {
 		Hostname: "app-1.example", Out: &out}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "public_key: "+a.Public) || !strings.Contains(out.String(), "keyid: "+a.KeyID) {
+	if !strings.Contains(out.String(), `"public_key": "`+a.Public+`"`) || !strings.Contains(out.String(), `"keyid": "`+a.KeyID+`"`) {
 		t.Fatalf("init output: %s", out.String())
 	}
 	if _, err := hostagent.Init(hostagent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile, KeyID: a.KeyID}); err == nil {
@@ -685,7 +682,7 @@ func TestConfigAgentInit(t *testing.T) {
 // dashboard's Host header, never text a shell would run.
 func TestEnrolmentURLFromHostHeader(t *testing.T) {
 	t.Setenv("SCHILD_AGENT_URL", "")
-	g := newGW(t, "gw-1", time.Now().UTC(), 30, "")
+	g := newGW(t, "gw-1", time.Now().UTC(), 30)
 	for host, want := range map[string]string{
 		"gw.example.net:8788": "https://gw.example.net:8790",
 		"10.0.0.5:8788":       "https://10.0.0.5:8790",
@@ -713,7 +710,7 @@ func TestLocalReportsOfTheSameSecond(t *testing.T) {
 	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
 	ctx := context.Background()
 	for _, firstID := range []string{"ffffffff-ffff-4fff-bfff-ffffffffffff", "00000000-0000-4000-8000-000000000000"} {
-		g := newGW(t, "gw-1", now, 30, "")
+		g := newGW(t, "gw-1", now, 30)
 		write := func(id string) {
 			r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian12", Time: now}, hostcheck.Options{Role: hc.RoleGateway})
 			r.ReportID = id
@@ -721,7 +718,7 @@ func TestLocalReportsOfTheSameSecond(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := hostcheck.WriteReport(g.reportDir(), r, b, 30); err != nil {
+			if _, err := hostcheck.WriteReport(g.settings.ReportDir, r, b, 30); err != nil {
 				t.Fatal(err)
 			}
 			if err := g.ImportLocalReports(ctx); err != nil {

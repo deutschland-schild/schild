@@ -103,7 +103,7 @@ func TestInstallContainer(t *testing.T) {
 	if strings.Join(*ran, "\n") != strings.Join(want, "\n") {
 		t.Errorf("commands:\n%s", strings.Join(*ran, "\n"))
 	}
-	for _, s := range []string{"host_check: {}", "-v /var/lib/schild/host-check:/var/lib/schild/host-check:ro", "-v /run/schild-check:/run/schild-check",
+	for _, s := range []string{"-v /var/lib/schild/host-check:/var/lib/schild/host-check:ro", "-v /run/schild-check:/run/schild-check",
 		"-e SCHILD_HOST_CHECK_TRIGGER=/run/schild-check/request",
 		"-cert '/var/lib/docker/volumes/schild-data/_data/caddy/certificates/*/*/*.crt'"} {
 		if !strings.Contains(out.String(), s) {
@@ -141,16 +141,8 @@ func TestInstallService(t *testing.T) {
 			t.Error("install must never restart schild")
 		}
 	}
-	if !strings.Contains(out.String(), "sudo systemctl restart schild") || !strings.Contains(out.String(), "Add this line to /etc/schild/schild.yaml") {
-		t.Errorf("output:\n%s", out)
-	}
-	// With host_check in schild.yaml only the restart is left.
-	put(t, in, "/etc/schild/schild.yaml", "config_version: 0\nhost_check: {}\n")
-	out.Reset()
-	if err := in.Install(Options{NoStart: true}); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(out.String(), "Add this line") || !strings.Contains(out.String(), "sudo systemctl restart schild") {
+	// The server check is on by default, so only the restart is left.
+	if !strings.Contains(out.String(), "\nNext:\n  sudo systemctl restart schild\n") || strings.Contains(out.String(), "servercheck") {
 		t.Errorf("output:\n%s", out)
 	}
 }

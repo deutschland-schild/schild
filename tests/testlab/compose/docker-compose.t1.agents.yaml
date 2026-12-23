@@ -4,7 +4,7 @@
 #   (make testlab-up PROFILE=t1, on by default; scripts/agent-smoke.sh)
 #
 # The gateway is schild-api (site "api", node_name site-api). This overlay
-#   - switches its config to config/t1/api-agents (host_check with the agent
+#   - switches its config to config/t1/api-agents/caddy.json (the server check with the agent
 #     listener on :8790, test-agent-a enrolled and test-agent-c revoked by
 #     public key) and mounts the listener's TLS key pair and the report dir
 #     (read-only, as on a real gateway host);
@@ -42,7 +42,7 @@ x-app-vm: &appvm
 x-app-vm-env: &appvmenv
   SCHILD_AGENT_GATEWAY: https://schild-api:8790
   SCHILD_AGENT_GATEWAY_NAME: site-api   # node_name of schild-api (Enrolment.gateway_name)
-  SCHILD_AGENT_INTERVAL: 5m             # = host_check.agents.interval_minutes of schild-api
+  SCHILD_AGENT_INTERVAL: 5m             # = servercheck.agents.interval_minutes of schild-api
   SCHILD_AGENT_PIN_FILE: /etc/schild-testlab/gateway.pin
   SCHILD_ALLOW_TEST_KEYS: "1"            # TEST LAB ONLY: agents with test keys (D24 preflight)
   SCHILD_LOG_FORMAT: json
@@ -59,6 +59,8 @@ volumes:
 
 services:
   schild-api:
+    # A Caddy JSON: schild.yaml has no settings of modules.
+    command: ["run", "--config", "/etc/schild/caddy.json"]
     volumes: !override
       - ./config/t1/api-agents:/etc/schild:ro
       - ./secrets/sites/api/agent-tls:/run/schild/agent-tls:ro
@@ -68,6 +70,7 @@ services:
       - hostcheck-api:/var/lib/schild/host-check:ro
       - hostcheck-trigger:/run/schild-check     # "Jetzt prüfen": request file only (docs/systemd/schild-check.path)
     environment:
+      SCHILD_CONFIG: /etc/schild/caddy.json      # for commands run in the container
       SCHILD_HOST_CHECK_TRIGGER: /run/schild-check/request
       SCHILD_AGENT_URL: https://schild-api:8790   # shown in the enrolment command
       SCHILD_HOST_AGENTS: "1"                    # TEST ONLY: agents are not part of the first version (D60b)

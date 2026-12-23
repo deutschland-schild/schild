@@ -358,23 +358,8 @@ func (in *Installer) Install(o Options) error {
 	if !o.NoStart {
 		fmt.Fprintf(in.Out, "checked:  first report is in %s\n", ReportDir)
 	}
-	fmt.Fprint(in.Out, nextSteps(p, in.certHints(o), in.hasHostCheck()))
+	fmt.Fprint(in.Out, nextSteps(p, in.certHints(o)))
 	return nil
-}
-
-// hasHostCheck: the schild.yaml of a service install already has the
-// host_check section (schild init writes it).
-func (in *Installer) hasHostCheck() bool {
-	b, err := os.ReadFile(in.path("/etc/schild/schild.yaml"))
-	if err != nil {
-		return false
-	}
-	for _, l := range strings.Split(string(b), "\n") {
-		if strings.HasPrefix(l, "host_check:") {
-			return true
-		}
-	}
-	return false
 }
 
 // certHints: certificate stores of Caddy inside Docker volumes, which the
@@ -392,31 +377,23 @@ func (in *Installer) certHints(o Options) []string {
 	return out
 }
 
-func nextSteps(p *Plan, certs []string, hasHostCheck bool) string {
+func nextSteps(p *Plan, certs []string) string {
 	var b strings.Builder
 	b.WriteString("\nNext:\n")
 	if p.Mode == ModeContainer {
-		b.WriteString(`  1. Add this line to schild.yaml:
-       host_check: {}
-  2. Give the schild container two mounts and one variable (docker run; in a
+		b.WriteString(`  1. Give the schild container two mounts and one variable (docker run; in a
      compose file under volumes and environment):
        -v ` + ReportDir + `:` + ReportDir + `:ro
        -v ` + RequestDir + `:` + RequestDir + `
        -e SCHILD_HOST_CHECK_TRIGGER=` + RequestFile + `
-  3. Start the container again with them. The report is under "Server" in the dashboard.
+  2. Start the container again with them. The report is under "Server" in the dashboard.
 
 After an update of the image, copy the binary out again and run "check install" again,
 so the check on the host has the version of the gateway.
 `)
-	} else if hasHostCheck {
-		b.WriteString(`  sudo systemctl restart schild
-  The report is then under "Server" in the dashboard (host_check is in /etc/schild/schild.yaml already).
-`)
 	} else {
-		b.WriteString(`  1. Add this line to /etc/schild/schild.yaml:
-       host_check: {}
-  2. sudo systemctl restart schild
-     The report is under "Server" in the dashboard.
+		b.WriteString(`  sudo systemctl restart schild
+  The report is then under "Server" in the dashboard.
 `)
 	}
 	if len(certs) > 0 {
@@ -451,7 +428,7 @@ func (in *Installer) Uninstall() error {
 	if err := in.Run("systemctl", "daemon-reload"); err != nil {
 		return fmt.Errorf("systemctl daemon-reload: %w", err)
 	}
-	fmt.Fprintf(in.Out, "\nKept: the reports in %s and the binary. Remove host_check from schild.yaml\nand the mounts from the container when you no longer want the Server section.\n", ReportDir)
+	fmt.Fprintf(in.Out, "\nKept: the reports in %s and the binary. Take servercheck out of\napps.schild.modules in Caddy's JSON and the mounts from the container when you no longer\nwant the Server section.\n", ReportDir)
 	return nil
 }
 
