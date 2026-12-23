@@ -7,7 +7,7 @@ import (
 	"context"
 
 	"github.com/caddyserver/caddy/v2"
-
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
@@ -15,6 +15,7 @@ import (
 
 func init() {
 	caddy.RegisterModule(new(DashboardServiceFactory))
+	command_line.Register(impl.DashboardCommand)
 }
 
 // dashboardStates holds the state of each running gateway, by its database. It

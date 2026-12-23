@@ -103,16 +103,6 @@ func (gw *Gateway) moduleCommand(ctx context.Context, req host_commands.Request,
 // auditWait is the time an audit entry has after a change that took long.
 const auditWait = 30 * time.Second
 
-// ResetAuditEntry is the audit entry of `schild dashboard reset-password`:
-// the users and the sessions that were removed, by their number. account is
-// the host account as the command saw it. The setup code and its hash are
-// no part of it. The numbers stand as removed, so a reset of an access
-// without a user (it still replaces the setup code) has its entry too.
-func ResetAuditEntry(account string, res store.AccessReset) auditlog.Entry {
-	return auditlog.Entry{Action: "password.reset", Operation: "cli:dashboard reset-password", Actor: auditlog.CLI(account),
-		Before: map[string]any{"users": res.UsersRemoved, "sessions": res.SessionsEnded}}
-}
-
 // resetDashboard is `schild dashboard reset-password` in the running
 // gateway: the reset, its event and its audit entry in one transaction of
 // schild.db, then the new setup code replaces the one in memory and the
@@ -133,7 +123,7 @@ func (gw *Gateway) resetDashboard(ctx context.Context, account string) (string, 
 		if err != nil {
 			return err
 		}
-		rec.Add(ResetAuditEntry(account, res))
+		rec.Add(dashboard_access.ResetAuditEntry(account, res))
 		return nil
 	})
 	if err != nil {

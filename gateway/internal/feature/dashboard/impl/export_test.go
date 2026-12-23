@@ -61,3 +61,14 @@ func SetStreamCheck(s *DashboardService, d time.Duration) { s.streamCheckInterva
 // SetListenAddress sets what the dashboard takes for its own address in the check of the
 // host name. It listens where it did before.
 func SetListenAddress(s *DashboardService, address string) { s.listenAddress = address }
+
+// What the tests of `schild dashboard` need.
+var (
+	SetupCode             = setupCode
+	ResetPassword         = resetPassword
+	ErrGatewayUnreachable = errGatewayUnreachable
+	PrintReset            = printReset
+	PrintSetupCode        = printSetupCode
+)
+
+type ResetResult = resetResult

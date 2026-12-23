@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -71,6 +72,16 @@ func ResetAccess(ctx context.Context, st *store.Store, node, via, hostUser strin
 		return "", nil, res, err
 	}
 	return code, row, res, nil
+}
+
+// ResetAuditEntry is the audit entry of `schild dashboard reset-password`:
+// the users and the sessions that were removed, by their number. account is
+// the host account as the command saw it. The setup code and its hash are
+// no part of it. The numbers stand as removed, so a reset of an access
+// without a user (it still replaces the setup code) has its entry too.
+func ResetAuditEntry(account string, res store.AccessReset) auditlog.Entry {
+	return auditlog.Entry{Action: "password.reset", Operation: "cli:dashboard reset-password", Actor: auditlog.CLI(account),
+		Before: map[string]any{"users": res.UsersRemoved, "sessions": res.SessionsEnded}}
 }
 
 // NewSetupCode returns a one-time setup code (printed to the server log).
