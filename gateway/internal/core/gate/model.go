@@ -27,6 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -73,7 +74,7 @@ type Modules struct {
 	HumanCheck humancheck.HumanCheck
 	// Geo knows the country and the network of an address, nil without its
 	// module.
-	Geo modules.Geo
+	Geo geo.Geo
 	// Bots tells who a client claims to be and whether that is true. nil
 	// without its module: then nobody is verified and nobody an impersonator.
 	Bots bots.BotMatcher

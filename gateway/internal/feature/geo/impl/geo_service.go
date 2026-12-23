@@ -174,6 +174,6 @@ func (*GeoState) Destruct() error { return nil }
 
 var (
 	_ modules.SchildService = (*GeoService)(nil)
-	_ modules.Geo           = (*GeoService)(nil)
+	_ geo.Geo               = (*GeoService)(nil)
 	_ geo.HasDatabaseSource = (*GeoService)(nil)
 )
