@@ -73,29 +73,17 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
     url: "http://127.0.0.1:3000"
   ```
 
-  and `apps.schild.modules` in `caddy.json`. `schild adapt` lists every module with `{}`; leave those you do not change as they are, a module missing from the list does not run:
+  and `apps.schild.modules` in `caddy.json`. `schild adapt` lists every module with `{}`. You can leave those out that you do not change, they run with their defaults. Every module of the build always runs:
 
   ```json
   "modules": {
-    "accesslock": {},
     "agentapi": { "enabled": false },
     "allowlist": {
       "entries": [
         { "ip": "203.0.113.42", "label": "Office", "level": "no_block", "expires": "never" }
       ]
     },
-    "behaviour": {},
-    "bots": {},
-    "cluster": {},
-    "crawlers": {},
     "dashboard": { "listen": "127.0.0.1:9788" },
-    "dynamic_routes": {},
-    "export": {},
-    "geo": {},
-    "humancheck": {},
-    "integrationapi": {},
-    "monitoring": {},
-    "servercheck": {},
     "waf": { "crs": { "state": "detect" } }
   }
   ```
@@ -113,7 +101,7 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 ### Breaking: Caddy plugin (`gateway/caddyplugin`)
 
 - **Breaking:** build it with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. The old path without `/standard` is the core alone, without the parts that are modules now: the rules (WAF), behaviour rules with rate limits and blocks, access lock and maintenance mode, allowlist, crawler control, bot catalogue, browser check, geo, export, server check, websites added while the gateway runs, traffic and server monitoring with the request list, the integration API, the agent API, the dashboard and the group of gateways (cluster).
-- **Breaking:** a build without `schild.waf` or `schild.behaviour` refuses to start, unless the Caddy config lists the modules to run (`apps.schild.modules`). It then starts with a warning. A module that is listed and not in the build is refused by name. Rules, scenarios, rate limits or the agent API that were switched on in the dashboard also refuse the start when their module is missing. It does not start either while a lock, a block for a website, the maintenance mode or a website added over `/api/v0/routes` is stored and the module for it is missing.
+- **Breaking:** a build without a module does not have what the module does, and schild does not check for it. Without `schild.waf` nothing inspects the requests, and without `schild.accesslock` a stored lock is not enforced. The build with `/standard` has all modules, and they all run. Settings for a module that is not in the build are refused, and the module is named.
 - **Breaking:** one Caddy runs one `schild.yaml`. A config that names two is refused.
 - **Breaking:** the plugin logs through the `log` options of the Caddyfile. `SCHILD_LOG_LEVEL` and `SCHILD_LOG_FORMAT` have no effect there.
 - **Breaking:** `caddy reload` takes a changed `schild.yaml` over into the running instance. Before, it started a new one. A change of a setting that only a start reads is refused and named: restart Caddy to apply it.

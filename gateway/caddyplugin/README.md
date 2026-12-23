@@ -15,9 +15,10 @@ xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/sta
 ```
 
 `caddyplugin/standard` is the core with all modules, as in the `schild` binary.
-`caddyplugin` alone is the core. It refuses to start: without `schild.waf` and
-`schild.behaviour` nothing would inspect a request. Only a config that lists the
-modules to run (`apps.schild.modules`) can leave them out.
+`caddyplugin` alone is the core. It starts and passes requests on, but nothing
+inspects them. A build without one of the modules does not have what that module does,
+and schild does not warn about it: a stored access lock, for example, is not enforced
+without `schild.accesslock`.
 
 The resulting `caddy` binary serves your sites, terminates TLS/ACME and
 hands every request of a site with the `schild` directive to the Schild gate.
@@ -84,15 +85,15 @@ The rules, the allowlist, the dashboard, the agent API and the other modules hav
 their settings in Caddy's JSON at `apps.schild.modules.<name>`. A Caddyfile has no
 place for them: with a Caddyfile every module of the build runs with its defaults.
 For other settings run Caddy with JSON: `caddy adapt --config Caddyfile --pretty >
-caddy.json`, then add the app `schild`. List every module that has to run. One that
-is not in the list does not run.
+caddy.json`, then add the app `schild` with the settings you change. Every module of the
+build runs, also when it is not named there. To switch one off, use its own setting, such
+as `"agentapi": { "enabled": false }`.
 
 ```json
 {
   "apps": {
     "schild": {
       "modules": {
-        "behaviour": {},
         "dashboard": { "listen": "127.0.0.1:9788" },
         "waf": { "crs": { "state": "detect" } }
       }

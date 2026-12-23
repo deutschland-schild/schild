@@ -22,7 +22,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
   - Closed action catalogue (`contracts/audit-actions.json`) enforced by `TestAuditActions` against all registered API routes and CLI subcommands.
 - **Read-only host server check (`contracts/host-check.md`, `gateway/internal/feature/servercheck/host_check`, `gateway/internal/feature/servercheck`):**
   - `schild check` inspects distribution EOL, kernel, pending security updates (`apt`/`dnf` read-only cache as `nobody`), open ports, IPv4/IPv6 firewall, SSH config/failures, TLS cert expiry, runtime/CMS versions (`WordPress`, `TYPO3`, `Laravel`, `Nextcloud`), and log hygiene (Docker/journald/logrotate). Never modifies host state outside its report directory (`keep_reports`, default 30).
-  - The gateway shows the reports when the module `schild.servercheck` is listed in Caddy's JSON, also with `{}`. The adapter lists it, so it is on by default, also after `schild init`. Its settings lie in Caddy's JSON at `apps.schild.modules.servercheck`, not in `schild.yaml`.
+  - The gateway shows the reports without an entry in the config: the module `schild.servercheck` runs in every build that has it. Its settings lie in Caddy's JSON at `apps.schild.modules.servercheck`, not in `schild.yaml`.
   - `schild check install` installs systemd service/timer/path units (`"Jetzt prüfen"` trigger via `SCHILD_HOST_CHECK_TRIGGER`).
   - Operators accept findings (`POST /api/v0/hosts/{id}/findings/accept`); in a cluster, gateway reports and `host_accepted` entries sync across all nodes (`Cluster › Server-Checks`).
 - **Release packaging (`.github/workflows/release.yml`, `gateway/deploy/release/`):**

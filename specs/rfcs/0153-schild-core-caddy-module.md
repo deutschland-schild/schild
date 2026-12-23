@@ -236,8 +236,8 @@ gateway/
     ```
 
     Logger and metrics come from Caddy (`ctx.Slogger()`, `ctx.GetMetricsRegistry()`). Feature state stays in Schild's SQLite store, not in Caddy's storage: Caddy's storage has no transaction with the audit log, no change notification and a backend the operator can swap.
-  - **A module that is not in the build.** Without `schild.waf` or `schild.behaviour` the start is refused, unless the config lists the modules to run. A module that is listed and missing is refused by name, and so is one that was switched on in the dashboard. The dashboard shows that the module is missing, and its switch cannot be used.
-  - **A namespace that must be enforced.** A module may mark its store namespace as must-enforce (the access lock does). When `schild.db` holds rows of such a namespace and its module is not in the build, the core refuses to start and names the missing module, so a stored lock never goes unenforced.
+  - **Every module of the build runs.** `apps.schild.modules` holds settings only. A module that is not named there runs with its defaults, so nobody switches a protection off by leaving a line out. A module that can be off has a setting of its own for it. *Decided on 2026-12-23. Before, a config could list the modules to run.*
+  - **A module that is not in the build.** What it does is not there, and the core does not check for it: it does not look for stored locks, blocks, routes or switches that would need the module. Settings for a module that the build lacks are refused by name. The dashboard shows that the module is missing, and its switch cannot be used.
   - **Read APIs.** A result for one request travels on the request (`Exchange`); a field is `nil` when its producer is not in the build, and the reader degrades (the human check without a behaviour verdict). A lookup service (`geo`, `bots`) has a contract; the reader gets it with `modules.Find` and degrades or fails without it.
   - **State across reloads: as little as possible.** A module lives as long as its config. What must not be lost with a reload is a small value of its own in a `state_pool.StatePool`, a typed wrapper around `caddy.UsagePool`, one for each running gateway. The core gives it back when the config ends, so a module has no `Cleanup`. Such values are: the locks in force and the wrong passwords of `accesslock`, the counted calls of `integrationapi`. What is only expensive to build (the WAF) can lie in a pool under a hash of its settings, as `coraza-caddy` does it: the same settings find it again, changed ones build a new one.
     - *Why:* state that lives on needs code of its own to take over each changed setting. That is why a reload refuses most keys of `schild.yaml` today (`liveKeys`). A setting whose readers are all made anew needs no such code; `integrationapi` was the first. The settings of most modules follow a reload this way, those of `waf`, `monitoring` and `cluster` do not yet.
@@ -388,8 +388,8 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 - **AC-7:** *Every module alone.* Given, for each module, a build of the core, the module and the modules it needs, when `go list -deps` runs on it, then no other module is in the list but contracts, and the module's tests pass in that build.
 - **AC-8:** Dropped with the request placeholders (section 3, "Later").
 - **AC-9:** *Standard build is unchanged for operators.* Given the standalone `schild` binary (built with `caddyplugin/standard`) and an existing configuration, when it starts, then every protection, the dashboard, agent API and integration API work as before, and `schild list-modules` shows every Schild module.
-- **AC-10:** *A missing module is named.* Given a build without a module, when the configuration enables that module, then the load is refused with an error that names the missing module; and a reader whose lookup service is missing degrades as the module table says (e.g. `monitoring` without `geo` shows no country).
-- **AC-11:** *No unenforced lock.* Given a build without `accesslock` and a `schild.db` that holds access locks, when the gateway starts, then it refuses to start and names the missing module.
+- **AC-10:** *A missing module is named.* Given a build without a module, when the configuration has settings for that module, then the load is refused with an error that names the missing module; and a reader whose lookup service is missing degrades as the module table says (e.g. `monitoring` without `geo` shows no country).
+- **AC-11:** *No module is left out by mistake.* Given a build with `accesslock` and a `schild.db` that holds access locks, when the configuration does not name `accesslock`, then the module runs and the locks are enforced.
 - **AC-12:** *Existing configuration keeps working.* Given every valid vector of the `schild.yaml` contract, with and without `ingress.caddyfile`, when `--adapter schild` adapts it, then the result loads and the gateway serves the same websites with the same protection as before the change, on the data directory of the old installation.
 - **AC-13:** *Data path and management path never touch.* Given a configuration whose management address equals an address of an HTTP server, then `Validate()` refuses it; and given a running gateway, no handler of the data path answers on a management listener and no management handler answers on an operator listener.
 - **AC-14:** *Memory limit.* Given the standalone binary without `GOMEMLIMIT` in the environment, then the limit in force is Schild's (`ADR-0003`), not Caddy's 90 %; and an `xcaddy` build applies the same limit in `Provision`.
@@ -410,7 +410,7 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
   - *Threat 2 — Reload bypass of active Access Lock / Maintenance:* An operator or automation pushes a Caddyfile reload dropping a locked site block. **Mitigation:** the core compares active locked websites from the running state during `Validate()` and rejects reloads that drop or unprotect them.
   - *Threat 3 — State corruption / double SQLite handles during reload:* Concurrent old and new Caddy configs opening the same `schild.db`. **Mitigation:** every pool is keyed by the data directory, so old and new config share one state and one SQLite handle.
   - *Threat 4 — Plugin module-ID collision in `xcaddy` builds:* Importing Schild collides with third-party DNS or HTTP modules. **Mitigation:** Schild modules register only `schild`-namespaced IDs and none of them carries `caddy-dns/hetzner/v2` (verified by `dns_isolation_test.go`).
-  - *Threat 5 — A protection silently missing from a build:* A build without `accesslock` would leave stored locks unenforced. **Mitigation:** must-enforce store namespaces; the core refuses to start (AC-11).
+  - *Threat 5 — A protection silently missing:* A config that does not name `accesslock` would leave stored locks unenforced. **Mitigation:** every module of the build runs, named or not (AC-11). *Accepted:* who builds Caddy without a module does not have its protection, and schild does not check for it. The released binaries have all modules.
 
 ## 6. Verification & Documentation Plan
 
@@ -464,13 +464,14 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] Every module in the shape of `export` (`gateway/CODING_GUIDELINES.md`, section 8), one commit for each
 - [ ] `waf_crowdsec` in the shape of `export`, the last one in the list `notYetInShape` in `gateway/feature_shape_test.go`. It knows the engine of `waf` and has to be cut from it first
 - [x] `modules.Find` and `modules.All`; `dashboard` and `integrationapi` split into contract and `impl/` (a move)
-- [x] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`; a stored lock without the module refuses the start (AC-11)
+- [x] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`
 - [ ] The order of the guards, when a second module answers requests itself. Today the gate asks them in the order of their module names, and there is one
-- [ ] A gateway without `accesslock` that joins a group with locks: AC-11 looks at its own `schild.db` at the start only, so a lock that arrives later from the group is not enforced there. Every gateway of a group should have the same modules, and the group should check it
+- [x] Every module of the build runs, also when the config does not name it. The core no longer checks whether a missing module would be needed
+- [ ] The gate still refuses requests in a build without `waf` when the group switches a rule repository on (`rulesWithoutModule`, `Gate.RulesOff`). It goes with the work on the hot path
 - [x] `allowlist`, `bots`, `crawlers`, `humancheck`, `geo`, `export`, `servercheck`, `dynamic_routes`
-- [x] `waf`: contract, `impl/` and `schild.waf`. Without it the gateway starts only when the config lists its modules and no rule repository was switched on in the dashboard
+- [x] `waf`: contract, `impl/` and `schild.waf`
 - [ ] `waf`: the rule exceptions out of `internal/app`; `waf_crs`, `waf_crowdsec` and `waf_local` as modules
-- [x] `behaviour` with `blocks`: `schild.behaviour`. Without it the gateway starts only when the config lists its modules, nothing of it was switched on in the dashboard and no block for a website is stored
+- [x] `behaviour` with `blocks`: `schild.behaviour`
 - [ ] `behaviour`: its routes out of the dashboard (`behaviour.Rules`), and its settings out of `internal/app`
 - [ ] TO DISCUSS: the two older bugs found with `behaviour` (list "TODO", "Older bugs")
 - [ ] Before a release: `config_sha256` after a reload (list "TODO", "Bug this RFC brought")
@@ -478,7 +479,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [ ] Before a release: a change of the settings of a module leaves an entry in the audit log (`auditConfigApplied`), and `schild.yaml` or what follows it has a place for them that `schild reload` reads
 - [ ] LATER: B1 to B6, N1 and C1 of `export` (list "TODO", "Findings in `export`")
 - [x] `monitoring`: `schild.monitoring`. Without it the gateway counts nothing
-- [x] `agentapi` and `dashboard`: `schild.agentapi`, `schild.dashboard`. A gateway without `agentapi` does not start while the dashboard has the agent API switched on
+- [x] `agentapi` and `dashboard`: `schild.agentapi`, `schild.dashboard`.
 - [ ] `agentapi` and `dashboard`: `SchildCore.ForAgentAPI` and `ForDashboard` go; whether the pages the agent API and the integration API share with the dashboard stay in it
 - [x] What only features need of each other out of `core/modules`, into the feature that offers it (`TestCoreHoldsOnlyItsOwnContracts`)
 - [x] The cluster, last
