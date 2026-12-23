@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
@@ -31,7 +32,7 @@ func cmdAllow(args []string) error {
 	// Flags anywhere: schild allow --mine --ttl 30d, schild allow 203.0.113.7
 	// --ttl 24h, schild allow rm ID --config FILE (FEAT-04 fix round 2: --config
 	// after the ID was ignored and /etc/schild/schild.yaml opened).
-	pos := parseInterleaved(fs, args)
+	pos := command_line.ParseInterleaved(fs, args)
 	target := ""
 	if len(pos) > 0 {
 		target, pos = pos[0], pos[1:]
@@ -49,7 +50,7 @@ func cmdAllow(args []string) error {
 	if target == "" {
 		return errors.New("allow: IP, CIDR, host, --mine, list or rm ID")
 	}
-	st, al, err := openAudited(*cfgPath, *data)
+	st, al, err := command_line.OpenAudited(*cfgPath, *data)
 	if err != nil {
 		return err
 	}
@@ -82,7 +83,7 @@ func cmdAllow(args []string) error {
 			}
 			for i := range es {
 				if es[i].ID == pos[0] {
-					rec.Add(auditlog.Entry{Action: "allowlist.remove", Operation: "cli:allow rm", Actor: cliActor(), Subject: es[i].ID, Before: allowState(&es[i])})
+					rec.Add(auditlog.Entry{Action: "allowlist.remove", Operation: "cli:allow rm", Actor: command_line.Actor(), Subject: es[i].ID, Before: allowState(&es[i])})
 				}
 			}
 			return nil
@@ -115,7 +116,7 @@ func cmdAllow(args []string) error {
 		if err := st.AddAllow(ctx, e); err != nil {
 			return err
 		}
-		rec.Add(auditlog.Entry{Action: "allowlist.add", Operation: "cli:allow", Actor: cliActor(), Subject: e.ID, After: allowState(e)})
+		rec.Add(auditlog.Entry{Action: "allowlist.add", Operation: "cli:allow", Actor: command_line.Actor(), Subject: e.ID, After: allowState(e)})
 		return nil
 	}); err != nil {
 		return err

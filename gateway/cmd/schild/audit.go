@@ -18,8 +18,8 @@ import (
 	"unicode"
 	"unicode/utf16"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -47,35 +47,6 @@ audit.keep_days deletes is the oldest part of a log and leaves no hole.
 
 Exit codes: 0 done, 1 error or check found a hole, 2 usage.
 `
-
-// hostAccount is the host account that runs the command, as the command sees
-// it: the account behind sudo first. A hint for the audit log, not a proof.
-func hostAccount(getenv func(string) string, current func() string) string {
-	for _, k := range []string{"SUDO_USER", "USER", "LOGNAME"} {
-		if v := getenv(k); v != "" {
-			return v
-		}
-	}
-	return current()
-}
-
-// cliActor is the actor of the audit entries of this command.
-func cliActor() auditlog.Actor { return auditlog.CLI(hostAccount(os.Getenv, currentUser)) }
-
-// openAudited opens the store of a command that changes it, with the audit
-// log that writes into its outbox (contracts/audit.md section 4): the change
-// and its entry are one transaction, also while schild is stopped.
-func openAudited(cfgPath, data string) (*store.Store, *auditlog.Log, error) {
-	cfg, _, err := core.LoadConfig(cfgPath)
-	if err != nil {
-		return nil, nil, err
-	}
-	st, err := store.Open(filepath.Join(core.DataDir(cfg, data), "schild.db"))
-	if err != nil {
-		return nil, nil, err
-	}
-	return st, auditlog.ForStore(context.Background(), st, cfg.NodeName), nil
-}
 
 // usageError: the arguments do not fit; the command prints its usage and
 // exits 2.
@@ -131,11 +102,11 @@ func runAudit(args []string, out io.Writer, now func() time.Time) error {
 	if check && (*website != "" || *token != "" || *action != "" || *since != "" || *asJSON) {
 		return usageError{errors.New("audit check takes no filter")}
 	}
-	cfg, _, err := core.LoadConfig(*cfgPath)
+	cfg, _, err := config_file.Load(*cfgPath)
 	if err != nil {
 		return err
 	}
-	dir := core.DataDir(cfg, *data)
+	dir := config_file.DataDir(cfg, *data)
 	db := filepath.Join(dir, "schild.db")
 	// A reading command never creates a store.
 	if _, err := os.Stat(db); err != nil {

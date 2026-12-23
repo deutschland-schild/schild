@@ -12,8 +12,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
@@ -60,12 +61,12 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	fs.SetOutput(io.Discard)
 	cfgPath := fs.String("config", "", "schild.yaml")
 	data := fs.String("data", "", "data directory")
-	pos := parseInterleaved(fs, args[1:])
-	cfg, _, err := core.LoadConfig(*cfgPath)
+	pos := command_line.ParseInterleaved(fs, args[1:])
+	cfg, _, err := config_file.Load(*cfgPath)
 	if err != nil {
 		return err
 	}
-	dir := mesh.Dir(core.DataDir(cfg, *data))
+	dir := mesh.Dir(config_file.DataDir(cfg, *data))
 	switch sub {
 	case "remove":
 		if len(pos) != 1 {
@@ -74,7 +75,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 		// The roster is no part of schild.db, so the audit entry cannot share
 		// a transaction with the change (contracts/audit.md section 4). The
 		// store is opened first: when it cannot be, nothing is changed.
-		st, err := store.Open(filepath.Join(core.DataDir(cfg, *data), "schild.db"))
+		st, err := store.Open(filepath.Join(config_file.DataDir(cfg, *data), "schild.db"))
 		if err != nil {
 			return fmt.Errorf("cluster remove: nothing was changed, the store for the audit entry does not open: %w", err)
 		}
@@ -85,7 +86,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 		if err != nil {
 			return err
 		}
-		if err := al.Write(ctx, auditlog.Entry{Action: "cluster.remove", Operation: "cli:cluster remove", Actor: cliActor(), Subject: e.ID,
+		if err := al.Write(ctx, auditlog.Entry{Action: "cluster.remove", Operation: "cli:cluster remove", Actor: command_line.Actor(), Subject: e.ID,
 			Before: map[string]any{"name": e.Member.Name}}); err != nil {
 			return fmt.Errorf("cluster remove: %s (%s) is no member any more; the change stands, but it is not in the audit log: %w", e.Member.Name, e.ID, err)
 		}
@@ -93,7 +94,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	case "drain":
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		resp, err := host_commands.Call(ctx, core.DataDir(cfg, *data), host_commands.Request{Op: host_commands.OpDrain, HostUser: hostAccount(os.Getenv, currentUser)})
+		resp, err := host_commands.Call(ctx, config_file.DataDir(cfg, *data), host_commands.Request{Op: host_commands.OpDrain, HostUser: command_line.Account()})
 		if err != nil {
 			return fmt.Errorf("cluster drain: %w (does schild run here?)", err)
 		}

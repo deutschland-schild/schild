@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/firewall"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/host/nftfw"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -53,7 +54,7 @@ func cmdFirewall(args []string) error {
 	}
 	api := fs.String("api", envOr("SCHILD_FIREWALL_API", "http://127.0.0.1:8789/agent/v0"), "agent API of the gateway ($SCHILD_FIREWALL_API)")
 	tokenFile := fs.String("token-file", "", "file with the token of scope firewall:sync (default $SCHILD_FIREWALL_TOKEN)")
-	if pos := parseInterleaved(fs, args[1:]); len(pos) > 0 {
+	if pos := command_line.ParseInterleaved(fs, args[1:]); len(pos) > 0 {
 		fs.Usage()
 		os.Exit(2)
 	}

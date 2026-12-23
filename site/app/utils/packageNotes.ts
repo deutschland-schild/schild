@@ -7,6 +7,8 @@ export const packageNotes: Record<string, string> = {
   'core/auditlog': 'Records administrative actions so operators can review changes.',
   'core/auditlog/audittest': 'Checks audit entries from the perspective of a reader.',
   'core/caddymodule': 'Connects the embedded Caddy server to the gate. Allowed requests continue to the next Caddy handler.',
+  'core/command_line': 'Registers the commands of the host and holds what they share.',
+  'core/config_file': 'Reads schild.yaml and finds the data directory.',
   'core/dashboard_access': 'Holds the setup code and the password reset of the dashboard.',
   'core/diskbudget': 'Keeps gateway storage within its configured disk budget.',
   'core/eventlog': 'Writes gateway events locally in CloudEvents format.',

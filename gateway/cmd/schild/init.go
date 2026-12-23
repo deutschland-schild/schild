@@ -211,7 +211,7 @@ func writeConfig(path string, b []byte, force bool) error {
 }
 
 // configPath is the schild.yaml every command uses: the flag, else
-// $SCHILD_CONFIG, else /etc/schild/schild.yaml (as core.LoadConfig).
+// $SCHILD_CONFIG, else /etc/schild/schild.yaml (as config_file.Load).
 func configPath(flagValue string, getenv func(string) string) string {
 	if flagValue != "" {
 		return flagValue

@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -22,14 +23,14 @@ func cmdPreflight(args []string) error {
 	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
 	_ = fs.Parse(args)
-	cfg, base, err := core.LoadConfig(*cfgPath)
+	cfg, base, err := config_file.Load(*cfgPath)
 	if err != nil {
 		return err
 	}
 	if err := core.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return err
 	}
-	dir := core.DataDir(cfg, *data)
+	dir := config_file.DataDir(cfg, *data)
 	pf := preflight.Site(cfg)
 	printStoredSettings(dir, base)
 	ingressErr := checkIngress(cfg, dir, true)

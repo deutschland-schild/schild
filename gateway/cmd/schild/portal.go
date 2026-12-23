@@ -18,6 +18,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
@@ -97,7 +98,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 	default:
 		return bad
 	}
-	st, al, err := openAudited(*cfgPath, *data)
+	st, al, err := command_line.OpenAudited(*cfgPath, *data)
 	if err != nil {
 		return err
 	}
@@ -156,7 +157,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 			if err := keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil }); err != nil {
 				return err
 			}
-			rec.Add(auditlog.Entry{Action: "portal_key.add", Operation: "cli:portal add", Actor: cliActor(), Subject: k.ID, After: k.Public()})
+			rec.Add(auditlog.Entry{Action: "portal_key.add", Operation: "cli:portal add", Actor: command_line.Actor(), Subject: k.ID, After: k.Public()})
 			return nil
 		}); err != nil {
 			return err
@@ -201,7 +202,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 			return keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 				for i := range list {
 					if list[i].ID == pos[0] && list[i].Revoked == "" {
-						rec.Add(auditlog.Entry{Action: "portal_key.revoke", Operation: "cli:portal revoke", Actor: cliActor(), Subject: list[i].ID, Before: list[i].Public()})
+						rec.Add(auditlog.Entry{Action: "portal_key.revoke", Operation: "cli:portal revoke", Actor: command_line.Actor(), Subject: list[i].ID, Before: list[i].Public()})
 						list[i].Revoked = portal_api_keys.FormatTime(now())
 						return list, nil
 					}
@@ -262,7 +263,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 						k.PerWebsite[site] = caps
 					}
 					after := map[string]any{"allow": k.Rights(site), "own": k.PerWebsite[site] != nil}
-					rec.Add(auditlog.Entry{Action: "portal_key.rights", Operation: "cli:portal website", Actor: cliActor(), Subject: k.ID, Website: site, Before: before, After: after, IfChanged: true})
+					rec.Add(auditlog.Entry{Action: "portal_key.rights", Operation: "cli:portal website", Actor: command_line.Actor(), Subject: k.ID, Website: site, Before: before, After: after, IfChanged: true})
 					return list, nil
 				}
 				problem = fmt.Errorf("portal website: no key %s", pos[0])
@@ -318,7 +319,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 			if err != nil {
 				return err
 			}
-			rec.Add(auditlog.Entry{Action: "website.data_from", Operation: "cli:portal data-from", Actor: cliActor(), Subject: site, Website: site,
+			rec.Add(auditlog.Entry{Action: "website.data_from", Operation: "cli:portal data-from", Actor: command_line.Actor(), Subject: site, Website: site,
 				Before: map[string]any{"data_from": before}, After: map[string]any{"data_from": val}, IfChanged: true})
 			return st.Put(ctx, integrationapi.DataFromKey, out)
 		})
@@ -346,7 +347,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 						return false
 					}
 					n++
-					rec.Add(auditlog.Entry{Action: "portal_key.remove", Operation: "cli:portal prune", Actor: cliActor(), Subject: k.ID, Before: k.Public()})
+					rec.Add(auditlog.Entry{Action: "portal_key.remove", Operation: "cli:portal prune", Actor: command_line.Actor(), Subject: k.ID, Before: k.Public()})
 					return true
 				}), nil
 			})

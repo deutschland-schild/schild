@@ -13,6 +13,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -60,7 +61,7 @@ func runToken(args []string, out io.Writer, now func() time.Time) error {
 			rest = rest[1:]
 		}
 	}
-	st, al, err := openAudited(*cfgPath, *data)
+	st, al, err := command_line.OpenAudited(*cfgPath, *data)
 	if err != nil {
 		return err
 	}
@@ -95,7 +96,7 @@ func runToken(args []string, out io.Writer, now func() time.Time) error {
 			if err := st.AddAgentToken(ctx, t); err != nil {
 				return err
 			}
-			rec.Add(auditlog.Entry{Action: "token.add", Operation: "cli:token add", Actor: cliActor(), Subject: t.ID, After: tokenState(t)})
+			rec.Add(auditlog.Entry{Action: "token.add", Operation: "cli:token add", Actor: command_line.Actor(), Subject: t.ID, After: tokenState(t)})
 			return nil
 		}); err != nil {
 			return err
@@ -135,7 +136,7 @@ func runToken(args []string, out io.Writer, now func() time.Time) error {
 			}
 			for _, t := range ts {
 				if t.ID == pos[0] {
-					rec.Add(auditlog.Entry{Action: "token.revoke", Operation: "cli:token revoke", Actor: cliActor(), Subject: t.ID, Before: tokenState(t)})
+					rec.Add(auditlog.Entry{Action: "token.revoke", Operation: "cli:token revoke", Actor: command_line.Actor(), Subject: t.ID, Before: tokenState(t)})
 				}
 			}
 			return nil

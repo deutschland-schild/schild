@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
@@ -46,7 +47,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 		t.Fatal("reason without dropped settings")
 	}
 	ctx := context.Background()
-	_, base, err := core.LoadConfig(filepath.Join(dir, "schild.yaml"))
+	_, base, err := config_file.Load(filepath.Join(dir, "schild.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

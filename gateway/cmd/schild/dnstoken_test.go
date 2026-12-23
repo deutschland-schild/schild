@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 )
 
 // A DNS provider without a token passes Caddy's provisioning; `schild ingress
@@ -26,7 +28,7 @@ func TestIngressValidateDNSToken(t *testing.T) {
 		return out, err
 	}
 	out, err := run()
-	if err == nil || !errors.As(err, new(reportedError)) || !strings.Contains(out, "REFUSE    dns hetzner: the API token from {file."+token+"} is empty") ||
+	if err == nil || !errors.As(err, new(command_line.ReportedError)) || !strings.Contains(out, "REFUSE    dns hetzner: the API token from {file."+token+"} is empty") ||
 		!strings.HasSuffix(out, "result: REFUSE (DNS provider); schild would start, serve the certificates it holds and obtain or renew none that needs this token\n") {
 		t.Fatalf("token file missing: %v\n%s", err, out)
 	}
