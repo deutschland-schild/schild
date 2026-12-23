@@ -87,7 +87,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Different things get different types,** even when both are the result of a check. Similar names are no reason to merge them.
 - **The Caddy module of a feature is `<Name>ServiceFactory`:** `caddy.RegisterModule(new(ExportServiceFactory))`, not `new(Module)`. It says what the type does, it builds the service. That it is a Caddy module says its package, `caddymodule`. The receiver is short: `m`.
 - **A folder or type is not called after a pattern:** `export_record`, not `dto`.
-- **Files are named after the type in them:** `export_service.go`, `export_service_test.go`. A file in `internal/core/modules` is named after the package it is a contract for.
+- **Files are named after the type in them:** `export_service.go`, `export_service_test.go`. A file in `internal/core/modules` is named after its subject, such as `caddyfile.go`.
 
 ## 7. Shape of the code
 
@@ -137,7 +137,7 @@ What to check, in this order:
 
 1. The three folders, as a move of its own that changes nothing else.
 2. `<Name>ServiceFactory` builds a `<Name>Service` through `impl.New<Name>Service`. The factory passes single dependencies on, not the whole `SchildCore`, as long as they are few.
-3. What only features need of each other lies in `feature/<name>` of the one that offers it, such as `geo.DatabaseSource` for the dashboard. The others import that package, never its `impl`. `internal/core/modules` keeps what the core itself asks, and `TestCoreHoldsOnlyItsOwnContracts` refuses the rest.
+3. What only one feature can fulfil lies in `feature/<name>` of that feature, also when the core or the gate asks it: `waf.WAF`, `bots.Bots`, `geo.DatabaseSource`. The others import that package, never its `impl`. `internal/core/modules` keeps what the core asks any module, such as `HasCaddyfile`, and `TestCoreHoldsOnlyItsOwnContracts` refuses the rest.
 4. Explicit names for types, fields, helpers and locals (section 6). `ctx`, `err`, `cfg`, `log` and one-letter receivers stay.
 5. Order in the files, groups of fields, guards last, nothing exported without need (section 7).
 6. Comments (section 5): the package comment of the feature and that of `impl` first.

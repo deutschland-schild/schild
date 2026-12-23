@@ -22,7 +22,7 @@ export const packageNotes: Record<string, string> = {
   'core/limits/waitpage': 'Serves the waiting page when capacity is limited.',
   'core/memlimit': 'Sets the Go runtime memory limit for the gateway.',
   'core/metrics': 'Exposes gateway metrics in Prometheus format.',
-  'core/modules': 'Defines what the core and the modules of a build know of each other.',
+  'core/modules': 'Defines how the core runs the modules of a build, and what it asks any of them.',
   'core/operator_caddyfile': 'Checks the Caddyfile of the operator for the gateway and for the commands.',
   'core/ratelog': 'Limits repeated log messages during busy periods.',
   'core/sites': 'Resolves the website for a request and its site-specific settings.',

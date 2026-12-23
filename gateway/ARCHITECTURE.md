@@ -97,16 +97,15 @@ in `internal/core`.
   `state_pool.StatePool` of the package `caddymodule`. The core gives it back
   when the config ends ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9).
   Never keep more there.
-- *What a module and the core know of each other* lies in `core/modules`, in a
-  file named after the package it is a contract for: `gate.go` holds a check that answers a request
-  itself, `cluster.go` the work a group does once, `app.go` what a
-  reload asks it.
-- *What only modules need of each other* lies in the folder of the one that offers
-  it: `feature/dashboard`, `feature/agentapi` and `feature/integrationapi` hold the
-  routes others add, `feature/behaviour` the blocks, `feature/geo` the source of the
-  databases, `feature/servercheck` the reports of the servers, `feature/cluster` what a
-  module shares with its group. `TestCoreHoldsOnlyItsOwnContracts`
-  refuses such a type in `core/modules`.
+- *What the core asks any module* lies in `core/modules`: `guard.go` holds a check
+  that answers a request itself, `jobs.go` the work a group does once, `reload.go`
+  what a reload asks. `for_now.go` holds what the core still does for single
+  features. TEMPORARY (RFC-0153, phase 4).
+- *What only one feature can fulfil* lies in the folder of that feature, also when the
+  core or the gate asks it: `feature/waf` how a request is inspected, `feature/bots` the
+  bot catalogue, `feature/dashboard`, `feature/agentapi` and `feature/integrationapi`
+  the routes others add, `feature/cluster` what a module shares with its group.
+  `TestCoreHoldsOnlyItsOwnContracts` refuses such a type in `core/modules`.
 - *Every module has the same parts:* the folder is its contract, or only a package
   comment when it has none, `impl/` holds the code, and `caddymodule/` registers
   it. `waf_crowdsec` does not have it yet (RFC-0153).
@@ -190,7 +189,7 @@ gateways and measure time windows, so they run in `gateway-test` as
 | --- | --- |
 | Rules for contributors | [CODING_GUIDELINES.md](CODING_GUIDELINES.md) |
 | Request pipeline | [internal/core/gate/gate.go](internal/core/gate/gate.go) |
-| What the gate asks its modules | [internal/core/modules/gate.go](internal/core/modules/gate.go) |
+| What the gate asks its modules | [internal/core/gate/model.go](internal/core/gate/model.go) (`Modules`) |
 | Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
 | Wiring root | [internal/core/doc.go](internal/core/doc.go) |
 | Caddy module and ingress | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
