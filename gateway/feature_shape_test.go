@@ -151,14 +151,36 @@ func TestStateLiesInAStatePool(t *testing.T) {
 	}
 }
 
-// TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks the
-// modules, or gives them. A type that only features use lies in feature/<name> of the one
-// that offers it.
+// askedOfAnyModule are the interfaces of internal/core/modules, each with why it is no
+// matter of a single feature. An interface that only one feature can fulfil lies in
+// feature/<name>, also when the core or the gate asks it.
+var askedOfAnyModule = map[string]string{
+	"SchildServiceFactory": "every module is one",
+	"SchildService":        "every module builds one",
+	"AnswersCalls":         "every module with a server of its own",
+	"ChangesCaddyfile":     "belongs to HasCaddyfile",
+	"EventLogObserver":     "any module may follow the event log",
+	"Guard":                "any module may answer a request itself, today only accesslock does",
+	"HasCaddyfile":         "any module may add websites, today only dynamic_routes does",
+	"HasGroupJobs":         "any module may have work for its group, today only humancheck does",
+	"HasPreflightLines":    "any module may check its host, today only geo does",
+	"HasWebsiteSettings":   "crawlers and humancheck",
+	"LocksWebsites":        "any module may keep visitors out of a website, today only accesslock does",
+	"RunningCaddyfile":     "the core fulfils it",
+	"TakesSettings":        "behaviour and monitoring",
+	"ReleasedClients":      "TEMPORARY: the gate fulfils it, until the released clients have a place",
+	"EditsReleasedClients": "TEMPORARY: as ReleasedClients",
+}
+
+// TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks any
+// module, or gives them. A type that only features use, or an interface that only one
+// feature can fulfil, lies in feature/<name> of the one that offers it.
 func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 	const contracts = "internal/core/modules"
 	source := parseGateway(t)
 	uses := map[string][]string{} // of each type, the other ones it is made of
 	named := map[string]bool{}    // by a feature
+	var interfaces []string
 	for _, file := range source.files {
 		if file.isTest || !strings.HasPrefix(file.folder, "internal/feature/") {
 			continue
@@ -170,6 +192,9 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 	for _, file := range source.code(contracts, false) {
 		for _, spec := range file.types() {
 			uses[spec.Name.Name] = nil
+			if _, ok := spec.Type.(*ast.InterfaceType); ok {
+				interfaces = append(interfaces, spec.Name.Name)
+			}
 		}
 	}
 	if len(uses) == 0 {
@@ -214,6 +239,16 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 		}
 		for _, name := range contractsNamedIn(file) {
 			need(name)
+		}
+	}
+	for _, name := range interfaces {
+		if askedOfAnyModule[name] == "" {
+			t.Errorf("modules.%s is an interface askedOfAnyModule does not name: if only one feature can fulfil it, move it to feature/<name> (CODING_GUIDELINES.md, section 8)", name)
+		}
+	}
+	for name := range askedOfAnyModule {
+		if !slices.Contains(interfaces, name) {
+			t.Errorf("askedOfAnyModule names modules.%s, and there is no such interface", name)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(uses)) {
