@@ -79,6 +79,7 @@ var (
 	contractPackages = []string{
 		"internal/feature/agentapi",
 		"internal/feature/behaviour",
+		"internal/feature/bots",
 		"internal/feature/cluster",
 		"internal/feature/dashboard",
 		"internal/feature/geo",

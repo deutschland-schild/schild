@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -72,7 +73,7 @@ type Modules struct {
 	Geo modules.Geo
 	// Bots tells who a client claims to be and whether that is true. nil
 	// without its module: then nobody is verified and nobody an impersonator.
-	Bots modules.BotMatcher
+	Bots bots.BotMatcher
 	// WAF inspects the requests (FEAT-02). nil: its module is not in the
 	// build, and requests pass only while Gate.RulesOff says so.
 	WAF waf.WAF

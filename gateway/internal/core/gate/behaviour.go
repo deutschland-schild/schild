@@ -5,6 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -24,7 +25,7 @@ func (g *Gate) behaviourRequest(r *http.Request, ri *reqInfo) behaviour.Behaviou
 	}
 	if known := ri.mods.Bots; known != nil {
 		if id, _ := known.MatchUA(ua); id != 0 {
-			q.FalseBot = known.Verify(id, ip) == modules.BotMismatch
+			q.FalseBot = known.Verify(id, ip) == bots.BotMismatch
 		}
 	}
 	return q

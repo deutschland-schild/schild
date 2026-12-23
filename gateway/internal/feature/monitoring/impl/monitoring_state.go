@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -34,7 +35,7 @@ type MonitoringState struct {
 
 	// state
 	core atomic.Pointer[modules.SchildCore] // of the config that runs
-	bots atomic.Pointer[modules.Bots]       // its bot catalogue, nil without one
+	bots atomic.Pointer[bots.Bots]          // its bot catalogue, nil without one
 
 	observers requestObservers
 
@@ -132,7 +133,7 @@ func (s *MonitoringState) internals() func(full bool) GatewayInternals {
 
 // use puts the modules of a config in place of those of the config before.
 func (s *MonitoringState) use(c modules.SchildCore) error {
-	bots, ok, err := modules.Find[modules.Bots](c)
+	bots, ok, err := modules.Find[bots.Bots](c)
 	if err != nil {
 		return err
 	}

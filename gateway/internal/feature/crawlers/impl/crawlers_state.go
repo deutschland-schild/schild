@@ -15,6 +15,7 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
 // CrawlersState has the policies in force and counts what they did. It outlives a reload:
@@ -39,7 +40,7 @@ type CrawlersState struct {
 type policiesInForce struct {
 	policies     *PersistentCrawlersState
 	compiled     map[string]*CompiledPolicy // only websites whose policy blocks something
-	botCatalogue modules.Bots               // nil without one
+	botCatalogue bots.Bots                  // nil without one
 }
 
 // PersistentCrawlersState is what lies in schild.db: the policies by website id. The
@@ -92,7 +93,7 @@ func LoadCrawlersState(ctx context.Context, core modules.SchildCore) (*CrawlersS
 
 // NewCrawlersState has no policies yet. Without a botCatalogue (nil) nothing is blocked
 // until useBotCatalogue.
-func NewCrawlersState(botCatalogue modules.Bots, now time.Time) *CrawlersState {
+func NewCrawlersState(botCatalogue bots.Bots, now time.Time) *CrawlersState {
 	state := &CrawlersState{countsOfWebsite: map[string]*outcomeCounts{}, since: now.UTC()}
 	state.inForce.Store(&policiesInForce{policies: NewPersistentCrawlersState(), compiled: map[string]*CompiledPolicy{}, botCatalogue: botCatalogue})
 	return state
@@ -111,7 +112,7 @@ func (c *CrawlersState) Destruct() error {
 func (c *CrawlersState) CountingSince() time.Time { return c.since }
 
 // BotCatalogue is the one the policies are compiled for, nil without one.
-func (c *CrawlersState) BotCatalogue() modules.Bots { return c.inForce.Load().botCatalogue }
+func (c *CrawlersState) BotCatalogue() bots.Bots { return c.inForce.Load().botCatalogue }
 
 // isKnownBot reports whether id is the name of a bot in the catalogue.
 func (c *CrawlersState) isKnownBot(id string) bool {
@@ -165,14 +166,14 @@ func (c *CrawlersState) ReplacePolicies(policies *PersistentCrawlersState) (unkn
 
 // useBotCatalogue compiles the policies in force for another catalogue. With nil they stay
 // as they are and block nothing. It returns unknown bots like ReplacePolicies.
-func (c *CrawlersState) useBotCatalogue(botCatalogue modules.Bots) (unknown []string) {
+func (c *CrawlersState) useBotCatalogue(botCatalogue bots.Bots) (unknown []string) {
 	c.countsLock.Lock()
 	defer c.countsLock.Unlock()
 	return c.compileAndSwap(c.CurrentPolicies(), botCatalogue)
 }
 
 // compileAndSwap: countsLock is held.
-func (c *CrawlersState) compileAndSwap(policies *PersistentCrawlersState, botCatalogue modules.Bots) (unknown []string) {
+func (c *CrawlersState) compileAndSwap(policies *PersistentCrawlersState, botCatalogue bots.Bots) (unknown []string) {
 	compiled := map[string]*CompiledPolicy{}
 	if botCatalogue == nil {
 		c.inForce.Store(&policiesInForce{policies: policies, compiled: compiled})
@@ -197,7 +198,7 @@ func (c *CrawlersState) compileAndSwap(policies *PersistentCrawlersState, botCat
 
 // withoutUnknownBots returns policies without rules for bots the catalogue does not know
 // (a copy when there were any), and those bots, sorted.
-func withoutUnknownBots(policies *PersistentCrawlersState, botCatalogue modules.Bots) (*PersistentCrawlersState, []string) {
+func withoutUnknownBots(policies *PersistentCrawlersState, botCatalogue bots.Bots) (*PersistentCrawlersState, []string) {
 	var unknown []string
 	for _, stored := range policies.Entries {
 		for id := range stored.Policy.Bots {

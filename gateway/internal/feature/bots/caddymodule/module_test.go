@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 )
 
@@ -52,8 +53,8 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 
 // The catalogue and its contract number the results of Verify alike.
 func TestSameVerification(t *testing.T) {
-	for own, contract := range map[uint8]uint8{impl.VerificationNone: modules.BotNone, impl.VerificationVerified: modules.BotVerified, impl.VerificationClaimed: modules.BotClaimed,
-		impl.VerificationMismatch: modules.BotMismatch, impl.VerificationUnknownStale: modules.BotUnknownStale} {
+	for own, contract := range map[uint8]uint8{impl.VerificationNone: bots.BotNone, impl.VerificationVerified: bots.BotVerified, impl.VerificationClaimed: bots.BotClaimed,
+		impl.VerificationMismatch: bots.BotMismatch, impl.VerificationUnknownStale: bots.BotUnknownStale} {
 		if own != contract {
 			t.Errorf("%s is %d, and %d in core/modules", impl.VerificationName(own), own, contract)
 		}
