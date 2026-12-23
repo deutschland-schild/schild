@@ -55,8 +55,8 @@ var commandsOnly = []string{
 // TEMPORARY: the one doc.go at the top of a feature says everything. The test fails for a
 // feature that has only that one and is still listed, so the list only shrinks.
 var implStillHasComment = []string{
-	"agentapi", "behaviour", "cluster", "dashboard",
-	"integrationapi", "monitoring", "servercheck", "setup_wizard", "waf",
+	"agentapi", "behaviour", "dashboard",
+	"integrationapi", "servercheck", "setup_wizard", "waf",
 }
 
 // forFolders are what a feature can add something to: the APIs, and the storage of the
