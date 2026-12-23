@@ -112,6 +112,11 @@ func addPortalKey(t *testing.T, h *apptest.Harness, label string, websites []str
 
 var problemInstance = regexp.MustCompile(`"instance":"[^"]*",?`)
 
+// integrationAPIOn are the module settings that open the integration API on addr.
+func integrationAPIOn(addr string) map[string]string {
+	return map[string]string{"integrationapi": fmt.Sprintf(`{"enabled": true, "listen": %q}`, addr)}
+}
+
 // TestIntegrationAPIIsolation is the isolation test of ADR-0009: two
 // websites, two portal keys, two sessions, and every operation of the API
 // called with the ids of the other website. A session reads and changes its
@@ -119,7 +124,7 @@ var problemInstance = regexp.MustCompile(`"instance":"[^"]*",?`)
 // id nobody knows.
 func TestIntegrationAPIIsolation(t *testing.T) {
 	addr := apptest.FreeAddr(t)
-	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites, Extra: fmt.Sprintf("integration_api:\n  enabled: true\n  listen: %q\n", addr)})
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites, ModuleSettings: integrationAPIOn(addr)})
 	h.Login()
 	p := &portal{t: t, base: "http://" + addr + contract.Prefix, called: map[string]bool{}}
 	_, port, _ := strings.Cut(h.IngressAddr, ":")

@@ -53,7 +53,7 @@ func TestStopWaitsForRunningCalls(t *testing.T) {
 func stopDuringCall(t *testing.T, api string) {
 	portalAddr := apptest.FreeAddr(t)
 	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites,
-		Extra: fmt.Sprintf("integration_api: {enabled: true, listen: %q}\n", portalAddr)})
+		ModuleSettings: integrationAPIOn(portalAddr)})
 	browser := newDashClient(t)
 	if code, b := browser.call("POST", h.DashAddr, "/auth/setup", map[string]string{"password": h.Password, "setup_code": h.SetupCode}); code != http.StatusOK {
 		t.Fatalf("setup: %d %s", code, b)

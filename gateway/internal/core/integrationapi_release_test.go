@@ -25,7 +25,7 @@ import (
 // decision sources name who set the block, the reason is text.
 func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	addr := apptest.FreeAddr(t)
-	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites, Extra: fmt.Sprintf("integration_api:\n  enabled: true\n  listen: %q\n", addr)})
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites, ModuleSettings: integrationAPIOn(addr)})
 	p := &portal{t: t, base: "http://" + addr + contract.Prefix, called: map[string]bool{}}
 	key, _ := addPortalKey(t, h, "hoster-a", []string{"a.example"}, contract.CapBlocksRelease)
 	sess := p.session(key, "a.example", "u-hoster-a", contract.CapBlocksRelease)

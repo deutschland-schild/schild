@@ -8,13 +8,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/tlslisten"
 )
@@ -24,18 +24,18 @@ const prefix = contract.Prefix
 // IntegrationAPIService is the integration API of one config:
 //
 //   - NewIntegrationAPIService opens nothing
-//   - Start opens the listener when integration_api.enabled. The routes are made then,
+//   - Start opens the listener when the settings enable the API. The routes are made then,
 //     or with the first Handler, because the other modules are there only now
 //   - EndCalls and Stop let calls on their way get their answer
 //
 // Its routes in the agent API (AgentRoutes) are there with the listener closed too.
 type IntegrationAPIService struct {
 	// dependencies
+	settings config.IntegrationAPIConfig
 	core     modules.SchildCore
 	store    *store.Store
 	sites    *sites.Registry
 	auditLog *auditlog.Log // nil in tests of a part
-	config   func() *config.Site
 	log      *slog.Logger
 	// exceptions are the rule exceptions (nil: their operations answer 404).
 	exceptions *modules.ExceptionDeps
@@ -68,18 +68,18 @@ type listener struct {
 // NewIntegrationAPIService reads through the same stores as the dashboard, with the
 // website of the session in every query, and writes rule exceptions and blocks as the
 // portal key.
-func NewIntegrationAPIService(core modules.SchildCore, state *IntegrationAPIState) *IntegrationAPIService {
-	return &IntegrationAPIService{core: core, store: core.Store, sites: core.Sites, auditLog: core.Audit, config: core.Config, log: core.Log,
+func NewIntegrationAPIService(settings config.IntegrationAPIConfig, core modules.SchildCore, state *IntegrationAPIState) *IntegrationAPIService {
+	return &IntegrationAPIService{settings: settings, core: core, store: core.Store, sites: core.Sites, auditLog: core.Audit, log: core.Log,
 		exceptions: core.Exceptions, portalKeys: portal_api_keys.NewStore(core.Store), IntegrationAPIState: state}
 }
 
-// Start opens the listener when integration_api.enabled. It has its own
+// Start opens the listener when the settings enable the API. It has its own
 // address and never shares one with the websites, the dashboard or the agent
-// API (the config check refuses that). Off loopback it serves TLS 1.3 with
-// the certificate of integration_api.tls. A listener that does not start is
+// API (the core refuses such a config). Off loopback it serves TLS 1.3 with
+// the certificate of the tls setting. A listener that does not start is
 // logged and never stops the gateway.
 func (s *IntegrationAPIService) Start() {
-	c := s.cfg()
+	c := s.settings
 	if !c.Enabled || s.core.Listen == nil {
 		return
 	}
@@ -161,7 +161,7 @@ func (s *IntegrationAPIService) prepareRoutes() {
 			key = contract.NewSignKey()
 		}
 		s.gatewayPseudonymKey = key
-		s.runningCalls = make(chan struct{}, max(1, s.cfg().MaxConcurrentTotal))
+		s.runningCalls = make(chan struct{}, max(1, s.settings.MaxConcurrentTotal))
 		s.operations = map[string]operation{}
 		mux := http.NewServeMux()
 		s.mountRoutes(mux)
@@ -175,8 +175,6 @@ func (s *IntegrationAPIService) now() time.Time {
 	}
 	return time.Now().UTC()
 }
-
-func (s *IntegrationAPIService) cfg() *config.IntegrationAPI { return &s.config().IntegrationAPI }
 
 var (
 	_ modules.SchildService = (*IntegrationAPIService)(nil)

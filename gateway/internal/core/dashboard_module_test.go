@@ -146,7 +146,7 @@ func TestGatewayWithoutTheDashboard(t *testing.T) {
 // The status of a website is the dashboard's. A portal reads the rest without it.
 func TestIntegrationAPIWithoutTheDashboard(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Without: noDashboard, Extra: "dashboard: {enabled: false}\nintegration_api: {enabled: true, listen: \"127.0.0.1:8792\"}\n"})
+	h := apptest.New(t, apptest.Options{Without: noDashboard, Extra: "dashboard: {enabled: false}\n", ModuleSettings: integrationAPIOn("127.0.0.1:8792")})
 	server := httptest.NewUnstartedServer(nil)
 	server.Config.Handler = apptest.Module[*integrationapi.IntegrationAPIService](h).Handler(server.Listener.Addr().String())
 	server.Start()

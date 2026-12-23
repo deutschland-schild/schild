@@ -20,7 +20,7 @@ import (
 func TestIntegrationAPIGuardsModuleRoutes(t *testing.T) {
 	addr := apptest.FreeAddr(t)
 	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites,
-		Extra: fmt.Sprintf("integration_api:\n  enabled: true\n  listen: %q\n  writes_per_hour: 1\n", addr)})
+		ModuleSettings: map[string]string{"integrationapi": fmt.Sprintf(`{"enabled": true, "listen": %q, "writes_per_hour": 1}`, addr)}})
 	p := &portal{t: t, base: "http://" + addr + contract.Prefix, called: map[string]bool{}}
 	key, _ := addPortalKey(t, h, "portal-a", []string{"a.example"}, contract.CapTrafficRead, contract.CapAccessWrite)
 	reads := p.session(key, "a.example", "u-anna", contract.CapTrafficRead)

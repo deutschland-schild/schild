@@ -16,9 +16,8 @@ xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/sta
 
 `caddyplugin/standard` is the core with all modules, as in the `schild` binary.
 `caddyplugin` alone is the core. The features move into modules one after the
-other (RFC-0153); so far the integration API is one. A Caddy built without it
-refuses a `schild.yaml` with `integration_api.enabled: true` and names the
-module.
+other (RFC-0153). A Caddy built without the bot catalogue, for example, refuses
+a `schild.yaml` with `bots.verify.fcrdns: true` and names the module.
 
 The resulting `caddy` binary serves your sites, terminates TLS/ACME and
 hands every request of a site with the `schild` directive to the Schild gate.

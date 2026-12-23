@@ -49,41 +49,17 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	if cfgJSON, err = withSchild(m, path, base, dataDir, file, modulesOfBuild()); err != nil {
 		return nil, warnings, err
 	}
-	if err := checkOwnListeners(cfg, cfgJSON); err != nil {
+	loaded, err := caddymodule.ModulesWithDefaults() // as modulesOfBuild lists them
+	if err != nil {
+		return nil, warnings, err
+	}
+	if err := CheckModuleListeners(cfg, loaded); err != nil {
+		return nil, warnings, err
+	}
+	if err := checkNoWebsiteOn(append(listenersOfSite(cfg), listenersOfModules(loaded)...), cfgJSON); err != nil {
 		return nil, warnings, err
 	}
 	return cfgJSON, warnings, nil
-}
-
-// checkOwnListeners refuses a config with a site on an address schild opens
-// for itself: visitors and the management never share a listener (ADR-0007).
-func checkOwnListeners(cfg *config.Site, cfgJSON []byte) error {
-	own := []struct{ key, addr string }{{"listen.metrics", cfg.Listen.Metrics}, {"listen.health", cfg.Listen.Health}}
-	if *cfg.Dashboard.Enabled {
-		own = append(own, struct{ key, addr string }{"listen.dashboard", cfg.Listen.Dashboard})
-	}
-	if cfg.AgentAPI.On() {
-		own = append(own, struct{ key, addr string }{"agent_api.listen", cfg.AgentAPI.Listen})
-	}
-	if cfg.IntegrationAPI.Enabled {
-		own = append(own, struct{ key, addr string }{"integration_api.listen", cfg.IntegrationAPI.Listen})
-	}
-	if cfg.Cluster.Enabled {
-		own = append(own, struct{ key, addr string }{"cluster.listen", cfg.Cluster.Listen})
-	}
-	for _, l := range own {
-		if l.addr == "" {
-			continue
-		}
-		site, err := caddymodule.SiteListenerOn(cfgJSON, l.addr)
-		if err != nil {
-			return fmt.Errorf("%s: %w", l.key, err)
-		}
-		if site != "" {
-			return fmt.Errorf("%s %s is also the address of a website (%s): give one of them another port", l.key, l.addr, site)
-		}
-	}
-	return nil
 }
 
 // configFromCaddyfile is the config of the Caddyfile and the additional config

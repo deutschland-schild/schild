@@ -19,7 +19,6 @@ import (
 // at all is a test of package coreonly.
 func TestSettingOfAModuleThatIsNotBuiltIn(t *testing.T) {
 	for _, c := range []struct{ yaml, setting, module string }{
-		{"integration_api: {enabled: true}\n", "integration_api.enabled", "schild.integrationapi"},
 		{"host_check: {}\n", "host_check", "schild.servercheck"},
 	} {
 		t.Run(c.setting, func(t *testing.T) {
@@ -67,7 +66,7 @@ func TestMonitoringWithoutTheModule(t *testing.T) {
 
 // Without the setting the gateway runs without the module.
 func TestCoreRunsWithoutModules(t *testing.T) {
-	s := writeSite(t, "integration_api: {enabled: false}\n")
+	s := writeSite(t, "")
 	if err := caddy.Load(siteConfig(t, s.cfgPath, nil), true); err != nil {
 		t.Fatal(err)
 	}

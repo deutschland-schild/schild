@@ -10,6 +10,6 @@ export default defineEventHandler(() => {
   doc.info.title = 'Schild Portal Integration API'
   return {
     ...doc,
-    servers: [{ url: INTEGRATION_API_SERVER, description: 'Your gateway, on loopback or private network (integration_api.listen)' }],
+    servers: [{ url: INTEGRATION_API_SERVER, description: 'Your gateway, on loopback or private network (listen of the module integrationapi)' }],
   }
 })

@@ -19,7 +19,7 @@ type listenServer struct {
 	ListenProtocols [][]string `json:"listen_protocols"`
 	// TLSPolicies is nil without the key: Caddy tells no policy from an
 	// empty list of them.
-	TLSPolicies *[]json.RawMessage `json:"tls_connection_policies"`
+	TLSPolicies *[]json.RawMessage `json:"tls_connection_policies,omitempty"`
 	AutoHTTPS   struct {
 		Disable bool     `json:"disable"`
 		Skip    []string `json:"skip"`
@@ -107,6 +107,20 @@ func ListenAddresses(cfgJSON []byte) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// ListenConfig is what ListenAddresses reads, of an HTTP app that Caddy has provisioned.
+// Automatic HTTPS has added its servers and TLS policies by then.
+func ListenConfig(app *caddyhttp.App) ([]byte, error) {
+	servers := map[string]listenServer{}
+	for name, s := range app.Servers {
+		policies := make([]json.RawMessage, len(s.TLSConnPolicies))
+		for i := range policies {
+			policies[i] = json.RawMessage("{}") // only their number counts
+		}
+		servers[name] = listenServer{Listen: s.Listen, Protocols: s.Protocols, ListenProtocols: s.ListenProtocols, TLSPolicies: &policies}
+	}
+	return json.Marshal(map[string]any{"apps": map[string]any{"http": map[string]any{"http_port": app.HTTPPort, "https_port": app.HTTPSPort, "servers": servers}}})
 }
 
 // SiteListenerOn returns the TCP address of a site in cfgJSON that takes the
