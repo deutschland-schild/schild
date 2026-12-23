@@ -113,7 +113,7 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, errs := allowlist.ValidateAllowlistEntry(allowlist.RequestedAllowlistEntry{IP: "203.0.113.77", Label: "CLI", Level: allowlist_contract.AllowBypassWAF, TTL: "24h"}, time.Now())
+	e, errs := allowlist_contract.ValidateAllowlistEntry(allowlist_contract.RequestedAllowlistEntry{IP: "203.0.113.77", Label: "CLI", Level: allowlist_contract.AllowBypassWAF, TTL: "24h"}, time.Now())
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}

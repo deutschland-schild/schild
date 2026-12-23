@@ -1,4 +1,4 @@
-package impl
+package allowlist
 
 import (
 	"errors"
@@ -8,7 +8,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
 // RequestedAllowlistEntry is what the dashboard or `schild allow` asks for, not checked yet.
@@ -64,7 +63,7 @@ func ValidateAllowlistEntry(requested RequestedAllowlistEntry, now time.Time) (*
 	if length := len(requested.Label); length < 1 || length > 64 {
 		errs["label"] = "1 to 64 characters"
 	}
-	if requested.Level != allowlist.AllowNoBlock && requested.Level != allowlist.AllowBypassWAF {
+	if requested.Level != AllowNoBlock && requested.Level != AllowBypassWAF {
 		errs["level"] = "no_block or bypass_waf"
 	}
 	expires, err := expiryFromTTL(requested.TTL, now)
