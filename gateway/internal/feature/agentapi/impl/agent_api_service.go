@@ -3,6 +3,7 @@ package impl
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -16,11 +17,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -29,8 +33,7 @@ const prefix = "/agent/v0"
 // AgentAPIService is the agent API of one config:
 //
 //   - NewAgentAPIService opens nothing
-//   - Start opens the listener while the switch is on. The routes are made then, or
-//     with the first Handler, because the other modules are there only now
+//   - Start opens the listener while the switch is on
 //   - EndCalls and Stop end what waits for something new, and let the others answer
 //
 // A reload makes a new one. What it must not lose lies in AgentAPIState.
@@ -52,18 +55,25 @@ type AgentAPIService struct {
 	Firewall *firewallHandoff
 	probe    *probeDependencies
 
-	// instantiated by prepareRoutes, when every module of the config is there
+	// instantiated by prepareRoutes
 	prepareOnce  sync.Once
 	mux          *http.ServeMux
 	writes       *writeTable
 	pseudonymKey []byte
-	// Of other modules. Each is nil in a build without the module, monitor and
-	// requests with monitoring off as well.
-	monitor          monitoring.Monitor
-	requests         reqring.Requests
-	RuleRepositories ruleset.RuleRepositories
-	botDirectory     reqring.BotDirectory
-	pages            dashboard.Pages
+
+	// Of other modules, from Connect. Each is nil in a build without the module, monitor,
+	// requests and botDirectory with monitoring off as well. The blocks are in Blocks.
+	monitor            monitoring.Monitor
+	requests           reqring.Requests
+	RuleRepositories   ruleset.RuleRepositories
+	botDirectory       reqring.BotDirectory
+	pages              dashboard.Pages
+	geo                geo.Geo
+	wafRules           waf.Rules
+	behaviourRules     behaviour.Rules
+	monitoringSettings monitoring.Settings
+	// endpoints are of the modules that add operations to this API.
+	endpoints []agentapi.ProvidesAgentEndpoints
 
 	// state
 	*AgentAPIState
@@ -84,6 +94,28 @@ func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildC
 	s.Blocks, s.probe = s.blockDependencies(), s.probeDependencies()
 	s.Firewall = &firewallHandoff{Blocks: s.firewallBlocks, firewallReports: &state.firewall}
 	return s
+}
+
+func (s *AgentAPIService) Connect(others modules.Others) error {
+	errs := make([]error, 8)
+	var counting monitoring.Monitoring
+	s.monitoringSettings = monitoring.SettingsWithoutModule()
+	if counting, _, errs[0] = modules.Find[monitoring.Monitoring](others); counting != nil {
+		s.monitoringSettings = counting.Settings()
+		s.monitor, s.requests = counting.Numbers(), counting.Requests()
+	}
+	var catalogue bots.Bots
+	if catalogue, _, errs[1] = modules.Find[bots.Bots](others); catalogue != nil && s.monitoringSettings.Enabled {
+		s.botDirectory = catalogue
+	}
+	s.pages, _, errs[2] = modules.Find[dashboard.Pages](others)
+	s.RuleRepositories, _, errs[3] = modules.Find[ruleset.RuleRepositories](others)
+	s.geo, _, errs[4] = modules.Find[geo.Geo](others)
+	s.wafRules, _, errs[5] = modules.Find[waf.Rules](others)
+	s.behaviourRules, _, errs[6] = modules.Find[behaviour.Rules](others)
+	s.Blocks.blocks, _, errs[7] = modules.Find[behaviour.Blocks](others)
+	s.endpoints = modules.All[agentapi.ProvidesAgentEndpoints](others)
+	return errors.Join(errs...)
 }
 
 // Start writes the call log and, with the switch on, opens the listener. A port
@@ -145,7 +177,8 @@ func (s *AgentAPIService) Handler(addr string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.serveCall(w, r, addr) })
 }
 
-// prepareRoutes needs all modules of the config, so it waits for the first Handler.
+// prepareRoutes waits for the first Handler: a gateway that never serves this API gets
+// no key for its pseudonyms in schild.db.
 func (s *AgentAPIService) prepareRoutes() {
 	s.prepareOnce.Do(func() {
 		key, err := s.store.PseudonymKey(context.Background())
@@ -155,7 +188,6 @@ func (s *AgentAPIService) prepareRoutes() {
 			_, _ = rand.Read(key)
 		}
 		s.pseudonymKey = key
-		s.findModules()
 		s.mux, s.writes = http.NewServeMux(), newWriteTable()
 		s.addOwnRoutes()
 		s.addModuleRoutes()
@@ -163,24 +195,6 @@ func (s *AgentAPIService) prepareRoutes() {
 			writeProblem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
 		})
 	})
-}
-
-func (s *AgentAPIService) findModules() {
-	// Two of a kind are refused with their config.
-	if m, ok, _ := modules.Find[monitoring.Monitoring](s.core.Services()); ok {
-		// A nil *T in an interface is not nil, so each is looked at.
-		if n := m.Numbers(); n != nil {
-			s.monitor = n
-		}
-		if r := m.Requests(); r != nil {
-			s.requests = r
-		}
-	}
-	s.pages, _, _ = modules.Find[dashboard.Pages](s.core.Services())
-	s.RuleRepositories, _, _ = modules.Find[ruleset.RuleRepositories](s.core.Services())
-	if m, ok, _ := modules.Find[bots.Bots](s.core.Services()); ok && monitoring.SettingsOf(s.core).Enabled {
-		s.botDirectory = m
-	}
 }
 
 func (s *AgentAPIService) now() time.Time { return time.Now().UTC() }
@@ -192,4 +206,5 @@ var (
 	_ agentapi.HasSwitch       = (*AgentAPIService)(nil)
 	_ cluster.FollowsSharedKey = (*AgentAPIService)(nil)
 	_ modules.AnswersCalls     = (*AgentAPIService)(nil)
+	_ modules.ConnectsToOthers = (*AgentAPIService)(nil)
 )
